@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+Documentation only; no code, test or format change.
+
+### Documentation
+
+- README: states that protoBaseST is not compatible with `proto_db` 2.0.0rc5 or later (rc5 publishes
+  version-7 roots, which protoBaseST refuses to open; checked 2026-12-12) and that a directory is
+  shared with `proto_db` up to `v2.0.0rc4`; the status names the FAST talk of 2026-12-17; the
+  recommended protoST is 0.17.5 (the floor stays 0.17.0); protoCore 3.7.0 also works, with the
+  subset of tests run on protoST 0.17.5 against it listed (the full suite was not re-run).
+- `docs/not-done.md`: the protoST floor is 0.17.0 (it said 0.16.1 in three places); "Other
+  `proto_db` releases" names `v2.0.0rc4` as the reference and states the rc5 refusal.
+- `docs/tutorial/soil.md`: `proto_db` up to `v2.0.0rc4` (it said `v2.0.0rc2`), and the rc5 refusal.
+- `docs/talks/2026-12-03-fas-workshop/README.md`: the exercises passed on protoST 0.16.1 before
+  0.4.1 raised the floor; a dated note records that they pass on protoST 0.17.5 with protoCore 3.7.0.
+- `docs/talks/2026-12-03-fas-workshop/proyectos-voluntarios.md`: the ivar allowlist has 166 entries
+  (not 59), and the hand-written write-once sites are eight (not five).
+- `docs/talks/2026-12-03-fas-registry/preguntas-dificiles.md`: a dated note that `proto_db` 2.0.0rc5
+  shipped formats 6 and 7, which the answer called not built.
+- CHANGELOG: `proto_db` in place of "ProtoBase" as the product name in four places.
+
 ## 0.4.1 (2026-11-24)
 
 A patch release that moves the floor: a program on protoST 0.16.1 stops loading the package. The
@@ -290,7 +312,7 @@ deprecated selector, with no change of behaviour.
 - **Tie order against `proto_db`** (task V8, fix round 2): `tests/interop/vector_ties_identical.sh`
   gives both implementations records with injected oids and checks that tied scores rank alike,
   by the member key's order key (`rank_entries`). Fresh records tie differently in every process in
-  both implementations, since a new atom's oid is a random version-4 UUID (ProtoBase D21): that is
+  both implementations, since a new atom's oid is a random version-4 UUID (`proto_db` D21): that is
   `proto_db`'s behaviour, not a parity gap.
 - **Chapter 20 runs, and the documentation is complete** (task V9): `examples/tutorial/20_vector_search.st`
   (moved from `examples/queries/pending/`, which is now empty) runs as a test, unchanged since it
@@ -433,9 +455,9 @@ predicates, the unknown index kinds and the plan near ties (R2) were extended to
 - **The index merge test no longer fails at random** (a test fix, no library change).
   `tests/interop/index_ops_identical.sh` failed in about one run in eight, on protoST 0.14.1, 0.14.2
   and 0.16.0 alike: "the planted wrong replay order went unnoticed in merged_bag". The records got
-  random version-4 oids (ProtoBase D21), and the counted set's trees order members by oid, so for
+  random version-4 oids (`proto_db` D21), and the counted set's trees order members by oid, so for
   some oids the planted fault (index ops replayed before element ops) built the same merged counted
-  set as the right order. ProtoBase's and protoBaseST's dumps were equal in every run; only the
+  set as the right order. `proto_db`'s and protoBaseST's dumps were equal in every run; only the
   check that the comparison can catch a wrong order depended on chance. Reproduced
   deterministically by injecting the oids of a failing run (it failed on all three binaries);
   `py_index_replay.py` now gives the records fixed oids, with which the planted fault changes all
@@ -833,7 +855,7 @@ The entries are chronological, and later entries supersede earlier ones (vectors
 - The save, dependents first (`PBAtom >> _saveInto:` over a storage answering `pushAtom:`): every
   record refers only to records written before it; the record carries the oid drawn in memory;
   the atom records its place (`pointer`, `isSaved`), so it is written once. `PBAtom >>
-  _decodedTwin` is ProtoBase's `_decoded_twin`. Building an atom no longer needs its class to
+  _decodedTwin` is `proto_db`'s `_decoded_twin`. Building an atom no longer needs its class to
   be registered; saving it does.
 - The class comments of `PBList`, `PBDictionary`, `PBSet` and `PBCountedSet` start with "Every
   message answers a new version; the receiver never changes."

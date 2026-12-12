@@ -22,7 +22,7 @@ design (spec section 2) or a cut made while building, with its reason.
   equal `proto_db`'s only for its pure-Python training on the same C library (DV3). An IVF index
   retrained in a cluster needs a lease longer than four times its retrain, about 4 ms per member
   at dim 8 on protoST 0.16.0; that is the break-even point, so size it at twice that (below).
-  protoBaseST refuses to load on a protoST below its floor, 0.16.1 (`PBNotSupportedError`). A collection holding an index of a kind protoBaseST does not know
+  protoBaseST refuses to load on a protoST below its floor, 0.17.0 (`PBNotSupportedError`; `src/protobase/floor.st`). A collection holding an index of a kind protoBaseST does not know
   stays read only.
   Equality and range indexes are maintained by every write and by merges onto indexed
   collections, queried through `PBQuery` and a cost-based planner, and paged in process (0.3.0;
@@ -79,8 +79,12 @@ Not tested, or not proven:
 
 - **Anything outside those scenarios.** No fuzzing of the codec against `proto_db` beyond the
   vectors, the seeded sequences and a few dozen hand-picked edge values.
-- **Other `proto_db` releases.** The reference is `v2.0.0rc2` (the cluster branch: `v2.0.0rc4` at
-  format 4, protocol 14). A newer release may differ.
+- **Other `proto_db` releases.** The reference is `v2.0.0rc4` at format 4, protocol 14
+  (`v2.0.0rc2` before the cluster branch). A newer release differs: `proto_db` `v2.0.0rc5`
+  (2026-11-26) publishes every root as format version 7 (its precondition concurrency model), and
+  protoBaseST refuses to open such a space (`PBNotSupportedError`, "unsupported root format
+  version 7"; checked 2026-12-12). One directory is shared with `proto_db` up to `v2.0.0rc4` only;
+  the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
 - **Format 5 and the runtime registry** (`proto_db` 2.0.0rc4, D62): refused with
   `PBNotSupportedError`, not read or written. Its own plan follows the cluster branch
   (`docs/superpowers/specs/2026-11-15-rc4-delta.md`, section 3b).
@@ -132,8 +136,8 @@ Not tested, or not proven:
 | `CountedSet` | **Done** (ruling R22), first a stretch goal | Time allowed, and cutting it would have left `PBCountedSet` mutators refusing. | None. |
 | Framed log reader (`PBFramedLog`) | Written, removed (ruling R14), **re-ported** with the linear search in cluster Task A1 (`cluster/log.st`) | The spec lists framed logs as a non-goal and nothing in protoBaseST reads them; an uncalled reader is debt. Its worst case was quadratic. | Done in cluster Task A1 (linear prefix-checksum search). |
 | `asOf:` | Not added | `proto_db` has none. | A three-line helper in each program. |
-| Symbolic link to the acceptor log file | **Done** (cluster Task 4 follow-up, protoST 0.12.0) | `proto_db`'s `RootsLog` resolves the log path with `os.path.realpath` before it names `<path>.lock` (8.3d re-review 12, M3). Before the fix `PBAcceptorLog path:` named the lock after the path as given, and review reproduced two live handles on one log through a symbolic link (two lock files, promises 5, 3, 4 appended). `path:` now resolves `FileReference >> realPath` (protoST 0.12.0) before it names the lock and uses the real path as the log's path; `tests/unit/cluster_acceptor_log.st` case 11 is the reproduction, refused. The space's `space.lock` needs no resolution, as in `proto_db`'s `FileStorage`: it lives inside the space directory (`tests/unit/store_root_lock_alias.st`). | protoST 0.12.0 was the floor then (0.16.1 now). The in-process inode registry of `OwnerLock` (`track`) is not ported: within one process the OS lock on the one lock file already refuses a second open. |
-| Hard-link check of framed logs | **Done** in cluster Task 4 | `proto_db`'s `open_log` refuses a log file with more than one hard link (`ProtoLockingError`) before reading or repairing it (`logfile.py:283-290`), because the path-named `.lock` file only excludes a second opener when a log has exactly one name. protoST 0.11.0 added `BinaryFile >> linkCount`; `PBFramedLog openAppend:kind:` refuses such a file with `PBLockingError` at the same point, after `PBAcceptorLog` took its lock. | protoST 0.11.0 was the floor then (0.16.1 now). |
+| Symbolic link to the acceptor log file | **Done** (cluster Task 4 follow-up, protoST 0.12.0) | `proto_db`'s `RootsLog` resolves the log path with `os.path.realpath` before it names `<path>.lock` (8.3d re-review 12, M3). Before the fix `PBAcceptorLog path:` named the lock after the path as given, and review reproduced two live handles on one log through a symbolic link (two lock files, promises 5, 3, 4 appended). `path:` now resolves `FileReference >> realPath` (protoST 0.12.0) before it names the lock and uses the real path as the log's path; `tests/unit/cluster_acceptor_log.st` case 11 is the reproduction, refused. The space's `space.lock` needs no resolution, as in `proto_db`'s `FileStorage`: it lives inside the space directory (`tests/unit/store_root_lock_alias.st`). | protoST 0.12.0 was the floor then (0.17.0 now). The in-process inode registry of `OwnerLock` (`track`) is not ported: within one process the OS lock on the one lock file already refuses a second open. |
+| Hard-link check of framed logs | **Done** in cluster Task 4 | `proto_db`'s `open_log` refuses a log file with more than one hard link (`ProtoLockingError`) before reading or repairing it (`logfile.py:283-290`), because the path-named `.lock` file only excludes a second opener when a log has exactly one name. protoST 0.11.0 added `BinaryFile >> linkCount`; `PBFramedLog openAppend:kind:` refuses such a file with `PBLockingError` at the same point, after `PBAcceptorLog` took its lock. | protoST 0.11.0 was the floor then (0.17.0 now). |
 | Cluster held retries | **Done** (cluster Task 23) | Ported with the commit round. | |
 | Phase D: tiered storage and peer fetch | Not done | Shared storage first (Q1); `fetch`, `commit_query`, read capping (R212), `unknown` answers, the local-records rules (`await_records`, R133's `_BaseUnreachable`) and log kinds 5 and 6 belong to it. Its options are refused. | Multi-host needs a shared file system whose `flock` is reliable. |
 | Pipelined permits (DEPTH 1) | Not done | Q3: DEPTH 0 first, pipelining after measurement. The measurement now exists (deviations, Performance). | One permission at a time: adding members does not add throughput. |
