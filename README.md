@@ -7,13 +7,14 @@ protoBaseST is a Smalltalk implementation, on protoST, of the Python object data
 writes the **same on-disk format** (format 4, frozen at `v2.0.0rc1`, with the value nesting limit
 of `v2.0.0rc2`; the reference is now `proto_db` `v2.0.0rc4` at format 4, whose format 5 is
 refused), so one database directory can be shared
-by Python and Smalltalk programs. It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
+by Python and Smalltalk programs, with `proto_db` up to `v2.0.0rc4`. It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
 transaction semantics: snapshot isolation, read sets checked at commit, merges of blind writes,
 mutable cells, retries.
 
 ## Status
 
-**A proposal prototype, for discussion at the FAST Smalltalk workshop (2026-12-03). Not a product.**
+**A proposal prototype, for discussion with the FAST Smalltalk group (workshop of 2026-12-03, talk of
+2026-12-17). Not a product.**
 It is shown to start a conversation and to collect criticism. It is small and meant to be correct;
 it is not fast and not complete. Read [docs/not-done.md](docs/not-done.md) first: it states what
 is missing and what has not been proven.
@@ -23,6 +24,14 @@ directions (a space written by `proto_db` is dumped identically by protoBaseST, 
 written by protoBaseST passes the `proto_db` verifier with an identical dump), the shapes of AVL trees node by node, 27 concurrent-commit scenarios with both
 languages as first and second committer, and a small ERP demo. What was not: anything outside
 those scenarios, speed, long runs, and review by anyone but the people who wrote it.
+
+**Not compatible with `proto_db` 2.0.0rc5 or later.** `proto_db` `v2.0.0rc5` (2026-11-26) adopted a
+precondition concurrency model and publishes every root as format version 7; protoBaseST reads
+formats 2 to 4 only, so once an rc5 process commits to a space, protoBaseST refuses to open it
+(`PBNotSupportedError`: "unsupported root format version 7"; checked on 2026-12-12). Share a
+directory with `proto_db` `v2.0.0rc4` or earlier. Porting the model is a proposal with no code:
+[docs/proposals/2026-11-24-precondition-concurrency-model.md](docs/proposals/2026-11-24-precondition-concurrency-model.md)
+(section 6 is the format consequence).
 
 **Cluster mode (0.2.0).** Several protoBaseST processes can share one database
 directory as a cluster: `proto_db`'s protocol, rule by rule (a majority lease with numbered
@@ -137,13 +146,18 @@ release was tested on protoCore 3.6.0 with protoST 0.12.0); the 0.4.1 suite ran 
 3.6.1 and protoIO 0.7.1 (315 passed, 0 failed, 3 skipped, with the interop venv). The vector benchmarks of 0.4.0 ran on
 0.16.0, whose vector primitives 0.16.1 keeps unchanged.
 
-**Recommended: protoST 0.17.2** (built against protoCore 3.6.2). It fixes S51: on arm64, notably
+**Recommended: protoST 0.17.5**, the current release (0.17.2 fixed S51; no runtime change since
+0.17.3). S51: on arm64, notably
 macOS on Apple silicon, a message sent to an actor could be left in its mailbox unscheduled, so a
 program waiting on the reply hung (measured on loaded macOS runners: about 1 run in 7,500 before
 the fix, none in 183,271 runs after it). Every protoBaseST write goes through the space's round
 runner, an actor (and the cluster roles and transports are actors too), so it is exposed to that
-hang. The floor stays protoST 0.17.0, since 0.17.2 changes no API;
-the 0.4.1 suite has not been re-run on 0.17.2.
+hang. The floor stays protoST 0.17.0, since 0.17.2 to 0.17.5 change no API used here.
+protoCore 3.7.0 (2026-12-11, SOVERSION 5, no API change) also works: on 2026-12-12 a subset ran on
+protoST 0.17.5 built against protoCore 3.7.0 and passed (the tutorial lessons including both Python
+interop lessons, the floor and immutability checks, the README quick start, three conformance
+files, the TCP burial reproducers of S48, and the six workshop exercises). The full 0.4.1 suite
+has not been re-run on 0.17.5 or on protoCore 3.7.0.
 
 Build protoST 0.17.0 against protoCore 3.6.1 and protoIO 0.7.1 (see its own README); it provides
 `lib/decimal.st`, `lib/calendar.st`, `lib/uuid.st`, the fixes for protoST issues S37 to S49,

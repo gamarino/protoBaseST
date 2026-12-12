@@ -63,7 +63,7 @@ STPATH=../../../../src protost 01-primer-commit.st
 PROTOST=/ruta/a/protost ./verificar.sh
 ```
 
-Pasa con protoST 0.16.1 (23/11/2026, Linux, tres corridas seguidas, con el venv del ejercicio 6). El ejercicio 4 tarda unos 15 segundos y el 5 unos 6; los demás, uno o dos.
+Pasó con protoST 0.16.1 (23/11/2026, Linux, tres corridas seguidas, con el venv del ejercicio 6), antes de que protoBaseST 0.4.1 subiera el piso a 0.17.0; 0.4.1 rechaza 0.16.1 al cargar. [Nota del 12/12/2026: pasa también con protoST 0.17.5 sobre protoCore 3.7.0, una corrida, con el venv del ejercicio 6 en `proto_db` v2.0.0rc4.] El ejercicio 4 tarda unos 15 segundos y el 5 unos 6; los demás, uno o dos.
 
 ## Las cifras
 

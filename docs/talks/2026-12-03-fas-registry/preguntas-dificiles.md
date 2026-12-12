@@ -58,7 +58,9 @@ Adoptarlo es un plan propio, del tamaño del plan del cluster, que no está escr
 Está implementado y publicado en 2.0.0rc4 (15/11/2026, decisión D62): padres, resolución C3,
 módulos, `_super()`, `install_module`, catálogo, `base`, orden de carga determinista. Tiene unos
 215 tests en nueve archivos; no los corrí para esta charla. El modelo semántico que viene después
-(formato 6) está diseñado y aprobado, no construido.
+(formato 6) está diseñado y aprobado, no construido. [Nota del 12/12/2026: ya no es así. `proto_db`
+2.0.0rc5 (26/11/2026) publicó el catálogo semántico (formato 6) y el modelo de precondiciones
+(formato 7, raíces de versión 7); protoBaseST rechaza abrir un espacio con raíces de versión 7.]
 
 **¿Por qué un atributo que no existe devuelve `None` y no `doesNotUnderstand:`?**
 Es una decisión del mantenedor (R150): un modelo tiene que poder ganar atributos con el tiempo sin
