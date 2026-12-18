@@ -3,7 +3,7 @@
 > **Pending:** the code of this chapter runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
-[Copies and drift](../../concepts/01-copies-and-drift.md) · next: M1, Ask the model.
+[Copies and drift](../../concepts/01-copies-and-drift.md) · next: [M1, Ask the model](01-ask-the-model.md).
 
 Programs: [examples/model/](../../../examples/model/README.md), the four files `00_why_a_model_*.st`.
 

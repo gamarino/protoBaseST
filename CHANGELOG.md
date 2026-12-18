@@ -6,6 +6,12 @@ Documentation only; no code, test or format change.
 
 ### Documentation
 
+- `docs/tutorial/model/01-ask-the-model.md`: draft of model chapter M1, "Ask the model" (rc6 parity programme,
+  phase 0): the word "sales" asked of the ERP database Python wrote, what it names, its definition for each
+  business unit, its provenance (the `erp_sales` module and the glossary review that stated it), one query,
+  and a term the catalog does not name; pending until phase 3. Its four self-checking programs are
+  `examples/model/01_ask_the_model_*.st`. M1 is now a link in the track's README, M0's header and the
+  concept guide.
 - `docs/tutorial/model/00-why-a-model.md`: draft of model chapter M0, "Why a model" (rc6 parity programme, phase 0):
   the pipeline rule kept in three copies (a report's SQL, the sales application, an assistant's instructions),
   drift, the source of truth, and what the model is not authoritative for; pending until phase 3.

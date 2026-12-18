@@ -50,7 +50,7 @@ until then). Chapters that do not exist yet are named in plain text.
 
 | Idea | Plain words | Chapter that makes it run | Runs from |
 | --- | --- | --- | --- |
-| [Copies and drift](01-copies-and-drift.md) | The same knowledge kept in several places comes apart silently; keep it in one place, the database, and ask it first | [M0 Why a model](../tutorial/model/00-why-a-model.md); M1 Ask the model | Phase 3 (0.5.0) |
+| [Copies and drift](01-copies-and-drift.md) | The same knowledge kept in several places comes apart silently; keep it in one place, the database, and ask it first | [M0 Why a model](../tutorial/model/00-why-a-model.md); [M1 Ask the model](../tutorial/model/01-ask-the-model.md) | Phase 3 (0.5.0) |
 | [Things, kinds and facts](02-things-kinds-and-facts.md) | Things that stay themselves while their facts change, the kinds they belong to, and plain values without identity; a kind in the database is not a class in an image | M2 Things and kinds | Phase 3 (0.5.0) |
 | [Relations and roles](03-relations-and-roles.md) | A link declared once and read from both ends, the part each end plays, how many on each side, links that carry facts | M3 Relations and roles | Phase 3 (0.5.0) |
 | [Rules and how strongly they hold](04-rules-and-how-strongly.md) | What must be true, stated once for every write path, and whether a break is refused, reported, audited or only stated | M9 Rules and how strongly | Phase 5 (0.7.0) |

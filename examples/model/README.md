@@ -59,6 +59,10 @@ registry modules the database lists; their spelling is phase 2's.
 | [`00_why_a_model_2_realistic.st`](00_why_a_model_2_realistic.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), example 2 | Phase 3 (0.5.0) |
 | [`00_why_a_model_3_edge.st`](00_why_a_model_3_edge.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), example 3 | Phase 3 (0.5.0) |
 | [`00_why_a_model_exercises.st`](00_why_a_model_exercises.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), exercises | Phase 3 (0.5.0) |
+| [`01_ask_the_model_1_simple.st`](01_ask_the_model_1_simple.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 1 | Phase 3 (0.5.0) |
+| [`01_ask_the_model_2_realistic.st`](01_ask_the_model_2_realistic.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 2 | Phase 3 (0.5.0) |
+| [`01_ask_the_model_3_edge.st`](01_ask_the_model_3_edge.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 3 | Phase 3 (0.5.0) |
+| [`01_ask_the_model_exercises.st`](01_ask_the_model_exercises.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), exercises | Phase 3 (0.5.0) |
 
-`build_erp.py` is not a program of a chapter: the test runner does not run it. The programs of M1 to M6
+`build_erp.py` is not a program of a chapter: the test runner does not run it. The programs of M2 to M6
 wait for phase 3 as well; those of M7 to M13 for the phase of their chapter.

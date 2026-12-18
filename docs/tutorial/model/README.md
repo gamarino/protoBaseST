@@ -45,13 +45,13 @@ phase is what binds. Phase 0 writes the concept guide, the glossary and drafts o
 
 ## The chapters
 
-Chapter M0 is drafted and linked; M1 and M2 are being written and are named in plain text until they exist;
+Chapters M0 and M1 are drafted and linked; M2 is being written and is named in plain text until it exists;
 the others come with their phase.
 
 | # | Chapter | What you learn | Runs from |
 | --- | --- | --- | --- |
 | M0 | [Why a model](00-why-a-model.md) | Truth kept in copies, and how they drift; the one place that is authoritative; what that place is not | Phase 3 (0.5.0) |
-| M1 | Ask the model | Open the ERP database that Python wrote and ask what a business term means, where it comes from and who uses it, before any vocabulary | Phase 3 (0.5.0) |
+| M1 | [Ask the model](01-ask-the-model.md) | Open the ERP database that Python wrote and ask what a business term means, where it comes from and who uses it, before any vocabulary | Phase 3 (0.5.0) |
 | M2 | Things and kinds | Things that stay themselves while their facts change, the kinds they belong to, and numbers and words that are only what they are; why a kind in the database is not a Smalltalk class | Phase 3 (0.5.0) |
 | M3 | Relations and roles | Links read from both ends, the part each end plays, how many on each side, links that carry facts | Phase 3 (0.5.0) |
 | M4 | What is computed | Facts derived from other facts and summaries kept up to date; why Python's lambdas are described and not run | Phase 3 (0.5.0) |
@@ -65,7 +65,7 @@ the others come with their phase.
 | M12 | Time and identity | When a fact held in the business against when it was recorded, the same thing across periods, kinds kept as data | Phase 5 (0.7.0) |
 | M13 | Capstone | One change of meaning, and Python, Smalltalk, the assistant and a report all follow it | Phase 6 (0.8.0) |
 
-M1 and M2 become links when they are written.
+M2 becomes a link when it is written.
 
 ## How each chapter works
 
