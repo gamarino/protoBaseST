@@ -1,6 +1,6 @@
 # Glossary
 
-This is the vocabulary of the model track (`docs/tutorial/model/`): each term with a plain definition and the
+This is the vocabulary of the [model track](README.md) (`docs/tutorial/model/`): each term with a plain definition and the
 chapter that teaches it (`Taught in`, `M2` meaning chapter M2); the concept guide in
 [`docs/concepts/`](../../concepts/README.md) gives the ideas first. A chapter links a term here where it first uses
 it, and `tests/docs/model_glossary_order.sh` fails when a chapter uses a term before the chapter that teaches it.

@@ -6,6 +6,9 @@ Documentation only; no code, test or format change.
 
 ### Documentation
 
+- `docs/tutorial/model/README.md`: the entry of the model track (rc6 parity programme, phase 0): what it teaches,
+  for whom, its status (pending until phase 3), the M0-M13 chapter table with the phase each runs from, the
+  seven-part pattern of a chapter, how examples and drafts are checked, and which track to read first.
 - `docs/tutorial/model/glossary.md` and `tests/docs/model_glossary_order.sh`: the glossary skeleton of the model
   track (46 terms, each with the chapter that teaches it and its Smalltalk analogue) and a guard that fails when
   a chapter uses a term before the chapter that teaches it (rc6 parity programme, phase 0).
