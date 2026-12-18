@@ -45,8 +45,6 @@ actual="$(sha256sum "$CONF/vectors.sha256" | cut -d' ' -f1)"
 [[ "$actual" == "$PINNED" ]] || die "vectors.sha256 digest is $actual, expected $PINNED"
 (cd "$CONF/vectors" && sha256sum --quiet -c ../vectors.sha256) || die "a vector file does not match vectors.sha256"
 if [[ "$EDITION" == rc6 ]]; then
-  # every listed path, the ../ ones included, is read from CONF (paths are relative to vectors/)
-  (cd "$CONF/vectors" && sha256sum --quiet -c ../vectors.sha256) || die "a listed file does not match vectors.sha256"
   listed="$(cut -c67- "$CONF/vectors.sha256" | grep -v '^\.\./' | sort)"
 else
   listed="$(cut -c67- "$CONF/vectors.sha256" | grep -vx "../manifest.json" | sort)"
