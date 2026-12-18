@@ -3,8 +3,9 @@
 A tutorial for protoBaseST about one habit: to answer a question about the business, ask the model first.
 The business here is a small ERP (users, groups, persons, opportunities, quotes). The track starts from a
 database that Python wrote and ends with Smalltalk, Python, an assistant and a report all following one
-change made in one place. `proto_db` is the Python object database that protoBaseST shares its files with;
-protoBaseST reads the model that `proto_db` keeps.
+change made in one place. protoST is a Smalltalk; protoBaseST is its object database. `proto_db` is the
+Python object database that protoBaseST shares its files with; protoBaseST reads the model that `proto_db`
+keeps.
 
 > **Pending:** the code of these chapters runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
 
@@ -36,12 +37,13 @@ it and its nearest Smalltalk idea.
 
 ## Status
 
-Drafts. The chapters are written ahead of the code, against the API the programme approves, and every
-chapter is marked *pending* until the code makes its programs run. They run from the phase shown in the
-table below (the phases are the steps of the plan that bring the code up to what the chapters set out;
-phase 3 is protoBaseST 0.5.0); until then the programs skip. The release numbers follow the
-programme's proposed plan (0.5.0 for phases 1 to 3, 0.7.0 for phase 5, 0.8.0 for phase 6) and may move; the
-phase is what binds. Phase 0 writes the concept guide, the glossary and drafts of M0 to M2.
+Drafts, and nothing in them runs today. protoBaseST's current plan, the rc6 parity programme, brings its
+code up to `proto_db` 2.0.0rc6 in phases; the chapters are written ahead of that code, against the API the
+programme approves, and every chapter is marked *pending* until the code makes its programs run. They run
+from the phase shown in the table below (phase 3 is the planned protoBaseST 0.5.0); until then the programs
+skip, and every figure a chapter states was computed by `proto_db` 2.0.0rc6, in Python, on the database
+the programs read. The release numbers follow the programme's proposed plan (0.5.0 for phases 1 to 3,
+0.7.0 for phase 5, 0.8.0 for phase 6) and may move; the phase is what binds. Phase 0 writes the concept guide, the glossary and drafts of M0 to M2.
 
 ## The chapters
 
@@ -50,7 +52,7 @@ Chapters M0 to M2 are drafted and linked; the others come with their phase.
 | # | Chapter | What you learn | Runs from |
 | --- | --- | --- | --- |
 | M0 | [Why a model](00-why-a-model.md) | Truth kept in copies, and how they drift; the one place that is authoritative; what that place is not | Phase 3 (0.5.0) |
-| M1 | [Ask the model](01-ask-the-model.md) | Open the ERP database that Python wrote and ask what a business term means, where it comes from and who uses it, before any vocabulary | Phase 3 (0.5.0) |
+| M1 | [Ask the model](01-ask-the-model.md) | Open the ERP database that Python wrote and ask what a business term means, where it comes from and for which part of the business it holds, before any vocabulary | Phase 3 (0.5.0) |
 | M2 | [Things and kinds](02-things-and-kinds.md) | Things that stay themselves while their facts change, the kinds they belong to, and numbers and words that are only what they are; why a kind in the database is not a Smalltalk class | Phase 3 (0.5.0) |
 | M3 | Relations and roles | Links read from both ends, the part each end plays, how many on each side, links that carry facts | Phase 3 (0.5.0) |
 | M4 | What is computed | Facts derived from other facts and summaries kept up to date; why Python's lambdas are described and not run | Phase 3 (0.5.0) |
@@ -97,7 +99,9 @@ neither Smalltalk nor ontologies. They review M0 to M2 at the end of phase 0 and
 end of its phase. Each review reports what the reader could not follow, where they had to know a term before
 it was taught, and what they could do at the end. A finding is fixed or answered in the text before the
 phase's release. The test for the first chapters is that both readers can explain, from M1 alone, what
-"the meaning of a term lives in the database" means and why it matters.
+"the meaning of a term lives in the database" means and why it matters. The review of M0 to M2, with both
+readers' reports and what was done about each finding, is
+[reviews/2026-12-phase0.md](reviews/2026-12-phase0.md).
 
 ## Where to start
 
@@ -108,6 +112,7 @@ M0 to M2 are drafts today, and their programs skip until phase 3.
 2. Follow this track in order, from M0. Keep the [glossary](glossary.md) open for the name of anything
    you meet.
 3. For storage, transactions, concurrency, the cluster and indexed searches, read the storage tutorial,
-   [`../README.md`](../README.md), which remains the track for them. Read this track first; the model is
-   what the storage tutorial's databases will hold, and its chapters 5 and 6 are being rewritten for the
-   precondition model in phase 4.
+   [`../README.md`](../README.md): it teaches how protoBaseST stores, commits and searches Smalltalk
+   objects, and you do not need it for this track. Read this track first; the model is what the storage
+   tutorial's databases will hold. Its chapters 5 and 6 are being rewritten in phase 4 for `proto_db`
+   2.0.0rc6's precondition model, in which a commit checks exactly what each read and write saw.

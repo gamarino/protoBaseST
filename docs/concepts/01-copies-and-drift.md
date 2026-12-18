@@ -15,8 +15,9 @@ Ask the company "what is Ann's pipeline?" and the answer depends on where you lo
   changed one line. The application now says 20000: every deal that is not lost.
 - The finance report was written from a wiki page that says "the pipeline is the open deals". Nobody
   changed the wiki. The report says 17000.
-- The assistant that answers managers' questions was told, in its instructions, "the pipeline is the
-  expected value of the open deals". It says 6500.
+- The assistant, a program built on a language model that answers managers' questions in plain words,
+  was told, in its instructions, "the pipeline is the expected value of the open deals": each amount
+  weighted by its chance of winning. It says 6500.
 - A senior salesperson remembers "the real rule" from a meeting two years ago, and says something else.
 
 Every one of these numbers is computed correctly from its own definition. None of them is a bug in the
@@ -61,8 +62,10 @@ description an *ontology*; you do not need that word to follow the tutorial, and
 
 ## Why a Smalltalker may underrate it
 
-In an image, a method lives in one place: change it and every sender sees the change. That is exactly
-the property this idea wants, and it stops at the edge of the image. The finance report, the Python
+In an image (a Smalltalk system's saved memory: its classes, methods and objects, run as one program), a
+method lives in one place: change it and every sender sees the change. That is exactly the property this
+idea wants, and it stops at the edge of the image. A Python reader knows the same thing as one program's
+code: change a function and every caller in that program sees it, and no other program does. The finance report, the Python
 service, the assistant and the colleague do not share your image. The model gives them one place they all
 share: the database they already read.
 
@@ -82,6 +85,9 @@ Said plainly, because a guide that hid it would teach a false sense of safety:
   write in.
 - **Facts no rule covers are only as good as whoever wrote them.** A company name typed wrong, or an
   amount that is plausible and false, is stored as given.
+- **A meaning in words is not checked against what is computed.** The database keeps a definition's
+  words beside the rule or the code it is about, and nothing compares them. One place to read and change
+  them is what the model gives; that the words are true to the behaviour is still the writer's job.
 - **Data kept in another system is governed by that system.** A model kept over a legacy database is
   possible, but it is not the main objective: the model's guarantees apply to the facts stored with it.
 

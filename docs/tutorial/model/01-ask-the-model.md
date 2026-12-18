@@ -10,12 +10,15 @@ Programs: [examples/model/](../../../examples/model/README.md), the four files `
 
 M0 said where the answer to a question about the business should come from. This chapter does it: it
 opens the ERP database that Python wrote, takes one word of the business, and asks the database what the
-word means, where that meaning comes from and who uses it. No vocabulary is needed first; you need to
-open a database and send it two messages.
+word means, where that meaning comes from and for which part of the business it holds. No vocabulary is
+needed first; you need to open a database and send it two messages. M0's "Reading the code" is the key to
+the Smalltalk, and, as there, nothing runs before phase 3: the figures are `proto_db`'s.
 
 ## The problem
 
-The ERP has two business units, Retail and Wholesale, and three customer companies. A new analyst is asked
+The ERP has two business units, Retail and Wholesale, the parts of the company that sell on their own,
+and three customer companies: a plain company, a key account (a customer with an account manager of its
+own) and a distributor (a company that resells what it buys). A new analyst is asked
 a plain question: *what were Northgate Trading's sales in the Retail unit?* She opens the code. An order
 has a field `total`, the sum of its lines, and Northgate has two Retail orders: one of 527.50, active and
 invoiced, and one of 240.00, on hold for credit. She adds them: 767.50.
@@ -25,24 +28,31 @@ invoiced; the order on hold was never invoiced, so Retail's sales for Northgate 
 Wholesale, asked the same question about his unit, counts the orders he books, invoiced or not. Both are
 right about their own unit. The word "sales" means one thing in one unit and another in the other, and
 the field she read says neither: `total` is computed correctly, and nothing about it says whether it is
-"sales". (Each unit's own record does say what it counts, in a field `sales_basis`; exercise 2 asks it.)
+"sales". (Each unit's own record also says what it counts, in a field `sales_basis` that holds `orders`
+or `invoices`; exercise 2 asks it. That is a second record of the same choice, and the chapter comes back
+to it at the end.)
 
 So where does the analyst look? The code tells her how a figure is computed, not what the business calls
 it. A wiki page may say, if someone wrote it and kept it up to date. A colleague may know, if she finds
 the right one. Each is a place where the meaning might have been copied, which is M0's problem again.
 
 **The idea, in plain words.** The database that holds the orders also holds what the business's words
-mean: in words, for the field they are about, for the unit where that meaning applies, with who said so.
-Before reading the code, you ask the database, as in an image you would read a class comment before
-reading its methods. The answer is the same for a Smalltalk program, a Python service or a person, because
-they all read it from the same place.
+mean, written in words and attached to the field they are about. A meaning can hold for one part of the
+business only: Retail's sense of "sales" is stored with the condition "for the Retail unit", and
+Wholesale's with "for the Wholesale unit". Each meaning also records who stated it. Before reading the
+code, you ask the database, as in a Smalltalk image you would read a class comment, or in Python a
+docstring, before reading the methods. The answer is the same for a Smalltalk program, a Python service
+or a person, because they all read it from the same place.
 
 **Its name.** What a business term means, written in words and kept in the database, is its
-[**definition**](glossary.md). To ask the database what a term means, where it comes from and who uses
-it is to [**describe**](glossary.md) it. Where a definition comes from is its
-[**provenance**](glossary.md): the [**module**](glossary.md) (a named part of the model, such as sales)
-that brought the field, and the record of who stated a meaning for it, when and in which review. A
-question asked of the data itself, such as "the orders of this company", is a [**query**](glossary.md).
+[**definition**](glossary.md). The condition under which a definition holds, such as the business unit,
+is its [**qualifier**](glossary.md). To ask the database what a term means, where it comes from and for
+which part of the business each meaning holds is to [**describe**](glossary.md) it. Where a definition
+comes from is its [**provenance**](glossary.md), a list of its sources. A source is either a
+[**module**](glossary.md), a named part of the model such as sales, written as code (here, one of
+`proto_db`'s Python files) and installed into the database, which brought the field; or the record of a
+meaning someone stated for it later, with who stated it, when and in which review. A question asked of
+the data itself, such as "the orders of this company", is a [**query**](glossary.md).
 
 **For a Smalltalker.** `describe:` is close to inspecting a class and reading its comment; the
 provenance is close to the author and timestamp of a method. The difference is where the answer lives:
@@ -52,11 +62,13 @@ not in your image, but in the database, where a program in any language finds it
 
 The three programs, and the solutions of the exercises, read the database M0 read:
 [`examples/model/build_erp.py`](../../../examples/model/README.md) writes it with `proto_db` 2.0.0rc6, and
-the data is the same at every build. Its last commit, made by a glossary review, wrote down what "sales"
-means in each business unit and what each code of an order's state means; those are the meanings asked
-for here. The programs take the database's directory from the environment variable
-`PROTOBASEST_MODEL_ERP`; [examples/model/README.md](../../../examples/model/README.md) says how to build
-it. They read only, and commit nothing.
+the data is the same at every build. Its last commit (a group of writes stored at once, as M0 said) was
+made in the name of a glossary review, a meeting where the sales team agreed what its words mean;
+`build_erp.py` records that name with the commit. That commit wrote down what "sales" means in each
+business unit and what each code of an order's state means; those are the meanings asked for here. The
+programs take the database's directory from the environment variable `PROTOBASEST_MODEL_ERP`;
+[examples/model/README.md](../../../examples/model/README.md) says how to build it. They read only, and
+commit nothing.
 
 Every program starts as M0's do:
 
@@ -127,11 +139,12 @@ lesson check: 'Wholesale counts the orders it books' isTrue: ((wholesale at: 'me
 ```
 
 Asked plainly, the database gives `total` no meaning in words: it holds two, and it will not pick one for
-you. `describe: ... qualifiers:` says whose question it is, here the business unit, and the answer then
-carries that unit's definition. For Retail: "The amount of the order. Not the Retail unit's revenue:
-Retail counts as its sales the amount of the invoices it issues". For Wholesale: "the Wholesale unit
-counts as its sales (revenue) the total of the orders it books". This is who uses the word, and how:
-each unit uses "sales" in its own sense, and the database keeps both.
+you. `describe: ... qualifiers:` says whose question it is, here the business unit: the qualifier
+`{'business_unit' -> unit} asDictionary` is a dictionary from `business_unit` to the unit's name, and the
+answer then carries that unit's definition. For Retail: "The amount of the order. Not the Retail unit's
+revenue: Retail counts as its sales the amount of the invoices it issues". For Wholesale: "the Wholesale
+unit counts as its sales (revenue) the total of the orders it books". This is which part of the business
+uses the word, and how: each unit uses "sales" in its own sense, and the database keeps both.
 
 Where Retail's definition comes from, and who stated it:
 
@@ -146,14 +159,20 @@ stated := (view statementsAbout: 'erp.SalesOrder.total' kind: 'definition') dete
 lesson check: 'its meaning was stated by the sales glossary' is: ((stated at: 'attribution') at: 'agent') equals: 'sales-glossary'.
 ```
 
-The provenance has two parts. The first, `erp_sales`, is the module whose code declared the field and how
-it is computed. The second is an identifier beginning `stmt#`, the database's record of the meaning that
-was stated for Retail; `statementsAbout:kind:` reads that record, which says who stated it
-(`sales-glossary`, in a glossary review). The identifier differs from one build of the database to the
-next, so the program finds the record through the provenance, never by writing the identifier down.
+The provenance is a list of sources: first the modules, then the records of meanings stated later. Here
+it has two. The first, `erp_sales`, is the module, one of `proto_db`'s Python files, whose code declared
+the field `total` and how it is kept (the sum of the order's lines); installing the module stored that in
+the database, and reading `total` does not run the module's code. The second, an identifier beginning
+`stmt#`, is the record of the meaning stated for Retail, written straight into the database by the
+glossary review; no code holds it. `statementsAbout:kind:` reads that record (`kind: 'definition'` names
+the kind of record, a definition, not a kind of thing), and its `attribution` says who stated it:
+`sales-glossary`. Other provenances have other shapes: `erp.SalesOrder` itself has only its module,
+`#('erp_sales')` in example 1, and exercise 3 meets one with only a record. The identifier differs from
+one build of the database to the next, so the program finds the record through the provenance, never by
+writing the identifier down.
 
-Now one query, to see the two meanings give two figures. The program does not know the company's name in
-the database; it asks the catalog for the customer companies it lists:
+Now one query, to see the two meanings give two figures. The program does not write the company's name
+into the program; it takes the one company the catalog lists of the kind `erp.Company`:
 
 <!-- example: examples/model/01_ask_the_model_2_realistic.st -->
 ```smalltalk
@@ -173,15 +192,18 @@ lesson check: 'Retail''s sales leave out the order on hold' is: invoiced equals:
 ```
 
 `view entities` lists every kind of thing the catalog describes, each with its meaning and the names under
-which its data is stored. That list names only the companies of exactly the kind `erp.Company`: the other
-two customers are a key account and a distributor, kinds of their own. So it holds one name, Northgate
-Trading's, and the program checks that it holds one before it takes it. `from:via:` asks for
-what is linked to it under `orders`; `orderBy:` sorts the answer; `members` reads each order, whose fields
-are then read by their names in the catalog (`number`, `state`, `total`, `business_unit`, `invoices`).
-Northgate has orders 1 to 4; two of them are Retail's. Their totals add up to 767.50, the analyst's
-figure. Read as Retail defines its sales, the amount of the invoices, they are 527.50: the order on hold,
-240.00, was never invoiced. (How protoST prints a decimal is phase 3's; the program checks the figures,
-not their printed form.)
+which the things of that kind are stored (M2 explains these names). The list for `erp.Company` names only
+the things whose kind is exactly `erp.Company`. The other two customers are a key account and a
+distributor: kinds the database declares as special cases of a company (their `describe:` answer lists
+`erp.Company` under `supertypes`), so they are companies too, but they are listed under their own kinds.
+How one kind builds on another comes in a later chapter. So the list holds one name, Northgate Trading's,
+and `companies size equals: 1` checks that it holds exactly one before the program takes it. `from:via:`
+asks for what is linked to it under `orders`; `orderBy:` sorts the answer; `members` reads each order,
+whose fields are then read by their names in the catalog (`number`, `state`, `total`, `business_unit`,
+`invoices`). Northgate has orders 1 to 4; two of them are Retail's. Their totals add up to 767.50, the
+analyst's figure. Read as Retail defines its sales, the amount of the invoices, they are 527.50: the order
+on hold, 240.00, was never invoiced. (How protoST prints a decimal is phase 3's; the program checks the
+figures, not their printed form.)
 
 ### 3. At an edge: a term the database does not name
 
@@ -208,7 +230,10 @@ should not invent one.
 The second half is subtler. "Revenue" appears in Retail's definition of an order's total, yet no kind
 answers to it: `entitiesMatching:` searches the kinds of thing the database describes, not every word of
 every definition. To find what a word means, look it up; when nothing answers, read the definitions of
-the kinds closest to it, as example 2 did, rather than conclude that the word means nothing.
+the kinds closest to it, as example 2 did, rather than conclude that the word means nothing. Asked what
+revenue is, the honest answer is still that the model does not define it: no kind and no figure is
+named so. The two definitions that use the word say how each unit uses it, and that is worth giving with
+the answer; it is not a definition of revenue.
 
 ## Ask the model
 
@@ -244,9 +269,9 @@ made it, and the next reader sees it.
 
 The meanings asked for in this chapter are not written by protoBaseST, and not invented for it: they are
 `proto_db`'s own. `build_erp.py` imports them, unchanged, from `proto_db`'s file
-`docs/kit/semantic/erp_experiment.py` at the tag `v2.0.0rc6`, and its last commit accepts them in the
-name of a glossary review of its own, with the same name and activity as `proto_db`'s `GLOSSARY` on the
-first line:
+`docs/kit/semantic/erp_experiment.py` at the tag `v2.0.0rc6` (the release of `proto_db` this track is
+checked against). Its last commit records them as accepted, agreed and in force, in the name of a
+glossary review of its own, with the same name and activity as `proto_db`'s `GLOSSARY` on the first line:
 
 <!-- python: docs/kit/semantic/erp_experiment.py -->
 ```python
@@ -268,8 +293,11 @@ STATEMENTS = (
 )
 ```
 
-Each line names what kind of meaning it is, what it is about, the meaning itself, and the unit it applies
-to (`None` for every unit; `RETAIL` and `WHOLESALE` stand for `"Retail"` and `"Wholesale"`). The first two
+Each line names what kind of meaning it is, what it is about, the meaning itself, and its qualifier, the
+unit it applies to (`None` for every unit; `RETAIL` and `WHOLESALE` stand for `"Retail"` and
+`"Wholesale"`). There are three kinds here: `definition`, a meaning in words; `defined_concept`, a
+figure given by an expression, nested lists in the form M0 showed for the pipeline; and
+`value_meaning`, what one code of a field stands for. The first two
 are the two definitions example 2 read; the last four are the meanings of the state codes example 1 read;
 the third defines the booked sales of every business unit, which Wholesale's definition points to and
 exercise 3 asks about. In Python the analyst's question is
@@ -310,8 +338,10 @@ lesson check: 'exercise 2' is: (units collect: [:each | each name]) equals: #('R
 2. Retail. Each business unit records what it counts as its sales in its field `sales_basis`, `orders` or
    `invoices`; the query asks for every unit whose `sales_basis` is `invoices`. `extentOf:` starts from
    every business unit, `where:` keeps those that match, and the condition is built with `PBAttr` and
-   `eq:`, not with `=`. The answer agrees with the definition example 2 read: the data and its meaning are
-   kept together.
+   `eq:`, not with `=`. The answer agrees with the definition example 2 read, today. But `sales_basis` and
+   Retail's definition are two records of one choice, a field of data and a meaning in words, and nothing
+   in the database ties one to the other: change one and the other stays as it was. Here the model itself
+   holds a copy that can drift; [What this does not do](#what-this-does-not-do) says so.
 
 <!-- example: examples/model/01_ask_the_model_exercises.st -->
 ```smalltalk
@@ -327,7 +357,9 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
 ```
 
 3. Its provenance names no module: only the record the glossary review accepted, an identifier beginning
-   `stmt#`. No module's code computes booked sales; the database was told how, and computes it. The rule
+   `stmt#`. No module's code computes booked sales: the glossary review stored an expression, and
+   whoever reads the figure works it out from that stored expression at each read (`proto_db`'s evaluator
+   in Python; protoBaseST's from phase 3), so both languages compute it from the same rule. The rule
    it answers sums the total of the unit's orders and leaves out those in state `X`, cancelled. For
    Wholesale that is 12680.00, against 13560.00 for every Wholesale order: the 880.00 of Northgate's
    cancelled order is not booked.
@@ -344,8 +376,15 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
 - **The look-up is not a search of every word.** `entitiesMatching:` searches the kinds of thing the
   database describes, by name, label, other names and meaning (example 3). It does not read every
   definition, and it does not guess.
-- **"Who uses it" is shown in one sense only:** which business unit uses which meaning. The database can
-  also hold questions saved against a kind, which programs and assistants reuse; this database holds none,
-  and they belong to later chapters.
+- **"Who uses it" is shown in one sense only:** which business unit uses which meaning. The programs and
+  reports that read a term are not listed. The database can also hold questions saved against a kind,
+  which programs and assistants reuse; this database holds none, and they belong to later chapters.
 - **Who stated a meaning is declared, not authenticated.** `sales-glossary` is the name the writer gave;
-  the database records it and does not check it (`proto_db`'s decision D75).
+  the database records it and does not check it (decision D75 in `proto_db`'s own design log).
+- **A definition in words is not checked against the data or the code.** Retail's definition is text
+  for people. Nothing compares it with how `total` is kept, with the field `sales_basis` that records the
+  same choice as data (exercise 2), or with the code of a program that reads the orders. The model gives
+  one place to read a meaning and to change it, with who stated it; it does not prove that the words are
+  true to the behaviour. A program that ignores the definition and keeps its own still drifts; the model
+  only makes the drift detectable, because there is one definition to compare against (the concept
+  guide's [last page](../../concepts/06-one-truth-many-consumers.md) says the same).

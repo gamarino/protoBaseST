@@ -40,8 +40,10 @@ database holds it:
 
 - A rule about the entities of one kind is a **constraint**; one that must always hold of every entity
   is an **invariant**.
-- How strongly a rule is held is its **rule level**. Level 1 is **structural**: refused at commit. The
-  others are **operational**: **warned** (level 2), **audited** (level 3), **described** (level 4).
+- How strongly a rule is held is its **rule level**, one of four. Level 1 is **structural**: a breaking
+  write is refused when it is committed, that is, when the database is asked to store it. Levels 2 to 4
+  are grouped under one name, **operational**, because none of them refuses: **warned** (level 2),
+  **audited** (level 3), **described** (level 4).
 - The list of breaks recorded for a write is its **report**; a review of everything stored is an
   **audit**.
 

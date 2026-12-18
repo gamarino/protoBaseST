@@ -10,11 +10,21 @@ Programs: [examples/model/](../../../examples/model/README.md), the four files `
 This chapter has almost no new code and one new habit. It asks a question about the business that has
 several answers, shows where each answer comes from, and names the one place that should settle it.
 
+**Before you start: nothing in this track runs today.** protoST is a Smalltalk; protoBaseST is its object
+database, which keeps Smalltalk objects in the files of `proto_db`, an object database for Python. The
+programs of this track are written for the reading of `proto_db`'s model that protoBaseST gains in phase 3
+of its current plan (the planned release 0.5.0); until then each program prints `SKIP`. Every figure the
+chapters state was computed by `proto_db` 2.0.0rc6, in Python, on the same database the programs read; none
+was printed by protoBaseST. The Smalltalk is explained under "Reading the code", at the start of the
+examples.
+
 ## The problem
 
-Ann is a salesperson in a small ERP: users (the salespeople), groups, persons (the people they sell to),
-opportunities (the deals) and quotes. She has four deals: one of 12000 at the stage `proposal`, one of
-3000 already won, one of 8000 lost, and one of 5000 that is only a lead. Her manager asks one question:
+Ann is a salesperson in a small ERP, the software a company runs its business on: users (the
+salespeople), groups, persons (the people they sell to), opportunities (the deals) and quotes. A deal
+moves through stages: `lead` (a first contact), `qualified`, `proposal` (an offer made), and then `won` or
+`lost`. Ann has four deals: one of 12000 at the stage `proposal`, one of 3000 already won, one of 8000
+lost, and one of 5000 that is only a lead. Her manager asks one question:
 *what is Ann's pipeline?* Behind it is a smaller one that nobody asks aloud: once a deal is won, does it
 still count?
 
@@ -26,8 +36,10 @@ Three places in the company answer it, and each was written down by someone else
 - **The sales application** computes it in code. Last quarter the sales director decided that a won
   deal stays in the pipeline, so the forecast does not fall on the day a deal closes, and a developer
   changed one line: every deal that is not lost. It says 20000.
-- **The assistant** that answers managers was told, in its instructions, "the pipeline is the expected
-  value of the open deals": each amount weighted by the chance of winning. It says 6500.
+- **The assistant**, a program built on a language model that answers managers' questions in plain words,
+  was told, in its instructions, "the pipeline is the expected value of the open deals": each amount
+  weighted by the chance of winning, 0.5 for the deal at `proposal` and 0.1 for the lead (6000 + 500).
+  It says 6500.
 
 Each of them computes correctly from its own rule. None of them is a bug in the usual sense, and none
 can tell, from inside, that it has gone wrong. On the day the sales director changed the rule, one place
@@ -36,25 +48,34 @@ only because it was the copy changed last; it is still a copy, and the next chan
 it behind as it left the other two.
 
 **The idea, in plain words.** State the business's rules once, in the database, and let everything else
-follow from them: the deals are written the way they say (a deal's chance of winning must lie between 0
-and 1, and the database refuses a write that breaks that rule), and the pipeline is not kept by any
-program but computed by the database from its one rule. Every reader, a
-program, a report or an assistant, asks the database what the pipeline means and what it is; none
-carries a private copy of the answer. The rule comes first and the data follows it, not the other way
-round.
+follow from them. A rule does one of two jobs. Some rules limit what may be written: a deal's chance of
+winning must lie between 0 and 1. For that one the database refuses a write that breaks it; other rules
+only report a break and let the write in (the end of this chapter says so, and a later chapter shows
+how strongly each rule is held). Other rules say how a figure is worked out: the pipeline is the sum of
+the amounts of the deals that are not lost. For that one no program keeps the figure. The database keeps
+it, and every commit (a group of writes the database stores together, at once) that changes one of Ann's
+deals moves her pipeline by that deal's share, following the stored rule. Every reader, a program, a
+report or an assistant, asks the database what the pipeline means and what it is; none carries a private
+copy of the answer. The rule is written first, and the data and the figures are produced under it; nobody
+works the rule out afterwards from what the data happens to show.
 
 **Its name.** The silent process by which copies of the same knowledge stop agreeing is
 [**drift**](glossary.md). The one place that is authoritative for what the business means is the
 [**source of truth**](glossary.md). The description of the business kept there, its kinds of things,
 their facts, their links and their rules, is the [**model**](glossary.md); the database's own record of
-it, which says what each business term means, where it comes from and who uses it, is its
-[**catalog**](glossary.md). In `proto_db` and, from phase 3, in protoBaseST, the source of truth is the
-database itself.
+it, the stored answers a program reads when it asks what a business term means, where it comes from and
+for which part of the business it holds, is its [**catalog**](glossary.md). The model is what is
+written down; the catalog is where a program reads it, so the chapters say "the catalog lists" for what a
+program finds there. In `proto_db` and, from phase 3, in protoBaseST, the source of truth is the database
+itself.
 
 **For a Smalltalker.** In an image a method lives in one place: change it and every sender sees the
 change at once. That is exactly the property wanted here, and it stops at the edge of the image. The
 finance report, a Python service and the assistant do not share your image. The model gives them one
-place they all share: the database they already read.
+place they all share: the database they already read. (For a reader who does not know Smalltalk: an
+image is a Smalltalk system's saved memory, its classes, methods and objects, run as one program. The
+nearest thing in Python is one program's code: change a function and every caller in that program sees
+it, and no other program does.)
 
 ## Examples
 
@@ -65,9 +86,36 @@ and the data is the same at every build. Ann (`login` `'ann'`) has the four deal
 environment variable `PROTOBASEST_MODEL_ERP`; [examples/model/README.md](../../../examples/model/README.md)
 says how to build it. They read only, and commit nothing.
 
-A note on the quoted code: `lesson check: 'what' is: actual equals: expected` is the assertion of the
-tutorial's small helper `examples/tutorial/_lesson.st`; read it as "assert". Everything else is
-protoBaseST, spelled as the read API of phase 3 will answer to.
+**Reading the code.** The programs are Smalltalk. A key, for a reader who knows Python:
+
+- `x := 3.` assigns, and each instruction ends with a period. `"..."` is a comment, `'...'` a string,
+  `#('a' 'b')` an array written out, `{a. b}` an array built from expressions.
+- `ann pipeline` sends the message `pipeline` to `ann`, as Python's `ann.pipeline`. `dict at: 'meaning'`
+  sends `at:` with one argument, as `dict['meaning']`. `view from: ann via: 'opportunities'` is one
+  message, `from:via:`, with two arguments.
+- `[:each | each amount]` is a block, Python's `lambda each: each.amount`. `deals detect: aBlock` is
+  `next(d for d in deals if ...)`; `select:` keeps and `reject:` drops what the block accepts;
+  `collect:` maps; `inject: 0 into: [:sum :each | sum + each amount]` is a sum, a fold that starts at 0;
+  `allSatisfy:` and `anySatisfy:` are `all` and `any`; `displayNl` and `printNl` print.
+- `a | b` and `a & b` are `or` and `and` on Booleans. `'k' -> v` is a pair, and
+  `{'k' -> v} asDictionary` a dictionary.
+- `lesson check: 'what' is: actual equals: expected` is the assertion of the tutorial's small helper
+  `examples/tutorial/_lesson.st`: read it as `assert actual == expected, 'what'`.
+  `lesson check: 'what' isTrue: aBoolean` asserts a Boolean, and
+  `lesson check: 'what' signals: AnError containing: 'text' during: [...]` asserts that the block raises
+  that error with that text in its message, as `pytest.raises` does.
+
+The first two lines of every program open the database. The files on disk are a space
+(`PBObjectSpace`), which can hold several databases; `openDatabase: 'erp'` opens the one named `erp`. A
+database keeps its past: each commit adds a new state, and `db history` lists the states, newest first,
+so `db history first` is the database as it stands now. `snapshotAt:` gives a read-only snapshot of one
+state, and `model` asks that snapshot for its model: an object that answers questions about the model and
+the data of that state, which the programs call `view`. Questions about the data go through it.
+`view extentOf: 'erp.User'` is every user; `where:` keeps those that match a condition, built with
+`PBAttr named: 'login'` (the field `login`) and `eq: 'ann'` (equal to `'ann'`); `members` answers the
+users found. `view from: ann via: 'opportunities'` follows the link named `opportunities` from Ann to her
+deals (links are chapter M3's subject), and `orderBy:` sorts. All of this is protoBaseST as the read API
+of phase 3 will spell it.
 
 ### 1. Simple: the rule is in the database
 
@@ -84,11 +132,11 @@ lesson check: 'the rule is stored with it' is: ((pipeline at: 'expression') at: 
     equals: #('sum' 'opportunities' #('attr' 'amount') #('!=' #('attr' 'stage') #('const' 'lost'))).
 ```
 
-`db history first` is the database as it stands now, and `model` asks it for its model. The answer is
-twofold: the meaning in words, which a person reads, and the rule as data, which a program reads: sum the
-`amount` of the user's `opportunities` whose `stage` is not `lost`. Nothing in the program says what a
-pipeline is; it asks. The program then reads Ann and checks that the figure the database answers for her
-is the one that stored rule gives:
+`view describe: 'erp.User'` asks what a user is, and the program picks the pipeline out of the facts a
+user carries. The answer is twofold: the meaning in words, which a person reads, and the rule as data,
+which a program reads: sum the `amount` of the user's `opportunities` whose `stage` is not `lost`. Nothing
+in the program says what a pipeline is; it asks. The program then reads Ann and checks that the figure the
+database answers for her is the one that stored rule gives:
 
 <!-- example: examples/model/00_why_a_model_1_simple.st -->
 ```smalltalk
@@ -98,8 +146,13 @@ counted := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :
 lesson check: 'Ann''s pipeline follows the stored rule' is: ann pipeline equals: counted.
 ```
 
-No program wrote 20000 anywhere. `ann pipeline` is computed by the database, from the rule in the model,
-every time it is read.
+No program wrote 20000 anywhere. The database keeps Ann's pipeline itself: each commit that wrote one of
+her deals moved it by that deal's share, following the stored rule, and `ann pipeline` reads what it
+keeps. The rule is data, not a method: a small expression written as nested arrays, operation first
+(`'sum'` over her `'opportunities'` of their `amount`, where `stage` `!=` `'lost'`), stored when the Python
+code of `proto_db`'s tutorial ERP declared the pipeline. No code travels with the data; a GemStone reader
+who expects a method stored in the database will not find one here. (Chapter M4 is about figures of this
+kind.)
 
 ### 2. Realistic: three copies beside the source of truth
 
@@ -124,8 +177,11 @@ lesson check: 'the assistant agrees with neither' is: (assistant = model) | (ass
 As `proto_db` computes the same figures on this database: the report 17000, the application 20000, the
 assistant 6500.0, the model 20000. (How protoST prints a decimal is phase 3's; the program checks the
 figures, not their printed form.) The report is short by exactly the won deal, 3000. The assistant drops
-the won deal too and weights the rest. The application agrees, today, because it was the copy updated
-last: it holds the same rule as the model by hand, not by asking it.
+the won deal too and weights the rest: `expected` is each deal's amount weighted by its chance of
+winning, another figure worked out, at each read, from a rule stored with the deals. The last check reads:
+the assistant's figure is equal to the model's or to the report's (`|` is or), and that is false. The
+application agrees, today, because it was the copy updated last: it holds the same rule as the model by
+hand, not by asking it.
 
 ### 3. At an edge: a copy that agrees for one user
 
@@ -187,9 +243,9 @@ a reader learns that the meaning it used has changed.
 
 ## Where Python sees the same thing
 
-`proto_db`'s own first chapter makes the same point. Its program writes its own small database in
-memory, with the same four deals of Ann's that `build_erp.py` writes (the same amounts, stages and chances), and computes the report's and the
-assistant's copies as Python functions. This is its code, from
+`proto_db`'s own first chapter makes the same point. Its program writes its own small database in memory,
+with the same four deals of Ann's that `build_erp.py` writes (the same amounts, stages and chances), and
+computes the report's and the assistant's copies as Python functions. This is its code, from
 `examples/tutorial/semantic/00_why_a_model.py` at the tag `v2.0.0rc6`:
 
 <!-- python: examples/tutorial/semantic/00_why_a_model.py -->
@@ -211,10 +267,17 @@ tr.abort()
 ```
 
 It prints `finance report: 17000`, `assistant: 6500.0` and `the model: 20000`, the figures of example 2,
-because the deals and the rule are the same. `s.get(ann).pipeline` is Python asking its database's model,
-as `ann pipeline` is Smalltalk asking the database `build_erp.py` wrote. The point is not that the two
-programs share a database (here they do not), but that in both languages the figure comes from the
-model, and the copies are what disagree.
+because the deals and the rule are the same. `semantic(tr)` gives the model's view of the transaction
+`tr`, as `model` does in Smalltalk; `s.get(ann)` reads Ann, and `.pipeline` reads the figure the database
+keeps for her, under the rule `proto_db`'s tutorial ERP declares; `tr.abort()` ends the transaction
+without writing. `s.get(ann).pipeline` is Python asking its database's model, as `ann pipeline` is
+Smalltalk asking the database `build_erp.py` wrote.
+
+These two programs do not share a database: this one writes its own, in memory. What they share is the
+point of the chapter: in both languages the figure comes from the model, and the copies are what
+disagree. That one database is read by both languages is the track's claim, and this chapter does not
+show it: it is shown when phase 3 runs this chapter's programs on the database that `build_erp.py` wrote
+with Python. Until then, the figures stated here are `proto_db`'s.
 
 ## Exercises
 
@@ -263,8 +326,10 @@ lesson check: 'exercise 3, the report' is: reportIfWon equals: (report value: de
 lesson check: 'exercise 3, the application' is: appIfWon equals: ann pipeline.
 ```
 
-3. The report would lose deal 4's amount as well and fall to 12000, because `won` is not one of its open
-   stages; the assistant would drop the deal too. The application would stay at 20000 with the model,
+3. The report would lose deal 4's 5000 as well and fall to 12000, because `won` is not one of its open
+   stages. The assistant counts open stages only, as the report does, so it would lose the 500 it gives
+   deal 4 today (5000 at 0.1) and fall to 6000: nothing new happens to it, it makes the report's mistake.
+   The application would stay at 20000 with the model (12000 + 3000 + 5000, every deal but the lost one),
    but only because it holds the same rule as the model today, by hand; if the rule changes again, it is
    one more copy left behind. The solution works this out by hand, reading the database and writing
    nothing; writing to it is for later chapters.
@@ -288,7 +353,13 @@ everything, and a chapter that hid it would teach a false sense of safety.
   model's guarantees apply to the facts stored with it. A model can be kept over an older system that
   remains the system of record, but that is the secondary case.
 - **Who wrote a commit is declared, not authenticated.** The database records the name a writer gives
-  and does not check it (`proto_db`'s decision D75). It tells you what was said, not who said it.
+  and does not check it (decision D75 in `proto_db`'s own design log, its `docs/decisions.md`). It tells
+  you what was said, not who said it.
+- **A meaning in words is not checked against what is computed.** The database keeps the pipeline's
+  meaning in words and its rule side by side, and nothing compares the two; nothing compares a meaning
+  with the code of a program that reads it either. What the model gives is one place to read a meaning
+  and to change it, with the name of whoever stated it. That the words are true to the rule is still
+  the job of whoever writes them (M1 meets a case).
 - **Some rules report and do not refuse.** The model says how strongly each rule holds; a rule that only
   reports lets a breaking write in.
 - **Facts no rule covers are only as good as whoever wrote them.** A wrong company name, or an amount

@@ -65,7 +65,9 @@ a given moment gets its answer together with a note saying so.
 
 **Attribution is declared, not proven.** The database records the name the writer gives; it does not
 check it. A program that says it is the director is recorded as the director. Who may accept a proposal
-is decided by a policy of the process that accepts; it guards against mistakes, not adversaries.
+is decided by the program that accepts it, by a rule of its own (for example, only the sales director's
+tool accepts definitions of sales terms); the database records the acceptance and the name given, and
+does not check it. Such a rule guards against mistakes, not against someone who lies about a name.
 
 ## For a Smalltalker
 

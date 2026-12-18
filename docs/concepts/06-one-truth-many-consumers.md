@@ -33,8 +33,8 @@ computes with what the model defines, one line per copy, and the disagreement sh
 An assistant works the same way. Before answering, it asks the model **which words of the question the
 model knows**. "Group" is a kind the model states; "revenue" is stated nowhere. The right answer is then
 not a number but "the model does not define revenue", and perhaps a suggestion to define it, which
-waits for a person to accept it (see [Meaning that changes](05-meaning-that-changes.md)). An answer that is not grounded in
-the model says so, instead of guessing.
+waits for a person to accept it (see [Meaning that changes](05-meaning-that-changes.md)). An answer that
+does not rest on what the model states says so, instead of guessing.
 
 The model also answers **in plain sentences**: "Each Opportunity has exactly one owner: a User." Those
 sentences are produced from the model every time they are asked for, never written by hand, so they
@@ -49,15 +49,14 @@ cannot drift either.
   operations**.
 - The plain sentences derived from the model are its **verbalization**.
 
-```mermaid
-flowchart LR
-    M["the database: data + model<br/>pipeline = amount of deals not lost"]
-    P["Python application"] -->|reads| M
-    S["Smalltalk program<br/>(protoBaseST)"] -->|reads| M
-    R["finance report"] -->|reads| M
-    A["assistant (an agent)"] -->|"asks: do you know<br/>'revenue'?"| M
-    M -->|"no: not defined"| A
-    D["sales director"] -->|"one recorded change"| M
+```text
+  Python application ── reads ──────────────────────────────┐
+  Smalltalk program (protoBaseST) ── reads ─────────────────┤
+  finance report ── reads ──────────────────────────────────┼──>  the database: data + model
+  sales director ── one recorded change ────────────────────┤     pipeline = amount of deals not lost
+  assistant (an agent) ── asks: is "revenue" defined? ──────┘
+
+  the database answers the assistant: no, "revenue" is not defined
 ```
 
 ## One database, two languages

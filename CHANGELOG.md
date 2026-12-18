@@ -6,6 +6,18 @@ Documentation only; no code, test or format change.
 
 ### Documentation
 
+- Learner review of the model track drafts (`docs/tutorial/model/reviews/2026-12-phase0.md`, call P0-9): two fresh
+  readers, a Smalltalker and a Python programmer, read the concept guide, M0-M2 and the glossary; every finding is
+  fixed or answered in the text. M0 gains a "Before you start" note (nothing runs before phase 3; every figure is
+  `proto_db`'s) and a key to the Smalltalk for Python readers; it now says that the pipeline is kept by the database
+  at each commit (a maintained aggregate), not computed at each read, and separates rules that limit writes from
+  rules that work out a figure. M1 names the qualifier (new glossary term), states what a provenance holds, says
+  that a key account and a distributor are special cases of a company, and states a new limit, also in M0's and
+  the concept guide's "not authoritative" lists: a meaning in words is not checked against what the data or the code does (`sales_basis`
+  records the same choice and can drift). M2 explains readings, stored records and `=` step by step, the class
+  syntax of example 3, and that installing a class-like definition is a step, not a mirror. The concept guide
+  replaces its Mermaid diagram with a text one. The README's Tutorials section and `docs/tutorial/README.md` now
+  say that the model track's programs skip until phase 3 (planned 0.5.0) because the track needs rc6 support.
 - The model track (`docs/tutorial/model/`, drafts M0-M2, running from 0.5.0) and the concept guide
   (`docs/concepts/`) are now the entry point: a first section of `docs/tutorial/README.md`, and first rows
   of the README's Tutorials and documentation tables. The storage tutorial stays the read for storage,

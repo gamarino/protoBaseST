@@ -5,7 +5,9 @@ chapter that teaches it (`Taught in`, `M2` meaning chapter M2); the concept guid
 [`docs/concepts/`](../../concepts/README.md) gives the ideas first. A chapter links a term here where it first uses
 it, and `tests/docs/model_glossary_order.sh` fails when a chapter uses a term before the chapter that teaches it.
 `Smalltalk analogue` is the nearest Smalltalk idea with its difference, or `no analogue`; it is a help, not an
-equivalence. When an ordinary English word is meant (the stage "proposal" of a quote), mark the paragraph with
+equivalence, and a reader who does not know Smalltalk can skip that column (Monticello, Metacello and Tonel are
+Smalltalk's tools for versioning and loading code, SUnit its test framework). The chapters say "kind" in plain
+words for an entity type. When an ordinary English word is meant (the stage "proposal" of a quote), mark the paragraph with
 `<!-- glossary-ok: term -->`; use it when the ordinary word is meant, never to use the concept early.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |
@@ -17,7 +19,7 @@ equivalence. When an ordinary English word is meant (the stage "proposal" of a q
 | audit | A review of everything stored against a rule, to find what already breaks it. | M9 | no analogue |
 | C3 linearization | The single order in which a type and all the modules that extend it are searched, fixed so that every reader gets the same one. | M8 | method lookup along superclasses, but the order is computed and stored, not inferred from one image |
 | cardinality | How many entities one end of a relation holds: one, optional, many, or bounds such as 1 to 20. | M3 | no analogue |
-| catalog | The database's own description of the business: what each term means, where it comes from and who uses it. | M0 | no analogue |
+| catalog | The database's own record of the model, the stored answers a program reads: what each term means, where it comes from and for which part of the business each meaning holds. | M0 | no analogue |
 | caveat | The note that travels with an answer when the meaning it used has changed since the question was first asked. | M10 | no analogue |
 | cell | The place where the database keeps one entity, named by its entity type and a random number (`erp.Opportunity#3be5...`); the name stays while the facts kept in it are replaced, so it is the entity's identity. | M2 | an object's identity in the image (its pointer), but a stored name, the same for every program and every language |
 | computed value | A fact that is derived from other facts when asked, not stored; its derivation is described in the model. | M4 | a method that answers a derived value, but its definition is readable data, not only code |
@@ -25,10 +27,10 @@ equivalence. When an ordinary English word is meant (the stage "proposal" of a q
 | consumer | Anything that reads the model to do its work: a program, a report, a form, an assistant, an audit. | M11 | no analogue |
 | declaration | The way a model is written down so that it is installed in the database: the types, attributes and relations. | M7 | a class definition message, but its result is stored in the database, not in an image |
 | definition | What a business term means, written in words and kept in the database, not in code or in a wiki. | M1 | a class comment, but kept in the database and read by every language |
-| describe | To ask the database what a term means, where it comes from and who uses it. | M1 | inspecting a class or reading its comment, but answered by the database for any language |
+| describe | To ask the database what a term means, where it comes from and for which part of the business each meaning holds. | M1 | inspecting a class or reading its comment, but answered by the database for any language |
 | drift | The silent process by which copies of the same knowledge stop agreeing. | M0 | no analogue |
 | entity / entities | A thing the business talks about that stays itself while its facts change: deal 1, the user Ann. | M2 | an object with identity, but its facts and kind are stored data, not only an image's state |
-| entity type / entity types | A kind of entity, with a meaning in words and the attributes it carries. | M2 | a class, but stored and versioned in the database, readable from Python |
+| entity type / entity types | A kind of entity, with a meaning in words and the attributes it carries; the chapters also say "kind", the code says "type". | M2 | a class, but stored and versioned in the database, readable from Python |
 | extension | A module adding attributes or rules to a type that another module declared, without editing that module. | M8 | a Smalltalk class extension, but stored in the database and ordered deterministically |
 | identity | Being the same one over time, whatever its facts become. | M2 | object identity, as the == test, but stored in the database and shared by every language |
 | invariant | A constraint that must hold of every entity of a kind, at every moment. | M9 | a class invariant checked in assertions, but declared once and enforced for every writer |
@@ -38,12 +40,13 @@ equivalence. When an ordinary English word is meant (the stage "proposal" of a q
 | maintained aggregate | A sum, count or other summary over a relation, kept up to date as the facts it summarises change. | M4 | an instance variable updated by hand in every writer, but declared once and kept right by the database |
 | migration | A declared change of shape: a rename, a new type, the retirement of an attribute. | M10 | a class-side migration script, but recorded as a statement and readable afterwards |
 | model | The description of the business kept in the database: its kinds, facts, links and rules. | M0 | a domain model in the image, but one stored in the database and shared by every language |
-| module | A named unit of a model, such as sales or accounting, that declares its own types and can be extended by other modules. | M1 | a Monticello package, but with a stored identity and declared dependencies |
+| module | A named unit of a model, such as sales or accounting, written as code and installed into the database, that declares its own types and can be extended by other modules. | M1 | a Monticello package, but with a stored identity and declared dependencies |
 | no value | An entity that has no fact recorded for an attribute; it differs from the fact being unknown. | M5 | nil in an instance variable, but the two meanings of nil are told apart |
 | perennial name | A name that is never removed or reused, even when what it named is retired. | M10 | a selector that stays reserved, but enforced by the database |
 | plain value | A value with no identity: 12000, "proposal", 18 March. It is only what it is. | M2 | a SmallInteger, a String or a Date: an object compared by what it is, not by which one it is |
 | proposal | A suggestion for a change of meaning that waits for acceptance and changes nothing until then. | M10 | a Monticello branch awaiting a merge, but kept as a statement in the model |
-| provenance | Where a definition comes from: who stated it, from which source, and when. | M1 | a method's author and timestamp in the source, but kept for every definition in the database |
+| provenance | Where a definition comes from: the module that brought it, and the record of each meaning stated for it later, with who stated it and when. | M1 | a method's author and timestamp in the source, but kept for every definition in the database |
+| qualifier | The condition under which a definition holds, such as "for the Retail unit"; a question names it to get that definition. | M1 | no analogue |
 | query | A question asked of the database. | M1 | a collection select:, but answered by the database for any language |
 | relation | A declared link between two entity types, readable from both ends. | M3 | two instance variables kept in step by hand |
 | relationship | A link that carries facts of its own, so that it has an identity: a membership, a quote. | M3 | an association object, but declared and stored as part of the model |
