@@ -1,12 +1,12 @@
 # Glossary
 
-This is the vocabulary of the model track (`docs/tutorial/model/`): every term the chapters use, in alphabetical order, with a
-plain definition, the chapter that teaches it and the nearest Smalltalk idea. The column `Taught in` names the
-chapter that introduces the word (`M2` is chapter M2, `Things and kinds`); the concept guide in
-[`docs/concepts/`](../../concepts/README.md) introduces the ideas in plain words first. A chapter links a term
-here the first time it uses it, and `tests/docs/model_glossary_order.sh` fails when a chapter uses a term before
-the chapter that teaches it. `Smalltalk analogue` says what a Smalltalker may map the term onto, with the
-difference, or `no analogue` when no Smalltalk idea corresponds; an analogue is a help, not an equivalence.
+This is the vocabulary of the model track (`docs/tutorial/model/`): each term with a plain definition and the
+chapter that teaches it (`Taught in`, `M2` meaning chapter M2); the concept guide in
+[`docs/concepts/`](../../concepts/README.md) gives the ideas first. A chapter links a term here where it first uses
+it, and `tests/docs/model_glossary_order.sh` fails when a chapter uses a term before the chapter that teaches it.
+`Smalltalk analogue` is the nearest Smalltalk idea with its difference, or `no analogue`; it is a help, not an
+equivalence. When an ordinary English word is meant (the stage "proposal" of a quote), mark the paragraph with
+`<!-- glossary-ok: term -->`; use it when the ordinary word is meant, never to use the concept early.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |
 | --- | --- | --- | --- |
@@ -17,18 +17,18 @@ difference, or `no analogue` when no Smalltalk idea corresponds; an analogue is 
 | audit | A review of everything stored against a rule, to find what already breaks it. | M9 | no analogue |
 | C3 linearization | The single order in which a type and all the modules that extend it are searched, fixed so that every reader gets the same one. | M8 | method lookup along superclasses, but the order is computed and stored, not inferred from one image |
 | cardinality | How many entities one end of a relation holds: one, optional, many, or bounds such as 1 to 20. | M3 | no analogue |
-| catalog | The database's own description of the business: what each term means, where it comes from and who uses it. | M0 | the system dictionary and class comments, but stored in the database, versioned and open to every language |
+| catalog | The database's own description of the business: what each term means, where it comes from and who uses it. | M0 | no analogue |
 | caveat | The note that travels with an answer when the meaning it used has changed since the question was first asked. | M10 | no analogue |
 | cell | One stored fact of one entity: an attribute's plain value at a version. | M2 | an instance variable slot, but with history |
 | computed value | A fact that is derived from other facts when asked, not stored; its derivation is described in the model. | M4 | a method that answers a derived value, but its definition is readable data, not only code |
 | constraint | A rule about the entities of one kind; one that must always hold of every entity is an invariant. | M9 | an assertion in a setter or in SUnit, but declared once for every way of writing |
-| consumer | Anything that reads the model to do its work: a program, a report, a form, an assistant, an audit. | M11 | a sender of messages to an object, but one that may be in another language or process |
+| consumer | Anything that reads the model to do its work: a program, a report, a form, an assistant, an audit. | M11 | no analogue |
 | declaration | The way a model is written down so that it is installed in the database: the types, attributes and relations. | M7 | a class definition message, but its result is stored in the database, not in an image |
 | definition | What a business term means, written in words and kept in the database, not in code or in a wiki. | M1 | a class comment, but kept in the database and read by every language |
 | describe | To ask the database what a term means, where it comes from and who uses it. | M1 | inspecting a class or reading its comment, but answered by the database for any language |
 | drift | The silent process by which copies of the same knowledge stop agreeing. | M0 | no analogue |
 | entity / entities | A thing the business talks about that stays itself while its facts change: deal 1, the user Ann. | M2 | an object with identity, but its facts and kind are stored data, not only an image's state |
-| entity type / entity types | A kind of entity, with a meaning in words and the attributes it carries. | M2 | a class, but stored and versioned in the database, readable by Python; see M2 |
+| entity type / entity types | A kind of entity, with a meaning in words and the attributes it carries. | M2 | a class, but stored and versioned in the database, readable from Python |
 | extension | A module adding attributes or rules to a type that another module declared, without editing that module. | M8 | a Smalltalk class extension, but stored in the database and ordered deterministically |
 | identity | Being the same one over time, whatever its facts become. | M2 | object identity, as the == test, but stored in the database and shared by every language |
 | invariant | A constraint that must hold of every entity of a kind, at every moment. | M9 | a class invariant checked in assertions, but declared once and enforced for every writer |
@@ -52,7 +52,7 @@ difference, or `no analogue` when no Smalltalk idea corresponds; an analogue is 
 | source of truth | The one place that is authoritative for what the business means and which rules hold. | M0 | no analogue |
 | statement | The recorded entry for one change of meaning, with its attribution. | M6 | a change-log entry, but a first-class fact the database can read |
 | type as data | A kind of entity kept as stored facts, so that a program or an agent can read and ask about it. | M12 | reflection on a class, but the description is stored and versioned, not only in an image |
-| unknown | A fact that exists but is not known; it differs from there being no value. | M5 | no analogue |
+| unknown | A fact that exists but is not known; it differs from there being no value. | M5 | nil, which collapses unknown and no value into one |
 | valid time | The period during which a fact holds in the business, apart from when it was recorded. | M12 | no analogue |
-| verbalization | The plain sentences derived from the model that state what it says. | M11 | a printOn: description, but derived for the whole model |
+| verbalization | The plain sentences derived from the model that state what it says. | M11 | no analogue |
 | version | One moment of the database; a later version holds what was written after it. | M6 | a Monticello version of a package, but of the data and the model together |

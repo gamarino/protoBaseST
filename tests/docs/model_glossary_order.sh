@@ -9,6 +9,14 @@
 #      code spans and HTML comments; a match is case-insensitive, whole words, the term or a variant
 #      listed after a slash, with the plural forms (-s, -es, -ies). README.md of the track counts as M0.
 #   3. A term taught in Mk, whose chapter file exists, must occur in the prose of that chapter.
+# Inflection: only the plain forms of a term and its -s, -es and -ies plurals are recognised; irregular
+# forms and verb endings are not, so list them as variants. A term wrapped across a line break matches.
+# Escape, for the ordinary English word that happens to be a term:
+#   <!-- glossary-ok: term[, term...] -->
+# exempts those terms (and plurals) in the paragraph that holds the comment or, when the comment
+# stands alone, in the paragraph that follows it (a paragraph ends at a blank line). A name that is
+# not a glossary term, or an escape that exempts nothing, is an error. Never use it to use a concept
+# before its chapter.
 # docs/concepts/ and the glossary itself are not checked. An optional argument names another
 # repository root (used by the negative test of the guard).
 set -u
@@ -60,36 +68,93 @@ def forms(v):
     plural = [base + "s", base + "es"]
     if v.endswith("y"): plural.append(re.escape(v[:-1]) + "ies")
     return r"(?<![\w-])(?:" + "|".join([base] + plural) + r")(?![\w-])"
-def prose(path):
-    text = open(path, encoding="utf-8").read()
-    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
-    out, fence = [], False
+ESC = re.compile(r"<!--\s*glossary-ok:(.*?)-->", re.S)
+def load(path):
+    """Returns (joined prose, offset->line map, escapes). Prose has no code, fences or comments; its
+    line breaks are single spaces (a blank line is a barrier), so a wrapped term still matches."""
+    raw = open(path, encoding="utf-8").read()
+    escapes = []                                    # (first line, last line, [term names])
+    for m in ESC.finditer(raw):
+        first = raw.count("\n", 0, m.start()) + 1
+        escapes.append((first, first + m.group(0).count("\n"),
+                        [t.strip().lower() for t in m.group(1).split(",") if t.strip()]))
+    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), raw, flags=re.S)
+    lines, fence = [], False
     for line in text.split("\n"):
-        if re.match(r"^\s*(```|~~~)", line): fence = not fence; out.append(""); continue
-        out.append("" if fence else re.sub(r"`[^`]*`", "", line))
-    return out
+        if re.match(r"^\s*(```|~~~)", line): fence = not fence; lines.append(""); continue
+        lines.append("" if fence else re.sub(r"`[^`]*`", "", line))
+    # paragraphs of the raw text: runs of non-blank lines; an escape covers its own paragraph and,
+    # when it stands alone in one, the next
+    rawlines = raw.split("\n")
+    paras, i = [], 0
+    while i < len(rawlines):
+        if rawlines[i].strip():
+            j = i
+            while j + 1 < len(rawlines) and rawlines[j + 1].strip(): j += 1
+            paras.append((i + 1, j + 1)); i = j + 1
+        else: i += 1
+    regions = []
+    for first, last, names in escapes:
+        reg = []
+        for idx, (f, l) in enumerate(paras):
+            if f <= last and first <= l:
+                reg.append((f, l))
+                alone = not "".join(re.sub(r"<!--.*?-->", "", "\n".join(rawlines[f - 1:l]), flags=re.S)).strip()
+                if alone and idx + 1 < len(paras): reg.append(paras[idx + 1])
+        regions.append((first, names, reg))
+    buf, where = [], []
+    for n, line in enumerate(lines, 1):
+        if line.strip():
+            for ch in re.sub(r"\s+", " ", line.strip()) + " ": buf.append(ch); where.append(n)
+        else: buf.append("\x00"); where.append(n)
+    return "".join(buf), where, regions
 chapters = {}
 for p in sorted(glob.glob(os.path.join(model, "[0-9][0-9]-*.md"))):
     k = int(os.path.basename(p)[:2])
     if 0 <= k <= 13: chapters[p] = k
 readme = os.path.join(model, "README.md")
 if os.path.isfile(readme): chapters[readme] = 0
-checked = 0
+byname = {}
+for term, variants, taught in terms:
+    for v in variants: byname[v.lower()] = (term, taught)
+checked = honoured = 0
 for path, k in chapters.items():
     checked += 1
-    body = prose(path)
+    body, where, regions = load(path)
+    used = {}                                       # (escape index, name) -> times exempted
+    for ei, (first, names, reg) in enumerate(regions):
+        for nm in names:
+            if nm not in byname:
+                bad.append('%s:%d: glossary-ok names "%s", which is not a glossary term' % (rel(path), first, nm))
+            else: used[(ei, nm)] = 0
     for term, variants, taught in terms:
         if not re.match(r"^M(\d+)$", taught): continue
         j = int(taught[1:])
         rx = re.compile("|".join(forms(v) for v in variants), re.I)
+        hits = [where[m.start()] for m in rx.finditer(body)]
         if j > k:
-            for n, line in enumerate(body, 1):
-                if rx.search(line):
+            vs = {v.lower() for v in variants}
+            reported = set()
+            for n in hits:
+                ok = False
+                for ei, (first, names, reg) in enumerate(regions):
+                    hit = [nm for nm in names if nm in vs]
+                    if hit and any(f <= n <= l for f, l in reg):
+                        ok = True
+                        for nm in hit: used[(ei, nm)] += 1
+                if not ok and n not in reported:
+                    reported.add(n)
                     bad.append('%s:%d: "%s" is taught in M%d' % (rel(path), n, variants[0], j))
-        elif j == k and path != readme and not any(rx.search(l) for l in body):
+        elif j == k and path != readme and not hits:
             bad.append('%s: "%s" is taught in M%d but not used there' % (rel(path), variants[0], k))
+    for ei, (first, names, reg) in enumerate(regions):
+        spent = [used.get((ei, nm), 0) for nm in names if (ei, nm) in used]
+        for nm in names:
+            if (ei, nm) in used and used[(ei, nm)] == 0:
+                bad.append('%s:%d: glossary-ok "%s" exempts nothing' % (rel(path), first, nm))
+        if spent and all(spent): honoured += 1
 for b in bad: print(b)
 if bad:
     print("FAIL: %d problems in the model glossary order" % len(bad)); sys.exit(1)
-print("model glossary: %d terms, %d chapters checked" % (len(terms), checked))
+print("model glossary: %d terms, %d chapters checked, %d escapes honoured" % (len(terms), checked, honoured))
 PY
