@@ -138,7 +138,12 @@ Documentation, its guards and placeholder programs; no code or format change.
   sleep or timeout: the release is ordered by compare-and-swaps on the storage state and the lock
   cell (`_releaseBeside:`, `_endWrite:`). Tests: `tests/unit/persister_releases_root_lock.st`
   (new, 7 checks), `tests/unit/store_close_race.st` (the unlock-during-publish case now expects
-  the release at the publish's end; 33 checks).
+  the release at the publish's end; 33 checks), `tests/unit/store_unlock_beside.st` (new, 12
+  checks: a publish started under the release gets the lock back, also when it closes the
+  storage in its rename; `close` now keeps the write's state tail, so a publish whose close is
+  requested is still seen as a publish; `unlockRoot` during a publish without the lock owes
+  nothing; a second `unlockRoot` during a release answers false). `unlockRoot` must be called
+  from the actor that took the lock (documented; it cannot be checked).
 
 ## 0.4.1 (2026-11-24)
 

@@ -145,7 +145,9 @@ PBLockingError, ProtoBase's refusal).
 The seams a test overrides to fail at a chosen step (crash-consistency tests
 never kill a process): newSegmentId, _newSegmentWriter:, _syncDirectory,
 _writeRootTemp:, _replaceRootFile, _log:, and PBSegmentWriter's append:, sync
-and class-side _appendHeader:to:.
+and class-side _appendHeader:to:. The overlap tests of unlockRoot also
+override _releaseBeside: and _releaseRootLock to run a step first
+(tests/unit/store_unlock_beside.st).
 
 Durability is ProtoBase's default mode, fsync."
 
@@ -676,12 +678,13 @@ PBFileStorage >> refTo: aSegmentBytes offset: anOffset tag: aTag
  token, and back when it ends; one that finds another state is refused at once
  (PBUserError while a write is in progress, PBClosedError once closed). close
  moves #idle to #closed and releases everything itself (readers, segments, the
- root lock); during a write it only moves the state to { #closeRequested.
- token } and returns (a publish's state is { #writing. token. #publish }, and
- { ... #unlockOwed } once unlockRoot owes it the release of the root lock):
- the release is owed by the write, which performs it when it ends (the last
- one out closes). So the root lock is never released under a
- write, and no other writer can take it and write space.root.tmp while this
+ root lock); during a write it only replaces #writing with #closeRequested,
+ keeping the token and the rest of the write's state, and returns (a
+ publish's state is { #writing. token. #publish }, unlockRoot's release
+ { #writing. token. #unlock }, and { ... #unlockOwed } once unlockRoot owes a
+ publish the release of the root lock): the release is owed by the write,
+ which performs it when it ends (the last one out closes). So the root lock
+ is never released under a write, and no other writer can take it and write space.root.tmp while this
  storage still renames it. A write stops with PBClosedError at the checks
  before its append and before its rename (a publish then renames nothing);
  past the rename a publish completes and is reported. The token identifies the
@@ -787,10 +790,16 @@ PBFileStorage >> tryLockRoot
  pattern [replaceRoot: r] ensure: [unlockRoot] meets this when a close was
  completed by the publish). A failure to unlock or to close space.lock, or a
  call on an open storage while the lock is not held, is written to stderr
- (closing the file releases the OS lock in any case)."
+ (closing the file releases the OS lock in any case). Like the lock, unlockRoot
+ belongs to the storage, not to an actor (protoST has no actor identity), so
+ the caller's contract is to call it from the actor that took the lock
+ (tryLockRoot): the space's round runner, through its publisher or the
+ cluster tier's persist:. A call from any other actor releases a lock it does
+ not own; unlockRoot cannot detect it. A second unlockRoot while one is
+ releasing answers false (logged)."
 PBFileStorage >> unlockRoot
   | s mine file |
-  mine := { #writing. Object new }.
+  mine := { #writing. Object new. #unlock }.
   "The answer follows from one reading of the state, retried when a
    compare-and-swap is lost to another change of it (Task 17 review, round 3):
    idle is swapped for this call's write mark and the lock released under it;
@@ -808,10 +817,16 @@ PBFileStorage >> unlockRoot
      (self _isPublish: s)
        ifTrue: [
          (s includes: #unlockOwed) ifTrue: [^ false].
+         rootLock value isNil ifTrue: [
+           self _log: 'unlockRoot: the root lock is not held by this storage'.
+           ^ false].
          (state value: (s copyWith: #unlockOwed) ifCurrent: s) ifTrue: [
            self _log: 'unlockRoot during a publish: a write is in progress on this storage; the root lock is released when it ends'.
            ^ false]]
        ifFalse: [
+         (s size >= 3 and: [(s at: 3) == #unlock]) ifTrue: [
+           self _log: 'unlockRoot: another unlockRoot of this storage is releasing the root lock'.
+           ^ false].
          file := rootLock value.
          file isNil ifTrue: [
            self _log: 'unlockRoot: the root lock is not held by this storage'.
@@ -838,7 +853,7 @@ PBFileStorage >> _releaseBeside: aFile
   | s |
   (rootLock value: nil ifCurrent: aFile) ifFalse: [^ false].
   s := state value.
-  (s isArray and: [s first == #writing and: [self _isPublish: s]]) ifTrue: [
+  (s isArray and: [self _isPublish: s]) ifTrue: [
     rootLock value: aFile ifCurrent: nil.
     "A close completed meanwhile released nothing (the cell was empty): release here."
     self _stateKind == #closed ifTrue: [self _releaseRootLock].
@@ -1374,7 +1389,9 @@ PBFileStorage >> close
      ifTrue: [(state value: #closed ifCurrent: s) ifTrue: [^ self _release]]
      ifFalse: [
        s first == #closeRequested ifTrue: [^ self].
-       (state value: { #closeRequested. s at: 2 } ifCurrent: s) ifTrue: [^ self]].
+       "The tail is kept ({ #closeRequested. token. #publish ... }): a publish
+        stays a publish for _releaseBeside: while its close is requested."
+       (state value: { #closeRequested } , s allButFirst ifCurrent: s) ifTrue: [^ self]].
    true] whileTrue.
 
 "The release a close owes, once the state is #closed: every reader closed and
