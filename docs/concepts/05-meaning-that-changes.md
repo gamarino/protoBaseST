@@ -65,9 +65,12 @@ a given moment gets its answer together with a note saying so.
 
 **Attribution is declared, not proven.** The database records the name the writer gives; it does not
 check it. A program that says it is the director is recorded as the director. Who may accept a proposal
-is decided by the program that accepts it, by a rule of its own (for example, only the sales director's
-tool accepts definitions of sales terms); the database records the acceptance and the name given, and
-does not check it. Such a rule guards against mistakes, not against someone who lies about a name.
+is decided by a rule the program gives the database when it opens it; the database applies the rule to
+the name declared and does not check the name. By default an acceptance made in an assistant's name
+(attribution "on behalf of" a person) is refused, so an assistant can propose but not accept. A program
+may give another rule; as an illustration only, one that lets just the sales director's tool accept
+definitions of sales terms. Such a rule guards against mistakes, not against someone who lies about a
+name.
 
 ## For a Smalltalker
 

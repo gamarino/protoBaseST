@@ -16,7 +16,8 @@ most likely to go wrong: a kind kept in the database looks like a class, and it 
 ## The problem
 
 Ann's deal number 1, "Northgate supply", came into the ERP with a CRM import (a load of data from
-customer-relationship software) at the stage `qualified`, with a chance of winning of 0.3. Later Ann reviewed it and moved it to `proposal`, 0.5. A Smalltalk
+customer-relationship software) at the stage `qualified`, with a chance of winning of 0.3. Later Ann reviewed it and moved it to
+`proposal`, 0.5. A Smalltalk
 team had read the deal into its image before the review, as an instance of its own class `Opportunity`,
 and kept the object. Today the image says `qualified` and the database says `proposal`. Is the object in
 the image still deal 1? It has the same title and the same amount. So does any copy. The image cannot tell

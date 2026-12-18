@@ -65,8 +65,8 @@ description an *ontology*; you do not need that word to follow the tutorial, and
 In an image (a Smalltalk system's saved memory: its classes, methods and objects, run as one program), a
 method lives in one place: change it and every sender sees the change. That is exactly the property this
 idea wants, and it stops at the edge of the image. A Python reader knows the same thing as one program's
-code: change a function and every caller in that program sees it, and no other program does. The finance report, the Python
-service, the assistant and the colleague do not share your image. The model gives them one place they all
+code: change a function and every caller in that program sees it, and no other program does. The finance report,
+the Python service, the assistant and the colleague do not share your image. The model gives them one place they all
 share: the database they already read.
 
 ## The habit this guide trains
@@ -86,8 +86,8 @@ Said plainly, because a guide that hid it would teach a false sense of safety:
 - **Facts no rule covers are only as good as whoever wrote them.** A company name typed wrong, or an
   amount that is plausible and false, is stored as given.
 - **A meaning in words is not checked against what is computed.** The database keeps a definition's
-  words beside the rule or the code it is about, and nothing compares them. One place to read and change
-  them is what the model gives; that the words are true to the behaviour is still the writer's job.
+  words beside the rule it is about; nothing compares them with each other or with the code that
+  reads them. One place to read and change them is what the model gives; that the words are true to the behaviour is still the writer's job.
 - **Data kept in another system is governed by that system.** A model kept over a legacy database is
   possible, but it is not the main objective: the model's guarantees apply to the facts stored with it.
 

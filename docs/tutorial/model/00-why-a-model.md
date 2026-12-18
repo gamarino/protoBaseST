@@ -216,7 +216,7 @@ only the source of truth settles it.
 The question a person or an assistant asks: **"What is Ann's pipeline, and does a won deal count?"**
 
 The answer comes from the model, not from any copy: the pipeline is "the total amount of the user's
-opportunities that are not lost", computed by the rule the database stores (example 1). A won deal
+opportunities that are not lost", kept by the database under the rule it stores (example 1). A won deal
 counts. For Ann it is 20000, the figure `ann pipeline` answers. The habit every chapter of this track
 trains starts here: **to answer a question about the business, ask the model first**, before the code,
 the report, the wiki or a colleague.
@@ -236,7 +236,7 @@ code" relies on the memory that failed, and a shared library helps only the prog
 the report in another language or the assistant.
 
 The model prevents it by not leaving a copy to drift. The rule is stated once, in the database, and the
-figure is computed from it there; the application, the report and the assistant ask for both (example 1)
+figure is kept under it there; the application, the report and the assistant ask for both (example 1)
 instead of holding their own. A change of the rule is made there, once, and every reader that asks sees
 it. Later chapters show the other half: how the database records who changed a meaning and why, and how
 a reader learns that the meaning it used has changed.

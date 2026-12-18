@@ -43,7 +43,8 @@ programme approves, and every chapter is marked *pending* until the code makes i
 from the phase shown in the table below (phase 3 is the planned protoBaseST 0.5.0); until then the programs
 skip, and every figure a chapter states was computed by `proto_db` 2.0.0rc6, in Python, on the database
 the programs read. The release numbers follow the programme's proposed plan (0.5.0 for phases 1 to 3,
-0.7.0 for phase 5, 0.8.0 for phase 6) and may move; the phase is what binds. Phase 0 writes the concept guide, the glossary and drafts of M0 to M2.
+0.7.0 for phase 5, 0.8.0 for phase 6) and may move; the phase is what binds. Phase 0 writes the concept guide, the glossary and
+drafts of M0 to M2.
 
 ## The chapters
 

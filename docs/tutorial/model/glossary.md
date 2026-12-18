@@ -7,7 +7,8 @@ it, and `tests/docs/model_glossary_order.sh` fails when a chapter uses a term be
 `Smalltalk analogue` is the nearest Smalltalk idea with its difference, or `no analogue`; it is a help, not an
 equivalence, and a reader who does not know Smalltalk can skip that column (Monticello, Metacello and Tonel are
 Smalltalk's tools for versioning and loading code, SUnit its test framework). The chapters say "kind" in plain
-words for an entity type. When an ordinary English word is meant (the stage "proposal" of a quote), mark the paragraph with
+words for an entity type. When an ordinary English word is meant (the stage "proposal" of a quote),
+mark the paragraph with
 `<!-- glossary-ok: term -->`; use it when the ordinary word is meant, never to use the concept early.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |

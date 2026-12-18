@@ -13,7 +13,8 @@ Documentation only; no code, test or format change.
   at each commit (a maintained aggregate), not computed at each read, and separates rules that limit writes from
   rules that work out a figure. M1 names the qualifier (new glossary term), states what a provenance holds, says
   that a key account and a distributor are special cases of a company, and states a new limit, also in M0's and
-  the concept guide's "not authoritative" lists: a meaning in words is not checked against what the data or the code does (`sales_basis`
+  the concept guide's "not authoritative" lists: a meaning in words is not checked against what the data or the
+  code does (`sales_basis`
   records the same choice and can drift). M2 explains readings, stored records and `=` step by step, the class
   syntax of example 3, and that installing a class-like definition is a step, not a mirror. The concept guide
   replaces its Mermaid diagram with a text one. The README's Tutorials section and `docs/tutorial/README.md` now
