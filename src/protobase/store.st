@@ -359,9 +359,14 @@ PBSegmentWriter >> printOn: aStream
 "A space directory. directory is its FileReference and segmentMax the size cap
  of a segment; the others are Atom cells: readers over a PBFrozenDict (segment
  hex -> PBSegmentReader); state over the storage's state (see 'The storage
- state' in the module comment): #idle, #closed, or { #writing. token } and
- { #closeRequested. token }, where token identifies the write operation in
- progress; writer over nil or the PBSegmentWriter of the segment receiving
+ state' at the write side): #idle, #closed, or an Array whose first element
+ is #writing or #closeRequested and whose second is the token identifying the
+ write operation in progress: { #writing. token } (pushAtom:, flushSegment),
+ { #writing. token. #publish } (replaceRoot:), { #writing. token. #unlock }
+ (unlockRoot's own release), a publish's state with #unlockOwed appended once
+ unlockRoot owes it the release of the root lock, and, once a close is
+ requested during a write, that write's state with #writing replaced by
+ #closeRequested (the token and the rest of the state kept); writer over nil or the PBSegmentWriter of the segment receiving
  records; sealed over an Array of the segments rolled away from that are not
  synced yet; failed over nil or the text of the write failure that ended
  writing; rootLock over nil or the open BinaryFile of space.lock whose OS lock
