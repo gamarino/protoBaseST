@@ -24,11 +24,11 @@ whether its object and the database's deal are the same deal, a stale copy of it
 happens to look alike, because the only identity the object has is the one the image gave it, and the
 database knows nothing of it.
 
-The same team's class `Opportunity` has a comment, "A deal our sales team is chasing", and a method that
-answers `qualified` when a deal has no stage. The database says what an opportunity is in its own words,
-"A possible sale to a customer, owned by a user, moving through stages", and that a deal with no stage is
-a `lead`. Two descriptions of one kind of thing, one in an image and one in the database, and they already
-disagree.
+The same team's class `Opportunity` has a class-side method `meaning`, answering "A deal our sales team is
+chasing", and a method that answers `qualified` when a deal has no stage. The database says what an
+opportunity is in its own words, "A possible sale to a customer, owned by a user, moving through stages",
+and that a deal with no stage is a `lead`. Two descriptions of one kind of thing, one in an image and one in
+the database, and they already disagree.
 
 **The idea, in plain words.** Some things the business talks about stay themselves while what is known
 about them changes: deal 1, the user Ann, the contact Lena Ruiz. You can point at one, change its stage,
@@ -147,7 +147,7 @@ title was not. The deal is the same deal: the cell is the same.
 
 <!-- example: examples/model/02_things_and_kinds_2_realistic.st -->
 ```smalltalk
-"Two readings of one entity whose facts differ: not equal, yet the same one."
+"Two readings of one entity from two stored records: not equal, yet the same one."
 lesson check: 'the two readings are not equal' is: dealBefore = dealNow equals: false.
 
 "Found again by what it is, Ann's deal number 1, in the database as the import left it."
@@ -156,15 +156,17 @@ again := ((before from: annBefore via: 'opportunities') orderBy: 'number') membe
 lesson check: 'found again, it is in the same cell' is: again cell equals: dealNow cell.
 lesson check: 'and it reads as the cell read' is: again equals: dealBefore.
 
-"Ann's facts did not change between the two: her two readings are equal."
+"Ann's stored record was not rewritten between the two: her two readings are equal."
 lesson check: 'Ann read twice is equal' is: annBefore equals: ann.
 ```
 
 Two things are worth slowing down for. First, `dealBefore = dealNow` is false. `=` on what the database
-answers compares the entity and the facts it holds at that moment, as `proto_db` does in Python: the two
-readings are of one deal, but they do not say the same thing about it, so they are not equal. Ann's two
-readings are equal, because nothing about Ann changed between the two states. To ask whether two readings
-are of the same entity, compare their cells, never their facts.
+answers compares the entity and the stored record it reads, as `proto_db` does in Python: Ann's review
+wrote a new record into deal 1's cell, so the two readings are of one deal but read two records, and they
+are not equal. Ann's two readings are equal because her stored record was not rewritten between the two
+states, not because her facts happen to be equal: a record rewritten with the same facts would read as a
+different one. `=` tells you whether two readings read the same record; to ask whether they are of the
+same entity, compare their cells, never their facts.
 
 Second, the program found deal 1 again without the cell name: in the earlier state it asked for Ann by her
 login and for her first deal by number, and landed in the same cell. What the business uses to find a
@@ -217,7 +219,7 @@ close := (kind at: 'attributes') detect: [:each | (each at: 'name') = 'expected_
 lesson check: 'expected_close comes from erp_unknown' is: (close at: 'provenance') equals: #('erp_unknown').
 ```
 
-Nothing changed. The stored meaning is the database's, not the class comment's. The deal is not an
+Nothing changed. The stored meaning is the database's, not the class's `meaning`. The deal is not an
 instance of the new class, and reads `proposal` as before. The entity type's default stage is `lead`; the
 class's `qualified` is the class's alone, and a Python program, a report or an assistant never sees it. The
 last check shows something no class could: the entity type `erp.Opportunity` has an attribute,
@@ -231,7 +233,7 @@ The question: **"What is an opportunity, which facts does each one carry, and is
 still deal 1?"**
 
 The model answers all three. What an opportunity is: "A possible sale to a customer, owned by a user,
-moving through stages", from `describe:` (example 1), not from a class comment. Its attributes: the list in
+moving through stages", from `describe:` (example 1), not from a class. Its attributes: the list in
 the same answer, including `expected_close`, which a second module added (example 3). Whether a deal you
 hold is deal 1: compare its cell with deal 1's, found by Ann's login and the deal's number (example 2);
 equal facts prove nothing, and different facts do not make it another deal. A held deal whose cell is deal
@@ -240,12 +242,12 @@ equal facts prove nothing, and different facts do not make it another deal. A he
 ## The copy that drifts
 
 The tempting copy is the problem's: a class `Opportunity` in the image, with the attributes as instance
-variables, a class comment for the meaning and defaults in the accessors, filled from the database and kept
-there. It works on the day it is written. Then the business moves. Ann's review changes deal 1; the image
-object still says `qualified`, and nothing in it says it is stale, because its only identity is a pointer
-the image gave it. A module adds `expected_close` to every opportunity; the class has no such instance
-variable, and the image's deals silently lack it. The meaning in the database is refined; the class comment
-keeps the old one. Each drift is small, and each answers questions with confidence.
+variables, a class-side `meaning` for the meaning and defaults in the accessors, filled from the database
+and kept there. It works on the day it is written. Then the business moves. Ann's review changes deal 1;
+the image object still says `qualified`, and nothing in it says it is stale, because its only identity is
+a pointer the image gave it. A module adds `expected_close` to every opportunity; the class has no such
+instance variable, and the image's deals silently lack it. The meaning in the database is refined; the
+class's `meaning` keeps the old one. Each drift is small, and each answers questions with confidence.
 
 The model prevents it by not giving the copy anything to hold. A program reads the deal from the database
 each time, through accessors named by the database, and compares cells to know which deal it holds; the
@@ -269,16 +271,18 @@ What differs is where each lives and who can read it:
 - **It keeps its past.** Every change to an entity type is recorded, and the database can be read as it
   was before the change (chapter M6). A class has its current definition, and whatever your source control
   kept.
-- **It records who changed it.** Each change carries who made it and in which review, as M1's definitions
-  did. A class's change is recorded, if at all, in your tools, not with the class.
+- **It records where it comes from.** Every element of an entity type carries its provenance, the module
+  that brought it (example 3 read `erp_unknown` for `expected_close`), and a change can carry who made it
+  and why, as the glossary review of M1 does; that is declared by the writer, not checked. A class's
+  change is recorded, if at all, in your tools, not with the class.
 - **Python and an assistant read it** without your image: the meaning, the attributes, the defaults. A
   class is invisible outside the image that holds it.
 - **It is assembled from modules in the database**, as `expected_close` showed; a class is whatever the
   image loaded.
 
 protoBaseST links the two, and the link is what makes the confusion easy. From phase 3 the accessors are
-the database's attribute names; from phase 5 a Smalltalk program will be able to write an entity type down
-as a class-like definition and install it (chapter M7). Even then, the definition that counts is the one
+the database's attribute names; the plan has phase 5 let a Smalltalk program write an entity type down as
+a class-like definition and install it (chapter M7). Even then, the definition that counts is the one
 in the database. Edit the class, add an instance variable, change a comment, and the model has not changed:
 every other reader still sees the stored entity type, and is right to.
 
@@ -311,10 +315,11 @@ only how the module writes the entity type down. Installing the module stored wh
 database, and from then on Python reads it from there, as Smalltalk does:
 `semantic(snapshot).describe("erp.Opportunity")["meaning"]` answers the same words as example 1, and a
 Python `Version` of deal 1 has `entity.name`, the same cell name as `deal cell`. Python compares two
-readings as example 2 does: `==` holds when the entity and the facts it holds are the same. And
+readings as example 2 does: `==` holds when the entity and the stored record read are the same. And
 `expected_close` is not in this class at all: it comes from the module `erp_unknown`, as example 3 found.
-`proto_db` goes further (its decision D110): an entity type can be stated as data alone, with no class in
-any language, and programs read it through the catalog. In protoBaseST's plan, phase 3 reads every entity
+`proto_db` goes further (its decision D110): an entity type can be stated as data alone, with no class
+written in any language: `proto_db` builds its record class from the catalog, and programs read it through
+the catalog. In protoBaseST's plan, phase 3 reads every entity
 through one generic object, and writing such kinds belongs to phase 5 (chapter M12).
 
 ## Exercises

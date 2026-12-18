@@ -13,8 +13,8 @@ Import from: '../tutorial/_lesson'.
 
  What it shows: the same deal read twice, as the CRM import wrote it and after Ann's review moved it on.
  Its plain values changed (stage, probability); it did not: it is in the same cell, and found again by
- what it is (Ann's deal number 1) it is in that cell. The two readings are not equal, because their facts
- differ; two readings of Ann, whose facts did not change, are.
+ what it is (Ann's deal number 1) it is in that cell. The two readings are not equal, because they read
+ two stored records of the deal; two readings of Ann, whose stored record was not rewritten, are.
 
  It reads the database examples/model/build_erp.py writes (see examples/model/README.md), from the
  directory named by PROTOBASEST_MODEL_ERP. It commits nothing.
@@ -39,7 +39,7 @@ lesson check: 'the review moved it to proposal' is: dealNow stage equals: 'propo
 lesson check: 'its chance of winning went up' isTrue: dealBefore probability < dealNow probability.
 lesson check: 'its title did not change' is: dealBefore title equals: dealNow title.
 
-"Two readings of one entity whose facts differ: not equal, yet the same one."
+"Two readings of one entity from two stored records: not equal, yet the same one."
 lesson check: 'the two readings are not equal' is: dealBefore = dealNow equals: false.
 
 "Found again by what it is, Ann's deal number 1, in the database as the import left it."
@@ -48,6 +48,6 @@ again := ((before from: annBefore via: 'opportunities') orderBy: 'number') membe
 lesson check: 'found again, it is in the same cell' is: again cell equals: dealNow cell.
 lesson check: 'and it reads as the cell read' is: again equals: dealBefore.
 
-"Ann's facts did not change between the two: her two readings are equal."
+"Ann's stored record was not rewritten between the two: her two readings are equal."
 lesson check: 'Ann read twice is equal' is: annBefore equals: ann.
 lesson finish.
