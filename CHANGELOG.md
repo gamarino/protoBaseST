@@ -6,6 +6,12 @@
 
 - The conformance vectors of `proto_db` `v2.0.0rc6` are vendored in `tests/conformance/rc6/` beside rc4's
   (`fetch_vectors.sh rc6`); the test helper `Vectors` gains `edition:` (`'rc4'` default, `'rc6'`). No code or format change.
+- The built-in alias table has the 40 names of rc6 (`builtinCount` 40). The 18 types of aliases 22 to 39 have
+  read-only classes: `PBModuleList`, `PBRegistryCatalog` and the 16 catalog records (`PBSemanticCatalog` ...
+  `PBEnumeration`, `PBAttribution >> asDictionary`); `new`, `with:value:` and any encode are
+  `PBNotSupportedError` (writing waits for phase 5). New `PBFormat`: `readableVersions`, `writeVersion`,
+  `featureVersions`, `featuresOfTag:state:hasParents:`, `versionOfFeatures:`. Tests:
+  `tests/unit/catalog_records.st`, `tests/conformance/rc6_records.st`.
 
 Documentation, its guards and placeholder programs; no code or format change.
 

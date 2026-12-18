@@ -12,6 +12,8 @@ Import from: 'protobase/floor'.
 Import from: 'protobase/keys'.
 Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
+Import from: 'protobase/format'.
+Import from: 'protobase/catalog'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/keyspec'.
 Import from: 'protobase/notation'.

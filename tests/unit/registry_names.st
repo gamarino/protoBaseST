@@ -6,7 +6,7 @@
  when read (PBCorruptionError), and conflicting registrations are refused.
  Since plan Task 12 every built-in type of format 4 has its class (abstract ones included).
  The aliases 22 and 23 of format 5 (proto_db 2.0.0rc4: the runtime registry's ModuleList and
- Catalog) are in the table with no class: a record of either is PBNotSupportedError."
+ Catalog) and the aliases 24 to 39 (catalog.st, phase 1 of the rc6 parity programme) have read-only classes."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -64,7 +64,7 @@ BuiltinAlias class >> typeAliases
 c := Check new.
 "The built-in table: 24 names, the alias is the 0-based index."
 names := PBTypeRegistry builtinNames.
-c that: 'built-in count' is: { names size. PBTypeRegistry builtinCount } equals: #(24 24).
+c that: 'built-in count' is: { names size. PBTypeRegistry builtinCount } equals: #(40 40).
 c that: 'aliases 22 and 23 are the registry types of format 5'
   is: (names copyFrom: 23 to: 24) equals: #('proto_db.registry.ModuleList' 'proto_db.registry.Catalog').
 c that: 'alias 0' is: (names at: 1) equals: 'proto_db.avl.KeyNode'.
@@ -91,13 +91,10 @@ c that: 'a..b, when read' signals: PBCorruptionError during: [PBTypeRegistry cla
 c that: '.a.b, when read' signals: PBCorruptionError during: [PBTypeRegistry classForTag: '.a.b'].
 c that: '1a.b, when read' signals: PBCorruptionError during: [PBTypeRegistry classForTag: '1a.b'].
 c that: 'a non-ASCII name, when read' signals: PBCorruptionError during: [PBTypeRegistry classForTag: 'acme.Caf', (String with: (Character value: 233))].
-c that: 'aliases 22 and 23, by alias or by name, have no class: not supported'
-  is: ({ 22. 23. 'proto_db.registry.ModuleList'. 'proto_db.registry.Catalog' } collect: [:tag |
-    [PBTypeRegistry classForTag: tag. 'accepted'] on: PBDBError do: [:e |
-      ((e isKindOf: PBNotSupportedError) and: [e messageText includesSubstring: 'has no class in protoBaseST yet'])
-        ifTrue: ['not supported'] ifFalse: [e class name]]])
-  equals: #('not supported' 'not supported' 'not supported' 'not supported').
-c that: 'alias 24' signals: PBCorruptionError during: [PBTypeRegistry classForTag: 24].
+c that: 'aliases 22 and 23, by alias or by name, have their read-only classes'
+  is: ({ 22. 23. 'proto_db.registry.ModuleList'. 'proto_db.registry.Catalog' } collect: [:tag | PBTypeRegistry classForTag: tag])
+  equals: { PBModuleList. PBRegistryCatalog. PBModuleList. PBRegistryCatalog }.
+c that: 'alias 40' signals: PBCorruptionError during: [PBTypeRegistry classForTag: 40].
 c that: 'alias -1' signals: PBCorruptionError during: [PBTypeRegistry classForTag: -1].
 c that: 'a float tag' signals: PBCorruptionError during: [PBTypeRegistry classForTag: 1.5].
 c that: 'an empty name' signals: PBCorruptionError during: [PBTypeRegistry classForTag: ''].
@@ -106,12 +103,12 @@ c that: 'a Boolean tag' signals: PBCorruptionError during: [PBTypeRegistry class
 "Registration refusals."
 c that: 'bad, when registered' signals: PBValidationError during: [PBTypeRegistry register: BadName].
 c that: 'a proto_db. name outside the table' signals: PBValidationError during: [PBTypeRegistry register: ReservedName].
-c that: 'a class declaring a registry type name (22, 23) is refused and the alias keeps no class'
+c that: 'a class declaring a registry type name (22, 23) is refused and the alias keeps its read-only class'
   is: ({ FakeModuleList. FakeCatalog } collect: [:cls |
       [PBTypeRegistry register: cls. 'registered'] on: PBValidationError do: [:e |
         (e messageText includesSubstring: 'format-5 type of the runtime registry') ifTrue: ['refused'] ifFalse: [e messageText]]])
-    , ({ 22. 23 } collect: [:tag | [PBTypeRegistry classForTag: tag. 'a class'] on: PBNotSupportedError do: [:e | 'no class']])
-  equals: #('refused' 'refused' 'no class' 'no class').
+    , ({ 22. 23 } collect: [:tag | (PBTypeRegistry classForTag: tag) name])
+  equals: #('refused' 'refused' 'PBModuleList' 'PBRegistryCatalog').
 c that: 'a built-in name as an alias' signals: PBValidationError during: [PBTypeRegistry register: BuiltinAlias].
 c that: 'the abstract base (no typeName)' signals: PBValidationError during: [PBTypeRegistry register: PBAtom].
 c that: 'not a class' signals: PBValidationError during: [PBTypeRegistry register: 42].
@@ -140,7 +137,7 @@ c that: 'an unregistered <locals> name, when read' signals: PBCorruptionError du
 "writerTag: refuses what every reader refuses; an alias is written as the declared name."
 c that: 'writerTag: bad' signals: PBValidationError during: [PBTypeRegistry writerTag: 'bad'].
 c that: 'writerTag: an unknown proto_db. name' signals: PBValidationError during: [PBTypeRegistry writerTag: 'proto_db.nonexistent.X'].
-c that: 'writerTag: alias 24' signals: PBValidationError during: [PBTypeRegistry writerTag: 24].
+c that: 'writerTag: alias 40' signals: PBValidationError during: [PBTypeRegistry writerTag: 40].
 c that: 'a record of alias 22 or 23 (format 5, feature registry) is never written at format 4'
   is: ({ 22. 'proto_db.registry.Catalog' } collect: [:tag |
     [(PBAtomEnvelope tag: tag oid: (ByteArray new: 16) state: (PBFrozenDict withAssociations: #())) encode. 'written']

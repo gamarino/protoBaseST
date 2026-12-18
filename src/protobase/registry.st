@@ -13,7 +13,7 @@ types (D59)' and 'Built-in type aliases', with ProtoBase's proto_db/core/atom.py
   PBTypeRegistry canonicalTag: aTag   the tag a writer puts for the type aTag names
   PBTypeRegistry writerTag: aTag      the same, refusing (PBValidationError) a
                                       name every reader must refuse
-  PBTypeRegistry builtinNames         the normative table of the 24 built-in aliases
+  PBTypeRegistry builtinNames         the normative table of the 40 built-in aliases
 
   PBAtom          the abstract base of every persistent object: oid, pointer,
                   storage and the lazy-load memo
@@ -71,18 +71,37 @@ PBTypeRegistry class >> _builtinTable
       'proto_db.transactions.SpaceRoot' 'proto_db.transactions.DatabaseRoot'
       'proto_db.core.dbobject.DBObject' 'proto_db.avl._Node'
       'proto_db.avl.CountedKeyNode'
-      'proto_db.registry.ModuleList' 'proto_db.registry.Catalog').
+      'proto_db.registry.ModuleList' 'proto_db.registry.Catalog'
+      'proto_db.catalog.SemanticCatalog' 'proto_db.catalog.Module' 'proto_db.catalog.Extension'
+      'proto_db.catalog.Entity' 'proto_db.catalog.Relationship' 'proto_db.catalog.Attribute'
+      'proto_db.catalog.Role' 'proto_db.catalog.Intent' 'proto_db.catalog.Constraint'
+      'proto_db.catalog.Expression' 'proto_db.catalog.IntentRecord'
+      'proto_db.catalog.Attribution' 'proto_db.catalog.Statement' 'proto_db.catalog.ValidationReport'
+      'proto_db.catalog.Migration' 'proto_db.catalog.Enumeration').
 
-"22 and 23 are the runtime registry's types (format 5, feature registry, proto_db 2.0.0rc4):
- named here, as the table is append-only, with no class, so a record of either is
- PBNotSupportedError (docs/deviations.md, 'Reading')."
+"The 40 aliases of proto_db 2.0.0rc6. 0 to 21 are the types of format 4. 22 to 39 are the
+ types of the later formats (protoBaseST/catalog.st): classes that are read, never written
+ (docs/deviations.md, 'Reading')."
 PBTypeRegistry class >> builtinCount
-  ^ 24.
+  ^ 40.
 
 "The aliases of the runtime registry's types (proto_db REGISTRY_TYPES): a record of either is
- format 5, never written here."
+ format 5 (feature registry), never written here."
 PBTypeRegistry class >> registryAliases
   ^ #(22 23).
+
+"The aliases of the semantic catalog's types (proto_db CATALOG_TYPES): format 6, feature catalog."
+PBTypeRegistry class >> catalogAliases
+  ^ (24 to: 34) asArray.
+
+"The aliases of the evolving semantic model's types (proto_db SEMANTIC_EVOLUTION_TYPES): format 8,
+ feature semantic_evolution."
+PBTypeRegistry class >> evolutionAliases
+  ^ (35 to: 39) asArray.
+
+"Whether the alias Integer anInteger is a type of a later format (22 to 39): read here, never written."
+PBTypeRegistry class >> isReadOnlyAlias: anInteger
+  ^ anInteger isInteger and: [anInteger >= 22 and: [anInteger < self builtinCount]].
 
 "The alias Integer of a built-in type name, or nil (constant time)."
 PBTypeRegistry class >> aliasOf: aName
@@ -133,21 +152,29 @@ PBTypeRegistry class >> _entryFor: aName
 
 "Registers aClass under aClass typeName and each of aClass typeAliases. The
  name must follow the grammar, and a name of the reserved proto_db. namespace
- must be in the built-in table and not one of the runtime registry's types (22, 23:
- format 5, which protoBaseST does not write); an alias is any non-empty String that is not a
+ must be in the built-in table and not one of the types of a later format (22 to 39: read, which
+ protoBaseST does not write); an alias is any non-empty String that is not a
  built-in name (see the module comment). A name or an
  alias already registered by another class is PBValidationError. Registering
  the same class again is a no-op. The class's record shape is built here: a
  class whose declarations cannot hold (_PBRecordShape build:) is PBUserError.
  Answers aClass."
 PBTypeRegistry class >> register: aClass
+  ^ self _register: aClass readOnlyBuiltin: false.
+
+"Registers the class of a built-in type of a later format (22 to 39), as catalog.st does: the
+ only way to register a name register: refuses."
+PBTypeRegistry class >> _registerReadOnlyBuiltin: aClass
+  ^ self _register: aClass readOnlyBuiltin: true.
+
+PBTypeRegistry class >> _register: aClass readOnlyBuiltin: aBoolean
   | name aliases |
   (aClass isClassObject and: [aClass respondsTo: #typeName]) ifFalse: [
     ^ PBValidationError signal: 'PBTypeRegistry register: a class answering typeName was expected, not '
       , aClass printString].
   name := aClass typeName.
   aliases := aClass typeAliases.
-  self _checkDeclaredName: name of: aClass.
+  self _checkDeclaredName: name of: aClass readOnlyBuiltin: aBoolean.
   ((aliases isKindOf: Array) and: [aliases isString not]) ifFalse: [
     ^ PBValidationError signal: 'PBTypeRegistry: ' , aClass name , ' typeAliases must be an Array of type names, not '
       , aliases printString].
@@ -183,14 +210,17 @@ PBTypeRegistry class >> register: aClass
     Registry value: new ifCurrent: old ] whileFalse.
   ^ aClass.
 
-PBTypeRegistry class >> _checkDeclaredName: aName of: aClass
+PBTypeRegistry class >> _checkDeclaredName: aName of: aClass readOnlyBuiltin: aBoolean
   (self isValidName: aName) ifFalse: [
     ^ PBValidationError signal: 'PBTypeRegistry: ' , aClass name , ' typeName must be two or more dotted ASCII identifiers, such as ''acme.sales.Order'', not '
       , aName printString].
   ((aName beginsWith: 'proto_db.') and: [(self aliasOf: aName) isNil]) ifTrue: [
     ^ PBValidationError signal: 'PBTypeRegistry: ' , aName , ' is in the reserved proto_db. namespace but is not a built-in type'].
+  aBoolean ifTrue: [^ self].
   (self registryAliases includes: (self aliasOf: aName)) ifTrue: [
     ^ PBValidationError signal: 'PBTypeRegistry: ' , aName , ' is a format-5 type of the runtime registry; protoBaseST writes format 4'].
+  (self isReadOnlyAlias: (self aliasOf: aName)) ifTrue: [
+    ^ PBValidationError signal: 'PBTypeRegistry: ' , aName , ' is a built-in type of a later format (the semantic catalog); protoBaseST writes format 4'].
 
 "Whether a class is registered under aName (a declared name or an alias)."
 PBTypeRegistry class >> isRegistered: aName

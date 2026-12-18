@@ -34,6 +34,7 @@ PBAtomPointer>>_setSegmentBytes:offset:
 PBUnresolvedRef>>_setPointer:tag:
 PBZoneKeys class>>_initializeKeys
 PBTypeRegistry class>>_initializeRegistry
+PBFormat class>>_initializeTables
 _PBOidPool class>>_initializePool
 PBAtom>>_setOid:pointer:storage:
 _PBRecordShape>>_setPersisted:index:fields:persistedSlots:integerSlots:optional:required:

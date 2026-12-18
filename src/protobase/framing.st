@@ -21,6 +21,7 @@ needs the registry)."
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
+Import from: 'protobase/format'.
 Import from: 'protobase/codec'.
 
 "=== shared helpers ========================================================="
@@ -517,10 +518,11 @@ PBAtomEnvelope >> encode
     key := ks at: i.
     key -> (PBCodec wireOf: (state _valueAt: i) atomRef: ref for: ['Attribute ' , (PBCodec repr: key)])]).
   writtenTag := PBTypeRegistry writerTag: tag.
-  "A record of the runtime registry's types (aliases 22 and 23, feature registry) is format 5:
+  "A record of a type of alias 22 to 39 (registry, catalog, semantic evolution) is format 5, 6 or 8:
    this writer writes format 4 only (docs/deviations.md, 'Reading')."
-  (PBTypeRegistry registryAliases includes: writtenTag) ifTrue: [
+  (PBTypeRegistry isReadOnlyAlias: writtenTag) ifTrue: [
     ^ PBNotSupportedError signal: 'PBAtomEnvelope: a record of the type ' , (PBTypeRegistry nameOfTag: writtenTag)
-      , ' is format 5 (feature registry); protoBaseST writes format 4'].
+      , ' is format ' , (PBFormat versionOfTypeAlias: writtenTag) printString
+      , ' (feature ' , (PBFormat featureOfTypeAlias: writtenTag) , '); protoBaseST writes format 4'].
   ^ MessagePack encode: (MessagePackMap withAll: {
     't' -> writtenTag. 'oid' -> oid. 's' -> wireState }).

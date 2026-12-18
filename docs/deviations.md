@@ -244,21 +244,23 @@ collections with writes, and `PBCountedSet` since Task 22.
   zone.
 - **`snapshot_ref` byte references, portable pager tokens and residency** are not provided (in-process
   pagers are, plan Task 9).
-- **Format 5 is refused** (`proto_db` 2.0.0rc4, the runtime registry D62: the features `parents`,
-  envelope key `p`, and `registry`, the types `ModuleList` and `Catalog`, aliases 22 and 23).
-  protoBaseST reads formats 2 to 4 and writes 4, as `proto_db` writes for data without a
-  feature. A segment header or root record of version 5 (or above) is `PBNotSupportedError`
-  (format spec "Format stability": a reader that predates a version refuses it and never
-  misreads it), so any space an rc4 writer opened with a feature is refused at open. The header
-  is checked before any record of the segment is decoded, so a four-key envelope is never
-  reported as corruption (`tests/conformance/format5_refused.st`). An acceptor log of log format
-  3 is refused at its header; protoBaseST writes log format 2 and never a kind-7 entry. The
-  aliases 22 and 23 are in the built-in table with no class, and an application class
-  declaring either name is refused when registered (`PBValidationError`). So a record of
-  either is `PBNotSupportedError` when read, and `PBAtomEnvelope encode` refuses one as a
-  backstop, so none is ever written. The runtime registry (modules, catalog, C3
-  resolution, `__currentModules`, `__catalog`) is not supported; it gets its own plan after the
-  cluster branch. The registry of record classes is process-wide, as `proto_db`'s.
+- **Formats 5 to 8** (`proto_db` 2.0.0rc4 to rc6: the features `parents`, `registry`, `catalog`,
+  `preconditions`, `semantic_evolution`). Reading them is the work of phase 1 of the rc6 parity programme, in
+  steps; this entry states what holds now. protoBaseST writes format 4, as `proto_db` writes for data
+  without a feature. *Types of aliases 22 to 39:* the built-in table has all 40 names (rc6) and the 18 later
+  types have read-only classes (`PBModuleList`, `PBRegistryCatalog` and the 16 catalog records of
+  `catalog.st`): a record decodes to its stored state, and its required fields are checked when it is loaded,
+  as `Atom` load does. An application class declaring any of their names is refused when registered
+  (`PBValidationError`), `new` and `with:value:` on them are `PBNotSupportedError`, and
+  `PBAtomEnvelope encode` refuses a record of any of the 18 (`PBNotSupportedError` naming the format and the
+  feature), as a backstop: none is ever written. `PBFormat` gives the versions and the features of a record,
+  read side only. *Still refused:* a segment header or root record of version 5 or above is
+  `PBNotSupportedError` at open (format spec "Format stability"), checked before any record of the segment
+  is decoded, so a four-key envelope is never reported as corruption
+  (`tests/conformance/format5_refused.st`), and an acceptor log of log format 3 at its header (protoBaseST
+  writes log format 2 and never a kind-7 entry). The runtime registry (modules, catalog, C3 resolution,
+  `__currentModules`, `__catalog`) is not supported. The registry of record classes is process-wide, as
+  `proto_db`'s. Later tasks of phase 1 replace the refusals of this entry.
 - **The root record refusal** is `proto_db`'s `decode_root` sentence ("Undecodable root record"),
   without protoST's MessagePack detail. `proto_db` keeps that detail only as `__cause__`, and
   protoST has no exception chaining. *Cost:* a corrupt root is harder to diagnose.
@@ -274,8 +276,9 @@ protocol 14 and for the format-4 writes until phase 4 of the rc6 parity programm
 `Vectors edition: 'rc6'` (tests of rc6 sections are `tests/conformance/rc6_*.st`); `tests/conformance/rc6_sections.tsv`
 assigns every rc6 manifest section to a phase and to the test that checks it. The seven `*_model.json` files rc6's
 canonical-form vectors take as input are not listed by `vectors.sha256`; their digests are pinned in
-`rc6_vectors_listed.st`. Until the types of aliases 22 to 39 are registered (phase 1, Task 2), the rc6 alias check
-is a prefix check against `PBTypeRegistry builtinNames`.
+`rc6_vectors_listed.st`. The alias check of the rc6 edition is equality with `PBTypeRegistry builtinNames` (40 names); rc4's 24 names
+stay a prefix check, as the table is append-only. `tests/conformance/rc6_records.st` decodes the nine one-record
+vectors of the manifest and checks their features and versions with `PBFormat`.
 
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs

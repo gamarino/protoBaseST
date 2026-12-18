@@ -134,16 +134,15 @@ Vectors class >> _load
       ^ self _fail: 'the manifest refers to ' , path , ', which vectors.sha256 does not list (it would be read unverified)']].
   ^ manifest.
 
-"The manifest's alias list against PBTypeRegistry builtinNames, a prefix rule for both editions
- (the table is append-only, D51): the shorter list equals the first names of the longer one. rc4's
- list (24) is a prefix of the table once it grows to rc6's 40; until Task 2 registers aliases 22 to
- 39, the table is a prefix of rc6's list. Task 2 tightens rc6's check to equality."
+"The manifest's alias list against PBTypeRegistry builtinNames. rc6's list is the table: equality
+ (the 40 names). rc4's list (24) stays a prefix rule: the table is append-only (D51), so rc4's names
+ are the first 24 of the 40."
 Vectors class >> _aliasesOf: aManifest
-  | aliases table n |
+  | aliases table |
   aliases := (aManifest at: 'builtin_type_aliases') asArray.
   table := PBTypeRegistry builtinNames asArray.
-  n := aliases size min: table size.
-  ^ (aliases copyFrom: 1 to: n) = (table copyFrom: 1 to: n).
+  self edition = 'rc6' ifTrue: [^ aliases = table].
+  ^ aliases = (table copyFrom: 1 to: (aliases size min: table size)).
 
 "Every path the manifest names, relative to vectors/: the strings of the 'file' and
  'canonical' keys (in the cluster section 'canonical' is a flag), and, for each

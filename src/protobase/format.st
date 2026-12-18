@@ -1,0 +1,131 @@
+"-- format.st: PBFormat, the format versions and the features of format 5 to 8 --
+
+The storage format versions proto_db 2.0.0rc6 reads and writes (proto_db/storage/format.py, cited by
+line below), and the features that raise a record's or a segment's version. protoBaseST reads
+versions 2 to 8 and writes version 4 only (phase 1 of the rc6 parity programme):
+
+  PBFormat readableVersions                  #(2 3 4 5 6 7 8)           (READABLE_FORMAT_VERSIONS, :291)
+  PBFormat writeVersion                      4                          (WRITE_FORMAT_VERSION, :68)
+  PBFormat featureVersions                   feature name -> version    (FEATURE_VERSIONS, :89)
+  PBFormat featuresOfTag: aTag state: aPBFrozenDict hasParents: aBoolean
+                                             the features a record uses, a sorted Array of names
+                                             (payload_features, :171-205); the read side: a writer of
+                                             a later phase will reuse it
+  PBFormat versionOfFeatures: anArray        the version a record of those features is written at
+                                             (write_version, :166-168)
+  PBFormat featureOfTypeAlias: anInteger     the feature of a built-in type of alias 22 to 39
+  PBFormat versionOfTypeAlias: anInteger     the version that feature introduced
+
+A catalog record's fields are read from its state as it was written; the reference decides a
+record's features from its payload alone, so a version never depends on anything but the bytes."
+
+Import from: 'protobase/errors'.
+Import from: 'protobase/values'.
+Import from: 'protobase/registry'.
+
+Object subclass: #PBFormat classVariableNames: 'FeatureVersions EvolvedFields'.
+
+"=== the versions ============================================================="
+
+PBFormat class >> readableVersions
+  ^ #(2 3 4 5 6 7 8).
+
+PBFormat class >> writeVersion
+  ^ 4.
+
+"A fresh Dictionary: feature name -> the format version that introduced it (FEATURE_VERSIONS)."
+PBFormat class >> featureVersions
+  ^ FeatureVersions copy.
+
+PBFormat class >> _initializeTables
+  FeatureVersions := Dictionary new.
+  FeatureVersions at: 'parents' put: 5; at: 'registry' put: 5; at: 'catalog' put: 6;
+    at: 'preconditions' put: 7; at: 'semantic_evolution' put: 8.
+  "_EVOLVED_FIELDS (format.py:137-149): by type name, the fields that put a record of a catalog
+   type in semantic_evolution beside catalog."
+  EvolvedFields := Dictionary new.
+  EvolvedFields
+    at: 'proto_db.catalog.Constraint' put: #('level' 'examples_conforming' 'examples_violating' 'atoms_enforced');
+    at: 'proto_db.catalog.Attribute' put: #('unknown_allowed' 'aliases' 'retired' 'storage' 'enumeration'
+      'transitions' 'value_type_enforced');
+    at: 'proto_db.catalog.Role' put: #('aliases' 'retired' 'storage');
+    at: 'proto_db.catalog.Entity' put: #('retired' 'abstract' 'disjoint_with' 'complete' 'key_enforced' 'validity');
+    at: 'proto_db.catalog.Relationship' put: #('retired' 'abstract' 'disjoint_with' 'complete' 'key_enforced'
+      'identified' 'validity');
+    at: 'proto_db.catalog.SemanticCatalog' put: #('enumerations' 'code_enumerations');
+    at: 'proto_db.catalog.Module' put: #('enumerations' 'keys_enforced' 'invariants_enforced' 'value_types_enforced');
+    at: 'proto_db.catalog.Extension' put: #('value_types_enforced').
+
+"The version a record or segment using the features anArray (names of featureVersions) is
+ written at: the highest of writeVersion and theirs (format.py write_version)."
+PBFormat class >> versionOfFeatures: anArray
+  | version |
+  version := self writeVersion.
+  anArray do: [:name |
+    version := version max: (FeatureVersions at: name ifAbsent: [
+      ^ PBValidationError signal: 'PBFormat: ' , name printString , ' is not a feature of the format'])].
+  ^ version.
+
+"=== the feature of a built-in type (_TAG_FEATURES, format.py:97-113) ============"
+
+"The feature of the type of alias anInteger (22 to 39), or nil for another."
+PBFormat class >> featureOfTypeAlias: anInteger
+  (PBTypeRegistry registryAliases includes: anInteger) ifTrue: [^ 'registry'].
+  (PBTypeRegistry catalogAliases includes: anInteger) ifTrue: [^ 'catalog'].
+  (PBTypeRegistry evolutionAliases includes: anInteger) ifTrue: [^ 'semantic_evolution'].
+  ^ nil.
+
+"The format version that introduced the feature of the type of alias anInteger, or nil."
+PBFormat class >> versionOfTypeAlias: anInteger
+  | feature |
+  feature := self featureOfTypeAlias: anInteger.
+  ^ feature isNil ifTrue: [nil] ifFalse: [FeatureVersions at: feature].
+
+"=== the features of a record (payload_features, format.py:171-205) ==============="
+
+"The features the record of type aTag (an alias Integer or a type name) holding aState (a
+ PBFrozenDict) uses, a sorted Array of names; aBoolean says that its envelope has parents. The
+ same rules, in the same order, as proto_db: the feature of the type; then, for a catalog type, one
+ of its evolved fields, else for an Extension a generalization, identified or validity field in its
+ entity map, else for a Role a lineage binding or a bound as a cardinality, else any attribute value
+ that is @unknown or @novalue (an attribute value of PBUnknown or PBNoValue, phase 1 task 3)."
+PBFormat class >> featuresOfTag: aTag state: aState hasParents: aBoolean
+  | name alias features evolved |
+  name := [PBTypeRegistry nameOfTag: aTag] on: PBCorruptionError do: [:e | nil].
+  alias := name isNil ifTrue: [nil] ifFalse: [PBTypeRegistry aliasOf: name].
+  features := Set new.
+  alias isNil ifFalse: [
+    | feature |
+    feature := self featureOfTypeAlias: alias.
+    feature isNil ifFalse: [features add: feature]].
+  (aState isKindOf: PBFrozenDict) ifTrue: [
+    evolved := name isNil ifTrue: [nil] ifFalse: [EvolvedFields at: name ifAbsent: [nil]].
+    ((evolved notNil and: [evolved anySatisfy: [:field | aState includesKey: field]])
+      or: [(self _extension: name entityStates: aState) or: [
+        (self _role: name bindsLineageOrBound: aState) or: [self _holdsAbsence: aState]]])
+        ifTrue: [features add: 'semantic_evolution']].
+  aBoolean ifTrue: [features add: 'parents'].
+  ^ (_PBNames sorted: features).
+
+"An Extension whose entity map has a generalization, identified or validity field (format.py :150-152)."
+PBFormat class >> _extension: aName entityStates: aState
+  | entity |
+  aName = 'proto_db.catalog.Extension' ifFalse: [^ false].
+  entity := aState at: 'entity' ifAbsent: [nil].
+  (entity isKindOf: PBFrozenDict) ifFalse: [^ false].
+  ^ #('abstract' 'disjoint_with' 'complete' 'identified' 'validity') anySatisfy: [:field | entity includesKey: field].
+
+"A Role whose binding is lineage or whose cardinality or inverse_cardinality is not one of the
+ legacy four (format.py :153-159)."
+PBFormat class >> _role: aName bindsLineageOrBound: aState
+  aName = 'proto_db.catalog.Role' ifFalse: [^ false].
+  (aState at: 'binding' ifAbsent: [nil]) = 'lineage' ifTrue: [^ true].
+  ^ #('cardinality' 'inverse_cardinality') anySatisfy: [:field |
+    (aState includesKey: field) and: [(#('one' 'many' '0..1' '1..*') includes: (aState at: field)) not]].
+
+"Whether an attribute value of aState is the value kind @unknown or @novalue (format.py _ABSENCE_TAGS).
+ Those kinds are the work of phase 1 task 3; until then no value read here is one."
+PBFormat class >> _holdsAbsence: aState
+  ^ false.
+
+PBFormat _initializeTables.

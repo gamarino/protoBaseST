@@ -225,12 +225,33 @@ Applications meet them through `registerAtomClass:` and through a record read fr
 | `PBAtom >> oid`, `tag`, `pointer`, `isSaved`, `isLoaded`, `knownOid`, `state`, `stateAt:` | Identity and the stored fields. An atom's oid is its record's; an atom not stored draws a version-4 UUID in memory on first need (`proto_db` D21). Atoms are `=` when one object or sharing an oid. |
 | `PBAtom class >> typeName`, `typeAliases`, `requiredFields`, `persistedFields`, `integerFields`, `slotFields`, `unloadedAt:storage:` | The class-side declaration. |
 | `PBTypeRegistry class >> register:` | As `registerAtomClass:`. |
-| `classForTag:`, `tagFor:`, `isRegistered:`, `nameOfTag:`, `canonicalTag:`, `writerTag:`, `isTag:sameTypeAs:`, `recordShapeForTag:`, `unloadedAtomFor:at:storage:`, `checkOpaqueName:`, `aliasOf:`, `isValidName:`, `builtinNames`, `builtinCount` (24), `registryAliases` | Lookup. An unregistered application name gives `PBOpaqueAtom`; an unknown `proto_db.` name is `PBCorruptionError`. The format-5 aliases 22 and 23 (`proto_db.registry.ModuleList`, `Catalog`) have no class (`PBNotSupportedError`), and `register:` refuses an application class declaring either name (`PBValidationError`); `PBAtomEnvelope encode` refuses a record of either. |
+| `classForTag:`, `tagFor:`, `isRegistered:`, `nameOfTag:`, `canonicalTag:`, `writerTag:`, `isTag:sameTypeAs:`, `recordShapeForTag:`, `unloadedAtomFor:at:storage:`, `checkOpaqueName:`, `aliasOf:`, `isValidName:`, `builtinNames`, `builtinCount` (40), `registryAliases`, `catalogAliases`, `evolutionAliases`, `isReadOnlyAlias:` | Lookup. An unregistered application name gives `PBOpaqueAtom`; an unknown `proto_db.` name is `PBCorruptionError`. The aliases 22 to 39 (formats 5, 6 and 8) have read-only classes (next section), and `register:` refuses an application class declaring any of their names (`PBValidationError`); `PBAtomEnvelope encode` refuses a record of any (`PBNotSupportedError`). |
 
 A `PBOpaqueAtom` is a record of a type with no class here (decision D59). It answers `typeName`,
 `tag`, `at:` and `attributeNames`; every other message, and its use where a built-in type is
 expected, is `PBNotSupportedError` naming the type. It is never re-written: a reference to it is
 kept byte for byte.
+
+### Registry and catalog records (read only, 0.5.0)
+
+The 18 built-in types of aliases 22 to 39 (`proto_db` 2.0.0rc6) are read, never written: protoBaseST writes
+format 4. Their classes are in `src/protobase/catalog.st`.
+
+| Alias | Class | Type name | Feature (format) |
+|---|---|---|---|
+| 22, 23 | `PBModuleList` (`modules`), `PBRegistryCatalog` (`entries`) | `proto_db.registry.ModuleList`, `.Catalog` | `registry` (5) |
+| 24 to 34 | `PBSemanticCatalog`, `PBCatalogModule`, `PBCatalogExtension`, `PBCatalogEntity`, `PBCatalogRelationship`, `PBCatalogAttribute`, `PBCatalogRole`, `PBCatalogIntent`, `PBCatalogConstraint`, `PBCatalogExpression`, `PBIntentRecord` | `proto_db.catalog.SemanticCatalog`, `.Module`, `.Extension`, `.Entity`, `.Relationship`, `.Attribute`, `.Role`, `.Intent`, `.Constraint`, `.Expression`, `.IntentRecord` | `catalog` (6) |
+| 35 to 39 | `PBAttribution`, `PBStatement`, `PBValidationReport`, `PBMigration`, `PBEnumeration` | `proto_db.catalog.Attribution`, `.Statement`, `.ValidationReport`, `.Migration`, `.Enumeration` | `semantic_evolution` (8) |
+
+| Message | Meaning |
+|---|---|
+| `PBCatalogRecord >> at:`, `hasField:`, `fieldNames`, `state` | The stored fields of a catalog record (24 to 39): `at:` answers the stored value or nil; `fieldNames` is sorted. |
+| `PBCatalogRecord class >> fieldOrder`, `requiredFields` | The field order of `proto_db`'s `_fields` (the order it writes them) and its `_required_fields`. A stored record without a required field is `PBCorruptionError` when loaded, as `Atom` load. |
+| `PBAttribution >> asDictionary` | The fields `agent on_behalf_of activity source` present; a missing `agent` or a field that is not a non-empty `String` is `PBCorruptionError` (`proto_db`'s `Attribution.as_dict`). |
+| `new`, `with:value:` (all 18 classes) | `PBNotSupportedError`: "<type> is read only in protoBaseST 0.5.0; writing it waits for phase 5 of the rc6 parity programme". |
+| `PBFormat class >> readableVersions` (`#(2 3 4 5 6 7 8)`), `writeVersion` (4), `featureVersions`, `versionOfFeatures:` | The format versions and the features that raise them (`proto_db/storage/format.py`). |
+| `PBFormat class >> featuresOfTag:state:hasParents:` | The sorted features a record uses (`payload_features`): the feature of its type, a field of a catalog record that belongs to `semantic_evolution`, an Extension whose `entity` map states `abstract`, `disjoint_with`, `complete`, `identified` or `validity`, a Role bound or `lineage` binding, and `parents`. The `@unknown`/`@novalue` rule is added with those values (phase 1, Task 3). |
+| `PBFormat class >> featureOfTypeAlias:`, `versionOfTypeAlias:` | The feature and format version of an alias 22 to 39. |
 
 ## Collections
 
