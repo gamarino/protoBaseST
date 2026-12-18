@@ -33,10 +33,14 @@ in the same task. Nothing here is implemented; no file under `src/` changes in p
 What this note does not fix: the declaration spelling (phase 5, chapter M7), writes of any kind
 (phases 4 and 5), the agent operations (phase 6), and the points listed in section 6.
 
-**The database M0 to M2 read.** A database Python writes with the tutorial ERP's registry modules
-`erp_model` and `erp_unknown` installed (`examples/tutorial/erp_model.py`, `erp_unknown.py`), and
-data that includes the user whose `login` is `'ann'`. The Python program that writes it lives under
-`examples/model/`; which program, and its data, are the chapter drafts' (Tasks 5 to 7). The
+**The database M0 to M2 read.** One database, written by the model track's own builder,
+`examples/model/build_erp.py`, with `proto_db` 2.0.0rc6 (call P0-8 of `docs/decisions.md`): the
+tutorial ERP's registry modules `erp_model`, `erp_sales` and `erp_unknown` installed (imported from the
+checkout at the tag, never copied), deterministic data in which the user whose `login` is `'ann'` has a
+won, a lost and two open deals, and the accepted statements of `docs/kit/semantic/erp_experiment.py`
+(qualified `definition` statements of `erp.SalesOrder.total`, `value_meaning` statements of
+`erp.SalesOrder.state`). The programs take its directory from the environment variable
+`PROTOBASEST_MODEL_ERP`, not from `Smalltalk arguments` as this note first showed (P0-8). The
 attribute `expected_close` exists only because `erp_unknown` is installed; `close_date` would need
 `erp_forecast` (section 5).
 
@@ -159,23 +163,25 @@ Rules every row keeps:
 
 ## 4. What the reader sees, chapter by chapter
 
-Each program is the shape of the chapter's first example, as a script run with
-`protost <file> <directory>` (the convention of `examples/erp/4_report.st`). Each checks what it
+Each program is the shape of the chapter's first example, as a script run with `protost <file>`,
+the database's directory in `PROTOBASEST_MODEL_ERP` (P0-8; this note first used the argument
+convention of `examples/erp/4_report.st`). Each checks what it
 prints with the `Lesson` idiom of `examples/tutorial/_lesson.st` (`check:is:equals:`, then
 `finish`). The expected texts below are the tutorial ERP's; the drafts check them against the
-database their Python program writes. All are *pending* until phase 3 makes them run (spec 7.6).
+database `examples/model/build_erp.py` writes. All are *pending* until phase 3 makes them run (spec 7.6).
 The `Import from:` lines of the registry modules are named by phase 2 (section 6, point 1); they
-are shown here as `'erp_model'` and `'erp_unknown'`.
+are shown here as `'erp_model'`, `'erp_sales'` and `'erp_unknown'`.
 
-**M0, Why a model.** The meaning of "pipeline" lives in the database, beside the data. M0 states
+**M0, Why a model.** The meaning of "pipeline" lives in the database, and the figure is computed
+from it there. M0 states
 what the model is not in prose; the operations that show it (`coverage`, `commit_report`,
 `verbalization`) belong to later chapters (section 6, point 9).
 
 ```smalltalk
-Import from: 'protobase'. Import from: 'erp_model'. Import from: 'erp_unknown'. Import from: '../tutorial/_lesson'.
+Import from: 'protobase'. Import from: 'erp_model'. Import from: 'erp_sales'. Import from: 'erp_unknown'. Import from: '../tutorial/_lesson'.
 | lesson db view pipeline |
 lesson := Lesson named: 'm00_1'.
-db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk arguments at: 1))) openDatabase: 'erp'.
+db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASEST_MODEL_ERP'))) openDatabase: 'erp'.
 view := (db snapshotAt: db history first) model.
 pipeline := ((view describe: 'erp.User') at: 'attributes') detect: [:each | (each at: 'name') = 'pipeline'].
 (pipeline at: 'meaning') displayNl.
@@ -313,6 +319,9 @@ decided by this note.
    chapters that use them (M5, M9, M11).
 10. **Descriptions as objects**: whether phase 3 adds a description object over `describe:`'s
     data (section 7, a1).
+11. **The model track's database in the corpus** (phase 1): phase 1's corpus generator must write
+    the database of `examples/model/build_erp.py` (P0-8), so that phase 3 points the model programs
+    at it through `PROTOBASEST_MODEL_ERP`.
 
 ## 7. Review record
 

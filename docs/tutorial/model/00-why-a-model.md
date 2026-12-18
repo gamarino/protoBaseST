@@ -13,27 +13,34 @@ several answers, shows where each answer comes from, and names the one place tha
 ## The problem
 
 Ann is a salesperson in a small ERP: users (the salespeople), groups, persons (the people they sell to),
-opportunities (the deals) and quotes. Her manager asks one question: *what is Ann's pipeline?* Behind it
-is a smaller one that nobody asks aloud: once a deal is won, does it still count?
+opportunities (the deals) and quotes. She has four deals: one of 12000 at the stage `proposal`, one of
+3000 already won, one of 8000 lost, and one of 5000 that is only a lead. Her manager asks one question:
+*what is Ann's pipeline?* Behind it is a smaller one that nobody asks aloud: once a deal is won, does it
+still count?
 
 Three places in the company answer it, and each was written down by someone else:
 
 - **The finance report** runs SQL transcribed from a wiki page: "the pipeline is the open deals", the
-  stages `lead`, `qualified` and `proposal`. A won deal is not open, so the report drops it the day it is won.
+  stages `lead`, `qualified` and `proposal`. A won deal is not open, so the report drops it the day it is
+  won. It says 17000.
 - **The sales application** computes it in code. Last quarter the sales director decided that a won
   deal stays in the pipeline, so the forecast does not fall on the day a deal closes, and a developer
-  changed one line: every deal that is not lost.
+  changed one line: every deal that is not lost. It says 20000.
 - **The assistant** that answers managers was told, in its instructions, "the pipeline is the expected
-  value of the open deals": each amount weighted by the chance of winning.
+  value of the open deals": each amount weighted by the chance of winning. It says 6500.
 
 Each of them computes correctly from its own rule. None of them is a bug in the usual sense, and none
 can tell, from inside, that it has gone wrong. On the day the sales director changed the rule, one place
-learned it and the other two did not, because nothing connected them.
+learned it and the other two did not, because nothing connected them. The application is right today
+only because it was the copy changed last; it is still a copy, and the next change of the rule will leave
+it behind as it left the other two.
 
-**The idea, in plain words.** Keep the rule in one place that every reader asks instead of keeping its
-own copy, and put that place where the data already is: in the database, beside the deals it counts. A
-program, a report or an assistant that needs the pipeline asks the database what it means and how it is
-computed; it does not carry a private copy of the answer.
+**The idea, in plain words.** State the rule once, in the database, and let everything else follow from
+it: the deals are written the way it says (a deal's stage is one of the stages it lists), and the
+pipeline is not kept by any program but computed by the database from that one rule. Every reader, a
+program, a report or an assistant, asks the database what the pipeline means and what it is; none
+carries a private copy of the answer. The rule comes first and the data follows it, not the other way
+round.
 
 **Its name.** The silent process by which copies of the same knowledge stop agreeing is
 [**drift**](glossary.md). The one place that is authoritative for what the business means is the
@@ -50,13 +57,12 @@ place they all share: the database they already read.
 
 ## Examples
 
-The three programs, and the solutions of the exercises, read one ERP database that Python wrote. It is
-the database that `proto_db`'s `docs/kit/semantic/erp_experiment.py` builds at the tag `v2.0.0rc6`
-(`build(space_path)`): Ann (`login` `'ann'`) owns three deals, all at the stage `lead`, and the data is
-the same at every build. Phase 1 writes it into the test corpus; to build it by hand, run its `build`
-with that file's directory and the checkout on `PYTHONPATH`. The programs take its directory from the
-environment variable `PROTOBASEST_MODEL_ERP` ([examples/model/README.md](../../../examples/model/README.md)
-says how). They read only, and commit nothing.
+The three programs, and the solutions of the exercises, read one ERP database that Python wrote:
+[`examples/model/build_erp.py`](../../../examples/model/README.md) writes it with `proto_db` 2.0.0rc6,
+and the data is the same at every build. Ann (`login` `'ann'`) has the four deals above; Bob (`login`
+`'bob'`) has one, at the stage `qualified`. The programs take the database's directory from the
+environment variable `PROTOBASEST_MODEL_ERP`; [examples/model/README.md](../../../examples/model/README.md)
+says how to build it. They read only, and commit nothing.
 
 A note on the quoted code: `lesson check: 'what' is: actual equals: expected` is the assertion of the
 tutorial's small helper `examples/tutorial/_lesson.st`; read it as "assert". Everything else is
@@ -73,7 +79,7 @@ view := (db snapshotAt: db history first) model.
 pipeline := ((view describe: 'erp.User') at: 'attributes') detect: [:each | (each at: 'name') = 'pipeline'].
 (pipeline at: 'meaning') displayNl.
 lesson check: 'the meaning is stored' is: (pipeline at: 'meaning') equals: 'The total amount of the user''s opportunities that are not lost'.
-lesson check: 'the rule is stored beside it' is: ((pipeline at: 'expression') at: 'ast')
+lesson check: 'the rule is stored with it' is: ((pipeline at: 'expression') at: 'ast')
     equals: #('sum' 'opportunities' #('attr' 'amount') #('!=' #('attr' 'stage') #('const' 'lost'))).
 ```
 
@@ -91,6 +97,9 @@ counted := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :
 lesson check: 'Ann''s pipeline follows the stored rule' is: ann pipeline equals: counted.
 ```
 
+No program wrote 20000 anywhere. `ann pipeline` is computed by the database, from the rule in the model,
+every time it is read.
+
 ### 2. Realistic: three copies beside the source of truth
 
 The three places of "The problem", written as they are found, each with its own rule, beside the figure
@@ -98,52 +107,60 @@ the database answers:
 
 <!-- example: examples/model/00_why_a_model_2_realistic.st -->
 ```smalltalk
+won := deals detect: [:each | each stage = 'won'].
+
 "Three copies of one rule, each written down somewhere else."
 open := #('lead' 'qualified' 'proposal').
 report := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount].
 app := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | sum + each amount].
 assistant := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each expected].
 model := ann pipeline.
-lesson check: 'the application agrees with the model' is: app equals: model.
-lesson check: 'the report agrees, today' is: report equals: model.
-lesson check: 'the assistant does not' is: (assistant = model) equals: false.
+lesson check: 'the application agrees with the model, today' is: app equals: model.
+lesson check: 'the report misses exactly the won deal' is: report equals: model - won amount.
+lesson check: 'the assistant agrees with neither' is: (assistant = model) | (assistant = report) equals: false.
 ```
 
-On this database, as `proto_db` computes the same figures, the report, the application and the model
-all say 92241.48 and the assistant says 9224.148. (How protoST prints a decimal is phase 3's; the
-program checks the figures, not their printed form.) The application agrees because its rule is the
-database's. The assistant is wrong by a factor of ten and nobody is told. The report agrees too, and
-that is the dangerous one.
+As `proto_db` computes the same figures on this database: the report 17000, the application 20000, the
+assistant 6500.0, the model 20000. (How protoST prints a decimal is phase 3's; the program checks the
+figures, not their printed form.) The report is short by exactly the won deal, 3000. The assistant drops
+the won deal too and weights the rest. The application agrees, today, because it was the copy updated
+last: it holds the same rule as the model by hand, not by asking it.
 
-### 3. At an edge: a copy that agrees by chance
+### 3. At an edge: a copy that agrees for one user
 
 <!-- example: examples/model/00_why_a_model_3_edge.st -->
 ```smalltalk
-"Today every deal of Ann is open: none won, none lost."
-lesson check: 'no deal of Ann is won or lost yet' isTrue: (deals allSatisfy: [:each | open includes: each stage]).
+"The report's copy, for Bob: he has no won deal, and it agrees with the database."
+bob := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'bob')) members first.
+bobDeals := (view from: bob via: 'opportunities') members.
+bobReport := (bobDeals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount].
+lesson check: 'for Bob the report agrees' is: bobReport equals: bob pipeline.
 
-"The database knows a stage the report's copy forgot, and counts it."
+"The same copy, for Ann, who has won a deal: it does not."
+annReport := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount].
+lesson check: 'for Ann it does not' is: (annReport = ann pipeline) equals: false.
+
+"The database knows the stage the copy forgot, and its rule counts it."
 stage := ((view describe: 'erp.Opportunity') at: 'attributes') detect: [:each | (each at: 'name') = 'stage'].
 lesson check: 'a deal can be won' isTrue: ((stage at: 'values') includes: 'won').
 pipeline := ((view describe: 'erp.User') at: 'attributes') detect: [:each | (each at: 'name') = 'pipeline'].
 condition := ((pipeline at: 'expression') at: 'ast') at: 4.
-lesson check: 'the database counts every deal that is not lost' is: condition equals: #('!=' #('attr' 'stage') #('const' 'lost')).
-lesson check: 'the report leaves a won deal out' is: (open includes: 'won') equals: false.
+lesson check: 'the database leaves out only a lost deal' is: condition equals: #('!=' #('attr' 'stage') #('const' 'lost')).
 ```
 
-The report agrees only because none of Ann's deals is won yet. The database says a deal can be won
-(`won` is one of the stages it lists) and that a won deal counts (its rule leaves out only `lost`). The
-report's copy says the opposite. The two part ways the day Ann wins her first deal, and nothing
-announces it: no test fails, no error is raised, the report goes on printing a figure. A copy that
-agrees today proves nothing about tomorrow; only the source of truth does.
+Bob's only deal is `qualified`, so the report's copy and the database both say 7000 for him: whoever
+checks the report against Bob's figure finds nothing wrong. For Ann the same copy is 3000 short. The
+database lists `won` among the stages a deal can have, and its rule leaves out only `lost`, so a won deal
+counts. A copy that agrees on the data you happened to check proves nothing about the data you did not;
+only the source of truth settles it.
 
 ## Ask the model
 
 The question a person or an assistant asks: **"What is Ann's pipeline, and does a won deal count?"**
 
 The answer comes from the model, not from any copy: the pipeline is "the total amount of the user's
-opportunities that are not lost", computed by the rule the database stores (example 1), so a won deal
-counts, and for Ann it is the figure `ann pipeline` answers. The habit every chapter of this track
+opportunities that are not lost", computed by the rule the database stores (example 1). A won deal
+counts. For Ann it is 20000, the figure `ann pipeline` answers. The habit every chapter of this track
 trains starts here: **to answer a question about the business, ask the model first**, before the code,
 the report, the wiki or a colleague.
 
@@ -153,23 +170,25 @@ The tempting way is the usual one: write the rule where it is needed. The report
 wiki, the application its line of code, the assistant its instruction text. Each is quick, each is right
 on the day it is written, and each is a copy.
 
-What goes wrong is example 3, spread over months. The rule changes in one copy; the others keep
+What goes wrong is example 2, spread over months. The rule changes in one copy; the others keep
 working, so nobody notices; and when two figures finally disagree on a slide, nobody can say which is
-right, because no copy is more authoritative than another. The usual fixes do not help: a better wiki is
-one more place to forget, a rule such as "update the wiki when you change the code" relies on the memory
-that failed, and a shared library helps only the programs that load it, not the report in another
-language or the assistant.
+right, because no copy is more authoritative than another. Example 3 shows why checking does not save
+you: a copy checked against the data that happened to be there passes. The usual fixes do not help
+either: a better wiki is one more place to forget, a rule such as "update the wiki when you change the
+code" relies on the memory that failed, and a shared library helps only the programs that load it, not
+the report in another language or the assistant.
 
-The model prevents it by not leaving a copy to drift. The rule is stated once, in the database; the
-application, the report and the assistant ask for it (example 1) instead of holding their own. A change
-of the rule is made there, once, and every reader that asks sees it. Later chapters show the other half:
-how the database records who changed a meaning and why, and how a reader learns that the meaning it used
-has changed.
+The model prevents it by not leaving a copy to drift. The rule is stated once, in the database, and the
+figure is computed from it there; the application, the report and the assistant ask for both (example 1)
+instead of holding their own. A change of the rule is made there, once, and every reader that asks sees
+it. Later chapters show the other half: how the database records who changed a meaning and why, and how
+a reader learns that the meaning it used has changed.
 
 ## Where Python sees the same thing
 
-`proto_db`'s own first chapter makes the same point on a smaller database of its own: four deals of
-Ann's, one of them won and one lost, so its three figures disagree from the start. This is its code, from
+`proto_db`'s own first chapter makes the same point. Its program writes its own small database in
+memory, with the same four deals of Ann's that `build_erp.py` writes (the same amounts, stages and chances), and computes the report's and the
+assistant's copies as Python functions. This is its code, from
 `examples/tutorial/semantic/00_why_a_model.py` at the tag `v2.0.0rc6`:
 
 <!-- python: examples/tutorial/semantic/00_why_a_model.py -->
@@ -190,10 +209,11 @@ print("the model:     ", s.get(ann).pipeline)
 tr.abort()
 ```
 
-It prints `finance report: 17000`, `assistant: 6500.0` and `the model: 20000`. The copies are the same
-as in example 2, the rule is the same, and it is stored in the same place: the database that both
-languages read. A Python program and a Smalltalk program that ask the model get one answer, because
-there is one model.
+It prints `finance report: 17000`, `assistant: 6500.0` and `the model: 20000`, the figures of example 2,
+because the deals and the rule are the same. `s.get(ann).pipeline` is Python asking its database's model,
+as `ann pipeline` is Smalltalk asking the database `build_erp.py` wrote. The point is not that the two
+programs share a database (here they do not), but that in both languages the figure comes from the
+model, and the copies are what disagree.
 
 ## Exercises
 
@@ -202,9 +222,9 @@ The solutions are in
 checks them.
 
 1. Ask the database what an opportunity is. Do not look at the Python code that installed it.
-2. The assistant's figure for Ann is exactly a tenth of the model's. Why a tenth, on this database?
-3. Suppose deal 1 of Ann were won. Without writing anything, work out which copies would still agree
-   with the model and which would not.
+2. Ann's lost deal is 8000. Do the three copies agree that it does not count? Check it.
+3. Suppose deal 4 of Ann, the lead of 5000, were won tomorrow. Without writing anything, work out which
+   copies would still agree with the model and which would not.
 
 **Solutions.**
 
@@ -220,28 +240,32 @@ lesson check: 'exercise 1' is: (opportunity at: 'meaning') equals: 'A possible s
 
 <!-- example: examples/model/00_why_a_model_exercises.st -->
 ```smalltalk
-assistant := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each expected].
-lesson check: 'exercise 2' is: assistant * 10 equals: ann pipeline.
+report := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount]].
+app := [:some | (some reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | sum + each amount]].
+assistant := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each expected]].
+notLost := deals reject: [:each | each stage = 'lost'].
+lesson check: 'exercise 2' isTrue: ({report. app. assistant} allSatisfy: [:copy | (copy value: notLost) = (copy value: deals)]).
 ```
 
-2. The assistant sums `expected`, the amount weighted by the chance of winning, and every deal of Ann has
-   the default chance, 0.1. Since every deal is also open, the assistant's figure is the model's times
-   0.1. The factor is an accident of this data; on other data the error is any figure at all.
+2. Yes: each copy gives the same figure with and without the lost deal. The copies do not disagree
+   everywhere; they disagree on one stage, `won`, which is exactly where the rule changed. Drift is
+   usually that narrow, which is why it goes unnoticed.
 
 <!-- example: examples/model/00_why_a_model_exercises.st -->
 ```smalltalk
-dealOne := deals detect: [:each | each number = 1].
-stageIfWon := [:each | each = dealOne ifTrue: ['won'] ifFalse: [each stage]].
+dealFour := deals detect: [:each | each number = 4].
+stageIfWon := [:each | each = dealFour ifTrue: ['won'] ifFalse: [each stage]].
 reportIfWon := (deals select: [:each | open includes: (stageIfWon value: each)]) inject: 0 into: [:sum :each | sum + each amount].
 appIfWon := (deals reject: [:each | (stageIfWon value: each) = 'lost']) inject: 0 into: [:sum :each | sum + each amount].
-lesson check: 'exercise 3, the report' is: reportIfWon equals: ann pipeline - dealOne amount.
+lesson check: 'exercise 3, the report' is: reportIfWon equals: (report value: deals) - dealFour amount.
 lesson check: 'exercise 3, the application' is: appIfWon equals: ann pipeline.
 ```
 
-3. The report would lose deal 1's amount, because `won` is not one of its open stages; the application
-   would stay with the model, because its rule is the model's. The assistant would also drop the deal.
-   The solution works this out by hand, reading the database and writing nothing; writing to it is
-   for later chapters.
+3. The report would lose deal 4's amount as well and fall to 12000, because `won` is not one of its open
+   stages; the assistant would drop the deal too. The application would stay at 20000 with the model,
+   but only because it holds the same rule as the model today, by hand; if the rule changes again, it is
+   one more copy left behind. The solution works this out by hand, reading the database and writing
+   nothing; writing to it is for later chapters.
 
 ## What this does not do
 

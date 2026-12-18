@@ -5,16 +5,17 @@ Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'erp_model'.
 Import from: 'erp_sales'.
+Import from: 'erp_unknown'.
 Import from: '../tutorial/_lesson'.
 
 "Model chapter M0, Why a model: the first example, simple.
  Chapter: docs/tutorial/model/00-why-a-model.md
 
- What it shows: what the pipeline of a user means is kept in the database, beside the data, in words
- and as a rule; the figure the database answers for Ann follows that rule.
+ What it shows: what the pipeline of a user means is part of the model the database holds, in words and
+ as a rule; the figure the database answers for Ann is computed from that rule, not kept by a program.
 
- It reads the ERP database that proto_db's docs/kit/semantic/erp_experiment.py writes (see
- examples/model/README.md), from the directory named by PROTOBASEST_MODEL_ERP. It commits nothing.
+ It reads the database examples/model/build_erp.py writes (see examples/model/README.md), from the
+ directory named by PROTOBASEST_MODEL_ERP. It commits nothing.
  Run it: PROTOBASEST_MODEL_ERP=<space directory> STPATH=<repository>/src protost 00_why_a_model_1_simple.st"
 
 | lesson db view pipeline ann deals counted |
@@ -26,7 +27,7 @@ view := (db snapshotAt: db history first) model.
 pipeline := ((view describe: 'erp.User') at: 'attributes') detect: [:each | (each at: 'name') = 'pipeline'].
 (pipeline at: 'meaning') displayNl.
 lesson check: 'the meaning is stored' is: (pipeline at: 'meaning') equals: 'The total amount of the user''s opportunities that are not lost'.
-lesson check: 'the rule is stored beside it' is: ((pipeline at: 'expression') at: 'ast')
+lesson check: 'the rule is stored with it' is: ((pipeline at: 'expression') at: 'ast')
     equals: #('sum' 'opportunities' #('attr' 'amount') #('!=' #('attr' 'stage') #('const' 'lost'))).
 
 "The figure for Ann is the one the stored rule gives."

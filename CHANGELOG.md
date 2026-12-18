@@ -9,8 +9,10 @@ Documentation only; no code, test or format change.
 - `docs/tutorial/model/00-why-a-model.md`: draft of model chapter M0, "Why a model" (rc6 parity programme, phase 0):
   the pipeline rule kept in three copies (a report's SQL, the sales application, an assistant's instructions),
   drift, the source of truth, and what the model is not authoritative for; pending until phase 3.
-  `examples/model/`: its four self-checking programs and the placeholder convention every model program follows
-  until phase 3 (four guard lines; a run prints `SKIP: pending phase 3`). M0 is now a link in the track's README
+  `examples/model/`: its four self-checking programs, the placeholder convention every model program follows
+  until phase 3, and `build_erp.py`, the model track's own ERP database builder (run with `proto_db` 2.0.0rc6;
+  `docs/decisions.md` call P0-8, the read API note's section 1 and 4 updated to it). The convention:
+  four guard lines; a run prints `SKIP: pending phase 3`. M0 is now a link in the track's README
   and in the concept guide.
 - `docs/tutorial/model/README.md`: the entry of the model track (rc6 parity programme, phase 0): what it teaches,
   for whom, its status (pending until phase 3), the M0-M13 chapter table with the phase each runs from, the

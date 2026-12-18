@@ -9,7 +9,8 @@ exit status 1), and `tests/run_tests.sh` compares that last line with the progra
 
 The chapters are written before the code they show. Until the read API of
 `docs/superpowers/specs/2026-12-18-read-api-sketch.md` exists (phase 3, protoBaseST 0.5.0), every
-program starts with these four lines, the second and third of the guard being the same in every file:
+program starts with these four lines. Lines 2 to 4 are the same in every file; line 1's label and count
+change with the program:
 
 ```smalltalk
 "EXPECT: m00_1 ok (3 checks)"
@@ -27,19 +28,27 @@ examples and the exercises' solutions. Phase 3's plan removes the two lines `'SK
 
 ## The database they read
 
-Chapters M0 and M1 read the ERP database that `proto_db`'s `docs/kit/semantic/erp_experiment.py` writes
-at the tag `v2.0.0rc6` (`build(space_path)`: database `erp`, registry modules `erp_model` and
-`erp_sales`, deterministic data). The programs take the space directory from the environment variable
-`PROTOBASEST_MODEL_ERP`. Phase 1's corpus writes it; to build it by hand from a `proto_db` checkout at
-that tag, with `proto_db`'s requirements installed (it refuses msgpack older than 1.2.0):
+The programs read one ERP database, written by Python with `proto_db` 2.0.0rc6:
+[`build_erp.py`](build_erp.py) builds it (call P0-8 of [`docs/decisions.md`](../../docs/decisions.md)). It
+installs the tutorial ERP's registry modules `erp_model`, `erp_sales` and `erp_unknown`, writes
+deterministic data (Ann with a won, a lost and two open deals; Bob with one; three customer companies with
+sales orders in both business units; an unknown and a no-value `expected_close`) and accepts the
+statements of `proto_db`'s `docs/kit/semantic/erp_experiment.py` (what "sales" means in each business
+unit, what each order state code means). Its docstring lists the data and which chapter needs it. It
+imports the modules and the statements from the `proto_db` checkout; it copies nothing.
+
+`PROTOBASE_REPO` names that checkout: a clone or an export of `proto_db` at the tag `v2.0.0rc6`
+(`git -C <clone> archive v2.0.0rc6 | tar -x -C <dir>` makes one). It defaults to `../ProtoBase`, as for
+`tests/run_tests.sh`; the builder refuses any other `proto_db` release, and `proto_db`'s requirements must
+be installed (it refuses msgpack older than 1.2.0). The programs take the space directory from the
+environment variable `PROTOBASEST_MODEL_ERP`. Phase 1's corpus generator writes this database; by hand:
 
 ```sh
-PYTHONPATH="$PROTOBASE_REPO:$PROTOBASE_REPO/docs/kit/semantic" \
-  python3 -c 'import erp_experiment, sys; erp_experiment.build(sys.argv[1])' /tmp/erp-space
+PROTOBASE_REPO=<proto_db at v2.0.0rc6> python3 examples/model/build_erp.py /tmp/erp-space
 PROTOBASEST_MODEL_ERP=/tmp/erp-space STPATH=src protost examples/model/00_why_a_model_1_simple.st
 ```
 
-The `Import from: 'erp_model'.` and `Import from: 'erp_sales'.` lines name the Smalltalk versions of the
+The `Import from: 'erp_model'.`, `'erp_sales'` and `'erp_unknown'` lines name the Smalltalk versions of the
 registry modules the database lists; their spelling is phase 2's.
 
 ## The programs
@@ -51,4 +60,5 @@ registry modules the database lists; their spelling is phase 2's.
 | [`00_why_a_model_3_edge.st`](00_why_a_model_3_edge.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), example 3 | Phase 3 (0.5.0) |
 | [`00_why_a_model_exercises.st`](00_why_a_model_exercises.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), exercises | Phase 3 (0.5.0) |
 
-The programs of M1 to M6 wait for phase 3 as well; those of M7 to M13 for the phase of their chapter.
+`build_erp.py` is not a program of a chapter: the test runner does not run it. The programs of M1 to M6
+wait for phase 3 as well; those of M7 to M13 for the phase of their chapter.
