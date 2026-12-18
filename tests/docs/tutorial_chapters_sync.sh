@@ -17,22 +17,52 @@
 # the guide. A section whose program a later task writes declares it with
 # "<!-- pending example: examples/queries/X (plan task N) -->": such a program must not exist yet
 # (once it does, the line becomes an "example:" line, and its blocks are checked).
+# Model track (rc6 parity programme): the chapters docs/tutorial/model/[0-9][0-9]-*.md are checked
+# under the same rules, counted apart, with these differences. Their "example:" lines name
+# examples/model/ programs, and every examples/model/[0-9][0-9]_* .st, .sh or .py program must be
+# named by one of them (build_erp.py, the builder, is not a chapter program). A ```python block
+# follows a "<!-- python: <path> -->" line and is checked, in order, against that file at the tag
+# v2.0.0rc6 of the ProtoBase checkout ($PROTOBASE_REPO, default ../ProtoBase, read with git show);
+# with no checkout at the default path the check is skipped, visibly; a checkout named through
+# PROTOBASE_REPO (or PROTOBASE_REPO_EXPLICIT=1) that is missing, or lacks the tag, fails. A chapter
+# carrying the Pending line starts every program it names with the four guard lines (EXPECT text
+# aside); a chapter without it has no program that carries them.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 command -v python3 >/dev/null 2>&1 || { echo "FAIL: python3 not found, the documentation guard cannot run"; exit 1; }
-python3 -I - "$REPO" <<'PY'
-import glob, os, re, sys
-repo = sys.argv[1]
+EXPLICIT="${PROTOBASE_REPO_EXPLICIT-${PROTOBASE_REPO:+1}}"
+python3 -I - "$REPO" "${PROTOBASE_REPO:-$REPO/../ProtoBase}" "$EXPLICIT" <<'PY'
+import glob, os, re, subprocess, sys
+repo, pbrepo, explicit = sys.argv[1], sys.argv[2], sys.argv[3]
+TAG = "v2.0.0rc6"
+PENDING_LINE = "> **Pending:** the code of this chapter runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip."
+GUARD = ['"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."',
+         "'SKIP: pending phase 3' displayNl.", "Smalltalk exit: 0."]
+def tag_file(path):
+    r = subprocess.run(["git", "-C", pbrepo, "show", "%s:%s" % (TAG, path)], capture_output=True, text=True)
+    return [l.rstrip() for l in r.stdout.split("\n")] if r.returncode == 0 else None
+have_checkout = os.path.isdir(pbrepo)
+skip_python = (not have_checkout) and not explicit
+model_blocks = model_chapters = model_pending = 0
 bad, named, blocks_checked = [], set(), 0
 chapters = sorted(glob.glob(os.path.join(repo, "docs/tutorial/[0-9][0-9]-*.md")))
 if not chapters:
     bad.append("no chapter found in docs/tutorial")
 chapters.append(os.path.join(repo, "docs/queries.md"))
+model = sorted(glob.glob(os.path.join(repo, "docs/tutorial/model/[0-9][0-9]-*.md")))
+if not model:
+    bad.append("no chapter found in docs/tutorial/model")
+n_main = len(chapters)
+chapters += model
+if not have_checkout and explicit:
+    bad.append("PROTOBASE_REPO %s was named but is not a directory: the Python samples cannot be checked" % pbrepo)
 for chapter in chapters:
     rel = os.path.relpath(chapter, repo)
+    is_model = chapter in model
     text = open(chapter, encoding="utf-8").read()
-    programs = re.findall(r"<!-- example: (examples/(?:tutorial|cluster|queries)/[^ ]+) -->", text)
+    kinds = "model" if is_model else "tutorial|cluster|queries"
+    programs = re.findall(r"<!-- example: (examples/(?:%s)/[^ ]+) -->" % kinds, text)
     if not programs:
         bad.append("%s names no program (<!-- example: examples/tutorial/..., examples/cluster/... or examples/queries/... -->)" % rel)
     for p, task in re.findall(r"<!-- pending example: (examples/queries/[^ ]+) \(plan task (\d+)\) -->", text):
@@ -48,14 +78,49 @@ for chapter in chapters:
             bad.append("%s names %s, which does not exist" % (rel, p)); continue
         named.add(p)
         sources[p] = [l.rstrip() for l in open(path, encoding="utf-8").read().split("\n")]
-    blocks, cur = [], None
+    if is_model:
+        pending = PENDING_LINE in text.split("\n")
+        model_chapters += 1
+        for p in sources:
+            head = sources[p][1:4]
+            if pending and head != GUARD:
+                bad.append("%s is named by the pending chapter %s but lacks the guard lines 2-4" % (p, rel))
+            if not pending and head == GUARD:
+                bad.append("%s carries the guard lines, but %s has no Pending line" % (p, rel))
+            if pending and not sources[p][0].startswith('"EXPECT: '):
+                bad.append("%s: line 1 is not an EXPECT comment" % p)
+        if pending:
+            model_pending += len(sources)
+    blocks, cur, prev, pyfile, start = [], None, "", None, 0
     for n, line in enumerate(text.split("\n"), 1):
         if cur is None and (line.startswith("```smalltalk") or line.startswith("```python")):
-            cur = []
+            cur, start = [], n
+            m = re.fullmatch(r"<!-- python: (\S+) -->", prev.strip())
+            pyfile = (m.group(1) if m else "") if line.startswith("```python") else None
         elif cur is not None and line.startswith("```"):
-            blocks.append(cur); cur = None
+            if is_model:
+                model_blocks += 1
+            if is_model and pyfile is not None:
+                if not pyfile:
+                    bad.append("%s:%d: a python block without a <!-- python: <path> --> line before it" % (rel, start))
+                elif not skip_python:
+                    lines = tag_file(pyfile) if have_checkout else None
+                    if lines is None:
+                        bad.append("%s:%d: %s is not in %s at %s" % (rel, start, pyfile, pbrepo, TAG))
+                    else:
+                        pos = 0
+                        for ln, l in cur:
+                            try:
+                                pos = lines.index(l, pos) + 1
+                            except ValueError:
+                                bad.append("%s:%d: not in %s at %s, in order: %s" % (rel, ln, pyfile, TAG, l.strip()))
+                                break
+            else:
+                blocks.append(cur)
+            cur = None
         elif cur is not None and line.strip():
             cur.append((n, line.rstrip()))
+        prev = line
     for block in blocks:
         def found_in(lines):
             pos = 0
@@ -68,8 +133,9 @@ for chapter in chapters:
         if not any(found_in(lines) for lines in sources.values()):
             first = block[0]
             bad.append("%s:%d: the block is not in %s, in order (first line: %s)"
-                       % (rel, first[0], " or ".join(programs) or "any program", first[1].strip()))
-        blocks_checked += 1
+                       % (rel, first[0], " or ".join(dict.fromkeys(programs)) or "any program", first[1].strip()))
+        if not is_model:
+            blocks_checked += 1
 lessons = sorted(os.path.relpath(f, repo) for f in glob.glob(os.path.join(repo, "examples/tutorial/[0-9][0-9]_*"))
                  + glob.glob(os.path.join(repo, "examples/cluster/[0-9][0-9]_*"))
                  + glob.glob(os.path.join(repo, "examples/cluster/pending/[0-9][0-9]_*"))
@@ -77,10 +143,16 @@ lessons = sorted(os.path.relpath(f, repo) for f in glob.glob(os.path.join(repo, 
 lessons += sorted(os.path.relpath(f, repo) for f in glob.glob(os.path.join(repo, "examples/queries/*"))
                   + glob.glob(os.path.join(repo, "examples/queries/pending/*"))
                   if f.endswith((".st", ".py", ".st.pending", ".py.pending")))
+for f in sorted(glob.glob(os.path.join(repo, "examples/model/[0-9][0-9]_*"))):
+    if f.endswith((".st", ".sh", ".py")) and os.path.relpath(f, repo) not in named:
+        bad.append("%s is not named by any model chapter" % os.path.relpath(f, repo))
 for lesson in lessons:
     if lesson not in named and not lesson.endswith(".sh"):
         bad.append("%s is not named by any chapter or by docs/queries.md" % lesson)
 if bad:
     print("\n".join(bad)); sys.exit(1)
-print("docs/tutorial and docs/queries.md: %d blocks in %d documents are in their programs" % (blocks_checked, len(chapters)))
+print("docs/tutorial and docs/queries.md: %d blocks in %d documents are in their programs; model track: %d blocks in %d chapters, %d programs pending"
+      % (blocks_checked, n_main, model_blocks, model_chapters, model_pending))
+if skip_python:
+    print("SKIP: Python samples not checked (no ProtoBase checkout)")
 PY

@@ -6,6 +6,11 @@ Documentation only; no code, test or format change.
 
 ### Documentation
 
+- `tests/docs/tutorial_chapters_sync.sh` now guards the model track too: the chapters of `docs/tutorial/model/`
+  quote `examples/model/` programs exactly, every numbered program there is named by a chapter, a chapter's
+  Python blocks are checked against `proto_db` at the tag `v2.0.0rc6` (skipped visibly without a ProtoBase
+  checkout, a failure when one was named and is missing), and a chapter with the Pending line has the four
+  guard lines in every program it names (a chapter without it, in none).
 - `docs/tutorial/model/02-things-and-kinds.md`: draft of model chapter M2, "Things and kinds" (rc6 parity
   programme, phase 0): entities, attributes, plain values against entities, identity and cells, read on
   Ann's deal 1 before and after a review that moved it on, and, head on, why an entity type is not a
