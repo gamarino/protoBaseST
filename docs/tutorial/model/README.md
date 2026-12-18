@@ -4,8 +4,8 @@ A tutorial for protoBaseST about one habit: to answer a question about the busin
 The business here is a small ERP (users, groups, persons, opportunities, quotes). The track starts from a
 database that Python wrote and ends with Smalltalk, Python, an assistant and a report all following one
 change made in one place. protoST is a Smalltalk; protoBaseST is its object database. `proto_db` is the
-Python object database that protoBaseST shares its files with; protoBaseST reads the model that `proto_db`
-keeps.
+Python object database that protoBaseST shares its files with up to rc4; protoBaseST is being extended
+to read the model that `proto_db` keeps (from phase 3).
 
 > **Pending:** the code of these chapters runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
 

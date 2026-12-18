@@ -42,7 +42,7 @@ imports the modules and the statements from the `proto_db` checkout; it copies n
 (`git -C <clone> archive v2.0.0rc6 | tar -x -C <dir>` makes one). It defaults to `../ProtoBase`, as for
 `tests/run_tests.sh`; the builder refuses any other `proto_db` release, and `proto_db`'s requirements must
 be installed (it refuses msgpack older than 1.2.0). The programs take the space directory from the
-environment variable `PROTOBASEST_MODEL_ERP`. Phase 1's corpus generator writes this database; by hand:
+environment variable `PROTOBASEST_MODEL_ERP`. Phase 1's corpus generator must write this database (P0-8); by hand:
 
 ```sh
 PROTOBASE_REPO=<proto_db at v2.0.0rc6> python3 examples/model/build_erp.py /tmp/erp-space

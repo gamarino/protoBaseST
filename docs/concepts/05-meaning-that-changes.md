@@ -76,7 +76,7 @@ name.
 
 An image keeps a change log of source, and Monticello or Tonel keeps versions of code. Here the thing
 versioned is the meaning of the business, and it is versioned in the database every program reads, so a
-Python report from June and a Smalltalk program today (once protoBaseST reads history, phase 3) can
+Python report from June and a Smalltalk program (from phase 3) can
 both ask what "pipeline" meant in March and get
 the same answer.
 

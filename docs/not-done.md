@@ -27,6 +27,9 @@ design (spec section 2) or a cut made while building, with its reason.
   Equality and range indexes are maintained by every write and by merges onto indexed
   collections, queried through `PBQuery` and a cost-based planner, and paged in process (0.3.0;
   [chapters 17-19](tutorial/17-indexes.md), [queries.md](queries.md)).
+- The model layer (semantic catalog, `describe`, model queries, statements, agent operations) is
+  not implemented. The model track's chapters are drafts whose programs run from phase 3
+  (protoBaseST 0.5.0, planned); see [the rc6 parity design](superpowers/specs/2026-12-18-rc6-parity-design.md).
 - No writes to `RepeatedKeysDictionary`.
 - No IANA time zones: no wall-clock conversion; a fixed pinned list of zone keys.
 - No runtime registry and no symbol kind (`@sym`): format 5 (`proto_db` 2.0.0rc4, D62) is
@@ -151,6 +154,7 @@ Not tested, or not proven:
 | Query result cache | Deferred (spec 3.2, ruling IQ3) | An optimisation whose soundness rests on the key covering everything a result depends on (`cache.py:1-49`); its value at protoST's speed is unmeasured, and a wrong key answers wrongly and silently. | Every query is planned and run. What would close it: a port with `proto_db`'s soundness property tests (`tests/property/test_query_cache_soundness.py`). |
 | `GroupBy` / `Agg`, `Join`, `Unnest` (`select_many`), `ValuesScan` | Deferred (spec 3.2, ruling IQ3) | Execution operators, not optimisation: no index is involved and the planner never chooses them. | Programs aggregate or join the rows themselves. What would close it: a follow-up task list over the same plan classes. |
 | Computed values, `startswith` / `endswith`, field-to-field comparison | Deferred (spec 3.2, ruling IQ3) | In `proto_db` they are not terms: they always become a `PythonFilter` (`linq.py:37-46`). | A block predicate through `where:` does the same job, as a `BlockFilter` that never uses an index. |
+| The model layer (catalog, `describe`, model queries, statements, agent operations) | Not done; drafts only | Phase 0 wrote the model track's chapters and placeholder programs; the code is phase 3 (protoBaseST 0.5.0, planned). Design: [rc6 parity](superpowers/specs/2026-12-18-rc6-parity-design.md). | The model track's programs skip until then. |
 | `RepeatedKeysDictionary` writes | Not a goal (unchanged) | A non-goal of the prototype; an indexed one is refused as before. | Its own task. |
 | Collection `rebuilt` (misfiled format-3 repair) | Deferred (spec 3.2) | A repair tool for damage format 3 left; `validate` reports it (`PBMisfiledError`). | Nothing repairs a misfiled collection. What would close it: a port with `validate`'s misfiled checks, if a real format-3 database needs it. |
 | Vector indexes and vector search | **Done** in 0.4.0 (Addendum V); excluded from 0.3.0 (spec 3.3) | In 0.3.0 a collection with a vector index was read only from protoST. | Such collections are written and merged, and searched, since 0.4.0 ([chapter 20](tutorial/20-vector-search.md)). |

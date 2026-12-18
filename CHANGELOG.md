@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Documentation only; no code, test or format change.
+Documentation, its guards and placeholder programs; no code or format change.
 
 ### Documentation
 
@@ -56,7 +56,7 @@ Documentation only; no code, test or format change.
   for whom, its status (pending until phase 3), the M0-M13 chapter table with the phase each runs from, the
   seven-part pattern of a chapter, how examples and drafts are checked, and which track to read first.
 - `docs/tutorial/model/glossary.md` and `tests/docs/model_glossary_order.sh`: the glossary skeleton of the model
-  track (46 terms, each with the chapter that teaches it and its Smalltalk analogue) and a guard that fails when
+  track (47 terms, each with the chapter that teaches it and its Smalltalk analogue) and a guard that fails when
   a chapter uses a term before the chapter that teaches it (rc6 parity programme, phase 0).
 - `docs/superpowers/specs/2026-12-18-read-api-sketch.md`: the read API the model tutorial quotes
   (phase 0 of the rc6 parity programme), reviewed by an independent reviewer subagent in place of

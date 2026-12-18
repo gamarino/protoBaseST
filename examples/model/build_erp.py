@@ -27,8 +27,8 @@ The data, by what the chapters need:
   invoices for the orders that were fulfilled, and the statements above.
 - M2: the CRM import wrote deal 1 at 'qualified' (probability 0.3); the next commit, Ann's review, moved it
   to 'proposal' (0.5), so the same entity, in the same cell, reads two ways in two versions. The field
-  expected_close of erp_unknown holds a date for deal 1, UNKNOWN for deal 4 (the customer has not said),
-  NO_VALUE for the lost deal 3, and nothing for deal 2 (it reads None).
+  expected_close of erp_unknown holds a date's text (a str) for deal 1, UNKNOWN for deal 4 (the customer has
+  not said), NO_VALUE for the lost deal 3, and nothing for deal 2 (it reads None).
 """
 import os
 import sys

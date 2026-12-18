@@ -87,7 +87,8 @@ Said plainly, because a guide that hid it would teach a false sense of safety:
   amount that is plausible and false, is stored as given.
 - **A meaning in words is not checked against what is computed.** The database keeps a definition's
   words beside the rule it is about; nothing compares them with each other or with the code that
-  reads them. One place to read and change them is what the model gives; that the words are true to the behaviour is still the writer's job.
+  reads them. One place to read and change them is what the model gives; that the words are true to the
+  behaviour is still the writer's job.
 - **Data kept in another system is governed by that system.** A model kept over a legacy database is
   possible, but it is not the main objective: the model's guarantees apply to the facts stored with it.
 

@@ -172,8 +172,8 @@ database `examples/model/build_erp.py` writes. All are *pending* until phase 3 m
 The `Import from:` lines of the registry modules are named by phase 2 (section 6, point 1); they
 are shown here as `'erp_model'`, `'erp_sales'` and `'erp_unknown'`.
 
-**M0, Why a model.** The meaning of "pipeline" lives in the database, and the figure is computed
-from it there. M0 states
+**M0, Why a model.** The meaning of "pipeline" lives in the database, and the figure is maintained
+there. M0 states
 what the model is not in prose; the operations that show it (`coverage`, `commit_report`,
 `verbalization`) belong to later chapters (section 6, point 9).
 
