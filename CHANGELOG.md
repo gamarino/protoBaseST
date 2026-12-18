@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Reading formats 5 to 8 (rc6 parity, phase 1)
+
+- The conformance vectors of `proto_db` `v2.0.0rc6` are vendored in `tests/conformance/rc6/` beside rc4's
+  (`fetch_vectors.sh rc6`); the test helper `Vectors` gains `edition:` (`'rc4'` default, `'rc6'`). No code or format change.
+
 Documentation, its guards and placeholder programs; no code or format change.
 
 ### Documentation

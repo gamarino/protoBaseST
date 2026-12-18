@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# rc6_sections.sh: every section of the rc6 manifest has exactly one row per phase in
+# rc6_sections.tsv (section, phase, checked by). A phase-1 row names the test that checks it; a
+# section with sub-parts (statements, migrations, uml, keys_lifecycles, promote_note,
+# data_extensions, cluster) has one row per sub-part: a record, 'canonical', or each cluster
+# member. The tests of later tasks of phase 1 do not exist yet when this file is written: their
+# rows read "planned:<path>" and the check requires the file only for a row without the prefix.
+# STRICT=1 refuses "planned:" rows (the check of the last task of phase 1). Exit 77 when
+# rc6/manifest.json is absent and PROTOBASE_REPO was not given.
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+if [[ ! -f "$HERE/rc6/manifest.json" && -z "${PROTOBASE_REPO:-}" ]]; then
+  echo "SKIP: rc6/manifest.json is absent (run tests/conformance/fetch_vectors.sh rc6)"
+  exit 77
+fi
+exec python3 -I - "$HERE" "$REPO" "${STRICT:-}" <<'PY'
+import json, os, sys
+here, repo, strict = sys.argv[1:4]
+manifest = json.load(open(os.path.join(here, "rc6", "manifest.json")))
+sections = {"statements": ("record_value",), "migrations": ("record",), "uml": ("record",),
+            "keys_lifecycles": ("record",), "promote_note": (), "data_extensions": ()}
+cluster = ["segment", "roots_log", "roots_log_v5", "roots_log_torn", "ranges_log", "segments_log", "messages"]
+expected = set()  # (section, phase) pairs that must exist, phase None = any single phase
+want = []
+for key in manifest:
+    if key in ("about", "versions", "builtin_type_aliases"):
+        continue
+    if key == "cluster":
+        assert sorted(manifest[key]) == sorted(cluster), "cluster members changed: " + str(sorted(manifest[key]))
+        want += ["cluster." + k for k in cluster]
+    elif key in sections:
+        want += [key + "." + k for k in sections[key]] + [key + ".canonical"]
+    else:
+        want.append(key)
+want += ["concurrency_scenarios.json", "frozen/v6-catalog"]
+rows = {}
+errors = []
+lines = open(os.path.join(here, "rc6_sections.tsv")).read().splitlines()
+assert lines[0] == "section\tphase\tchecked by", "bad header"
+for n, line in enumerate(lines[1:], 2):
+    parts = line.split("\t")
+    if len(parts) != 3:
+        errors.append("line %d: not three columns" % n); continue
+    s, p, c = parts
+    if (s, p) in rows:
+        errors.append("line %d: %s phase %s twice" % (n, s, p))
+    rows[(s, p)] = c
+for s in want:
+    if not any(k[0] == s for k in rows):
+        errors.append("no row for " + s)
+for (s, p), c in rows.items():
+    if s not in want:
+        errors.append("row for unknown section " + s)
+    if p not in ("1", "3", "4"):
+        errors.append("%s: phase %s" % (s, p))
+    if p == "1":
+        planned = c.startswith("planned:")
+        if planned and strict:
+            errors.append("%s: still %s (STRICT)" % (s, c)); continue
+        path = c[len("planned:"):] if planned else c
+        if not path.endswith((".st", ".sh")):
+            errors.append("%s: phase 1 row names no test file: %s" % (s, c)); continue
+        if planned:
+            continue
+        full = os.path.join(repo, path)
+        if not os.path.isfile(full):
+            errors.append("%s: %s does not exist" % (s, path))
+        elif s.split(".")[-1] not in open(full).read() and s.split("/")[-1] not in open(full).read():
+            errors.append("%s: %s does not contain the section name" % (s, path))
+    elif c != "-":
+        errors.append("%s: phase %s row must read '-'" % (s, p))
+if errors:
+    print("\n".join(errors)); sys.exit(1)
+print("rc6 sections: %d rows, %d sections covered" % (len(rows), len(want)))
+PY

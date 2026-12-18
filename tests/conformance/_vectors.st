@@ -2,6 +2,11 @@
 
   Vectors manifest            loads manifest.json after checking the vectors
   Vectors bytesOf: aPath      the bytes of a vector file (path relative to vectors/)
+  Vectors edition: 'rc6'      selects the vendored edition: 'rc4' (the default: files in this
+                              directory) or 'rc6' (files under rc6/); answers the receiver and
+                              resets the cached manifest. Every call below honours the edition.
+  Vectors edition             'rc4' or 'rc6'
+  Vectors directory           the directory of the edition ('' or 'rc6/')
   VectorRun section: s ids: a one run over a manifest section, with its expected
                               differences (_expected_differences.st)
 
@@ -34,7 +39,7 @@ Import from: 'protobase'.
 Import from: '_expected_differences'.
 Import from: '_model'.
 
-Object subclass: #Vectors classVariableNames: 'Manifest JSONModule'.
+Object subclass: #Vectors classVariableNames: 'Manifest JSONModule Edition'.
 
 Vectors class >> _setJSON: aModule
   JSONModule := aModule.
@@ -45,11 +50,28 @@ Vectors _setJSON: (Import from: 'json').
 Vectors class >> json
   ^ JSONModule JSON.
 
-Vectors class >> pinnedDigest
-  ^ '37b286fd97df098769aee26c222f76d295bf747b1a02f9441e52bd54e1ca1695'.
+"The edition in force: 'rc4' (proto_db 2.0.0rc4, the default) or 'rc6' (2.0.0rc6, under rc6/)."
+Vectors class >> edition
+  ^ Edition isNil ifTrue: ['rc4'] ifFalse: [Edition].
 
+Vectors class >> edition: aString
+  (aString = 'rc4' or: [aString = 'rc6']) ifFalse: [
+    ^ self _fail: 'unknown edition ' , aString printString , ' (rc4 or rc6)'].
+  Edition := aString.
+  Manifest := nil.
+  ^ self.
+
+Vectors class >> directory
+  ^ self edition = 'rc6' ifTrue: ['rc6/'] ifFalse: [''].
+
+Vectors class >> pinnedDigest
+  ^ self edition = 'rc6'
+    ifTrue: ['dbba65a25816e0da5a5b462f673868c5b36077fa052ccadaff0733cb28f357dd']
+    ifFalse: ['37b286fd97df098769aee26c222f76d295bf747b1a02f9441e52bd54e1ca1695'].
+
+"A listed path is relative to vectors/; '../x' reaches the files beside it (rc6 lists some)."
 Vectors class >> bytesOf: aPath
-  ^ ('vectors/' , aPath) asFileReference binaryContents.
+  ^ (self directory , 'vectors/' , aPath) asFileReference binaryContents.
 
 "The space of the manifest section aSection ('database', 'legacy_database',
  'polyglot_database', 'parents_database', 'registry_database'), copied into
@@ -91,7 +113,7 @@ Vectors class >> _fail: aString
 
 Vectors class >> _load
   | listing manifest listed |
-  listing := 'vectors.sha256' asFileReference binaryContents.
+  listing := (self directory , 'vectors.sha256') asFileReference binaryContents.
   listing sha256 hex asLowercase = self pinnedDigest ifFalse: [
     ^ self _fail: 'vectors.sha256 digest is ' , listing sha256 hex , ', not the pinned ' , self pinnedDigest].
   listed := Set new.
@@ -101,16 +123,28 @@ Vectors class >> _load
     path := line copyFrom: 67 to: line size.
     listed add: path.
     actual := (path = '../manifest.json'
-      ifTrue: ['manifest.json' asFileReference binaryContents]
+      ifTrue: [(self directory , 'manifest.json') asFileReference binaryContents]
       ifFalse: [self bytesOf: path]) sha256 hex asLowercase.
     actual = digest ifFalse: [^ self _fail: path , ' does not match vectors.sha256']].
-  manifest := JSONModule JSON parse: 'manifest.json' asFileReference contents.
-  (manifest at: 'builtin_type_aliases') asArray = PBTypeRegistry builtinNames asArray ifFalse: [
+  manifest := JSONModule JSON parse: (self directory , 'manifest.json') asFileReference contents.
+  (self _aliasesOf: manifest) ifFalse: [
     ^ self _fail: 'builtin_type_aliases differ from the table of PBTypeRegistry'].
   (self _referencedFiles: manifest) do: [:path |
     (listed includes: path) ifFalse: [
       ^ self _fail: 'the manifest refers to ' , path , ', which vectors.sha256 does not list (it would be read unverified)']].
   ^ manifest.
+
+"The manifest's alias list against PBTypeRegistry builtinNames. The table is append-only
+ (D51): the manifest's list is the first N names of builtinNames (rc4: N is 24, equality), and, until
+ the types of rc6's aliases 22 to 39 are registered (phase 1, Task 2), builtinNames is the first
+ names of rc6's longer list. Task 2 tightens rc6's check to equality."
+Vectors class >> _aliasesOf: aManifest
+  | aliases table n |
+  aliases := (aManifest at: 'builtin_type_aliases') asArray.
+  table := PBTypeRegistry builtinNames asArray.
+  n := aliases size min: table size.
+  ^ (aliases copyFrom: 1 to: n) = (table copyFrom: 1 to: n)
+    and: [self edition = 'rc6' or: [aliases size = table size]].
 
 "Every path the manifest names, relative to vectors/: the strings of the 'file' and
  'canonical' keys (in the cluster section 'canonical' is a flag), and, for each

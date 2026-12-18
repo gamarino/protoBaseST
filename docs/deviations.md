@@ -265,6 +265,18 @@ collections with writes, and `PBCountedSet` since Task 22.
 
 ## Conformance vectors
 
+**Two editions.** `tests/conformance/` holds the vectors of `proto_db` `v2.0.0rc4` (this directory, protocol 14,
+what protoBaseST writes: format 4) and, beside them, those of `v2.0.0rc6` (`tests/conformance/rc6/`, digest
+`dbba65a2...`, 250 listed files: formats 5 to 8, protocol 17), vendored by `tests/conformance/fetch_vectors.sh rc6`.
+They are two copies because rc6 changed the bytes of `cluster/messages`, `database/`, `legacy/`, `parents/`,
+`polyglot/`, `registry/` and several `invalid/` files, so the rc4 copy cannot be replaced in place. rc4 stays for
+protocol 14 and for the format-4 writes until phase 4 of the rc6 parity programme. A test selects the edition with
+`Vectors edition: 'rc6'` (tests of rc6 sections are `tests/conformance/rc6_*.st`); `tests/conformance/rc6_sections.tsv`
+assigns every rc6 manifest section to a phase and to the test that checks it. The seven `*_model.json` files rc6's
+canonical-form vectors take as input are not listed by `vectors.sha256`; their digests are pinned in
+`rc6_vectors_listed.st`. Until the types of aliases 22 to 39 are registered (phase 1, Task 2), the rc6 alias check
+is a prefix check against `PBTypeRegistry builtinNames`.
+
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs
 from the manifest on purpose, the difference is a tracked table
