@@ -37,7 +37,7 @@ What this note does not fix: the declaration spelling (phase 5, chapter M7), wri
 `examples/model/build_erp.py`, with `proto_db` 2.0.0rc6 (call P0-8 of `docs/decisions.md`): the
 tutorial ERP's registry modules `erp_model`, `erp_sales` and `erp_unknown` installed (imported from the
 checkout at the tag, never copied), deterministic data in which the user whose `login` is `'ann'` has a
-won, a lost and two open deals, and the accepted statements of `docs/kit/semantic/erp_experiment.py`
+won, a lost and two open deals (deal 1 moved on by a later commit, for M2), and the accepted statements of `docs/kit/semantic/erp_experiment.py`
 (including qualified `definition` statements of `erp.SalesOrder.total`, the `defined_concept` of
 `erp.BusinessUnit.booked_sales` and `value_meaning` statements of `erp.SalesOrder.state`). The programs take its directory from the environment variable
 `PROTOBASEST_MODEL_ERP`, not from `Smalltalk arguments` as this note first showed (P0-8). The

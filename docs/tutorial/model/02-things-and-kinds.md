@@ -1,0 +1,390 @@
+# M2. Things and kinds
+
+> **Pending:** the code of this chapter runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
+
+[Model track](README.md) · [Glossary](glossary.md) · concept page:
+[Things, kinds and facts](../../concepts/02-things-kinds-and-facts.md) · previous:
+[M1, Ask the model](01-ask-the-model.md) · next: chapter M3.
+
+Programs: [examples/model/](../../../examples/model/README.md), the four files `02_things_and_kinds_*.st`.
+
+M1 asked the database what a word means. This chapter looks at what the answers are made of: things the
+business talks about, which stay themselves while what is known about them changes; numbers and words,
+which are only what they are; and the kinds that say what each thing is. It ends where a Smalltalker is
+most likely to go wrong: a kind kept in the database looks like a class, and it is not one.
+
+## The problem
+
+Ann's deal number 1, "Northgate supply", came into the ERP with a CRM import at the stage `qualified`,
+with a chance of winning of 0.3. Later Ann reviewed it and moved it to `proposal`, 0.5. A Smalltalk
+team had read the deal into its image before the review, as an instance of its own class `Opportunity`,
+and kept the object. Today the image says `qualified` and the database says `proposal`. Is the object in
+the image still deal 1? It has the same title and the same amount. So does any copy. The image cannot tell
+whether its object and the database's deal are the same deal, a stale copy of it, or a different deal that
+happens to look alike, because the only identity the object has is the one the image gave it, and the
+database knows nothing of it.
+
+The same team's class `Opportunity` has a comment, "A deal our sales team is chasing", and a method that
+answers `qualified` when a deal has no stage. The database says what an opportunity is in its own words,
+"A possible sale to a customer, owned by a user, moving through stages", and that a deal with no stage is
+a `lead`. Two descriptions of one kind of thing, one in an image and one in the database, and they already
+disagree.
+
+**The idea, in plain words.** Some things the business talks about stay themselves while what is known
+about them changes: deal 1, the user Ann, the contact Lena Ruiz. You can point at one, change its stage,
+and it is still the same deal. The database keeps each such thing in a place of its own, named once, and
+the name never changes; to ask "is this the same deal?" is to ask whether it is kept in the same place.
+Other things are only what they are: the number 12000, the word `proposal`, a date. Two equal ones are
+interchangeable, and nobody asks whether two 12000s are "the same 12000". Finally, every thing belongs to a
+kind, and the kind says, in the database, what each thing of that kind is and which facts it carries. A
+program reads a deal through the names its kind gives, whatever language the program is written in.
+
+**Its name.** A thing that stays itself while its facts change is an [**entity**](glossary.md); being the
+same one over time is its [**identity**](glossary.md). A number, a word or a date, which has no identity of
+its own, is a [**plain value**](glossary.md). A kind of entity, with its meaning in words and the facts it
+carries, is an [**entity type**](glossary.md), and each kind of fact it carries is an
+[**attribute**](glossary.md): `title`, `stage`, `amount`, `probability` are attributes of the entity type
+`erp.Opportunity`, and deal 1's stage, `proposal`, is a plain value. The place where the database keeps one
+entity is its [**cell**](glossary.md); its name, such as `erp.Opportunity#3be507f9ca7844b08f54407825ec840e`,
+starts with the entity type and ends with a number drawn at random when the entity was made. The cell keeps
+its name for the entity's whole life while the facts kept in it are replaced, so the cell is the entity's
+identity in the database.
+
+**For a Smalltalker.** Much of this is familiar: an entity is an object with identity, a plain value is a
+`SmallInteger` or a `String`, an attribute reads like an instance variable through an accessor. The
+difference is where each lives. An object's identity is a pointer in one image; an entity's is a cell name
+in the database, the same for every program that reads it. And an entity type is not a class: the
+section [An entity type is not a class](#an-entity-type-is-not-a-class) below says where the likeness
+holds and where it stops.
+
+## Examples
+
+The programs read the database of M0 and M1, written by
+[`examples/model/build_erp.py`](../../../examples/model/README.md) with `proto_db` 2.0.0rc6, from the
+directory in `PROTOBASEST_MODEL_ERP`. They start as M1's do, open the database and ask it for its model,
+and they read only.
+
+### 1. Simple: a deal, read through its attributes
+
+<!-- example: examples/model/02_things_and_kinds_1_simple.st -->
+```smalltalk
+"Ann, found by her login, and her deal number 1."
+ann := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
+deal := ((view from: ann via: 'opportunities') orderBy: 'number') members first.
+
+"Its facts, read through the names the database gives them."
+deal title displayNl.
+deal stage displayNl.
+deal owner login displayNl.
+lesson check: 'its title is a plain value' is: deal title equals: 'Northgate supply'.
+lesson check: 'its stage is a plain value' is: deal stage equals: 'proposal'.
+lesson check: 'its owner''s login is a plain value' is: deal owner login equals: 'ann'.
+```
+
+The program finds Ann as M1 found a business unit: every user, kept to the one whose `login` is `ann`.
+Her deals come in order of their number, and the first is deal 1. Then it reads the deal as any Smalltalk
+object is read, with unary messages: `title`, `stage`, `owner`. Nobody wrote those methods; their names are
+the names of the attributes in the database, spelled exactly as the database spells them, and they answer
+what the database holds: "Northgate supply", `proposal`, and Ann, whose `login` is `ann`.
+
+<!-- example: examples/model/02_things_and_kinds_1_simple.st -->
+```smalltalk
+"The owner is not a copy of Ann: it is Ann."
+lesson check: 'the owner is the same entity as Ann' is: deal owner equals: ann.
+
+"Where the deal is kept: a cell named for its kind."
+deal cell displayNl.
+lesson check: 'its cell is named for its kind' isTrue: (deal cell beginsWith: 'erp.Opportunity#').
+```
+
+A title is a plain value, a `String`. The owner is not: `deal owner` answers the entity Ann, the same one
+the program found by her login, and the check `deal owner = ann` holds. Asking the deal for its owner and
+asking the users for Ann reach one thing. `cell` answers where the deal is kept; it starts with
+`erp.Opportunity#`, its entity type, and the rest differs from one build of the database to the next, so
+the programs never write it down.
+
+<!-- example: examples/model/02_things_and_kinds_1_simple.st -->
+```smalltalk
+"Its kind, as the database describes it."
+kind := view describe: 'erp.Opportunity'.
+(kind at: 'meaning') displayNl.
+lesson check: 'the kind has a meaning in words' is: (kind at: 'meaning') equals: 'A possible sale to a customer, owned by a user, moving through stages'.
+lesson check: 'the kind lists what was read' isTrue: (#('title' 'stage' 'owner') allSatisfy: [:name | (kind at: 'attributes') anySatisfy: [:each | (each at: 'name') = name]]).
+```
+
+The entity type answers M1's question, `describe:`: what an opportunity is, "A possible sale to a customer,
+owned by a user, moving through stages", and the attributes every opportunity carries, among them the
+three the program read. That list is where the accessors come from.
+
+### 2. Realistic: the same deal, before and after Ann's review
+
+The database keeps its past. `db history` lists its states, newest first: the glossary review M1 read,
+then Ann's review of deal 1, then the CRM import. The program reads the newest and the third:
+
+<!-- example: examples/model/02_things_and_kinds_2_realistic.st -->
+```smalltalk
+history := db history.
+now := (db snapshotAt: history first) model.
+"Newest first: the glossary review, Ann's review of deal 1, then the CRM import."
+before := (db snapshotAt: (history at: 3)) model.
+
+"Deal 1 today, and the same deal as the CRM import wrote it, found by its cell."
+ann := ((now extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
+dealNow := ((now from: ann via: 'opportunities') orderBy: 'number') members first.
+dealBefore := before entityAt: dealNow cell.
+dealBefore stage displayNl.
+dealNow stage displayNl.
+lesson check: 'the import wrote it as qualified' is: dealBefore stage equals: 'qualified'.
+lesson check: 'the review moved it to proposal' is: dealNow stage equals: 'proposal'.
+lesson check: 'its chance of winning went up' isTrue: dealBefore probability < dealNow probability.
+lesson check: 'its title did not change' is: dealBefore title equals: dealNow title.
+```
+
+`entityAt:` takes a cell name and answers the entity kept there, as that state of the database holds it.
+Given today's cell name, the earlier state answers deal 1 as the import wrote it: `qualified`, 0.3. Today
+it is `proposal`, 0.5. The stage and the chance of winning are plain values, and they were replaced; the
+title was not. The deal is the same deal: the cell is the same.
+
+<!-- example: examples/model/02_things_and_kinds_2_realistic.st -->
+```smalltalk
+"Two readings of one entity whose facts differ: not equal, yet the same one."
+lesson check: 'the two readings are not equal' is: dealBefore = dealNow equals: false.
+
+"Found again by what it is, Ann's deal number 1, in the database as the import left it."
+annBefore := ((before extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
+again := ((before from: annBefore via: 'opportunities') orderBy: 'number') members first.
+lesson check: 'found again, it is in the same cell' is: again cell equals: dealNow cell.
+lesson check: 'and it reads as the cell read' is: again equals: dealBefore.
+
+"Ann's facts did not change between the two: her two readings are equal."
+lesson check: 'Ann read twice is equal' is: annBefore equals: ann.
+```
+
+Two things are worth slowing down for. First, `dealBefore = dealNow` is false. `=` on what the database
+answers compares the entity and the facts it holds at that moment, as `proto_db` does in Python: the two
+readings are of one deal, but they do not say the same thing about it, so they are not equal. Ann's two
+readings are equal, because nothing about Ann changed between the two states. To ask whether two readings
+are of the same entity, compare their cells, never their facts.
+
+Second, the program found deal 1 again without the cell name: in the earlier state it asked for Ann by her
+login and for her first deal by number, and landed in the same cell. What the business uses to find a
+thing (a login, a deal's number) and the cell that keeps it agree, in every state of the database. Neither
+the cell name nor the earlier state depends on the image: a Python program reading the same database finds
+the same cell.
+
+### 3. At an edge: an entity type is not a class
+
+This image has no class `Opportunity`. The program checks that, reads deal 1 anyway, then adds a class of
+that name with ideas of its own:
+
+<!-- example: examples/model/02_things_and_kinds_3_edge.st -->
+```smalltalk
+"No class named Opportunity in this image, and yet the deal reads."
+lesson check: 'the image has no class Opportunity' is: (Smalltalk includesKey: #Opportunity) equals: false.
+ann := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
+deal := ((view from: ann via: 'opportunities') orderBy: 'number') members first.
+lesson check: 'the deal reads without a class' is: deal stage equals: 'proposal'.
+
+"Now add a class of that name, with a meaning and a default stage of its own."
+Object subclass: #Opportunity instanceVariableNames: 'number title stage amount'.
+Opportunity class >> meaning
+  ^ 'A deal our sales team is chasing'.
+Opportunity >> stage
+  ^ stage ifNil: ['qualified'].
+Opportunity meaning displayNl.
+lesson check: 'the image has one now' is: (Smalltalk includesKey: #Opportunity) equals: true.
+```
+
+The deal reads with no class `Opportunity` in the image, because nothing about it is kept in the image:
+its kind, its attributes and its facts are in the database. The class added afterwards is the problem's
+class: a meaning of its own and `qualified` for a deal without a stage. Then the program asks the database
+again:
+
+<!-- example: examples/model/02_things_and_kinds_3_edge.st -->
+```smalltalk
+"Ask again: nothing the database says has changed."
+fresh := (db snapshotAt: db history first) model.
+kind := fresh describe: 'erp.Opportunity'.
+(kind at: 'meaning') displayNl.
+lesson check: 'the stored meaning is not the class''s' is: (kind at: 'meaning') equals: 'A possible sale to a customer, owned by a user, moving through stages'.
+lesson check: 'the deal is no instance of the class' is: (deal isKindOf: Opportunity) equals: false.
+lesson check: 'its stage is still the stored one' is: (fresh entityAt: deal cell) stage equals: 'proposal'.
+stage := (kind at: 'attributes') detect: [:each | (each at: 'name') = 'stage'].
+lesson check: 'the kind''s default stage is lead' is: (stage at: 'default') equals: 'lead'.
+
+"The kind carries an attribute no class declared: the module erp_unknown added it, in the database."
+close := (kind at: 'attributes') detect: [:each | (each at: 'name') = 'expected_close'].
+lesson check: 'expected_close comes from erp_unknown' is: (close at: 'provenance') equals: #('erp_unknown').
+```
+
+Nothing changed. The stored meaning is the database's, not the class comment's. The deal is not an
+instance of the new class, and reads `proposal` as before. The entity type's default stage is `lead`; the
+class's `qualified` is the class's alone, and a Python program, a report or an assistant never sees it. The
+last check shows something no class could: the entity type `erp.Opportunity` has an attribute,
+`expected_close`, that its own module never wrote. A second module, `erp_unknown`, added it to the kind,
+in the database, and the provenance says so. The kind is assembled in the database from what each module
+brought; no class in any image holds all of it.
+
+## Ask the model
+
+The question: **"What is an opportunity, which facts does each one carry, and is the deal I am holding
+still deal 1?"**
+
+The model answers all three. What an opportunity is: "A possible sale to a customer, owned by a user,
+moving through stages", from `describe:` (example 1), not from a class comment. Its attributes: the list in
+the same answer, including `expected_close`, which a second module added (example 3). Whether a deal you
+hold is deal 1: compare its cell with deal 1's, found by Ann's login and the deal's number (example 2);
+equal facts prove nothing, and different facts do not make it another deal. A held deal whose cell is deal
+1's is deal 1, as it stood when it was read; read it again to see what it holds now.
+
+## The copy that drifts
+
+The tempting copy is the problem's: a class `Opportunity` in the image, with the attributes as instance
+variables, a class comment for the meaning and defaults in the accessors, filled from the database and kept
+there. It works on the day it is written. Then the business moves. Ann's review changes deal 1; the image
+object still says `qualified`, and nothing in it says it is stale, because its only identity is a pointer
+the image gave it. A module adds `expected_close` to every opportunity; the class has no such instance
+variable, and the image's deals silently lack it. The meaning in the database is refined; the class comment
+keeps the old one. Each drift is small, and each answers questions with confidence.
+
+The model prevents it by not giving the copy anything to hold. A program reads the deal from the database
+each time, through accessors named by the database, and compares cells to know which deal it holds; the
+meaning, the attributes and the defaults are asked of the entity type, where every other reader asks too.
+
+### An entity type is not a class
+
+A Smalltalker hears "entity type" and thinks "class". Much is familiar:
+
+- **Accessors.** You read an entity with unary messages, `deal title`, `deal owner login`, as you read an
+  object through its accessors.
+- **Instances.** Every deal is an entity of the entity type `erp.Opportunity`, as every object is an
+  instance of its class, and the kind says which facts each one carries, as a class says which instance
+  variables it has.
+- **Identity.** An entity stays itself while its facts change, as an object does while its instance
+  variables change.
+
+What differs is where each lives and who can read it:
+
+- **An entity type is stored in the database**, next to the data. A class is code in one image.
+- **It keeps its past.** Every change to an entity type is recorded, and the database can be read as it
+  was before the change (chapter M6). A class has its current definition, and whatever your source control
+  kept.
+- **It records who changed it.** Each change carries who made it and in which review, as M1's definitions
+  did. A class's change is recorded, if at all, in your tools, not with the class.
+- **Python and an assistant read it** without your image: the meaning, the attributes, the defaults. A
+  class is invisible outside the image that holds it.
+- **It is assembled from modules in the database**, as `expected_close` showed; a class is whatever the
+  image loaded.
+
+protoBaseST links the two, and the link is what makes the confusion easy. From phase 3 the accessors are
+the database's attribute names; from phase 5 a Smalltalk program will be able to write an entity type down
+as a class-like definition and install it (chapter M7). Even then, the definition that counts is the one
+in the database. Edit the class, add an instance variable, change a comment, and the model has not changed:
+every other reader still sees the stored entity type, and is right to.
+
+## Where Python sees the same thing
+
+In `proto_db`, a Python module writes the entity type down with a class. This is the tutorial ERP's, from
+`examples/tutorial/erp_model.py` at the tag `v2.0.0rc6`, the module `erp_model` the database lists:
+
+<!-- python: examples/tutorial/erp_model.py -->
+```python
+class Opportunity(DBObject):
+    __type_name__ = "erp.Opportunity"
+    __meaning__ = "A possible sale to a customer, owned by a user, moving through stages"
+    __label__ = "Opportunity"
+    __synonyms__ = ["deal"]
+    number = Field(int, required=True, label="Number")
+    title = Field(str, required=True, label="Title")
+    stage = Field(Enum("lead", "qualified", "proposal", "won", "lost"), default="lead", label="Stage")
+    amount = Field(Decimal, required=True, unit="currency:company", meaning="The amount of the sale if it is won")
+    probability = Field(Decimal, default=Decimal("0.1"), meaning="The chance of winning, from 0 to 1")
+    expected = Computed("amount * probability", unit="currency:company",
+                        meaning="The amount weighted by the chance of winning")
+    owner = Relation("erp.User", cardinality="many-to-one", inverse="opportunities")
+    contact = Relation("erp.Person", cardinality="many-to-one", inverse="opportunities")
+```
+
+Every answer of the examples is here: the meaning example 1 read, the default stage `lead` and the default
+probability 0.1 the exercises read, the attributes `title`, `stage` and `owner`. Even in Python the class is
+only how the module writes the entity type down. Installing the module stored what it says in the
+database, and from then on Python reads it from there, as Smalltalk does:
+`semantic(snapshot).describe("erp.Opportunity")["meaning"]` answers the same words as example 1, and a
+Python `Version` of deal 1 has `entity.name`, the same cell name as `deal cell`. Python compares two
+readings as example 2 does: `==` holds when the entity and the facts it holds are the same. And
+`expected_close` is not in this class at all: it comes from the module `erp_unknown`, as example 3 found.
+`proto_db` goes further (its decision D110): an entity type can be stated as data alone, with no class in
+any language, and programs read it through the catalog. In protoBaseST's plan, phase 3 reads every entity
+through one generic object, and writing such kinds belongs to phase 5 (chapter M12).
+
+## Exercises
+
+The solutions are in
+[`examples/model/02_things_and_kinds_exercises.st`](../../../examples/model/02_things_and_kinds_exercises.st),
+which checks them.
+
+1. Deal 4 was written without a chance of winning. Read its `probability` and say where the figure comes
+   from.
+2. Deals 1 and 4 are both with Northgate Trading, and both name Lena Ruiz as their contact. Is that one
+   person or two equal ones? Ask in a way that cannot be fooled by equal facts.
+3. Lena Ruiz's `company` reads "Northgate Trading", and the database also keeps a company of that name. Is
+   her `company` that company?
+
+**Solutions.**
+
+<!-- example: examples/model/02_things_and_kinds_exercises.st -->
+```smalltalk
+"Exercise 1: deal 4's probability, never written, reads its kind's default."
+probability := ((view describe: 'erp.Opportunity') at: 'attributes') detect: [:each | (each at: 'name') = 'probability'].
+deal4 probability printNl.
+lesson check: 'exercise 1' is: deal4 probability equals: (probability at: 'default').
+```
+
+1. 0.1. Nothing was written for deal 4's `probability`, so it reads the default its entity type states,
+   which `describe:` shows (the `default=Decimal("0.1")` of the Python class). The figure comes from the
+   kind in the database, not from the deal and not from an accessor's code.
+
+<!-- example: examples/model/02_things_and_kinds_exercises.st -->
+```smalltalk
+"Exercise 2: one contact or two equal ones? Ask their cells."
+deal1 contact name displayNl.
+lesson check: 'exercise 2' is: deal1 contact cell equals: deal4 contact cell.
+```
+
+2. One person. The two deals' contacts are kept in the same cell, so they are the same entity; equal names
+   alone would not have told you. Two persons with the same name would have two cells.
+
+<!-- example: examples/model/02_things_and_kinds_exercises.st -->
+```smalltalk
+"Exercise 3: a person's company is a plain value, not the company entity of that name."
+company := ((view describe: 'erp.Person') at: 'attributes') detect: [:each | (each at: 'name') = 'company'].
+lesson check: 'exercise 3, a String, not a link' is: (company at: 'value_type') equals: 'str'.
+companyName := deal1 contact company.
+northgate := ((view extentOf: 'erp.Company') where: ((PBAttr named: 'name') eq: companyName)) members first.
+lesson check: 'exercise 3, an entity carries the same words' is: northgate name equals: companyName.
+```
+
+3. No. Ask the model: the attribute `company` of `erp.Person` holds a `str`, a plain value, not an entity.
+   The company Northgate Trading is an entity of its own, with a cell, and its `name` happens to be the same
+   words. Rename the company and Lena Ruiz's `company` still reads the old name: the two are kept apart, and
+   only the words connect them. This is a small copy that can drift inside the tutorial's own model; the
+   model shows it, because it says which attributes hold plain values and which hold entities.
+
+## What this does not do
+
+- **Nothing runs yet.** The programs are written against the read API that phase 3 brings
+  (protoBaseST 0.5.0); today they print `SKIP: pending phase 3`. protoBaseST does not yet open a space
+  that `proto_db` 2.0.0rc5 or later wrote ([`not-done.md`](../../not-done.md)).
+- **It only reads.** No program here changes an entity or an entity type; Ann's review was made by
+  `build_erp.py`, in Python. An entity read from the database refuses to be changed in place; changes are
+  written through the database, from phase 5.
+- **No class per entity type yet.** From phase 3 every entity reads through one generic object,
+  `PBEntityVersion`, whose accessors are the attribute names. Whether phase 5 adds a Smalltalk class per
+  entity type, and how kinds stated as data alone (`proto_db`'s D110) are written from Smalltalk, is
+  decided in those phases (open point 2 of the read API note).
+- **Example 3's first check assumes the image has no class `Opportunity`.** If the Smalltalk spelling of the
+  module `erp_model` (phase 2) brings a class of that name into the image, that check changes; what the
+  example shows does not.
+- **The cell name is not a business key.** It is drawn at random when the entity is made and differs from
+  one build to the next; find an entity by what the business knows (a login, a number) and compare cells
+  to tell whether two readings are of the same one.

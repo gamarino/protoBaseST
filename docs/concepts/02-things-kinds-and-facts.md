@@ -68,7 +68,8 @@ built yet. Even then, the definition that counts is the one stored in the databa
 them and you build a copy that drifts: edit the class comment, or add an instance variable, and the
 model has not changed; every other reader still sees the old definition, and is right to.
 
-The model tutorial's chapter M2 shows where the confusion goes wrong, on the same ERP.
+The model tutorial's chapter [M2](../tutorial/model/02-things-and-kinds.md) shows where the confusion
+goes wrong, on the same ERP.
 
 ## Why it matters
 
@@ -78,5 +79,6 @@ not have gets the honest answer "the model does not define that", not a guess.
 
 ## Where it runs
 
-The model tutorial makes this idea run in chapter M2 (Things and kinds), from phase 3 (protoBaseST
-0.5.0). See [From idea to chapter](README.md#from-idea-to-chapter).
+The model tutorial makes this idea run in chapter
+[M2 (Things and kinds)](../tutorial/model/02-things-and-kinds.md), from phase 3 (protoBaseST 0.5.0).
+See [From idea to chapter](README.md#from-idea-to-chapter).

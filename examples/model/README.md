@@ -31,8 +31,9 @@ examples and the exercises' solutions. Phase 3's plan removes the two lines `'SK
 The programs read one ERP database, written by Python with `proto_db` 2.0.0rc6:
 [`build_erp.py`](build_erp.py) builds it (call P0-8 of [`docs/decisions.md`](../../docs/decisions.md)). It
 installs the tutorial ERP's registry modules `erp_model`, `erp_sales` and `erp_unknown`, writes
-deterministic data (Ann with a won, a lost and two open deals; Bob with one; three customer companies with
-sales orders in both business units; an unknown and a no-value `expected_close`) and accepts the
+deterministic data (Ann with a won, a lost and two open deals, deal 1 moved on by a later commit, her
+review; Bob with one; three customer companies with sales orders in both business units; an unknown and a
+no-value `expected_close`) and accepts the
 statements of `proto_db`'s `docs/kit/semantic/erp_experiment.py` (including what "sales" means in each
 business unit, the defined concept `erp.BusinessUnit.booked_sales`, and what each order state code means). Its docstring lists the data and which chapter needs it. It
 imports the modules and the statements from the `proto_db` checkout; it copies nothing.
@@ -63,6 +64,10 @@ registry modules the database lists; their spelling is phase 2's.
 | [`01_ask_the_model_2_realistic.st`](01_ask_the_model_2_realistic.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 2 | Phase 3 (0.5.0) |
 | [`01_ask_the_model_3_edge.st`](01_ask_the_model_3_edge.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 3 | Phase 3 (0.5.0) |
 | [`01_ask_the_model_exercises.st`](01_ask_the_model_exercises.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), exercises | Phase 3 (0.5.0) |
+| [`02_things_and_kinds_1_simple.st`](02_things_and_kinds_1_simple.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 1 | Phase 3 (0.5.0) |
+| [`02_things_and_kinds_2_realistic.st`](02_things_and_kinds_2_realistic.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 2 | Phase 3 (0.5.0) |
+| [`02_things_and_kinds_3_edge.st`](02_things_and_kinds_3_edge.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 3 | Phase 3 (0.5.0) |
+| [`02_things_and_kinds_exercises.st`](02_things_and_kinds_exercises.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), exercises | Phase 3 (0.5.0) |
 
-`build_erp.py` is not a program of a chapter: the test runner does not run it. The programs of M2 to M6
+`build_erp.py` is not a program of a chapter: the test runner does not run it. The programs of M3 to M6
 wait for phase 3 as well; those of M7 to M13 for the phase of their chapter.

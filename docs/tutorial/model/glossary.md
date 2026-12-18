@@ -19,7 +19,7 @@ equivalence. When an ordinary English word is meant (the stage "proposal" of a q
 | cardinality | How many entities one end of a relation holds: one, optional, many, or bounds such as 1 to 20. | M3 | no analogue |
 | catalog | The database's own description of the business: what each term means, where it comes from and who uses it. | M0 | no analogue |
 | caveat | The note that travels with an answer when the meaning it used has changed since the question was first asked. | M10 | no analogue |
-| cell | One stored fact of one entity: an attribute's plain value at a version. | M2 | an instance variable slot, but with history |
+| cell | The place where the database keeps one entity, named by its entity type and a random number (`erp.Opportunity#3be5...`); the name stays while the facts kept in it are replaced, so it is the entity's identity. | M2 | an object's identity in the image (its pointer), but a stored name, the same for every program and every language |
 | computed value | A fact that is derived from other facts when asked, not stored; its derivation is described in the model. | M4 | a method that answers a derived value, but its definition is readable data, not only code |
 | constraint | A rule about the entities of one kind; one that must always hold of every entity is an invariant. | M9 | an assertion in a setter or in SUnit, but declared once for every way of writing |
 | consumer | Anything that reads the model to do its work: a program, a report, a form, an assistant, an audit. | M11 | no analogue |

@@ -6,6 +6,16 @@ Documentation only; no code, test or format change.
 
 ### Documentation
 
+- `docs/tutorial/model/02-things-and-kinds.md`: draft of model chapter M2, "Things and kinds" (rc6 parity
+  programme, phase 0): entities, attributes, plain values against entities, identity and cells, read on
+  Ann's deal 1 before and after a review that moved it on, and, head on, why an entity type is not a
+  Smalltalk class (a class `Opportunity` added to the image changes nothing the database says); pending
+  until phase 3. Its four self-checking programs are `examples/model/02_things_and_kinds_*.st`.
+  `examples/model/build_erp.py` gains one commit before the glossary review, Ann's review of deal 1
+  (`qualified` 0.3 to `proposal` 0.5), so that one entity reads two ways in two states; the current data,
+  and every figure of M0 and M1, is unchanged. The glossary's `cell` now says what a cell is in `proto_db`
+  (the place one entity is kept, whose name is its identity). M2 is now a link in the track's README, M1's
+  header, the concept guide and its page 02.
 - `docs/tutorial/model/01-ask-the-model.md`: draft of model chapter M1, "Ask the model" (rc6 parity programme,
   phase 0): the word "sales" asked of the ERP database Python wrote, what it names, its definition for each
   business unit, its provenance (the `erp_sales` module and the glossary review that stated it), one query,

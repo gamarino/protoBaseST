@@ -4,7 +4,7 @@
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Copies and drift](../../concepts/01-copies-and-drift.md) · previous: [M0, Why a model](00-why-a-model.md) ·
-next: M2, Things and kinds.
+next: [M2, Things and kinds](02-things-and-kinds.md).
 
 Programs: [examples/model/](../../../examples/model/README.md), the four files `01_ask_the_model_*.st`.
 

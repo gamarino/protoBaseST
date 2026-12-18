@@ -9,8 +9,9 @@ ERP's registry modules from its examples/tutorial (erp_model, erp_sales, erp_unk
 its docs/kit/semantic/erp_experiment.py; nothing of proto_db is copied here. It refuses another proto_db
 release and a space directory that already holds files.
 
-The space holds one database, "erp", in five commits after the empty one: the three modules installed
-(one commit each), the data (one commit, attributed to a CRM import), and the accepted statements of
+The space holds one database, "erp", in six commits after the empty one: the three modules installed
+(one commit each), the data (one commit, attributed to a CRM import), Ann's review of deal 1 (one commit,
+attributed to her), and the accepted statements of
 erp_experiment.STATEMENTS (one commit, attributed to a glossary review), including what "sales" means in each
 business unit (qualified definitions of erp.SalesOrder.total), the defined concept
 erp.BusinessUnit.booked_sales, and what each code of erp.SalesOrder.state means.
@@ -24,8 +25,10 @@ The data, by what the chapters need:
   Bob (login 'bob') owns one deal, so that Ann is found by her login, not by being the only user.
 - M1: three customer companies with sales orders in both business units and in every state, with lines,
   invoices for the orders that were fulfilled, and the statements above.
-- M2: the field expected_close of erp_unknown holds a date for deal 1, UNKNOWN for deal 4 (the customer
-  has not said), NO_VALUE for the lost deal 3, and nothing for deal 2 (it reads None).
+- M2: the CRM import wrote deal 1 at 'qualified' (probability 0.3); the next commit, Ann's review, moved it
+  to 'proposal' (0.5), so the same entity, in the same cell, reads two ways in two versions. The field
+  expected_close of erp_unknown holds a date for deal 1, UNKNOWN for deal 4 (the customer has not said),
+  NO_VALUE for the lost deal 3, and nothing for deal 2 (it reads None).
 """
 import os
 import sys
@@ -54,6 +57,7 @@ from erp_experiment import STATEMENTS  # noqa: E402
 DATABASE = "erp"
 MAPPING = {"erp_model": "erp_model", "erp_sales": "erp_sales", "erp_unknown": "erp_unknown"}
 LOADER = {"agent": "loader", "source": "crm-import"}
+REVIEW = {"agent": "ann", "activity": "deal review"}
 GLOSSARY = {"agent": "sales-glossary", "activity": "glossary review"}
 
 #: Ann's deals: (number, title, customer, amount, stage, probability or None for the default, expected_close or
@@ -64,6 +68,9 @@ ANN_DEALS = (
     (3, "Polar pilot", "Polar Distribution", "8000", "lost", "0", NO_VALUE),
     (4, "Northgate spares", "Northgate Trading", "5000", "lead", None, UNKNOWN),
 )
+#: How the CRM import wrote deal 1 before Ann's review moved it to the stage and probability above: (stage,
+#: probability).
+IMPORTED_DEAL_1 = ("qualified", "0.3")
 #: The companies: (type, name, contact person).
 COMPANIES = (("erp.Company", "Northgate Trading", "Lena Ruiz"),
              ("erp.KeyAccount", "Meridian Holdings", "Omar Diaz"),
@@ -101,6 +108,8 @@ def _populate(tr) -> None:
                   "contact": contacts[customer]}
         if probability is not None:
             fields["probability"] = Decimal(probability)
+        if number == 1:
+            fields["stage"], fields["probability"] = IMPORTED_DEAL_1[0], Decimal(IMPORTED_DEAL_1[1])
         if close is not None:
             fields["expected_close"] = close
         deals.append(s.create("erp.Opportunity", **fields))
@@ -120,6 +129,15 @@ def _populate(tr) -> None:
                      business_unit=units[unit])
 
 
+def _review_deal_1(tr) -> None:
+    s = semantic(tr)
+    found = s.query({"from": ["extent", "erp.Opportunity"], "where": ["==", ["attr", "number"], ["const", 1]]},
+                    members=True)["members"]
+    number, _, _, _, stage, probability, _ = ANN_DEALS[0]
+    assert number == 1 and len(found) == 1
+    s.update(found[0].entity, stage=stage, probability=Decimal(probability))
+
+
 def _accept_statements(tr) -> None:
     s = semantic(tr)
     for kind, subject, value, qualifiers in STATEMENTS:
@@ -136,6 +154,7 @@ def build(space_path: str) -> None:
         for name in MAPPING:
             db.run(lambda tr, name=name: tr.install_module(name))
         db.run(_populate, attribution=LOADER)
+        db.run(_review_deal_1, attribution=REVIEW)
         db.run(_accept_statements, attribution=GLOSSARY)
     finally:
         space.close()
