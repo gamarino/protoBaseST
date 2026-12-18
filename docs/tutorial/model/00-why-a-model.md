@@ -35,9 +35,10 @@ learned it and the other two did not, because nothing connected them. The applic
 only because it was the copy changed last; it is still a copy, and the next change of the rule will leave
 it behind as it left the other two.
 
-**The idea, in plain words.** State the rule once, in the database, and let everything else follow from
-it: the deals are written the way it says (a deal's stage is one of the stages it lists), and the
-pipeline is not kept by any program but computed by the database from that one rule. Every reader, a
+**The idea, in plain words.** State the business's rules once, in the database, and let everything else
+follow from them: the deals are written the way they say (a deal's chance of winning must lie between 0
+and 1, and the database refuses a write that breaks that rule), and the pipeline is not kept by any
+program but computed by the database from its one rule. Every reader, a
 program, a report or an assistant, asks the database what the pipeline means and what it is; none
 carries a private copy of the answer. The rule comes first and the data follows it, not the other way
 round.
@@ -247,9 +248,10 @@ notLost := deals reject: [:each | each stage = 'lost'].
 lesson check: 'exercise 2' isTrue: ({report. app. assistant} allSatisfy: [:copy | (copy value: notLost) = (copy value: deals)]).
 ```
 
-2. Yes: each copy gives the same figure with and without the lost deal. The copies do not disagree
-   everywhere; they disagree on one stage, `won`, which is exactly where the rule changed. Drift is
-   usually that narrow, which is why it goes unnoticed.
+2. Yes: each copy gives the same figure with and without the lost deal. The report and the application
+   disagree on one stage only, `won`, which is exactly where the rule changed; the assistant differs in
+   that and in a second way, since it weights every open deal by its chance of winning. Drift is often
+   that narrow, which is why it goes unnoticed.
 
 <!-- example: examples/model/00_why_a_model_exercises.st -->
 ```smalltalk

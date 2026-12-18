@@ -33,8 +33,8 @@ The programs read one ERP database, written by Python with `proto_db` 2.0.0rc6:
 installs the tutorial ERP's registry modules `erp_model`, `erp_sales` and `erp_unknown`, writes
 deterministic data (Ann with a won, a lost and two open deals; Bob with one; three customer companies with
 sales orders in both business units; an unknown and a no-value `expected_close`) and accepts the
-statements of `proto_db`'s `docs/kit/semantic/erp_experiment.py` (what "sales" means in each business
-unit, what each order state code means). Its docstring lists the data and which chapter needs it. It
+statements of `proto_db`'s `docs/kit/semantic/erp_experiment.py` (including what "sales" means in each
+business unit, the defined concept `erp.BusinessUnit.booked_sales`, and what each order state code means). Its docstring lists the data and which chapter needs it. It
 imports the modules and the statements from the `proto_db` checkout; it copies nothing.
 
 `PROTOBASE_REPO` names that checkout: a clone or an export of `proto_db` at the tag `v2.0.0rc6`

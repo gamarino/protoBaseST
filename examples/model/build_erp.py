@@ -9,10 +9,11 @@ ERP's registry modules from its examples/tutorial (erp_model, erp_sales, erp_unk
 its docs/kit/semantic/erp_experiment.py; nothing of proto_db is copied here. It refuses another proto_db
 release and a space directory that already holds files.
 
-The space holds one database, "erp", in four commits after the empty one: the three modules installed
+The space holds one database, "erp", in five commits after the empty one: the three modules installed
 (one commit each), the data (one commit, attributed to a CRM import), and the accepted statements of
-erp_experiment.STATEMENTS (one commit, attributed to a glossary review): what "sales" means in each business
-unit, as qualified definitions of erp.SalesOrder.total, and what each code of erp.SalesOrder.state means.
+erp_experiment.STATEMENTS (one commit, attributed to a glossary review), including what "sales" means in each
+business unit (qualified definitions of erp.SalesOrder.total), the defined concept
+erp.BusinessUnit.booked_sales, and what each code of erp.SalesOrder.state means.
 Every value is fixed in this file, so two builds hold the same data (cell names carry a random identity; the
 programs find cells through the model, never by name).
 
@@ -38,6 +39,10 @@ sys.path[:0] = [PROTOBASE, os.path.join(PROTOBASE, "examples", "tutorial"),
                 os.path.join(PROTOBASE, "docs", "kit", "semantic")]
 
 import proto_db  # noqa: E402
+
+if not os.path.abspath(proto_db.__file__).startswith(os.path.join(PROTOBASE, "")):
+    sys.exit(f"build_erp.py: proto_db was imported from {os.path.dirname(proto_db.__file__)}, not from "
+             f"PROTOBASE_REPO ({PROTOBASE}); give PROTOBASE_REPO a proto_db checkout at v2.0.0rc6")
 
 if proto_db.__version__ != "2.0.0rc6":
     sys.exit(f"build_erp.py: needs proto_db 2.0.0rc6 at PROTOBASE_REPO ({PROTOBASE}), found {proto_db.__version__}")
