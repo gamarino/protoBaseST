@@ -191,7 +191,18 @@ Vectors class >> _collectFiles: aNode into: aSet
 
 "=== one run over a manifest section ==========================================="
 
-Object subclass: #VectorRun instanceVariableNames: 'section expected failedStages hard passes expectedCount failures total'.
+Object subclass: #VectorRun instanceVariableNames: 'section expected failedStages hard passes expectedCount failures total'
+  classVariableNames: 'Runs'.
+
+"Every run made in this process, so a runner that imports other runners (rc6_values.st imports the
+ runners of the value sections) can add up their failures."
+VectorRun class >> allRuns
+  Runs isNil ifTrue: [Runs := OrderedCollection new].
+  ^ Runs.
+
+"The failures of every run made so far."
+VectorRun class >> totalFailures
+  ^ self allRuns inject: 0 into: [:sum :run | sum + run failures].
 
 "anIdArray: the ids of the manifest section; a listed id that is missing is a FAIL."
 VectorRun class >> section: aSection ids: anIdArray
@@ -207,6 +218,7 @@ VectorRun >> setSection: aSection ids: anIdArray among: allIds
   expected := Dictionary new.
   failedStages := nil.
   passes := 0. expectedCount := 0. failures := 0. total := anIdArray size.
+  VectorRun allRuns add: self.
   (ExpectedDifferences forSection: aSection) do: [:entry |
     expected at: (entry at: 2) put: entry.
     ((anIdArray includes: (entry at: 2)) or: [allIds includes: (entry at: 2)]) ifFalse: [

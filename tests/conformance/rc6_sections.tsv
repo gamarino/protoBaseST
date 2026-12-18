@@ -1,14 +1,14 @@
 section	phase	checked by
-values	1	planned:tests/conformance/rc6_values.st
-values_read_not_rewritten	1	planned:tests/conformance/rc6_values.st
-values_decode_only	1	planned:tests/conformance/rc6_values.st
-values_depth	1	planned:tests/conformance/rc6_values.st
+values	1	tests/conformance/rc6_values.st
+values_read_not_rewritten	1	tests/conformance/rc6_values.st
+values_decode_only	1	tests/conformance/rc6_values.st
+values_depth	1	tests/conformance/rc6_values.st
 invalid	1	planned:tests/conformance/rc6_invalid.st
-order	1	planned:tests/conformance/rc6_values.st
-hashes	1	planned:tests/conformance/rc6_values.st
-exact_tokens	1	planned:tests/conformance/rc6_values.st
-atom_hashes	1	planned:tests/conformance/rc6_values.st
-atom_tokens	1	planned:tests/conformance/rc6_values.st
+order	1	tests/conformance/rc6_values.st
+hashes	1	tests/conformance/rc6_values.st
+exact_tokens	1	tests/conformance/rc6_values.st
+atom_hashes	1	tests/conformance/rc6_values.st
+atom_tokens	1	tests/conformance/rc6_values.st
 framing	1	planned:tests/conformance/rc6_framing.st
 database	1	planned:tests/conformance/rc6_contents.st
 legacy_database	1	planned:tests/conformance/rc6_contents.st

@@ -12,6 +12,18 @@
   `PBNotSupportedError` (writing waits for phase 5). New `PBFormat`: `readableVersions`, `writeVersion`,
   `featureVersions`, `featuresOfTag:state:hasParents:`, `versionOfFeatures:`. Tests:
   `tests/unit/catalog_records.st`, `tests/conformance/rc6_records.st`.
+- The value kinds `UNKNOWN` and `NO_VALUE` (format 8, D83): `PBUnknown default` and `PBNoValue default`, read,
+  ordered (ranks 16 and 17, payload 0), hashed, compared and extracted as `proto_db` 2.0.0rc6 does. They decode
+  (`@unknown`, `@novalue`, body 0) only as the direct value of a record attribute; inside a list, tuple or map
+  they are `PBCorruptionError`, and written there, as a root, a cell or an element, `PBValidationError`. A
+  record attribute holding one is held in memory but never written: `PBNotSupportedError` ("... is format 8
+  (feature semantic_evolution); protoBaseST writes format 4 until phase 5"), before anything is written.
+  Every comparison with either is false; as a term operand each is `PBValidationError` (`terms.py` text); a key
+  path giving one extracts `PBMissing default`, so an index plan and a scan agree; `PBFormat` classes a record
+  holding one as `semantic_evolution`; `PBNotation` describes them `{'unknown': true}` / `{'no_value': true}`.
+  New `PBCodec canonical:forAttribute:`. Tests: `tests/unit/absence_values.st`, `absence_in_queries.st`,
+  `tests/conformance/rc6_values.st` (the rc6 value, depth, invalid, order, hash and token sections),
+  `tests/interop/rc6_absence_hashes.sh` (against `proto_db` itself, with the rc6 venv).
 
 Documentation, its guards and placeholder programs; no code or format change.
 

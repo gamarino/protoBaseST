@@ -19,6 +19,10 @@ Kinds (format kind: protoST class):
   list: PBFrozenList (an Array or an OrderedCollection is copied)
   tuple: PBTuple (@tup)              map: PBFrozenDict (@map)
   missing: PBMissing default         mutable: PBMutableObject (@mut)
+  unknown, no_value: PBUnknown default, PBNoValue default (@unknown, @novalue, format 8): only as
+       the direct value of a record attribute; refused inside a container, as a root, a cell or an
+       element (PBValidationError when written, PBCorruptionError when read); a record attribute
+       holding one is never written by protoBaseST (PBNotSupportedError, phase 5)
   ref: an atom (anything answering isPBReference: PBAtom, PBUnresolvedRef),
        through the atomRef: block; a @ref is read with the tag a writer puts
        (PBTypeRegistry canonicalTag:): a built-in name becomes its alias, an
@@ -195,9 +199,28 @@ PBCodec class >> repr: aString
  refused: the callers on the write path pass a block, so the text is built on
  the error path only."
 PBCodec class >> canonical: aValue for: aHolder
+  (self _isAbsence: aValue) ifTrue: [
+    ^ PBValidationError signal: (aHolder isString ifTrue: [aHolder] ifFalse: [aHolder value]) , ': '
+      , (self _absenceError: aValue)].
   ^ [self canonical: aValue] on: PBValidationError do: [:e |
     e class == PBValidationError ifFalse: [e pass].
     PBValidationError signal: (aHolder isString ifTrue: [aHolder] ifFalse: [aHolder value]) , ': ' , e messageText].
+
+"As canonical:for:, for the holder that is a record attribute: PBUnknown default and PBNoValue
+ default are accepted as the direct value (values.py canonical_for versus canonical, D83). A value
+ inside a container is refused as canonical: refuses it."
+PBCodec class >> canonical: aValue forAttribute: aHolder
+  (self _isAbsence: aValue) ifTrue: [^ aValue].
+  ^ self canonical: aValue for: aHolder.
+
+"Whether aValue is PBUnknown default or PBNoValue default (the value kinds UNKNOWN and NO_VALUE, D83)."
+PBCodec class >> _isAbsence: aValue
+  ^ aValue == PBUnknown default or: [aValue == PBNoValue default].
+
+"The text of the refusal of UNKNOWN or NO_VALUE outside a record attribute (values.py _absence_error)."
+PBCodec class >> _absenceError: aValue
+  ^ (aValue == PBUnknown default ifTrue: ['UNKNOWN'] ifFalse: ['NO_VALUE'])
+    , ' is valid only as the direct value of a record attribute, never inside a list, tuple or map, nor as a root, a cell or a collection''s element, key or value'.
 
 "The msgpack containers the wire form of the canonical value aValue nests
  (format spec, 'Value nesting depth'), counted with an explicit stack."
@@ -296,6 +319,9 @@ PBCodec class >> _canonicalOpen: v depth: d on: aStack
       items := self _interleave: (self _field: 'keys' of: v base: PBFrozenDict)
         with: (self _field: 'values' of: v base: PBFrozenDict)]].
   kind isNil ifTrue: [
+    (self _isAbsence: v) ifTrue: [
+      d > 0 ifTrue: [^ PBValidationError signal: (self _absenceError: v)].
+      ^ v].
     result := self _canonicalLeaf: v.
     d + (self _leafContainers: result) > self maxValueDepth ifTrue: [^ self _tooDeep].
     ^ result].
@@ -529,6 +555,10 @@ PBCodec class >> toWire: aValue atomRef: aBlock for: aHolder
  construction."
 PBCodec class >> wireOf: aValue atomRef: aBlock for: aHolder
   aValue isNil ifTrue: [^ aValue].
+  (self _isAbsence: aValue) ifTrue: [
+    ^ PBNotSupportedError signal: (aHolder isString ifTrue: [aHolder] ifFalse: [aHolder value]) , ': '
+      , (aValue == PBUnknown default ifTrue: ['UNKNOWN'] ifFalse: ['NO_VALUE'])
+      , ' is format 8 (feature semantic_evolution); protoBaseST writes format 4 until phase 5 of the rc6 parity programme'].
   (aValue == true or: [aValue == false]) ifTrue: [^ aValue].
   (aValue isInteger and: [aValue between: self _intMin and: self _intMax]) ifTrue: [^ aValue].
   aValue isFloat ifTrue: [^ aValue].
@@ -622,6 +652,8 @@ PBCodec class >> _wireLeaf: v ref: aBlock
     ^ self _tagged: '@td' body: { v days. v seconds. v microseconds }].
   (v isKindOf: UUID) ifTrue: [^ self _tagged: '@uuid' body: (self _uuidBytes: v)].
   v == PBMissing default ifTrue: [^ self _tagged: '@missing' body: 0].
+  v == PBUnknown default ifTrue: [^ self _tagged: '@unknown' body: 0].
+  v == PBNoValue default ifTrue: [^ self _tagged: '@novalue' body: 0].
   (v isKindOf: PBMutableObject) ifTrue: [^ self _tagged: '@mut' body: v name].
   (self _isReference: v) ifTrue: [^ aBlock value: v].
   ^ PBUnexpectedError signal: 'PBCodec: no wire form for a canonical ' , v class name.
@@ -787,6 +819,11 @@ PBCodec class >> _fromTagged: aMap depth: d resolver: aResolver
   tag = '@missing' ifTrue: [
     (body isInteger and: [body = 0]) ifFalse: [^ self _corrupt: tag body: body because: 'the body must be the integer 0'].
     ^ PBMissing default].
+  (tag = '@unknown' or: [tag = '@novalue']) ifTrue: [
+    d > 0 ifTrue: [
+      ^ self _corrupt: tag body: body because: 'it is valid only as the direct value of an attribute, never inside a container'].
+    (body isInteger and: [body = 0]) ifFalse: [^ self _corrupt: tag body: body because: 'the body must be the integer 0'].
+    ^ tag = '@unknown' ifTrue: [PBUnknown default] ifFalse: [PBNoValue default]].
   tag = '@ref' ifTrue: [^ self _decodeRef: body resolver: aResolver].
   tag = '@mut' ifTrue: [
     (body isString and: [body notEmpty]) ifFalse: [
@@ -1126,6 +1163,8 @@ PBCodec class >> _pyLeafRepr: aValue
   (aValue isKindOf: UUID) ifTrue: [^ 'UUID(''' , aValue printString , ''')'].
   (aValue isKindOf: PBMutableObject) ifTrue: [^ 'MutableObject(' , (self repr: aValue name) , ')'].
   aValue == PBMissing default ifTrue: [^ 'MISSING'].
+  aValue == PBUnknown default ifTrue: [^ 'UNKNOWN'].
+  aValue == PBNoValue default ifTrue: [^ 'NO_VALUE'].
   (aValue isKindOf: PBAtom) ifTrue: [^ '<' , aValue class typeName , ' oid=' , (self _pyUuidText: aValue oid) , '>'].
   ^ aValue printString.
 

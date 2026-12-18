@@ -316,12 +316,14 @@ PBTerm class >> _path: aStringOrNil op: anOperator value: aValue spec: aKeySpec 
 PBTerm class >> _unknownOperator: anOperator
   ^ PBValidationError signal: 'Unknown operator ' , (PBKeySpec _repr: anOperator) , '; expected one of ' , self _operatorList.
 
-"terms.py _operand: aValue made canonical, orderable and not PBMissing."
+"terms.py _operand: aValue made canonical, orderable and not PBMissing, PBUnknown or PBNoValue (D83)."
 PBTerm class >> _operand: aValue op: anOperator
   | canonical |
   canonical := PBCodec canonical: aValue.
-  (canonical == PBMissing default or: [(PBKeys isOrderable: canonical) not]) ifTrue: [
-    ^ PBValidationError signal: 'Operator ' , (PBKeySpec _repr: anOperator) , ' needs an orderable value other than MISSING, not '
+  (canonical == PBMissing default or: [canonical == PBUnknown default or: [canonical == PBNoValue default
+      or: [(PBKeys isOrderable: canonical) not]]]) ifTrue: [
+    ^ PBValidationError signal: 'Operator ' , (PBKeySpec _repr: anOperator)
+      , ' needs an orderable value other than MISSING, UNKNOWN or NO_VALUE, not '
       , (PBKeySpec _repr: canonical)].
   ^ canonical.
 

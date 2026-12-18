@@ -240,17 +240,17 @@ format 4. Their classes are in `src/protobase/catalog.st`.
 | Alias | Class | Type name | Feature (format) |
 |---|---|---|---|
 | 22, 23 | `PBModuleList` (`modules`), `PBRegistryCatalog` (`entries`) | `proto_db.registry.ModuleList`, `.Catalog` | `registry` (5) |
-| 24 to 34 | `PBSemanticCatalog`, `PBCatalogModule`, `PBCatalogExtension`, `PBCatalogEntity`, `PBCatalogRelationship`, `PBCatalogAttribute`, `PBCatalogRole`, `PBCatalogIntent`, `PBCatalogConstraint`, `PBCatalogExpression`, `PBIntentRecord` | `proto_db.catalog.SemanticCatalog`, `.Module`, `.Extension`, `.Entity`, `.Relationship`, `.Attribute`, `.Role`, `.Intent`, `.Constraint`, `.Expression`, `.IntentRecord` | `catalog` (6) |
-| 35 to 39 | `PBAttribution`, `PBStatement`, `PBValidationReport`, `PBMigration`, `PBEnumeration` | `proto_db.catalog.Attribution`, `.Statement`, `.ValidationReport`, `.Migration`, `.Enumeration` | `semantic_evolution` (8) |
+| 24 to 34 | `PBSemanticCatalog`, `PBCatalogModule`, `PBCatalogExtension`, `PBCatalogEntity`, `PBCatalogRelationship`, `PBCatalogAttribute`, `PBCatalogRole`, `PBCatalogIntent`, `PBCatalogConstraint`, `PBCatalogExpression`, `PBIntentRecord` | `proto_db.catalog.SemanticCatalog`, `.Module`, `.Extension`, `.Entity`, `.Relationship`, `.Attribute`, `.Role`, `.Intent`, `.Constraint`, `.Expression`, `.IntentRecord` | `'catalog'` (6) |
+| 35 to 39 | `PBAttribution`, `PBStatement`, `PBValidationReport`, `PBMigration`, `PBEnumeration` | `proto_db.catalog.Attribution`, `.Statement`, `.ValidationReport`, `.Migration`, `.Enumeration` | `'semantic_evolution'` (8) |
 
 | Message | Meaning |
 |---|---|
 | `PBCatalogRecord >> at:`, `hasField:`, `fieldNames`, `state` | The stored fields of a catalog record (24 to 39): `at:` answers the stored value or nil; `fieldNames` is sorted. |
 | `PBCatalogRecord class >> fieldOrder`, `requiredFields` | The field order of `proto_db`'s `_fields` (the order it writes them) and its `_required_fields`. A stored record without a required field is `PBCorruptionError` when loaded, as `Atom` load. |
-| `PBAttribution >> asDictionary` | The fields `agent on_behalf_of activity source` present; a missing `agent` or a field that is not a non-empty `String` is `PBCorruptionError` (`proto_db`'s `Attribution.as_dict`). |
+| `PBAttribution >> asDictionary` | The fields `agent on_behalf_of activity source` present; a missing `'agent'` or a field that is not a non-empty `String` is `PBCorruptionError` (`proto_db`'s `Attribution.as_dict`). |
 | `new`, `with:value:` (all 18 classes) | `PBNotSupportedError`: "<type> is read only in protoBaseST 0.5.0; writing it waits for phase 5 of the rc6 parity programme". |
 | `PBFormat class >> readableVersions` (`#(2 3 4 5 6 7 8)`), `writeVersion` (4), `featureVersions`, `versionOfFeatures:` | The format versions and the features that raise them (`proto_db/storage/format.py`). |
-| `PBFormat class >> featuresOfTag:state:hasParents:` | The sorted features a record uses (`payload_features`): the feature of its type, a field of a catalog record that belongs to `semantic_evolution`, an Extension whose `entity` map states `abstract`, `disjoint_with`, `complete`, `identified` or `validity`, a Role bound or `lineage` binding, and `parents`. The `@unknown`/`@novalue` rule is added with those values (phase 1, Task 3). |
+| `PBFormat class >> featuresOfTag:state:hasParents:` | The sorted features a record uses (`'payload_features'`): the feature of its type, a field of a catalog record that belongs to `'semantic_evolution'`, an Extension whose `'entity'` map states `'abstract'`, `'disjoint_with'`, `'complete'`, `'identified'` or `'validity'`, a Role bound or `'lineage'` binding, and `'parents'`. The `@unknown`/`@novalue` rule is added with those values (phase 1, Task 3). |
 | `PBFormat class >> featureOfTypeAlias:`, `versionOfTypeAlias:` | The feature and format version of an alias 22 to 39. |
 
 ## Collections
@@ -328,6 +328,7 @@ and dictionary keys follows the format's order keys, never protoST's `=`.
 | tuple | `PBTuple` | orderable when its items are; may be a key |
 | map | `PBFrozenDict` | insertion order kept; a protoST `Dictionary` is refused |
 | missing | `PBMissing default` | only in index keys |
+| unknown, no_value | `PBUnknown default`, `PBNoValue default` | format 8 (`'semantic_evolution'`, D83): valid only as the direct value of a record attribute; see below |
 | mutable | `PBMutableObject` | |
 | ref | the atom, loaded on access | `PBUnresolvedRef` when decoded without a resolver |
 | opaque atom | `PBOpaqueAtom` | |
@@ -341,6 +342,18 @@ the class. A host subclass of a mapped class is stored as its base value.
   `keysAndValuesDo:`, `associations`, `asArray`, `=`, `hash`.
 - `PBFrozenDict`: `withAssociations:`, `size`, `at:`, `at:ifAbsent:`, `includesKey:`, `do:`,
   `keysAndValuesDo:`, `keys`, `associations`, `=` (ignores order, as Python's dict equality).
+- `PBUnknown default` (the value exists and is not known) and `PBNoValue default` (it is known not to exist):
+  singletons, ranks 16 and 17 of the order (`MISSING < nil < ... < a mutable handle < UNKNOWN < NO_VALUE`),
+  payload 0, each equal only to itself; wire forms `{"@unknown": 0}` and `{"@novalue": 0}`. They are read as the
+  direct value of a record attribute (`PBCodec decode:`, a record's state) and a `PBObject` may hold one in memory;
+  inside a list, tuple or map, as a root, a cell, or a collection's element, key or value, they are refused
+  (`PBValidationError` when written, `PBCorruptionError` when read). `PBCodec canonical: aValue forAttribute: aHolder`
+  accepts them as the direct value; `canonical:for:` does not. A record attribute holding one is never written:
+  encoding its record is `PBNotSupportedError` ("... is format 8 (feature semantic_evolution); protoBaseST writes
+  format 4 until phase 5 ..."), so a version-4 space never holds one. A comparison operand that is one is
+  `PBValidationError`; a key path that reads one answers `PBMissing default` (`PBKeySpec extract:`);
+  `PBNotation describe:` answers `{'unknown': true}` / `{'no_value': true}`;
+  `PBFormat featuresOfTag:state:hasParents:` answers `#('semantic_evolution')` for a record holding one.
 - `PBMissing default`; `PBAtomPointer` (`segment:offset:`, `segmentBytes`, `segmentHex`, `offset`,
   `pythonText`); `PBUnresolvedRef` (`pointer:tag:`, `pointer`, `tag`).
 - `PBLegacyZoneDateTime`: a format-3 `["zone", key]` datetime, read lazily. `isLegacyZone` answers
@@ -1120,7 +1133,7 @@ For tests, tools and readers of the format. An application does not need them.
 | `PBKeySpec forTermPath: aStringOrNil` | The key spec a term path names: `nil` is the element, `'@name'` an extractor, anything else a path. |
 | `PBKeySpec fromData: aTuple`, `asData` | From and to the persisted tuple `('path' 'a.b')`, `('element' nil)`, `('extractor' name)`: `asData` answers a `PBTuple`; `fromData:` takes a `PBTuple`, a `PBFrozenList` or an `Array` of two items, and malformed data is `PBCorruptionError`. |
 | `kind`, `arg`, `termPath`, `describe` | `kind` is `'path'`, `'element'` or `'extractor'`; `termPath` is the path, `nil` or `'@name'`; `describe` is the path, `'<element>'` or `'@name'`, as `explain` shows it. |
-| `extract: anElement` | The key, or `PBMissing default` when a path step finds no attribute or map key, or steps through any other value; an explicit `nil` stays `nil`. Steps read a `PBObject`'s own attributes, another atom's persisted fields and a map's keys; names starting with `_` and reserved names are never read from an atom. An extractor's answer passes through `PBCodec canonical:`; an exception its block raises passes through unwrapped. |
+| `extract: anElement` | The key, or `PBMissing default` when a path step finds no attribute or map key, steps through any other value, or the key is `PBUnknown default` or `PBNoValue default` (so a plan and a scan agree); an explicit `nil` stays `nil`. Steps read a `PBObject`'s own attributes, another atom's persisted fields and a map's keys; names starting with `_` and reserved names are never read from an atom. An extractor's answer passes through `PBCodec canonical:`; an exception its block raises passes through unwrapped. |
 | `=`, `hash` | By value: kind and argument. |
 
 **The extractor registry** (process-wide; one `Atom` of an immutable dictionary, changed by
@@ -1211,9 +1224,9 @@ the vector parts). Every condition is a frozen value: no message changes it.
 
 | Message | Meaning |
 |---|---|
-| `PBTerm path: aStringOrNil op: anOperator value: v`, `path: aStringOrNil op: anOperator` | A term; the second form for `'?N'`, `'?!N'`, `'?T'`, `'?!T'`. Operators are `proto_db`'s strings: `'=='` `'!='` `'<'` `'<='` `'>'` `'>='` `'in'` `'between[]'` `'between()'` `'between(]'` `'between[)'` `'?N'` `'?!N'` `'contains'` `'?T'` `'?!T'` (`PBTerm operators`, `unaryOperators`). `'near[]'` takes a `PBNearQuery` ([Near queries](#near-queries)). An operand is made canonical (`PBCodec canonical:`) and must be orderable and not `PBMissing`; `'in'` takes an `Array`, `OrderedCollection`, `PBFrozenList`, `PBTuple` or `Set` of operands (a `Set` is sorted by order key, a sequence keeps its order; never a String); a between operator a pair of one type rank. Anything else, an unknown operator or a malformed path included, is `PBValidationError`. |
+| `PBTerm path: aStringOrNil op: anOperator value: v`, `path: aStringOrNil op: anOperator` | A term; the second form for `'?N'`, `'?!N'`, `'?T'`, `'?!T'`. Operators are `proto_db`'s strings: `'=='` `'!='` `'<'` `'<='` `'>'` `'>='` `'in'` `'between[]'` `'between()'` `'between(]'` `'between[)'` `'?N'` `'?!N'` `'contains'` `'?T'` `'?!T'` (`PBTerm operators`, `unaryOperators`). `'near[]'` takes a `PBNearQuery` ([Near queries](#near-queries)). An operand is made canonical (`PBCodec canonical:`) and must be orderable and not `PBMissing`, `PBUnknown default` or `PBNoValue default`; `'in'` takes an `Array`, `OrderedCollection`, `PBFrozenList`, `PBTuple` or `Set` of operands (a `Set` is sorted by order key, a sequence keeps its order; never a String); a between operator a pair of one type rank. Anything else, an unknown operator or a malformed path included, is `PBValidationError`. |
 | `path`, `op`, `value`, `keySpecObject` | The term's parts: `value` is the canonical operand, a `PBTuple` of operands for `'in'` and of `(low, high)` for a between operator, `nil` for a unary one; `keySpecObject` is the `PBKeySpec` its path names (`PBKeySpec forTermPath: path`). A term has no `keySpec`. |
-| `matches: anElement` | The scan oracle, `proto_db`'s D28 semantics ([queries.md](queries.md#key-specs-missing-and-nil)): `'=='` and `'in'` by order key (1, 1.0 and `Decimal` 1 are equal, `true` is not 1, `nil` is a value); a `PBMissing` key matches only `'?N'`, so `'!='` is not the complement of `'=='`; range operators match keys of the operand's type rank only; unorderable keys match only `'?!N'`, `'!='`, `'contains'`, `'?T'`, `'?!T'`. `'contains'` is a substring of a String or `ByteArray`, an item of a list or tuple, a key of a map, an element of a collection atom by its own membership (`has:`; a `PBList` by element equality). `'?T'` / `'?!T'` test Python's truthiness of a present key. An extractor's exception passes through. |
+| `matches: anElement` | The scan oracle, `proto_db`'s D28 semantics ([queries.md](queries.md#key-specs-missing-and-nil)): `'=='` and `'in'` by order key (1, 1.0 and `Decimal` 1 are equal, `true` is not 1, `nil` is a value); a `PBMissing` key (an absent attribute, or one holding `PBUnknown default` or `PBNoValue default`) matches only `'?N'`, so `'!='` is not the complement of `'=='`; range operators match keys of the operand's type rank only; unorderable keys match only `'?!N'`, `'!='`, `'contains'`, `'?T'`, `'?!T'`. `'contains'` is a substring of a String or `ByteArray`, an item of a list or tuple, a key of a map, an element of a collection atom by its own membership (`has:`; a `PBList` by element equality). `'?T'` / `'?!T'` test Python's truthiness of a present key. An extractor's exception passes through. |
 | `describe`, `asList` | `{ 'path'. 'op'. 'value' }` as a `PBFrozenDict` for `explain`, the value as `proto_db`'s display_value function renders it (`PBTerm displayValue:`: nil, Booleans, Integers, Strings and finite Floats kept; lists and tuples as Arrays; a map as `{ '@dict' -> pairs }`; anything else as Python's `repr` of it, such as `'Decimal(''1.50'')'`); the 0.1 list form (`{ path. op. value }`, `{ path. op. low. high }`, `{ path. 'in'. operands }`, `{ path. op }`). |
 | Printing, and refusal texts | A term prints as `PBTerm('a', '==', 1)`, protoBaseST's own form. A refusal text that quotes a term, a near query, an `And`, `Or` or `Not` or a block predicate quotes it as `proto_db`'s repr does, byte for byte: `Term(path='a', op='==', value=1)`, `NearQuery(vector=(1.0, 0.0), k=3, threshold=None, metric=None)`, `And(...)`, `PythonPredicate('block')` (`PBCodec _pyRepr:`, vectors task V7). |
 | `=`, `hash` | By path, operator and the order key of the value, as `proto_db`'s `Term`: equal terms match the same elements. |

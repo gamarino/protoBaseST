@@ -7,6 +7,8 @@ The containers and handles of ProtoBase's canonical values (format spec,
   PBTuple          a Python tuple: the tuple kind (@tup)
   PBFrozenDict     ProtoBase FrozenDict: the map kind (@map), insertion order kept
   PBMissing        ProtoBase MISSING (@missing), a singleton: PBMissing default
+  PBUnknown        ProtoBase UNKNOWN (@unknown, format 8), a singleton: PBUnknown default
+  PBNoValue        ProtoBase NO_VALUE (@novalue, format 8), a singleton: PBNoValue default
   PBMutableObject  ProtoBase MutableObject (@mut), the handle part: name: and name
   PBAtomPointer    ProtoBase AtomPointer: 16 segment bytes and an offset
   PBUnresolvedRef  a @ref decoded without a resolver; it encodes back to the @ref,
@@ -296,6 +298,48 @@ PBMissing >> printOn: aStream
   aStream nextPutAll: 'PBMissing default'.
 
 PBMissing _initializeDefault.
+
+"=== PBUnknown and PBNoValue (format 8, D83) =================================="
+
+"ProtoBase UNKNOWN: the value exists and is not known. One instance, PBUnknown default. A stored
+ value kind (@unknown, rank 16), valid only as the direct value of a record attribute; protoBaseST
+ reads and orders it and never writes it (a record holding it is format 8: phase 5)."
+Object subclass: #PBUnknown classVariableNames: 'Default'.
+
+PBUnknown class >> _initializeDefault
+  Default isNil ifTrue: [Default := self basicNew].
+  ^ Default.
+
+PBUnknown class >> default
+  ^ Default.
+
+"The singleton, as Python's UNKNOWN: there is never a second instance."
+PBUnknown class >> new
+  ^ Default.
+
+PBUnknown >> printOn: aStream
+  aStream nextPutAll: 'PBUnknown default'.
+
+PBUnknown _initializeDefault.
+
+"ProtoBase NO_VALUE: the value is known not to exist. One instance, PBNoValue default. A stored
+ value kind (@novalue, rank 17), with the same rules as PBUnknown."
+Object subclass: #PBNoValue classVariableNames: 'Default'.
+
+PBNoValue class >> _initializeDefault
+  Default isNil ifTrue: [Default := self basicNew].
+  ^ Default.
+
+PBNoValue class >> default
+  ^ Default.
+
+PBNoValue class >> new
+  ^ Default.
+
+PBNoValue >> printOn: aStream
+  aStream nextPutAll: 'PBNoValue default'.
+
+PBNoValue _initializeDefault.
 
 "=== PBMutableObject ========================================================="
 

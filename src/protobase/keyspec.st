@@ -1,6 +1,6 @@
 "-- keyspec.st: PBKeySpec, the persistable description of an indexed key, and the extractor registry --
 
-A port of proto_db's proto_db/indexing/keyspec.py at v2.0.0rc4 (spec section 8.3 there, decision
+A port of proto_db's proto_db/indexing/keyspec.py at v2.0.0rc4 (extract: as of v2.0.0rc6: a key that is UNKNOWN or NO_VALUE is MISSING) (spec section 8.3 there, decision
 D29). A key spec is a frozen value of one of three kinds:
 
   PBKeySpec path: 'a.b'       a dotted path. Each step reads a persisted attribute of a record
@@ -55,6 +55,8 @@ PBKeySpec class >> kinds
 PBKeySpec class >> _repr: aValue
   aValue isNil ifTrue: [^ 'None'].
   (aValue isString and: [aValue isSymbol not]) ifTrue: [^ PBCodec repr: aValue].
+  aValue == PBUnknown default ifTrue: [^ 'UNKNOWN'].
+  aValue == PBNoValue default ifTrue: [^ 'NO_VALUE'].
   ^ PBKeys _preview: aValue.
 
 "Whether aCharacter is whitespace as Python's str.isspace() defines it (the Unicode White_Space
@@ -239,12 +241,19 @@ PBKeySpec >> arg
 PBKeySpec >> extract: anElement
   | value |
   kind = 'element' ifTrue: [^ anElement].
-  kind = 'extractor' ifTrue: [^ PBCodec canonical: (((self class _entry: arg) at: 1) value: anElement)].
+  kind = 'extractor' ifTrue: [
+    ^ self class _noAbsence: (PBCodec canonical: (((self class _entry: arg) at: 1) value: anElement))].
   value := anElement.
   1 to: segments size do: [:i |
     value := self _step: value name: (segments at: i) recordName: (recordNames at: i).
     value == PBMissing default ifTrue: [^ value]].
-  ^ value.
+  ^ self class _noAbsence: value.
+
+"aKey, or PBMissing default when it is PBUnknown default or PBNoValue default (D83): an index sees no
+ key where the scan sees a value no comparison matches, so a plan and a scan answer alike."
+PBKeySpec class >> _noAbsence: aKey
+  (aKey == PBUnknown default or: [aKey == PBNoValue default]) ifTrue: [^ PBMissing default].
+  ^ aKey.
 
 "One path step (keyspec.py _step): the attribute aName of an atom (a record's own ones) or the
  key aName of a map, else PBMissing default. aBoolean is whether a record may carry aName, computed

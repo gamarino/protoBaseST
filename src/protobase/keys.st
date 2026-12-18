@@ -143,7 +143,7 @@ _PBValueFrame class >> fold: aValue children: aChildrenBlock leaf: aLeafBlock no
 
 "=== PBOrderKey ==============================================================="
 
-"An order key: a rank (0 to 15) and a payload of that rank. Keys compare by
+"An order key: a rank (0 to 17) and a payload of that rank. Keys compare by
  rank, then by payload; = and hash agree, and hash never hashes a Decimal."
 Object subclass: #PBOrderKey instanceVariableNames: 'rank payload' classVariableNames: 'PosInf NegInf'.
 
@@ -162,8 +162,8 @@ PBOrderKey class >> negInf
   ^ NegInf.
 
 PBOrderKey class >> rank: anInteger payload: anObject
-  ((anInteger isInteger) and: [anInteger between: 0 and: 15]) ifFalse: [
-    ^ PBValidationError signal: 'PBOrderKey: a rank from 0 to 15 was expected, not ' , anInteger printString].
+  ((anInteger isInteger) and: [anInteger between: 0 and: 17]) ifFalse: [
+    ^ PBValidationError signal: 'PBOrderKey: a rank from 0 to 17 was expected, not ' , anInteger printString].
   ^ self basicNew _setRank: anInteger payload: anObject.
 
 PBOrderKey >> _setRank: anInteger payload: anObject
@@ -300,6 +300,8 @@ PBKeys class >> _orderKeyLeaf: v
     ^ self _key: 8 payload: v microsecondsSinceMidnight - v _offset].
   (v isKindOf: TimeSpan) ifTrue: [^ self _key: 11 payload: v totalMicroseconds].
   v == PBMissing default ifTrue: [^ self _key: 0 payload: 0].
+  v == PBUnknown default ifTrue: [^ self _key: 16 payload: 0].
+  v == PBNoValue default ifTrue: [^ self _key: 17 payload: 0].
   (v isKindOf: UUID) ifTrue: [^ self _key: 12 payload: (self _unsignedBigEndian: (PBCodec _uuidBytes: v))].
   (v isKindOf: PBMutableObject) ifTrue: [^ self _key: 15 payload: v name].
   (v isKindOf: PBAtom) ifTrue: [^ self _key: 14 payload: (self _unsignedBigEndian: (self _oidBytes: (self _oidOf: v)))].

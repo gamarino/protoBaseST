@@ -196,6 +196,8 @@ PBNotation class >> _describeScalar: v
   (v isKindOf: TimeSpan) ifTrue: [^ self _one: 'timedelta' value: { v days. v seconds. v microseconds }].
   (v isKindOf: UUID) ifTrue: [^ self _one: 'uuid' value: (self _hex: (PBCodec _uuidBytes: v))].
   v == PBMissing default ifTrue: [^ self _one: 'missing' value: true].
+  v == PBUnknown default ifTrue: [^ self _one: 'unknown' value: true].
+  v == PBNoValue default ifTrue: [^ self _one: 'no_value' value: true].
   (v isKindOf: PBMutableObject) ifTrue: [^ self _one: 'mutable' value: v name].
   ((v isKindOf: PBUnresolvedRef) or: [v isKindOf: PBAtom]) ifTrue: [
     | ref |
@@ -525,6 +527,8 @@ PBNotation class >> _buildScalar: aDescription
   kind = 'timedelta' ifTrue: [^ TimeSpan days: (body at: 1) seconds: (body at: 2) microseconds: (body at: 3)].
   kind = 'uuid' ifTrue: [^ self _buildUUID: body].
   kind = 'missing' ifTrue: [^ PBMissing default].
+  kind = 'unknown' ifTrue: [^ PBUnknown default].
+  kind = 'no_value' ifTrue: [^ PBNoValue default].
   kind = 'mutable' ifTrue: [^ PBMutableObject name: body].
   kind = 'ref' ifTrue: [^ self _buildRef: body].
   ^ self _bad: aDescription because: 'unknown kind ' , kind printString.

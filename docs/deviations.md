@@ -254,7 +254,9 @@ collections with writes, and `PBCountedSet` since Task 22.
   (`PBValidationError`), `new` and `with:value:` on them are `PBNotSupportedError`, and
   `PBAtomEnvelope encode` refuses a record of any of the 18 (`PBNotSupportedError` naming the format and the
   feature), as a backstop: none is ever written. `PBFormat` gives the versions and the features of a record,
-  read side only. *Still refused:* a segment header or root record of version 5 or above is
+  read side only. *Value kinds `UNKNOWN` and `NO_VALUE`:* read, ordered, hashed and compared as `proto_db`
+  does (ranks 16 and 17); a `PBObject` may hold one in memory, and saving it is `PBNotSupportedError`
+  (nothing is written) until phase 5. *Still refused:* a segment header or root record of version 5 or above is
   `PBNotSupportedError` at open (format spec "Format stability"), checked before any record of the segment
   is decoded, so a four-key envelope is never reported as corruption
   (`tests/conformance/format5_refused.st`), and an acceptor log of log format 3 at its header (protoBaseST
@@ -278,7 +280,10 @@ assigns every rc6 manifest section to a phase and to the test that checks it. Th
 canonical-form vectors take as input are not listed by `vectors.sha256`; their digests are pinned in
 `rc6_vectors_listed.st`. The alias check of the rc6 edition is equality with `PBTypeRegistry builtinNames` (40 names); rc4's 24 names
 stay a prefix check, as the table is append-only. `tests/conformance/rc6_records.st` decodes the nine one-record
-vectors of the manifest and checks their features and versions with `PBFormat`.
+vectors of the manifest and checks their features and versions with `PBFormat`. `tests/conformance/rc6_values.st`
+runs the value, depth, invalid (layer value), order, hash and token runners of rc4 under the rc6 edition (the
+runners are imported, never copied). The hash and order of ranks 16 and 17 have no vector: they are pinned in
+`tests/unit/absence_values.st` and re-checked against `proto_db` by `tests/interop/rc6_absence_hashes.sh`.
 
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs

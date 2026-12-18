@@ -123,9 +123,11 @@ PBFormat class >> _role: aName bindsLineageOrBound: aState
   ^ #('cardinality' 'inverse_cardinality') anySatisfy: [:field |
     (aState includesKey: field) and: [(#('one' 'many' '0..1' '1..*') includes: (aState at: field)) not]].
 
-"Whether an attribute value of aState is the value kind @unknown or @novalue (format.py _ABSENCE_TAGS).
- Those kinds are the work of phase 1 task 3; until then no value read here is one."
+"Whether an attribute value of aState is the value kind @unknown or @novalue (format.py _ABSENCE_TAGS,
+ :163): they are valid only as the direct value of an attribute, so the top-level values are all that is read."
 PBFormat class >> _holdsAbsence: aState
+  aState keysAndValuesDo: [:name :each |
+    (each == PBUnknown default or: [each == PBNoValue default]) ifTrue: [^ true]].
   ^ false.
 
 PBFormat _initializeTables.

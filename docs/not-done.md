@@ -90,7 +90,7 @@ Not tested, or not proven:
   the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
 - **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): in phase 1 of the rc6 parity
   programme the 18 types of aliases 22 to 39 are readable as records (`PBModuleList`, `PBCatalogEntity` ...,
-  read only, never written); a segment or root of version 5 or above is still refused at open until the later
+  read only, never written; the value kinds `UNKNOWN` and `NO_VALUE` are read, ordered and compared, never written); a segment or root of version 5 or above is still refused at open until the later
   tasks of phase 1, and writing any of them waits for phase 5. The runtime registry itself (modules, C3
   resolution) is not supported.
 - **Phase D of the cluster (peer fetch):** the fetch service, `commit_query`, their read capping

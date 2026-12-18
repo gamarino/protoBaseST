@@ -326,7 +326,7 @@ PBAtomEnvelope class >> tag: aTag oid: anOid state: aState
     why := self _nameProblem: name.
     why isNil ifFalse: [^ PBValidationError signal: 'PBAtomEnvelope: ' , why]].
   canonicalState := PBFrozenDict withAssociations: (aState associations collect: [:each |
-    each key -> (PBCodec canonical: each value for: ['Attribute ' , (PBCodec repr: each key)])]).
+    each key -> (PBCodec canonical: each value forAttribute: ['Attribute ' , (PBCodec repr: each key)])]).
   ^ self basicNew _setTag: (PBTypeRegistry writerTag: aTag) oid: bytes state: canonicalState.
 
 "The envelope that saves an atom: its tag (PBAtom >> tag), its oid (16 bytes)
