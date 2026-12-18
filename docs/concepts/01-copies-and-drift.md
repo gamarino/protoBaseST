@@ -87,5 +87,5 @@ Said plainly, because a guide that hid it would teach a false sense of safety:
 
 ## Where it runs
 
-The model tutorial makes this idea run in chapters M0 (Why a model) and M1 (Ask the model), from phase 3
-(protoBaseST 0.5.0). See [From idea to chapter](README.md#from-idea-to-chapter).
+The model tutorial makes this idea run in chapters [M0 (Why a model)](../tutorial/model/00-why-a-model.md)
+and M1 (Ask the model), from phase 3 (protoBaseST 0.5.0). See [From idea to chapter](README.md#from-idea-to-chapter).
