@@ -13,6 +13,16 @@ product.** It is small, meant to be correct, and slow (the measured figures are 
 [deviations.md](../deviations.md#performance)). Read [not-done.md](../not-done.md) before you
 judge it.
 
+## Start here: the model track
+
+Read [the model track](model/README.md) first. It teaches one habit, to answer a question about the
+business by asking the model before reading the code, and it starts from a database that Python wrote.
+The [concept guide](../concepts/README.md) says its six ideas without code; read it before the track or
+alongside it. The track is drafted (chapters M0-M2): its programs run from phase 3 (protoBaseST 0.5.0),
+and until then they skip. protoBaseST today reads `proto_db` up to `v2.0.0rc4`.
+
+For storage, concurrency, the cluster and queries, the chapters below are the tutorial to read.
+
 ## If you come from another object database
 
 - [Coming from GemStone/S](gemstone.md): sessions, `commitTransaction`, persistence by

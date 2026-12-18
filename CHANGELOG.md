@@ -6,6 +6,10 @@ Documentation only; no code, test or format change.
 
 ### Documentation
 
+- The model track (`docs/tutorial/model/`, drafts M0-M2, running from 0.5.0) and the concept guide
+  (`docs/concepts/`) are now the entry point: a first section of `docs/tutorial/README.md`, and first rows
+  of the README's Tutorials and documentation tables. The storage tutorial stays the read for storage,
+  concurrency, the cluster and queries.
 - `tests/docs/tutorial_chapters_sync.sh` now guards the model track too: the chapters of `docs/tutorial/model/`
   quote `examples/model/` programs exactly, every numbered program there is named by a chapter, a chapter's
   Python blocks are checked against `proto_db` at the tag `v2.0.0rc6` (skipped visibly without a ProtoBase
