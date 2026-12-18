@@ -93,6 +93,26 @@ Documentation, its guards and placeholder programs; no code or format change.
   shipped formats 6 and 7, which the answer called not built.
 - CHANGELOG: `proto_db` in place of "ProtoBase" as the product name in four places.
 
+### Fixed
+
+- **`tests/unit/cluster_commit_path.st` failed intermittently with "PBFileStorage: a write is in
+  progress on this storage"** (a test defect since the persister, Cluster C7; no code change). Its
+  check (2) writes to node s0's storage from the test's process (`save:` of a SpaceRoot, then two
+  builds) right after the commits of (1). Since C7 the node's persister writes space.root after
+  each commit, asynchronously, through the round runner, the storage's one writer; check (2),
+  written in C5 before the persister existed, was never ordered against it. When the test's
+  `pushAtom:` met the persister's `replaceRoot:` the storage refused the test (the failure seen);
+  the other way round it refused the persister's `unlockRoot`, which keeps the root lock, and the
+  persister then retried `tryLockRoot` until the space closed. The storage behaved as specified
+  (one writer at a time, refused at once, `store.st` `_writeOperation:`). A reproduction that
+  saves at varying delays after each commit was refused 3, 1 and 0 times in three runs of 150 (the
+  third refused the persister instead), and 0 times in 150 with `sync:` first. Check (2) now starts after `space sync: 60000`, which answers once the
+  persister's write of the newest committed root has returned (`persist:` answers after its
+  `replaceRoot:` and `unlockRoot`); a persister that is not behind writes nothing, and no commit
+  runs until (3). A new check states that precondition (persisted epoch at or above the committed
+  one, no persister write in flight): without the `sync:` it fails on the first run. The test
+  counts 11 checks.
+
 ## 0.4.1 (2026-11-24)
 
 A patch release that moves the floor: a program on protoST 0.16.1 stops loading the package. The

@@ -1,4 +1,4 @@
-"EXPECT: ok 10"
+"EXPECT: ok 11"
 "Commits through the coordinator (cluster plan Task 23; cluster/round.st PBClusterRound over the
  core's round:in:now:, round.st, transactions.st run:). Real coordinators over one
  PBInProcessNetwork, each node a space over its own cluster-mode storage of one shared directory.
@@ -8,10 +8,12 @@
  replication seconds (proto_db transactions::test_commits_under_a_single_node_cluster).
  (2) A base with the snapshot's epoch but another root is validated, not taken as the snapshot
  (durability::test_a_base_with_the_snapshot_epoch_but_another_root_is_validated): the build
- compares the record's pointer, never its epoch. (3) R231, the Task 22b carry-over: a build whose
- write poisoned the tier after its permission expired keeps its PBUnexpectedError (the shell
- reads the storage's isFailed when the failure is observed; the HidesTierFailure plant, a shell
- that always says false, turns it into a retryable conflict). (4) D-LIVE-2 held retries and R148:
+ compares the record's pointer, never its epoch; the check writes to the storage from the test,
+ so it starts after sync: (no write of the persister in flight or owed: one writer at a time).
+ (3) R231, the Task 22b carry-over: a build whose write poisoned the tier after its permission
+ expired keeps its PBUnexpectedError (the shell reads the storage's isFailed when the failure is
+ observed; the HidesTierFailure plant, a shell that always says false, turns it into a retryable
+ conflict). (4) D-LIVE-2 held retries and R148:
  two commits of one node in one round on one key: the second conflicts, is held (permitHeld)
  and its run: retries at once and finishes; every permit of that node follows the done of the
  permission before it. (5) Three nodes, two workers each, 100 run: increments of one counter:
@@ -58,7 +60,17 @@ c that: 'one node: newDatabase and five commits count critical_commits 6, build 
     (db run: [:t | t getRootObject: 'counter']) }
   equals: { 6. true. true. 4 }.
 
-"(2)"
+"(2) This check writes to s0's storage from the test's process (save: and the builds below),
+ and the storage takes one writer at a time: the round runner, which also makes the persister's
+ writes of space.root (cluster/persister.st), asynchronously after each commit. The check starts
+ once s0 owes no write: every committed root is persisted (persisted epoch at or above the
+ committed one) and the persister has no write in flight; no commit runs until (3). sync:
+ answers once the persister's write of the newest committed root returned (persist: answers
+ after its replaceRoot: and unlockRoot), and a persister that is not behind writes nothing."
+space sync: 60000.
+c that: 'before (2) writes to the storage: every committed root is persisted, no persister write in flight'
+  is: { space persistedEpoch >= space committedEpoch. (space _persister instVarNamed: 'busy') value }
+  equals: { true. false }.
 rec1 := space _snapshotRecord.
 sr := space _spaceRootAt: rec1.
 tr := db newTransaction.
