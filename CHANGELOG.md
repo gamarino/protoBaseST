@@ -9,6 +9,11 @@ Documentation only; no code, test or format change.
 - `docs/superpowers/specs/2026-12-18-read-api-sketch.md`: the read API the model tutorial quotes
   (phase 0 of the rc6 parity programme), reviewed by an independent reviewer subagent in place of
   the maintainer; `docs/decisions.md` gains section 6, calls P0-1 to P0-7.
+- `docs/concepts/`: the concept guide of the model track (rc6 parity programme, phase 0): six idea
+  pages without code (copies and drift; things, kinds and facts; relations and roles; rules and how
+  strongly they hold; meaning that changes; one truth, many consumers), each from an ERP situation to
+  the idea in plain words to its name, with one diagram, and a README mapping each idea to the model
+  chapter that makes it run.
 - README: states that protoBaseST is not compatible with `proto_db` 2.0.0rc5 or later (rc5 publishes
   version-7 roots, which protoBaseST refuses to open; checked 2026-12-12) and that a directory is
   shared with `proto_db` up to `v2.0.0rc4`; the status names the FAST talk of 2026-12-17; the
