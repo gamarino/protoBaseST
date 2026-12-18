@@ -1,4 +1,4 @@
-"EXPECT: m01_2 ok (7 checks)"
+"EXPECT: m01_2 ok (8 checks)"
 "PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
 'SKIP: pending phase 3' displayNl.
 Smalltalk exit: 0.
@@ -20,7 +20,7 @@ Import from: '../tutorial/_lesson'.
  directory named by PROTOBASEST_MODEL_ERP. It commits nothing.
  Run it: PROTOBASEST_MODEL_ERP=<space directory> STPATH=<repository>/src protost 01_ask_the_model_2_realistic.st"
 
-| lesson db view plain totalFor retail wholesale origin stated company orders retailOrders ordered invoiced held |
+| lesson db view plain totalFor retail wholesale origin stated companies company orders retailOrders ordered invoiced held |
 lesson := Lesson named: 'm01_2'.
 db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASEST_MODEL_ERP'))) openDatabase: 'erp'.
 view := (db snapshotAt: db history first) model.
@@ -47,7 +47,9 @@ stated := (view statementsAbout: 'erp.SalesOrder.total' kind: 'definition') dete
 lesson check: 'its meaning was stated by the sales glossary' is: ((stated at: 'attribution') at: 'agent') equals: 'sales-glossary'.
 
 "One query: the orders of the customer company the catalog lists."
-company := ((view entities detect: [:each | (each at: 'type_name') = 'erp.Company']) at: 'cells') first.
+companies := (view entities detect: [:each | (each at: 'type_name') = 'erp.Company']) at: 'cells'.
+lesson check: 'one company of exactly that kind' is: companies size equals: 1.
+company := companies first.
 orders := ((view from: company via: 'orders') orderBy: 'number') members.
 lesson check: 'the company has orders 1 to 4' is: (orders collect: [:each | each number]) equals: #(1 2 3 4).
 

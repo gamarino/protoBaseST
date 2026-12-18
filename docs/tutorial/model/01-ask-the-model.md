@@ -17,14 +17,15 @@ open a database and send it two messages.
 
 The ERP has two business units, Retail and Wholesale, and three customer companies. A new analyst is asked
 a plain question: *what were Northgate Trading's sales in the Retail unit?* She opens the code. An order
-has a field `total`, the sum of its lines, and Northgate has two Retail orders: one of 527.50, fulfilled
-and invoiced, and one of 240.00, on hold for credit. She adds them: 767.50.
+has a field `total`, the sum of its lines, and Northgate has two Retail orders: one of 527.50, active and
+invoiced, and one of 240.00, on hold for credit. She adds them: 767.50.
 
 The head of Retail reads the figure and says it is wrong. In Retail, sales are what the unit has
 invoiced; the order on hold was never invoiced, so Retail's sales for Northgate are 527.50. The head of
 Wholesale, asked the same question about his unit, counts the orders he books, invoiced or not. Both are
 right about their own unit. The word "sales" means one thing in one unit and another in the other, and
-the code says neither: `total` is computed correctly, and nothing in the code says whether it is "sales".
+the field she read says neither: `total` is computed correctly, and nothing about it says whether it is
+"sales". (Each unit's own record does say what it counts, in a field `sales_basis`; exercise 2 asks it.)
 
 So where does the analyst look? The code tells her how a figure is computed, not what the business calls
 it. A wiki page may say, if someone wrote it and kept it up to date. A colleague may know, if she finds
@@ -59,7 +60,8 @@ it. They read only, and commit nothing.
 
 Every program starts as M0's do:
 
-```text
+<!-- example: examples/model/01_ask_the_model_1_simple.st -->
+```smalltalk
 db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASEST_MODEL_ERP'))) openDatabase: 'erp'.
 view := (db snapshotAt: db history first) model.
 ```
@@ -156,7 +158,9 @@ the database; it asks the catalog for the customer companies it lists:
 <!-- example: examples/model/01_ask_the_model_2_realistic.st -->
 ```smalltalk
 "One query: the orders of the customer company the catalog lists."
-company := ((view entities detect: [:each | (each at: 'type_name') = 'erp.Company']) at: 'cells') first.
+companies := (view entities detect: [:each | (each at: 'type_name') = 'erp.Company']) at: 'cells'.
+lesson check: 'one company of exactly that kind' is: companies size equals: 1.
+company := companies first.
 orders := ((view from: company via: 'orders') orderBy: 'number') members.
 lesson check: 'the company has orders 1 to 4' is: (orders collect: [:each | each number]) equals: #(1 2 3 4).
 
@@ -169,7 +173,9 @@ lesson check: 'Retail''s sales leave out the order on hold' is: invoiced equals:
 ```
 
 `view entities` lists every kind of thing the catalog describes, each with its meaning and the names under
-which its data is stored; the one company of kind `erp.Company` is Northgate Trading. `from:via:` asks for
+which its data is stored. That list names only the companies of exactly the kind `erp.Company`: the other
+two customers are a key account and a distributor, kinds of their own. So it holds one name, Northgate
+Trading's, and the program checks that it holds one before it takes it. `from:via:` asks for
 what is linked to it under `orders`; `orderBy:` sorts the answer; `members` reads each order, whose fields
 are then read by their names in the catalog (`number`, `state`, `total`, `business_unit`, `invoices`).
 Northgate has orders 1 to 4; two of them are Retail's. Their totals add up to 767.50, the analyst's
@@ -238,8 +244,9 @@ made it, and the next reader sees it.
 
 The meanings asked for in this chapter are not written by protoBaseST, and not invented for it: they are
 `proto_db`'s own. `build_erp.py` imports them, unchanged, from `proto_db`'s file
-`docs/kit/semantic/erp_experiment.py` at the tag `v2.0.0rc6`, and its last commit accepts them, under the
-name and activity on the first line:
+`docs/kit/semantic/erp_experiment.py` at the tag `v2.0.0rc6`, and its last commit accepts them in the
+name of a glossary review of its own, with the same name and activity as `proto_db`'s `GLOSSARY` on the
+first line:
 
 <!-- python: docs/kit/semantic/erp_experiment.py -->
 ```python
@@ -262,9 +269,10 @@ STATEMENTS = (
 ```
 
 Each line names what kind of meaning it is, what it is about, the meaning itself, and the unit it applies
-to (`None` for every unit). The first two are the two definitions example 2 read; the last four are the
-meanings of the state codes example 1 read; the third defines the Wholesale unit's booked sales, which
-the exercises ask about. In Python the analyst's question is
+to (`None` for every unit; `RETAIL` and `WHOLESALE` stand for `"Retail"` and `"Wholesale"`). The first two
+are the two definitions example 2 read; the last four are the meanings of the state codes example 1 read;
+the third defines the booked sales of every business unit, which Wholesale's definition points to and
+exercise 3 asks about. In Python the analyst's question is
 `semantic(snapshot).describe("erp.SalesOrder", qualifiers={"business_unit": "Retail"})`, and its answer
 carries the same Retail definition and the same provenance as `describe: ... qualifiers:` in example 2:
 one database, two languages, one answer.
