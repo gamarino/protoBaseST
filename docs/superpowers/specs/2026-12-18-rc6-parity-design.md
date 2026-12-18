@@ -1,7 +1,7 @@
 # protoBaseST at the functional level of proto_db 2.0.0rc6: design and documentation programme
 
 - **Date:** 2026-12-18
-- **Status:** DRAFT, for the maintainer's approval. No code is written.
+- **Status:** APPROVED by the maintainer on 2026-12-18, with the instruction to implement every phase unattended, with tests and documentation updated at every step.
 - **Scope in one line:** bring protoBaseST from `proto_db` `v2.0.0rc4` (format 4, protocol 14) to
   `proto_db` `v2.0.0rc6` (formats 5 to 8, protocol 17). This covers:
   - the runtime registry;
