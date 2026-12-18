@@ -17,6 +17,9 @@
 # stands alone, in the paragraph that follows it (a paragraph ends at a blank line). A name that is
 # not a glossary term, or an escape that exempts nothing, is an error. Never use it to use a concept
 # before its chapter.
+# Table of contents: in a Markdown table whose header row has both a "Chapter" and a "Runs from" column,
+# the cells of the "Chapter" column are chapter titles, not prose, and are exempt (a title may carry a
+# term, as "Relations and roles" does); every other cell of that table stays checked.
 # docs/concepts/ and the glossary itself are not checked. An optional argument names another
 # repository root (used by the negative test of the guard).
 set -u
@@ -79,10 +82,19 @@ def load(path):
         escapes.append((first, first + m.group(0).count("\n"),
                         [t.strip().lower() for t in m.group(1).split(",") if t.strip()]))
     text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), raw, flags=re.S)
-    lines, fence = [], False
+    lines, fence, toc = [], False, None             # toc: index of the Chapter column of a table of contents
+    def split(line): return re.split(r"(?<!\\)\|", line.strip())[1:-1]
     for line in text.split("\n"):
         if re.match(r"^\s*(```|~~~)", line): fence = not fence; lines.append(""); continue
-        lines.append("" if fence else re.sub(r"`[^`]*`", "", line))
+        if fence: lines.append(""); continue
+        line = re.sub(r"`[^`]*`", "", line)
+        if line.strip().startswith("|"):
+            c = [x.strip() for x in split(line)]
+            if toc is None and "Chapter" in c and "Runs from" in c: toc = c.index("Chapter")
+            elif toc is not None and toc < len(c) and not re.match(r"^:?-+:?$", c[toc]):
+                c2 = split(line); c2[toc] = ""; line = "|" + "|".join(c2) + "|"
+        else: toc = None
+        lines.append(line)
     # paragraphs of the raw text: runs of non-blank lines; an escape covers its own paragraph and,
     # when it stands alone in one, the next
     rawlines = raw.split("\n")

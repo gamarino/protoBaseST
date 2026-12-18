@@ -3,7 +3,8 @@
 A tutorial for protoBaseST about one habit: to answer a question about the business, ask the model first.
 The business here is a small ERP (users, groups, persons, opportunities, quotes). The track starts from a
 database that Python wrote and ends with Smalltalk, Python, an assistant and a report all following one
-change made in one place.
+change made in one place. `proto_db` is the Python object database that protoBaseST shares its files with;
+protoBaseST reads the model that `proto_db` keeps.
 
 > **Pending:** the code of these chapters runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
 
@@ -37,7 +38,8 @@ it and its nearest Smalltalk idea.
 
 Drafts. The chapters are written ahead of the code, against the API the programme approves, and every
 chapter is marked *pending* until the code makes its programs run. They run from the phase shown in the
-table below (phase 3 is protoBaseST 0.5.0); until then the programs skip. The release numbers follow the
+table below (the phases are the steps of the plan that bring the code up to what the chapters set out;
+phase 3 is protoBaseST 0.5.0); until then the programs skip. The release numbers follow the
 programme's proposed plan (0.5.0 for phases 1 to 3, 0.7.0 for phase 5, 0.8.0 for phase 6) and may move; the
 phase is what binds. Phase 0 writes the concept guide, the glossary and drafts of M0 to M2.
 
@@ -46,12 +48,11 @@ phase is what binds. Phase 0 writes the concept guide, the glossary and drafts o
 Chapters M0 to M2 are being written and are named in plain text until they exist; the others come with their
 phase.
 
-<!-- glossary-ok: relation, role, module, extension, consumer, identity -->
 | # | Chapter | What you learn | Runs from |
 | --- | --- | --- | --- |
 | M0 | Why a model | Truth kept in copies, and how they drift; the one place that is authoritative; what that place is not | Phase 3 (0.5.0) |
 | M1 | Ask the model | Open the ERP database that Python wrote and ask what a business term means, where it comes from and who uses it, before any vocabulary | Phase 3 (0.5.0) |
-| M2 | Things and kinds | Things that stay themselves while their facts change, the kinds they belong to, and numbers and words that need no identity of their own; why a kind in the database is not a Smalltalk class | Phase 3 (0.5.0) |
+| M2 | Things and kinds | Things that stay themselves while their facts change, the kinds they belong to, and numbers and words that are only what they are; why a kind in the database is not a Smalltalk class | Phase 3 (0.5.0) |
 | M3 | Relations and roles | Links read from both ends, the part each end plays, how many on each side, links that carry facts | Phase 3 (0.5.0) |
 | M4 | What is computed | Facts derived from other facts and summaries kept up to date; why Python's lambdas are described and not run | Phase 3 (0.5.0) |
 | M5 | Asking well | The language for questions, checking that a question can be answered, a fact nobody knows against no fact at all | Phase 3 (0.5.0) |
@@ -64,7 +65,7 @@ phase.
 | M12 | Time and identity | When a fact held in the business against when it was recorded, the same thing across periods, kinds kept as data | Phase 5 (0.7.0) |
 | M13 | Capstone | One change of meaning, and Python, Smalltalk, the assistant and a report all follow it | Phase 6 (0.8.0) |
 
-Tasks 5 to 7 of phase 0 write M0, M1 and M2 and turn their titles into links.
+M0 to M2 become links when they are written.
 
 ## How each chapter works
 
@@ -102,6 +103,8 @@ phase's release. The test for the first chapters is that both readers can explai
 "the meaning of a term lives in the database" means and why it matters.
 
 ## Where to start
+
+M0 to M2 are drafts today, and their programs skip until phase 3.
 
 1. Read the [concept guide](../../concepts/README.md): six short pages of ideas without code, ending with a
    map from each idea to the chapter that makes it run. Read it before this track or alongside it.
