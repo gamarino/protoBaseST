@@ -286,10 +286,22 @@ PBTypeRegistry class >> classForTag: aTag
   name := self nameOfTag: aTag.
   entry := self _entryFor: name.
   entry isNil ifFalse: [^ entry at: 1].
-  (self aliasOf: name) isNil ifFalse: [
-    ^ PBNotSupportedError signal: 'PBTypeRegistry: the built-in type ' , name , ' has no class in protoBaseST yet'].
+  "Every built-in type (aliases 0 to 39) has a class registered, so a name with no entry is never a
+   built-in one (tests/unit/catalog_records.st checks all 40): it is an opaque atom's, or refused."
   self checkOpaqueName: name.
   ^ PBOpaqueAtom.
+
+"Whether a record of the type aTag names may carry the envelope key p, or be named as a parent
+ (proto_db atom.py _parented): the class registered for it says (PBAtom class >> isParented:
+ DBObject and its subclasses); a built-in type has a class here only when it is not parented; a
+ name with no class is an opaque atom, which may. aTag is valid (PBAtomEnvelope _checkTag:expecting:
+ ran)."
+PBTypeRegistry class >> isParentedTag: aTag
+  | name entry |
+  name := self nameOfTag: aTag.
+  entry := self _entryFor: name.
+  entry isNil ifFalse: [^ (entry at: 1) isParented].
+  ^ (self aliasOf: name) isNil.
 
 "aName may be the type of an opaque atom: it follows the grammar and is
  outside the reserved proto_db. namespace; PBCorruptionError otherwise."
@@ -394,6 +406,12 @@ PBAtom class >> requiredFields
 PBAtom class >> persistedFields
   ^ #().
 
+"Whether the records of this type may carry parents (the envelope key p, format 5) and its atoms
+ may be named as parents: false, but for PBObject, its subclasses and PBOpaqueAtom (proto_db
+ _parented)."
+PBAtom class >> isParented
+  ^ false.
+
 "Answers self when this class may have records; signals PBUserError (a class
  declaration error) otherwise. Checked when its record shape is built, so when
  it is registered (PBPosNode refuses its subclasses)."
@@ -454,9 +472,11 @@ PBAtom class >> _load: anEnvelope at: aPointer into: anAtom
         , ') lacks the required fields ' , missing printString]].
   self _checkPersistedNames: state at: aPointer.
   recordSlots := shape check: (shape slotsOf: state) of: anAtom.
-  (shape keepsState: state) ifTrue: [^ anAtom _publishOid: anEnvelope oid slots: recordSlots memo: shape].
+  "A record with parents is kept as its envelope, which holds them."
+  ((shape keepsState: state) and: [anEnvelope parents isNil]) ifTrue: [
+    ^ anAtom _publishOid: anEnvelope oid slots: recordSlots memo: shape].
   ^ anAtom _publishEnvelope: (PBAtomEnvelope basicNew _setTag: anEnvelope tag oid: anEnvelope oid state: state
-    slots: recordSlots).
+    slots: recordSlots size: nil parents: anEnvelope parents).
 
 "The check of a loaded record's attribute names against the behaviour names
  of this class (format spec, 'Attribute names'): PBCorruptionError for a
@@ -691,6 +711,15 @@ PBAtom >> state
   m := memo.
   m isNil ifTrue: [m := self _loaded].
   ^ m _pbStateOver: slots.
+
+"The parents of the record (format 5, the envelope key p): a PBTuple of registry names (Strings) and
+ references to parented atoms, or nil when the record has none, as an atom made in memory (a
+ writer writes none in this phase). Loads the record."
+PBAtom >> parents
+  | m |
+  m := memo.
+  m isNil ifTrue: [m := self _loaded].
+  ^ m _pbParents.
 
 "The value of the persisted attribute aName; an attribute the record does not
  hold reads as nil (an application type's later field, format spec 'Required
@@ -1179,6 +1208,10 @@ _PBRecordShape >> keepsSlots: anArray
   slotsAreState ifFalse: [^ false].
   ^ anArray size = fields size.
 
+"A record the atom keeps as its shape has no parents (the envelope keeps those)."
+_PBRecordShape >> _pbParents
+  ^ nil.
+
 "The memo protocol of PBAtom (shared with PBAtomEnvelope): an atom whose memo
  is its shape keeps its state as aSlotArray, its slots. Its state, made on
  demand: the shared keys and index over the slots."
@@ -1298,6 +1331,10 @@ _PBRecordShape _initializeTable.
  type's behaviour, a field it does not hold included, is PBNotSupportedError
  naming the type. It is never registered and never written."
 PBAtom subclass: #PBOpaqueAtom instanceVariableNames: 'referencedName'.
+
+"Another implementation's record may carry parents; they are kept, never resolved here."
+PBOpaqueAtom class >> isParented
+  ^ true.
 
 PBOpaqueAtom class >> unloadedAt: aPointer storage: aStorage
   ^ PBNotSupportedError signal: 'PBOpaqueAtom: an opaque atom needs the type name it is referenced by (named:unloadedAt:storage:)'.

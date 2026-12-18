@@ -256,7 +256,7 @@ collections with writes, and `PBCountedSet` since Task 22.
   feature), as a backstop: none is ever written. `PBFormat` gives the versions and the features of a record,
   read side only. *Value kinds `UNKNOWN` and `NO_VALUE`:* read, ordered, hashed and compared as `proto_db`
   does (ranks 16 and 17); a `PBObject` may hold one in memory, and saving it is `PBNotSupportedError`
-  (nothing is written) until phase 5. *Still refused:* a segment header or root record of version 5 or above is
+  (nothing is written) until phase 5. *Parents:* an atom record may carry the envelope key "p" (keys exactly t, oid, s, or t, oid, s, p), only for a type that may be parented (`PBObject` and its subclasses, opaque atoms: `PBAtom class >> isParented`): a non-empty tuple of non-empty registry names or references to parented atoms, none twice, else `PBCorruptionError` (`atom.py` `_decode_parents`); `PBAtom >> parents` answers it. A record with parents does not encode and cannot be changed (`PBNotSupportedError`, phase 5). Tests: `tests/unit/envelope_parents.st`, `tests/conformance/rc6_parents.st` (which reads the segment bytes until task 5 opens format-5 segments). *Still refused:* a segment header or root record of version 5 or above is
   `PBNotSupportedError` at open (format spec "Format stability"), checked before any record of the segment
   is decoded, so a four-key envelope is never reported as corruption
   (`tests/conformance/format5_refused.st`), and an acceptor log of log format 3 at its header (protoBaseST

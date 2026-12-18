@@ -13,7 +13,7 @@ framing	1	planned:tests/conformance/rc6_framing.st
 database	1	planned:tests/conformance/rc6_contents.st
 legacy_database	1	planned:tests/conformance/rc6_contents.st
 polyglot_database	1	planned:tests/conformance/rc6_contents.st
-parents_database	1	planned:tests/conformance/rc6_contents.st
+parents_database	1	tests/conformance/rc6_parents.st
 registry_database	1	planned:tests/conformance/rc6_contents.st
 catalog_database	1	planned:tests/conformance/rc6_contents.st
 attribution_database	1	planned:tests/conformance/rc6_contents.st

@@ -45,7 +45,7 @@ PBOpaqueAtom>>_setReferencedName:
 PBSegmentHeader>>_setVersion:segment:
 PBRecordHeader>>_setKind:length:payloadCrc:
 PBRootRecord>>_setVersion:segment:offset:epoch:
-PBAtomEnvelope>>_setTag:oid:state:slots:size:
+PBAtomEnvelope>>_setTag:oid:state:slots:size:parents:
 PBSegmentReader>>_setSegment:file:header:
 PBSegmentWriter>>_setSegment:file:
 PBFileStorage>>_setDirectory:segmentMaxBytes:atomCacheEntries:atomCacheBytes:clusterMode:

@@ -210,6 +210,7 @@ commit; the history keeps every earlier value.
 | `at: aName` | The attribute; `nil` when absent. |
 | `hasDefinedAttr: aName` | |
 | `attributeNames` | |
+| `parents` | The parents of a record read from format 5 (the envelope key "p"): a `PBTuple` of registry names (Strings) and references to `PBObject`s or opaque atoms, in the order stored; `nil` for a record without. Defined on every atom (`PBAtom >> parents`). Read only: `with:value:` and `withAll:` on a record with parents are `PBNotSupportedError` ("a record with parents is format 5; writing it waits for phase 5"). |
 
 Attribute names follow the format's rule: no leading `_`, not `oid`, `atom_pointer` or
 `context`, not a reserved name; otherwise `PBValidationError`. An accessor method must only

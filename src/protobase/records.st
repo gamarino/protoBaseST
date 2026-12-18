@@ -67,6 +67,10 @@ PBObject class >> typeName
 PBObject class >> requiredFields
   ^ #().
 
+"DBObject records may carry parents (the envelope key p), as may those of its subclasses."
+PBObject class >> isParented
+  ^ true.
+
 PBObject class >> persistedFields
   ^ #().
 
@@ -179,6 +183,9 @@ PBObject >> with: aName value: aValue
 "A new record of this class holding the receiver's attributes updated by
  anArray (Associations name -> value), ProtoBase's with_(**changes)."
 PBObject >> withAll: anArray
+  self parents isNil ifFalse: [
+    ^ PBNotSupportedError signal: self class typeName
+      , ': a record with parents is format 5; writing it waits for phase 5 of the rc6 parity programme'].
   ^ self class _unsavedWithState: (self class _state: self state associations with: anArray).
 
 "The value of the attribute aName; nil when the record does not hold it."

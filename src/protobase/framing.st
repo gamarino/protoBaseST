@@ -7,7 +7,7 @@ the envelope checks of proto_db/core/atom.py Atom._load):
   PBSegmentHeader   PDB2SEG\0 | version u16 LE | segment UUID (16 bytes)
   PBRecordHeader    C1 D2 | kind u8 | length u32 LE | payload CRC32 | header CRC32
   PBRootRecord      CRC32 u32 LE | msgpack {version, segment, offset, epoch}
-  PBAtomEnvelope    the ATOM payload: msgpack {t, oid, s}
+  PBAtomEnvelope    the ATOM payload: msgpack {t, oid, s} or {t, oid, s, p}
 
 Integers are little-endian; every CRC is zlib's CRC-32 (ByteArray crc32).
 Readers accept versions 2, 3 and 4 and writers write 4. Every integrity
@@ -307,7 +307,7 @@ PBRootRecord >> encode
 "The payload of an ATOM record: the type tag t, the 16-byte oid and the state
  s (attribute name to canonical value), with the checks of format spec 'Atom
  records'."
-Object subclass: #PBAtomEnvelope instanceVariableNames: 'tag oid state slots size'.
+Object subclass: #PBAtomEnvelope instanceVariableNames: 'tag oid state slots size parents'.
 
 "An envelope to write: aTag is an alias Integer or a type name (written in
  its canonical form; a name every reader refuses is PBValidationError), anOid 16 bytes (or a UUID), aState a PBFrozenDict of
@@ -363,30 +363,32 @@ PBAtomEnvelope class >> decode: aByteArray expecting: aTypeTag resolver: aResolv
  refused naming the record as ProtoBase does, 'Undecodable atom at
  AtomPointer(...): it nests deeper than 1024 MessagePack containers, ...'."
 PBAtomEnvelope class >> decode: aByteArray at: aPointer expecting: aTypeTag resolver: aResolver
-  | map t oid s keys names pairs values shape fieldNames found |
+  | map t oid s p keys names pairs values shape fieldNames found parents |
   (aByteArray isKindOf: ByteArray) ifFalse: [
     ^ PBValidationError signal: 'PBAtomEnvelope decode: a ByteArray was expected, not ' , aByteArray class name].
   map := _PBFrame decodeMsgpack: aByteArray
     what: (aPointer isNil ifTrue: ['PBAtomEnvelope'] ifFalse: ['Undecodable atom at ' , aPointer pythonText]).
   (map isKindOf: MessagePackMap) ifFalse: [^ self _corrupt: 'the payload is not a map'].
-  "Exactly the keys t, oid and s, each once, in any order (plan Task 12: read in
+  "Exactly the keys t, oid and s, or t, oid, s and p, each once, in any order (plan Task 12: read in
    one pass; the keys are listed only for the refusal)."
   pairs := map associations.
   found := 0.
-  pairs size = 3 ifTrue: [
-    1 to: 3 do: [:i |
+  (pairs size = 3 or: [pairs size = 4]) ifTrue: [
+    1 to: pairs size do: [:i |
       | k |
       k := (pairs at: i) key.
       k = 't' ifTrue: [t := (pairs at: i) value. found := found bitOr: 1].
       k = 'oid' ifTrue: [oid := (pairs at: i) value. found := found bitOr: 2].
-      k = 's' ifTrue: [s := (pairs at: i) value. found := found bitOr: 4]]].
-  found = 7 ifFalse: [
+      k = 's' ifTrue: [s := (pairs at: i) value. found := found bitOr: 4].
+      k = 'p' ifTrue: [p := (pairs at: i) value. found := found bitOr: 8]]].
+  ((found = 7 and: [pairs size = 3]) or: [found = 15 and: [pairs size = 4]]) ifFalse: [
     keys := pairs collect: [:each | each key].
-    ^ self _corrupt: 'the payload has the keys ' , keys printString , ', not exactly t, oid and s'].
+    ^ self _corrupt: 'the payload has the keys ' , keys printString , ', not exactly t, oid and s, or t, oid, s and p'].
   self _checkTag: t expecting: aTypeTag.
   ((oid isKindOf: ByteArray) and: [oid size = 16]) ifFalse: [
     ^ self _corrupt: 'the oid is not 16 bytes: ' , oid printString].
   (s isKindOf: MessagePackMap) ifFalse: [^ self _corrupt: 'the state is not a map'].
+  found = 15 ifTrue: [parents := self _decodeParents: p ofTag: t at: aPointer resolver: aResolver].
   pairs := s associations.
   "A record in the persisted order of its class (ProtoBase writes the attributes
    in constructor order) shares the class's keys and index (_PBRecordShape): its
@@ -397,7 +399,7 @@ PBAtomEnvelope class >> decode: aByteArray at: aPointer expecting: aTypeTag reso
   (shape notNil and: [shape persistedNamesValid and: [self _pairs: pairs haveNames: shape persisted]]) ifTrue: [
     values := pairs collect: [:each | PBCodec fromWireValue: each value resolver: aResolver].
     ^ self basicNew _setTag: t oid: oid state: (PBFrozenDict _keys: shape persisted index: shape persistedIndex values: values)
-      slots: nil size: aByteArray size].
+      slots: nil size: aByteArray size parents: parents].
   "(A record whose names equal a shape's persisted names takes this path only
    when one of them is not a valid name, which is refused below.)"
   fieldNames := pairs collect: [:each | each key].
@@ -410,7 +412,37 @@ PBAtomEnvelope class >> decode: aByteArray at: aPointer expecting: aTypeTag reso
     names add: each key.
     PBCodec fromWireValue: each value resolver: aResolver].
   ^ self basicNew _setTag: t oid: oid state: (PBFrozenDict withAssociations:
-    ((1 to: fieldNames size) asArray collect: [:i | (fieldNames at: i) -> (values at: i)])) slots: nil size: aByteArray size.
+    ((1 to: fieldNames size) asArray collect: [:i | (fieldNames at: i) -> (values at: i)])) slots: nil size: aByteArray size
+    parents: parents.
+
+"The parents of the record at aPointer (nil when not known), decoded from its envelope key p
+ (proto_db atom.py _decode_parents): the key is allowed only for a type that may be parented
+ (PBTypeRegistry isParentedTag:), and holds a non-empty PBTuple whose items are registry names
+ (non-empty Strings) or references to atoms of a parented type, none twice (a reference by its
+ pointer: no record is loaded); PBCorruptionError otherwise."
+PBAtomEnvelope class >> _decodeParents: aRaw ofTag: aTag at: aPointer resolver: aResolver
+  | where parents seen |
+  where := aPointer isNil ifTrue: ['the payload'] ifFalse: ['the atom at ' , aPointer pythonText].
+  (PBTypeRegistry isParentedTag: aTag) ifFalse: [
+    ^ self _corrupt: 'the payload has the keys #(''t'' ''oid'' ''s'' ''p''), not exactly t, oid and s, or t, oid, s and p: the type '
+      , (PBTypeRegistry nameOfTag: aTag) printString , ' may not carry parents'].
+  parents := PBCodec fromWireValue: aRaw resolver: aResolver.
+  ((parents isKindOf: PBTuple) and: [parents size > 0]) ifFalse: [
+    ^ self _corrupt: 'Malformed parents in ' , where , ': a non-empty tuple is required'].
+  seen := Set new.
+  parents asArray do: [:parent |
+    | key |
+    key := nil.
+    ((parent isKindOf: String) and: [parent isSymbol not and: [parent notEmpty]]) ifTrue: [key := parent].
+    (parent isClassObject not and: [(parent respondsTo: #isPBReference) and: [parent isPBReference == true
+        and: [PBTypeRegistry isParentedTag: parent tag]]]) ifTrue: [key := parent pointer].
+    key isNil ifTrue: [
+      ^ self _corrupt: 'Malformed parent in ' , where , ': a parent is a DBObject reference or a registry name (a non-empty str), not '
+        , parent printString].
+    (seen includes: key) ifTrue: [
+      ^ self _corrupt: 'Malformed parents in ' , where , ': ' , parent printString , ' appears more than once'].
+    seen add: key].
+  ^ parents.
 
 "Whether the keys of the Associations aPairs are aNameArray's elements, in
  order (equal Strings), without building an Array of them."
@@ -455,6 +487,10 @@ PBAtomEnvelope >> _setTag: aTag oid: aByteArray state: aState slots: anArray
  envelope was decoded from or encoded to (nil when not known): the weight of the
  envelope in a storage's atom cache."
 PBAtomEnvelope >> _setTag: aTag oid: aByteArray state: aState slots: anArray size: anInteger
+  ^ self _setTag: aTag oid: aByteArray state: aState slots: anArray size: anInteger parents: nil.
+
+"As _setTag:oid:state:slots:size:, with the parents tuple of the record (nil: none)."
+PBAtomEnvelope >> _setTag: aTag oid: aByteArray state: aState slots: anArray size: anInteger parents: aTuple
   "Runs once, on a fresh instance. The guard tests state, which every envelope
    holds (an envelope an atom builds in memory has no oid, and may have no tag)."
   state isNil ifFalse: [^ PBUserError signal: 'PBAtomEnvelope is immutable'].
@@ -463,6 +499,7 @@ PBAtomEnvelope >> _setTag: aTag oid: aByteArray state: aState slots: anArray siz
   state := aState.
   slots := anArray.
   size := anInteger.
+  parents := aTuple.
   ^ self.
 
 "The size in bytes of the ATOM payload of the record, or nil when not known.
@@ -481,6 +518,16 @@ PBAtomEnvelope >> oid
 "The state, a PBFrozenDict in the record's order."
 PBAtomEnvelope >> state
   ^ state.
+
+"The parents of the record, a PBTuple of registry names and references (atoms, or PBUnresolvedRef read
+ without a resolver), or nil when the envelope has no key p (format 5). An envelope an atom builds in
+ memory has none: protoBaseST writes no parents in this phase."
+PBAtomEnvelope >> parents
+  ^ parents.
+
+"The memo protocol of PBAtom: the parents of the record the memo is."
+PBAtomEnvelope >> _pbParents
+  ^ parents.
 
 "The slots of the atom holding this envelope (see _setTag:oid:state:slots:),
  or nil. Runtime-only: never encoded."
@@ -517,6 +564,8 @@ PBAtomEnvelope >> encode
     | key |
     key := ks at: i.
     key -> (PBCodec wireOf: (state _valueAt: i) atomRef: ref for: ['Attribute ' , (PBCodec repr: key)])]).
+  parents isNil ifFalse: [
+    ^ PBNotSupportedError signal: 'PBAtomEnvelope: a record with parents is format 5 (feature parents); protoBaseST writes format 4'].
   writtenTag := PBTypeRegistry writerTag: tag.
   "A record of a type of alias 22 to 39 (registry, catalog, semantic evolution) is format 5, 6 or 8:
    this writer writes format 4 only (docs/deviations.md, 'Reading')."

@@ -24,6 +24,11 @@
   New `PBCodec canonical:forAttribute:`. Tests: `tests/unit/absence_values.st`, `absence_in_queries.st`,
   `tests/conformance/rc6_values.st` (the rc6 value, depth, invalid, order, hash and token sections),
   `tests/interop/rc6_absence_hashes.sh` (against `proto_db` itself, with the rc6 venv).
+- The envelope key "p" (format 5, parents), read only: an atom record may hold t, oid, s, p, with p a non-empty tuple
+  of registry names and references to parented atoms (`PBObject`, its subclasses, opaque atoms), none twice, else
+  `PBCorruptionError`; `PBAtom >> parents`, `PBAtomEnvelope >> parents`, `PBAtom class >> isParented`. A record with
+  parents is not changed or encoded (`PBNotSupportedError`, phase 5). Abstract `PBCatalogRecord new` refuses like its
+  subclasses. Tests: `tests/unit/envelope_parents.st`, `tests/conformance/rc6_parents.st`.
 
 Documentation, its guards and placeholder programs; no code or format change.
 

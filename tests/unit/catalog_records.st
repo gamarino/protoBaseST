@@ -1,4 +1,4 @@
-"EXPECT: catalog records ok (69 checks)"
+"EXPECT: catalog records ok (92 checks)"
 "The built-in types of aliases 22 to 39 (proto_db 2.0.0rc6): the 40-name table, one read-only class
  per alias, the refusal to build or write one, the feature rules of PBFormat (format.py
  payload_features) and Attribution.as_dict. The 'DBObject state holding @unknown' feature is the
@@ -6,7 +6,18 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c names classes state absent |
+"A storage double: it answers its payload's envelope."
+Object subclass: #OnePayloadStorage instanceVariableNames: 'payload'.
+OnePayloadStorage class >> payload: aByteArray
+  ^ self new setPayload: aByteArray.
+OnePayloadStorage >> setPayload: aByteArray
+  payload := aByteArray.
+OnePayloadStorage >> loadAt: aPointer expecting: aTag
+  ^ PBAtomEnvelope decode: payload expecting: aTag.
+OnePayloadStorage >> loadAt: aPointer expecting: aTag within: aChain
+  ^ self loadAt: aPointer expecting: aTag.
+
+| c names classes state absent loadStatement |
 c := Check new.
 names := PBTypeRegistry builtinNames.
 c that: 'builtinNames size' is: names size equals: 40.
@@ -57,6 +68,18 @@ c that: 'an envelope of a type name of the catalog does not encode' signals: PBN
   during: [(PBAtomEnvelope tag: 'proto_db.catalog.Module' oid: (ByteArray new: 16) state: state) encode].
 c that: 'an envelope of tag 23 does not encode' signals: PBNotSupportedError containing: 'format 5 (feature registry)'
   during: [(PBAtomEnvelope tag: 23 oid: (ByteArray new: 16) state: state) encode].
+"Every alias 22 to 39 refuses to encode, naming its format and feature."
+(22 to: 39) do: [:alias |
+  c that: 'an envelope of tag ' , alias printString , ' does not encode'
+    signals: PBNotSupportedError
+    containing: 'format ' , (PBFormat versionOfTypeAlias: alias) printString , ' (feature ' , (PBFormat featureOfTypeAlias: alias) , ')'
+    during: [(PBAtomEnvelope tag: alias oid: (ByteArray new: 16) state: state) encode]].
+c that: 'every built-in alias has a class' is: ((0 to: 39) asArray reject: [:alias |
+    [(PBTypeRegistry classForTag: alias) notNil] on: Error do: [:e | false]]) equals: #().
+c that: 'the abstract PBCatalogRecord new' signals: PBNotSupportedError containing: 'PBCatalogRecord is read only'
+  during: [PBCatalogRecord new].
+c that: 'with:value: on an abstract PBCatalogRecord' signals: PBNotSupportedError containing: 'PBCatalogRecord is read only'
+  during: [(PBCatalogRecord _unsavedWithState: state) with: 'a' value: 1].
 c that: 'an envelope of tag 17 still encodes'
   is: ((PBAtomEnvelope tag: 17 oid: (ByteArray new: 16) state: (PBFrozenDict withAssociations: #())) encode) notEmpty
   equals: true.
@@ -119,6 +142,19 @@ c that: 'an Extension whose entity map has a label'
       'entity' -> (PBFrozenDict withAssociations: { 'label' -> 1 }) }) hasParents: false)
   equals: #('catalog').
 c that: 'catalog with parents' is: (PBFormat featuresOfTag: 25 state: absent hasParents: true) equals: #('catalog' 'parents').
+
+"Required fields are checked when a catalog record is loaded, as proto_db's Atom load does."
+loadStatement := [:fields |
+  | storage |
+  storage := OnePayloadStorage payload: (MessagePack encode: (MessagePackMap withAll: {
+    't' -> 36. 'oid' -> (ByteArray withAll: (1 to: 16) asArray).
+    's' -> (MessagePackMap withAll: fields) })).
+  (PBStatement unloadedAt: (PBAtomPointer segment: (ByteArray withAll: (101 to: 116) asArray) offset: 26) storage: storage) state].
+c that: 'a Statement lacking its required fields' signals: PBCorruptionError containing: 'lacks the required fields'
+  during: [loadStatement value: { 'id' -> 'x'. 'kind' -> 'k' }].
+c that: 'a Statement with its required fields loads'
+  is: (loadStatement value: { 'id' -> 'x'. 'kind' -> 'k'. 'subject' -> 's'. 'status' -> 'open'. 'transaction' -> 1. 'sequence' -> 2 }) keys size
+  equals: 6.
 
 "Attribution.as_dict."
 c that: 'asDictionary of a full record'

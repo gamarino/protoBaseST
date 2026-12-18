@@ -87,10 +87,10 @@ PBCatalogRecord class >> fieldOrder
   ^ #().
 
 PBCatalogRecord class >> new
-  ^ _PBReadOnlyType refusalFor: self typeName.
+  ^ _PBReadOnlyType refusalFor: (self typeName ifNil: [self name]).
 
 PBCatalogRecord >> with: aName value: aValue
-  ^ _PBReadOnlyType refusalFor: self class typeName.
+  ^ _PBReadOnlyType refusalFor: (self class typeName ifNil: [self class name]).
 
 "The stored value of the field aName, or nil when the record does not hold it."
 PBCatalogRecord >> at: aName
