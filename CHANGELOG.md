@@ -6,6 +6,9 @@ Documentation only; no code, test or format change.
 
 ### Documentation
 
+- `docs/tutorial/model/glossary.md` and `tests/docs/model_glossary_order.sh`: the glossary skeleton of the model
+  track (46 terms, each with the chapter that teaches it and its Smalltalk analogue) and a guard that fails when
+  a chapter uses a term before the chapter that teaches it (rc6 parity programme, phase 0).
 - `docs/superpowers/specs/2026-12-18-read-api-sketch.md`: the read API the model tutorial quotes
   (phase 0 of the rc6 parity programme), reviewed by an independent reviewer subagent in place of
   the maintainer; `docs/decisions.md` gains section 6, calls P0-1 to P0-7.
