@@ -62,8 +62,9 @@ A Smalltalker hears "entity type" and thinks "class". They are related, and they
 - A Smalltalk class is **code in one image**. Its comment, its instance variables and its methods are
   invisible to the Python service and to the finance report.
 
-protoBaseST links the two: a class can declare an entity type, and the database gives your program
-readers for its attributes. But the definition that counts is the one stored in the database. Confuse
+protoBaseST will link the two. From phase 3 a Smalltalk program will read entity types and their
+attributes from the database; from phase 5 a class will be able to declare an entity type. Neither is
+built yet. Even then, the definition that counts is the one stored in the database. Confuse
 them and you build a copy that drifts: edit the class comment, or add an instance variable, and the
 model has not changed; every other reader still sees the old definition, and is right to.
 

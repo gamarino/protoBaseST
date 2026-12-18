@@ -76,5 +76,5 @@ class. A rule in the model holds on every path, because the path is the database
 ## Where it runs
 
 The model tutorial makes this idea run in chapter M9 (Rules and how strongly), from phase 5 (protoBaseST
-0.7.0): until protoBaseST writes to the semantic layer with every rule `proto_db` enforces, it refuses
+0.7.0): until protoBaseST can write to the model with every rule `proto_db` enforces, it will refuse
 such writes rather than enforce less. See [From idea to chapter](README.md#from-idea-to-chapter).

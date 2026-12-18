@@ -10,7 +10,8 @@ everyone who answers the question:
 - the sales application, in Python;
 - the finance report;
 - the managers' assistant;
-- a Smalltalk program that computes commissions and reads the same database through protoBaseST.
+- a Smalltalk program that computes commissions and will read the same database through protoBaseST
+  (from phase 3; not built yet).
 
 In the world of [Copies and drift](01-copies-and-drift.md), that is four changes, by four people, in
 four places, and the decision is only as good as the one that was forgotten. There is a fifth question
@@ -61,10 +62,11 @@ flowchart LR
 
 ## One database, two languages
 
-This is the reason protoBaseST reads `proto_db`'s model rather than keeping a Smalltalk version of it.
-A model written from Python is read by Smalltalk, and the other way round once protoBaseST writes models
-(phase 5). A Smalltalk program and a Python program asking "what is the pipeline?" read the same stored
-definition, so they cannot disagree about it.
+This is the reason protoBaseST is planned to read `proto_db`'s model rather than keep a Smalltalk version
+of it. None of this is built yet: from phase 3 a model written from Python will be read by Smalltalk, and
+from phase 5 the other way round, once protoBaseST writes models. A Smalltalk program and a Python
+program asking "what is the pipeline?" will then read the same stored definition, so they cannot
+disagree about it.
 
 ## Honest limits
 
