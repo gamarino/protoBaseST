@@ -881,6 +881,14 @@ The detail:
     (Task 21 review I1): run side by side, a persist refused inside a commit's write in progress
     would keep the root lock for good. *Cost:* a persist waits behind the commit work queued on
     the runner before it; commits never wait for a persist longer than one `persist:`.
+  - A write made beside the runner anyway (a contract violation) refuses the persist's
+    `replaceRoot:` at once; `unlockRoot` then releases the root lock at once (the write in
+    progress is not a publish) or, when that write is a publish, owes the release to it, which
+    performs it when it ends (Dec 2026, the maintainer's decision; before, the lock was kept for
+    good). The refusal is a stderr message and a counted, retried persister error, never an
+    error surfaced to users. `proto_db` has no counterpart: its `publish_root` waits for the
+    storage's locks and releases the root lock in a `finally`, so its persister never retries
+    holding it. *Cost:* none; the next pass retries one backoff later.
   - The persister belongs to the space: `PBObjectSpace storage:coordinator:` starts it after the
     attach and `close` stops it before the detach (a write in flight finishes first). `proto_db`'s
     coordinator starts it in `attach` and stops it in `detach` and `stop`; here a coordinator

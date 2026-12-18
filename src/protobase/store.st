@@ -131,7 +131,9 @@ once with PBUserError and writes nothing (the storage state, an Atom changed
 by compare-and-swap: a refusal, never a wait). close never waits either, and
 never releases the root lock under a write: during one it only requests the
 close, which the write completes when it ends ('The storage state', at the
-write side below). unlockRoot during a write is refused.
+write side below). unlockRoot never releases under a publish either: during
+one the release is owed to it; during another write (one made beside the
+one writer) it releases at once (see unlockRoot).
 
 The root lock is the format's inter-process protocol, the OS advisory lock
 ProtoBase's root_lock takes on space.lock, so protoST and Python publishers
@@ -675,8 +677,10 @@ PBFileStorage >> refTo: aSegmentBytes offset: anOffset tag: aTag
  (PBUserError while a write is in progress, PBClosedError once closed). close
  moves #idle to #closed and releases everything itself (readers, segments, the
  root lock); during a write it only moves the state to { #closeRequested.
- token } and returns: the release is owed by the write, which performs it when
- it ends (the last one out closes). So the root lock is never released under a
+ token } and returns (a publish's state is { #writing. token. #publish }, and
+ { ... #unlockOwed } once unlockRoot owes it the release of the root lock):
+ the release is owed by the write, which performs it when it ends (the last
+ one out closes). So the root lock is never released under a
  write, and no other writer can take it and write space.root.tmp while this
  storage still renames it. A write stops with PBClosedError at the checks
  before its append and before its rename (a publish then renames nothing);
@@ -743,6 +747,9 @@ PBFileStorage >> tryLockRoot
   | lockFile file took |
   self _checkOpen.
   rootLock value isNil ifFalse: [
+    "A lock whose release is owed to the publish in progress (unlockRoot) is
+     that publish's until it ends: another holder, not a re-entry."
+    (self _unlockOwed and: [rootLock value notNil]) ifTrue: [^ false].
     ^ PBLockingError signal: 'PBFileStorage tryLockRoot: this storage holds the root lock already (it is not re-entrant)'].
   lockFile := directory / self class lockFileName.
   file := [BinaryFile open: lockFile options: #(#read #write #create)] on: FileSystemError do: [:e |
@@ -765,34 +772,84 @@ PBFileStorage >> tryLockRoot
   ^ true.
 
 "Releases the root lock, best effort: it never signals, and answers whether
- it released it. It is refused (logged, the lock kept) while a write is in
- progress on this storage: the lock covers the whole publish. On a closed
- storage it answers false silently: the close released the lock (the pattern
- [replaceRoot: r] ensure: [unlockRoot] meets this when a close was completed by
- the publish). A failure to unlock or to close space.lock, or a call on an open
- storage while the lock is not held, is written to stderr (closing the file
- releases the OS lock in any case)."
+ it released it. It never releases under a publish (replaceRoot:): the lock
+ covers the whole publish, so during one the release is owed to it and it
+ performs the release when it ends (logged; false). During a write that is
+ not a publish (pushAtom:, flushSegment: one made beside the storage's one
+ writer, a contract violation, since that writer is the one that calls
+ unlockRoot) the lock is released at once (logged; true): such a write never
+ touches space.root, and a caller that retries (the cluster persister) must
+ never retry while this storage still holds the lock of its failed attempt
+ (the maintainer's decision of Dec 2026: the refusal is a stderr message
+ only, and the lock is released before the retry). Before, a write in progress
+ refused the release and the lock was kept for the life of the storage. On a
+ closed storage it answers false silently: the close released the lock (the
+ pattern [replaceRoot: r] ensure: [unlockRoot] meets this when a close was
+ completed by the publish). A failure to unlock or to close space.lock, or a
+ call on an open storage while the lock is not held, is written to stderr
+ (closing the file releases the OS lock in any case)."
 PBFileStorage >> unlockRoot
-  | s mine |
+  | s mine file |
   mine := { #writing. Object new }.
-  "The answer follows from one reading of the state (Task 17 review, round 3):
-   idle is swapped for this call's write mark, retried when the swap is lost to
-   another state change, as close does; a write in progress refuses (logged);
-   closed or a close requested answers false silently. Before, a write that
-   ended between two readings made the call answer false without unlocking or
-   logging."
+  "The answer follows from one reading of the state, retried when a
+   compare-and-swap is lost to another change of it (Task 17 review, round 3):
+   idle is swapped for this call's write mark and the lock released under it;
+   a publish in progress is marked to owe the release; another write in
+   progress releases at once (_releaseBeside:); closed or a close requested
+   answers false silently."
   [s := state value.
-   s == #idle and: [(state value: mine ifCurrent: s) not]] whileTrue.
-  s == #idle ifFalse: [
-    (s isArray and: [s first == #writing]) ifTrue: [
-      self _log: 'unlockRoot refused: a write is in progress on this storage; the root lock is kept'.
-      ^ false].
-    "Closed, or a close requested: the close releases the lock."
+   s == #idle ifTrue: [
+     (state value: mine ifCurrent: s) ifTrue: [
+       ^ [rootLock value isNil
+           ifTrue: [self _log: 'unlockRoot: the root lock is not held by this storage'. false]
+           ifFalse: [self _releaseRootLock. true]]
+         ensure: [self _endWrite: mine]]].
+   (s isArray and: [s first == #writing]) ifTrue: [
+     (self _isPublish: s)
+       ifTrue: [
+         (s includes: #unlockOwed) ifTrue: [^ false].
+         (state value: (s copyWith: #unlockOwed) ifCurrent: s) ifTrue: [
+           self _log: 'unlockRoot during a publish: a write is in progress on this storage; the root lock is released when it ends'.
+           ^ false]]
+       ifFalse: [
+         file := rootLock value.
+         file isNil ifTrue: [
+           self _log: 'unlockRoot: the root lock is not held by this storage'.
+           ^ false].
+         (self _releaseBeside: file) ifTrue: [
+           self _log: 'unlockRoot: a write is in progress on this storage, made beside its one writer; the root lock is released'.
+           ^ true]]].
+   (s == #idle or: [s isArray and: [s first == #writing]]) ifFalse: [
+     "Closed, or a close requested: the close releases the lock."
+     ^ false].
+   true] whileTrue.
+
+"Releases the root lock aFile while a write that is not a publish is in
+ progress; true once released, false when the caller must read the state
+ again. The lock is taken from its cell first (a publish that starts after it
+ finds no lock and is refused before it writes), then the state is read
+ again: a publish that started before could have passed its lock check, so the
+ lock is put back and the caller defers the release to that publish. Both
+ steps are compare-and-swaps, so a publish either sees the lock gone or is
+ seen here; the OS lock is released only when no publish can be under it.
+ Putting the lock back cannot lose to another install: tryLockRoot installs
+ only a file whose OS lock it took, which aFile still holds meanwhile."
+PBFileStorage >> _releaseBeside: aFile
+  | s |
+  (rootLock value: nil ifCurrent: aFile) ifFalse: [^ false].
+  s := state value.
+  (s isArray and: [s first == #writing and: [self _isPublish: s]]) ifTrue: [
+    rootLock value: aFile ifCurrent: nil.
+    "A close completed meanwhile released nothing (the cell was empty): release here."
+    self _stateKind == #closed ifTrue: [self _releaseRootLock].
     ^ false].
-  ^ [rootLock value isNil
-      ifTrue: [self _log: 'unlockRoot: the root lock is not held by this storage'. false]
-      ifFalse: [self _releaseRootLock. true]]
-    ensure: [self _endWrite: mine].
+  [aFile unlock] on: Error do: [:e | self _log: 'unlocking ' , self class lockFileName , ' failed: ' , e messageText].
+  [aFile close] on: Error do: [:e | self _log: 'closing ' , self class lockFileName , ' failed: ' , e messageText].
+  ^ true.
+
+"Whether the write state aState is a publish's (replaceRoot:)."
+PBFileStorage >> _isPublish: aState
+  ^ aState size >= 3 and: [(aState at: 3) == #publish].
 
 PBFileStorage >> _releaseRootLock
   | file |
@@ -801,6 +858,12 @@ PBFileStorage >> _releaseRootLock
    rootLock value: nil ifCurrent: file] whileFalse.
   [file unlock] on: Error do: [:e | self _log: 'unlocking ' , self class lockFileName , ' failed: ' , e messageText].
   [file close] on: Error do: [:e | self _log: 'closing ' , self class lockFileName , ' failed: ' , e messageText].
+
+"Whether the release of the root lock is owed to the write in progress."
+PBFileStorage >> _unlockOwed
+  | s |
+  s := state value.
+  ^ s isArray and: [s first == #writing and: [s includes: #unlockOwed]].
 
 "Whether this storage holds the root lock now."
 PBFileStorage >> holdsRootLock
@@ -922,7 +985,7 @@ PBFileStorage >> replaceRoot: aPBRootRecord
       what: 'replacing ' , self class rootFileName.
     self _write: [self _syncDirectory]
       what: 'syncing the space directory after replacing ' , self class rootFileName.
-    aPBRootRecord].
+    aPBRootRecord] publish: true.
 
 "The writer of the segment that receives a record of aSize bytes. The first
  one is created on first use; a segment that holds a record and would exceed
@@ -1011,25 +1074,39 @@ PBFileStorage >> _checkNotFailed
  or a failed one (PBUnexpectedError). When it ends it moves the state back to
  #idle, or, when a close was requested meanwhile, completes that close."
 PBFileStorage >> _writeOperation: aBlock
+  ^ self _writeOperation: aBlock publish: false.
+
+"As _writeOperation:, marked a publish when aBoolean (replaceRoot:): the
+ state is then { #writing. token. #publish }, and unlockRoot during it owes
+ the release to it instead of releasing ({ ... #unlockOwed })."
+PBFileStorage >> _writeOperation: aBlock publish: aBoolean
   | s mine |
   self _checkWritable.
-  mine := { #writing. Object new }.
+  mine := aBoolean ifTrue: [{ #writing. Object new. #publish }] ifFalse: [{ #writing. Object new }].
   s := state value.
   (s == #idle and: [state value: mine ifCurrent: s]) ifFalse: [
     self _checkOpen.
     ^ PBUserError signal: 'PBFileStorage: a write is in progress on this storage: its writes are made by one actor at a time (the space''s round runner)'].
   ^ [self _checkNotFailed. aBlock value] ensure: [self _endWrite: mine].
 
-"Ends the write operation whose state is aState: back to #idle, or, when a
- close was requested during it, #closed and the release the close owes."
+"Ends the write operation whose state is aState: back to #idle; when
+ unlockRoot owed it the release of the root lock ({ ... #unlockOwed }), the
+ lock is released first, while no other write can start; when a close was
+ requested during it, #closed and the release the close owes."
 PBFileStorage >> _endWrite: aState
   | s |
-  (state value: #idle ifCurrent: aState) ifTrue: [^ self].
-  s := state value.
-  ((s isArray and: [s first == #closeRequested]) and: [(s at: 2) == (aState at: 2)]) ifFalse: [
-    ^ PBUnexpectedError signal: 'PBFileStorage: the state of a write changed under it: ' , s printString].
-  state value: #closed ifCurrent: s.
-  self _release.
+  [(state value: #idle ifCurrent: aState) ifTrue: [^ self].
+   s := state value.
+   (s isArray and: [(s at: 2) == (aState at: 2)]) ifFalse: [
+     ^ PBUnexpectedError signal: 'PBFileStorage: the state of a write changed under it: ' , s printString].
+   s first == #closeRequested ifTrue: [
+     state value: #closed ifCurrent: s.
+     ^ self _release].
+   (s first == #writing and: [s includes: #unlockOwed]) ifFalse: [
+     ^ PBUnexpectedError signal: 'PBFileStorage: the state of a write changed under it: ' , s printString].
+   self _releaseRootLock.
+   (state value: #idle ifCurrent: s) ifTrue: [^ self].
+   true] whileTrue.
 
 "PBClosedError when a close was requested during the write in progress (a check
  made before a step that may not start once the storage is closing)."

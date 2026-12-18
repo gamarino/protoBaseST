@@ -1,4 +1,4 @@
-"EXPECT: ok 32"
+"EXPECT: ok 33"
 "close (or unlockRoot) from another actor while a publish is in progress (plan Task 17 review,
  C1). close never releases the root lock under a write: it is owed to the write in progress,
  which completes it when it ends, so no other writer can take the lock and write
@@ -9,8 +9,10 @@
    its lock released, and the space reopens at the new root;
  - inside space.root.tmp's seam (before the rename): the publish stops with PBClosedError,
    nothing is renamed, the space reopens at the old root, and the other storage publishes;
- - unlockRoot inside the rename seam is refused (logged, the lock kept) and the publish
-   completes.
+ - unlockRoot inside the rename seam does not release under the publish: the release is owed
+   to the publish, which performs it when it ends (logged on stderr; the other storage cannot
+   take the lock meanwhile; unlockRoot answers false), and the publish completes. (Before the
+   Dec 2026 fix the lock was kept for good: persister_releases_root_lock.st.)
  - close inside newSegmentId (a first push choosing its segment): the push stops with
    PBClosedError before any segment file is created (review round 2, m1);
  - [replaceRoot:] ensure: [unlockRoot] with a close completed by the publish: unlockRoot
@@ -105,15 +107,16 @@ st tryLockRoot.
 p1 := sr value: st.
 other := PBFileStorage path: (base / 'unlock') pathString.
 st duringRename: [
-  st unlockRoot.
-  took := other tryLockRoot].
+  took := { st unlockRoot. st holdsRootLock. other tryLockRoot.
+    [st tryLockRoot] on: Error do: [:e | e return: e class name] }].
 r := st replaceRoot: (PBRootRecord segment: p1 segmentBytes offset: p1 offset epoch: 1).
-c that: 'unlock: refused during the write' is: took equals: false.
+c that: 'unlock: not released under the publish (answers false, the lock still held, neither storage can take it: it is the publish''s until it ends)'
+  is: took equals: #(false true false false).
 c that: 'unlock: and logged' isTrue: ((st logged ifNil: ['']) includesSubstring: 'write is in progress').
-c that: 'unlock: the lock is kept' is: st holdsRootLock equals: true.
 c that: 'unlock: the publish completes' is: r epoch equals: 1.
-st unlockRoot.
-c that: 'unlock: released after the write' is: other tryLockRoot equals: true.
+c that: 'unlock: the publish released the lock when it ended' is: st holdsRootLock equals: false.
+c that: 'unlock: the other storage takes it' is: other tryLockRoot equals: true.
+c that: 'unlock: a second unlockRoot finds no lock to release' is: st unlockRoot equals: false.
 other close.
 st close.
 

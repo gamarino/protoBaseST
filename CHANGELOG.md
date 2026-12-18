@@ -124,6 +124,21 @@ Documentation, its guards and placeholder programs; no code or format change.
   runs until (3). A new check states that precondition (persisted epoch at or above the committed
   one, no persister write in flight): without the `sync:` it fails on the first run. The test
   counts 11 checks.
+- **A refused persister write kept the root lock for the life of the storage.** When a write
+  made beside the storage's one writer (a contract violation, as above) was in progress at the
+  persister's `unlockRoot` (the `ensure:` of `PBSharedTier >> persist:`), `PBFileStorage >>
+  unlockRoot` logged "unlockRoot refused ... the root lock is kept" and kept it; every retry of
+  the persister then failed at `tryLockRoot` ("holds the root lock already") until the space
+  closed, visible only on stderr. As the maintainer decided, the refusal stays a stderr message
+  and the lock is released before the retry: `unlockRoot` during a write that is not a publish
+  now releases the lock at once (logged: "a write is in progress on this storage, made beside
+  its one writer; the root lock is released"); during a publish (`replaceRoot:`) it never
+  releases under it, the release is owed to that publish, which performs it when it ends (logged;
+  meanwhile `tryLockRoot` of the same storage answers false, so `persist:` answers `#busy`). No
+  sleep or timeout: the release is ordered by compare-and-swaps on the storage state and the lock
+  cell (`_releaseBeside:`, `_endWrite:`). Tests: `tests/unit/persister_releases_root_lock.st`
+  (new, 7 checks), `tests/unit/store_close_race.st` (the unlock-during-publish case now expects
+  the release at the publish's end; 33 checks).
 
 ## 0.4.1 (2026-11-24)
 
