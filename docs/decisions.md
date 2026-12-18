@@ -13,7 +13,9 @@ Three kinds, in this order, for the single-process prototype and then for cluste
 5. [Indexed queries](#5-indexed-queries) (0.3.0): the spec's calls IC1 to IC10, the maintainer's
    rulings IQ1 to IQ8, the controller rulings CR1 to CR10, the planner's calls IP1 to IP17, and the
    rulings taken while the tasks ran; and, for vector search (0.4.0), the maintainer's rulings VQ1
-   to VQ3 and the execution rule; then [the proposals to `proto_db`](#proposals-to-proto_db).
+   to VQ3 and the execution rule.
+6. [The rc6 parity programme](#6-the-rc6-parity-programme): the calls of its phases, P0-1 onward;
+   then [the proposals to `proto_db`](#proposals-to-proto_db).
 
 The first two kinds are quoted as decided; where a later ruling superseded one, it says so in the
 entry. The rule that governs them all is the maintainer's: **when in doubt, `proto_db` is the
@@ -385,6 +387,22 @@ indexes become writable.
 | # | Question | Ruling | Consequence | As executed |
 |---|---|---|---|---|
 | IQ5a | **Collections holding a vector index** (addendum 3.1, recorded by task V5). Under IQ5 a collection holding a `PBVectorIndex` was read only, because protoBaseST did not maintain that index. Once the index is maintained (V3, V4), does the refusal stay? | **No: IQ5 is narrowed to the index kinds protoBaseST does not know.** A collection holding a `PBVectorIndex` is written and merged like one holding key-group indexes: every mutator runs the vector index's hooks, a merge replays the log through them (an IVF retrain included, in the commit's build), a format-3 vector index is rebuilt at the first change (`rebuilt_stale`), and `addIndex:` of a vector index builds it over the elements. An index that is not a `PBIndex` (an opaque atom: a custom `proto_db` kind) still keeps its collection read only, a merge onto it included (`PBNotSupportedError` naming it). | `PBIndexedCollection >> _checkWritable:` refuses only an index that is not a `PBIndex`. Refuse, never diverge, still holds: every tree a mutator or a merge writes is `proto_db`'s node for node (without numpy; with numpy the centroids are the writer's, DV3). A commit that crosses an IVF retrain threshold runs k-means inside it (benches VB3, VB5). | Done in V5: `tests/unit/vec_collections.st` (every mutator of the five kinds, format-3 rebuilds, standalone and group-commit merges), `tests/interop/vector_ops_identical.sh` (the collection trees and merges byte for byte), `tests/interop/vector_both_directions.sh` (with `proto_db`'s numpy mode), rows `vector-indexed-root*` of `tests/interop/concurrency.sh`; the opaque-index refusal stays pinned by `tests/unit/indexed_refusal.st`. |
+
+## 6. The rc6 parity programme
+
+Calls of the programme of `docs/superpowers/specs/2026-12-18-rc6-parity-design.md`. The maintainer
+is absent during it: every review the spec gives the maintainer is done by an independent reviewer
+subagent, and each row says so. The maintainer may overrule any row.
+
+| # | Call | Why | Cost if wrong |
+|---|---|---|---|
+| P0-1 | **The read API spelling** the model tutorial quotes: `aSnapshot model` (a `PBModelView`), `describe:`, `entities`/`entitiesMatching:`, `entityAt:` (a `PBEntityVersion`, accessors the catalog names verbatim), `from:via:`/`extentOf:` (a `PBModelQuery`, `PBAttr named:`), `version`/`versionRef`, `statementsAbout:`, `PBUnknown default`/`PBNoValue default`. Fixed in `docs/superpowers/specs/2026-12-18-read-api-sketch.md`; binding on phases 2 and 3 unless their plans record a change. **Reviewed by an independent reviewer subagent on 2026-12-18, not by the maintainer.** Two findings stand for the maintainer: descriptions stay data (a1) and accessor names keep their underscores (a3). | Chapters M0 to M2 are drafted before the code; they must quote names the code will answer to. The front end reads as Smalltalk (anti-goal 3.3) and keeps `PBQuery`'s style (IQ2, IC4). | Every chapter and placeholder program that quotes a changed name is edited in the task that changes it; no code exists yet. |
+| P0-2 | **Placeholder programs skip with an unconditional guard** (`'SKIP: pending phase 3' displayNl. Smalltalk exit: 0.` under their EXPECT and PENDING lines), not with a probe for the new classes. | A probe could keep skipping after phase 3 without anyone noticing (a class renamed, an import missing); an unconditional guard is removed by phase 3's plan on purpose, and the programs then run or fail. | Phase 3 removes the two guard lines from every program; a program it forgets keeps skipping visibly, as `SKIP` in the runner. |
+| P0-3 | **Python samples are quoted from `proto_db`'s own rc6 tutorial files**, checked against the tag (`git -C ../ProtoBase show v2.0.0rc6:<path>`), never written for the chapters. | One database, two languages: the Python side is what `proto_db` ships and tests, so it cannot drift from Python. | A quote that the tag no longer matches is re-quoted; the check finds it. |
+| P0-4 | **The query operators chain with parentheses, never a cascade** (departure from the plan's proposal, which separated them with `;`). | `PBModelQuery` is immutable like `PBQuery`; a cascade keeps only the last answer (`src/protobase/query.st` header), so the proposal would drop every operator but the last without an error. | None for the code: the selectors are the proposal's. |
+| P0-5 | **`entities` answers the session's keys `type_name`, `label`, `meaning` plus `cells`, unpaged** (departure: the proposal said "`type_name`, `cells`, as Python's"). | At the tag the session's `list_entities` has no cells (`session.py:632`); only the agent operation lists them (`agent/operations.py:704`). The handoff needs starting cells found through the catalog. | A change of keys edits the M1 lines that read them. |
+| P0-6 | **Examples use the tutorial ERP's names**: `expected_close` (from `erp_unknown`) where the proposal had `close_date` and `tax_id`; `erp.User.pipeline` where it had `erp.SalesOrder.total` (departure). | `tax_id` is in no tutorial ERP type; `close_date` needs `erp_forecast`, which M0 to M2 do not install; `erp.SalesOrder` belongs to the agent experiment's database, not the running example (spec 7.5). | None: examples only. |
+| P0-7 | **Answers about the model keep Python's value kinds; the JSON forms are the JSON writer's** (departure: the proposal called `describe:`'s answer "JSON-ready"). After review, `version` answers the Integer and `versionRef` the base64 text (finding c1). | Python's session answers Python values; the JSON forms come from the agent operations (`agent/step6.py`). Every `version` in protoBaseST answers an Integer. | The JSON writer (open point 3 of the note) is designed in phase 3 or 6 either way. |
 
 ## Proposals to `proto_db`
 
