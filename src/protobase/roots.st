@@ -12,7 +12,8 @@ proto_db/transactions.py (SpaceRoot, DatabaseRoot) at the tag.
                    objects and mutables (PBDictionary), version, committedAt (an
                    aware UTC DateTime), previous (the previous version, nil for
                    version 0) and origin (16 bytes, the database's identity;
-                   optional: absent means nil)
+                   optional: absent means nil), attribution (rc6, optional: a
+                  PBAttribution, who made the commit; absent means unknown)
 
 A DatabaseRoot without mutables was written before D35 and cannot be opened:
 its load is PBCorruptionError (a required field), as in ProtoBase. A nil
@@ -25,6 +26,7 @@ Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/avl'.
 Import from: 'protobase/collections'.
+Import from: 'protobase/catalog'.
 Import from: 'calendar'.
 
 PBAtom subclass: #PBSpaceRoot.
@@ -154,5 +156,19 @@ PBDatabaseRoot >> previous
 "The database's 16-byte identity, or nil for a database created before D56."
 PBDatabaseRoot >> origin
   ^ self stateAt: 'origin'.
+
+"The PBAttribution of this version (proto_db's DatabaseRoot.attribution, D75), or nil when it has none
+ (a commit made without one, or a version of format 4: unknown). A value that is not a PBAttribution
+ is PBCorruptionError, with the text of proto_db's _attribution_of (transactions.py:586-597); the
+ fields come from PBAttribution >> asDictionary. Written by no one in this phase."
+PBDatabaseRoot >> attribution
+  | value |
+  value := self stateAt: 'attribution'.
+  value isNil ifTrue: [^ nil].
+  (value isKindOf: PBAttribution) ifFalse: [
+    ^ PBCorruptionError signal: 'DatabaseRoot at '
+      , (self pointer isNil ifTrue: ['(unsaved)'] ifFalse: [self pointer pythonText]) , ': its attribution is a '
+      , value class name , ', not a proto_db.catalog.Attribution'].
+  ^ value.
 
 { PBSpaceRoot. PBDatabaseRoot } do: [:each | PBTypeRegistry register: each].

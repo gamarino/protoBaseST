@@ -26,8 +26,11 @@ at v2.0.0rc2; every walk of a value keeps an explicit stack, as ProtoBase's
 Kinds: nil, bool, int (decimal text), float (C99 hexadecimal), str, bytes
 (hexadecimal), decimal, date, time, datetime, timedelta, uuid, list, tuple,
 map (pairs, in order), missing, mutable, ref ({segment, offset, type}); the
-stored objects: object, opaque and collection (tests/conformance/README.md,
-'Stored objects'). The stored-object part needs the whole protobase module
+stored objects: object, opaque, registry, catalog and collection (tests/conformance/README.md,
+'Stored objects'): registry is a PBModuleList or PBRegistryCatalog and catalog one of the 16 records of
+the semantic catalog (aliases 24 to 39), each {kind: type, attrs} like object; a record with parents
+carries parents (their descriptions, in order) after attrs, a stored parent as its object
+description and a registry name as str (proto_db 2.0.0rc6 tools/notation.py, _shape and _with_attrs). The stored-object part needs the whole protobase module
 (the collection and record classes are looked up when a method runs).
 
 A datetime in an instant zone describes as ['instant', key] with the UTC
@@ -44,6 +47,7 @@ Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/codec'.
+Import from: 'protobase/catalog'.
 Import from: 'decimal'.
 Import from: 'calendar'.
 Import from: 'uuid'.
@@ -219,7 +223,8 @@ PBNotation class >> _describeDateTime: v
 
 "The content description of a stored object (ProtoBase notation.describe_object):
  a PBObject as {object: type, attrs} (attributes sorted by name), an opaque atom
- as {opaque: type, attrs}, a PBList or PBSet as {collection: type, elements}, a
+ as {opaque: type, attrs}, a registry record as {registry: type, attrs}, a catalog record as
+ {catalog: type, attrs} (and parents after attrs for any of them that has parents), a PBList or PBSet as {collection: type, elements}, a
  PBCountedSet as {collection: type, items: [[element, {int: count}]]}, the
  dictionaries as {collection: type, items: [[key, value]]}, each in the
  collection's own order, recursively; a tuple, list or map is described item by
@@ -240,13 +245,25 @@ PBNotation class >> describeObject: o
  the keys and values (or elements and counts) of the other collections
  interleaved, and the items of a tuple, list or map."
 PBNotation class >> _contentItemsOf: o
-  | state |
-  ((o isKindOf: PBObject) or: [o isKindOf: PBOpaqueAtom]) ifTrue: [
+  | state parents |
+  (self _isRecord: o) ifTrue: [
     state := o state.
-    ^ o attributeNames asArray collect: [:name | state at: name]].
+    parents := o parents.
+    ^ ((self _attributeNamesOf: o) asArray collect: [:name | state at: name]) ,
+      (parents isNil ifTrue: [#()] ifFalse: [parents asArray])].
   ((o isKindOf: PBList) or: [o isKindOf: PBSet]) ifTrue: [^ o elements asArray].
   (self _isItemCollection: o) ifTrue: [^ self _interleaved: o items asArray].
   ^ self _itemsOf: o.
+
+"Whether o is described by its attributes: a record, an opaque atom, a record of the feature registry
+ (PBModuleList, PBRegistryCatalog) or of the semantic catalog (a PBCatalogRecord)."
+PBNotation class >> _isRecord: o
+  ^ (o isKindOf: PBObject) or: [(o isKindOf: PBOpaqueAtom) or: [
+    (o isKindOf: PBModuleList) or: [(o isKindOf: PBRegistryCatalog) or: [o isKindOf: PBCatalogRecord]]]].
+
+"The names of the attributes of a record (_isRecord:), sorted by code point."
+PBNotation class >> _attributeNamesOf: o
+  ^ _PBNames sorted: o state keys.
 
 PBNotation class >> _isItemCollection: o
   ^ (o isKindOf: PBCountedSet) or: [(o isKindOf: PBDictionary) or: [
@@ -264,6 +281,9 @@ PBNotation class >> _contentNode: o results: anArray
   | d |
   (o isKindOf: PBObject) ifTrue: [^ self _content: 'object' of: o attrs: anArray].
   (o isKindOf: PBOpaqueAtom) ifTrue: [^ self _content: 'opaque' of: o attrs: anArray].
+  ((o isKindOf: PBModuleList) or: [o isKindOf: PBRegistryCatalog]) ifTrue: [
+    ^ self _content: 'registry' of: o attrs: anArray].
+  (o isKindOf: PBCatalogRecord) ifTrue: [^ self _content: 'catalog' of: o attrs: anArray].
   ((o isKindOf: PBList) or: [o isKindOf: PBSet]) ifTrue: [
     d := self _one: 'collection' value: (self _typeName: o tag).
     d at: 'elements' put: anArray.
@@ -274,11 +294,16 @@ PBNotation class >> _contentNode: o results: anArray
     ^ d].
   ^ self _node: o results: anArray.
 
+"{kind: type, attrs: [[name, description], ...]} of a record, with parents: [description, ...] after
+ attrs when the record has parents (rc6 notation.py _with_attrs). anArray holds the descriptions of the
+ attribute values, in the order of the names, then those of the parents."
 PBNotation class >> _content: aKind of: anAtom attrs: anArray
-  | d names |
-  names := anAtom attributeNames asArray.
+  | d names parents |
+  names := (self _attributeNamesOf: anAtom) asArray.
+  parents := anAtom parents.
   d := self _one: aKind value: (self _typeName: anAtom tag).
   d at: 'attrs' put: ((1 to: names size) asArray collect: [:i | { names at: i. anArray at: i }]).
+  parents isNil ifFalse: [d at: 'parents' put: (anArray copyFrom: names size + 1 to: anArray size)].
   ^ d.
 
 "The description of the database aSnapshotOrTransaction reads (ProtoBase

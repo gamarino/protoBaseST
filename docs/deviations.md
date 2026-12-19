@@ -272,7 +272,13 @@ collections with writes, and `PBCountedSet` since Task 22.
   not supported; the registry of record classes is process-wide, as `proto_db`'s. The cluster wire
   still refuses a root of format above 4 (protocol 14, unchanged). Tests:
   `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
-  `rc6_framing.st`, `rc6_parents.st`, `tests/unit/envelope_parents.st`.
+  `rc6_framing.st`, `rc6_parents.st`, `tests/unit/envelope_parents.st`. *Contents:* `PBNotation` dumps the ten
+  database sections and the frozen space as the manifest's `contents` (kinds `registry`, `catalog`, `parents`
+  beside `attrs`; `tests/conformance/rc6_contents.st`), and `PBHistoryEntry` / `PBSnapshot >> attribution`
+  answers the stored attribution (`PBDatabaseRoot >> attribution`; a value that is not an Attribution is
+  `PBCorruptionError`, naming the class protoST gives it, as `proto_db` names Python's: the class names differ
+  and the sentence is the same). The three roots of `legacy_database` that hold a format-3 zone datetime stay
+  the expected refusals of rc4's edition (design 4.3).
 - **The root record refusal** is `proto_db`'s `decode_root` sentence ("Undecodable root record"),
   without protoST's MessagePack detail. `proto_db` keeps that detail only as `__cause__`, and
   protoST has no exception chaining. *Cost:* a corrupt root is harder to diagnose.

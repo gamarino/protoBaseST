@@ -31,6 +31,15 @@
   New `PBCodec canonical:forAttribute:`. Tests: `tests/unit/absence_values.st`, `absence_in_queries.st`,
   `tests/conformance/rc6_values.st` (the rc6 value, depth, invalid, order, hash and token sections),
   `tests/interop/rc6_absence_hashes.sh` (against `proto_db` itself, with the rc6 venv).
+- The rc6 vector spaces dumped as the manifest describes them: `PBNotation describeObject:` has the kinds
+  `registry` (`PBModuleList`, `PBRegistryCatalog`) and `catalog` (the 16 catalog records), each `{kind: type, attrs}`
+  with the attributes sorted, and `parents` after `attrs` for a record with parents (`tools/notation.py` of rc6).
+  `PBDatabaseRoot >> attribution` (nil, or a `PBAttribution`; any other value is `PBCorruptionError`) and
+  `attribution` on `PBHistoryEntry` and `PBSnapshot` (nil, or the Dictionary of `PBAttribution >> asDictionary`).
+  Fix: the atom cache dropped the parents of a record it cached, so a second load of a record with parents
+  answered none; a record with parents is no longer cached (`PBFileStorage >> _pbLoad:into:within:`). Tests:
+  `tests/conformance/rc6_contents.st` (the ten database sections and the frozen space, the history, the
+  attribution and the semantic reports), `tests/unit/database_root_attribution.st`.
 - The envelope key "p" (format 5, parents), read only: an atom record may hold t, oid, s, p, with p a non-empty tuple
   of registry names and references to parented atoms (`PBObject`, its subclasses, opaque atoms), none twice, else
   `PBCorruptionError`; `PBAtom >> parents`, `PBAtomEnvelope >> parents`, `PBAtom class >> isParented`. A record with

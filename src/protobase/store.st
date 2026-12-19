@@ -513,7 +513,9 @@ PBFileStorage >> atomCacheWeight
  _load:at:into:), on every load, cached or not; answers anAtom's memo. A cached
  record is rebuilt with new stubs for its references (_pbOwnValues:), so every
  load answers references of its own, unloaded, as a decode does. A decoded
- record is cached unless its state holds a reference inside a container. A
+ record is cached unless its state holds a reference inside a container or it has
+ parents (the cache holds a record's state, not its parents: a cached record of a
+ record with parents would load without them). A
  closed storage answers PBClosedError, cached or not."
 PBFileStorage >> _pbLoad: aPointer into: anAtom within: aChain
   | cls entry decoded installed |
@@ -527,7 +529,7 @@ PBFileStorage >> _pbLoad: aPointer into: anAtom within: aChain
     ^ installed].
   decoded := self loadAt: aPointer expecting: anAtom tag within: aChain.
   installed := cls _load: decoded at: aPointer into: anAtom.
-  (cls ~~ PBOpaqueAtom and: [decoded state _pbHoldsNestedReference not]) ifTrue: [
+  (cls ~~ PBOpaqueAtom and: [decoded parents isNil and: [decoded state _pbHoldsNestedReference not]]) ifTrue: [
     self _pbCacheState: decoded state oid: decoded oid tag: decoded tag weight: decoded payloadSize
       at: aPointer class: cls].
   ^ installed.

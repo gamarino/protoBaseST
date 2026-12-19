@@ -104,6 +104,7 @@ reading, immutable.
 | `getRootObject: aName` | `PBSnapshot` only: the root, `nil` when absent |
 | `databaseName` | both |
 | `database` | `PBSnapshot` |
+| `attribution` | both: who made the version, as its writer declared it (not authenticated): `nil`, or a Dictionary from `'agent'` (always) and `'on_behalf_of'`, `'activity'`, `'source'` (when given) to Strings (`PBAttribution >> asDictionary`). `nil` for a version of format 4 and for a commit made without one; a stored value that is not a `PBAttribution` is `PBCorruptionError`. Read only: protoBaseST commits no attribution before phase 5. |
 
 ### PBFileStorage
 
@@ -1078,7 +1079,12 @@ For tests, tools and readers of the format. An application does not need them.
 - **`PBNotation`**: `describe:`, `describeObject:`, `describeDatabase:`, `describeRoots:`,
   `describeMutables:`, `describeIndexes:`, `describeOrigin:`, `dumpSpace:to:` (the JSON of
   `proto_db`'s verifier `--out`), `jsonText:`, `build:`, `describeRaw:`, `floatHex:`,
-  `floatFromHex:`.
+  `floatFromHex:`. `describeObject:` has the kinds of `proto_db` 2.0.0rc6: `{'registry': type, 'attrs': ...}` for a
+  `PBModuleList` or `PBRegistryCatalog` and `{'catalog': type, 'attrs': ...}` for one of the 16 catalog
+  records, beside `'object'` and `'opaque'`, with the attributes sorted by name, and `'parents'` after
+  `'attrs'` for a record that has parents (a stored parent as its object description, a registry name as
+  `{'str': name}`). The dump of each rc6 vector space is the manifest's contents
+  (`tests/conformance/rc6_contents.st`).
 - **`PBPublisher`**: the publish protocol of a space's commits, owned by its round runner
   (`space:`, `publishGroup:`: one result per entry, `true`, an `Exception` or `#locked`;
   `closeStorage`).

@@ -4,7 +4,8 @@
  copy of the segments (no space.root), and the record with the envelope key p answers its parents as the
  segment listing gives them (references as ref, registry names as str, in order). The atom is read too: an
  atom of the record's class loaded through the storage answers the same parents. The contents of the
- database (roots, parents of each record) are the contents runner's (task 6); that the segments and the
+ database (roots, the parents of each record through the database API) are rc6_contents.st's, which the
+ rc6_sections.tsv row of parents_database names; that the segments and the
  root of every format 5 to 8 space are read is rc6_formats_read.st's."
 Import from: 'protobase'.
 Import from: '_vectors'.
