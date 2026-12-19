@@ -80,6 +80,7 @@ and replication durations; the node's clock, the coordinator's _now, for the cor
 Future after: for the core's timers."
 
 Import from: 'protobase/errors'.
+Import from: 'protobase/format'.
 Import from: 'protobase/roots'.
 Import from: 'protobase/publisher'.
 Import from: 'protobase/cluster/rootlog'.
@@ -314,6 +315,11 @@ PBClusterRound >> _askBase: aPermission
 PBClusterRound >> _build: aBuild
   | stamp root pointer |
   (aBuild entry notNil and: [aBuild entry token isConfirmation]) ifTrue: [^ nil].
+  "Never build on a root above format 4 (another writer made the persisted root version 5 to 8,
+   and a refound base carries it): a v4 root built on it would be logged and committed and persist:
+   would then refuse it for ever. Nothing is built or saved; reading such a root is not refused."
+  (aBuild base record notNil and: [aBuild base record version > PBFormat writeVersion]) ifTrue: [
+    ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: aBuild base record version)].
   stamp := aBuild stamp.
   root := aBuild entry isNil
     ifTrue: [self _recommitRootOn: aBuild base record stamp: stamp]

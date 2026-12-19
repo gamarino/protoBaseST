@@ -421,7 +421,7 @@ first:
   `space.root` that another writer (a `proto_db` process) made version 5 to 8 after the node started; it is closed:
   `persist:` refuses under the root lock (`PBNotSupportedError`, the `writeRefusalFor:` text, `space.root` untouched),
   and `PBAcceptorLog encode:label:root:` refuses a root above version 4, so no path logs one as a plain entry
-  (`readPersisted` still reports it: reading is allowed). A header of log format 3 with no kind-7 entry yet (`proto_db`
+  (`readPersisted` still reports it: reading is allowed). A round never builds on such a base either (`PBClusterRound >> _build:` refuses a base record above version 4 before anything is built or saved), so a commit refounded from it is refused instead of logged. A header of log format 3 with no kind-7 entry yet (`proto_db`
   syncs the header first) is refused at open too, naming the log format. Checked by `tests/conformance/rc6_rootlog.st` (the rc6 `cluster` section but its messages, the
   `invalid` vectors of the layers `log` and `roots_log`), `tests/unit/rootlog_versioned.st` and
   `tests/unit/cluster_tier.st`.
