@@ -4,6 +4,11 @@
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 
+- A second interop venv pinned at `proto_db` `v2.0.0rc6` (commit 3b81342): `tests/interop/setup_venv_rc6.sh` makes
+  `tests/interop/.venv-rc6/` (git-ignored; `proto_db`, `docs/kit` and `examples/tutorial` from `git archive`, msgpack 1.2.4),
+  `env_rc6.sh` exports `PY_RC6`, `PYTHONPATH_RC6` and `PROTOST` (exit 77 without the venv, exit 1 on a stale commit) and
+  leaves `PY` and `PYTHONPATH` alone. The rc4 venv (`setup_venv.sh`) still serves the write round trips.
+  `rc6_snapshot_refs.sh` and `rc6_absence_hashes.sh` use `PY_RC6` and `PYTHONPATH_RC6`.
 - Segments and roots of versions 5 to 8 are read; version 9 is `PBNotSupportedError` naming 9 (segment header, root
   record). `PBSegmentHeader decode:` and `PBRootRecord decode:` accept `PBFormat readableVersions`; a `PBRootRecord`
   read at 5 or above never encodes. The cluster wire still refuses a root of format above 4 (protocol 14). Records

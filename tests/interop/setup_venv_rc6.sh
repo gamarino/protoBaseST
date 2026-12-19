@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Creates the second Python side of the interop tests: proto_db pinned at v2.0.0rc6, for the rc6 read
+# corpus (rc6_snapshot_refs.sh, rc6_absence_hashes.sh and their successors). Idempotent. The first venv
+# (setup_venv.sh, rc4) stays the one the write round trips use.
+#
+#   tests/interop/.venv-rc6/            venv made with --system-site-packages
+#   tests/interop/.venv-rc6/protobase/  proto_db, docs/kit and examples/tutorial extracted with
+#                                       `git archive v2.0.0rc6`
+#
+# msgpack==1.2.4 is installed only when the import is missing or another version (proto_db needs
+# msgpack >= 1.2.0 and its C extension). No other package is installed: the corpus avoids the MCP steps.
+# That is the only use of the network. proto_db v2.0.0rc6 requires Python 3.12 or newer. Environment:
+# PYTHON (default python3), PROTOBASE_REPO (default ../ProtoBase).
+set -euo pipefail
+
+TAG="v2.0.0rc6"
+TAG_COMMIT="3b81342"
+MSGPACK_VERSION="1.2.4"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC="${PROTOBASE_REPO:-$HERE/../../../ProtoBase}"
+VENV="$HERE/.venv-rc6"
+PYTHON="${PYTHON:-python3}"
+
+die() { echo "setup_venv_rc6: $*" >&2; exit 1; }
+
+command -v "$PYTHON" >/dev/null 2>&1 || die "Python not found: $PYTHON (set PYTHON)"
+"$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' \
+    || die "Python 3.12 or newer is required ($("$PYTHON" -V 2>&1))"
+
+[[ -d "$SRC" ]] || die "proto_db repository not found: $SRC (set PROTOBASE_REPO)"
+full="$(git -C "$SRC" rev-parse --verify --quiet "$TAG^{commit}")" || die "tag $TAG not found in $SRC"
+[[ "$full" == "$TAG_COMMIT"* ]] || die "$TAG resolves to ${full:0:7}, expected $TAG_COMMIT"
+
+if [[ ! -x "$VENV/bin/python" ]]; then
+    "$PYTHON" -m venv --system-site-packages "$VENV"
+fi
+PY="$VENV/bin/python"
+
+if ! "$PY" -c "import msgpack, sys; sys.exit(0 if msgpack.version == tuple(int(p) for p in '$MSGPACK_VERSION'.split('.')) else 1)" 2>/dev/null; then
+    "$PY" -m pip install --quiet "msgpack==$MSGPACK_VERSION"
+fi
+
+if [[ "$(cat "$VENV/protobase/.commit" 2>/dev/null || true)" != "$full" ]]; then
+    # A stale tree is moved aside, never deleted, so a re-pin leaves the old one for inspection.
+    if [[ -e "$VENV/protobase" ]]; then
+        mv "$VENV/protobase" "$VENV/protobase.stale.$(date +%s)"
+    fi
+    mkdir -p "$VENV/protobase"
+    git -C "$SRC" archive "$TAG" proto_db docs/kit examples/tutorial | tar -x -C "$VENV/protobase"
+    echo "$full" > "$VENV/protobase/.commit"
+fi
+
+"$PY" -c "import msgpack._cmsgpack" 2>/dev/null || die "msgpack's C extension does not import (proto_db needs it)"
+PYTHONPATH="$VENV/protobase" "$PY" -c "import proto_db, msgpack; print('venv ok: msgpack', msgpack.version, 'proto_db from', proto_db.__file__)"

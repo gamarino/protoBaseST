@@ -14,6 +14,8 @@ if [[ ! -f "$HERE/env_rc6.sh" ]]; then
 fi
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
+PY="$PY_RC6"
+export PYTHONPATH="$PYTHONPATH_RC6"
 export STPATH="$REPO/src${STPATH:+:$STPATH}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
