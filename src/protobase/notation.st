@@ -16,6 +16,12 @@ at v2.0.0rc2; every walk of a value keeps an explicit stack, as ProtoBase's
   PBNotation describeObject: anObject the content description of a stored object
                                       (records, opaque atoms and collections by
                                       their content, recursively)
+  PBNotation describeObject: anObject dataTypes: aCollection
+                                      the same, a record of one of the data types
+                                      aCollection names described as an object
+  PBNotation dataTypesOf: aSnapshotOrTransaction
+                                      the data types (D110) of its stored semantic
+                                      catalog that proto_db builds a class for
   PBNotation describeDatabase: aSnapshotOrTransaction
                                       roots, mutables, indexes and origin, as
                                       ProtoBase's notation.describe_database
@@ -235,10 +241,16 @@ PBNotation class >> _describeDateTime: v
  ProtoBase's: neither the depth of a value nor the length of a chain of records
  is bounded by the protoST stack."
 PBNotation class >> describeObject: o
+  ^ self describeObject: o dataTypes: #().
+
+"describeObject: o, an opaque atom whose type name aCollection holds described as
+ {object: type, attrs} (and parents), as proto_db describes a record of a data type
+ it built a record class for (dataTypesOf:)."
+PBNotation class >> describeObject: o dataTypes: aCollection
   ^ _PBValueFrame fold: o
     children: [:x | self _contentItemsOf: x]
     leaf: [:x | self _describeContentLeaf: x]
-    node: [:x :results | self _contentNode: x results: results].
+    node: [:x :results | self _contentNode: x results: results dataTypes: aCollection].
 
 "The items the content description of o is made from, in order, or nil for a
  leaf: a record's attribute values (by name), a PBList's or PBSet's elements,
@@ -277,10 +289,12 @@ PBNotation class >> _describeContentLeaf: o
   ^ self _describeScalar: o.
 
 "The content description of o from the descriptions of its items."
-PBNotation class >> _contentNode: o results: anArray
+PBNotation class >> _contentNode: o results: anArray dataTypes: aCollection
   | d |
   (o isKindOf: PBObject) ifTrue: [^ self _content: 'object' of: o attrs: anArray].
-  (o isKindOf: PBOpaqueAtom) ifTrue: [^ self _content: 'opaque' of: o attrs: anArray].
+  (o isKindOf: PBOpaqueAtom) ifTrue: [
+    ^ self _content: ((aCollection includes: o typeName) ifTrue: ['object'] ifFalse: ['opaque'])
+      of: o attrs: anArray].
   ((o isKindOf: PBModuleList) or: [o isKindOf: PBRegistryCatalog]) ifTrue: [
     ^ self _content: 'registry' of: o attrs: anArray].
   (o isKindOf: PBCatalogRecord) ifTrue: [^ self _content: 'catalog' of: o attrs: anArray].
@@ -308,25 +322,86 @@ PBNotation class >> _content: aKind of: anAtom attrs: anArray
 
 "The description of the database aSnapshotOrTransaction reads (ProtoBase
  notation.describe_database): a Dictionary of roots (name order),
- mutables (name order), indexes and origin."
+ mutables (name order), indexes and origin. A record of a data type of the
+ version's stored catalog (dataTypesOf:) is described as an object, as
+ proto_db describes it inside the transaction (db.run) that describes it."
 PBNotation class >> describeDatabase: aSnapshotOrTransaction
+  ^ self describeDatabase: aSnapshotOrTransaction dataTypes: (self dataTypesOf: aSnapshotOrTransaction).
+
+"describeDatabase:, the records of the data types aCollection names described as objects."
+PBNotation class >> describeDatabase: aSnapshotOrTransaction dataTypes: aCollection
   | d |
   d := Dictionary new.
-  d at: 'roots' put: (self describeRoots: aSnapshotOrTransaction);
-    at: 'mutables' put: (self describeMutables: aSnapshotOrTransaction);
+  d at: 'roots' put: (self describeRoots: aSnapshotOrTransaction dataTypes: aCollection);
+    at: 'mutables' put: (self describeMutables: aSnapshotOrTransaction dataTypes: aCollection);
     at: 'indexes' put: (self describeIndexes: aSnapshotOrTransaction);
     at: 'origin' put: (self describeOrigin: aSnapshotOrTransaction).
   ^ d.
 
 "[[name, description], ...] of the roots, by name."
 PBNotation class >> describeRoots: aSnapshotOrTransaction
+  ^ self describeRoots: aSnapshotOrTransaction dataTypes: (self dataTypesOf: aSnapshotOrTransaction).
+
+PBNotation class >> describeRoots: aSnapshotOrTransaction dataTypes: aCollection
   ^ aSnapshotOrTransaction rootNames asArray collect: [:name |
-    { name. self describeObject: (aSnapshotOrTransaction getRootObject: name) }].
+    { name. self describeObject: (aSnapshotOrTransaction getRootObject: name) dataTypes: aCollection }].
 
 "[[name, description], ...] of the mutable cells, by name."
 PBNotation class >> describeMutables: aSnapshotOrTransaction
+  ^ self describeMutables: aSnapshotOrTransaction dataTypes: (self dataTypesOf: aSnapshotOrTransaction).
+
+PBNotation class >> describeMutables: aSnapshotOrTransaction dataTypes: aCollection
   ^ aSnapshotOrTransaction mutableNames asArray collect: [:name |
-    { name. self describeObject: (aSnapshotOrTransaction getMutable: name) }].
+    { name. self describeObject: (aSnapshotOrTransaction getMutable: name) dataTypes: aCollection }].
+
+"The names of the data types of the stored semantic catalog (the root __semanticCatalog) of the version
+ aSnapshotOrTransaction reads for which proto_db 2.0.0rc6 builds a record class when a transaction or a
+ snapshot starts on that version (D110, semantic/classes.py catalog_data_classes): a Set, empty when the
+ version holds no PBSemanticCatalog there. dataTypesOfCatalog: says which."
+PBNotation class >> dataTypesOf: aSnapshotOrTransaction
+  (aSnapshotOrTransaction rootNames includes: '__semanticCatalog') ifFalse: [^ Set new].
+  ^ self dataTypesOfCatalog: (aSnapshotOrTransaction getRootObject: '__semanticCatalog').
+
+"The data types of aCatalog that proto_db builds a record class for in a process with no code of the
+ application (its verifier's): none when aCatalog is not a PBSemanticCatalog or holds no code_entities
+ (catalog_data_classes reads only such a catalog) or its entities are not a PBDictionary; otherwise every
+ entity of entities whose provenance starts with a str 'data:<module>' (statements.py is_data_declared)
+ and whose supertypes are all such data types, recursively (data_class: a supertype that is not a data type
+ needs a class the code registers, and that process has none). proto_db also checks the whole model first
+ (catalog/model.py from_atoms, check_model) and builds nothing for a malformed one; that check is the
+ semantic layer's (phase 3) and is not made here."
+PBNotation class >> dataTypesOfCatalog: aCatalog
+  | entities declared built buildable |
+  built := Set new.
+  (aCatalog isKindOf: PBSemanticCatalog) ifFalse: [^ built].
+  (aCatalog hasField: 'code_entities') ifFalse: [^ built].
+  entities := aCatalog at: 'entities'.
+  (entities isKindOf: PBDictionary) ifFalse: [^ built].
+  declared := Dictionary new.
+  entities items do: [:assoc |
+    | entity provenance |
+    entity := assoc value.
+    provenance := (entity isKindOf: PBCatalogRecord) ifTrue: [entity at: 'provenance'] ifFalse: [nil].
+    (self _isDataProvenance: provenance) ifTrue: [
+      | supertypes |
+      supertypes := entity at: 'supertypes'.
+      declared at: assoc key put: (supertypes isNil ifTrue: [#()] ifFalse: [supertypes asArray])]].
+  buildable := nil.
+  buildable := [:name :visiting |
+    (built includes: name) or: [
+      ((declared includesKey: name) and: [(visiting includes: name) not]) and: [
+        ((declared at: name) allSatisfy: [:each | buildable value: each value: (visiting copyWith: name)])
+          ifTrue: [built add: name. true] ifFalse: [false]]]].
+  declared keys do: [:name | buildable value: name value: #()].
+  ^ built.
+
+"Whether aProvenance (an entity's provenance) starts with a str naming a data module ('data:<module>')."
+PBNotation class >> _isDataProvenance: aProvenance
+  | first |
+  ((aProvenance isKindOf: PBTuple) or: [aProvenance isKindOf: PBFrozenList]) ifFalse: [^ false].
+  aProvenance isEmpty ifTrue: [^ false].
+  first := aProvenance asArray first.
+  ^ (first isString and: [first isSymbol not]) and: [first beginsWith: 'data:'].
 
 "{root name: {index name: {type, member_tokens}}} of every root collection that
  has indexes."
@@ -357,11 +432,12 @@ PBNotation class >> describeOrigin: aSnapshotOrTransaction
  record's fields), atoms (every atom reachable from the space root, each
  counted once by pointer), collections (the collections among them),
  opaque_types (the sorted type names of the opaque atoms among them) and
- databases (each database's describeDatabase: of its current version). The
+ databases (each database's describeDatabase: of its current version, a record of
+ a data type of a database described so far an object, dataTypesOf:). The
  verifier's canonical-encoding and validate() checks are not made. Answers
  the dump, a Dictionary."
 PBNotation class >> dumpSpace: aSpace to: aPath
-  | record report walk databases file |
+  | record report walk databases dataTypes file |
   record := aSpace storage readRoot.
   report := Dictionary new.
   record isNil ifFalse: [
@@ -374,10 +450,15 @@ PBNotation class >> dumpSpace: aSpace to: aPath
   report at: 'atoms' put: (walk at: 1); at: 'collections' put: (walk at: 2);
     at: 'opaque_types' put: (_PBNames sorted: (walk at: 3)).
   databases := Dictionary new.
+  "A record class proto_db builds for a data type stays registered in its process: the verifier describes
+   the databases in this order, so a data type of one database's catalog is an object in the next."
+  dataTypes := Set new.
   aSpace listDatabases do: [:name |
-    | db |
+    | db snapshot |
     db := aSpace openDatabase: name.
-    databases at: name put: (self describeDatabase: (db snapshotAt: db history first))].
+    snapshot := db snapshotAt: db history first.
+    dataTypes addAll: (self dataTypesOf: snapshot).
+    databases at: name put: (self describeDatabase: snapshot dataTypes: dataTypes)].
   report at: 'databases' put: databases.
   file := aPath isString ifTrue: [aPath asFileReference] ifFalse: [aPath].
   file contents: (self jsonText: report) , (String with: Character lf).
