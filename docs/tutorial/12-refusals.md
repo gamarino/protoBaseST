@@ -69,9 +69,11 @@ lesson check: 'a cluster directory (no cluster mode here)'
     signals: PBNotSupportedError containing: 'cluster' during: [PBFileStorage path: dir pathString].
 ```
 
-A space written by `proto_db` 2.0.0rc6 at format 5 to 8 opens and reads, but protoBaseST 0.5
-writes format 4 only: every commit that writes to it, and every `newDatabase:`, is refused before
-anything is saved, with a text that names the space's format and the phase that will write it:
+A space written by `proto_db` 2.0.0rc6 at format 5 to 8 opens and reads, but protoBaseST 0.5.0
+writes format 4 only: every commit that writes to it, and every `newDatabase:`, is refused, with a
+text that names the space's format and the phase that will write it. Nothing is published; nothing
+is saved either, unless `proto_db` upgrades the space while the commit is in flight (see
+[the deviations](../deviations.md)):
 
 ```smalltalk
 space := PBObjectSpace storage: (PBFileStorage path: v7 pathString).

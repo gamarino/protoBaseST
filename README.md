@@ -5,9 +5,9 @@ A perennial object database for protoST, in the tradition GemStone opened.
 protoBaseST is a Smalltalk implementation, on protoST, of the Python object database `proto_db`
 (developed in the [protoBase repository](https://github.com/gamarino/ProtoDB)). It reads and
 writes the **same on-disk format** (format 4, frozen at `v2.0.0rc1`, with the value nesting limit
-of `v2.0.0rc2`; the reference is now `proto_db` `v2.0.0rc4` at format 4, whose format 5 is
-refused), so one database directory can be shared
-by Python and Smalltalk programs, with `proto_db` up to `v2.0.0rc4`. It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
+of `v2.0.0rc2`; the reference is now `proto_db` `v2.0.0rc4` at format 4), so one database directory
+can be shared by Python and Smalltalk programs, with `proto_db` up to `v2.0.0rc4`. It also reads the
+spaces `proto_db` `v2.0.0rc6` writes (formats 5 to 8), and refuses to write them until 0.6.0. It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
 transaction semantics: snapshot isolation, read sets checked at commit, merges of blind writes,
 mutable cells, retries.
 
@@ -25,13 +25,16 @@ written by protoBaseST passes the `proto_db` verifier with an identical dump), t
 languages as first and second committer, and a small ERP demo. What was not: anything outside
 those scenarios, speed, long runs, and review by anyone but the people who wrote it.
 
-**Not compatible with `proto_db` 2.0.0rc5 or later.** `proto_db` `v2.0.0rc5` (2026-11-26) adopted a
-precondition concurrency model and publishes every root as format version 7. protoBaseST 0.4 reads formats 2 to 4
-and refuses to open such a space. On the rc6 parity branch protoBaseST reads formats 2 to 8 (a segment or root of
-version 9 is `PBNotSupportedError`) and writes version 4 only until 0.6.0: a commit or `newDatabase:` in a space of
-version 5 to 8 is `PBNotSupportedError`, and nothing is written. Share a directory with `proto_db` `v2.0.0rc4` or
-earlier for writing. Porting the model is a proposal with no code:
-[docs/proposals/2026-11-24-precondition-concurrency-model.md](docs/proposals/2026-11-24-precondition-concurrency-model.md)
+**Reads `proto_db` 2.0.0rc6 spaces; writes format-4 spaces only, until 0.6.0.** `proto_db` `v2.0.0rc5`
+(2026-11-26) adopted a precondition concurrency model and publishes every root as format version 7.
+protoBaseST 0.5.0 reads formats 2 to 8, so it opens and reads a space written by `proto_db` `v2.0.0rc4`
+to `v2.0.0rc6` (a segment or root of version 9 is `PBNotSupportedError`). It writes version 4 only: a
+commit or `newDatabase:` in a space of version 5 to 8 is `PBNotSupportedError` and nothing is published
+([docs/deviations.md](docs/deviations.md) states when the atoms of such a commit are still saved). Share a
+directory with `proto_db` `v2.0.0rc4` or earlier for writing. Writing such spaces waits for 0.6.0, which
+ports the precondition model (phase 4 of the
+[rc6 parity programme](docs/superpowers/specs/2026-12-18-rc6-parity-design.md)); the model's original
+proposal is [docs/proposals/2026-11-24-precondition-concurrency-model.md](docs/proposals/2026-11-24-precondition-concurrency-model.md)
 (section 6 is the format consequence).
 
 **Cluster mode (0.2.0).** Several protoBaseST processes can share one database

@@ -93,6 +93,16 @@ trips and rc6's (`setup_venv_rc6.sh`) for the reads; each test that needs a miss
   `PBNotSupportedError` of a persister pass is no longer retried and stops the node's commits with its own text
   (also a `space.root`, or the segment of its `SpaceRoot`, above version 8, read by `persist:` or the refresh). Changes under `src/protobase/cluster/`: `coordinator.st`, `persister.st`, `round.st`.
   Test: `tests/unit/cluster_persist_refused.st`.
+- Final review of phase 1, fixes. `PBFileStorage >> replaceRoot:` refuses a current root of version 5 to 8 with the
+  `writeRefusalFor:` text, under the root lock, on the root it reads there: the storage's public publish API no
+  longer overwrites a `proto_db` rc6 root whatever its caller checked (`tests/unit/store_replace_root_refused.st`).
+  A cluster node whose writes are refused refuses a commit when it is queued (`PBClusterRound >> enqueue:`), before
+  any of its atoms is saved; and it still reads: a confirmation whose base commit is refused is written to stderr
+  and the read goes on (`PBObjectSpace >> _confirm`, `tests/unit/cluster_reads_refused.st`). The refusal texts spell
+  the version "protoBaseST 0.5.0". The envelope decoder checks the state before the parents and refuses p on a type
+  that may not carry it with the envelope's key refusal, as `atom.py` `_load` does, and the parents refusals use
+  `_decode_parents`'s texts and `_describe_parent`'s descriptions (`tests/unit/envelope_parents.st`; deviations,
+  Errors and messages).
 - The rc6 read corpus dumps identically from `proto_db` and from protoBaseST (`tests/interop/rc6_corpus_dumps.sh`,
   rc6 venv: exit 77 without it). `py_rc6_corpus.py` writes 61 file-storage spaces: the 11 rc6 conformance spaces
   (the frozen v6 space included), the two kit databases (`semantic_demo.build_database`, `erp_experiment.build`),

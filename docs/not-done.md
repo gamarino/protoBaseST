@@ -96,9 +96,11 @@ Not tested, or not proven:
   `PBCatalogEntity` ..., read only, never written); the value kinds `UNKNOWN` and `NO_VALUE` are read,
   ordered and compared, never written; **records with parents are read and never written** (the writer-side
   gap for parents closes in phase 5). A commit that writes to a space of version 5 to 8, and
-  `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) before
-  anything is written, also when `proto_db` upgrades the space between the transaction's start and its
-  publish. The runtime registry itself (modules, C3
+  `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) and
+  nothing is published, also when `proto_db` upgrades the space between the transaction's start and its
+  publish. Nothing is saved either, except in that race on a space without a coordinator: the atoms
+  the commit saved before the root lock stay in a segment no root reaches (see
+  [deviations](deviations.md#transactions-and-storage)). The runtime registry itself (modules, C3
   resolution) is not supported.
 - **The rc6 read corpus** (`tests/interop/rc6_corpus_dumps.sh`, design spec 6) is what `proto_db` v2.0.0rc6's
   own examples write: its conformance spaces, the kit's databases, `examples/model/build_erp.py`'s and the chapter

@@ -161,12 +161,28 @@ explicit.
   nothing is saved, `space.lock` is not taken), and the publisher again on the root it reads under the
   root lock, for a root `proto_db` upgraded between the check and the round; a cluster refuses in the
   round (see Cluster mode, acceptor log format 3). The publisher builds and publishes nothing, so a version-7 root is never replaced by a
-  version-4 one (the atoms the commit saved before the lock stay in a segment no root reaches, as after
-  any failed commit). A transaction that wrote nothing still commits. `proto_db` rc6 writes such a space
+  version-4 one. *Atoms saved in the race:* the publisher saves a commit's atoms before it takes the
+  root lock (step 0, as `proto_db`'s `_commit` saves them before `_commit_root`), and only the root
+  read under the lock is safe from a `proto_db` upgrade. A check before the save could not close the
+  window: `proto_db` can upgrade `space.root` between that check and the save. So a commit that passed
+  the check before it was queued and meets an upgraded root in step 2 has saved its atoms; they stay in
+  a new segment no root reaches, as after any failed commit, and nothing is corrupted. That happens once
+  per commit in flight during the upgrade: the next commit reads the upgraded root before it is queued
+  and saves nothing. On a cluster node whose writes are refused (see Cluster mode), a commit is refused
+  when it is queued (`PBClusterRound >> enqueue:`, a memory read), before any of its atoms is saved.
+  The storage refuses too: `PBFileStorage >> replaceRoot:` refuses a current root of version 5 to 8
+  with the same text, under the root lock, on the root it reads there, so no caller of the public
+  publish API replaces it, whether or not it checked first. A transaction that wrote nothing still
+  commits. *Reads are not refused:* a cluster node whose writes are refused still reads; the
+  confirmation of a read (`PBObjectSpace >> _confirm`) commits the lease's base first when it is not the
+  committed root the node knows, and that commit is a write, so it is refused; the refusal is written
+  to stderr, like a failed confirmation, and the read goes on from the committed root the node knows,
+  else from the peers' or the persisted one (the version-5-to-8 `space.root` itself). `proto_db` rc6 writes such a space
   under its precondition model; protoBaseST does not have that model yet. *Cost:* until 0.6.0 a space
   `proto_db` rc5 or later has committed to is read only here. Tests: `tests/unit/write_refused.st`,
-  `tests/unit/write_refused_race.st`, `tests/unit/cluster_tier.st` and
-  `tests/unit/cluster_persist_refused.st` (the refusal in a cluster space).
+  `tests/unit/write_refused_race.st`, `tests/unit/store_replace_root_refused.st`,
+  `tests/unit/cluster_tier.st`, `tests/unit/cluster_persist_refused.st` (the refusal in a cluster space)
+  and `tests/unit/cluster_reads_refused.st` (the reads of a refused node).
 - **Framed log files** (the `log` and `roots_log` layers) are read and written by the cluster
   modules (`PBFramedLog`, `PBAcceptorLog`); a space uses the acceptor log only through a
   coordinator (`PBSharedTier`). The acceptor log writes
@@ -289,7 +305,8 @@ collections with writes, and `PBCountedSet` since Task 22.
   *Parents:* an atom record may carry the envelope key "p" (keys exactly t, oid, s, or t, oid, s, p),
   only for a type that may be parented (`PBObject` and its subclasses, opaque atoms:
   `PBAtom class >> isParented`): a non-empty tuple of non-empty registry names or references to
-  parented atoms, none twice, else `PBCorruptionError` (`atom.py` `_decode_parents`);
+  parented atoms, none twice, else `PBCorruptionError` (`atom.py` `_decode_parents`; its order and
+  texts: [Errors and messages](#errors-and-messages));
   `PBAtom >> parents` answers it. Records with parents are read and never written: a record with
   parents does not encode and cannot be changed (`PBNotSupportedError`, phase 5). The acceptor log of
   log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
@@ -475,7 +492,7 @@ first:
   `space.root` that another writer (a `proto_db` process) made version 5 to 8 after the node started; it is closed:
   `persist:` refuses under the root lock (`PBNotSupportedError`, the `writeRefusalFor:` text, `space.root` untouched),
   and `PBAcceptorLog encode:label:root:` refuses a root above version 4, so no path logs one as a plain entry
-  (`readPersisted` still reports it: reading is allowed). A round never builds on such a base either: `PBClusterRound >> _build:` refuses a base record above version 4 before anything is built or saved, so a build on such a base is refused (a refounded commit's too) instead of logged. A `space.root` upgraded after the node learnt a version-4 committed root is found by the persister: a cluster commit is acknowledged once it is logged by a majority and `space.root` is written afterwards, asynchronously, so no read of `space.root` before each commit could close that window (the upgrade can land between the read and the persist), and a commit reads none (`tests/unit/cluster_reads.st`). The refusal is sticky instead, and the rule is general: any `PBNotSupportedError` raised in a persister pass, whatever raised it, is not retried; the first one records its own text in the coordinator, in memory (`PBClusterCoordinator >> _refuseWrites:`), and stops the persister as an internal failure does. A pass raises one in two cases: `persist:` finds a `space.root` of version 5 to 8 (the `writeRefusalFor:` text), or `persist:` or the persister's refresh (`readPersisted`) reads a `space.root`, or the segment of its `SpaceRoot`, of a version above 8 (the decoder's text, naming the version). From then on `sync:` is `PBUnexpectedError` at once ("The persister failed: PBNotSupportedError: ..." with that text), `persisterStats` `last_error` names it, the node reports `persisting` and `healthy` false, and every later commit and `newDatabase:` of the node is refused by `PBClusterRound >> _build:` with that same text before anything is built or logged. *Cost:* the window is narrowed to the commits made before the next persist pass: they are acknowledged and durable in the acceptor logs, and never reach `space.root` (`space.root` keeps the upgraded bytes; the node's tier refuses the space at its next start). Test: `tests/unit/cluster_persist_refused.st`. A header of log format 3 with no kind-7 entry yet (`proto_db`
+  (`readPersisted` still reports it: reading is allowed). A round never builds on such a base either: `PBClusterRound >> _build:` refuses a base record above version 4 before anything is built or saved, so a build on such a base is refused (a refounded commit's too) instead of logged. A `space.root` upgraded after the node learnt a version-4 committed root is found by the persister: a cluster commit is acknowledged once it is logged by a majority and `space.root` is written afterwards, asynchronously, so no read of `space.root` before each commit could close that window (the upgrade can land between the read and the persist), and a commit reads none (`tests/unit/cluster_reads.st`). The refusal is sticky instead, and the rule is general: any `PBNotSupportedError` raised in a persister pass, whatever raised it, is not retried; the first one records its own text in the coordinator, in memory (`PBClusterCoordinator >> _refuseWrites:`), and stops the persister as an internal failure does. A pass raises one in two cases: `persist:` finds a `space.root` of version 5 to 8 (the `writeRefusalFor:` text), or `persist:` or the persister's refresh (`readPersisted`) reads a `space.root`, or the segment of its `SpaceRoot`, of a version above 8 (the decoder's text, naming the version). From then on `sync:` is `PBUnexpectedError` at once ("The persister failed: PBNotSupportedError: ..." with that text), `persisterStats` `last_error` names it, the node reports `persisting` and `healthy` false, and every later commit and `newDatabase:` of the node is refused with that same text before anything is saved, built or logged: when it is queued (`PBClusterRound >> enqueue:`), and again by `PBClusterRound >> _build:`. Its reads go on (`tests/unit/cluster_reads_refused.st`). *Cost:* the window is narrowed to the commits made before the next persist pass: they are acknowledged and durable in the acceptor logs, and never reach `space.root` (`space.root` keeps the upgraded bytes; the node's tier refuses the space at its next start). Test: `tests/unit/cluster_persist_refused.st`. A header of log format 3 with no kind-7 entry yet (`proto_db`
   syncs the header first) is refused at open too, naming the log format. Checked by `tests/conformance/rc6_rootlog.st` (the rc6 `cluster` section but its messages, the
   `invalid` vectors of the layers `log` and `roots_log`), `tests/unit/rootlog_versioned.st` and
   `tests/unit/cluster_tier.st`.
@@ -1139,6 +1156,22 @@ Purity is a documented contract ([queries.md](queries.md#extractors-and-their-pu
   mapping, which are listed as Python's `str` renders them (`'None'`, `'1e+16'`, `"b'\x01'"`,
   `"(1, 't')"`), so that text is `proto_db`'s whole. Where `proto_db` fails with one of Python's
   own errors, the text is CPython's (DV7, row "Python's own errors" above).
+- Atom envelopes (`PBAtomEnvelope decode:`, formats 2 to 8) are refused in `proto_db`'s order: the
+  key set (`p` allowed only when the type expected may be parented), the type, the oid, the state,
+  then the parents (`atom.py` `_load`), so a record bad in two places reports the same first fault.
+  One difference in order: `proto_db` checks the class's required fields between the state and the
+  parents; protoBaseST checks them when the record is loaded into its class, after the parents. The
+  texts carry the prefix `PBAtomEnvelope:`. A key set `proto_db` refuses with "Malformed atom payload
+  at <pointer>" is, here, "the payload has the keys <keys>, not exactly t, oid and s, or t, oid, s and
+  p (p only for a type that may be parented)", the same text for a `p` on a type that may not carry
+  it. The parents texts are `_decode_parents`'s: "Malformed parents in the atom at <pointer>: a
+  non-empty tuple is required", "Malformed parent in the atom at <pointer>: a parent is a DBObject
+  reference or a registry name (a non-empty str), not <description>" with `_describe_parent`'s
+  description ("an atom of type 'proto_db.collections.List'", "an empty str", "a int", "a FrozenList"),
+  and "... <parent> appears more than once", where a duplicated name is quoted as Python's `repr`
+  and a duplicated reference by its protoST `printString` (`proto_db` prints the atom's `repr`).
+  "the atom at <pointer>" is "the payload" when the decoder is not given the record's pointer. Test:
+  `tests/unit/envelope_parents.st`.
 
 ## Performance
 
