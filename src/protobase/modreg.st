@@ -27,11 +27,16 @@ parents; :484-492, each definition name: a name starting with _ and a DBObject A
 names atom_pointer context has_defined_attr oid parents with_ with_parents, are refused). Those
 texts name the module, so the extension's checks run when its module is declared, not when the
 PBExtensionDeclaration is built (Python checks them in ModuleHandle.extends, which also knows the
-module). Three refusals have no Python text, since Python cannot express the input: a definition
-name that is not a non-empty String, a definition name given twice in one extension, and a
-definition that is not a PBDefinition. PBDefinition data: refuses an atom with the text of
-registry.py:533-535 without its 'Module ..., extension of ...: definition ...: ' prefix;
-data:module:registryName:definition: adds it, as registry.py _definition does.
+module). Four refusals have no Python text, since Python cannot express the input: a definition
+name that is not a non-empty String, a definition name given twice in one extension, a definition
+that is not a PBDefinition, and one PBExtensionDeclaration given twice (in one module, or in two
+modules of one PBModuleDirectory: an extension belongs to one module). Names and depends are
+Arrays or OrderedCollections (Python's tuples and lists); the module list is an Array (a tuple).
+PBDefinition data: refuses an atom with the text of registry.py:533-535 without its 'Module ...,
+extension of ...: definition ...: ' prefix; data:module:registryName:definition: checks the
+definition name first and then adds the prefix to a refusal of the value, as registry.py
+_check_definition_name and _definition do. With plain data: the value is refused before any name is
+known, so a definition wrong in both its name and its value reports the value.
 
 PBRegistry build: aList from: aDirectory (Registry.build, registry.py:664-715) checks the list
 (:718-729: an Array of non-empty Strings, each once, starting with base when not empty), finds every
@@ -98,10 +103,13 @@ PBDefinition class >> data: aValue
       , '); a default is shared by every object that inherits it'].
   ^ self basicNew _setKind: #data value: canonical.
 
-"As data:, a PBValidationError of its own (canonical:'s, or the atom refusal) signalled again with
- the definition named in front, as registry.py _definition does: 'Module <m>, extension of <r>:
- definition <name>: ...'."
+"As data:, after the definition name aName is checked (registry.py _check_definition_name, which
+ runs before the value is looked at); a PBValidationError of data:'s own (canonical:'s, or the atom
+ refusal) signalled again with the definition named in front, as registry.py _definition does:
+ 'Module <m>, extension of <r>: definition <name>: ...'."
 PBDefinition class >> data: aValue module: aModuleName registryName: aRegistryName definition: aName
+  PBExtensionDeclaration _checkDefinitionName: aName
+    where: (PBModuleDeclaration _where: aModuleName registryName: aRegistryName).
   ^ [self data: aValue] on: PBValidationError do: [:e |
     e class == PBValidationError ifFalse: [e pass].
     PBValidationError signal: (PBModuleDeclaration _where: aModuleName registryName: aRegistryName)
@@ -128,12 +136,13 @@ PBDefinition class >> _atomIn: aValue
       item keysAndValuesDo: [:k :v | stack add: k; add: v]]].
   ^ nil.
 
-"Python's type(atom).__name__: the last segment of the atom's type name ('DBObject' for a PBObject)."
+"Python's type(atom).__name__: 'Opaque[<type name>]' for an opaque atom (core/atom.py:1465), else
+ the last segment of the atom's type name ('DBObject' for a PBObject), which names the application's
+ class only when its type name ends with it (docs/deviations.md)."
 PBDefinition class >> _pyTypeNameOfAtom: anAtom
   | name |
-  name := (anAtom isKindOf: PBOpaqueAtom)
-    ifTrue: [anAtom typeName]
-    ifFalse: [(anAtom isKindOf: PBAtom) ifTrue: [anAtom class typeName] ifFalse: [anAtom class name asString]].
+  (anAtom isKindOf: PBOpaqueAtom) ifTrue: [^ 'Opaque[' , anAtom typeName , ']'].
+  name := (anAtom isKindOf: PBAtom) ifTrue: [anAtom class typeName] ifFalse: [anAtom class name asString].
   ^ (name subStrings: '.') last.
 
 PBDefinition >> _setKind: aSymbol value: aValue
@@ -179,7 +188,8 @@ PBExtensionDeclaration class >> registryName: aString parents: anArray definitio
       (each isKindOf: Association) ifTrue: [each key -> each value] ifFalse: [each]]]
     ifFalse: [anArrayOfAssociations].
   ^ self basicNew _setRegistryName: aString
-    parents: ((anArray isKindOf: Array) ifTrue: [Array withAll: anArray] ifFalse: [anArray])
+    parents: (((anArray isKindOf: Array) or: [anArray isKindOf: OrderedCollection])
+      ifTrue: [Array withAll: anArray] ifFalse: [anArray])
     definitions: defs qualname: aQualname.
 
 PBExtensionDeclaration >> _setRegistryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aQualname
@@ -229,12 +239,7 @@ PBExtensionDeclaration >> _checkFor: aModuleName
       ^ PBValidationError signal: where , ': a definition is a name -> PBDefinition Association, not '
         , each printString].
     name := each key.
-    PBModuleDeclaration _checkName: name what: where , ': a definition name'.
-    here := where , ': definition ' , (PBCodec _pyRepr: name).
-    name first = $_ ifTrue: [
-      ^ PBValidationError signal: here , ': a name starting with ''_'' is not a definition'].
-    (PBRegistry apiNames includes: name) ifTrue: [
-      ^ PBValidationError signal: here , ': the name is part of the DBObject API'].
+    here := PBExtensionDeclaration _checkDefinitionName: name where: where.
     (seen includes: name) ifTrue: [
       ^ PBValidationError signal: here , ': the name is defined more than once'].
     seen add: name.
@@ -242,6 +247,18 @@ PBExtensionDeclaration >> _checkFor: aModuleName
       ^ PBValidationError signal: here , ': a definition is a PBDefinition (data: or method:), not '
         , each value printString]].
   ^ self.
+
+"registry.py _check_definition_name: '<where>: definition <name>' for aName, or PBValidationError
+ for a name that is not a non-empty String, starts with _ or is a DBObject API name."
+PBExtensionDeclaration class >> _checkDefinitionName: aName where: aWhere
+  | here |
+  PBModuleDeclaration _checkName: aName what: aWhere , ': a definition name'.
+  here := aWhere , ': definition ' , (PBCodec _pyRepr: aName).
+  aName first = $_ ifTrue: [
+    ^ PBValidationError signal: here , ': a name starting with ''_'' is not a definition'].
+  (PBRegistry apiNames includes: aName) ifTrue: [
+    ^ PBValidationError signal: here , ': the name is part of the DBObject API'].
+  ^ here.
 
 "=== PBModuleDeclaration ========================================================="
 
@@ -260,10 +277,14 @@ PBModuleDeclaration class >> name: aString depends: anArray extensions: anArrayO
     ^ PBValidationError signal: 'The extensions of module ' , (PBCodec _pyRepr: aString)
       , ' must be an Array of PBExtensionDeclaration, not ' , (self _pyTypeName: anArrayOfExtensions)].
   exts := Array withAll: anArrayOfExtensions.
-  exts do: [:each |
+  exts doWithIndex: [:each :i |
     (each isKindOf: PBExtensionDeclaration) ifFalse: [
       ^ PBValidationError signal: 'The extensions of module ' , (PBCodec _pyRepr: aString)
         , ' must be PBExtensionDeclarations, not ' , each printString].
+    ((exts copyFrom: 1 to: i - 1) anySatisfy: [:earlier | earlier == each]) ifTrue: [
+      ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: aString) , ': its extension of '
+        , (PBCodec _pyRepr: each registryName)
+        , ' is given twice; a PBExtensionDeclaration belongs to one module, once'].
     each _checkFor: aString].
   ^ self basicNew _setName: aString depends: deps extensions: exts dataDirectory: aDirectoryOrNil source: aSource.
 
@@ -274,11 +295,12 @@ PBModuleDeclaration class >> _checkName: aName what: aWhat
     ^ PBValidationError signal: aWhat , ' must be a non-empty str, not ' , (PBCodec _pyRepr: aName)].
   ^ aName.
 
-"registry.py _check_names: aNames, an Array of names, each once, as a fresh Array; anExcluded
+"registry.py _check_names: aNames, an Array or an OrderedCollection (Python's tuple or list) of
+ names, each once, as a fresh Array; anExcluded
  among them is PBValidationError anItselfText."
 PBModuleDeclaration class >> _checkNames: aNames what: aWhat exclude: anExcluded itself: anItselfText
   | seen |
-  (aNames isClassObject not and: [aNames isKindOf: Array]) ifFalse: [
+  (aNames isClassObject not and: [(aNames isKindOf: Array) or: [aNames isKindOf: OrderedCollection]]) ifFalse: [
     ^ PBValidationError signal: aWhat , ' must be a tuple of names, not ' , (self _pyTypeName: aNames)].
   seen := Set new.
   aNames do: [:each |
@@ -337,10 +359,14 @@ PBModuleDeclaration >> printOn: aStream
 Object subclass: #PBModuleDirectory instanceVariableNames: 'declarations'.
 
 "The declarations anArray (PBModuleDeclarations), one per module name: a second declaration of a
- name is PBValidationError with registry.py module()'s text, naming both sources."
+ name is PBValidationError with registry.py module()'s text, naming both sources (decision P2-8).
+ One PBExtensionDeclaration in two modules is PBValidationError: an extension belongs to one module,
+ and the registry places each declaration once."
 PBModuleDirectory class >> withAll: anArray
-  | byName |
+  | byName owners |
   byName := Dictionary new.
+  "{ extension. its module's name } for every extension met so far; extensions compare by identity."
+  owners := OrderedCollection new.
   anArray do: [:each |
     | earlier |
     (each isKindOf: PBModuleDeclaration) ifFalse: [
@@ -350,7 +376,15 @@ PBModuleDirectory class >> withAll: anArray
       ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: each name) , ' is already declared at '
         , earlier source asString , '; it cannot be declared again at ' , each source asString
         , ' (one registry module name has one declaration in a process)'].
-    byName at: each name put: each].
+    byName at: each name put: each.
+    each extensions do: [:extension |
+      | owner |
+      owner := owners detect: [:pair | pair first == extension] ifNone: [nil].
+      owner isNil ifFalse: [
+        ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: each name) , ': its extension of '
+          , (PBCodec _pyRepr: extension registryName) , ' is the PBExtensionDeclaration of module '
+          , (PBCodec _pyRepr: owner last) , ' too; a PBExtensionDeclaration belongs to one module, once']].
+    each extensions do: [:extension | owners addLast: { extension. each name }]].
   ^ self basicNew _setDeclarations: byName.
 
 PBModuleDirectory >> _setDeclarations: aDictionary

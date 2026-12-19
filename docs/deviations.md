@@ -1197,6 +1197,15 @@ Purity is a documented contract ([queries.md](queries.md#extractors-and-their-pu
   "the atom at <pointer>" is "the payload" when the decoder is not given the record's pointer. Test:
   `tests/unit/envelope_parents.st`.
 
+- The data-default refusal (`PBDefinition data:`, `registry.py:533-535`) names the atom found as
+  Python's `type(found).__name__` does only in part. An opaque atom is `Opaque[<type name>]`, as
+  `core/atom.py:1465` names its stand-in class, and a `PBObject` is `DBObject`. For a registered
+  application class protoBaseST answers the last segment of its type name (`acme.Partner` gives
+  `Partner`), which is Python's class name only when the type name ends with it; Python names the
+  application's own Python class, which protoBaseST cannot know. A `PBUnresolvedRef` (a reference decoded
+  without a resolver) is named by the last segment of its class name; Python would have resolved the
+  reference to an atom of its class. Not verified against rc6 for either case.
+
 ## Performance
 
 The prototype need not be fast, and it is not. This is where the figures are recorded,

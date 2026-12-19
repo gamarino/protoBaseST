@@ -1,4 +1,4 @@
-"EXPECT: ok 40"
+"EXPECT: ok 44"
 "Module declarations and the registry built from them (plan phase 2, Task 4; proto_db v2.0.0rc6
  registry.py:297-317, :438-536, :620-729, :805-897, :1190-1239; rc6 tests
  tests/unit/test_registry_modules.py, test_base_module.py and test_registry_resolution.py, whose
@@ -168,6 +168,34 @@ c that: 'PBDefinition method: takes a block of two arguments, the receiver and a
             'PBValidationError: A method definition is a block of two arguments (the receiver and a PBCall), not 3' }.
 c that: 'a PBCall answers its selector and a copy of its arguments'
   is: { (PBCall selector: #post: arguments: #(1)) selector. (PBCall selector: #post: arguments: #(1)) arguments } equals: { #post:. #(1) }.
+
+"=== Review fixes: an opaque atom, the name before the value, shared extensions, collections ====="
+
+c that: 'the atom refusal names an opaque atom Opaque[<type name>], as core/atom.py:1465'
+  is: (errorOf value: [PBDefinition data: { 1. PBOpaqueAtom named: 'acme.Foo'
+    unloadedAt: (PBAtomPointer segment: (ByteArray new: 16) offset: 1) storage: Object new }])
+  equals: 'PBValidationError: a data default may not hold an atom (found Opaque[acme.Foo]); a default is shared by every object that inherits it'.
+c that: 'the definition name is checked before its value, as registry.py does'
+  is: { errorOf value: [PBDefinition data: { PBObject new } module: 'm' registryName: 'reg.R' definition: '_x'].
+        errorOf value: [PBDefinition data: { PBObject new } module: 'm' registryName: 'reg.R' definition: 'oid'] }
+  equals: { 'PBValidationError: Module ''m'', extension of ''reg.R'': definition ''_x'': a name starting with ''_'' is not a definition'.
+            'PBValidationError: Module ''m'', extension of ''reg.R'': definition ''oid'': the name is part of the DBObject API' }.
+r := ext value: 'reg.Shared' value: #() value: { 'x' -> (PBDefinition data: 1) }.
+c that: 'one PBExtensionDeclaration in one module twice, or in two modules, is refused'
+  is: { errorOf value: [mod value: 'm' value: #() value: { r. r }].
+        errorOf value: [PBModuleDirectory withAll: { mod value: 'm1' value: #() value: { r }. mod value: 'm2' value: #() value: { r } }] }
+  equals: { 'PBValidationError: Module ''m'': its extension of ''reg.Shared'' is given twice; a PBExtensionDeclaration belongs to one module, once'.
+            'PBValidationError: Module ''m2'': its extension of ''reg.Shared'' is the PBExtensionDeclaration of module ''m1'' too; a PBExtensionDeclaration belongs to one module, once' }.
+c that: 'depends and parents may be an OrderedCollection, as Python accepts a list'
+  is: { (mod value: 'm' value: (OrderedCollection with: 'a' with: 'b') value: #()) depends.
+        (ext value: 'reg.R' value: (OrderedCollection with: 'a.B') value: #()) parents.
+        errorOf value: [mod value: 'm' value: (OrderedCollection with: 'a' with: 'a') value: #()].
+        errorOf value: [mod value: 'm' value: #() value: { ext value: 'reg.R' value: (OrderedCollection with: 'reg.R') value: #() }].
+        errorOf value: [PBRegistry build: (OrderedCollection with: 'base') from: dir] }
+  equals: { #('a' 'b'). #('a.B').
+            'PBValidationError: The dependencies of module ''m'': ''a'' appears more than once'.
+            'PBValidationError: ''reg.R'' cannot be its own parent'.
+            'PBValidationError: module_names must be a tuple of module names, not OrderedCollection' }.
 
 "=== The module list: test_module_list_is_validated, test_build_requires_base_first ==============="
 

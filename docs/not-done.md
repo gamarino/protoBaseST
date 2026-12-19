@@ -105,7 +105,10 @@ Not tested, or not proven:
   [deviations](deviations.md#transactions-and-storage)). Of the runtime registry, the C3 resolution
   over object parents is read (`PBResolution`, phase 2 Task 3); the module declarations and the registry
   (Task 4), registry-name nodes (Task 5), the registry roots (Task 6) and the module spelling (Tasks 9 to
-  12) are not supported yet.
+  12) are not supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
+  registry and definition names (`registry.py` `_check_name`): protoST Strings can hold a lone surrogate
+  (`String with: (Character value: 16rD800)` has size 1), so such a name is accepted where `proto_db`
+  refuses it. Nothing writes these names before phase 5, where the codec refuses lone surrogates.
 - **The rc6 read corpus** (`tests/interop/rc6_corpus_dumps.sh`, design spec 6) is what `proto_db` v2.0.0rc6's
   own examples write: its conformance spaces, the kit's databases, `examples/model/build_erp.py`'s and the chapter
   scripts of `examples/tutorial` (its `queries/` and `semantic/` chapters included). It does not cover:
