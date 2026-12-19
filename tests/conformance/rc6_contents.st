@@ -71,9 +71,10 @@ describeParts := [:label :space :contents |
 reportOf := [:record |
   | out |
   out := Dictionary new.
-  record fieldNames do: [:name | out at: name put: (name = 'violators'
+  "Only the listed fields are read (atoms.py, as_dict of the reports): ext is not one of them."
+  record fieldNames do: [:name | name = 'ext' ifFalse: [out at: name put: (name = 'violators'
     ifTrue: [(record at: name) asArray]
-    ifFalse: [record at: name])].
+    ifFalse: [record at: name])]].
   "The manifest lists the violators of a report that has none as []: the record omits an empty field."
   (record hasField: 'violators') ifFalse: [out at: 'violators' put: #()].
   out].

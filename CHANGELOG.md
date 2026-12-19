@@ -37,7 +37,8 @@
   `PBDatabaseRoot >> attribution` (nil, or a `PBAttribution`; any other value is `PBCorruptionError`) and
   `attribution` on `PBHistoryEntry` and `PBSnapshot` (nil, or the Dictionary of `PBAttribution >> asDictionary`).
   Fix: the atom cache dropped the parents of a record it cached, so a second load of a record with parents
-  answered none; a record with parents is no longer cached (`PBFileStorage >> _pbLoad:into:within:`). Tests:
+  answered none; the cache now keeps the parents, rebuilt as new stubs on every load (`PBFileStorage >>
+  _pbCacheState:...parents:`, `_pbOwnParents:`; `tests/unit/store_atom_cache_parents.st`). Tests:
   `tests/conformance/rc6_contents.st` (the ten database sections and the frozen space, the history, the
   attribution and the semantic reports), `tests/unit/database_root_attribution.st`.
 - The envelope key "p" (format 5, parents), read only: an atom record may hold t, oid, s, p, with p a non-empty tuple

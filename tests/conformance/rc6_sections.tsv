@@ -41,5 +41,5 @@ cluster.segments_log	1	planned:tests/conformance/rc6_framing.st
 cluster.roots_log_v5	1	planned:tests/conformance/rc6_rootlog.st
 cluster.messages	4	-
 concurrency_scenarios.json	4	-
-frozen/v6-catalog	1	planned:tests/conformance/rc6_dump.st
+frozen/v6-catalog	1	tests/conformance/rc6_contents.st
 frozen/v6-catalog	4	-

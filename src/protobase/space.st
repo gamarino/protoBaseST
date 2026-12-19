@@ -500,7 +500,6 @@ _PBVersionView >> version
 _PBVersionView >> committedAt
   ^ root committedAt.
 
-"The names of the roots of this version, sorted."
 "Who made this version, as its writer declared it (not authenticated): a Dictionary from 'agent' (always)
  and 'on_behalf_of', 'activity', 'source' (when given) to Strings, or nil when the version carries none
  (proto_db's _attribution_of: PBAttribution >> asDictionary, which refuses a malformed record with
@@ -510,6 +509,7 @@ _PBVersionView >> attribution
   record := root attribution.
   ^ record isNil ifTrue: [nil] ifFalse: [record asDictionary].
 
+"The names of the roots of this version, sorted."
 _PBVersionView >> rootNames
   ^ _PBNames sorted: root objects keys.
 

@@ -513,9 +513,8 @@ PBFileStorage >> atomCacheWeight
  _load:at:into:), on every load, cached or not; answers anAtom's memo. A cached
  record is rebuilt with new stubs for its references (_pbOwnValues:), so every
  load answers references of its own, unloaded, as a decode does. A decoded
- record is cached unless its state holds a reference inside a container or it has
- parents (the cache holds a record's state, not its parents: a cached record of a
- record with parents would load without them). A
+ record is cached unless its state holds a reference inside a container; a record
+ with parents is cached with them (_pbCacheState:...parents:). A
  closed storage answers PBClosedError, cached or not."
 PBFileStorage >> _pbLoad: aPointer into: anAtom within: aChain
   | cls entry decoded installed |
@@ -529,9 +528,9 @@ PBFileStorage >> _pbLoad: aPointer into: anAtom within: aChain
     ^ installed].
   decoded := self loadAt: aPointer expecting: anAtom tag within: aChain.
   installed := cls _load: decoded at: aPointer into: anAtom.
-  (cls ~~ PBOpaqueAtom and: [decoded parents isNil and: [decoded state _pbHoldsNestedReference not]]) ifTrue: [
+  (cls ~~ PBOpaqueAtom and: [decoded state _pbHoldsNestedReference not]) ifTrue: [
     self _pbCacheState: decoded state oid: decoded oid tag: decoded tag weight: decoded payloadSize
-      at: aPointer class: cls].
+      parents: decoded parents at: aPointer class: cls].
   ^ installed.
 
 "A save wrote anAtom's record, of the state aState, at aPointer (pushAtom:,
@@ -548,7 +547,8 @@ PBFileStorage >> _pbSaved: anAtom state: aState at: aPointer
   (last notNil and: [(last at: 1) = aPointer]) ifFalse: [^ self].
   stored := anAtom _pbCacheableState: aState.
   stored isNil ifTrue: [^ self].
-  self _pbCacheState: stored oid: anAtom oid tag: (last at: 2) weight: (last at: 4) at: aPointer class: anAtom class.
+  self _pbCacheState: stored oid: anAtom oid tag: (last at: 2) weight: (last at: 4) parents: anAtom parents
+    at: aPointer class: anAtom class.
 
 "Caches the record at aPointer for aClass, whose decoded state is aState (no
  reference inside a container), oid anOid and tag aTag, weighing anInteger
@@ -559,13 +559,15 @@ PBFileStorage >> _pbSaved: anAtom state: aState at: aPointer
  when the storage is closed or failed. A close or a failure that empties the
  cache while the insertion runs is seen after it, and the cache emptied again,
  so no entry outlives a close or a failure."
-PBFileStorage >> _pbCacheState: aState oid: anOid tag: aTag weight: anInteger at: aPointer class: aClass
-  | values record |
+PBFileStorage >> _pbCacheState: aState oid: anOid tag: aTag weight: anInteger parents: aTupleOrNil at: aPointer class: aClass
+  | values record ownParents |
   (atomCache isEnabled and: [self isClosed not and: [self isFailed not]]) ifFalse: [^ self].
   values := self _pbOwnValues: aState _values.
-  record := (aClass _recordShape keepsState: aState)
+  ownParents := self _pbOwnParents: aTupleOrNil.
+  record := (aTupleOrNil isNil and: [aClass _recordShape keepsState: aState])
     ifTrue: [values]
-    ifFalse: [PBAtomEnvelope basicNew _setTag: aTag oid: anOid state: (aState _withValues: values) slots: nil size: anInteger].
+    ifFalse: [PBAtomEnvelope basicNew _setTag: aTag oid: anOid state: (aState _withValues: values) slots: nil
+      size: anInteger parents: ownParents].
   atomCache at: aPointer class: aClass put: record oid: anOid weight: (anInteger ifNil: [0]).
   (self isClosed or: [self isFailed]) ifTrue: [atomCache clear].
 
@@ -577,10 +579,12 @@ PBFileStorage >> _pbCacheState: aState oid: anOid tag: aTag weight: anInteger at
  aClass's shape over them. The tag of such a rebuilt envelope is nil: the
  load of a record kept as slots reads the oid and the state only."
 PBAtomEnvelope >> _pbCachedEnvelopeOf: aClass oid: anOid weight: anInteger in: aStorage
-  | own |
+  | own ownParents |
   own := aStorage _pbOwnValues: state _values.
-  own == state _values ifTrue: [^ self].
-  ^ PBAtomEnvelope basicNew _setTag: tag oid: oid state: (state _withValues: own) slots: nil size: size.
+  ownParents := aStorage _pbOwnParents: parents.
+  (own == state _values and: [ownParents == parents]) ifTrue: [^ self].
+  ^ PBAtomEnvelope basicNew _setTag: tag oid: oid state: (state _withValues: own) slots: nil size: size
+    parents: ownParents.
 
 Array >> _pbCachedEnvelopeOf: aClass oid: anOid weight: anInteger in: aStorage
   ^ PBAtomEnvelope basicNew _setTag: nil oid: anOid
@@ -603,6 +607,17 @@ PBFileStorage >> _pbOwnValues: anArray
       values at: i put: (v _pbStubIn: self)]].
   values isNil ifTrue: [^ anArray].
   ^ values.
+
+"aTupleOrNil, the parents of a record (a PBTuple of registry names and atoms), with a new stub of this
+ storage for each atom, as _pbOwnValues: does for a state: the parents are references, so a load answers
+ parents of its own, unloaded (a parent loaded by one reader never shows loaded to another). nil, and a
+ tuple of names only, are answered as they are."
+PBFileStorage >> _pbOwnParents: aTupleOrNil
+  | items own |
+  aTupleOrNil isNil ifTrue: [^ nil].
+  items := aTupleOrNil asArray.
+  own := self _pbOwnValues: items.
+  ^ own == items ifTrue: [aTupleOrNil] ifFalse: [PBTuple withAll: own].
 
 "The kind of the storage state: #idle, #writing, #closeRequested or #closed."
 PBFileStorage >> _stateKind
