@@ -247,8 +247,8 @@ No linearization and no position is cached (decision P2-17): each lookup compute
 
 `proto_db`'s `registry.py` (rc6), the read side: registry modules declared as plain data, and the
 immutable registry a module list builds from them (`src/protobase/modreg.st`; phase 2, Task 4). The
-Smalltalk spelling of modules, classes that produce these declarations, comes with Task 9 after the
-maintainer's gate. Resolution through registry names is `PBResolution`'s (above).
+Smalltalk spelling of modules, classes that produce these declarations, was approved by the maintainer
+(P2-1, P2-11) and comes with Task 9. Resolution through registry names is `PBResolution`'s (above).
 
 | Message | Meaning |
 |---|---|
