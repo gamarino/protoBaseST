@@ -288,6 +288,12 @@ It needs no code.
     produces the same module records as Python's (compared as decoded data). Writing them waits for
     phase 5.
   - The same holds for the kit's `acme_sales` and `acme_delivery` modules (R-P4).
+  - The catalog's `Module` records are phase-2 module records: a Smalltalk module's item equals
+    `module_contributions` for the same registry, and stored items are read. This brings forward the
+    declaration spelling (S1-D), the expression text form and static descriptor resolution
+    (moved by the gate answers of 2026-12-19, decisions P2-9, P2-10).
+  - The space binding, adopted lists, the mismatch error, `reloadRegistry:` and the fallback work on the
+    read side (moved by the gate answers of 2026-12-19, decisions P2-9, P2-10).
   - A database listing a module with no Smalltalk version is refused with `PBNotSupportedError`.
     The text names the module, as Python's refusal does (R-P4).
 
@@ -310,6 +316,9 @@ It needs no code.
   - relationship identity, valid time `valid_at`;
   - lineage `~predecessors` / `~successors`;
   - definition-change caveats (D105).
+- **Moved to phase 2** (moved by the gate answers of 2026-12-19, decisions P2-9, P2-10): the declaration spelling of the module records, the expression
+  text form and static descriptor resolution. Evaluation, composition, the canonical form and the
+  loading rule stay here.
 - **Python computed values:** described, refused on evaluation with a text that names the language.
 - **Records of types declared only in the database** (D110, `declare_type`, used by the semantic
   tutorial's chapter 12): read in phase 3 through one generic entity-record class that answers its
@@ -354,6 +363,8 @@ It needs no code.
 
 ### Phase 5: the registry and the semantic layer, write side
 
+- **Moved to phase 2** (moved by the gate answers of 2026-12-19, decisions P2-9, P2-10): the space binding, adopted lists, the mismatch error,
+  `reloadRegistry:` and the fallback. Installs' adoption (`committing`, `committed`, `rebind`) stays here.
 - **Installing modules:**
   - add-if-absent merges of `__currentModules` and `__catalog`;
   - the semantic catalog root;

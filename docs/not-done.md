@@ -97,7 +97,7 @@ Not tested, or not proven:
   ordered and compared, never written; **records with parents are read and built in memory, never
   written** (the writer-side gap for parents closes in phase 5). `PBResolution` keeps no linearization cache and no per-name
   position cache (`proto_db` caches linearizations per context and positions per linearization entry,
-  `resolution.py` spec section 9; decision P2-9): each lookup past the own attributes computes its
+  `resolution.py` spec section 9; decision P2-17): each lookup past the own attributes computes its
   linearization and walks it again; a performance matter, not an answer. `PBResolution` does not run `proto_db`'s
   Python-members check (`resolution.py` `_check_python_members`, a class member that hides a registry
   definition): the view runs it (`PBRegistry shadowedNamesFor:`, plan phase 2, Task 9). A commit that writes to a space of version 5 to 8, and

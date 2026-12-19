@@ -54,12 +54,12 @@
   (`PBUserError`), and a name that is not an attribute name (`PBValidationError`, `resolution.py:660-664`).
   `invoke:on:call:` runs a method's block with the receiver and a `PBCall`, answers data and misses to a call
   without arguments, and refuses a call with arguments to anything but a method. No linearization or position
-  is cached (decision P2-9).
+  is cached (decision P2-17).
 - `tests/unit/resolution_registry.st` (the `parents_database` order with the conformance modules, Review Focus
   3 and 4, empty nodes, super starts past the end of a chain); `tests/conformance/rc6_resolution.st` now runs
   all 65 resolution vectors, the 46 with modules under a registry built from them, with their super entries
   and the markers of method hits. 13 more rows of `registry_checklist.tsv` are ported; the five cache rows
-  read `n/a deviation: P2-9`.
+  read `n/a deviation: P2-17`.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

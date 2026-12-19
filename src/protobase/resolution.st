@@ -82,7 +82,7 @@ ProtoAttributeNameError, a ProtoValidationError). The walk then starts at
 (k, its position in aRegistry + 1): the older extensions of the same name first, then the
 following nodes; past the end of every chain it is a miss (R150, R170).
 
-No linearization is cached (decision P2-9, docs/not-done.md): each call walks
+No linearization is cached (decision P2-17, docs/not-done.md): each call walks
 the parents, which changes no answer.
 
 PBResolved is the answer of resolve:in:registry:, immutable:

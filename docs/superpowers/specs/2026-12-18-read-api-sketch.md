@@ -313,7 +313,8 @@ decided by this note.
 8. **The handoff's declaration spelling** uses `PBField named: 'credit_limit'`, while `PBField`
    already exists in `query.st` as the key-term builder (`PBField class >> path:`). Whether the
    declaration reuses that class or takes another name is the phase-5 declaration design (chapter
-   M7).
+   M7). **Answered** by S1-D, approved by the maintainer on 2026-12-19 (decision P2-11): the declaration
+   spelling is settled in phase 2, not phase 5.
 9. **The operations that show the model's limits**: `coverage`, `commit_report`, `verbalization`
    (session.py:518, :570, :548), and the agent's `check_answerable`, spelled by the phases of the
    chapters that use them (M5, M9, M11).

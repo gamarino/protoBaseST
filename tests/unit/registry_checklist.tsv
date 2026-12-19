@@ -9,8 +9,8 @@ test_resolution.py::test_miss_returns_none_in_both_forms	ported	tests/conformanc
 test_resolution.py::test_in_tells_absent_from_explicit_none	ported	tests/conformance/rc6_resolution.st	vector test_in_tells_absent_from_explicit_none
 test_resolution.py::test_writes_never_reach_a_parent	deferred	phase-5	it saves records with parents and reads them back, which writes format 5
 test_resolution.py::test_python_subclass_members_come_first	deferred	9	a PBObject subclass method answers before resolution through the object view
-test_resolution.py::test_linearization_is_cached_by_pointer	n/a	deviation: P2-9	it counts cache hits of resolution._compute; protoBaseST keeps no linearization cache, so every lookup computes its linearization and no answer changes
-test_resolution.py::test_without_the_atom_cache_saved_parents_are_cached_on_the_transaction	n/a	deviation: P2-9	it counts resolution._compute calls per transaction cache; protoBaseST keeps no linearization cache, so every lookup computes its linearization
+test_resolution.py::test_linearization_is_cached_by_pointer	n/a	deviation: P2-17	it counts cache hits of resolution._compute; protoBaseST keeps no linearization cache, so every lookup computes its linearization and no answer changes
+test_resolution.py::test_without_the_atom_cache_saved_parents_are_cached_on_the_transaction	n/a	deviation: P2-17	it counts resolution._compute calls per transaction cache; protoBaseST keeps no linearization cache, so every lookup computes its linearization
 test_resolution.py::test_cost_does_not_depend_on_history_depth	deferred	phase-5	it commits a thousand versions of records with parents, which writes format 5
 test_resolution.py::test_two_stubs_of_one_oid_are_one_node_the_first_reachable	ported	tests/conformance/rc6_resolution.st	vector test_two_stubs_of_one_oid_are_one_node_the_first_reachable
 test_resolution.py::test_one_parent_listing_two_records_of_one_oid_is_one_node	ported	tests/conformance/rc6_resolution.st	vector test_one_parent_listing_two_records_of_one_oid_is_one_node
@@ -23,8 +23,8 @@ test_resolution.py::test_legacy_fields_read_through_the_item_form	ported	tests/c
 test_resolution.py::test_indexes_read_own_attributes_only	ported	tests/unit/resolution_objects.st	an index key path reads own attributes only
 test_resolution.py::test_item_names_are_validated	ported	tests/conformance/rc6_resolution.st	vector test_item_names_are_validated
 test_resolution.py::test_an_item_that_is_not_an_attribute_name_is_also_a_key_error	n/a	Python-only API	the error doubles as a KeyError for Django-style mapping-first lookups, a Python protocol
-test_resolution.py::test_unsaved_parent_entries_never_reach_the_space_cache	n/a	deviation: P2-9	it checks the space linearization cache with weakref and gc; protoBaseST keeps no linearization cache at all
-test_resolution.py::test_unsaved_parent_entries_are_cached_only_on_a_transaction	n/a	deviation: P2-9	it counts resolution._compute calls per context cache; protoBaseST keeps no linearization cache, so every lookup computes its linearization
+test_resolution.py::test_unsaved_parent_entries_never_reach_the_space_cache	n/a	deviation: P2-17	it checks the space linearization cache with weakref and gc; protoBaseST keeps no linearization cache at all
+test_resolution.py::test_unsaved_parent_entries_are_cached_only_on_a_transaction	n/a	deviation: P2-17	it counts resolution._compute calls per context cache; protoBaseST keeps no linearization cache, so every lookup computes its linearization
 test_resolution.py::test_library_protocol_probes_never_go_through_resolution	n/a	Python-only API	Python library code probes members with getattr; Smalltalk sends resolve only through the view's doesNotUnderstand:
 test_dbobject_parents.py::test_no_parents_keeps_v4_bytes	ported	tests/unit/resolution_objects.st	a record whose parents were removed writes the format-4 record
 test_dbobject_parents.py::test_parents_round_trip_through_every_storage	deferred	phase-5	saving a record with parents writes format 5, which protoBaseST refuses until phase 5
@@ -83,7 +83,7 @@ test_registry_resolution.py::test_a_registry_name_no_module_extends_is_an_empty_
 test_registry_resolution.py::test_unknown_names_flags_names_no_module_extends	ported	tests/unit/registry_build.st	unknownNames: lists the registry names no module extends, in order, each once
 test_registry_resolution.py::test_explicit_registry_and_the_current_one	ported	tests/conformance/rc6_resolution.st	vector test_explicit_registry_and_the_current_one
 test_registry_resolution.py::test_using_is_per_context	n/a	Python-only API	the current registry is a contextvars variable; protoBaseST passes the registry or reader explicitly
-test_registry_resolution.py::test_repeated_hit_and_miss_walk_no_frames	n/a	deviation: P2-9	it counts the frames walked past the per-name position cache; protoBaseST keeps no position cache, so every lookup walks
+test_registry_resolution.py::test_repeated_hit_and_miss_walk_no_frames	n/a	deviation: P2-17	it counts the frames walked past the per-name position cache; protoBaseST keeps no position cache, so every lookup walks
 test_registry_resolution.py::test_positions_are_per_registry	ported	tests/conformance/rc6_resolution.st	vector test_positions_are_per_registry
 test_registry_resolution.py::test_saved_parents_resolve_through_the_registry	deferred	phase-5	it commits records with parents before reading them, which writes format 5
 test_registry_load_order.py::test_independent_modules_load_in_name_order_whatever_the_list_order	ported	tests/unit/registry_load_order.st	independent modules load in name order whatever the list order
@@ -92,7 +92,7 @@ test_registry_load_order.py::test_the_name_order_is_code_point_order	ported	test
 test_registry_load_order.py::test_base_is_first_even_when_a_name_sorts_before_it	ported	tests/unit/registry_load_order.st	base loads first though aaa_regtb sorts before it
 test_registry_load_order.py::test_the_process_cache_shares_one_registry_per_set	ported	tests/unit/registry_load_order.st	the list is checked on every build: base first, each name once
 test_registry_load_order.py::test_two_databases_installing_in_opposite_orders_compose_the_same_registry	deferred	13	the corpus holds lists of one set in two orders; installing them is phase 5
-test_registry_load_order.py::test_the_space_fallback_treats_two_orders_of_one_set_as_one_list	deferred	phase-5	the space fallback reads bound lists, which installs and binding create in phase 5
+test_registry_load_order.py::test_the_space_fallback_treats_two_orders_of_one_set_as_one_list	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
 test_registry_modules.py::test_topological_order_with_name_order_ties	ported	tests/unit/registry_load_order.st	dependencies first and name order among ready modules
 test_registry_modules.py::test_cycle_is_refused	ported	tests/unit/registry_build.st	a module dependency cycle is refused with Python's text naming the cycle
 test_registry_modules.py::test_registry_name_parent_cycle_is_refused	ported	tests/unit/registry_build.st	a registry-name parent cycle is refused with Python's text at build
@@ -126,8 +126,8 @@ test_registry_modules.py::test_registry_imported_before_dbobject	n/a	Python-only
 test_registry_modules.py::test_extends_only_from_the_declaring_module	n/a	Python-only API	it reads the calling Python module's frame; a Smalltalk extension class names its module
 test_registry_modules.py::test_module_declaration_is_validated	ported	tests/unit/registry_build.st	PBModuleDeclaration refuses an empty name, a self dependency and a dependency twice
 test_registry_modules.py::test_reload_does_not_duplicate_extensions	n/a	Python-only API	importlib.reload re-executes a Python module; a Smalltalk class is recompiled, not re-declared
-test_registry_modules.py::test_concurrent_reads_of_a_built_registry	deferred	phase-5	concurrency of registry reads and builds is phase 5's, with installs
-test_registry_modules.py::test_concurrent_builds_agree	deferred	phase-5	concurrency of registry reads and builds is phase 5's, with installs
+test_registry_modules.py::test_concurrent_reads_of_a_built_registry	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
+test_registry_modules.py::test_concurrent_builds_agree	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
 test_registry_roots.py::test_install_adds_module_and_deps	deferred	phase-5	installing a module writes the module list and the catalog, phase 5's write side
 test_registry_roots.py::test_install_is_idempotent	deferred	phase-5	installing a module writes the module list and the catalog, phase 5's write side
 test_registry_roots.py::test_install_is_discarded_with_an_aborted_transaction	deferred	phase-5	installing a module writes the module list and the catalog, phase 5's write side
@@ -172,16 +172,16 @@ test_registry_database.py::test_registry_built_from_the_database_list	deferred	6
 test_registry_database.py::test_registry_shared_across_spaces_with_the_same_list	deferred	6	Task 6 states whether registries are shared per list or built per reader
 test_registry_database.py::test_resolution_never_runs_without_the_database_registry	deferred	6	a reader's objects resolve with the reader's registry, never with none
 test_registry_database.py::test_the_database_registry_wins_over_using	n/a	Python-only API	using is a contextvars test hook; protoBaseST passes the registry or reader explicitly
-test_registry_database.py::test_mismatch_raises_after_a_foreign_install	deferred	phase-5	the mismatch and reload_registry follow installs and binding, phase 5
-test_registry_database.py::test_reload_registry_clears_the_mismatch	deferred	phase-5	the mismatch and reload_registry follow installs and binding, phase 5
-test_registry_database.py::test_a_transaction_keeps_the_registry_it_started_with	deferred	phase-5	the mismatch and reload_registry follow installs and binding, phase 5
+test_registry_database.py::test_mismatch_raises_after_a_foreign_install	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
+test_registry_database.py::test_reload_registry_clears_the_mismatch	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
+test_registry_database.py::test_a_transaction_keeps_the_registry_it_started_with	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
 test_registry_database.py::test_reload_registry_invalidates_every_cached_registry_of_the_database	deferred	phase-5	the mismatch and reload_registry follow installs and binding, phase 5
-test_registry_database.py::test_a_pager_on_a_stale_list_keeps_the_mismatch	deferred	phase-5	the mismatch and reload_registry follow installs and binding, phase 5
-test_registry_database.py::test_reload_of_one_database_leaves_the_others	deferred	phase-5	the mismatch and reload_registry follow installs and binding, phase 5
+test_registry_database.py::test_a_pager_on_a_stale_list_keeps_the_mismatch	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
+test_registry_database.py::test_reload_of_one_database_leaves_the_others	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
 test_registry_database.py::test_unimportable_listed_module_raises_at_first_resolution	deferred	6	a listed module with no Smalltalk version is refused at the first resolution that needs it
-test_registry_database.py::test_as_of_read_uses_that_version_list	deferred	phase-5	it installs a second module to get two lists, phase 5's write side
-test_registry_database.py::test_as_of_read_of_the_bound_list_needs_no_scope	deferred	phase-5	the bound list of a space comes from installs and binding, phase 5
-test_registry_database.py::test_history_values_are_as_of_reads	deferred	phase-5	it installs a second module to get two lists, phase 5's write side
+test_registry_database.py::test_as_of_read_uses_that_version_list	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
+test_registry_database.py::test_as_of_read_of_the_bound_list_needs_no_scope	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
+test_registry_database.py::test_history_values_are_as_of_reads	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
 test_registry_database.py::test_a_snapshot_never_changes_unscoped_resolution	n/a	Python-only API	reader blocks set a contextvars current reader; protoBaseST resolves through an explicit reader, never a current one
 test_registry_database.py::test_run_scopes_its_transaction	n/a	Python-only API	reader blocks set a contextvars current reader; protoBaseST resolves through an explicit reader, never a current one
 test_registry_database.py::test_two_databases_with_different_lists_need_a_block	n/a	Python-only API	reader blocks set a contextvars current reader; protoBaseST resolves through an explicit reader, never a current one
@@ -203,8 +203,8 @@ test_registry_database.py::test_one_transaction_entered_by_two_asyncio_tasks_exi
 test_registry_database.py::test_installing_transaction_sees_its_module	deferred	phase-5	a transaction that installs a module is phase 5's write side
 test_registry_database.py::test_plain_objects_in_a_database_without_modules_are_unchanged	deferred	6	a reader of a database listing no modules has no registry; plain objects read as before
 test_registry_database.py::test_a_database_without_modules_never_resolves_through_another_databases_registry	deferred	6	a reader of a database listing no modules never uses another database's registry
-test_registry_database.py::test_an_undetermined_database_uses_the_one_bound_list	deferred	phase-5	the space fallback reads bound lists, which installs and binding create in phase 5
-test_registry_database.py::test_an_undetermined_database_in_a_space_of_several_lists_raises	deferred	phase-5	the space fallback reads bound lists, which installs and binding create in phase 5
+test_registry_database.py::test_an_undetermined_database_uses_the_one_bound_list	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
+test_registry_database.py::test_an_undetermined_database_in_a_space_of_several_lists_raises	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
 test_registry_database.py::test_a_second_inherited_lookup_does_not_revalidate	deferred	phase-5	its subject is the registry change after the transaction's own install
 test_registry_database.py::test_the_commit_builds_the_registry_before_its_lock_step	deferred	phase-5	a commit's lock step resolving with registry state belongs to phase 5's commits
 test_registry_database.py::test_the_lock_step_refuses_to_build	deferred	phase-5	a commit's lock step resolving with registry state belongs to phase 5's commits
@@ -233,24 +233,24 @@ test_base_module.py::test_base_named_before_another_registry_name_has_no_c3_orde
 test_base_module.py::test_an_extension_of_base_may_not_declare_parents	ported	tests/unit/registry_build.st	an extension of base declaring parents is refused with Python's text
 test_base_module.py::test_an_object_without_a_registry_name_does_not_reach_base	ported	tests/conformance/rc6_resolution.st	vector test_an_object_without_a_registry_name_does_not_reach_base
 test_base_module.py::test_a_module_definition_shadows_base_and_supers_to_it	deferred	10	a module's read_data_file overrides base's and reaches it through inherited
-test_base_module.py::test_read_data_file_default_reads_the_file	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
+test_base_module.py::test_read_data_file_default_reads_the_file	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
 test_base_module.py::test_a_module_overrides_read_data_file_and_supers	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
 test_base_module.py::test_read_data_file_refuses_a_path_that_leaves_the_module_directory	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
 test_base_module.py::test_read_data_file_refuses_an_absolute_path	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
 test_base_module.py::test_read_data_file_refuses_a_path_that_is_not_a_relative_text_path	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
 test_base_module.py::test_read_data_file_needs_a_registry_method_or_an_explicit_module	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
-test_base_module.py::test_read_data_file_refuses_what_is_not_a_regular_file	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
+test_base_module.py::test_read_data_file_refuses_what_is_not_a_regular_file	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
 test_base_module.py::test_root_relative_and_drive_paths_are_absolute	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
-test_base_module.py::test_a_containment_check_that_cannot_compare_refuses	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
-test_base_module.py::test_a_missing_data_file_raises	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
+test_base_module.py::test_a_containment_check_that_cannot_compare_refuses	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
+test_base_module.py::test_a_missing_data_file_raises	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
 test_base_module.py::test_super_from_a_module_method_reaches_base	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
-test_base_module.py::test_a_swap_between_the_check_and_the_open_is_refused	deferred	10	the open-then-verify step of read_data_file, as the gate decides for Smalltalk
-test_base_module.py::test_the_fallback_location_refuses_a_file_replaced_after_the_open	deferred	10	the open-then-verify step of read_data_file, as the gate decides for Smalltalk
+test_base_module.py::test_a_swap_between_the_check_and_the_open_is_refused	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
+test_base_module.py::test_the_fallback_location_refuses_a_file_replaced_after_the_open	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
 test_base_module.py::test_a_module_imported_from_a_zip_has_no_directory	n/a	Python-only API	zipimport of a Python module file; a Smalltalk module's data directory is declared
 test_atom_type_modules.py::test_every_builtin_atom_type_is_in_the_table	n/a	Python-only API	Python imports the module of a built-in atom type on demand; protoBaseST's image holds every built-in class
 test_atom_type_modules.py::test_registry_miss_imports_the_module_and_unknown_names_still_raise	n/a	Python-only API	Python imports the module of a built-in atom type on demand; protoBaseST's image holds every built-in class
 test_atom_type_modules.py::test_fresh_interpreter_loads_collections_and_indexes	n/a	Python-only API	Python imports the module of a built-in atom type on demand; protoBaseST's image holds every built-in class
-test_registry_database_concurrency.py::test_concurrent_first_builds_share_one_registry	deferred	phase-5	concurrency of registry builds and reload_registry is phase 5's
-test_registry_database_concurrency.py::test_reload_racing_with_resolutions	deferred	phase-5	concurrency of registry builds and reload_registry is phase 5's
+test_registry_database_concurrency.py::test_concurrent_first_builds_share_one_registry	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
+test_registry_database_concurrency.py::test_reload_racing_with_resolutions	deferred	9a	read-side binding, fallback and mismatch moved to phase 2 by gate answer 5 (P2-10)
 test_registry_install_concurrency.py::test_concurrent_installs_land_without_conflicts	deferred	phase-5	concurrent installs and their merges are phase 5's write side
 test_registry_install_concurrency.py::test_installs_from_two_storage_instances_all_land	deferred	phase-5	concurrent installs and their merges are phase 5's write side

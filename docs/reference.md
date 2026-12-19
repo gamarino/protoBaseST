@@ -241,7 +241,7 @@ Phase 2 of the rc6 parity programme (Task 3: object parents; Task 5: registry na
 | `PBResolution class >> invoke: aResolved on: aReceiver call: aPBCall` | A definition at work. A method's block is run with aReceiver and aPBCall (Python binds the function to the receiver). A data default, an attribute and a miss answer their value (`nil` for a miss, R150) to a call without arguments, as reading `o.name` does; a call with arguments to them is `PBValidationError` ("'<selector>' is not a method: it is data (found at (k, j)) and cannot be called with arguments", or "'<selector>' cannot be called with arguments: nothing defines it for <receiver>"), where Python raises `TypeError` calling a value that is not callable. |
 | `PBResolved >> value`, `position`, `kind`, `module`, `registryName`, `isMiss` | `position` is 0, an Integer k, or `{k. j}` (an extension of a registry name); `kind` is `#own`, `#data`, `#method` or `#miss`. A miss answers kind `#miss`, value `nil` and position `nil`. |
 
-No linearization and no position is cached (decision P2-9): each lookup computes its linearization and walks it.
+No linearization and no position is cached (decision P2-17): each lookup computes its linearization and walks it.
 
 ### Module declarations and the registry: PBDefinition, PBExtensionDeclaration, PBModuleDeclaration, PBModuleDirectory, PBRegistry, PBChainLink, PBCall
 
