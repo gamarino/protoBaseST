@@ -371,6 +371,10 @@ PBTransaction >> _runAs: aCaller willRetry: aBoolean
 PBTransaction >> database
   ^ database.
 
+"A reference to the version this transaction reads (bytes; PBDatabase >> snapshotAt:, proto_db snapshot_ref)."
+PBTransaction >> snapshotRef
+  ^ PBSnapshotRef encodeKind: 'snapshot' database: database name root: dbRoot pointer origin: dbRoot origin.
+
 "The pointer of the SpaceRoot the transaction started from."
 PBTransaction >> _snapshotPointer
   ^ snapshotPointer.

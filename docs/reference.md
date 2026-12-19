@@ -86,7 +86,7 @@ no other lock exists in the protoST layer.
 | `run: aBlock`, `run: aBlock retries: n`, `run: aBlock retries: n backoff: pair` | As `newTransactionDo:`, but on `PBConflictError` aborts and retries with a fresh transaction, at most `n` times (default 10), waiting `d * (0.5 + random / 2)` ms with `d = min(high, low * 2^attempt)` and `pair` = `#(low high)` (default `#(1 200)`). After the last retry the conflict is signalled. `PBOutcomeUnknownError` is never retried. The block may run more than once. |
 | `PBDatabase class >> backoffFor: attempt low: l high: h random: aRandom` | The wait in milliseconds; the random source is a parameter so tests need no clock. |
 | `history` | The committed versions, newest first, as `PBHistoryEntry` objects. |
-| `snapshotAt: aReference` | A `PBSnapshot` of the version a `PBHistoryEntry` or `PBSnapshot` names. `PBReferenceError` if the version does not belong to this database (name or origin). |
+| `snapshotAt: aReference` | A `PBSnapshot` of the version a `PBHistoryEntry`, a `PBSnapshot`, a reference or the base64 text of a reference names. A reference is a `ByteArray` (`PBSnapshot >> ref`, `PBTransaction >> snapshotRef`, or `proto_db`'s `Snapshot.ref`): the msgpack map of the fields v (1), kind, db, origin and root (a segment of 16 bytes and an offset), in that order, byte for byte what `proto_db` encodes; kind `'snapshot'` or `'pager'` (a pager reference opens its snapshot, as Python's does). `PBReferenceError`, with `proto_db`'s texts, for text that is not base64, a malformed reference (not msgpack, another `v` or kind, a segment that is not 16 bytes, a negative offset, an origin that is not 16 bytes), a name or origin that is not this database's, or a pointer that holds no version of it. Any other argument is `PBReferenceError` "A snapshot reference is bytes, not ...". |
 | `sync: ms` | The space's `sync:` (`proto_db`'s `Database.sync`). |
 
 ### PBHistoryEntry, PBSnapshot
@@ -104,6 +104,7 @@ reading, immutable.
 | `getRootObject: aName` | `PBSnapshot` only: the root, `nil` when absent |
 | `databaseName` | both |
 | `database` | `PBSnapshot` |
+| `ref` | `PBSnapshot` only: a reference to this version, as `ByteArray` (`ref base64Encoded` is the text form `snapshotAt:` also takes), valid in any process of the space; equal to `proto_db`'s `Snapshot.ref` of the same version |
 | `attribution` | both: who made the version, as its writer declared it (not authenticated): `nil`, or a Dictionary from `'agent'` (always) and `'on_behalf_of'`, `'activity'`, `'source'` (when given) to Strings (`PBAttribution >> asDictionary`). `nil` for a version of format 4 and for a commit made without one; a stored value that is not a `PBAttribution` is `PBCorruptionError`. Read only: protoBaseST commits no attribution before phase 5. |
 
 ### PBFileStorage
@@ -156,6 +157,7 @@ States: active, committing, committed, aborted. After `commit` or `abort`, every
 | `newList`, `newDictionary`, `newHashDictionary`, `newSet`, `newCountedSet` | New empty collections. |
 | `newObject: anArray` | A `PBObject` from `{ 'name' -> 'Ada'. 'born' -> 1815 }`. |
 | `commit` | Publishes. See below. In a space whose root is version 5 to 8, a commit that writes is `PBNotSupportedError` with the text of `PBFormat writeRefusalFor:` and nothing is written; a transaction that wrote nothing still commits. |
+| `snapshotRef` | A reference (bytes) to the version this transaction reads: `PBDatabase >> snapshotAt:` opens it. |
 | `abort` | Ends the transaction without publishing. |
 | `readSet`, `mutableReadSet` | A `PBFrozenDict` of name to token. For tests and diagnosis. |
 

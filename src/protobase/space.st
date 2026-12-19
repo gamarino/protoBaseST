@@ -41,7 +41,9 @@ ProtoBase's ObjectSpace, Database, Snapshot and HistoryEntry
   aSpace close                              idempotent; later calls: PBClosedError
   aDatabase name, history                   history: PBHistoryEntry objects, newest
                                             first, through previous
-  aDatabase snapshotAt: anEntryOrSnapshot   the PBSnapshot of that version
+  aDatabase snapshotAt: aVersion            the PBSnapshot of that version: a PBHistoryEntry, a
+                                            PBSnapshot, a reference (a ByteArray) or its base64 text
+  aSnapshot ref                             the reference of that version (bytes, as proto_db's)
   aDatabase newTransaction                  a PBTransaction (transactions.st)
   aSnapshot version, committedAt, rootNames, getRootObject:, mutableNames,
             getMutable:                     names sorted; an absent name reads nil
@@ -57,9 +59,9 @@ node's tier from the coordinator and closes its acceptor log, and leaves the
 coordinator running (proto_db: the caller owns it). snapshotAt:
 checks that the version is one of this database: the name its entry or
 snapshot records, and its origin (DatabaseRoot origin), must be this
-database's, else PBReferenceError (ProtoBase Database._check_owned); any
-other argument is PBReferenceError (the prototype has no snapshot references
-as bytes). PBDatabase >> newTransaction is in transactions.st."
+database's, else PBReferenceError (ProtoBase Database._check_owned); a
+reference (bytes) or its base64 text is decoded as proto_db's decode_ref does
+(PBSnapshotRef), any other argument is PBReferenceError. PBDatabase >> newTransaction is in transactions.st."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -446,6 +448,70 @@ PBObjectSpace >> close
 PBObjectSpace >> printOn: aStream
   aStream nextPutAll: 'PBObjectSpace('; print: storage; nextPut: $).
 
+"=== PBSnapshotRef ============================================================"
+
+"A reference to a version of a database as bytes (proto_db query/pager.py encode_ref and decode_ref):
+ the msgpack map {v: 1, kind, db, origin, root: [segment (16 bytes), offset]} in that key order, plus
+ any extra field of a pager token (decoded here, not made: protoBaseST makes no pager token, IQ7).
+   PBSnapshotRef encodeKind: 'snapshot' database: aName root: aPointer origin: aByteArrayOrNil   the bytes
+   PBSnapshotRef decode: aByteArray loadingWith: aSpace   a Dictionary kind, db, origin (a ByteArray or nil),
+        root (a PBAtomPointer) and the extra fields; PBReferenceError, with proto_db's texts, when malformed
+   PBSnapshotRef bytesOf: aByteArrayOrText   the bytes of a reference or of its base64 text
+        (proto_db _ref_bytes: not base64 is PBReferenceError)"
+Object subclass: #PBSnapshotRef.
+
+PBSnapshotRef class >> version
+  ^ 1.
+
+PBSnapshotRef class >> encodeKind: aKind database: aName root: aPointer origin: anOrigin
+  ^ MessagePack encode: (MessagePackMap withAll: {
+    'v' -> self version. 'kind' -> aKind. 'db' -> aName. 'origin' -> anOrigin.
+    'root' -> { aPointer segmentBytes. aPointer offset } }).
+
+PBSnapshotRef class >> bytesOf: aReference
+  | bytes |
+  (aReference isString and: [aReference isSymbol not]) ifFalse: [^ aReference].
+  bytes := [aReference base64Decoded]
+    on: Error do: [:e |
+      (e isKindOf: MessageNotUnderstood) ifTrue: [e pass].
+      ^ PBReferenceError signal: 'Malformed snapshot reference: text that is not base64'].
+  ^ bytes.
+
+PBSnapshotRef class >> decode: aReference loadingWith: aSpace
+  | body map root origin out |
+  (aReference isKindOf: ByteArray) ifFalse: [
+    ^ PBReferenceError signal: 'A snapshot reference is bytes, not ' , aReference class name].
+  body := [MessagePack decodeOrdered: aReference strictKeys: false]
+    on: Error do: [:e |
+      (e isKindOf: MessageNotUnderstood) ifTrue: [e pass].
+      ^ PBReferenceError signal: 'Malformed snapshot reference: ' , e class name].
+  (body isKindOf: MessagePackMap) ifFalse: [
+    ^ PBReferenceError signal: 'Malformed snapshot reference (unknown version or kind)'].
+  map := Dictionary new.
+  body associations do: [:a | map at: a key put: a value].
+  ((map at: 'v' ifAbsent: [nil]) = self version and: [
+    #('snapshot' 'pager') includes: (map at: 'kind' ifAbsent: [nil])]) ifFalse: [
+    ^ PBReferenceError signal: 'Malformed snapshot reference (unknown version or kind)'].
+  root := map at: 'root' ifAbsent: [nil].
+  origin := map at: 'origin' ifAbsent: [nil].
+  (((map at: 'db' ifAbsent: [nil]) isString and: [(map at: 'db') isSymbol not])
+    and: [(root isKindOf: Array) and: [root size = 2
+      and: [(root first isKindOf: ByteArray) and: [root first size = 16
+        and: [root last isInteger and: [root last >= 0
+          and: [origin isNil or: [(origin isKindOf: ByteArray) and: [origin size = 16]]]]]]]]]) ifFalse: [
+    ^ PBReferenceError signal: 'Malformed snapshot reference (database, identity or root)'].
+  out := Dictionary new.
+  out at: 'kind' put: (map at: 'kind'); at: 'db' put: (map at: 'db'); at: 'origin' put: origin;
+    at: 'root' put: (PBAtomPointer segment: root first offset: root last).
+  map keysAndValuesDo: [:name :value |
+    (#('v' 'kind' 'db' 'origin' 'root') includes: name) ifFalse: [
+      out at: name put: ([PBCodec fromWire: value resolver: (_PBLoadResolver storage: aSpace storage chain: #())]
+        on: Error do: [:e |
+          (e isKindOf: MessageNotUnderstood) ifTrue: [e pass].
+          ^ PBReferenceError signal: 'Malformed snapshot reference (field ' , (PBCodec repr: name) , ': '
+            , e class name , ')'])]].
+  ^ out.
+
 "=== PBDatabase ==============================================================="
 
 "A handle on a named database of a space: cheap and stateless, as ProtoBase's."
@@ -482,20 +548,41 @@ PBDatabase >> history
     root := root previous].
   ^ entries asArray.
 
-"The read-only PBSnapshot of the version a PBHistoryEntry or a PBSnapshot
- names, after the identity checks (module comment)."
+"The read-only PBSnapshot of the version aReference names, after the identity checks
+ (module comment): a PBHistoryEntry, a PBSnapshot, a snapshot reference (a ByteArray, PBSnapshot >> ref,
+ PBTransaction >> snapshotRef) or its base64 text (a String), as proto_db Database.snapshot_at does."
 PBDatabase >> snapshotAt: aReference
   | recordedName root |
   space _checkOpen.
-  (aReference isClassObject not and: [(aReference isKindOf: PBSnapshot) or: [aReference isKindOf: PBHistoryEntry]])
-    ifFalse: [
-      ^ PBReferenceError signal: 'snapshotAt: a PBHistoryEntry or a PBSnapshot was expected, not '
-        , aReference printString].
+  ((aReference isClassObject not and: [aReference isKindOf: PBSnapshot]) or: [
+    aReference isClassObject not and: [aReference isKindOf: PBHistoryEntry]]) ifFalse: [
+    ^ self _snapshotOfRef: aReference].
   recordedName := aReference databaseName.
   root := aReference _root.
   recordedName = dbName ifFalse: [
     ^ PBReferenceError signal: 'The reference names the database ' , recordedName printString , ', not '
       , (PBCodec repr: dbName)].
+  root origin = self _currentRoot origin ifFalse: [
+    ^ PBReferenceError signal: 'The reference names a version of another database, not of ' , (PBCodec repr: dbName)
+      , ' (another incarnation of the name, or another space)'].
+  ^ PBSnapshot basicNew _setRoot: root database: self.
+
+"The snapshot a reference (bytes or base64 text) names (proto_db _snapshot_of): the name and the origin it
+ records are this database's, its root loads as a DatabaseRoot of this database."
+PBDatabase >> _snapshotOfRef: aReference
+  | fields root |
+  fields := PBSnapshotRef decode: (PBSnapshotRef bytesOf: aReference) loadingWith: space.
+  (fields at: 'db') = dbName ifFalse: [
+    ^ PBReferenceError signal: 'The reference names the database ' , (PBCodec repr: (fields at: 'db')) , ', not '
+      , (PBCodec repr: dbName)].
+  (fields at: 'origin') = self _currentRoot origin ifFalse: [
+    ^ PBReferenceError signal: 'The reference names another database than ' , (PBCodec repr: dbName)
+      , ' (another incarnation of the name, or another space)'].
+  root := PBDatabaseRoot unloadedAt: (fields at: 'root') storage: space storage.
+  [root _loaded. root origin. root version]
+    on: PBCorruptionError, PBValidationError do: [:e |
+      ^ PBReferenceError signal: 'The reference names no version of ' , (PBCodec repr: dbName) , ' ('
+        , e class name , ')'].
   root origin = self _currentRoot origin ifFalse: [
     ^ PBReferenceError signal: 'The reference names a version of another database, not of ' , (PBCodec repr: dbName)
       , ' (another incarnation of the name, or another space)'].
@@ -569,6 +656,10 @@ PBSnapshot >> _setRoot: aDatabaseRoot database: aDatabase
   root := aDatabaseRoot.
   database := aDatabase.
   ^ self.
+
+"A reference to this version, valid in any process of the space (bytes; proto_db Snapshot.ref)."
+PBSnapshot >> ref
+  ^ PBSnapshotRef encodeKind: 'snapshot' database: database name root: root pointer origin: root origin.
 
 "The PBDatabase this version belongs to."
 PBSnapshot >> database

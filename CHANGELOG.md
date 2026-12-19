@@ -19,6 +19,11 @@
   `PBNotSupportedError` (writing waits for phase 5). New `PBFormat`: `readableVersions`, `writeVersion`,
   `featureVersions`, `featuresOfTag:state:hasParents:`, `versionOfFeatures:`. Tests:
   `tests/unit/catalog_records.st`, `tests/conformance/rc6_records.st`.
+- Snapshot references: `PBSnapshot >> ref` and `PBTransaction >> snapshotRef` answer `proto_db`'s `encode_ref` bytes
+  (`PBSnapshotRef encodeKind:database:root:origin:`); `PBDatabase >> snapshotAt:` also takes those bytes or their
+  base64 text (`ref base64Encoded`), decoded as `decode_ref` does, with `proto_db`'s `PBReferenceError` texts
+  (`PBSnapshotRef decode:loadingWith:`, `bytesOf:`). `QR==` is refused here (deviation). Tests:
+  `tests/unit/snapshot_refs.st`, `tests/interop/rc6_snapshot_refs.sh` (rc6 venv: exit 77 without it).
 - The value kinds `UNKNOWN` and `NO_VALUE` (format 8, D83): `PBUnknown default` and `PBNoValue default`, read,
   ordered (ranks 16 and 17, payload 0), hashed, compared and extracted as `proto_db` 2.0.0rc6 does. They decode
   (`@unknown`, `@novalue`, body 0) only as the direct value of a record attribute; inside a list, tuple or map
