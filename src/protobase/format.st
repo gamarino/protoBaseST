@@ -39,7 +39,7 @@ PBFormat class >> writeVersion
  phase 4 of the rc6 parity programme."
 PBFormat class >> writeRefusalFor: aRootVersion
   ^ 'This space is format ' , aRootVersion printString , ' (its root record is version ' , aRootVersion printString
-    , '): protoBaseST 0.5 reads it but writes only format-4 spaces. Writing it waits for phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0).'.
+    , '): protoBaseST 0.5.0 reads it but writes only format-4 spaces. Writing it waits for phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0).'.
 
 "A fresh Dictionary: feature name -> the format version that introduced it (FEATURE_VERSIONS)."
 PBFormat class >> featureVersions

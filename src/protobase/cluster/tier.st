@@ -94,7 +94,7 @@ PBSharedTier class >> storage: aClusterStorage nodeId: anId
     its first entry): refused too, without naming a root version."
    (opened headerVersion = 3 and: [roots entries allSatisfy: [:e | e version <= PBFormat writeVersion]]) ifTrue: [
      ^ PBNotSupportedError signal: 'The acceptor log ' , opened path pathString
-       , ' is of log format 3 (written by proto_db for roots above format 4): protoBaseST 0.5 reads it but a node never runs over it. Writing it waits for phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0).'].
+       , ' is of log format 3 (written by proto_db for roots above format 4): protoBaseST 0.5.0 reads it but a node never runs over it. Writing it waits for phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0).'].
    logged := roots entries inject: PBFormat writeVersion into: [:most :e | most max: e version].
    logged > PBFormat writeVersion ifTrue: [^ PBNotSupportedError signal: (PBFormat writeRefusalFor: logged)].
    roots dataEntryCount > 0 ifTrue: [

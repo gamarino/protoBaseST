@@ -1,4 +1,4 @@
-"EXPECT: ok 52"
+"EXPECT: ok 53"
 "The shared tier and the cluster storage mode (cluster/tier.st, store.st clusterPath:, space.st
  storage:coordinator:; proto_db cluster/persister.py PlainTier and _node_log, transactions.py
  ObjectSpace(coordinator=)).
@@ -141,6 +141,8 @@ framed close.
 st := PBFileStorage clusterPath: dir pathString.
 c that: 'a log of header 3 without entries is refused, naming log format 3' signals: PBNotSupportedError containing: 'log format 3' during: [
   PBSharedTier storage: st nodeId: 'n0'].
+c that: 'its text names protoBaseST 0.5.0, the version spelling of every refusal text' signals: PBNotSupportedError
+  containing: 'protoBaseST 0.5.0 reads it but a node never runs over it' during: [PBSharedTier storage: st nodeId: 'n0'].
 st close.
 
 "A root made version 7 after the node started (another writer, a proto_db process): persist: refuses under the lock and

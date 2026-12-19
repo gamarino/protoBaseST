@@ -1,4 +1,4 @@
-"EXPECT: ok 22"
+"EXPECT: ok 24"
 "A space whose root is version 5 or above is read, never written (phase 1 of the rc6 parity
  programme; docs/deviations.md, Transactions and storage). On a copy of the rc6 vector spaces
  attribution (root version 8) and registry (root version 7): a transaction that sets a root fails at
@@ -47,6 +47,8 @@ refusal := [:aBlock |
      is: (refusal value: [tr commit]) equals: (PBFormat writeRefusalFor: version).
    c that: label , ': the refused transaction ended' is: tr isActive equals: false.
    c that: label , ': the text names phase 4' isTrue: ((PBFormat writeRefusalFor: version) includesSubstring: 'phase 4 of the rc6 parity programme').
+   c that: label , ': the text spells the version protoBaseST 0.5.0' isTrue: ((PBFormat writeRefusalFor: version)
+     includesSubstring: 'protoBaseST 0.5.0 reads it but writes only format-4 spaces').
    c that: label , ': newDatabase: is refused with the same text'
      is: (refusal value: [space newDatabase: 'x']) equals: (PBFormat writeRefusalFor: version).
    tr := db newTransaction.
