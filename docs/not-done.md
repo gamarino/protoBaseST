@@ -99,6 +99,20 @@ Not tested, or not proven:
   anything is written, also when `proto_db` upgrades the space between the transaction's start and its
   publish. The runtime registry itself (modules, C3
   resolution) is not supported.
+- **The rc6 read corpus** (`tests/interop/rc6_corpus_dumps.sh`, design spec 6) is what `proto_db` v2.0.0rc6's
+  own examples write: its conformance spaces, the kit's databases, `examples/model/build_erp.py`'s and the chapter
+  scripts of `examples/tutorial` (its `queries/` and `semantic/` chapters included). It does not cover:
+  the spaces only the rc6 pytest suite writes (spec 6 leaves them out); a database a chapter writes through a
+  storage it does not open itself, such as the local tiers of `10_cluster.py`'s `TieredStorage` nodes (the
+  cluster's state is in an object store in memory, so the chapter leaves no file-storage space: `corpus.json`
+  lists it as empty); the agent steps of `docs/kit/semantic/semantic_demo.py` (MCP; `build_database` writes what
+  the full demo leaves); and, on a host whose Python lacks `sqlite3`, chapter
+  `semantic/14a_a_legacy_system_of_record.py` (`excluded _sqlite3`, [deviations](deviations.md#the-rc6-read-corpus)).
+  The dump compares the current version of each database; older versions are walked (every atom decoded, its
+  encoding checked by `proto_db`'s verifier), but their descriptions are not compared, and by default the
+  verifier validates the collections of the current versions only: validating every version of the 200-version
+  space of `queries/07_performance_pitfalls.py` takes it about 18 minutes, past the runner's 600-second limit.
+  `PBST_RC6_CORPUS_FULL=1` validates every version (`py_rc6_dump.py --validate-history`).
 - **Phase D of the cluster (peer fetch):** the fetch service, `commit_query`, their read capping
   after a lease expires (R212) and the `unknown` answers of a member that cannot tell (R240L,
   R234L-R245L) are not ported; the port ignores `fetched` and `commit_info` at DEPTH = 0. Nor

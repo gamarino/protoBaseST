@@ -3,15 +3,11 @@
 # versions and prints base64(Snapshot.ref) of each (py_rc6_snapshot_refs.py); protoBaseST opens the space
 # (read only: rc6 wrote its root at version 7), opens each version by that text with snapshotAt:, and its
 # version, rootNames and ref (as base64) equal rc6's, so the bytes are the same. Needs the rc6 venv,
-# env_rc6.sh (written by phase 1 task 10): exit 77 without it. rc6 also prints, per version, the "ref" of
+# env_rc6.sh: exit 77 without the venv. rc6 also prints, per version, the "ref" of
 # semantic(snapshot).version() (asserted in Python to be that same base64): protoBaseST opens that text too.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-if [[ ! -f "$HERE/env_rc6.sh" ]]; then
-    echo "SKIP: tests/interop/env_rc6.sh is absent (the rc6 venv is set up by phase 1 task 10)"
-    exit 77
-fi
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
 PY="$PY_RC6"

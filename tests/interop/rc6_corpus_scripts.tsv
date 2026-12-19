@@ -1,0 +1,49 @@
+# The scripts and builders py_rc6_corpus.py runs, one per line: source<TAB>group<TAB>mapping<TAB>status.
+# source: a path in the rc6 archive (.venv-rc6/protobase), a kit builder as path:function, or protoBaseST:path.
+# mapping: the modules_mapping the writer passes to ObjectSpace (JSON; checked against what a chapter script or a kit
+# builder passes; build_erp.py states its own, MAPPING).
+# status: run, or excluded <package> when the script fails only because that optional package is missing.
+# An excluded script still runs: it must fail with ModuleNotFoundError for that package, or, on a host that has
+# it, it passes and its spaces join the corpus. 14a imports sqlite3, which the rc6 venv's interpreter (Python
+# 3.14.0 in /usr/local) was built without (docs/deviations.md, "The rc6 read corpus").
+docs/kit/semantic/semantic_demo.py:build_database	kit	{"acme_sales": "docs.kit.semantic.acme_sales", "acme_delivery": "docs.kit.semantic.acme_delivery"}	run
+docs/kit/semantic/erp_experiment.py:build	kit	{"erp_model": "erp_model", "erp_sales": "erp_sales"}	run
+protoBaseST:examples/model/build_erp.py	model	{"erp_model": "erp_model", "erp_sales": "erp_sales", "erp_unknown": "erp_unknown"}	run
+examples/tutorial/01_first_database.py	tutorial	{}	run
+examples/tutorial/02_values_and_collections.py	tutorial	{}	run
+examples/tutorial/03_modelling.py	tutorial	{}	run
+examples/tutorial/04_indexes_and_queries.py	tutorial	{}	run
+examples/tutorial/05_concurrency.py	tutorial	{}	run
+examples/tutorial/06_time.py	tutorial	{}	run
+examples/tutorial/07_durability_and_operations.py	tutorial	{}	run
+examples/tutorial/08_extensible_models.py	tutorial	{}	run
+examples/tutorial/09_vector_search.py	tutorial	{}	run
+examples/tutorial/10_cluster.py	tutorial	{}	run
+examples/tutorial/queries/01_building_queries.py	tutorial/queries	{}	run
+examples/tutorial/queries/02_aggregates_and_joins.py	tutorial/queries	{}	run
+examples/tutorial/queries/03_indexes_and_the_planner.py	tutorial/queries	{}	run
+examples/tutorial/queries/04_pagination.py	tutorial/queries	{}	run
+examples/tutorial/queries/05_range_vector_and_custom_indexes.py	tutorial/queries	{}	run
+examples/tutorial/queries/06_queries_under_concurrency.py	tutorial/queries	{}	run
+examples/tutorial/queries/07_performance_pitfalls.py	tutorial/queries	{}	run
+examples/tutorial/semantic/00_why_a_model.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/01_declaring_a_model.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/01a_your_first_model.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/02_entities_and_relations.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/02a_query_reference.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/03_computed_and_aggregates.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/04_validation_and_intents.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/05_modules_and_composition.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/06_schema_evolution.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/07_history.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/08_one_question_one_tree.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/09_statements_and_attribution.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/10_rules_and_reports.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/11_migrations.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/12_data_modules_and_notes.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/13_richer_models.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/13a_identity_and_valid_time.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/14_one_truth_many_consumers.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/14a_a_legacy_system_of_record.py	tutorial/semantic	{}	excluded _sqlite3
+examples/tutorial/semantic/15_agent_over_the_model.py	tutorial/semantic	{}	run
+examples/tutorial/semantic/15a_evaluating_an_agent.py	tutorial/semantic	{}	run

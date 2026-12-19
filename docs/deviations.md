@@ -343,6 +343,28 @@ unknown version name 6, which protoBaseST reads since phase 1; rc6's equivalents
 The invalid `message-oversized` vector (a frame length, the frame layer's refusal) is verified by
 `tests/conformance/cluster.st` with `PBClusterFrame lengthFrom:`; no vector is skipped.
 
+### The rc6 read corpus
+
+`tests/interop/rc6_corpus_dumps.sh` (phase 1, task 11) dumps every space of the rc6 corpus with `proto_db`'s
+verifier (`py_rc6_dump.py`) and with `PBNotation dumpSpace:to:` (`_st_rc6_dump.st`), and `compare_dumps.py --exact`
+compares the two. Every space compares as it is but one, the legacy conformance space (`vectors/legacy`, format 3),
+whose two differences are deliberate, each a named rule that the test passes for that space only and that fails
+when it is never used:
+
+| Rule | Where | Difference |
+|---|---|---|
+| `FORMAT3_MISFILED` (`py_rc6_dump.py --allow`) | `vectors/legacy`, the roots `misfiled_*` | The vector holds collections that format 3 misfiled on purpose, so `proto_db`'s verifier reports each as `FAILED validating ... ProtoMisfiledError` (six lines). Those lines are expected, at least one must be reported, and any other `FAILED` line still fails. Not a protoBaseST difference: protoBaseST's `validate` reports the same entries (`PBMisfiledError`, "Reading" above), and its dump does not validate. |
+| `FORMAT3_ZONE_DATETIME` (`_st_rc6_dump.st`, `compare_dumps.py --allow`) | `vectors/legacy`, the roots `invoice`, `maps` and `numbers` (`databases.db.roots`) | protoBaseST does not describe a format-3 zone datetime (design 4.3: its UTC instant needs the zone's rules), so it writes each of these roots as `{"refused": text}`, PBNotation's refusal naming the wall clock and the zone. The root compares equal when `proto_db`'s description of it holds a datetime `["instant", zone]` whose UTC fields are that wall clock's instant in that zone (CPython's `zoneinfo`, either fold, as the text does not show it). The same three roots are the expected refusals of `rc6_contents.st`. |
+
+A record of a data type (D110) is described as `proto_db`'s verifier describes it, an object, from the stored
+catalog (`PBNotation dataTypesOf:`). `proto_db` builds nothing for a catalog its model check refuses
+(`catalog/model.py` `check_model`); protoBaseST does not make that check before phase 3, so for a malformed catalog
+it would describe such a record as an object where `proto_db` describes it as opaque. No space of the corpus has
+one. *Excluded:* `examples/tutorial/semantic/14a_a_legacy_system_of_record.py` is `excluded _sqlite3` in
+`rc6_corpus_scripts.tsv`: the rc6 venv's interpreter (Python 3.14.0 in `/usr/local`) was built without the
+`sqlite3` extension, which the chapter imports first; on a host whose Python has it the chapter runs and its
+spaces join the corpus. What the corpus does not cover is in [not-done.md](not-done.md).
+
 ## Cluster wire messages
 
 `PBClusterMessage` (`cluster/protocol.st`) decodes what `proto_db`'s `protocol.py` at

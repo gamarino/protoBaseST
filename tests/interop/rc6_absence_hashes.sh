@@ -4,14 +4,10 @@
 # PBNoValue default print the lines py_rc6_absence_hashes.py prints (name, hash key, rank, payload).
 # The sections hashes and order of the rc6 manifest have no vector for them (their counts did not
 # change), so this is the check that the constants pinned in tests/unit/absence_values.st are
-# proto_db's. Needs the rc6 venv, env_rc6.sh (written by phase 1 task 10): exit 77 without it.
+# proto_db's. Needs the rc6 venv, env_rc6.sh: exit 77 without the venv.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-if [[ ! -f "$HERE/env_rc6.sh" ]]; then
-    echo "SKIP: tests/interop/env_rc6.sh is absent (the rc6 venv is set up by phase 1 task 10)"
-    exit 77
-fi
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
 PY="$PY_RC6"
