@@ -15,6 +15,15 @@ the record's linearization.
   PBResolution resolveItem: aName in: aRecord registry: aRegistryOrNil
         the item form o[name]: aName checked as an attribute name first, then
         resolve:in:registry:
+  PBResolution resolve: aName in: aRecord registry: aRegistry after: aChainLink
+        the super-send core (resolution.py super_proxy, SuperProxy._find): the
+        first definition of aName from the position after aChainLink, the
+        running extension: (k, position + 1), k the index of its registry name
+  PBResolution invoke: aResolved on: aReceiver call: aPBCall
+        a definition at work: a method's block run with aReceiver and aPBCall;
+        a data default, an attribute or a miss answered to a call without
+        arguments; PBValidationError for a call with arguments to anything but
+        a method
 
 The linearization is computed by an iterative depth-first walk over the
 parents (never a recursion), left to right; a node is identified by its key,
@@ -43,20 +52,41 @@ TypeError: docs/deviations.md); parents and with_parents are read as fields
 linearization, so a record over an inconsistent hierarchy or a cycle still
 answers them. An opaque atom node contributes its fields only.
 
-Registry names are nodes too. With no registry a name node has no parents and
-a lookup that reaches it is PBNotSupportedError (resolution.py:512-519); the
-parents and the extensions of a name under a registry (Registry.parents_of,
-the chains, positions {k. j}) arrive with plan Task 5: until then a lookup or a
-walk that needs them under a registry is PBNotSupportedError.
+Registry names are nodes too (resolution.py:20-37, :798-801). Under a registry
+(a PBRegistry) a name node's parents are PBRegistry parentsOf: (the union of its
+extensions' parents, then base last, R204) and it contributes its chain
+(PBRegistry chainOf:, newest first): the extension j of the chain of the name at
+index k of the linearization is the position {k. j}, walked in the order 0, 1,
+..., {k. 0}, {k. 1}, ..., k + 1, ... (resolution.py:104-110, :424-448). A data
+default is answered as it is (kind #data), a method as its block (kind #method,
+run by invoke:on:call:, which binds the receiver: Python's types.MethodType). A
+name no module extends is an empty node: no definition, base as its only parent
+(none in a registry without base), and the lookup goes on past it, so a misspelt
+name is silent here (PBRegistry unknownNames: lists it). With no registry a name
+node has no parents and a lookup that reaches it is PBNotSupportedError
+(resolution.py:512-519); an own attribute and a hit before the name node never
+are.
 
-No linearization is cached (docs/not-done.md): each call walks the parents.
+The super-send core, resolve:in:registry:after:, refuses with PBUserError, in
+super_proxy's order: no registry; a chain link aRegistry does not hold (an
+extension of another registry); a linearization that does not contain the link's
+registry name. Then aName must be an attribute name (SuperProxy._find): a
+non-String is PBValidationError 'attribute names are str, not <class>' (Python:
+TypeError), an empty name, one starting with _ and oid, atom_pointer, context are
+PBValidationError '<repr> is not an attribute name' (Python's
+ProtoAttributeNameError, a ProtoValidationError). The walk then starts at
+(k, position + 1): the older extensions of the same name first, then the
+following nodes; past the end of every chain it is a miss (R150, R170).
+
+No linearization is cached (decision P2-9, docs/not-done.md): each call walks
+the parents, which changes no answer.
 
 PBResolved is the answer of resolve:in:registry:, immutable:
 
   value         the definition found (nil for a miss)
   position      0 (own), k (the node k of the linearization), {k. j} (the
-                extension j of the registry name at k, Task 5), nil for a miss
-  kind          #own, #data, #method (Task 5) or #miss
+                extension j of the registry name at k), nil for a miss
+  kind          #own, #data, #method or #miss
   module        the module of the extension found (nil otherwise)
   registryName  the registry name of the extension found (nil otherwise)
   isMiss        whether nothing defines the name"
@@ -130,23 +160,91 @@ PBResolution class >> linearize: aRecord registry: aRegistryOrNil
 
 "The first definition of aName along the linearization of aRecord (a PBResolved)."
 PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil
-  | found parents nodes |
+  | found parents |
   found := self _probe: aRecord name: aName.
   found == self _absent ifFalse: [
     ^ PBResolved value: found position: 0 kind: #own module: nil registryName: nil].
   parents := self _parentsOf: aRecord.
   parents isEmpty ifTrue: [^ PBResolved miss].
-  nodes := self _compute: parents registry: aRegistryOrNil.
-  1 to: nodes size do: [:k |
-    | node |
-    node := nodes at: k.
-    (node isString and: [node isSymbol not])
-      ifTrue: [self _chainOf: node registry: aRegistryOrNil]
+  ^ self _walk: (self _compute: parents registry: aRegistryOrNil) name: aName registry: aRegistryOrNil
+    start: 1 extension: 0.
+
+"The super-send core (resolution.py super_proxy and SuperProxy._find): the first definition of aName in
+ the linearization of aRecord from the position after aChainLink, the running extension: (k, its
+ position + 1), k the index of its registry name; a miss past the end (R150, R170)."
+PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aChainLink
+  | where parents nodes k |
+  where := (aChainLink qualname isString ifTrue: [aChainLink qualname] ifFalse: [aChainLink qualname printString])
+    , ' (registry name ' , (PBCodec repr: aChainLink registryName)
+    , ', module ' , (PBCodec repr: aChainLink module) , ')'.
+  aRegistry isNil ifTrue: [
+    ^ PBUserError signal: 'A super send from ' , where , ' with no registry current'].
+  ((aRegistry chainOf: aChainLink registryName) includes: aChainLink) ifFalse: [
+    ^ PBUserError signal: 'A super send from ' , where , ', an extension bound under another registry: the current registry '
+      , (PBCodec _pyRepr: (PBTuple withAll: aRegistry key)) , ' does not contain it'].
+  parents := self _parentsOf: aRecord.
+  nodes := parents isEmpty ifTrue: [#()] ifFalse: [self _compute: parents registry: aRegistry].
+  k := (1 to: nodes size) detect: [:i | (self _isName: (nodes at: i)) and: [(nodes at: i) = aChainLink registryName]] ifNone: [nil].
+  k isNil ifTrue: [
+    ^ PBUserError signal: 'A super send from ' , where , ': the linearization of ' , aRecord printString
+      , ' does not contain ' , (PBCodec repr: aChainLink registryName)].
+  self _checkAttributeName: aName.
+  ^ self _walk: nodes name: aName registry: aRegistry start: k extension: aChainLink position + 1.
+
+"A definition at work: a method's block run with aReceiver and aPBCall (Python binds the function to the
+ receiver, types.MethodType); a data default, an attribute and a miss (nil, R150) answered to a call without
+ arguments, as reading o.name does. A call with arguments to anything but a method is PBValidationError
+ (Python: TypeError, calling a value that is not callable)."
+PBResolution class >> invoke: aResolved on: aReceiver call: aPBCall
+  aResolved kind == #method ifTrue: [^ aResolved value value: aReceiver value: aPBCall].
+  aPBCall arguments isEmpty ifTrue: [^ aResolved value].
+  aResolved isMiss ifTrue: [
+    ^ PBValidationError signal: (PBCodec repr: aPBCall selector asString) , ' cannot be called with arguments: nothing defines it for '
+      , aReceiver printString].
+  ^ PBValidationError signal: (PBCodec repr: aPBCall selector asString) , ' is not a method: it is data (found at '
+    , (self _positionText: aResolved position) , ') and cannot be called with arguments'.
+
+"A position as Python prints it: 0, k or (k, j)."
+PBResolution class >> _positionText: aPosition
+  aPosition isArray ifFalse: [^ aPosition printString].
+  ^ '(' , (aPosition at: 1) printString , ', ' , (aPosition at: 2) printString , ')'.
+
+"The first definition of aName in aNodes (a linearization without the record itself) at or after the
+ position (aStart, anExtension): anExtension applies to the node aStart only, and only when it is a
+ registry name (resolution.py _walk)."
+PBResolution class >> _walk: aNodes name: aName registry: aRegistryOrNil start: aStart extension: anExtension
+  aStart to: aNodes size do: [:k |
+    | node found |
+    node := aNodes at: k.
+    (self _isName: node)
+      ifTrue: [
+        | chain |
+        chain := self _chainOf: node registry: aRegistryOrNil.
+        (k = aStart ifTrue: [anExtension] ifFalse: [0]) to: chain size - 1 do: [:j |
+          | link definition |
+          link := chain at: j + 1.
+          definition := link definitionNamed: aName.
+          definition isNil ifFalse: [
+            ^ PBResolved value: definition value position: { k. j } kind: definition kind
+              module: link module registryName: link registryName]]]
       ifFalse: [
         found := self _probe: node name: aName.
         found == self _absent ifFalse: [
           ^ PBResolved value: found position: k kind: #own module: nil registryName: nil]]].
   ^ PBResolved miss.
+
+"aName, when a super send may look it up (SuperProxy._find, resolution.py:660-664); PBValidationError
+ otherwise."
+PBResolution class >> _checkAttributeName: aName
+  (aName isString and: [aName isSymbol not]) ifFalse: [
+    ^ PBValidationError signal: 'attribute names are str, not ' , aName class name].
+  (aName isEmpty or: [aName first = $_ or: [#('oid' 'atom_pointer' 'context') includes: aName]]) ifTrue: [
+    ^ PBValidationError signal: (PBCodec repr: aName) , ' is not an attribute name'].
+  ^ aName.
+
+"Whether aNode is a registry name (a String, never a Symbol)."
+PBResolution class >> _isName: aNode
+  ^ aNode isString and: [aNode isSymbol not].
 
 "The item form o[name] (dbobject.py __getitem__): aName checked as an attribute name, then resolved."
 PBResolution class >> resolveItem: aName in: aRecord registry: aRegistryOrNil
@@ -189,20 +287,20 @@ PBResolution class >> _parentsOf: aNode
   parents isNil ifTrue: [^ #()].
   ^ parents asArray.
 
-"The parents of the node aNode in a walk under aRegistryOrNil (resolution.py _children)."
+"The parents of the node aNode in a walk under aRegistryOrNil (resolution.py _children): a registry
+ name's are the registry's (none without one), an object node's its persisted parents."
 PBResolution class >> _childrenOf: aNode registry: aRegistryOrNil
-  (aNode isString and: [aNode isSymbol not]) ifFalse: [^ self _parentsOf: aNode].
+  (self _isName: aNode) ifFalse: [^ self _parentsOf: aNode].
   aRegistryOrNil isNil ifTrue: [^ #()].
-  ^ PBNotSupportedError signal: 'PBResolution: the parents of registry name ' , (PBCodec repr: aNode)
-    , ' under a registry: resolution through a registry is not implemented yet (plan phase 2, Task 5)'.
+  ^ aRegistryOrNil parentsOf: aNode.
 
-"The extensions of the registry name aName a lookup reached (resolution.py _chain)."
+"The extensions of the registry name aName a lookup reached, newest first (resolution.py _chain): empty
+ for a name no module extends (an empty node); PBNotSupportedError with no registry."
 PBResolution class >> _chainOf: aName registry: aRegistryOrNil
   aRegistryOrNil isNil ifTrue: [
     ^ PBNotSupportedError signal: 'registry name ' , (PBCodec repr: aName)
       , ' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current'].
-  ^ PBNotSupportedError signal: 'PBResolution: the extensions of registry name ' , (PBCodec repr: aName)
-    , ': resolution through a registry is not implemented yet (plan phase 2, Task 5)'.
+  ^ aRegistryOrNil chainOf: aName.
 
 "The key that identifies a node (resolution.py _node_key): a registry name itself, an atom its oid."
 PBResolution class >> _keyOf: aNode

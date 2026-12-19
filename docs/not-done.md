@@ -95,17 +95,19 @@ Not tested, or not proven:
   until 0.6.0. The 18 types of aliases 22 to 39 are readable as records (`PBModuleList`,
   `PBCatalogEntity` ..., read only, never written); the value kinds `UNKNOWN` and `NO_VALUE` are read,
   ordered and compared, never written; **records with parents are read and built in memory, never
-  written** (the writer-side gap for parents closes in phase 5). `PBResolution` keeps no linearization cache (`proto_db` caches them per
-  context and per registry): each lookup past the own attributes walks the parents again; a performance
-  matter, not an answer. A commit that writes to a space of version 5 to 8, and
+  written** (the writer-side gap for parents closes in phase 5). `PBResolution` keeps no linearization cache and no per-name
+  position cache (`proto_db` caches linearizations per context and positions per linearization entry,
+  `resolution.py` spec section 9; decision P2-9): each lookup past the own attributes computes its
+  linearization and walks it again; a performance matter, not an answer. A commit that writes to a space of version 5 to 8, and
   `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) and
   nothing is published, also when `proto_db` upgrades the space between the transaction's start and its
   publish. Nothing is saved either, except in that race on a space without a coordinator: the atoms
   the commit saved before the root lock stay in a segment no root reaches (see
   [deviations](deviations.md#transactions-and-storage)). Of the runtime registry, the C3 resolution
-  over object parents is read (`PBResolution`, phase 2 Task 3); the module declarations and the registry
-  (Task 4), registry-name nodes (Task 5), the registry roots (Task 6) and the module spelling (Tasks 9 to
-  12) are not supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
+  over object parents (`PBResolution`, phase 2 Task 3), the module declarations and the registry built
+  from them (Task 4), and resolution through registry names, positions `{k. j}` and super-send starts
+  (Task 5) are supported; the registry roots and a reader's registry (Task 6) and the module spelling
+  (Tasks 9 to 12) are not supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
   registry and definition names (`registry.py` `_check_name`): protoST Strings can hold a lone surrogate
   (`String with: (Character value: 16rD800)` has size 1), so such a name is accepted where `proto_db`
   refuses it. Nothing writes these names before phase 5, where the codec refuses lone surrogates.

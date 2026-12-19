@@ -29,10 +29,9 @@
   (an iterative walk, R159: one node per oid, the first met) and the lookup along it, with `proto_db`'s
   texts for an inconsistent hierarchy, a stored cycle and a registry name reached without a registry.
   `resolve:in:registry:` validates no name, as `resolution.resolve`; `resolveItem:in:registry:` is the
-  item form `o[name]` with its refusals (decisions P2-5 to P2-7). Registry-name nodes under a registry
-  come with Task 5.
+  item form `o[name]` with its refusals (decisions P2-5 to P2-7).
 - `tests/unit/resolution_objects.st`; `tests/conformance/rc6_resolution.st` runs the 19 resolution vectors
-  without modules (46 wait for Task 5); 29 rows of `registry_checklist.tsv` ported, one n/a.
+  without modules (Task 3; Task 5 runs them all); 29 rows of `registry_checklist.tsv` ported, one n/a.
 - Module declarations and the registry built from them (`src/protobase/modreg.st`): `PBDefinition`
   (`data:` takes the canonical form and refuses an atom at any depth; `method:` takes a block of the receiver
   and a `PBCall`), `PBExtensionDeclaration`, `PBModuleDeclaration`, `PBModuleDirectory`, `PBRegistry` and
@@ -45,6 +44,21 @@
   (decision P2-3). The Smalltalk spelling of modules is still to come (Task 9, after the gate).
 - `tests/unit/registry_build.st` and `registry_load_order.st` (every permutation of a four-module set gives an
   equal registry). 27 more rows of `registry_checklist.tsv` are ported.
+- Resolution through registry names (`PBResolution`, phase 2 Task 5): under a `PBRegistry`, a registry name's
+  parents are the registry's (`base` last) and its chain contributes definitions at positions `{k. j}`, newest
+  extension first; a data default resolves as itself (kind `#data`), a method as its block (kind `#method`).
+  A name no module extends is an empty node: the lookup goes on past it and `base` still comes last.
+  `resolve:in:registry:after:` is the super-send core: it walks from `{k. position + 1}` of the running
+  extension, refusing a missing registry, a foreign chain link and a linearization without its name
+  (`PBUserError`), and a name that is not an attribute name (`PBValidationError`, `resolution.py:660-664`).
+  `invoke:on:call:` runs a method's block with the receiver and a `PBCall`, answers data and misses to a call
+  without arguments, and refuses a call with arguments to anything but a method. No linearization or position
+  is cached (decision P2-9).
+- `tests/unit/resolution_registry.st` (the `parents_database` order with the conformance modules, Review Focus
+  3 and 4, empty nodes, super starts past the end of a chain); `tests/conformance/rc6_resolution.st` now runs
+  all 65 resolution vectors, the 46 with modules under a registry built from them, with their super entries
+  and the markers of method hits. 13 more rows of `registry_checklist.tsv` are ported; the five cache rows
+  read `n/a deviation: P2-9`.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

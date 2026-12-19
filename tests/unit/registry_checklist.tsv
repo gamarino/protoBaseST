@@ -9,22 +9,22 @@ test_resolution.py::test_miss_returns_none_in_both_forms	ported	tests/conformanc
 test_resolution.py::test_in_tells_absent_from_explicit_none	ported	tests/conformance/rc6_resolution.st	vector test_in_tells_absent_from_explicit_none
 test_resolution.py::test_writes_never_reach_a_parent	deferred	phase-5	it saves records with parents and reads them back, which writes format 5
 test_resolution.py::test_python_subclass_members_come_first	deferred	9	a PBObject subclass method answers before resolution through the object view
-test_resolution.py::test_linearization_is_cached_by_pointer	n/a	Python-only API	it monkeypatches resolution._compute to count cache hits; protoBaseST keeps no linearization cache (not-done, performance)
-test_resolution.py::test_without_the_atom_cache_saved_parents_are_cached_on_the_transaction	n/a	Python-only API	it counts resolution._compute calls per transaction cache; protoBaseST keeps no linearization cache
+test_resolution.py::test_linearization_is_cached_by_pointer	n/a	deviation: P2-9	it counts cache hits of resolution._compute; protoBaseST keeps no linearization cache, so every lookup computes its linearization and no answer changes
+test_resolution.py::test_without_the_atom_cache_saved_parents_are_cached_on_the_transaction	n/a	deviation: P2-9	it counts resolution._compute calls per transaction cache; protoBaseST keeps no linearization cache, so every lookup computes its linearization
 test_resolution.py::test_cost_does_not_depend_on_history_depth	deferred	phase-5	it commits a thousand versions of records with parents, which writes format 5
 test_resolution.py::test_two_stubs_of_one_oid_are_one_node_the_first_reachable	ported	tests/conformance/rc6_resolution.st	vector test_two_stubs_of_one_oid_are_one_node_the_first_reachable
 test_resolution.py::test_one_parent_listing_two_records_of_one_oid_is_one_node	ported	tests/conformance/rc6_resolution.st	vector test_one_parent_listing_two_records_of_one_oid_is_one_node
 test_resolution.py::test_a_parent_cycle_in_records_is_corruption	ported	tests/conformance/rc6_resolution.st	vector test_a_parent_cycle_in_records_is_corruption
 test_resolution.py::test_an_opaque_parent_contributes_its_fields_and_its_parents	ported	tests/conformance/rc6_resolution.st	vector test_an_opaque_parent_contributes_its_fields_and_its_parents
-test_resolution.py::test_a_registry_name_without_a_registry_raises_only_when_reached	deferred	5	the needs-a-registry refusal only when a lookup reaches the name node
-test_resolution.py::test_a_registry_name_parent_never_raises_at_load	deferred	5	a record whose parent is a registry name loads and answers own attributes without a registry
+test_resolution.py::test_a_registry_name_without_a_registry_raises_only_when_reached	ported	tests/conformance/rc6_resolution.st	vector test_a_registry_name_without_a_registry_raises_only_when_reached
+test_resolution.py::test_a_registry_name_parent_never_raises_at_load	ported	tests/conformance/rc6_resolution.st	vector test_a_registry_name_parent_never_raises_at_load
 test_resolution.py::test_own_is_a_frozen_dict_of_own_attributes_only	ported	tests/unit/resolution_objects.st	the state and hasDefinedAttr: are own only
 test_resolution.py::test_legacy_fields_read_through_the_item_form	ported	tests/conformance/rc6_resolution.st	vector test_legacy_fields_read_through_the_item_form
 test_resolution.py::test_indexes_read_own_attributes_only	ported	tests/unit/resolution_objects.st	an index key path reads own attributes only
-test_resolution.py::test_item_names_are_validated	deferred	5	a name that is not an attribute name is refused with resolution's text, recorded as a vector
+test_resolution.py::test_item_names_are_validated	ported	tests/conformance/rc6_resolution.st	vector test_item_names_are_validated
 test_resolution.py::test_an_item_that_is_not_an_attribute_name_is_also_a_key_error	n/a	Python-only API	the error doubles as a KeyError for Django-style mapping-first lookups, a Python protocol
-test_resolution.py::test_unsaved_parent_entries_never_reach_the_space_cache	n/a	Python-only API	it checks the space's linearization cache with weakref and gc; protoBaseST keeps no such cache
-test_resolution.py::test_unsaved_parent_entries_are_cached_only_on_a_transaction	n/a	Python-only API	it counts resolution._compute calls per context cache; protoBaseST keeps no linearization cache
+test_resolution.py::test_unsaved_parent_entries_never_reach_the_space_cache	n/a	deviation: P2-9	it checks the space linearization cache with weakref and gc; protoBaseST keeps no linearization cache at all
+test_resolution.py::test_unsaved_parent_entries_are_cached_only_on_a_transaction	n/a	deviation: P2-9	it counts resolution._compute calls per context cache; protoBaseST keeps no linearization cache, so every lookup computes its linearization
 test_resolution.py::test_library_protocol_probes_never_go_through_resolution	n/a	Python-only API	Python library code probes members with getattr; Smalltalk sends resolve only through the view's doesNotUnderstand:
 test_dbobject_parents.py::test_no_parents_keeps_v4_bytes	ported	tests/unit/resolution_objects.st	a record whose parents were removed writes the format-4 record
 test_dbobject_parents.py::test_parents_round_trip_through_every_storage	deferred	phase-5	saving a record with parents writes format 5, which protoBaseST refuses until phase 5
@@ -60,12 +60,12 @@ test_dbobject_parents.py::test_duplicate_parents_are_refused	ported	tests/unit/r
 test_dbobject_parents.py::test_a_record_with_duplicate_parents_is_corrupt	ported	tests/unit/envelope_parents.st	p holding the same name twice
 test_dbobject_parents.py::test_with_does_not_load_saved_parents	ported	tests/unit/resolution_objects.st	with: does not load a stored parent
 test_dbobject_parents.py::test_a_record_holding_unknown_declares_semantic_evolution	ported	tests/unit/absence_values.st	with parents
-test_registry_resolution.py::test_method_and_field_resolve_alike	deferred	5	data defaults and methods resolve by one rule and one position, recorded as a vector
+test_registry_resolution.py::test_method_and_field_resolve_alike	ported	tests/conformance/rc6_resolution.st	vector test_method_and_field_resolve_alike
 test_registry_resolution.py::test_self_is_o	deferred	9	a bound method's receiver is the object; the bound method is the gated spelling
-test_registry_resolution.py::test_super_walks_three_modules_once_in_load_order	deferred	5	super positions walk the chain newest first then the parent names, recorded as a vector
+test_registry_resolution.py::test_super_walks_three_modules_once_in_load_order	ported	tests/conformance/rc6_resolution.st	vector test_super_walks_three_modules_once_in_load_order
 test_registry_resolution.py::test_late_binding_inside_methods	deferred	9	open recursion through the object view: an earlier module's method sees a later override
-test_registry_resolution.py::test_catalog_object_before_its_registry_name	deferred	5	a catalog object precedes its registry name in the linearization, recorded as a vector
-test_registry_resolution.py::test_data_default_overridden_by_later_module_and_by_instance	deferred	5	a later module's default and an own attribute win, recorded as a vector
+test_registry_resolution.py::test_catalog_object_before_its_registry_name	ported	tests/conformance/rc6_resolution.st	vector test_catalog_object_before_its_registry_name
+test_registry_resolution.py::test_data_default_overridden_by_later_module_and_by_instance	ported	tests/conformance/rc6_resolution.st	vector test_data_default_overridden_by_later_module_and_by_instance
 test_registry_resolution.py::test_super_outside_a_method_raises	deferred	9	inherited outside a method frame is PBUserError in the gated spelling
 test_registry_resolution.py::test_super_from_closure_raises	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk to tell a closure from a method
 test_registry_resolution.py::test_super_from_generator_raises	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk; Smalltalk has no generator functions
@@ -79,12 +79,12 @@ test_registry_resolution.py::test_super_proxy_is_not_a_value	deferred	9	the inhe
 test_registry_resolution.py::test_registry_cannot_shadow_a_python_member	deferred	9	a definition a PBObjectView understands is listed by shadowedNames and reached through at:
 test_registry_resolution.py::test_a_python_member_conflict_is_refused_at_every_resolution_of_the_name	deferred	9	the gated spelling decides how a definition the view understands is reported
 test_registry_resolution.py::test_python_member_check_runs_once_per_class_and_registry	n/a	Python-only API	it counts class_defines calls in Python's per-registry memo, an internal Python cache
-test_registry_resolution.py::test_a_registry_name_no_module_extends_is_an_empty_node	deferred	5	an empty node contributes nothing and base still comes last, recorded as a vector
+test_registry_resolution.py::test_a_registry_name_no_module_extends_is_an_empty_node	ported	tests/conformance/rc6_resolution.st	vector test_a_registry_name_no_module_extends_is_an_empty_node
 test_registry_resolution.py::test_unknown_names_flags_names_no_module_extends	ported	tests/unit/registry_build.st	unknownNames: lists the registry names no module extends, in order, each once
-test_registry_resolution.py::test_explicit_registry_and_the_current_one	deferred	5	an explicit registry resolves, none reaches the needs-a-registry refusal; recorded as vectors
+test_registry_resolution.py::test_explicit_registry_and_the_current_one	ported	tests/conformance/rc6_resolution.st	vector test_explicit_registry_and_the_current_one
 test_registry_resolution.py::test_using_is_per_context	n/a	Python-only API	the current registry is a contextvars variable; protoBaseST passes the registry or reader explicitly
-test_registry_resolution.py::test_repeated_hit_and_miss_walk_no_frames	n/a	Python-only API	it counts frames of Python's per-name position cache; protoBaseST keeps no such cache
-test_registry_resolution.py::test_positions_are_per_registry	deferred	5	one object resolves differently under two registries, recorded as two resolution vectors
+test_registry_resolution.py::test_repeated_hit_and_miss_walk_no_frames	n/a	deviation: P2-9	it counts the frames walked past the per-name position cache; protoBaseST keeps no position cache, so every lookup walks
+test_registry_resolution.py::test_positions_are_per_registry	ported	tests/conformance/rc6_resolution.st	vector test_positions_are_per_registry
 test_registry_resolution.py::test_saved_parents_resolve_through_the_registry	deferred	phase-5	it commits records with parents before reading them, which writes format 5
 test_registry_load_order.py::test_independent_modules_load_in_name_order_whatever_the_list_order	ported	tests/unit/registry_load_order.st	independent modules load in name order whatever the list order
 test_registry_load_order.py::test_a_dependency_wins_over_the_name_order	ported	tests/unit/registry_load_order.st	a dependency wins over the name order
@@ -228,10 +228,10 @@ test_base_module.py::test_a_list_without_base_first_reads_with_base_first_and_is
 test_base_module.py::test_build_requires_base_first	ported	tests/unit/registry_build.st	a non-empty list must start with base, Python's text
 test_base_module.py::test_base_with_dependencies_is_refused	ported	tests/unit/registry_build.st	base with dependencies is refused at build with Python's text
 test_base_module.py::test_every_registry_name_ends_with_base	ported	tests/unit/registry_build.st	parentsOf: of every name ends with base
-test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name	deferred	5	read_data_file is found at base from any registry name, recorded as vectors
-test_base_module.py::test_base_named_before_another_registry_name_has_no_c3_order	deferred	5	base before another name has no C3 order, Review Focus 4, recorded as a vector
+test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name	ported	tests/conformance/rc6_resolution.st	vector test_a_definition_in_base_is_found_from_any_registry_name
+test_base_module.py::test_base_named_before_another_registry_name_has_no_c3_order	ported	tests/conformance/rc6_resolution.st	vector test_base_named_before_another_registry_name_has_no_c3_order
 test_base_module.py::test_an_extension_of_base_may_not_declare_parents	ported	tests/unit/registry_build.st	an extension of base declaring parents is refused with Python's text
-test_base_module.py::test_an_object_without_a_registry_name_does_not_reach_base	deferred	5	an object with object parents only never reaches base, recorded as a vector
+test_base_module.py::test_an_object_without_a_registry_name_does_not_reach_base	ported	tests/conformance/rc6_resolution.st	vector test_an_object_without_a_registry_name_does_not_reach_base
 test_base_module.py::test_a_module_definition_shadows_base_and_supers_to_it	deferred	10	a module's read_data_file overrides base's and reaches it through inherited
 test_base_module.py::test_read_data_file_default_reads_the_file	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
 test_base_module.py::test_a_module_overrides_read_data_file_and_supers	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts
