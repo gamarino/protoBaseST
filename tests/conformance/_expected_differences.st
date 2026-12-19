@@ -4,7 +4,10 @@ Tracked data, never only in a workspace: the table of Task 8 in the plan
 (docs/superpowers/plans/2026-11-10-protobasest-prototype.md) with the stages
 each difference shows in. Every entry is:
 
-  section  id  stages  reason  removedBy
+  section  id  stages  reason  removedBy  [editions]
+
+editions (optional) is an Array of the vector editions ('rc4', 'rc6') the entry applies to; an entry
+without it applies to both, so each edition's runner demands exactly its own differences.
 
 stages is an Array of { stage. error class name }: the class name is nil when the stage
 fails by a mismatch (no error), else the PBDBError class it signals; both must match.
@@ -49,11 +52,15 @@ ExpectedDifferences class >> all
       'permanent, design 4.3' }.
     { 'invalid'. 'root-version-6'. #(#('accepted' nil)).
       'rc4''s vector of an unknown root version names 6, which protoBaseST reads since the rc6 parity programme (versions 2 to 8); rc6''s equivalent, version 9, is refused (rc6_framing.st)'.
-      'permanent, rc6 reads versions 5 to 8' }.
+      'permanent, rc6 reads versions 5 to 8'. #('rc4') }.
     { 'invalid'. 'segment-version-6'. #(#('accepted' nil)).
       'rc4''s vector of an unknown segment version names 6, which protoBaseST reads since the rc6 parity programme (versions 2 to 8); rc6''s equivalent, version 9, is refused (rc6_framing.st)'.
-      'permanent, rc6 reads versions 5 to 8' } }.
+      'permanent, rc6 reads versions 5 to 8'. #('rc4') } }.
 
 "The entries of one section, as an OrderedCollection."
 ExpectedDifferences class >> forSection: aSection
-  ^ (self all select: [:each | (each at: 1) = aSection]) asOrderedCollection.
+  ^ (self all select: [:each | (each at: 1) = aSection and: [self _appliesTo: each]]) asOrderedCollection.
+
+"An entry has an optional sixth item, the editions of the vectors it applies to; without it, both."
+ExpectedDifferences class >> _appliesTo: anEntry
+  ^ anEntry size < 6 or: [(anEntry at: 6) includes: Vectors edition].
