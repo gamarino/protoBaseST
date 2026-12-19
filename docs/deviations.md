@@ -416,7 +416,13 @@ first:
   (`PBFramedLog` and so `PBAcceptorLog`). A node does not run over such roots: `PBSharedTier storage:nodeId:` refuses
   a log holding a kind-7 entry, and a storage whose own root is of version 5 to 8, with that same text (the
   cluster wire still refuses a root above format 4, protocol 14). Writing them waits for phase 4 of the rc6 parity
-  programme. Checked by `tests/conformance/rc6_rootlog.st` (the rc6 `cluster` section but its messages, the
+  programme. A kind-7 entry cannot appear in a running node's own log: only its acceptor writes
+  `cluster/<id>.roots`, under `.roots.lock`, and the wire refuses roots above format 4. The one runtime path was a
+  `space.root` that another writer (a `proto_db` process) made version 5 to 8 after the node started; it is closed:
+  `persist:` refuses under the root lock (`PBNotSupportedError`, the `writeRefusalFor:` text, `space.root` untouched),
+  and `PBAcceptorLog encode:label:root:` refuses a root above version 4, so no path logs one as a plain entry
+  (`readPersisted` still reports it: reading is allowed). A header of log format 3 with no kind-7 entry yet (`proto_db`
+  syncs the header first) is refused at open too, naming the log format. Checked by `tests/conformance/rc6_rootlog.st` (the rc6 `cluster` section but its messages, the
   `invalid` vectors of the layers `log` and `roots_log`), `tests/unit/rootlog_versioned.st` and
   `tests/unit/cluster_tier.st`.
 - **A plain `proto_db` writer on a cluster space.** protoBaseST refuses to open a cluster

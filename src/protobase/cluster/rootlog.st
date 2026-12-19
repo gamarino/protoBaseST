@@ -295,6 +295,10 @@ PBAcceptorLog class >> encode: aKind label: anInteger root: aPBRootRecordOrNil
   aPBRootRecordOrNil isNil ifFalse: [
     code >= 3 ifTrue: [^ PBValidationError signal: 'PBAcceptorLog: a ' , aKind , ' entry carries no root'].
     PBLabeledRoot label: anInteger record: aPBRootRecordOrNil.
+    "Fail closed: a plain entry claims format 4, so a root above it is never logged (this port
+     writes no kind-7 entry until phase 4)."
+    aPBRootRecordOrNil version > PBFormat writeVersion ifTrue: [
+      ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: aPBRootRecordOrNil version)].
     (aPBRootRecordOrNil epoch < limit and: [aPBRootRecordOrNil offset < limit]) ifFalse: [
       ^ PBValidationError signal: 'PBAcceptorLog: the epoch and offset of a root are below 2^64, not ' , aPBRootRecordOrNil printString]].
   w := WriteStream on: ByteArray new.
@@ -496,6 +500,10 @@ PBAcceptorLog >> _setPath: aFileReference lock: aBinaryFile log: aPBFramedLog pr
 
 PBAcceptorLog >> path
   ^ path.
+
+"The format version of the log's header, 2 or 3, as read when the log was opened."
+PBAcceptorLog >> headerVersion
+  ^ log headerVersion.
 
 PBAcceptorLog >> isClosed
   ^ log isClosed.

@@ -90,6 +90,11 @@ PBSharedTier class >> storage: aClusterStorage nodeId: anId
   opened := self logClass path: aClusterStorage directory / PBFileStorage clusterDirectoryName / (name , '.roots').
   ok := false.
   [roots := opened load.
+   "A header of log format 3 with no kind-7 entry yet (proto_db raises and syncs the header before
+    its first entry): refused too, without naming a root version."
+   (opened headerVersion = 3 and: [roots entries allSatisfy: [:e | e version <= PBFormat writeVersion]]) ifTrue: [
+     ^ PBNotSupportedError signal: 'The acceptor log ' , opened path pathString
+       , ' is of log format 3 (written by proto_db for roots above format 4): protoBaseST 0.5 reads it but a node never runs over it. Writing it waits for phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0).'].
    logged := roots entries inject: PBFormat writeVersion into: [:most :e | most max: e version].
    logged > PBFormat writeVersion ifTrue: [^ PBNotSupportedError signal: (PBFormat writeRefusalFor: logged)].
    roots dataEntryCount > 0 ifTrue: [
@@ -181,6 +186,10 @@ PBSharedTier >> persist: aLabeledRoot
   storage tryLockRoot ifFalse: [^ #busy].
   ^ [self _checkFieldsOf: aLabeledRoot.
      current := storage readRoot.
+     "Under the lock: a root another writer made version 5 to 8 after this node started is never
+      replaced by a version-4 one."
+     (current notNil and: [current version > PBFormat writeVersion]) ifTrue: [
+       ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: current version)].
      (current notNil and: [self _holds: (self _labeled: current) over: aLabeledRoot])
        ifTrue: [false]
        ifFalse: [

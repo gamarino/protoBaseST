@@ -1,4 +1,4 @@
-"EXPECT: ok 41"
+"EXPECT: ok 49"
 "The shared tier and the cluster storage mode (cluster/tier.st, store.st clusterPath:, space.st
  storage:coordinator:; proto_db cluster/persister.py PlainTier and _node_log, transactions.py
  ObjectSpace(coordinator=)).
@@ -48,7 +48,7 @@ GatedAcceptor _setGate: Future new trace: (Atom on: #()).
 SeamTier class >> logClass
   ^ SeamLog.
 
-| c base dir st tier other rec p1 p2 p3 r1 r2 r3 lockFile held plain kit node space s2 w t2 t3 st3 framed d closing p4 kit2 node2 space2 detached trace t4 |
+| c base dir st tier other rec p1 p2 p3 r1 r2 r3 lockFile held plain kit node space s2 w t2 t3 st3 framed d closing p4 kit2 node2 space2 detached trace t4 writeRoot late lateRoot before logSize |
 c := Check new.
 base := FileSystem temp / ('pbst-cluster-tier-' , Smalltalk pid printString).
 base deleteAll.
@@ -108,6 +108,14 @@ st := PBFileStorage clusterPath: dir pathString.
 c that: 'a log with a kind-7 entry is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 5) during: [
   PBSharedTier storage: st nodeId: 'n0'].
 st close.
+writeRoot := [:aDir :aPointer :version |
+  (aDir / PBFileStorage rootFileName) binaryContents: ([:v |
+    | body w |
+    body := MessagePack encode: (MessagePackMap withAll: { 'version' -> v. 'segment' -> aPointer segmentBytes. 'offset' -> aPointer offset. 'epoch' -> 3 }).
+    w := WriteStream on: ByteArray new.
+    _PBFrame u32: body crc32 on: w.
+    w nextPutAll: body.
+    w contents] value: version)].
 dir := base / 'root7'.
 st := PBFileStorage clusterPath: dir pathString.
 p4 := st save: (PBSpaceRoot databases: PBDictionary new term: 7 epoch: 1 previous: nil).
@@ -123,6 +131,42 @@ st close.
 st := PBFileStorage clusterPath: dir pathString.
 c that: 'a node over a version-7 space root is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
   PBSharedTier storage: st nodeId: 'n0'].
+st close.
+
+"A header of log format 3 with no kind-7 entry yet (proto_db's crash window) is refused too, naming the log format."
+dir := base / 'header3'.
+framed := PBFramedLog openAppend: (dir / 'cluster' / 'n0.roots') kind: PBAcceptorLog logKind.
+framed close.
+(dir / 'cluster' / 'n0.roots') binaryContents: ((PBFramedLog header: 'ROOT') copyFrom: 1 to: 8) , #[3 0] , ((PBFramedLog header: 'ROOT') copyFrom: 11 to: 14).
+st := PBFileStorage clusterPath: dir pathString.
+c that: 'a log of header 3 without entries is refused, naming log format 3' signals: PBNotSupportedError containing: 'log format 3' during: [
+  PBSharedTier storage: st nodeId: 'n0'].
+st close.
+
+"A root made version 7 after the node started (another writer, a proto_db process): persist: refuses under the lock and
+ leaves space.root as it is, and a root of that version is never logged (nothing appended)."
+dir := base / 'late7'.
+st := PBFileStorage clusterPath: dir pathString.
+tier := PBSharedTier storage: st nodeId: 'n0'.
+p4 := st save: (PBSpaceRoot databases: PBDictionary new term: 7 epoch: 1 previous: nil).
+st flushSegment.
+writeRoot value: dir value: p4 value: 7.
+before := (dir / PBFileStorage rootFileName) binaryContents.
+late := PBLabeledRoot label: 7 record: (PBRootRecord segment: p4 segmentBytes offset: p4 offset epoch: 1).
+c that: 'persist: over a root made version 7 refuses with the Task-8 text' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
+  tier persist: late].
+c that: 'space.root is still the version-7 bytes' is: (dir / PBFileStorage rootFileName) binaryContents equals: before.
+c that: 'the root lock was released by the refusal' is: (st tryLockRoot) equals: true.
+st unlockRoot.
+lateRoot := tier readPersisted.
+c that: 'readPersisted reports the version-7 root' is: lateRoot record version equals: 7.
+logSize := (dir / 'cluster' / 'n0.roots') size.
+c that: 'logging a version-7 root as accepted is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
+  tier logAccepted: lateRoot].
+c that: 'logging it as committed is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
+  tier logCommitted: lateRoot].
+c that: 'nothing was appended' is: (dir / 'cluster' / 'n0.roots') size equals: logSize.
+tier close.
 st close.
 
 "--- (4) persist:, readPersisted, canRead: ---"

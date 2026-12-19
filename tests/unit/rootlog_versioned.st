@@ -1,4 +1,4 @@
-"EXPECT: ok 20"
+"EXPECT: ok 26"
 "The acceptor log of format 3 and its kind-7 entries (cluster/log.st, cluster/rootlog.st; proto_db
  cluster/rootlog.py _unwrap, VERSIONED_KIND), read and never written. A kind-7 payload is kind (7),
  the storage format version (u16 LE) and a plain entry of kind 1, 2, 5 or 6. Hand-built here:
@@ -11,7 +11,7 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c segment plain wrap loaded v5 header header3 scan dir log before |
+| c segment plain wrap loaded v5 dataEntry header header3 scan dir log before |
 c := Check new.
 segment := ByteArray withAll: ((1 to: 16) collect: [:i | 7]).
 plain := [:code :label :epoch |
@@ -34,6 +34,28 @@ c that: 'a plain entry is version 4' is: { loaded entries first version. loaded 
 c that: 'an empty log is version 4' is: (PBAcceptorLog decode: #() path: 'x.roots') version equals: 4.
 c that: 'the highest accepted root gives the version' is:
   (PBAcceptorLog decode: { wrap value: 8 value: (plain value: 1 value: 9 value: 5). plain value: 1 value: 7 value: 4 } path: 'x') version equals: 8.
+
+"--- (1b) kind 5 and kind 6 wrapped: the root and the base root are of the wrapped version ---"
+dataEntry := [:kind :ranges |
+  | w |
+  w := WriteStream on: ByteArray new.
+  w nextPutUnsigned: kind width: 1 bigEndian: false.
+  kind = 6 ifTrue: [w nextPutUnsigned: 1 width: 1 bigEndian: false].
+  w nextPutUnsigned: 7 width: 8 bigEndian: false; nextPutUnsigned: 4 width: 8 bigEndian: false; nextPutAll: segment;
+    nextPutUnsigned: 26 width: 8 bigEndian: false; nextPutUnsigned: 3 width: 8 bigEndian: false.
+  w nextPutUnsigned: 6 width: 8 bigEndian: false; nextPutUnsigned: 3 width: 8 bigEndian: false; nextPutAll: segment;
+    nextPutUnsigned: 10 width: 8 bigEndian: false.
+  kind = 6 ifTrue: [w nextPutUnsigned: 0 width: 4 bigEndian: false].
+  w nextPutUnsigned: 0 width: 4 bigEndian: false.
+  w contents].
+#(5 6) do: [:kind |
+  | entry |
+  entry := (PBAcceptorLog decode: { wrap value: 7 value: (dataEntry value: kind value: 0) } path: 'x') entries first.
+  c that: 'wrapped kind ' , kind printString , ': kind, label, version' is: { entry kind. entry label. entry version } equals: { kind. 7. 7 }.
+  c that: 'wrapped kind ' , kind printString , ': root and base root are version 7' is:
+    { entry root version. entry root epoch. entry pred record version. entry pred label } equals: #(7 4 7 6).
+  c that: 'the same entry unwrapped is version 4' is:
+    (PBAcceptorLog decode: { dataEntry value: kind value: 0 } path: 'x') entries first root version equals: 4].
 
 "--- (2) the refusals ---"
 c that: 'version 4 wrapped is corruption' signals: PBCorruptionError containing: 'versioned entry of version 4' during: [

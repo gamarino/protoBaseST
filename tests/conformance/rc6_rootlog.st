@@ -47,7 +47,8 @@ roots entries size = listed size ifFalse: [failures add: 'roots.log decodes to '
 [:spec |
   { describeLabeled value: roots accepted. describeLabeled value: roots committed. roots promise. roots top }
     = { spec at: 'accepted'. spec at: 'committed'. spec at: 'promised'. spec at: 'top' }
-    ifFalse: [failures add: 'roots.log: the loaded values differ']] value: (entry at: 'loaded').
+    ifFalse: [failures add: 'roots.log: the loaded values differ'].
+  roots isRejoined = (spec at: 'empty') not ifFalse: [failures add: 'roots.log: isRejoined differs from the manifest empty']] value: (entry at: 'loaded').
 
 "--- roots-torn.log, segments.log, ranges.log ---"
 entry := cluster at: 'roots_log_torn'.

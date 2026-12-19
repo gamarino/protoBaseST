@@ -294,6 +294,10 @@ PBFramedLog >> path
 PBFramedLog >> payloads
   ^ payloads.
 
+"The format version of the header the log had when it was opened: 2, or 3 (read only)."
+PBFramedLog >> headerVersion
+  ^ version.
+
 PBFramedLog >> isClosed
   ^ file isClosed.
 
