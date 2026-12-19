@@ -240,6 +240,36 @@ Phase 2 of the rc6 parity programme; registry-name nodes under a registry come w
 
 No linearization is cached: each call walks the parents.
 
+### Module declarations and the registry: PBDefinition, PBExtensionDeclaration, PBModuleDeclaration, PBModuleDirectory, PBRegistry, PBChainLink, PBCall
+
+`proto_db`'s `registry.py` (rc6), the read side: registry modules declared as plain data, and the
+immutable registry a module list builds from them (`src/protobase/modreg.st`; phase 2, Task 4). The
+Smalltalk spelling of modules, classes that produce these declarations, comes with Task 9 after the
+maintainer's gate. Resolution through registry names comes with Task 5.
+
+| Message | Meaning |
+|---|---|
+| `PBDefinition class >> data: aValue` | A data default: the canonical form of `aValue` (`PBCodec canonical:`, so an Array becomes a `PBFrozenList`). An atom at any depth (keys included) is `PBValidationError` "a data default may not hold an atom (found DBObject); a default is shared by every object that inherits it" (`registry.py:533-535`, without the prefix that names the definition). |
+| `PBDefinition class >> data: aValue module: aModuleName registryName: aRegistryName definition: aName` | As `data:`, a refusal prefixed with "Module '…', extension of '…': definition '…': ", as `registry.py` `_definition` does. |
+| `PBDefinition class >> method: aBlock` | A method: a block of two arguments, the receiver and a `PBCall` (`selector`, `arguments`). Anything else is `PBValidationError`. |
+| `PBDefinition >> kind`, `value`, `isMethod` | `#data` or `#method`; the canonical default or the block. Equal when kind and value are equal. |
+| `PBExtensionDeclaration class >> registryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aString` | One extension as declared: the registry name, the registry-name parents it adds, the definitions (`name -> PBDefinition`, in declaration order) and the name of its declaration. It is checked when its module is declared, because `proto_db`'s texts name the module. |
+| `PBModuleDeclaration class >> name: aString depends: anArray extensions: anArray dataDirectory: aStringOrNil source: aString` | One registry module. The checks keep `proto_db`'s texts: a name that is not a non-empty String, depends that are not an Array of names, a name given twice, a self dependency (`registry.py:301-303`); for each extension, the registry name and parents (`:438-448`: each once, not itself, none on `base`); and each definition name (`:484-492`: a name starting with `_`, or one of the DBObject API names `atom_pointer context has_defined_attr oid parents with_ with_parents`). Three refusals have no `proto_db` text, because Python cannot express the input: a definition name that is not a non-empty String, a name defined twice in one extension, and a definition that is not a `PBDefinition`. `source` is a text for messages. |
+| `PBModuleDirectory class >> withAll: anArray` | The declarations a registry is built from. A second declaration of one name is `PBValidationError` "Module '…' is already declared at …; it cannot be declared again at … (one registry module name has one declaration in a process)". `declarationNamed:` answers a declaration or `nil`; `names` answers the names sorted by code point. |
+| `PBRegistry class >> build: anArrayOfNames from: aModuleDirectory` | The registry of a module list (`Registry.build`). The list must be an Array of non-empty Strings, each once, starting with `base` when not empty (`proto_db`'s texts). The first listed module the directory lacks, in list order, is `PBNotSupportedError` "Module '…' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:)" (decision P2-3). Then, in list order: `base` with dependencies is `PBValidationError`, and a dependency the list lacks is `PBNotSupportedError` "Module '…' depends on '…', which is not installed". The load order is `base` first, then repeatedly the smallest name by code point whose dependencies are placed (R253-R255). The list's order plays no part, so two orders of one set build equal registries (`=`, R257). A dependency cycle is "Module dependency cycle: a -> b -> a"; a registry-name parent cycle is "Registry-name parent cycle: …". No registry is cached and no failure is remembered: every call builds again. |
+| `PBRegistry class >> installPlanFor: aName over: anArrayOfNames from: aModuleDirectory` | `{ additions. introduced }` (`install_plan`). `additions` is an Array of `name -> depends` for the modules to add, dependencies first (a depth-first walk in `depends` order), with `base` first when the list lacks it. `introduced` is the registry names the walked modules declare, each once. A cycle or a missing module is refused as by `build:from:`. |
+| `PBRegistry >> key`, `extensions` | The module names in load order; every extension (a `PBChainLink`) in load order, by module and then by declaration. |
+| `PBRegistry >> chainOf: aName` | The extensions of a registry name, newest first: the module loaded last comes first, and within a module the extension declared last comes first. Positions count from 0. A name that no module extends answers an empty Array. |
+| `PBRegistry >> parentsOf: aName` | The union of the extensions' parents in load order, each once, then `base` last when the registry has `base` (R204, also when `base` is named among the parents). A name that no module extends answers `#('base')`, or `#()` in an empty registry; `base` answers `#()`. |
+| `PBRegistry >> unknownNames: anArray` | The names of `anArray` (in order, each once) that no module extends. |
+| `PBRegistry >> shadowedNamesFor: aClass` | The definition names (in load order, each once) that `aClass` understands as unary selectors. |
+| `PBRegistry >> dependsOf: aModuleName`, `dataDirectoryOf: aModuleName` | What the module's declaration says (`#()` or `nil` for a module not in the registry). |
+| `PBChainLink >> registryName`, `module`, `position`, `definitions`, `definitionNamed:`, `qualname` | One extension placed in a registry (`proto_db`'s `Extension`). `definitions` answers fresh `name -> PBDefinition` Associations; `definitionNamed:` answers a `PBDefinition` or `nil`. |
+
+Every object above is immutable, built by its class-side constructor. Accessors answer copies of
+their Arrays. Every walk is iterative: the load order, the cycle search, the assembly and the
+install plan.
+
 ### PBAtom, PBTypeRegistry, PBOpaqueAtom
 
 `PBAtom` is the base of everything persisted. `PBTypeRegistry` maps type tags to classes.

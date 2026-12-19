@@ -80,43 +80,43 @@ test_registry_resolution.py::test_registry_cannot_shadow_a_python_member	deferre
 test_registry_resolution.py::test_a_python_member_conflict_is_refused_at_every_resolution_of_the_name	deferred	9	the gated spelling decides how a definition the view understands is reported
 test_registry_resolution.py::test_python_member_check_runs_once_per_class_and_registry	n/a	Python-only API	it counts class_defines calls in Python's per-registry memo, an internal Python cache
 test_registry_resolution.py::test_a_registry_name_no_module_extends_is_an_empty_node	deferred	5	an empty node contributes nothing and base still comes last, recorded as a vector
-test_registry_resolution.py::test_unknown_names_flags_names_no_module_extends	deferred	4	unknownNames: lists the registry names no module extends, in order, each once
+test_registry_resolution.py::test_unknown_names_flags_names_no_module_extends	ported	tests/unit/registry_build.st	unknownNames: lists the registry names no module extends, in order, each once
 test_registry_resolution.py::test_explicit_registry_and_the_current_one	deferred	5	an explicit registry resolves, none reaches the needs-a-registry refusal; recorded as vectors
 test_registry_resolution.py::test_using_is_per_context	n/a	Python-only API	the current registry is a contextvars variable; protoBaseST passes the registry or reader explicitly
 test_registry_resolution.py::test_repeated_hit_and_miss_walk_no_frames	n/a	Python-only API	it counts frames of Python's per-name position cache; protoBaseST keeps no such cache
 test_registry_resolution.py::test_positions_are_per_registry	deferred	5	one object resolves differently under two registries, recorded as two resolution vectors
 test_registry_resolution.py::test_saved_parents_resolve_through_the_registry	deferred	phase-5	it commits records with parents before reading them, which writes format 5
-test_registry_load_order.py::test_independent_modules_load_in_name_order_whatever_the_list_order	deferred	4	independent modules load in name order, recorded as resolution vectors in both orders
-test_registry_load_order.py::test_a_dependency_wins_over_the_name_order	deferred	4	a dependency is placed before its dependant, recorded as vectors in both orders
-test_registry_load_order.py::test_the_name_order_is_code_point_order	deferred	4	the name order is code-point order, Regtb_upper before regtb_alpha, recorded as vectors
-test_registry_load_order.py::test_base_is_first_even_when_a_name_sorts_before_it	deferred	4	base loads first though aaa_regtb sorts before it, recorded as resolution vectors
-test_registry_load_order.py::test_the_process_cache_shares_one_registry_per_set	deferred	4	the list is checked on every build: base first, each name once
+test_registry_load_order.py::test_independent_modules_load_in_name_order_whatever_the_list_order	ported	tests/unit/registry_load_order.st	independent modules load in name order whatever the list order
+test_registry_load_order.py::test_a_dependency_wins_over_the_name_order	ported	tests/unit/registry_load_order.st	a dependency wins over the name order
+test_registry_load_order.py::test_the_name_order_is_code_point_order	ported	tests/unit/registry_load_order.st	the name order is code-point order, Regtb_upper before regtb_alpha
+test_registry_load_order.py::test_base_is_first_even_when_a_name_sorts_before_it	ported	tests/unit/registry_load_order.st	base loads first though aaa_regtb sorts before it
+test_registry_load_order.py::test_the_process_cache_shares_one_registry_per_set	ported	tests/unit/registry_load_order.st	the list is checked on every build: base first, each name once
 test_registry_load_order.py::test_two_databases_installing_in_opposite_orders_compose_the_same_registry	deferred	13	the corpus holds lists of one set in two orders; installing them is phase 5
 test_registry_load_order.py::test_the_space_fallback_treats_two_orders_of_one_set_as_one_list	deferred	phase-5	the space fallback reads bound lists, which installs and binding create in phase 5
-test_registry_modules.py::test_topological_order_with_name_order_ties	deferred	4	dependencies first and name order among ready modules, recorded as resolution vectors
-test_registry_modules.py::test_cycle_is_refused	deferred	4	a module dependency cycle is refused with Python's text naming the cycle
-test_registry_modules.py::test_registry_name_parent_cycle_is_refused	deferred	4	a registry-name parent cycle is refused with Python's text at build
-test_registry_modules.py::test_dependency_not_installed_is_named	deferred	4	a dependency missing from the list is refused naming both modules
-test_registry_modules.py::test_module_list_is_validated	deferred	4	the module list checks: an Array of names, each once, base first
-test_registry_modules.py::test_empty_registry	deferred	4	an empty list builds an empty registry with no chains and no parents
-test_registry_modules.py::test_chain_is_newest_first	deferred	4	chains newest first with positions 0, 1, 2, recorded as resolution vectors
-test_registry_modules.py::test_extension_is_immutable	deferred	4	PBRegistry and PBChainLink are immutable objects built once by class-side constructors
-test_registry_modules.py::test_registry_name_parents_union	deferred	4	the parents of a name are the union in load order then base, recorded as vectors
+test_registry_modules.py::test_topological_order_with_name_order_ties	ported	tests/unit/registry_load_order.st	dependencies first and name order among ready modules
+test_registry_modules.py::test_cycle_is_refused	ported	tests/unit/registry_build.st	a module dependency cycle is refused with Python's text naming the cycle
+test_registry_modules.py::test_registry_name_parent_cycle_is_refused	ported	tests/unit/registry_build.st	a registry-name parent cycle is refused with Python's text at build
+test_registry_modules.py::test_dependency_not_installed_is_named	ported	tests/unit/registry_build.st	a dependency missing from the list is refused naming both modules
+test_registry_modules.py::test_module_list_is_validated	ported	tests/unit/registry_build.st	the module list checks: an Array of names, each once, base first
+test_registry_modules.py::test_empty_registry	ported	tests/unit/registry_build.st	an empty list builds an empty registry with no chains and no parents
+test_registry_modules.py::test_chain_is_newest_first	ported	tests/unit/registry_build.st	chains newest first with positions 0, 1, 2
+test_registry_modules.py::test_extension_is_immutable	ported	tests/unit/registry_build.st	PBRegistry and PBChainLink are immutable objects built once by class-side constructors
+test_registry_modules.py::test_registry_name_parents_union	ported	tests/unit/registry_build.st	the parents of a name are the union in load order then base
 test_registry_modules.py::test_extension_of_code	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk; extension_of_code indexes Python code objects
 test_registry_modules.py::test_refused_definitions	n/a	Python-only API	properties, staticmethods, classmethods, lambdas and nested classes are Python kinds; a Smalltalk definition is data or a block
-test_registry_modules.py::test_refused_names	deferred	4	a definition name starting with an underscore, reserved or an API name is refused
-test_registry_modules.py::test_api_names_are_computed_from_the_class	deferred	4	the API names atom_pointer context has_defined_attr oid parents with_ with_parents are refused
+test_registry_modules.py::test_refused_names	ported	tests/unit/registry_build.st	a definition name starting with an underscore, reserved or an API name is refused
+test_registry_modules.py::test_api_names_are_computed_from_the_class	ported	tests/unit/registry_build.st	the API names atom_pointer context has_defined_attr oid parents with_ with_parents are refused
 test_registry_modules.py::test_refused_property_in_a_module_names_it	n/a	Python-only API	a Python property in a module file has no Smalltalk counterpart; definitions are data or blocks
 test_registry_modules.py::test_a_property_is_refused_by_the_registry_even_if_canonical_accepted_it	n/a	Python-only API	it monkeypatches canonical to accept a Python property, which Smalltalk definitions cannot be
-test_registry_modules.py::test_refused_container_shapes	deferred	4	the registry name and parents checks of an extension declaration, with Python's texts
+test_registry_modules.py::test_refused_container_shapes	ported	tests/unit/registry_build.st	the registry name and parents checks of an extension declaration, with Python's texts
 test_registry_modules.py::test_reused_function_is_refused	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk; one function object cannot back two definitions
 test_registry_modules.py::test_shared_code_object_is_refused	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk; Python closures sharing one code object do not arise
-test_registry_modules.py::test_data_defaults_are_canonical	deferred	4	PBDefinition data: stores the canonical, immutable form of a default value
-test_registry_modules.py::test_atoms_in_defaults_are_refused	deferred	4	PBDefinition data: refuses an atom at any depth with Python's text
-test_registry_modules.py::test_unimportable_module_names_it	deferred	4	a module with no Smalltalk version is PBNotSupportedError naming it, decision row P2-3
+test_registry_modules.py::test_data_defaults_are_canonical	ported	tests/unit/registry_build.st	PBDefinition data: stores the canonical, immutable form of a default value
+test_registry_modules.py::test_atoms_in_defaults_are_refused	ported	tests/unit/registry_build.st	PBDefinition data: refuses an atom at any depth with Python's text
+test_registry_modules.py::test_unimportable_module_names_it	ported	tests/unit/registry_build.st	a module with no Smalltalk version is PBNotSupportedError naming it, decision row P2-3
 test_registry_modules.py::test_module_that_declares_another_name_is_refused	n/a	Python-only API	it maps a registry module name to a Python import path; Smalltalk modules are found by their declared name
 test_registry_modules.py::test_module_outside_allowed_is_refused	deferred	phase-5	modules_allowed belongs to installs, which phase 5 brings with the space configuration
-test_registry_modules.py::test_one_name_declared_by_two_python_modules_is_refused	deferred	4	PBModuleDirectory withAll: refuses two declarations of one module name
+test_registry_modules.py::test_one_name_declared_by_two_python_modules_is_refused	ported	tests/unit/registry_build.st	PBModuleDirectory withAll: refuses two declarations of one module name
 test_registry_modules.py::test_two_declarations_in_one_file_are_refused	n/a	Python-only API	declaration sites are Python file lines; a Smalltalk module is one class, declared once
 test_registry_modules.py::test_two_declarations_from_two_lines_are_refused	n/a	Python-only API	declaration sites are Python file lines; a Smalltalk module is one class, declared once
 test_registry_modules.py::test_new_execution_of_a_module_replaces_even_from_another_line	n/a	Python-only API	re-executing a Python module file replaces its declaration, an importlib.reload matter
@@ -124,7 +124,7 @@ test_registry_modules.py::test_declaration_from_another_scope_is_refused	n/a	Pyt
 test_registry_modules.py::test_same_site_executed_again_replaces	n/a	Python-only API	a declaration run again at one Python call site replaces itself, an import-time matter
 test_registry_modules.py::test_registry_imported_before_dbobject	n/a	Python-only API	it guards a Python import cycle in a child interpreter; Smalltalk loads the image's classes
 test_registry_modules.py::test_extends_only_from_the_declaring_module	n/a	Python-only API	it reads the calling Python module's frame; a Smalltalk extension class names its module
-test_registry_modules.py::test_module_declaration_is_validated	deferred	4	PBModuleDeclaration refuses an empty name, a self dependency and a dependency twice
+test_registry_modules.py::test_module_declaration_is_validated	ported	tests/unit/registry_build.st	PBModuleDeclaration refuses an empty name, a self dependency and a dependency twice
 test_registry_modules.py::test_reload_does_not_duplicate_extensions	n/a	Python-only API	importlib.reload re-executes a Python module; a Smalltalk class is recompiled, not re-declared
 test_registry_modules.py::test_concurrent_reads_of_a_built_registry	deferred	phase-5	concurrency of registry reads and builds is phase 5's, with installs
 test_registry_modules.py::test_concurrent_builds_agree	deferred	phase-5	concurrency of registry reads and builds is phase 5's, with installs
@@ -225,12 +225,12 @@ test_base_module.py::test_two_installs_add_base_once	deferred	phase-5	installing
 test_base_module.py::test_an_explicit_install_of_base_obeys_the_allowed_set	deferred	phase-5	installing base implicitly or explicitly is phase 5's write side
 test_base_module.py::test_base_is_exempt_from_the_allowed_set	deferred	phase-5	installing base implicitly or explicitly is phase 5's write side
 test_base_module.py::test_a_list_without_base_first_reads_with_base_first_and_is_repaired	deferred	6	R235 read side, Review Focus 1; the repair on the next install is phase 5
-test_base_module.py::test_build_requires_base_first	deferred	4	a non-empty list must start with base, Python's text
-test_base_module.py::test_base_with_dependencies_is_refused	deferred	4	base with dependencies is refused at build with Python's text
-test_base_module.py::test_every_registry_name_ends_with_base	deferred	4	parentsOf: of every name ends with base, recorded as linearization vectors
+test_base_module.py::test_build_requires_base_first	ported	tests/unit/registry_build.st	a non-empty list must start with base, Python's text
+test_base_module.py::test_base_with_dependencies_is_refused	ported	tests/unit/registry_build.st	base with dependencies is refused at build with Python's text
+test_base_module.py::test_every_registry_name_ends_with_base	ported	tests/unit/registry_build.st	parentsOf: of every name ends with base
 test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name	deferred	5	read_data_file is found at base from any registry name, recorded as vectors
 test_base_module.py::test_base_named_before_another_registry_name_has_no_c3_order	deferred	5	base before another name has no C3 order, Review Focus 4, recorded as a vector
-test_base_module.py::test_an_extension_of_base_may_not_declare_parents	deferred	4	an extension of base declaring parents is refused with Python's text
+test_base_module.py::test_an_extension_of_base_may_not_declare_parents	ported	tests/unit/registry_build.st	an extension of base declaring parents is refused with Python's text
 test_base_module.py::test_an_object_without_a_registry_name_does_not_reach_base	deferred	5	an object with object parents only never reaches base, recorded as a vector
 test_base_module.py::test_a_module_definition_shadows_base_and_supers_to_it	deferred	10	a module's read_data_file overrides base's and reaches it through inherited
 test_base_module.py::test_read_data_file_default_reads_the_file	deferred	10	read_data_file of the module base in Smalltalk, with Python's path checks and texts

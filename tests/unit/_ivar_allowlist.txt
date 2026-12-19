@@ -180,3 +180,10 @@ PBQuery>>_setSource:ops:
 PBPager>>_setPlan:pageSize:rows:ranked:
 PBNearQuery>>_setVector:k:threshold:metric:
 PBResolved>>_setValue:position:kind:module:registryName:
+PBCall>>_setSelector:arguments:
+PBDefinition>>_setKind:value:
+PBExtensionDeclaration>>_setRegistryName:parents:definitions:qualname:
+PBModuleDeclaration>>_setName:depends:extensions:dataDirectory:source:
+PBModuleDirectory>>_setDeclarations:
+PBChainLink>>_setRegistryName:module:position:definitions:qualname:
+PBRegistry>>_setKey:extensions:names:chains:parents:modules:

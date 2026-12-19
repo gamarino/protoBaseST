@@ -33,6 +33,18 @@
   come with Task 5.
 - `tests/unit/resolution_objects.st`; `tests/conformance/rc6_resolution.st` runs the 19 resolution vectors
   without modules (46 wait for Task 5); 29 rows of `registry_checklist.tsv` ported, one n/a.
+- Module declarations and the registry built from them (`src/protobase/modreg.st`): `PBDefinition`
+  (`data:` takes the canonical form and refuses an atom at any depth; `method:` takes a block of the receiver
+  and a `PBCall`), `PBExtensionDeclaration`, `PBModuleDeclaration`, `PBModuleDirectory`, `PBRegistry` and
+  `PBChainLink`. `PBRegistry build:from:` checks the module list, then orders the modules: `base` first, then
+  the smallest name by code point whose dependencies are placed (R253-R255). Two orders of one set build equal
+  registries (R257); no registry is cached. It builds the chains newest first and the parents of a registry
+  name (their union in load order, then `base`), and refuses dependency and parent-name cycles.
+  `PBRegistry installPlanFor:over:from:` answers the additions and the registry names introduced. Every
+  refusal keeps `proto_db`'s text. A module with no Smalltalk version is `PBNotSupportedError` naming it
+  (decision P2-3). The Smalltalk spelling of modules is still to come (Task 9, after the gate).
+- `tests/unit/registry_build.st` and `registry_load_order.st` (every permutation of a four-module set gives an
+  equal registry). 27 more rows of `registry_checklist.tsv` are ported.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 
