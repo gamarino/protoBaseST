@@ -531,7 +531,7 @@ PBSnapshotRef class >> _isVersion: aValue
   ^ aValue isNumber and: [aValue = self version].
 
 PBSnapshotRef class >> decode: aReference loadingWith: aSpace
-  | body map root origin out |
+  | body map root origin out names |
   (aReference isKindOf: ByteArray) ifFalse: [
     ^ PBReferenceError signal: 'A snapshot reference is bytes, not ' , aReference class name].
   "strictKeys: true is msgpack-python's default strict_map_key, which decode_ref keeps: a map key that is not
@@ -558,11 +558,14 @@ PBSnapshotRef class >> decode: aReference loadingWith: aSpace
   out := Dictionary new.
   out at: 'kind' put: (map at: 'kind'); at: 'db' put: (map at: 'db'); at: 'origin' put: origin;
     at: 'root' put: (PBAtomPointer segment: root first offset: root last).
-  "In wire order (decodeOrdered: keeps it), as decode_ref's body.items(): of two malformed fields, the first is named."
-  body associations do: [:assoc |
-    | name value |
-    name := assoc key.
-    value := assoc value.
+  "As decode_ref's body.items() over the dict msgpack-python builds: each distinct name once, at the place it first
+   appears in the wire (decodeOrdered: keeps it), with the last value given for it (map, built in wire order). Of
+   two malformed fields, the first is named; a duplicated field is decoded once, its last value."
+  names := OrderedCollection new.
+  body associations do: [:assoc | (names includes: assoc key) ifFalse: [names add: assoc key]].
+  names do: [:name |
+    | value |
+    value := map at: name.
     (#('v' 'kind' 'db' 'origin' 'root') includes: name) ifFalse: [
       out at: name put: ([| decoded |
           decoded := PBCodec fromWire: value resolver: (_PBLoadResolver storage: aSpace storage chain: #()).

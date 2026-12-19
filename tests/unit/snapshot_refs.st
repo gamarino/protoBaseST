@@ -1,4 +1,4 @@
-"EXPECT: ok 69"
+"EXPECT: ok 71"
 "Snapshot references as bytes and as base64 text (rc6 parity, phase 1, task 9; proto_db query/pager.py
  encode_ref and decode_ref, transactions.py _ref_bytes and Database.snapshot_at): PBSnapshot >> ref and
  PBTransaction >> snapshotRef answer the msgpack map {v: 1, kind, db, origin, root: [segment, offset]} in that
@@ -136,6 +136,15 @@ c that: 'two malformed fields, zz then aa: zz is named' is:
 c that: 'two malformed fields, aa then zz: aa is named' is:
   (refuse value: [db snapshotAt: (good value: { 'aa' -> (MessagePackMap withAll: { 'k' -> 1 }). 'zz' -> (MessagePackMap withAll: { 'k' -> 1 }) })])
   equals: 'PBReferenceError: Malformed snapshot reference (field ''aa'': PBCorruptionError)'.
+"A duplicated field: msgpack-python builds a dict, so decode_ref decodes the name once, its last value (checked in
+ the rc6 venv: a malformed then a valid 'x' opens, as 'x': 5)."
+c that: 'a duplicated field, malformed then valid, opens' is:
+  ((db snapshotAt: (MessagePack encode: (MessagePackMap withAll: (pairsOf value: (good value: #())) asArray
+    , { 'x' -> (MessagePackMap withAll: { 'k' -> 1 }). 'x' -> 5 }))) getRootObject: 'x') equals: 1.
+c that: 'a duplicated field, valid then malformed, is refused' is:
+  (refuse value: [db snapshotAt: (MessagePack encode: (MessagePackMap withAll: (pairsOf value: (good value: #())) asArray
+    , { 'x' -> 5. 'x' -> (MessagePackMap withAll: { 'k' -> 1 }) }))])
+  equals: 'PBReferenceError: Malformed snapshot reference (field ''x'': PBCorruptionError)'.
 "v is tested as Python's body.get('v') != 1: true and 1.0 equal 1 there, so they are version 1; false and '1' are not."
 c that: 'v true opens' is: ((db snapshotAt: (good value: { 'v' -> true })) getRootObject: 'x') equals: 1.
 c that: 'v 1.0 opens' is: ((db snapshotAt: (good value: { 'v' -> 1.0 })) getRootObject: 'x') equals: 1.
