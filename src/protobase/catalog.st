@@ -23,7 +23,12 @@ of a later phase. The one exception is PBAttribution >> asDictionary, which chec
 Attribution.as_dict does.
 
 None of these can be built or saved: new and with:value: are PBNotSupportedError, and a record of one
-of the types does not encode (PBAtomEnvelope >> encode), so a format-4 space never holds one."
+of the types does not encode (PBAtomEnvelope >> encode), so a format-4 space never holds one.
+
+The registry roots are read as registry state (rc6 parity phase 2, Task 6; registry.py:1034-1138):
+PBModuleList >> entries and names, PBRegistryCatalog >> at: and names check what they answer, and
+PBRegistryRoots reads __currentModules and __catalog from a version's roots, each refusal
+PBCorruptionError with proto_db's text. PBSnapshot >> registryFrom: (space.st) builds on them."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -56,9 +61,52 @@ PBModuleList >> with: aName value: aValue
   ^ _PBReadOnlyType refusalFor: self class typeName.
 
 "The stored tuple of (name, depends) pairs, in installation order, as it was written (not checked:
- proto_db's entries checks it)."
+ entries checks it)."
 PBModuleList >> modules
   ^ self stateAt: 'modules'.
+
+"The (name, depends) pairs, in installation order, checked (ModuleList.entries, registry.py:1049-1065):
+ an Array of name -> depends Associations, depends an Array. A stored value that is not a tuple of pairs
+ of a non-empty String and a tuple of non-empty Strings, or a name listed twice, is PBCorruptionError
+ with proto_db's text."
+PBModuleList >> entries
+  | modules out seen |
+  modules := self modules.
+  (modules isClassObject not and: [modules isKindOf: PBTuple]) ifFalse: [
+    ^ PBRegistryRoots _corrupt: PBRegistryRoots modulesRoot
+      detail: 'modules is a ' , (PBRegistryRoots _pyTypeName: modules) , ', not a tuple'].
+  out := OrderedCollection new.
+  seen := Set new.
+  modules asArray do: [:entry |
+    (self _isPair: entry) ifFalse: [
+      ^ PBRegistryRoots _corrupt: PBRegistryRoots modulesRoot
+        detail: (PBCodec _pyRepr: entry) , ' is not a (module name, dependencies) pair'].
+    (seen includes: (entry at: 1)) ifTrue: [
+      ^ PBRegistryRoots _corrupt: PBRegistryRoots modulesRoot
+        detail: 'module ' , (PBCodec _pyRepr: (entry at: 1)) , ' is listed twice'].
+    seen add: (entry at: 1).
+    out addLast: (entry at: 1) -> (entry at: 2) asArray].
+  ^ out asArray.
+
+"The installed module names, in installation order, base first (ModuleList.names, registry.py:1067-1081):
+ a list that does not start with base (another writer's) is read as if base preceded it (R235): base is
+ moved first when it is listed later, and added when it is absent; an empty list stays empty."
+PBModuleList >> names
+  | names |
+  names := self entries collect: [:each | each key].
+  (names isEmpty or: [names first = PBRegistryRoots baseModule]) ifTrue: [^ names].
+  ^ { PBRegistryRoots baseModule } , (names reject: [:each | each = PBRegistryRoots baseModule]).
+
+"Whether anEntry is a pair of a non-empty String and a tuple of non-empty Strings (Python's tuple of
+ a str and a tuple of str)."
+PBModuleList >> _isPair: anEntry
+  | depends |
+  (anEntry isClassObject not and: [anEntry isKindOf: PBTuple]) ifFalse: [^ false].
+  anEntry size = 2 ifFalse: [^ false].
+  (PBRegistryRoots _isName: (anEntry at: 1)) ifFalse: [^ false].
+  depends := anEntry at: 2.
+  (depends isClassObject not and: [depends isKindOf: PBTuple]) ifFalse: [^ false].
+  ^ (depends asArray anySatisfy: [:each | (PBRegistryRoots _isName: each) not]) not.
 
 PBAtom subclass: #PBRegistryCatalog.
 
@@ -74,9 +122,118 @@ PBRegistryCatalog class >> new
 PBRegistryCatalog >> with: aName value: aValue
   ^ _PBReadOnlyType refusalFor: self class typeName.
 
-"The stored Dictionary from registry name to catalog object, as it was written."
+"The stored Dictionary from registry name to catalog object, as it was written (not checked: at: and
+ names check it)."
 PBRegistryCatalog >> entries
   ^ self stateAt: 'entries'.
+
+"The catalog object of the registry name aName, or nil (Catalog.get, registry.py:1104-1115). An entry
+ that is not a plain PBObject (exactly that class: proto_db's DBObject, no subclass) with aName among its
+ persisted parents is PBCorruptionError with proto_db's text."
+PBRegistryCatalog >> at: aName
+  | found parents |
+  found := self _entries getAt: aName.
+  found isNil ifTrue: [^ nil].
+  parents := (found isClassObject not and: [found class == PBObject])
+    ifTrue: [found _persistedParents]
+    ifFalse: [nil].
+  (parents notNil and: [parents asArray anySatisfy: [:each |
+      (each isString and: [each isSymbol not]) and: [each = aName]]]) ifFalse: [
+    ^ PBRegistryRoots _corrupt: PBRegistryRoots catalogRoot
+      detail: 'the entry of ' , (PBCodec _pyRepr: aName) , ' is not a DBObject with that registry name among its parents'].
+  ^ found.
+
+"The registry names that have a catalog object, in key order (Catalog.names, registry.py:1117-1119)."
+PBRegistryCatalog >> names
+  ^ self _entries keys.
+
+"The entries, a PBDictionary; any other stored value is PBCorruptionError (Catalog._entries)."
+PBRegistryCatalog >> _entries
+  | entries |
+  entries := self entries.
+  (entries isClassObject not and: [entries isKindOf: PBDictionary]) ifFalse: [
+    ^ PBRegistryRoots _corrupt: PBRegistryRoots catalogRoot
+      detail: 'entries is a ' , (PBRegistryRoots _pyTypeName: entries) , ', not a Dictionary'].
+  ^ entries.
+
+"=== the registry roots of a version (registry.py:1034-1138) ===================="
+
+"The two registry roots of a version's roots dictionary, read (proto_db registry_root, listed_modules,
+ and transactions._listed_modules):
+
+  PBRegistryRoots modulesIn: aRoots             the PBModuleList of __currentModules, or nil
+  PBRegistryRoots catalogIn: aRoots             the PBRegistryCatalog of __catalog, or nil
+  PBRegistryRoots root: aName in: aRoots class: aClass
+                                                the value of the root aName, or nil when it is absent
+  PBRegistryRoots listedModulesIn: aRoots       the module names __currentModules lists, base first
+                                                (PBModuleList >> names), #() when the root is absent
+  PBRegistryRoots listedModulesOrNilIn: aRoots  the same, or nil when the root is not registry state
+                                                (any PBCorruptionError of the read)
+
+ A root whose value is not of its class is PBCorruptionError 'Registry root <name>: its value is a
+ <type>, not a <type name>: it is not registry state', <type> Python's type(value).__name__."
+Object subclass: #PBRegistryRoots.
+
+PBRegistryRoots class >> modulesRoot
+  ^ '__currentModules'.
+
+PBRegistryRoots class >> catalogRoot
+  ^ '__catalog'.
+
+"The registry module base (registry.py BASE; PBRegistry base)."
+PBRegistryRoots class >> baseModule
+  ^ 'base'.
+
+PBRegistryRoots class >> root: aName in: aRootsDictionary class: aClass
+  | value |
+  value := aRootsDictionary getAt: aName.
+  (value isNil or: [value isClassObject not and: [value isKindOf: aClass]]) ifTrue: [^ value].
+  ^ self _corrupt: aName detail: 'its value is a ' , (self _pyTypeName: value) , ', not a ' , aClass typeName
+    , ': it is not registry state'.
+
+PBRegistryRoots class >> modulesIn: aRootsDictionary
+  ^ self root: self modulesRoot in: aRootsDictionary class: PBModuleList.
+
+PBRegistryRoots class >> catalogIn: aRootsDictionary
+  ^ self root: self catalogRoot in: aRootsDictionary class: PBRegistryCatalog.
+
+PBRegistryRoots class >> listedModulesIn: aRootsDictionary
+  | listed |
+  listed := self modulesIn: aRootsDictionary.
+  ^ listed isNil ifTrue: [#()] ifFalse: [listed names].
+
+PBRegistryRoots class >> listedModulesOrNilIn: aRootsDictionary
+  ^ [self listedModulesIn: aRootsDictionary] on: PBCorruptionError do: [:e | e return: nil].
+
+"PBCorruptionError 'Registry root <aRootName>: <aDetail>' (registry.py _corrupt)."
+PBRegistryRoots class >> _corrupt: aRootName detail: aDetail
+  ^ PBCorruptionError signal: 'Registry root ' , (PBCodec _pyRepr: aRootName) , ': ' , aDetail.
+
+"Whether aValue is a non-empty String (Python's non-empty str)."
+PBRegistryRoots class >> _isName: aValue
+  ^ aValue isClassObject not and: [(aValue isString and: [aValue isSymbol not]) and: [aValue notEmpty]].
+
+"Python's type(aValue).__name__ for a decoded value (the names were read from rc6: FrozenList and
+ FrozenDict are what proto_db decodes a list and a map to); an atom is named as PBDefinition names it
+ (the last segment of its type name: DBObject, ModuleList, Catalog, Dictionary)."
+PBRegistryRoots class >> _pyTypeName: aValue
+  aValue isNil ifTrue: [^ 'NoneType'].
+  (aValue == true or: [aValue == false]) ifTrue: [^ 'bool'].
+  aValue isClassObject ifTrue: [^ 'type'].
+  (aValue isString and: [aValue isSymbol not]) ifTrue: [^ 'str'].
+  aValue isInteger ifTrue: [^ 'int'].
+  aValue isFloat ifTrue: [^ 'float'].
+  (aValue isKindOf: PBTuple) ifTrue: [^ 'tuple'].
+  (aValue isKindOf: PBFrozenList) ifTrue: [^ 'FrozenList'].
+  (aValue isKindOf: PBFrozenDict) ifTrue: [^ 'FrozenDict'].
+  (aValue isKindOf: ByteArray) ifTrue: [^ 'bytes'].
+  (aValue isKindOf: Decimal) ifTrue: [^ 'Decimal'].
+  (aValue isKindOf: DateTime) ifTrue: [^ 'datetime'].
+  aValue == PBMissing default ifTrue: [^ '_Missing'].
+  aValue == PBUnknown default ifTrue: [^ '_Unknown'].
+  aValue == PBNoValue default ifTrue: [^ '_NoValue'].
+  ((aValue isKindOf: PBAtom) or: [aValue isKindOf: PBUnresolvedRef]) ifTrue: [^ PBDefinition _pyTypeNameOfAtom: aValue].
+  ^ aValue class name asString.
 
 "=== the catalog's records (formats 6 and 8) ===================================="
 

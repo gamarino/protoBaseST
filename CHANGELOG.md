@@ -60,6 +60,27 @@
   all 65 resolution vectors, the 46 with modules under a registry built from them, with their super entries
   and the markers of method hits. 13 more rows of `registry_checklist.tsv` are ported; the five cache rows
   read `n/a deviation: P2-17`.
+- The registry roots are read (phase 2 Task 6, `src/protobase/catalog.st`). `PBModuleList >> entries` checks
+  the stored pairs and answers `name -> depends` Associations; `names` reads a list that does not start with
+  `base` as if `base` came first (R235, Review Focus 1). `PBRegistryCatalog >> at:` answers a catalog object
+  only when it is a plain `PBObject` with the name among its persisted parents, and `names` lists the
+  registry names in key order. `PBRegistryRoots` reads the two roots of a version: `modulesIn:`,
+  `catalogIn:`, `root:in:class:`, `listedModulesIn:` and `listedModulesOrNilIn:`. A root of another class
+  is refused, and so is a malformed list or catalog: each is `PBCorruptionError` with `proto_db`'s text.
+- A reader's registry: `PBSnapshot >> registryFrom: aModuleDirectory` builds the registry of the version's
+  module list at the first call and keeps it with its directory (written once, by a compare-and-swap from
+  nil). A version that lists no module answers nil. A listed module the directory lacks is
+  `PBNotSupportedError` "Database '<db>' lists modules this process cannot load: Module '<m>' has no
+  Smalltalk version in this image: …", as `proto_db` refuses a module it cannot import. Opening and dumping
+  such a space need no registry (P2-2). No failure is remembered (deviation R202).
+- `tests/unit/registry_roots.st`, `registry_missing_module.st`, `tests/conformance/rc6_registry_read.st` (the
+  `registry_database` vector: installed names, catalog names, catalog parents, the registry's key; its
+  phase-2 row in `rc6_sections.tsv` is no longer planned) and `tests/interop/rc6_missing_module.sh` (the
+  corpus spaces of `semantic/01a_your_first_model` and `08_one_question_one_tree`: `proto_db` and protoBaseST
+  refuse the same database, with the same text up to the module's name). `tests/conformance/_rc6_registry_fixture.st`
+  declares `base` and the conformance modules as data. Three rows of `registry_checklist.tsv` are ported, three
+  read `n/a deviation: P2-17` (no registry shared across spaces, no remembered failure), and the rows that need a
+  transaction's registry move to Task 9a.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

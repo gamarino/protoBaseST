@@ -102,6 +102,7 @@ reading, immutable.
 | `rootNames`, `mutableNames` | both: sorted Arrays |
 | `getMutable: aName` | both: the value of the cell in that version, `nil` when absent |
 | `getRootObject: aName` | `PBSnapshot` only: the root, `nil` when absent |
+| `registryFrom: aModuleDirectory` | `PBSnapshot` only: the `PBRegistry` of the module list this version lists (`__currentModules`, `base` first), built from aModuleDirectory with `PBRegistry build:from:`, or `nil` when the version lists no module (`proto_db`'s `Snapshot.registry`: an as-of read is never a module-list mismatch). It is built at the first call, never when the snapshot is made (decision P2-2), and kept with its directory: the same directory (identical) answers the same registry again, another directory builds one of its own. A listed module the directory lacks is `PBNotSupportedError` "Database '<db>' lists modules this process cannot load: Module '<m>' has no Smalltalk version in this image: …", the first such module in list order (decision P2-3); a dependency the list lacks is refused the same way. Other refusals of the build are signalled as they are. A failure is not kept: the next call builds again (deviation R202). Task 9 adds `registry`, from the space's own modules. |
 | `databaseName` | both |
 | `database` | `PBSnapshot` |
 | `ref` | `PBSnapshot` only: a reference to this version, as `ByteArray` (`ref base64Encoded` is the text form `snapshotAt:` also takes), valid in any process of the space; equal to `proto_db`'s `Snapshot.ref` of the same version |
@@ -303,6 +304,11 @@ format 4. Their classes are in `src/protobase/catalog.st`.
 
 | Message | Meaning |
 |---|---|
+| `PBModuleList >> entries` | The stored `(name, depends)` pairs in installation order, as `name -> depends` Associations (depends an Array). A `modules` that is not a tuple, a pair that is not a non-empty String and a tuple of non-empty Strings, or a name listed twice is `PBCorruptionError` "Registry root '__currentModules': …" with `proto_db`'s texts (`ModuleList.entries`). |
+| `PBModuleList >> names` | The installed module names, `base` first: a list that does not start with `base` (another writer's) is read as if `base` preceded it (R235). |
+| `PBRegistryCatalog >> at: aName`, `names` | The catalog object of a registry name, or `nil`; an entry that is not a plain `PBObject` (no subclass) with aName among its persisted parents is `PBCorruptionError` (`Catalog.get`). `names`: the registry names, in key order. An `entries` that is not a `PBDictionary` is `PBCorruptionError`. |
+| `PBRegistryRoots class >> modulesIn: aRoots`, `catalogIn: aRoots`, `root: aName in: aRoots class: aClass` | The value of a registry root in a version's roots dictionary (`aSnapshot _root objects`), or `nil` when it is absent. A value of another class is `PBCorruptionError` "Registry root '<name>': its value is a <type>, not a <type name>: it is not registry state", <type> Python's name of the value's type (`registry.registry_root`). |
+| `PBRegistryRoots class >> listedModulesIn: aRoots`, `listedModulesOrNilIn: aRoots` | The module names `__currentModules` lists, `base` first, `#()` when it is absent (`registry.listed_modules`); the second answers `nil` where the first signals `PBCorruptionError` (`transactions._listed_modules`). |
 | `PBCatalogRecord >> at:`, `hasField:`, `fieldNames`, `state` | The stored fields of a catalog record (24 to 39): `at:` answers the stored value or nil; `fieldNames` is sorted. |
 | `PBCatalogRecord class >> fieldOrder`, `requiredFields` | The field order of `proto_db`'s `_fields` (the order it writes them) and its `_required_fields`. A stored record without a required field is `PBCorruptionError` when loaded, as `Atom` load. |
 | `PBAttribution >> asDictionary` | The fields `agent on_behalf_of activity source` present; a missing `'agent'` or a field that is not a non-empty `String` is `PBCorruptionError` (`proto_db`'s `Attribution.as_dict`). |

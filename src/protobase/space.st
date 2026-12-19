@@ -49,6 +49,11 @@ ProtoBase's ObjectSpace, Database, Snapshot and HistoryEntry
             getMutable:                     names sorted; an absent name reads nil
   anEntry   version, committedAt, rootNames, mutableNames, getMutable: (no
             getRootObject:, as in ProtoBase: open the version with snapshotAt:)
+  aSnapshot registryFrom: aModuleDirectory
+                                            the PBRegistry of the module list the
+                                            version lists, nil for none; built at
+                                            the first call and kept (rc6 parity
+                                            phase 2, Task 6; see the method)
 
 Every read goes to the storage's current root: there is no cache of roots. A
 space without a coordinator whose SpaceRoot carries cluster_term was committed
@@ -715,7 +720,7 @@ PBHistoryEntry >> databaseName
 PBHistoryEntry >> printOn: aStream
   aStream nextPutAll: 'PBHistoryEntry(version '; print: root version; nextPut: $).
 
-_PBVersionView subclass: #PBSnapshot instanceVariableNames: 'database'.
+_PBVersionView subclass: #PBSnapshot instanceVariableNames: 'database kept'.
 
 PBSnapshot >> _setRoot: aDatabaseRoot database: aDatabase
   "Runs once, on a fresh instance."
@@ -738,6 +743,38 @@ PBSnapshot >> databaseName
 "The value of the root aName in this version, nil when absent."
 PBSnapshot >> getRootObject: aName
   ^ root objects getAt: (_PBNameCheck check: aName what: 'root').
+
+"The registry of the module list this version lists (__currentModules, read by PBRegistryRoots
+ listedModulesIn:, base first), built from aModuleDirectory with PBRegistry build:from:, or nil when the
+ version lists no module (proto_db Snapshot.registry, transactions.py:736-745: an as-of read is never a
+ module-list mismatch). Built at the first call, not when the snapshot is made (decision P2-2), and kept by
+ the snapshot with its directory: a later call with the same directory (identical) answers the same
+ registry; another directory builds one of its own, not kept. A module the directory lacks, or a
+ dependency the list lacks, is PBNotSupportedError 'Database <db> lists modules this process cannot load:
+ <the text of PBRegistry build:from:>' (transactions.py:1250-1263; decision P2-3); any other refusal of the
+ build is signalled as it is. A failure is not kept (deviation R202): the next call builds again. Task 9
+ adds registry, from the space's own directory."
+PBSnapshot >> registryFrom: aModuleDirectory
+  | held names failure built |
+  held := kept.
+  (held notNil and: [held first == aModuleDirectory]) ifTrue: [^ held last].
+  names := PBRegistryRoots listedModulesIn: root objects.
+  names isEmpty ifTrue: [^ nil].
+  failure := nil.
+  built := [PBRegistry build: names from: aModuleDirectory]
+    on: PBNotSupportedError do: [:e | failure := e messageText. e return: nil].
+  failure isNil ifFalse: [
+    ^ PBNotSupportedError signal: 'Database ' , (PBCodec _pyRepr: database name)
+      , ' lists modules this process cannot load: ' , failure].
+  held := self _publishRegistry: { aModuleDirectory. built }.
+  ^ held first == aModuleDirectory ifTrue: [held last] ifFalse: [built].
+
+"Keeps { aModuleDirectory. aRegistry } as this snapshot's registry unless one is kept, by a
+ compare-and-swap from nil (the house's write-once publishers, decisions.md section 5 ruling 11);
+ answers the pair kept: the loser of a race answers the winner's."
+PBSnapshot >> _publishRegistry: aPair
+  self compareAndSet: #kept from: nil to: aPair.
+  ^ kept.
 
 PBSnapshot >> printOn: aStream
   aStream nextPutAll: 'PBSnapshot('; print: database name; nextPutAll: ', version '; print: root version; nextPut: $).

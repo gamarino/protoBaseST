@@ -336,9 +336,11 @@ collections with writes, and `PBCountedSet` since Task 22.
   log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
   entry). The resolution is `PBResolution` (phase 2: C3 over object parents and registry
   names, positions `{k. j}`, the super-send core), the module declarations and the registry built from
-  them are `PBModuleDeclaration` and `PBRegistry` (Task 4); the registry roots (`__currentModules`,
-  `__catalog` as registry state), a reader's registry and the Smalltalk module spelling are not
-  supported yet; the registry of record classes is process-wide, as `proto_db`'s. The cluster wire
+  them are `PBModuleDeclaration` and `PBRegistry` (Task 4); the registry roots are read as registry
+  state (`PBRegistryRoots`, `PBModuleList >> entries` and `names`, `PBRegistryCatalog >> at:` and `names`,
+  Task 6) and a snapshot builds its registry from a directory it is given (`PBSnapshot >> registryFrom:`,
+  below); a transaction's registry and the Smalltalk module spelling are not supported yet; the registry of
+  record classes is process-wide, as `proto_db`'s. The cluster wire
   still refuses a root of format above 4 (protocol 14, unchanged). Tests:
   `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
   `rc6_framing.st`, `rc6_parents.st`, `tests/unit/envelope_parents.st`. *Contents:* `PBNotation` dumps the ten
@@ -348,6 +350,23 @@ collections with writes, and `PBCountedSet` since Task 22.
   `PBCorruptionError`, naming the class protoST gives it, as `proto_db` names Python's: the class names differ
   and the sentence is the same). The three roots of `legacy_database` that hold a format-3 zone datetime stay
   the expected refusals of rc4's edition (design 4.3).
+- **A reader's registry: no process cache, no remembered failure** (phase 2, Task 6; spec 4: no mutable
+  process-wide state; decision P2-17). `proto_db` caches registries per process by the set of module names
+  (R257, `registry.py:925-976`), so two snapshots, transactions or spaces of one list share one `Registry`,
+  and it remembers a build that failed because a module could not be imported (R202, `:963-966`): later
+  attempts fail at once, and their text ends "; ObjectSpace.reload_registry('<db>') retries it" until a
+  reload forgets the failure. protoBaseST keeps neither. `PBSnapshot >> registryFrom:` keeps the registry it
+  built for that snapshot only (with its directory); another snapshot, or another space, builds its own,
+  equal in every answer (`=`) but not the same object. A failure is not kept anywhere: every call builds
+  again, so a module whose Smalltalk version is loaded later is found by the next call, and the refusal's
+  text never carries the remembered suffix. The refusal itself reads "Database '<db>' lists modules this
+  process cannot load: Module '<m>' has no Smalltalk version in this image: …" where `proto_db` says "…
+  Module '<m>' cannot be imported from '<path>': No module named '<m>'" (decision P2-3: the cause differs,
+  the structure and the module named are the same; `tests/interop/rc6_missing_module.sh`), and the error
+  carries no `listed_modules` attribute yet (Task 9a adds `listedModules`). The rc6 tests that observe the
+  cache or the remembered failure are `n/a deviation: P2-17` in `registry_checklist.tsv`. *Cost:* each
+  snapshot that needs a registry builds one (a load order and the chains of its modules), where `proto_db`
+  builds one per list per process; a failing build is retried, and fails again, on every call.
 - **The root record refusal** is `proto_db`'s `decode_root` sentence ("Undecodable root record"),
   without protoST's MessagePack detail. `proto_db` keeps that detail only as `__cause__`, and
   protoST has no exception chaining. *Cost:* a corrupt root is harder to diagnose.
@@ -1222,6 +1241,13 @@ Purity is a documented contract ([queries.md](queries.md#extractors-and-their-pu
   application's own Python class, which protoBaseST cannot know. A `PBUnresolvedRef` (a reference decoded
   without a resolver) is named by the last segment of its class name; Python would have resolved the
   reference to an atom of its class. Not verified against rc6 for either case.
+- The registry roots' refusals (`PBRegistryRoots`, `PBModuleList >> entries`, `PBRegistryCatalog >> at:`,
+  `registry.py:1034-1129`) name the type of a stored value as Python's `type(value).__name__` does. The names
+  compared with rc6's texts in `tests/unit/registry_roots.st` are `NoneType`, `str`, `int`, `FrozenList`,
+  `FrozenDict`, `DBObject`, `ModuleList` and `Catalog`; `bool`, `float`, `tuple`, `bytes`, `Decimal`,
+  `datetime`, `_Missing`, `_Unknown` and `_NoValue` were read from rc6 but are not compared in a test. An
+  atom is named as the data-default refusal names it (above), and a value of any other class by its
+  protoST class name. Not verified for those.
 
 ## Performance
 

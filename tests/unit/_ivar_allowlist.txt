@@ -3,7 +3,8 @@
 # (or, for PBMissing, PBUnknown, PBNoValue, PBZoneKeys and _PBOidPool, once when the module loads). One entry per line:
 # Class>>selector or Class class>>selector.
 # PBAtom>>_slots and the _publish... methods are not initialisers: each publishes a runtime-only
-# field (slots, oid, saved, memo, a keyed node's order key, an index's key spec object) once, by
+# field (slots, oid, saved, memo, a keyed node's order key, an index's key spec object, a snapshot's
+# registry and its directory, rc6 parity phase 2 Task 6) once, by
 # compare-and-swap from nil on the instance variable (compareAndSet:from:to:); the loser of a race
 # answers the winner's value (Task 16b; Task 11, spec 4.1 decision 3 as amended 2026-11-19).
 # PBAtom>>_publishOid:slots:memo: and PBAtom>>_publishEnvelope: publish what a load fills (oid,
@@ -52,6 +53,7 @@ PBFileStorage>>_setDirectory:segmentMaxBytes:atomCacheEntries:atomCacheBytes:clu
 _PBAtomCache>>_setCapacity:bytes:
 PBHistoryEntry>>_setRoot:database:
 PBSnapshot>>_setRoot:database:
+PBSnapshot>>_publishRegistry:
 PBObjectSpace>>_setStorage:lockTimeout:coordinator:tier:permitTimeout:
 PBDatabase>>_setSpace:name:
 PBNotation class>>_setJSON:
