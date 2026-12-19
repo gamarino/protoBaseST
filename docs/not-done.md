@@ -84,11 +84,12 @@ Not tested, or not proven:
   vectors, the seeded sequences and a few dozen hand-picked edge values.
 - **Other `proto_db` releases.** The reference for writing is `v2.0.0rc4` at format 4, protocol 14
   (`v2.0.0rc2` before the cluster branch). A newer release differs: `proto_db` `v2.0.0rc5`
-  (2026-11-26) publishes every root as format version 7 (its precondition concurrency model). On the
-  rc6 parity branch protoBaseST opens and reads such a space (formats 2 to 8, against the rc6 vectors),
-  and refuses every commit that writes to it and every `newDatabase:` (`PBNotSupportedError`, naming
-  phase 4 of the rc6 parity programme). A directory is shared for writing with `proto_db` up to
-  `v2.0.0rc4` only; the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
+  (2026-11-26) publishes every root as format version 7 (its precondition concurrency model), and
+  `v2.0.0rc6` writes formats 5 to 8. Since phase 1 of the rc6 parity programme protoBaseST reads the
+  spaces of `v2.0.0rc6` (formats 2 to 8, checked against the rc6 vectors and the rc6 read corpus), and
+  refuses every commit that writes to a space of `v2.0.0rc5` or later and every `newDatabase:` there
+  (`PBNotSupportedError`, naming phase 4 of the rc6 parity programme): writing such spaces waits for
+  protoBaseST 0.6.0. A directory is shared for writing with `proto_db` up to `v2.0.0rc4` only; the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
 - **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6
   spaces (segments and roots of versions 2 to 8; version 9 is refused) and writes only version-4 spaces
   until 0.6.0. The 18 types of aliases 22 to 39 are readable as records (`PBModuleList`,

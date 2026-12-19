@@ -2,7 +2,7 @@
 "The framing section of the rc6 edition (the same ten ids as rc4's; framing.st reads rc4's) and the two
  invalid vectors of the framing layers, root-version-9 and segment-version-9: each is
  PBNotSupportedError whose text names 9 (a segment or root of version 9 is refused, the readable
- versions being 2 to 8). The rest of the invalid section is rc6_invalid.st's. Run as framing.st does
+ versions being 2 to 8). rc6_invalid.st reads the whole invalid section again. Run as framing.st does
  (README, 'Using the vectors', 6): each
  header, record and root decodes to the listed fields and re-encodes to the
  same bytes.

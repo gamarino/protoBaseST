@@ -36,10 +36,11 @@ run_name="__main__") after two substitutions:
   extractor only in a process that registered it (py_rc6_dump.py --extractor);
 - every FileStorage the script opens on a path of its own is recorded by its real path and copied, after each
   close of the storage and once more when the script ends, to OUTDIR/<group>/<name>/file-<n> (the same real
-  path keeps its n, so a space that is reopened is one space). The design brief asked that such a path be
-  redirected instead; chapter 7 reads its spaces through the path itself (verify("erp-space"), shutil.copytree,
-  a writer subprocess that opens "crash-space"), so a redirected path would break the chapter, while a copy
-  keeps every chapter as it is. A FileStorage that a TieredStorage opens for its local tier (10_cluster.py) is
+  path keeps its n, so a space that is reopened is one space). Each copy is exact: made afresh and swapped in,
+  the earlier copy moved aside to file-<n>.replaced-<m>, which corpus.json does not list. The design brief
+  asked that such a path be redirected instead; chapter 7 reads its spaces through the path itself
+  (verify("erp-space"), shutil.copytree, a writer subprocess that opens "crash-space"), so a redirected path
+  would break the chapter, while a copy keeps every chapter as it is. A FileStorage that a TieredStorage opens for its local tier (10_cluster.py) is
   not a file-storage space of its own and is not recorded; a path whose open fails (07's "erp-damaged") is not
   either.
 """
@@ -104,10 +105,29 @@ def _install_capture(target: str) -> dict:
     memory_module.MemoryStorage = MemoryStorage
     proto_db.MemoryStorage = MemoryStorage
 
+    aside = itertools.count()
+
+    def copy_exact(origin: str, name: str) -> None:
+        """Make OUTDIR/<group>/<name>/<name> hold exactly the files of ``origin`` now: the copy is made into a fresh
+        directory beside it and swapped in, so a file the origin has deleted since an earlier copy is not kept (a
+        copy over the earlier one would keep it). The earlier copy is moved aside, to <name>.replaced-<n>, never
+        deleted (the generator removes nothing); corpus.json lists the spaces by name, so it is not dumped."""
+        dest = os.path.join(target, name)
+        fresh = tempfile.mkdtemp(prefix=name + ".new-", dir=target)
+        shutil.copytree(origin, fresh, dirs_exist_ok=True)          # fresh is empty: an exact copy
+        with lock:
+            if os.path.lexists(dest):
+                while True:
+                    old = os.path.join(target, f"{name}.replaced-{next(aside)}")
+                    if not os.path.lexists(old):
+                        break
+                os.rename(dest, old)
+            os.rename(fresh, dest)
+
     def copy_out(storage) -> None:
         origin = getattr(storage, "_corpus_origin", None)
         if origin is not None and os.path.isdir(origin):
-            shutil.copytree(origin, os.path.join(target, storage._corpus_name), dirs_exist_ok=True)
+            copy_exact(origin, storage._corpus_name)
 
     file_init, file_close = FileStorage.__init__, FileStorage.close
 
@@ -169,7 +189,7 @@ def _install_capture(target: str) -> dict:
         """Copy every recorded path once more, as the script left it."""
         for origin, name in list(by_origin.items()):
             if os.path.isdir(origin):
-                shutil.copytree(origin, os.path.join(target, name), dirs_exist_ok=True)
+                copy_exact(origin, name)
 
     run["_sweep"] = final_sweep
     return run

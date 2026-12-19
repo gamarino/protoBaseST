@@ -955,12 +955,15 @@ PBClusterCoordinator >> _persistenceFailed: anError
   (cells persistFailure value: (cells describe: anError) ifCurrent: nil) ifFalse: [^ self].
   cells warn: 'stopped persisting after an internal failure: ' , (cells describe: anError).
 
-"The persister of this node's space was refused the write of space.root: aString is the text of the
- PBNotSupportedError (PBSharedTier >> persist:, under the root lock, found a root another writer made
- version 5 or above: PBFormat writeRefusalFor:). Kept in memory, the first one only, for the life of the
- coordinator: every later build of this node is refused with that text (PBClusterRound >> _build:), a
- memory read, no storage read. A protoBaseST addition (phase 1 of the rc6 parity programme writes
- format 4 only); the node stays unhealthy through _persistenceFailed:."
+"A pass of the persister of this node's space raised a PBNotSupportedError, whatever raised it: aString
+ is its text (PBPersister >> _error: sends every PBNotSupportedError here, never retried). Kept in
+ memory, the first one only, for the life of the coordinator: every later build of this node is refused
+ with that text (PBClusterRound >> _build:), a memory read, no storage read; the node stays unhealthy
+ through _persistenceFailed:. A pass raises one when the space holds what this port cannot write or
+ read: PBSharedTier >> persist:, under the root lock, finds a space.root another writer made version 5
+ to 8 (the text of PBFormat writeRefusalFor:); or persist: or the refresh (readPersisted) reads a
+ space.root, or the segment of its SpaceRoot, of a version above 8 (the decoder's text naming that
+ version). A protoBaseST addition (phase 1 of the rc6 parity programme writes format 4 only)."
 PBClusterCoordinator >> _refuseWrites: aString
   (cells writeRefusal value: aString ifCurrent: nil) ifFalse: [^ self].
   cells warn: 'refuses every commit from now on: ' , aString.

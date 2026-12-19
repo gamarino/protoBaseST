@@ -3,7 +3,7 @@ values	1	tests/conformance/rc6_values.st
 values_read_not_rewritten	1	tests/conformance/rc6_values.st
 values_decode_only	1	tests/conformance/rc6_values.st
 values_depth	1	tests/conformance/rc6_values.st
-invalid	1	planned:tests/conformance/rc6_invalid.st
+invalid	1	tests/conformance/rc6_invalid.st
 order	1	tests/conformance/rc6_values.st
 hashes	1	tests/conformance/rc6_values.st
 exact_tokens	1	tests/conformance/rc6_values.st

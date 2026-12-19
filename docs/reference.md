@@ -86,7 +86,7 @@ no other lock exists in the protoST layer.
 | `run: aBlock`, `run: aBlock retries: n`, `run: aBlock retries: n backoff: pair` | As `newTransactionDo:`, but on `PBConflictError` aborts and retries with a fresh transaction, at most `n` times (default 10), waiting `d * (0.5 + random / 2)` ms with `d = min(high, low * 2^attempt)` and `pair` = `#(low high)` (default `#(1 200)`). After the last retry the conflict is signalled. `PBOutcomeUnknownError` is never retried. The block may run more than once. |
 | `PBDatabase class >> backoffFor: attempt low: l high: h random: aRandom` | The wait in milliseconds; the random source is a parameter so tests need no clock. |
 | `history` | The committed versions, newest first, as `PBHistoryEntry` objects. |
-| `snapshotAt: aReference` | A `PBSnapshot` of the version a `PBHistoryEntry`, a `PBSnapshot`, a reference or the base64 text of a reference names. A reference is a `ByteArray` (`PBSnapshot >> ref`, `PBTransaction >> snapshotRef`, or `proto_db`'s `Snapshot.ref`): the msgpack map of the fields v (1), kind, db, origin and root (a segment of 16 bytes and an offset), in that order, byte for byte what `proto_db` encodes; kind `'snapshot'` or `'pager'` (a pager reference opens its snapshot, as Python's does). `PBReferenceError`, with `proto_db`'s texts, for text that is not base64, a malformed reference (not msgpack, another `v` or kind, a segment that is not 16 bytes, a negative offset, an origin that is not 16 bytes), a name or origin that is not this database's, or a pointer that holds no version of it. Any other argument is `PBReferenceError` "A snapshot reference is bytes, not ...". |
+| `snapshotAt: aReference` | A `PBSnapshot` of the version a `PBHistoryEntry`, a `PBSnapshot`, a reference or the base64 text of a reference names. A reference is a `ByteArray` (`PBSnapshot >> ref`, `PBTransaction >> snapshotRef`, or `proto_db`'s `Snapshot.ref`): the msgpack map of the fields v (1), kind, db, origin and root (a segment of 16 bytes and an offset), in that order, byte for byte what `proto_db` encodes; kind `'snapshot'` or `'pager'` (a pager reference opens its snapshot, as Python's does). `PBReferenceError`, with `proto_db`'s texts, for text that is not base64, a malformed reference (not msgpack, another `v` or kind, a segment that is not 16 bytes, a negative offset, an origin that is not 16 bytes), a name or origin that is not this database's, or a pointer that holds no version of it. Any other field of the map is decoded as a value and every atom it names is loaded (the field, a map's keys and values, a list's or tuple's elements, at any depth, as `proto_db`'s `_probe_atoms`): a field that is not a value (a bare msgpack map included) or that names a dangling or forged atom is `PBReferenceError` "Malformed snapshot reference (field '...': ...)". Any other argument is `PBReferenceError` "A snapshot reference is bytes, not ...". |
 | `sync: ms` | The space's `sync:` (`proto_db`'s `Database.sync`). |
 
 ### PBHistoryEntry, PBSnapshot
@@ -1090,7 +1090,10 @@ For tests, tools and readers of the format. An application does not need them.
   records, beside `'object'` and `'opaque'`, with the attributes sorted by name, and `'parents'` after
   `'attrs'` for a record that has parents (a stored parent as its object description, a registry name as
   `{'str': name}`). The dump of each rc6 vector space is the manifest's contents
-  (`tests/conformance/rc6_contents.st`).
+  (`tests/conformance/rc6_contents.st`). A record of a data type (D110) is described as an object:
+  `dataTypesOf:` (the data types of a version's stored `__semanticCatalog`), `dataTypesOfCatalog:`,
+  `describeObject:dataTypes:`, `describeDatabase:dataTypes:`; a catalog with a field of the wrong kind gives
+  none, and `dumpSpace:to:` keeps the data types of the databases it described before, in sorted order.
 - **`PBPublisher`**: the publish protocol of a space's commits, owned by its round runner
   (`space:`, `publishGroup:`: one result per entry, `true`, an `Exception` or `#locked`;
   `closeStorage`).

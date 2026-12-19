@@ -4,6 +4,11 @@
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 
+protoBaseST reads the spaces of `proto_db` 2.0.0rc6 (formats 2 to 8) and writes format 4 only; a commit to a space
+of version 5 or above is refused, naming phase 4 (writing waits for 0.6.0). The protoST floor is unchanged at
+0.17.0. The default test run uses both interop venvs when present: rc4's (`setup_venv.sh`) for the write round
+trips and rc6's (`setup_venv_rc6.sh`) for the reads; each test that needs a missing venv skips (exit 77).
+
 - A second interop venv pinned at `proto_db` `v2.0.0rc6` (commit 3b81342): `tests/interop/setup_venv_rc6.sh` makes
   `tests/interop/.venv-rc6/` (git-ignored; `proto_db`, `docs/kit` and `examples/tutorial` from `git archive`, msgpack 1.2.4),
   `env_rc6.sh` exports `PY_RC6`, `PYTHONPATH_RC6` and `PROTOST` (exit 77 without the venv, exit 1 on a stale commit) and
@@ -29,7 +34,8 @@
   base64 text (`ref base64Encoded`), decoded as `decode_ref` does, with `proto_db`'s `PBReferenceError` texts
   (`PBSnapshotRef decode:loadingWith:`, `bytesOf:`). The text is decoded as CPython's `b64decode(validate=True)`
   (`PBSnapshotRef decodeBase64:`); the atoms an extra field names are loaded, a dangling or forged one is
-  `PBReferenceError`. Tests:
+  `PBReferenceError`: the field itself, the keys and values of a map and the elements of a list or a tuple, at any
+  depth, as rc6's `_probe_atoms` (a bare msgpack map is no value: the decoder refuses it). Tests:
   `tests/unit/snapshot_refs.st`, `tests/interop/rc6_snapshot_refs.sh` (rc6 venv: exit 77 without it).
 - The value kinds `UNKNOWN` and `NO_VALUE` (format 8, D83): `PBUnknown default` and `PBNoValue default`, read,
   ordered (ranks 16 and 17, payload 0), hashed, compared and extracted as `proto_db` 2.0.0rc6 does. They decode
@@ -81,8 +87,9 @@
   records the refusal in memory (`PBClusterCoordinator >> _refuseWrites:`, `_writeRefusal`), the persister stops as
   after an internal failure (`sync:` is `PBUnexpectedError` at once, `persisterStats` `last_error` names it, the node
   is unhealthy), and `PBClusterRound >> _build:` refuses every later commit with the `writeRefusalFor:` text before
-  anything is built or logged (a memory read: commits still read no storage). A PBNotSupportedError of a persister
-  pass is no longer retried. Changes under `src/protobase/cluster/`: `coordinator.st`, `persister.st`, `round.st`.
+  anything is built or logged (a memory read: commits still read no storage). The rule is general: any
+  `PBNotSupportedError` of a persister pass is no longer retried and stops the node's commits with its own text
+  (also a `space.root`, or the segment of its `SpaceRoot`, above version 8, read by `persist:` or the refresh). Changes under `src/protobase/cluster/`: `coordinator.st`, `persister.st`, `round.st`.
   Test: `tests/unit/cluster_persist_refused.st`.
 - The rc6 read corpus dumps identically from `proto_db` and from protoBaseST (`tests/interop/rc6_corpus_dumps.sh`,
   rc6 venv: exit 77 without it). `py_rc6_corpus.py` writes 61 file-storage spaces: the 11 rc6 conformance spaces
@@ -98,13 +105,21 @@
   (D110: a type a `data_type` statement declares, with no code) is described as an object, as `proto_db` describes
   it once a transaction builds its record class: `PBNotation dataTypesOf:`, `dataTypesOfCatalog:`,
   `describeObject:dataTypes:`, `describeDatabase:dataTypes:`, and `dumpSpace:to:` keeps the data types of the
-  databases it described, as the verifier's process does. Test: `tests/conformance/rc6_contents.st`.
+  databases it described, as the verifier's process does; a catalog with a field of the wrong kind (refused by
+  rc6's `from_atoms`) gives no data type and its database is still described (`PBNotation _isReadableCatalog:`).
+  Test: `tests/conformance/rc6_contents.st` (the accumulation across databases, in sorted order, included).
+  `py_rc6_corpus.py` copies each recorded space afresh and swaps it in (the earlier copy moved aside), so a file
+  the origin deleted is not kept.
   `compare_dumps.py` gains `--allow RULE`.
 - The rc6 venv needs an interpreter with the standard library's `sqlite3`: `setup_venv_rc6.sh` refuses one without
   it (naming the fix), moves aside a venv made on one (`tests/interop/.venv-rc6.stale/<time>`, git-ignored and
   never run as tests), and installs `mcp==1.30.0` (the version rc6's `agent` extra names as tested) when the import is
   missing or another version, as it does `msgpack`; `env_rc6.sh` fails a venv without `sqlite3`. Every chapter of the
   rc6 corpus now runs (14a, 15 and 15a included).
+- Every invalid vector of rc6 (71, every layer) is refused as `proto_db` refuses it, with the listed class
+  (`PBCorruptionError`, `PBNotSupportedError`, `PBClusterProtocolError`) and, where the vector fixes it, the fact in
+  the text (a version, a reason of the acceptor log): `tests/conformance/rc6_invalid.st`. With it every phase-1 row of
+  `rc6_sections.tsv` names its test (`STRICT=1 tests/conformance/rc6_sections.sh` passes).
 
 Documentation, its guards and placeholder programs; no code or format change.
 

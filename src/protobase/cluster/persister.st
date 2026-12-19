@@ -53,9 +53,10 @@ and its answer schedules the next one.
 
 Errors (proto_db _run): a PBDBError or a FileSystemError of a pass is counted (errors), kept as
 last_error, written to stderr and retried, the delay doubling from persistInterval up to 1 s; a
-pass that ends normally resets it. A PBNotSupportedError is not retried (a protoBaseST addition: persist:
-refuses a space.root another writer made version 5 or above, and no retry changes that): the
-coordinator records its text (aCoordinator _refuseWrites:, so the node's round refuses every later
+pass that ends normally resets it. A PBNotSupportedError, whatever raised it, is not retried (a protoBaseST addition: it
+says the space holds what this port cannot write or read: persist: refuses a space.root another
+writer made version 5 to 8, and a space.root or segment above version 8 is refused when read; no
+retry changes that): the coordinator records its text (aCoordinator _refuseWrites:, so the node's round refuses every later
 commit with it) and the persister stops as below. Any other error stops persisting on this node only: it is
 reported (aCoordinator _persistenceFailed:, which makes the node unhealthy without fencing it,
 persistence being off the commit path), every waiter fails at once with PBUnexpectedError ('The
@@ -355,8 +356,9 @@ PBPersister >> _error: anError
     self _say: 'Persister of node ' , coordinator nodeId , ': ' , text , ' (retrying in '
       , (delay value // 1000) printString , ' ms)'.
     ^ self _afterWrite].
-  "A PBNotSupportedError is not retried: the root this port would replace is one it cannot write
-   (persist: found space.root made version 5 or above). The node refuses every later commit."
+  "A PBNotSupportedError, whatever raised it, is not retried: the space holds what this port cannot
+   write or read (a space.root of version 5 to 8 found by persist:, a root or segment above 8). The
+   node refuses every later commit with its text."
   (anError isKindOf: PBNotSupportedError) ifTrue: [
     [coordinator _refuseWrites: anError messageText] on: Error do: [:e | e return: nil]].
   failure value: anError ifCurrent: nil.
