@@ -128,12 +128,20 @@ PBClusterRound >> roundState
 
 "=== the messages (from the runner, on its actor) ============================="
 
-"Saves the atoms anEntry wrote, then queues it in the core; answers its Future."
+"Saves the atoms anEntry wrote, then queues it in the core; answers its Future. On a node whose
+ writes are refused (PBClusterCoordinator >> _refuseWrites:), a commit is refused here with that
+ text, before any of its atoms is saved: a client that retries does not grow the segments of a
+ space proto_db now owns. A memory read, so a commit reads no storage. A confirmation writes
+ nothing and goes on (its base commit, if it needs one, is refused in _build:)."
 PBClusterRound >> enqueue: anEntry
   | failure |
   closed value ifTrue: [
     anEntry future rejectWith: (PBClosedError new messageText: 'PBObjectSpace is closed'; yourself).
     ^ anEntry future].
+  anEntry isConfirmation ifFalse: [
+    coordinator _writeRefusal ifNotNil: [:text |
+      anEntry future rejectWith: (PBNotSupportedError new messageText: text; yourself).
+      ^ anEntry future]].
   failure := nil.
   [anEntry writtenAtoms do: [:each | self storage save: each]] on: Error do: [:e | failure := e. e return: nil].
   failure isNil ifFalse: [
