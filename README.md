@@ -26,10 +26,11 @@ languages as first and second committer, and a small ERP demo. What was not: any
 those scenarios, speed, long runs, and review by anyone but the people who wrote it.
 
 **Not compatible with `proto_db` 2.0.0rc5 or later.** `proto_db` `v2.0.0rc5` (2026-11-26) adopted a
-precondition concurrency model and publishes every root as format version 7; protoBaseST reads
-formats 2 to 4, so once an rc5 process commits to a space, protoBaseST refused to open it. On the rc6 parity branch
-protoBaseST reads formats 2 to 8 (a segment or root of version 9 is `PBNotSupportedError`) and writes version 4 only
-until 0.6.0: share a directory with `proto_db` `v2.0.0rc4` or earlier for writing. Porting the model is a proposal with no code:
+precondition concurrency model and publishes every root as format version 7. protoBaseST 0.4 reads formats 2 to 4
+and refuses to open such a space. On the rc6 parity branch protoBaseST reads formats 2 to 8 (a segment or root of
+version 9 is `PBNotSupportedError`) and writes version 4 only until 0.6.0: a commit or `newDatabase:` in a space of
+version 5 to 8 is `PBNotSupportedError`, and nothing is written. Share a directory with `proto_db` `v2.0.0rc4` or
+earlier for writing. Porting the model is a proposal with no code:
 [docs/proposals/2026-11-24-precondition-concurrency-model.md](docs/proposals/2026-11-24-precondition-concurrency-model.md)
 (section 6 is the format consequence).
 

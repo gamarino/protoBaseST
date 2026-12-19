@@ -32,7 +32,11 @@ A round runs these steps in order:
   1. it tries the root lock once (PBFileStorage tryLockRoot): #locked for
      every remaining entry when it is held;
   2. it reads space.root once (readRoot: its CRC, fields and version are
-     checked);
+     checked); a root of version 5 or above (one proto_db upgraded after
+     the commit was queued: PBObjectSpace >> _commitEntry: checks it before)
+     refuses every entry with PBNotSupportedError, the text of PBFormat
+     writeRefusalFor:, and nothing is built or published (phase 1 of the
+     rc6 parity programme writes format-4 spaces only);
   3. and 4. for each entry in queue order, the builder validates against the
      root the previous build produced (the root of step 2 for the first) and
      builds the new SpaceRoot on it (PBTransaction >> _buildOn:, proto_db
@@ -87,6 +91,7 @@ Import from: 'uuid'.
 Import from: 'protobase/framing'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/roots'.
+Import from: 'protobase/format'.
 
 Object subclass: #PBPublisher instanceVariableNames: 'space storage'.
 
@@ -150,6 +155,10 @@ PBPublisher >> _roundOf: entries at: aCollection into: results
   current := [storage readRoot] on: Error do: [:e |
     aCollection do: [:i | results at: i put: e].
     ^ self].
+  (current notNil and: [current version > PBFormat writeVersion]) ifTrue: [
+    [PBNotSupportedError signal: (PBFormat writeRefusalFor: current version)] on: PBNotSupportedError do: [:e |
+      aCollection do: [:i | results at: i put: e].
+      ^ self]].
   record := current.
   built := OrderedCollection new.
   aCollection do: [:i |

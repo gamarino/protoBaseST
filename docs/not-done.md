@@ -82,19 +82,22 @@ Not tested, or not proven:
 
 - **Anything outside those scenarios.** No fuzzing of the codec against `proto_db` beyond the
   vectors, the seeded sequences and a few dozen hand-picked edge values.
-- **Other `proto_db` releases.** The reference is `v2.0.0rc4` at format 4, protocol 14
+- **Other `proto_db` releases.** The reference for writing is `v2.0.0rc4` at format 4, protocol 14
   (`v2.0.0rc2` before the cluster branch). A newer release differs: `proto_db` `v2.0.0rc5`
-  (2026-11-26) publishes every root as format version 7 (its precondition concurrency model), and
-  protoBaseST refuses to open such a space (`PBNotSupportedError`, "unsupported root format
-  version 7"; checked 2026-12-12). One directory is shared with `proto_db` up to `v2.0.0rc4` only;
-  the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
+  (2026-11-26) publishes every root as format version 7 (its precondition concurrency model). On the
+  rc6 parity branch protoBaseST opens and reads such a space (formats 2 to 8, against the rc6 vectors),
+  and refuses every commit that writes to it and every `newDatabase:` (`PBNotSupportedError`, naming
+  phase 4 of the rc6 parity programme). A directory is shared for writing with `proto_db` up to
+  `v2.0.0rc4` only; the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
 - **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6
   spaces (segments and roots of versions 2 to 8; version 9 is refused) and writes only version-4 spaces
   until 0.6.0. The 18 types of aliases 22 to 39 are readable as records (`PBModuleList`,
   `PBCatalogEntity` ..., read only, never written); the value kinds `UNKNOWN` and `NO_VALUE` are read,
   ordered and compared, never written; **records with parents are read and never written** (the writer-side
-  gap for parents closes in phase 5). Refusing a write into a space of version 5 to 8 is a later task of
-  phase 1: until it lands, do not commit to such a space. The runtime registry itself (modules, C3
+  gap for parents closes in phase 5). A commit that writes to a space of version 5 to 8, and
+  `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) before
+  anything is written, also when `proto_db` upgrades the space between the transaction's start and its
+  publish. The runtime registry itself (modules, C3
   resolution) is not supported.
 - **Phase D of the cluster (peer fetch):** the fetch service, `commit_query`, their read capping
   after a lease expires (R212) and the `unknown` answers of a member that cannot tell (R240L,

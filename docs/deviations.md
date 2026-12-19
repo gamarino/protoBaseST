@@ -153,6 +153,18 @@ explicit.
   shared tier). `proto_db`'s "held retries" (an immediate retry without backoff under a kept
   permission, `permit_held`) are ported with the cluster round (Task 23). Mixed clusters of
   `proto_db` and protoBaseST nodes are a non-goal (see [Cluster mode](#cluster-mode)).
+- **Spaces of format 5 to 8 are read, never written (phase 1 of the rc6 parity programme).** Every
+  commit that writes to a space whose `space.root` is version 5 or above, and every `newDatabase:` there,
+  is `PBNotSupportedError` with exactly the text of `PBFormat writeRefusalFor:` (it names the root's
+  version and "phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0)").
+  `PBObjectSpace` refuses before the commit is queued (nothing is saved, `space.lock` is not taken), and
+  the publisher again on the root it reads under the root lock, for a root `proto_db` upgraded between
+  the check and the round: it builds and publishes nothing, so a version-7 root is never replaced by a
+  version-4 one (the atoms the commit saved before the lock stay in a segment no root reaches, as after
+  any failed commit). A transaction that wrote nothing still commits. `proto_db` rc6 writes such a space
+  under its precondition model; protoBaseST does not have that model yet. *Cost:* until 0.6.0 a space
+  `proto_db` rc5 or later has committed to is read only here. Tests: `tests/unit/write_refused.st`,
+  `tests/unit/write_refused_race.st`, `tests/unit/cluster_tier.st` (the same refusal in a cluster space).
 - **Framed log files** (the `log` and `roots_log` layers) are read and written by the cluster
   modules (`PBFramedLog`, `PBAcceptorLog`); a space uses the acceptor log only through a
   coordinator (`PBSharedTier`). The acceptor log writes
@@ -249,7 +261,9 @@ collections with writes, and `PBCountedSet` since Task 22.
   (`PBFormat readableVersions`) and writes version 4 only, as `proto_db` writes for data without a
   feature; a segment header or root record of version 9 is `PBNotSupportedError` naming 9. A
   space of version 5 to 8 opens, its root decodes (`PBRootRecord >> version` answers 2 to 8; a
-  root read at 5 or above is never encoded), and every record loads at its pointer. *Types of aliases
+  root read at 5 or above is never encoded; a root of version 2 or 3 answers 2 or 3, where `proto_db`'s
+  `decode_root` answers `max(version, 4)`: equivalent on write, as every root protoBaseST publishes is
+  version 4; a write over a root of 5 or above is refused, see Transactions and storage), and every record loads at its pointer. *Types of aliases
   22 to 39:* the built-in table has all 40 names (rc6) and the 18 later types have read-only classes
   (`PBModuleList`, `PBRegistryCatalog` and the 16 catalog records of `catalog.st`): a record decodes to
   its stored state and its required fields are checked when it is loaded, as `Atom` load does. An
@@ -305,14 +319,18 @@ The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, record
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs
 from the manifest on purpose, the difference is a tracked table
 (`tests/conformance/_expected_differences.st`) and the runner fails if a listed difference goes
-away or an unlisted one appears. Six remain: three `permanent, design 4.3` (no time-zone
-database) and three format-5 vectors refused until the runtime-registry plan (D62):
+away or an unlisted one appears. Five remain: three `permanent, design 4.3` (no time-zone
+database) and two of rc4's edition only, `permanent, rc6 reads versions 5 to 8` (rc4's vectors of an
+unknown version name 6, which protoBaseST reads since phase 1; rc6's equivalents name 9 and are refused,
+`rc6_framing.st`):
 
 | Section | Id | Difference |
 |---|---|---|
 | `values_decode_only` | `datetime-zone-format3` | Decodes to a `PBLegacyZoneDateTime` (the wall clock), not the instant; re-encoding it is `PBValidationError`. |
 | `values_read_not_rewritten` | `map-zone-key-format3` | Re-encoding is refused, as listed; the decoded keys are format-3 wall clocks, not instants. |
 | `invalid` | `value-instant-wall-out-of-range` | **Accepted** and presented in UTC. The wall-clock range needs the zone's rules; the format spec ("Known gaps") lets a reader without a database present the instant in UTC. Refusing would call valid data corrupt. |
+| `invalid` (rc4 edition) | `root-version-6` | **Accepted**: a root of version 6 is read (versions 2 to 8). |
+| `invalid` (rc4 edition) | `segment-version-6` | **Accepted**: a segment of version 6 is read (versions 2 to 8). |
 
 The invalid `message-oversized` vector (a frame length, the frame layer's refusal) is verified by
 `tests/conformance/cluster.st` with `PBClusterFrame lengthFrom:`; no vector is skipped.
@@ -421,7 +439,7 @@ first:
   `space.root` that another writer (a `proto_db` process) made version 5 to 8 after the node started; it is closed:
   `persist:` refuses under the root lock (`PBNotSupportedError`, the `writeRefusalFor:` text, `space.root` untouched),
   and `PBAcceptorLog encode:label:root:` refuses a root above version 4, so no path logs one as a plain entry
-  (`readPersisted` still reports it: reading is allowed). A round never builds on such a base either (`PBClusterRound >> _build:` refuses a base record above version 4 before anything is built or saved), so a commit refounded from it is refused instead of logged. A header of log format 3 with no kind-7 entry yet (`proto_db`
+  (`readPersisted` still reports it: reading is allowed). A round never builds on such a base either: `PBClusterRound >> _build:` refuses a base record above version 4 before anything is built or saved, so a build on such a base is refused (a refounded commit's too) instead of logged. A cluster space does not read `space.root` per commit (it builds on the committed root the node knows, as `proto_db`'s `current_root`), so a `space.root` upgraded after the node learnt a version-4 committed root does not stop the next commit: it is built and logged at format 4, and `persist:` refuses to write it over the upgraded root (`space.root` keeps its bytes). *Cost:* such a node goes on committing to its log while its persister fails, until it restarts and its tier refuses the space; reading `space.root` before every cluster commit would close that window at the price of one storage read per commit (`tests/unit/cluster_reads.st` pins that commits read none). A header of log format 3 with no kind-7 entry yet (`proto_db`
   syncs the header first) is refused at open too, naming the log format. Checked by `tests/conformance/rc6_rootlog.st` (the rc6 `cluster` section but its messages, the
   `invalid` vectors of the layers `log` and `roots_log`), `tests/unit/rootlog_versioned.st` and
   `tests/unit/cluster_tier.st`.

@@ -1,4 +1,4 @@
-"EXPECT: ok 49"
+"EXPECT: ok 52"
 "The shared tier and the cluster storage mode (cluster/tier.st, store.st clusterPath:, space.st
  storage:coordinator:; proto_db cluster/persister.py PlainTier and _node_log, transactions.py
  ObjectSpace(coordinator=)).
@@ -300,6 +300,24 @@ tier := PBSharedTier storage: s2 nodeId: 'n0'.
 c that: 'close detached the tier and released its log' is: { node acceptorState isAttached. tier loadRoots isRejoined } equals: { false. true }.
 tier close.
 s2 close.
+
+"A commit through PBObjectSpace storage:coordinator: over a space.root made version 7 after the tier opened
+ (a fresh log; proto_db upgraded the space meanwhile) is refused before it is queued, with the text of
+ PBFormat writeRefusalFor: 7: nothing is logged and space.root keeps its bytes (Task 8)."
+dir := base / 'commit7'.
+st := PBFileStorage clusterPath: dir pathString.
+p4 := st save: (PBSpaceRoot databases: PBDictionary new term: 7 epoch: 1 previous: nil).
+st flushSegment.
+st close.
+space := PBObjectSpace storage: (PBFileStorage clusterPath: dir pathString) coordinator: node.
+writeRoot value: dir value: p4 value: 7.
+before := (dir / PBFileStorage rootFileName) binaryContents.
+logSize := (dir / 'cluster' / 'n0.roots') size.
+c that: 'a cluster commit over a root made version 7 is refused with the Task-8 text' signals: PBNotSupportedError
+  containing: (PBFormat writeRefusalFor: 7) during: [space newDatabase: 'db'].
+c that: 'nothing was logged by the refused commit' is: (dir / 'cluster' / 'n0.roots') size equals: logSize.
+c that: 'space.root keeps the version-7 bytes' is: (dir / PBFileStorage rootFileName) binaryContents equals: before.
+space close.
 node stop waitWithin: 60000.
 
 "A detach while the node stops settles only once the acceptor step in progress has finished

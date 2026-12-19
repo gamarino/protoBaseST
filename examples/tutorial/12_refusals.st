@@ -1,4 +1,4 @@
-"EXPECT: 12 refusals ok (14 checks)"
+"EXPECT: 12 refusals ok (16 checks)"
 "Lesson 12: what protoBaseST refuses, and what each refusal protects.
  Tutorial chapter: docs/tutorial/12-refusals.md
 
@@ -11,7 +11,7 @@
 Import from: 'protobase'.
 Import from: '_lesson'.
 
-| lesson d dir space db tr text |
+| lesson d dir space db tr text v7 |
 lesson := Lesson named: '12 refusals'.
 d := PBDictionary new.
 
@@ -58,6 +58,19 @@ lesson check: 'a closed space'
 (dir / 'cluster') ensureCreateDirectory.
 lesson check: 'a cluster directory (no cluster mode here)'
     signals: PBNotSupportedError containing: 'cluster' during: [PBFileStorage path: dir pathString].
+
+"A space proto_db 2.0.0rc6 wrote at format 7 (a copy of a conformance vector) is read, and every
+ write to it is refused until phase 4 of the rc6 parity programme."
+v7 := FileSystem temp / ('pbst-tutorial-12-v7-' , Smalltalk pid printString).
+v7 deleteAll.
+v7 ensureCreateDirectory.
+'../../tests/conformance/rc6/vectors/registry' asFileReference files do: [:f | f copyTo: v7 / f basename].
+space := PBObjectSpace storage: (PBFileStorage path: v7 pathString).
+lesson check: 'a space of format 7 is read' isTrue: space listDatabases notEmpty.
+lesson check: 'a write to a space of format 7 (format 4 is the one written)'
+    signals: PBNotSupportedError containing: 'phase 4 of the rc6 parity programme' during: [space newDatabase: 'mine'].
+space close.
+v7 deleteAll.
 
 "Short symbols: in protoST a literal of six bytes or fewer IS a String, so it is accepted."
 lesson check: '#paid is the String ''paid''' is: ((d setAt: 'k' value: #paid) getAt: 'k') equals: 'paid'.

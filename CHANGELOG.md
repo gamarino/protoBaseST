@@ -55,6 +55,15 @@
   `tests/conformance/rc6_rootlog.st` (the rc6 cluster section but its messages, the invalid `log` and `roots_log`
   vectors), `tests/unit/rootlog_versioned.st`, `tests/unit/cluster_tier.st`. Changes under `src/protobase/cluster/`:
   `log.st`, `rootlog.st`, `tier.st` only.
+- Commits to a space of version 5 or above are refused, naming phase 4: a commit that writes and `newDatabase:` in
+  a space whose `space.root` is version 5 to 8 are `PBNotSupportedError` with exactly the text of
+  `PBFormat writeRefusalFor:`, checked before a standalone commit is queued (`PBObjectSpace >> _commitEntry:`: nothing is
+  saved or locked) and again by the publisher on the root it reads under the root
+  lock (step 2 of the round), so a root `proto_db` upgraded meanwhile is never replaced by a version-4 one. A
+  transaction that wrote nothing still commits. Before this change such a commit was published at format 4 over the
+  version-7 or 8 root. Tutorial lesson 12 shows the refusal. Tests: `tests/unit/write_refused.st`,
+  `tests/unit/write_refused_race.st`, `tests/unit/cluster_tier.st` (a cluster space over a root made version 7);
+  `tests/conformance/rc6_formats_read.st` finds the `held` record through the manifest instead of a fixed offset.
 
 Documentation, its guards and placeholder programs; no code or format change.
 

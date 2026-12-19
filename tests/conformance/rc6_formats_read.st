@@ -128,12 +128,19 @@ names do: [:name |
     ensure: [storage isNil ifFalse: [storage close]. dir deleteAll]] value.
 
 "The record held of unknown_database, through the real storage."
-[| dir storage section pointer held |
+[| dir storage section pointer held node ref entry |
  section := manifest at: 'unknown_database'.
+ "The record the KeyNode of key 'held' refers to, and its tag, as the manifest lists them."
+ node := ((section at: 'segments') inject: #() into: [:all :segment | all , (segment at: 'records') asArray])
+   detect: [:r | (r at: 'type') = 'proto_db.avl.KeyNode'
+     and: [(((r at: 'state') detect: [:kv | kv first = 'key']) last at: 'str' ifAbsent: [nil]) = 'held']].
+ ref := (((node at: 'state') detect: [:kv | kv first = 'value']) last) at: 'ref'.
+ entry := (((section at: 'segments') detect: [:segment | (segment at: 'segment') = ((ref at: 'segment') , '.seg')]) at: 'records')
+   detect: [:r | (r at: 'offset') = (ref at: 'offset')].
  dir := Vectors copySpace: 'unknown_database'.
  storage := PBFileStorage path: dir pathString.
- [pointer := PBAtomPointer segment: (ByteArray fromHex: ((section at: 'root') at: 'segment')) offset: 26.
-  held := (PBTypeRegistry classForTag: 19) unloadedAt: pointer storage: storage.
+ [pointer := PBAtomPointer segment: (ByteArray fromHex: (ref at: 'segment')) offset: (ref at: 'offset').
+  held := (PBTypeRegistry classForTag: (entry at: 'tag')) unloadedAt: pointer storage: storage.
   ((PBField path: 'tax_id') isNone matches: held) ifFalse: [fail value: 'held: isNone does not match tax_id'].
   ((PBField path: 'score') isNone matches: held) ifFalse: [fail value: 'held: isNone does not match score'].
   (((PBField path: 'tax_id') eq: 'x') matches: held) ifTrue: [fail value: 'held: eq: x matches tax_id'].

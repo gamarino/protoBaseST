@@ -67,7 +67,7 @@ no other lock exists in the protoST layer.
 | `PBObjectSpace class >> defaultLockTimeout` | 30000. |
 | `firstLockDelay`, `longestLockDelay` (class) | 1 and 50 ms: the round runner's retry delays while the root lock is held (`PBRoundRunner class >> firstLockDelay`, `longestLockDelay`). |
 | `listDatabases` | The names of the databases, sorted, as an Array. |
-| `newDatabase: aName` | Creates database `aName` (version 0, empty) and answers it. `PBValidationError` if it exists. |
+| `newDatabase: aName` | Creates database `aName` (version 0, empty) and answers it. `PBValidationError` if it exists. In a space whose `space.root` is version 5 to 8 (written by `proto_db` 2.0.0rc4 to rc6), `PBNotSupportedError` with the text of `PBFormat writeRefusalFor:` and nothing is written (without a coordinator, before it is queued): protoBaseST 0.5 reads such a space and writes format 4 only, until phase 4 of the rc6 parity programme. |
 | `openDatabase: aName` | Answers the existing database. `PBValidationError` if absent. |
 | `close` | Ends the space; a later message to it or its databases is `PBClosedError`. |
 | `committedEpoch` | The epoch of the newest committed root the node knows (`proto_db`'s committed_epoch), `0` when none; without a coordinator, the storage's root epoch (`0` for an empty space). It never goes backwards, `forceRejoin` on a survivor aside. |
@@ -155,14 +155,16 @@ States: active, committing, committed, aborted. After `commit` or `abort`, every
 | `setMutable: aName value: v`, `removeMutable: aName` | Blind writes to a cell; the cell must still exist at commit. |
 | `newList`, `newDictionary`, `newHashDictionary`, `newSet`, `newCountedSet` | New empty collections. |
 | `newObject: anArray` | A `PBObject` from `{ 'name' -> 'Ada'. 'born' -> 1815 }`. |
-| `commit` | Publishes. See below. |
+| `commit` | Publishes. See below. In a space whose root is version 5 to 8, a commit that writes is `PBNotSupportedError` with the text of `PBFormat writeRefusalFor:` and nothing is written; a transaction that wrote nothing still commits. |
 | `abort` | Ends the transaction without publishing. |
 | `readSet`, `mutableReadSet` | A `PBFrozenDict` of name to token. For tests and diagnosis. |
 
 **Commit.** `commit` queues a `PBCommitEntry` on the space's round runner and waits for its
 `Future`. A round takes every commit queued (group commit, `proto_db` D52): the publisher saves
 each commit's written atoms, takes the root lock once and reads `space.root` once, then builds
-each commit in queue order on the root the previous build produced, validating every read token
+each commit in queue order on the root the previous build produced (a root read there of version 5 or
+above, one `proto_db` upgraded after the commit was queued, refuses every commit of the round with the
+`PBFormat writeRefusalFor:` text, and nothing is published), validating every read token
 and every blindly set cell against it (`PBConflictError`, for that commit alone: conflicts inside
 a group are those of sequential commits). It builds each new version from the *current* roots.
 A root written but neither read nor replaced is merged when the value is a collection with a

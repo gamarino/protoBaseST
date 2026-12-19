@@ -69,8 +69,19 @@ lesson check: 'a cluster directory (no cluster mode here)'
     signals: PBNotSupportedError containing: 'cluster' during: [PBFileStorage path: dir pathString].
 ```
 
+A space written by `proto_db` 2.0.0rc6 at format 5 to 8 opens and reads, but protoBaseST 0.5
+writes format 4 only: every commit that writes to it, and every `newDatabase:`, is refused before
+anything is saved, with a text that names the space's format and the phase that will write it:
+
+```smalltalk
+space := PBObjectSpace storage: (PBFileStorage path: v7 pathString).
+lesson check: 'a space of format 7 is read' isTrue: space listDatabases notEmpty.
+lesson check: 'a write to a space of format 7 (format 4 is the one written)'
+    signals: PBNotSupportedError containing: 'phase 4 of the rc6 parity programme' during: [space newDatabase: 'mine'].
+```
+
 `PBNotSupportedError` means valid data or a valid operation outside what the prototype handles:
-a cluster directory, a write to a collection holding an index of an unknown kind (equality,
+a cluster directory, a write to a space of format 5 to 8, a write to a collection holding an index of an unknown kind (equality,
 range and vector indexes are maintained, [chapter 17](17-indexes.md)), a wall clock in an IANA time
 zone (protoST has no time-zone database), a record of a type with no class here beyond reading its
 attributes. Data that is damaged is `PBCorruptionError`. The complete list, with the cost of each
