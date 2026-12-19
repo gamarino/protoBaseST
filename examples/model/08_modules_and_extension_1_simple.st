@@ -1,4 +1,4 @@
-"EXPECT: m08_1 ok (5 checks)"
+"EXPECT: m08_1 ok (6 checks)"
 "PENDING: phase 2 Task 14 (the module spelling, under the maintainer's review). Remove these two lines when Task 14 of docs/superpowers/plans/2026-12-19-phase2-registry-read.md lands."
 'SKIP: pending phase 2 Task 14' displayNl.
 Smalltalk exit: 0.
@@ -37,7 +37,8 @@ lesson check: 'the chain of erp.Opportunity' is: chain equals: #('erp_crm' 'erp_
 "The kind's catalog object, read through this version's modules, and the order its names are searched in."
 entry := snap view: ((snap getRootObject: '__catalog') at: 'erp.Opportunity').
 order := entry linearization.
-lesson check: 'itself, then the kind, then base' is: (order copyFrom: 2 to: order size) equals: #('erp.Opportunity' 'base').
+lesson check: 'the record itself first' is: order first equals: entry record.
+lesson check: 'then the kind, then base' is: (order copyFrom: 2 to: order size) equals: #('erp.Opportunity' 'base').
 
 "Which currency, and which module's definition answered."
 entry currency displayNl.

@@ -15,10 +15,12 @@ chapter M9.
 Programs: [examples/model/](../../../examples/model/README.md), the four files
 `08_modules_and_extension_*.st`.
 
-M2 ended on a promise: the kind `erp.Opportunity` carried an attribute that its own module never wrote,
-because a second module had added it. This chapter is about that second module. It shows how several
-teams add to one kind of thing without editing each other's code, how every reader agrees on whose
-addition answers, and where a Smalltalker's knowledge of inheritance helps and where it misleads.
+M2's third example met a module, `erp_unknown`, that added a fact, `expected_close`, to a kind another
+module had declared. This chapter shows how modules add to a kind, here with methods and defaults rather
+than facts, on a smaller database; facts added this way are read from phase 3, with the rest of the entity
+reads. It shows how several teams add to one kind of thing without editing each other's code, how every
+reader agrees on whose addition answers, and where a Smalltalker's knowledge of inheritance helps and where
+it misleads.
 
 ## The problem
 
@@ -155,7 +157,8 @@ extension that defines it answers.
 "The kind's catalog object, read through this version's modules, and the order its names are searched in."
 entry := snap view: ((snap getRootObject: '__catalog') at: 'erp.Opportunity').
 order := entry linearization.
-lesson check: 'itself, then the kind, then base' is: (order copyFrom: 2 to: order size) equals: #('erp.Opportunity' 'base').
+lesson check: 'the record itself first' is: order first equals: entry record.
+lesson check: 'then the kind, then base' is: (order copyFrom: 2 to: order size) equals: #('erp.Opportunity' 'base').
 ```
 
 The catalog object of `erp.Opportunity` is kept in the database root `__catalog`; its one parent is the
@@ -374,6 +377,12 @@ It prints the label of example 2, "#1 ERP licences (lead), expected 6000.0 USD",
 'erp_crm')` as its module list; Python maps each name to a Python module (its `modules_mapping`), protoBaseST
 to a Smalltalk module class. One list, two languages, the same order.
 
+One difference is deliberate. A Python record read from an old version outside `with snapshot:` resolves
+with the modules the process has bound, today's: Python's chapter 8 prints "old data, today's modules" for
+it, and only inside `with snapshot:` (or a semantic session over the snapshot) does it use the modules of
+its own version. protoBaseST has no implicit reader: a record is always read through a version, with
+`snap view:`, so it is always read with the modules that version lists, as example 2 and exercise 1 do.
+
 ## Exercises
 
 The solutions are in
@@ -408,11 +417,12 @@ lesson check: 'exercise 1, its currency' is: entry currency equals: 'ARS'.
 "Exercise 2: a record of one's own, in memory, with its own currency."
 local := snap view: (PBObject withAll: { 'currency' -> 'EUR' } parents: #('erp.Opportunity')).
 lesson check: 'exercise 2, its own value' is: local currency equals: 'EUR'.
-lesson check: 'exercise 2, found at position 0' is: (local resolve: 'currency') kind equals: #own.
+lesson check: 'exercise 2, found in the record' is: (local resolve: 'currency') kind equals: #own.
+lesson check: 'exercise 2, at position 0' is: (local resolve: 'currency') position equals: 0.
 ```
 
-2. `'EUR'`, found in the record itself, before any module: its kind is `#own`, at the first place of the
-   linearization. What a record holds shadows every module's definition. That is also why a module's data
+2. `'EUR'`, found in the record itself, before any module: its kind is `#own`, at position 0, the first
+   place of the linearization. What a record holds shadows every module's definition. That is also why a module's data
    default is a default: the record, or a later module, may replace it.
 
 <!-- example: examples/model/08_modules_and_extension_exercises.st -->

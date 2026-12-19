@@ -1,4 +1,4 @@
-"EXPECT: m08_x ok (6 checks)"
+"EXPECT: m08_x ok (7 checks)"
 "PENDING: phase 2 Task 14 (the module spelling, under the maintainer's review). Remove these two lines when Task 14 of docs/superpowers/plans/2026-12-19-phase2-registry-read.md lands."
 'SKIP: pending phase 2 Task 14' displayNl.
 Smalltalk exit: 0.
@@ -30,7 +30,8 @@ lesson check: 'exercise 1, its currency' is: entry currency equals: 'ARS'.
 "Exercise 2: a record of one's own, in memory, with its own currency."
 local := snap view: (PBObject withAll: { 'currency' -> 'EUR' } parents: #('erp.Opportunity')).
 lesson check: 'exercise 2, its own value' is: local currency equals: 'EUR'.
-lesson check: 'exercise 2, found at position 0' is: (local resolve: 'currency') kind equals: #own.
+lesson check: 'exercise 2, found in the record' is: (local resolve: 'currency') kind equals: #own.
+lesson check: 'exercise 2, at position 0' is: (local resolve: 'currency') position equals: 0.
 
 "Exercise 3: who answers label, and what a name nobody defines answers."
 entry := snap view: ((snap getRootObject: '__catalog') at: 'erp.Opportunity').
