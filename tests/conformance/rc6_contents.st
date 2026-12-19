@@ -1,4 +1,4 @@
-"EXPECT: rc6 contents ok (10 sections + frozen, 127 parts checked)"
+"EXPECT: rc6 contents ok (10 sections + frozen, 144 parts checked)"
 "The contents of the rc6 vector spaces, dumped through PBNotation exactly as the manifest describes them
  (README 'Using the vectors', 7 and 10; rc6 tools/notation.py: _shape, _with_attrs). For each database
  section (database, legacy_database, polyglot_database, parents_database, registry_database,
@@ -19,14 +19,51 @@
  PBValidationReport records (no interpretation beyond reading), and are absent from the version the
  manifest says drops, keeps or replaces them (dropped_at, kept_at, replaced_at).
  Data types (D110): which types of a stored catalog proto_db builds a record class for, and a record of
- one described as an object (no vector holds one; built in memory)."
+ one described as an object (no vector holds one; built in memory); a catalog with a field of the wrong kind
+ builds none and its database is still described; and the data types accumulate across the databases of a
+ space in dumpSpace:to:, in sorted order."
 Import from: 'protobase'.
 Import from: '_vectors'.
+
+"A notation whose dataTypesOf: also answers the data types a test names for a version holding the root
+ 'declares' (its value, an Array of type names): a space protoBaseST writes can hold no semantic catalog
+ (the type is read only), so the accumulation of data types across databases in dumpSpace:to: is checked
+ through this seam; dataTypesOfCatalog: is checked on catalogs built in memory."
+PBNotation subclass: #DeclaringNotation.
+DeclaringNotation class >> dataTypesOf: aSnapshotOrTransaction
+  | types |
+  types := super dataTypesOf: aSnapshotOrTransaction.
+  (aSnapshotOrTransaction rootNames includes: 'declares') ifTrue: [
+    types addAll: (aSnapshotOrTransaction getRootObject: 'declares') asArray].
+  ^ types.
+
+"A version of a database (rootNames, getRootObject:, mutableNames, getMutable:, _root) whose only root is
+ aCatalog, under the name __semanticCatalog: what describeDatabase: reads."
+Object subclass: #CatalogVersion instanceVariableNames: 'catalog'.
+CatalogVersion class >> catalog: aCatalog
+  ^ self basicNew setCatalog: aCatalog.
+CatalogVersion >> setCatalog: aCatalog
+  catalog := aCatalog.
+CatalogVersion >> rootNames
+  ^ #('__semanticCatalog').
+CatalogVersion >> getRootObject: aName
+  ^ catalog.
+CatalogVersion >> mutableNames
+  ^ #().
+CatalogVersion >> getMutable: aName
+  ^ nil.
+CatalogVersion >> _root
+  ^ CatalogVersion origin.
+CatalogVersion class >> origin
+  ^ PBNotationOriginless new.
+Object subclass: #PBNotationOriginless.
+PBNotationOriginless >> origin
+  ^ nil.
 
 (Vectors edition: 'rc6') edition.
 
 | manifest failures checked fail check expectedRefusals openSpace describeParts dbNamed versionOf reportOf
-  rootAt frozen frozenDir frozenSpace entity catalog visit visitAt |
+  rootAt frozen frozenDir frozenSpace entity catalog visit visitAt malformed accumulated |
 manifest := Vectors manifest.
 failures := OrderedCollection new.
 checked := 0.
@@ -200,6 +237,52 @@ check value: 'a catalog without code_entities builds no data class'
     entity value: 'erp.SiteVisit' value: #('data:field_ops') value: nil } value: false)) size
   value: 0.
 check value: 'a value that is not a catalog has no data types' value: (PBNotation dataTypesOfCatalog: 7) size value: 0.
+"A catalog proto_db's from_atoms refuses (a field of the wrong kind, ProtoCorruptionError): rc6 catches the error
+ in _data_type_classes, builds no class and still reads and describes the database. Each catalog below declares
+ the data type erp.SiteVisit and is wrong in one field."
+malformed := [:label :entities :changes |
+  | fields |
+  fields := Dictionary new.
+  (catalog value: entities value: true) state associations do: [:a | fields at: a key put: a value].
+  changes do: [:a | fields at: a key put: a value].
+  label -> (PBSemanticCatalog _unsavedWithState: (PBFrozenDict withAssociations: fields associations asArray))].
+{ malformed value: 'supertypes an Integer'
+    value: { PBCatalogEntity _unsavedWithState: (PBFrozenDict withAssociations: {
+      'type_name' -> 'erp.SiteVisit'. 'provenance' -> (PBTuple withAll: #('data:field_ops')). 'supertypes' -> 7 }) }
+    value: #().
+  malformed value: 'supertypes a list'
+    value: { PBCatalogEntity _unsavedWithState: (PBFrozenDict withAssociations: {
+      'type_name' -> 'erp.SiteVisit'. 'provenance' -> (PBTuple withAll: #('data:field_ops'))
+      . 'supertypes' -> (PBFrozenList withAll: #()) }) }
+    value: #().
+  malformed value: 'provenance a str'
+    value: { PBCatalogEntity _unsavedWithState: (PBFrozenDict withAssociations: {
+      'type_name' -> 'erp.SiteVisit'. 'provenance' -> 'data:field_ops' }) }
+    value: #().
+  malformed value: 'an entity that is an Integer'
+    value: { entity value: 'erp.SiteVisit' value: #('data:field_ops') value: nil }
+    value: { 'entities' -> ((PBDictionary new setAt: 'erp.SiteVisit' value: (entity value: 'erp.SiteVisit' value: #('data:field_ops') value: nil))
+      setAt: 'erp.Other' value: 7) }.
+  malformed value: 'code_entities a str'
+    value: { entity value: 'erp.SiteVisit' value: #('data:field_ops') value: nil }
+    value: { 'code_entities' -> 'none' }.
+  malformed value: 'modules holding an entity'
+    value: { entity value: 'erp.SiteVisit' value: #('data:field_ops') value: nil }
+    value: { 'modules' -> (PBDictionary new setAt: 'base' value: (entity value: 'erp.Base' value: #() value: nil)) }.
+  malformed value: 'module_set a str'
+    value: { entity value: 'erp.SiteVisit' value: #('data:field_ops') value: nil }
+    value: { 'module_set' -> 'base' } } do: [:case |
+  | described |
+  check value: 'a catalog with ' , case key , ' builds no data class'
+    value: ([(PBNotation dataTypesOfCatalog: case value) size] on: Error do: [:e | e class name , ': ' , e messageText])
+    value: 0.
+  described := [(PBNotation describeDatabase: (CatalogVersion catalog: case value)) at: 'roots'. true]
+    on: Error do: [:e | e class name , ': ' , e messageText].
+  check value: 'a database whose catalog has ' , case key , ' is described' value: described value: true].
+check value: 'the same catalog, well formed, declares the type'
+  value: (PBNotation dataTypesOfCatalog: (catalog value: { entity value: 'erp.SiteVisit' value: #('data:field_ops') value: nil }
+    value: true)) asArray
+  value: #('erp.SiteVisit').
 visit := PBOpaqueAtom _unsaved: (PBOpaqueAtom basicNew _setReferencedName: 'erp.SiteVisit')
   withState: (PBFrozenDict withAssociations: { 'minutes' -> 90 }) tag: nil.
 visitAt := [:types | (PBNotation describeObject: (PBTuple withAll: { visit }) dataTypes: types) at: 'tuple'].
@@ -209,6 +292,32 @@ check value: 'a record of a data type is an object'
 check value: 'a record of another type stays opaque'
   value: (visitAt value: #('erp.Inspection'))
   value: (Vectors json parse: '[{"opaque":"erp.SiteVisit","attrs":[["minutes",{"int":"90"}]]}]').
+
+"The data types accumulate across the databases of a space (dumpSpace:to:, D110): proto_db's record classes are
+ process-global, and its verifier describes the databases in sorted order, so a type declared by the catalog of an
+ earlier database is an object in a later one, never in an earlier one. A copy of rc4's polyglot space (database 'db',
+ whose root 'holder' references records of polyglot.st.Order, a type protoBaseST has no class for) gains a database
+ that declares polyglot.st.Order (DeclaringNotation): named 'a', it sorts before 'db', and the records are objects
+ in db's dump; named 'z', after it, and they stay opaque."
+accumulated := [:name |
+  | opened dir space declaring dump holder |
+  "rc4's polyglot space (format 4), which protoBaseST writes; rc6's is format 7, read only."
+  Vectors edition: 'rc4'.
+  opened := [openSpace value: 'polyglot_database'] ensure: [Vectors edition: 'rc6'].
+  dir := opened at: 1. space := opened at: 2.
+  declaring := space newDatabase: name.
+  declaring newTransactionDo: [:t | t setRootObject: 'declares' value: (PBTuple withAll: #('polyglot.st.Order'))].
+  dump := DeclaringNotation dumpSpace: space to: dir / 'dump.json'.
+  holder := (((dump at: 'databases') at: 'db') at: 'roots') detect: [:pair | (pair at: 1) = 'holder'].
+  space close.
+  dir deleteAll.
+  { (dump at: 'databases') keys asSortedCollection asArray.
+    (Vectors json stringify: (holder at: 2)) includesSubstring: '"object":"polyglot.st.Order"'.
+    (Vectors json stringify: (holder at: 2)) includesSubstring: '"opaque":"polyglot.st.Order"' }].
+check value: 'a data type of database a, which sorts first, in db (databases, object, opaque)'
+  value: (accumulated value: 'a') value: { #('a' 'db'). true. false }.
+check value: 'a data type of database z, which sorts last, in db (databases, object, opaque)'
+  value: (accumulated value: 'z') value: { #('db' 'z'). false. true }.
 
 "The frozen space of proto_db 2.0.0rc4 (format 6), v6-catalog.json's contents."
 frozen := (Import from: 'json') JSON parse: 'rc6/frozen/v6-catalog.json' asFileReference contents.
