@@ -509,16 +509,20 @@ PBSnapshotRef class >> decodeBase64: aText
 PBSnapshotRef class >> _notBase64
   ^ PBReferenceError signal: 'Malformed snapshot reference: text that is not base64'.
 
-"proto_db _probe_atoms: loads every atom a decoded extra field names, so a forged or dangling reference
- fails here as a client error: the value itself if it is an atom, the keys and values of a map; the
- elements of a list or tuple are not visited (as proto_db's)."
+"proto_db _probe_atoms (query/pager.py): loads every atom a decoded extra field names, so a forged or
+ dangling reference fails here as a client error: the value itself if it is an atom, the keys and values
+ of a map, the elements of a list or a tuple (proto_db decodes them as FrozenDict, a dict, FrozenList, a
+ list, and tuple, the three kinds its probe descends into), at any depth. A map is always the decoded
+ '@map' form, a PBFrozenDict: a bare msgpack map is no value, and PBCodec fromWire:resolver: refuses it
+ (PBCorruptionError), as proto_db's decoder does."
 PBSnapshotRef class >> _probeAtoms: aValue
   | stack item |
   stack := OrderedCollection with: aValue.
   [stack isEmpty] whileFalse: [
     item := stack removeLast.
     (item isKindOf: PBAtom) ifTrue: [item _loaded].
-    (item isKindOf: PBFrozenDict) ifTrue: [item keysAndValuesDo: [:k :v | stack add: k; add: v]]].
+    (item isKindOf: PBFrozenDict) ifTrue: [item keysAndValuesDo: [:k :v | stack add: k; add: v]].
+    ((item isKindOf: PBFrozenList) or: [item isKindOf: PBTuple]) ifTrue: [item do: [:each | stack add: each]]].
 
 PBSnapshotRef class >> decode: aReference loadingWith: aSpace
   | body map root origin out |

@@ -1,4 +1,4 @@
-"EXPECT: ok 57"
+"EXPECT: ok 62"
 "Snapshot references as bytes and as base64 text (rc6 parity, phase 1, task 9; proto_db query/pager.py
  encode_ref and decode_ref, transactions.py _ref_bytes and Database.snapshot_at): PBSnapshot >> ref and
  PBTransaction >> snapshotRef answer the msgpack map {v: 1, kind, db, origin, root: [segment, offset]} in that
@@ -103,8 +103,25 @@ c that: 'a forged atom reference (an offset inside a record) at top level' is:
   ((refuse value: [db snapshotAt: (field value: (refTo value: v1 _root pointer offset + 3 value: tagOfRoot))]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
 c that: 'a forged atom reference (another type) as a map value' is:
   ((refuse value: [db snapshotAt: (field value: (mapOf value: 'k' value: (refTo value: v1 _root pointer offset value: 2)))]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
-c that: 'a dangling reference inside a list is not probed (as proto_db)' is:
-  ((db snapshotAt: (field value: { refTo value: 99999999 value: tagOfRoot })) getRootObject: 'x') equals: 1.
+"proto_db's probe descends into lists and tuples too (FrozenList is a list): checked against rc6 by hand, a
+ dangling reference inside a list, or inside a list that is a map's value, is 'Malformed snapshot reference
+ (field ''extra'': ProtoCorruptionError)'."
+c that: 'a valid atom reference inside a list opens' is:
+  ((db snapshotAt: (field value: { refTo value: v1 _root pointer offset value: tagOfRoot })) getRootObject: 'x') equals: 1.
+c that: 'a dangling atom reference inside a list' is:
+  ((refuse value: [db snapshotAt: (field value: { refTo value: 99999999 value: tagOfRoot })]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
+c that: 'a dangling atom reference inside a tuple' is:
+  ((refuse value: [db snapshotAt: (field value: (MessagePackMap withAll: { '@tup' -> { 1. refTo value: 99999999 value: tagOfRoot } }))]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
+c that: 'a dangling atom reference inside a list that is a map value' is:
+  ((refuse value: [db snapshotAt: (field value: (mapOf value: 'k' value: { refTo value: 99999999 value: tagOfRoot }))]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
+"A bare msgpack map (not '@map') is no value: the decoder refuses it before any probe, as proto_db's does
+ ('Malformed snapshot reference (field ''extra'': ProtoCorruptionError)'), with one key or two."
+c that: 'a bare map of one key holding a valid reference' is:
+  (refuse value: [db snapshotAt: (field value: (MessagePackMap withAll: { 'k' -> (refTo value: v1 _root pointer offset value: tagOfRoot) }))])
+  equals: 'PBReferenceError: Malformed snapshot reference (field ''extra'': PBCorruptionError)'.
+c that: 'a bare map of two keys' is:
+  (refuse value: [db snapshotAt: (field value: (MessagePackMap withAll: { 'a' -> 1. 'b' -> 2 }))])
+  equals: 'PBReferenceError: Malformed snapshot reference (field ''extra'': PBCorruptionError)'.
 
 "=== base64 text as CPython's b64decode(validate=True) reads it (computed with python3 -I) ==="
 cpython := { 'QQ==' -> #[65]. 'QR==' -> #[65]. 'QUI=' -> #[65 66]. 'QUJD' -> #[65 66 67]. '' -> #[].
