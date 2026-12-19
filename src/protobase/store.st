@@ -156,6 +156,7 @@ Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/framing'.
+Import from: 'protobase/format'.
 Import from: 'uuid'.
 
 "=== PBSegmentReader ========================================================"
@@ -989,7 +990,11 @@ PBFileStorage class >> spaceRootTag
  minimal writer, step 5). Needs the root lock (PBUserError). Refused, with
  nothing written: a pointer that is not a valid SpaceRoot record
  (PBCorruptionError), an epoch other than the current one plus one
- (PBConflictError), a cluster node's space (PBNotSupportedError)."
+ (PBConflictError), a cluster node's space (PBNotSupportedError), a space
+ whose current root is above PBFormat writeVersion, written by proto_db
+ 2.0.0rc4 to rc6 (PBNotSupportedError with the text of PBFormat
+ writeRefusalFor:, checked under the lock on the root read there, so the
+ refusal does not depend on every caller checking first)."
 PBFileStorage >> replaceRoot: aPBRootRecord
   (aPBRootRecord isKindOf: PBRootRecord) ifFalse: [
     ^ PBValidationError signal: 'PBFileStorage replaceRoot: a PBRootRecord was expected, not ' , aPBRootRecord printString].
@@ -1004,6 +1009,8 @@ PBFileStorage >> replaceRoot: aPBRootRecord
         ^ PBValidationError signal: 'PBFileStorage replaceRoot: a cluster-mode storage publishes only a SpaceRoot with a cluster_term, and the one at '
           , aPBRootRecord pointer printString , ' has none']].
     current := self readRoot.
+    (current notNil and: [current version > PBFormat writeVersion]) ifTrue: [
+      ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: current version)].
     expected := current isNil ifTrue: [1] ifFalse: [current epoch + 1].
     aPBRootRecord epoch = expected ifFalse: [
       ^ PBConflictError signal: 'PBFileStorage replaceRoot: the root epoch is '
