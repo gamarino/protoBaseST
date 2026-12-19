@@ -452,7 +452,7 @@ PBObjectSpace >> printOn: aStream
 
 "A reference to a version of a database as bytes (proto_db query/pager.py encode_ref and decode_ref):
  the msgpack map {v: 1, kind, db, origin, root: [segment (16 bytes), offset]} in that key order, plus
- any extra field of a pager token (decoded here, not made: protoBaseST makes no pager token, IQ7).
+ any extra field of a pager token (decoded here and its atoms loaded, not made: protoBaseST makes no pager token, IQ7).
    PBSnapshotRef encodeKind: 'snapshot' database: aName root: aPointer origin: aByteArrayOrNil   the bytes
    PBSnapshotRef decode: aByteArray loadingWith: aSpace   a Dictionary kind, db, origin (a ByteArray or nil),
         root (a PBAtomPointer) and the extra fields; PBReferenceError, with proto_db's texts, when malformed
@@ -469,13 +469,56 @@ PBSnapshotRef class >> encodeKind: aKind database: aName root: aPointer origin: 
     'root' -> { aPointer segmentBytes. aPointer offset } }).
 
 PBSnapshotRef class >> bytesOf: aReference
-  | bytes |
   (aReference isString and: [aReference isSymbol not]) ifFalse: [^ aReference].
-  bytes := [aReference base64Decoded]
-    on: Error do: [:e |
-      (e isKindOf: MessageNotUnderstood) ifTrue: [e pass].
-      ^ PBReferenceError signal: 'Malformed snapshot reference: text that is not base64'].
-  ^ bytes.
+  ^ self decodeBase64: aReference.
+
+"The bytes of the base64 text aText, as CPython's base64.b64decode(aText, validate=True) decodes it (proto_db
+ _ref_bytes): the alphabet A-Z a-z 0-9 + / with at most two = at the end, no other character (a line break
+ included), a data length of 0, 2 or 3 modulo 4 completed by exactly 0, 2 or 1 padding characters, the pad bits
+ of the last group ignored. Anything else is PBReferenceError 'Malformed snapshot reference: text that is not
+ base64'."
+PBSnapshotRef class >> decodeBase64: aText
+  | alphabet data pads bits count out last |
+  alphabet := 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.
+  data := OrderedCollection new.
+  pads := 0.
+  aText do: [:ch |
+    | index |
+    index := ch = $= ifTrue: [0] ifFalse: [alphabet indexOf: ch].
+    (index = 0 and: [ch ~= $=]) ifTrue: [^ self _notBase64].
+    ch = $=
+      ifTrue: [pads := pads + 1]
+      ifFalse: [
+        pads > 0 ifTrue: [^ self _notBase64].
+        data add: index - 1]].
+  ((data size \\ 4 = 0 and: [pads = 0]) or: [
+    (data size \\ 4 = 2 and: [pads = 2]) or: [data size \\ 4 = 3 and: [pads = 1]]]) ifFalse: [^ self _notBase64].
+  out := OrderedCollection new.
+  bits := 0.
+  count := 0.
+  data do: [:v |
+    bits := (bits bitShift: 6) + v.
+    count := count + 6.
+    count >= 8 ifTrue: [
+      count := count - 8.
+      last := bits bitShift: count negated.
+      out add: last.
+      bits := bits bitAnd: (1 bitShift: count) - 1]].
+  ^ ByteArray withAll: out.
+
+PBSnapshotRef class >> _notBase64
+  ^ PBReferenceError signal: 'Malformed snapshot reference: text that is not base64'.
+
+"proto_db _probe_atoms: loads every atom a decoded extra field names, so a forged or dangling reference
+ fails here as a client error: the value itself if it is an atom, the keys and values of a map; the
+ elements of a list or tuple are not visited (as proto_db's)."
+PBSnapshotRef class >> _probeAtoms: aValue
+  | stack item |
+  stack := OrderedCollection with: aValue.
+  [stack isEmpty] whileFalse: [
+    item := stack removeLast.
+    (item isKindOf: PBAtom) ifTrue: [item _loaded].
+    (item isKindOf: PBFrozenDict) ifTrue: [item keysAndValuesDo: [:k :v | stack add: k; add: v]]].
 
 PBSnapshotRef class >> decode: aReference loadingWith: aSpace
   | body map root origin out |
@@ -505,7 +548,10 @@ PBSnapshotRef class >> decode: aReference loadingWith: aSpace
     at: 'root' put: (PBAtomPointer segment: root first offset: root last).
   map keysAndValuesDo: [:name :value |
     (#('v' 'kind' 'db' 'origin' 'root') includes: name) ifFalse: [
-      out at: name put: ([PBCodec fromWire: value resolver: (_PBLoadResolver storage: aSpace storage chain: #())]
+      out at: name put: ([| decoded |
+          decoded := PBCodec fromWire: value resolver: (_PBLoadResolver storage: aSpace storage chain: #()).
+          self _probeAtoms: decoded.
+          decoded]
         on: Error do: [:e |
           (e isKindOf: MessageNotUnderstood) ifTrue: [e pass].
           ^ PBReferenceError signal: 'Malformed snapshot reference (field ' , (PBCodec repr: name) , ': '

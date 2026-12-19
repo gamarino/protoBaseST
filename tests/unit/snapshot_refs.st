@@ -1,4 +1,4 @@
-"EXPECT: ok 31"
+"EXPECT: ok 57"
 "Snapshot references as bytes and as base64 text (rc6 parity, phase 1, task 9; proto_db query/pager.py
  encode_ref and decode_ref, transactions.py _ref_bytes and Database.snapshot_at): PBSnapshot >> ref and
  PBTransaction >> snapshotRef answer the msgpack map {v: 1, kind, db, origin, root: [segment, offset]} in that
@@ -8,7 +8,7 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c base space db other snap v1 ref refuse good pairsOf tx seg root16 |
+| c base space db other snap v1 ref refuse good pairsOf tx seg root16 refTo mapOf field tagOfRoot cpython |
 c := Check new.
 base := FileSystem temp / ('pbst-snapshot-refs-' , Smalltalk pid printString).
 base deleteAll.
@@ -30,7 +30,10 @@ good := [:replacements |
   m := OrderedCollection new.
   m add: 'v' -> 1; add: 'kind' -> 'snapshot'; add: 'db' -> 'db'; add: 'origin' -> db _currentRoot origin;
     add: 'root' -> { seg. v1 _root pointer offset }.
-  replacements do: [:p | m := m collect: [:a | a key = p key ifTrue: [p] ifFalse: [a]]].
+  replacements do: [:p |
+    (m anySatisfy: [:a | a key = p key])
+      ifTrue: [m := m collect: [:a | a key = p key ifTrue: [p] ifFalse: [a]]]
+      ifFalse: [m add: p]].
   MessagePack encode: (MessagePackMap withAll: m asArray)].
 
 "=== the wire form ==="
@@ -81,12 +84,38 @@ c that: 'an offset that holds no version' is: ((refuse value: [db snapshotAt: (g
   beginsWith: 'PBReferenceError: The reference names no version of ''db'' (') equals: true.
 c that: 'another argument' is: (refuse value: [db snapshotAt: 42]) equals: 'PBReferenceError: A snapshot reference is bytes, not SmallInteger'.
 
-"=== base64 strictness: b64decode(validate=True) accepts 'QQ==' and 'QR==' ==="
-c that: 'QQ==' is: (PBSnapshotRef bytesOf: 'QQ==') equals: #[65].
-c that: 'QR== (nonzero pad bits: proto_db accepts it, protoST refuses it) is PBReferenceError, a documented deviation'
-  signals: PBReferenceError during: [PBSnapshotRef bytesOf: 'QR=='].
-c that: 'whitespace is refused (validate=True)' signals: PBReferenceError during: [PBSnapshotRef bytesOf: 'QQ== '].
-c that: 'an unpadded text is refused' signals: PBReferenceError during: [PBSnapshotRef bytesOf: 'QQ'].
+"=== extra fields: every atom they name is loaded (proto_db _probe_atoms) ==="
+tagOfRoot := PBTypeRegistry writerTag: v1 _root tag.
+refTo := [:offset :tag | MessagePackMap withAll: { '@ref' -> { seg. offset. tag } }].
+mapOf := [:key :value | MessagePackMap withAll: { '@map' -> { { key. value } } }].
+field := [:wire | good value: { 'extra' -> wire }].
+c that: 'a valid atom reference in an extra field opens' is:
+  ((db snapshotAt: (field value: (refTo value: v1 _root pointer offset value: tagOfRoot))) getRootObject: 'x') equals: 1.
+c that: 'a valid atom reference as the value of a map opens' is:
+  ((db snapshotAt: (field value: (mapOf value: 'k' value: (refTo value: v1 _root pointer offset value: tagOfRoot)))) getRootObject: 'x') equals: 1.
+c that: 'a dangling atom reference at top level' is:
+  ((refuse value: [db snapshotAt: (field value: (refTo value: 99999999 value: tagOfRoot))]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
+c that: 'a dangling atom reference as a map value' is:
+  ((refuse value: [db snapshotAt: (field value: (mapOf value: 'k' value: (refTo value: 99999999 value: tagOfRoot)))]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
+c that: 'a dangling atom reference as a map key' is:
+  ((refuse value: [db snapshotAt: (field value: (mapOf value: (refTo value: 99999999 value: tagOfRoot) value: 1))]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
+c that: 'a forged atom reference (an offset inside a record) at top level' is:
+  ((refuse value: [db snapshotAt: (field value: (refTo value: v1 _root pointer offset + 3 value: tagOfRoot))]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
+c that: 'a forged atom reference (another type) as a map value' is:
+  ((refuse value: [db snapshotAt: (field value: (mapOf value: 'k' value: (refTo value: v1 _root pointer offset value: 2)))]) beginsWith: 'PBReferenceError: Malformed snapshot reference (field ''extra'': ') equals: true.
+c that: 'a dangling reference inside a list is not probed (as proto_db)' is:
+  ((db snapshotAt: (field value: { refTo value: 99999999 value: tagOfRoot })) getRootObject: 'x') equals: 1.
+
+"=== base64 text as CPython's b64decode(validate=True) reads it (computed with python3 -I) ==="
+cpython := { 'QQ==' -> #[65]. 'QR==' -> #[65]. 'QUI=' -> #[65 66]. 'QUJD' -> #[65 66 67]. '' -> #[].
+  'QUJ=' -> #[65 66]. 'QUJDRA==' -> #[65 66 67 68]. 'Zm9v' -> #[102 111 111].
+  'Q' -> nil. 'QQ=' -> nil. 'QQ===' -> nil. 'Q=Q=' -> nil. '****' -> nil. ('QUJD' , (String with: Character lf)) -> nil.
+  'QUJD=' -> nil. 'QUJ==' -> nil. 'QQ=A' -> nil. 'QQ' -> nil. ' QQ==' -> nil. '=QQ=' -> nil. 'Q===' -> nil }.
+cpython do: [:each |
+  c that: 'base64 ' , each key printString
+    is: ([PBSnapshotRef bytesOf: each key] on: PBReferenceError do: [:e | e return: e messageText])
+    equals: (each value isNil ifTrue: ['Malformed snapshot reference: text that is not base64'] ifFalse: [each value])].
+c that: 'snapshotAt: of a text CPython refuses is PBReferenceError' signals: PBReferenceError during: [db snapshotAt: 'QQ='].
 space close.
 base deleteAll.
 c report displayNl.

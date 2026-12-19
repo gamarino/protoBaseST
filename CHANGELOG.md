@@ -22,7 +22,9 @@
 - Snapshot references: `PBSnapshot >> ref` and `PBTransaction >> snapshotRef` answer `proto_db`'s `encode_ref` bytes
   (`PBSnapshotRef encodeKind:database:root:origin:`); `PBDatabase >> snapshotAt:` also takes those bytes or their
   base64 text (`ref base64Encoded`), decoded as `decode_ref` does, with `proto_db`'s `PBReferenceError` texts
-  (`PBSnapshotRef decode:loadingWith:`, `bytesOf:`). `QR==` is refused here (deviation). Tests:
+  (`PBSnapshotRef decode:loadingWith:`, `bytesOf:`). The text is decoded as CPython's `b64decode(validate=True)`
+  (`PBSnapshotRef decodeBase64:`); the atoms an extra field names are loaded, a dangling or forged one is
+  `PBReferenceError`. Tests:
   `tests/unit/snapshot_refs.st`, `tests/interop/rc6_snapshot_refs.sh` (rc6 venv: exit 77 without it).
 - The value kinds `UNKNOWN` and `NO_VALUE` (format 8, D83): `PBUnknown default` and `PBNoValue default`, read,
   ordered (ranks 16 and 17, payload 0), hashed, compared and extracted as `proto_db` 2.0.0rc6 does. They decode

@@ -259,12 +259,11 @@ collections with writes, and `PBCountedSet` since Task 22.
 - **Portable pager tokens and residency** are not provided (in-process pagers are, plan Task 9).
   Snapshot references as bytes (`PBSnapshot >> ref`, `PBTransaction >> snapshotRef`) and as base64 text
   (`snapshotAt:`) are, byte for byte `proto_db`'s `encode_ref` (rc6 parity, phase 1). A reference of kind
-  `pager` opens its snapshot, as Python's does; protoBaseST makes no pager token (IQ7). Two differences in
-  what `snapshotAt:` refuses: the base64 text `QR==` (a final group with nonzero pad bits) is
-  `PBReferenceError` here, where `b64decode(validate=True)` accepts it (protoST's `base64Decoded` is
-  stricter than CPython's); and the text of a malformed-msgpack refusal names the protoST class of the
-  failure, where `proto_db`'s names the Python one (`Malformed snapshot reference: <class>`). The atoms an
-  extra field of a reference names are decoded as references and not loaded to probe them.
+  `pager` opens its snapshot, as Python's does; protoBaseST makes no pager token (IQ7). The base64 text
+  is decoded by protoBaseST's own decoder, as CPython's `b64decode(validate=True)` does (`QR==` is accepted).
+  One difference: the text of a malformed-msgpack refusal names the protoST class of the failure, where
+  `proto_db`'s names the Python one (`Malformed snapshot reference: <class>`). The atoms an extra field names
+  are loaded (a map's keys and values too, not a list's elements), as `proto_db`'s `_probe_atoms` does.
 - **Formats 5 to 8** (`proto_db` 2.0.0rc4 to rc6: the features `parents`, `registry`, `catalog`,
   `preconditions`, `semantic_evolution`). protoBaseST reads segments and roots of versions 2 to 8
   (`PBFormat readableVersions`) and writes version 4 only, as `proto_db` writes for data without a

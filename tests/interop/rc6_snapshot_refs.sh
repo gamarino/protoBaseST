@@ -3,8 +3,8 @@
 # versions and prints base64(Snapshot.ref) of each (py_rc6_snapshot_refs.py); protoBaseST opens the space
 # (read only: rc6 wrote its root at version 7), opens each version by that text with snapshotAt:, and its
 # version, rootNames and ref (as base64) equal rc6's, so the bytes are the same. Needs the rc6 venv,
-# env_rc6.sh (written by phase 1 task 10): exit 77 without it. The semantic layer's version()["ref"] is not
-# checked here (not verified: it is the same encode_ref bytes in base64, text form of the same ref).
+# env_rc6.sh (written by phase 1 task 10): exit 77 without it. rc6 also prints, per version, the "ref" of
+# semantic(snapshot).version() (asserted in Python to be that same base64): protoBaseST opens that text too.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -25,12 +25,15 @@ Import from: 'protobase'.
 | space db |
 space := PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PBST_SPACE')).
 db := space openDatabase: 'db'.
-(db history collect: [:entry |
-  | text snap |
+db history do: [:entry |
+  | text snap line |
   text := (db snapshotAt: entry) ref base64Encoded.
+  (text includes: (Character value: 10)) ifTrue: [PBUserError signal: 'base64Encoded holds a line break'].
   snap := db snapshotAt: text.
-  snap version printString , ' ' , text , ' ' , ((snap rootNames inject: '' into: [:acc :n |
-    acc isEmpty ifTrue: [n] ifFalse: [acc , ',' , n]]))]) do: [:line | line displayNl].
+  line := snap version printString , ' ' , text , ' ' , ((snap rootNames inject: '' into: [:acc :n |
+    acc isEmpty ifTrue: [n] ifFalse: [acc , ',' , n]])).
+  line displayNl.
+  line displayNl].
 space close.
 ST
 # protoBaseST opens the text rc6 printed, not its own: first check it opens by rc6's text.
