@@ -12,6 +12,9 @@ the record's linearization.
         a PBResolved: the first definition of aName, the record's own
         attributes first (position 0), then the nodes of the linearization in
         order (position k for the node k, kind #own), or a miss
+  PBResolution resolveItem: aName in: aRecord registry: aRegistryOrNil
+        the item form o[name]: aName checked as an attribute name first, then
+        resolve:in:registry:
 
 The linearization is computed by an iterative depth-first walk over the
 parents (never a recursion), left to right; a node is identified by its key,
@@ -26,11 +29,17 @@ is its own ancestor'; of registry names only, PBValidationError. A record is
 described in those texts as '<type name> <oid>', the oid in its 36-character
 text (Python's str(uuid)); a registry name as 'registry name <repr>'.
 
-resolve:in:registry: checks aName as proto_db's item form o[name] does: a
-String that is not empty, does not start with _ and is not a name of the
-DBObject API (oid, atom_pointer, context, with_, has_defined_attr), else
-PBValidationError with proto_db's texts; parents and with_parents are read as
-fields (legacy fields, R157). The own attributes are read without computing the
+resolve:in:registry: validates nothing, as proto_db's resolution.resolve: a
+name that cannot be an attribute (not a String, starting with _, oid,
+atom_pointer, context) is defined by no object node (_own_probe and
+_probe_node answer absent), so the walk misses, or meets a registry name as any
+other lookup does. resolveItem:in:registry: is the item form o[name]
+(dbobject.py _item_kind), the entry point of a view: aName must be a String
+that is not empty, does not start with _ and is not a name of the DBObject API
+(oid, atom_pointer, context, with_, has_defined_attr), else PBValidationError
+with proto_db's texts (a non-String is PBValidationError where Python raises
+TypeError: docs/deviations.md); parents and with_parents are read as fields
+(legacy fields, R157). The own attributes are read without computing the
 linearization, so a record over an inconsistent hierarchy or a cycle still
 answers them. An opaque atom node contributes its fields only.
 
@@ -122,7 +131,6 @@ PBResolution class >> linearize: aRecord registry: aRegistryOrNil
 "The first definition of aName along the linearization of aRecord (a PBResolved)."
 PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil
   | found parents nodes |
-  self _checkItemName: aName.
   found := self _probe: aRecord name: aName.
   found == self _absent ifFalse: [
     ^ PBResolved value: found position: 0 kind: #own module: nil registryName: nil].
@@ -140,6 +148,11 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil
           ^ PBResolved value: found position: k kind: #own module: nil registryName: nil]]].
   ^ PBResolved miss.
 
+"The item form o[name] (dbobject.py __getitem__): aName checked as an attribute name, then resolved."
+PBResolution class >> resolveItem: aName in: aRecord registry: aRegistryOrNil
+  self _checkItemName: aName.
+  ^ self resolve: aName in: aRecord registry: aRegistryOrNil.
+
 "aName, when o[name] reads it; PBValidationError with proto_db's texts (dbobject.py _item_kind)
  otherwise."
 PBResolution class >> _checkItemName: aName
@@ -156,9 +169,17 @@ PBResolution class >> _absent
   ^ PBResolution.
 
 "The own definition of aName in the object node aNode, or _absent: its persisted attribute (an
- opaque atom's field: never its absent-field answer)."
+ opaque atom's field: never its absent-field answer); _absent for a name no node may define."
 PBResolution class >> _probe: aNode name: aName
+  (self _isProbeName: aName) ifFalse: [^ self _absent].
   ^ aNode _stateAt: aName ifAbsent: [self _absent].
+
+"Whether an object node may define aName (dbobject.py _own_probe, resolution.py _probe_node): a String
+ that does not start with _ and is not oid, atom_pointer or context (atom.py RESERVED_NAMES)."
+PBResolution class >> _isProbeName: aName
+  (aName isString and: [aName isSymbol not]) ifFalse: [^ false].
+  aName isEmpty ifTrue: [^ true].
+  ^ aName first ~= $_ and: [(#('oid' 'atom_pointer' 'context') includes: aName) not].
 
 "The parents of a node, as an Array (empty for none): a record's or an opaque atom's persisted
  parents (never what a class answers as parents); a registry name's are the registry's."

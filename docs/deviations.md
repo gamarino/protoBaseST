@@ -312,10 +312,16 @@ collections with writes, and `PBCountedSet` since Task 22.
   written: a record with parents does not encode, and saving one is `PBNotSupportedError` (phase 5),
   checked before anything is written for it. Where `proto_db`'s texts for refused parents name a Python
   type (`not int`), protoBaseST names the Smalltalk class (`not SmallInteger`); a duplicate atom parent
-  is quoted by its `printString` where Python prints its `repr`. The acceptor log of
+  is quoted by its `printString` where Python prints its `repr`.
+  *Resolution:* `PBResolution resolve:in:registry:` validates no name, as `resolution.resolve`
+  (a name no attribute can have is a miss, checked in the rc6 venv); the item form
+  `resolveItem:in:registry:` (`o[name]`) refuses a name that is not a String with `PBValidationError`
+  ("DBObject attribute names are str, not …") where Python raises `TypeError` (`dbobject.py:320`):
+  protoBaseST signals its own error classes only (decisions P2-7). The acceptor log of
   log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
   entry). The C3 resolution over object parents is `PBResolution` (phase 2); the rest of the runtime
-  registry (modules, catalog, registry-name nodes, `__currentModules`, `__catalog`) is not supported yet; the registry of record classes is process-wide, as `proto_db`'s. The cluster wire
+  registry (modules, catalog, registry-name nodes, `__currentModules`, `__catalog`) is not supported
+  yet; the registry of record classes is process-wide, as `proto_db`'s. The cluster wire
   still refuses a root of format above 4 (protocol 14, unchanged). Tests:
   `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
   `rc6_framing.st`, `rc6_parents.st`, `tests/unit/envelope_parents.st`. *Contents:* `PBNotation` dumps the ten

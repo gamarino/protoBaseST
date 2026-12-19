@@ -1,4 +1,4 @@
-"EXPECT: ok 77"
+"EXPECT: ok 83"
 "Records with parents in memory and the C3 linearization over object parents (plan phase 2, Task 3;
  proto_db v2.0.0rc6 core/dbobject.py:100-124 and resolution.py:794-878; rc6 tests
  tests/unit/test_resolution.py and test_dbobject_parents.py, whose rows in registry_checklist.tsv name
@@ -85,6 +85,27 @@ c that: 'the last node' is: { r value. r position } equals: { 'C'. 3 }.
 r := res value: do value: 'missing'.
 c that: 'a miss is kind miss with nil value and nil position'
   is: { r value. r position. r kind. r isMiss. r module. r registryName } equals: { nil. nil. #miss. true. nil. nil }.
+
+"resolve: validates no name, as resolution.resolve (checked in the rc6 venv: resolve(o, 'oid'), '_n', ''
+ and a non-str are misses, and reach a registry name as any lookup does); resolveItem: is o[name]."
+c that: 'resolve: answers a miss for a name no attribute can have'
+  is: ({ 'oid'. 'context'. 'atom_pointer'. 'with_'. 'has_defined_attr'. '_n'. ''. '__class__'. 1. nil } collect: [:name |
+    (res value: do value: name) isMiss]) equals: (Array new: 10 withAll: true).
+c that: 'resolve: of such a name still reaches a registry name' signals: PBNotSupportedError containing: 'needs a registry'
+  during: [res value: (PBObject withAll: { 'n' -> 1 } parents: { 'acme.Base' }) value: 'oid'].
+ok := { ''. '_n'. '__class__'. 'oid'. 'context'. 'with_'. 'has_defined_attr' } collect: [:name |
+  [PBResolution resolveItem: name in: do registry: nil. 'accepted'] on: PBValidationError do: [:e | e return: e messageText]].
+c that: 'resolveItem: refuses what o[name] refuses, with proto_db''s texts'
+  is: ok equals: { ''''' is not an attribute name'. '''_n'' is not an attribute name'. '''__class__'' is not an attribute name'.
+    '''oid'' is part of the DBObject API, not an attribute name: read it as o.oid'.
+    '''context'' is part of the DBObject API, not an attribute name: read it as o.context'.
+    '''with_'' is part of the DBObject API, not an attribute name: read it as o.with_'.
+    '''has_defined_attr'' is part of the DBObject API, not an attribute name: read it as o.has_defined_attr' }.
+c that: 'resolveItem: refuses a name that is not a String (Python: TypeError)' signals: PBValidationError
+  containing: 'DBObject attribute names are str, not' during: [PBResolution resolveItem: 1 in: do registry: nil].
+c that: 'resolveItem: resolves a legacy-API name as a field, and an attribute name as resolve: does'
+  is: { (PBResolution resolveItem: 'parents' in: do registry: nil) isMiss. (PBResolution resolveItem: 'shared' in: do registry: nil) value }
+  equals: { true. 'B' }.
 c that: 'a record without parents linearizes as itself' is: (lin value: dc) equals: { dc }.
 r := res value: dc value: 'nothing'.
 c that: 'a miss on a record without parents' isTrue: r isMiss.
@@ -207,6 +228,7 @@ c that: 'saving a record with parents is refused (format 5, phase 5)' signals: P
 c that: 'nothing is written' is: storage pushed size equals: 0.
 c that: 'a record holding a record with parents is refused too' signals: PBNotSupportedError during: [
   (PBObject withAll: { 'ref' -> (PBObject withAll: #() parents: { 'acme.Base' }) }) _saveInto: storage].
+c that: 'nothing is written for the holder either' is: storage pushed size equals: 0.
 
 "=== a subclass that defines its own parents method ==============================================="
 

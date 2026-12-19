@@ -27,8 +27,10 @@
   `parents` on a record of such a class is `PBCorruptionError`.
 - `PBResolution` and `PBResolved` (`src/protobase/resolution.st`): the C3 linearization over object parents
   (an iterative walk, R159: one node per oid, the first met) and the lookup along it, with `proto_db`'s
-  texts for an inconsistent hierarchy, a stored cycle, a refused item name and a registry name reached
-  without a registry. Registry-name nodes under a registry come with Task 5.
+  texts for an inconsistent hierarchy, a stored cycle and a registry name reached without a registry.
+  `resolve:in:registry:` validates no name, as `resolution.resolve`; `resolveItem:in:registry:` is the
+  item form `o[name]` with its refusals (decisions P2-5 to P2-7). Registry-name nodes under a registry
+  come with Task 5.
 - `tests/unit/resolution_objects.st`; `tests/conformance/rc6_resolution.st` runs the 19 resolution vectors
   without modules (46 wait for Task 5); 29 rows of `registry_checklist.tsv` ported, one n/a.
 

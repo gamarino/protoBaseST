@@ -94,16 +94,18 @@ Not tested, or not proven:
   spaces (segments and roots of versions 2 to 8; version 9 is refused) and writes only version-4 spaces
   until 0.6.0. The 18 types of aliases 22 to 39 are readable as records (`PBModuleList`,
   `PBCatalogEntity` ..., read only, never written); the value kinds `UNKNOWN` and `NO_VALUE` are read,
-  ordered and compared, never written; **records with parents are read and built in memory, never written** (the writer-side
-  gap for parents closes in phase 5). `PBResolution` keeps no linearization cache (`proto_db` caches them per
+  ordered and compared, never written; **records with parents are read and built in memory, never
+  written** (the writer-side gap for parents closes in phase 5). `PBResolution` keeps no linearization cache (`proto_db` caches them per
   context and per registry): each lookup past the own attributes walks the parents again; a performance
   matter, not an answer. A commit that writes to a space of version 5 to 8, and
   `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) and
   nothing is published, also when `proto_db` upgrades the space between the transaction's start and its
   publish. Nothing is saved either, except in that race on a space without a coordinator: the atoms
   the commit saved before the root lock stay in a segment no root reaches (see
-  [deviations](deviations.md#transactions-and-storage)). The runtime registry itself (modules, C3
-  resolution) is not supported.
+  [deviations](deviations.md#transactions-and-storage)). Of the runtime registry, the C3 resolution
+  over object parents is read (`PBResolution`, phase 2 Task 3); the module declarations and the registry
+  (Task 4), registry-name nodes (Task 5), the registry roots (Task 6) and the module spelling (Tasks 9 to
+  12) are not supported yet.
 - **The rc6 read corpus** (`tests/interop/rc6_corpus_dumps.sh`, design spec 6) is what `proto_db` v2.0.0rc6's
   own examples write: its conformance spaces, the kit's databases, `examples/model/build_erp.py`'s and the chapter
   scripts of `examples/tutorial` (its `queries/` and `semantic/` chapters included). It does not cover:

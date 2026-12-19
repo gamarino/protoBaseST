@@ -14,7 +14,7 @@
    - the subject (the last object) linearizes as listed (PBResolution linearize:registry: with no
      registry; a node is named by its pointer, then its identity, then its oid, as the recorder names
      it), or the linearization is refused with the listed error class and text;
-   - each lookup answers the listed position, kind and value (PBNotation describe:; nil for a miss),
+   - each lookup (the item form o[name]: PBResolution resolveItem:in:registry:) answers the listed position, kind and value (PBNotation describe:; nil for a miss),
      or the listed error class and text.
  An error text names nodes by oid: each oid of the case's objects is replaced by {o:<object name>}
  (ruling R1; the first object listed for an oid names it) before the comparison.
@@ -27,7 +27,7 @@ Import from: '_vectors'.
 
 (Vectors edition: 'rc6') edition.
 
-| pinned bytes listed cases failures checked passed sources waiting check errorName run vectorSnap vectorSpace vectorDir
+| vectorDb dirs storages pinned bytes listed cases failures checked passed sources waiting check errorName run vectorSnap vectorSpace vectorDir
   objectsOf buildStored follow nameOf nodeText substitute outcome expectError n |
 pinned := 'ffcd927413269872dfd3e010ee0caabfea2d636583754e0a22cbebe820f0200f'.
 bytes := 'vectors-resolution/cases.json' asFileReference binaryContents.
@@ -60,7 +60,8 @@ follow := [:path |
   vectorSnap isNil ifTrue: [
     vectorDir := Vectors copySpace: 'parents_database'.
     vectorSpace := PBObjectSpace storage: (PBFileStorage path: vectorDir).
-    vectorSnap := (vectorSpace openDatabase: 'db') snapshotAt: (vectorSpace openDatabase: 'db') history first].
+    vectorDb := vectorSpace openDatabase: 'db'.
+    vectorSnap := vectorDb snapshotAt: vectorDb history first].
   node := vectorSnap getRootObject: path first.
   path allButFirst do: [:i | node := node _persistedParents asArray at: i + 1].
   node].
@@ -152,12 +153,11 @@ expectError := [:what :got :expected :live :order |
       value: (expected at: 'text')]].
 
 run := [:case |
-  | id live order stored dirs storages subject expect got failedBefore |
+  | id live order stored subject expect got failedBefore |
   id := case at: 'id'.
   failedBefore := failures size.
   live := Dictionary new.
   order := ((case at: 'objects') collect: [:spec | spec at: 'name']) asArray.
-  dirs := OrderedCollection new. storages := OrderedCollection new.
   stored := (case at: 'objects') select: [:spec | (spec at: 'stored' ifAbsent: [false]) == true
     and: [(spec includesKey: 'path') not]].
   stored isEmpty ifFalse: [
@@ -188,7 +188,7 @@ run := [:case |
   (case at: 'lookups') do: [:lookup |
     | what |
     what := id , ' lookup ' , (lookup at: 'object') , '[' , (lookup at: 'name') printString , ']'.
-    got := outcome value: [PBResolution resolve: (lookup at: 'name') in: (live at: (lookup at: 'object')) registry: nil].
+    got := outcome value: [PBResolution resolveItem: (lookup at: 'name') in: (live at: (lookup at: 'object')) registry: nil].
     (lookup includesKey: 'error')
       ifTrue: [expectError value: what value: got value: lookup value: live value: order]
       ifFalse: [
@@ -203,16 +203,21 @@ run := [:case |
               value: (lookup at: 'value').
             check value: what , ' module' value: r module value: (lookup at: 'module').
             check value: what , ' registry name' value: r registryName value: (lookup at: 'registry_name')]]].
-  storages do: [:st | st close].
-  dirs do: [:dir | dir deleteAll].
   failures size = failedBefore ifTrue: [passed add: id].
   sources add: (case at: 'source')].
 
-cases do: [:case |
+dirs := OrderedCollection new.
+storages := OrderedCollection new.
+"Every storage opened and every directory written is released however the run ends."
+[cases do: [:case |
   (case at: 'modules') isNil
     ifTrue: [run value: case]
-    ifFalse: [waiting := waiting + 1]].
-vectorSpace notNil ifTrue: [vectorSpace close. vectorDir deleteAll].
+    ifFalse: [waiting := waiting + 1]]]
+  ensure: [
+    storages do: [:st | st close].
+    dirs do: [:dir | dir deleteAll].
+    vectorSpace notNil ifTrue: [vectorSpace close].
+    vectorDir notNil ifTrue: [vectorDir deleteAll]].
 
 "The rc6 test functions ported by this file (registry_checklist.tsv): every case recorded from each passed."
 #('test_own_then_parents_in_c3_order' 'test_c3_order_matches_python_mro' 'test_diamond_visits_each_node_once'

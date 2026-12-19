@@ -50,7 +50,7 @@ registerAtomClass:), as ProtoBase refuses a class with no declared type name.
 
 Parents (proto_db 2.0.0rc6 DBObject(parents=...), plan phase 2 Task 3), in
 memory only: protoBaseST writes format 4, so saving a record with parents is
-PBNotSupportedError (PBAtom >> _checkWritable, phase 5 writes them):
+PBNotSupportedError (PBAtom >> _refuseParentsOnSave, phase 5 writes them):
 
   PBObject withAll: { 'n' -> 1 } parents: { aRecord. 'acme.sales.Order' }
                                registry names (non-empty Strings) and parented
@@ -139,7 +139,7 @@ PBObject class >> withAll: anArray
  parented atoms (PBObject and its subclasses, opaque atoms), none twice, in
  order; an empty one is no parents. The attributes are checked first, then the
  parents (_checkedParents:). The record is unsaved; saving it is refused while
- protoBaseST writes format 4 (PBAtom >> _checkWritable)."
+ protoBaseST writes format 4 (PBAtom >> _refuseParentsOnSave)."
 PBObject class >> withAll: anArray parents: aCollection
   | state |
   state := self _state: #() with: anArray.

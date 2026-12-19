@@ -500,15 +500,10 @@ PBAtom class >> _unsavedWithState: aPBFrozenDict
  the atom keeps its state in an in-memory envelope that holds them (no tag, no oid), as a loaded
  record with parents keeps its envelope."
 PBAtom class >> _unsavedWithState: aPBFrozenDict parents: aTupleOrNil
-  | atom shape recordSlots |
   aTupleOrNil isNil ifTrue: [^ self _unsavedWithState: aPBFrozenDict].
   (aPBFrozenDict isKindOf: PBFrozenDict) ifFalse: [
     ^ PBValidationError signal: self name , ': the state of an atom is a PBFrozenDict, not ' , aPBFrozenDict printString].
-  atom := self basicNew _setOid: nil pointer: nil storage: nil.
-  shape := self _recordShape.
-  recordSlots := shape check: (shape slotsOf: aPBFrozenDict) of: atom.
-  ^ atom _installSlots: recordSlots
-    memo: (PBAtomEnvelope basicNew _setTag: nil oid: nil state: aPBFrozenDict slots: recordSlots size: nil parents: aTupleOrNil).
+  ^ self _unsaved: self basicNew withState: aPBFrozenDict tag: nil parents: aTupleOrNil.
 
 "As _unsavedWithState:, for a caller that built aPBFrozenDict itself. aTag is
  kept in the in-memory envelope only, when the atom keeps one; the save writes
@@ -526,12 +521,18 @@ PBAtom class >> _unsavedWithState: aPBFrozenDict tag: aTag
  are not trusted to be writable: the save checks each as a writer must
  (PBAtomEnvelope >> encode)."
 PBAtom class >> _unsaved: aBlank withState: aPBFrozenDict tag: aTag
+  ^ self _unsaved: aBlank withState: aPBFrozenDict tag: aTag parents: nil.
+
+"As _unsaved:withState:tag:, with the parents aTupleOrNil (nil: none). An atom with parents keeps its
+ state in an in-memory envelope that holds them, whatever its shape (_memoOfState:... keeps no parents)."
+PBAtom class >> _unsaved: aBlank withState: aPBFrozenDict tag: aTag parents: aTupleOrNil
   | atom shape recordSlots |
   atom := aBlank _setOid: nil pointer: nil storage: nil.
   shape := self _recordShape.
   recordSlots := shape check: (shape slotsOf: aPBFrozenDict) of: atom.
-  ^ atom _installSlots: recordSlots
-    memo: (self _memoOfState: aPBFrozenDict slots: recordSlots tag: aTag shape: shape).
+  ^ atom _installSlots: recordSlots memo: (aTupleOrNil isNil
+    ifTrue: [self _memoOfState: aPBFrozenDict slots: recordSlots tag: aTag shape: shape]
+    ifFalse: [PBAtomEnvelope basicNew _setTag: aTag oid: nil state: aPBFrozenDict slots: recordSlots size: nil parents: aTupleOrNil]).
 
 PBAtom >> _installSlots: anArray memo: aMemo
   "Runs once, on a fresh instance that is not shared yet: an unsaved atom. Its
@@ -745,7 +746,7 @@ PBAtom >> _persistedParents
 "A record with parents is format 5, which this writer does not write (phase 5 of the rc6 parity
  programme writes it): PBNotSupportedError, checked by the save before anything the record refers to
  is written."
-PBAtom >> _checkWritable
+PBAtom >> _refuseParentsOnSave
   self _persistedParents isNil ifFalse: [
     ^ PBNotSupportedError signal: self class typeName
       , ': a record with parents is format 5; writing it waits for phase 5 of the rc6 parity programme'].
@@ -913,7 +914,7 @@ _PBPlace >> storage
  records its place once saved (pointer answers it). The walk keeps an explicit
  stack, so a long chain of records does not recurse.
 
- Refused with PBNotSupportedError: a record with parents (format 5, _checkWritable), checked when
+ Refused with PBNotSupportedError: a record with parents (format 5, _refuseParentsOnSave), checked when
  it is first visited, as the class is. Refused with PBValidationError: a class not registered under its typeName
  (PBTypeRegistry tagFor:, as ProtoBase refuses a class with no declared
  __type_name__), checked when the atom is first visited, so nothing beneath it
@@ -941,7 +942,7 @@ PBAtom >> _saveInto: aStorage
              aStorage, as ProtoBase's _save checks the declared type name before
              it encodes the state."
             atom tag.
-            atom _checkWritable.
+            atom _refuseParentsOnSave.
             st := atom state.
             refs := OrderedCollection new.
             st _pbAddUnsavedAtomsTo: refs in: aStorage.
