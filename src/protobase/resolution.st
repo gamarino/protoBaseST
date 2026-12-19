@@ -68,14 +68,18 @@ node has no parents and a lookup that reaches it is PBNotSupportedError
 are.
 
 The super-send core, resolve:in:registry:after:, refuses with PBUserError, in
-super_proxy's order: no registry; a chain link aRegistry does not hold (an
-extension of another registry); a linearization that does not contain the link's
-registry name. Then aName must be an attribute name (SuperProxy._find): a
+super_proxy's order: no registry; a chain link whose extension aRegistry does
+not hold (found by module, qualname and definitions, as Python finds it by its
+code object; its position is aRegistry's, which may differ from the link's); a
+linearization that does not contain the link's registry name. A nil or other
+non-PBChainLink argument is PBValidationError. Python's _check_python_members
+(resolution.py:640) is not run here: the check of a class's own members that hide
+a definition belongs to the view (plan Task 9). Then aName must be an attribute name (SuperProxy._find): a
 non-String is PBValidationError 'attribute names are str, not <class>' (Python:
 TypeError), an empty name, one starting with _ and oid, atom_pointer, context are
 PBValidationError '<repr> is not an attribute name' (Python's
 ProtoAttributeNameError, a ProtoValidationError). The walk then starts at
-(k, position + 1): the older extensions of the same name first, then the
+(k, its position in aRegistry + 1): the older extensions of the same name first, then the
 following nodes; past the end of every chain it is a miss (R150, R170).
 
 No linearization is cached (decision P2-9, docs/not-done.md): each call walks
@@ -170,16 +174,23 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil
     start: 1 extension: 0.
 
 "The super-send core (resolution.py super_proxy and SuperProxy._find): the first definition of aName in
- the linearization of aRecord from the position after aChainLink, the running extension: (k, its
- position + 1), k the index of its registry name; a miss past the end (R150, R170)."
+ the linearization of aRecord from the position after the running extension aChainLink: (k, its
+ position in aRegistry + 1), k the index of its registry name; a miss past the end (R150, R170). The
+ running extension is found in aRegistry by module, qualname and definitions (_runningLink:in:), as
+ Python finds it by its code object in the current registry, so a link taken from another registry that
+ holds the same extension at another position is accepted and its position here is used."
 PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aChainLink
-  | where parents nodes k |
+  | where parents nodes k running |
+  (aChainLink isKindOf: PBChainLink) ifFalse: [
+    ^ PBValidationError signal: 'A super send needs the PBChainLink of the running extension, not '
+      , aChainLink printString].
   where := (aChainLink qualname isString ifTrue: [aChainLink qualname] ifFalse: [aChainLink qualname printString])
     , ' (registry name ' , (PBCodec repr: aChainLink registryName)
     , ', module ' , (PBCodec repr: aChainLink module) , ')'.
   aRegistry isNil ifTrue: [
     ^ PBUserError signal: 'A super send from ' , where , ' with no registry current'].
-  ((aRegistry chainOf: aChainLink registryName) includes: aChainLink) ifFalse: [
+  running := self _runningLink: aChainLink in: aRegistry.
+  running isNil ifTrue: [
     ^ PBUserError signal: 'A super send from ' , where , ', an extension bound under another registry: the current registry '
       , (PBCodec _pyRepr: (PBTuple withAll: aRegistry key)) , ' does not contain it'].
   parents := self _parentsOf: aRecord.
@@ -189,7 +200,18 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aCha
     ^ PBUserError signal: 'A super send from ' , where , ': the linearization of ' , aRecord printString
       , ' does not contain ' , (PBCodec repr: aChainLink registryName)].
   self _checkAttributeName: aName.
-  ^ self _walk: nodes name: aName registry: aRegistry start: k extension: aChainLink position + 1.
+  "resolution.py:640 runs _check_python_members here; the check of a record class's own members that hide
+   a definition belongs to the view (plan Task 9, PBRegistry shadowedNamesFor:)."
+  ^ self _walk: nodes name: aName registry: aRegistry start: k extension: running position + 1.
+
+"The extension of aRegistry that aChainLink stands for: the link of the same registry name declared by
+ the same module with the same qualname and definitions (registry.extension_of_code finds it by its code
+ object), or nil. Two such links in one chain cannot be told apart; the newest is answered."
+PBResolution class >> _runningLink: aChainLink in: aRegistry
+  ^ (aRegistry chainOf: aChainLink registryName) detect: [:link |
+      link module = aChainLink module and: [link qualname = aChainLink qualname
+        and: [link definitions = aChainLink definitions]]]
+    ifNone: [nil].
 
 "A definition at work: a method's block run with aReceiver and aPBCall (Python binds the function to the
  receiver, types.MethodType); a data default, an attribute and a miss (nil, R150) answered to a call without

@@ -48,8 +48,9 @@
   parents are the registry's (`base` last) and its chain contributes definitions at positions `{k. j}`, newest
   extension first; a data default resolves as itself (kind `#data`), a method as its block (kind `#method`).
   A name no module extends is an empty node: the lookup goes on past it and `base` still comes last.
-  `resolve:in:registry:after:` is the super-send core: it walks from `{k. position + 1}` of the running
-  extension, refusing a missing registry, a foreign chain link and a linearization without its name
+  `resolve:in:registry:after:` is the super-send core: it finds the running extension in the current
+  registry by module, qualname and definitions (as Python does by its code object) and walks from
+  `{k. position + 1}` of its position there, refusing a missing registry, a foreign chain link and a linearization without its name
   (`PBUserError`), and a name that is not an attribute name (`PBValidationError`, `resolution.py:660-664`).
   `invoke:on:call:` runs a method's block with the receiver and a `PBCall`, answers data and misses to a call
   without arguments, and refuses a call with arguments to anything but a method. No linearization or position

@@ -317,11 +317,28 @@ collections with writes, and `PBCountedSet` since Task 22.
   (a name no attribute can have is a miss, checked in the rc6 venv); the item form
   `resolveItem:in:registry:` (`o[name]`) refuses a name that is not a String with `PBValidationError`
   ("DBObject attribute names are str, not …") where Python raises `TypeError` (`dbobject.py:320`):
-  protoBaseST signals its own error classes only (decisions P2-7). The acceptor log of
+  protoBaseST signals its own error classes only (decisions P2-7). Through registry names (phase 2,
+  Task 5) three more departures stand, each for the same reason: the super-send core
+  `resolve:in:registry:after:` refuses a name that is not a String with `PBValidationError` ("attribute
+  names are str, not …") where `SuperProxy._find` raises `TypeError` (`resolution.py:662`);
+  `invoke:on:call:` refuses a call with arguments to a data default, an attribute or a miss with
+  `PBValidationError` ("'<selector>' is not a method: …", "'<selector>' cannot be called with arguments:
+  nothing defines it for …") where Python raises `TypeError` calling a value that is not callable, with no
+  `proto_db` text; and the super-send refusals read "A super send from <qualname> (registry name '…',
+  module '…') …" where `super_proxy` says "_super() called from <code> (<file>:<line>) …"
+  (`resolution.py:611-638`): protoST has no `thisContext`, so the caller passes the running extension's
+  `PBChainLink`, and the texts keep Python's structure (no registry current; an extension the current
+  registry does not contain; a linearization that does not contain the registry name) and name the same
+  things. The running extension is found in the current registry by module, qualname and definitions, as
+  Python finds it by its code object, and the walk starts after its position there. Python's refusals of
+  a super send from a closure, a helper or a generator have no counterpart: the caller names the
+  extension. The acceptor log of
   log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
-  entry). The C3 resolution over object parents is `PBResolution` (phase 2); the rest of the runtime
-  registry (modules, catalog, registry-name nodes, `__currentModules`, `__catalog`) is not supported
-  yet; the registry of record classes is process-wide, as `proto_db`'s. The cluster wire
+  entry). The resolution is `PBResolution` (phase 2: C3 over object parents and registry
+  names, positions `{k. j}`, the super-send core), the module declarations and the registry built from
+  them are `PBModuleDeclaration` and `PBRegistry` (Task 4); the registry roots (`__currentModules`,
+  `__catalog` as registry state), a reader's registry and the Smalltalk module spelling are not
+  supported yet; the registry of record classes is process-wide, as `proto_db`'s. The cluster wire
   still refuses a root of format above 4 (protocol 14, unchanged). Tests:
   `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
   `rc6_framing.st`, `rc6_parents.st`, `tests/unit/envelope_parents.st`. *Contents:* `PBNotation` dumps the ten

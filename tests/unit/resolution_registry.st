@@ -1,4 +1,4 @@
-"EXPECT: ok 54"
+"EXPECT: ok 57"
 "Resolution through registry names (plan phase 2, Task 5; proto_db v2.0.0rc6 resolution.py:104-129,
  :424-474, :512-519, :604-666, :798-801; rc6 tests tests/unit/test_registry_resolution.py and
  test_base_module.py, whose vectors tests/conformance/rc6_resolution.st runs).
@@ -20,7 +20,7 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c src method ext mod dir reg build lin res names vdir space snap order mixin baseObj named r o mod1 mod2
+| smaller c src method ext mod dir reg build lin res names vdir space snap order mixin baseObj named r o mod1 mod2
   linkOf errorOf call textOf superAt other empty |
 c := Check new.
 src := 'tests/unit/resolution_registry.st'.
@@ -102,8 +102,7 @@ c that: 'after acme.sales.Order, its own status is a miss' isTrue: (superAt valu
 c that: 'after acme.sales.Order, the base object''s rate is a miss' isTrue: (superAt value: 'rate' value: 'acme.sales.Order' value: 'conformance.sales') isMiss.
 r := superAt value: 'read_data_file' value: 'acme.Partner' value: 'conformance.base'.
 c that: 'after acme.Partner, read_data_file is base''s, at {5. 0}' is: { r position. r module } equals: { { 5. 0 }. 'base' }]
-  ensure: [space close].
-vdir deleteAll.
+  ensure: [space close. vdir deleteAll].
 
 "=== Review Focus 3: a misspelt parent registry name is an empty node ============================="
 
@@ -179,6 +178,19 @@ c that: 'a super send with no registry' signals: PBUserError containing: 'with n
   during: [PBResolution resolve: 'tag' in: o registry: nil after: (linkOf value: reg value: 'x.Item' value: 'item_new')].
 c that: 'a super send from an extension of another registry' signals: PBUserError containing: 'bound under another registry'
   during: [PBResolution resolve: 'tag' in: o registry: (build value: #('base' 'item_old')) after: (linkOf value: reg value: 'x.Item' value: 'item_new')].
+c that: 'a super send without a chain link' signals: PBValidationError containing: 'needs the PBChainLink of the running extension'
+  during: [PBResolution resolve: 'tag' in: o registry: reg after: nil].
+"The running extension is found in the current registry by its module, qualname and definitions (Python: by its
+ code object, registry.extension_of_code), and the walk starts after its position there: item_old's link from
+ reg (position 1 in x.Item's chain) under ('base' 'item_old'), where item_old is at position 0."
+smaller := build value: #('base' 'item_old').
+r := linkOf value: reg value: 'x.Item' value: 'item_old'.
+c that: 'item_old sits at position 1 in reg and at 0 in the smaller registry'
+  is: { r position. (linkOf value: smaller value: 'x.Item' value: 'item_old') position } equals: #(1 0).
+c that: 'a link from another registry holding the same extension at another position: the walk starts after the current position'
+  is: { (PBResolution resolve: 'tag' in: o registry: smaller after: r) isMiss.
+    (PBResolution resolve: 'read_data_file' in: o registry: smaller after: r) position }
+  equals: { true. { 2. 0 } }.
 c that: 'a super send from a registry name the linearization lacks' signals: PBUserError containing: 'does not contain ''acme.Partner'''
   during: [PBResolution resolve: 'tag' in: o registry: reg after: (linkOf value: reg value: 'acme.Partner' value: 'conformance.base')].
 
