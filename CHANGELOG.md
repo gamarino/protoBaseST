@@ -85,7 +85,7 @@
   pass is no longer retried. Changes under `src/protobase/cluster/`: `coordinator.st`, `persister.st`, `round.st`.
   Test: `tests/unit/cluster_persist_refused.st`.
 - The rc6 read corpus dumps identically from `proto_db` and from protoBaseST (`tests/interop/rc6_corpus_dumps.sh`,
-  rc6 venv: exit 77 without it). `py_rc6_corpus.py` writes 60 file-storage spaces: the 11 rc6 conformance spaces
+  rc6 venv: exit 77 without it). `py_rc6_corpus.py` writes 61 file-storage spaces: the 11 rc6 conformance spaces
   (the frozen v6 space included), the two kit databases (`semantic_demo.build_database`, `erp_experiment.build`),
   `examples/model/build_erp.py`'s database, and the spaces of every chapter script of `examples/tutorial`, its
   `queries/` and its `semantic/` chapters (`MemoryStorage` kept on disk, every `FileStorage` path copied out), as
@@ -93,13 +93,18 @@
   fails; it validates the collections of the current versions, of every version with `PBST_RC6_CORPUS_FULL=1`),
   `_st_rc6_dump.st` with `PBNotation dumpSpace:to:` (read only, checked by SHA-256), and `compare_dumps.py --exact`
   compares them, `PBST_RC6_JOBS` spaces at a time (default 4). The legacy space's deliberate differences are named rules
-  (`FORMAT3_MISFILED`, `FORMAT3_ZONE_DATETIME`, [deviations](docs/deviations.md#the-rc6-read-corpus)); chapter
-  14a is excluded on this host (its Python has no `_sqlite3`). Fix found by the corpus: a record of a data type
+  (`FORMAT3_MISFILED`, `FORMAT3_ZONE_DATETIME`, [deviations](docs/deviations.md#the-rc6-read-corpus)): each format-3
+  zone datetime is compared, as its UTC instant, inside its root, and everything around it exactly. Fix found by the corpus: a record of a data type
   (D110: a type a `data_type` statement declares, with no code) is described as an object, as `proto_db` describes
   it once a transaction builds its record class: `PBNotation dataTypesOf:`, `dataTypesOfCatalog:`,
   `describeObject:dataTypes:`, `describeDatabase:dataTypes:`, and `dumpSpace:to:` keeps the data types of the
   databases it described, as the verifier's process does. Test: `tests/conformance/rc6_contents.st`.
   `compare_dumps.py` gains `--allow RULE`.
+- The rc6 venv needs an interpreter with the standard library's `sqlite3`: `setup_venv_rc6.sh` refuses one without
+  it (naming the fix), moves aside a venv made on one (`tests/interop/.venv-rc6.stale/<time>`, git-ignored and
+  never run as tests), and installs `mcp==1.30.0` (the version rc6's `agent` extra names as tested) when the import is
+  missing or another version, as it does `msgpack`; `env_rc6.sh` fails a venv without `sqlite3`. Every chapter of the
+  rc6 corpus now runs (14a, 15 and 15a included).
 
 Documentation, its guards and placeholder programs; no code or format change.
 

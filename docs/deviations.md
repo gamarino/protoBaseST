@@ -353,17 +353,16 @@ when it is never used:
 
 | Rule | Where | Difference |
 |---|---|---|
-| `FORMAT3_MISFILED` (`py_rc6_dump.py --allow`) | `vectors/legacy`, the roots `misfiled_*` | The vector holds collections that format 3 misfiled on purpose, so `proto_db`'s verifier reports each as `FAILED validating ... ProtoMisfiledError` (six lines). Those lines are expected, at least one must be reported, and any other `FAILED` line still fails. Not a protoBaseST difference: protoBaseST's `validate` reports the same entries (`PBMisfiledError`, "Reading" above), and its dump does not validate. |
-| `FORMAT3_ZONE_DATETIME` (`_st_rc6_dump.st`, `compare_dumps.py --allow`) | `vectors/legacy`, the roots `invoice`, `maps` and `numbers` (`databases.db.roots`) | protoBaseST does not describe a format-3 zone datetime (design 4.3: its UTC instant needs the zone's rules), so it writes each of these roots as `{"refused": text}`, PBNotation's refusal naming the wall clock and the zone. The root compares equal when `proto_db`'s description of it holds a datetime `["instant", zone]` whose UTC fields are that wall clock's instant in that zone (CPython's `zoneinfo`, either fold, as the text does not show it). The same three roots are the expected refusals of `rc6_contents.st`. |
+| `FORMAT3_MISFILED` (`py_rc6_dump.py --allow`) | `vectors/legacy`, the roots `misfiled_*` | The vector holds collections that format 3 misfiled on purpose, so `proto_db`'s verifier reports each as `FAILED validating ... ProtoMisfiledError` (six lines). Exactly one such line for each of the six `misfiled_*` roots is expected, and any other `FAILED` line still fails. Not a protoBaseST difference: protoBaseST's `validate` reports the same entries (`PBMisfiledError`, "Reading" above), and its dump does not validate. |
+| `FORMAT3_ZONE_DATETIME` (`_st_rc6_dump.st`, `compare_dumps.py --allow`) | `vectors/legacy`, the roots `invoice`, `maps` and `numbers` (`databases.db.roots`) | protoBaseST does not describe a format-3 zone datetime (design 4.3: its UTC instant needs the zone's rules), so the dumper writes each of the four (`invoice.issued`, the two keys of `maps.zone_keys`, one element of `numbers`) as the marker `{"format3_zone": [year, ..., microsecond, fold, ["zone", key]]}`, its stored wall clock, and describes everything around it as usual. The rule converts each marker with CPython's `zoneinfo` (the stored fold) to `proto_db`'s description, `{"datetime": [UTC fields, 0, ["instant", key]]}`, and compares the rest exactly; the markers must be in exactly these three roots. The test checks that a tampered number beside them, the invoice's number, or a stored wall clock fails the comparison, and that the rule fails on a space without format-3 zone datetimes. The same three roots are the expected refusals of `rc6_contents.st`. |
 
 A record of a data type (D110) is described as `proto_db`'s verifier describes it, an object, from the stored
 catalog (`PBNotation dataTypesOf:`). `proto_db` builds nothing for a catalog its model check refuses
 (`catalog/model.py` `check_model`); protoBaseST does not make that check before phase 3, so for a malformed catalog
 it would describe such a record as an object where `proto_db` describes it as opaque. No space of the corpus has
-one. *Excluded:* `examples/tutorial/semantic/14a_a_legacy_system_of_record.py` is `excluded _sqlite3` in
-`rc6_corpus_scripts.tsv`: the rc6 venv's interpreter (Python 3.14.0 in `/usr/local`) was built without the
-`sqlite3` extension, which the chapter imports first; on a host whose Python has it the chapter runs and its
-spaces join the corpus. What the corpus does not cover is in [not-done.md](not-done.md).
+one. No chapter is excluded: the rc6 venv needs an interpreter with the standard library's `sqlite3` (chapter
+`semantic/14a`) and holds the MCP SDK (`mcp==1.30.0`, chapters 15 and 15a). What the corpus does not cover is in
+[not-done.md](not-done.md).
 
 ## Cluster wire messages
 

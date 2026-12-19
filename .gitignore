@@ -1,6 +1,7 @@
 .superpowers/
 tests/interop/.venv
 tests/interop/.venv-rc6
+tests/interop/.venv-rc6.stale
 tests/interop/.venv-numpy
 *.tmp
 tests/**/out/

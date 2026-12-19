@@ -26,6 +26,14 @@ fail() { echo "FAIL: $*"; exit 1; }
 "$PY" "$HERE/py_rc6_corpus.py" "$TMP/corpus" > "$TMP/corpus.log" 2>&1 \
     || { cat "$TMP/corpus.log"; fail "py_rc6_corpus.py could not write the corpus"; }
 grep '^py_rc6_corpus: NOTE' "$TMP/corpus.log"
+grep '^py_rc6_corpus: vectors' "$TMP/corpus.log" | sed 's/^py_rc6_corpus: /NOTE: corpus: /'
+# The only source that leaves no space is 10_cluster.py (its cluster lives in an object store in memory): a space
+# recorded but never copied would show up here instead of dropping out.
+empty="$("$PY" -c '
+import json, sys
+print(" ".join(sorted(e["source"] for e in json.load(open(sys.argv[1])) if e.get("empty"))))
+' "$TMP/corpus/corpus.json")"
+[[ "$empty" == "examples/tutorial/10_cluster.py" ]] || fail "the empty entries of the corpus are [$empty], not [examples/tutorial/10_cluster.py]"
 
 # The deliberate differences, by space, each a named rule (docs/deviations.md, 'The rc6 read corpus'): the
 # legacy conformance space holds collections format 3 misfiled (proto_db's verifier reports them) and format-3
@@ -97,6 +105,41 @@ while IFS=$'\t' read -r group space _; do
     fi
     n=$((n + 1))
 done < "$TMP/spaces.tsv"
+
+# The rule FORMAT3_ZONE_DATETIME converts the zone datetimes and nothing else: each tampered copy of the legacy
+# space's dumps must fail the comparison (a number beside a zone datetime in a root, the invoice's number, a stored
+# wall clock, and the rule applied to a space with no format-3 zone datetime).
+legacy="$TMP/dumps/vectors/legacy"
+"$PY" - "$legacy" <<'TAMPER' || fail "could not write the tampered legacy dumps"
+import json, sys
+d = sys.argv[1]
+def load(name):
+    with open(f"{d}/{name}.json", encoding="utf-8") as f:
+        return json.load(f)
+def root(dump, name):
+    return next(r[1] for r in dump["databases"]["db"]["roots"] if r[0] == name)
+def save(dump, name):
+    with open(f"{d}/{name}.json", "w", encoding="utf-8") as f:
+        json.dump(dump, f)
+py = load("py"); root(py, "numbers")["elements"][0] = {"int": "99"}; save(py, "py-number")
+py = load("py"); dict(root(py, "invoice")["attrs"])["number"]["decimal"] = "12345"; save(py, "py-invoice")
+st = load("st")
+for attr in root(st, "invoice")["attrs"]:
+    if attr[0] == "issued":
+        attr[1]["format3_zone"][3] = 2
+save(st, "st-wallclock")
+TAMPER
+for pair in "py-number st" "py-invoice st" "py st-wallclock"; do
+    set -- $pair
+    if "$PY" "$HERE/compare_dumps.py" "$legacy/$1.json" "$legacy/$2.json" --exact --allow FORMAT3_ZONE_DATETIME \
+            > "$legacy/tamper.log" 2>&1; then
+        fail "vectors/legacy: FORMAT3_ZONE_DATETIME let a tampered dump ($1 against $2) compare equal"
+    fi
+done
+if "$PY" "$HERE/compare_dumps.py" "$TMP/dumps/vectors/database/py.json" "$TMP/dumps/vectors/database/st.json" \
+        --exact --allow FORMAT3_ZONE_DATETIME > "$legacy/tamper.log" 2>&1; then
+    fail "vectors/database: FORMAT3_ZONE_DATETIME passed on a space with no format-3 zone datetime"
+fi
 
 cut -f1 "$TMP/spaces.tsv" | uniq -c | while read -r count group; do
     if [[ "$count" == 1 ]]; then echo "NOTE: $group: 1 space"; else echo "NOTE: $group: $count spaces"; fi

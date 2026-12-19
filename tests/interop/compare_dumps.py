@@ -14,16 +14,16 @@ normalisation is made: 'databases' and 'opaque_types' must be equal as they are.
 tolerates; a named rule that the pair of dumps never uses fails. One rule exists:
 
 FORMAT3_ZONE_DATETIME (the rc6 read corpus, the legacy conformance space): protoBaseST does not
-describe a root that holds a format-3 zone datetime (design 4.3: its UTC instant needs the zone's
-rules), and _st_rc6_dump.st writes that root as {"refused": text}, text being PBNotation's
-refusal, which names the wall clock and the zone ("The format-3 zone datetime 2026-11-01
-01:30:00[America/New_York] ..."). Such a root equals Python's description of it when that
-description holds a datetime ["instant", zone] whose UTC fields are the wall clock's instant in
-that zone (Python's zoneinfo; either fold, as the text does not show it).
+describe a format-3 zone datetime (design 4.3: its UTC instant needs the zone's rules), so
+_st_rc6_dump.st writes each one as the marker {"format3_zone": [year, month, day, hour, minute,
+second, microsecond, fold, ["zone", key]]}, its stored wall clock, and describes everything around
+it as usual. The rule converts each marker with CPython's zoneinfo (the stored fold) to the
+description Python gives that value, {"datetime": [the UTC fields, fold 0, ["instant", key]]},
+and then compares the dumps exactly. The markers must be in exactly the roots FORMAT3_ZONE_ROOTS
+(database, root) and nowhere else.
 Exit 0 when equal, 1 otherwise (the first differing path is printed).
 """
 import json
-import re
 import sys
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -31,55 +31,56 @@ from zoneinfo import ZoneInfo
 PYTHON_ONLY = "demo.erp.AuditNote"
 FORMAT3_ZONE_DATETIME = "FORMAT3_ZONE_DATETIME"
 RULES = (FORMAT3_ZONE_DATETIME,)
-_REFUSAL = re.compile(r"^The format-3 zone datetime (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)(?:\.(\d{6}))?"
-                      r"\[([^\]]+)\] ")
+#: The roots of the legacy conformance space that hold a format-3 zone datetime: the rule requires markers in
+#: exactly these (the same three roots rc6_contents.st expects protoBaseST to refuse).
+FORMAT3_ZONE_ROOTS = {("db", "invoice"), ("db", "maps"), ("db", "numbers")}
 
 
-def _instants(value, zone, out):
-    """Append the UTC fields of every datetime ["instant", zone] in Python's description ``value``."""
-    pending = [value]
-    while pending:
-        v = pending.pop()
-        if isinstance(v, dict):
-            dt = v.get("datetime")
-            if isinstance(dt, list) and len(dt) == 9 and dt[8] == ["instant", zone]:
-                out.append(tuple(dt[:7]))
-            pending.extend(v.values())
-        elif isinstance(v, list):
-            pending.extend(v)
-    return out
+def _instant_of(marker):
+    """Python's description of the format-3 zone datetime whose stored wall clock ``marker`` holds."""
+    y, mo, d, h, mi, sec, us, fold, (form, zone) = marker
+    if form != "zone":
+        raise ValueError(f"not a format-3 zone datetime marker: {marker!r}")
+    utc = datetime(y, mo, d, h, mi, sec, us, tzinfo=ZoneInfo(zone), fold=fold).astimezone(timezone.utc)
+    return {"datetime": [utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second, utc.microsecond, 0,
+                         ["instant", zone]]}
 
 
-def refusal_matches(text, py_description):
-    """True when protoBaseST's refusal ``text`` names a wall clock whose instant Python's description holds."""
-    m = _REFUSAL.match(text)
-    if not m:
-        return False
-    y, mo, d, h, mi, sec = (int(g) for g in m.groups()[:6])
-    us, zone = int(m.group(7) or 0), m.group(8)
-    held = set(_instants(py_description, zone, []))
-    for fold in (0, 1):
-        utc = datetime(y, mo, d, h, mi, sec, us, tzinfo=ZoneInfo(zone), fold=fold).astimezone(timezone.utc)
-        if (utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second, utc.microsecond) in held:
-            return True
-    return False
+def _convert_markers(value, counter):
+    """``value`` with every {"format3_zone": ...} marker replaced by _instant_of it; counts the markers."""
+    if isinstance(value, dict):
+        if list(value) == ["format3_zone"]:
+            counter[0] += 1
+            return _instant_of(value["format3_zone"])
+        return {k: _convert_markers(v, counter) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_convert_markers(v, counter) for v in value]
+    return value
 
 
-def apply_format3_zone_rule(py_databases, st_databases, counter):
-    """protoBaseST's databases with each refused root replaced by Python's description of it, when the refusal
-    matches it (refusal_matches); a refusal that does not match is left, so the comparison fails on it."""
-    out = {}
+def apply_format3_zone_rule(st_databases, counter):
+    """protoBaseST's databases with every marker converted (see the module docstring); ``None`` when a marker is
+    outside FORMAT3_ZONE_ROOTS or one of those roots holds none."""
+    out, marked = {}, set()
     for name, st_db in st_databases.items():
-        py_roots = dict((r[0], r[1]) for r in py_databases.get(name, {}).get("roots", []))
-        roots = []
-        for root, description in st_db.get("roots", []):
-            if isinstance(description, dict) and list(description) == ["refused"] and root in py_roots \
-                    and refusal_matches(description["refused"], py_roots[root]):
-                counter[0] += 1
-                description = py_roots[root]
-            roots.append([root, description])
-        out[name] = {**st_db, "roots": roots}
-    return out
+        converted = {}
+        for section, entries in st_db.items():
+            if section in ("roots", "mutables"):
+                entries = [[entry[0], _marked(entry[1], (name, entry[0]) if section == "roots" else None,
+                                             counter, marked)] for entry in entries]
+            elif _convert_markers(entries, [0]) != entries:
+                return None                                     # a marker in the indexes or the origin
+            converted[section] = entries
+        out[name] = converted
+    return out if marked == FORMAT3_ZONE_ROOTS else None
+
+
+def _marked(description, where, counter, marked):
+    before = counter[0]
+    converted = _convert_markers(description, counter)
+    if counter[0] > before:
+        marked.add(where)
+    return converted
 
 
 def normalise(value, counter):
@@ -126,11 +127,13 @@ def main(py_path: str, st_path: str, exact: bool = False, allow: tuple = ()) -> 
         used = ""
         if FORMAT3_ZONE_DATETIME in allow:
             counter = [0]
-            st = {**st, "databases": apply_format3_zone_rule(py["databases"], st["databases"], counter)}
-            if counter[0] == 0:
-                print(f"compare_dumps: --allow {FORMAT3_ZONE_DATETIME}, but no root was refused for it")
+            databases = apply_format3_zone_rule(st["databases"], counter)
+            if databases is None:
+                print(f"compare_dumps: --allow {FORMAT3_ZONE_DATETIME}: the format-3 zone datetime markers are not in "
+                      f"exactly the roots {sorted(FORMAT3_ZONE_ROOTS)}")
                 return 1
-            used = f", {counter[0]} roots by {FORMAT3_ZONE_DATETIME}"
+            st = {**st, "databases": databases}
+            used = f", {counter[0]} format-3 zone datetimes by {FORMAT3_ZONE_DATETIME}"
         for label in ("opaque_types", "databases"):
             d = first_difference(py[label], st[label], label)
             if d:

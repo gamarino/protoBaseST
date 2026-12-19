@@ -32,8 +32,8 @@ The script prints how many collections it validated and how many of older versio
 
 ``--allow FORMAT3_MISFILED`` (docs/deviations.md, 'The rc6 read corpus'; the legacy conformance space only):
 the space holds collections that format 3 misfiled on purpose, which the verifier's validation reports as
-``ProtoMisfiledError``. Those lines are expected, and at least one must be reported; every other FAILED line
-still fails.
+``ProtoMisfiledError``. Exactly one such line for each of the six roots MISFILED_ROOTS is expected; every other
+FAILED line still fails.
 """
 import re
 import sys
@@ -51,7 +51,10 @@ EXTRACTORS = {
     "stage_and_band": ("1", lambda deal: (deal.stage, deal.amount // 1000)),
 }
 FORMAT3_MISFILED = "FORMAT3_MISFILED"
-_MISFILED = re.compile(r"^FAILED validating \S+ at .*: ProtoMisfiledError: ")
+#: The six roots of the legacy conformance space that format 3 misfiled on purpose.
+MISFILED_ROOTS = {"misfiled_counted_set", "misfiled_dictionary", "misfiled_hash_dictionary", "misfiled_list",
+                  "misfiled_repeated_keys", "misfiled_set"}
+_MISFILED = re.compile(r"^FAILED validating \S+ at .* \(root '(misfiled_\w+)' of database 'db'\): ProtoMisfiledError: ")
 
 
 def current_collections(directory: str) -> set:
@@ -116,9 +119,11 @@ def main(directory: str, out: str, extractors: list, allow: set, history: bool) 
               f"{counts['older']} of older versions not validated")
     if FORMAT3_MISFILED in allow:
         misfiled = [f for f in failures if _MISFILED.match(f)]
-        if not misfiled:
-            failures.append(f"FAILED --allow {FORMAT3_MISFILED}: the verifier reported no misfiled collection")
+        roots = sorted(_MISFILED.match(f).group(1) for f in misfiled)
         failures = [f for f in failures if f not in misfiled]
+        if roots != sorted(MISFILED_ROOTS):
+            failures.append(f"FAILED --allow {FORMAT3_MISFILED}: the verifier reported the misfiled roots {roots}, "
+                            f"not exactly {sorted(MISFILED_ROOTS)}")
         print(f"py_rc6_dump: {len(misfiled)} misfiled collections reported, as {FORMAT3_MISFILED} expects")
     for failure in failures:
         print(failure)

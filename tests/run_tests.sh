@@ -39,7 +39,7 @@
 # A path argument that does not exist, or a run that finds no test, fails.
 # Files whose name starts with "_" are helpers. The tooling scripts tests/run_tests.sh,
 # tests/interop/env.sh, tests/interop/env_rc6.sh, tests/interop/setup_venv.sh, tests/interop/setup_venv_rc6.sh, tests/interop/setup_venv_numpy.sh and tests/conformance/fetch_vectors.sh, tests/conformance/fetch_query_vectors.sh, tests/conformance/fetch_vector_math_vectors.sh, tests/lib/checklist_rows.sh (exact
-# paths) and the directories .venv, .venv-rc6, .venv-numpy, out and fixtures are never run as tests. So are the step
+# paths) and the directories .venv, .venv-rc6, .venv-rc6.stale, .venv-numpy, out and fixtures are never run as tests. So are the step
 # scripts of the ERP demo, examples/erp/{2_payments,3_tag,4_report}.st: they take the database
 # directory as an argument and run, in order, under examples/erp/run_demo.sh (which is the test).
 # The lessons of examples/tutorial are ordinary tests (each .st ends with '<lesson> ok (N checks)',
@@ -86,7 +86,7 @@ for p in "$@"; do
         skip_audit="$AUDIT"
         [[ "$p" == "$AUDIT" || "$p" == "$AUDIT"/* ]] && skip_audit=""
         while IFS= read -r f; do files+=("$f"); done < <(
-            find "$p" \( -name .venv -o -name .venv-rc6 -o -name .venv-numpy -o -name out -o -name fixtures -o -path "${skip_audit:-/nonexistent}" \) -prune -o -type f \
+            find "$p" \( -name .venv -o -name .venv-rc6 -o -name .venv-rc6.stale -o -name .venv-numpy -o -name out -o -name fixtures -o -path "${skip_audit:-/nonexistent}" \) -prune -o -type f \
                 \( -name '*.st' -o -name '*.sh' \) ! -name '_*' \
                 -print | sort)
     else

@@ -14,6 +14,11 @@ if [[ -z "$_pinned" || "$_held" != "$_pinned"* ]]; then
     exit 1
 fi
 unset _pinned _held
+# The corpus needs the standard library's sqlite3 (setup_venv_rc6.sh refuses an interpreter without it).
+if ! "$_interop_dir/.venv-rc6/bin/python" -c 'import sqlite3' 2>/dev/null; then
+    echo "FAIL: the rc6 interop venv's interpreter has no sqlite3 (run tests/interop/setup_venv_rc6.sh with a PYTHON that has it)"
+    exit 1
+fi
 export PY_RC6="$_interop_dir/.venv-rc6/bin/python"
 export PYTHONPATH_RC6="$_interop_dir/.venv-rc6/protobase${PYTHONPATH:+:$PYTHONPATH}"
 export PROTOST="${PROTOST:-protost}"

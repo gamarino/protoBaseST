@@ -106,8 +106,7 @@ Not tested, or not proven:
   storage it does not open itself, such as the local tiers of `10_cluster.py`'s `TieredStorage` nodes (the
   cluster's state is in an object store in memory, so the chapter leaves no file-storage space: `corpus.json`
   lists it as empty); the agent steps of `docs/kit/semantic/semantic_demo.py` (MCP; `build_database` writes what
-  the full demo leaves); and, on a host whose Python lacks `sqlite3`, chapter
-  `semantic/14a_a_legacy_system_of_record.py` (`excluded _sqlite3`, [deviations](deviations.md#the-rc6-read-corpus)).
+  the full demo leaves). Every chapter script runs; none is excluded.
   The dump compares the current version of each database; older versions are walked (every atom decoded, its
   encoding checked by `proto_db`'s verifier), but their descriptions are not compared, and by default the
   verifier validates the collections of the current versions only: validating every version of the 200-version

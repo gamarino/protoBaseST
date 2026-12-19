@@ -333,7 +333,7 @@ The tests need protoST 0.17.0 or newer (see Requirements). Point `PROTOST` at th
 export PROTOST=../protoST/build_release/protost      # default: protost from PATH
 tests/conformance/fetch_vectors.sh                    # only to re-vendor the format-4 vectors (they are already in the repository)
 PYTHON=python3.14 tests/interop/setup_venv.sh         # Python side of the interop tests, proto_db v2.0.0rc4 (write round trips, until 0.6.0; needs the checkout above)
-PYTHON=python3.14 tests/interop/setup_venv_rc6.sh     # a second venv, proto_db v2.0.0rc6 (the rc6 read corpus: rc6_*.sh tests; exit 77 without it)
+PYTHON=python3.14 tests/interop/setup_venv_rc6.sh     # a second venv, proto_db v2.0.0rc6 (the rc6 read corpus: rc6_*.sh tests; exit 77 without it); needs a Python with sqlite3, installs msgpack and mcp 1.30.0 when missing
 PYTHON=python3.14 tests/interop/setup_venv_numpy.sh   # proto_db in its default mode, with numpy (the vector tests that hand spaces both ways)
 tests/run_tests.sh                                    # everything under tests/ and examples/, less tests/audit
 tests/run_tests.sh tests/unit tests/docs              # or chosen paths
