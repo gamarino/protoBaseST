@@ -20,13 +20,17 @@
 # Model track (rc6 parity programme): the chapters docs/tutorial/model/[0-9][0-9]-*.md are checked
 # under the same rules, counted apart, with these differences. Their "example:" lines name
 # examples/model/ programs, and every examples/model/[0-9][0-9]_* .st, .sh or .py program must be
-# named by one of them (build_erp.py, the builder, is not a chapter program). A ```python block
+# named by one of them (build_erp.py and build_modules.py, the builders, are not chapter programs). A ```python block
 # follows a "<!-- python: <path> -->" line and is checked, in order, against that file at the tag
 # v2.0.0rc6 of the ProtoBase checkout ($PROTOBASE_REPO, default ../ProtoBase, read with git show);
 # with no checkout at the default path the check is skipped, visibly; a checkout named through
 # PROTOBASE_REPO (or PROTOBASE_REPO_EXPLICIT=1) that is missing, or lacks the tag, fails. A chapter
-# carrying the Pending line starts every program it names with the four guard lines (EXPECT text
-# aside); a chapter without it has no program that carries them.
+# carrying the phase-3 Pending line starts every program it names with the four phase-3 guard lines
+# (EXPECT text aside). A chapter whose programs wait for different steps (chapter M8: phase 2 Task 14
+# and phase 3) carries another line starting "> **Pending:** the code of this chapter runs from phase";
+# each program it names then carries a well-formed guard (line 2 '"PENDING: phase N[ Task M] ...',
+# line 3 "'SKIP: pending phase N[ Task M]' displayNl." with the same step, line 4 "Smalltalk exit: 0.")
+# or none, and at least one carries one. A chapter without a Pending line has no guarded program.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -39,6 +43,17 @@ TAG = "v2.0.0rc6"
 PENDING_LINE = "> **Pending:** the code of this chapter runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip."
 GUARD = ['"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."',
          "'SKIP: pending phase 3' displayNl.", "Smalltalk exit: 0."]
+PENDING_ANY = "> **Pending:** the code of this chapter runs from phase"
+GUARD_STEP = re.compile(r'^"PENDING: (phase \d+(?: Task \d+)?)[ .].*"$')
+def guard_of(head):
+    """None when lines 2-4 carry no guard; the step ('phase 3', 'phase 2 Task 14') of a well-formed
+    one; '' for a malformed one (line 2 starts a PENDING comment, the rest does not follow)."""
+    if not head or not head[0].startswith('"PENDING:'):
+        return None
+    m = GUARD_STEP.match(head[0])
+    if m and head[1:] == ["'SKIP: pending %s' displayNl." % m.group(1), "Smalltalk exit: 0."]:
+        return m.group(1)
+    return ""
 def tag_file(path):
     r = subprocess.run(["git", "-C", pbrepo, "show", "%s:%s" % (TAG, path)], capture_output=True, text=True)
     return [l.rstrip() for l in r.stdout.split("\n")] if r.returncode == 0 else None
@@ -79,18 +94,27 @@ for chapter in chapters:
         named.add(p)
         sources[p] = [l.rstrip() for l in open(path, encoding="utf-8").read().split("\n")]
     if is_model:
-        pending = PENDING_LINE in text.split("\n")
+        lines_ = text.split("\n")
+        pending = PENDING_LINE in lines_
+        mixed = not pending and any(l.startswith(PENDING_ANY) for l in lines_)
         model_chapters += 1
+        guarded = 0
         for p in sources:
             head = sources[p][1:4]
+            step = guard_of(head)
+            if step == "":
+                bad.append("%s: lines 2-4 are a malformed guard (PENDING, SKIP with the same step, exit)" % p)
             if pending and head != GUARD:
                 bad.append("%s is named by the pending chapter %s but lacks the guard lines 2-4" % (p, rel))
-            if not pending and head == GUARD:
+            if not pending and not mixed and step is not None:
                 bad.append("%s carries the guard lines, but %s has no Pending line" % (p, rel))
-            if pending and not sources[p][0].startswith('"EXPECT: '):
-                bad.append("%s: line 1 is not an EXPECT comment" % p)
-        if pending:
-            model_pending += len(sources)
+            if step is not None:
+                guarded += 1
+                if not sources[p][0].startswith('"EXPECT: '):
+                    bad.append("%s: line 1 is not an EXPECT comment" % p)
+        if mixed and sources and not guarded:
+            bad.append("%s carries a Pending line, but none of its programs carries a guard" % rel)
+        model_pending += guarded
     blocks, cur, prev, pyfile, start = [], None, "", None, 0
     for n, line in enumerate(text.split("\n"), 1):
         if cur is None and (line.startswith("```smalltalk") or line.startswith("```python")):

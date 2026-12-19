@@ -16,7 +16,8 @@ no space.root after its writer ran (never committed) has "empty": true and is no
   directory> (vectors/catalog/space, vectors/frozen/v6-catalog, ...);
 - kit: docs/kit/semantic/semantic_demo.build_database (kit/semantic_demo/space, no MCP) and
   docs/kit/semantic/erp_experiment.build (kit/erp/space);
-- model: protoBaseST's examples/model/build_erp.py, PROTOBASE_REPO the archive (model/erp/space);
+- model: protoBaseST's builders examples/model/build_<name>.py (build_erp.py, build_modules.py), PROTOBASE_REPO
+  the archive (model/<name>/space: model/erp/space, model/modules/space);
 - tutorial, tutorial/queries, tutorial/semantic: every chapter script (NN_*.py, NNa_*.py) of
   examples/tutorial, examples/tutorial/queries and examples/tutorial/semantic at the tag.
 
@@ -73,6 +74,8 @@ CHAPTER_DIRS = (("examples/tutorial", "tutorial"), ("examples/tutorial/queries",
                 ("examples/tutorial/semantic", "tutorial/semantic"))
 CHAPTER = re.compile(r"^\d\d[a-z]?_.*\.py$")
 RUN_FILE = "_run.json"
+#: The source prefix of protoBaseST's own model builders (examples/model/build_<name>.py), group model.
+MODEL_BUILDER = "protoBaseST:examples/model/build_"
 
 
 # -- the runner: one script in this process -------------------------------------------------------------------
@@ -312,8 +315,8 @@ def generate(outdir: str) -> int:
         if source.startswith("docs/kit/semantic/"):
             name = {"semantic_demo.py:build_database": "semantic_demo", "erp_experiment.py:build": "erp"}[
                 os.path.basename(source)]
-        elif source == "protoBaseST:examples/model/build_erp.py":
-            name = "erp"
+        elif source.startswith(MODEL_BUILDER):
+            name = os.path.splitext(os.path.basename(source))[0].removeprefix("build_")
         target = os.path.join(outdir, group, name)
         cwd = tempfile.mkdtemp(prefix=f"{name}-", dir=work)
         if source.startswith("examples/tutorial/"):
@@ -321,9 +324,9 @@ def generate(outdir: str) -> int:
                                 os.path.join(ARCHIVE, source), target], cwd)
         elif source.startswith("docs/kit/semantic/"):
             done = _subprocess([sys.executable, os.path.abspath(__file__), "--run-kit", name, target], cwd)
-        elif source == "protoBaseST:examples/model/build_erp.py":
+        elif source.startswith(MODEL_BUILDER):
             os.makedirs(target, exist_ok=True)
-            done = _subprocess([sys.executable, os.path.join(REPO, "examples", "model", "build_erp.py"),
+            done = _subprocess([sys.executable, os.path.join(REPO, source.removeprefix("protoBaseST:")),
                                 os.path.join(target, "space")], cwd, {"PROTOBASE_REPO": ARCHIVE})
             with open(os.path.join(target, RUN_FILE), "w", encoding="utf-8") as f:
                 json.dump({"spaces": {"space": {"origin": None, "mapping": row["mapping"]}},

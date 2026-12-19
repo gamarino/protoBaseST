@@ -7,7 +7,7 @@ change made in one place. protoST is a Smalltalk; protoBaseST is its object data
 Python object database that protoBaseST shares its files with up to rc4; protoBaseST is being extended
 to read the model that `proto_db` keeps (from phase 3).
 
-> **Pending:** the code of these chapters runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
+> **Pending:** the code of these chapters runs from phase 3 (protoBaseST 0.5.0), and part of M8's from phase 2. Until then its programs skip.
 
 ## What the track teaches
 
@@ -48,7 +48,8 @@ drafts of M0 to M2.
 
 ## The chapters
 
-Chapters M0 to M2 are drafted and linked; the others come with their phase.
+Chapters M0 to M2 and M8 are drafted and linked; the others come with their phase. M8 is drafted early, in
+phase 2, against a proposed Smalltalk spelling that the maintainer is still reviewing.
 
 | # | Chapter | What you learn | Runs from |
 | --- | --- | --- | --- |
@@ -60,7 +61,7 @@ Chapters M0 to M2 are drafted and linked; the others come with their phase.
 | M5 | Asking well | The language for questions, checking that a question can be answered, a fact nobody knows against no fact at all | Phase 3 (0.5.0) |
 | M6 | History | Earlier moments of the database, reading it as it was, how a change of meaning is recorded | Phase 3 (0.5.0) |
 | M7 | Declaring a model in Smalltalk | Writing the model down in Smalltalk, installing it, the catalog it produces, the same model read from Python | Phase 5 (0.7.0) |
-| M8 | Modules and extension | Named units of a model, extending another unit's kinds, the order everyone reads them in, compared with Smalltalk inheritance | Phase 5 (0.7.0) |
+| M8 | [Modules and extension](08-modules-and-extension.md) | Named units of a model, extending another unit's kinds, the order everyone reads them in, compared with Smalltalk inheritance | Draft; reading parts run from phase 2, installing from phase 5 (0.7.0) |
 | M9 | Rules and how strongly | What must be true, and whether a break is refused, reported, reviewed later or only stated | Phase 5 (0.7.0) |
 | M10 | Meaning that changes | Suggestions that wait for acceptance, who changed what and why, names that are never reused, notes that travel with answers | Phase 5 (0.7.0) |
 | M11 | One truth, many consumers | An assistant, reports and programs reading the same model | Phase 6 (0.8.0) |

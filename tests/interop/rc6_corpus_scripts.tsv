@@ -1,7 +1,7 @@
 # The scripts and builders py_rc6_corpus.py runs, one per line: source<TAB>group<TAB>mapping<TAB>status.
 # source: a path in the rc6 archive (.venv-rc6/protobase), a kit builder as path:function, or protoBaseST:path.
 # mapping: the modules_mapping the writer passes to ObjectSpace (JSON; checked against what a chapter script or a kit
-# builder passes; build_erp.py states its own, MAPPING).
+# builder passes; the model builders build_erp.py and build_modules.py state their own, MAPPING).
 # status: run, or excluded <package> when the script fails only because that optional package is missing.
 # An excluded script still runs: it must fail with ModuleNotFoundError for that package, or, on a host that has
 # it, it passes and its spaces join the corpus. No script is excluded: setup_venv_rc6.sh installs mcp and refuses an
@@ -9,6 +9,7 @@
 docs/kit/semantic/semantic_demo.py:build_database	kit	{"acme_sales": "docs.kit.semantic.acme_sales", "acme_delivery": "docs.kit.semantic.acme_delivery"}	run
 docs/kit/semantic/erp_experiment.py:build	kit	{"erp_model": "erp_model", "erp_sales": "erp_sales"}	run
 protoBaseST:examples/model/build_erp.py	model	{"erp_model": "erp_model", "erp_sales": "erp_sales", "erp_unknown": "erp_unknown"}	run
+protoBaseST:examples/model/build_modules.py	model	{"erp_model": "erp_model", "erp_labels": "erp_labels", "erp_crm": "erp_crm"}	run
 examples/tutorial/01_first_database.py	tutorial	{}	run
 examples/tutorial/02_values_and_collections.py	tutorial	{}	run
 examples/tutorial/03_modelling.py	tutorial	{}	run
