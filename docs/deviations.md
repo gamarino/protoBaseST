@@ -157,14 +157,16 @@ explicit.
   commit that writes to a space whose `space.root` is version 5 or above, and every `newDatabase:` there,
   is `PBNotSupportedError` with exactly the text of `PBFormat writeRefusalFor:` (it names the root's
   version and "phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0)").
-  `PBObjectSpace` refuses before the commit is queued (nothing is saved, `space.lock` is not taken), and
-  the publisher again on the root it reads under the root lock, for a root `proto_db` upgraded between
-  the check and the round: it builds and publishes nothing, so a version-7 root is never replaced by a
+  A space without a coordinator refuses before the commit is queued (it reads `space.root` once:
+  nothing is saved, `space.lock` is not taken), and the publisher again on the root it reads under the
+  root lock, for a root `proto_db` upgraded between the check and the round; a cluster refuses in the
+  round (see Cluster mode, acceptor log format 3). The publisher builds and publishes nothing, so a version-7 root is never replaced by a
   version-4 one (the atoms the commit saved before the lock stay in a segment no root reaches, as after
   any failed commit). A transaction that wrote nothing still commits. `proto_db` rc6 writes such a space
   under its precondition model; protoBaseST does not have that model yet. *Cost:* until 0.6.0 a space
   `proto_db` rc5 or later has committed to is read only here. Tests: `tests/unit/write_refused.st`,
-  `tests/unit/write_refused_race.st`, `tests/unit/cluster_tier.st` (the same refusal in a cluster space).
+  `tests/unit/write_refused_race.st`, `tests/unit/cluster_tier.st` and
+  `tests/unit/cluster_persist_refused.st` (the refusal in a cluster space).
 - **Framed log files** (the `log` and `roots_log` layers) are read and written by the cluster
   modules (`PBFramedLog`, `PBAcceptorLog`); a space uses the acceptor log only through a
   coordinator (`PBSharedTier`). The acceptor log writes
@@ -439,7 +441,7 @@ first:
   `space.root` that another writer (a `proto_db` process) made version 5 to 8 after the node started; it is closed:
   `persist:` refuses under the root lock (`PBNotSupportedError`, the `writeRefusalFor:` text, `space.root` untouched),
   and `PBAcceptorLog encode:label:root:` refuses a root above version 4, so no path logs one as a plain entry
-  (`readPersisted` still reports it: reading is allowed). A round never builds on such a base either: `PBClusterRound >> _build:` refuses a base record above version 4 before anything is built or saved, so a build on such a base is refused (a refounded commit's too) instead of logged. A cluster space does not read `space.root` per commit (it builds on the committed root the node knows, as `proto_db`'s `current_root`), so a `space.root` upgraded after the node learnt a version-4 committed root does not stop the next commit: it is built and logged at format 4, and `persist:` refuses to write it over the upgraded root (`space.root` keeps its bytes). *Cost:* such a node goes on committing to its log while its persister fails, until it restarts and its tier refuses the space; reading `space.root` before every cluster commit would close that window at the price of one storage read per commit (`tests/unit/cluster_reads.st` pins that commits read none). A header of log format 3 with no kind-7 entry yet (`proto_db`
+  (`readPersisted` still reports it: reading is allowed). A round never builds on such a base either: `PBClusterRound >> _build:` refuses a base record above version 4 before anything is built or saved, so a build on such a base is refused (a refounded commit's too) instead of logged. A `space.root` upgraded after the node learnt a version-4 committed root is found by the persister: a cluster commit is acknowledged once it is logged by a majority and `space.root` is written afterwards, asynchronously, so no read of `space.root` before each commit could close that window (the upgrade can land between the read and the persist), and a commit reads none (`tests/unit/cluster_reads.st`). The refusal is sticky instead: the first persist pass that `persist:` refuses records the refusal text in the coordinator, in memory (`PBClusterCoordinator >> _refuseWrites:`, not retried), and stops the persister as an internal failure does. From then on `sync:` is `PBUnexpectedError` at once ("The persister failed: PBNotSupportedError: ..." with the `writeRefusalFor:` text), `persisterStats` `last_error` names the refusal, the node reports `persisting` and `healthy` false, and every later commit and `newDatabase:` of the node is refused by `PBClusterRound >> _build:` with that text before anything is built or logged. *Cost:* the window is narrowed to the commits made before the next persist pass: they are acknowledged and durable in the acceptor logs, and never reach `space.root` (`space.root` keeps the upgraded bytes; the node's tier refuses the space at its next start). Test: `tests/unit/cluster_persist_refused.st`. A header of log format 3 with no kind-7 entry yet (`proto_db`
   syncs the header first) is refused at open too, naming the log format. Checked by `tests/conformance/rc6_rootlog.st` (the rc6 `cluster` section but its messages, the
   `invalid` vectors of the layers `log` and `roots_log`), `tests/unit/rootlog_versioned.st` and
   `tests/unit/cluster_tier.st`.

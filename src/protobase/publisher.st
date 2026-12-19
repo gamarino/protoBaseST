@@ -156,9 +156,10 @@ PBPublisher >> _roundOf: entries at: aCollection into: results
     aCollection do: [:i | results at: i put: e].
     ^ self].
   (current notNil and: [current version > PBFormat writeVersion]) ifTrue: [
-    [PBNotSupportedError signal: (PBFormat writeRefusalFor: current version)] on: PBNotSupportedError do: [:e |
-      aCollection do: [:i | results at: i put: e].
-      ^ self]].
+    | refusal |
+    refusal := PBNotSupportedError new messageText: (PBFormat writeRefusalFor: current version); yourself.
+    aCollection do: [:i | results at: i put: refusal].
+    ^ self].
   record := current.
   built := OrderedCollection new.
   aCollection do: [:i |

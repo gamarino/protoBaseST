@@ -57,13 +57,21 @@
   `log.st`, `rootlog.st`, `tier.st` only.
 - Commits to a space of version 5 or above are refused, naming phase 4: a commit that writes and `newDatabase:` in
   a space whose `space.root` is version 5 to 8 are `PBNotSupportedError` with exactly the text of
-  `PBFormat writeRefusalFor:`, checked before a standalone commit is queued (`PBObjectSpace >> _commitEntry:`: nothing is
-  saved or locked) and again by the publisher on the root it reads under the root
+  `PBFormat writeRefusalFor:`, checked before a standalone commit is queued (`PBObjectSpace >> _commitEntry:` reads `space.root` once per
+  commit or `newDatabase:` without a coordinator: nothing is saved or locked) and again by the publisher on the root it reads under the root
   lock (step 2 of the round), so a root `proto_db` upgraded meanwhile is never replaced by a version-4 one. A
   transaction that wrote nothing still commits. Before this change such a commit was published at format 4 over the
   version-7 or 8 root. Tutorial lesson 12 shows the refusal. Tests: `tests/unit/write_refused.st`,
   `tests/unit/write_refused_race.st`, `tests/unit/cluster_tier.st` (a cluster space over a root made version 7);
   `tests/conformance/rc6_formats_read.st` finds the `held` record through the manifest instead of a fixed offset.
+- A refused persist stops the node's commits: when `PBSharedTier >> persist:` refuses a `space.root` another writer
+  made version 5 or above after the node learnt a version-4 root, the persister no longer retries it. The coordinator
+  records the refusal in memory (`PBClusterCoordinator >> _refuseWrites:`, `_writeRefusal`), the persister stops as
+  after an internal failure (`sync:` is `PBUnexpectedError` at once, `persisterStats` `last_error` names it, the node
+  is unhealthy), and `PBClusterRound >> _build:` refuses every later commit with the `writeRefusalFor:` text before
+  anything is built or logged (a memory read: commits still read no storage). A PBNotSupportedError of a persister
+  pass is no longer retried. Changes under `src/protobase/cluster/`: `coordinator.st`, `persister.st`, `round.st`.
+  Test: `tests/unit/cluster_persist_refused.st`.
 
 Documentation, its guards and placeholder programs; no code or format change.
 

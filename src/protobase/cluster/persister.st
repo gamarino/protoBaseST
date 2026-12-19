@@ -53,7 +53,10 @@ and its answer schedules the next one.
 
 Errors (proto_db _run): a PBDBError or a FileSystemError of a pass is counted (errors), kept as
 last_error, written to stderr and retried, the delay doubling from persistInterval up to 1 s; a
-pass that ends normally resets it. Any other error stops persisting on this node only: it is
+pass that ends normally resets it. A PBNotSupportedError is not retried (a protoBaseST addition: persist:
+refuses a space.root another writer made version 5 or above, and no retry changes that): the
+coordinator records its text (aCoordinator _refuseWrites:, so the node's round refuses every later
+commit with it) and the persister stops as below. Any other error stops persisting on this node only: it is
 reported (aCoordinator _persistenceFailed:, which makes the node unhealthy without fencing it,
 persistence being off the commit path), every waiter fails at once with PBUnexpectedError ('The
 persister failed: ...'), and no pass runs again. A pass that finds the coordinator stopped stops
@@ -346,11 +349,16 @@ PBPersister >> _error: anError
   self _count: 'errors'.
   lastError swap: [:old | anError].
   text := self _describe: anError.
-  ((anError isKindOf: PBDBError) or: [anError isKindOf: FileSystemError]) ifTrue: [
+  (((anError isKindOf: PBDBError) or: [anError isKindOf: FileSystemError])
+      and: [(anError isKindOf: PBNotSupportedError) not]) ifTrue: [
     delay swap: [:d | (d * 2 max: interval) min: self class maxBackoff].
     self _say: 'Persister of node ' , coordinator nodeId , ': ' , text , ' (retrying in '
       , (delay value // 1000) printString , ' ms)'.
     ^ self _afterWrite].
+  "A PBNotSupportedError is not retried: the root this port would replace is one it cannot write
+   (persist: found space.root made version 5 or above). The node refuses every later commit."
+  (anError isKindOf: PBNotSupportedError) ifTrue: [
+    [coordinator _refuseWrites: anError messageText] on: Error do: [:e | e return: nil]].
   failure value: anError ifCurrent: nil.
   self _halt: self _failedError.
   [coordinator _persistenceFailed: anError] on: Error do: [:e | e return: nil].

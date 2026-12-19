@@ -146,7 +146,7 @@ _PBTcpReader>>_setTransport:socket:nodeId:key:handler:proxy:partial:ended:closin
 _PBTcpSender>>_setTransport:peer:queue:link:writing:proxy:ended:
 _PBSendQueue>>_setFrames:bytes:draining:closed:
 PBLogDetached>>_setLog:
-_PBNodeCells>>_setConfig:node:acceptorState:committed:counters:fence:stopped:waiters:dispatcher:acceptor:transport:dispatchMax:tokens:critical:own:persistFailure:
+_PBNodeCells>>_setConfig:node:acceptorState:committed:counters:fence:stopped:waiters:dispatcher:acceptor:transport:dispatchMax:tokens:critical:own:persistFailure:writeRefusal:
 _PBDispatcher>>_setCells:rules:
 _PBAcceptor>>_setCells:rules:tier:
 PBPersister>>_setTier:coordinator:writer:interval:lag:stats:

@@ -302,8 +302,8 @@ tier close.
 s2 close.
 
 "A commit through PBObjectSpace storage:coordinator: over a space.root made version 7 after the tier opened
- (a fresh log; proto_db upgraded the space meanwhile) is refused before it is queued, with the text of
- PBFormat writeRefusalFor: 7: nothing is logged and space.root keeps its bytes (Task 8)."
+ (a fresh log; proto_db upgraded the space meanwhile) is refused by PBClusterRound >> _build: on that version-7
+ base, with the text of PBFormat writeRefusalFor: 7: nothing is logged and space.root keeps its bytes (Task 8)."
 dir := base / 'commit7'.
 st := PBFileStorage clusterPath: dir pathString.
 p4 := st save: (PBSpaceRoot databases: PBDictionary new term: 7 epoch: 1 previous: nil).

@@ -91,7 +91,7 @@ Import from: 'protobase/cluster/rejoin'.
 
 "=== _PBNodeCells: the shared cells of one node ============================="
 
-Object subclass: #_PBNodeCells instanceVariableNames: 'config node acceptorState committed counters fence stopped waiters dispatcher acceptor transport dispatchMax tokens critical own persistFailure'.
+Object subclass: #_PBNodeCells instanceVariableNames: 'config node acceptorState committed counters fence stopped waiters dispatcher acceptor transport dispatchMax tokens critical own persistFailure writeRefusal'.
 
 "The names of the counters stats always reports (0 until counted): every PBCount of the rules
  (ignored_messages among them: a type never sent at DEPTH 0, CC7), and messages_ignored, the
@@ -118,9 +118,9 @@ _PBNodeCells class >> config: aConfig
     counters: (Atom on: zero) fence: (Atom on: nil) stopped: (Atom on: false) waiters: (Atom on: Dictionary new)
     dispatcher: (Atom on: nil) acceptor: (Atom on: nil) transport: (Atom on: nil) dispatchMax: (Atom on: 0)
     tokens: (Atom on: 0) critical: (Atom on: (self criticalNames collect: [:k | 0])) own: (Atom on: nil)
-    persistFailure: (Atom on: nil).
+    persistFailure: (Atom on: nil) writeRefusal: (Atom on: nil).
 
-_PBNodeCells >> _setConfig: aConfig node: aNode acceptorState: anAcceptorState committed: aCommitted counters: aCounters fence: aFence stopped: aStopped waiters: aWaiters dispatcher: aDispatcher acceptor: anAcceptor transport: aTransport dispatchMax: aMax tokens: aTokens critical: aCritical own: anOwn persistFailure: aPersistFailure
+_PBNodeCells >> _setConfig: aConfig node: aNode acceptorState: anAcceptorState committed: aCommitted counters: aCounters fence: aFence stopped: aStopped waiters: aWaiters dispatcher: aDispatcher acceptor: anAcceptor transport: aTransport dispatchMax: aMax tokens: aTokens critical: aCritical own: anOwn persistFailure: aPersistFailure writeRefusal: aWriteRefusal
   "Runs once, on a fresh instance."
   config isNil ifFalse: [^ PBUserError signal: '_PBNodeCells is immutable'].
   config := aConfig.
@@ -139,6 +139,7 @@ _PBNodeCells >> _setConfig: aConfig node: aNode acceptorState: anAcceptorState c
   critical := aCritical.
   own := anOwn.
   persistFailure := aPersistFailure.
+  writeRefusal := aWriteRefusal.
   ^ self.
 
 _PBNodeCells >> config
@@ -195,6 +196,11 @@ _PBNodeCells >> own
  _persist_failure: kept for the life of the process, the first one)."
 _PBNodeCells >> persistFailure
   ^ persistFailure.
+
+"The text of the refusal to write the persisted root (an Atom of a String or nil,
+ PBClusterCoordinator >> _refuseWrites:)."
+_PBNodeCells >> writeRefusal
+  ^ writeRefusal.
 
 "A new waiter token: an Integer, never repeated in this coordinator."
 _PBNodeCells >> nextToken
@@ -948,6 +954,20 @@ PBClusterCoordinator >> _learnPersisted: aLabeledRoot from: aTier
 PBClusterCoordinator >> _persistenceFailed: anError
   (cells persistFailure value: (cells describe: anError) ifCurrent: nil) ifFalse: [^ self].
   cells warn: 'stopped persisting after an internal failure: ' , (cells describe: anError).
+
+"The persister of this node's space was refused the write of space.root: aString is the text of the
+ PBNotSupportedError (PBSharedTier >> persist:, under the root lock, found a root another writer made
+ version 5 or above: PBFormat writeRefusalFor:). Kept in memory, the first one only, for the life of the
+ coordinator: every later build of this node is refused with that text (PBClusterRound >> _build:), a
+ memory read, no storage read. A protoBaseST addition (phase 1 of the rc6 parity programme writes
+ format 4 only); the node stays unhealthy through _persistenceFailed:."
+PBClusterCoordinator >> _refuseWrites: aString
+  (cells writeRefusal value: aString ifCurrent: nil) ifFalse: [^ self].
+  cells warn: 'refuses every commit from now on: ' , aString.
+
+"The text _refuseWrites: recorded, nil when none."
+PBClusterCoordinator >> _writeRefusal
+  ^ cells writeRefusal value.
 
 "A recovery round (proto_db recover_root(), what current_root runs when the node knows no
  committed root): a Future of { known. root }, the highest accepted root among a majority of

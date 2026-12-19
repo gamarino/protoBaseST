@@ -320,6 +320,9 @@ PBClusterRound >> _build: aBuild
    would then refuse it for ever. Nothing is built or saved; reading such a root is not refused."
   (aBuild base record notNil and: [aBuild base record version > PBFormat writeVersion]) ifTrue: [
     ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: aBuild base record version)].
+  "Nor after the persister was refused the write of space.root (made version 5 or above after this node
+   learnt its base; PBClusterCoordinator >> _refuseWrites:): a memory read, so a commit reads no storage."
+  coordinator _writeRefusal ifNotNil: [:text | ^ PBNotSupportedError signal: text].
   stamp := aBuild stamp.
   root := aBuild entry isNil
     ifTrue: [self _recommitRootOn: aBuild base record stamp: stamp]
