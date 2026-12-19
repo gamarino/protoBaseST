@@ -351,7 +351,7 @@ collections with writes, and `PBCountedSet` since Task 22.
   and the sentence is the same). The three roots of `legacy_database` that hold a format-3 zone datetime stay
   the expected refusals of rc4's edition (design 4.3).
 - **A reader's registry: no process cache, no remembered failure** (phase 2, Task 6; spec 4: no mutable
-  process-wide state; decision P2-17). `proto_db` caches registries per process by the set of module names
+  process-wide state; decision P2-17 (b) and (c)). `proto_db` caches registries per process by the set of module names
   (R257, `registry.py:925-976`), so two snapshots, transactions or spaces of one list share one `Registry`,
   and it remembers a build that failed because a module could not be imported (R202, `:963-966`): later
   attempts fail at once, and their text ends "; ObjectSpace.reload_registry('<db>') retries it" until a

@@ -55,6 +55,10 @@ c that: 'a record still reads' is: ((snap getRootObject: 'plain') at: 'n') equal
 dumped := tmp / 'dump.json'.
 PBNotation dumpSpace: space to: dumped pathString.
 c that: 'PBNotation dumpSpace:to: needs no registry' is: (dumped exists and: [dumped size > 0]) equals: true.
+"A PBModuleDirectory is immutable, so 'a module loaded later' is, here, a new directory that holds it: the
+ failures above kept nothing that could stop it. Task 9 brings PBSnapshot >> registry over the image's
+ directory; there this check is redone with the one directory before and after the module's file is
+ imported."
 full := Rc6RegistryFixture directory.
 c that: 'a module loaded later is found (R202: no remembered failure)'
   is: (snap registryFrom: full) key equals: #('base' 'conformance.base' 'conformance.sales').

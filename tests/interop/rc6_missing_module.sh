@@ -12,8 +12,10 @@
 #     tests/conformance/_rc6_registry_fixture.st, base and the conformance modules as data) raises
 #     PBNotSupportedError whose text starts "Database '<db>' lists modules this process cannot load: Module
 #     '<m>' ", m the first module of the list the directory lacks. For library_model that is m itself. For
-#     erp_priced's space it is erp_model until the erp_* modules have Smalltalk versions (Task 11): a NOTE
-#     line says so, and from then on the module must be erp_priced, as in proto_db.
+#     erp_priced's space it is erp_model while the directory has no declaration of erp_model: a NOTE line
+#     says so. Once the directory declares erp_model, the module must be erp_priced, as in proto_db, or the
+#     test fails. Task 11 switches the Smalltalk side from the fixture's directory to the image's directory
+#     (PBModuleDirectory image), which declares the erp_* modules.
 # Needs the rc6 venv (env_rc6.sh): exit 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,6 +43,7 @@ Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
 | path space directory |
 path := (Smalltalk arguments at: 1).
+"The declarations of this phase as data; Task 11 switches this to PBModuleDirectory image."
 directory := Rc6RegistryFixture directory.
 ('names' , (String with: Character tab) , (' ' join: directory names)) displayNl.
 space := PBObjectSpace storage: (PBFileStorage path: path).
@@ -90,7 +93,11 @@ for db, entry in sorted(py.items()):
     if kind != "PBNotSupportedError" or not text.startswith(f"{prefix}Module {first!r} "):
         print(f"FAIL {rel} {db}: protoBaseST answered {kind} {text!r}, not the refusal of {first!r}"); continue
     if first != module:
-        if module == "erp_priced" and first == "erp_model":
+        # The one tolerance, and only while its reason holds: the Smalltalk directory this test uses has no
+        # declaration of erp_model, so protoBaseST stops at erp_model before reaching erp_priced. Once the
+        # directory declares erp_model, any difference fails. Task 11 switches the Smalltalk side to the image's
+        # directory (PBModuleDirectory image), where erp_model is declared, so this branch stops applying.
+        if module == "erp_priced" and first == "erp_model" and "erp_model" not in directory:
             print(f"NOTE: {rel} {db}: protoBaseST names erp_model, the first module of {listed} it has no Smalltalk "
                   f"version of; proto_db names {module} (the erp_* modules are Smalltalk from phase 2 Task 11)")
         else:

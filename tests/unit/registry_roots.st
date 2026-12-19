@@ -178,6 +178,9 @@ tmp deleteAll.
 tmp ensureCreateDirectory.
 space := PBObjectSpace storage: (PBFileStorage path: tmp pathString).
 db := space newDatabase: 'db'.
+"The snapshot is built by its private initialiser over an in-memory PBDatabaseRoot on purpose: nothing in
+ phase 2 writes __currentModules (installing is phase 5), and the rc6 vectors hold no list that does not
+ start with base, so there is no stored version to open. registryFrom: is the public method under test."
 snap := PBSnapshot basicNew
   _setRoot: (PBDatabaseRoot objects: (roots value: '__currentModules'
       value: (modules value: (t value: { t value: { 'erp_model'. t value: #() }. t value: { 'base'. t value: #() } })))
