@@ -311,8 +311,9 @@ PBClusterMessage class >> _rootProblem: aValue
   ((self _isSegment: segment) and: [self _isCount: offset]) ifFalse: [^ 'Malformed root pointer ' , aValue printString].
   ^ nil.
 
-"The format versions of a root this node reads (proto_db READABLE_FORMAT_VERSIONS): 2 to 4,
- as PBSegmentHeader and PBRootRecord; format 5 is refused (docs/deviations.md, 'Reading')."
+"The format versions of a root this node accepts on the wire: 2 to 4. The files are read at 2 to 8
+ (PBFormat readableVersions, PBSegmentHeader, PBRootRecord), but protocol 14 is unchanged: a root of
+ format above 4 on the wire is refused (docs/deviations.md, 'Reading')."
 PBClusterMessage class >> readableRootVersions
   ^ #(2 3 4).
 

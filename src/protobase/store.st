@@ -167,7 +167,7 @@ Object subclass: #PBSegmentReader instanceVariableNames: 'segment file header'.
 "A reader of the segment aUUID (16 bytes) in the file aFileReference. A missing
  file is PBCorruptionError (a pointer names a segment that is not there), and so
  is a header that does not decode or whose UUID is not aUUID; a header version
- other than 2, 3 or 4 is PBNotSupportedError. The file is closed on any refusal."
+ outside PBFormat readableVersions (2 to 8) is PBNotSupportedError. The file is closed on any refusal."
 PBSegmentReader class >> segment: aUUID file: aFileReference
   | bytes file header ok |
   bytes := _PBFrame uuidBytes: aUUID.

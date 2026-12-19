@@ -29,13 +29,10 @@ one, is a FAIL of the runner, so the list cannot go stale):
   token      (tokens.st) the value's exact token is not the listed one
   describe   (database_contents.st) the description of a part of the database is not
              the manifest's contents
-  open       (format5_refused.st, section 'format5', whose ids are the manifest's
-             parents_database, registry_database and cluster.roots_log_v5) the space or
-             the acceptor log is not opened and read as the manifest lists it
 
-removedBy is a plan task, or 'permanent, design 4.3' (the design spec, section
-4.3: no time-zone database), or 'the runtime-registry plan (D62)' (format 5, not read
-by protoBaseST: docs/deviations.md, 'Reading')."
+removedBy is a plan task, or 'permanent, rc6 reads versions 5 to 8' (an rc4 vector that names a version
+rc6 reads), or 'permanent, design 4.3' (the design spec, section
+4.3: no time-zone database)."
 
 Object subclass: #ExpectedDifferences.
 
@@ -50,15 +47,12 @@ ExpectedDifferences class >> all
     { 'invalid'. 'value-instant-wall-out-of-range'. #(#('accepted' nil)).
       'accepted and presented in UTC: the wall-clock range needs the zone''s rules; the format spec (Known gaps) lets a reader without a database present the instant in UTC'.
       'permanent, design 4.3' }.
-    { 'format5'. 'parents_database'. #(#('open' 'PBNotSupportedError')).
-      'a format-5 space (feature parents): its root record is version 5, refused at open; protoBaseST reads formats 2 to 4'.
-      'the runtime-registry plan (D62)' }.
-    { 'format5'. 'registry_database'. #(#('open' 'PBNotSupportedError')).
-      'a format-5 space (feature registry): its root record is version 5, refused at open; protoBaseST reads formats 2 to 4'.
-      'the runtime-registry plan (D62)' }.
-    { 'format5'. 'roots_log_v5'. #(#('open' 'PBNotSupportedError')).
-      'an acceptor log of log format 3 (kind-7 entries of format-5 roots), refused at its header; protoBaseST reads log format 2'.
-      'the runtime-registry plan (D62)' } }.
+    { 'invalid'. 'root-version-6'. #(#('accepted' nil)).
+      'rc4''s vector of an unknown root version names 6, which protoBaseST reads since the rc6 parity programme (versions 2 to 8); rc6''s equivalent, version 9, is refused (rc6_framing.st)'.
+      'permanent, rc6 reads versions 5 to 8' }.
+    { 'invalid'. 'segment-version-6'. #(#('accepted' nil)).
+      'rc4''s vector of an unknown segment version names 6, which protoBaseST reads since the rc6 parity programme (versions 2 to 8); rc6''s equivalent, version 9, is refused (rc6_framing.st)'.
+      'permanent, rc6 reads versions 5 to 8' } }.
 
 "The entries of one section, as an OrderedCollection."
 ExpectedDifferences class >> forSection: aSection

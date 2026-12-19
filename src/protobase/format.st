@@ -126,7 +126,7 @@ PBFormat class >> _role: aName bindsLineageOrBound: aState
 "Whether an attribute value of aState is the value kind @unknown or @novalue (format.py _ABSENCE_TAGS,
  :163): they are valid only as the direct value of an attribute, so the top-level values are all that is read."
 PBFormat class >> _holdsAbsence: aState
-  aState keysAndValuesDo: [:name :each |
+  aState keysAndValuesDo: [:ignoredName :each |
     (each == PBUnknown default or: [each == PBNoValue default]) ifTrue: [^ true]].
   ^ false.
 

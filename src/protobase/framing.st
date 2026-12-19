@@ -10,7 +10,7 @@ the envelope checks of proto_db/core/atom.py Atom._load):
   PBAtomEnvelope    the ATOM payload: msgpack {t, oid, s} or {t, oid, s, p}
 
 Integers are little-endian; every CRC is zlib's CRC-32 (ByteArray crc32).
-Readers accept versions 2, 3 and 4 and writers write 4. Every integrity
+Readers accept the versions of PBFormat readableVersions (2 to 8) and writers write 4. Every integrity
 failure is PBCorruptionError; another version is PBNotSupportedError. Every
 object here is immutable: a class-side constructor checks its arguments and
 a private initialiser sets the fields once.
@@ -73,8 +73,8 @@ PBSegmentHeader class >> byteSize
   ^ 26.
 
 "The header at the start of aByteArray (trailing bytes are ignored). A short
- header or another magic is PBCorruptionError; a version other than 2, 3 or 4
- is PBNotSupportedError."
+ header or another magic is PBCorruptionError; a version outside PBFormat readableVersions
+ (2 to 8; 9 is the first refused) is PBNotSupportedError."
 PBSegmentHeader class >> decode: aByteArray
   | version |
   (aByteArray isKindOf: ByteArray) ifFalse: [
@@ -83,7 +83,7 @@ PBSegmentHeader class >> decode: aByteArray
   (aByteArray copyFrom: 1 to: 8) = self magic ifFalse: [
     ^ PBCorruptionError signal: 'PBSegmentHeader: bad segment magic ' , (aByteArray copyFrom: 1 to: 8) hex].
   version := aByteArray unsignedShortAt: 9 bigEndian: false.
-  (version between: 2 and: 4) ifFalse: [
+  (PBFormat readableVersions includes: version) ifFalse: [
     ^ PBNotSupportedError signal: 'PBSegmentHeader: unsupported segment format version ' , version printString].
   ^ self basicNew _setVersion: version segment: (aByteArray copyFrom: 11 to: 26).
 
@@ -231,8 +231,8 @@ PBRootRecord class >> _version: v segment: aUUID offset: anOffset epoch: anEpoch
   ^ self basicNew _setVersion: v segment: bytes offset: anOffset epoch: anEpoch.
 
 "The root record of aByteArray (a space.root file). The CRC and the field types
- are checked (PBCorruptionError); a version other than 2, 3 or 4 is
- PBNotSupportedError. Extra keys are ignored (those of the cloud and tiered
+ are checked (PBCorruptionError); a version outside PBFormat readableVersions
+ (2 to 8) is PBNotSupportedError. Extra keys are ignored (those of the cloud and tiered
  root objects included). The version read is kept."
 PBRootRecord class >> decode: aByteArray
   | body fields get version raw offset epoch |
@@ -259,7 +259,7 @@ PBRootRecord class >> decode: aByteArray
   ((_PBFrame isInt: version) and: [(_PBFrame isInt: offset) and: [(_PBFrame isInt: epoch)
       and: [offset >= 0 and: [epoch >= 0 and: [(raw isKindOf: ByteArray) and: [raw size = 16]]]]]])
     ifFalse: [^ PBCorruptionError signal: 'PBRootRecord: malformed root record'].
-  (version between: 2 and: 4) ifFalse: [
+  (PBFormat readableVersions includes: version) ifFalse: [
     ^ PBNotSupportedError signal: 'PBRootRecord: unsupported root format version ' , version printString].
   ^ self basicNew _setVersion: version segment: raw offset: offset epoch: epoch.
 
@@ -292,9 +292,12 @@ PBRootRecord >> pointer
   ^ PBAtomPointer segment: segment offset: offset.
 
 "The bytes of a space.root file: CRC32, then the msgpack map with the keys
- version (always 4), segment, offset, epoch, in that order."
+ version (4, or the lower one read), segment, offset, epoch, in that order."
 PBRootRecord >> encode
   | body w |
+  version > 4 ifTrue: [
+    ^ PBNotSupportedError signal: 'PBRootRecord: a root of format version ' , version printString
+      , ' is read, never written (this edition writes version 4 only)'].
   body := MessagePack encode: (MessagePackMap withAll: {
     'version' -> 4. 'segment' -> segment. 'offset' -> offset. 'epoch' -> epoch }).
   w := WriteStream on: ByteArray new.
@@ -552,7 +555,29 @@ PBAtomEnvelope >> _pbFieldAt: anIndex over: aSlotArray
  wireOf:atomRef:for:): a name or a value that cannot be written is refused
  here, before anything is written, with the text of tag:oid:state:."
 PBAtomEnvelope >> encode
-  | wireState ref ks writtenTag |
+  | writtenTag |
+  "Format 5 and above first, before any attribute is turned into wire form."
+  parents isNil ifFalse: [
+    ^ PBNotSupportedError signal: 'PBAtomEnvelope: a record with parents is format 5 (feature parents); protoBaseST writes format 4'].
+  writtenTag := PBTypeRegistry writerTag: tag.
+  "A record of a type of alias 22 to 39 (registry, catalog, semantic evolution) is format 5, 6 or 8:
+   this writer writes format 4 only (docs/deviations.md, 'Reading')."
+  (PBTypeRegistry isReadOnlyAlias: writtenTag) ifTrue: [
+    ^ PBNotSupportedError signal: 'PBAtomEnvelope: a record of the type ' , (PBTypeRegistry nameOfTag: writtenTag)
+      , ' is format ' , (PBFormat versionOfTypeAlias: writtenTag) printString
+      , ' (feature ' , (PBFormat featureOfTypeAlias: writtenTag) , '); protoBaseST writes format 4'].
+  ^ self _wireBytesTagged: writtenTag forComparison: false.
+
+"TEST ONLY. The bytes encode would give if the write refusals (parents, a type of format 5 or above) did
+ not apply: the conformance tests compare a record read from a format 5 to 8 space with its listed bytes
+ with it. It never touches storage, and no runtime code calls it: a writer uses encode."
+PBAtomEnvelope >> encodeForComparison
+  ^ self _wireBytesTagged: (PBTypeRegistry writerTag: tag) forComparison: true.
+
+"The ATOM payload under the tag writtenTag; aBoolean true (encodeForComparison only) also wires an
+ attribute value of UNKNOWN or NO_VALUE, which wireOf: refuses."
+PBAtomEnvelope >> _wireBytesTagged: writtenTag forComparison: aBoolean
+  | wireState ref ks |
   ref := PBCodec pointerRef.
   ks := state keys.
   "The names first, as tag:oid:state: checks them before the values."
@@ -563,15 +588,13 @@ PBAtomEnvelope >> encode
   wireState := MessagePackMap withAll: ((1 to: ks size) asArray collect: [:i |
     | key |
     key := ks at: i.
-    key -> (PBCodec wireOf: (state _valueAt: i) atomRef: ref for: ['Attribute ' , (PBCodec repr: key)])]).
-  parents isNil ifFalse: [
-    ^ PBNotSupportedError signal: 'PBAtomEnvelope: a record with parents is format 5 (feature parents); protoBaseST writes format 4'].
-  writtenTag := PBTypeRegistry writerTag: tag.
-  "A record of a type of alias 22 to 39 (registry, catalog, semantic evolution) is format 5, 6 or 8:
-   this writer writes format 4 only (docs/deviations.md, 'Reading')."
-  (PBTypeRegistry isReadOnlyAlias: writtenTag) ifTrue: [
-    ^ PBNotSupportedError signal: 'PBAtomEnvelope: a record of the type ' , (PBTypeRegistry nameOfTag: writtenTag)
-      , ' is format ' , (PBFormat versionOfTypeAlias: writtenTag) printString
-      , ' (feature ' , (PBFormat featureOfTypeAlias: writtenTag) , '); protoBaseST writes format 4'].
+    key -> ((aBoolean and: [PBCodec _isAbsence: (state _valueAt: i)])
+      ifTrue: [PBCodec _wire: (state _valueAt: i) ref: ref]
+      ifFalse: [PBCodec wireOf: (state _valueAt: i) atomRef: ref for: ['Attribute ' , (PBCodec repr: key)]])]).
+  parents isNil ifTrue: [
+    ^ MessagePack encode: (MessagePackMap withAll: {
+      't' -> writtenTag. 'oid' -> oid. 's' -> wireState })].
+  "Only encodeForComparison gets here with parents (encode refused them): the key p, last."
   ^ MessagePack encode: (MessagePackMap withAll: {
-    't' -> writtenTag. 'oid' -> oid. 's' -> wireState }).
+    't' -> writtenTag. 'oid' -> oid. 's' -> wireState.
+    'p' -> (PBCodec wireOf: parents atomRef: ref for: ['Parents'])}).

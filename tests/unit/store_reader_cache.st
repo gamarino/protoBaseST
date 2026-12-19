@@ -127,9 +127,9 @@ files removeAll: files copy.
 st := RecordingStorage path: (spaceAt value: 'foreign' value: other value: good value: nil).
 c that: 'handles: a foreign header' signals: PBCorruptionError during: [
   st recordAt: (PBAtomPointer segment: other offset: 26)].
-st := RecordingStorage path: (spaceAt value: 'v5' value: seg
-  value: (good copyReplaceFrom: 9 to: 10 with: #[5 0]) value: nil).
-c that: 'handles: a version 5 header' signals: PBNotSupportedError during: [st recordAt: ptr].
+st := RecordingStorage path: (spaceAt value: 'v9' value: seg
+  value: (good copyReplaceFrom: 9 to: 10 with: #[9 0]) value: nil).
+c that: 'handles: a version 9 header' signals: PBNotSupportedError during: [st recordAt: ptr].
 st := RecordingStorage path: (spaceAt value: 'magic' value: seg
   value: (good copyReplaceFrom: 1 to: 1 with: #[0]) value: nil).
 c that: 'handles: a bad magic' signals: PBCorruptionError during: [st recordAt: ptr].

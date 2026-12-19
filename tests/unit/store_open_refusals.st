@@ -143,9 +143,9 @@ st close.
 c that: 'a root into a foreign segment' signals: PBCorruptionError containing: 'header of the segment' during: [
   PBFileStorage path: (spaceAt value: 'foreignroot' value: other value: good
     value: (PBRootRecord segment: other offset: (offsets at: 4) epoch: 1) encode)].
-bytes := good copyReplaceFrom: 9 to: 10 with: #[5 0].
-st := PBFileStorage path: (spaceAt value: 'v5' value: seg value: bytes value: nil).
-c that: 'a segment of version 5, named' signals: PBNotSupportedError containing: seg hex asLowercase during: [
+bytes := good copyReplaceFrom: 9 to: 10 with: #[9 0].
+st := PBFileStorage path: (spaceAt value: 'v9' value: seg value: bytes value: nil).
+c that: 'a segment of version 9, named' signals: PBNotSupportedError containing: seg hex asLowercase during: [
   st recordsOfSegment: seg].
 st close.
 st := PBFileStorage path: (spaceAt value: 'magic' value: seg value: (good copyReplaceFrom: 1 to: 1 with: #[0]) value: nil).

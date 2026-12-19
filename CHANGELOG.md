@@ -4,6 +4,13 @@
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 
+- Segments and roots of versions 5 to 8 are read; version 9 is `PBNotSupportedError` naming 9 (segment header, root
+  record). `PBSegmentHeader decode:` and `PBRootRecord decode:` accept `PBFormat readableVersions`; a `PBRootRecord`
+  read at 5 or above never encodes. The cluster wire still refuses a root of format above 4 (protocol 14). Records
+  with parents are read and never written. `isNone` matches a record whose field holds `UNKNOWN` or `NO_VALUE`, as
+  `proto_db`'s does (behaviour, not a deviation). `tests/conformance/format5_refused.st` is replaced by
+  `rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space, every record loaded, 324 re-encoded) and
+  `rc6_framing.st`. Test-only `PBAtomEnvelope >> encodeForComparison`.
 - The conformance vectors of `proto_db` `v2.0.0rc6` are vendored in `tests/conformance/rc6/` beside rc4's
   (`fetch_vectors.sh rc6`); the test helper `Vectors` gains `edition:` (`'rc4'` default, `'rc6'`). No code or format change.
 - The built-in alias table has the 40 names of rc6 (`builtinCount` 40). The 18 types of aliases 22 to 39 have

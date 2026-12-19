@@ -245,24 +245,34 @@ collections with writes, and `PBCountedSet` since Task 22.
 - **`snapshot_ref` byte references, portable pager tokens and residency** are not provided (in-process
   pagers are, plan Task 9).
 - **Formats 5 to 8** (`proto_db` 2.0.0rc4 to rc6: the features `parents`, `registry`, `catalog`,
-  `preconditions`, `semantic_evolution`). Reading them is the work of phase 1 of the rc6 parity programme, in
-  steps; this entry states what holds now. protoBaseST writes format 4, as `proto_db` writes for data
-  without a feature. *Types of aliases 22 to 39:* the built-in table has all 40 names (rc6) and the 18 later
-  types have read-only classes (`PBModuleList`, `PBRegistryCatalog` and the 16 catalog records of
-  `catalog.st`): a record decodes to its stored state, and its required fields are checked when it is loaded,
-  as `Atom` load does. An application class declaring any of their names is refused when registered
-  (`PBValidationError`), `new` and `with:value:` on them are `PBNotSupportedError`, and
-  `PBAtomEnvelope encode` refuses a record of any of the 18 (`PBNotSupportedError` naming the format and the
-  feature), as a backstop: none is ever written. `PBFormat` gives the versions and the features of a record,
-  read side only. *Value kinds `UNKNOWN` and `NO_VALUE`:* read, ordered, hashed and compared as `proto_db`
-  does (ranks 16 and 17); a `PBObject` may hold one in memory, and saving it is `PBNotSupportedError`
-  (nothing is written) until phase 5. *Parents:* an atom record may carry the envelope key "p" (keys exactly t, oid, s, or t, oid, s, p), only for a type that may be parented (`PBObject` and its subclasses, opaque atoms: `PBAtom class >> isParented`): a non-empty tuple of non-empty registry names or references to parented atoms, none twice, else `PBCorruptionError` (`atom.py` `_decode_parents`); `PBAtom >> parents` answers it. A record with parents does not encode and cannot be changed (`PBNotSupportedError`, phase 5). Tests: `tests/unit/envelope_parents.st`, `tests/conformance/rc6_parents.st` (which reads the segment bytes until task 5 opens format-5 segments). *Still refused:* a segment header or root record of version 5 or above is
-  `PBNotSupportedError` at open (format spec "Format stability"), checked before any record of the segment
-  is decoded, so a four-key envelope is never reported as corruption
-  (`tests/conformance/format5_refused.st`), and an acceptor log of log format 3 at its header (protoBaseST
-  writes log format 2 and never a kind-7 entry). The runtime registry (modules, catalog, C3 resolution,
-  `__currentModules`, `__catalog`) is not supported. The registry of record classes is process-wide, as
-  `proto_db`'s. Later tasks of phase 1 replace the refusals of this entry.
+  `preconditions`, `semantic_evolution`). protoBaseST reads segments and roots of versions 2 to 8
+  (`PBFormat readableVersions`) and writes version 4 only, as `proto_db` writes for data without a
+  feature; a segment header or root record of version 9 is `PBNotSupportedError` naming 9. A
+  space of version 5 to 8 opens, its root decodes (`PBRootRecord >> version` answers 2 to 8; a
+  root read at 5 or above is never encoded), and every record loads at its pointer. *Types of aliases
+  22 to 39:* the built-in table has all 40 names (rc6) and the 18 later types have read-only classes
+  (`PBModuleList`, `PBRegistryCatalog` and the 16 catalog records of `catalog.st`): a record decodes to
+  its stored state and its required fields are checked when it is loaded, as `Atom` load does. An
+  application class declaring any of their names is refused when registered (`PBValidationError`),
+  `new` and `with:value:` on them are `PBNotSupportedError`, and `PBAtomEnvelope encode` refuses a
+  record of any of the 18 (`PBNotSupportedError` naming the format and the feature): none is ever
+  written. `PBFormat` gives the versions and the features of a record. *Value kinds `UNKNOWN` and
+  `NO_VALUE`:* read, ordered, hashed and compared as `proto_db` does (ranks 16 and 17); a `PBObject`
+  may hold one in memory, and saving it is `PBNotSupportedError` (nothing is written) until phase 5.
+  A key path that reaches one extracts MISSING, so `isNone` matches a record whose field holds one and
+  no comparison does: the behaviour of `proto_db` (`terms.py`, `keyspec.py`), not a deviation.
+  *Parents:* an atom record may carry the envelope key "p" (keys exactly t, oid, s, or t, oid, s, p),
+  only for a type that may be parented (`PBObject` and its subclasses, opaque atoms:
+  `PBAtom class >> isParented`): a non-empty tuple of non-empty registry names or references to
+  parented atoms, none twice, else `PBCorruptionError` (`atom.py` `_decode_parents`);
+  `PBAtom >> parents` answers it. Records with parents are read and never written: a record with
+  parents does not encode and cannot be changed (`PBNotSupportedError`, phase 5). The acceptor log of
+  log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
+  entry). The runtime registry (modules, catalog, C3 resolution, `__currentModules`, `__catalog`) is
+  not supported; the registry of record classes is process-wide, as `proto_db`'s. The cluster wire
+  still refuses a root of format above 4 (protocol 14, unchanged). Tests:
+  `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
+  `rc6_framing.st`, `rc6_parents.st`, `tests/unit/envelope_parents.st`.
 - **The root record refusal** is `proto_db`'s `decode_root` sentence ("Undecodable root record"),
   without protoST's MessagePack detail. `proto_db` keeps that detail only as `__cause__`, and
   protoST has no exception chaining. *Cost:* a corrupt root is harder to diagnose.
@@ -297,9 +307,6 @@ database) and three format-5 vectors refused until the runtime-registry plan (D6
 | `values_decode_only` | `datetime-zone-format3` | Decodes to a `PBLegacyZoneDateTime` (the wall clock), not the instant; re-encoding it is `PBValidationError`. |
 | `values_read_not_rewritten` | `map-zone-key-format3` | Re-encoding is refused, as listed; the decoded keys are format-3 wall clocks, not instants. |
 | `invalid` | `value-instant-wall-out-of-range` | **Accepted** and presented in UTC. The wall-clock range needs the zone's rules; the format spec ("Known gaps") lets a reader without a database present the instant in UTC. Refusing would call valid data corrupt. |
-| `format5` | `parents_database` | A format-5 space (feature `parents`): its version-5 root is `PBNotSupportedError` at open. |
-| `format5` | `registry_database` | A format-5 space (feature `registry`): the same refusal. |
-| `format5` | `roots_log_v5` (`cluster/roots-v5.log`) | An acceptor log of log format 3: `PBNotSupportedError` at its header. |
 
 The invalid `message-oversized` vector (a frame length, the frame layer's refusal) is verified by
 `tests/conformance/cluster.st` with `PBClusterFrame lengthFrom:`; no vector is skipped.

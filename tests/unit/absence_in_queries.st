@@ -4,9 +4,8 @@
  extract), so an index plan and a scan agree. Every comparison, 'in', between and the truth tests exclude it;
  only '?N' (a MISSING key) matches it, exactly as proto_db's Term.matches does (terms.py: the presence test
  comes first, and its key is MISSING). A comparison operand that is UNKNOWN or NO_VALUE is refused with
- terms.py _operand's text. The records are built in memory: the version-8 space itself is read from phase 1
- task 5 on (its record decodes to the same state: tests/conformance/rc6_values.st checks the value kinds
- on the vectors)."
+ terms.py _operand's text. The records are built in memory; the same record read from the version-8 space unknown/space, through
+ PBFileStorage, is queried in tests/conformance/rc6_formats_read.st (isNone matches it, eq: 'x' does not)."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_queries'.

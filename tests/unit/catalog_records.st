@@ -5,17 +5,7 @@
  check of phase 1 task 3."
 Import from: 'protobase'.
 Import from: '_check'.
-
-"A storage double: it answers its payload's envelope."
-Object subclass: #OnePayloadStorage instanceVariableNames: 'payload'.
-OnePayloadStorage class >> payload: aByteArray
-  ^ self new setPayload: aByteArray.
-OnePayloadStorage >> setPayload: aByteArray
-  payload := aByteArray.
-OnePayloadStorage >> loadAt: aPointer expecting: aTag
-  ^ PBAtomEnvelope decode: payload expecting: aTag.
-OnePayloadStorage >> loadAt: aPointer expecting: aTag within: aChain
-  ^ self loadAt: aPointer expecting: aTag.
+Import from: '_payload_storage'.
 
 | c names classes state absent loadStatement |
 c := Check new.

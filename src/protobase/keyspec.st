@@ -1,7 +1,8 @@
 "-- keyspec.st: PBKeySpec, the persistable description of an indexed key, and the extractor registry --
 
-A port of proto_db's proto_db/indexing/keyspec.py at v2.0.0rc4 (extract: as of v2.0.0rc6: a key that is UNKNOWN or NO_VALUE is MISSING) (spec section 8.3 there, decision
-D29). A key spec is a frozen value of one of three kinds:
+A port of proto_db's proto_db/indexing/keyspec.py at v2.0.0rc4 (spec section 8.3 there, decision
+D29). Since v2.0.0rc6 a key that is UNKNOWN or NO_VALUE reads as MISSING (extract:, below).
+A key spec is a frozen value of one of three kinds:
 
   PBKeySpec path: 'a.b'       a dotted path. Each step reads a persisted attribute of a record
                               (its own attributes only) or of another atom, or a key of a map

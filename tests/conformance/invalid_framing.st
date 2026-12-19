@@ -1,4 +1,4 @@
-"EXPECT: invalid framing-layers 7/7"
+"EXPECT: invalid framing-layers 5/7 expected 2"
 "Every invalid vector of the layers 'record', 'segment' and 'root' (README, 'Using
  the vectors', 3) is refused with the listed class (corruption: PBCorruptionError,
  not_supported: PBNotSupportedError):

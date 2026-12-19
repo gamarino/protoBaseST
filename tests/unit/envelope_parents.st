@@ -6,21 +6,11 @@
  refused."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_payload_storage'.
 
 PBObject subclass: #Order.
 Order class >> typeName
   ^ 'acme.sales.Order'.
-
-"A storage double: it answers its payload's envelope."
-Object subclass: #OnePayloadStorage instanceVariableNames: 'payload'.
-OnePayloadStorage class >> payload: aByteArray
-  ^ self new setPayload: aByteArray.
-OnePayloadStorage >> setPayload: aByteArray
-  payload := aByteArray.
-OnePayloadStorage >> loadAt: aPointer expecting: aTag
-  ^ PBAtomEnvelope decode: payload expecting: aTag.
-OnePayloadStorage >> loadAt: aPointer expecting: aTag within: aChain
-  ^ self loadAt: aPointer expecting: aTag.
 
 | c oid map seg tup ref withP env storage stub obj |
 c := Check new.

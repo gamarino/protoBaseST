@@ -5,6 +5,7 @@
  through a storage (a test double answering one payload)."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_payload_storage'.
 
 PBAtom subclass: #Invoice.
 Invoice class >> typeName
@@ -17,21 +18,6 @@ Ledger class >> typeName
   ^ 'acme.sales.Ledger'.
 Ledger class >> requiredFields
   ^ #('count').
-
-"A storage double: it answers its payload's envelope, checked against the expected tag."
-Object subclass: #OnePayloadStorage instanceVariableNames: 'payload loads'.
-OnePayloadStorage class >> payload: aByteArray
-  ^ self new setPayload: aByteArray.
-OnePayloadStorage >> setPayload: aByteArray
-  payload := aByteArray.
-  loads := 0.
-OnePayloadStorage >> loads
-  ^ loads.
-OnePayloadStorage >> loadAt: aPointer expecting: aTag
-  loads := loads + 1.
-  ^ PBAtomEnvelope decode: payload expecting: aTag.
-OnePayloadStorage >> loadAt: aPointer expecting: aTag within: aChain
-  ^ self loadAt: aPointer expecting: aTag.
 
 | c oid map payload env seg ptr wire root rootBytes record storage stub ref opaque refBytes rootRaw |
 c := Check new.
