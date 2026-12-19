@@ -8,7 +8,9 @@
 # The check fails on a function without a row, a row for a function the tag does not have, a
 # duplicate row, a malformed row, a missing file or a label that is not a whole check label of its
 # file; it prints the counts and the deferred rows by task. CHECKLIST_FINAL=1 makes every deferred
-# row an error. The protoBase checkout is only read (git show, ls-tree).
+# row an error, except a row deferred to one of the named tasks CHECKLIST_FINAL_EXEMPT lists (space
+# separated: a later phase of the programme, which the final check of this one leaves deferred). The
+# protoBase checkout is only read (git show, ls-tree).
 #
 # The caller sets TAG, then calls:
 #   checklist_prepare                 skip (77) / fail on a missing checkout or tag, needs python3
@@ -59,7 +61,7 @@ checklist_run() {
     local table="$1" plan="$2" tmin="$3" tmax="$4" strict="$5" na="$6" shcheck="$7" named="${8:-}" lettered
     lettered="$(sed -n -E 's/^### Task ([0-9]+[a-z]?):.*/\1/p' "$plan" 2>/dev/null | tr '\n' ' ')"
     python3 -I - "$REPO" "$table" "$CHECKLIST_LISTING" "$CHECKLIST_NFILES" "${CHECKLIST_FINAL:-0}" \
-        "$lettered" "$tmin" "$tmax" "$strict" "$na" "$shcheck" "$named" <<'PY'
+        "$lettered" "$tmin" "$tmax" "$strict" "$na" "$shcheck" "$named" "${CHECKLIST_FINAL_EXEMPT:-}" <<'PY'
 import os, re, sys
 repo, table, listing, nfiles = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 final = sys.argv[5] == "1"
@@ -68,6 +70,7 @@ tmin, tmax, strict = int(sys.argv[7]), int(sys.argv[8]), sys.argv[9] == "1"
 NA = tuple(sys.argv[10].split("|"))
 shcheck = sys.argv[11]                   # the command whose argument names a check of a .sh test
 named = sys.argv[12].split()             # further task ids accepted as written (V0, V-pin ...)
+exempt = set(sys.argv[13].split())       # named tasks CHECKLIST_FINAL leaves deferred (a later phase)
 
 
 def labels_of(text):
@@ -156,7 +159,7 @@ else:
                 errors.append("%s: %s: the deferral needs a specific reason" % (where, key))
                 continue
             deferred.setdefault((1, named.index(a), a), []).append(key)
-            if final:
+            if final and a not in exempt:
                 errors.append("%s: %s is still deferred to Task %s (CHECKLIST_FINAL=1)" % (where, key, a))
         elif status == "deferred":
             task = re.fullmatch(r"([0-9]+)([a-z]?)", a)

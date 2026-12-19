@@ -343,6 +343,20 @@ runs the value, depth, invalid (layer value), order, hash and token runners of r
 runners are imported, never copied). The hash and order of ranks 16 and 17 have no vector: they are pinned in
 `tests/unit/absence_values.st` and re-checked against `proto_db` by `tests/interop/rc6_absence_hashes.sh`.
 
+**Resolution vectors are recorded, not vendored.** `proto_db` ships no resolution vectors at `v2.0.0rc6`: its
+manifest has no resolution section, and the `parents_database` and `registry_database` sections hold the records
+and contents of two spaces, not the answers of a lookup. Phase 2 therefore records them from rc6 itself:
+`tests/conformance/fetch_resolution_vectors.sh` runs `tests/interop/py_rc6_resolution_vectors.py` in the rc6
+venv and writes `tests/conformance/vectors-resolution/cases.json` and `cases.sha256` (65 cases, digest
+`ffcd9274…`, pinned in the script). The cases are rc6's linearizations, lookups (position, kind, value, module)
+and super positions for one case or a few per rc6 test that `tests/unit/registry_checklist.tsv` defers to Task 3,
+4 or 5, plus the two vector spaces read through a copy: `parents_database` without a registry and with the
+conformance modules, `registry_database`'s catalog objects with the database's own list. The modules mirror
+the rc6 tests' fixture modules with methods reduced to a marker (a method is compared by its position and
+module only); the conformance modules are `registry_fixture.py` at the tag, verbatim. Error texts that name
+objects by oid carry the placeholder `{o:<object name>}` instead (pre-flight ruling R1). The recording is
+deterministic: running the script again records the same bytes and checks them against the vendored copy.
+
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs
 from the manifest on purpose, the difference is a tracked table

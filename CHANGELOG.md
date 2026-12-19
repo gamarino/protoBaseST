@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### The runtime registry, read side (rc6 parity, phase 2)
+
+- `tests/unit/registry_checklist.tsv` and `.sh`: every one of the 254 test functions of `proto_db`'s eleven
+  runtime-registry test files at `v2.0.0rc6` has a row: 12 ported (phase 1's envelope and legacy-field tests),
+  108 deferred to a task of the phase-2 plan, 71 to phase 5 (installs, merges, commits, binding, mismatch,
+  concurrency), 63 n/a (Python-only API: code objects, generators, coroutines, `contextvars`, `importlib`,
+  `functools.wraps`, Python's internal caches). `PHASE2_FINAL=1` makes a row still deferred to a task of the
+  plan an error; rows of a later phase stay. The checklist library accepts such exempt named tasks
+  (`CHECKLIST_FINAL_EXEMPT`).
+- Resolution vectors recorded from rc6 (`proto_db` ships none): `tests/conformance/fetch_resolution_vectors.sh`
+  and `tests/interop/py_rc6_resolution_vectors.py` write `tests/conformance/vectors-resolution/` (65 cases:
+  linearizations, lookups and super positions; see `docs/deviations.md`, "Conformance vectors").
+- `tests/conformance/rc6_sections.tsv` has phase-2 rows for `parents_database` and `registry_database`
+  (`planned:` until Tasks 5 and 6); `rc6_sections.sh` accepts phase 2 with phase 1's rules.
+
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 
 protoBaseST reads the spaces of `proto_db` 2.0.0rc6 (formats 2 to 8) and writes format 4 only; a commit to a space

@@ -1,0 +1,11359 @@
+[
+ {
+  "id": "tests/unit/test_resolution.py::test_own_then_parents_in_c3_order",
+  "source": "tests/unit/test_resolution.py::test_own_then_parents_in_c3_order",
+  "objects": [
+   {
+    "name": "c",
+    "attrs": [
+     [
+      "c",
+      {
+       "str": "C"
+      }
+     ],
+     [
+      "shared",
+      {
+       "str": "C"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "a",
+    "attrs": [
+     [
+      "a",
+      {
+       "str": "A"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "c"
+     }
+    ]
+   },
+   {
+    "name": "b",
+    "attrs": [
+     [
+      "b",
+      {
+       "str": "B"
+      }
+     ],
+     [
+      "shared",
+      {
+       "str": "B"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "c"
+     }
+    ]
+   },
+   {
+    "name": "o",
+    "attrs": [
+     [
+      "own",
+      {
+       "str": "O"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "a"
+     },
+     {
+      "object": "b"
+     }
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "a"
+    },
+    {
+     "object": "b"
+    },
+    {
+     "object": "c"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "own",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "str": "O"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "a",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "A"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "b",
+    "position": 2,
+    "kind": "own",
+    "value": {
+     "str": "B"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "c",
+    "position": 3,
+    "kind": "own",
+    "value": {
+     "str": "C"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "shared",
+    "position": 2,
+    "kind": "own",
+    "value": {
+     "str": "B"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "missing",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_c3_order_matches_python_mro",
+  "source": "tests/unit/test_resolution.py::test_c3_order_matches_python_mro",
+  "objects": [
+   {
+    "name": "A",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "A"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "B",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "B"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "C",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "C"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "D",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "D"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "E",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "E"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "K1",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "K1"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "A"
+     },
+     {
+      "object": "B"
+     },
+     {
+      "object": "C"
+     }
+    ]
+   },
+   {
+    "name": "K2",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "K2"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "D"
+     },
+     {
+      "object": "B"
+     },
+     {
+      "object": "E"
+     }
+    ]
+   },
+   {
+    "name": "K3",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "K3"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "D"
+     },
+     {
+      "object": "A"
+     }
+    ]
+   },
+   {
+    "name": "Z",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "Z"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "K1"
+     },
+     {
+      "object": "K2"
+     },
+     {
+      "object": "K3"
+     }
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "Z"
+    },
+    {
+     "object": "K1"
+    },
+    {
+     "object": "K2"
+    },
+    {
+     "object": "K3"
+    },
+    {
+     "object": "D"
+    },
+    {
+     "object": "A"
+    },
+    {
+     "object": "B"
+    },
+    {
+     "object": "C"
+    },
+    {
+     "object": "E"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "Z",
+    "name": "label",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "str": "Z"
+    },
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_diamond_visits_each_node_once",
+  "source": "tests/unit/test_resolution.py::test_diamond_visits_each_node_once",
+  "objects": [
+   {
+    "name": "c",
+    "attrs": [
+     [
+      "c",
+      {
+       "str": "C"
+      }
+     ],
+     [
+      "shared",
+      {
+       "str": "C"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "a",
+    "attrs": [
+     [
+      "a",
+      {
+       "str": "A"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "c"
+     }
+    ]
+   },
+   {
+    "name": "b",
+    "attrs": [
+     [
+      "b",
+      {
+       "str": "B"
+      }
+     ],
+     [
+      "shared",
+      {
+       "str": "B"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "c"
+     }
+    ]
+   },
+   {
+    "name": "o",
+    "attrs": [
+     [
+      "own",
+      {
+       "str": "O"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "a"
+     },
+     {
+      "object": "b"
+     }
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "a"
+    },
+    {
+     "object": "b"
+    },
+    {
+     "object": "c"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "nowhere",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_inconsistent_hierarchy_raises",
+  "source": "tests/unit/test_resolution.py::test_inconsistent_hierarchy_raises",
+  "objects": [
+   {
+    "name": "a",
+    "attrs": [
+     [
+      "n",
+      {
+       "str": "a"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "b",
+    "attrs": [
+     [
+      "n",
+      {
+       "str": "b"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "x",
+    "attrs": [
+     [
+      "n",
+      {
+       "str": "x"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "a"
+     },
+     {
+      "object": "b"
+     }
+    ]
+   },
+   {
+    "name": "y",
+    "attrs": [
+     [
+      "n",
+      {
+       "str": "y"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "b"
+     },
+     {
+      "object": "a"
+     }
+    ]
+   },
+   {
+    "name": "z",
+    "attrs": [
+     [
+      "n",
+      {
+       "str": "z"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "x"
+     },
+     {
+      "object": "y"
+     }
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "error": "ProtoValidationError",
+   "text": "Inconsistent parent hierarchy: no C3 linearization can order proto_db.core.dbobject.DBObject {o:a}, proto_db.core.dbobject.DBObject {o:b}"
+  },
+  "lookups": [
+   {
+    "object": "z",
+    "name": "missing",
+    "error": "ProtoValidationError",
+    "text": "Inconsistent parent hierarchy: no C3 linearization can order proto_db.core.dbobject.DBObject {o:a}, proto_db.core.dbobject.DBObject {o:b}"
+   },
+   {
+    "object": "z",
+    "name": "n",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "str": "z"
+    },
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_miss_returns_none_in_both_forms",
+  "source": "tests/unit/test_resolution.py::test_miss_returns_none_in_both_forms",
+  "objects": [
+   {
+    "name": "c",
+    "attrs": [
+     [
+      "c",
+      {
+       "str": "C"
+      }
+     ],
+     [
+      "shared",
+      {
+       "str": "C"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "a",
+    "attrs": [
+     [
+      "a",
+      {
+       "str": "A"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "c"
+     }
+    ]
+   },
+   {
+    "name": "b",
+    "attrs": [
+     [
+      "b",
+      {
+       "str": "B"
+      }
+     ],
+     [
+      "shared",
+      {
+       "str": "B"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "c"
+     }
+    ]
+   },
+   {
+    "name": "o",
+    "attrs": [
+     [
+      "own",
+      {
+       "str": "O"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "a"
+     },
+     {
+      "object": "b"
+     }
+    ]
+   },
+   {
+    "name": "plain",
+    "attrs": [
+     [
+      "n",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": []
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "plain"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "nothing_here",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "plain",
+    "name": "nothing_here",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "plain",
+    "name": "n",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_in_tells_absent_from_explicit_none",
+  "source": "tests/unit/test_resolution.py::test_in_tells_absent_from_explicit_none",
+  "objects": [
+   {
+    "name": "parent",
+    "attrs": [
+     [
+      "inherited",
+      {
+       "int": "1"
+      }
+     ],
+     [
+      "inherited_none",
+      {
+       "nil": null
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "o",
+    "attrs": [
+     [
+      "own_none",
+      {
+       "nil": null
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "parent"
+     }
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "parent"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "own_none",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "nil": null
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "inherited_none",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "nil": null
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "inherited",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "absent",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_two_stubs_of_one_oid_are_one_node_the_first_reachable",
+  "source": "tests/unit/test_resolution.py::test_two_stubs_of_one_oid_are_one_node_the_first_reachable",
+  "objects": [
+   {
+    "name": "d1",
+    "attrs": [
+     [
+      "only1",
+      {
+       "int": "1"
+      }
+     ],
+     [
+      "who",
+      {
+       "str": "d1"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true
+   },
+   {
+    "name": "d2",
+    "attrs": [
+     [
+      "only2",
+      {
+       "int": "2"
+      }
+     ],
+     [
+      "who",
+      {
+       "str": "d2"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true,
+    "same_oid_as": "d1"
+   },
+   {
+    "name": "b",
+    "attrs": [
+     [
+      "b",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "d1"
+     }
+    ],
+    "stored": true
+   },
+   {
+    "name": "c",
+    "attrs": [
+     [
+      "c",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "d2"
+     }
+    ],
+    "stored": true
+   },
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     {
+      "object": "b"
+     },
+     {
+      "object": "c"
+     }
+    ],
+    "stored": true
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "b"
+    },
+    {
+     "object": "c"
+    },
+    {
+     "object": "d1"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "who",
+    "position": 3,
+    "kind": "own",
+    "value": {
+     "str": "d1"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "only1",
+    "position": 3,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "only2",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "b",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "c",
+    "position": 2,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_one_parent_listing_two_records_of_one_oid_is_one_node",
+  "source": "tests/unit/test_resolution.py::test_one_parent_listing_two_records_of_one_oid_is_one_node",
+  "objects": [
+   {
+    "name": "d1",
+    "attrs": [
+     [
+      "only1",
+      {
+       "int": "1"
+      }
+     ],
+     [
+      "who",
+      {
+       "str": "d1"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true
+   },
+   {
+    "name": "d2",
+    "attrs": [
+     [
+      "only2",
+      {
+       "int": "2"
+      }
+     ],
+     [
+      "who",
+      {
+       "str": "d2"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true,
+    "same_oid_as": "d1"
+   },
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     {
+      "object": "d1"
+     },
+     {
+      "object": "d2"
+     }
+    ],
+    "stored": true
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "d1"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "who",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "d1"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "only2",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_a_parent_cycle_in_records_is_corruption",
+  "source": "tests/unit/test_resolution.py::test_a_parent_cycle_in_records_is_corruption",
+  "objects": [
+   {
+    "name": "A",
+    "attrs": [
+     [
+      "a",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "B"
+     }
+    ],
+    "stored": true
+   },
+   {
+    "name": "B",
+    "attrs": [
+     [
+      "b",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "A"
+     }
+    ],
+    "stored": true
+   },
+   {
+    "name": "o",
+    "attrs": [
+     [
+      "own",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "A"
+     }
+    ],
+    "stored": true
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "error": "ProtoCorruptionError",
+   "text": "A parent cycle among the stored objects proto_db.core.dbobject.DBObject {o:A}, proto_db.core.dbobject.DBObject {o:B}: an object is its own ancestor"
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "own",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "missing",
+    "error": "ProtoCorruptionError",
+    "text": "A parent cycle among the stored objects proto_db.core.dbobject.DBObject {o:A}, proto_db.core.dbobject.DBObject {o:B}: an object is its own ancestor"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_an_opaque_parent_contributes_its_fields_and_its_parents",
+  "source": "tests/unit/test_resolution.py::test_an_opaque_parent_contributes_its_fields_and_its_parents",
+  "objects": [
+   {
+    "name": "E",
+    "attrs": [
+     [
+      "deep",
+      {
+       "str": "from dbobject"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true
+   },
+   {
+    "name": "F",
+    "attrs": [
+     [
+      "st_field",
+      {
+       "int": "7"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "E"
+     }
+    ],
+    "stored": true,
+    "type": "polyglot.st.Order"
+   },
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     {
+      "object": "F"
+     }
+    ],
+    "stored": true
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "F"
+    },
+    {
+     "object": "E"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "st_field",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "int": "7"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "deep",
+    "position": 2,
+    "kind": "own",
+    "value": {
+     "str": "from dbobject"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "missing",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_legacy_fields_read_through_the_item_form",
+  "source": "tests/unit/test_resolution.py::test_legacy_fields_read_through_the_item_form",
+  "objects": [
+   {
+    "name": "legacy",
+    "attrs": [
+     [
+      "name",
+      {
+       "str": "a"
+      }
+     ],
+     [
+      "parents",
+      {
+       "str": "old"
+      }
+     ],
+     [
+      "with_parents",
+      {
+       "tuple": [
+        {
+         "int": "1"
+        },
+        {
+         "int": "2"
+        }
+       ]
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true
+   },
+   {
+    "name": "child",
+    "attrs": [],
+    "parents": [
+     {
+      "object": "legacy"
+     }
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "child"
+    },
+    {
+     "object": "legacy"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "legacy",
+    "name": "parents",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "str": "old"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "legacy",
+    "name": "with_parents",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "tuple": [
+      {
+       "int": "1"
+      },
+      {
+       "int": "2"
+      }
+     ]
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "legacy",
+    "name": "name",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "str": "a"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "child",
+    "name": "parents",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "old"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "child",
+    "name": "with_parents",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "tuple": [
+      {
+       "int": "1"
+      },
+      {
+       "int": "2"
+      }
+     ]
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "child",
+    "name": "name",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "a"
+    },
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_dbobject_parents.py::test_old_code_passing_parents_as_a_field_now_sets_resolution_parents",
+  "source": "tests/unit/test_dbobject_parents.py::test_old_code_passing_parents_as_a_field_now_sets_resolution_parents",
+  "objects": [
+   {
+    "name": "mom",
+    "attrs": [
+     [
+      "birthdate",
+      {
+       "str": "1970"
+      }
+     ],
+     [
+      "surname",
+      {
+       "str": "Smith"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "dad",
+    "attrs": [
+     [
+      "surname",
+      {
+       "str": "Jones"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "kid",
+    "attrs": [
+     [
+      "name",
+      {
+       "str": "Leo"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "mom"
+     },
+     {
+      "object": "dad"
+     }
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "kid"
+    },
+    {
+     "object": "mom"
+    },
+    {
+     "object": "dad"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "kid",
+    "name": "name",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "str": "Leo"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "kid",
+    "name": "surname",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "Smith"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "kid",
+    "name": "birthdate",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "1970"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "kid",
+    "name": "parents",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_a_registry_name_without_a_registry_raises_only_when_reached",
+  "source": "tests/unit/test_resolution.py::test_a_registry_name_without_a_registry_raises_only_when_reached",
+  "objects": [
+   {
+    "name": "base",
+    "attrs": [
+     [
+      "early",
+      {
+       "str": "hit"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "o",
+    "attrs": [
+     [
+      "own",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "base"
+     },
+     "acme.Base"
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "base"
+    },
+    "acme.Base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "own",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "early",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "hit"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "late",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'acme.Base' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_a_registry_name_parent_never_raises_at_load",
+  "source": "tests/unit/test_resolution.py::test_a_registry_name_parent_never_raises_at_load",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [
+     [
+      "n",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": [
+     "acme.Base"
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "acme.Base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "n",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_resolution.py::test_item_names_are_validated",
+  "source": "tests/unit/test_resolution.py::test_item_names_are_validated",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [
+     [
+      "n",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": []
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "",
+    "error": "ProtoValidationError",
+    "text": "'' is not an attribute name"
+   },
+   {
+    "object": "o",
+    "name": "_n",
+    "error": "ProtoValidationError",
+    "text": "'_n' is not an attribute name"
+   },
+   {
+    "object": "o",
+    "name": "__class__",
+    "error": "ProtoValidationError",
+    "text": "'__class__' is not an attribute name"
+   },
+   {
+    "object": "o",
+    "name": "oid",
+    "error": "ProtoValidationError",
+    "text": "'oid' is part of the DBObject API, not an attribute name: read it as o.oid"
+   },
+   {
+    "object": "o",
+    "name": "context",
+    "error": "ProtoValidationError",
+    "text": "'context' is part of the DBObject API, not an attribute name: read it as o.context"
+   },
+   {
+    "object": "o",
+    "name": "with_",
+    "error": "ProtoValidationError",
+    "text": "'with_' is part of the DBObject API, not an attribute name: read it as o.with_"
+   },
+   {
+    "object": "o",
+    "name": "has_defined_attr",
+    "error": "ProtoValidationError",
+    "text": "'has_defined_attr' is part of the DBObject API, not an attribute name: read it as o.has_defined_attr"
+   },
+   {
+    "object": "o",
+    "name": "n",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_method_and_field_resolve_alike",
+  "source": "tests/unit/test_registry_resolution.py::test_method_and_field_resolve_alike",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_mid",
+    "depends": [
+     "reg6_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "mid-default"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "promote",
+        "method"
+       ],
+       [
+        "me",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_top",
+    "depends": [
+     "reg6_mid"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "level",
+        "data",
+        {
+         "str": "top"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "super_stage",
+        "method"
+       ],
+       [
+        "super_items",
+        "method"
+       ],
+       [
+        "from_closure",
+        "method"
+       ],
+       [
+        "from_genexpr",
+        "method"
+       ],
+       [
+        "generator_method",
+        "method"
+       ],
+       [
+        "on_other",
+        "method"
+       ],
+       [
+        "store_super",
+        "method"
+       ],
+       [
+        "async_win",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base",
+   "reg6_mid",
+   "reg6_top"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "mid-default"
+    },
+    "module": "reg6_mid",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "promote",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg6_mid",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "level",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "top"
+    },
+    "module": "reg6_top",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "channel",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "thread"
+    },
+    "module": "reg6_base",
+    "registry_name": "reg6.Thread"
+   },
+   {
+    "object": "o",
+    "name": "win",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg6_top",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "describe",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg6_base",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "me",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg6_mid",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "absent",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_super_walks_three_modules_once_in_load_order#1",
+  "source": "tests/unit/test_registry_resolution.py::test_super_walks_three_modules_once_in_load_order",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_mid",
+    "depends": [
+     "reg6_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "mid-default"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "promote",
+        "method"
+       ],
+       [
+        "me",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_top",
+    "depends": [
+     "reg6_mid"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "level",
+        "data",
+        {
+         "str": "top"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "super_stage",
+        "method"
+       ],
+       [
+        "super_items",
+        "method"
+       ],
+       [
+        "from_closure",
+        "method"
+       ],
+       [
+        "from_genexpr",
+        "method"
+       ],
+       [
+        "generator_method",
+        "method"
+       ],
+       [
+        "on_other",
+        "method"
+       ],
+       [
+        "store_super",
+        "method"
+       ],
+       [
+        "async_win",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base",
+   "reg6_mid",
+   "reg6_top"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "win",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg6_top",
+    "registry_name": "reg6.Opp"
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_top",
+    "name": "win",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg6_mid",
+    "found_registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_top",
+    "name": "stage",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "mid-default"
+    },
+    "found_module": "reg6_mid",
+    "found_registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_mid",
+    "name": "win",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg6_base",
+    "found_registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_mid",
+    "name": "stage",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "base-default"
+    },
+    "found_module": "reg6_base",
+    "found_registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_base",
+    "name": "win",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg6_base",
+    "found_registry_name": "reg6.Thread"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_base",
+    "name": "stage",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Thread",
+    "module": "reg6_base",
+    "name": "win",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_super_walks_three_modules_once_in_load_order#2",
+  "source": "tests/unit/test_registry_resolution.py::test_super_walks_three_modules_once_in_load_order",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_top",
+    "depends": [
+     "reg6_mid"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "level",
+        "data",
+        {
+         "str": "top"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "super_stage",
+        "method"
+       ],
+       [
+        "super_items",
+        "method"
+       ],
+       [
+        "from_closure",
+        "method"
+       ],
+       [
+        "from_genexpr",
+        "method"
+       ],
+       [
+        "generator_method",
+        "method"
+       ],
+       [
+        "on_other",
+        "method"
+       ],
+       [
+        "store_super",
+        "method"
+       ],
+       [
+        "async_win",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_mid",
+    "depends": [
+     "reg6_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "mid-default"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "promote",
+        "method"
+       ],
+       [
+        "me",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_top",
+   "reg6_mid",
+   "reg6_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "win",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg6_top",
+    "registry_name": "reg6.Opp"
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_top",
+    "name": "win",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg6_mid",
+    "found_registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_top",
+    "name": "stage",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "mid-default"
+    },
+    "found_module": "reg6_mid",
+    "found_registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_mid",
+    "name": "win",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg6_base",
+    "found_registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_mid",
+    "name": "stage",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "base-default"
+    },
+    "found_module": "reg6_base",
+    "found_registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_base",
+    "name": "win",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg6_base",
+    "found_registry_name": "reg6.Thread"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_base",
+    "name": "stage",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Thread",
+    "module": "reg6_base",
+    "name": "win",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_catalog_object_before_its_registry_name",
+  "source": "tests/unit/test_registry_resolution.py::test_catalog_object_before_its_registry_name",
+  "objects": [
+   {
+    "name": "catalog",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "Opportunity"
+      }
+     ],
+     [
+      "stage",
+      {
+       "str": "catalog"
+      }
+     ]
+    ],
+    "parents": [
+     "reg6.Opp"
+    ]
+   },
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     {
+      "object": "catalog"
+     }
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_mid",
+    "depends": [
+     "reg6_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "mid-default"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "promote",
+        "method"
+       ],
+       [
+        "me",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_top",
+    "depends": [
+     "reg6_mid"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "level",
+        "data",
+        {
+         "str": "top"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "super_stage",
+        "method"
+       ],
+       [
+        "super_items",
+        "method"
+       ],
+       [
+        "from_closure",
+        "method"
+       ],
+       [
+        "from_genexpr",
+        "method"
+       ],
+       [
+        "generator_method",
+        "method"
+       ],
+       [
+        "on_other",
+        "method"
+       ],
+       [
+        "store_super",
+        "method"
+       ],
+       [
+        "async_win",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base",
+   "reg6_mid",
+   "reg6_top"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "catalog"
+    },
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "stage",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "catalog"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "label",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "Opportunity"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "level",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "top"
+    },
+    "module": "reg6_top",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "win",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg6_top",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "me",
+    "position": [
+     2,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg6_mid",
+    "registry_name": "reg6.Opp"
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_top",
+    "name": "win",
+    "position": [
+     2,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg6_mid",
+    "found_registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_top",
+    "name": "stage",
+    "position": [
+     2,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "mid-default"
+    },
+    "found_module": "reg6_mid",
+    "found_registry_name": "reg6.Opp"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_data_default_overridden_by_later_module_and_by_instance#1",
+  "source": "tests/unit/test_registry_resolution.py::test_data_default_overridden_by_later_module_and_by_instance",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Opp"
+    ]
+   },
+   {
+    "name": "own",
+    "attrs": [
+     [
+      "stage",
+      {
+       "str": "own"
+      }
+     ]
+    ],
+    "parents": [
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_mid",
+    "depends": [
+     "reg6_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "mid-default"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "promote",
+        "method"
+       ],
+       [
+        "me",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_top",
+    "depends": [
+     "reg6_mid"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "level",
+        "data",
+        {
+         "str": "top"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "super_stage",
+        "method"
+       ],
+       [
+        "super_items",
+        "method"
+       ],
+       [
+        "from_closure",
+        "method"
+       ],
+       [
+        "from_genexpr",
+        "method"
+       ],
+       [
+        "generator_method",
+        "method"
+       ],
+       [
+        "on_other",
+        "method"
+       ],
+       [
+        "store_super",
+        "method"
+       ],
+       [
+        "async_win",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base",
+   "reg6_mid",
+   "reg6_top"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "own"
+    },
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "mid-default"
+    },
+    "module": "reg6_mid",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "own",
+    "name": "stage",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "str": "own"
+    },
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": [
+   {
+    "object": "own",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_top",
+    "name": "stage",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "mid-default"
+    },
+    "found_module": "reg6_mid",
+    "found_registry_name": "reg6.Opp"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_data_default_overridden_by_later_module_and_by_instance#2",
+  "source": "tests/unit/test_registry_resolution.py::test_data_default_overridden_by_later_module_and_by_instance",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "base-default"
+    },
+    "module": "reg6_base",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "level",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "base"
+    },
+    "module": "reg6_base",
+    "registry_name": "reg6.Opp"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_a_registry_name_no_module_extends_is_an_empty_node#1",
+  "source": "tests/unit/test_registry_resolution.py::test_a_registry_name_no_module_extends_is_an_empty_node",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Nobody",
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_mid",
+    "depends": [
+     "reg6_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "mid-default"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "promote",
+        "method"
+       ],
+       [
+        "me",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_top",
+    "depends": [
+     "reg6_mid"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "level",
+        "data",
+        {
+         "str": "top"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "super_stage",
+        "method"
+       ],
+       [
+        "super_items",
+        "method"
+       ],
+       [
+        "from_closure",
+        "method"
+       ],
+       [
+        "from_genexpr",
+        "method"
+       ],
+       [
+        "generator_method",
+        "method"
+       ],
+       [
+        "on_other",
+        "method"
+       ],
+       [
+        "store_super",
+        "method"
+       ],
+       [
+        "async_win",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base",
+   "reg6_mid",
+   "reg6_top"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg6.Nobody",
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     2,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "mid-default"
+    },
+    "module": "reg6_mid",
+    "registry_name": "reg6.Opp"
+   },
+   {
+    "object": "o",
+    "name": "win",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg6_top",
+    "registry_name": "reg6.Opp"
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg6.Opp",
+    "module": "reg6_base",
+    "name": "win",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg6_base",
+    "found_registry_name": "reg6.Thread"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_a_registry_name_no_module_extends_is_an_empty_node#2",
+  "source": "tests/unit/test_registry_resolution.py::test_a_registry_name_no_module_extends_is_an_empty_node",
+  "objects": [
+   {
+    "name": "lone",
+    "attrs": [],
+    "parents": [
+     "reg6.Nobody"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_mid",
+    "depends": [
+     "reg6_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "mid-default"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "promote",
+        "method"
+       ],
+       [
+        "me",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_top",
+    "depends": [
+     "reg6_mid"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "level",
+        "data",
+        {
+         "str": "top"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "super_stage",
+        "method"
+       ],
+       [
+        "super_items",
+        "method"
+       ],
+       [
+        "from_closure",
+        "method"
+       ],
+       [
+        "from_genexpr",
+        "method"
+       ],
+       [
+        "generator_method",
+        "method"
+       ],
+       [
+        "on_other",
+        "method"
+       ],
+       [
+        "store_super",
+        "method"
+       ],
+       [
+        "async_win",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base",
+   "reg6_mid",
+   "reg6_top"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "lone"
+    },
+    "reg6.Nobody",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "lone",
+    "name": "late",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "lone",
+    "name": "read_data_file",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_explicit_registry_and_the_current_one#1",
+  "source": "tests/unit/test_registry_resolution.py::test_explicit_registry_and_the_current_one",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_mid",
+    "depends": [
+     "reg6_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "mid-default"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "promote",
+        "method"
+       ],
+       [
+        "me",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_top",
+    "depends": [
+     "reg6_mid"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "level",
+        "data",
+        {
+         "str": "top"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "super_stage",
+        "method"
+       ],
+       [
+        "super_items",
+        "method"
+       ],
+       [
+        "from_closure",
+        "method"
+       ],
+       [
+        "from_genexpr",
+        "method"
+       ],
+       [
+        "generator_method",
+        "method"
+       ],
+       [
+        "on_other",
+        "method"
+       ],
+       [
+        "store_super",
+        "method"
+       ],
+       [
+        "async_win",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base",
+   "reg6_mid",
+   "reg6_top"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "mid-default"
+    },
+    "module": "reg6_mid",
+    "registry_name": "reg6.Opp"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_explicit_registry_and_the_current_one#2",
+  "source": "tests/unit/test_registry_resolution.py::test_explicit_registry_and_the_current_one",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg6.Opp"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "stage",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'reg6.Opp' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_positions_are_per_registry#1",
+  "source": "tests/unit/test_registry_resolution.py::test_positions_are_per_registry",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_mid",
+    "depends": [
+     "reg6_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "mid-default"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "promote",
+        "method"
+       ],
+       [
+        "me",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_top",
+    "depends": [
+     "reg6_mid"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [],
+      "definitions": [
+       [
+        "level",
+        "data",
+        {
+         "str": "top"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "super_stage",
+        "method"
+       ],
+       [
+        "super_items",
+        "method"
+       ],
+       [
+        "from_closure",
+        "method"
+       ],
+       [
+        "from_genexpr",
+        "method"
+       ],
+       [
+        "generator_method",
+        "method"
+       ],
+       [
+        "on_other",
+        "method"
+       ],
+       [
+        "store_super",
+        "method"
+       ],
+       [
+        "async_win",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base",
+   "reg6_mid",
+   "reg6_top"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "mid-default"
+    },
+    "module": "reg6_mid",
+    "registry_name": "reg6.Opp"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_resolution.py::test_positions_are_per_registry#2",
+  "source": "tests/unit/test_registry_resolution.py::test_positions_are_per_registry",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg6.Opp"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg6_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg6.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "channel",
+        "data",
+        {
+         "str": "thread"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg6.Opp",
+      "parents": [
+       "reg6.Thread"
+      ],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "base-default"
+        }
+       ],
+       [
+        "level",
+        "data",
+        {
+         "str": "base"
+        }
+       ],
+       [
+        "win",
+        "method"
+       ],
+       [
+        "title",
+        "method"
+       ],
+       [
+        "describe",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg6_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg6.Opp",
+    "reg6.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "base-default"
+    },
+    "module": "reg6_base",
+    "registry_name": "reg6.Opp"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_load_order.py::test_independent_modules_load_in_name_order_whatever_the_list_order#1",
+  "source": "tests/unit/test_registry_load_order.py::test_independent_modules_load_in_name_order_whatever_the_list_order",
+  "objects": [
+   {
+    "name": "item",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "i"
+      }
+     ]
+    ],
+    "parents": [
+     "regtb.Item"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_alpha",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [
+       "regtb.FromAlpha"
+      ],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "alpha"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "regtb.FromAlpha",
+      "parents": [],
+      "definitions": [
+       [
+        "alpha_only",
+        "data",
+        {
+         "bool": true
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_omega",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [
+       "regtb.FromOmega"
+      ],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "omega"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "regtb.FromOmega",
+      "parents": [],
+      "definitions": [
+       [
+        "omega_only",
+        "data",
+        {
+         "bool": true
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "regtb_alpha",
+   "regtb_omega"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "item"
+    },
+    "regtb.Item",
+    "regtb.FromAlpha",
+    "regtb.FromOmega",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "item",
+    "name": "tag",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "omega"
+    },
+    "module": "regtb_omega",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "who",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "regtb_omega",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "alpha_only",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "bool": true
+    },
+    "module": "regtb_alpha",
+    "registry_name": "regtb.FromAlpha"
+   },
+   {
+    "object": "item",
+    "name": "omega_only",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "bool": true
+    },
+    "module": "regtb_omega",
+    "registry_name": "regtb.FromOmega"
+   }
+  ],
+  "super": [
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "who",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "tag",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_omega",
+    "name": "who",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "regtb_alpha",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_omega",
+    "name": "tag",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "alpha"
+    },
+    "found_module": "regtb_alpha",
+    "found_registry_name": "regtb.Item"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_load_order.py::test_independent_modules_load_in_name_order_whatever_the_list_order#2",
+  "source": "tests/unit/test_registry_load_order.py::test_independent_modules_load_in_name_order_whatever_the_list_order",
+  "objects": [
+   {
+    "name": "item",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "i"
+      }
+     ]
+    ],
+    "parents": [
+     "regtb.Item"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_omega",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [
+       "regtb.FromOmega"
+      ],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "omega"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "regtb.FromOmega",
+      "parents": [],
+      "definitions": [
+       [
+        "omega_only",
+        "data",
+        {
+         "bool": true
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_alpha",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [
+       "regtb.FromAlpha"
+      ],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "alpha"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "regtb.FromAlpha",
+      "parents": [],
+      "definitions": [
+       [
+        "alpha_only",
+        "data",
+        {
+         "bool": true
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "regtb_omega",
+   "regtb_alpha"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "item"
+    },
+    "regtb.Item",
+    "regtb.FromAlpha",
+    "regtb.FromOmega",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "item",
+    "name": "tag",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "omega"
+    },
+    "module": "regtb_omega",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "who",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "regtb_omega",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "alpha_only",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "bool": true
+    },
+    "module": "regtb_alpha",
+    "registry_name": "regtb.FromAlpha"
+   },
+   {
+    "object": "item",
+    "name": "omega_only",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "bool": true
+    },
+    "module": "regtb_omega",
+    "registry_name": "regtb.FromOmega"
+   }
+  ],
+  "super": [
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "who",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "tag",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_omega",
+    "name": "who",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "regtb_alpha",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_omega",
+    "name": "tag",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "alpha"
+    },
+    "found_module": "regtb_alpha",
+    "found_registry_name": "regtb.Item"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_load_order.py::test_a_dependency_wins_over_the_name_order#1",
+  "source": "tests/unit/test_registry_load_order.py::test_a_dependency_wins_over_the_name_order",
+  "objects": [
+   {
+    "name": "item",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "i"
+      }
+     ]
+    ],
+    "parents": [
+     "regtb.Item"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_first",
+    "depends": [
+     "regtb_zeta"
+    ],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "first"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_zeta",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "zeta"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "regtb_first",
+   "regtb_zeta"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "item"
+    },
+    "regtb.Item",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "item",
+    "name": "tag",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "first"
+    },
+    "module": "regtb_first",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "who",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "regtb_first",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "alpha_only",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "item",
+    "name": "omega_only",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": [
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_first",
+    "name": "who",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "regtb_zeta",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_first",
+    "name": "tag",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "zeta"
+    },
+    "found_module": "regtb_zeta",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_zeta",
+    "name": "who",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_zeta",
+    "name": "tag",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_load_order.py::test_a_dependency_wins_over_the_name_order#2",
+  "source": "tests/unit/test_registry_load_order.py::test_a_dependency_wins_over_the_name_order",
+  "objects": [
+   {
+    "name": "item",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "i"
+      }
+     ]
+    ],
+    "parents": [
+     "regtb.Item"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_zeta",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "zeta"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_first",
+    "depends": [
+     "regtb_zeta"
+    ],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "first"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "regtb_zeta",
+   "regtb_first"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "item"
+    },
+    "regtb.Item",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "item",
+    "name": "tag",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "first"
+    },
+    "module": "regtb_first",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "who",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "regtb_first",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "alpha_only",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "item",
+    "name": "omega_only",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": [
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_first",
+    "name": "who",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "regtb_zeta",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_first",
+    "name": "tag",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "zeta"
+    },
+    "found_module": "regtb_zeta",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_zeta",
+    "name": "who",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_zeta",
+    "name": "tag",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_load_order.py::test_the_name_order_is_code_point_order#1",
+  "source": "tests/unit/test_registry_load_order.py::test_the_name_order_is_code_point_order",
+  "objects": [
+   {
+    "name": "item",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "i"
+      }
+     ]
+    ],
+    "parents": [
+     "regtb.Item"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_alpha",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [
+       "regtb.FromAlpha"
+      ],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "alpha"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "regtb.FromAlpha",
+      "parents": [],
+      "definitions": [
+       [
+        "alpha_only",
+        "data",
+        {
+         "bool": true
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Regtb_upper",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "upper"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "regtb_alpha",
+   "Regtb_upper"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "item"
+    },
+    "regtb.Item",
+    "regtb.FromAlpha",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "item",
+    "name": "tag",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "alpha"
+    },
+    "module": "regtb_alpha",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "who",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "regtb_alpha",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "alpha_only",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "bool": true
+    },
+    "module": "regtb_alpha",
+    "registry_name": "regtb.FromAlpha"
+   },
+   {
+    "object": "item",
+    "name": "omega_only",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": [
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "who",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "Regtb_upper",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "tag",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "upper"
+    },
+    "found_module": "Regtb_upper",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "Regtb_upper",
+    "name": "who",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "Regtb_upper",
+    "name": "tag",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_load_order.py::test_the_name_order_is_code_point_order#2",
+  "source": "tests/unit/test_registry_load_order.py::test_the_name_order_is_code_point_order",
+  "objects": [
+   {
+    "name": "item",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "i"
+      }
+     ]
+    ],
+    "parents": [
+     "regtb.Item"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Regtb_upper",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "upper"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_alpha",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [
+       "regtb.FromAlpha"
+      ],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "alpha"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "regtb.FromAlpha",
+      "parents": [],
+      "definitions": [
+       [
+        "alpha_only",
+        "data",
+        {
+         "bool": true
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "Regtb_upper",
+   "regtb_alpha"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "item"
+    },
+    "regtb.Item",
+    "regtb.FromAlpha",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "item",
+    "name": "tag",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "alpha"
+    },
+    "module": "regtb_alpha",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "who",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "regtb_alpha",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "alpha_only",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "bool": true
+    },
+    "module": "regtb_alpha",
+    "registry_name": "regtb.FromAlpha"
+   },
+   {
+    "object": "item",
+    "name": "omega_only",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": [
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "who",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "Regtb_upper",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "tag",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "upper"
+    },
+    "found_module": "Regtb_upper",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "Regtb_upper",
+    "name": "who",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "Regtb_upper",
+    "name": "tag",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_load_order.py::test_base_is_first_even_when_a_name_sorts_before_it#1",
+  "source": "tests/unit/test_registry_load_order.py::test_base_is_first_even_when_a_name_sorts_before_it",
+  "objects": [
+   {
+    "name": "item",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "i"
+      }
+     ]
+    ],
+    "parents": [
+     "regtb.Item"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "aaa_regtb",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "aaa"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "aaa_regtb"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "item"
+    },
+    "regtb.Item",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "item",
+    "name": "tag",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "aaa"
+    },
+    "module": "aaa_regtb",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "who",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "aaa_regtb",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "alpha_only",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "item",
+    "name": "omega_only",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": [
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "aaa_regtb",
+    "name": "who",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "aaa_regtb",
+    "name": "tag",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_load_order.py::test_base_is_first_even_when_a_name_sorts_before_it#2",
+  "source": "tests/unit/test_registry_load_order.py::test_base_is_first_even_when_a_name_sorts_before_it",
+  "objects": [
+   {
+    "name": "item",
+    "attrs": [
+     [
+      "label",
+      {
+       "str": "i"
+      }
+     ]
+    ],
+    "parents": [
+     "regtb.Item"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_omega",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [
+       "regtb.FromOmega"
+      ],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "omega"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "regtb.FromOmega",
+      "parents": [],
+      "definitions": [
+       [
+        "omega_only",
+        "data",
+        {
+         "bool": true
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "aaa_regtb",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "aaa"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "regtb_alpha",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "regtb.Item",
+      "parents": [
+       "regtb.FromAlpha"
+      ],
+      "definitions": [
+       [
+        "tag",
+        "data",
+        {
+         "str": "alpha"
+        }
+       ],
+       [
+        "who",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "regtb.FromAlpha",
+      "parents": [],
+      "definitions": [
+       [
+        "alpha_only",
+        "data",
+        {
+         "bool": true
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "regtb_omega",
+   "aaa_regtb",
+   "regtb_alpha"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "item"
+    },
+    "regtb.Item",
+    "regtb.FromAlpha",
+    "regtb.FromOmega",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "item",
+    "name": "tag",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "omega"
+    },
+    "module": "regtb_omega",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "who",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "regtb_omega",
+    "registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "name": "alpha_only",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "bool": true
+    },
+    "module": "regtb_alpha",
+    "registry_name": "regtb.FromAlpha"
+   },
+   {
+    "object": "item",
+    "name": "omega_only",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "bool": true
+    },
+    "module": "regtb_omega",
+    "registry_name": "regtb.FromOmega"
+   }
+  ],
+  "super": [
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "aaa_regtb",
+    "name": "who",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "aaa_regtb",
+    "name": "tag",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "who",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "aaa_regtb",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_alpha",
+    "name": "tag",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "aaa"
+    },
+    "found_module": "aaa_regtb",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_omega",
+    "name": "who",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "regtb_alpha",
+    "found_registry_name": "regtb.Item"
+   },
+   {
+    "object": "item",
+    "registry_name": "regtb.Item",
+    "module": "regtb_omega",
+    "name": "tag",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "alpha"
+    },
+    "found_module": "regtb_alpha",
+    "found_registry_name": "regtb.Item"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_topological_order_with_name_order_ties#1",
+  "source": "tests/unit/test_registry_modules.py::test_topological_order_with_name_order_ties",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg.Partner"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_crm",
+    "depends": [
+     "reg_base",
+     "reg_contacts"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "new"
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_crm",
+   "reg_contacts",
+   "reg_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg.Partner",
+    "mail.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_crm",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "module": "reg_base",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "note",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "new"
+    },
+    "module": "reg_crm",
+    "registry_name": "reg.Partner"
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "label",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "kind",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "label",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_crm",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_contacts",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_crm",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_topological_order_with_name_order_ties#2",
+  "source": "tests/unit/test_registry_modules.py::test_topological_order_with_name_order_ties",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg.Partner"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_notes",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Activity",
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "note",
+        "data",
+        {
+         "nil": null
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_notes",
+   "reg_contacts",
+   "reg_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg.Partner",
+    "mail.Thread",
+    "mail.Activity",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_contacts",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "module": "reg_base",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "note",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "nil": null
+    },
+    "module": "reg_notes",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "stage",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "label",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "kind",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "label",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_notes",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_contacts",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_notes",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_topological_order_with_name_order_ties#3",
+  "source": "tests/unit/test_registry_modules.py::test_topological_order_with_name_order_ties",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg.Partner"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_notes",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Activity",
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "note",
+        "data",
+        {
+         "nil": null
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_contacts",
+   "reg_notes",
+   "reg_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg.Partner",
+    "mail.Thread",
+    "mail.Activity",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_contacts",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "module": "reg_base",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "note",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "nil": null
+    },
+    "module": "reg_notes",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "stage",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "label",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "kind",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "label",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_notes",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_contacts",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_notes",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_topological_order_with_name_order_ties#4",
+  "source": "tests/unit/test_registry_modules.py::test_topological_order_with_name_order_ties",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg.Partner"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_crm",
+    "depends": [
+     "reg_base",
+     "reg_contacts"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "new"
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_notes",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Activity",
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "note",
+        "data",
+        {
+         "nil": null
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_base",
+   "reg_crm",
+   "reg_contacts",
+   "reg_notes"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg.Partner",
+    "mail.Thread",
+    "mail.Activity",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_crm",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "kind",
+    "position": [
+     1,
+     3
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "module": "reg_base",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "note",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "nil": null
+    },
+    "module": "reg_notes",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "data",
+    "value": {
+     "str": "new"
+    },
+    "module": "reg_crm",
+    "registry_name": "reg.Partner"
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "label",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "kind",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "label",
+    "position": [
+     1,
+     3
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "kind",
+    "position": [
+     1,
+     3
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_crm",
+    "name": "label",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_contacts",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_crm",
+    "name": "kind",
+    "position": [
+     1,
+     3
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_notes",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_crm",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_notes",
+    "name": "kind",
+    "position": [
+     1,
+     3
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_chain_is_newest_first#1",
+  "source": "tests/unit/test_registry_modules.py::test_chain_is_newest_first",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg.Partner"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_crm",
+    "depends": [
+     "reg_base",
+     "reg_contacts"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "new"
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_crm",
+   "reg_contacts",
+   "reg_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg.Partner",
+    "mail.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_crm",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "module": "reg_base",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "tags",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "list": [
+      {
+       "str": "a"
+      },
+      {
+       "list": [
+        {
+         "str": "b"
+        }
+       ]
+      }
+     ]
+    },
+    "module": "reg_base",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "settings",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "map": [
+      [
+       {
+        "str": "lang"
+       },
+       {
+        "str": "en"
+       }
+      ]
+     ]
+    },
+    "module": "reg_base",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "stage",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "new"
+    },
+    "module": "reg_crm",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "post",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_base",
+    "registry_name": "mail.Thread"
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_crm",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_contacts",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_crm",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "label",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_contacts",
+    "name": "kind",
+    "position": [
+     1,
+     2
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "reg_base",
+    "found_registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "label",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "o",
+    "registry_name": "reg.Partner",
+    "module": "reg_base",
+    "name": "kind",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_chain_is_newest_first#2",
+  "source": "tests/unit/test_registry_modules.py::test_chain_is_newest_first",
+  "objects": [
+   {
+    "name": "contact",
+    "attrs": [],
+    "parents": [
+     "reg.Contact"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_crm",
+    "depends": [
+     "reg_base",
+     "reg_contacts"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "new"
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_crm",
+   "reg_contacts",
+   "reg_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "contact"
+    },
+    "reg.Contact",
+    "reg.Partner",
+    "mail.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "contact",
+    "name": "kind",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "contact"
+    },
+    "module": "reg_contacts",
+    "registry_name": "reg.Contact"
+   },
+   {
+    "object": "contact",
+    "name": "label",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_crm",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "contact",
+    "name": "post",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_base",
+    "registry_name": "mail.Thread"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_chain_is_newest_first#3",
+  "source": "tests/unit/test_registry_modules.py::test_chain_is_newest_first",
+  "objects": [
+   {
+    "name": "thread",
+    "attrs": [],
+    "parents": [
+     "mail.Thread"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_crm",
+    "depends": [
+     "reg_base",
+     "reg_contacts"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "stage",
+        "data",
+        {
+         "str": "new"
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_crm",
+   "reg_contacts",
+   "reg_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "thread"
+    },
+    "mail.Thread",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "thread",
+    "name": "post",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_base",
+    "registry_name": "mail.Thread"
+   },
+   {
+    "object": "thread",
+    "name": "label",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_registry_name_parents_union#1",
+  "source": "tests/unit/test_registry_modules.py::test_registry_name_parents_union",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg.Partner"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_notes",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Activity",
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "note",
+        "data",
+        {
+         "nil": null
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_notes",
+   "reg_contacts",
+   "reg_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg.Partner",
+    "mail.Thread",
+    "mail.Activity",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "note",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "nil": null
+    },
+    "module": "reg_notes",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "post",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_base",
+    "registry_name": "mail.Thread"
+   },
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_contacts",
+    "registry_name": "reg.Partner"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_registry_name_parents_union#2",
+  "source": "tests/unit/test_registry_modules.py::test_registry_name_parents_union",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg.Partner"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_notes",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Activity",
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "note",
+        "data",
+        {
+         "nil": null
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_contacts",
+   "reg_notes",
+   "reg_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg.Partner",
+    "mail.Thread",
+    "mail.Activity",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "note",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "nil": null
+    },
+    "module": "reg_notes",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "o",
+    "name": "post",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_base",
+    "registry_name": "mail.Thread"
+   },
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     1,
+     1
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_contacts",
+    "registry_name": "reg.Partner"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_registry_modules.py::test_registry_name_parents_union#3",
+  "source": "tests/unit/test_registry_modules.py::test_registry_name_parents_union",
+  "objects": [
+   {
+    "name": "contact",
+    "attrs": [],
+    "parents": [
+     "reg.Contact"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_contacts",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg.Contact",
+      "parents": [
+       "reg.Partner"
+      ],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "contact"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_notes",
+    "depends": [
+     "reg_base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [
+       "mail.Activity",
+       "mail.Thread"
+      ],
+      "definitions": [
+       [
+        "note",
+        "data",
+        {
+         "nil": null
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg_base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ],
+       [
+        "tags",
+        "data",
+        {
+         "list": [
+          {
+           "str": "a"
+          },
+          {
+           "list": [
+            {
+             "str": "b"
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        "settings",
+        "data",
+        {
+         "map": [
+          [
+           {
+            "str": "lang"
+           },
+           {
+            "str": "en"
+           }
+          ]
+         ]
+        }
+       ],
+       [
+        "label",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "mail.Thread",
+      "parents": [],
+      "definitions": [
+       [
+        "post",
+        "method"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg_contacts",
+   "reg_notes",
+   "reg_base"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "contact"
+    },
+    "reg.Contact",
+    "reg.Partner",
+    "mail.Thread",
+    "mail.Activity",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "contact",
+    "name": "kind",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "contact"
+    },
+    "module": "reg_contacts",
+    "registry_name": "reg.Contact"
+   },
+   {
+    "object": "contact",
+    "name": "note",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "nil": null
+    },
+    "module": "reg_notes",
+    "registry_name": "reg.Partner"
+   },
+   {
+    "object": "contact",
+    "name": "post",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "reg_base",
+    "registry_name": "mail.Thread"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_every_registry_name_ends_with_base#1",
+  "source": "tests/unit/test_base_module.py::test_every_registry_name_ends_with_base",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg9.Thing"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg9.Thing",
+    "reg9.Named",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "named"
+    },
+    "module": "reg9_files",
+    "registry_name": "reg9.Named"
+   },
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_every_registry_name_ends_with_base#2",
+  "source": "tests/unit/test_base_module.py::test_every_registry_name_ends_with_base",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg9.Named"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg9.Named",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "named"
+    },
+    "module": "reg9_files",
+    "registry_name": "reg9.Named"
+   },
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_every_registry_name_ends_with_base#3",
+  "source": "tests/unit/test_base_module.py::test_every_registry_name_ends_with_base",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg9.Nobody"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg9.Nobody",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "label",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_every_registry_name_ends_with_base#4",
+  "source": "tests/unit/test_base_module.py::test_every_registry_name_ends_with_base",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg9.Thing"
+    ]
+   }
+  ],
+  "modules": [],
+  "list": [],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg9.Thing"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "label",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name#1",
+  "source": "tests/unit/test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg9.Thing"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg9.Thing",
+    "reg9.Named",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   }
+  ],
+  "super": [
+   {
+    "object": "o",
+    "registry_name": "reg9.Thing",
+    "module": "reg9_files",
+    "name": "read_data_file",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "base",
+    "found_registry_name": "base"
+   }
+  ]
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name#2",
+  "source": "tests/unit/test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg9.Named"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg9.Named",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name#3",
+  "source": "tests/unit/test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg9.Nobody"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg9.Nobody",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name#4",
+  "source": "tests/unit/test_base_module.py::test_a_definition_in_base_is_found_from_any_registry_name",
+  "objects": [
+   {
+    "name": "named",
+    "attrs": [],
+    "parents": [
+     "reg9.Named"
+    ]
+   },
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     {
+      "object": "named"
+     },
+     "reg9.Thing"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "named"
+    },
+    "reg9.Thing",
+    "reg9.Named",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "position": [
+     4,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   },
+   {
+    "object": "o",
+    "name": "label",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "named"
+    },
+    "module": "reg9_files",
+    "registry_name": "reg9.Named"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_base_named_before_another_registry_name_has_no_c3_order#1",
+  "source": "tests/unit/test_base_module.py::test_base_named_before_another_registry_name_has_no_c3_order",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     "reg9.Thing",
+     "base"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    "reg9.Thing",
+    "reg9.Named",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_base_named_before_another_registry_name_has_no_c3_order#2",
+  "source": "tests/unit/test_base_module.py::test_base_named_before_another_registry_name_has_no_c3_order",
+  "objects": [
+   {
+    "name": "o",
+    "attrs": [
+     [
+      "own",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": [
+     "base",
+     "reg9.Thing"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "error": "ProtoValidationError",
+   "text": "Inconsistent parent hierarchy: no C3 linearization can order registry name 'base', registry name 'reg9.Thing'"
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "own",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "error": "ProtoValidationError",
+    "text": "Inconsistent parent hierarchy: no C3 linearization can order registry name 'base', registry name 'reg9.Thing'"
+   },
+   {
+    "object": "o",
+    "name": "label",
+    "error": "ProtoValidationError",
+    "text": "Inconsistent parent hierarchy: no C3 linearization can order registry name 'base', registry name 'reg9.Thing'"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "tests/unit/test_base_module.py::test_an_object_without_a_registry_name_does_not_reach_base",
+  "source": "tests/unit/test_base_module.py::test_an_object_without_a_registry_name_does_not_reach_base",
+  "objects": [
+   {
+    "name": "parent",
+    "attrs": [
+     [
+      "a",
+      {
+       "int": "1"
+      }
+     ]
+    ],
+    "parents": []
+   },
+   {
+    "name": "o",
+    "attrs": [],
+    "parents": [
+     {
+      "object": "parent"
+     }
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reg9_files",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "reg9.Thing",
+      "parents": [
+       "reg9.Named"
+      ],
+      "definitions": [
+       [
+        "hello",
+        "method"
+       ],
+       [
+        "via_helper",
+        "method"
+       ],
+       [
+        "super_reads",
+        "method"
+       ]
+      ]
+     },
+     {
+      "registry_name": "reg9.Named",
+      "parents": [],
+      "definitions": [
+       [
+        "label",
+        "data",
+        {
+         "str": "named"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "reg9_files"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "o"
+    },
+    {
+     "object": "parent"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "o",
+    "name": "a",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "int": "1"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "o",
+    "name": "read_data_file",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "parents_database:no-registry:order",
+  "source": "parents_database",
+  "objects": [
+   {
+    "name": "base",
+    "attrs": [
+     [
+      "kind",
+      {
+       "str": "base"
+      }
+     ],
+     [
+      "rate",
+      {
+       "decimal": "0.21"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true,
+    "path": [
+     "base"
+    ]
+   },
+   {
+    "name": "order.1",
+    "attrs": [
+     [
+      "kind",
+      {
+       "str": "mixin"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true,
+    "path": [
+     "order",
+     1
+    ]
+   },
+   {
+    "name": "order",
+    "attrs": [
+     [
+      "number",
+      {
+       "int": "7"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "base"
+     },
+     {
+      "object": "order.1"
+     },
+     "acme.sales.Order"
+    ],
+    "stored": true,
+    "path": [
+     "order"
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "order"
+    },
+    {
+     "object": "base"
+    },
+    {
+     "object": "order.1"
+    },
+    "acme.sales.Order"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "order",
+    "name": "number",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "7"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "order",
+    "name": "kind",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "base"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "order",
+    "name": "rate",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "decimal": "0.21"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "order",
+    "name": "status",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'acme.sales.Order' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   },
+   {
+    "object": "order",
+    "name": "read_data_file",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'acme.sales.Order' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   },
+   {
+    "object": "order",
+    "name": "zz_missing",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'acme.sales.Order' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "parents_database:no-registry:named",
+  "source": "parents_database",
+  "objects": [
+   {
+    "name": "named",
+    "attrs": [
+     [
+      "number",
+      {
+       "int": "8"
+      }
+     ]
+    ],
+    "parents": [
+     "acme.sales.Order"
+    ],
+    "stored": true,
+    "path": [
+     "named"
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "named"
+    },
+    "acme.sales.Order"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "named",
+    "name": "number",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "8"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "named",
+    "name": "kind",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'acme.sales.Order' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   },
+   {
+    "object": "named",
+    "name": "rate",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'acme.sales.Order' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   },
+   {
+    "object": "named",
+    "name": "status",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'acme.sales.Order' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   },
+   {
+    "object": "named",
+    "name": "read_data_file",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'acme.sales.Order' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   },
+   {
+    "object": "named",
+    "name": "zz_missing",
+    "error": "ProtoNotSupportedError",
+    "text": "registry name 'acme.sales.Order' needs a registry: the database of the resolving transaction or reader lists no modules, or none is current"
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "parents_database:no-registry:base",
+  "source": "parents_database",
+  "objects": [
+   {
+    "name": "base",
+    "attrs": [
+     [
+      "kind",
+      {
+       "str": "base"
+      }
+     ],
+     [
+      "rate",
+      {
+       "decimal": "0.21"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true,
+    "path": [
+     "base"
+    ]
+   }
+  ],
+  "modules": null,
+  "list": null,
+  "expect": {
+   "linearization": [
+    {
+     "object": "base"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "base",
+    "name": "number",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "kind",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "str": "base"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "rate",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "decimal": "0.21"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "status",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "read_data_file",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "zz_missing",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "parents_database:conformance:order",
+  "source": "parents_database",
+  "objects": [
+   {
+    "name": "base",
+    "attrs": [
+     [
+      "kind",
+      {
+       "str": "base"
+      }
+     ],
+     [
+      "rate",
+      {
+       "decimal": "0.21"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true,
+    "path": [
+     "base"
+    ]
+   },
+   {
+    "name": "order.1",
+    "attrs": [
+     [
+      "kind",
+      {
+       "str": "mixin"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true,
+    "path": [
+     "order",
+     1
+    ]
+   },
+   {
+    "name": "order",
+    "attrs": [
+     [
+      "number",
+      {
+       "int": "7"
+      }
+     ]
+    ],
+    "parents": [
+     {
+      "object": "base"
+     },
+     {
+      "object": "order.1"
+     },
+     "acme.sales.Order"
+    ],
+    "stored": true,
+    "path": [
+     "order"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "acme.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.sales",
+    "depends": [
+     "conformance.base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "acme.sales.Order",
+      "parents": [
+       "acme.Partner"
+      ],
+      "definitions": [
+       [
+        "status",
+        "data",
+        {
+         "str": "draft"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "conformance.base",
+   "conformance.sales"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "order"
+    },
+    {
+     "object": "base"
+    },
+    {
+     "object": "order.1"
+    },
+    "acme.sales.Order",
+    "acme.Partner",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "order",
+    "name": "number",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "7"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "order",
+    "name": "kind",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "str": "base"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "order",
+    "name": "rate",
+    "position": 1,
+    "kind": "own",
+    "value": {
+     "decimal": "0.21"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "order",
+    "name": "status",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "draft"
+    },
+    "module": "conformance.sales",
+    "registry_name": "acme.sales.Order"
+   },
+   {
+    "object": "order",
+    "name": "read_data_file",
+    "position": [
+     5,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   },
+   {
+    "object": "order",
+    "name": "zz_missing",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": [
+   {
+    "object": "order",
+    "registry_name": "acme.sales.Order",
+    "module": "conformance.sales",
+    "name": "kind",
+    "position": [
+     4,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "found_module": "conformance.base",
+    "found_registry_name": "acme.Partner"
+   },
+   {
+    "object": "order",
+    "registry_name": "acme.sales.Order",
+    "module": "conformance.sales",
+    "name": "status",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "order",
+    "registry_name": "acme.sales.Order",
+    "module": "conformance.sales",
+    "name": "rate",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "order",
+    "registry_name": "acme.Partner",
+    "module": "conformance.base",
+    "name": "kind",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "found_module": null,
+    "found_registry_name": null
+   },
+   {
+    "object": "order",
+    "registry_name": "acme.Partner",
+    "module": "conformance.base",
+    "name": "read_data_file",
+    "position": [
+     5,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "found_module": "base",
+    "found_registry_name": "base"
+   }
+  ]
+ },
+ {
+  "id": "parents_database:conformance:named",
+  "source": "parents_database",
+  "objects": [
+   {
+    "name": "named",
+    "attrs": [
+     [
+      "number",
+      {
+       "int": "8"
+      }
+     ]
+    ],
+    "parents": [
+     "acme.sales.Order"
+    ],
+    "stored": true,
+    "path": [
+     "named"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "acme.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.sales",
+    "depends": [
+     "conformance.base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "acme.sales.Order",
+      "parents": [
+       "acme.Partner"
+      ],
+      "definitions": [
+       [
+        "status",
+        "data",
+        {
+         "str": "draft"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "conformance.base",
+   "conformance.sales"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "named"
+    },
+    "acme.sales.Order",
+    "acme.Partner",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "named",
+    "name": "number",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "int": "8"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "named",
+    "name": "kind",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "module": "conformance.base",
+    "registry_name": "acme.Partner"
+   },
+   {
+    "object": "named",
+    "name": "rate",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "named",
+    "name": "status",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "draft"
+    },
+    "module": "conformance.sales",
+    "registry_name": "acme.sales.Order"
+   },
+   {
+    "object": "named",
+    "name": "read_data_file",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   },
+   {
+    "object": "named",
+    "name": "zz_missing",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "parents_database:conformance:base",
+  "source": "parents_database",
+  "objects": [
+   {
+    "name": "base",
+    "attrs": [
+     [
+      "kind",
+      {
+       "str": "base"
+      }
+     ],
+     [
+      "rate",
+      {
+       "decimal": "0.21"
+      }
+     ]
+    ],
+    "parents": [],
+    "stored": true,
+    "path": [
+     "base"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "acme.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.sales",
+    "depends": [
+     "conformance.base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "acme.sales.Order",
+      "parents": [
+       "acme.Partner"
+      ],
+      "definitions": [
+       [
+        "status",
+        "data",
+        {
+         "str": "draft"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "conformance.base",
+   "conformance.sales"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "base"
+    }
+   ]
+  },
+  "lookups": [
+   {
+    "object": "base",
+    "name": "number",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "kind",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "str": "base"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "rate",
+    "position": 0,
+    "kind": "own",
+    "value": {
+     "decimal": "0.21"
+    },
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "status",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "read_data_file",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "base",
+    "name": "zz_missing",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "registry_database:acme.sales.Order",
+  "source": "registry_database",
+  "objects": [
+   {
+    "name": "catalog:acme.sales.Order",
+    "attrs": [],
+    "parents": [
+     "acme.sales.Order"
+    ],
+    "stored": true,
+    "path": [
+     "__catalog",
+     "acme.sales.Order"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "acme.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.sales",
+    "depends": [
+     "conformance.base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "acme.sales.Order",
+      "parents": [
+       "acme.Partner"
+      ],
+      "definitions": [
+       [
+        "status",
+        "data",
+        {
+         "str": "draft"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "conformance.base",
+   "conformance.sales"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "catalog:acme.sales.Order"
+    },
+    "acme.sales.Order",
+    "acme.Partner",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "catalog:acme.sales.Order",
+    "name": "status",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "draft"
+    },
+    "module": "conformance.sales",
+    "registry_name": "acme.sales.Order"
+   },
+   {
+    "object": "catalog:acme.sales.Order",
+    "name": "kind",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "module": "conformance.base",
+    "registry_name": "acme.Partner"
+   },
+   {
+    "object": "catalog:acme.sales.Order",
+    "name": "read_data_file",
+    "position": [
+     3,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   },
+   {
+    "object": "catalog:acme.sales.Order",
+    "name": "zz_missing",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "registry_database:acme.Partner",
+  "source": "registry_database",
+  "objects": [
+   {
+    "name": "catalog:acme.Partner",
+    "attrs": [],
+    "parents": [
+     "acme.Partner"
+    ],
+    "stored": true,
+    "path": [
+     "__catalog",
+     "acme.Partner"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "acme.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.sales",
+    "depends": [
+     "conformance.base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "acme.sales.Order",
+      "parents": [
+       "acme.Partner"
+      ],
+      "definitions": [
+       [
+        "status",
+        "data",
+        {
+         "str": "draft"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "conformance.base",
+   "conformance.sales"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "catalog:acme.Partner"
+    },
+    "acme.Partner",
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "catalog:acme.Partner",
+    "name": "status",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "catalog:acme.Partner",
+    "name": "kind",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "data",
+    "value": {
+     "str": "partner"
+    },
+    "module": "conformance.base",
+    "registry_name": "acme.Partner"
+   },
+   {
+    "object": "catalog:acme.Partner",
+    "name": "read_data_file",
+    "position": [
+     2,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   },
+   {
+    "object": "catalog:acme.Partner",
+    "name": "zz_missing",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ },
+ {
+  "id": "registry_database:base",
+  "source": "registry_database",
+  "objects": [
+   {
+    "name": "catalog:base",
+    "attrs": [],
+    "parents": [
+     "base"
+    ],
+    "stored": true,
+    "path": [
+     "__catalog",
+     "base"
+    ]
+   }
+  ],
+  "modules": [
+   {
+    "name": "base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "base",
+      "parents": [],
+      "definitions": [
+       [
+        "read_data_file",
+        "method"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.base",
+    "depends": [],
+    "extensions": [
+     {
+      "registry_name": "acme.Partner",
+      "parents": [],
+      "definitions": [
+       [
+        "kind",
+        "data",
+        {
+         "str": "partner"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "conformance.sales",
+    "depends": [
+     "conformance.base"
+    ],
+    "extensions": [
+     {
+      "registry_name": "acme.sales.Order",
+      "parents": [
+       "acme.Partner"
+      ],
+      "definitions": [
+       [
+        "status",
+        "data",
+        {
+         "str": "draft"
+        }
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "list": [
+   "base",
+   "conformance.base",
+   "conformance.sales"
+  ],
+  "expect": {
+   "linearization": [
+    {
+     "object": "catalog:base"
+    },
+    "base"
+   ]
+  },
+  "lookups": [
+   {
+    "object": "catalog:base",
+    "name": "status",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "catalog:base",
+    "name": "kind",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   },
+   {
+    "object": "catalog:base",
+    "name": "read_data_file",
+    "position": [
+     1,
+     0
+    ],
+    "kind": "method",
+    "value": null,
+    "module": "base",
+    "registry_name": "base"
+   },
+   {
+    "object": "catalog:base",
+    "name": "zz_missing",
+    "position": null,
+    "kind": "miss",
+    "value": null,
+    "module": null,
+    "registry_name": null
+   }
+  ],
+  "super": []
+ }
+]

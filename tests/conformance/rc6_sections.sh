@@ -5,7 +5,9 @@
 # data_extensions, cluster) has one row per sub-part: a record, 'canonical', or each cluster
 # member. The tests of later tasks of phase 1 do not exist yet when this file is written: their
 # rows read "planned:<path>" and the check requires the file only for a row without the prefix.
-# STRICT=1 refuses "planned:" rows (the check of the last task of phase 1). Exit 77 when
+# STRICT=1 refuses "planned:" rows (the check of the last task of a phase). A phase-2 row (the registry
+# read side: the resolution of the parents vector, the registry vector read) follows the rules of a
+# phase-1 row; a section may have one row per phase. Phases 3 and 4 keep '-' until their plans. Exit 77 when
 # rc6/manifest.json is absent and PROTOBASE_REPO was not given.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -52,15 +54,15 @@ for s in want:
 for (s, p), c in rows.items():
     if s not in want:
         errors.append("row for unknown section " + s)
-    if p not in ("1", "3", "4"):
+    if p not in ("1", "2", "3", "4"):
         errors.append("%s: phase %s" % (s, p))
-    if p == "1":
+    if p in ("1", "2"):
         planned = c.startswith("planned:")
         if planned and strict:
             errors.append("%s: still %s (STRICT)" % (s, c)); continue
         path = c[len("planned:"):] if planned else c
         if not path.endswith((".st", ".sh")):
-            errors.append("%s: phase 1 row names no test file: %s" % (s, c)); continue
+            errors.append("%s: phase %s row names no test file: %s" % (s, p, c)); continue
         if planned:
             continue
         full = os.path.join(repo, path)
