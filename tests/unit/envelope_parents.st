@@ -1,9 +1,12 @@
-"EXPECT: ok 37"
+"EXPECT: ok 41"
 "The envelope key p (format 5, parents; proto_db atom.py _decode_parents and the _ENVELOPE_WITH_PARENTS
  check): the keys are exactly t, oid, s, or t, oid, s and p; p only on a type that may be parented (DBObject
  and its subclasses, opaque atoms); a non-empty tuple of registry names (non-empty Strings) or references to
  parented atoms, none twice. Read only: a record with parents does not encode, and with:value: on it is
- refused."
+ refused. The texts of the parents refusals are _decode_parents's (with _describe_parent), and the state
+ is decoded before the parents, as atom.py _load: a record bad in both reports the state's error first;
+ p on a type that may not carry it is the envelope's refusal, before the type and the oid are checked
+ (final review of phase 1, M5 and M6)."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_payload_storage'.
@@ -47,22 +50,35 @@ c that: 'p empty tuple' signals: PBCorruptionError containing: 'a non-empty tupl
   PBAtomEnvelope decode: (withP value: 19 value: (tup value: #())) expecting: 19].
 c that: 'p holding an empty name' signals: PBCorruptionError containing: 'a parent is a DBObject reference or a registry name' during: [
   PBAtomEnvelope decode: (withP value: 19 value: (tup value: { '' })) expecting: 19].
-c that: 'p holding an int' signals: PBCorruptionError during: [
+c that: 'p holding an int' signals: PBCorruptionError containing: 'Malformed parent in the payload: a parent is a DBObject reference or a registry name (a non-empty str), not a int' during: [
   PBAtomEnvelope decode: (withP value: 19 value: (tup value: { 7 })) expecting: 19].
-c that: 'p holding the same name twice' signals: PBCorruptionError containing: 'more than once' during: [
+c that: 'p holding an empty name: _describe_parent' signals: PBCorruptionError containing: 'not an empty str' during: [
+  PBAtomEnvelope decode: (withP value: 19 value: (tup value: { '' })) expecting: 19].
+c that: 'p holding a list: _describe_parent' signals: PBCorruptionError containing: 'not a FrozenList' during: [
+  PBAtomEnvelope decode: (withP value: 19 value: (tup value: { #('a.B') })) expecting: 19].
+c that: 'p holding the same name twice' signals: PBCorruptionError containing: 'Malformed parents in the payload: ''a.B'' appears more than once' during: [
   PBAtomEnvelope decode: (withP value: 19 value: (tup value: { 'a.B'. 'a.B' })) expecting: 19].
 c that: 'p holding the same reference twice' signals: PBCorruptionError containing: 'more than once' during: [
   PBAtomEnvelope decode: (withP value: 19 value: (tup value: { ref value: 30 value: 19. ref value: 30 value: 19 })) expecting: 19].
-c that: 'p holding a reference to a record that is not parented' signals: PBCorruptionError during: [
+c that: 'p holding a reference to a record that is not parented' signals: PBCorruptionError
+  containing: 'not an atom of type ''proto_db.collections.List''' during: [
   PBAtomEnvelope decode: (withP value: 19 value: (tup value: { ref value: 30 value: 'proto_db.collections.List' })) expecting: 19].
 c that: 'p that is a list, not a tuple' signals: PBCorruptionError during: [
   PBAtomEnvelope decode: (withP value: 19 value: { 'a.B' }) expecting: 19].
 c that: 'p that is a string' signals: PBCorruptionError during: [
   PBAtomEnvelope decode: (withP value: 19 value: 'a.B') expecting: 19].
-c that: 'p on a List record (not parented)' signals: PBCorruptionError containing: 'or t, oid, s and p' during: [
+c that: 'p on a List record (not parented)' signals: PBCorruptionError containing: 'or t, oid, s and p (p only for a type that may be parented)' during: [
   PBAtomEnvelope decode: (withP value: 'proto_db.collections.List' value: (tup value: { 'a.B' })) expecting: 'proto_db.collections.List'].
+c that: 'p on a List record is refused before its oid is checked' signals: PBCorruptionError containing: 'p only for a type that may be parented' during: [
+  PBAtomEnvelope decode: (MessagePack encode: (map value: { 't' -> 'proto_db.collections.List'. 'oid' -> #[1 2]. 's' -> (map value: #()).
+    'p' -> (tup value: { 'a.B' }) })) expecting: 'proto_db.collections.List'].
 c that: 'p on a catalog record (not parented)' signals: PBCorruptionError during: [
   PBAtomEnvelope decode: (withP value: 25 value: (tup value: { 'a.B' })) expecting: 25].
+c that: 'a state and parents both malformed: the state is reported first, as proto_db' is: ([
+  PBAtomEnvelope decode: (MessagePack encode: (map value: { 't' -> 19. 'oid' -> oid.
+    's' -> (map value: { 'n' -> (map value: { '@tup' -> 5 }) }). 'p' -> (tup value: #()) })) expecting: 19. 'no error']
+  on: PBCorruptionError do: [:e | e return: ((e messageText includesSubstring: '@tup')
+    and: [(e messageText includesSubstring: 'parents') not])]) equals: true.
 c that: 'five keys' signals: PBCorruptionError containing: 'not exactly t, oid and s, or t, oid, s and p' during: [
   PBAtomEnvelope decode: (MessagePack encode: (map value: { 't' -> 19. 'oid' -> oid. 's' -> (map value: #()).
     'p' -> (tup value: { 'a.B' }). 'x' -> 1 })) expecting: 19].

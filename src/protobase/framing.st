@@ -384,14 +384,18 @@ PBAtomEnvelope class >> decode: aByteArray at: aPointer expecting: aTypeTag reso
       k = 'oid' ifTrue: [oid := (pairs at: i) value. found := found bitOr: 2].
       k = 's' ifTrue: [s := (pairs at: i) value. found := found bitOr: 4].
       k = 'p' ifTrue: [p := (pairs at: i) value. found := found bitOr: 8]]].
-  ((found = 7 and: [pairs size = 3]) or: [found = 15 and: [pairs size = 4]]) ifFalse: [
+  "The key p only for a type that may be parented: the type expected, as proto_db's envelope check
+   (atom.py _load: _ENVELOPE_WITH_PARENTS and type(self)._parented), one refusal for both, before the
+   type and the oid are checked."
+  ((found = 7 and: [pairs size = 3])
+      or: [found = 15 and: [pairs size = 4 and: [PBTypeRegistry isParentedTag: aTypeTag]]]) ifFalse: [
     keys := pairs collect: [:each | each key].
-    ^ self _corrupt: 'the payload has the keys ' , keys printString , ', not exactly t, oid and s, or t, oid, s and p'].
+    ^ self _corrupt: 'the payload has the keys ' , keys printString
+      , ', not exactly t, oid and s, or t, oid, s and p (p only for a type that may be parented)'].
   self _checkTag: t expecting: aTypeTag.
   ((oid isKindOf: ByteArray) and: [oid size = 16]) ifFalse: [
     ^ self _corrupt: 'the oid is not 16 bytes: ' , oid printString].
   (s isKindOf: MessagePackMap) ifFalse: [^ self _corrupt: 'the state is not a map'].
-  found = 15 ifTrue: [parents := self _decodeParents: p ofTag: t at: aPointer resolver: aResolver].
   pairs := s associations.
   "A record in the persisted order of its class (ProtoBase writes the attributes
    in constructor order) shares the class's keys and index (_PBRecordShape): its
@@ -401,6 +405,8 @@ PBAtomEnvelope class >> decode: aByteArray at: aPointer expecting: aTypeTag reso
   shape := PBTypeRegistry recordShapeForTag: t.
   (shape notNil and: [shape persistedNamesValid and: [self _pairs: pairs haveNames: shape persisted]]) ifTrue: [
     values := pairs collect: [:each | PBCodec fromWireValue: each value resolver: aResolver].
+    "The state first, then the parents, as proto_db's _load: the first error reported is the same."
+    found = 15 ifTrue: [parents := self _decodeParents: p at: aPointer resolver: aResolver].
     ^ self basicNew _setTag: t oid: oid state: (PBFrozenDict _keys: shape persisted index: shape persistedIndex values: values)
       slots: nil size: aByteArray size parents: parents].
   "(A record whose names equal a shape's persisted names takes this path only
@@ -414,21 +420,19 @@ PBAtomEnvelope class >> decode: aByteArray at: aPointer expecting: aTypeTag reso
     (names includes: each key) ifTrue: [^ self _corrupt: 'the attribute ' , each key printString , ' appears twice'].
     names add: each key.
     PBCodec fromWireValue: each value resolver: aResolver].
+  found = 15 ifTrue: [parents := self _decodeParents: p at: aPointer resolver: aResolver].
   ^ self basicNew _setTag: t oid: oid state: (PBFrozenDict withAssociations:
     ((1 to: fieldNames size) asArray collect: [:i | (fieldNames at: i) -> (values at: i)])) slots: nil size: aByteArray size
     parents: parents.
 
 "The parents of the record at aPointer (nil when not known), decoded from its envelope key p
- (proto_db atom.py _decode_parents): the key is allowed only for a type that may be parented
- (PBTypeRegistry isParentedTag:), and holds a non-empty PBTuple whose items are registry names
- (non-empty Strings) or references to atoms of a parented type, none twice (a reference by its
- pointer: no record is loaded); PBCorruptionError otherwise."
-PBAtomEnvelope class >> _decodeParents: aRaw ofTag: aTag at: aPointer resolver: aResolver
+ (proto_db atom.py _decode_parents, with its texts): a non-empty PBTuple whose items are registry
+ names (non-empty Strings) or references to atoms of a parented type, none twice (a reference by its
+ pointer: no record is loaded); PBCorruptionError otherwise. Whether the type may carry p at all is
+ the envelope's check (decode:at:expecting:resolver:)."
+PBAtomEnvelope class >> _decodeParents: aRaw at: aPointer resolver: aResolver
   | where parents seen |
   where := aPointer isNil ifTrue: ['the payload'] ifFalse: ['the atom at ' , aPointer pythonText].
-  (PBTypeRegistry isParentedTag: aTag) ifFalse: [
-    ^ self _corrupt: 'the payload has the keys #(''t'' ''oid'' ''s'' ''p''), not exactly t, oid and s, or t, oid, s and p: the type '
-      , (PBTypeRegistry nameOfTag: aTag) printString , ' may not carry parents'].
   parents := PBCodec fromWireValue: aRaw resolver: aResolver.
   ((parents isKindOf: PBTuple) and: [parents size > 0]) ifFalse: [
     ^ self _corrupt: 'Malformed parents in ' , where , ': a non-empty tuple is required'].
@@ -437,15 +441,39 @@ PBAtomEnvelope class >> _decodeParents: aRaw ofTag: aTag at: aPointer resolver: 
     | key |
     key := nil.
     ((parent isKindOf: String) and: [parent isSymbol not and: [parent notEmpty]]) ifTrue: [key := parent].
-    (parent isClassObject not and: [(parent respondsTo: #isPBReference) and: [parent isPBReference == true
-        and: [PBTypeRegistry isParentedTag: parent tag]]]) ifTrue: [key := parent pointer].
+    (self _isReference: parent) ifTrue: [
+      (PBTypeRegistry isParentedTag: parent tag) ifTrue: [key := parent pointer]].
     key isNil ifTrue: [
       ^ self _corrupt: 'Malformed parent in ' , where , ': a parent is a DBObject reference or a registry name (a non-empty str), not '
-        , parent printString].
+        , (self _describeParent: parent)].
     (seen includes: key) ifTrue: [
-      ^ self _corrupt: 'Malformed parents in ' , where , ': ' , parent printString , ' appears more than once'].
+      "A name as Python's repr; a reference by its printString (proto_db prints the atom's repr)."
+      ^ self _corrupt: 'Malformed parents in ' , where , ': '
+        , ((parent isKindOf: String) ifTrue: [PBCodec repr: parent] ifFalse: [parent printString]) , ' appears more than once'].
     seen add: key].
   ^ parents.
+
+"Whether aValue, a decoded value, is a reference to an atom."
+PBAtomEnvelope class >> _isReference: aValue
+  ^ aValue isClassObject not and: [(aValue respondsTo: #isPBReference) and: [aValue isPBReference == true]].
+
+"How proto_db's _describe_parent names a parent that is neither a registry name nor a reference to a
+ parented atom: 'an atom of type <repr of its type name>', 'an empty str', or 'a <Python type name>'
+ of the value as proto_db decodes it."
+PBAtomEnvelope class >> _describeParent: aValue
+  | kinds |
+  (self _isReference: aValue) ifTrue: [
+    ^ 'an atom of type ' , (PBCodec repr: (PBTypeRegistry nameOfTag: aValue tag))].
+  (aValue isKindOf: String) ifTrue: [^ 'an empty str'].
+  aValue isNil ifTrue: [^ 'a NoneType'].
+  (aValue == true or: [aValue == false]) ifTrue: [^ 'a bool'].
+  aValue isInteger ifTrue: [^ 'a int'].
+  aValue isFloat ifTrue: [^ 'a float'].
+  kinds := { ByteArray -> 'bytes'. PBFrozenList -> 'FrozenList'. PBTuple -> 'tuple'. PBFrozenDict -> 'FrozenDict'.
+    Decimal -> 'Decimal'. DateTime -> 'datetime'. CalendarDate -> 'date'. TimeOfDay -> 'time'.
+    TimeSpan -> 'timedelta'. UUID -> 'UUID'. PBMutableObject -> 'MutableObject'. PBMissing -> '_Missing' }.
+  kinds do: [:each | (aValue isKindOf: each key) ifTrue: [^ 'a ' , each value]].
+  ^ 'a ' , aValue class name.
 
 "Whether the keys of the Associations aPairs are aNameArray's elements, in
  order (equal Strings), without building an Array of them."
