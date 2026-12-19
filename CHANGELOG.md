@@ -46,6 +46,15 @@
   `PBCorruptionError`; `PBAtom >> parents`, `PBAtomEnvelope >> parents`, `PBAtom class >> isParented`. A record with
   parents is not changed or encoded (`PBNotSupportedError`, phase 5). Abstract `PBCatalogRecord new` refuses like its
   subclasses. Tests: `tests/unit/envelope_parents.st`, `tests/conformance/rc6_parents.st`.
+- The acceptor log of format 3 and its kind-7 entries, read and never written: `PBFramedLog scan:kind:path:` reads
+  header versions 2 and 3 ("this version reads 2 and 3"), `PBAcceptorLog decode:path:` reads a kind-7 entry (a
+  storage format version above 4 and readable, wrapping kind 1, 2, 5 or 6) as the entry it wraps, with
+  `PBLogEntry >> version`, `PBLoggedRoots >> version` and `PBLogScan >> version`. An append to a log whose header is 3,
+  `PBSharedTier storage:nodeId:` over a log holding a kind-7 entry, and over a storage whose own root is version 5 to
+  8, are `PBNotSupportedError` with the text of the new `PBFormat writeRefusalFor:`. Tests:
+  `tests/conformance/rc6_rootlog.st` (the rc6 cluster section but its messages, the invalid `log` and `roots_log`
+  vectors), `tests/unit/rootlog_versioned.st`, `tests/unit/cluster_tier.st`. Changes under `src/protobase/cluster/`:
+  `log.st`, `rootlog.st`, `tier.st` only.
 
 Documentation, its guards and placeholder programs; no code or format change.
 

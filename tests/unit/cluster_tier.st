@@ -1,4 +1,4 @@
-"EXPECT: ok 39"
+"EXPECT: ok 41"
 "The shared tier and the cluster storage mode (cluster/tier.st, store.st clusterPath:, space.st
  storage:coordinator:; proto_db cluster/persister.py PlainTier and _node_log, transactions.py
  ObjectSpace(coordinator=)).
@@ -95,6 +95,34 @@ lockFile := BinaryFile open: dir / 'cluster' / 'n0.roots.lock' options: #(#read 
 c that: 'the refusal released its lock' is: lockFile tryLock equals: true.
 lockFile unlock.
 lockFile close.
+st close.
+
+"A log holding a kind-7 entry (a root of format 5, log format 3), and a local space root of version 5, are
+ refused with the text of PBFormat writeRefusalFor: (Task 7: a node never runs over format-5+ roots)."
+dir := base / 'kind7'.
+framed := PBFramedLog openAppend: (dir / 'cluster' / 'n0.roots') kind: PBAcceptorLog logKind.
+framed close.
+(dir / 'cluster' / 'n0.roots') binaryContents: ((PBFramedLog header: 'ROOT') copyFrom: 1 to: 8) , #[3 0] , ((PBFramedLog header: 'ROOT') copyFrom: 11 to: 14)
+  , (PBFramedLog frame: #[7 5 0 1 7 0 0 0 0 0 0 0 4 0 0 0 0 0 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 26 0 0 0 0 0 0 0]).
+st := PBFileStorage clusterPath: dir pathString.
+c that: 'a log with a kind-7 entry is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 5) during: [
+  PBSharedTier storage: st nodeId: 'n0'].
+st close.
+dir := base / 'root7'.
+st := PBFileStorage clusterPath: dir pathString.
+p4 := st save: (PBSpaceRoot databases: PBDictionary new term: 7 epoch: 1 previous: nil).
+st flushSegment.
+st close.
+(dir / PBFileStorage rootFileName) binaryContents: ([:version |
+  | body w |
+  body := MessagePack encode: (MessagePackMap withAll: { 'version' -> version. 'segment' -> p4 segmentBytes. 'offset' -> p4 offset. 'epoch' -> 3 }).
+  w := WriteStream on: ByteArray new.
+  _PBFrame u32: body crc32 on: w.
+  w nextPutAll: body.
+  w contents] value: 7).
+st := PBFileStorage clusterPath: dir pathString.
+c that: 'a node over a version-7 space root is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
+  PBSharedTier storage: st nodeId: 'n0'].
 st close.
 
 "--- (4) persist:, readPersisted, canRead: ---"

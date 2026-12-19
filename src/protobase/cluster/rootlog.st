@@ -47,6 +47,7 @@ durable promise, the failure that poisoned it)."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/framing'.
+Import from: 'protobase/format'.
 
 "=== PBLabeledRoot ==========================================================="
 
@@ -138,17 +139,22 @@ PBRootOrder class >> _keyOf: aRoot
 
 "=== PBLogEntry =============================================================="
 
-"One entry of an acceptor log. kind 1 to 6; label; root (a PBRootRecord, nil for epoch 0);
+"One entry of an acceptor log. kind 1 to 6 (a kind-7 entry reads as the entry it wraps, with its
+ version); label; root (a PBRootRecord, nil for epoch 0);
  seq and pred (a PBLabeledRoot, nil when its label and epoch are 0) for kinds 5 and 6;
  records ({ segment bytes. offset. record bytes }) for kinds 5 and 6; ranges
  ({ segment bytes. start. end }, the shape of PBClusterMessage rangesFrom:) and flags for
  kind 6. A field the kind does not carry is nil."
-Object subclass: #PBLogEntry instanceVariableNames: 'kind label root seq pred records ranges flags'.
+Object subclass: #PBLogEntry instanceVariableNames: 'kind label root seq pred records ranges flags version'.
 
 PBLogEntry class >> kind: aKind label: aLabel root: aRoot seq: aSeq pred: aPred records: aRecords ranges: aRanges flags: aFlags
-  ^ self basicNew _setKind: aKind label: aLabel root: aRoot seq: aSeq pred: aPred records: aRecords ranges: aRanges flags: aFlags.
+  ^ self kind: aKind label: aLabel root: aRoot seq: aSeq pred: aPred records: aRecords ranges: aRanges flags: aFlags version: 4.
 
-PBLogEntry >> _setKind: aKind label: aLabel root: aRoot seq: aSeq pred: aPred records: aRecords ranges: aRanges flags: aFlags
+"As above, of an entry stored at the storage format version aVersion (4 for a plain entry)."
+PBLogEntry class >> kind: aKind label: aLabel root: aRoot seq: aSeq pred: aPred records: aRecords ranges: aRanges flags: aFlags version: aVersion
+  ^ self basicNew _setKind: aKind label: aLabel root: aRoot seq: aSeq pred: aPred records: aRecords ranges: aRanges flags: aFlags version: aVersion.
+
+PBLogEntry >> _setKind: aKind label: aLabel root: aRoot seq: aSeq pred: aPred records: aRecords ranges: aRanges flags: aFlags version: aVersion
   "Runs once, on a fresh instance."
   kind isNil ifFalse: [^ PBUserError signal: 'PBLogEntry is immutable'].
   kind := aKind.
@@ -159,6 +165,7 @@ PBLogEntry >> _setKind: aKind label: aLabel root: aRoot seq: aSeq pred: aPred re
   records := aRecords.
   ranges := aRanges.
   flags := aFlags.
+  version := aVersion.
   ^ self.
 
 PBLogEntry >> kind
@@ -187,6 +194,11 @@ PBLogEntry >> ranges
 PBLogEntry >> flags
   ^ flags.
 
+"The storage format version the entry was stored at: 4 for a plain entry, 5 to 8 for a kind-7 entry
+ (the version its roots carry)."
+PBLogEntry >> version
+  ^ version.
+
 PBLogEntry >> printOn: aStream
   aStream nextPutAll: 'PBLogEntry(kind '; print: kind; nextPutAll: ', label '; print: label; nextPutAll: ', '; print: root; nextPut: $).
 
@@ -198,12 +210,17 @@ PBLogEntry >> printOn: aStream
  rejoined markers and not kind-6 entries stored without acceptance, as proto_db _Best),
  isRejoined (a rejoined marker is logged: the node may act as an acceptor), dataEntryCount
  (entries of kinds 5 and 6) and entries (the PBLogEntry values in log order)."
-Object subclass: #PBLoggedRoots instanceVariableNames: 'accepted committed promise top rejoined dataEntryCount entries'.
+Object subclass: #PBLoggedRoots instanceVariableNames: 'accepted committed promise top rejoined dataEntryCount entries version'.
 
 PBLoggedRoots class >> accepted: anAccepted committed: aCommitted promise: aPromise top: aTop rejoined: aBoolean dataEntryCount: aCount entries: anArray
-  ^ self basicNew _setAccepted: anAccepted committed: aCommitted promise: aPromise top: aTop rejoined: aBoolean dataEntryCount: aCount entries: anArray.
+  ^ self accepted: anAccepted committed: aCommitted promise: aPromise top: aTop rejoined: aBoolean dataEntryCount: aCount entries: anArray
+    version: (anAccepted isNil ifTrue: [4] ifFalse: [anAccepted record isNil ifTrue: [4] ifFalse: [anAccepted record version]]).
 
-PBLoggedRoots >> _setAccepted: anAccepted committed: aCommitted promise: aPromise top: aTop rejoined: aBoolean dataEntryCount: aCount entries: anArray
+"As above, with the version of the highest accepted root."
+PBLoggedRoots class >> accepted: anAccepted committed: aCommitted promise: aPromise top: aTop rejoined: aBoolean dataEntryCount: aCount entries: anArray version: aVersion
+  ^ self basicNew _setAccepted: anAccepted committed: aCommitted promise: aPromise top: aTop rejoined: aBoolean dataEntryCount: aCount entries: anArray version: aVersion.
+
+PBLoggedRoots >> _setAccepted: anAccepted committed: aCommitted promise: aPromise top: aTop rejoined: aBoolean dataEntryCount: aCount entries: anArray version: aVersion
   "Runs once, on a fresh instance."
   entries isNil ifFalse: [^ PBUserError signal: 'PBLoggedRoots is immutable'].
   accepted := anAccepted.
@@ -213,7 +230,13 @@ PBLoggedRoots >> _setAccepted: anAccepted committed: aCommitted promise: aPromis
   rejoined := aBoolean.
   dataEntryCount := aCount.
   entries := anArray.
+  version := aVersion.
   ^ self.
+
+"The storage format version of the highest accepted root: 4 when none was accepted or it is
+ the empty space (the manifest's loaded.version)."
+PBLoggedRoots >> version
+  ^ version.
 
 PBLoggedRoots >> accepted
   ^ accepted.
@@ -292,14 +315,38 @@ PBAcceptorLog class >> _u64: aByteArray at: pos
 "The root written at offset pos of aByteArray as epoch (8 bytes), segment (16), offset (8): a
  PBRootRecord, nil for epoch 0 (proto_db _record_or_none)."
 PBAcceptorLog class >> _rootIn: aByteArray at: pos
+  ^ self _rootIn: aByteArray at: pos version: 4.
+
+"The same, the record of storage format version aVersion (a kind-7 entry's)."
+PBAcceptorLog class >> _rootIn: aByteArray at: pos version: aVersion
   | epoch |
   epoch := self _u64: aByteArray at: pos.
   epoch = 0 ifTrue: [^ nil].
-  ^ PBRootRecord segment: (aByteArray copyFrom: pos + 9 to: pos + 24) offset: (self _u64: aByteArray at: pos + 24) epoch: epoch.
+  ^ PBRootRecord _version: aVersion segment: (aByteArray copyFrom: pos + 9 to: pos + 24) offset: (self _u64: aByteArray at: pos + 24) epoch: epoch.
 
-"The PBLogEntry of the kind-5 or kind-6 payload p (proto_db decode_records_entry);
+"{ storage format version. plain payload } of the entry payload p: a kind-7 entry is kind (u8), the
+ version (u16 LE) and the plain entry of kind 1, 2, 5 or 6 (rootlog.py _unwrap); another entry is
+ version 4 and itself. PBCorruptionError for a payload of 3 bytes or fewer, a version of 4 or
+ less, another wrapped kind; PBNotSupportedError (naming the version) for a version this one does
+ not read."
+PBAcceptorLog class >> _unwrap: p path: aString
+  | version inner |
+  (p notEmpty and: [(p at: 1) = 7]) ifFalse: [^ { 4. p }].
+  p size > 3 ifFalse: [^ PBCorruptionError signal: 'The root log ' , aString , ' holds a short versioned entry'].
+  version := p unsignedShortAt: 2 bigEndian: false.
+  inner := p copyFrom: 4 to: p size.
+  (version <= 4 or: [(#(1 2 5 6) includes: (inner at: 1)) not]) ifTrue: [
+    ^ PBCorruptionError signal: 'The root log ' , aString , ' holds a versioned entry of version ' , version printString
+      , ' wrapping kind ' , (inner at: 1) printString].
+  (PBFormat readableVersions includes: version) ifFalse: [
+    ^ PBNotSupportedError signal: 'The root log ' , aString , ' holds an entry of storage format ' , version printString
+      , ', which this version does not read'].
+  ^ { version. inner }.
+
+"The PBLogEntry of the kind-5 or kind-6 payload p (proto_db decode_records_entry), its roots
+ of storage format version aVersion;
  PBCorruptionError when it is malformed."
-PBAcceptorLog class >> _decodeData: p path: aString
+PBAcceptorLog class >> _decodeData: p path: aString version: version
   | corrupt kind6 b flags predLabel predRoot nranges count pos ranges records |
   corrupt := [:what | ^ PBCorruptionError signal: 'The root log ' , aString , ' holds ' , what].
   kind6 := (p at: 1) = 6.
@@ -313,7 +360,7 @@ PBAcceptorLog class >> _decodeData: p path: aString
       p size < 93 ifTrue: [corrupt value: 'a short records entry'].
       b := 1].
   predLabel := self _u64: p at: b + 48.
-  predRoot := self _rootIn: p at: b + 56.
+  predRoot := self _rootIn: p at: b + 56 version: version.
   count := p unsignedLongAt: b + 88 + (kind6 ifTrue: [4] ifFalse: [0]) + 1 bigEndian: false.
   pos := b + 88 + (kind6 ifTrue: [8] ifFalse: [4]).
   kind6 ifTrue: [
@@ -338,10 +385,10 @@ PBAcceptorLog class >> _decodeData: p path: aString
     records add: { p copyFrom: pos + 1 to: pos + 16. offset. p copyFrom: pos + 29 to: pos + 28 + length }.
     pos := pos + 28 + length].
   pos = p size ifFalse: [corrupt value: 'a records entry with trailing bytes'].
-  ^ PBLogEntry kind: (p at: 1) label: (self _u64: p at: b) root: (self _rootIn: p at: b + 8)
+  ^ PBLogEntry kind: (p at: 1) label: (self _u64: p at: b) root: (self _rootIn: p at: b + 8 version: version)
     seq: (self _u64: p at: b + 40)
     pred: ((predLabel = 0 and: [predRoot isNil]) ifTrue: [nil] ifFalse: [PBLabeledRoot label: predLabel record: predRoot])
-    records: records asArray ranges: ranges flags: flags.
+    records: records asArray ranges: ranges flags: flags version: version.
 
 "What the payloads anArrayOfPayloads (ByteArrays) of the log at aString hold: a PBLoggedRoots
  (proto_db _decode; pure). PBCorruptionError for an entry of kind 1 to 4 that is not 41 bytes,
@@ -371,19 +418,22 @@ PBAcceptorLog class >> decode: anArrayOfPayloads path: aString
             kind = 1
               ifTrue: [(PBRootOrder compare: candidate with: accepted) > 0 ifTrue: [accepted := candidate]]
               ifFalse: [(PBRootOrder compare: candidate with: committed) > 0 ifTrue: [committed := candidate]]]]].
-  anArrayOfPayloads do: [:p |
-    | entry |
+  anArrayOfPayloads do: [:payload |
+    | entry p version unwrapped |
+    unwrapped := self _unwrap: payload path: aString.
+    version := unwrapped first.
+    p := unwrapped last.
     (p notEmpty and: [(p at: 1) = 5 or: [(p at: 1) = 6]])
       ifTrue: [
-        entry := self _decodeData: p path: aString.
+        entry := self _decodeData: p path: aString version: version.
         dataCount := dataCount + 1.
         (entry kind = 5 or: [(entry flags bitAnd: 1) = 1]) ifTrue: [add value: 1 value: entry label value: entry root]]
       ifFalse: [
         p size = 41 ifFalse: [^ PBCorruptionError signal: 'The root log ' , aString , ' holds an entry of ' , p size printString , ' bytes'].
         ((p at: 1) between: 1 and: 4) ifFalse: [
           ^ PBCorruptionError signal: 'The root log ' , aString , ' holds an entry of unknown kind ' , (p at: 1) printString].
-        entry := PBLogEntry kind: (p at: 1) label: (self _u64: p at: 1) root: (self _rootIn: p at: 9)
-          seq: nil pred: nil records: nil ranges: nil flags: nil.
+        entry := PBLogEntry kind: (p at: 1) label: (self _u64: p at: 1) root: (self _rootIn: p at: 9 version: version)
+          seq: nil pred: nil records: nil ranges: nil flags: nil version: version.
         add value: entry kind value: entry label value: entry root].
     entries add: entry].
   ^ PBLoggedRoots accepted: accepted committed: committed promise: promise top: top rejoined: rejoined

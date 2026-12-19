@@ -13,7 +13,11 @@ the persisted root is the storage's own root (space.root).
                 the space directory (L10). A log already open (another tier of the node, in
                 this process or another: a double start, Review Focus 3) is PBUserError naming
                 cluster/<logName>.roots.lock; a log holding a kind-5 or kind-6 entry (written
-                by a tiered node, which this port does not run) is PBNotSupportedError (CC15);
+                by a tiered node, which this port does not run) is PBNotSupportedError (CC15); a
+                log holding a kind-7 entry (a root of format 5 or above, accepted by a node of
+                proto_db), and a storage whose own root is of format 5 or above, are
+                PBNotSupportedError with PBFormat writeRefusalFor: (phase 1 reads those formats and
+                runs a node only over format-4 roots);
                 a storage not in cluster mode is PBValidationError.
                 logName: anId (CC21, proto_db _node_log): anId itself when it matches
                 [A-Za-z0-9._-]{1,64}, else the lowercase hex of its UTF-8 bytes, so the file
@@ -42,6 +46,7 @@ the persisted root is the storage's own root (space.root).
 Every value here is immutable; a PBSharedTier holds its storage and its open log."
 
 Import from: 'protobase/errors'.
+Import from: 'protobase/format'.
 Import from: 'protobase/framing'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/store'.
@@ -72,14 +77,21 @@ PBSharedTier class >> logName: anId
 
 "The tier of the node anId over aClusterStorage, a PBFileStorage in cluster mode (module comment)."
 PBSharedTier class >> storage: aClusterStorage nodeId: anId
-  | name opened ok roots |
+  | name opened ok roots localRoot logged |
   ((aClusterStorage isKindOf: PBFileStorage) and: [aClusterStorage isClusterMode]) ifFalse: [
     ^ PBValidationError signal: 'The storage of a cluster node is a PBFileStorage opened with clusterPath:, not '
       , aClusterStorage printString].
   name := self logName: anId.
+  "A node never runs over a root of format 5 or above, local or logged: it reads such a space and
+   writes only format-4 ones in this phase (PBFormat writeRefusalFor:)."
+  localRoot := aClusterStorage readRoot.
+  (localRoot notNil and: [localRoot version > PBFormat writeVersion]) ifTrue: [
+    ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: localRoot version)].
   opened := self logClass path: aClusterStorage directory / PBFileStorage clusterDirectoryName / (name , '.roots').
   ok := false.
   [roots := opened load.
+   logged := roots entries inject: PBFormat writeVersion into: [:most :e | most max: e version].
+   logged > PBFormat writeVersion ifTrue: [^ PBNotSupportedError signal: (PBFormat writeRefusalFor: logged)].
    roots dataEntryCount > 0 ifTrue: [
      ^ PBNotSupportedError signal: 'PBSharedTier: the acceptor log ' , opened path pathString , ' holds '
        , roots dataEntryCount printString , ' entries of kind 5 or 6, written by a node of a tiered storage, which protoBaseST does not run'].

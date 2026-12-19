@@ -127,13 +127,6 @@ names do: [:name |
         checkWalk value: 'frozen v6-catalog' value: storage value: hex value: bytes value: entry value: byOffset]]]]
     ensure: [storage isNil ifFalse: [storage close]. dir deleteAll]] value.
 
-"The acceptor log of log format 3 (roots-v5.log) is still refused at its header: reading it is task 7's."
-[| log |
- log := (manifest at: 'cluster') at: 'roots_log_v5'.
- ([PBAcceptorLog decode: (PBFramedLog scan: (Vectors bytesOf: (log at: 'file')) kind: (log at: 'kind') path: (log at: 'file')) payloads
-    path: (log at: 'file'). false] on: PBNotSupportedError do: [:e | true])
-   ifFalse: [fail value: 'the log of format 3 was not refused']] value.
-
 "The record held of unknown_database, through the real storage."
 [| dir storage section pointer held |
  section := manifest at: 'unknown_database'.

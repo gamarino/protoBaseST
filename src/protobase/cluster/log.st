@@ -1,10 +1,10 @@
 "-- cluster/log.st: framed append-only logs with the linear torn-tail search --
 
-The log file format of proto_db/storage/logfile.py (format version 2), byte for
+The log file format of proto_db/storage/logfile.py (format version 2; 3 is read only), byte for
 byte: the conformance vectors under tests/conformance/vectors/cluster and invalid/log-* are
 the oracle. A cluster node keeps three of them (ROOT, RANG, SEGS).
 
-  header  PDB2LOG 00 | version u16 LE (2) | kind (4 ASCII bytes)             14 bytes
+  header  PDB2LOG 00 | version u16 LE (2; 3: read, never appended to) | kind (4 ASCII bytes)             14 bytes
   frame   C1 F7 | length u32 LE (> 0) | payload CRC32 | header CRC32 | payload
           (the header CRC covers the ten bytes before it, so a frame header validates
            itself without reading the payload; LE throughout, CRC-32 as zlib's)
@@ -26,24 +26,34 @@ the one seam a test counts the CRC'd bytes through. Values answered here are imm
 PBFramedLog holds only the open file and the payloads read at open."
 
 Import from: 'protobase/errors'.
+Import from: 'protobase/format'.
 
 "=== PBLogScan =============================================================="
 
 "What scan:kind:path: found: the payloads of the valid frames in order (an Array of
  ByteArrays), the offset just past the last valid frame (0 when even the header is missing or
  torn) and whether the bytes past it form a torn tail to drop."
-Object subclass: #PBLogScan instanceVariableNames: 'payloads validEnd torn'.
+Object subclass: #PBLogScan instanceVariableNames: 'payloads validEnd torn version'.
 
 PBLogScan class >> payloads: anArray validEnd: anInteger torn: aBoolean
-  ^ self basicNew _setPayloads: anArray validEnd: anInteger torn: aBoolean.
+  ^ self payloads: anArray validEnd: anInteger torn: aBoolean version: 2.
 
-PBLogScan >> _setPayloads: anArray validEnd: anInteger torn: aBoolean
+"As above, of a log whose header is of format version anInteger (2 or 3)."
+PBLogScan class >> payloads: anArray validEnd: anInteger torn: aBoolean version: aVersion
+  ^ self basicNew _setPayloads: anArray validEnd: anInteger torn: aBoolean version: aVersion.
+
+PBLogScan >> _setPayloads: anArray validEnd: anInteger torn: aBoolean version: aVersion
   "Runs once, on a fresh instance."
   payloads isNil ifFalse: [^ PBUserError signal: 'PBLogScan is immutable'].
   payloads := anArray.
   validEnd := anInteger.
   torn := aBoolean.
+  version := aVersion.
   ^ self.
+
+"The format version of the log's header: 2, or 3 for a log that may hold kind-7 entries."
+PBLogScan >> version
+  ^ version.
 
 PBLogScan >> payloads
   ^ payloads.
@@ -56,7 +66,7 @@ PBLogScan >> isTorn
 
 "=== PBFramedLog ============================================================"
 
-Object subclass: #PBFramedLog instanceVariableNames: 'path file payloads'.
+Object subclass: #PBFramedLog instanceVariableNames: 'path file payloads version'.
 
 PBFramedLog class >> headerSize
   ^ 14.
@@ -170,9 +180,14 @@ PBFramedLog class >> _isZeroFrom: from in: data
  when any byte is there); another header is PBCorruptionError, another version
  PBNotSupportedError, mid-log corruption PBCorruptionError naming the offset."
 PBFramedLog class >> scan: aByteArray kind: aKind path: aString
-  | size expected frames pos keep version found |
+  | size expected frames pos keep version found headerVersion |
   size := aByteArray size.
   expected := self header: aKind.
+  headerVersion := 2.
+  "Format version 3 differs from 2 in the version bytes alone (it may hold kind-7 entries)."
+  (size >= 10 and: [(aByteArray unsignedShortAt: 9 bigEndian: false) = 3]) ifTrue: [
+    headerVersion := 3.
+    expected := (expected copyFrom: 1 to: 8) , #[3 0] , (expected copyFrom: 11 to: 14)].
   (size < 14 or: [(aByteArray copyFrom: 1 to: 14) ~= expected]) ifTrue: [
     keep := 0.
     [keep < (size min: 14) and: [(aByteArray at: keep + 1) = (expected at: keep + 1)]] whileTrue: [keep := keep + 1].
@@ -180,9 +195,9 @@ PBFramedLog class >> scan: aByteArray kind: aKind path: aString
     "Bytes are compared before anything is decoded: a foreign file is never an encoding error."
     (size >= 14 and: [(aByteArray copyFrom: 1 to: 8) = (expected copyFrom: 1 to: 8)]) ifTrue: [
       version := aByteArray unsignedShortAt: 9 bigEndian: false.
-      version = 2 ifFalse: [
+      (version = 2 or: [version = 3]) ifFalse: [
         ^ PBNotSupportedError signal: 'The log ' , aString , ' has format version ' , version printString
-          , '; this version reads 2'].
+          , '; this version reads 2 and 3'].
       found := aByteArray copyFrom: 11 to: 14.
       found = (expected copyFrom: 11 to: 14) ifFalse: [
         ^ PBCorruptionError signal: 'The log ' , aString , ' is a log of kind (hex) ' , found hex
@@ -207,10 +222,10 @@ PBFramedLog class >> scan: aByteArray kind: aKind path: aString
         ^ PBCorruptionError signal: 'The log ' , aString , ' has mid-log corruption: the entry at offset '
           , pos printString , ' is invalid but a valid entry follows at offset ' , later printString
           , ' (not a torn tail; nothing was truncated)'].
-      ^ PBLogScan payloads: frames asArray validEnd: pos torn: true].
+      ^ PBLogScan payloads: frames asArray validEnd: pos torn: true version: headerVersion].
     frames add: payload.
     pos := pos + 14 + payload size].
-  ^ PBLogScan payloads: frames asArray validEnd: pos torn: false.
+  ^ PBLogScan payloads: frames asArray validEnd: pos torn: false version: headerVersion.
 
 "The scan of the log at aPath (a String or FileReference) of aKind; a missing file is an empty
  log. Never writes: a torn tail is reported, not trimmed."
@@ -261,14 +276,15 @@ PBFramedLog class >> openAppend: aPath kind: aKind
      FileSystem syncDirectory: directory.
      createdDir ifTrue: [FileSystem syncDirectory: directory parent]].
    ok := true] ensure: [ok ifFalse: [handle close]].
-  ^ self basicNew _setPath: ref file: handle payloads: scan payloads.
+  ^ self basicNew _setPath: ref file: handle payloads: scan payloads version: scan version.
 
-PBFramedLog >> _setPath: aFileReference file: aBinaryFile payloads: anArray
+PBFramedLog >> _setPath: aFileReference file: aBinaryFile payloads: anArray version: aVersion
   "Runs once, on a fresh instance."
   path isNil ifFalse: [^ PBUserError signal: 'PBFramedLog is initialised once'].
   path := aFileReference.
   file := aBinaryFile.
   payloads := anArray.
+  version := aVersion.
   ^ self.
 
 PBFramedLog >> path
@@ -285,13 +301,24 @@ PBFramedLog >> close
   file close.
 
 "Appends aPayload (a non-empty ByteArray) as one frame and answers the offset it starts at;
- aBoolean true syncs the file before answering."
+ aBoolean true syncs the file before answering. A log whose header is format 3 is read, never
+ written: PBNotSupportedError with PBFormat writeRefusalFor: (the highest version it holds)."
 PBFramedLog >> append: aPayload sync: aBoolean
   | offset |
   file isClosed ifTrue: [^ PBClosedError signal: 'PBFramedLog: the log ' , path pathString , ' is closed'].
+  version = 2 ifFalse: [^ PBNotSupportedError signal: (PBFormat writeRefusalFor: self _highestVersion)].
   offset := file append: (self class frame: aPayload).
   aBoolean ifTrue: [self sync].
   ^ offset.
+
+"The highest storage format version a kind-7 payload of the log carries (u16 LE at bytes 2-3),
+ 5 (the lowest a kind-7 entry names) when none is readable: the version the refusal names."
+PBFramedLog >> _highestVersion
+  | highest |
+  highest := 5.
+  payloads do: [:p |
+    (p size > 3 and: [(p at: 1) = 7]) ifTrue: [highest := highest max: (p unsignedShortAt: 2 bigEndian: false)]].
+  ^ highest.
 
 "Makes what was appended durable (the file's data and metadata). A seam: tests count and fail it."
 PBFramedLog >> sync

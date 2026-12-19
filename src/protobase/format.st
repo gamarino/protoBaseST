@@ -6,6 +6,7 @@ versions 2 to 8 and writes version 4 only (phase 1 of the rc6 parity programme):
 
   PBFormat readableVersions                  #(2 3 4 5 6 7 8)           (READABLE_FORMAT_VERSIONS, :291)
   PBFormat writeVersion                      4                          (WRITE_FORMAT_VERSION, :68)
+  PBFormat writeRefusalFor: aRootVersion     the text of the refusal to write a space of that version
   PBFormat featureVersions                   feature name -> version    (FEATURE_VERSIONS, :89)
   PBFormat featuresOfTag: aTag state: aPBFrozenDict hasParents: aBoolean
                                              the features a record uses, a sorted Array of names
@@ -32,6 +33,13 @@ PBFormat class >> readableVersions
 
 PBFormat class >> writeVersion
   ^ 4.
+
+"The text of the PBNotSupportedError that refuses a write over a space whose root is version
+ aRootVersion (an Integer, 5 to 8): protoBaseST reads it and writes only format-4 spaces until
+ phase 4 of the rc6 parity programme."
+PBFormat class >> writeRefusalFor: aRootVersion
+  ^ 'This space is format ' , aRootVersion printString , ' (its root record is version ' , aRootVersion printString
+    , '): protoBaseST 0.5 reads it but writes only format-4 spaces. Writing it waits for phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0).'.
 
 "A fresh Dictionary: feature name -> the format version that introduced it (FEATURE_VERSIONS)."
 PBFormat class >> featureVersions

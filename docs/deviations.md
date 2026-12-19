@@ -404,6 +404,21 @@ first:
   members (the rank's 12 bits). Every connection has its own reader actor and every peer its own
   sender actor, so a member of an N-member cluster runs about 2(N - 1) transport actors. "About
   16" is a planning estimate, **not measured**: the benchmark below runs 1 and 3 members.
+- **Acceptor log format 3 (kind-7 entries): read, never written, never run over.** `proto_db` rc6 writes an
+  accepted or committed root of format 5 or above, or the records of such a commit, as a kind-7 entry
+  (`7 | storage format version u16 LE | an entry of kind 1, 2, 5 or 6`) and raises the log header to version 3.
+  `PBFramedLog scan:kind:path:` reads headers 2 and 3 (another version is `PBNotSupportedError`, "this version
+  reads 2 and 3"); `PBAcceptorLog decode:path:` reads kind 7 as the entry it wraps (`PBLogEntry >> version`, 4 for
+  a plain entry; `PBLoggedRoots >> version`, that of the highest accepted root) and refuses what `proto_db` refuses:
+  a version of 4 or less, a wrapped kind other than 1, 2, 5, 6 and a payload of 3 bytes or fewer are
+  `PBCorruptionError`, a version above 8 is `PBNotSupportedError` naming it. Appends keep writing format 2, and an
+  append to a log whose header is 3 is `PBNotSupportedError` with the text of `PBFormat writeRefusalFor:`
+  (`PBFramedLog` and so `PBAcceptorLog`). A node does not run over such roots: `PBSharedTier storage:nodeId:` refuses
+  a log holding a kind-7 entry, and a storage whose own root is of version 5 to 8, with that same text (the
+  cluster wire still refuses a root above format 4, protocol 14). Writing them waits for phase 4 of the rc6 parity
+  programme. Checked by `tests/conformance/rc6_rootlog.st` (the rc6 `cluster` section but its messages, the
+  `invalid` vectors of the layers `log` and `roots_log`), `tests/unit/rootlog_versioned.st` and
+  `tests/unit/cluster_tier.st`.
 - **A plain `proto_db` writer on a cluster space.** protoBaseST refuses to open a cluster
   directory without a coordinator (`PBFileStorage path:` refuses `cluster/`). `proto_db`'s
   `FileStorage` does not refuse it: a `proto_db` process that opens a member's directory without

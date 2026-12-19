@@ -119,7 +119,7 @@ tests add: 12.
 "12. a foreign header is a classified refusal, never an encoding error (bytes are compared)"
 expectRefusal value: 'non-UTF-8 kind' value: (ByteArray withAll: #(80 68 66 50 76 79 71 0 2 0 255 254 253 252)) value: PBCorruptionError.
 expectRefusal value: 'foreign binary file' value: (ByteArray withAll: #(1 2 3 4 5 6 7 8 9 10 255 254 253 252 0 0)) value: PBCorruptionError.
-expectRefusal value: 'another version with a non-UTF-8 kind' value: (ByteArray withAll: #(80 68 66 50 76 79 71 0 3 0 255 254 253 252)) value: PBNotSupportedError.
+expectRefusal value: 'another version with a non-UTF-8 kind' value: (ByteArray withAll: #(80 68 66 50 76 79 71 0 4 0 255 254 253 252)) value: PBNotSupportedError.
 expectRefusal value: 'foreign magic, valid-looking kind' value: (ByteArray withAll: #(1 2 3 4 5 6 7 8 2 0 82 79 79 84 9)) value: PBCorruptionError.
 expectRefusal value: 'short foreign header' value: (ByteArray withAll: #(255 1 2)) value: PBCorruptionError.
 

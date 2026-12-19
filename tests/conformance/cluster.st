@@ -4,7 +4,7 @@
  connection). The framed log files (roots-torn.log, ranges.log, segments.log and the
  invalid vectors of layer log) are verified by framing_logs.st (PBFramedLog), the acceptor
  log roots.log and the invalid vectors of layer roots_log by rootlog.st (PBAcceptorLog), the
- acceptor log of format 3 roots-v5.log (refused, PBNotSupportedError) by rc6_formats_read.st (until the log reader of phase 1 task 7), the
+ acceptor log of format 3 roots-v5.log (rc6 edition only) by rc6_rootlog.st, the
  cluster segment by cluster_segment.st (PBSpaceRoot databases:term:epoch:previous:), the
  message frames and the invalid vectors of layer message by messages.st (PBClusterMessage),
  except message-oversized, verified here: a frame length over 64 MiB is refused by the frame
