@@ -289,12 +289,14 @@ PBObjectSpace >> _snapshotRecord
  majority committed, also those made while it was down. A PBTimeoutError, PBConflictError or
  PBOutcomeUnknownError of it is written to stderr (_warn:) and the read goes on from the committed
  root this node knows: its logged one keeps reads from going backwards across a crash, and an
- older committed root is still a committed state, never a wrong one. Any other error (the space
- or the node closed, the node fenced) is signalled."
+ older committed root is still a committed state, never a wrong one. So is a PBNotSupportedError:
+ the base commit is a write, refused on a node whose writes are refused (a space.root of version 5
+ to 8, PBClusterRound >> _build:), and a read never depends on it (tests/unit/cluster_reads_refused.st).
+ Any other error (the space or the node closed, the node fenced) is signalled."
 PBObjectSpace >> _confirm
   coordinator _confirmed wait.
   [self _commitEntry: (PBCommitEntry confirmationDeadline: self _deadline)]
-    on: PBTimeoutError, PBConflictError, PBOutcomeUnknownError
+    on: PBTimeoutError, PBConflictError, PBOutcomeUnknownError, PBNotSupportedError
     do: [:e | self _warn: 'Confirming the committed root under the cluster lease failed: ' , e class name , ': '
       , (e messageText ifNil: ['(no message)']). e return: nil].
 
