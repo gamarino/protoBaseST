@@ -179,3 +179,4 @@ PBField>>_setPath:spec:
 PBQuery>>_setSource:ops:
 PBPager>>_setPlan:pageSize:rows:ranked:
 PBNearQuery>>_setVector:k:threshold:metric:
+PBResolved>>_setValue:position:kind:module:registryName:

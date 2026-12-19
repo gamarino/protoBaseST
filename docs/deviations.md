@@ -307,11 +307,15 @@ collections with writes, and `PBCountedSet` since Task 22.
   `PBAtom class >> isParented`): a non-empty tuple of non-empty registry names or references to
   parented atoms, none twice, else `PBCorruptionError` (`atom.py` `_decode_parents`; its order and
   texts: [Errors and messages](#errors-and-messages));
-  `PBAtom >> parents` answers it. Records with parents are read and never written: a record with
-  parents does not encode and cannot be changed (`PBNotSupportedError`, phase 5). The acceptor log of
+  `PBAtom >> parents` answers it. Records with parents are read and built in memory
+  (`PBObject withAll:parents:`, `withParents:`, and `with:value:` keeps them: phase 2, Task 3), never
+  written: a record with parents does not encode, and saving one is `PBNotSupportedError` (phase 5),
+  checked before anything is written for it. Where `proto_db`'s texts for refused parents name a Python
+  type (`not int`), protoBaseST names the Smalltalk class (`not SmallInteger`); a duplicate atom parent
+  is quoted by its `printString` where Python prints its `repr`. The acceptor log of
   log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
-  entry). The runtime registry (modules, catalog, C3 resolution, `__currentModules`, `__catalog`) is
-  not supported; the registry of record classes is process-wide, as `proto_db`'s. The cluster wire
+  entry). The C3 resolution over object parents is `PBResolution` (phase 2); the rest of the runtime
+  registry (modules, catalog, registry-name nodes, `__currentModules`, `__catalog`) is not supported yet; the registry of record classes is process-wide, as `proto_db`'s. The cluster wire
   still refuses a root of format above 4 (protocol 14, unchanged). Tests:
   `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
   `rc6_framing.st`, `rc6_parents.st`, `tests/unit/envelope_parents.st`. *Contents:* `PBNotation` dumps the ten

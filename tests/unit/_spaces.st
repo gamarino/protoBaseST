@@ -9,6 +9,11 @@
   b writeTo: aDirectory root: ref
                                  writes the segment and a space.root pointing at
                                  ref, and answers aDirectory
+  ref := b add: aTag oidBytes: bytes16 state: { ... } parents: { 'a.B'. ref }
+                                 the same with the envelope key p (format 5),
+                                 for a non-empty parents Array (b payloadOf:...
+                                 answers the payload, b recordSizeOf: aPayload
+                                 the size of its record, for an offset ahead)
   ref := b addPayload: bytes tag: aTag
                                  writes an ATOM record whose payload is the raw
                                  msgpack bytes given (for records no writer may
@@ -42,6 +47,22 @@ SpaceBuilder >> add: aTag oidBytes: aByteArray state: anArray
     oid: aByteArray
     state: (PBFrozenDict withAssociations: anArray)) encode).
   ^ PBUnresolvedRef pointer: (PBAtomPointer segment: segment offset: offset) tag: aTag.
+
+"As add:oidBytes:state:, with the envelope key p (format 5) when aParents is not empty: an Array of
+ registry names (Strings) and references (PBUnresolvedRef, as add: answers them or refAt:tag: makes
+ them ahead of their record), written as proto_db writes them. protoBaseST never writes such a record:
+ the payload is PBAtomEnvelope encodeForComparison's."
+SpaceBuilder >> add: aTag oidBytes: aByteArray state: anArray parents: aParents
+  ^ self addPayload: (self payloadOf: aTag oidBytes: aByteArray state: anArray parents: aParents) tag: aTag.
+
+"The payload add:oidBytes:state:parents: writes for these arguments."
+SpaceBuilder >> payloadOf: aTag oidBytes: aByteArray state: anArray parents: aParents
+  ^ (PBAtomEnvelope basicNew _setTag: aTag oid: aByteArray state: (PBFrozenDict withAssociations: anArray)
+    slots: nil size: nil parents: (aParents isEmpty ifTrue: [nil] ifFalse: [PBTuple withAll: aParents])) encodeForComparison.
+
+"The size of the record addPayload:tag: writes for aPayload (to compute the offset of a record ahead)."
+SpaceBuilder >> recordSizeOf: aPayload
+  ^ (PBRecordHeader encodeKind: 1 payload: aPayload) size.
 
 "As add:oid:state:, with the payload given as raw msgpack bytes."
 SpaceBuilder >> addPayload: aByteArray tag: aTag

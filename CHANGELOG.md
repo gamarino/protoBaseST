@@ -15,7 +15,22 @@
   and `tests/interop/py_rc6_resolution_vectors.py` write `tests/conformance/vectors-resolution/` (65 cases:
   linearizations, lookups and super positions; see `docs/deviations.md`, "Conformance vectors").
 - `tests/conformance/rc6_sections.tsv` has phase-2 rows for `parents_database` and `registry_database`
-  (`planned:` until Tasks 5 and 6); `rc6_sections.sh` accepts phase 2 with phase 1's rules.
+  (`parents_database` names `rc6_resolution.st` since Task 3, `registry_database` is `planned:` until
+  Task 6); `rc6_sections.sh` accepts phase 2 with phase 1's rules.
+- Records with parents in memory: `PBObject class >> withAll:parents:` and `PBObject >> withParents:` build
+  unsaved records whose parents are registry names and parented atoms, checked with `proto_db`'s texts
+  (`core/dbobject.py` `_checked_parents`). `with:value:` and `withAll:` now keep a record's parents (they
+  were `PBNotSupportedError`); saving a record with parents is refused instead (`PBNotSupportedError`,
+  format 5, phase 5), where the save used to drop them silently for a record built in memory. A subclass
+  may define its own `parents` method: protoBaseST reads the persisted parents through
+  `PBAtom >> _persistedParents` (the resolution, the save, the atom cache, `PBNotation`), and a stored field
+  `parents` on a record of such a class is `PBCorruptionError`.
+- `PBResolution` and `PBResolved` (`src/protobase/resolution.st`): the C3 linearization over object parents
+  (an iterative walk, R159: one node per oid, the first met) and the lookup along it, with `proto_db`'s
+  texts for an inconsistent hierarchy, a stored cycle, a refused item name and a registry name reached
+  without a registry. Registry-name nodes under a registry come with Task 5.
+- `tests/unit/resolution_objects.st`; `tests/conformance/rc6_resolution.st` runs the 19 resolution vectors
+  without modules (46 wait for Task 5); 29 rows of `registry_checklist.tsv` ported, one n/a.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

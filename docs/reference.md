@@ -215,11 +215,29 @@ commit; the history keeps every earlier value.
 | `at: aName` | The attribute; `nil` when absent. |
 | `hasDefinedAttr: aName` | |
 | `attributeNames` | |
-| `parents` | The parents of a record read from format 5 (the envelope key "p"): a `PBTuple` of registry names (Strings) and references to `PBObject`s or opaque atoms, in the order stored; `nil` for a record without. Defined on every atom (`PBAtom >> parents`). Read only: `with:value:` and `withAll:` on a record with parents are `PBNotSupportedError` ("a record with parents is format 5; writing it waits for phase 5"). |
+| `PBObject class >> withAll: anArray parents: aCollection` | A record with parents, in memory (`proto_db`'s `DBObject(parents=..., **attrs)`): `aCollection` is an Array, an OrderedCollection or a `PBTuple` of registry names (non-empty Strings) and parented atoms (`PBObject`s and opaque atoms), in order, none twice (an atom by its oid); an empty one is no parents. Otherwise `PBValidationError` with `proto_db`'s texts ("A parent registry name must be a non-empty str", "A parent must be a DBObject or a registry name (a non-empty str), not …", "The parent … appears more than once", "parents must be a tuple of DBObjects and registry names (non-empty str), not …"). The attributes are checked first. |
+| `withParents: aCollection` | A new version with the same attributes and these parents instead (`with_parents`); `withParents: #()` removes them. Legacy fields named `parents` or `with_parents` are carried, as by `withAll:`. |
+| `parents` | The parents: a `PBTuple` of registry names (Strings) and `PBObject`s or opaque atoms (stubs for a stored record), in order; `nil` for a record without. Defined on every atom (`PBAtom >> parents`). A subclass may define its own `parents` method, which then wins; protoBaseST reads the persisted parents through `_persistedParents`, and a record of such a class holding a stored field `parents` is `PBCorruptionError` when loaded. `with:value:` and `withAll:` keep a record's parents as they are (no parent is loaded). Saving a record with parents is `PBNotSupportedError` ("a record with parents is format 5; writing it waits for phase 5"), checked before the record is written. |
 
 Attribute names follow the format's rule: no leading `_`, not `oid`, `atom_pointer` or
 `context`, not a reserved name; otherwise `PBValidationError`. An accessor method must only
 answer the stored value (`self at: 'total'`); a computing method must be listed as reserved.
+
+`at:`, `hasDefinedAttr:`, `state` and index key paths read the record's own attributes only. What
+the record inherits from its parents is read through `PBResolution`.
+
+### PBResolution, PBResolved
+
+`proto_db`'s `resolution.py` (rc6): the linearization of a record's parents and the lookup along it.
+Phase 2 of the rc6 parity programme; registry-name nodes under a registry come with its Task 5.
+
+| Message | Meaning |
+|---|---|
+| `PBResolution class >> linearize: aRecord registry: aRegistryOrNil` | An Array: the record, then the C3 order of its parents' nodes (records, opaque atoms, registry names), each node once. A node is identified by its oid (a record or an opaque atom) or by itself (a name): the first record met for an oid in a left-to-right depth-first walk stands for it, and another record of the same oid is never read (R159). No C3 order is `PBValidationError` "Inconsistent parent hierarchy: no C3 linearization can order …"; a cycle of stored records is `PBCorruptionError` "A parent cycle among the stored objects …: an object is its own ancestor". The texts name a record as `<type name> <oid>` (the oid's 36-character text). With no registry a registry name has no parents. |
+| `PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil` | A `PBResolved`: the record's own attribute first (position 0), then the first node of the linearization that holds `aName` (position k, kind `#own`), or a miss. An attribute holding `nil` is a hit. `aName` is checked as `o[name]` checks it: not a String, empty, starting with `_`, or a DBObject API name (`oid`, `atom_pointer`, `context`, `with_`, `has_defined_attr`) is `PBValidationError`. A lookup that reaches a registry name with no registry is `PBNotSupportedError` ("registry name '…' needs a registry: …"). The own attributes are read without computing the linearization. |
+| `PBResolved >> value`, `position`, `kind`, `module`, `registryName`, `isMiss` | `position` is 0, an Integer k, or `{k. j}` (an extension of a registry name, Task 5); `kind` is `#own`, `#data`, `#method` or `#miss`. A miss answers kind `#miss`, value `nil` and position `nil`. |
+
+No linearization is cached: each call walks the parents.
 
 ### PBAtom, PBTypeRegistry, PBOpaqueAtom
 

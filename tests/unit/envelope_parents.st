@@ -2,8 +2,8 @@
 "The envelope key p (format 5, parents; proto_db atom.py _decode_parents and the _ENVELOPE_WITH_PARENTS
  check): the keys are exactly t, oid, s, or t, oid, s and p; p only on a type that may be parented (DBObject
  and its subclasses, opaque atoms); a non-empty tuple of registry names (non-empty Strings) or references to
- parented atoms, none twice. Read only: a record with parents does not encode, and with:value: on it is
- refused. The texts of the parents refusals are _decode_parents's (with _describe_parent), and the state
+ parented atoms, none twice. Read only: a record with parents does not encode; with:value: on it keeps
+ its parents in memory (phase 2, Task 3) and saving that new version is refused. The texts of the parents refusals are _decode_parents's (with _describe_parent), and the state
  is decoded before the parents, as atom.py _load: a record bad in both reports the state's error first;
  p on a type that may not carry it is the envelope's refusal, before the type and the oid are checked
  (final review of phase 1, M5 and M6)."
@@ -100,9 +100,9 @@ stub := Order unloadedAt: (PBAtomPointer segment: seg offset: 26) storage: stora
 c that: 'the atom answers its parents' is: stub parents asArray equals: #('a.B').
 c that: 'the atom reads its field' is: (stub at: 'n') equals: 1.
 c that: 'an atom without parents' is: (Order withAll: { 'n' -> 1 }) parents equals: nil.
-c that: 'with:value: on a record with parents' signals: PBNotSupportedError
-  containing: 'a record with parents is format 5; writing it waits for phase 5' during: [stub with: 'n' value: 2].
-c that: 'withAll: on a record with parents' signals: PBNotSupportedError during: [stub withAll: { 'n' -> 2 }].
+c that: 'with:value: on a record with parents keeps them, in memory' is: ((stub with: 'n' value: 2) parents asArray) equals: #('a.B').
+c that: 'saving a new version of a record with parents is refused' signals: PBNotSupportedError
+  containing: 'a record with parents is format 5; writing it waits for phase 5' during: [(stub withAll: { 'n' -> 2 }) _saveInto: storage].
 storage := OnePayloadStorage payload: (MessagePack encode: (map value: { 't' -> 19. 'oid' -> oid. 's' -> (map value: { 'n' -> 1 }) })).
 stub := PBObject unloadedAt: (PBAtomPointer segment: seg offset: 26) storage: storage.
 c that: 'a loaded atom without p answers nil' is: stub parents equals: nil.

@@ -496,6 +496,20 @@ PBAtom class >> _unsavedWithState: aPBFrozenDict
     ^ PBValidationError signal: self name , ': the state of an atom is a PBFrozenDict, not ' , aPBFrozenDict printString].
   ^ self _unsavedWithState: aPBFrozenDict tag: nil.
 
+"As _unsavedWithState:, with the parents aTupleOrNil (a PBTuple the caller checked, or nil for none):
+ the atom keeps its state in an in-memory envelope that holds them (no tag, no oid), as a loaded
+ record with parents keeps its envelope."
+PBAtom class >> _unsavedWithState: aPBFrozenDict parents: aTupleOrNil
+  | atom shape recordSlots |
+  aTupleOrNil isNil ifTrue: [^ self _unsavedWithState: aPBFrozenDict].
+  (aPBFrozenDict isKindOf: PBFrozenDict) ifFalse: [
+    ^ PBValidationError signal: self name , ': the state of an atom is a PBFrozenDict, not ' , aPBFrozenDict printString].
+  atom := self basicNew _setOid: nil pointer: nil storage: nil.
+  shape := self _recordShape.
+  recordSlots := shape check: (shape slotsOf: aPBFrozenDict) of: atom.
+  ^ atom _installSlots: recordSlots
+    memo: (PBAtomEnvelope basicNew _setTag: nil oid: nil state: aPBFrozenDict slots: recordSlots size: nil parents: aTupleOrNil).
+
 "As _unsavedWithState:, for a caller that built aPBFrozenDict itself. aTag is
  kept in the in-memory envelope only, when the atom keeps one; the save writes
  PBAtom >> tag, read from the class."
@@ -713,13 +727,29 @@ PBAtom >> state
   ^ m _pbStateOver: slots.
 
 "The parents of the record (format 5, the envelope key p): a PBTuple of registry names (Strings) and
- references to parented atoms, or nil when the record has none, as an atom made in memory (a
- writer writes none in this phase). Loads the record."
+ parented atoms (stubs, for a stored record), or nil when the record has none. A record built in
+ memory has the parents it was built with (PBObject withAll:parents:); a writer writes none in this
+ phase. Loads the record. An application class may define its own parents method, which then wins:
+ protoBaseST itself reads _persistedParents."
 PBAtom >> parents
+  ^ self _persistedParents.
+
+"The persisted parents, whatever the class defines as parents (proto_db _persisted_parents): what the
+ resolution, the save, the atom cache and PBNotation read. Loads the record."
+PBAtom >> _persistedParents
   | m |
   m := memo.
   m isNil ifTrue: [m := self _loaded].
   ^ m _pbParents.
+
+"A record with parents is format 5, which this writer does not write (phase 5 of the rc6 parity
+ programme writes it): PBNotSupportedError, checked by the save before anything the record refers to
+ is written."
+PBAtom >> _checkWritable
+  self _persistedParents isNil ifFalse: [
+    ^ PBNotSupportedError signal: self class typeName
+      , ': a record with parents is format 5; writing it waits for phase 5 of the rc6 parity programme'].
+  ^ self.
 
 "The value of the persisted attribute aName; an attribute the record does not
  hold reads as nil (an application type's later field, format spec 'Required
@@ -883,7 +913,8 @@ _PBPlace >> storage
  records its place once saved (pointer answers it). The walk keeps an explicit
  stack, so a long chain of records does not recurse.
 
- Refused with PBValidationError: a class not registered under its typeName
+ Refused with PBNotSupportedError: a record with parents (format 5, _checkWritable), checked when
+ it is first visited, as the class is. Refused with PBValidationError: a class not registered under its typeName
  (PBTypeRegistry tagFor:, as ProtoBase refuses a class with no declared
  __type_name__), checked when the atom is first visited, so nothing beneath it
  is written; a value the codec refuses; an atom stored in another storage (its
@@ -910,6 +941,7 @@ PBAtom >> _saveInto: aStorage
              aStorage, as ProtoBase's _save checks the declared type name before
              it encodes the state."
             atom tag.
+            atom _checkWritable.
             st := atom state.
             refs := OrderedCollection new.
             st _pbAddUnsavedAtomsTo: refs in: aStorage.

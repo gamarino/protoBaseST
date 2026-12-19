@@ -48,6 +48,24 @@ field of either name still loads and is carried unchanged). A class need not be 
 its records are refused when saved until it is (PBObjectSpace
 registerAtomClass:), as ProtoBase refuses a class with no declared type name.
 
+Parents (proto_db 2.0.0rc6 DBObject(parents=...), plan phase 2 Task 3), in
+memory only: protoBaseST writes format 4, so saving a record with parents is
+PBNotSupportedError (PBAtom >> _checkWritable, phase 5 writes them):
+
+  PBObject withAll: { 'n' -> 1 } parents: { aRecord. 'acme.sales.Order' }
+                               registry names (non-empty Strings) and parented
+                               atoms, none twice (an atom by its oid), checked
+                               with proto_db's texts (_checkedParents:)
+  aRecord withParents: { ... } with_parents(*parents): the same attributes, these
+                               parents (none for an empty collection)
+  with:value: and withAll:     keep the receiver's parents as they are
+
+A class that defines its own parents method keeps it; protoBaseST reads the
+persisted parents through _persistedParents, and a stored field named parents
+on a record of such a class is PBCorruptionError (proto_db refuses a field its
+class shadows). What a record inherits is read through PBResolution
+(resolution.st); at: and hasDefinedAttr: stay own-only.
+
 PBOpaqueAtom, the record of a type with no class here, is in registry.st; it
 refuses with:value: and withAll: (PBNotSupportedError naming its type)."
 
@@ -94,6 +112,11 @@ PBObject class >> _checkPersistedNames: aState at: aPointer
   | behaviour reserved |
   behaviour := PBObject dbObjectBehaviourNames.
   reserved := self reservedAttributeNames.
+  "A class that defines its own parents method shadows a stored field of that name: proto_db refuses
+   the field then (its legacy fields, R157, are only those the class does not define)."
+  ((aState includesKey: 'parents') and: [(self lookupSelector: #parents) ~~ PBAtom]) ifTrue: [
+    ^ PBCorruptionError signal: 'the record at ' , aPointer printString , ' (' , self typeName
+      , ') holds the attribute ''parents'', a name ' , self name , ' defines as a method: no persisted attribute may carry it'].
   aState keys do: [:name |
     (behaviour includes: name) ifTrue: [
       ^ PBCorruptionError signal: 'the record at ' , aPointer printString , ' (' , self typeName
@@ -109,6 +132,50 @@ PBObject class >> _checkPersistedNames: aState at: aPointer
  name -> value, in order)."
 PBObject class >> withAll: anArray
   ^ self _unsavedWithState: (self _state: #() with: anArray).
+
+"A new record of this class holding the attributes anArray lists, with the
+ parents aCollection (ProtoBase DBObject(parents=..., **attrs)): an Array, an
+ OrderedCollection or a PBTuple of registry names (non-empty Strings) and
+ parented atoms (PBObject and its subclasses, opaque atoms), none twice, in
+ order; an empty one is no parents. The attributes are checked first, then the
+ parents (_checkedParents:). The record is unsaved; saving it is refused while
+ protoBaseST writes format 4 (PBAtom >> _checkWritable)."
+PBObject class >> withAll: anArray parents: aCollection
+  | state |
+  state := self _state: #() with: anArray.
+  ^ self _unsavedWithState: state parents: (self _checkedParents: aCollection).
+
+"aCollection as a record's parents: a PBTuple, or nil when it is empty;
+ PBValidationError with the texts of proto_db's _checked_parents
+ (core/dbobject.py:100-124) otherwise, a Smalltalk class name where Python
+ names a Python type. A registry name is a String (not a Symbol) that is not
+ empty and holds no lone surrogate; an atom must be of a parented type; an atom
+ is identified by its oid, so two records of one oid are one parent (D10)."
+PBObject class >> _checkedParents: aCollection
+  | items seen |
+  ((aCollection isKindOf: Array) or: [(aCollection isKindOf: OrderedCollection) or: [aCollection isKindOf: PBTuple]]) ifFalse: [
+    ^ PBValidationError signal: 'parents must be a tuple of DBObjects and registry names (non-empty str), not '
+      , aCollection class name].
+  items := aCollection asArray.
+  items isEmpty ifTrue: [^ nil].
+  seen := OrderedCollection new.
+  items do: [:parent |
+    | key |
+    (parent isString and: [parent isSymbol not])
+      ifTrue: [
+        parent isEmpty ifTrue: [^ PBValidationError signal: 'A parent registry name must be a non-empty str'].
+        PBCodec _checkUTF8: parent.
+        key := { #name. parent }]
+      ifFalse: [
+        ((parent isKindOf: PBAtom) and: [parent class isParented]) ifFalse: [
+          ^ PBValidationError signal: 'A parent must be a DBObject or a registry name (a non-empty str), not '
+            , parent class name].
+        key := { #atom. parent oid }].
+    (seen includes: key) ifTrue: [
+      ^ PBValidationError signal: 'The parent ' , (parent isString ifTrue: [PBCodec repr: parent] ifFalse: [parent printString])
+        , ' appears more than once'].
+    seen addLast: key].
+  ^ PBTuple withAll: items.
 
 "An empty record of this class (ProtoBase DBObject())."
 PBObject class >> new
@@ -181,12 +248,21 @@ PBObject >> with: aName value: aValue
   ^ self withAll: { aName -> aValue }.
 
 "A new record of this class holding the receiver's attributes updated by
- anArray (Associations name -> value), ProtoBase's with_(**changes)."
+ anArray (Associations name -> value), ProtoBase's with_(**changes). The
+ receiver's persisted parents are kept as they are: already checked, so no
+ parent stub is loaded (proto_db with_, re-review 1)."
 PBObject >> withAll: anArray
-  self parents isNil ifFalse: [
-    ^ PBNotSupportedError signal: self class typeName
-      , ': a record with parents is format 5; writing it waits for phase 5 of the rc6 parity programme'].
-  ^ self class _unsavedWithState: (self class _state: self state associations with: anArray).
+  ^ self class _unsavedWithState: (self class _state: self state associations with: anArray)
+    parents: self _persistedParents.
+
+"A new record of this class holding the receiver's attributes, with the parents
+ aCollection instead of the receiver's (none when it is empty): ProtoBase's
+ with_parents(*parents). The parents are checked as withAll:parents: checks
+ them (a stored parent may be loaded to read its oid); legacy fields are
+ carried as withAll: carries them."
+PBObject >> withParents: aCollection
+  ^ self class _unsavedWithState: (self class _state: self state associations with: #())
+    parents: (self class _checkedParents: aCollection).
 
 "The value of the attribute aName; nil when the record does not hold it."
 PBObject >> at: aName

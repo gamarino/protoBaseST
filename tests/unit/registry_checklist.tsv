@@ -1,64 +1,64 @@
 # proto_db runtime-registry tests (tag v2.0.0rc6) and where each is ported; see registry_checklist.sh for the row rules.
 # columns: proto_db file::function, status, task or reason class, reason (or check label for ported rows)
-test_resolution.py::test_own_then_parents_in_c3_order	deferred	3	C3 order over object parents and own-first positions, recorded as a resolution vector
-test_resolution.py::test_c3_order_matches_python_mro	deferred	3	the classic C3 example over object parents, recorded as a resolution vector
-test_resolution.py::test_diamond_visits_each_node_once	deferred	3	a diamond linearizes each node once; the frame count is Python's hook, the node count is ported
-test_resolution.py::test_inconsistent_hierarchy_raises	deferred	3	an inconsistent hierarchy is PBValidationError with Python's text naming both nodes
+test_resolution.py::test_own_then_parents_in_c3_order	ported	tests/conformance/rc6_resolution.st	vector test_own_then_parents_in_c3_order
+test_resolution.py::test_c3_order_matches_python_mro	ported	tests/conformance/rc6_resolution.st	vector test_c3_order_matches_python_mro
+test_resolution.py::test_diamond_visits_each_node_once	ported	tests/conformance/rc6_resolution.st	vector test_diamond_visits_each_node_once
+test_resolution.py::test_inconsistent_hierarchy_raises	ported	tests/conformance/rc6_resolution.st	vector test_inconsistent_hierarchy_raises
 test_resolution.py::test_item_and_attribute_agree	deferred	9	at: and the view's unary sends must agree; the view is the gated spelling
-test_resolution.py::test_miss_returns_none_in_both_forms	deferred	3	a miss answers kind #miss with nil value and nil position
-test_resolution.py::test_in_tells_absent_from_explicit_none	deferred	3	an explicit nil, own or inherited, is a hit and differs from a miss
+test_resolution.py::test_miss_returns_none_in_both_forms	ported	tests/conformance/rc6_resolution.st	vector test_miss_returns_none_in_both_forms
+test_resolution.py::test_in_tells_absent_from_explicit_none	ported	tests/conformance/rc6_resolution.st	vector test_in_tells_absent_from_explicit_none
 test_resolution.py::test_writes_never_reach_a_parent	deferred	phase-5	it saves records with parents and reads them back, which writes format 5
 test_resolution.py::test_python_subclass_members_come_first	deferred	9	a PBObject subclass method answers before resolution through the object view
 test_resolution.py::test_linearization_is_cached_by_pointer	n/a	Python-only API	it monkeypatches resolution._compute to count cache hits; protoBaseST keeps no linearization cache (not-done, performance)
 test_resolution.py::test_without_the_atom_cache_saved_parents_are_cached_on_the_transaction	n/a	Python-only API	it counts resolution._compute calls per transaction cache; protoBaseST keeps no linearization cache
 test_resolution.py::test_cost_does_not_depend_on_history_depth	deferred	phase-5	it commits a thousand versions of records with parents, which writes format 5
-test_resolution.py::test_two_stubs_of_one_oid_are_one_node_the_first_reachable	deferred	3	R159 over hand-built records, Review Focus 5, recorded as a resolution vector
-test_resolution.py::test_one_parent_listing_two_records_of_one_oid_is_one_node	deferred	3	R159 for one parent listing two records of one oid, recorded as a resolution vector
-test_resolution.py::test_a_parent_cycle_in_records_is_corruption	deferred	3	R160: a stored parent cycle is PBCorruptionError naming the oids, recorded as a resolution vector
-test_resolution.py::test_an_opaque_parent_contributes_its_fields_and_its_parents	deferred	3	R161: an opaque atom parent gives its fields and parents, recorded as a resolution vector
+test_resolution.py::test_two_stubs_of_one_oid_are_one_node_the_first_reachable	ported	tests/conformance/rc6_resolution.st	vector test_two_stubs_of_one_oid_are_one_node_the_first_reachable
+test_resolution.py::test_one_parent_listing_two_records_of_one_oid_is_one_node	ported	tests/conformance/rc6_resolution.st	vector test_one_parent_listing_two_records_of_one_oid_is_one_node
+test_resolution.py::test_a_parent_cycle_in_records_is_corruption	ported	tests/conformance/rc6_resolution.st	vector test_a_parent_cycle_in_records_is_corruption
+test_resolution.py::test_an_opaque_parent_contributes_its_fields_and_its_parents	ported	tests/conformance/rc6_resolution.st	vector test_an_opaque_parent_contributes_its_fields_and_its_parents
 test_resolution.py::test_a_registry_name_without_a_registry_raises_only_when_reached	deferred	5	the needs-a-registry refusal only when a lookup reaches the name node
 test_resolution.py::test_a_registry_name_parent_never_raises_at_load	deferred	5	a record whose parent is a registry name loads and answers own attributes without a registry
-test_resolution.py::test_own_is_a_frozen_dict_of_own_attributes_only	deferred	3	hasDefinedAttr: and the state stay own-only on a record with parents
-test_resolution.py::test_legacy_fields_read_through_the_item_form	deferred	3	a legacy field named parents is read and inherited through at:, recorded as a vector
-test_resolution.py::test_indexes_read_own_attributes_only	deferred	3	PBKeySpec extract: reads own attributes only on a record with parents
+test_resolution.py::test_own_is_a_frozen_dict_of_own_attributes_only	ported	tests/unit/resolution_objects.st	the state and hasDefinedAttr: are own only
+test_resolution.py::test_legacy_fields_read_through_the_item_form	ported	tests/conformance/rc6_resolution.st	vector test_legacy_fields_read_through_the_item_form
+test_resolution.py::test_indexes_read_own_attributes_only	ported	tests/unit/resolution_objects.st	an index key path reads own attributes only
 test_resolution.py::test_item_names_are_validated	deferred	5	a name that is not an attribute name is refused with resolution's text, recorded as a vector
 test_resolution.py::test_an_item_that_is_not_an_attribute_name_is_also_a_key_error	n/a	Python-only API	the error doubles as a KeyError for Django-style mapping-first lookups, a Python protocol
 test_resolution.py::test_unsaved_parent_entries_never_reach_the_space_cache	n/a	Python-only API	it checks the space's linearization cache with weakref and gc; protoBaseST keeps no such cache
 test_resolution.py::test_unsaved_parent_entries_are_cached_only_on_a_transaction	n/a	Python-only API	it counts resolution._compute calls per context cache; protoBaseST keeps no linearization cache
 test_resolution.py::test_library_protocol_probes_never_go_through_resolution	n/a	Python-only API	Python library code probes members with getattr; Smalltalk sends resolve only through the view's doesNotUnderstand:
-test_dbobject_parents.py::test_no_parents_keeps_v4_bytes	deferred	3	a record built with no parents, or with parents removed, keeps format 4 bytes
+test_dbobject_parents.py::test_no_parents_keeps_v4_bytes	ported	tests/unit/resolution_objects.st	a record whose parents were removed writes the format-4 record
 test_dbobject_parents.py::test_parents_round_trip_through_every_storage	deferred	phase-5	saving a record with parents writes format 5, which protoBaseST refuses until phase 5
 test_dbobject_parents.py::test_parents_round_trip_through_a_tiered_cluster_node	deferred	phase-5	saving a record with parents on a cluster node writes format 5
 test_dbobject_parents.py::test_a_parents_record_declares_the_feature_and_encodes_atoms_as_refs	deferred	phase-5	encoding the envelope key p is the format-5 write path
 test_dbobject_parents.py::test_parents_survive_a_load_through_a_direct_context	deferred	phase-5	it saves a record with parents first; reading p is phase 1's envelope_parents.st
-test_dbobject_parents.py::test_with_keeps_parents	deferred	3	with: on an unsaved record built with parents keeps them in memory
-test_dbobject_parents.py::test_with_parents_replaces_them	deferred	3	withParents: answers a new unsaved version with the given parents
-test_dbobject_parents.py::test_parents_accepts_a_list_and_keeps_order	deferred	3	withAll:parents: accepts any sequenceable collection and keeps its order
-test_dbobject_parents.py::test_invalid_parent_types_are_refused	deferred	3	withAll:parents: refuses parents that are neither non-empty Strings nor parented atoms
-test_dbobject_parents.py::test_parents_must_be_a_tuple_or_list	deferred	3	withAll:parents: refuses a String or a number given as the parents collection
-test_dbobject_parents.py::test_a_surrogate_parent_name_is_refused	deferred	3	a parent name holding a lone surrogate is refused as any such String value
+test_dbobject_parents.py::test_with_keeps_parents	ported	tests/unit/resolution_objects.st	with: keeps the parents
+test_dbobject_parents.py::test_with_parents_replaces_them	ported	tests/unit/resolution_objects.st	withParents: replaces them
+test_dbobject_parents.py::test_parents_accepts_a_list_and_keeps_order	ported	tests/unit/resolution_objects.st	withAll:parents: accepts an OrderedCollection and keeps its order
+test_dbobject_parents.py::test_invalid_parent_types_are_refused	ported	tests/unit/resolution_objects.st	a parent that is neither a non-empty String nor a parented atom is refused
+test_dbobject_parents.py::test_parents_must_be_a_tuple_or_list	ported	tests/unit/resolution_objects.st	the parents are a sequence: a String, nil, a number, a Dictionary or a record is refused
+test_dbobject_parents.py::test_a_surrogate_parent_name_is_refused	ported	tests/unit/resolution_objects.st	a parent name holding a lone surrogate is refused
 test_dbobject_parents.py::test_an_object_may_not_be_its_own_parent	deferred	phase-5	Python refuses it when saving the child, the format-5 write path
 test_dbobject_parents.py::test_unsaved_parent_is_saved_once_with_the_child	deferred	phase-5	saving unsaved parents with their child writes format 5 records
 test_dbobject_parents.py::test_a_chain_of_unsaved_parents_deeper_than_the_save_nesting_saves_in_one_commit	deferred	phase-5	saving a deep chain of unsaved parents writes format 5 records
 test_dbobject_parents.py::test_parents_is_a_reserved_attribute_name	ported	tests/unit/object_with.st	a new field named parents or with_parents is refused
-test_dbobject_parents.py::test_old_code_passing_parents_as_a_field_now_sets_resolution_parents	deferred	3	a parents keyword sets resolution parents and fields are inherited, recorded as a vector
+test_dbobject_parents.py::test_old_code_passing_parents_as_a_field_now_sets_resolution_parents	ported	tests/conformance/rc6_resolution.st	vector test_old_code_passing_parents_as_a_field_now_sets_resolution_parents
 test_dbobject_parents.py::test_a_format_4_record_with_parents_and_with_parents_fields_loads	ported	tests/unit/object_with.st	a stored field parents or with_parents loads and reads
-test_dbobject_parents.py::test_with_keeps_legacy_fields_and_rewrites_them_unchanged	deferred	3	the format-4 rewrite is ported in object_with.st; withParents: over legacy fields lands with Task 3
-test_dbobject_parents.py::test_legacy_fields_survive_the_cache_and_an_unload	deferred	3	legacy fields read through the atom cache after an unload, checked beside withParents:
+test_dbobject_parents.py::test_with_keeps_legacy_fields_and_rewrites_them_unchanged	ported	tests/unit/resolution_objects.st	withParents: keeps the legacy fields
+test_dbobject_parents.py::test_legacy_fields_survive_the_cache_and_an_unload	ported	tests/unit/resolution_objects.st	legacy fields read again after the space is reopened
 test_dbobject_parents.py::test_a_new_object_cannot_create_legacy_fields	ported	tests/unit/object_with.st	a stored parents field cannot be changed
 test_dbobject_parents.py::test_a_record_with_unknown_envelope_keys_is_corrupt	ported	tests/unit/envelope_parents.st	five keys
 test_dbobject_parents.py::test_a_malformed_parents_value_is_corrupt	ported	tests/unit/envelope_parents.st	p empty tuple
 test_dbobject_parents.py::test_a_parent_reference_to_a_non_dbobject_atom_is_corrupt	ported	tests/unit/envelope_parents.st	p holding a reference to a record that is not parented
 test_dbobject_parents.py::test_parents_on_a_built_in_type_other_than_dbobject_are_corrupt	ported	tests/unit/envelope_parents.st	p on a List record (not parented)
 test_dbobject_parents.py::test_an_opaque_atom_with_parents_loads_and_keeps_them	ported	tests/unit/envelope_parents.st	an opaque record may carry parents
-test_dbobject_parents.py::test_a_subclass_with_a_parents_method_keeps_working_and_stays_v4	deferred	3	Task 3 decides how a PBObject subclass defining parents keeps its persisted parents
-test_dbobject_parents.py::test_a_subclass_with_a_parents_property_keeps_working_and_stays_v4	deferred	3	Task 3 decides how a PBObject subclass defining parents keeps its persisted parents
-test_dbobject_parents.py::test_real_parents_of_such_a_subclass_go_through_the_private_path	deferred	3	a subclass defining parents still reads and replaces its persisted parents
-test_dbobject_parents.py::test_a_subclass_defining_parents_still_refuses_a_parents_field	deferred	3	a stored parents field on such a subclass's record stays a corruption
-test_dbobject_parents.py::test_repr_labels_a_legacy_field_apart_from_the_parents	deferred	3	printOn: of a record with parents tells a legacy parents field apart
-test_dbobject_parents.py::test_duplicate_parents_are_refused	deferred	3	withAll:parents: refuses a name or a record of one oid given twice
+test_dbobject_parents.py::test_a_subclass_with_a_parents_method_keeps_working_and_stays_v4	ported	tests/unit/resolution_objects.st	a subclass with a parents method: its records stay format 4
+test_dbobject_parents.py::test_a_subclass_with_a_parents_property_keeps_working_and_stays_v4	ported	tests/unit/resolution_objects.st	a subclass computing parents: its records stay format 4
+test_dbobject_parents.py::test_real_parents_of_such_a_subclass_go_through_the_private_path	ported	tests/unit/resolution_objects.st	real parents of such a subclass go through the private path
+test_dbobject_parents.py::test_a_subclass_defining_parents_still_refuses_a_parents_field	ported	tests/unit/resolution_objects.st	a subclass defining parents still refuses a stored parents field
+test_dbobject_parents.py::test_repr_labels_a_legacy_field_apart_from_the_parents	n/a	Python-only API	PBAtom printOn: shows the class and the pointer, never the fields or the parents, so no field label can be confused with them
+test_dbobject_parents.py::test_duplicate_parents_are_refused	ported	tests/unit/resolution_objects.st	a parent given twice is refused
 test_dbobject_parents.py::test_a_record_with_duplicate_parents_is_corrupt	ported	tests/unit/envelope_parents.st	p holding the same name twice
-test_dbobject_parents.py::test_with_does_not_load_saved_parents	deferred	3	with: on a loaded record with parents builds in memory without loading its parent stubs
+test_dbobject_parents.py::test_with_does_not_load_saved_parents	ported	tests/unit/resolution_objects.st	with: does not load a stored parent
 test_dbobject_parents.py::test_a_record_holding_unknown_declares_semantic_evolution	ported	tests/unit/absence_values.st	with parents
 test_registry_resolution.py::test_method_and_field_resolve_alike	deferred	5	data defaults and methods resolve by one rule and one position, recorded as a vector
 test_registry_resolution.py::test_self_is_o	deferred	9	a bound method's receiver is the object; the bound method is the gated spelling

@@ -14,7 +14,7 @@ database	1	tests/conformance/rc6_contents.st
 legacy_database	1	tests/conformance/rc6_contents.st
 polyglot_database	1	tests/conformance/rc6_contents.st
 parents_database	1	tests/conformance/rc6_contents.st
-parents_database	2	planned:tests/conformance/rc6_resolution.st
+parents_database	2	tests/conformance/rc6_resolution.st
 registry_database	1	tests/conformance/rc6_contents.st
 registry_database	2	planned:tests/conformance/rc6_registry_read.st
 catalog_database	1	tests/conformance/rc6_contents.st

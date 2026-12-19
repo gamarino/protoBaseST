@@ -49,7 +49,7 @@ for row in $(grep -o -E '^\| *P2-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null 
     NA="$NA|deviation: $row"
 done
 CHECKLIST_FINAL="${PHASE2_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-3 phase-5" \
-    checklist_run "$TABLE" "$REPO/docs/superpowers/plans/2026-12-19-phase2-registry-read.md" 1 16 1 \
+    checklist_run "$TABLE" "$REPO/docs/superpowers/plans/2026-12-19-phase2-registry-read.md" 2 16 1 \
     "$NA" registry_check "phase-3 phase-5" || exit 1
 
 CASES="$REPO/tests/conformance/vectors-resolution/cases.json"

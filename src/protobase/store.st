@@ -548,7 +548,7 @@ PBFileStorage >> _pbSaved: anAtom state: aState at: aPointer
   (last notNil and: [(last at: 1) = aPointer]) ifFalse: [^ self].
   stored := anAtom _pbCacheableState: aState.
   stored isNil ifTrue: [^ self].
-  self _pbCacheState: stored oid: anAtom oid tag: (last at: 2) weight: (last at: 4) parents: anAtom parents
+  self _pbCacheState: stored oid: anAtom oid tag: (last at: 2) weight: (last at: 4) parents: anAtom _persistedParents
     at: aPointer class: anAtom class.
 
 "Caches the record at aPointer for aClass, whose decoded state is aState (no

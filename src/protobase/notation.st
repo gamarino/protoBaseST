@@ -260,7 +260,7 @@ PBNotation class >> _contentItemsOf: o
   | state parents |
   (self _isRecord: o) ifTrue: [
     state := o state.
-    parents := o parents.
+    parents := o _persistedParents.
     ^ ((self _attributeNamesOf: o) asArray collect: [:name | state at: name]) ,
       (parents isNil ifTrue: [#()] ifFalse: [parents asArray])].
   ((o isKindOf: PBList) or: [o isKindOf: PBSet]) ifTrue: [^ o elements asArray].
@@ -314,7 +314,7 @@ PBNotation class >> _contentNode: o results: anArray dataTypes: aCollection
 PBNotation class >> _content: aKind of: anAtom attrs: anArray
   | d names parents |
   names := (self _attributeNamesOf: anAtom) asArray.
-  parents := anAtom parents.
+  parents := anAtom _persistedParents.
   d := self _one: aKind value: (self _typeName: anAtom tag).
   d at: 'attrs' put: ((1 to: names size) asArray collect: [:i | { names at: i. anArray at: i }]).
   parents isNil ifFalse: [d at: 'parents' put: (anArray copyFrom: names size + 1 to: anArray size)].

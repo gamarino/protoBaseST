@@ -94,8 +94,10 @@ Not tested, or not proven:
   spaces (segments and roots of versions 2 to 8; version 9 is refused) and writes only version-4 spaces
   until 0.6.0. The 18 types of aliases 22 to 39 are readable as records (`PBModuleList`,
   `PBCatalogEntity` ..., read only, never written); the value kinds `UNKNOWN` and `NO_VALUE` are read,
-  ordered and compared, never written; **records with parents are read and never written** (the writer-side
-  gap for parents closes in phase 5). A commit that writes to a space of version 5 to 8, and
+  ordered and compared, never written; **records with parents are read and built in memory, never written** (the writer-side
+  gap for parents closes in phase 5). `PBResolution` keeps no linearization cache (`proto_db` caches them per
+  context and per registry): each lookup past the own attributes walks the parents again; a performance
+  matter, not an answer. A commit that writes to a space of version 5 to 8, and
   `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) and
   nothing is published, also when `proto_db` upgrades the space between the transaction's start and its
   publish. Nothing is saved either, except in that race on a space without a coordinator: the atoms
