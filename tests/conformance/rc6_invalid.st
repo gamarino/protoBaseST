@@ -21,7 +21,7 @@
  message vectors message-unknown-type, message-ill-typed and message-missing-field are written at
  protocol 17, which protoBaseST does not speak until phase 4 (it speaks 14): they are refused with
  the listed class, but by their version, before their own fault is reached; their own faults are
- checked at protocol 14 by messages.st over the rc4 vectors, and at 17 by phase 4. A refusal with another
+ checked at protocol 14 by messages.st over the rc4 vectors, and at 17 by phase 4 (docs/not-done.md lists it). A refusal with another
  class or without the pinned text is a FAIL, and so is a file that is accepted, unless it is an
  expected difference of the rc6 edition (_expected_differences.st): value-instant-wall-out-of-range
  (design 4.3). A layer this runner does not know is a FAIL. The checks of the rc4 runners and of

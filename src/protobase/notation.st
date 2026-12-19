@@ -399,18 +399,19 @@ PBNotation class >> dataTypesOfCatalog: aCatalog
 "Whether the PBSemanticCatalog aCatalog passes the checks proto_db's from_atoms (catalog/model.py, the field
  kinds of catalog/atoms.py) makes of the fields dataTypesOfCatalog: reads: module_set a tuple; modules a
  Dictionary of Module records; entities and code_entities Dictionaries of Entity or Relationship records;
- and the supertypes and provenance of each entity of entities, when it holds them, tuples (NAMES). A
+ and the supertypes and provenance of each entity of entities, when it holds them (even as nil), tuples (NAMES). A
  catalog that fails one is refused there (ProtoCorruptionError), so proto_db builds none of its classes."
 PBNotation class >> _isReadableCatalog: aCatalog
   | types tuple |
   types := { PBCatalogEntity. PBCatalogRelationship }.
-  tuple := [:value | value isNil or: [value isKindOf: PBTuple]].
+  "_read skips a field only when its key is absent: a field held with the value nil (None) is not a tuple."
+  tuple := [:record :name | (record hasField: name) not or: [(record at: name) isKindOf: PBTuple]].
   ((aCatalog at: 'module_set') isKindOf: PBTuple) ifFalse: [^ false].
   (self _isDictionary: (aCatalog at: 'modules') of: { PBCatalogModule }) ifFalse: [^ false].
   (self _isDictionary: (aCatalog at: 'code_entities') of: types) ifFalse: [^ false].
   (self _isDictionary: (aCatalog at: 'entities') of: types) ifFalse: [^ false].
   ^ (aCatalog at: 'entities') items allSatisfy: [:assoc |
-    (tuple value: (assoc value at: 'supertypes')) and: [tuple value: (assoc value at: 'provenance')]].
+    (tuple value: assoc value value: 'supertypes') and: [tuple value: assoc value value: 'provenance']].
 
 "Whether aValue is a PBDictionary whose every value is a record of one of the classes of anArray
  (from_atoms _read_dictionary and _read; no catalog record class is a subclass of another)."

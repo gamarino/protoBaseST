@@ -35,7 +35,9 @@ trips and rc6's (`setup_venv_rc6.sh`) for the reads; each test that needs a miss
   (`PBSnapshotRef decode:loadingWith:`, `bytesOf:`). The text is decoded as CPython's `b64decode(validate=True)`
   (`PBSnapshotRef decodeBase64:`); the atoms an extra field names are loaded, a dangling or forged one is
   `PBReferenceError`: the field itself, the keys and values of a map and the elements of a list or a tuple, at any
-  depth, as rc6's `_probe_atoms` (a bare msgpack map is no value: the decoder refuses it). Tests:
+  depth, as rc6's `_probe_atoms` (a bare msgpack map is no value: the decoder refuses it). The reference is unpacked
+  with strict map keys (msgpack-python's `strict_map_key`), its extra fields are decoded in wire order, and `v` is
+  accepted as 1, 1.0 or `true`, as Python's `!= 1` accepts it. Tests:
   `tests/unit/snapshot_refs.st`, `tests/interop/rc6_snapshot_refs.sh` (rc6 venv: exit 77 without it).
 - The value kinds `UNKNOWN` and `NO_VALUE` (format 8, D83): `PBUnknown default` and `PBNoValue default`, read,
   ordered (ranks 16 and 17, payload 0), hashed, compared and extracted as `proto_db` 2.0.0rc6 does. They decode
@@ -116,9 +118,11 @@ trips and rc6's (`setup_venv_rc6.sh`) for the reads; each test that needs a miss
   never run as tests), and installs `mcp==1.30.0` (the version rc6's `agent` extra names as tested) when the import is
   missing or another version, as it does `msgpack`; `env_rc6.sh` fails a venv without `sqlite3`. Every chapter of the
   rc6 corpus now runs (14a, 15 and 15a included).
-- Every invalid vector of rc6 (71, every layer) is refused as `proto_db` refuses it, with the listed class
+- The invalid vectors of rc6 (every layer) are read as `proto_db` reads them: 70 of 71 are refused, with the listed class
   (`PBCorruptionError`, `PBNotSupportedError`, `PBClusterProtocolError`) and, where the vector fixes it, the fact in
-  the text (a version, a reason of the acceptor log): `tests/conformance/rc6_invalid.st`. With it every phase-1 row of
+  the text (a version, a reason of the acceptor log); the 71st (value-instant-wall-out-of-range) is the documented
+  expected difference: `tests/conformance/rc6_invalid.st`. Three message vectors are written at protocol 17 and
+  refused for their version; their own faults are phase 4's ([not-done](docs/not-done.md)). With it every phase-1 row of
   `rc6_sections.tsv` names its test (`STRICT=1 tests/conformance/rc6_sections.sh` passes).
 
 Documentation, its guards and placeholder programs; no code or format change.

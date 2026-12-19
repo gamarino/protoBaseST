@@ -1,4 +1,4 @@
-"EXPECT: ok 62"
+"EXPECT: ok 69"
 "Snapshot references as bytes and as base64 text (rc6 parity, phase 1, task 9; proto_db query/pager.py
  encode_ref and decode_ref, transactions.py _ref_bytes and Database.snapshot_at): PBSnapshot >> ref and
  PBTransaction >> snapshotRef answer the msgpack map {v: 1, kind, db, origin, root: [segment, offset]} in that
@@ -122,6 +122,27 @@ c that: 'a bare map of one key holding a valid reference' is:
 c that: 'a bare map of two keys' is:
   (refuse value: [db snapshotAt: (field value: (MessagePackMap withAll: { 'a' -> 1. 'b' -> 2 }))])
   equals: 'PBReferenceError: Malformed snapshot reference (field ''extra'': PBCorruptionError)'.
+
+"A map key that is not a str or a bin anywhere in the reference: decode_ref unpacks with msgpack-python's default
+ strict_map_key=True, so the whole reference is refused before any field is read ('Malformed snapshot reference:
+ ValueError' in rc6; here the protoST class, the difference docs/deviations.md records), never as a field error."
+c that: 'an extra field {1: 2} refuses the whole reference' is:
+  ([:text | (text beginsWith: 'PBReferenceError: Malformed snapshot reference: ') and: [(text includesSubstring: '(field') not]]
+    value: (refuse value: [db snapshotAt: (field value: (MessagePackMap withAll: { 1 -> 2 }))])) equals: true.
+"The extra fields are decoded in wire order, as decode_ref's body.items(): of two malformed ones the first is named."
+c that: 'two malformed fields, zz then aa: zz is named' is:
+  (refuse value: [db snapshotAt: (good value: { 'zz' -> (MessagePackMap withAll: { 'k' -> 1 }). 'aa' -> (MessagePackMap withAll: { 'k' -> 1 }) })])
+  equals: 'PBReferenceError: Malformed snapshot reference (field ''zz'': PBCorruptionError)'.
+c that: 'two malformed fields, aa then zz: aa is named' is:
+  (refuse value: [db snapshotAt: (good value: { 'aa' -> (MessagePackMap withAll: { 'k' -> 1 }). 'zz' -> (MessagePackMap withAll: { 'k' -> 1 }) })])
+  equals: 'PBReferenceError: Malformed snapshot reference (field ''aa'': PBCorruptionError)'.
+"v is tested as Python's body.get('v') != 1: true and 1.0 equal 1 there, so they are version 1; false and '1' are not."
+c that: 'v true opens' is: ((db snapshotAt: (good value: { 'v' -> true })) getRootObject: 'x') equals: 1.
+c that: 'v 1.0 opens' is: ((db snapshotAt: (good value: { 'v' -> 1.0 })) getRootObject: 'x') equals: 1.
+c that: 'v false' is: (refuse value: [db snapshotAt: (good value: { 'v' -> false })])
+  equals: 'PBReferenceError: Malformed snapshot reference (unknown version or kind)'.
+c that: 'v ''1''' is: (refuse value: [db snapshotAt: (good value: { 'v' -> '1' })])
+  equals: 'PBReferenceError: Malformed snapshot reference (unknown version or kind)'.
 
 "=== base64 text as CPython's b64decode(validate=True) reads it (computed with python3 -I) ==="
 cpython := { 'QQ==' -> #[65]. 'QR==' -> #[65]. 'QUI=' -> #[65 66]. 'QUJD' -> #[65 66 67]. '' -> #[].

@@ -524,11 +524,19 @@ PBSnapshotRef class >> _probeAtoms: aValue
     (item isKindOf: PBFrozenDict) ifTrue: [item keysAndValuesDo: [:k :v | stack add: k; add: v]].
     ((item isKindOf: PBFrozenList) or: [item isKindOf: PBTuple]) ifTrue: [item do: [:each | stack add: each]]].
 
+"Whether aValue is a reference version decode_ref accepts: its test is Python's body.get('v') != REF_VERSION,
+ and in Python 1 == 1.0 == True, so 1, 1.0 and true are all version 1."
+PBSnapshotRef class >> _isVersion: aValue
+  aValue == true ifTrue: [^ self version = 1].
+  ^ aValue isNumber and: [aValue = self version].
+
 PBSnapshotRef class >> decode: aReference loadingWith: aSpace
   | body map root origin out |
   (aReference isKindOf: ByteArray) ifFalse: [
     ^ PBReferenceError signal: 'A snapshot reference is bytes, not ' , aReference class name].
-  body := [MessagePack decodeOrdered: aReference strictKeys: false]
+  "strictKeys: true is msgpack-python's default strict_map_key, which decode_ref keeps: a map key that is not
+   a str or a bin anywhere in the reference refuses the whole reference here, before any field is read."
+  body := [MessagePack decodeOrdered: aReference strictKeys: true]
     on: Error do: [:e |
       (e isKindOf: MessageNotUnderstood) ifTrue: [e pass].
       ^ PBReferenceError signal: 'Malformed snapshot reference: ' , e class name].
@@ -536,7 +544,7 @@ PBSnapshotRef class >> decode: aReference loadingWith: aSpace
     ^ PBReferenceError signal: 'Malformed snapshot reference (unknown version or kind)'].
   map := Dictionary new.
   body associations do: [:a | map at: a key put: a value].
-  ((map at: 'v' ifAbsent: [nil]) = self version and: [
+  ((self _isVersion: (map at: 'v' ifAbsent: [nil])) and: [
     #('snapshot' 'pager') includes: (map at: 'kind' ifAbsent: [nil])]) ifFalse: [
     ^ PBReferenceError signal: 'Malformed snapshot reference (unknown version or kind)'].
   root := map at: 'root' ifAbsent: [nil].
@@ -550,7 +558,11 @@ PBSnapshotRef class >> decode: aReference loadingWith: aSpace
   out := Dictionary new.
   out at: 'kind' put: (map at: 'kind'); at: 'db' put: (map at: 'db'); at: 'origin' put: origin;
     at: 'root' put: (PBAtomPointer segment: root first offset: root last).
-  map keysAndValuesDo: [:name :value |
+  "In wire order (decodeOrdered: keeps it), as decode_ref's body.items(): of two malformed fields, the first is named."
+  body associations do: [:assoc |
+    | name value |
+    name := assoc key.
+    value := assoc value.
     (#('v' 'kind' 'db' 'origin' 'root') includes: name) ifFalse: [
       out at: name put: ([| decoded |
           decoded := PBCodec fromWire: value resolver: (_PBLoadResolver storage: aSpace storage chain: #()).

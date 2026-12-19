@@ -262,8 +262,11 @@ collections with writes, and `PBCountedSet` since Task 22.
   `pager` opens its snapshot, as Python's does; protoBaseST makes no pager token (IQ7). The base64 text
   is decoded by protoBaseST's own decoder, as CPython's `b64decode(validate=True)` does (`QR==` is accepted).
   One difference: the text of a malformed-msgpack refusal names the protoST class of the failure, where
-  `proto_db`'s names the Python one (`Malformed snapshot reference: <class>`). The atoms an extra field names
-  are loaded (a map's keys and values too, not a list's elements), as `proto_db`'s `_probe_atoms` does.
+  `proto_db`'s names the Python one (`Malformed snapshot reference: <class>`); that includes a map key that is not a
+  str or a bin anywhere in the reference, which both refuse while unpacking (msgpack-python's `strict_map_key`). The
+  extra fields are decoded in wire order, and every atom one names is loaded, descending into maps (keys and
+  values), lists and tuples, as `proto_db`'s `_probe_atoms` does. The version `v` is accepted as Python's `!= 1`
+  accepts it: 1, 1.0 and `true`.
 - **Formats 5 to 8** (`proto_db` 2.0.0rc4 to rc6: the features `parents`, `registry`, `catalog`,
   `preconditions`, `semantic_evolution`). protoBaseST reads segments and roots of versions 2 to 8
   (`PBFormat readableVersions`) and writes version 4 only, as `proto_db` writes for data without a

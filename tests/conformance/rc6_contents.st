@@ -1,4 +1,4 @@
-"EXPECT: rc6 contents ok (10 sections + frozen, 144 parts checked)"
+"EXPECT: rc6 contents ok (10 sections + frozen, 146 parts checked)"
 "The contents of the rc6 vector spaces, dumped through PBNotation exactly as the manifest describes them
  (README 'Using the vectors', 7 and 10; rc6 tools/notation.py: _shape, _with_attrs). For each database
  section (database, legacy_database, polyglot_database, parents_database, registry_database,
@@ -254,6 +254,10 @@ malformed := [:label :entities :changes |
     value: { PBCatalogEntity _unsavedWithState: (PBFrozenDict withAssociations: {
       'type_name' -> 'erp.SiteVisit'. 'provenance' -> (PBTuple withAll: #('data:field_ops'))
       . 'supertypes' -> (PBFrozenList withAll: #()) }) }
+    value: #().
+  malformed value: 'supertypes held as None'
+    value: { PBCatalogEntity _unsavedWithState: (PBFrozenDict withAssociations: {
+      'type_name' -> 'erp.SiteVisit'. 'provenance' -> (PBTuple withAll: #('data:field_ops')). 'supertypes' -> nil }) }
     value: #().
   malformed value: 'provenance a str'
     value: { PBCatalogEntity _unsavedWithState: (PBFrozenDict withAssociations: {
