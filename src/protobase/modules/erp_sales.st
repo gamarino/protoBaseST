@@ -283,7 +283,8 @@ ErpSalesDelivery class >> entity
 ErpSalesDelivery class >> descriptors
   ^ { PBFieldDescriptor named: 'date' type: 'date' with: { 'label' -> 'Date' }.
       PBFieldDescriptor named: 'carrier'
-        type: (PBEnum values: #('truck' 'rail' 'air') with: { 'name' -> 'erp.Carrier'. 'meaning' -> 'How a delivery travels' }).
+        type: (PBEnum values: #('truck' 'rail' 'air')
+          with: { 'name' -> 'erp.Carrier'. 'meaning' -> 'How a delivery travels' }).
       PBRelationDescriptor named: 'order' target: 'erp.SalesOrder'
         with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'deliveries' }.
       PBRelationDescriptor named: 'warehouse' target: 'erp.Warehouse'

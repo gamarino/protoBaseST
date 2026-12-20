@@ -21,7 +21,8 @@ ErpForecastModule class >> extensions  ^ { ErpForecastOpportunity. ErpForecastKe
 PBExtension subclass: #ErpForecastOpportunity.
 ErpForecastOpportunity class >> extends ^ 'erp.Opportunity'.
 ErpForecastOpportunity class >> descriptors
-  ^ { PBFieldDescriptor named: 'close_date' type: 'date' with: { 'meaning' -> 'The date the sale is expected to close' }.
+  ^ { PBFieldDescriptor named: 'close_date' type: 'date'
+        with: { 'meaning' -> 'The date the sale is expected to close' }.
       PBFieldDescriptor named: 'title' type: 'str' with: { 'required' -> true. 'label' -> 'Subject' } }.
 
 "erp_forecast.py:23-27 (class KeyContact(Person))."

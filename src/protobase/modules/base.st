@@ -104,7 +104,8 @@ PBDataFile class >> keywords
 PBDataFile class >> read: aPath for: aView keywords: aDictionary
   | module directory |
   (aDictionary keys asArray reject: [:each | self keywords includes: each]) do: [:each |
-    ^ PBValidationError signal: self definitionName , '() got an unexpected keyword argument ' , (PBCodec _pyRepr: each)].
+    ^ PBValidationError signal: self definitionName , '() got an unexpected keyword argument '
+      , (PBCodec _pyRepr: each)].
   aView registry isNil ifTrue: [^ PBUserError signal: 'read_data_file() called with no registry current'].
   module := aDictionary at: 'module' ifAbsent: [nil].
   module isNil ifTrue: [module := self askingModuleOf: aView].
@@ -112,7 +113,8 @@ PBDataFile class >> read: aPath for: aView keywords: aDictionary
   self checkPath: aPath directory: directory module: module.
   ^ PBNotSupportedError signal: 'read_data_file(): reading ' , (PBCodec _pyRepr: aPath) , ' of module '
     , (PBCodec _pyRepr: module) , ' needs the real path, type and identity of an open file, which protoST does not '
-    , 'provide yet (BinaryFile >> realPath, stat, isSameFileAs:; docs/proposals/2026-12-19-protost-open-file-identity.md)'.
+    , 'provide yet (BinaryFile >> realPath, stat, isSameFileAs:; '
+    , 'docs/proposals/2026-12-19-protost-open-file-identity.md)'.
 
 "The registry module that asked for a data file (base.py _asking_module, R208): from aView outward through
  the calling frames, the first frame that does not run a definition named read_data_file. PBUserError when
@@ -179,7 +181,8 @@ PBDataFile class >> realPathOf: aPath in: aDirectory
           ifFalse: [
             | candidate |
             candidate := (resolved = '/' ifTrue: [''] ifFalse: [resolved]) , '/' , part.
-            resolved := [(FileReference path: candidate) realPath pathString] on: FileSystemError do: [:f | f return: candidate]]]].
+            resolved := [(FileReference path: candidate) realPath pathString]
+              on: FileSystemError do: [:f | f return: candidate]]]].
     e return: resolved].
 
 "The lexical parent of the absolute path aPath ('/' for '/')."
@@ -203,9 +206,10 @@ PBDataFile class >> check: aRealPath inside: aDirectory path: aPath module: aNam
   prefix := aDirectory last = $/ ifTrue: [aDirectory] ifFalse: [aDirectory , '/'].
   ((aRealPath notEmpty and: [aRealPath first = $/]) and: [aRealPath = aDirectory or: [aRealPath beginsWith: prefix]])
     ifTrue: [^ self].
-  ^ PBValidationError signal: 'read_data_file(): the path ' , (PBCodec _pyRepr: aPath) , ' leaves the directory of module '
-    , (PBCodec _pyRepr: aName) , ' (' , aDirectory , ')'.
+  ^ PBValidationError signal: 'read_data_file(): the path ' , (PBCodec _pyRepr: aPath)
+    , ' leaves the directory of module ' , (PBCodec _pyRepr: aName) , ' (' , aDirectory , ')'.
 
 "Python's repr of the tuple of anArray's names (a registry key)."
 PBDataFile class >> _tupleRepr: anArray
-  ^ '(' , (', ' join: (anArray collect: [:each | PBCodec _pyRepr: each])) , (anArray size = 1 ifTrue: [',)'] ifFalse: [')']).
+  ^ '(' , (', ' join: (anArray collect: [:each | PBCodec _pyRepr: each]))
+    , (anArray size = 1 ifTrue: [',)'] ifFalse: [')']).

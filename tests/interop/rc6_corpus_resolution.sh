@@ -210,8 +210,7 @@ done
 # Task 13): the corpus holds such a pair (semantic/05_modules_and_composition and 07_history list the same five
 # modules in two orders). On each side, every database whose set another database lists in another order builds
 # a registry, all of them with the same key (the load order), and their objects answer alike: the same
-# linearizations (an object node masked, as the rc6 test masks it) and the same answer for every name. A tampered
-# copy (one answer of one database of a pair changed) must fail the check.
+# linearizations (an object node masked, as the rc6 test masks it) and the same answer for every name.
 check_orders() {
     python3 -I - "$1" <<'ORDERS'
 import json, os, sys
@@ -234,10 +233,11 @@ for side in ("py.json", "st.json"):
         if len({tuple(db["list"]) for _, _, db in members}) < 2:
             continue
         found += 1
+        for space, name, db in members:
+            if not (isinstance(db["registry"], dict) and "key" in db["registry"]):
+                print(f"DIFFERENCE: {side}: {space} {name!r} lists {db['list']} and builds no registry: {db['registry']}")
+                sys.exit(1)
         first_space, first_name, first = members[0]
-        if not (isinstance(first["registry"], dict) and "key" in first["registry"]):
-            print(f"DIFFERENCE: {side}: {first_space} {first_name!r} lists {first['list']} and builds no registry: {first['registry']}")
-            sys.exit(1)
         answers = sorted(masked(o) for o in first["objects"].values())
         for space, name, db in members[1:]:
             if db["registry"] != first["registry"]:
@@ -259,26 +259,49 @@ ORDERS
 }
 check_orders "$TMP/out" || fail "two databases listing one module set in two orders do not compose the same registry"
 registry_check 'two databases listing one module set in two orders compose the same registry'
-mkdir -p "$TMP/orders"
-cp -r "$TMP/out/tutorial" "$TMP/orders/"
-python3 -I - "$TMP/orders" <<'TAMPER' || fail "could not write the tampered order pair"
-import json, os, sys
-for root, _, files in os.walk(sys.argv[1]):
-    if root.endswith("05_modules_and_composition/mem-0") and "st.json" in files:
+# Negative controls, one per branch of check_orders: a tampered copy of the pair's two spaces (the st.json of the
+# 05_modules_and_composition database changed as the control says, or the 07_history space left out) must fail
+# with the named line: an answer changed, a registry key changed, a registry refused, no pair left.
+orders_control() {     # orders_control <label> <expected first line, a grep -E pattern>
+    local dir="$TMP/orders-$1"
+    mkdir -p "$dir"
+    cp -r "$TMP/out/tutorial" "$dir/"
+    python3 -I - "$dir" "$1" <<'TAMPER' || fail "could not write the order control $1"
+import json, os, shutil, sys
+top, label = sys.argv[1:3]
+for root, dirs, files in os.walk(top):
+    if label == "no-pair" and root.endswith("semantic/07_history"):
+        shutil.rmtree(root)
+        dirs[:] = []
+        sys.exit(0)
+    if label != "no-pair" and root.endswith("05_modules_and_composition/mem-0") and "st.json" in files:
         path = os.path.join(root, "st.json")
-        st = json.load(open(path, encoding="utf-8"))
-        db = next(iter(st["databases"].values()))
-        obj = next(iter(db["objects"].values()))
-        name = next(n for n, a in obj["names"].items() if a.get("kind") == "miss")
-        obj["names"][name] = {"error": "ProtoUserError", "text": "tampered"}
-        json.dump(st, open(path, "w", encoding="utf-8"))
+        with open(path, encoding="utf-8") as f:
+            st = json.load(f)
+        db = st["databases"]["erp"]
+        if label == "answer":
+            obj = next(iter(db["objects"].values()))
+            name = next(n for n, a in obj["names"].items() if a.get("kind") == "miss")
+            obj["names"][name] = {"error": "ProtoUserError", "text": "tampered"}
+        elif label == "key":
+            db["registry"]["key"] = list(reversed(db["registry"]["key"]))
+        elif label == "no-registry":
+            db["registry"] = {"error": "ProtoNotSupportedError", "text": "tampered"}
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(st, f)
         sys.exit(0)
 sys.exit(1)
 TAMPER
-if check_orders "$TMP/orders" > "$TMP/orders/log" 2>&1; then
-    fail "the order check let a tampered pair compare equal"
-fi
-grep -q '^DIFFERENCE: st.json: ' "$TMP/orders/log" || { cat "$TMP/orders/log"; fail "the order check failed a tampered pair without naming it"; }
+    if check_orders "$dir" > "$dir/log" 2>&1; then
+        fail "the order check let the control $1 pass"
+    fi
+    head -1 "$dir/log" | grep -Eq "$2" || { cat "$dir/log"; fail "the order control $1 failed without the line /$2/"; }
+    echo "NOTE: order control $1 fails: $(head -1 "$dir/log")"
+}
+orders_control answer '^DIFFERENCE: st\.json: the objects of .* do not answer as those of '
+orders_control key '^DIFFERENCE: st\.json: .* registry \{.*; .* registry \{'
+orders_control no-registry '^DIFFERENCE: st\.json: .* and builds no registry: '
+orders_control no-pair '^FAIL: py\.json: no module set of the corpus is listed in two orders$'
 
 python3 -I - "$TMP/counts.tsv" <<'PY'
 import sys

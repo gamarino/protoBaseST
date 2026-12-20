@@ -43,4 +43,5 @@ ErpPricingPriceQuote class >> descriptors
       PBRoleDescriptor named: 'current' target: 'erp.PriceAgreement'
         with: { 'binding' -> 'lineage'.
                 'meaning' -> 'The agreement in force at the date read, in the lineage of the agreement quoted' }.
-      PBFieldDescriptor named: 'quantity' type: 'decimal' with: { 'required' -> true. 'meaning' -> 'The quantity quoted' } }.
+      PBFieldDescriptor named: 'quantity' type: 'decimal'
+        with: { 'required' -> true. 'meaning' -> 'The quantity quoted' } }.

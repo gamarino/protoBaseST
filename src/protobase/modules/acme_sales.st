@@ -122,5 +122,6 @@ AcmeSalesOrder class >> descriptors
         do: [:this :product :keywords |
           this relate: 'acme.sales.OrderLine' order: this product: product keywords: keywords].
       PBIntent named: 'confirm'
-        with: { 'meaning' -> 'Confirm the order; it accepts no new lines afterwards'. 'requires' -> 'state == ''open''' }
+        with: { 'meaning' -> 'Confirm the order; it accepts no new lines afterwards'.
+                'requires' -> 'state == ''open''' }
         do: [:this | this record with: 'state' value: 'confirmed'] }.

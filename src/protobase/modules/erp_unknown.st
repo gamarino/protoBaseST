@@ -20,4 +20,5 @@ PBExtension subclass: #ErpUnknownOpportunity.
 ErpUnknownOpportunity class >> extends ^ 'erp.Opportunity'.
 ErpUnknownOpportunity class >> descriptors
   ^ { PBFieldDescriptor named: 'expected_close' type: 'str'
-        with: { 'unknown_allowed' -> true. 'meaning' -> 'When the customer expects to close the deal, as an ISO date' } }.
+        with: { 'unknown_allowed' -> true.
+                'meaning' -> 'When the customer expects to close the deal, as an ISO date' } }.

@@ -112,7 +112,8 @@ ErpModelQuote class >> typeName ^ 'erp.Quote'.
 ErpModelQuote class >> entity
   ^ { 'meaning' -> 'An offer sent to a contact for an opportunity, with the terms of that moment' }.
 ErpModelQuote class >> descriptors
-  ^ { PBRoleDescriptor named: 'opportunity' target: 'erp.Opportunity' with: { 'inverse' -> 'quotes'. 'ordered' -> true }.
+  ^ { PBRoleDescriptor named: 'opportunity' target: 'erp.Opportunity'
+        with: { 'inverse' -> 'quotes'. 'ordered' -> true }.
       PBRoleDescriptor named: 'recipient' target: 'erp.Person' with: { 'inverse' -> 'quotes'. 'binding' -> 'version' }.
       PBFieldDescriptor named: 'amount' type: 'decimal'
         with: { 'required' -> true. 'unit' -> 'currency:company'. 'meaning' -> 'The amount offered in this quote' } }.

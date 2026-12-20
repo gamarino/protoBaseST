@@ -94,52 +94,48 @@ Not tested, or not proven:
   refuses every commit that writes to a space of `v2.0.0rc5` or later and every `newDatabase:` there
   (`PBNotSupportedError`, naming phase 4 of the rc6 parity programme): writing such spaces waits for
   protoBaseST 0.6.0. A directory is shared for writing with `proto_db` up to `v2.0.0rc4` only; the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
-- **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6
-  spaces (segments and roots of versions 2 to 8; version 9 is refused) and writes only version-4 spaces
-  until 0.6.0. The 18 types of aliases 22 to 39 are readable as records (`PBModuleList`,
-  `PBCatalogEntity` ..., read only, never written); the value kinds `UNKNOWN` and `NO_VALUE` are read,
-  ordered and compared, never written; **records with parents are read and built in memory, never
-  written** (the writer-side gap for parents closes in phase 5). `PBResolution` keeps no linearization cache and no per-name
-  position cache (`proto_db` caches linearizations per context and positions per linearization entry,
-  `resolution.py` spec section 9; decision P2-17): each lookup past the own attributes computes its
-  linearization and walks it again; a performance matter, not an answer. `proto_db`'s Python-members check
-  (`resolution.py` `_check_python_members`, a class member that hides a registry definition, refused) is not
+- **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6 spaces
+  (segments and roots of versions 2 to 8; version 9 is refused) and writes only version-4 spaces until 0.6.0. The 18
+  types of aliases 22 to 39 are readable as records (`PBModuleList`, `PBCatalogEntity` ..., read only, never written);
+  the value kinds `UNKNOWN` and `NO_VALUE` are read, ordered and compared, never written; **records with parents are
+  read and built in memory, never written** (the writer-side gap for parents closes in phase 5). `PBResolution` keeps
+  no linearization cache and no per-name position cache (`proto_db` caches linearizations per context and positions
+  per linearization entry, `resolution.py` spec section 9; decision P2-17): each lookup past the own attributes
+  computes its linearization and walks it again; a performance matter, not an answer. `proto_db`'s Python-members
+  check (`resolution.py` `_check_python_members`, a class member that hides a registry definition, refused) is not
   run: the object view has no application members, and the definitions its own selectors hide are listed by
-  `PBRegistry >> shadowedNames` and read through `at:` (decision P2-19). A commit that writes to a space of version 5 to 8, and
-  `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) and
-  nothing is published, also when `proto_db` upgrades the space between the transaction's start and its
-  publish. Nothing is saved either, except in that race on a space without a coordinator: the atoms
-  the commit saved before the root lock stay in a segment no root reaches (see
-  [deviations](deviations.md#transactions-and-storage)). Of the runtime registry, the C3 resolution
-  over object parents (`PBResolution`, phase 2 Task 3), the module declarations and the registry built
-  from them (Task 4), and resolution through registry names, positions `{k. j}` and super-send starts
-  (Task 5), the registry roots and a snapshot's registry (Task 6), and the module spelling with the object
-  view (Task 9: module and extension classes, `aSnapshot view:`, `inherited`), and a transaction's registry
-  and views through the space binding with `reloadRegistry:` and the fallback (Task 9a; installs' adoption is
-  phase 5) and the module `base` (Task 10, `PBBaseModule`) are supported, except that `base`'s
-  `read_data_file` reads nothing yet (see "The cuts" below). The tutorial's twelve `erp_*` modules ship
-  (Task 11, `src/protobase/modules/erp_*.st`): their declarations, data defaults and methods, with their intents
-  refused through a view until phase 5 and their Computed and Aggregate values refused until phase 3. Of the
-  method answers, only those the method-answer vectors cover are verified against rc6
-  (`tests/conformance/rc6_method_answers.st`: `erp_labels`' `label` on 13 records, `move_to`'s refusal and two bind
-  errors); the
-  others are not verified and carried to phase 3: `erp_crm`'s `label`, which reads the Computed `expected` (it
-  refuses until then), and to phase 5 what `move_to` answers when an intent runs. The intent refusal names the record's
-  type, `proto_db.core.dbobject.DBObject` for a plain record as in rc6; that a record of a declared type names its type
-  is phase 3's (entity records carry no persisted parents yet). The semantic kit's `acme_sales` and `acme_delivery` ship
-  too (Task 12, `src/protobase/modules/acme_*.st`); neither builds a text answer. The refusals of `add_line` and
-  `confirm` through a view, and their bind errors, are verified by the method-answer vectors; what they answer when they
-  run is not (phase 5). `add_line`'s block is the S1-D sample's placeholder, `this relate:order:product:keywords:`,
-  where `proto_db` reaches its effect through `intent_context()` (R278). Phase 5 decides the effect API, on the view or
-  on an intent context, and rewrites the block; the sample passes the view as `order:` where `proto_db` passes `self`,
-  the version, which phase 5 examines too. The module declarations do not port `proto_db`'s `check_text` on module,
-  registry and definition names (`registry.py` `_check_name`): protoST Strings can hold a lone surrogate
-  (`String with: (Character value: 16rD800)` has size 1), so such a name is accepted where `proto_db`
-  refuses it. Nothing writes these names before phase 5, where the codec refuses lone surrogates.
-  Two modules of the corpus have no Smalltalk version, for good: `library_model`
+  `PBRegistry >> shadowedNames` and read through `at:` (decision P2-19). A commit that writes to a space of version 5
+  to 8, and `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) and
+  nothing is published, also when `proto_db` upgrades the space between the transaction's start and its publish.
+  Nothing is saved either, except in that race on a space without a coordinator: the atoms the commit saved before the
+  root lock stay in a segment no root reaches (see [deviations](deviations.md#transactions-and-storage)). Of the
+  runtime registry, the C3 resolution over object parents (`PBResolution`, phase 2 Task 3), the module declarations
+  and the registry built from them (Task 4), and resolution through registry names, positions `{k. j}` and super-send
+  starts (Task 5), the registry roots and a snapshot's registry (Task 6), and the module spelling with the object view
+  (Task 9: module and extension classes, `aSnapshot view:`, `inherited`), and a transaction's registry and views
+  through the space binding with `reloadRegistry:` and the fallback (Task 9a; installs' adoption is phase 5) and the
+  module `base` (Task 10, `PBBaseModule`) are supported, except that `base`'s `read_data_file` reads nothing yet (see
+  "The cuts" below). The tutorial's twelve `erp_*` modules ship (Task 11, `src/protobase/modules/erp_*.st`): their
+  declarations, data defaults and methods, with their intents refused through a view until phase 5 and their Computed
+  and Aggregate values refused until phase 3. Of the method answers, only those the method-answer vectors cover are
+  verified against rc6 (`tests/conformance/rc6_method_answers.st`: `erp_labels`' `label` on 13 records, `move_to`'s
+  refusal and two bind errors); the others are not verified and carried to phase 3: `erp_crm`'s `label`, which reads
+  the Computed `expected` (it refuses until then), and to phase 5 what `move_to` answers when an intent runs. The
+  intent refusal names the record's type, `proto_db.core.dbobject.DBObject` for a plain record as in rc6; that a
+  record of a declared type names its type is phase 3's (entity records carry no persisted parents yet). The semantic
+  kit's `acme_sales` and `acme_delivery` ship too (Task 12, `src/protobase/modules/acme_*.st`); neither builds a text
+  answer. The refusals of `add_line` and `confirm` through a view, and their bind errors, are verified by the
+  method-answer vectors; what they answer when they run is not (phase 5). `add_line`'s block is the S1-D sample's
+  placeholder, `this relate:order:product:keywords:`, where `proto_db` reaches its effect through `intent_context()`
+  (R278). Phase 5 decides the effect API, on the view or on an intent context, and rewrites the block; the sample
+  passes the view as `order:` where `proto_db` passes `self`, the version, which phase 5 examines too. The module
+  declarations do not port `proto_db`'s `check_text` on module, registry and definition names (`registry.py`
+  `_check_name`): protoST Strings can hold a lone surrogate (`String with: (Character value: 16rD800)` has size 1), so
+  such a name is accepted where `proto_db` refuses it. Nothing writes these names before phase 5, where the codec
+  refuses lone surrogates. Two modules of the corpus have no Smalltalk version, for good: `library_model`
   (`examples/tutorial/semantic/01a_your_first_model.py`) and `erp_priced`
-  (`examples/tutorial/semantic/08_one_question_one_tree.py`) are declared inside a chapter script, not in a
-  module file, so no module of `src/protobase/modules/` ports them. A database that lists either is refused with
+  (`examples/tutorial/semantic/08_one_question_one_tree.py`) are declared inside a chapter script, not in a module
+  file, so no module of `src/protobase/modules/` ports them. A database that lists either is refused with
   `PBNotSupportedError` naming the module (R-P4; `tests/interop/rc6_missing_module.sh`), as `proto_db` refuses a
   database listing a module its process cannot import; its objects answer only their own attributes. Every other
   module the corpus lists has a Smalltalk version (`tests/interop/rc6_corpus_modules.tsv`, final since Task 13).
