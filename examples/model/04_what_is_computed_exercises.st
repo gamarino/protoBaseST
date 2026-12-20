@@ -6,6 +6,7 @@ Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_pricing'.
 Import from: '../tutorial/_lesson'.
 
 "Model chapter M4, What is computed: the solutions of the exercises.
@@ -19,31 +20,26 @@ Import from: '../tutorial/_lesson'.
  directory named by PROTOBASEST_MODEL_ERP. It commits nothing.
  Run it: PROTOBASEST_MODEL_ERP=<space directory> STPATH=<repository>/src protost 04_what_is_computed_exercises.st"
 
-| lesson db view userAt dealsOf ask tree expected won average |
+| lesson db view userAt dealsOf rowOf expected bobWon won average |
 lesson := Lesson named: 'm04_x'.
 db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASEST_MODEL_ERP'))) openDatabase: 'erp'.
 view := (db snapshotAt: db history first) model.
 userAt := [:login | ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: login)) members first].
-dealsOf := [:login | {'via'. {'cell'. (userAt value: login) cell}. 'opportunities'}].
-ask := [:question | (view query: question) answer rows first].
+dealsOf := [:login | view from: (userAt value: login) via: 'opportunities'].
+rowOf := [:question :aggregate | (question aggregate: aggregate) answer rows first].
 
 "Exercise 1: the expected value of Ann's deals, added up by the database."
-tree := Dictionary new.
-tree at: 'from' put: (dealsOf value: 'ann'); at: 'aggregate' put: #('sum' #('attr' 'expected')).
-expected := (ask value: tree) at: 'sum'.
+expected := (rowOf value: (dealsOf value: 'ann') value: (PBAggregate sum: 'expected')) at: 'sum'.
 expected displayNl.
-lesson check: 'exercise 1' is: expected equals: (Decimal fromString: '9500.0').
+lesson check: 'exercise 1' is: expected printString equals: '9500.0'.
 
 "Exercise 2: the amount of Bob's won deals, of which there are none."
-tree := Dictionary new.
-tree at: 'from' put: (dealsOf value: 'bob'); at: 'where' put: #('==' #('attr' 'stage') #('const' 'won')); at: 'aggregate' put: #('sum' #('attr' 'amount')).
-won := (ask value: tree) at: 'sum'.
-lesson check: 'exercise 2, nothing adds up to 0' is: won equals: 0.
+bobWon := (dealsOf value: 'bob') where: ((PBAttr named: 'stage') eq: 'won').
+won := (rowOf value: bobWon value: (PBAggregate sum: 'amount')) at: 'sum'.
+lesson check: 'exercise 2, nothing adds up to 0' is: won printString equals: '0'.
 lesson check: 'exercise 2, a decimal 0, like the amounts' isTrue: (won isKindOf: Decimal).
 
 "Exercise 3: the average chance of winning of Ann's deals."
-tree := Dictionary new.
-tree at: 'from' put: (dealsOf value: 'ann'); at: 'aggregate' put: #('avg' #('attr' 'probability')).
-average := (ask value: tree) at: 'avg'.
-lesson check: 'exercise 3' is: average equals: (Decimal fromString: '0.4').
+average := (rowOf value: (dealsOf value: 'ann') value: (PBAggregate avg: 'probability')) at: 'avg'.
+lesson check: 'exercise 3' is: average printString equals: '0.4'.
 lesson finish.

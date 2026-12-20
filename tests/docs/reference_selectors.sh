@@ -13,14 +13,14 @@
 # allowed only there.
 # docs/queries.md (the indexed-queries guide) is guarded too. Documentation is written before the
 # API it describes (plan call IP5): tests/docs/pending_selectors.tsv lists, one per line, a
-# selector the documents cite before it exists and the plan task (1-9) whose Interfaces block
-# produces it ("<selector><TAB><task>"; "#" lines and blank lines are comments); a selector the
+# selector the documents cite before it exists and the plan task (1 to 22, a lettered one such as 12b or 14a
+# included) whose Interfaces block produces it ("<selector><TAB><task>"; "#" lines and blank lines are comments); a selector the
 # vectors phase builds names its task as the addendum does, V1 to V10 (Addendum V, section 7;
 # docs/superpowers/specs/2026-11-19-vectors-addendum.md). A pending
 # selector, and each keyword part of one, is accepted like a defined selector. A listed selector
 # that is now defined in src/protobase, or that no document cites any more, is an error (a stale
-# line: the task that builds it removes it), and so is a malformed line, a task outside 1-22 and
-# V1-V10, or a duplicate. With PENDING_FINAL=1 (the final task) any line left is an error. The marker
+# line: the task that builds it removes it), and so is a malformed line, a task outside 1-22 (with an
+# optional letter, a or b) and V1-V10, or a duplicate. With PENDING_FINAL=1 (the final task) any line left is an error. The marker
 # "[measured in T<n>: ...]" or "[measured in V<n>: ...]" (tests/docs/measured_markers.sh) and a file citation
 # (`keyed.py:596-622`) are not selectors and are skipped.
 # Granularity limits of the pending list: a selector is listed once, under the first task whose
@@ -39,10 +39,14 @@
 # difference: its unary spans are mostly names of the stored model (`title`, `owner`, `total`),
 # which an entity answers through doesNotUnderstand: and no method defines (spelling S3-A of
 # docs/superpowers/plans/2026-12-20-phase3-semantic-read.md), and values (`lead`, `erp_model`). So
-# there a unary span is never an error; it only cites a pending selector (which keeps the line from
-# being stale). Its keyword selectors are checked as everywhere, and the labels and Python names its
-# prose quotes are listed in `model_words`, allowed only there. A selector of that programme's plan
-# names its task, 10 to 22 (the plan's numbering; the queries plan, whose tasks are 1-9, is done).
+# there a unary span is accepted when it is defined, pending or allowed, or when it is a model name: a word
+# of the chapter's own code blocks, of the model track's programs and builders (examples/model/*.st,
+# examples/model/*.py) or of the Smalltalk versions of the registry modules (src/protobase/modules/*.st),
+# which hold every name of the stored model the chapters read. Any other unary span is an error, so an
+# invented or misspelt API name (`asDictionry`) in the prose is caught. Its keyword selectors are checked as
+# everywhere, and the labels and Python names its prose quotes are listed in `model_words`, allowed only
+# there. A selector of that programme's plan names its task, 10 to 22 or a lettered one (12b, 14a; the plan's
+# numbering; the queries plan, whose tasks are 1-9, is done).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -98,8 +102,13 @@ beAutomaticWriteTracking beManualWriteTracking transactionConflicts
 # words of the model track (docs/tutorial/model/) that are not selectors: the label of a skipped
 # program's line (`SKIP:`), labels of printed figures (`assistant: 6500.0`) and Python spans
 # (`lambda each: ...`, `with snapshot:`); allowed only there
+# Since the model track's unary spans are checked too: Smalltalk and Python words its prose names
+# (`super`, `classmethod`), the hypothetical method of M1's drift story (`retailSales`), and rc6 test names
+# (`super_items`, `test_two_databases_...`) cited in the "For maintainers" lines.
 model_words = set("""
 SKIP: assistant: model: report: each: e: snapshot:
+super classmethod retailSales super_items
+test_two_databases_installing_in_opposite_orders_compose_the_same_registry
 """.split())
 # selectors the programs of examples/tutorial define themselves (Book >> isClassic...), which the
 # chapters quote; allowed only in docs/tutorial/ and examples/tutorial/README.md
@@ -118,9 +127,9 @@ for n, line in enumerate(open(pending_file, encoding="utf-8"), 1):
     line = line.rstrip("\n")
     if not line.strip() or line.startswith("#"):
         continue
-    m = re.fullmatch(r"((?:[A-Za-z_]\w*:)+|[a-z]\w*)\t([1-9]|1[0-9]|2[0-2]|V(?:[1-9]|10))", line)
+    m = re.fullmatch(r"((?:[A-Za-z_]\w*:)+|[a-z]\w*)\t((?:[1-9]|1[0-9]|2[0-2])[ab]?|V(?:[1-9]|10))", line)
     if not m:
-        bad.append("tests/docs/pending_selectors.tsv:%d: malformed line (want <selector><TAB><task 1-22 or V1-V10>): %r" % (n, line)); continue
+        bad.append("tests/docs/pending_selectors.tsv:%d: malformed line (want <selector><TAB><task 1-22, optionally lettered a or b, or V1-V10>): %r" % (n, line)); continue
     sel = m.group(1)
     if sel in pending:
         bad.append("tests/docs/pending_selectors.tsv:%d: %s is listed twice" % (n, sel)); continue
@@ -139,8 +148,12 @@ docs = ["docs/reference.md", "docs/queries.md", "README.md", "examples/tutorial/
 # names variables and roots in backticks, so it stays outside this guard, as before its move
 docs += sorted(os.path.relpath(f, repo) for f in glob.glob(repo + "/docs/tutorial/*.md")
                if not f.endswith("/erp.md"))
-# the model track: unary spans only cite pending selectors there (see the header)
+# the model track: a unary span there may also be a model name (see the header)
 docs += sorted(os.path.relpath(f, repo) for f in glob.glob(repo + "/docs/tutorial/model/*.md"))
+model_names = set()
+for f in (glob.glob(repo + "/examples/model/*.st") + glob.glob(repo + "/examples/model/*.py")
+          + glob.glob(repo + "/src/protobase/modules/*.st")):
+    model_names.update(re.findall(r"[A-Za-z_]\w*", open(f, encoding="utf-8").read()))
 for doc in docs:
     allow_here = allow | (foreign | lessons | {p for d in lessons for p in re.findall(r"[A-Za-z_]\w*:", d)}
                           if doc.startswith(("docs/tutorial/", "examples/tutorial/")) else set())
@@ -148,6 +161,8 @@ for doc in docs:
     if model_doc:
         allow_here = allow_here | model_words
     text = open(repo + "/" + doc, encoding="utf-8").read()
+    names_here = model_names | set(re.findall(r"[A-Za-z_]\w*", "".join(re.findall(r"```.*?```", text, flags=re.S)))) \
+        if model_doc else set()
     text = re.sub(r"```.*?```", "", text, flags=re.S)
     if doc == "docs/reference.md":
         # the module load list ("`Import from: 'protobase'.` loads, in order, ...") names modules,
@@ -179,7 +194,7 @@ for doc in docs:
         if re.fullmatch(r"[a-z]\w*", span) and span not in defined and span not in allow_here:
             if span in pending:
                 used.add(span); continue
-            if model_doc:
+            if model_doc and span in names_here:
                 continue   # a name of the stored model or a value, not a selector (see the header)
             bad.append("%s: `%s` is not a unary selector defined in src/protobase" % (doc, span))
 for sel in sorted(set(pending) - used - defined):
@@ -187,9 +202,10 @@ for sel in sorted(set(pending) - used - defined):
 if bad:
     print("\n".join(sorted(set(bad)))); sys.exit(1)
 def task_order(t):
-    # the queries plan's tasks 1-9 and the phase-3 plan's 10-22 first, then the vectors phase's V1-V10
-    return (0, int(t)) if t.isdigit() else (1, int(t[1:]))
+    # the queries plan's tasks 1-9 and the phase-3 plan's 10-22 (12a before 12b) first, then the vectors
+    # phase's V1-V10
+    return (1, int(t[1:]), "") if t.startswith("V") else (0, int(t.rstrip("ab")), t[-1] if t[-1] in "ab" else "")
 print("every backticked selector of %d documents is defined in src/protobase, or pending (%d selectors: %s)"
-      % (len(docs), len(pending), ", ".join("%s %d" % ("T" + t if t.isdigit() else t, sum(1 for v in pending.values() if v == t))
+      % (len(docs), len(pending), ", ".join("%s %d" % (t if t.startswith("V") else "T" + t, sum(1 for v in pending.values() if v == t))
                                             for t in sorted(set(pending.values()), key=task_order))))
 PY

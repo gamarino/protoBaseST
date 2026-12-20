@@ -122,13 +122,15 @@ lines := order lines.
 lines do: [:line | (line product name , ': ' , line quantity printString , ' at ' , line agreed_price printString) displayNl].
 lesson check: 'order 1 has two lines, in their order' is: (lines collect: [:line | line product name]) asArray equals: #('gadget' 'gizmo').
 first := lines first.
-lesson check: 'the line carries a quantity' is: first quantity equals: 10.
-lesson check: 'and the price agreed at the sale' is: first agreed_price equals: (Decimal fromString: '40.00').
+lesson check: 'the line carries a quantity' is: first quantity printString equals: '10'.
+lesson check: 'a decimal, like every amount' isTrue: (first quantity isKindOf: Decimal).
+lesson check: 'and the price agreed at the sale' is: first agreed_price printString equals: '40.00'.
 lesson check: 'its order end is the order' is: first order equals: order.
 ```
 
 Order 1 has two lines: ten gadgets at 40.00 and five gizmos at 25.50. A line is read like an entity:
-`quantity` and `agreed_price` are its own facts, and `product` and `order` are its two ends, each holding
+`quantity` and `agreed_price` are its own facts, both decimals (the checks compare their printed digits,
+`printString`, and the kind of the quantity, since a whole number 10 would print the same), and `product` and `order` are its two ends, each holding
 one entity. `first order` is order 1 itself. The lines come in the order they were added, because the
 model says that an order keeps its lines in order (the last check below).
 
@@ -160,7 +162,7 @@ lesson check: 'and keeps them in order' is: (linesEnd at: 'ordered') equals: tru
 an order of this business, and the database refuses to store one. `ordered` says that the order of the
 lines is part of what is stored.
 
-### 3. At an edge: a link without a cell, and a link that remembers
+### 3. At an edge: a link without a cell, a link with one, and a link that remembers
 
 M2 said that an entity is kept in a cell of its own, and that the cell is its identity. An order line has
 facts, and the program reads it like an entity. Is it one?
@@ -182,39 +184,55 @@ of them. That has consequences: a line cannot be pointed at by another link, and
 place, only removed and added again. The description says so by what it leaves out: the description of a
 relationship whose links have cells of their own carries `identified`, and `erp.OrderLine`'s does not.
 
-`proto_db`'s tutorial has such an identified relationship, `erp.PriceAgreement`: the price of a product in a
-price list during a period, which another link, a price quote, can point at. It is declared by a module this
-database does not list, and the program asks the model rather than assume:
+A relationship can have cells of its own when the model says so; it is then an [identified
+relationship](glossary.md). The database has one: a price agreement, the price of a product in a price list
+during a period, which another link, a price quote, can point at.
 
 <!-- example: examples/model/03_relations_and_roles_3_edge.st -->
 ```smalltalk
-"The tutorial's relationship with a cell of its own is not in this database."
-lesson check: 'describe: refuses erp.PriceAgreement' signals: PBValidationError containing: 'erp.PriceAgreement' during: [view describe: 'erp.PriceAgreement'].
+"The price agreement for widgets: a relationship with a cell of its own."
+widget := ((view extentOf: 'erp.Product') where: ((PBAttr named: 'name') eq: 'widget')) members first.
+agreement := widget agreements first.
+agreement price printString displayNl.
+lesson check: 'the agreement has a cell' isTrue: agreement cell notNil.
+lesson check: 'so asking for every agreement finds it' is: ((view extentOf: 'erp.PriceAgreement') members collect: [:each | each cell]) asArray equals: {agreement cell}.
+lesson check: 'the description calls it identified' is: ((view describe: 'erp.PriceAgreement') at: 'identified') equals: true.
+lesson check: 'the price agreed for widgets' is: agreement price printString equals: '29.00'.
 ```
 
-`describe:` refuses a kind the database does not describe, as it refused "advertising spend" in M1, and
-its message lists the kinds it does describe. The habit of the track applies to the model's own structure:
-whether a link has a cell is a question for the database, not for the code you happen to have.
+The program reaches the agreement from one of its ends, as it reached a line: `agreements` on the widget.
+But this link has a cell, so asking for every price agreement finds it, as asking for every deal finds the
+deals, and its description carries `identified`, true. Widgets cost 29.00 in the list "2026 USD". Because
+it has a cell, an agreement can be changed in place and pointed at by other links; an order line can be
+neither. The habit of the track applies to the model's own structure: whether a link has a cell is a
+question for the database, not for the code you happen to have.
 
 The last part of the edge is a link that remembers. A quote is sent to a contact with the terms of that
-moment; if the contact later moves to another company, an old quote must still say where it was sent.
+moment; if the contact later moves to another company, an old quote must still say where it was sent. Deal
+4 has two quotes, both sent to Pat Doe, a buyer: the first while she was at Northgate Trading, the second
+after she moved to Meridian Holdings.
 
 <!-- example: examples/model/03_relations_and_roles_3_edge.st -->
 ```smalltalk
-"A quote keeps its recipient as the person was when the quote was sent."
+"Deal 4's two quotes, both sent to Pat Doe, who changed company between them."
 recipient := (view describe: 'erp.Quote') roleNamed: 'recipient'.
 lesson check: 'the recipient end is bound to the stored record' is: (recipient at: 'binding') equals: 'version'.
-lesson check: 'and holds a person' is: (recipient at: 'target') equals: 'erp.Person'.
-deal := ((view extentOf: 'erp.Opportunity') where: ((PBAttr named: 'number') eq: 1)) members first.
-lesson check: 'no quote has been sent for deal 1 yet' is: deal quotes size equals: 0.
+deal := ((view extentOf: 'erp.Opportunity') where: ((PBAttr named: 'number') eq: 4)) members first.
+deal quotes do: [:quote | (quote amount printString , ' sent to ' , quote recipient name , ' at ' , quote recipient company) displayNl].
+lesson check: 'each quote reads the company it was sent to' is: (deal quotes collect: [:quote | quote recipient company]) asArray equals: #('Northgate Trading' 'Meridian Holdings').
+pat := ((view extentOf: 'erp.Person') where: ((PBAttr named: 'name') eq: 'Pat Doe')) members first.
+lesson check: 'Pat is at Meridian Holdings now' is: pat company equals: 'Meridian Holdings'.
+lesson check: 'the first quote reads Pat as she was, not as she is' is: deal quotes first recipient = pat equals: false.
+lesson check: 'yet it is Pat, in her cell' is: deal quotes first recipient cell equals: pat cell.
 ```
 
-The `recipient` role of `erp.Quote` keeps not only which person the quote went to but the stored record the
-person had when the quote was made, so reading `recipient` on an old quote answers the person as they were
-then. Every other end read in this chapter answers the entity as it is now. The model states it, and
-the program reads it there; this database holds no quote yet, so `deal quotes` answers an empty
-collection, and the section [Where Python sees the same thing](#where-python-sees-the-same-thing) shows
-`proto_db`'s own tutorial sending two.
+The program prints "5000 sent to Pat Doe at Northgate Trading" and "4800 sent to Pat Doe at Meridian
+Holdings". The `recipient` role of `erp.Quote` keeps not only which person the quote went to but the stored
+record the person had when the quote was made (its `binding` is `version`), so reading `recipient` on the
+first quote answers Pat as she was then, at Northgate Trading. Pat herself, read now, is at Meridian
+Holdings. The two readings are of the same person, in the same cell, from two stored records, so they are
+not `=`, as M2's two readings of deal 1 were not. Every other end read in this chapter answers the entity as
+it is now; the model states which ends remember, and the program reads it there.
 
 ## Ask the model
 
@@ -290,8 +308,30 @@ tr.abort()
 
 It prints "12000 sent to Pat Doe at Globex", "11500 sent to Pat Doe at Initech" and "the contact now:
 Initech": the first quote remembers Globex, while the deal's `contact`, an ordinary end, reads Pat as Pat is
-now. In Python, too, `deal.owner` answers one entity and `ann.opportunities` answers the members of the
-other end, and an order line's `entity` is `None`, as its `cell` is `nil` in Smalltalk.
+now. The database of this chapter was written the same way by `build_erp.py`, for deal 4, and Python reads
+its two quotes as example 3 does. In Python, too, `deal.owner` answers one entity and `ann.opportunities`
+answers the members of the other end, and an order line's `entity` is `None`, as its `cell` is `nil` in
+Smalltalk.
+
+The price agreement is declared in the module `erp_pricing` (`examples/tutorial/erp_pricing.py` at the tag),
+which the database lists too:
+
+<!-- python: examples/tutorial/erp_pricing.py -->
+```python
+class PriceAgreement(Relationship):
+    __type_name__ = "erp.PriceAgreement"
+    __meaning__ = "The price of a product in a price list during a period"
+    __label__ = "Price agreement"
+    __identified__ = True
+    __key__ = ("price_list", "product")
+    __validity__ = Validity(start="valid_from", end="valid_to", kind="date")
+    price_list = Role("erp.PriceList", inverse="agreements")
+    product = Role("erp.Product", inverse="agreements")
+```
+
+`__identified__ = True` is what gives each agreement a cell, and what `describe:` answered as `identified`.
+`__validity__` gives it a period, from `valid_from` to `valid_to`; this chapter does not read the period.
+In Python an agreement's `entity` names its cell, where an order line's is `None`.
 
 One difference is on purpose. In Python, a name that the deal's entity type does not have reads as `None`,
 like a field never written. In protoBaseST an entity read from the model answers only the names its entity
@@ -353,23 +393,24 @@ lesson check: 'exercise 3, the right name answers' is: deal owner login equals: 
 
 ## What this does not do
 
+Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
+
 - **Nothing runs yet.** The programs are written against the read calls protoBaseST does not have yet; today
-  they print a `SKIP:` line ([`not-done.md`](../../not-done.md)).
+  they print a `SKIP:` line ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program links, unlinks or adds a line; the links were written by `build_erp.py`, in
-  Python. Changing a link from Smalltalk comes with writing the model.
-- **No quote, and no identified relationship, in this database.** The ERP database holds no quote, so the
-  recipient's memory of the moment is shown from its description and from `proto_db`'s tutorial, not read
-  from data; and it lists no module that declares an identified relationship. Reading one through its cell
-  works the same way as reading an entity, and comes with the chapter that adds such a module to the track's
-  database.
+  Python. Changing a link from Smalltalk comes with writing the model ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+- **The agreement's period is not read.** The price agreement is valid from 2026-01-01 with no end; reading
+  what holds at a given date is a later chapter's subject ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **Two links that state the same fact are not kept in step.** Exercise 2's two routes to a contact are two
-  relations; the model shows them, and does not check that they agree.
+  relations; the model shows them, and does not check that they agree. This is `proto_db`'s design
+  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **The order of an end that does not keep one is not defined.** Sort what you read from such an end, as
-  example 2 sorts the widget's orders, before you compare it.
+  example 2 sorts the widget's orders, before you compare it ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5 (0.7.0)
 of the rc6 parity programme, and the Pending marker under the title is the step the sync guard checks.
 Identified relationships are `proto_db`'s decision D108 and version-bound roles its `binding`
 (`proto_db/semantic/entities.py`, its docstring section `Versions and navigation`, at `v2.0.0rc6`). A miss on
 an entity raising `doesNotUnderstand:` is gate answer Q1 (spelling S3-A of
-`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`), an explicit departure from P2-18.
+`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`), an explicit departure from P2-18. The module
+`erp_pricing`, deal 4's two quotes and the price agreement in `build_erp.py`'s data are decision P3-7.

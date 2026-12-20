@@ -6,6 +6,7 @@ Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_pricing'.
 Import from: '../tutorial/_lesson'.
 
 "Model chapter M4, What is computed: the first example, simple.
@@ -28,7 +29,7 @@ view := (db snapshotAt: db history first) model.
 "Deal 1's expected value, read like any other fact."
 deal := ((view extentOf: 'erp.Opportunity') where: ((PBAttr named: 'number') eq: 1)) members first.
 deal expected displayNl.
-lesson check: 'deal 1 is expected to bring 6000.0' is: deal expected equals: (Decimal fromString: '6000.0').
+lesson check: 'deal 1 is expected to bring 6000.0' is: deal expected printString equals: '6000.0'.
 lesson check: 'nothing of it is kept on the deal' is: (deal record hasDefinedAttr: 'expected') equals: false.
 
 "What the database says about it: a meaning, and a rule kept as data."
@@ -40,5 +41,5 @@ lesson check: 'its rule: amount times probability' is: expected ast equals: #('*
 "Deal 4 stores no probability: the rule works with the model's default."
 deal4 := ((view extentOf: 'erp.Opportunity') where: ((PBAttr named: 'number') eq: 4)) members first.
 lesson check: 'deal 4 stores no probability' is: (deal4 record hasDefinedAttr: 'probability') equals: false.
-lesson check: 'and is expected to bring 5000 times 0.1' is: deal4 expected equals: (Decimal fromString: '500.0').
+lesson check: 'and is expected to bring 5000 times 0.1' is: deal4 expected printString equals: '500.0'.
 lesson finish.

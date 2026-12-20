@@ -1,4 +1,4 @@
-"EXPECT: m03_2 ok (8 checks)"
+"EXPECT: m03_2 ok (9 checks)"
 "PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
 'SKIP: pending phase 3' displayNl.
 Smalltalk exit: 0.
@@ -6,6 +6,7 @@ Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_pricing'.
 Import from: '../tutorial/_lesson'.
 
 "Model chapter M3, Relations and roles: the second example, realistic.
@@ -31,8 +32,9 @@ lines := order lines.
 lines do: [:line | (line product name , ': ' , line quantity printString , ' at ' , line agreed_price printString) displayNl].
 lesson check: 'order 1 has two lines, in their order' is: (lines collect: [:line | line product name]) asArray equals: #('gadget' 'gizmo').
 first := lines first.
-lesson check: 'the line carries a quantity' is: first quantity equals: 10.
-lesson check: 'and the price agreed at the sale' is: first agreed_price equals: (Decimal fromString: '40.00').
+lesson check: 'the line carries a quantity' is: first quantity printString equals: '10'.
+lesson check: 'a decimal, like every amount' isTrue: (first quantity isKindOf: Decimal).
+lesson check: 'and the price agreed at the sale' is: first agreed_price printString equals: '40.00'.
 lesson check: 'its order end is the order' is: first order equals: order.
 
 "From the other end: every line that sold widgets, whichever order it is on."

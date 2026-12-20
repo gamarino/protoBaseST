@@ -6,6 +6,7 @@ Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_pricing'.
 Import from: '../tutorial/_lesson'.
 
 "Model chapter M3, Relations and roles: the solutions of the exercises.

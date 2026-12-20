@@ -142,7 +142,10 @@ Not tested, or not proven:
   file, so no module of `src/protobase/modules/` ports them. A database that lists either is refused with
   `PBNotSupportedError` naming the module (R-P4; `tests/interop/rc6_missing_module.sh`), as `proto_db` refuses a
   database listing a module its process cannot import; its objects answer only their own attributes. Every other
-  module the corpus lists has a Smalltalk version (`tests/interop/rc6_corpus_modules.tsv`, final since Task 13).
+  module the corpus lists has a Smalltalk version (`tests/interop/rc6_corpus_modules.tsv`, final since Task 13),
+  but `erp_python_rule` (`examples/model/erp_python_rule.py`, model chapter M4's computed value defined in
+  Python), whose Smalltalk version `examples/model/_erp_python_rule.st` waits for the spelling phase 3 decides
+  (decision P3-7).
 - **The rc6 read corpus** (`tests/interop/rc6_corpus_dumps.sh`, design spec 6) is what `proto_db` v2.0.0rc6's
   own examples write: its conformance spaces, the kit's databases, `examples/model/build_erp.py`'s and the chapter
   scripts of `examples/tutorial` (its `queries/` and `semantic/` chapters included). It does not cover:
@@ -270,6 +273,23 @@ Not tested, or not proven:
 | The cost of reading a frame 1 KiB at a time (final review M4) | Measured, stated | `readChunk` keeps the bound above at 51 s; one read per body, as 0.3.0 did, would make it the body's size times 50 ms, 1024 times longer for a 1 MiB frame. `bench/run_tcp_frames.sh` (2026-11-23, protoST 0.16.1): delivering a 1 MiB frame takes 27 to 32 ms against 11 to 13 with one read per body, 2 MiB 58 to 67 against 20 to 24 (minima of three rounds; CHANGELOG 0.4.0, "Fixed"). | A large replicated record is delivered about 2 to 3 times slower on the wire, which the encoding's own cost dwarfs. Closed by the same read primitive as the item above. |
 | A socket closed twice by two threads (final review M9) | **Fixed** in protoBaseST; filed for protoST ([protoST#24](https://github.com/gamarino/protoST/issues/24)) and protoIO ([protoIO#4](https://github.com/gamarino/protoIO/issues/4)) | The transport now closes each socket once (a compare-and-set between `stop` and the connection's own actor). The root cause is protoST's: `IOStream >> close` tests and sets a plain `closed` instance variable, so two threads can both pass it, and protoIO's close of a descriptor never read or written through a state shuts down and closes the raw descriptor while the first close's state still owns it. | Filed as [protoST#24](https://github.com/gamarino/protoST/issues/24) and [protoIO#4](https://github.com/gamarino/protoIO/issues/4): an atomic close. Any protoST program that closes one stream from two threads is exposed. |
 | The TCP transport's endless turns (a hang, below) | **Fixed** in 0.4.0, which needs protoST 0.16.1 and protoIO 0.7.1 | Found in the vectors phase's final checks; the fix needed a protoST and a protoIO change ([Fixed issues](#fixed-issues)). | Programs on protoBaseST 0.2.0 to 0.3.0 follow the upgrade note there. |
+
+## Limits of the model track
+
+The limits the model track's chapters state under "What this does not do", one row each, so that a chapter
+links the place that says why and what closes it. Some are gaps of protoBaseST; some are `proto_db`'s design,
+which protoBaseST keeps on purpose, and the row says so.
+
+| Limit | Chapters | Kind | Why, and what closes it |
+|---|---|---|---|
+| The programs do not run yet | M0 to M6 | Gap: phase 3 | The read calls they use are phase 3's (protoBaseST 0.5.0, planned); see "The model layer" in [The cuts](#the-cuts). Phase 3 removes each program's pending guard. |
+| The programs only read | M3, M4 | Gap: phase 5 | Writing the model from Smalltalk (creating, relating, updating, installing a module) is phase 5 (protoBaseST 0.7.0). Until then the databases the chapters read are written by `proto_db`, in Python, by `examples/model/build_*.py`. |
+| A computed value written as a Python function is described, never evaluated | M4 | By design (decision P3-4) | protoBaseST runs no Python. `describe:` shows such a value as `proto_db` does (`languages` `python`, no `ast`); reading it is refused with `PBNotSupportedError`, which names Python. A value with a rule in the model's language is evaluated. |
+| The programs do no decimal arithmetic themselves | M4 | Gap: protoST | protoST's `Decimal` parses, compares and prints, and has no arithmetic; protoBaseST's own arithmetic (decision P3-1, phase 3) serves the database's rules, and a protoST proposal follows. The programs ask the database to add and divide, and compare printed digits. |
+| The rule language is small | M4 | By design (`proto_db`) | Attribute paths, constants, `+ - * /`, comparisons, `and`, `or`, `not`, sums and counts over a relation: `proto_db`'s language, which both implementations evaluate the same way. A figure that needs more is a function in one language, which only that language runs. |
+| Two relations that state the same fact are not kept in step | M3 | By design (`proto_db`) | Each relation is its own fact; the model shows both and does not check that they agree. A rule that ties them is an invariant (chapter M9). |
+| The order of an end that keeps none is not defined | M3 | By design (`proto_db`) | An unordered `many` end is a set. Sort what you read from it before you compare it; declare `ordered` when the order is part of the meaning. |
+| A relationship's period is not read at a date | M3 | Gap: phase 3, later chapter | The price agreement M3 reads has a period (valid from 2026-01-01, open-ended); reading what holds at a date is phase 3's (Task 13) and is taught by a later chapter. |
 
 ## Fixed issues
 

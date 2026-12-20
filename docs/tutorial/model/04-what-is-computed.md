@@ -10,8 +10,8 @@
 Programs: [examples/model/](../../../examples/model/README.md), the four files `04_what_is_computed_*.st`.
 New to Smalltalk? Read [Reading the Smalltalk of the model track](reading-smalltalk.md) first.
 
-M0 met a figure nobody stored by hand: Ann's pipeline, kept by the database from a rule stored with the
-deals. This chapter looks at such figures closely. Some are worked out each time they are read, from other
+M0 met a figure nobody stored by hand: Ann's pipeline, kept by the database from a rule the model declares on
+the user, over her deals. This chapter looks at such figures closely. Some are worked out each time they are read, from other
 facts; some are sums the database keeps up to date as the facts they add up change. Both have their rule in
 the database, as data, so every program works them out the same way, and the chapter ends where that stops:
 a rule written as Python code, which only Python can run.
@@ -54,9 +54,10 @@ stored in the database: what is stored is a small expression, not Smalltalk or P
 
 The programs read the ERP database of the earlier chapters, written by
 [`examples/model/build_erp.py`](../../../examples/model/README.md) with `proto_db` 2.0.0rc6, from the
-directory in `PROTOBASEST_MODEL_ERP`, and they read only. They find a deal or an order by its number, as M3
-did. The figures are decimals, exact numbers with the digits they were written with; a program builds one
-with `Decimal fromString: '40.00'` to compare it with what it reads.
+directory in `PROTOBASEST_MODEL_ERP`, and they read only; example 3 also reads a second, small database,
+introduced there. They find a deal or an order by its number, as M3 did. The figures are decimals, exact
+numbers with the digits they were written with; a program compares a figure by its printed digits,
+`printString`, which print as Python prints the same decimal (`'527.50'`, never `'527.5'`).
 
 ### 1. Simple: a figure worked out when it is read
 
@@ -65,7 +66,7 @@ with `Decimal fromString: '40.00'` to compare it with what it reads.
 "Deal 1's expected value, read like any other fact."
 deal := ((view extentOf: 'erp.Opportunity') where: ((PBAttr named: 'number') eq: 1)) members first.
 deal expected displayNl.
-lesson check: 'deal 1 is expected to bring 6000.0' is: deal expected equals: (Decimal fromString: '6000.0').
+lesson check: 'deal 1 is expected to bring 6000.0' is: deal expected printString equals: '6000.0'.
 lesson check: 'nothing of it is kept on the deal' is: (deal record hasDefinedAttr: 'expected') equals: false.
 ```
 
@@ -93,7 +94,7 @@ pipeline's: nested arrays, operation first, `*` of the attribute `amount` and th
 "Deal 4 stores no probability: the rule works with the model's default."
 deal4 := ((view extentOf: 'erp.Opportunity') where: ((PBAttr named: 'number') eq: 4)) members first.
 lesson check: 'deal 4 stores no probability' is: (deal4 record hasDefinedAttr: 'probability') equals: false.
-lesson check: 'and is expected to bring 5000 times 0.1' is: deal4 expected equals: (Decimal fromString: '500.0').
+lesson check: 'and is expected to bring 5000 times 0.1' is: deal4 expected printString equals: '500.0'.
 ```
 
 Deal 4 was written without a chance of winning (M2's first exercise). The rule reads `probability` as any
@@ -107,7 +108,7 @@ model's default changed, deal 4's expected value would change with it, with no w
 "Order 1's total, kept on the order."
 order := ((view extentOf: 'erp.SalesOrder') where: ((PBAttr named: 'number') eq: 1)) members first.
 order total displayNl.
-lesson check: 'order 1''s total' is: order total equals: (Decimal fromString: '527.50').
+lesson check: 'order 1''s total' is: order total printString equals: '527.50'.
 lesson check: 'it is kept on the order' isTrue: (order record hasDefinedAttr: 'total').
 total := (view describe: 'erp.SalesOrder') attributeNamed: 'total'.
 lesson check: 'kept up to date by the database' is: total kind equals: 'computed_stored'.
@@ -122,7 +123,7 @@ change; reading it costs one read of the order, however many lines it has.
 <!-- example: examples/model/04_what_is_computed_2_realistic.st -->
 ```smalltalk
 "Each line's amount is worked out when read, and kept nowhere."
-lesson check: 'the lines'' amounts' is: (order lines collect: [:line | line amount]) asArray equals: {Decimal fromString: '400.00'. Decimal fromString: '127.50'}.
+lesson check: 'the lines'' amounts' is: (order lines collect: [:line | line amount printString]) asArray equals: #('400.00' '127.50').
 lesson check: 'a line keeps no amount' is: (order lines first record hasDefinedAttr: 'amount') equals: false.
 ```
 
@@ -132,23 +133,22 @@ ten gadgets at 40.00 and five gizmos at 25.50, 400.00 and 127.50, worked out whe
 <!-- example: examples/model/04_what_is_computed_2_realistic.st -->
 ```smalltalk
 "Ask the database to add the lines up: the answer is the kept total."
-tree := Dictionary new.
-tree at: 'from' put: {'via'. {'cell'. order cell}. 'lines'}; at: 'aggregate' put: #('sum' #('attr' 'amount')).
-sum := (view query: tree) answer rows first at: 'sum'.
-lesson check: 'the kept total is the sum of the lines' is: sum equals: order total.
+sum := ((view from: order via: 'lines') aggregate: (PBAggregate sum: (PBAttr named: 'amount'))) answer rows first at: 'sum'.
+lesson check: 'the kept total is the sum of the lines' is: sum printString equals: order total printString.
 ```
 
-The program asks the database to add the lines up now, and compares. The question is written as `proto_db`'s
-query tree, the form Python and an assistant send: a `Dictionary` whose `'from'` is "via the cell of order 1,
-its `lines`", and whose `'aggregate'` is "the `sum` of each one's `amount`" (`at:put:` stores a key, and `;`
-sends the second `at:put:` to the same dictionary). `view query:` asks it; `answer` is the whole answer,
-`rows` its rows, and the one row holds the sum under `'sum'`: 527.50, the kept total. The database does the
-addition, so the program never adds decimals itself.
+The program asks the database to add the lines up now, and compares. `view from: order via: 'lines'` is
+the [query](glossary.md) M1 met: the members of order 1's end `lines`. `aggregate:` turns it into a question
+for one figure, and `PBAggregate sum: (PBAttr named: 'amount')` says which: the sum of each line's `amount`. A
+question holds one such figure; two figures are two questions. `answer` is the whole answer, `rows` its
+rows, and the one row holds the sum under the name of the operation, `'sum'`: 527.50, the kept total. The
+database does the addition, so the program never adds decimals itself. The checks compare the printed
+digits (`printString`): 527.50 is the figure, to the cent.
 
 <!-- example: examples/model/04_what_is_computed_2_realistic.st -->
 ```smalltalk
 "The invoice states the figure that was billed: a copy, made on purpose."
-lesson check: 'the invoice billed the total' is: order invoices first amount equals: order total.
+lesson check: 'the invoice billed the total' is: order invoices first amount printString equals: '527.50'.
 ```
 
 Order 1's invoice, 1001, states 527.50 too. That is a copy, and a deliberate one: an invoice says what was
@@ -160,54 +160,48 @@ it records what a figure was.
 
 The rule language does arithmetic on whole numbers and decimals only, and exactly. Adding and multiplying
 keep every digit. A division that never ends is cut at 28 significant digits, rounding a final 5 to the
-even neighbour, the same in every language. The program asks the database for sums whose terms divide, with
-a small block, `sumOf`, that adds an `'aggregate'` to a question and answers the sum (`copy` keeps the
-question unchanged for the next use):
+even neighbour, the same in every language. The program asks the database for sums whose terms divide,
+with a small block, `sumOf`, that takes a question and a term and answers the sum. A term such as
+`(PBAttr named: 'amount') / 3` is not a division done by the program: it is the rule "a line's amount
+divided by 3", which the database works out for each line.
 
 <!-- example: examples/model/04_what_is_computed_3_edge.st -->
 ```smalltalk
-"A sum the database works out: a question as Python's tree, with a term to add up."
-sumOf := [:question :term | | tree |
-  tree := question copy.
-  tree at: 'aggregate' put: {'sum'. term}.
-  (view query: tree) answer rows first at: 'sum'].
-lines := Dictionary new.
-lines at: 'from' put: {'via'. {'cell'. order cell}. 'lines'}.
-dealOne := Dictionary new.
-dealOne at: 'from' put: #('extent' 'erp.Opportunity'); at: 'where' put: #('==' #('attr' 'number') #('const' 1)).
+"A sum the database works out, of a term that divides."
+sumOf := [:question :term | (question aggregate: (PBAggregate sum: term)) answer rows first at: 'sum'].
+lines := view from: order via: 'lines'.
+dealOne := (view extentOf: 'erp.Opportunity') where: ((PBAttr named: 'number') eq: 1).
 
 "A third of each line of order 1, added up: each division is cut at 28 significant digits."
-third := sumOf value: lines value: #('/' #('attr' 'amount') #('const' 3)).
+third := sumOf value: lines value: (PBAttr named: 'amount') / 3.
 third displayNl.
-lesson check: 'a third of each line, to 28 digits' is: third equals: (Decimal fromString: '175.8333333333333333333333333').
+lesson check: 'a third of each line, to 28 digits' is: third printString equals: '175.8333333333333333333333333'.
 ```
 
 A third of 400.00 is 133.3333333333333333333333333, 28 digits; a third of 127.50 is 42.50, exactly; their sum,
 175.8333333333333333333333333, keeps every digit of both. A binary floating-point number would answer
 something close to it, and a different language could answer something else close to it; the rule language
-answers this, everywhere.
+answers this, everywhere. The check compares the printed digits, `printString`, because two decimals that
+are equal as numbers can still differ in their digits: 527.5 and 527.50 are the same amount, written with a
+different number of decimal places, and the chapter's figures are about the digits too.
 
 <!-- example: examples/model/04_what_is_computed_3_edge.st -->
 ```smalltalk
 "One whole number over another is a decimal, not a whole number and not a float."
-third := sumOf value: dealOne value: #('/' #('attr' 'number') #('const' 3)).
+third := sumOf value: dealOne value: (PBAttr named: 'number') / 3.
 lesson check: 'deal 1''s number over 3 is a decimal' isTrue: (third isKindOf: Decimal).
-lesson check: 'cut at 28 digits' is: third equals: (Decimal fromString: '0.3333333333333333333333333333').
-lesson check: 'a division by zero is refused' signals: PBValidationError containing: 'division by zero' during: [sumOf value: lines value: #('/' #('attr' 'amount') #('const' 0))].
+lesson check: 'cut at 28 digits' is: third printString equals: '0.3333333333333333333333333333'.
+lesson check: 'a division by zero is refused' signals: PBValidationError containing: 'division by zero' during: [sumOf value: lines value: (PBAttr named: 'amount') / 0].
 ```
 
 Deal 1's number is the whole number 1, and 1 divided by 3 is the decimal 0.3333333333333333333333333333,
-not 0 as a whole-number division would answer, and not a float. A division by zero is refused, never
-answered with an infinity or a zero that would then pass for a figure.
+not 0 as a whole-number division would answer, and not a float. The program asks for a sum over the one deal
+because a question returns attributes by name only, never a calculation of them: a sum is the way to have
+the database work a term out. A division by zero is refused, never answered with an infinity or a zero that
+would then pass for a figure.
 
-The second edge is who can run a rule. Every rule seen so far is written in the rule language, so any program
-works it out. `proto_db` also lets a Python module write a computed value as Python code, a function: the
-database then records that the figure exists, what it means and that it is written in Python, and stores no
-rule, because the code is not data. Python programs that load the module run the function; any other
-program can see that it cannot. protoBaseST shows such a figure with `describe:`, like any other, with no
-`ast`; reading it is refused with `PBNotSupportedError` and the message "The computed attribute '<name>' of
-'<type>' is defined in Python; protoBaseST does not evaluate Python", whether the read is direct, in a
-question's condition or in a sum. This database holds no such figure, and the program checks it:
+The second edge is who can run a rule. Every rule seen so far is written in the rule language, so any
+program works it out:
 
 <!-- example: examples/model/04_what_is_computed_3_edge.st -->
 ```smalltalk
@@ -217,8 +211,40 @@ lesson check: 'each one holds its rule' isTrue: (computed allSatisfy: [:each | (
 ```
 
 `computed` pairs each entity type with the name of its computed figure (`'k' -> v`, a pair); the check asks
-each description for its rule. All four have one. A Python function would have none, and the check would say
-so before any program tried to read the figure.
+each description for its rule, and all four have one.
+
+`proto_db` also lets a Python module write a computed value as Python code, a function: the database then
+records that the figure exists, what it means and that it is written in Python, and stores no rule, because
+the code is not data. Python programs that load the module run the function; any other program can see that
+it cannot. The ERP database holds no such figure, so the program opens a second, small database, written by
+[`examples/model/build_python_rule.py`](../../../examples/model/README.md), whose module `erp_python_rule`
+adds to the deal `python_expected`: the same rule as `expected`, amount times probability, written as a
+Python function. The program imports that module's Smalltalk code, as it imports the ERP's, and finds the
+database in `PROTOBASEST_MODEL_PYTHON_RULE`.
+
+<!-- example: examples/model/04_what_is_computed_3_edge.st -->
+```smalltalk
+"Another database, whose module adds a figure written as a Python function: described, never worked out here."
+ruleDb := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASEST_MODEL_PYTHON_RULE'))) openDatabase: 'erp'.
+ruleView := (ruleDb snapshotAt: ruleDb history first) model.
+python := (ruleView describe: 'erp.Opportunity') attributeNamed: 'python_expected'.
+python meaning displayNl.
+lesson check: 'it is written in Python' is: (python at: 'languages') equals: #('python').
+lesson check: 'and holds no rule to follow' isTrue: python ast isNil.
+ruleDeal := (ruleView extentOf: 'erp.Opportunity') members first.
+lesson check: 'the rule kept as data still works' is: ruleDeal expected printString equals: '6000.0'.
+lesson check: 'the Python figure is refused, naming Python' signals: PBNotSupportedError containing: 'is defined in Python; protoBaseST does not evaluate Python' during: [ruleDeal python_expected].
+lesson check: 'the refusal names the figure' signals: PBNotSupportedError containing: '''python_expected''' during: [ruleDeal python_expected].
+```
+
+`describe:` shows the figure like any other, with its meaning, "The amount weighted by the chance of
+winning, computed by a Python function", and says where it is defined: `languages` is `python`, and there is
+no `ast`. The deal's `expected`, a rule kept as data, still reads 6000.0 in this database. Reading
+`python_expected` is refused with `PBNotSupportedError`, and the message says which figure and why: "The
+computed attribute 'python_expected' of 'erp.Opportunity' is defined in Python; protoBaseST does not
+evaluate Python". In Python the same read answers 6000.0. The refusal is the same whether the figure is
+read directly, used in a question's condition or added up in a sum; protoBaseST never guesses a value for
+it.
 
 ## Ask the model
 
@@ -289,9 +315,11 @@ ones Python answers on this database.
 
 The solutions are in
 [`examples/model/04_what_is_computed_exercises.st`](../../../examples/model/04_what_is_computed_exercises.st),
-which checks them. They ask the database for sums as example 2 did; the program file holds three short blocks:
-`userAt` finds a user by login, `dealsOf` answers "via the cell of that user, its opportunities", and `ask`
-answers the one row of an answer.
+which checks them. They ask the database for one figure each, as example 2 did; the program file holds three
+short blocks: `userAt` finds a user by login, `dealsOf` answers the query of that user's opportunities
+(`view from: user via: 'opportunities'`), and `rowOf` asks a query for one aggregate and answers its one row.
+`PBAggregate sum: 'expected'` names the attribute to add up by its name, a shorter way to write
+`PBAggregate sum: (PBAttr named: 'expected')`.
 
 1. What is the expected value of all of Ann's deals, added up by the database? Does the lost deal count?
 2. What is the total amount of Bob's won deals? What does the answer look like when nothing is added?
@@ -302,11 +330,9 @@ answers the one row of an answer.
 <!-- example: examples/model/04_what_is_computed_exercises.st -->
 ```smalltalk
 "Exercise 1: the expected value of Ann's deals, added up by the database."
-tree := Dictionary new.
-tree at: 'from' put: (dealsOf value: 'ann'); at: 'aggregate' put: #('sum' #('attr' 'expected')).
-expected := (ask value: tree) at: 'sum'.
+expected := (rowOf value: (dealsOf value: 'ann') value: (PBAggregate sum: 'expected')) at: 'sum'.
 expected displayNl.
-lesson check: 'exercise 1' is: expected equals: (Decimal fromString: '9500.0').
+lesson check: 'exercise 1' is: expected printString equals: '9500.0'.
 ```
 
 1. 9500.0: 6000.0 for deal 1, 3000 for the won deal 2, 0 for the lost deal 3 and 500.0 for deal 4. The lost
@@ -316,10 +342,9 @@ lesson check: 'exercise 1' is: expected equals: (Decimal fromString: '9500.0').
 <!-- example: examples/model/04_what_is_computed_exercises.st -->
 ```smalltalk
 "Exercise 2: the amount of Bob's won deals, of which there are none."
-tree := Dictionary new.
-tree at: 'from' put: (dealsOf value: 'bob'); at: 'where' put: #('==' #('attr' 'stage') #('const' 'won')); at: 'aggregate' put: #('sum' #('attr' 'amount')).
-won := (ask value: tree) at: 'sum'.
-lesson check: 'exercise 2, nothing adds up to 0' is: won equals: 0.
+bobWon := (dealsOf value: 'bob') where: ((PBAttr named: 'stage') eq: 'won').
+won := (rowOf value: bobWon value: (PBAggregate sum: 'amount')) at: 'sum'.
+lesson check: 'exercise 2, nothing adds up to 0' is: won printString equals: '0'.
 lesson check: 'exercise 2, a decimal 0, like the amounts' isTrue: (won isKindOf: Decimal).
 ```
 
@@ -330,10 +355,8 @@ lesson check: 'exercise 2, a decimal 0, like the amounts' isTrue: (won isKindOf:
 <!-- example: examples/model/04_what_is_computed_exercises.st -->
 ```smalltalk
 "Exercise 3: the average chance of winning of Ann's deals."
-tree := Dictionary new.
-tree at: 'from' put: (dealsOf value: 'ann'); at: 'aggregate' put: #('avg' #('attr' 'probability')).
-average := (ask value: tree) at: 'avg'.
-lesson check: 'exercise 3' is: average equals: (Decimal fromString: '0.4').
+average := (rowOf value: (dealsOf value: 'ann') value: (PBAggregate avg: 'probability')) at: 'avg'.
+lesson check: 'exercise 3' is: average printString equals: '0.4'.
 ```
 
 3. 0.4: (0.5 + 1 + 0 + 0.1) / 4. Deal 4 stores no probability and contributes the model's default, 0.1, as
@@ -341,25 +364,29 @@ lesson check: 'exercise 3' is: average equals: (Decimal fromString: '0.4').
 
 ## What this does not do
 
+Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
+
 - **Nothing runs yet.** The programs are written against the read calls protoBaseST does not have yet; today
-  they print a `SKIP:` line ([`not-done.md`](../../not-done.md)).
+  they print a `SKIP:` line ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program changes a line to watch the total move; the data was written by
   `build_erp.py`, in Python, and the database moved the totals then. Writing from Smalltalk comes with
-  writing the model.
-- **A figure written as a Python function is described, not run.** protoBaseST refuses to read it, naming
-  Python, and this database holds none, so no program here shows the refusal; the description is what tells
-  a program in advance.
+  writing the model ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+- **A figure written as a Python function is described, never worked out.** protoBaseST refuses to read it,
+  naming Python, wherever it is read; only a Python program that loads its module gets the value
+  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **The programs do not do decimal arithmetic themselves.** They ask the database to add and divide, and
-  compare what it answers with decimals they build from text.
+  compare the digits it answers with `printString` ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **The rule language is small.** Attribute names and paths, constants, `+ - * /`, comparisons, `and`, `or`,
   `not`, and sums and counts over a relation: a figure that needs more is written as a function, in a
-  language that then must run it.
+  language that then must run it. This is `proto_db`'s design, not a gap of protoBaseST
+  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5
 (0.7.0) of the rc6 parity programme, and the Pending marker under the title is the step the sync guard
 checks. Exact division is `proto_db`'s decision D79, a sum answered in the declared type of its term D89, and a
 Python-only computed value its R276 (`proto_db/semantic/descriptors.py` at `v2.0.0rc6`). The refusal and its
 text are gate answer Q6 (decision P3-4, spelling S3-P), and decimal arithmetic in protoBaseST gate answer Q7
-(P3-1). The aggregates are asked with `query:` over Python's tree, not with the `PBAggregates` builder of
-spelling S3-Q, whose `as:` and several operations have no counterpart in rc6's `aggregate`, one operation
-and its term.
+(P3-1). The aggregates use spelling S3-Q as decision P3-6 amended it: one `PBAggregate` per query, its term a
+`PBAttr` expression or a path String, as rc6's `aggregate` is one operation and its term. The S3-P edge reads
+the database of `examples/model/build_python_rule.py` (decision P3-7), whose module's Smalltalk code needs
+the spelling Task 7 decides for a computed value defined in Python.

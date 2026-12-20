@@ -28,12 +28,17 @@ gives over its own corpus, recorded and replayed in one run.
   `tests/docs/tutorial_chapters_sync.sh` asks Smalltalk guard lines of `.st` programs only. Both take a
   repository root, and `tests/docs/guard_selftests.sh` proves each case.
 - **Model track, chapters M3 and M4 drafted**: relations and roles (both ends of one link, a link that carries
-  facts, a link without a cell of its own, a quote's recipient kept as it was) and what is computed (a value
-  worked out when read, a sum the database keeps, exact decimals and division at 28 digits, a value written
-  in Python described and refused). Their eight programs skip until the read layer exists; every figure they
-  check was computed by rc6 on the ERP database. `tests/docs/reference_selectors.sh` now reads the model
-  track's chapters (keyword selectors checked, unary spans only cite pending ones) and accepts the phase-3
-  plan's task numbers in `tests/docs/pending_selectors.tsv`, which lists the read API the chapters cite.
+  facts, a link without a cell of its own, an identified relationship with one, two quotes whose recipient is
+  kept as it was) and what is computed (a value worked out when read, a sum the database keeps, exact
+  decimals and division at 28 digits, a value written in Python described and refused). Their eight programs
+  skip until the read layer exists; every figure they check was computed by rc6 on the database they read,
+  and every decimal is checked by its printed digits. The ERP builder `examples/model/build_erp.py` installs
+  `erp_pricing` and writes a price agreement and deal 4's two quotes; `examples/model/build_python_rule.py`
+  writes the small database of M4's Python-only value (decision P3-7). The query spelling's aggregate is
+  rc6's one operation and its term, `PBAggregate` (decision P3-6, amending S3-Q). `tests/docs/reference_selectors.sh`
+  now reads the model track's chapters (keyword selectors checked; a unary span must be defined, pending or a
+  name of the model's programs and modules) and accepts the phase-3 plan's task numbers, lettered ones
+  included, in `tests/docs/pending_selectors.tsv`, which lists the read API the chapters cite.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 
