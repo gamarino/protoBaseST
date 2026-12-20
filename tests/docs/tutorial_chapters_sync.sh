@@ -1,45 +1,46 @@
 #!/usr/bin/env bash
 # The chapters of docs/tutorial/ quote the programs of examples/tutorial/ (and the cluster chapters,
-# 13-16, those of examples/cluster/), and must keep quoting them exactly. A chapter names its
-# programs in comments, "<!-- example: examples/tutorial/X -->" or "examples/cluster/X"; a cluster
-# program that needs an API not built yet lives in examples/cluster/pending/ as X.st.pending, which
-# the test runner does not run (its README lists them and the plan task each one waits for);
-# every non-blank line of every ```smalltalk and ```python block of the chapter must appear, in
-# order within the block, in one of the programs it names. A program edited without its chapter,
-# or the reverse, fails here. The programs themselves run as tests (tests/run_tests.sh), so the
-# quoted code runs. Every numbered chapter must name at least one program that exists, and every
-# lesson of examples/tutorial and examples/cluster (pending ones included) must be named by a chapter. Scope: code blocks only, not prose.
-# Indexed queries (plan Task 0): the query chapters (17-19, and chapter 11's indexed section) and
-# the guide docs/queries.md, under the same rule, name programs of examples/queries/ too; a
-# program written before its API lives in examples/queries/pending/ as X.st.pending, X.sh.pending
-# or X.py.pending (its README lists them and the task that moves each one). Every program of
-# examples/queries/ and examples/queries/pending/ but a .sh one must be named by a chapter or by
-# the guide. A section whose program a later task writes declares it with
-# "<!-- pending example: examples/queries/X (plan task N) -->": such a program must not exist yet
-# (once it does, the line becomes an "example:" line, and its blocks are checked).
-# Model track (rc6 parity programme): the chapters docs/tutorial/model/[0-9][0-9]-*.md are checked
-# under the same rules, counted apart, with these differences. Their "example:" lines name
-# examples/model/ programs, and every examples/model/[0-9][0-9]_* .st, .sh or .py program must be
-# named by one of them (build_erp.py and build_modules.py, the builders, are not chapter programs). A ```python block
-# follows a "<!-- python: <path> -->" line and is checked, in order, against that file at the tag
-# v2.0.0rc6 of the ProtoBase checkout ($PROTOBASE_REPO, default ../ProtoBase, read with git show);
-# with no checkout at the default path the check is skipped, visibly; a checkout named through
-# PROTOBASE_REPO (or PROTOBASE_REPO_EXPLICIT=1) that is missing, or lacks the tag, fails. A ```smalltalk
-# block that follows a "<!-- module: src/protobase/modules/<name>.st -->" line quotes a shipped registry
-# module (phase 2, decision P2-22: the chapter quotes the shipped code exactly) and is checked against that
-# file instead of the chapter's programs: the file must exist, and the block's lines, blank ones included,
-# must be a run of consecutive lines of the file, each equal up to trailing spaces. The step a chapter
-# waits for is a Pending marker, an HTML comment the reader of the rendered page does not see (the
-# page's visible status note says the same thing without plan steps, decision P2-23). A chapter
-# carrying the phase-3 Pending marker starts every .st program it names with the four phase-3 guard lines
-# (EXPECT text aside); the guard rules apply to .st programs only, so a .sh or .py program a model chapter
-# names carries no Smalltalk guard lines (tests/docs/guard_selftests.sh checks both). A chapter whose programs wait for different steps (chapter M8: some run, example 2
-# waits for phase 3) carries another marker starting "<!-- pending: phase";
-# each program it names then carries a well-formed guard (line 2 '"PENDING: phase N[ Task M] ...',
-# line 3 "'SKIP: pending phase N[ Task M]' displayNl." with the same step, line 4 "Smalltalk exit: 0.")
-# or none, and at least one carries one. A chapter without a Pending marker has no guarded program.
-# An optional argument names another repository root to check (used by tests/docs/guard_selftests.sh); the
-# default path of the ProtoBase checkout stays relative to this repository.
+# 13-16, those of examples/cluster/), and must keep quoting them exactly. A chapter names its programs in
+# comments, "<!-- example: examples/tutorial/X -->" or "examples/cluster/X"; a cluster program that needs
+# an API not built yet lives in examples/cluster/pending/ as X.st.pending, which the test runner does not
+# run (its README lists them and the plan task each one waits for); every non-blank line of every
+# ```smalltalk and ```python block of the chapter must appear, in order within the block, in one of the
+# programs it names. A program edited without its chapter, or the reverse, fails here. The programs
+# themselves run as tests (tests/run_tests.sh), so the quoted code runs. Every numbered chapter must name
+# at least one program that exists, and every lesson of examples/tutorial and examples/cluster (pending
+# ones included) must be named by a chapter. Scope: code blocks only, not prose.
+# Indexed queries (plan Task 0): the query chapters (17-19, and chapter 11's indexed section) and the
+# guide docs/queries.md, under the same rule, name programs of examples/queries/ too; a program written
+# before its API lives in examples/queries/pending/ as X.st.pending, X.sh.pending or X.py.pending (its
+# README lists them and the task that moves each one). Every program of examples/queries/ and
+# examples/queries/pending/ but a .sh one must be named by a chapter or by the guide. A section whose
+# program a later task writes declares it with "<!-- pending example: examples/queries/X (plan task N)
+# -->": such a program must not exist yet (once it does, the line becomes an "example:" line, and its
+# blocks are checked).
+# Model track (rc6 parity programme): the chapters docs/tutorial/model/[0-9][0-9]-*.md are checked under
+# the same rules, counted apart, with these differences. Their "example:" lines name examples/model/
+# programs, and every examples/model/[0-9][0-9]_* .st, .sh or .py program must be named by one of them
+# (build_erp.py and build_modules.py, the builders, are not chapter programs). A ```python block follows
+# a "<!-- python: <path> -->" line and is checked, in order, against that file at the tag v2.0.0rc6 of
+# the ProtoBase checkout ($PROTOBASE_REPO, default ../ProtoBase, read with git show); with no checkout at
+# the default path the check is skipped, visibly; a checkout named through PROTOBASE_REPO (or
+# PROTOBASE_REPO_EXPLICIT=1) that is missing, or lacks the tag, fails. A ```smalltalk block that follows
+# a "<!-- module: src/protobase/modules/<name>.st -->" line quotes a shipped registry module (phase 2,
+# decision P2-22: the chapter quotes the shipped code exactly) and is checked against that file instead
+# of the chapter's programs: the file must exist, and the block's lines, blank ones included, must be a
+# run of consecutive lines of the file, each equal up to trailing spaces. The step a chapter waits for is
+# a Pending marker, an HTML comment the reader of the rendered page does not see (the page's visible
+# status note says the same thing without plan steps, decision P2-23). A chapter carrying the phase-3
+# Pending marker starts every .st program it names with the four phase-3 guard lines (EXPECT text aside);
+# the guard rules apply to .st programs only, so a .sh or .py program a model chapter names carries no
+# Smalltalk guard lines (tests/docs/guard_selftests.sh checks both). A chapter whose programs wait for
+# different steps (chapter M8: some run, example 2 waits for phase 3) carries another marker starting
+# "<!-- pending: phase"; each program it names then carries a well-formed guard (line 2 '"PENDING: phase
+# N[ Task M] ...', line 3 "'SKIP: pending phase N[ Task M]' displayNl." with the same step, line 4
+# "Smalltalk exit: 0.") or none, and at least one carries one. A chapter without a Pending marker has no
+# guarded program.
+# An optional argument names another repository root to check (used by tests/docs/guard_selftests.sh);
+# the default path of the ProtoBase checkout stays relative to this repository.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"

@@ -125,8 +125,8 @@ lesson check: 'the kind lists what was read' isTrue: (#('title' 'stage' 'owner')
 
 The entity type answers M1's question, `describe:`: what an opportunity is, "A possible sale to a customer,
 owned by a user, moving through stages", and the attributes every opportunity carries, among them the
-three the program read: `attributeNamed:` answers each of them, and nil for a name the entity type does
-not carry. That list is where the accessors come from.
+three the program read: `attributeNamed:` answers each of them, and nothing (`nil`) for a name the
+entity type does not carry. That list is where the accessors come from.
 
 ### 2. Realistic: the same deal, before and after Ann's review
 

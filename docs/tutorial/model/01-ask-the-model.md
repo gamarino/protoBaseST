@@ -85,9 +85,10 @@ view := (db snapshotAt: db history first) model.
 answers a description, an object that says what a kind of thing is: `meaning` answers it in words,
 `provenance` says where it comes from, and `notes` holds the meanings of the codes its data uses.
 `attributeNamed: 'total'` answers the same for one of its fields, as an object of its own with its
-`meaning` and its `provenance`, or nil when the kind has no field of that name (M0 read the rule of a
-field with `ast` in the same way). What has no message of its own, such as the values a field may take,
-is read with `at:` under the key Python's `proto_db` uses. `asDictionary` answers the whole description
+`meaning` and its `provenance`; it answers nothing (`nil`, Python's `None`) when the kind has no field
+of that name. M0 read the rule of a field with `ast` in the same way. What the description does not
+answer by name, such as the values a field may take, is read with `at:` under the key Python's
+`proto_db` uses. `asDictionary` answers the whole description
 as data, Dictionaries, Arrays and Strings, with the same keys and content as `proto_db`'s answer to the
 same question. The other questions to the model answer such data directly, read with `at:`.
 `lesson check: 'what' is: actual equals: expected` is the tutorial's assertion, as in M0.
@@ -147,7 +148,7 @@ lesson check: 'Retail counts its invoices' is: retail meaning equals: 'The amoun
 lesson check: 'Wholesale counts the orders it books' isTrue: (wholesale meaning includesSubstring: 'the total of the orders it books').
 ```
 
-Asked plainly, the database gives `total` no meaning in words (`meaning` answers nil): it holds two, and
+Asked plainly, the database gives `total` no meaning in words (`meaning` answers nothing, `nil`): it holds two, and
 it will not pick one for you. `describe: ... qualifiers:` says whose question it is, here the business unit: the qualifier
 `{'business_unit' -> unit} asDictionary` is a dictionary from `business_unit` to the unit's name, and the
 answer then carries that unit's definition. For Retail: "The amount of the order. Not the Retail unit's

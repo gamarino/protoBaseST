@@ -204,6 +204,8 @@ order custmer.                       "doesNotUnderstand: (not nil; departure fro
   - `attributes`, `roles`, `intents`, `constraints`, `kind`, `meaning`, `label`, `provenance`, `notes` and `migrations`;
   - `at:` and `asDictionary`.
 - `PBDescribedElement` has `name`, `kind`, `unit`, `provenance`, `meaning`, `ast` and `at:`.
+  - An element with no meaning answers nil for `meaning` (rc6's dictionary then has no `meaning` key; M1's example 2 reads `plain meaning isNil`).
+  - `ast` answers rc6's `expression at: 'ast'`: the expression tree as nested Arrays, operation first, as rc6 stores it (the catalog's `expression` item is `{"ast": tree}`, `proto_db/catalog/model.py:10` at `v2.0.0rc6`; read as `item["expression"]["ast"]` in `proto_db/semantic/compose.py:942`). It answers nil when the element has no expression.
 - `describe:` of a name the catalog does not describe raises `PBValidationError`, as rc6 does (P3-2).
 
 **S3-P: computed values defined in Python (spec section 6).**
