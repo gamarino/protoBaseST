@@ -1,4 +1,4 @@
-"EXPECT: ok 84"
+"EXPECT: ok 102"
 "The catalog model, the composition and the canonical form against proto_db v2.0.0rc6 (plan phase 3, Task 8;
  model.py check_model, canonical_form; compose.py compose_modules, describe, describe_enumeration, linearization,
  subtypes, is_a, index_paths; constraints.py check_enforceable).
@@ -20,12 +20,16 @@
  apart: a dict a map with the same keys in the same order (decision P3-12: rc6's dicts keep insertion order), a
  tuple a PBTuple and a list an Array, a frozenset a Set, an int an Integer and a float a Float, a str a String, a
  bool true or false, any other value of the same class and equal. Every describe answer is also checked for its
- key order alone, at every depth, and the count is printed. Each rc6 test is one check, labelled
+ key order alone, at every depth, and the count is printed: the expected keys are read from the recorded @map pairs
+ themselves (rawKeyOrder), and protoBaseST's from each PBItemMap it answers (a plain Dictionary fails). Each rc6 test is one check, labelled
  'rc6 <function>': it passes when it made at least one recorded call and every call it made is answered as rc6
  answered. The tests that make no call into the composition (a declaration refused or checked in Python before
  anything is composed) are the declarations' (catalog_declarations.st) and are not listed here. The cases
  'interop/rc6_compose_cases.py::...' are protoBaseST's own, recorded from rc6 the same way: the first failure a
- fold or a check names, and describe's key order.
+ fold or a check names, and describe's key order. Two of them are also replayed through protoBaseST's Smalltalk
+ declarations (fix round 2): a Field restated with another value type and unit (rc6 names value_type, the first
+ field Field.element writes), and the demo (acme_sales and acme_delivery, src/protobase/modules) composed from its
+ declarations, whose module items, canonical form and every describe are rc6's, keys in rc6's order at every depth.
 
  Every call a listed test makes is recorded: the recorder numbers the statements' ids (no call is left out for
  Task 9's statement model), and a check_model argument holding a DBObject is recorded by its type. The count of
@@ -36,6 +40,8 @@
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_rc6refusal'.
+Import from: 'protobase/modules/acme_sales'.
+Import from: 'protobase/modules/acme_delivery'.
 
 PBModule subclass: #CmModelModule.
 CmModelModule class >> moduleName ^ 'res_model'.
@@ -59,13 +65,14 @@ CmLabelOrder class >> descriptors ^ { PBFieldDescriptor named: 'number' type: 'i
 CmLabelOrder class >> olderHas ^ [:this :name | this inherited includes: name].
 
 | composeOutcome decodedValues composedModels c json cases calls values decoded decode composedOf outcomeOf answerOf replay results check failures
-  digestOf pinnedCalls pinnedSha t modules roots tmp space db snap view strict keyOrder orders orderFailures left |
+  digestOf pinnedCalls pinnedSha t modules roots tmp space db snap view strict keyOrder rawKeyOrder orders orderFailures left
+  testOf demo demoTest demoCalls demoDescribes rawOf fieldItem fieldTest fieldCall |
 c := Check new.
 json := (Import from: 'json') JSON.
 
 "--- the vectors -----------------------------------------------------------------------------------------------"
-pinnedCalls := 1264.
-pinnedSha := '7278bab8044ef3dab150e732d7cc1c8f68a0f7f4d21650e8884f0e49d1998732'.
+pinnedCalls := 1270.
+pinnedSha := '558aec2d63ae0f50f5010d114ce32e8627d26f9424c1ae0e118483fd920d89a1'.
 c that: 'the compose vectors have the pinned digest'
   is: '../conformance/vectors-compose/cases.json' asFileReference binaryContents sha256 hex asLowercase
   equals: pinnedSha.
@@ -173,16 +180,38 @@ strict := [:expected :actual :path |
                     ifTrue: [nil]
                     ifFalse: [path , ': rc6 ' , expected printString , ', protoBaseST ' , actual printString]]]]]].
 
-"The key order of a map at every depth: the list of (path, keys) of each map inside aValue."
+"The key order of protoBaseST's answer at every depth: the list of (path -> keys) of each PBItemMap inside aValue,
+ its keys as it holds them. A plain Dictionary has no order: it is listed as (path -> 'a plain Dictionary'), which
+ no recorded order equals. A PBFrozenDict or a Set is a value of the codec, which rawKeyOrder does not walk either."
 keyOrder := nil.
 keyOrder := [:aValue :path :out |
-  (aValue isKindOf: Dictionary)
+  (aValue isKindOf: PBItemMap)
     ifTrue: [
-      out add: path -> (PBItemMap keysOf: aValue) asArray.
-      (PBItemMap keysOf: aValue) do: [:k | keyOrder value: (aValue at: k) value: path , '.' , k printString value: out]]
+      out add: path -> aValue keys.
+      aValue keys do: [:k | keyOrder value: (aValue at: k) value: path , '.' , k printString value: out]]
     ifFalse: [
-      ((aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: PBTuple]]) ifTrue: [
-        aValue asArray doWithIndex: [:each :i | keyOrder value: each value: path , '[' , (i - 1) printString , ']' value: out]]].
+      (aValue isKindOf: Dictionary)
+        ifTrue: [out add: path -> 'a plain Dictionary']
+        ifFalse: [
+          ((aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: PBTuple]]) ifTrue: [
+            aValue asArray doWithIndex: [:each :i | keyOrder value: each value: path , '[' , (i - 1) printString , ']' value: out]]]].
+  out].
+"The key order rc6 recorded at every depth, read from the typed form aForm itself (py_rc6_compose_vectors.py), not
+ through a decoded map: (path -> keys) of each @map, its keys the first items of its pairs in the recorded order; a
+ @tup or a list is walked; a @set or a @codec value is not (keyOrder does not walk them either)."
+rawKeyOrder := nil.
+rawKeyOrder := [:aForm :path :out |
+  (aForm isKindOf: Dictionary)
+    ifTrue: [
+      (aForm includesKey: '@map') ifTrue: [
+        out add: path -> ((aForm at: '@map') collect: [:pair | pair first]) asArray.
+        (aForm at: '@map') do: [:pair |
+          rawKeyOrder value: pair last value: path , '.' , pair first printString value: out]].
+      (aForm includesKey: '@tup') ifTrue: [
+        (aForm at: '@tup') doWithIndex: [:each :i | rawKeyOrder value: each value: path , '[' , (i - 1) printString , ']' value: out]]]
+    ifFalse: [
+      (aForm isKindOf: Array) ifTrue: [
+        aForm doWithIndex: [:each :i | rawKeyOrder value: each value: path , '[' , (i - 1) printString , ']' value: out]]].
   out].
 
 "The answer protoBaseST gives to a call, as rc6's recorder writes it."
@@ -249,7 +278,7 @@ outcomeOf := [:call |
               "Every describe answer: its key order, compared on its own (the count is printed)."
               ((call at: 'fn') = 'describe' and: [difference isNil]) ifTrue: [
                 orders := orders + 1.
-                (keyOrder value: expected value: '$' value: OrderedCollection new) asArray
+                (rawKeyOrder value: (call at: 'answer') value: '$' value: OrderedCollection new) asArray
                     = (keyOrder value: (got at: 2) value: '$' value: OrderedCollection new) asArray
                   ifFalse: [orderFailures := orderFailures + 1. difference := 'the key order differs']].
               difference]]]].
@@ -372,6 +401,74 @@ check value: 'order: a redefinition is folded in the order it states its fields'
 check value: 'order: a redefinition names the first differing field in its own order' value: 'interop/rc6_compose_cases.py::test_a_redefinition_names_the_first_differing_field_in_its_own_order'.
 check value: 'order: the model check names the first invalid entity in its order' value: 'interop/rc6_compose_cases.py::test_the_model_check_names_the_first_invalid_entity_in_its_order'.
 check value: 'order: describe writes the keys in the order rc6 builds them' value: 'interop/rc6_compose_cases.py::test_describe_writes_the_keys_in_the_order_rc6_builds_them'.
+check value: 'order: a restated field names the first field its descriptor states' value: 'interop/rc6_compose_cases.py::test_a_restated_field_names_the_first_field_its_descriptor_states'.
+check value: 'order: the demo is described in the order rc6 builds it' value: 'interop/rc6_compose_cases.py::test_the_demo_is_described_in_the_order_rc6_builds_it'.
+
+"--- the same cases through the Smalltalk declarations (fix round 2) -------------------------------------------
+ The element builders (PBFieldDescriptor element and the others) write rc6's order, so a composition of declared
+ modules folds and describes in it. The recorded test's calls and refusals are compared with what protoBaseST does
+ from its own declarations of the same modules."
+testOf := [:anId | (cases at: 'tests') detect: [:each | (each at: 'id') = anId]].
+rawOf := [:aForm | (rawKeyOrder value: aForm value: '$' value: OrderedCollection new) asArray].
+
+"The review's case: an int in kg restated as a str in g; rc6 names value_type, the first field Field.element states."
+fieldTest := testOf value: 'interop/rc6_compose_cases.py::test_a_restated_field_names_the_first_field_its_descriptor_states'.
+fieldCall := calls at: (fieldTest at: 'calls') first + 1.
+fieldItem := [:name :type :unit :depends |
+  | extension item |
+  extension := PBItemMap new.
+  extension at: 'module' put: name; at: 'extends' put: 't.T'.
+  extension at: 'elements' put: { (PBFieldDescriptor named: 'x' type: type with: { 'unit' -> unit }) element }.
+  item := PBItemMap new.
+  item at: 'name' put: name; at: 'version' put: '1'.
+  depends isEmpty ifFalse: [item at: 'depends' put: depends].
+  item at: 'extensions' put: { extension }.
+  item].
+c that: 'declarations: the two modules of the restated field are the items rc6 builds, keys in order at every depth'
+  is: ({ keyOrder value: (fieldItem value: 'rr_m1' value: 'int' value: 'kg' value: #()) value: '$' value: OrderedCollection new.
+    keyOrder value: (fieldItem value: 'rr_m2' value: 'str' value: 'g' value: #('rr_m1')) value: '$' value: OrderedCollection new }
+    collect: [:each | each asArray])
+  equals: (((values at: (fieldCall at: 'args') first + 1) at: '@modules') collect: [:pair | rawOf value: (values at: pair last + 1)]).
+c that: 'declarations: a field restated with another value type and unit names value_type, as rc6'
+  is: (Rc6Refusal differenceDuring: [
+      PBComposition composeModules: (PBItemMap new
+        at: 'rr_m1' put: (fieldItem value: 'rr_m1' value: 'int' value: 'kg' value: #());
+        at: 'rr_m2' put: (fieldItem value: 'rr_m2' value: 'str' value: 'g' value: #('rr_m1'));
+        yourself)]
+    from: (fieldTest at: 'raises') first)
+  equals: nil.
+
+"The demo (acme_sales and acme_delivery) composed from its Smalltalk declarations: its module items, its model and
+ every describe are rc6's, each map's keys in rc6's order at every depth."
+demoTest := testOf value: 'interop/rc6_compose_cases.py::test_the_demo_is_described_in_the_order_rc6_builds_it'.
+demoCalls := (demoTest at: 'calls') collect: [:i | calls at: i + 1].
+demo := PBRegistry build: #('base' 'acme_sales' 'acme_delivery') from: PBModuleDirectory image.
+c that: 'declarations: the demo''s module items are rc6''s, keys in order at every depth'
+  is: (#('base' 'acme_sales' 'acme_delivery') collect: [:name |
+    (keyOrder value: (PBCatalogItems moduleItem: name in: demo) value: '$' value: OrderedCollection new) asArray])
+  equals: ((((values at: ((demoCalls detect: [:each | (each at: 'fn') = 'compose_modules']) at: 'args') first + 1)
+    at: '@modules') collect: [:pair | rawOf value: (values at: pair last + 1)]) asArray).
+c that: 'declarations: the demo''s module items are rc6''s'
+  is: (#('base' 'acme_sales' 'acme_delivery') collect: [:name | PBCatalogItems moduleItem: name in: demo])
+  equals: ((((values at: ((demoCalls detect: [:each | (each at: 'fn') = 'compose_modules']) at: 'args') first + 1)
+    at: '@modules') collect: [:pair | decode value: (values at: pair last + 1)]) asArray).
+demo := PBComposition compose: demo.
+c that: 'declarations: the demo composed from them has rc6''s canonical form'
+  is: (digestOf value: (PBCatalogModel canonicalBytes: demo))
+  equals: ((demoCalls detect: [:each | (each at: 'fn') = 'compose_modules']) at: 'answer').
+demoDescribes := demoCalls select: [:each | (each at: 'fn') = 'describe'].
+c that: 'declarations: the demo''s types, in rc6''s order'
+  is: (demo at: 'entities') keys
+  equals: (demoDescribes collect: [:each | values at: ((each at: 'args') at: 2) + 1]) asArray.
+demoDescribes do: [:each |
+  | typeName described |
+  typeName := values at: ((each at: 'args') at: 2) + 1.
+  described := PBComposition describe: typeName in: demo.
+  c that: 'declarations: describe of ' , typeName , ' is rc6''s'
+    is: (strict value: (decode value: (each at: 'answer')) value: described value: '$') equals: nil.
+  c that: 'declarations: describe of ' , typeName , ' writes rc6''s keys in order at every depth'
+    is: (keyOrder value: described value: '$' value: OrderedCollection new) asArray
+    equals: (rawOf value: (each at: 'answer'))].
 
 "--- the _super walk carry ---------------------------------------------------------------------------------------
  The snapshot is built from its root (PBSnapshot basicNew _setRoot:database:), as descriptor_resolution.st,

@@ -45,8 +45,9 @@ class answering typeName). A map value (a label, help, ext, an example) is a Dic
 Associations; a canonical value inside one (a default, an ext value) is a canonical value of PBCodec (a map in it
 is a PBFrozenDict).
 
-  aDescriptor element              the catalog item it contributes (a Dictionary): the fields it states, none at
-                                   its default (descriptors.py _Descriptor.element)
+  aDescriptor element              the catalog item it contributes (a PBItemMap in rc6's order): its name, the
+                                   fields it states, none at its default, then its semantic fields
+                                   (descriptors.py _Descriptor.element)
   aDescriptor valueFor: aRecord    what a lookup that reaches it answers (descriptors.py value, resolution.py
                                    _bound): a Field's default, or PBResolution undeclared when it states none (the
                                    lookup goes on, R150); nil for the three ends; a computed or an aggregate
@@ -77,6 +78,7 @@ of validity (_period_fields), the element names (_check_elements) and the refusa
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
+Import from: 'protobase/itemmap'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/records'.
 Import from: 'protobase/resolution'.
@@ -179,9 +181,11 @@ PBDeclarationChecks class >> isMap: aValue
   (aValue isKindOf: Dictionary) ifTrue: [^ true].
   ^ (aValue isKindOf: Array) and: [aValue notEmpty and: [aValue allSatisfy: [:each | each isClassObject not and: [each isKindOf: Association]]]].
 
-"The pairs of the map aMap, in order (a Dictionary's in its own order), as an Array of fresh Associations."
+"The pairs of the map aMap, in order, as an Array of fresh Associations: an Array of Associations in its order, a
+ PBItemMap in its own, a plain Dictionary (which has none) in code-point order of its keys (PBItemMap keysOf:,
+ decision P3-12)."
 PBDeclarationChecks class >> pairsOf: aMap
-  (aMap isKindOf: Dictionary) ifTrue: [^ aMap associations asArray collect: [:each | each key -> each value]].
+  (aMap isKindOf: Dictionary) ifTrue: [^ (PBItemMap keysOf: aMap) asArray collect: [:each | each -> (aMap at: each)]].
   ^ aMap collect: [:each | each key -> each value].
 
 "Python's truth value: nil, false, 0, an empty String or collection are false."
@@ -219,12 +223,12 @@ PBDeclarationChecks class >> names: aWhere value: aValue
 PBDeclarationChecks class >> languageMap: aWhere value: aValue
   | out |
   (self isText: aValue) ifTrue: [
-    out := Dictionary new.
+    out := PBItemMap new.
     out at: 'und' put: (self text: aWhere value: aValue).
     ^ out].
   ((self isMap: aValue) and: [(self pairsOf: aValue) notEmpty]) ifFalse: [
     ^ self invalid: aWhere detail: 'a str or a dict from language tag to text, not ' , (self repr: aValue)].
-  out := Dictionary new.
+  out := PBItemMap new.
   (self pairsOf: aValue) do: [:pair |
     out at: (self text: aWhere , ' (a language tag)' value: pair key)
       put: (self text: aWhere , '[' , (self repr: pair key) , ']' value: pair value)].
@@ -260,7 +264,7 @@ PBDeclarationChecks class >> holdsAtom: aValue
  declaration in a refusal (an option that is not an Association, or a keyword given twice)."
 PBDeclarationChecks class >> options: anOptions where: aWhere
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   anOptions isNil ifTrue: [^ out].
   (anOptions isClassObject not and: [anOptions isKindOf: Dictionary]) ifTrue: [
     anOptions keysAndValuesDo: [:k :v | out at: k put: v].
@@ -288,7 +292,7 @@ PBDeclarationChecks class >> semanticFields: aWhere from: anOptions own: ownKeys
   unknown isEmpty ifFalse: [
     ^ self invalid: aWhere detail: 'unknown semantic keywords ' , (self repr: unknown) , '; they are '
       , (self repr: self semanticKeys)].
-  out := Dictionary new.
+  out := PBItemMap new.
   self semanticKeys do: [:key |
     (anOptions includesKey: key) ifTrue: [
       | value here |
@@ -324,7 +328,7 @@ PBDeclarationChecks class >> semanticFields: aWhere from: anOptions own: ownKeys
         (pairs allSatisfy: [:pair | self isText: pair key]) ifFalse: [
           ^ self invalid: here detail: 'a dict from str to a value, not ' , (self repr: value)].
         pairs isEmpty ifFalse: [
-          map := Dictionary new.
+          map := PBItemMap new.
           pairs do: [:pair |
             map at: pair key put: (self canonical: here , '[' , (self repr: pair key) , ']' value: pair value)].
           out at: key put: map]]]].
@@ -450,7 +454,7 @@ PBDeclarationChecks class >> entityFields: aWhere declared: anEntity
   unknown isEmpty ifFalse: [
     ^ self invalid: aWhere detail: 'unknown entity keywords ' , (self repr: unknown) , '; they are '
       , (self repr: self entityKeys)].
-  out := Dictionary new.
+  out := PBItemMap new.
   order do: [:key |
     (anOptions includesKey: key) ifTrue: [
       | value here |
@@ -549,10 +553,10 @@ PBDescriptor >> pythonName
   ^ self class pythonName.
 
 "The catalog item (descriptors.py element): name, the fields it states, then the semantic fields; a fresh
- Dictionary."
+ PBItemMap in that order (decision P3-12)."
 PBDescriptor >> element
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'name' put: name.
   fields keysAndValuesDo: [:k :v | out at: k put: (PBCatalogItems copy: v)].
   semantic keysAndValuesDo: [:k :v | out at: k put: (PBCatalogItems copy: v)].
@@ -608,9 +612,9 @@ PBFieldDescriptor class >> named: aName type: aType with: anOptions
   options := PBDeclarationChecks options: anOptions where: where.
   semantic := PBDeclarationChecks semanticFields: where from: options
     own: #('required' 'default' 'unit' 'indexed' 'unknown_allowed' 'transitions').
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'kind' put: 'field'.
-  extra := Dictionary new.
+  extra := PBItemMap new.
   enumeration := nil.
   values := nil.
   (aType isClassObject not and: [aType isKindOf: PBEnum])
@@ -681,8 +685,9 @@ PBFieldDescriptor class >> _lifecycle: aWhere value: aTransitions values: aValue
     successors asSet size = successors size ifFalse: [
       ^ PBDeclarationChecks invalid: aWhere detail: (PBDeclarationChecks repr: state) , ' lists a state twice']].
   rank := [:v | aValues indexOf: v].
-  out := Dictionary new.
-  pairs do: [:pair |
+  "The states, then each state's transitions, in the order of the values (descriptors.py _lifecycle)."
+  out := PBItemMap new.
+  ((Array withAll: pairs) sorted: [:a :b | (rank value: a key) <= (rank value: b key)]) do: [:pair |
     out at: pair key put: ((Array withAll: pair value) sorted: [:a :b | (rank value: a) <= (rank value: b)]) asArray].
   ^ out.
 
@@ -721,12 +726,12 @@ PBComputedDescriptor class >> named: aName expression: anExpression with: anOpti
   options := PBDeclarationChecks options: anOptions where: where.
   semantic := PBDeclarationChecks semanticFields: where from: options own: #('unit').
   tree := PBDeclarationChecks expressionTree: where , ', expression' value: anExpression.
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'kind' put: 'computed'.
-  out at: 'expression' put: (Dictionary new at: 'ast' put: tree; yourself).
+  out at: 'expression' put: (PBItemMap new at: 'ast' put: tree; yourself).
   (options includesKey: 'unit') ifTrue: [
     out at: 'unit' put: (PBDeclarationChecks text: where , ', unit' value: (options at: 'unit'))].
-  ^ self _name: aName semantic: semantic fields: out extra: (Dictionary new at: 'tree' put: tree; yourself).
+  ^ self _name: aName semantic: semantic fields: out extra: (PBItemMap new at: 'tree' put: tree; yourself).
 
 "A computed value defined in another language (spelling S3-P, decision P3-11): proto_db catalogues a Computed
  whose expression is a Python callable with languages ['python'] and no expression (descriptors.py Computed
@@ -743,12 +748,12 @@ PBComputedDescriptor class >> named: aName languages: anArray with: anOptions
     ^ PBDeclarationChecks invalid: where , ', languages'
       detail: 'a computed value defined in another language is catalogued with the languages [''python''], not '
         , (PBDeclarationChecks repr: anArray)].
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'kind' put: 'computed'.
   out at: 'languages' put: #('python').
   (options includesKey: 'unit') ifTrue: [
     out at: 'unit' put: (PBDeclarationChecks text: where , ', unit' value: (options at: 'unit'))].
-  ^ self _name: aName semantic: semantic fields: out extra: (Dictionary new at: 'tree' put: nil; yourself).
+  ^ self _name: aName semantic: semantic fields: out extra: (PBItemMap new at: 'tree' put: nil; yourself).
 
 PBComputedDescriptor >> evaluates
   ^ true.
@@ -843,13 +848,13 @@ PBAggregateDescriptor class >> named: aName with: anOptions
     ifTrue: [tree := { 'count'. over }].
   condition isNil ifFalse: [tree := tree , { condition }].
   tree := PBDeclarationChecks expressionTree: here value: tree.
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'kind' put: (maintained ifTrue: ['computed_stored'] ifFalse: ['computed']).
-  out at: 'expression' put: (Dictionary new at: 'ast' put: tree; yourself).
+  out at: 'expression' put: (PBItemMap new at: 'ast' put: tree; yourself).
   (options includesKey: 'unit') ifTrue: [
     out at: 'unit' put: (PBDeclarationChecks text: here , ', unit' value: (options at: 'unit'))].
   ^ self _name: aName semantic: semantic fields: out
-    extra: (Dictionary new at: 'tree' put: tree; at: 'maintained' put: maintained; yourself).
+    extra: (PBItemMap new at: 'tree' put: tree; at: 'maintained' put: maintained; yourself).
 
 PBAggregateDescriptor >> isMaintainedAggregate
   ^ (extra at: 'maintained') == true.
@@ -861,10 +866,10 @@ PBAggregateDescriptor >> valueFor: aRecord registryName: aRegistryName registry:
 "=== the ends (descriptors.py _End, Relation, Role, RelationTo, :613-742) ==============="
 
 "The role fields of an end (_End._role): target, inverse, ordered, index_by, binding, on_delete; answers a
- Dictionary of the checked values."
+ PBItemMap of the checked values."
 PBEndDescriptor class >> _role: aWhere target: aTarget inverse: anInverse ordered: anOrdered indexBy: anIndexBy binding: aBinding onDelete: anOnDelete
   | out paths |
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'target' put: (PBDeclarationChecks typeName: aWhere , ', target' value: aTarget).
   out at: 'inverse' put: (anInverse isNil ifTrue: [nil] ifFalse: [PBDeclarationChecks text: aWhere , ', inverse' value: anInverse]).
   out at: 'ordered' put: (PBDeclarationChecks bool: aWhere , ', ordered' value: anOrdered).
@@ -890,7 +895,7 @@ PBEndDescriptor class >> _role: aWhere target: aTarget inverse: anInverse ordere
  participant."
 PBEndDescriptor class >> _fields: aRole cardinality: aCardinality inverseCardinality: anInverseCardinality participant: aBoolean
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'target' put: (aRole at: 'target').
   (aRole at: 'inverse') isNil ifFalse: [out at: 'inverse' put: (aRole at: 'inverse')].
   out at: 'cardinality' put: aCardinality.
@@ -940,7 +945,7 @@ PBRelationDescriptor class >> named: aName target: aTarget with: anOptions
       this := cardinality.
       inverse := nil].
   ^ self _name: aName semantic: semantic
-    fields: (self _fields: role cardinality: this inverseCardinality: inverse participant: false) extra: Dictionary new.
+    fields: (self _fields: role cardinality: this inverseCardinality: inverse participant: false) extra: PBItemMap new.
 
 PBRelationDescriptor class >> _pairNames
   ^ PBDeclarationChecks pairCardinalities collect: [:each | each key].
@@ -969,7 +974,7 @@ PBRoleDescriptor class >> named: aName target: aTarget with: anOptions
   ^ self _name: aName semantic: semantic
     fields: (self _fields: role cardinality: 'one'
       inverseCardinality: ((role at: 'inverse') isNil ifTrue: [nil] ifFalse: [inverseCardinality]) participant: true)
-    extra: Dictionary new.
+    extra: PBItemMap new.
 
 PBRoleDescriptor >> isParticipant
   ^ true.
@@ -991,7 +996,7 @@ PBRelationToDescriptor class >> named: aName target: aTarget with: anOptions
     value: (options at: 'cardinality' ifAbsent: ['many']).
   ^ self _name: aName semantic: semantic
     fields: (self _fields: role cardinality: cardinality inverseCardinality: 'one' participant: false)
-    extra: Dictionary new.
+    extra: PBItemMap new.
 
 "=== PBEnum (descriptors.py Enum, :342-382) ======================================="
 
@@ -1043,7 +1048,7 @@ PBEnum >> name
 PBEnum >> item
   | out |
   name isNil ifTrue: [^ nil].
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'name' put: name; at: 'values' put: values copy.
   enforced ifTrue: [out at: 'enforced' put: true].
   meaning isNil ifFalse: [out at: 'meaning' put: meaning].
@@ -1102,13 +1107,13 @@ PBValidity >> kind
 
 "The catalog's validity of the type: start, end, kind."
 PBValidity >> item
-  ^ Dictionary new at: 'start' put: start; at: 'end' put: end; at: 'kind' put: kind; yourself.
+  ^ PBItemMap new at: 'start' put: start; at: 'end' put: end; at: 'kind' put: kind; yourself.
 
 "The two stored fields the declaration gives a type that does not declare them: a Dictionary name ->
  PBFieldDescriptor, the start required (Validity.fields)."
 PBValidity >> fields
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: start put: (PBFieldDescriptor named: start type: kind with: {
     'required' -> true.
     'meaning' -> 'The start of the record''s period (valid time): the first instant it is true in the world' }).
@@ -1162,7 +1167,7 @@ PBInvariant class >> expression: anExpression with: anOptions
   invariantName := givenName isNil
     ifTrue: [self nameOf: tree]
     ifFalse: [PBDeclarationChecks text: where , ', name' value: givenName].
-  spec := Dictionary new.
+  spec := PBItemMap new.
   enforced ifFalse: [spec at: 'enforced' put: false].
   level isNil ifFalse: [spec at: 'level' put: level].
   spec at: 'meaning' put: meaning.
@@ -1186,7 +1191,7 @@ PBInvariant class >> _examples: aWhere value: aValue
         (PBDeclarationChecks isText: pair key) and: [pair key notEmpty]]]) ifFalse: [
       ^ PBDeclarationChecks invalid: aWhere , '[' , (position - 1) printString , ']'
         detail: 'a map from an attribute name to a value, not ' , (PBDeclarationChecks repr: example)].
-    out := Dictionary new.
+    out := PBItemMap new.
     (PBDeclarationChecks pairsOf: example) do: [:pair | out at: pair key put: (PBCodec canonical: pair value)].
     out].
 
@@ -1211,9 +1216,9 @@ PBInvariant >> reads
 "The Constraint item, with the scope aScope the composition inferred (Invariant.element)."
 PBInvariant >> element: aScope
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'name' put: name; at: 'scope' put: aScope.
-  out at: 'expression' put: (Dictionary new at: 'ast' put: (PBCatalogItems copy: tree); yourself).
+  out at: 'expression' put: (PBItemMap new at: 'ast' put: (PBCatalogItems copy: tree); yourself).
   spec keysAndValuesDo: [:k :v | out at: k put: (PBCatalogItems copy: v)].
   ^ out.
 
@@ -1264,10 +1269,10 @@ PBIntent class >> named: aName with: anOptions do: aBlock
       , (parameters isEmpty
         ifTrue: ['[:this | ...]']
         ifFalse: [parameters size = 1 ifTrue: ['[:this :arg | ...] or [:this :arg :keywords | ...]'] ifFalse: ['[:this :arg :keywords | ...]']])].
-  spec := Dictionary new.
+  spec := PBItemMap new.
   spec at: 'meaning' put: meaning.
   parameters isEmpty ifFalse: [spec at: 'parameters' put: parameters].
-  requires isNil ifFalse: [spec at: 'requires' put: (Dictionary new at: 'ast' put: requires; yourself)].
+  requires isNil ifFalse: [spec at: 'requires' put: (PBItemMap new at: 'ast' put: requires; yourself)].
   commutes isEmpty ifFalse: [spec at: 'commutes_with' put: commutes].
   ^ self basicNew _setName: aName spec: spec block: aBlock origin: nil.
 
@@ -1323,7 +1328,7 @@ PBIntent >> block
 "The Intent item (IntentSpec.element)."
 PBIntent >> element
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'name' put: name.
   spec keysAndValuesDo: [:k :v | out at: k put: (PBCatalogItems copy: v)].
   ^ out.
@@ -1363,7 +1368,7 @@ PBIntent >> bind: aPBCall
         , aPBCall selector asString].
     keywords add: keyword -> (arguments at: i + 1)].
   names := ((spec at: 'parameters' ifAbsent: [#()]) collect: [:each | each first]) asOrderedCollection.
-  bound := Dictionary new.
+  bound := PBItemMap new.
   arguments isEmpty ifFalse: [
     names isEmpty ifTrue: [^ PBValidationError signal: where , 'too many positional arguments'].
     next := names removeFirst.

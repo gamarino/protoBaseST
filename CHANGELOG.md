@@ -66,8 +66,10 @@ gives over its own corpus, recorded and replayed in one run.
   now reads the catalog through `PBCatalogModel fromCatalog:`, so a catalog `check_model` refuses gives no data
   type, as in `proto_db` (`_isReadableCatalog:` is removed). A composed item, the model and `describe:in:`'s
   answer keep rc6's key order: they are `PBItemMap`s (`src/protobase/itemmap.st`, a Dictionary that keeps the
-  order its keys were first put in), a redefinition is folded in the order it states its fields, and `check:`
-  walks every map in its order (decision P3-12). `PBResolution includes:in:registry:after:` (a view's
+  order its keys were first put in through every enumerating selector), and so are the catalog items the
+  declarations build (a descriptor's `element`, `PBInvariant element:`, `PBIntent element`, in the order of rc6's
+  `element()`); a redefinition is folded in the order it states its fields, and `check:` walks each map in its
+  order, a plain Dictionary's being code-point order (decision P3-12). `PBResolution includes:in:registry:after:` (a view's
   `inherited includes:`) now computes the value it finds, as rc6's `_super` walk does, so a computed attribute
   whose evaluation is refused (a cycle) answers false, and one this port cannot evaluate (a Python-defined
   computed, or an evaluation not implemented yet: `PBNotSupportedError`) answers true, as rc6 finds it.

@@ -10,7 +10,10 @@ import pytest
 
 from proto_db.catalog.model import check_model
 from proto_db import ProtoValidationError
-from proto_db.semantic.compose import compose_modules, describe
+from proto_db.registry import Registry
+from proto_db.semantic import Field
+from proto_db.semantic.compose import compose, compose_modules, describe
+from tests.unit.semantic_modules import MAPPING
 
 
 def _module(name, elements, depends=(), entity=None):
@@ -78,3 +81,21 @@ def test_describe_writes_the_keys_in_the_order_rc6_builds_them():
     model = compose_modules({"m1": m1, "m2": m2})
     described = describe(model, "t.T")
     assert list(described)[-1] == "kind"
+
+
+def test_a_restated_field_names_the_first_field_its_descriptor_states():
+    # The review's case, through rc6's own declarations: an int in kg restated as a str in g. Field.element writes
+    # value_type before unit, so the fold names value_type.
+    m1 = _module("rr_m1", [Field(int, unit="kg").element("x")])
+    m2 = _module("rr_m2", [Field(str, unit="g").element("x")], depends=["rr_m1"])
+    with pytest.raises(ProtoValidationError, match="field 'value_type'"):
+        compose_modules({"rr_m1": m1, "rr_m2": m2})
+
+
+def test_the_demo_is_described_in_the_order_rc6_builds_it():
+    # The demo's two modules (acme_sales, acme_delivery) composed from their declarations, and every type described:
+    # catalog_model.st composes protoBaseST's Smalltalk declarations of them and compares each describe, with its
+    # key order at every depth.
+    model = compose(Registry.build(("base", "acme_sales", "acme_delivery"), mapping=MAPPING))
+    for type_name in model["entities"]:
+        describe(model, type_name)

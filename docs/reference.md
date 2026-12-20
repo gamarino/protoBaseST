@@ -2083,10 +2083,14 @@ maps and Arrays `PBCatalogItems` reads. Refusals carry rc6's texts.
 
 Every map the composition and the catalog items build is a `PBItemMap` (`src/protobase/itemmap.st`): a Dictionary
 that keeps the order its keys were first put in (`at:put:` of a new key appends it, of a present key keeps its
-place; `removeKey:` drops it; `keys`, `keysAndValuesDo:`, `do:`, `values`, `associations`, `copy`, `collect:` and
-`select:` follow the order; `=` compares contents only). They are written in rc6's order, field by field, so a
-composed item, the model and `describe:`'s answer hold rc6's key order, the fold of a redefinition takes its
-fields in the order it states them, and `check:` names the first failure rc6 names (decision P3-12).
+place; `removeKey:` drops it; every enumerating selector follows the order, including those protoST's native
+iteration primitives would answer in hash order (`asArray`, `inject:into:`, `detect:`, `anySatisfy:`, `valuesDo:`,
+...: the class comment lists them, and `tests/unit/item_map.st` checks each); `=` compares contents only). They are
+written in rc6's order, field by field, so a composed item, the model and `describe:`'s answer hold rc6's key order,
+the fold of a redefinition takes its fields in the order it states them, and `check:` names the first failure rc6
+names (decision P3-12). The declarations build their catalog items as `PBItemMap`s in the order of rc6's
+`element()` and `_fields()`: a descriptor's `element` writes `name`, its fields, then its semantic fields;
+`PBInvariant element:`, `PBIntent element`, `PBEnum item` and `PBValidity item` likewise.
 `PBItemMap keysOf: aMap` answers a map's keys in its order: a `PBItemMap`'s or a `PBFrozenDict`'s insertion
 order, a plain Dictionary's (which has none) code-point order.
 
@@ -2104,8 +2108,9 @@ order, a plain Dictionary's (which has none) code-point order.
 Tests: `tests/conformance/rc6_canonical.st` (the canonical vectors of `'catalog_database'`, `'uml'` and
 `'keys_lifecycles'`, byte for byte, from a model, from the stored catalog and from a composition);
 `tests/unit/catalog_model.st` (every call rc6's own tests make into the composition while they run, replayed
-from `tests/conformance/vectors-compose/`, recorded by `tests/interop/py_rc6_compose_vectors.py`);
-`tests/unit/catalog_declarations.st` (the declarations' checks those rc6 tests make before anything is composed, each refusal compared whole with rc6's recorded one through decision P3-5's mappings, `tests/unit/_rc6refusal.st` and `tests/interop/rc6_refusal_texts.tsv`);
+from `tests/conformance/vectors-compose/`, recorded by `tests/interop/py_rc6_compose_vectors.py`, and the demo
+and a restated Field composed from their Smalltalk declarations); `tests/unit/item_map.st` (`PBItemMap`'s order
+through every enumerating selector); `tests/unit/catalog_declarations.st` (the declarations' checks those rc6 tests make before anything is composed, each refusal compared whole with rc6's recorded one through decision P3-5's mappings, `tests/unit/_rc6refusal.st` and `tests/interop/rc6_refusal_texts.tsv`);
 `tests/interop/rc6_compose_describe.sh` (every describe the semantic corpus records, answered by
 `PBComposition describe:in:` over `PBCatalogModel fromAtoms:`).
 

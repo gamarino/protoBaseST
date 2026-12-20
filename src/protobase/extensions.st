@@ -92,6 +92,7 @@ decision P2-19)."
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
+Import from: 'protobase/itemmap'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/records'.
 Import from: 'protobase/resolution'.
@@ -283,7 +284,7 @@ PBExtension class >> declarationFor: aModuleName
       ^ PBDeclarationChecks invalid: where detail: 'validity gives the records of the type a period, and an atom of a '
         , 'relationship without identity never changes, so its period could never end; declare identified as true, so '
         , 'that each atom lives in a cell of its own, or remove validity']].
-  semantic := Dictionary new.
+  semantic := PBItemMap new.
   entity keysAndValuesDo: [:k :v | semantic at: k put: v].
   constraints isEmpty ifFalse: [semantic at: 'constraints' put: constraints asArray].
   isType

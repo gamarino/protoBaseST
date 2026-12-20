@@ -70,6 +70,7 @@ Every walk (the load order, the cycle search, the assembly and the install plan)
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
+Import from: 'protobase/itemmap'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/records'.
 
@@ -217,7 +218,7 @@ Object subclass: #PBExtensionDeclaration instanceVariableNames: 'registryName pa
  its declaration in messages. Checked when its module is declared (PBModuleDeclaration)."
 PBExtensionDeclaration class >> registryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aQualname
   ^ self registryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aQualname
-    semantic: Dictionary new.
+    semantic: PBItemMap new.
 
 "As registryName:parents:definitions:qualname:, with the semantic declarations aDictionary (the entity fields,
  kind, supertypes and constraints the compiler of S1-D gives it; registry.py _Declared.semantic)."
@@ -462,7 +463,7 @@ Object subclass: #PBChainLink instanceVariableNames: 'registryName module positi
  in its chain, with the definitions anArray (name -> PBDefinition)."
 PBChainLink class >> registryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname
   ^ self registryName: aRegistryName module: aModuleName position: anInteger definitions: anArray
-    qualname: aQualname semantic: Dictionary new.
+    qualname: aQualname semantic: PBItemMap new.
 
 "As registryName:module:position:definitions:qualname:, with the semantic declarations aDictionary."
 PBChainLink class >> registryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname semantic: aDictionary

@@ -16,7 +16,7 @@
 # pass, different bytes fail and leave both copies; to replace the vectors, move the directory aside by hand and
 # update the pins below. Nothing is removed. Every listed test must pass under rc6, or the recording fails.
 #
-# Pinned: 1264 calls, cases.json SHA-256 7278bab8... (PINNED_CALLS and PINNED_SHA256 below).
+# Pinned: 1270 calls, cases.json SHA-256 558aec2d... (PINNED_CALLS and PINNED_SHA256 below).
 # Exit 77 without the rc6 venv. Not a test: the runner never runs it (TOOLING in tests/run_tests.sh).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,8 +24,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_compose_vectors: $*" >&2; exit 1; }
-PINNED_CALLS=1264
-PINNED_SHA256=7278bab8044ef3dab150e732d7cc1c8f68a0f7f4d21650e8884f0e49d1998732
+PINNED_CALLS=1270
+PINNED_SHA256=558aec2d63ae0f50f5010d114ce32e8627d26f9424c1ae0e118483fd920d89a1
 RECORDER="$REPO/tests/interop/py_rc6_compose_vectors.py"
 SRC="${PROTOBASE_REPO:-$REPO/../ProtoBase}"
 TAG_COMMIT="$(sed -n 's/^TAG_COMMIT="\(.*\)"$/\1/p' "$REPO/tests/interop/setup_venv_rc6.sh")"
