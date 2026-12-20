@@ -35,8 +35,8 @@ What this note does not fix: the declaration spelling (phase 5, chapter M7), wri
 
 **The database M0 to M2 read.** One database, written by the model track's own builder,
 `examples/model/build_erp.py`, with `proto_db` 2.0.0rc6 (call P0-8 of `docs/decisions.md`): the
-tutorial ERP's registry modules `erp_model`, `erp_sales` and `erp_unknown` installed (imported from the
-checkout at the tag, never copied), deterministic data in which the user whose `login` is `'ann'` has a
+tutorial ERP's registry modules `erp_model`, `erp_sales`, `erp_unknown` and (since decision P3-7, for M3)
+`erp_pricing` installed (imported from the checkout at the tag, never copied), deterministic data in which the user whose `login` is `'ann'` has a
 won, a lost and two open deals (deal 1 moved on by a later commit, for M2), and the accepted statements of `docs/kit/semantic/erp_experiment.py`
 (including qualified `definition` statements of `erp.SalesOrder.total`, the `defined_concept` of
 `erp.BusinessUnit.booked_sales` and `value_meaning` statements of `erp.SalesOrder.state`). The programs take its directory from the environment variable
@@ -328,6 +328,12 @@ decided by this note; a point marked **Answered** names the plan, gate and decis
    **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-Q, gate question Q2):
    each is an operator of `PBModelQuery` that answers a new immutable query, chained with
    parentheses, never with a cascade.
+   **Amended** by decision P3-6 (2026-12-20): one aggregate per query, as rc6's tree has it
+   (`["count"]` or `[op, term]`): `aggregate: PBAggregate count` or `aggregate: (PBAggregate sum: aTerm)`
+   (`min:`, `max:`, `avg:` alike), the term a `PBAttr` expression or a path String; `groupBy:` takes
+   terms; `orderBy: #aggregate descending: true` orders grouped rows by the aggregate. A row's key is
+   the operation's name (`row at: 'sum'`). The builder `PBAggregates`, with several operations and
+   `as:` names, is withdrawn: rc6 has no tree for it.
 8. **The handoff's declaration spelling** uses `PBField named: 'credit_limit'`, while `PBField`
    already exists in `query.st` as the key-term builder (`PBField class >> path:`). Whether the
    declaration reuses that class or takes another name is the phase-5 declaration design (chapter

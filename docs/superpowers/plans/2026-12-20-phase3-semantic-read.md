@@ -170,14 +170,22 @@ order custmer.                       "doesNotUnderstand: (not nil; departure fro
 | Tree key | Smalltalk |
 |---|---|
 | `of_type` | `ofType: 'erp.Company'` |
-| `aggregate` | `aggregate: (PBAggregates new sum: 'total' as: 'total'; count: 'n'; yourself)` |
-| `group_by` | `groupBy: #('customer.name')` |
+| `aggregate` `["count"]` | `aggregate: PBAggregate count` |
+| `aggregate` `[op, term]` (`op` one of `sum`, `min`, `max`, `avg`) | `aggregate: (PBAggregate sum: aTerm)`, and `min:`, `max:`, `avg:` alike |
+| `group_by` | `groupBy: {aTerm. ...}`, a non-empty Array of terms |
+| `order_by` on the aggregate (`[["aggregate", "desc"]]`) | `orderBy: #aggregate descending: true` (grouped queries only) |
 | `as_of` | `asOf: aRefString` (refused unless it is the model's version, as rc6 does; `snapshotAt:` is the way) |
 | `since` | `since: aRefStringOrInteger` |
 | `valid_at` | `validAt: aDateOrDateTime` |
 | `select` / `limit` / `order_by` | `project:` / `take:` / `orderBy:`, `orderBy:descending:` (sketch) |
 
-- `PBAggregates` builds the `aggregate` map. It is the one cascade, because it builds a single literal value (P0-4).
+- **One aggregate per query (P3-6, amending Q2's S3-Q).** rc6's `aggregate` is exactly `["count"]` or `[op, term]` (`check_query`, `proto_db/semantic/entities.py:2980-3040` at the tag; `docs/tutorial/semantic-model/02a-query-reference.md`, the key table and "Aggregates, groups, order and limit").
+  - `PBAggregate` answers one immutable aggregate: `count`, or `sum:`, `min:`, `max:`, `avg:` with one term. There is no `as:`, no cascade and no class `PBAggregates`.
+  - A term is a `PBAttr` expression (`(PBAttr named: 'amount') / 3`), or a path String that `asTree` turns into `["attr", ...]` (`'owner.login'` gives `["attr", "owner", "login"]`).
+  - `groupBy:` takes the same terms; `asTree` gives rc6's list of terms, never dotted names (rc6's `select` alone takes names).
+  - `orderBy: #aggregate descending: aBoolean` gives rc6's `["aggregate", "desc" | "asc"]`. rc6 accepts it only with `group_by`; an aggregate alone is one row.
+  - Reading the answer: a row's key is the operation's name (`row at: 'sum'`, `row at: 'count'`); a grouped row also carries `'group'`, the Array of the group's values; when nothing contributes to a `min`, `max` or `avg`, the row is an empty Dictionary (rc6's `[{}]`). A sum is answered in the kind of its term, so a sum over no decimals is `Decimal` 0 (`_in_term_kind`, D89).
+  - Two figures are two queries over one snapshot (rc6's reference: "two aggregates read in one transaction").
 - `PBAttr` is a new class, in `modelquery.st`. It has:
   - arithmetic `+ - * /`, with `/` following D89;
   - `isIn: aCollection`;
@@ -189,9 +197,11 @@ order custmer.                       "doesNotUnderstand: (not nil; departure fro
 ```smalltalk
 (((model extentOf: 'erp.SalesOrder')
     where: ((PBAttr named: 'state') eq: 'confirmed'))
-    groupBy: #('customer'))
-    aggregate: (PBAggregates new sum: 'total' as: 'total'; yourself)
+    groupBy: {PBAttr named: 'customer'})
+    aggregate: (PBAggregate sum: (PBAttr named: 'total'))
 ```
+
+rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_erp.py`, `["attr", "customer"]` groups by each customer's cell (the group value is the cell, `MutableObject('erp.Company#...')`), while `["attr", "customer", "name"]` groups by the name. Task 19 decides how a Smalltalk row shows a cell as a group value, and checks it through the strict comparator.
 
 **S3-R: the answer (sketch point 6).** `answer` answers a `PBModelAnswer`.
 - Its selectors are `rows`, `query`, `version` (an Integer), `versionRef`, `diagnostics`, `caveats`, `explain` and `terms`.
@@ -665,6 +675,8 @@ order custmer.                       "doesNotUnderstand: (not nil; departure fro
 - [ ] **Step 4: Run** the test, and `tests/conformance/rc6_expression_text.st` (the regression for `_negated:`). Expected: PASS.
 - [ ] **Step 5: Update** `reference.md` and the Task 6 rows. Commit `Exact Decimal arithmetic in Python's two contexts (P3-1, pending gate Q7)`.
 
+**Carry from Task 4 (M1's decimal sum).** Chapter M1's example 2 (`docs/tutorial/model/01-ask-the-model.md:197-198`, and `examples/model/01_ask_the_model_2_realistic.st`) adds order totals with `inject: 0 into: [:sum :each | sum + each total]`; protoST's `Decimal` has no `+`, and protoST is not changed. M1 must use the arithmetic this task provides (`PBDecimalMath exactAdd:to:`), or ask the database for the sum (`aggregate: (PBAggregate sum: 'total')`, S3-Q as P3-6 amended it); Task 20 rewrites the block and its prose accordingly.
+
 ### Task 7: The expression evaluator and kinds
 
 **Files:**
@@ -707,6 +719,12 @@ order custmer.                       "doesNotUnderstand: (not nil; departure fro
   - The query-part case belongs to Task 14a and the aggregate case to Task 14b.
 - [ ] **Step 6: Run** the tests, `tests/unit/declarations_checklist.sh`, `tests/unit/semantic_checklist.sh` and `tests/conformance/rc6_sections.sh`. Expected: PASS.
 - [ ] **Step 7: Commit** `Expression evaluation and kinds; 119 rc6 expression vectors pass`.
+
+**Assumed by the M3/M4 drafts (Task 4 fix round 1).** The chapters' programs run in Task 20 and rely on these; this task's tests cover them.
+- **Division by zero** is `PBValidationError` with rc6's text, "division by zero in '/'", checked before dividing, as rc6's evaluator does (`proto_db/semantic/expressions.py:616-617` at the tag). It is never Task 6's `#divisionByZero` trap leaking out. M4's edge program checks `PBValidationError` containing 'division by zero' for a sum of `(PBAttr named: 'amount') / 0`.
+- **One whole number over another is a Decimal** at 28 digits (D79): M4's edge checks `1 / 3` as `0.3333333333333333333333333333` by `printString`.
+- **The Smalltalk spelling of a computed value defined in Python (S3-P, P3-7).** S1-D refuses a block (P2-21 (e)) and has no spelling for a computed value that `proto_db` catalogues with `languages: ["python"]` and no expression (R276). This task decides it and records it as a decision at the next free P3 number; the M4 draft's module `examples/model/_erp_python_rule.st` assumes `PBComputedDescriptor class >> named: aName languages: anArray with: options`, whose catalog item is `{"kind": "computed", "languages": ["python"], ...}` without `expression`. Then flip `erp_python_rule` in `tests/interop/rc6_corpus_modules.tsv` from `none` to `smalltalk examples/model/_erp_python_rule.st`, and the read refusal of P3-4 names `python_expected` and `erp.Opportunity` in that database (`examples/model/build_python_rule.py`).
+
 
 ### Task 8: The catalog model, the composition, the canonical form
 
@@ -935,6 +953,12 @@ order custmer.                       "doesNotUnderstand: (not nil; departure fro
 - [ ] **Step 3: Run.** Expected: PASS.
 - [ ] **Step 4: Commit** `Entity versions: roles, members, bound references, maintained aggregates; P2-15 ends`.
 
+**Assumed by the M3/M4 drafts (Task 4 fix round 1).** The chapters' programs run in Task 20 and rely on these; this task's tests cover them.
+- **`PBMembers`** answers `size`, `first`, `do:`, `includes:`, `collect:` and `allSatisfy:` (M3 examples 1 and 2, M4 example 2), in traversal order; `collect:` answers a collection that answers `asArray`.
+- **Bound references.** On `examples/model/build_erp.py`'s database, deal 4's two `erp.Quote`s read `recipient company` as 'Northgate Trading' and 'Meridian Holdings' (the bound versions), while Pat Doe read now is at 'Meridian Holdings'; the first quote's `recipient` is not `=` to Pat read now, and its `cell` equals hers (M3 edge; rc6: `quote.recipient == pat` is False, `quote.recipient.entity == pat.entity` is True).
+- **`cell` is nil for a relationship atom without identity** (an order line; rc6 `version.entity` is None, D108), and names the cell for an identified one (a price agreement).
+
+
 ### Task 13: Relationship identity, valid time, lineage
 
 **Files:**
@@ -956,6 +980,10 @@ order custmer.                       "doesNotUnderstand: (not nil; departure fro
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
 - [ ] **Step 4: Commit** `Relationship identity, valid time and lineage`.
+
+**Assumed by the M3/M4 drafts (Task 4 fix round 1).** The chapters' programs run in Task 20 and rely on these; this task's tests cover them.
+- **The extent of a relationship without identity has no members** (`(view extentOf: 'erp.OrderLine') members size` is 0; rc6 answers no rows and no members), and the extent of an identified relationship reads its cells (`(view extentOf: 'erp.PriceAgreement') members` is the one agreement of `build_erp.py`'s data, whose cell is the one `widget agreements first cell` names). If Task 14a, which builds the `extent` origin, lands first, it covers both cases instead.
+
 
 ### Task 14a: The query engine: origins, where, select, order, limit, of_type, to_planner
 
@@ -1016,6 +1044,11 @@ order custmer.                       "doesNotUnderstand: (not nil; departure fro
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
 - [ ] **Step 4: Commit** `Semantic queries: aggregates and grouping, exact`.
+
+**Assumed by the M3/M4 drafts (Task 4 fix round 1).** The chapters' programs run in Task 20 and rely on these; this task's tests cover them.
+- **A sum is answered in the kind of its term** (`_in_term_kind`, D89): a sum over no decimals is `Decimal` 0, printing `'0'` (M4 exercise 2: Bob's won deals). A sum of `amount / 3` over order 1's lines is `175.8333333333333333333333333` (exact addition of two 28-digit quotients), and an `avg` of probabilities `0.4`; each is compared by `printString`.
+- **The answer's row** holds the aggregate under the operation's name (`row at: 'sum'`, `row at: 'avg'`), one row without `group_by` (P3-6).
+
 
 ### Task 15: Refusals before reading, caveats, diagnostics, history reads
 
@@ -1197,7 +1230,7 @@ The questions are asked in one message, each with its recommendation:
   - `=` and `hash`, by entity and record;
   - `doesNotUnderstand:` and `respondsTo:` per S3-A: a miss raises, `_` names are excluded, and Q1's decision row is cited in the method comment.
 - `PBModelQuery`: operators per the sketch and S3-Q; terminals `asArray`, `do:`, `first`, `firstOrNil`, `members` and `answer`; and `asTree`.
-- `PBAttr` and `PBAggregates`.
+- `PBAttr` and `PBAggregate` (S3-Q as amended by P3-6: one aggregate, its term a `PBAttr` expression or a path String).
 - `PBDescription`, `PBDescribedElement` and `PBModelAnswer`.
 
 **Steps:**
@@ -1208,6 +1241,15 @@ The questions are asked in one message, each with its recommendation:
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
 - [ ] **Step 4: Commit** `The model view: entity versions, the query spelling, the description object`.
+
+**Assumed by the M3/M4 drafts (Task 4 fix round 1).** The chapters' programs run in Task 20 and rely on these; this task's tests cover them.
+- **`PBDescribedElement >> at:`** reads `cardinality`, `inverse`, `target`, `binding`, `ordered` and `languages`, and `PBDescription >> at:` reads `identified` (M3 examples 1 to 3, M4 edge).
+- **`record`** answers an object that answers `hasDefinedAttr:` (M4 examples 1 and 2).
+- **A miss's message contains the selector** (S3-A, Q1): M3 exercise 3 checks `MessageNotUnderstood` containing 'ownr'.
+- **`from:via:` takes an entity version** as its source (M4 example 2, `view from: order via: 'lines'`), and `aggregate:` with `PBAggregate sum:`, `avg:` takes a `PBAttr` expression or a path String (M4, P3-6).
+- **A model name with an underscore inside is answered**: `deal python_expected` goes through `doesNotUnderstand:` to the evaluator and its S3-P refusal (M4 edge); only `_`-prefixed names are excluded.
+- The M3/M4 drafts no longer use `view query:` with Dictionary trees or `{'cell'. name}` (fix round 1 rewrote them in S3-Q); `query:` stays part of this task's interface for the trees Python and an agent send.
+
 
 ### Task 20: The model track runs: M0-M6 and M8 example 2
 
@@ -1223,6 +1265,8 @@ The questions are asked in one message, each with its recommendation:
 **Steps:**
 - [ ] **Step 1: Remove the guard lines one chapter at a time** and run `tests/run_tests.sh examples/model/<chapter>*`. Fix each failure at its owner: the library when the program follows the spelling, the program and the text when it does not.
 - [ ] **Step 2: Carries.**
+  - M1's example 2 sums decimals with `+`, which protoST's `Decimal` lacks: rewrite it on Task 6's arithmetic or as one aggregate query (carry recorded in Task 6).
+  - The M4 edge program reads a second database, `examples/model/build_python_rule.py`'s, from `PROTOBASEST_MODEL_PYTHON_RULE` (P3-7); whatever runs the model programs builds and exports it as it does `PROTOBASEST_MODEL_ERP`, and needs Task 7's spelling for `_erp_python_rule.st`.
   - M8 example 2's Decimal print (`6000.0`).
   - The M2 edge runs.
   - The M1 `PBValidationError` edge (P3-2).
