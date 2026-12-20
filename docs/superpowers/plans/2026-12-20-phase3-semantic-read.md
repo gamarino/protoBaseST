@@ -800,6 +800,9 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - [ ] **Step 3: Run** the tests, and `rc6_canonical.st` for the rows owned here. Expected: PASS.
 - [ ] **Step 4: Commit** `Statements as of a version: composition, in force, views`.
 
+**Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
+- **Definitions as of a version.** The glossary review's statements (version 9) are absent from the items of version 5 and of version 8; the `definition_changed` caveat of M6's edge (Task 15) compares the qualified definitions of `erp.SalesOrder.total` over the items of version 5 and version 9.
+
 ### Task 10: Migrations at read time
 
 **Files:**
@@ -832,6 +835,11 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
 - [ ] **Step 4: Commit** `Migrations at read time: conversion, retired types, described migrations`.
+
+**Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
+- **Definitions as of a version.** At version 9, `describe: 'erp.Product'` has the attribute `code` (`aliases` `["sku"]`) and no `sku`, and its `migrations` hold one item: `op` `rename`, `state` `declared`, `from` `name` `sku`, `to` `name` `code`. At version 8 it has `sku`, no `code`, and no `migrations` key. The glossary review's statements are absent from version 5's and version 8's items.
+- **Conversion at read.** At version 9 the widget reads `code` and `sku` (the alias) as `'WID-01'`; rc6's `Version.record` is the converted record (`has_defined_attr("code")` true, `"sku"` false), while the stored record (`PBSnapshot getMutable:`) still holds `sku` and no `code`. M6 example 2 checks both: `record` answers the converted record, `getMutable:` the stored one.
+- **As of version 8**, the widget is read through version 8's catalog: `sku` answers, `code` is a miss (S3-A raises `doesNotUnderstand:`; rc6 reads `None`).
 
 ### Task 11: The loading rule and the data-form session
 
@@ -985,6 +993,10 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - **The extent of a relationship without identity has no members** (`(view extentOf: 'erp.OrderLine') members size` is 0; rc6 answers no rows and no members), and the extent of an identified relationship reads its cells (`(view extentOf: 'erp.PriceAgreement') members` is the one agreement of `build_erp.py`'s data, whose cell is the one `widget agreements first cell` names). If Task 14a, which builds the `extent` origin, lands first, it covers both cases instead.
 
 
+**Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
+- **Valid time (D109, D111).** The gadget's agreements (`via` the product's `agreements`) at `valid_at` 2026-03-15 and 2026-06-30 select one row, price `38.00`; at 2026-07-01 and 2026-09-01 one row, `39.50` (a period holds from its start up to, not at, its end). A session opened at 2026-09-01 (`view validAt:`) navigates the gadget's `agreements` to the one member that holds then. Without a date the `via` reads both rows (order not part of the answer).
+- **Lineage.** `lineage` of the 38.00 agreement answers two members in period order: start 2026-01-01, end 2026-07-01, no predecessor, one successor (the 39.50 cell); then start 2026-07-01, end `None`, one predecessor. The widget's agreement is a lineage of one (no predecessors, no successors). `lineage` of an `erp.Product` raises `ProtoValidationError` containing "has no period". M6 reads each member as a Dictionary with keys `entity`, `start`, `end`, `predecessors`, `successors`, the handles as cell names (Strings), `end` nil when open, the dates `CalendarDate`s (Task 19 decides the Smalltalk form of a handle; if it is not a cell name, Task 20 updates M6's edge program and exercise 3).
+
 ### Task 14a: The query engine: origins, where, select, order, limit, of_type, to_planner
 
 **Files:**
@@ -1018,6 +1030,9 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - [ ] **Step 3: Run.** Expected: PASS.
 - [ ] **Step 4: Commit** `Semantic query engine: origins, filters, projection, order, limit`.
 
+**Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
+- **Origins, where, order, limit, select (M5 examples 1 and 3, exercises).** Ann's deals where `stage` is `in` the three open stages, ordered by `amount` descending, select `title`, `amount`: Northgate supply 12000, Northgate spares 5000. Every deal ordered by `amount` descending with limit 2, select `number`: 1, 3. `is_unknown`, `has_no_value`, `is_missing` of `expected_close` on Ann's deals select deals 4, 3 and 2. Orders whose `date` is `>` 2026-02-01 (a date constant): count 6. A row of a `select` is a Dictionary keyed by the selected names.
+
 ### Task 14b: The query engine: aggregates and grouping
 
 **Files:**
@@ -1050,6 +1065,10 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - **The answer's row** holds the aggregate under the operation's name (`row at: 'sum'`, `row at: 'avg'`), one row without `group_by` (P3-6).
 
 
+**Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
+- **Grouping (M5 example 2, example 3).** Orders grouped by `["attr", "business_unit", "name"]`, `sum` of `total`, ordered by the aggregate descending: `[{"group": ["Wholesale"], "sum": 13560.00}, {"group": ["Retail"], "sum": 1391.50}]`. Deals grouped by `expected_close`, `count`: four groups, `[None]` 2, `["2027-03-31"]` 1, `[NO_VALUE]` 1, `[UNKNOWN]` 1. **A missing group value is `None`** (nil in Smalltalk), distinct from `NO_VALUE` and `UNKNOWN`. Deals grouped by `owner.login`, `min` of `expected_close`: Ann's row has `min` `'2027-03-31'`; **Bob's row is `{"group": ["bob"]}`, with no operation key, because no member contributes a value** (rc6 drops the key, it does not answer `None`); the answer carries the caveat `{"kind": "skipped_unknown", "skipped": 1, "path": "/aggregate/1"}` for deal 4's UNKNOWN. Deals grouped by `owner.login`, `count`, ordered by the aggregate descending: ann 4, bob 1. Group order without `order_by` follows traversal (cell names are random): the programs never rely on it.
+- **`order_by` on the aggregate** needs `group_by` (rc6 refuses `"An 'order_by' term 'aggregate' needs a 'group_by'"`); `[["attr", "aggregate"], ...]`, which a path String `'aggregate'` gives, is refused in a grouped query ("A grouped query's 'order_by' terms are its group terms or 'aggregate', not ['attr', 'aggregate']"), and in an ungrouped one as an attribute the type does not declare.
+
 ### Task 15: Refusals before reading, caveats, diagnostics, history reads
 
 **Files:**
@@ -1077,6 +1096,11 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
 - [ ] **Step 4: Commit** `Semantic queries: refusals before reading, caveats, diagnostics, history`.
+
+**Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
+- **Refusals before reading** (M5 example 3; the programs check these fragments, so a text mapped in `rc6_refusal_texts.tsv` keeps them, or Task 20 updates the program): `state == 'Z'` on `erp.SalesOrder` (values enforced) is `PBValidationError` containing "can never hold"; `date > '2026-02-01'` (a text) containing "values of different kinds are never equal or ordered"; `order_by` `[["attr", "aggregate"], "desc"]` on deals grouped by `owner.login` containing "group terms or 'aggregate', not"; the aggregate term without `group_by` containing "'aggregate' needs a"; `since` 9 read at version 5 containing "later than the version the query reads".
+- **Warnings and caveats.** `stage == 'closed'` (and `'Won'`) on Ann's deals runs, no rows, `diagnostics` exactly one `undeclared_value`, severity `warning`, whose `repair` lists `'lead', 'qualified', 'proposal', 'won', 'lost'`. A `sum` of `erp.SalesOrder.total` carries exactly one diagnostic, `mixed_units` (warning, "unit not checked"). The gadget's agreements without `valid_at` carry exactly one caveat, `{"kind": "valid_time_unrestricted", "type_name": "erp.PriceAgreement"}`; with `valid_at`, none.
+- **`since` (D105).** Orders grouped by business unit name, `sum` of `total`, `since` 5, read at version 9: one `definition_changed` caveat, `element` `erp.SalesOrder.total`, `changed` `["qualified_definitions"]`, `paths` `["/aggregate/1"]`, two `statements`, each `version` `{"number": 9}`, `status` `accepted`, `attribution` `{"agent": "sales-glossary", "activity": "glossary review"}`, `reason` `None`; the rows equal version 5's. Read at version 5 with `since` 5: no caveat. A `since` over products after the rename carries none (names are not compared).
 
 ### Task 16: The full corpus replay
 
@@ -1250,6 +1274,11 @@ The questions are asked in one message, each with its recommendation:
 - **A model name with an underscore inside is answered**: `deal python_expected` goes through `doesNotUnderstand:` to the evaluator and its S3-P refusal (M4 edge); only `_`-prefixed names are excluded.
 - The M3/M4 drafts no longer use `view query:` with Dictionary trees or `{'cell'. name}` (fix round 1 rewrote them in S3-Q); `query:` stays part of this task's interface for the trees Python and an agent send.
 
+
+**Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
+- **The query spelling.** `PBAttr`: `isIn:` (`["in", term, ["const", [...]]]`), `isMissing`, `isUnknown`, `hasNoValue`, `gt:` with a `CalendarDate`. `PBModelQuery`: `groupBy:` with path Strings (`{'business_unit.name'}`, `{'expected_close'}`, `{'owner.login'}`), `take:`, `project:`, `since:` with an Integer, `validAt:` with a `CalendarDate`. **`orderBy: #aggregate descending:` is told from `orderBy: 'aggregate' descending:` by `isSymbol`**, never by `=`: in protoST `#aggregate = 'aggregate'` and `'aggregate' = #aggregate` both answer true; the String is a path (`["attr", "aggregate"]`), which rc6's check refuses in a grouped query as neither a group term nor the aggregate. `PBAggregate count` and `min:`.
+- **The answer.** `rows` of a grouped query: each a Dictionary with `'group'` (an Array; a missing group value is nil, `NO_VALUE` and `UNKNOWN` are `PBNoValue default` and `PBUnknown default`) and the operation's key, **absent when no member contributes** (`includesKey: 'min'` false for Bob). `diagnostics` and `caveats` answer Arrays of Dictionaries (empty when the key is absent, S3-R).
+- **The view.** `versionRef` (a reference text `db snapshotAt:` takes back, reading an equal entity version), `validAt:` (a new view whose navigation keeps the members whose period holds), `lineageOf:` (an entity version; Python's data, the handles as cell names, see Task 13's list). `PBDescription migrations` answers an empty Array when rc6's description has no `migrations` key; `PBDescribedElement at:` reads `aliases` and `values_enforced`. `PBMembers detect:` (M6 edge). An alias of the catalog (`widget sku` after the rename) answers through `doesNotUnderstand:`, and a name that the version's catalog does not give (`code` at version 8) raises it.
 
 ### Task 20: The model track runs: M0-M6 and M8 example 2
 
