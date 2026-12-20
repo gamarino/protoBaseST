@@ -33,8 +33,9 @@ source "$HERE/env_rc6.sh"
 PY="$PY_RC6"
 # examples/tutorial holds the erp_* modules, importable by their names as the corpus runs them (Task 11: they
 # have Smalltalk versions; the 'none' modules stay refused by the scripts' import finder).
-export PYTHONPATH="$PYTHONPATH_RC6:$HERE/.venv-rc6/protobase/examples/tutorial"
-export STPATH="$REPO/src:$REPO/tests/conformance${STPATH:+:$STPATH}"
+# examples/model holds erp_python_rule (phase 3, Task 7), whose Smalltalk version is examples/model/_erp_python_rule.st.
+export PYTHONPATH="$PYTHONPATH_RC6:$HERE/.venv-rc6/protobase/examples/tutorial:$REPO/examples/model"
+export STPATH="$REPO/src:$REPO/tests/conformance:$REPO/examples/model${STPATH:+:$STPATH}"
 TSV="$HERE/rc6_corpus_modules.tsv"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

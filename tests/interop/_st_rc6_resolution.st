@@ -11,7 +11,9 @@
  and conformance.catalog_sales, Task 9d) and the module files src/protobase/modules/erp_*.st of the ten erp_*
  modules the corpus lists (Task 11; erp_positive and erp_regions_required, which no corpus space lists, are not
  loaded: the directory declares exactly the TSV's 'smalltalk' modules), and the module files
- src/protobase/modules/acme_sales.st and acme_delivery.st of the kit's two modules (Task 12).
+ src/protobase/modules/acme_sales.st and acme_delivery.st of the kit's two modules (Task 12), and
+ examples/model/_erp_python_rule.st, the module erp_python_rule of the model track's database of a computed value
+ defined in Python (phase 3, Task 7; decision P3-11).
 
  A descriptor hit (Task 9d; PBResolved kind #descriptor) adds 'descriptor', the descriptor's class in proto_db's
  name (Field, Computed, Aggregate, Relation, Role, RelationTo), and 'value', the value the lookup answers (a
@@ -54,6 +56,7 @@ Import from: 'protobase/modules/erp_positive_warned'.
 Import from: 'protobase/modules/erp_pricing'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
+Import from: '_erp_python_rule'.
 
 | json args py space out errorOf isName nodeOf parented ownNames definitionNames answer hitOf result |
 json := (Import from: 'json') JSON.

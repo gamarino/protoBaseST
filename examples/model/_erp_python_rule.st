@@ -3,13 +3,10 @@
 The Smalltalk version of examples/model/erp_python_rule.py, the module of chapter M4's edge example (the
 database examples/model/build_python_rule.py writes): an extension of erp.Opportunity whose computed attribute
 python_expected is a Python function. proto_db catalogues a function as Python-only (R276: languages
-['python'], no expression), so this version declares the attribute as defined in Python, and protoBaseST refuses
-to evaluate it (decision P3-4).
-
-PENDING: phase 3, plan Task 7. S1-D has no spelling yet for a computed attribute defined in another language (a
-block is refused, P2-21 (e)); PBComputedDescriptor class >> named:languages:with: is the spelling the M4 draft
-assumes, and Task 7 decides it. Until then this module cannot be installed or verified, and
-tests/interop/rc6_corpus_modules.tsv lists erp_python_rule as 'none'.
+['python'], no expression), so this version declares the attribute as defined in Python with
+PBComputedDescriptor named:languages:with: (spelling S3-P, decision P3-11), whose catalog item is proto_db's, and
+protoBaseST refuses to evaluate it (decision P3-4). tests/interop/rc6_corpus_modules.tsv lists this file as the
+module's Smalltalk version, so the corpus scripts compare its module item, resolution and dumps with rc6's.
 
   ErpPythonRuleModule        the module erp_python_rule (erp_python_rule.py), depends on erp_model
   ErpPythonRuleOpportunity   its extension of erp.Opportunity (class OpportunityPythonRule(Extension))"
