@@ -1,4 +1,4 @@
-"EXPECT: ok 10"
+"EXPECT: ok 11"
 "Registry equality across builds (phase 2, decision P2-24). PBRegistry build:from: compiles the listed modules'
  classes again on every build, so an intent declared in an extension class's descriptors is a fresh PBIntent
  over a fresh closure each time. Two builds of one module list from PBModuleDirectory image must still give
@@ -63,6 +63,10 @@ c that: 'inherited from erp_model''s link of one build, under the other build: p
   is: (textOf value: [(PBResolution resolve: 'stage' in: record registry: two after: link1) isMiss]) equals: 'true'.
 
 "--- two views of one record in a method, under two builds, are equal ---"
+"The two views are built as PBObjectView >> _frameFor:registry:name: (extensions.st:637) builds the frame a method
+ runs on, through the same private initialiser; the reader and caller are nil, which PBObjectView >> = never reads
+ when both views hold a registry. No public path gives views under two builds of one list before installing
+ (phase 5). If _frameFor:registry:name: gains state that = reads, this construction must follow it."
 view1 := PBObjectView basicNew _setRecord: record reader: nil registry: one running: link1 invoked: 'move_to' caller: nil.
 view2 := PBObjectView basicNew _setRecord: record reader: nil registry: two running: link2 invoked: 'move_to' caller: nil.
 c that: 'two in-method views of one record under two builds of one list: equal, equal hashes'
@@ -78,5 +82,18 @@ c that: 'one extension class, two builds: equal definitions'
     = (((build value: #('base' 'eq_twin')) chainOf: 'eq.A') first definitionNamed: 'close')
   equals: true.
 c that: 'registries of different module lists stay unequal' is: one = twins equals: false.
+
+"--- an extension class is a direct subclass of PBExtension (fix round 1 of P2-24) ---"
+"rc6 refuses an Extension subclass whose bases are not (Extension,) (semantic/classes.py _extension_class) and reads
+ a class's declarations from its own __dict__ only; a protoST subclass would inherit its superclass's descriptors
+ and re-declare its intents under another origin, so it is refused."
+PBModule subclass: #EqSubModule.
+EqSubModule class >> moduleName ^ 'eq_sub'.
+EqSubModule class >> extensions ^ { EqSubB }.
+EqTwinA subclass: #EqSubB.
+EqSubB class >> extends ^ 'eq.SubB'.
+c that: 'an extension class that subclasses another extension class is refused'
+  is: (textOf value: [build value: #('base' 'eq_sub')])
+  equals: 'PBValidationError: Module ''eq_sub'', extension class EqSubB: an extension class is a direct subclass of PBExtension or PBRelationship, not of EqTwinA; a subclass would inherit its superclass''s declarations'.
 
 c report displayNl.

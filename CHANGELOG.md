@@ -341,8 +341,11 @@
   fresh closure made the intent, its `PBDefinition`, its `PBChainLink` and the registry unequal; two in-method
   views of one record under two such builds compared unequal, and `inherited` refused the other build's running
   link. An intent now records the extension class that declared it (`PBIntent >> origin`), and two intents are
-  equal when they have the same name and element and the same block or declaring class (decision P2-24);
-  `hash` is unchanged. `tests/unit/registry_equality.st` (new) and two checks in `tests/unit/declarations.st`.
+  equal when they have the same name and element and the same declaring class, or, when neither has one, the
+  same block (decision P2-24); `hash` is unchanged. An extension class or type declaration that is not a direct
+  subclass of `PBExtension` or `PBRelationship` is now refused when a registry is built (it inherited its
+  superclass's `descriptors`, and rc6 refuses an `Extension` subclass of another class).
+  `tests/unit/registry_equality.st` (new) and three checks in `tests/unit/declarations.st`.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

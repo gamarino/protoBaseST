@@ -470,6 +470,25 @@ collections with writes, and `PBCountedSet` since Task 22.
   cache or the remembered failure are `n/a deviation: P2-17` in `registry_checklist.tsv`. *Cost:* each
   snapshot that needs a registry builds one (a load order and the chains of its modules), where `proto_db`
   builds one per list per process; a failing build is retried, and fails again, on every call.
+- **Intent equality and extension subclasses** (phase 2; decision P2-24). `proto_db` compares an intent by
+  identity (it is the decorated function), imports a module once and caches a registry per module set, so the same
+  declaration is one object and two declarations are never equal. protoBaseST evaluates an extension class's
+  `descriptors` again on every registry build, and a closure has only identity, so an intent records the class
+  that declared it (`PBIntent >> origin`): two intents are equal when they have the same name and element and the
+  same declaring class, or, when neither has one, the same block. Two builds of one list therefore build equal
+  registries, as rc6's cached registry is equal to itself. *Recompile gap:* a class whose `descriptors` is
+  recompiled with a different block but the same spec keeps answering intents equal to those built before, where
+  Python, after a reload, has a new function that equals no earlier one; it is observable only between a registry
+  a program kept from before the recompile and one built after it (no registry is cached, P2-17), the trade
+  `PBExtensionMethod` already makes for a recompiled class-side method. *Subclasses:* rc6 refuses an `Extension`
+  subclass whose bases are not `(Extension,)` and reads a class's declarations from its own `__dict__`
+  (`semantic/classes.py` `_extension_class`, `prepare_semantic_class`); a protoST subclass would inherit its
+  superclass's `descriptors` and re-declare them, so an extension class or type declaration that is not a direct
+  subclass of `PBExtension` or `PBRelationship` is refused when a registry is built ("Module '<m>', extension class
+  <C>: an extension class is a direct subclass of PBExtension or PBRelationship, not of <S>; a subclass would
+  inherit its superclass's declarations"). For an extension this is rc6's rule with a Smalltalk text; a Python
+  semantic class may subclass another semantic class (its bases become supertypes), which protoBaseST spells with
+  `supertypes` instead (P2-21 (a)). *Tests:* `tests/unit/registry_equality.st`, `tests/unit/declarations.st`.
 - **The module `base`: `read_data_file` checks the path, then refuses** (phase 2, Task 10; decision P2-4;
   `src/protobase/modules/base.st`). `PBBaseModule` declares `base` as `proto_db`'s `modules/base.py` does (no
   dependencies, one extension of the registry name `base`, one definition `read_data_file`), and

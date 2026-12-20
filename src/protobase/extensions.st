@@ -182,6 +182,10 @@ PBExtension class >> reservedSelectors
 PBExtension class >> declarationFor: aModuleName
   | typeName registryName parents supertypes where selectors definitions descriptorDefinitions constraints
     entity semantic participant isType relationship relationshipSupertype |
+  (self superclass == PBExtension or: [self superclass == PBRelationship]) ifFalse: [
+    ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: aModuleName) , ', extension class ' , self name
+      , ': an extension class is a direct subclass of PBExtension or PBRelationship, not of ' , self superclass name
+      , '; a subclass would inherit its superclass''s declarations'].
   typeName := self typeName.
   isType := typeName notNil.
   (isType and: [self extends notNil]) ifTrue: [

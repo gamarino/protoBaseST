@@ -1309,16 +1309,18 @@ PBIntent >> _typeNameOf: aReceiver
   (record isClassObject not and: [record isKindOf: PBOpaqueAtom]) ifTrue: [^ record typeName].
   ^ record class typeName.
 
-"Two intents are equal when they are one declaration: the same name and element (its spec), and the same block
- or the same declaring extension class (decision P2-24). An extension class's descriptors are evaluated again on
- every registry build, so each build holds a fresh closure over the same block literal; protoST tells two closures
- apart only by identity, and the class pins the literal, as PBExtensionMethod's class and selector do. proto_db
- compares an intent by identity (it is the decorated function), and one process imports a module once, so the same
- declaration is always one function and two declarations are never equal: both hold here. An intent no extension
- class declared is told by its block."
+"Two intents are equal when they are one declaration (decision P2-24): the same name and element (its spec), and
+ the same declaring extension class when either has one, else the same block. An extension class's descriptors are
+ evaluated again on every registry build, so each build holds a fresh closure over the same block literal; protoST
+ tells two closures apart only by identity, and the class, which defines descriptors itself (an extension class is
+ a direct subclass of PBExtension or PBRelationship), pins the literal, as PBExtensionMethod's class and selector
+ do. proto_db compares an intent by identity (it is the decorated function), and one process imports a module
+ once, so the same declaration is always one function and two declarations are never equal: both hold here. An
+ intent no extension class declared is told by its block, and never equals one a class declared, so = is an
+ equivalence."
 PBIntent >> = other
   (other isClassObject not and: [other isKindOf: PBIntent]) ifFalse: [^ false].
-  (block == other block or: [origin notNil and: [origin == other origin]]) ifFalse: [^ false].
+  (origin == other origin and: [origin notNil or: [block == other block]]) ifFalse: [^ false].
   ^ name = other name and: [self element = other element].
 
 PBIntent >> hash

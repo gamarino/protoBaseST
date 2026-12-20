@@ -1,4 +1,4 @@
-"EXPECT: ok 167"
+"EXPECT: ok 168"
 "The declarations of S1-D (plan phase 2, Task 9d; decision P2-11; declarations.st): each descriptor's element
  against the items of proto_db v2.0.0rc6 tests/unit/test_semantic_descriptors.py (value kinds, defaults omitted,
  label maps, the cardinality spellings as two ends, the unnamed invariant's name, the intent's parameters), every
@@ -309,12 +309,24 @@ c that: 'one extension class, two closures: one intent; two classes: two intents
     { one = two. one hash = two hash. one = other. one origin == PBExtension.
       one = ((PBIntent named: 'i' with: { 'meaning' -> 'n' } do: [:this | nil]) _declaredBy: PBExtension) }] value
   equals: #(true true false true false).
-c that: 'an intent an extension class declared and one no class declared: told by the block'
+c that: 'an intent an extension class declared never equals one no class declared, even over one block'
   is: { ((PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named) _declaredBy: PBExtension)
       = (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named).
-    ((PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named) _declaredBy: PBExtension)
-      = (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: [:this | nil]) }
-  equals: #(true false).
+    (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named)
+      = ((PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named) _declaredBy: PBExtension) }
+  equals: #(false false).
+"Fix round 1 of P2-24: = is transitive over the mixed cases (x = y and x = z imply y = z, for every triple)."
+c that: 'intent equality is transitive over origins and blocks'
+  is: [| other intents |
+    other := [:this | 1].
+    intents := OrderedCollection new.
+    { named. other } do: [:aBlock |
+      intents add: (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: aBlock).
+      { PBExtension. PBRelationship } do: [:aClass |
+        intents add: ((PBIntent named: 'i' with: { 'meaning' -> 'm' } do: aBlock) _declaredBy: aClass)]].
+    intents anySatisfy: [:x | intents anySatisfy: [:y | intents anySatisfy: [:z |
+      (x = y and: [x = z]) and: [(y = z) not or: [y hash ~= z hash]]]]]] value
+  equals: false.
 c that: 'an intent keeps its meaning, parameters and commutes_with'
   is: (PBIntent named: 'add_line' with: { 'meaning' -> 'Add a product to the order'. 'commutes_with' -> #('add_line' 'remove_line').
     'parameters' -> { 'product' -> 'acme.catalog.Product'. 'quantity' -> 'decimal'. 'price' -> 'decimal' } }
