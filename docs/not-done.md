@@ -195,10 +195,15 @@ Not tested, or not proven:
   build and about 100 times numpy's, and a commit to a vector-indexed collection 8.5 to 12.3 times
   ([Vectors](deviations.md#vectors)). The
   dated figures, and how they were measured, are in [deviations.md](deviations.md#performance);
-  they are indicative only. The cost the space binding (phase 2, Task 9a) adds to every transaction start
-  (one read of `__currentModules` and the binding table's fast path, as `proto_db`'s start does) is not
-  measured yet: phase 2's verification (plan Task 16) measures it with `perf stat -r 3` on a loop of
-  transaction starts, with and without a module list.
+  they are indicative only. The space binding (phase 2, Task 9a) adds to every transaction start a
+  lookup of `__currentModules` in the version's root dictionary and the binding table's fast path, as
+  `proto_db`'s start does. Measured with `bench/run_tx_start.sh` (`perf stat -r 3`, 1000 starts, protoST
+  0.17.6, load average about 4) at `7cc1d82` and `a53f16f`, a start costs 1.33 M more cycles (+47 %,
+  +417 us) on a database that lists no modules and 2.40 M more (+83 %, +801 us) on one that lists four;
+  with one root read after each start, 0.91 M (+20 %) and 1.63 M (+42 %) more
+  ([the figures](deviations.md#transaction-starts-and-the-space-binding)). Most of it is the first lookup
+  in the fresh root dictionary each start reads. Nothing avoids it yet: deferring the lookup to the first
+  read that needs it, or keeping the list of a version already read, is not decided.
 - **Memory and long runs.** A segment rolls over at 256 MiB as `proto_db`'s does; nothing was run
   near that size.
 - **Heavy contention.** The lock backoff no longer blocks the caller's worker (CC10); the

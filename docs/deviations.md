@@ -3303,6 +3303,39 @@ minimum divided by 10, minus the kernel estimate), is 26.3 to 28.2 ms at 10^3 an
 67 to 78 per cent of an exact query (`-knn`). The figures are one machine's, at a 1-minute load average
 between 1.98 and 2.63 at the two runs' ends; nothing is asserted about time.
 
+### Transaction starts and the space binding
+
+Since the space binding (phase 2 Task 9a, `d33b298`), every `PBDatabase >> newTransaction`
+(`PBTransaction _on:`) looks `__currentModules` up in the version's root dictionary and binds the
+database (`PBSpaceRegistries >> started:...`), as `proto_db`'s start does (`transactions.py:3136-3146`).
+`bench/run_tx_start.sh` measures that cost: `bench/tx_start.st` starts 1000 transactions on the
+database `erp` of two spaces written by `proto_db` rc6 (`bench/build_tx_start_spaces.py`): `plain`,
+whose database has no `__currentModules` (the start reads an empty list), and `modules`, chapter M8's
+database, which lists four modules. Each figure is the mean of `perf stat -r 3 -e
+cycles,instructions,task-clock` at 1000 starts less the same at 0 starts (start-up, loading and
+opening), divided by 1000; each of the three runs must report its 1000 starts, or the script fails.
+"Before" is protoBaseST at `7cc1d82` (`d33b298^`), "after" at `a53f16f`, both on protoST 0.17.6
+(`/usr/bin/protost`), measured serially on 2026-12-20 on an AMD Ryzen 5 5500U at a 1-minute load
+average of 3.9 to 4.4 (the desktop's steady load; the machine never became idle). Instruction counts
+hold better than time at that load.
+
+| Space | Loop | Before: cycles / instructions / time | After: cycles / instructions / time | Added per start |
+|---|---|---|---|---|
+| `plain` | start | 2.83 M / 3.10 M / 966 us | 4.16 M / 4.73 M / 1384 us | +1.33 M cycles, +1.63 M instructions, +417 us (+47 % cycles) |
+| `modules` | start | 2.87 M / 3.10 M / 1004 us | 5.27 M / 5.45 M / 1804 us | +2.40 M cycles, +2.35 M instructions, +801 us (+83 % cycles) |
+| `plain` | start, then read one absent root | 4.55 M / 5.17 M / 1597 us | 5.46 M / 6.07 M / 1888 us | +0.91 M cycles, +0.91 M instructions, +291 us (+20 % cycles) |
+| `modules` | start, then read one absent root | 3.89 M / 4.54 M / 1339 us | 5.52 M / 6.17 M / 1870 us | +1.63 M cycles, +1.63 M instructions, +531 us (+42 % cycles) |
+
+The cost is the binding's: a run at `d33b298` itself gave the same instruction counts as `a53f16f`
+(4.73 M and 5.45 M per start), so the commits after it added nothing measurable to a start. Most of it
+is the first lookup in a version's root dictionary, not the binding table: a wall-clock probe (not
+`perf`, indicative only) timed the `__currentModules` lookup at about 70 us on a dictionary already
+read and about 0.9 ms on the fresh one each start reads, and `started:` at about 40 us. A transaction
+that reads a root pays part of that lookup anyway, which is why the added cost falls by 0.7 M
+instructions with one read. The figures are one machine's; nothing is asserted beyond them. Nothing
+avoids the lookup today; whether a start should defer it, or keep the list of a version it has already
+read, is not decided ([not-done.md](not-done.md)).
+
 ## Known protoST limits
 
 Defects found in protoST while building this were fixed in protoST, with a test, and are recorded

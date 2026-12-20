@@ -5,7 +5,7 @@
 ### The runtime registry, read side (rc6 parity, phase 2)
 
 - `tests/unit/registry_checklist.tsv` and `.sh`: every one of the 254 test functions of `proto_db`'s eleven
-  runtime-registry test files at `v2.0.0rc6` has a row: 12 ported (phase 1's envelope and legacy-field tests),
+  runtime-registry test files at `v2.0.0rc6` has a row. At Task 1: 12 ported (phase 1's envelope and legacy-field tests),
   108 deferred to a task of the phase-2 plan, 71 to phase 5 (installs, merges, commits, binding, mismatch,
   concurrency), 63 n/a (Python-only API: code objects, generators, coroutines, `contextvars`, `importlib`,
   `functools.wraps`, Python's internal caches). `PHASE2_FINAL=1` makes a row still deferred to a task of the
@@ -41,7 +41,7 @@
   name (their union in load order, then `base`), and refuses dependency and parent-name cycles.
   `PBRegistry installPlanFor:over:from:` answers the additions and the registry names introduced. Every
   refusal keeps `proto_db`'s text. A module with no Smalltalk version is `PBNotSupportedError` naming it
-  (decision P2-3). The Smalltalk spelling of modules is still to come (Task 9, after the gate).
+  (decision P2-3). The Smalltalk spelling of modules comes with Task 9, after the gate.
 - `tests/unit/registry_build.st` and `registry_load_order.st` (every permutation of a four-module set gives an
   equal registry). 27 more rows of `registry_checklist.tsv` are ported.
 - Resolution through registry names (`PBResolution`, phase 2 Task 5): under a `PBRegistry`, a registry name's
@@ -90,7 +90,7 @@
   `MISSING_MODULE` (both sides refuse a database listing a module that `rc6_corpus_modules.tsv` marks `none`,
   naming the same database and module). The two sides hold the same modules: the `proto_db` process cannot
   import a `none` module, and protoBaseST declares exactly the `smalltalk` ones (`base` and the conformance
-  modules, as data). Today the two vector spaces with parented records are compared in full, and the 32
+  modules, as data). At this step the two vector spaces with parented records are compared in full, and the 32
   databases that list an `erp_*`, `acme_*`, `library_model` or `erp_priced` module are refused by both. The run
   takes about 3 minutes, within the runner's limit.
 - The Smalltalk module spelling and the object view (phase 2 Task 9, `src/protobase/extensions.st`; spelling S1,
@@ -321,7 +321,7 @@
   answered in the text. A new concept page, `docs/concepts/07-modules-and-extension.md`, says first that the database
   stores module names and each language supplies the code; a new page, `docs/tutorial/model/reading-smalltalk.md`,
   teaches Python readers the Smalltalk the chapters use. Every learner page has one status note at the top, and its
-  prose no phase, release or decision numbers (they move to "For maintainers" lines). M8 is re-paced: its terms come
+  prose carries no phase, release or decision numbers (they move to "For maintainers" lines). M8 is re-paced: its terms come
   one at a time, "record" is settled against M2's stored record, a registry name is told apart from the entity type of
   the same name, `resolve:`'s `kind` is called the sort of definition, and "newest first" is now "last in load order
   first"; the second-writer section moves after the examples and defines transaction, binding and adopted list in
@@ -344,8 +344,19 @@
   equal when they have the same name and element and the same declaring class, or, when neither has one, the
   same block (decision P2-24); `hash` is unchanged. An extension class or type declaration that is not a direct
   subclass of `PBExtension` or `PBRelationship` is now refused when a registry is built (it inherited its
-  superclass's `descriptors`, and rc6 refuses an `Extension` subclass of another class).
+  superclass's `descriptors`, and rc6 refuses an `Extension` subclass of another class); for a type declaration
+  the refusal points to `supertypes`, naming the superclass's type when it declares one.
   `tests/unit/registry_equality.st` (new) and three checks in `tests/unit/declarations.st`.
+- Phase 2 verified (Task 16). The checklists are final: `registry_checklist.tsv` has 123 rows ported, 56
+  deferred to phase 5, 5 deferred to `protost-fd` (until protoST ships the open-file identity) and 70 n/a;
+  `declarations_checklist.tsv` has 39 ported, 63 deferred to phase 3, 3 to phase 5 and 14 n/a; no row is
+  deferred to a task of the phase-2 plan, and `rc6_sections.sh` passes with `STRICT=1`. The full default suite
+  passes with both interop venvs: 382 passed, 0 failed, 14 skipped (the numpy interop venv is absent, and 13
+  model-track programs wait for phase 3). `bench/run_tx_start.sh` (`tx_start.st`, `build_tx_start_spaces.py`)
+  measures what the space binding adds to a transaction start: 1.33 M cycles (+47 %) on a database that lists
+  no modules and 2.40 M (+83 %) on one that lists four, about 0.4 and 0.8 ms on the machine measured, less
+  with one root read after the start (`docs/deviations.md`, "Transaction starts and the space binding";
+  `docs/not-done.md`, "Speed").
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 
