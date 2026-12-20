@@ -4,6 +4,7 @@ Usage:
     python py_rc6_corpus.py OUTDIR
     python py_rc6_corpus.py --run-script PATH OUTDIR    (internal: one chapter script, see below)
     python py_rc6_corpus.py --run-kit NAME OUTDIR       (internal: one kit builder, see below)
+    python py_rc6_corpus.py --record-semantic OUTDIR    (the corpus, plus what the semantic session answers)
 
 Run with the rc6 venv's Python and without -I (the scripts import their sibling modules), PYTHONPATH holding
 the archive root (tests/interop/.venv-rc6/protobase, PYTHONPATH_RC6 of env_rc6.sh). It writes OUTDIR/<group>/
@@ -44,6 +45,11 @@ run_name="__main__") after two substitutions:
   would break the chapter, while a copy keeps every chapter as it is. A FileStorage that a TieredStorage opens for its local tier (10_cluster.py) is
   not a file-storage space of its own and is not recorded; a path whose open fails (07's "erp-damaged") is not
   either.
+
+With --record-semantic (plan phase 3, Task 2), the same corpus is written and, besides, py_rc6_semantic_record.py
+records every call of the semantic session the --run-script and --run-kit processes make, sweeps every space, and
+writes OUTDIR/<space>/answers.jsonl, OUTDIR/step6/ and OUTDIR/semantic_counts.json (its docstring). Without the
+option nothing of that module is imported and the generator's output is what it was before the option existed.
 """
 from __future__ import annotations
 
@@ -206,9 +212,14 @@ def _finish(run: dict, target: str, status: str, detail: str = "") -> int:
     return 0 if status == "ok" else 1
 
 
-def run_script(path: str, target: str) -> int:
-    """--run-script: run one chapter script with the substitutions; write TARGET/_run.json."""
+def run_script(path: str, target: str, record: bool = False) -> int:
+    """--run-script: run one chapter script with the substitutions; write TARGET/_run.json. With ``record``
+    (--record-semantic), also record its semantic session calls and sweep its spaces (py_rc6_semantic_record)."""
     run = _install_capture(target)
+    recorder = None
+    if record:
+        import py_rc6_semantic_record as semantic_record
+        recorder = semantic_record.install_for_script(target, os.path.relpath(os.path.abspath(path), ARCHIVE))
     path = os.path.abspath(path)
     sys.argv = [path]
     sys.path.insert(0, os.path.dirname(path))
@@ -226,15 +237,36 @@ def run_script(path: str, target: str) -> int:
         run["_sweep"]()
         return _finish(run, target, "failed", traceback.format_exc())
     run["_sweep"]()
+    if recorder is not None:
+        failed = _record_finish(recorder, target, lambda: semantic_record.sweep_script(recorder, run, target))
+        if failed:
+            return _finish(run, target, "failed", failed)
     del kept
     return _finish(run, target, "ok")
 
 
-def run_kit(name: str, target: str) -> int:
-    """--run-kit: one kit builder (semantic_demo or erp), its space TARGET/space; write TARGET/_run.json."""
+def _record_finish(recorder, target: str, sweep=None) -> str | None:
+    """--record-semantic: run the process's sweeps and write its records; answer what failed, or ``None``."""
+    import py_rc6_semantic_record as semantic_record
+    try:
+        if sweep is not None:
+            sweep()
+    except BaseException:                                  # noqa: BLE001 - reported to the generator
+        recorder.failures.append("the sweeps failed: " + traceback.format_exc())
+    return semantic_record.finish_run(recorder, target)
+
+
+def run_kit(name: str, target: str, record: bool = False) -> int:
+    """--run-kit: one kit builder (semantic_demo or erp), its space TARGET/space; write TARGET/_run.json. With
+    ``record`` (--record-semantic), also record its semantic session calls (py_rc6_semantic_record)."""
     sys.path.insert(0, ARCHIVE)
     os.makedirs(target, exist_ok=True)
     run = {"spaces": {}}
+    recorder = None
+    if record:
+        import py_rc6_semantic_record as semantic_record
+        recorder = semantic_record.install_for_kit(target, {"semantic_demo": "docs/kit/semantic/semantic_demo.py",
+                                                            "erp": "docs/kit/semantic/erp_experiment.py"}.get(name, name))
     try:
         if name == "semantic_demo":
             from docs.kit.semantic import semantic_demo
@@ -251,6 +283,10 @@ def run_kit(name: str, target: str) -> int:
     except BaseException:                                  # noqa: BLE001
         return _finish(run, target, "failed", traceback.format_exc())
     run["spaces"]["space"] = {"origin": None, "mapping": dict(MAPPING)}
+    if recorder is not None:
+        failed = _record_finish(recorder, target)
+        if failed:
+            return _finish(run, target, "failed", failed)
     return _finish(run, target, "ok")
 
 
@@ -287,7 +323,7 @@ def _subprocess(argv: list[str], cwd: str, extra_env: dict | None = None) -> sub
     return subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True)
 
 
-def generate(outdir: str) -> int:
+def generate(outdir: str, record: bool = False) -> int:
     outdir = os.path.abspath(outdir)
     os.makedirs(outdir, exist_ok=True)
     rows = read_tsv()
@@ -319,11 +355,12 @@ def generate(outdir: str) -> int:
             name = os.path.splitext(os.path.basename(source))[0].removeprefix("build_")
         target = os.path.join(outdir, group, name)
         cwd = tempfile.mkdtemp(prefix=f"{name}-", dir=work)
+        recording = ["--record-semantic"] if record else []
         if source.startswith("examples/tutorial/"):
-            done = _subprocess([sys.executable, os.path.abspath(__file__), "--run-script",
+            done = _subprocess([sys.executable, os.path.abspath(__file__), *recording, "--run-script",
                                 os.path.join(ARCHIVE, source), target], cwd)
         elif source.startswith("docs/kit/semantic/"):
-            done = _subprocess([sys.executable, os.path.abspath(__file__), "--run-kit", name, target], cwd)
+            done = _subprocess([sys.executable, os.path.abspath(__file__), *recording, "--run-kit", name, target], cwd)
         elif source.startswith(MODEL_BUILDER):
             os.makedirs(target, exist_ok=True)
             done = _subprocess([sys.executable, os.path.join(REPO, source.removeprefix("protoBaseST:")),
@@ -387,6 +424,10 @@ def generate(outdir: str) -> int:
             counts[entry["group"]] = counts.get(entry["group"], 0) + 1
     print("py_rc6_corpus: " + ", ".join(f"{g} {n}" for g, n in counts.items())
           + f"; {sum(1 for e in corpus if e.get('empty'))} empty")
+    if record:
+        import py_rc6_semantic_record as semantic_record
+        sys.stdout.flush()
+        return semantic_record.finish(outdir, corpus)
     return 0
 
 
@@ -397,6 +438,13 @@ def _natural(name: str):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    recording = bool(args) and args[0] == "--record-semantic"
+    if recording and len(args) == 4 and args[1] == "--run-script":
+        sys.exit(run_script(args[2], args[3], record=True))
+    if recording and len(args) == 4 and args[1] == "--run-kit":
+        sys.exit(run_kit(args[2], args[3], record=True))
+    if recording and len(args) == 2 and not args[1].startswith("--"):
+        sys.exit(generate(args[1], record=True))
     if len(args) == 3 and args[0] == "--run-script":
         sys.exit(run_script(args[1], args[2]))
     if len(args) == 3 and args[0] == "--run-kit":

@@ -1,0 +1,291 @@
+{
+ "calls": {
+  "kit/erp/space": {
+   "catalog": 9,
+   "describe": 110,
+   "list_entities": 10,
+   "query": 22
+  },
+  "kit/semantic_demo/space": {
+   "describe": 15,
+   "list_entities": 1,
+   "query": 24,
+   "version": 2
+  },
+  "model/erp/space": {
+   "describe": 84,
+   "list_entities": 1
+  },
+  "model/modules/space": {
+   "describe": 18,
+   "list_entities": 1
+  },
+  "tutorial/01_first_database/file-1": {
+   "list_entities": 1
+  },
+  "tutorial/01_first_database/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/02_values_and_collections/file-1": {
+   "list_entities": 1
+  },
+  "tutorial/02_values_and_collections/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/03_modelling/mem-0": {
+   "describe": 13,
+   "list_entities": 3
+  },
+  "tutorial/04_indexes_and_queries/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/05_concurrency/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/06_time/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/07_durability_and_operations/file-0": {
+   "list_entities": 1
+  },
+  "tutorial/07_durability_and_operations/file-1": {
+   "list_entities": 1
+  },
+  "tutorial/07_durability_and_operations/file-2": {
+   "list_entities": 1
+  },
+  "tutorial/08_extensible_models/mem-0": {
+   "describe": 18,
+   "list_entities": 1
+  },
+  "tutorial/09_vector_search/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/queries/01_building_queries/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/queries/02_aggregates_and_joins/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/queries/03_indexes_and_the_planner/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/queries/04_pagination/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/queries/05_range_vector_and_custom_indexes/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/queries/06_queries_under_concurrency/mem-0": {
+   "list_entities": 1
+  },
+  "tutorial/queries/07_performance_pitfalls/file-0": {
+   "list_entities": 1
+  },
+  "tutorial/queries/07_performance_pitfalls/file-1": {
+   "list_entities": 1
+  },
+  "tutorial/queries/07_performance_pitfalls/file-2": {
+   "list_entities": 1
+  },
+  "tutorial/semantic/00_why_a_model/mem-0": {
+   "catalog": 2,
+   "describe": 31,
+   "list_entities": 1
+  },
+  "tutorial/semantic/01_declaring_a_model/mem-0": {
+   "catalog": 1,
+   "describe": 26,
+   "list_entities": 6,
+   "query": 1,
+   "version": 1
+  },
+  "tutorial/semantic/01a_your_first_model/file-1": {
+   "describe": 6,
+   "list_entities": 1,
+   "query": 2
+  },
+  "tutorial/semantic/01a_your_first_model/mem-0": {
+   "catalog": 5,
+   "describe": 12,
+   "list_entities": 1,
+   "query": 3,
+   "verified_queries": 1,
+   "version": 2
+  },
+  "tutorial/semantic/02_entities_and_relations/mem-0": {
+   "catalog": 1,
+   "describe": 14,
+   "list_entities": 1,
+   "query": 7
+  },
+  "tutorial/semantic/02a_query_reference/mem-0": {
+   "catalog": 8,
+   "describe": 20,
+   "list_entities": 1,
+   "query": 41,
+   "version": 8
+  },
+  "tutorial/semantic/03_computed_and_aggregates/mem-0": {
+   "describe": 16,
+   "list_entities": 1,
+   "query": 1
+  },
+  "tutorial/semantic/04_validation_and_intents/mem-0": {
+   "describe": 25,
+   "list_entities": 1,
+   "query": 2
+  },
+  "tutorial/semantic/05_modules_and_composition/mem-0": {
+   "describe": 50,
+   "list_entities": 3,
+   "query": 1
+  },
+  "tutorial/semantic/06_schema_evolution/file-1": {
+   "describe": 19,
+   "list_entities": 1
+  },
+  "tutorial/semantic/06_schema_evolution/mem-0": {
+   "catalog": 2,
+   "describe": 26,
+   "list_entities": 1
+  },
+  "tutorial/semantic/07_history/mem-0": {
+   "catalog": 20,
+   "describe": 60,
+   "list_entities": 1,
+   "query": 9,
+   "version": 1
+  },
+  "tutorial/semantic/08_one_question_one_tree/mem-0": {
+   "catalog": 8,
+   "describe": 13,
+   "list_entities": 1,
+   "query": 18,
+   "verified_queries": 1,
+   "version": 7
+  },
+  "tutorial/semantic/08_one_question_one_tree/mem-1": {
+   "catalog": 3,
+   "describe": 12,
+   "list_entities": 1,
+   "query": 4,
+   "version": 3
+  },
+  "tutorial/semantic/09_statements_and_attribution/mem-0": {
+   "catalog": 7,
+   "describe": 122,
+   "describe_qualified": 7,
+   "list_entities": 1,
+   "verified_queries": 1,
+   "version": 2
+  },
+  "tutorial/semantic/10_rules_and_reports/mem-0": {
+   "describe": 51,
+   "list_entities": 1,
+   "query": 6
+  },
+  "tutorial/semantic/11_migrations/file-1": {
+   "describe": 24,
+   "list_entities": 1
+  },
+  "tutorial/semantic/11_migrations/mem-0": {
+   "describe": 133,
+   "list_entities": 1,
+   "query": 1
+  },
+  "tutorial/semantic/12_data_modules_and_notes/mem-0": {
+   "describe": 85,
+   "list_entities": 1,
+   "query": 3
+  },
+  "tutorial/semantic/13_richer_models/mem-0": {
+   "catalog": 1,
+   "describe": 137,
+   "list_entities": 1
+  },
+  "tutorial/semantic/13a_identity_and_valid_time/mem-0": {
+   "describe": 89,
+   "lineage": 1,
+   "list_entities": 1,
+   "query": 5
+  },
+  "tutorial/semantic/14_one_truth_many_consumers/mem-0": {
+   "catalog": 42,
+   "describe": 94,
+   "list_entities": 1,
+   "query": 7,
+   "verified_queries": 16,
+   "version": 17
+  },
+  "tutorial/semantic/14a_a_legacy_system_of_record/mem-0": {
+   "catalog": 2,
+   "describe": 19,
+   "list_entities": 1,
+   "query": 67,
+   "version": 1
+  },
+  "tutorial/semantic/15_agent_over_the_model/file-0": {
+   "describe": 81,
+   "list_entities": 1,
+   "query": 2
+  },
+  "tutorial/semantic/15a_evaluating_an_agent/file-0": {
+   "catalog": 3,
+   "describe": 36,
+   "list_entities": 1,
+   "version": 2
+  },
+  "vectors/attribution/space": {
+   "list_entities": 1
+  },
+  "vectors/catalog/space": {
+   "list_entities": 1
+  },
+  "vectors/database": {
+   "list_entities": 1
+  },
+  "vectors/frozen/v6-catalog": {
+   "list_entities": 1
+  },
+  "vectors/legacy": {
+   "list_entities": 1
+  },
+  "vectors/parents": {
+   "list_entities": 1
+  },
+  "vectors/polyglot": {
+   "list_entities": 1
+  },
+  "vectors/registry": {
+   "list_entities": 1
+  },
+  "vectors/reports/space": {
+   "list_entities": 1
+  },
+  "vectors/rules/space": {
+   "list_entities": 1
+  },
+  "vectors/unknown/space": {
+   "list_entities": 1
+  }
+ },
+ "held_out_q4": 56,
+ "kinds": {
+  "catalog": 114,
+  "describe": 1459,
+  "describe_qualified": 7,
+  "lineage": 1,
+  "list_entities": 80,
+  "query": 226,
+  "verified_queries": 19,
+  "version": 46
+ },
+ "pending_writes": 0,
+ "refusals": 45,
+ "step6": {
+  "describe": 5,
+  "queries": 3
+ },
+ "total": 1952
+}
