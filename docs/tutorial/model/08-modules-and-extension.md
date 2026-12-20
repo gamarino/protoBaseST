@@ -1,7 +1,7 @@
 # M8. Modules and extension
 
-> **Pending:** the code of this chapter runs from phase 2, except example 2, which runs from phase 3 (protoBaseST 0.5.0) and skips until then.
-> Today examples 1 and 3 and the exercises run, against a database Python wrote. Example 2 waits for
+<!-- pending: phase 2 Task 14 for examples 1, 3 and the exercises; phase 3 (protoBaseST 0.5.0) for example 2 -->
+> **Status:** examples 1 and 3 and the exercises run, against a database Python wrote. Example 2 waits for
 > protoBaseST to read a deal as one of its kind. Installing a module from Smalltalk is not built yet.
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
@@ -140,8 +140,8 @@ is how a reader finds the code: for each name the database lists, it takes the l
 answers that name, and refuses when none does (example 3).
 
 A data default cannot be a block: a class-side method that answers a block always defines a method, and a
-block that takes no receiver is refused as soon as a registry that lists the module is built. Python has the same rule from the other
-side: a function in the class is a method, and a lambda or any other callable is refused as a data default.
+block that takes no receiver is refused as soon as a registry that lists the module is built. Python has
+the same rule from the other side: a function in the class is a method, and a lambda or any other callable is refused as a data default.
 A data default is a plain value, the same for every deal that reaches it.
 
 And `erp_crm.st`, which replaces both definitions and calls the label it replaces:
@@ -324,8 +324,7 @@ outside in, keeping track of where each search starts.
 - `deal label` searches from the start of the deal's linearization. It finds `erp_crm`'s definition first,
   and runs its block with `this` the deal.
 - `this inherited label` is two messages. `this inherited` answers a lookup that starts just after the
-  extension whose method is running, here `erp_crm`'s; `label` is then sent to that lookup. It reads as
-  it looks: `this inherited` answers an object, and `label` is sent to it. The lookup searches
+  extension whose method is running, here `erp_crm`'s; `label` is then sent to that lookup. The lookup searches
   with the same deal as receiver and finds `erp_labels`' definition, which answers "#1 ERP licences (lead)":
   the deal's number, title and stage (`lead`, the kind's default, since the deal was written without a
   stage). The lookup is not a value: it cannot be stored, and it is meant to be used at once, inside the
@@ -341,11 +340,16 @@ starts further down.
 What if nothing further down defines the name? Had `erp_labels`' label called `this inherited label`, the
 lookup would have gone on to `erp_model`'s extension and then to base, and neither defines `label`: past the
 last definition, `this inherited label` answers nil, a miss, as a name nobody defines does (exercise 3). It
-is not an error. `proto_db` does the same: `self._super().label` answers `None` there. With an argument,
-`this inherited label: x` past the last definition is refused, since there is nothing to call; in Python
-calling `None` fails too. A method that may be the last definition can ask first: `this inherited at: 'label'`
-answers nil there, and otherwise the method, ready to run with `value`; Python's idiom is
-`if self._super().label:`.
+is not an error, and the method goes on with nil.
+
+Here the two languages part. Reading past the end matches: `self._super().label` answers `None`. But a
+Python method calls the method it replaces, `self._super().label()`, and past the end that calls `None` and
+raises `TypeError`. A Smalltalk unary message cannot tell a read from a call, so `this inherited label` is
+both, and answers nil. With an argument, `this inherited label: x` past the last definition is refused,
+since there is nothing to call, as Python's call fails. A method that may be the last definition should ask
+first: `this inherited at: 'label'` answers nil there, and otherwise the method, ready to run with `value`;
+Python's idiom is `if self._super().label:`. The [deviations](../../deviations.md#reading) record
+this difference.
 
 <!-- example: examples/model/08_modules_and_extension_2_realistic.st -->
 ```smalltalk
@@ -661,11 +665,17 @@ lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
   chapter that is not pending, and checks the section on a second writer against a real one; the test runner
   runs that script (and not the programs themselves), and skips it without that environment.
 
-*For maintainers:* the status note's "reading a deal as one of its kind" is phase 3 (protoBaseST 0.5.0) and
-installing is phase 5 (0.7.0) of the rc6 parity programme; the module spelling is decision P2-1,
-`PBCodec pyStr:` decision P2-22, a miss answering nil decision P2-18, and this chapter's learner review
-decision P2-23 ([reviews/2026-12-phase2.md](reviews/2026-12-phase2.md)). The tie and `inherited` statements rest on `proto_db`'s
-`tests/unit/test_registry_load_order.py` (`test_two_databases_installing_in_opposite_orders_compose_the_same_registry`:
-`tag` is `"omega"` and `who()` is `"omega>alpha>end"` in both orders) and `test_registry_resolution.py`
-(`super_items`: a miss through `_super()` is `None`), and on protoBaseST's `tests/unit/registry_load_order.st`
-and `tests/unit/object_view.st` ("inherited past the end is nil").
+*For maintainers:* the status note's "reading a deal as one of its kind" is phase 3 (protoBaseST 0.5.0)
+and installing is phase 5 (0.7.0) of the rc6 parity programme; the step each program waits for is the
+Pending marker under the title, an HTML comment the sync guard reads. The module spelling is decision
+P2-1, `PBCodec pyStr:` decision P2-22, a miss answering nil decision P2-18, and this chapter's learner
+review decision P2-23 ([reviews/2026-12-phase2.md](reviews/2026-12-phase2.md)). The tie statements rest on
+`proto_db`'s `tests/unit/test_registry_load_order.py`
+(`test_two_databases_installing_in_opposite_orders_compose_the_same_registry`: `tag` is `"omega"` and
+`who()` is `"omega>alpha>end"` in both orders) and protoBaseST's `tests/unit/registry_load_order.st`. The
+`inherited` read past the end rests on `proto_db`'s `test_registry_resolution.py` (`super_items`: a miss
+through `_super()` is `None`); the call past the end is a departure (Python's `self._super().f()` raises
+`TypeError`, the `_super` docstring of `proto_db/resolution.py`), recorded in
+[`docs/deviations.md`](../../deviations.md#reading); protoBaseST's side is pinned by
+`tests/unit/object_view.st` ("inherited past the end is nil", "inherited at: past the end is nil",
+"inherited past the end with an argument is refused").

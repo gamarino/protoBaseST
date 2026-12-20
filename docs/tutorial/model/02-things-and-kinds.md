@@ -1,8 +1,8 @@
 # M2. Things and kinds
 
-> **Pending:** the code of this chapter runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
-> Today none of them runs: they wait for protoBaseST to read the model. Every answer the chapter states was
-> computed by `proto_db`, in Python, on the database the programs read.
+<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->
+> **Status:** none of this chapter's programs runs today: they wait for protoBaseST to read the model.
+> Every answer the chapter states was computed by `proto_db`, in Python, on the database the programs read.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Things, kinds and facts](../../concepts/02-things-kinds-and-facts.md) · previous:
@@ -19,15 +19,14 @@ most likely to go wrong: a kind kept in the database looks like a class, and it 
 ## The problem
 
 Ann's deal number 1, "Northgate supply", came into the ERP with a CRM import (a load of data from
-customer-relationship software) at the stage `qualified`, with a chance of winning of 0.3. Later Ann reviewed it and moved it to
-`proposal`, 0.5. A Smalltalk
-team had read the deal into its [image](glossary.md) (the Smalltalk system's saved memory of classes and
-objects) before the review, as an instance of its own class `Opportunity`,
-and kept the object. Today the image says `qualified` and the database says `proposal`. Is the object in
-the image still deal 1? It has the same title and the same amount. So does any copy. The image cannot tell
-whether its object and the database's deal are the same deal, a stale copy of it, or a different deal that
-happens to look alike, because the only identity the object has is the one the image gave it, and the
-database knows nothing of it.
+customer-relationship software) at the stage `qualified`, with a chance of winning of 0.3. Later Ann reviewed
+it and moved it to `proposal`, 0.5. A Smalltalk team had read the deal into its [image](glossary.md) (the
+Smalltalk system's saved memory of classes and objects) before the review, as an instance of its own class
+`Opportunity`, and kept the object. Today the image says `qualified` and the database says `proposal`. Is the
+object in the image still deal 1? It has the same title and the same amount. So does any copy. The image
+cannot tell whether its object and the database's deal are the same deal, a stale copy of it, or a different
+deal that happens to look alike, because the only identity the object has is the one the image gave it, and
+the database knows nothing of it.
 
 The same team's class `Opportunity` has a class-side method `meaning`, answering "A deal our sales team is
 chasing", and a method that answers `qualified` when a deal has no stage. The database says what an
@@ -231,8 +230,8 @@ method, here an accessor with a fallback. Other dialects write the same through 
 symbol, a name written as a value (see [Reading the Smalltalk](reading-smalltalk.md)).
 
 The second check is the other half of the lesson. In short: a class named after the module is code that
-belongs to the module; a class named after the kind would pose as the kind. The program imported the Smalltalk code of `erp_model`,
-the module the database lists (its first lines, `Import from: 'protobase/modules/erp_model'.`), and the image
+belongs to the module; a class named after the kind would pose as the kind. The program imported the
+Smalltalk code of `erp_model`, the module the database lists (its first lines, `Import from: 'protobase/modules/erp_model'.`), and the image
 now holds that module's code: among it a class `ErpModelOpportunity`, which writes down in Smalltalk what
 `erp_model` says about opportunities. It is still not a class `Opportunity`, and its name says why: it is the
 module's code about the kind, named after the module, while the kind itself, `erp.Opportunity`, stays in the
@@ -438,7 +437,7 @@ lesson check: 'exercise 3, an entity carries the same words' is: northgate name 
 ## What this does not do
 
 - **Nothing runs yet.** The programs are written against the read calls protoBaseST does not have yet; today
-  they print a `SKIP:` line. protoBaseST does not yet open a database that `proto_db` 2.0.0rc5 or later wrote
+  they print a `SKIP:` line. protoBaseST does not yet open a database that a recent `proto_db` wrote
   ([`not-done.md`](../../not-done.md)).
 - **It only reads.** No program here changes an entity or an entity type; Ann's review was made by
   `build_erp.py`, in Python. An entity read from the database refuses to be changed in place; changes will be
@@ -453,6 +452,8 @@ lesson check: 'exercise 3, an entity carries the same words' is: northgate name 
   one build to the next; find an entity by what the business knows (a login, a number) and compare cells
   to tell whether two readings are of the same one.
 
-*For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5 (0.7.0) of
-the rc6 parity programme; the read calls are those of `docs/superpowers/specs/2026-12-18-read-api-sketch.md`,
-whose open point 2 is the class-per-type question; kinds stated as data alone are `proto_db`'s decision D110.
+*For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5
+(0.7.0) of the rc6 parity programme, and the Pending marker under the title is the step the sync guard
+checks; a "recent `proto_db`" is 2.0.0rc5 or later; the read calls are those of
+`docs/superpowers/specs/2026-12-18-read-api-sketch.md`, whose open point 2 is the class-per-type question;
+kinds stated as data alone are `proto_db`'s decision D110.

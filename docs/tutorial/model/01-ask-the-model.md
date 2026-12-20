@@ -1,6 +1,9 @@
 # M1. Ask the model
 
-> **Pending:** the code of this chapter runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
+<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->
+> **Status:** nothing in this chapter runs today. The programs wait for protoBaseST to read `proto_db`'s
+> model; until then each prints `SKIP`. Every answer the chapter states was computed by `proto_db`, in
+> Python, on the database the programs read.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Copies and drift](../../concepts/01-copies-and-drift.md) · previous: [M0, Why a model](00-why-a-model.md) ·
@@ -12,7 +15,7 @@ M0 said where the answer to a question about the business should come from. This
 opens the ERP database that Python wrote, takes one word of the business, and asks the database what the
 word means, where that meaning comes from and for which part of the business it holds. No vocabulary is
 needed first; you need to open a database and send it two messages. M0's "Reading the code" is the key to
-the Smalltalk, and, as there, nothing runs before phase 3: the figures are `proto_db`'s.
+the Smalltalk, and, as there, the figures are `proto_db`'s.
 
 ## The problem
 
@@ -202,8 +205,8 @@ asks for what is linked to it under `orders`; `orderBy:` sorts the answer; `memb
 whose fields are then read by their names in the catalog (`number`, `state`, `total`, `business_unit`,
 `invoices`). Northgate has orders 1 to 4; two of them are Retail's. Their totals add up to 767.50, the
 analyst's figure. Read as Retail defines its sales, the amount of the invoices, they are 527.50: the order
-on hold, 240.00, was never invoiced. (How protoST prints a decimal is phase 3's; the program checks the
-figures, not their printed form.)
+on hold, 240.00, was never invoiced. (How protoST will print a decimal is not settled yet; the program
+checks the figures, not their printed form.)
 
 ### 3. At an edge: a term the database does not name
 
@@ -359,20 +362,20 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
 3. Its provenance names no module: only the record the glossary review accepted, an identifier beginning
    `stmt#`. No module's code computes booked sales: the glossary review stored an expression, and
    whoever reads the figure works it out from that stored expression at each read (`proto_db`'s evaluator
-   in Python; protoBaseST's from phase 3), so both languages compute it from the same rule. The rule
+   in Python; protoBaseST's once it reads the model), so both languages compute it from the same rule. The rule
    it answers sums the total of the unit's orders and leaves out those in state `X`, cancelled. For
    Wholesale that is 12680.00, against 13560.00 for every Wholesale order: the 880.00 of Northgate's
    cancelled order is not booked.
 
 ## What this does not do
 
-- **Nothing runs yet.** The programs are written against the read API that phase 3 brings
-  (protoBaseST 0.5.0); today they print `SKIP: pending phase 3`. protoBaseST does not yet open a space
-  that `proto_db` 2.0.0rc5 or later wrote ([`not-done.md`](../../not-done.md)). The text of the refusal in
-  example 3 is phase 3's; the program checks only that it is a `PBValidationError` naming the term.
+- **Nothing runs yet.** The programs are written against read calls protoBaseST does not have yet; today
+  they print a `SKIP:` line. protoBaseST does not yet open a database that a recent `proto_db` wrote
+  ([`not-done.md`](../../not-done.md)). The text of the refusal in example 3 is not settled yet; the
+  program checks only that it is a `PBValidationError` naming the term.
 - **It only reads.** No program here states or changes a meaning. How a meaning is changed, who may
-  change it and how the change is recorded come in later chapters, from phase 3 (reading the past) and
-  phase 5 (writing).
+  change it and how the change is recorded come in later chapters, once protoBaseST reads the past and
+  writes the model.
 - **The look-up is not a search of every word.** `entitiesMatching:` searches the kinds of thing the
   database describes, by name, label, other names and meaning (example 3). It does not read every
   definition, and it does not guess.
@@ -380,7 +383,7 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
   reports that read a term are not listed. The database can also hold questions saved against a kind,
   which programs and assistants reuse; this database holds none, and they belong to later chapters.
 - **Who stated a meaning is declared, not authenticated.** `sales-glossary` is the name the writer gave;
-  the database records it and does not check it (decision D75 in `proto_db`'s own design log).
+  the database records it and does not check it, by a decision recorded in `proto_db`'s own design log.
 - **A definition in words is not checked against the data or the code.** Retail's definition is text
   for people. Nothing compares it with how `total` is kept, with the field `sales_basis` that records the
   same choice as data (exercise 2), or with the code of a program that reads the orders. The model gives
@@ -388,3 +391,9 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
   true to the behaviour. A program that ignores the definition and keeps its own still drifts; the model
   only makes the drift detectable, because there is one definition to compare against (the concept
   guide's [last page](../../concepts/06-one-truth-many-consumers.md) says the same).
+
+*For maintainers:* "reading the model" and "reading the past" are phase 3 (protoBaseST 0.5.0) and
+"writing the model" phase 5 (0.7.0) of the rc6 parity programme, and the Pending marker under the title is
+the step the sync guard checks; the read calls are those of
+`docs/superpowers/specs/2026-12-18-read-api-sketch.md`. A "recent `proto_db`" is 2.0.0rc5 or later. A
+declared, unauthenticated writer is `proto_db`'s decision D75.

@@ -28,13 +28,15 @@
 # block that follows a "<!-- module: src/protobase/modules/<name>.st -->" line quotes a shipped registry
 # module (phase 2, decision P2-22: the chapter quotes the shipped code exactly) and is checked against that
 # file instead of the chapter's programs: the file must exist, and the block's lines, blank ones included,
-# must be a run of consecutive lines of the file, each equal up to trailing spaces. A chapter
-# carrying the phase-3 Pending line starts every program it names with the four phase-3 guard lines
+# must be a run of consecutive lines of the file, each equal up to trailing spaces. The step a chapter
+# waits for is a Pending marker, an HTML comment the reader of the rendered page does not see (the
+# page's visible status note says the same thing without plan steps, decision P2-23). A chapter
+# carrying the phase-3 Pending marker starts every program it names with the four phase-3 guard lines
 # (EXPECT text aside). A chapter whose programs wait for different steps (chapter M8: phase 2 Task 14
-# and phase 3) carries another line starting "> **Pending:** the code of this chapter runs from phase";
+# and phase 3) carries another marker starting "<!-- pending: phase";
 # each program it names then carries a well-formed guard (line 2 '"PENDING: phase N[ Task M] ...',
 # line 3 "'SKIP: pending phase N[ Task M]' displayNl." with the same step, line 4 "Smalltalk exit: 0.")
-# or none, and at least one carries one. A chapter without a Pending line has no guarded program.
+# or none, and at least one carries one. A chapter without a Pending marker has no guarded program.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -44,10 +46,10 @@ python3 -I - "$REPO" "${PROTOBASE_REPO:-$REPO/../ProtoBase}" "$EXPLICIT" <<'PY'
 import glob, os, re, subprocess, sys
 repo, pbrepo, explicit = sys.argv[1], sys.argv[2], sys.argv[3]
 TAG = "v2.0.0rc6"
-PENDING_LINE = "> **Pending:** the code of this chapter runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip."
+PENDING_LINE = "<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->"
 GUARD = ['"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."',
          "'SKIP: pending phase 3' displayNl.", "Smalltalk exit: 0."]
-PENDING_ANY = "> **Pending:** the code of this chapter runs from phase"
+PENDING_ANY = "<!-- pending: phase"
 GUARD_STEP = re.compile(r'^"PENDING: (phase \d+(?: Task \d+)?)[ .].*"$')
 def guard_of(head):
     """None when lines 2-4 carry no guard; the step ('phase 3', 'phase 2 Task 14') of a well-formed
@@ -111,13 +113,13 @@ for chapter in chapters:
             if pending and head != GUARD:
                 bad.append("%s is named by the pending chapter %s but lacks the guard lines 2-4" % (p, rel))
             if not pending and not mixed and step is not None:
-                bad.append("%s carries the guard lines, but %s has no Pending line" % (p, rel))
+                bad.append("%s carries the guard lines, but %s has no Pending marker" % (p, rel))
             if step is not None:
                 guarded += 1
                 if not sources[p][0].startswith('"EXPECT: '):
                     bad.append("%s: line 1 is not an EXPECT comment" % p)
         if mixed and sources and not guarded:
-            bad.append("%s carries a Pending line, but none of its programs carries a guard" % rel)
+            bad.append("%s carries a Pending marker, but none of its programs carries a guard" % rel)
         model_pending += guarded
     blocks, cur, raw, prev, pyfile, start = [], None, [], "", None, 0
     for n, line in enumerate(text.split("\n"), 1):

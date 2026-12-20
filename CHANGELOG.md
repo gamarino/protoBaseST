@@ -330,6 +330,11 @@
   messages and what it answers past the last definition; `tests/unit/object_view.st` (57 checks) adds two checks for
   it. The glossary adds image, object view, registry, snapshot, space, stored record and transaction; M0 defines a
   transaction.
+  A follow-up corrects the `inherited` statement: reading past the last definition matches `proto_db` (`None`),
+  but a call does not, since Python's `self._super().label()` raises `TypeError` where the unary send answers nil;
+  `docs/deviations.md` records it. M0 and M1 get the same status note and maintainer line, and the step a chapter
+  waits for is now a Pending marker, an HTML comment `tests/docs/tutorial_chapters_sync.sh` reads, in place of the
+  visible "runs from phase" line.
 - Fixed: two builds of one module list from `PBModuleDirectory image` built unequal registries once a listed
   module declared an intent (`erp_model`'s `move_to`, `acme_sales`' `add_line` and `confirm`). Each build
   evaluates an extension class's `descriptors` again, and `PBIntent >> =` compared blocks by identity, so the

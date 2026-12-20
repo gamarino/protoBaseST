@@ -1,6 +1,10 @@
 # M0. Why a model
 
-> **Pending:** the code of this chapter runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
+<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->
+> **Status:** nothing in this track runs today. The programs are written for protoBaseST's reading of
+> `proto_db`'s model, which is not built yet; until it is, each program prints `SKIP`. Every figure the
+> chapters state was computed by `proto_db`, in Python, on the same database the programs read; none was
+> printed by protoBaseST.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Copies and drift](../../concepts/01-copies-and-drift.md) · next: [M1, Ask the model](01-ask-the-model.md).
@@ -10,13 +14,9 @@ Programs: [examples/model/](../../../examples/model/README.md), the four files `
 This chapter has almost no new code and one new habit. It asks a question about the business that has
 several answers, shows where each answer comes from, and names the one place that should settle it.
 
-**Before you start: nothing in this track runs today.** protoST is a Smalltalk; protoBaseST is its object
-database, which keeps Smalltalk objects in the files of `proto_db`, an object database for Python. The
-programs of this track are written for the reading of `proto_db`'s model that protoBaseST gains in phase 3
-of its current plan (the planned release 0.5.0); until then each program prints `SKIP`. Every figure the
-chapters state was computed by `proto_db` 2.0.0rc6, in Python, on the same database the programs read; none
-was printed by protoBaseST. The Smalltalk is explained under "Reading the code", at the start of the
-examples.
+**Before you start.** protoST is a Smalltalk; protoBaseST is its object database, which keeps Smalltalk
+objects in the files of `proto_db`, an object database for Python. The Smalltalk is explained under
+"Reading the code", at the start of the examples.
 
 ## The problem
 
@@ -66,8 +66,8 @@ their facts, their links and their rules, is the [**model**](glossary.md); the d
 it, the stored answers a program reads when it asks what a business term means, where it comes from and
 for which part of the business it holds, is its [**catalog**](glossary.md). The model is what is
 written down; the catalog is where a program reads it, so the chapters say "the catalog lists" for what a
-program finds there. In `proto_db` and, from phase 3, in protoBaseST, the source of truth is the database
-itself.
+program finds there. In `proto_db`, and in protoBaseST once it reads the model, the source of truth is the
+database itself.
 
 **For a Smalltalker.** In an image a method lives in one place: change it and every sender sees the
 change at once. That is exactly the property wanted here, and it stops at the edge of the image. The
@@ -115,8 +115,8 @@ the data of that state, which the programs call `view`. Questions about the data
 `view extentOf: 'erp.User'` is every user; `where:` keeps those that match a condition, built with
 `PBAttr named: 'login'` (the field `login`) and `eq: 'ann'` (equal to `'ann'`); `members` answers the
 users found. `view from: ann via: 'opportunities'` follows the link named `opportunities` from Ann to her
-deals (links are chapter M3's subject), and `orderBy:` sorts. All of this is protoBaseST as the read API
-of phase 3 will spell it.
+deals (links are chapter M3's subject), and `orderBy:` sorts. All of this is protoBaseST as its read calls,
+not built yet, will spell them.
 
 ### 1. Simple: the rule is in the database
 
@@ -176,8 +176,8 @@ lesson check: 'the assistant agrees with neither' is: (assistant = model) | (ass
 ```
 
 As `proto_db` computes the same figures on this database: the report 17000, the application 20000, the
-assistant 6500.0, the model 20000. (How protoST prints a decimal is phase 3's; the program checks the
-figures, not their printed form.) The report is short by exactly the won deal, 3000. The assistant drops
+assistant 6500.0, the model 20000. (How protoST will print a decimal is not settled yet; the program checks
+the figures, not their printed form.) The report is short by exactly the won deal, 3000. The assistant drops
 the won deal too and weights the rest: `expected` is each deal's amount weighted by its chance of
 winning, another figure worked out, at each read, from a rule stored with the deals. The last check reads:
 the assistant's figure is equal to the model's or to the report's (`|` is or), and that is false. The
@@ -271,15 +271,15 @@ It prints `finance report: 17000`, `assistant: 6500.0` and `the model: 20000`, t
 because the deals and the rule are the same. `semantic(tr)` gives the model's view of the transaction
 `tr`, as `model` does in Smalltalk; `s.get(ann)` reads Ann, and `.pipeline` reads the figure the database
 keeps for her, under the rule `proto_db`'s tutorial ERP declares; `tr.abort()` ends the transaction
-without writing. A [**transaction**](glossary.md) is a unit of work on a database: it reads the database as
-it is when it starts, and it is the only way a program writes. `s.get(ann).pipeline` is Python asking its database's model, as `ann pipeline` is
-Smalltalk asking the database `build_erp.py` wrote.
+without writing. A [**transaction**](glossary.md) is a unit of work on a database: it reads the database
+as it is when it starts, and it is the only way a program writes. `s.get(ann).pipeline` is Python asking
+its database's model, as `ann pipeline` is Smalltalk asking the database `build_erp.py` wrote.
 
 These two programs do not share a database: this one writes its own, in memory. What they share is the
 point of the chapter: in both languages the figure comes from the model, and the copies are what
 disagree. That one database is read by both languages is the track's claim, and this chapter does not
-show it: it is shown when phase 3 runs this chapter's programs on the database that `build_erp.py` wrote
-with Python. Until then, the figures stated here are `proto_db`'s.
+show it: it is shown once protoBaseST reads the model and runs this chapter's programs on the database
+that `build_erp.py` wrote with Python. Until then, the figures stated here are `proto_db`'s.
 
 ## Exercises
 
@@ -338,11 +338,11 @@ lesson check: 'exercise 3, the application' is: appIfWon equals: ann pipeline.
 
 ## What this does not do
 
-- **Nothing runs yet.** The programs are written against the read API that phase 3 brings
-  (protoBaseST 0.5.0); today they print `SKIP: pending phase 3`. protoBaseST does not yet open a space
-  that `proto_db` 2.0.0rc5 or later wrote ([`not-done.md`](../../not-done.md)).
+- **Nothing runs yet.** The programs are written against read calls protoBaseST does not have yet; today
+  they print a `SKIP:` line. protoBaseST does not yet open a database that a recent `proto_db` wrote
+  ([`not-done.md`](../../not-done.md)).
 - **It only reads.** No program of this chapter changes the rule or the data. How a change of meaning is
-  made and recorded comes in later chapters, from phase 5.
+  made and recorded comes in later chapters, once protoBaseST writes the model.
 - **It does not show the model's limits at work.** The operations that report what the database covers,
   which rules a commit broke, or the model as plain sentences, belong to the chapters that teach them.
 
@@ -355,8 +355,8 @@ everything, and a chapter that hid it would teach a false sense of safety.
   model's guarantees apply to the facts stored with it. A model can be kept over an older system that
   remains the system of record, but that is the secondary case.
 - **Who wrote a commit is declared, not authenticated.** The database records the name a writer gives
-  and does not check it (decision D75 in `proto_db`'s own design log, its `docs/decisions.md`). It tells
-  you what was said, not who said it.
+  and does not check it, by a decision recorded in `proto_db`'s own design log. It tells you what was
+  said, not who said it.
 - **A meaning in words is not checked against what is computed.** The database keeps the pipeline's
   meaning in words and its rule side by side, and nothing compares the two; nothing compares a meaning
   with the code of a program that reads it either. What the model gives is one place to read a meaning
@@ -366,3 +366,9 @@ everything, and a chapter that hid it would teach a false sense of safety.
   reports lets a breaking write in.
 - **Facts no rule covers are only as good as whoever wrote them.** A wrong company name, or an amount
   that is plausible and false, is stored as given.
+
+*For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5
+(0.7.0) of the rc6 parity programme, and the Pending marker under the title is the step the sync guard
+checks; the read calls are those of `docs/superpowers/specs/2026-12-18-read-api-sketch.md`. The figures are
+`proto_db` 2.0.0rc6's; a "recent `proto_db`" is 2.0.0rc5 or later. A declared, unauthenticated writer is
+`proto_db`'s decision D75 (its `docs/decisions.md`).

@@ -1,5 +1,8 @@
 # Reading the Smalltalk of the model track
 
+> **Status:** this page reads code; it runs none. Which chapters' programs run today is in each
+> chapter's status note.
+
 [Model track](README.md) · [Glossary](glossary.md)
 
 The programs of the model track are written in protoST, a Smalltalk. This page is for a reader who knows

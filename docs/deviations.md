@@ -358,7 +358,18 @@ collections with writes, and `PBCountedSet` since Task 22.
   read through `at:` and listed by `aRegistry shadowedNames`, never refused (decision P2-19). They hide an
   own attribute of their name too: a field named `value` is read with `aView at: 'value'`, where Python's
   `o.value` reads the field. A unary send of
-  a miss answers nil, as `o.name` does (decision P2-18). An extension class's definitions are ordered by
+  a miss answers nil, as `o.name` does (decision P2-18). The same holds through `inherited` past the
+  last definition, and there the two cases part. The read case matches: `this inherited label` answers nil
+  where `self._super().label` reads `None`. The call case does not: Python's method calls the replaced
+  method, `self._super().label()`, which past the end calls `None` and raises `TypeError` (the `_super`
+  docstring, `proto_db/resolution.py:120-121` at `v2.0.0rc6`: "calling ``self._super().f(x)`` past the
+  end raises ``TypeError``, as calling ``None`` does"), where protoBaseST answers nil and the method goes
+  on, since a unary send cannot tell a read from a call (decision P2-18). A method that may be the last
+  definition asks first with `this inherited at: 'label'` (nil past the end), the counterpart of
+  Python's `if self._super().label:`. With an argument, `this inherited label: x` past the end is the
+  `PBValidationError` above where Python raises `TypeError`. Tests: `tests/unit/object_view.st`
+  ("inherited past the end is nil", "inherited at: past the end is nil", "inherited past the end with an
+  argument is refused"). An extension class's definitions are ordered by
   selector code point, not by declaration (protoST keeps no method order); no answer depends on that order.
   A class-side method that is not a definition (a keyword or binary selector, a name starting with `_`) is
   refused, where a Python extension class may hold private helpers. A module class is compiled when a registry build needs its
