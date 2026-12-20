@@ -3,7 +3,19 @@
 Mirrors proto_db/errors.py at ProtoBase v2.0.0rc1 (plan call C14), with PB in place of Proto,
 so that on: PBLockingError do: means the same in Smalltalk and in Python. ProtoBase classes
 that are outside this prototype (pager tokens, authorization, backlog and refused writes) have no counterpart here, and the errors carry no code or message API yet:
-they are added, additively, when a task needs them."
+they are added, additively, when a task needs them.
+
+The class comments are load-bearing. tests/interop/compare_semantic.py parses each comment's
+'Counterpart of ProtoBase <rc6 class>.' (or 'Counterpart of proto_db <rc6 class>') into the
+error map it compares refusal classes through, one rc6 class to one protoBaseST class
+(decision P3-5). Every class here must keep exactly one such phrase, on its comment's one line,
+naming a different rc6 class; otherwise every semantic comparison stops (exit 2). A
+many-to-one entry needs its own decision row when it arises. The rc6 v2.0.0rc6 classes with no
+counterpart yet, which a semantic replay refuses to match until a class with that phrase is
+added: ProtoConstraintError, ProtoAttributeNameError, ProtoStalePagerError,
+ProtoNotAuthorizedError, ProtoBacklogFullError, ProtoWriteRefusedError (proto_db/errors.py),
+DataLayerRefusal (proto_db/semantic/statements.py) and ModulesBeingImported
+(proto_db/registry.py)."
 
 Error subclass: #PBDBError instanceVariableNames: 'listedModules'.
 PBDBError comment: 'Root of every error protoBaseST signals. Counterpart of ProtoBase ProtoDBError.'.

@@ -11,8 +11,11 @@
  forms, through PBSemanticJson:
    - {answer, members}: the answer's toJson: form; members is null, or, for a query answer that holds
      members, those members (moved out of the answer, as the recorder moves them);
-   - {refusal: {class, text}, members: null}: an error signalled while answering, its class as protoBaseST
-     names it (compare_semantic.py maps rc6's class through the error map) and its messageText.
+   - {refusal: {class, text}, members: null}: a PBDBError signalled while answering, its class as protoBaseST
+     names it (compare_semantic.py maps rc6's class through the error map) and its messageText. Any other
+     Error (a handler's doesNotUnderstand:, a protoST error) is a fault of the harness or of the library, never a
+     refusal of protoBaseST's: its class is written 'HARNESS: <class>', which no rc6 class maps to, so the
+     comparison fails and names it as such.
  A request whose call has no handler here is an error of the harness (rc6_semantic_replay.sh sends only the
  kinds --kinds lists). Prints 'st rc6 semantic replay ok'.
 
@@ -66,7 +69,9 @@ kinds := (handlers keys asSortedCollection: [:a :b | a <= b]) asArray.
         on: Error do: [:e |
           | refusal |
           refusal := Dictionary new.
-          refusal at: 'class' put: e class name asString.
+          refusal at: 'class' put: ((e isKindOf: PBDBError)
+            ifTrue: [e class name asString]
+            ifFalse: ['HARNESS: ' , e class name asString]).
           refusal at: 'text' put: e messageText.
           e return: (Dictionary new at: 'refusal' put: refusal; at: 'members' put: nil; yourself)].
       PBSemanticJson writeJson: outcome on: out.

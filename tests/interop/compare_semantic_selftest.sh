@@ -3,9 +3,11 @@
 # compare_semantic.py --strict must fail on one changed field, a reordered row, 1 against 1.0, a missing key and a
 # different refusal text, each with the path of the differing element, and must pass equal data. Beside those five,
 # it checks the rest of the comparator's contract: an extra key, true against 1, -0.0 against 0.0, a duplicate key,
-# a different number of entries, explain and terms compared for presence only (Not-confirmed item 4), the refusal
+# a different number of entries, no entries at all, explain and terms compared for presence only in a query's
+# answer and as any key elsewhere (Not-confirmed item 4), the refusal
 # class through the error map of src/protobase/errors.st, the refusal text exactly without a mapping file and
-# through rc6_refusal_texts.tsv's rows when one is given (Not-confirmed item 5), --keys (strict on the keys it
+# through rc6_refusal_texts.tsv's rows when one is given (Not-confirmed item 5; every malformed or over-broad row
+# refused, decision P3-5, among them the three rows the Task 2b review found accepted), --keys (strict on the keys it
 # names) and the refusal to run without --strict. Needs the rc6 venv's interpreter (env_rc6.sh): exit 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,7 +69,19 @@ expect_pass "equal refusals, the class through the error map" "$REFUSAL" "$ST_RE
 expect_pass "several entries, one per line" "$ANSWER
 $REFUSAL" "$ANSWER
 $ST_REFUSAL"
-expect_pass "explain and terms by presence only" "$ANSWER" "${ANSWER/\[\"scan\"\]/{\"plan\": \"other\"\}}"
+expect_pass "explain and terms by presence only in a query's answer" "$ANSWER" "${ANSWER/\[\"scan\"\]/{\"plan\": \"other\"\}}" --call query
+printf 'query\n' > "$TMP/calls.txt"
+expect_pass "explain and terms by presence only, the kind from --calls" "$ANSWER" "${ANSWER/\[\"scan\"\]/{\"plan\": \"other\"\}}" --calls "$TMP/calls.txt"
+expect_fail "explain compared as any key outside a query" "$ANSWER" "${ANSWER/\[\"scan\"\]/{\"plan\": \"other\"\}}" '$.answer.explain'
+printf 'describe\n' > "$TMP/calls.txt"
+expect_fail "explain compared as any key in a describe answer (--calls)" "$ANSWER" "${ANSWER/\[\"scan\"\]/{\"plan\": \"other\"\}}" '$.answer.explain' --calls "$TMP/calls.txt"
+expect_fail "terms compared as any key outside a query" '{"terms": 1}' '{"terms": 2}' '$.terms'
+checks=$((checks + 1))
+write e.json "$ANSWER"; write a.json "$ANSWER"
+out="$("${CMP[@]}" "$TMP/e.json" "$TMP/a.json" --strict --refusal-texts "$NONE" --calls /dev/null 2>&1)"; status=$?
+if [[ $status -ne 2 || "$out" != *"call kinds for 1 entries"* ]]; then
+    echo "FAIL: --calls must name every entry: expected exit 2, got $status: $out"; failures=$((failures + 1))
+fi
 expect_pass "bare values compare too" '{"a": [1, 2.5, "x", null, true]}' '{"a": [1, 2.5, "x", null, true]}'
 
 # --- the five failures of Review Focus 4 ---
@@ -82,13 +96,15 @@ expect_fail "an extra key" "$ANSWER" "${ANSWER/\"stock\": 1\}/\"stock\": 1, \"mo
 expect_fail "null is not an absent key" '{"a": 1}' '{"a": 1, "b": null}' 'unexpected key "b"'
 expect_fail "true against 1" '{"a": true}' '{"a": 1}' '$.a'
 expect_fail "-0.0 against 0.0" '{"a": -0.0}' '{"a": 0.0}' '$.a'
-expect_fail "1.5 against 1.50 is equal data, 1.5 against 1.25 is not" '[1.5]' '[1.25]' '$[0]'
+expect_fail "1.5 against 1.25" '[1.5]' '[1.25]' '$[0]'
 expect_pass "1.5 against 1.50 (the same float decoded)" '[1.5]' '[1.50]'
 expect_fail "a longer array" '[1, 2]' '[1, 2, 3]' '$: 2 items expected, 3'
 expect_fail "a duplicate key is refused, never dropped" '{"a": 1}' '{"a": 1, "a": 1}' 'duplicate key "a"'
 expect_fail "a missing entry" "$ANSWER
 $ANSWER" "$ANSWER" '2 entries expected, 1'
-expect_fail "explain absent" "$ANSWER" "${ANSWER/\"explain\": \[\"scan\"\], /}" 'answer: missing key "explain"'
+expect_fail "explain absent" "$ANSWER" "${ANSWER/\"explain\": \[\"scan\"\], /}" 'answer: missing key "explain"' --call query
+expect_fail "two empty files do not pass vacuously" '' '' 'no entries to compare'
+expect_pass "two empty files with --allow-empty" '' '' --allow-empty
 expect_fail "terms extra" '{"answer": {"rows": []}, "members": null}' '{"answer": {"rows": [], "terms": {}}, "members": null}' 'unexpected key "terms"'
 expect_fail "an answer against a refusal" "$ANSWER" "$ST_REFUSAL" 'missing key "answer"'
 expect_fail "another refusal class" "$REFUSAL" "${ST_REFUSAL/PBValidationError/PBCorruptionError}" 'refusal.class'
@@ -105,6 +121,7 @@ printf 'rc6_text\tprotobasest_text\truling\n' > "$TMP/texts.tsv"
 printf 'Unknown type ${1}\tNo such type ${1}\tP3-99\n' >> "$TMP/texts.tsv"
 printf 'Database.snapshot_at(<ref>) names no version\tPBDatabase snapshotAt: names no version\tP0-1\n' >> "$TMP/texts.tsv"
 MAPPED=(--refusal-texts "$TMP/texts.tsv")
+printf 'rc6_text\tprotobasest_text\truling\nUnknown type ${1}.\tNo such type ${1}.\tP3-99\n' > "$TMP/texts2.tsv"
 expect_pass "a mapped text, with a placeholder" "$REFUSAL" "${ST_REFUSAL/Unknown type/No such type}" "${MAPPED[@]}"
 expect_fail "a mapped text, the placeholder's value differing" "$REFUSAL" "${ST_REFUSAL/Unknown type \'acme.Nope\'/No such type \'acme.X\'}" 'refusal.text' "${MAPPED[@]}"
 expect_fail "a mapped text answered unmapped" "$REFUSAL" "$ST_REFUSAL" 'refusal.text' "${MAPPED[@]}"
@@ -116,6 +133,31 @@ printf 'rc6_text\tprotobasest_text\truling\nSame\tSame\tP0-1\n' > "$TMP/bad.tsv"
 expect_error "a mapping row whose texts are equal is refused" 'texts are equal' "$TMP/bad.tsv"
 printf 'rc6_text\tprotobasest_text\truling\nA\tB\t\n' > "$TMP/bad.tsv"
 expect_error "a mapping row without a ruling is refused" 'ruling' "$TMP/bad.tsv"
+# bad_row LABEL TEXT RC6 ST: a file of that one row is refused, naming TEXT.
+bad_row() {
+    printf 'rc6_text\tprotobasest_text\truling\n%s\t%s\tP3-99\n' "$3" "$4" > "$TMP/bad.tsv"
+    expect_error "$1" "$2" "$TMP/bad.tsv"
+}
+bad_row "an rc6 placeholder the protoBaseST text drops" 'same placeholders' 'Unknown type ${1} in ${2}' 'No such type ${1}'
+bad_row "a protoBaseST placeholder the rc6 text lacks" 'same placeholders' 'Unknown type ${1}' 'No such type ${1} in ${2}'
+bad_row "a placeholder twice in one text" 'twice' 'Type ${1} or ${1}' 'Type ${1}'
+bad_row "adjacent placeholders" 'side by side' 'Bad ${1}${2} here' 'BAD ${2}/${1}'
+bad_row "a row with no literal text" 'no literal text' '${1}' 'Refused: ${1}'
+bad_row "a row of placeholders and spaces only" 'no literal text' '${1} ${2}' '${2} ${1}'
+# The three rows the Task 2b review found accepted, each now refused.
+bad_row "review probe 1: \${1} not found -> No such thing" 'same placeholders' '${1} not found' 'No such thing'
+bad_row "review probe 2: \${1} -> anything" 'same placeholders' '${1}' 'anything'
+bad_row "review probe 3: bad \${1}\${2} -> BAD \${2}/\${1}" 'side by side' 'bad ${1}${2}' 'BAD ${2}/${1}'
+# A row matches the whole rc6 text only, and a placeholder matches within one line.
+expect_fail "a row does not match a text that only contains its rc6 text" \
+    '{"refusal": {"class": "ProtoValidationError", "text": "Error: Unknown type '"'"'acme.Nope'"'"'"}, "members": null}' \
+    '{"refusal": {"class": "PBValidationError", "text": "Error: No such type '"'"'acme.Nope'"'"'"}, "members": null}' 'refusal.text' "${MAPPED[@]}"
+expect_fail "a row does not match a longer text" \
+    '{"refusal": {"class": "ProtoValidationError", "text": "Unknown type '"'"'acme.Nope'"'"'"}, "members": null}' \
+    '{"refusal": {"class": "PBValidationError", "text": "No such type '"'"'acme.Nope'"'"'"}, "members": null}' 'refusal.text' --refusal-texts "$TMP/texts2.tsv"
+expect_fail "a placeholder does not match across a line break" \
+    '{"refusal": {"class": "ProtoValidationError", "text": "Unknown type a\nb"}, "members": null}' \
+    '{"refusal": {"class": "PBValidationError", "text": "No such type a\nb"}, "members": null}' 'refusal.text' "${MAPPED[@]}"
 
 # --- no loose mode ---
 checks=$((checks + 1))

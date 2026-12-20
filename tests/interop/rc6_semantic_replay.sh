@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 # The replay driver of the semantic layer (plan phase 3, Task 2b; extended per call kind by Tasks 11-16):
-#   rc6_semantic_replay.sh [--kind k,...] [--space glob] [--no-aggregate]
+#   rc6_semantic_replay.sh [--kind k,...] [--space glob] [--no-aggregate] [--keys k1,k2]
 # rc6_semantic_corpus.sh generates the rc6 corpus into a mktemp -d directory and records what proto_db v2.0.0rc6's
 # semantic session answers over it (py_rc6_semantic_record.py states the record format). Each selected record is
 # then answered by protoBaseST: _st_rc6_semantic_replay.st, one process per space, answers each call on
 # (space openDatabase: database) snapshotAt: ref and writes its outcome through PBSemanticJson; and
 # compare_semantic.py --strict compares the recorded outcomes ({answer or refusal, members}) with protoBaseST's,
-# in record order, naming each record by space, line, call and source.
+# in record order, naming each record by space, line, call and source, and giving it each record's call kind
+# (--calls: explain and terms are checked for presence only in a query's answer).
 #
 # Selection:
-# - --kind k,...: only these call kinds (describe, describe_qualified, list_entities, catalog, version,
-#   verified_queries, lineage, query); 'none' selects no kind. Default: every kind.
+# - --kind k,...: only these call kinds, among the recorder's (CALLS of py_rc6_semantic_record.py, the one list:
+#   describe, describe_qualified, list_entities, catalog, version, verified_queries, lineage, query); 'none' selects
+#   no kind. Default: every kind.
 # - --space glob: only the spaces whose corpus path matches the glob (Python fnmatch); a glob that matches no
 #   space with records fails. Default: every space.
 # - --no-aggregate: a query record whose tree has an 'aggregate' or 'group_by' key is left out, counted as
 #   filtered (Task 14a replays the rest; Task 14b drops the flag).
+# - --keys k1,k2: handed to compare_semantic.py: only these keys of each answer are compared, strictly (a layer task
+#   that owns only part of an answer, such as Task 10's 'migrations' key of describe). Printed as a NOTE line.
 # Of the selected records, two kinds are held out, each counted and printed, never failed and never silent:
 # held_out "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5) as 'held out (q4): N', and
 # pending_writes (a session that read writes no ref names) as 'held out (pending_writes): N'.
@@ -30,8 +34,9 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-usage() { echo "usage: rc6_semantic_replay.sh [--kind k,...] [--space glob] [--no-aggregate]"; exit 2; }
+usage() { echo "usage: rc6_semantic_replay.sh [--kind k,...] [--space glob] [--no-aggregate] [--keys k1,k2]"; exit 2; }
 KINDS=""
+KEYS=""
 SPACE_GLOB="*"
 SPACE_GIVEN=0
 NO_AGGREGATE=0
@@ -40,26 +45,37 @@ while [[ $# -gt 0 ]]; do
         --kind) [[ $# -ge 2 ]] || usage; KINDS="$2"; [[ -n "$KINDS" ]] || usage; shift 2 ;;
         --space) [[ $# -ge 2 ]] || usage; SPACE_GLOB="$2"; SPACE_GIVEN=1; shift 2 ;;
         --no-aggregate) NO_AGGREGATE=1; shift ;;
+        --keys) [[ $# -ge 2 ]] || usage; KEYS="$2"; [[ -n "$KEYS" ]] || usage; shift 2 ;;
         *) usage ;;
     esac
 done
-# The kinds are checked before the corpus is recorded: a misspelt kind would otherwise select nothing.
-if [[ -n "$KINDS" ]]; then
-    declare -A _seen=()
-    IFS=',' read -r -a _given <<< "$KINDS"
-    for _k in "${_given[@]}"; do
-        case "$_k" in
-            describe|describe_qualified|list_entities|catalog|version|verified_queries|lineage|query|none) ;;
-            *) echo "rc6_semantic_replay.sh: unknown kind '$_k'"; usage ;;
-        esac
-        [[ -z "${_seen[$_k]:-}" ]] || { echo "rc6_semantic_replay.sh: kind '$_k' given twice"; usage; }
-        _seen[$_k]=1
-    done
-    [[ "$KINDS" != *,  && "$KINDS" != ,* && "$KINDS" != *,,* ]] || usage
-    unset _seen _given _k
-fi
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
+# The call kinds: the recorder's own list (one list; it imports only the standard library at module level).
+CALLS="$(PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I -c 'import sys; sys.path.insert(0, sys.argv[1])
+import py_rc6_semantic_record as r; print(",".join(r.CALLS))' "$HERE")" || { echo "FAIL: the recorder's CALLS cannot be read"; exit 1; }
+# A comma-separated list of distinct non-empty items, each in ALLOWED (a comma-separated list) when one is given.
+check_list() {
+    local option="$1" value="$2" allowed="$3" item
+    local -A seen=()
+    [[ "$value" != *, && "$value" != ,* && "$value" != *,,* ]] || { echo "rc6_semantic_replay.sh: $option '$value' has an empty item"; usage; }
+    IFS=',' read -r -a items <<< "$value"
+    for item in "${items[@]}"; do
+        if [[ -n "$allowed" && ",$allowed," != *",$item,"* ]]; then
+            echo "rc6_semantic_replay.sh: $option: unknown '$item' (one of $allowed)"; usage
+        fi
+        [[ -z "${seen[$item]:-}" ]] || { echo "rc6_semantic_replay.sh: $option: '$item' given twice"; usage; }
+        seen[$item]=1
+    done
+}
+# Checked before the corpus is recorded: a misspelt kind would otherwise select nothing.
+[[ -z "$KINDS" ]] || check_list --kind "$KINDS" "$CALLS,none"
+[[ -z "$KEYS" ]] || check_list --keys "$KEYS" ""
+KEYS_ARGS=()
+if [[ -n "$KEYS" ]]; then
+    KEYS_ARGS=(--keys "$KEYS")
+    echo "NOTE: answers compared on the keys $KEYS only (compare_semantic.py --keys)"
+fi
 export STPATH="$REPO/src${STPATH:+:$STPATH}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -74,15 +90,16 @@ SUPPORTED="$(sed -n 's/^kinds: //p' "$TMP/kinds.log")"
 
 "$HERE/rc6_semantic_corpus.sh" "$TMP/corpus" || fail "rc6_semantic_corpus.sh could not record the corpus"
 
-# The selection: per space with selected records to replay, replay/<n>/{requests.jsonl,expected.jsonl,labels.txt}
+# The selection: per space with selected records to replay, replay/<n>/{requests.jsonl,expected.jsonl,labels.txt,
+# calls.txt}
 # and a line 'n<TAB>space' of replay/spaces.tsv; replay/counts.json holds the counts the report prints.
 mkdir -p "$TMP/replay"
 PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$TMP/corpus" "$TMP/replay" "$KINDS" "$SPACE_GLOB" "$SPACE_GIVEN" \
-        "$NO_AGGREGATE" "$SUPPORTED" <<'PY' || fail "the records could not be selected"
+        "$NO_AGGREGATE" "$SUPPORTED" "$CALLS" <<'PY' || fail "the records could not be selected"
 import collections, fnmatch, json, os, sys
 
-corpus, replay, kinds_arg, glob, glob_given, no_aggregate, supported = sys.argv[1:]
-CALLS = ("describe", "describe_qualified", "list_entities", "catalog", "version", "verified_queries", "lineage", "query")
+corpus, replay, kinds_arg, glob, glob_given, no_aggregate, supported, calls = sys.argv[1:]
+CALLS = tuple(calls.split(","))
 if kinds_arg:
     kinds = kinds_arg.split(",")
     unknown = [k for k in kinds if k not in CALLS and k != "none"]
@@ -152,6 +169,8 @@ for n, space in enumerate(chosen, 1):
                     f.write(json.dumps(row, ensure_ascii=False) + "\n")
         with open(os.path.join(out, "labels.txt"), "w", encoding="utf-8") as f:
             f.write("".join(label.replace("\n", " ") + "\n" for label in labels))
+        with open(os.path.join(out, "calls.txt"), "w", encoding="utf-8") as f:
+            f.write("".join(request["call"] + "\n" for request in requests))
         spaces_out.append(f"{n}\t{space}\n")
 with open(os.path.join(replay, "spaces.tsv"), "w", encoding="utf-8") as f:
     f.write("".join(spaces_out))
@@ -168,7 +187,7 @@ while IFS=$'\t' read -r n space; do
         cat "$dir/st.log"; fail "$space: _st_rc6_semantic_replay.st could not answer the space's calls"
     fi
     if ! "$PY_RC6" -I "$HERE/compare_semantic.py" "$dir/expected.jsonl" "$dir/actual.jsonl" --strict \
-            --labels "$dir/labels.txt" > "$dir/compare.log" 2>&1; then
+            --labels "$dir/labels.txt" --calls "$dir/calls.txt" "${KEYS_ARGS[@]}" > "$dir/compare.log" 2>&1; then
         grep -v '^NOTE: ' "$dir/compare.log"; differ=$((differ + 1))
     fi
 done < "$TMP/replay/spaces.tsv"

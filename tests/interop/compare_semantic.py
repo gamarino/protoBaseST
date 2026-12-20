@@ -1,11 +1,13 @@
 """The one strict comparator of the semantic layer (plan phase 3, Task 2b; Review Focus 4).
 
-Usage: python3 -I compare_semantic.py EXPECTED ACTUAL --strict [--keys k1,k2] [--refusal-texts TSV] [--labels FILE]
+Usage: python3 -I compare_semantic.py EXPECTED ACTUAL --strict [--keys k1,k2] [--call KIND | --calls FILE]
+                                     [--refusal-texts TSV] [--labels FILE] [--allow-empty]
 
 EXPECTED and ACTUAL each hold a sequence of JSON values (one per line, or any JSON whitespace between them):
 EXPECTED what proto_db v2.0.0rc6 answered (tests/interop/py_rc6_semantic_record.py's forms), ACTUAL what
 protoBaseST answered (written through PBSemanticJson). Entry i of one is compared with entry i of the other, and
-the two must hold as many entries. ``--strict`` is required: there is no other mode.
+the two must hold as many entries, and at least one unless ``--allow-empty`` is given (two empty files never pass
+vacuously). ``--strict`` is required: there is no other mode.
 
 **An entry** is either an outcome, an object holding ``answer`` or ``refusal`` (with ``members``, as a record of
 answers.jsonl keeps them), or a bare value (an answer itself). The comparison is of decoded data and is strict:
@@ -15,14 +17,16 @@ answers.jsonl keeps them), or a bare value (an answer itself). The comparison is
 - values have the same JSON type: ``1`` is not ``1.0``, ``true`` is not ``1``; floats are equal when their
   ``repr`` is (so ``-0.0`` is not ``0.0``); nothing is rounded or normalised;
 - arrays have the same length and the same order: rows are never sorted;
-- ``explain`` and ``terms``, keys of an answer object (an outcome's ``answer``, or a bare value), are checked for
-  presence only: the handoff (docs/kit/semantic/protoBaseST-handoff.md, "The step-6 queries", at v2.0.0rc6) has
-  them as Python's own output, neither written nor compared (plan, Not-confirmed item 4). Nowhere else is a key
-  exempt;
+- ``explain`` and ``terms``, keys of the answer object of a ``query`` call (an outcome's ``answer``, or a bare
+  value), are checked for presence only: the handoff (docs/kit/semantic/protoBaseST-handoff.md, "The step-6
+  queries", at v2.0.0rc6) has them as Python's own output, neither written nor compared (plan, Not-confirmed item
+  4); in rc6 only a query answer carries them (entities.py:2443, operations.py:1819). An entry is a query's when
+  ``--call query`` is given, or when its line of ``--calls FILE`` (one call kind per EXPECTED entry) says
+  ``query``. Nowhere else is a key exempt: without either option, ``explain`` and ``terms`` are compared as any key;
 - a refusal is ``{"class", "text"}`` on both sides (no other key). Its class is compared through the error map:
   the rc6 class must be the counterpart of protoBaseST's class, as src/protobase/errors.st's class comments name
-  it ("Counterpart of ProtoBase ProtoValidationError" for PBValidationError); an rc6 class with no counterpart
-  fails. Its text is compared exactly, unless the refusal-text file has a row for the rc6 text (plan,
+  it ("Counterpart of ProtoBase ProtoValidationError" for PBValidationError). The map is one-to-one (decision
+  P3-5): an rc6 class with no counterpart fails, and so does a protoBaseST class with none or with two. Its text is compared exactly, unless the refusal-text file has a row for the rc6 text (plan,
   Not-confirmed item 5): then protoBaseST's text must be that row's text.
 
 ``--keys k1,k2`` limits the comparison to those keys of the answer object (a layer task compares only what its layer
@@ -34,14 +38,19 @@ Task 11 (pre-flight F23)). While the file does not exist, refusal texts are comp
 tab-separated, ``#`` lines and empty lines ignored, its first line the header
 ``rc6_text<TAB>protobasest_text<TAB>ruling``, then one row per rc6 text that protoBaseST words differently:
 
-- ``rc6_text``: the text rc6 gives; ``${1}`` to ``${9}``, each at most once, stand for any non-empty text (a ref, a
-  cell name, a type name);
-- ``protobasest_text``: the text protoBaseST must give; a placeholder there is the text its namesake matched;
+- ``rc6_text``: the text rc6 gives; ``${1}`` to ``${9}``, each at most once, stand for any non-empty text on one
+  line (a ref, a cell name, a type name). The row matches the whole rc6 text, never a part of it;
+- ``protobasest_text``: the text protoBaseST must give, with every placeholder of ``rc6_text`` (each at most once):
+  a placeholder there is the text its namesake matched, so whatever a placeholder matches is still compared. A
+  text that drops a detail rc6 gives needs a row of its own with that detail literal;
 - ``ruling``: the decision that allows the difference (``P0-1`` for existing API, or the ``P3-n`` row of the task
   that introduced the Smalltalk name).
 
-A row whose two texts are equal, a row without a ruling, two rows with the same rc6 text and an rc6 text that
-two rows match are errors of the file (exit 2), never a pass.
+These are errors of the file (exit 2), never a pass (decision P3-5): a row whose two texts are equal; a row without
+a ruling; two rows with the same rc6 text; an rc6 placeholder the protoBaseST text lacks, or a protoBaseST
+placeholder the rc6 text lacks; a placeholder given twice in one text; two placeholders side by side in the rc6
+text (``${1}${2}``, which split the text ambiguously); an rc6 text with no literal text beside its placeholders
+(``${1}``, which matches every text); and an rc6 text that two rows match.
 
 ``--labels FILE`` holds one label per EXPECTED entry (one per line) that names it in the messages (the replay
 driver gives the space, the source and the call of each record).
@@ -65,6 +74,7 @@ DEFAULT_TEXTS = os.path.join(HERE, "rc6_refusal_texts.tsv")
 PRESENCE_ONLY = ("explain", "terms")
 TEXTS_HEADER = ["rc6_text", "protobasest_text", "ruling"]
 PLACEHOLDER = re.compile(r"\$\{([1-9])\}")
+ADJACENT = re.compile(r"\$\{[1-9]\}\$\{[1-9]\}")
 RULING = re.compile(r"^P\d+-\d+$")
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -172,14 +182,21 @@ class RefusalTexts:
             if rc6 in seen:
                 self._bad(number, "the rc6 text has two rows")
             seen.add(rc6)
-            given = PLACEHOLDER.findall(rc6)
-            if len(given) != len(set(given)):
-                self._bad(number, "a placeholder appears twice in the rc6 text")
-            if not set(PLACEHOLDER.findall(st)) <= set(given):
-                self._bad(number, "the protoBaseST text uses a placeholder the rc6 text lacks")
+            given, used = PLACEHOLDER.findall(rc6), PLACEHOLDER.findall(st)
+            if len(given) != len(set(given)) or len(used) != len(set(used)):
+                self._bad(number, "a placeholder appears twice in one text")
+            if set(used) != set(given):
+                self._bad(number, "the two texts must hold the same placeholders: whatever a placeholder matches "
+                                  "is compared (a text that drops a detail needs a row of its own)")
+            if ADJACENT.search(rc6):
+                self._bad(number, "two placeholders side by side in the rc6 text split it ambiguously")
             pieces = PLACEHOLDER.split(rc6)
-            pattern = "".join(re.escape(piece) if i % 2 == 0 else f"(?P<p{piece}>.+?)" for i, piece in enumerate(pieces))
-            self.rows.append((re.compile(pattern, re.S), rc6, st))
+            if not "".join(pieces[0::2]).strip():
+                self._bad(number, "the rc6 text has no literal text beside its placeholders: it would match "
+                                  "every text")
+            pattern = "".join(re.escape(piece) if i % 2 == 0 else f"(?P<p{piece}>[^\\n]+?)"
+                              for i, piece in enumerate(pieces))
+            self.rows.append((re.compile(r"\A" + pattern + r"\Z"), rc6, st))
         if header is None:
             self._bad(0, "the file has no header")
 
@@ -246,7 +263,9 @@ def compare(expected, actual, path: str) -> None:
             raise Difference(p, f"expected {_shown(e)}, actual {_shown(a)}")
 
 
-def compare_answer(expected, actual, path: str, keys) -> None:
+def compare_answer(expected, actual, path: str, keys, query: bool) -> None:
+    """``query``: whether the answer is a query's, whose ``explain`` and ``terms`` are checked for presence only."""
+    exempt = PRESENCE_ONLY if query else ()
     if keys is not None:
         _same_type(expected, actual, path)
         if not isinstance(expected, dict):
@@ -255,13 +274,13 @@ def compare_answer(expected, actual, path: str, keys) -> None:
             for side, value in (("expected", expected), ("actual", actual)):
                 if key not in value:
                     raise Difference(path, f"missing key {json.dumps(key)}" + (" in EXPECTED" if side == "expected" else ""))
-            if key not in PRESENCE_ONLY:
+            if key not in exempt:
                 compare(expected[key], actual[key], _member(path, key))
         return
     if isinstance(expected, dict) and isinstance(actual, dict):
         _same_keys(expected, actual, path)
         for key in expected:
-            if key not in PRESENCE_ONLY:
+            if key not in exempt:
                 compare(expected[key], actual[key], _member(path, key))
         return
     compare(expected, actual, path)
@@ -291,19 +310,31 @@ def is_outcome(value) -> bool:
     return isinstance(value, dict) and ("answer" in value or "refusal" in value)
 
 
-def compare_entry(expected, actual, keys, errors: dict, texts: RefusalTexts) -> None:
+def compare_entry(expected, actual, keys, errors: dict, texts: RefusalTexts, query: bool) -> None:
     if not is_outcome(expected):
-        compare_answer(expected, actual, "$", keys)
+        compare_answer(expected, actual, "$", keys, query)
         return
     _same_type(expected, actual, "$")
     _same_keys(expected, actual, "$")
     for key in expected:
         if key == "answer":
-            compare_answer(expected[key], actual[key], "$.answer", keys)
+            compare_answer(expected[key], actual[key], "$.answer", keys, query)
         elif key == "refusal":
             compare_refusal(expected[key], actual[key], "$.refusal", errors, texts)
         else:
             compare(expected[key], actual[key], _member("$", key))
+
+
+def _lines(path: str) -> list:
+    """The lines of ``path``, without the final newline's empty line."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+    except OSError as e:
+        raise InputError(str(e)) from e
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
 
 
 # -- main ------------------------------------------------------------------------------------------------------------
@@ -316,6 +347,10 @@ def main(argv: list) -> int:
     parser.add_argument("--keys", default=None, help="compare only these keys of the answer object (comma-separated)")
     parser.add_argument("--refusal-texts", default=DEFAULT_TEXTS)
     parser.add_argument("--labels", default=None)
+    calls = parser.add_mutually_exclusive_group()
+    calls.add_argument("--call", default=None, help="the call kind of every entry")
+    calls.add_argument("--calls", default=None, help="a file of one call kind per EXPECTED entry")
+    parser.add_argument("--allow-empty", action="store_true", help="two files of no entries pass")
     args = parser.parse_args(argv)
     if not args.strict:
         parser.print_usage(sys.stderr)
@@ -333,12 +368,8 @@ def main(argv: list) -> int:
         if not texts.rows:
             print("NOTE: no refusal-text mapping (" + ("file absent" if not os.path.exists(args.refusal_texts)
                                                       else "no rows") + "): refusal texts compared exactly")
-        labels = None
-        if args.labels is not None:
-            with open(args.labels, encoding="utf-8") as f:
-                labels = f.read().split("\n")
-            if labels and labels[-1] == "":
-                labels.pop()
+        labels = _lines(args.labels) if args.labels is not None else None
+        kinds = _lines(args.calls) if args.calls is not None else None
         try:
             expected = load_entries(args.expected, "EXPECTED")
             actual = load_entries(args.actual, "ACTUAL")
@@ -348,10 +379,16 @@ def main(argv: list) -> int:
             return 1
         if labels is not None and len(labels) != len(expected):
             raise InputError(f"--labels holds {len(labels)} labels for {len(expected)} entries")
+        if kinds is not None and len(kinds) != len(expected):
+            raise InputError(f"--calls holds {len(kinds)} call kinds for {len(expected)} entries")
+        if not expected and not actual and not args.allow_empty:
+            print("DIFF no entries to compare (give --allow-empty when none is expected)")
+            return 1
         differ = 0
         for number, (e, a) in enumerate(zip(expected, actual), 1):
             try:
-                compare_entry(e, a, keys, errors, texts)
+                kind = args.call if kinds is None else kinds[number - 1]
+                compare_entry(e, a, keys, errors, texts, kind == "query")
             except Difference as d:
                 differ += 1
                 label = f" [{labels[number - 1]}]" if labels is not None else ""

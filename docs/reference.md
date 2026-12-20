@@ -1963,9 +1963,10 @@ answer such objects.
 
 The harnesses compare these forms with `tests/interop/compare_semantic.py --strict` (no other mode; its
 docstring states the rules: `1` is not `1.0`, arrays keep their order, no key is dropped, `explain` and `terms`
-by presence only, refusal classes through the error map of `src/protobase/errors.st`, refusal texts through
-`tests/interop/rc6_refusal_texts.tsv` once it exists), and `tests/interop/rc6_semantic_replay.sh` replays the
-recorded calls of the rc6 corpus kind by kind.
+of a query answer by presence only, refusal classes one to one through the class comments of
+`src/protobase/errors.st`, refusal texts exactly or through the narrow rows of `tests/interop/rc6_refusal_texts.tsv`
+once it exists; decision P3-5), and `tests/interop/rc6_semantic_replay.sh` (`--kind`, `--space`, `--no-aggregate`,
+`--keys`) replays the recorded calls of the rc6 corpus kind by kind.
 
 ## The module and its files
 

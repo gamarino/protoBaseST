@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### The semantic layer, read side (rc6 parity, phase 3)
+
+protoBaseST is gaining `proto_db` v2.0.0rc6's semantic read layer. Every answer is checked against the answers rc6
+gives over its own corpus, recorded and replayed in one run.
+
+- **`PBSemanticJson`** (`src/protobase/semjson.st`): `toJson:` answers the JSON forms of rc6's agent interface
+  and of the recorder (a Decimal's text with its exponent, ISO 8601 dates and times, `{cell}`, `{bytes}`,
+  `{unknown}`, `{no_value}`, `{record}`, `{collection, count}`, a version-bound role, an entity version's row),
+  and `writeJson:on:` writes them, at any depth. A datetime in an IANA zone is refused (`docs/deviations.md`).
+- **The strict comparator** (`tests/interop/compare_semantic.py --strict`): `1` is not `1.0`, arrays keep their
+  order, no key is dropped or added, `explain` and `terms` of a query answer by presence only, refusal classes
+  one to one through `src/protobase/errors.st` and refusal texts exactly or through narrow mapped rows (decision
+  P3-5). `tests/interop/compare_semantic_selftest.sh` proves each loose comparison fails.
+- **The replay driver** (`tests/interop/rc6_semantic_replay.sh`): records the corpus, replays the selected call
+  kinds (`--kind`, `--space`, `--no-aggregate`, `--keys`), counts the Q4 and pending-writes hold-outs, and fails
+  on a kind protoBaseST does not answer yet.
+
 ### The runtime registry, read side (rc6 parity, phase 2)
 
 protoBaseST reads what `proto_db` v2.0.0rc6's runtime registry stores and resolves records through it, as

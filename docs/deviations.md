@@ -111,6 +111,14 @@ explicit.
   refusal texts for a key of each form in `tests/unit/vec_terms.st`, "a format-3 zoned datetime key is listed
   by its repr" and "an instant-form zoned datetime key is listed by its printString"; the instant form can be
   such a key only in a Dictionary, since a PBFrozenDict refuses it as a map key).
+- **The JSON form of a zoned datetime (phase 3, Task 2b).** `PBSemanticJson toJson:` writes a datetime
+  as its ISO 8601 text, as `proto_db`'s `to_json` writes `isoformat()`, and is `PBNotSupportedError`
+  naming the zone for a datetime in an IANA zone, in both forms, for the reason above: `isoformat()`
+  writes the zone's UTC offset (`2026-01-01T01:02:00+01:00`). The same holds for such a datetime as a
+  map key (`_key` writes its form). A time in an IANA zone is written without an offset, as Python
+  writes it. *Cost:* a semantic answer that holds such a value (a row value, an argument echoed in an
+  answer) is a refusal where `proto_db` answers; a replay shows it as a difference, never as a pass
+  (`tests/unit/semantic_json.st`, "a datetime in an IANA zone is refused").
 - **`TimeSpan`** counts microseconds (protoST's kernel `Duration` counts milliseconds).
 
 ## Collections and records
