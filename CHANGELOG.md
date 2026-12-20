@@ -204,6 +204,39 @@
   are ported, five stay `deferred protost-fd`. The test-only `base` of `_rc6_registry_fixture.st` and `object_view.st`, and the
   hand-built `base` declarations of `registry_build.st`, `registry_load_order.st` and
   `resolution_registry.st`, are replaced by `PBBaseModule`.
+- Declarations in modules, spelling S1-D (phase 2 Task 9d, `src/protobase/declarations.st`; decisions P2-11, P2-15,
+  P2-21): an extension class may answer `typeName` (a type declaration; a `PBRelationship` subclass declares a
+  relationship type), `supertypes`, `entity` (the entity fields) and `descriptors`, an Array of
+  `PBFieldDescriptor`, `PBComputedDescriptor`, `PBAggregateDescriptor`, `PBRelationDescriptor`, `PBRoleDescriptor`,
+  `PBRelationToDescriptor` (with `PBEnum` and `PBValidity`), `PBIntent` and `PBInvariant`. Each is validated when
+  built, with `proto_db`'s texts, and answers its catalog item (`element`, defaults omitted); `PBExtension class >>
+  declarationFor:` compiles them into the chain (definitions of kind `#descriptor`, intents as methods) and the
+  extension's semantic declarations, with the refusals of `classes.py:249-293`. `PBInvariant` is declared again
+  with its instance variables and its class-side `nameOf:` defined again after it (the name itself is now
+  `PBExpressionText invariantNameOf:`; `tests/unit/invariant_redeclaration.st`).
+- Descriptor resolution (`src/protobase/resolution.st`): a Field answers its default, a Field without one is
+  passed over to an older declaration's (R150), an end answers nil, and a Computed's or an Aggregate's hit is exact
+  but its value is `PBNotSupportedError` until phase 3 (P2-15). `PBResolved >> descriptor`. An intent reached
+  through a view, `inherited` or a bound method is `PBUserError` "The intent '<name>' of '<type name>' is invoked
+  on a version obtained from a SemanticSession; this version was not". `PBDefinition class >> descriptor:`,
+  `intent:`; `PBExtensionDeclaration` and `PBChainLink` carry `semantic`.
+- Catalog items of code modules (`src/protobase/catalogitems.st`): `PBCatalogItems class >> moduleItem:in:` is
+  `proto_db`'s `module_contributions`; `plain:`, `stored:matches:` (the stored item less its install markers equals
+  the code item, store.py:568-571) and `moduleSetIn:`. The catalog fixture's two modules
+  (`tests/conformance/_rc6_catalog_fixture.st`) give items equal to `catalog_model.json`'s
+  (`tests/conformance/rc6_catalog_modules.st`, 21 checks).
+- `tests/interop/rc6_corpus_module_items.sh` also compares the code items (`module_contributions` over the
+  version's registry, or over the catalog's `module_set` when the version lists none) and whether each stored
+  item matches its code; a code answer refused for a module without a Smalltalk version is matched by
+  `compare_resolution.py`'s rule `MISSING_MODULE`. The rc6 catalog fixture is vendored as
+  `tests/interop/rc6_catalog_fixture.py`, pinned by its SHA-256 and compared with the tag when the checkout is
+  there. `compare_resolution.py`'s rule `DESCRIPTOR` becomes `COMPUTED` (every descriptor hit compared, a
+  computed one without its value), checked on a synthetic pair by `rc6_corpus_resolution.sh`;
+  `py_rc6_resolution.py` records a descriptor hit as `resolution._walk` resolves it. `rc6_corpus_modules.tsv`
+  names `conformance.catalog_base` and `conformance.catalog_sales`.
+- `tests/unit/declarations.st` (150 checks), `tests/unit/descriptor_resolution.st` (23):
+  `declarations_checklist.tsv` now has 38 rows ported, 67 deferred (1 to Task 12, 63 to phase 3, 3 to phase 5) and
+  14 n/a; no row is deferred to Task 9d.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

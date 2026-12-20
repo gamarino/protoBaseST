@@ -192,12 +192,13 @@ PBQuery>>_setSource:ops:
 PBPager>>_setPlan:pageSize:rows:ranked:
 PBNearQuery>>_setVector:k:threshold:metric:
 PBResolved>>_setValue:position:kind:module:registryName:
+PBResolved>>_setDescriptor:
 PBCall>>_setSelector:arguments:
 PBDefinition>>_setKind:value:
-PBExtensionDeclaration>>_setRegistryName:parents:definitions:qualname:
+PBExtensionDeclaration>>_setRegistryName:parents:definitions:qualname:semantic:
 PBModuleDeclaration>>_setName:depends:extensions:dataDirectory:source:
 PBModuleDirectory>>_setDeclarations:
-PBChainLink>>_setRegistryName:module:position:definitions:qualname:
+PBChainLink>>_setRegistryName:module:position:definitions:qualname:semantic:
 PBRegistry>>_setKey:extensions:names:chains:parents:modules:
 PBExtensionMethod>>_setExtension:selector:block:where:
 PBObjectView>>_setRecord:reader:registry:running:invoked:caller:
@@ -208,3 +209,8 @@ PBModuleClassDirectory>>_setClasses:
 _PBTextGroup>>_setTree:
 _PBTextParse>>_setCodes:text:token:nesting:operands:operators:
 PBUnicodeClasses class>>_initializeTables
+PBDescriptor>>_setName:semantic:fields:extra:
+PBEnum>>_setValues:name:enforced:meaning:
+PBValidity>>_setStart:end:kind:
+PBInvariant>>_setName:tree:spec:
+PBIntent>>_setName:spec:block:

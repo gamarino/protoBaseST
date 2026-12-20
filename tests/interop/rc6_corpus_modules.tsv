@@ -1,11 +1,16 @@
 # Every registry module the rc6 corpus lists (plan phase 2, Task 7): <module><TAB>smalltalk <file>, the file that
-# gives protoBaseST its Smalltalk version, or <module><TAB>none <reason>. rc6_corpus_resolution.sh reads it: the
-# proto_db process cannot import a 'none' module (py_rc6_resolution.py), protoBaseST's directory declares exactly
-# the 'smalltalk' modules, and compare_resolution.py's rule MISSING_MODULE tolerates a refusal only of a 'none'
-# module. A module the corpus lists and this file does not name fails the harness.
+# gives protoBaseST its Smalltalk version, or <module><TAB>none <reason>. rc6_corpus_resolution.sh and
+# rc6_corpus_module_items.sh read it: the proto_db process cannot import a 'none' module (py_rc6_resolution.py,
+# py_rc6_module_items.py), protoBaseST's directory declares exactly the 'smalltalk' modules, and
+# compare_resolution.py's rule MISSING_MODULE tolerates a refusal only of a 'none' module. A module the corpus
+# lists and this file does not name fails the harness. The catalog fixture's two modules (Task 9d) are listed by no
+# version (the catalog vector's space lists none): their code items are built from that space's stored catalog
+# (rc6_corpus_module_items.sh, which checks that every 'smalltalk' module here has a code item compared).
 base	smalltalk src/protobase/modules/base.st
 conformance.base	smalltalk tests/conformance/_rc6_registry_fixture.st
 conformance.sales	smalltalk tests/conformance/_rc6_registry_fixture.st
+conformance.catalog_base	smalltalk tests/conformance/_rc6_catalog_fixture.st
+conformance.catalog_sales	smalltalk tests/conformance/_rc6_catalog_fixture.st
 acme_delivery	none Smalltalk version lands in Task 11/12
 acme_sales	none Smalltalk version lands in Task 11/12
 erp_crm	none Smalltalk version lands in Task 11/12

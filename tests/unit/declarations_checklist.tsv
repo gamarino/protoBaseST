@@ -45,33 +45,33 @@ test_semantic_expressions.py::test_min_max_refuse_a_term_without_an_order_whatev
 test_semantic_expressions.py::test_is_unknown_and_has_no_value_take_one_operand_and_read_its_names	ported	tests/conformance/rc6_expression_text.st	vector test_is_unknown_and_has_no_value_take_one_operand_and_read_its_names
 test_semantic_expressions.py::test_a_comparison_with_an_unknown_constant_is_never_given_to_the_planner	deferred	phase-3	it translates trees with to_planner and builds planner Terms, which is phase 3
 test_semantic_expressions.py::test_under_the_agent_rules_an_unknown_operand_is_not_a_kind_mismatch	deferred	phase-3	it evaluates a comparison under the agent rules, which is phase 3
-test_semantic_descriptors.py::test_field_types_map_to_value_kinds	deferred	9d	S1-D's field descriptor states its value kind as the catalog names it
-test_semantic_descriptors.py::test_field_states_only_what_it_declares	deferred	9d	S1-D's field descriptor element omits every value at its default
-test_semantic_descriptors.py::test_enum_gives_str_with_values	deferred	9d	S1-D's PBEnum gives a str field with its values and refuses empty or repeated ones
-test_semantic_descriptors.py::test_refused_field_arguments	deferred	9d	S1-D's field descriptor refuses its malformed arguments with Python's texts
-test_semantic_descriptors.py::test_text_computed_is_neutral_and_lambda_computed_is_python_only	deferred	9d	S1-D's computed descriptor takes a text or a tree; a block is refused, as Python's callable is Python-only
-test_semantic_descriptors.py::test_aggregate_trees	deferred	9d	S1-D's aggregate descriptor builds its tree from over, sum or count and where
-test_semantic_descriptors.py::test_cardinality_spellings_give_both_ends	deferred	9d	S1-D's relation descriptor turns every cardinality spelling into its two ends
-test_semantic_descriptors.py::test_role_and_relation_to_are_the_two_ends_of_a_relationship_role	deferred	9d	S1-D's role and relation-to descriptors are the two ends of a relationship role
-test_semantic_descriptors.py::test_a_descriptor_declares_one_attribute	deferred	9d	S1-D's descriptor is named once (named:), and an unnamed one has no element
-test_semantic_descriptors.py::test_invariant_without_a_name_gets_the_hash_name	deferred	9d	S1-D's PBInvariant element; its hash name is PBInvariant nameOf:, already checked by the expression text vectors
-test_semantic_descriptors.py::test_intent_keeps_the_briefs_signature	deferred	9d	S1-D's PBIntent element keeps its meaning, parameters, commutes_with and requires tree
-test_semantic_descriptors.py::test_refused_intents	deferred	9d	S1-D's PBIntent refuses an empty meaning and parameters its block does not take; Python's signature kinds have no Smalltalk counterpart
-test_semantic_descriptors.py::test_an_invariant_keeps_its_examples_as_canonical_maps	deferred	9d	S1-D's PBInvariant element keeps its examples as canonical maps
-test_semantic_descriptors.py::test_an_invariant_refuses_examples_that_are_not_maps_from_an_attribute_name	deferred	9d	S1-D's PBInvariant refuses examples that are not maps from an attribute name
-test_semantic_descriptors.py::test_unknown_allowed_is_stated_only_when_true	deferred	9d	S1-D's field descriptor states unknown_allowed only when true and refuses an absence default
+test_semantic_descriptors.py::test_field_types_map_to_value_kinds	ported	tests/unit/declarations.st	every value kind is a field's value_type
+test_semantic_descriptors.py::test_field_states_only_what_it_declares	ported	tests/unit/declarations.st	a field states no value at its default
+test_semantic_descriptors.py::test_enum_gives_str_with_values	ported	tests/unit/declarations.st	an enumeration gives a str field with its values
+test_semantic_descriptors.py::test_refused_field_arguments	ported	tests/unit/declarations.st	a field refuses unknown semantic keywords
+test_semantic_descriptors.py::test_text_computed_is_neutral_and_lambda_computed_is_python_only	ported	tests/unit/declarations.st	a computed block is refused: a callable is Python-only
+test_semantic_descriptors.py::test_aggregate_trees	ported	tests/unit/declarations.st	a maintained sum aggregate
+test_semantic_descriptors.py::test_cardinality_spellings_give_both_ends	ported	tests/unit/declarations.st	every relation spelling gives its two ends
+test_semantic_descriptors.py::test_role_and_relation_to_are_the_two_ends_of_a_relationship_role	ported	tests/unit/declarations.st	a role is one end of a relationship
+test_semantic_descriptors.py::test_a_descriptor_declares_one_attribute	ported	tests/unit/declarations.st	a descriptor is named when it is built
+test_semantic_descriptors.py::test_invariant_without_a_name_gets_the_hash_name	ported	tests/unit/declarations.st	an unnamed invariant is named by the hash of its tree
+test_semantic_descriptors.py::test_intent_keeps_the_briefs_signature	ported	tests/unit/declarations.st	an intent keeps its meaning, parameters and commutes_with
+test_semantic_descriptors.py::test_refused_intents	ported	tests/unit/declarations.st	an intent of two parameters takes the keywords
+test_semantic_descriptors.py::test_an_invariant_keeps_its_examples_as_canonical_maps	ported	tests/unit/declarations.st	an invariant keeps its conforming examples
+test_semantic_descriptors.py::test_an_invariant_refuses_examples_that_are_not_maps_from_an_attribute_name	ported	tests/unit/declarations.st	an invariant refuses examples that are not maps from an attribute name
+test_semantic_descriptors.py::test_unknown_allowed_is_stated_only_when_true	ported	tests/unit/declarations.st	unknown_allowed is stated when true
 test_semantic_classes.py::test_a_class_without_semantic_elements_is_untouched	n/a	Python-only API	it inspects a Python class namespace and its Python-built workload digest; an S1-D declaration never changes a record class
 test_semantic_classes.py::test_a_plain_subclass_of_relationship_is_untouched	n/a	Python-only API	it inspects the namespace of a Python subclass of Relationship; S1-D declares types in modules, not by subclassing
-test_semantic_classes.py::test_semantic_class_records_keep_their_type_name_and_no_p	deferred	9d	a record of an S1-D declared type keeps its type name and holds no parents
-test_semantic_classes.py::test_semantic_elements_move_into_the_registry_chain	deferred	9d	S1-D's compiler puts descriptors, intents and the entity fields into the extension's chain
-test_semantic_classes.py::test_stored_field_read_does_not_call_the_descriptor	deferred	9d	static descriptor resolution: a stored field is read as an own attribute, the descriptor never consulted
+test_semantic_classes.py::test_semantic_class_records_keep_their_type_name_and_no_p	deferred	phase-3	a record of a declared type carries its type name and reaches its chain through the implicit parent of a semantic type, which phase 3 brings; phase 2 records reach a type only through persisted parents
+test_semantic_classes.py::test_semantic_elements_move_into_the_registry_chain	ported	tests/unit/declarations.st	a descriptor moves into the chain
+test_semantic_classes.py::test_stored_field_read_does_not_call_the_descriptor	ported	tests/unit/descriptor_resolution.st	a stored field is an own attribute
 test_semantic_classes.py::test_absent_field_resolves_to_its_default_or_none	deferred	phase-3	it reads computed attributes and a sum over members, which needs evaluation
 test_semantic_classes.py::test_a_computed_reads_an_rc4_data_default	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
 test_semantic_classes.py::test_a_computed_reading_another_computed_sees_missing	deferred	phase-3	it reads computed attributes through the RegistryReader, which needs evaluation
 test_semantic_classes.py::test_a_sum_over_members_whose_computed_term_is_missing_skips_them	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_classes.py::test_an_absent_field_needs_the_registry	deferred	9d	static descriptor resolution: an absent field without a registry is PBNotSupportedError
-test_semantic_classes.py::test_a_redefinition_without_a_default_keeps_the_earlier_default	deferred	9d	static descriptor resolution passes a field without a default over to an older module's default
-test_semantic_classes.py::test_an_intent_off_a_session_is_refused	deferred	9d	S1-D: an intent reached through a view is refused as Python refuses a call off a session
+test_semantic_classes.py::test_an_absent_field_needs_the_registry	ported	tests/unit/descriptor_resolution.st	an absent field without a registry
+test_semantic_classes.py::test_a_redefinition_without_a_default_keeps_the_earlier_default	ported	tests/unit/descriptor_resolution.st	a field without a default is passed over to the older default
+test_semantic_classes.py::test_an_intent_off_a_session_is_refused	ported	tests/unit/descriptor_resolution.st	an intent through a view is refused
 test_semantic_classes.py::test_invoke_runs_the_intent_with_its_context	deferred	phase-5	it runs an intent with its context, and intents run in a session in phase 5
 test_semantic_classes.py::test_invoke_refuses_an_unknown_intent_and_bad_arguments	deferred	phase-5	it invokes intents with arguments, and intents run in a session in phase 5
 test_semantic_classes.py::test_subclass_intent_super_reaches_the_supertype_implementation	deferred	phase-5	it runs a subtype's intent and its super call, and intents run in phase 5
@@ -82,18 +82,18 @@ test_semantic_classes.py::test_describe_class_method_needs_a_snapshot	deferred	p
 test_semantic_classes.py::test_describe_reads_the_registry_of_the_snapshot	deferred	phase-3	describe of a semantic type reads the composed model of a snapshot, which is phase 3
 test_semantic_classes.py::test_a_semantic_class_needs_a_registry_module	n/a	Python-only API	a Python class finds its registry module in its Python module's namespace; an S1-D type is listed by its PBModule
 test_semantic_classes.py::test_a_semantic_class_chooses_among_several_registry_modules	n/a	Python-only API	__registry_module__ picks among module handles in a Python namespace; an S1-D type is listed by its PBModule
-test_semantic_classes.py::test_semantic_elements_need_a_declared_type_name	deferred	9d	S1-D: semantic elements need a typeName or extends, else PBValidationError
-test_semantic_classes.py::test_validity_is_a_semantic_declaration_in_every_spelling	deferred	9d	S1-D: validity takes a PBValidity and adds its two fields unless declared
-test_semantic_classes.py::test_a_role_outside_a_relationship_is_refused	deferred	9d	S1-D: a role descriptor outside a relationship type is refused
-test_semantic_classes.py::test_malformed_semantic_dunders_are_refused	deferred	9d	S1-D: malformed entity fields (label, key, invariants, meaning) are refused with Python's texts
-test_semantic_classes.py::test_an_extension_has_extension_as_its_only_base_and_names_its_type	deferred	9d	S1-D: an extension names its type, and a definition named with '_' is refused
-test_semantic_classes.py::test_the_decorator_keeps_its_refusals	deferred	9d	the refusal of a definition name starting with an underscore and the acceptance of a semantic dunder beside a Field are S1/S1-D rules of the declarations Task 9d ports
+test_semantic_classes.py::test_semantic_elements_need_a_declared_type_name	ported	tests/unit/declarations.st	semantic elements need a typeName or extends
+test_semantic_classes.py::test_validity_is_a_semantic_declaration_in_every_spelling	ported	tests/unit/declarations.st	validity adds its two fields
+test_semantic_classes.py::test_a_role_outside_a_relationship_is_refused	ported	tests/unit/declarations.st	a role outside a relationship is refused
+test_semantic_classes.py::test_malformed_semantic_dunders_are_refused	ported	tests/unit/declarations.st	a malformed entity label is refused
+test_semantic_classes.py::test_an_extension_has_extension_as_its_only_base_and_names_its_type	ported	tests/unit/declarations.st	an extension's definitions: descriptors first, then the selectors
+test_semantic_classes.py::test_the_decorator_keeps_its_refusals	ported	tests/unit/declarations.st	a descriptor named with a leading underscore is refused
 test_semantic_classes.py::test_a_refused_semantic_class_changes_nothing_and_is_never_registered	n/a	Python-only API	it watches Python class creation register an atom class; an S1-D declaration registers no record class
 test_semantic_classes.py::test_a_refused_declaration_does_not_name_its_intents	n/a	Python-only API	it checks the name Python stores on a shared intent function object; a PBIntent carries its own name
 test_semantic_classes.py::test_one_intent_function_under_two_names_is_refused	n/a	Python-only API	one Python function assigned to two class attributes; a PBIntent is built with its one name
-test_semantic_compose.py::test_module_contributions_of_the_demo	deferred	9d	module_contributions of a code module is PBCatalogItems moduleItem:in:
+test_semantic_compose.py::test_module_contributions_of_the_demo	deferred	12	it composes the acme_sales and acme_delivery demo modules, whose Smalltalk versions Task 12 writes; moduleItem:in: itself is ported and checked against catalog_model.json by tests/conformance/rc6_catalog_modules.st
 test_semantic_compose.py::test_extension_subclass_equals_the_decorator	n/a	Python-only API	it compares the two Python spellings of an extension (subclass and decorator); S1-D has one spelling
-test_semantic_compose.py::test_an_extension_of_a_relationship_states_its_kind	deferred	9d	module_contributions states kind relationship on every extension of a relationship type
+test_semantic_compose.py::test_an_extension_of_a_relationship_states_its_kind	ported	tests/unit/declarations.st	the extension of a relationship states its kind
 test_semantic_compose.py::test_delivery_redefines_the_number_label	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
 test_semantic_compose.py::test_restated_structural_field_must_be_equal	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
 test_semantic_compose.py::test_cardinality_spellings_give_both_ends	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3

@@ -296,7 +296,7 @@ defs first value: (PBDefinition data: 'changed').
 c that: 'PBRegistry and PBChainLink are immutable objects built once by class-side constructors'
   is: { (link definitionNamed: 'kind') value. r key. (r chainOf: 'reg.Partner') first == link.
         link respondsTo: #position:. r respondsTo: #key:.
-        errorOf value: [link _setRegistryName: 'x' module: 'x' position: 9 definitions: #() qualname: 'x'].
+        errorOf value: [link _setRegistryName: 'x' module: 'x' position: 9 definitions: #() qualname: 'x' semantic: Dictionary new].
         errorOf value: [r _setKey: #() extensions: #() names: #() chains: nil parents: nil modules: nil] }
   equals: { 'partner'. #('base' 'reg_base'). true. false. false.
             'PBUserError: PBChainLink is immutable'. 'PBUserError: PBRegistry is immutable' }.

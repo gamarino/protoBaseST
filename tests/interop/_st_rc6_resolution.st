@@ -6,8 +6,14 @@
 
  The modules: the space is opened with PBObjectSpace storage:, so its directory is the image's
  (PBModuleDirectory image): every PBModule subclass this program loaded, here the module classes of
- src/protobase/modules/base.st (base, plan Task 10) and tests/conformance/_rc6_registry_fixture.st
- (conformance.base and conformance.sales). Tasks 11 and 12 add the erp_* and acme_* modules.
+ src/protobase/modules/base.st (base, plan Task 10), tests/conformance/_rc6_registry_fixture.st
+ (conformance.base and conformance.sales) and tests/conformance/_rc6_catalog_fixture.st (conformance.catalog_base
+ and conformance.catalog_sales, Task 9d). Tasks 11 and 12 add the erp_* and acme_* modules.
+
+ A descriptor hit (Task 9d; PBResolved kind #descriptor) adds 'descriptor', the descriptor's class in proto_db's
+ name (Field, Computed, Aggregate, Relation, Role, RelationTo), and 'value', the value the lookup answers (a
+ Field's default, nil at the first Field passed over when no older declaration states one, nil for an end); a
+ computed or an aggregate hit has no 'value' (reading it is PBNotSupportedError until phase 3, P2-15).
 
  For each database, the newest version, read through a snapshot only:
    - list: the module names of the version's __currentModules root (PBModuleList >> names, base first);
@@ -32,6 +38,7 @@
  _contentItemsOf: and PBAtom _persistedParents."
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
+Import from: '_rc6_catalog_fixture'.
 
 | json args py space out errorOf isName nodeOf parented ownNames definitionNames answer hitOf result |
 json := (Import from: 'json') JSON.
@@ -115,9 +122,14 @@ hitOf := [:r |
   d := Dictionary new.
   d at: 'position' put: r position;
     at: 'kind' put: r kind asString;
-    at: 'value' put: ((r kind == #own or: [r kind == #data]) ifTrue: [PBNotation describe: r value] ifFalse: [nil]);
     at: 'module' put: r module;
     at: 'registry_name' put: r registryName.
+  r kind == #descriptor
+    ifTrue: [
+      d at: 'descriptor' put: r descriptor pythonName.
+      r descriptor evaluates ifFalse: [d at: 'value' put: (PBNotation describe: r value)]]
+    ifFalse: [
+      d at: 'value' put: ((r kind == #own or: [r kind == #data]) ifTrue: [PBNotation describe: r value] ifFalse: [nil])].
   d].
 
 answer := [:snap :anAtom :aName |

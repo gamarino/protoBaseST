@@ -46,16 +46,18 @@ SpellCrmOpportunity class >> currency ^ 'USD'.
 SpellCrmOpportunity class >> label
   ^ [:this | this inherited label , ', expected ' , this expected printString , ' ' , this currency].
 
-"--- the reserved selectors of S1-D are not definitions; parents are registry names ---"
+"--- the reserved selectors of S1-D are not definitions; parents are registry names (what the reserved
+ selectors declare is checked by declarations.st and its test, tests/unit/declarations.st: here each answers
+ what declares nothing for a plain extension) ---"
 PBModule subclass: #SpellReservedModule.
 SpellReservedModule class >> moduleName ^ 'spell.reserved'.
 SpellReservedModule class >> extensions ^ { SpellReservedThing }.
 PBExtension subclass: #SpellReservedThing.
 SpellReservedThing class >> extends ^ 'spell.Thing'.
 SpellReservedThing class >> parents ^ #('spell.Parent').
-SpellReservedThing class >> typeName ^ 'spell.Thing'.
+SpellReservedThing class >> typeName ^ nil.
 SpellReservedThing class >> supertypes ^ #().
-SpellReservedThing class >> entity ^ true.
+SpellReservedThing class >> entity ^ #().
 SpellReservedThing class >> descriptors ^ #().
 SpellReservedThing class >> note ^ 'kept'.
 

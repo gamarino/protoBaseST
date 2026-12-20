@@ -374,6 +374,32 @@ collections with writes, and `PBCountedSet` since Task 22.
   `PBCorruptionError`, naming the class protoST gives it, as `proto_db` names Python's: the class names differ
   and the sentence is the same). The three roots of `legacy_database` that hold a format-3 zone datetime stay
   the expected refusals of rc4's edition (design 4.3).
+- **Declarations (S1-D)** (phase 2, Task 9d; decision P2-11, the spelling the maintainer approved; P2-15). Python
+  declares a type with a class body (`class Order(DBObject): __type_name__ = ...; number = Field(int)`); protoBaseST
+  with an extension class answering `typeName`, `supertypes`, `entity` and `descriptors`
+  ([reference](reference.md#declarations-descriptors-intents-invariants-and-type-declarations)). What differs, by
+  design: *names*: the entity fields are keyed by the catalog's names (`label`, `key`, `validity`), not Python's
+  dunders (`__label__`), and Python's type objects are replaced by the catalog's value kinds (`'decimal'`,
+  `'date'`); `Certified(by, on)` is `PBDeclarationChecks certifiedBy:on:`; a descriptor is named when it is built
+  (`named:`), so the where of its refusals names it (`Field 'number', unit: ...`, where Python's unnamed descriptor
+  says `Field, unit: ...`), and `proto_db`'s refusal of one descriptor object declared twice under two names
+  becomes the refusal of a descriptor answered by a class-side method of its own; an intent's where is `intent
+  '<name>'`; a validity is "a PBValidity (PBValidity start:end:kind:)" where Python says "a Validity(start=...,
+  end=..., kind=...)"; a required argument missing is refused as nil (`a non-empty str, not None`) where Python
+  raises `TypeError`; an unknown entity field is refused, where a Python class may hold any other dunder. *No
+  callable Computed*: a block is refused where `proto_db` accepts a lambda and catalogues it as Python-only
+  (`languages: ['python']`, R276): a callable cannot be catalogued for another language, so S1-D takes a text or a
+  tree only. *Intents*: the parameters are declared (`parameters`), never read from a signature, so Python's
+  refusals of positional-only, `*args` and `**kwargs` parameters have no counterpart; the block's arity follows
+  S1's argument rule. *Validity on a relationship* needs `identified` or declared `supertypes`, where Python asks for
+  a base class that is a Relationship: a type declaration's supertypes stand for its Python bases. *Values*: a
+  computed or aggregate value is refused until phase 3 (P2-15); an intent reached through a view is refused, as
+  `proto_db` refuses one called off a semantic session, the type name being the record class's (a parented
+  `PBObject`'s is `proto_db.core.dbobject.DBObject`), and running it is phase 5. *Order*: the elements of an
+  extension are the `descriptors` Array's order, the selector definitions follow in code-point order; Python's
+  are the class body's order. *Tests:* `tests/unit/declarations.st`, `tests/unit/descriptor_resolution.st`,
+  `tests/conformance/rc6_catalog_modules.st` (the catalog fixture's items equal rc6's),
+  `tests/interop/rc6_corpus_module_items.sh` (code items compared with rc6's `module_contributions`).
 - **A reader's registry: no process cache, no remembered failure** (phase 2, Task 6; spec 4: no mutable
   process-wide state; decision P2-17 (b) and (c)). `proto_db` caches registries per process by the set of module names
   (R257, `registry.py:925-976`), so two snapshots, transactions or spaces of one list share one `Registry`,

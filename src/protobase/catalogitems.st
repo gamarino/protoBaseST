@@ -18,6 +18,28 @@ of that model, the Module items, with the same checks and the same omissions:
   PBCatalogItems withoutInstallMarkers: anItem
       a copy of a Module item without keys_enforced, invariants_enforced and value_types_enforced, the markers
       an install writes (semantic/store.py:569-570)
+  PBCatalogItems moduleItem: aName in: aRegistry
+      the Module item of the code module aName of aRegistry (compose.py module_contributions, :395-414, with
+      :172-182, :207-240 and :338-392; plan Task 9d): name, version '1', depends when it has some, its
+      semantic extensions in load order (an extension is semantic when it states semantic declarations or
+      declares a descriptor or an intent) and the named enumerations of its fields, by name. An extension's
+      item states module, extends, its entity (kind relationship when some extension of the registry declares
+      the type a relationship, then the entity fields, the generalization and identified only when true or
+      non-empty, then supertypes) and its elements: the descriptors' and intents' items in definition order,
+      then the invariants', each with the scope aggregate when it reads a maintained aggregate declared for the
+      type or an ancestor by the module or one it depends on, else entity. A module aRegistry does not contain
+      is PBValidationError 'Semantic composition: the registry [...] does not contain the module <name>'; two
+      declarations of one enumeration name that differ, 'Semantic composition: module <m> declares the
+      enumeration <n> twice, as ... and as ...'
+  PBCatalogItems moduleSetIn: aSnapshotOrTransaction
+      the module_set of the stored catalog, an Array of names in its order, or nil without a catalog
+  PBCatalogItems plain: aValue
+      aValue with its maps as Dictionaries and its sequences (Array, PBTuple, PBFrozenList, OrderedCollection)
+      as Arrays, at any depth (semantic/store.py _plain, :245-250): the form in which a stored item and a code
+      item compare
+  PBCatalogItems stored: aStoredItem matches: aCodeItem
+      whether the stored Module item, without the install markers, equals the code module's item, both plain
+      (store.py:568-579, the comparison before the strength rules, which are phase 3)
   PBCatalogItems describe: anItemOrValue
       the PBNotation description of an item or of one of its values (a Dictionary is a map, its keys sorted
       when they are all Strings, an Array a list), as proto_db.tools.notation.describe describes a model item
@@ -66,6 +88,14 @@ PBCatalogItems class >> moduleItemsIn: aSnapshotOrTransaction
   catalog isNil ifTrue: [^ nil].
   ^ self moduleItemsOf: catalog.
 
+"The module_set of the catalog of aSnapshotOrTransaction (an Array of module names, in the catalog's order), or
+ nil when it holds none; read and checked as moduleItemsIn: reads it."
+PBCatalogItems class >> moduleSetIn: aSnapshotOrTransaction
+  | catalog |
+  catalog := self catalogValue: (aSnapshotOrTransaction getRootObject: self catalogRoot).
+  catalog isNil ifTrue: [^ nil].
+  ^ ((self _readParts: catalog) at: 'module_set') asArray.
+
 PBCatalogItems class >> catalogValue: aValue
   (aValue isNil or: [self _is: aValue kindOf: PBSemanticCatalog]) ifTrue: [^ aValue].
   ^ PBCorruptionError signal: 'Semantic root ' , (PBCodec _pyRepr: self catalogRoot) , ': its value is a '
@@ -109,6 +139,175 @@ PBCatalogItems class >> withoutInstallMarkers: anItem
   anItem keysAndValuesDo: [:name :value |
     (self installMarkers includes: name) ifFalse: [out at: name put: value]].
   ^ out.
+
+"=== the item of a code module (compose.py module_contributions) ================"
+
+"The version every Module item states (compose.py MODULE_VERSION)."
+PBCatalogItems class >> moduleVersion
+  ^ '1'.
+
+PBCatalogItems class >> moduleItem: aName in: aRegistry
+  | relationships own extensions enumerations item depends |
+  (aRegistry key includes: aName) ifFalse: [
+    ^ PBValidationError signal: 'Semantic composition: the registry ' , (PBCodec _pyRepr: aRegistry key)
+      , ' does not contain the module ' , (PBCodec _pyRepr: aName)].
+  relationships := (aRegistry extensions select: [:link | (link semantic at: 'kind' ifAbsent: [nil]) = 'relationship'])
+    collect: [:link | link registryName].
+  own := aRegistry extensions select: [:link | link module = aName and: [self _isSemantic: link]].
+  extensions := own collect: [:link | self _extensionItem: link registry: aRegistry relationships: relationships].
+  enumerations := self _enumerationsOf: aName extensions: own.
+  item := Dictionary new.
+  item at: 'name' put: aName; at: 'version' put: self moduleVersion.
+  depends := aRegistry dependsOf: aName.
+  depends isEmpty ifFalse: [item at: 'depends' put: depends].
+  extensions isEmpty ifFalse: [item at: 'extensions' put: extensions].
+  enumerations isEmpty ifFalse: [item at: 'enumerations' put: enumerations].
+  ^ item.
+
+"compose.py _semantic_extension: whether aChainLink makes a semantic declaration."
+PBCatalogItems class >> _isSemantic: aChainLink
+  aChainLink semantic isEmpty ifFalse: [^ true].
+  ^ aChainLink definitions anySatisfy: [:each | each value isSemantic].
+
+"compose.py _extension_item: the Extension item of aChainLink."
+PBCatalogItems class >> _extensionItem: aChainLink registry: aRegistry relationships: aNames
+  | semantic entity elements constraints item |
+  semantic := aChainLink semantic.
+  entity := Dictionary new.
+  (aNames includes: aChainLink registryName) ifTrue: [entity at: 'kind' put: 'relationship'].
+  PBDeclarationChecks entityKeys do: [:field |
+    (semantic includesKey: field) ifTrue: [
+      | value |
+      value := self copy: (semantic at: field).
+      ((PBDeclarationChecks statedWhenSet includes: field) and: [(PBDeclarationChecks truthy: value) not])
+        ifFalse: [entity at: field put: value]]].
+  ((semantic at: 'supertypes' ifAbsent: [#()]) isEmpty) ifFalse: [
+    entity at: 'supertypes' put: (self copy: (semantic at: 'supertypes'))].
+  elements := OrderedCollection new.
+  aChainLink definitions do: [:each |
+    each value kind == #descriptor ifTrue: [elements addLast: (each value value element at: 'name' put: each key; yourself)].
+    each value isIntent ifTrue: [elements addLast: (each value value element at: 'name' put: each key; yourself)]].
+  constraints := semantic at: 'constraints' ifAbsent: [#()].
+  constraints isEmpty ifFalse: [
+    | aggregates |
+    aggregates := self _maintainedIn: aRegistry module: aChainLink module registryName: aChainLink registryName.
+    constraints do: [:invariant |
+      elements addLast: (invariant element:
+        ((invariant reads anySatisfy: [:name | aggregates includes: name]) ifTrue: ['aggregate'] ifFalse: ['entity']))]].
+  item := Dictionary new.
+  item at: 'module' put: aChainLink module; at: 'extends' put: aChainLink registryName.
+  entity isEmpty ifFalse: [item at: 'entity' put: entity].
+  elements isEmpty ifFalse: [item at: 'elements' put: elements asArray].
+  ^ item.
+
+"compose.py _maintained: the names of the maintained aggregates declared for aRegistryName or its registry-name
+ ancestors by aModuleName or a module it depends on, transitively."
+PBCatalogItems class >> _maintainedIn: aRegistry module: aModuleName registryName: aRegistryName
+  | modules names out |
+  modules := self _closureOf: aModuleName by: [:each | aRegistry dependsOf: each].
+  names := self _closureOf: aRegistryName by: [:each | aRegistry parentsOf: each].
+  out := Set new.
+  aRegistry extensions do: [:link |
+    ((modules includes: link module) and: [names includes: link registryName]) ifTrue: [
+      link definitions do: [:each |
+        (each value kind == #descriptor and: [each value value isMaintainedAggregate]) ifTrue: [out add: each key]]]].
+  ^ out.
+
+"aStart and every node aBlock reaches from it, transitively (an explicit stack)."
+PBCatalogItems class >> _closureOf: aStart by: aBlock
+  | seen stack |
+  seen := Set new.
+  stack := OrderedCollection with: aStart.
+  [stack isEmpty] whileFalse: [
+    | node |
+    node := stack removeLast.
+    (seen includes: node) ifFalse: [
+      seen add: node.
+      stack addAll: (aBlock value: node)]].
+  ^ seen.
+
+"compose.py _module_enumerations: the Enumeration items the fields of the chain links anArray declare, by name
+ (code point order); one name declared twice must agree."
+PBCatalogItems class >> _enumerationsOf: aModuleName extensions: anArray
+  | found |
+  found := Dictionary new.
+  anArray do: [:link |
+    link definitions do: [:each |
+      | item |
+      item := each value kind == #descriptor ifTrue: [each value value enumerationItem] ifFalse: [nil].
+      item isNil ifFalse: [
+        | known |
+        known := found at: (item at: 'name') ifAbsent: [nil].
+        known isNil
+          ifTrue: [found at: (item at: 'name') put: item]
+          ifFalse: [
+            known = item ifFalse: [
+              ^ PBValidationError signal: 'Semantic composition: module ' , (PBCodec _pyRepr: aModuleName)
+                , ' declares the enumeration ' , (PBCodec _pyRepr: (item at: 'name')) , ' twice, as '
+                , (self describe: known) printString , ' and as ' , (self describe: item) printString]]]]].
+  ^ (PBRegistry _sortByCodePoint: found keys asArray) collect: [:name | found at: name].
+
+"=== stored and code items (semantic/store.py) ===================================="
+
+PBCatalogItems class >> plain: aValue
+  | root stack |
+  root := self _plainShell: aValue.
+  root == aValue ifTrue: [^ aValue].
+  stack := OrderedCollection with: root.
+  [stack isEmpty] whileFalse: [
+    | node |
+    node := stack removeLast.
+    (node isKindOf: Dictionary)
+      ifTrue: [
+        node keys do: [:k |
+          | child |
+          child := self _plainShell: (node at: k).
+          node at: k put: child.
+          (child isKindOf: Dictionary) | (child isKindOf: Array) ifTrue: [stack addLast: child]]]
+      ifFalse: [
+        1 to: node size do: [:i |
+          | child |
+          child := self _plainShell: (node at: i).
+          node at: i put: child.
+          (child isKindOf: Dictionary) | (child isKindOf: Array) ifTrue: [stack addLast: child]]]].
+  ^ root.
+
+"A fresh Dictionary or Array holding the items of the map or sequence aValue (not yet converted); aValue itself
+ for anything else (a String included)."
+PBCatalogItems class >> _plainShell: aValue
+  | out |
+  aValue isClassObject ifTrue: [^ aValue].
+  (aValue isString or: [aValue isSymbol]) ifTrue: [^ aValue].
+  ((aValue isKindOf: Dictionary) or: [aValue isKindOf: PBFrozenDict]) ifTrue: [
+    out := Dictionary new.
+    aValue keysAndValuesDo: [:k :v | out at: k put: v].
+    ^ out].
+  (((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) or: [aValue isKindOf: _PBSequence]) ifTrue: [
+    ^ Array withAll: aValue asArray].
+  ^ aValue.
+
+"A copy of anItem's Dictionaries and Arrays, at any depth; every other value (a canonical value included) is
+ shared: what an item's reader gets, so that changing it changes no declaration."
+PBCatalogItems class >> copy: anItem
+  | root stack |
+  ((anItem isClassObject not) and: [(anItem isKindOf: Dictionary) or: [anItem isKindOf: Array]]) ifFalse: [^ anItem].
+  root := anItem copy.
+  stack := OrderedCollection with: root.
+  [stack isEmpty] whileFalse: [
+    | node keys |
+    node := stack removeLast.
+    keys := (node isKindOf: Dictionary) ifTrue: [node keys asArray] ifFalse: [(1 to: node size) asArray].
+    keys do: [:k |
+      | child |
+      child := node at: k.
+      (child isClassObject not and: [(child isKindOf: Dictionary) or: [child isKindOf: Array]]) ifTrue: [
+        child := child copy.
+        node at: k put: child.
+        stack addLast: child]]].
+  ^ root.
+
+PBCatalogItems class >> stored: aStoredItem matches: aCodeItem
+  ^ (self plain: (self withoutInstallMarkers: aStoredItem)) = (self plain: aCodeItem).
 
 "=== describing ================================================================"
 

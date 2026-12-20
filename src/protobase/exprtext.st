@@ -57,11 +57,11 @@ not verified against Python.
 
 The private class _PBTextParse holds one parse's stacks and current token; _PBTextGroup marks a
 parenthesized operand on the operand stack, so that (a and b) and c is not flattened into one 'and'.
-PBInvariant is declared here for nameOf:; the declarations of S1-D (Task 9d) give it its instances.
-A redeclaration keeps the class-side methods (protoST keeps them when a class is declared again with
-instance variables), but Task 9d must check that nameOf: still answers invariant_9d9f212a for the
-tree of tests/unit/expression_text.st after declarations.st redeclares the class, under its final
-superclass."
+PBInvariant is declared here for nameOf:; the declarations of S1-D (declarations.st, plan Task 9d) declare it
+again with its instance variables and give it its instances. protoST keeps a class's methods when a declaration
+adds instance variables, and drops them when it changes the superclass, so declarations.st defines nameOf: again
+after its declaration; the name itself is PBExpressionText invariantNameOf: (tests/unit/invariant_redeclaration.st
+checks invariant_9d9f212a across both cases)."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -649,8 +649,14 @@ _PBTextParse >> _arrays: aTree
 "The name of an unnamed invariant: 'invariant_' and the first 8 hex digits of the SHA-256 of the
  canonical encoding of aTree (the msgpack bytes of the format's canonical value, PBCodec). An atom in
  the tree is refused, as proto_db refuses it."
-PBInvariant class >> nameOf: aTree
+PBExpressionText class >> invariantNameOf: aTree
   | bytes |
   bytes := MessagePack encode: (PBCodec toWire: aTree atomRef: [:anAtom |
     PBValidationError signal: 'an expression holds no atoms, not a ' , anAtom class name]).
   ^ 'invariant_' , (bytes sha256 hex asLowercase copyFrom: 1 to: 8).
+
+"PBInvariant nameOf: is the name of an unnamed invariant (invariantNameOf:). declarations.st declares PBInvariant
+ again with its instance variables and defines this method again after that declaration: protoST drops a
+ class's methods when a declaration changes its superclass (tests/unit/invariant_redeclaration.st)."
+PBInvariant class >> nameOf: aTree
+  ^ PBExpressionText invariantNameOf: aTree.

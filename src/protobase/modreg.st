@@ -8,12 +8,16 @@ by hand.
 
   PBCall                   a message sent to a definition: selector, arguments
   PBDefinition             one definition of an extension: data: aValue (the canonical form; an
-                           atom at any depth refused) or method: aBlock (a block of two arguments,
-                           the receiver and a PBCall, or a PBExtensionMethod); kind #data or
-                           #method, value
-  PBExtensionDeclaration   registryName:parents:definitions:qualname: one extension as declared:
-                           the registry name it extends, the registry-name parents it adds, its
-                           definitions (an Array of name -> PBDefinition, in declaration order)
+                           atom at any depth refused), method: aBlock (a block of two arguments,
+                           the receiver and a PBCall, or a PBExtensionMethod), descriptor: a
+                           descriptor of S1-D (declarations.st) or intent: a PBIntent (a method,
+                           as Python's intent is a function); kind #data, #method or
+                           #descriptor, value
+  PBExtensionDeclaration   registryName:parents:definitions:qualname:[semantic:] one extension as
+                           declared: the registry name it extends, the registry-name parents it
+                           adds, its definitions (an Array of name -> PBDefinition, in declaration
+                           order) and its semantic declarations (a Dictionary: the entity fields,
+                           kind, supertypes and constraints of S1-D; empty for none)
   PBModuleDeclaration      name:depends:extensions:dataDirectory:source: one registry module
                            (registry.py module(), ModuleHandle): its name, the modules it depends
                            on, its extensions in declaration order, the directory its data files
@@ -117,15 +121,31 @@ PBDefinition class >> data: aValue module: aModuleName registryName: aRegistryNa
     PBValidationError signal: (PBModuleDeclaration _where: aModuleName registryName: aRegistryName)
       , ': definition ' , (PBCodec _pyRepr: aName) , ': ' , e messageText].
 
-"A method: aBlock, a block of two arguments (the receiver and a PBCall), or the PBExtensionMethod the
- module spelling compiles a class-side method to (extensions.st), which answers value:value: as such a
- block does."
+"A method: aBlock, a block of two arguments (the receiver and a PBCall), the PBExtensionMethod the
+ module spelling compiles a class-side method to (extensions.st) or a PBIntent (declarations.st), which
+ answer value:value: as such a block does."
 PBDefinition class >> method: aBlock
-  ((aBlock isClassObject not and: [(aBlock isKindOf: BlockClosure) or: [aBlock isKindOf: PBExtensionMethod]])
+  ((aBlock isClassObject not and: [((aBlock isKindOf: BlockClosure) or: [aBlock isKindOf: PBExtensionMethod])
+      or: [aBlock isKindOf: PBIntent]])
     and: [aBlock numArgs = 2]) ifFalse: [
     ^ PBValidationError signal: 'A method definition is a block of two arguments (the receiver and a PBCall), not '
       , aBlock printString].
   ^ self basicNew _setKind: #method value: aBlock.
+
+"A descriptor of S1-D (declarations.st: PBFieldDescriptor, PBComputedDescriptor, ...): kind #descriptor,
+ resolved by PBResolution through its valueFor: (registry.py DESCRIPTOR)."
+PBDefinition class >> descriptor: aDescriptor
+  (aDescriptor isClassObject not and: [aDescriptor isKindOf: PBDescriptor]) ifFalse: [
+    ^ PBValidationError signal: 'A descriptor definition is a PBDescriptor (PBFieldDescriptor, ...), not '
+      , aDescriptor printString].
+  ^ self basicNew _setKind: #descriptor value: aDescriptor.
+
+"An intent (a PBIntent): a method definition, as Python's intent is a function (registry.py METHOD), which a
+ view refuses to run (declarations.st)."
+PBDefinition class >> intent: anIntent
+  (anIntent isClassObject not and: [anIntent isKindOf: PBIntent]) ifFalse: [
+    ^ PBValidationError signal: 'An intent definition is a PBIntent, not ' , anIntent printString].
+  ^ self method: anIntent.
 
 "The first atom in the canonical value aValue (itself, or inside its lists, tuples and maps, keys
  included, at any depth), or nil; iterative (registry.py _atom_in)."
@@ -157,16 +177,24 @@ PBDefinition >> _setKind: aSymbol value: aValue
   value := aValue.
   ^ self.
 
-"#data or #method."
+"#data, #method or #descriptor."
 PBDefinition >> kind
   ^ kind.
 
-"The canonical default (#data) or the block (#method)."
+"The canonical default (#data), the block (#method) or the descriptor (#descriptor)."
 PBDefinition >> value
   ^ value.
 
 PBDefinition >> isMethod
   ^ kind == #method.
+
+"Whether it is an intent (a method whose value is a PBIntent)."
+PBDefinition >> isIntent
+  ^ kind == #method and: [value isClassObject not and: [value isKindOf: PBIntent]].
+
+"Whether it makes a semantic declaration (compose.py _semantic_extension): a descriptor or an intent."
+PBDefinition >> isSemantic
+  ^ kind == #descriptor or: [self isIntent].
 
 PBDefinition >> = other
   ^ (other isKindOf: PBDefinition) and: [kind == other kind and: [value = other value]].
@@ -181,12 +209,18 @@ PBDefinition >> printOn: aStream
 
 "=== PBExtensionDeclaration ======================================================"
 
-Object subclass: #PBExtensionDeclaration instanceVariableNames: 'registryName parents definitions qualname'.
+Object subclass: #PBExtensionDeclaration instanceVariableNames: 'registryName parents definitions qualname semantic'.
 
 "One extension as declared: aString extended with the registry-name parents anArray and the
  definitions anArrayOfAssociations (name -> PBDefinition, in declaration order); aQualname names
  its declaration in messages. Checked when its module is declared (PBModuleDeclaration)."
 PBExtensionDeclaration class >> registryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aQualname
+  ^ self registryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aQualname
+    semantic: Dictionary new.
+
+"As registryName:parents:definitions:qualname:, with the semantic declarations aDictionary (the entity fields,
+ kind, supertypes and constraints the compiler of S1-D gives it; registry.py _Declared.semantic)."
+PBExtensionDeclaration class >> registryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aQualname semantic: aDictionary
   | defs |
   defs := (anArrayOfAssociations isKindOf: Array)
     ifTrue: [anArrayOfAssociations collect: [:each |
@@ -195,15 +229,16 @@ PBExtensionDeclaration class >> registryName: aString parents: anArray definitio
   ^ self basicNew _setRegistryName: aString
     parents: (((anArray isKindOf: Array) or: [anArray isKindOf: OrderedCollection])
       ifTrue: [Array withAll: anArray] ifFalse: [anArray])
-    definitions: defs qualname: aQualname.
+    definitions: defs qualname: aQualname semantic: aDictionary.
 
-PBExtensionDeclaration >> _setRegistryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aQualname
+PBExtensionDeclaration >> _setRegistryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aQualname semantic: aDictionary
   "Runs once, on a fresh instance."
   definitions isNil ifFalse: [^ PBUserError signal: 'PBExtensionDeclaration is immutable'].
   registryName := aString.
   parents := anArray.
   definitions := anArrayOfAssociations.
   qualname := aQualname.
+  semantic := aDictionary.
   ^ self.
 
 PBExtensionDeclaration >> registryName
@@ -219,6 +254,10 @@ PBExtensionDeclaration >> definitions
 
 PBExtensionDeclaration >> qualname
   ^ qualname.
+
+"The semantic declarations, a fresh Dictionary (empty for none)."
+PBExtensionDeclaration >> semantic
+  ^ semantic copy.
 
 "The checks of registry.py _checked_target (:438-448) and _check_definition_name (:484-492), for
  the module aModuleName; answers self."
@@ -237,6 +276,9 @@ PBExtensionDeclaration >> _checkFor: aModuleName
   (definitions isKindOf: Array) ifFalse: [
     ^ PBValidationError signal: where , ': the definitions must be an Array of name -> PBDefinition, not '
       , (PBModuleDeclaration _pyTypeName: definitions)].
+  (semantic isClassObject not and: [semantic isKindOf: Dictionary]) ifFalse: [
+    ^ PBValidationError signal: where , ': the semantic declarations must be a Dictionary, not '
+      , (PBModuleDeclaration _pyTypeName: semantic)].
   seen := Set new.
   definitions do: [:each |
     | name here |
@@ -408,15 +450,20 @@ PBModuleDirectory >> names
 
 "=== PBChainLink ================================================================="
 
-Object subclass: #PBChainLink instanceVariableNames: 'registryName module position definitions qualname'.
+Object subclass: #PBChainLink instanceVariableNames: 'registryName module position definitions qualname semantic'.
 
 "The extension of aRegistryName declared by the module aModuleName, at aPosition (0 for the newest)
  in its chain, with the definitions anArray (name -> PBDefinition)."
 PBChainLink class >> registryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname
-  ^ self basicNew _setRegistryName: aRegistryName module: aModuleName position: anInteger
-    definitions: (anArray collect: [:each | each key -> each value]) qualname: aQualname.
+  ^ self registryName: aRegistryName module: aModuleName position: anInteger definitions: anArray
+    qualname: aQualname semantic: Dictionary new.
 
-PBChainLink >> _setRegistryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname
+"As registryName:module:position:definitions:qualname:, with the semantic declarations aDictionary."
+PBChainLink class >> registryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname semantic: aDictionary
+  ^ self basicNew _setRegistryName: aRegistryName module: aModuleName position: anInteger
+    definitions: (anArray collect: [:each | each key -> each value]) qualname: aQualname semantic: aDictionary copy.
+
+PBChainLink >> _setRegistryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname semantic: aDictionary
   "Runs once, on a fresh instance."
   definitions isNil ifFalse: [^ PBUserError signal: 'PBChainLink is immutable'].
   registryName := aRegistryName.
@@ -424,6 +471,7 @@ PBChainLink >> _setRegistryName: aRegistryName module: aModuleName position: anI
   position := anInteger.
   definitions := anArray.
   qualname := aQualname.
+  semantic := aDictionary.
   ^ self.
 
 PBChainLink >> registryName
@@ -449,10 +497,14 @@ PBChainLink >> definitionNamed: aName
 PBChainLink >> qualname
   ^ qualname.
 
+"The semantic declarations of the extension (registry.py Extension.semantic), a fresh Dictionary."
+PBChainLink >> semantic
+  ^ semantic copy.
+
 PBChainLink >> = other
   ^ (other isKindOf: PBChainLink)
     and: [registryName = other registryName and: [module = other module and: [position = other position
-    and: [qualname = other qualname and: [definitions = other definitions]]]]].
+    and: [qualname = other qualname and: [definitions = other definitions and: [semantic = other semantic]]]]]].
 
 PBChainLink >> hash
   ^ registryName hash bitXor: position hash.
@@ -668,7 +720,7 @@ PBRegistry class >> _assemble: anOrder modules: aDictionary
       | pair link |
       pair := items at: items size + 1 - i.
       link := PBChainLink registryName: registryName module: pair key position: i - 1
-        definitions: pair value definitions qualname: pair value qualname.
+        definitions: pair value definitions qualname: pair value qualname semantic: pair value semantic.
       placed at: pair value put: link.
       link].
     chains at: registryName put: chain.

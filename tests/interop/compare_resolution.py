@@ -8,8 +8,11 @@ rc6_corpus_modules.tsv (default: beside this script); NAME labels the messages. 
 databases, module lists, registries, objects (by oid), linearizations, names and answers, with two named rules
 and no other allowance:
 
-- DESCRIPTOR: a name proto_db answers with a semantic descriptor hit (kind "descriptor") is not compared, only
-  counted: phase 3 compares descriptors (Task 9d narrows this rule). protoBaseST must still answer the name.
+- COMPUTED (Task 9d; decision P2-15): a descriptor hit (kind "descriptor") is compared like any answer: its
+  position, kind, module, registry name and descriptor class, and the value of a Field or an end. A hit of a
+  Computed or an Aggregate is compared on all of these but its value, which neither side records (evaluating
+  an expression is phase 3): each answer must hold exactly the keys position, kind, descriptor, module and
+  registry_name. Such a name is counted, as a computed name, not as a compared one.
 - MISSING_MODULE: proto_db's refusal of a module this process cannot import matches protoBaseST's refusal of
   the same database and module, and only when 'm' is 'none' in the TSV. It applies wherever the refusal is the
   answer: the registry, a linearization, a name. proto_db's text must be exactly
@@ -26,8 +29,9 @@ and no other allowance:
 protoBaseST's 'directory' (the modules its side declares) must be exactly the TSV's 'smalltalk' modules.
 
 Prints 'counts: N L M K D R S' and exits 0: N objects, L of them whose linearizations compare equal (the others are
-refusals matched by MISSING_MODULE), M names whose answers compare equal, K names whose answers are refusals
-matched by MISSING_MODULE, D descriptor names (counted, not compared), R databases whose registry is refused under
+refusals matched by MISSING_MODULE), M names whose answers compare equal (a Field's or an end's descriptor hit
+included), K names whose answers are refusals matched by MISSING_MODULE, D computed names (a Computed's or an
+Aggregate's hit, compared under COMPUTED without its value), R databases whose registry is refused under
 MISSING_MODULE, S refusals matched by MISSING_MODULE (registry, linearization or name) whose proto_db text carries
 R202's remembered suffix. Otherwise it prints the first difference, naming the space, the database, the oid and the
 name, and exits 1.
@@ -48,8 +52,22 @@ ST_TAIL = (" has no Smalltalk version in this image: no PBModule subclass declar
            "(load its file with Import from:)")
 
 
+COMPUTED_KEYS = ["descriptor", "kind", "module", "position", "registry_name"]
+EVALUATED = ("Computed", "Aggregate")
+
+
 class Difference(Exception):
     pass
+
+
+def computed(py, st) -> bool:
+    """Whether the rule COMPUTED matches: both answers are the same hit of a Computed or an Aggregate, neither with
+    a value."""
+    if not (isinstance(py, dict) and isinstance(st, dict)):
+        return False
+    if py.get("kind") != "descriptor" or py.get("descriptor") not in EVALUATED:
+        return False
+    return sorted(py) == COMPUTED_KEYS and sorted(st) == COMPUTED_KEYS and py == st
 
 
 def read_modules(path: str) -> dict:
@@ -133,8 +151,10 @@ def compare(py: dict, st: dict, modules: dict, space: str) -> tuple:
                                  f"{sorted(set(so['names']) - set(po['names']))}")
             for name in sorted(po["names"]):
                 pa, sa = po["names"][name], so["names"][name]
-                if pa.get("kind") == "descriptor":
-                    descriptors += 1                # rule DESCRIPTOR: phase 3 compares it
+                if isinstance(pa, dict) and pa.get("kind") == "descriptor" and pa.get("descriptor") in EVALUATED:
+                    if not computed(pa, sa):        # rule COMPUTED: the value is phase 3's
+                        raise Difference(f"{where} oid {oid} name {name!r}: proto_db answers {pa}, protoBaseST {sa}")
+                    descriptors += 1
                     continue
                 if pa == sa:
                     names += 1

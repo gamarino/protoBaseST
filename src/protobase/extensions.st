@@ -29,10 +29,12 @@ the spelling section S1, decision P2-1):
 
 The compiler of an extension class reads the selectors the class side defines itself (protoST's
 aClass class selectors answers them, not inherited ones: checked in plan Task 9, Step 1), less the
-reserved selectors of S1-D, extends parents typeName supertypes entity descriptors (the declarations of
-phase 3, Task 9d, add behaviour to them without changing what a definition is), in code-point order of the
+reserved selectors of S1-D, extends parents typeName supertypes entity descriptors, in code-point order of the
 selector (protoST keeps no declaration order of methods; Python's class-body order is not available, and the
-order of the definitions of one extension changes no answer). A keyword or binary class-side selector, one
+order of the definitions of one extension changes no answer). The declarations of S1-D (declarations.st, plan
+Task 9d) come first: the descriptors and intents of descriptors in that Array's order, a type declaration's
+typeName and supertypes as its registry name and parents, its entity fields and invariants as the extension's
+semantic declarations, and the two fields of a validity it does not declare after the selector definitions. A keyword or binary class-side selector, one
 starting with _ and an API name of DBObject are refused with PBValidationError 'Module <m>, extension of
 <r>: definition <selector>: ...', the texts of registry.py:484-492 where Python has one.
 
@@ -150,25 +152,134 @@ PBExtension class >> extends
 PBExtension class >> parents
   ^ #().
 
+"S1-D (declarations.st): the type name of a type declaration (nil: a plain extension, which answers extends)."
+PBExtension class >> typeName
+  ^ nil.
+
+"S1-D: the supertypes of a type declaration (its registry parents)."
+PBExtension class >> supertypes
+  ^ #().
+
+"S1-D: the entity fields (an Array of Associations or a Dictionary)."
+PBExtension class >> entity
+  ^ #().
+
+"S1-D: the descriptors, intents and invariants, in declaration order."
+PBExtension class >> descriptors
+  ^ #().
+
 "The class-side selectors that are not definitions: the protocol of an extension class (S1, and S1-D's
  declarations, decision P2-11)."
 PBExtension class >> reservedSelectors
   ^ #('extends' 'parents' 'typeName' 'supertypes' 'entity' 'descriptors').
 
-"The PBExtensionDeclaration of this extension class in the module aModuleName: its registry name, its
- parents, its definitions (the class-side selectors it defines itself, less the reserved ones, by code
- point) and its class name as qualname."
+"The PBExtensionDeclaration of this extension class in the module aModuleName: its registry name (extends, or
+ typeName for a type declaration), its parents (parents, or supertypes), its definitions (the descriptors and
+ intents of descriptors, in their order; the class-side selectors it defines itself, less the reserved ones, by
+ code point; the two fields of a validity it does not declare), its class name as qualname, and its semantic
+ declarations (the entity fields, kind, supertypes and the invariants of descriptors as constraints): the
+ compiler of S1-D, with the refusals of classes.py:249-293 (PBDeclarationChecks, declarations.st)."
 PBExtension class >> declarationFor: aModuleName
-  | registryName where selectors definitions |
-  registryName := PBModuleDeclaration _checkName: self extends
+  | typeName registryName parents supertypes where selectors definitions descriptorDefinitions constraints
+    entity semantic participant isType |
+  typeName := self typeName.
+  isType := typeName notNil.
+  (isType and: [self extends notNil]) ifTrue: [
+    ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: aModuleName) , ', extension class ' , self name
+      , ': it answers both typeName (a type declaration) and extends (an extension); declare one'].
+  (self isRelationship and: [isType not]) ifTrue: [
+    ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: aModuleName) , ', extension class ' , self name
+      , ': a PBRelationship subclass declares a relationship type: it answers typeName, not extends'].
+  registryName := PBModuleDeclaration _checkName: (isType ifTrue: [typeName] ifFalse: [self extends])
     what: 'The registry name of an extension in module ' , (PBCodec _pyRepr: aModuleName).
-  where := PBModuleDeclaration _where: aModuleName registryName: registryName.
+  where := isType
+    ifTrue: ['Semantic class ' , self name , ' (module ' , (PBCodec _pyRepr: aModuleName) , ')']
+    ifFalse: [PBModuleDeclaration _where: aModuleName registryName: registryName].
+  supertypes := self supertypes.
+  isType
+    ifTrue: [
+      (PBTypeRegistry isValidName: typeName) ifFalse: [
+        ^ PBDeclarationChecks invalid: where detail: 'typeName is a type name such as ''acme.sales.Order'', not '
+          , (PBCodec _pyRepr: typeName)].
+      self parents isEmpty ifFalse: [
+        ^ PBDeclarationChecks invalid: where detail: 'parents is refused on a type declaration: its supertypes are its '
+          , 'registry parents (declare supertypes)'].
+      supertypes := PBDeclarationChecks names: where , ': supertypes' value: supertypes.
+      supertypes do: [:each |
+        (PBTypeRegistry isValidName: each) ifFalse: [
+          ^ PBDeclarationChecks invalid: where , ': supertypes' detail: (PBCodec _pyRepr: each) , ' is not a type name']].
+      parents := supertypes]
+    ifFalse: [
+      (PBDeclarationChecks truthy: supertypes) ifTrue: [
+        ^ PBDeclarationChecks invalid: where detail: 'supertypes belong to a type declaration (typeName); an extension '
+          , 'declares registry parents with parents'].
+      parents := self parents].
   selectors := PBRegistry _sortByCodePoint:
     ((self class selectors collect: [:each | each asString]) reject: [:each | self reservedSelectors includes: each]) asArray.
-  definitions := selectors collect: [:selector |
-    selector -> (self _definition: selector module: aModuleName registryName: registryName where: where)].
-  ^ PBExtensionDeclaration registryName: registryName parents: self parents definitions: definitions
-    qualname: self name asString.
+  descriptorDefinitions := OrderedCollection new.
+  constraints := OrderedCollection new.
+  self _descriptorsArray do: [:each |
+    (each isClassObject not and: [each isKindOf: PBInvariant])
+      ifTrue: [constraints addLast: each]
+      ifFalse: [
+        | here |
+        ((each isClassObject not and: [(each isKindOf: PBDescriptor) or: [each isKindOf: PBIntent]])) ifFalse: [
+          ^ PBDeclarationChecks invalid: where detail: 'descriptors holds descriptors, intents and invariants, not '
+            , (PBCodec _pyRepr: each)].
+        here := PBExtensionDeclaration _checkDefinitionName: each name
+          where: (PBModuleDeclaration _where: aModuleName registryName: registryName).
+        (self reservedSelectors includes: each name) ifTrue: [
+          ^ PBValidationError signal: here , ': the name is a reserved selector of an extension class '
+            , (PBCodec _pyRepr: self reservedSelectors)].
+        ((each isKindOf: PBIntent) and: [PBDeclarationChecks reservedIntentNames includes: each name]) ifTrue: [
+          ^ PBDeclarationChecks invalid: where detail: 'an intent may not be named ' , (PBCodec _pyRepr: each name)
+            , ': the intent log records the session operation of that name, and the two would read alike'].
+        ((descriptorDefinitions anySatisfy: [:d | d key = each name]) or: [selectors includes: each name]) ifTrue: [
+          ^ PBValidationError signal: here , ': the name is defined more than once'].
+        descriptorDefinitions addLast: each name -> ((each isKindOf: PBIntent)
+          ifTrue: [PBDefinition intent: each]
+          ifFalse: [PBDefinition descriptor: each])]].
+  definitions := OrderedCollection withAll: descriptorDefinitions.
+  selectors do: [:selector |
+    definitions addLast: selector -> (self _definition: selector module: aModuleName registryName: registryName
+      where: (PBModuleDeclaration _where: aModuleName registryName: registryName))].
+  entity := PBDeclarationChecks entityFields: where
+    from: (PBDeclarationChecks options: self entity where: where , ': entity').
+  PBDeclarationChecks periodFields: where validity: (entity at: 'validity' ifAbsent: [nil]) into: definitions
+    module: aModuleName registryName: registryName.
+  PBDeclarationChecks constraints: where from: constraints asArray.
+  participant := definitions anySatisfy: [:each | each value kind == #descriptor and: [each value value isParticipant]].
+  isType ifTrue: [
+    (participant and: [self isRelationship not]) ifTrue: [
+      ^ PBDeclarationChecks invalid: where detail: 'a PBRoleDescriptor is a role of a relationship; declare the class '
+        , 'as a PBRelationship subclass, or use PBRelationDescriptor'].
+    ((entity includesKey: 'identified') and: [self isRelationship not]) ifTrue: [
+      ^ PBDeclarationChecks invalid: where detail: 'identified gives the atoms of a relationship a cell of their own, and '
+        , 'an entity has one already; declare the class as a PBRelationship subclass, or remove identified'].
+    ((entity includesKey: 'validity') and: [self isRelationship and: [(entity at: 'identified' ifAbsent: [false]) ~~ true
+        and: [supertypes isEmpty]]]) ifTrue: [
+      ^ PBDeclarationChecks invalid: where detail: 'validity gives the records of the type a period, and an atom of a '
+        , 'relationship without identity never changes, so its period could never end; declare identified as true, so '
+        , 'that each atom lives in a cell of its own, or remove validity']].
+  semantic := Dictionary new.
+  entity keysAndValuesDo: [:k :v | semantic at: k put: v].
+  constraints isEmpty ifFalse: [semantic at: 'constraints' put: constraints asArray].
+  isType
+    ifTrue: [
+      semantic at: 'kind' put: (self isRelationship ifTrue: ['relationship'] ifFalse: ['entity']).
+      supertypes isEmpty ifFalse: [semantic at: 'supertypes' put: supertypes]]
+    ifFalse: [participant ifTrue: [semantic at: 'kind' put: 'relationship']].
+  ^ PBExtensionDeclaration registryName: registryName parents: parents definitions: definitions asArray
+    qualname: self name asString semantic: semantic.
+
+"The descriptors this class answers, an Array (PBValidationError otherwise)."
+PBExtension class >> _descriptorsArray
+  | found |
+  found := self descriptors.
+  (found isClassObject not and: [(found isKindOf: Array) or: [found isKindOf: OrderedCollection]]) ifFalse: [
+    ^ PBValidationError signal: 'Extension class ' , self name , ': descriptors answers an Array of descriptors, '
+      , 'intents and invariants, not ' , (PBCodec _pyRepr: found)].
+  ^ found asArray.
 
 "The PBDefinition of the class-side selector aSelector (a String)."
 PBExtension class >> _definition: aSelector module: aModuleName registryName: aRegistryName where: aWhere
@@ -181,6 +292,10 @@ PBExtension class >> _definition: aSelector module: aModuleName registryName: aR
       , ': a definition is a unary class-side selector, not a binary selector (' , self name , ' class >> ' , aSelector , ')'].
   here := PBExtensionDeclaration _checkDefinitionName: aSelector where: aWhere.
   answer := self perform: aSelector asSymbol.
+  (answer isClassObject not and: [((answer isKindOf: PBDescriptor) or: [answer isKindOf: PBIntent]) or: [answer isKindOf: PBInvariant]])
+    ifTrue: [
+      ^ PBValidationError signal: here , ': a descriptor, an intent or an invariant is declared in descriptors, not '
+        , 'by a class-side method of its own (' , self name , ' class >> ' , aSelector , ')'].
   (answer isClassObject not and: [answer isKindOf: BlockClosure]) ifFalse: [
     ^ PBDefinition data: answer module: aModuleName registryName: aRegistryName definition: aSelector].
   (answer numArgs between: 1 and: 3) ifFalse: [

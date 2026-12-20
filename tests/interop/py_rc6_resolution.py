@@ -43,15 +43,17 @@ A name is answered as ``resolution.resolve`` answers it: ``position`` 0 (own att
 of the linearization) or ``[k, j]`` (extension ``j`` of the chain of the registry name at ``k``), null for a miss;
 ``kind`` ``own``, ``data``, ``method`` or ``miss``; ``value`` the PBNotation description
 (proto_db.tools.notation.describe) of an own attribute or a data default, null otherwise; ``module`` and
-``registry_name`` the extension found. A descriptor hit (the first definition met is a semantic descriptor) is not
-evaluated: ``{"kind": "descriptor", "descriptor": its class name, "position", "module", "registry_name"}``, plus
-``"value"``: a Field's default (``{"missing": true}`` when it states none) and null for the three ends (Relation,
-Role, RelationTo); a Computed's or an Aggregate's value is not recorded (its evaluation may raise; phase 3 compares
-it). A Field's recorded value is its declaration's own ``default`` attribute, not what the Field resolves to: a
-declaration that states no default resolves to the previous declaration's (semantic/descriptors.py:413), so neither
-Task 9d nor phase 3 may read it as the resolved value. This branch has not run yet: no corpus database whose
+``registry_name`` the extension found. A descriptor hit (Task 9d) is recorded as resolution.resolve finds it
+(resolution.py _walk, :424-448): a Field that states no default answers UNDECLARED and is passed over, the walk
+going on to an older declaration's default, and when nothing after it answers, the hit is the first Field passed
+over with the value None. ``{"kind": "descriptor", "descriptor": its class name, "position", "module",
+"registry_name"}``, plus ``"value"``, the described value resolution.resolve answers, for a Field and for the
+three ends (Relation, Role, RelationTo: None); a Computed's or an Aggregate's value is not recorded (its evaluation
+may raise; phase 3 compares it, decision P2-15), and resolve is not called for it: the walk that finds it is this
+script's ``walk``, the same as _walk without evaluation, and for every other hit its position and value are
+checked against resolution.resolve's. An intent is a method hit (kind ``method``). No corpus database whose
 modules this process holds declares a descriptor before Tasks 11 and 12 (the counts show 0 descriptor names), so
-its records are unverified until then. Errors are ``{"error": class, "text": str}``, ``class`` the first of
+this branch runs only in rc6_corpus_resolution.sh's synthetic check until then, and errors are ``{"error": class, "text": str}``, ``class`` the first of
 ProtoValidationError, ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError the raised class derives from.
 """
 from __future__ import annotations
@@ -76,7 +78,6 @@ from py_rc6_resolution_vectors import CONFORMANCE, CONFORMANCE_FIXTURE, CONFORMA
 
 ERROR_CLASSES = (ProtoValidationError, ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError)
 MISSING = "zz_missing"
-ENDS = ("Relation", "Role", "RelationTo")
 
 
 def read_modules(path: str) -> dict:
@@ -173,22 +174,34 @@ def definition_names(registry) -> set:
     return names
 
 
-def first_definition(obj, name):
-    """(position, kind, definition, extension) of the first definition of ``name`` past ``obj``'s own
-    attributes, unbound, or None; raises as resolution raises (the linearization, the registry)."""
+EVALUATED = ("Computed", "Aggregate")
+
+
+def walk(obj, name):
+    """(position, kind, definition, extension) of the definition of ``name`` past ``obj``'s own attributes that
+    resolution._walk answers with, unbound and unevaluated, or None for a miss; raises as resolution raises (the
+    linearization, the registry). A descriptor that answers UNDECLARED for ``obj`` (a Field without a default) is
+    passed over; when nothing after it answers, the first one passed over is the answer. A Computed or an
+    Aggregate answers where it is met, never evaluated."""
     lin = resolution.linearize(obj)
     registry = resolution.registry_of(obj) if any(type(node) is str for node in lin[1:]) else None
+    passed = None
     for k, node in enumerate(lin[1:], 1):
         if type(node) is str:
             for j, extension in enumerate(resolution._chain(node, registry)):
                 definition = extension.definitions.get(name)
-                if definition is not None:
-                    return [k, j], definition[0], definition[1], extension
+                if definition is None:
+                    continue
+                if definition[0] == _registry.DESCRIPTOR and type(definition[1]).__name__ not in EVALUATED \
+                        and definition[1].value(obj) is resolution.UNDECLARED:
+                    passed = passed or ([k, j], definition[0], definition[1], extension)
+                    continue
+                return [k, j], definition[0], definition[1], extension
             continue
         found = resolution._probe_node(node, name)
         if found is not _ABSENT:
             return k, "own", found, None
-    return None
+    return passed
 
 
 def answer(obj, name) -> dict:
@@ -199,16 +212,16 @@ def answer(obj, name) -> dict:
             assert position == 0, (name, position)
             return {"position": 0, "kind": "own", "value": notation.describe(value), "module": None,
                     "registry_name": None}
-        first = first_definition(obj, name)
+        first = walk(obj, name)
         if first is not None and first[1] == _registry.DESCRIPTOR:
             position, _, descriptor, extension = first
             kind = type(descriptor).__name__
             out = {"position": position, "kind": "descriptor", "descriptor": kind, "module": extension.module,
                    "registry_name": extension.registry_name}
-            if kind == "Field":
-                out["value"] = notation.describe(descriptor.default)
-            elif kind in ENDS:
-                out["value"] = None
+            if kind not in EVALUATED:
+                value, found = resolution.resolve(obj, name)
+                assert list(found) == position, (name, found, position)
+                out["value"] = notation.describe(value)
             return out
         value, position = resolution.resolve(obj, name)
     except ProtoDBError as e:

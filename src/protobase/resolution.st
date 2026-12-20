@@ -88,15 +88,30 @@ ProtoAttributeNameError, a ProtoValidationError). The walk then starts at
 (k, its position in aRegistry + 1): the older extensions of the same name first, then the
 following nodes; past the end of every chain it is a miss (R150, R170).
 
+A descriptor of S1-D (a definition of kind #descriptor, declarations.st) is
+resolved statically (resolution.py _walk and _bound, descriptors.py value): a
+Field's answer is its default; a Field that states none answers
+PBResolution undeclared, and the walk passes it over to the next definition
+(an older module's default, R150), the hit staying at the first such Field's
+position when nothing after it answers (value nil); an end (Relation, Role,
+RelationTo) answers nil; a computed attribute or an aggregate is a hit of kind
+#descriptor whose value is not read: reading it is PBNotSupportedError 'The
+computed attribute <name> of <registry name>: evaluating an expression is not
+implemented in this version (not-done.md)' (decision P2-15; evaluation is
+phase 3). An intent is a method definition: running it through a view is
+refused (declarations.st PBIntent).
+
 No linearization is cached (decision P2-17, docs/not-done.md): each call walks
 the parents, which changes no answer.
 
 PBResolved is the answer of resolve:in:registry:, immutable:
 
-  value         the definition found (nil for a miss)
+  value         the definition found (nil for a miss); for a descriptor its
+                resolved value (a computed one refuses, P2-15)
   position      0 (own), k (the node k of the linearization), {k. j} (the
                 extension j of the registry name at k), nil for a miss
-  kind          #own, #data, #method or #miss
+  kind          #own, #data, #method, #descriptor or #miss
+  descriptor    the descriptor of a #descriptor hit (nil otherwise)
   module        the module of the extension found (nil otherwise)
   registryName  the registry name of the extension found (nil otherwise)
   isMiss        whether nothing defines the name"
@@ -108,12 +123,18 @@ Import from: 'protobase/codec'.
 Import from: 'protobase/records'.
 Import from: 'uuid'.
 
-Object subclass: #PBResolved instanceVariableNames: 'value position kind module registryName'.
+Object subclass: #PBResolved instanceVariableNames: 'value position kind module registryName descriptor'.
 
 "A definition found: aValue at aPosition, of the kind aSymbol, from the extension of aModule for
  aRegistryName (both nil for an own attribute)."
 PBResolved class >> value: aValue position: aPosition kind: aSymbol module: aModule registryName: aRegistryName
   ^ self basicNew _setValue: aValue position: aPosition kind: aSymbol module: aModule registryName: aRegistryName.
+
+"A hit of the descriptor aDescriptor (kind #descriptor) whose resolved value is aValue (ignored for a descriptor
+ that evaluates: its value is refused when read)."
+PBResolved class >> descriptor: aDescriptor value: aValue position: aPosition module: aModule registryName: aRegistryName
+  ^ (self basicNew _setValue: aValue position: aPosition kind: #descriptor module: aModule registryName: aRegistryName)
+    _setDescriptor: aDescriptor.
 
 "A miss: nothing along the linearization defines the name."
 PBResolved class >> miss
@@ -129,8 +150,20 @@ PBResolved >> _setValue: aValue position: aPosition kind: aSymbol module: aModul
   registryName := aRegistryName.
   ^ self.
 
+PBResolved >> _setDescriptor: aDescriptor
+  "Runs once, on the fresh instance descriptor:value:position:module:registryName: built."
+  descriptor isNil ifFalse: [^ PBUserError signal: 'PBResolved is immutable'].
+  descriptor := aDescriptor.
+  ^ self.
+
+"The definition found; reading the value of a computed descriptor is PBNotSupportedError (P2-15)."
 PBResolved >> value
+  (descriptor notNil and: [descriptor evaluates]) ifTrue: [^ descriptor refuseEvaluationFor: registryName].
   ^ value.
+
+"The descriptor of a #descriptor hit, nil otherwise."
+PBResolved >> descriptor
+  ^ descriptor.
 
 PBResolved >> position
   ^ position.
@@ -148,11 +181,18 @@ PBResolved >> isMiss
   ^ kind == #miss.
 
 PBResolved >> printOn: aStream
-  aStream nextPutAll: 'PBResolved('; print: kind; nextPutAll: ' at '; print: position; nextPutAll: ': '; print: value; nextPut: $).
+  aStream nextPutAll: 'PBResolved('; print: kind; nextPutAll: ' at '; print: position; nextPutAll: ': '.
+  descriptor isNil ifTrue: [aStream print: value] ifFalse: [aStream print: descriptor].
+  aStream nextPut: $).
 
 "=== PBResolution ==============================================================="
 
 Object subclass: #PBResolution.
+
+"What a descriptor answers when it states no value for the receiver (a Field without a default): the lookup
+ passes it over (resolution.py UNDECLARED)."
+PBResolution class >> undeclared
+  ^ #undeclared.
 
 "The names of the DBObject API that o[name] refuses (proto_db _API_NAMES, in their Smalltalk
  form: the names every atom reserves and DBObject's behaviour names); parents and with_parents are
@@ -176,8 +216,8 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil
     ^ PBResolved value: found position: 0 kind: #own module: nil registryName: nil].
   parents := self _parentsOf: aRecord.
   parents isEmpty ifTrue: [^ PBResolved miss].
-  ^ self _walk: (self _compute: parents registry: aRegistryOrNil) name: aName registry: aRegistryOrNil
-    start: 1 extension: 0.
+  ^ self _walk: (self _compute: parents registry: aRegistryOrNil) record: aRecord name: aName
+    registry: aRegistryOrNil start: 1 extension: 0.
 
 "As resolve:in:registry:, the registry asked for only when the lookup needs it (resolution.py resolve and
  _entry_and_registry): an own attribute needs none, and registryFor:from: decides for the rest."
@@ -232,7 +272,7 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aCha
   self _checkAttributeName: aName.
   "resolution.py:640 runs _check_python_members here; the view has no application members, and the
    definitions it understands are listed by PBRegistry >> shadowedNames (decision P2-19)."
-  ^ self _walk: nodes name: aName registry: aRegistry start: k extension: running position + 1.
+  ^ self _walk: nodes record: aRecord name: aName registry: aRegistry start: k extension: running position + 1.
 
 "The extension of aRegistry that aChainLink stands for: the link of the same registry name declared by
  the same module with the same qualname and definitions (registry.extension_of_code finds it by its code
@@ -253,7 +293,8 @@ PBResolution class >> invoke: aResolved on: aReceiver call: aPBCall
   aResolved isMiss ifTrue: [
     ^ PBValidationError signal: (PBCodec repr: aPBCall selector asString) , ' cannot be called with arguments: nothing defines it for '
       , aReceiver printString].
-  ^ PBValidationError signal: (PBCodec repr: aPBCall selector asString) , ' is not a method: it is data (found at '
+  ^ PBValidationError signal: (PBCodec repr: aPBCall selector asString) , ' is not a method: it is '
+    , (aResolved kind == #descriptor ifTrue: ['a descriptor'] ifFalse: ['data']) , ' (found at '
     , (self _positionText: aResolved position) , ') and cannot be called with arguments'.
 
 "A position as Python prints it: 0, k or (k, j)."
@@ -261,10 +302,13 @@ PBResolution class >> _positionText: aPosition
   aPosition isArray ifFalse: [^ aPosition printString].
   ^ '(' , (aPosition at: 1) printString , ', ' , (aPosition at: 2) printString , ')'.
 
-"The first definition of aName in aNodes (a linearization without the record itself) at or after the
- position (aStart, anExtension): anExtension applies to the node aStart only, and only when it is a
- registry name (resolution.py _walk)."
-PBResolution class >> _walk: aNodes name: aName registry: aRegistryOrNil start: aStart extension: anExtension
+"The first definition of aName in aNodes (a linearization of aRecord without the record itself) at or after
+ the position (aStart, anExtension): anExtension applies to the node aStart only, and only when it is a
+ registry name (resolution.py _walk). A descriptor that answers undeclared is passed over; when nothing after
+ it answers, the hit is the first such descriptor, at its position, with the value nil."
+PBResolution class >> _walk: aNodes record: aRecord name: aName registry: aRegistryOrNil start: aStart extension: anExtension
+  | passed |
+  passed := nil.
   aStart to: aNodes size do: [:k |
     | node found |
     node := aNodes at: k.
@@ -277,13 +321,27 @@ PBResolution class >> _walk: aNodes name: aName registry: aRegistryOrNil start: 
           link := chain at: j + 1.
           definition := link definitionNamed: aName.
           definition isNil ifFalse: [
-            ^ PBResolved value: definition value position: { k. j } kind: definition kind
-              module: link module registryName: link registryName]]]
+            definition kind == #descriptor
+              ifTrue: [
+                | descriptor resolved |
+                descriptor := definition value.
+                resolved := descriptor evaluates ifTrue: [nil] ifFalse: [descriptor valueFor: aRecord].
+                resolved == self undeclared
+                  ifTrue: [
+                    passed isNil ifTrue: [
+                      passed := PBResolved descriptor: descriptor value: nil position: { k. j }
+                        module: link module registryName: link registryName]]
+                  ifFalse: [
+                    ^ PBResolved descriptor: descriptor value: resolved position: { k. j }
+                      module: link module registryName: link registryName]]
+              ifFalse: [
+                ^ PBResolved value: definition value position: { k. j } kind: definition kind
+                  module: link module registryName: link registryName]]]]
       ifFalse: [
         found := self _probe: node name: aName.
         found == self _absent ifFalse: [
           ^ PBResolved value: found position: k kind: #own module: nil registryName: nil]]].
-  ^ PBResolved miss.
+  ^ passed isNil ifTrue: [PBResolved miss] ifFalse: [passed].
 
 "aName, when a super send may look it up (SuperProxy._find, resolution.py:660-664); PBValidationError
  otherwise."
