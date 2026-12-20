@@ -17,9 +17,9 @@
 # its class and whole text, with one named rule: MISSING_MODULE (compare_resolution.py's, the same function): a
 # code answer refused because the version lists a module that is 'none' in rc6_corpus_modules.tsv is proto_db's
 # import refusal on one side and protoBaseST's P2-3 refusal on the other, naming the same database and module.
-# Since Task 11 the erp_* modules have Smalltalk versions and their code items are compared; until Task 12 the
-# databases listing an acme_* module have their code answers refused under it, as those listing library_model or
-# erp_priced always will. proto_db also runs check_model, which protoBaseST does not (P2-16), so a corpus catalog
+# Since Task 11 the erp_* modules, and since Task 12 the acme_* modules, have Smalltalk versions and their code
+# items are compared; the databases listing library_model or erp_priced have their code answers refused under it,
+# as they always will. proto_db also runs check_model, which protoBaseST does not (P2-16), so a corpus catalog
 # check_model refused would fail here.
 # The spaces are read PBST_RC6_JOBS at a time (default 4). Prints 'NOTE: N databases, M stored module items',
 # 'NOTE: R refused catalogs', 'NOTE: C code module items (T stored items match their code, F do not), K code answers

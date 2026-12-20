@@ -1,7 +1,7 @@
 "_st_rc6_module_records.st OUT NAME...: protoBaseST's module records of registry modules installed over an empty
  database (a helper of rc6_module_records.sh, never run as a test; plan phase 2, Task 11). OUT has the format of
  py_rc6_module_records.py, whose docstring states it, one record per NAME, read from the image's directory
- (PBModuleDirectory image: base and the twelve erp_* module files imported below):
+ (PBModuleDirectory image: base, the twelve erp_* module files and the two acme_* module files imported below):
    - install_plan: PBRegistry installPlanFor: NAME over: #() from: the directory (install_plan,
      registry.py:1190-1239), additions and introduced;
    - module_list: the module list an install writes, merged over a database that lists none (merged_module_list,
@@ -29,6 +29,8 @@ Import from: 'protobase/modules/erp_regions_required'.
 Import from: 'protobase/modules/erp_positive'.
 Import from: 'protobase/modules/erp_positive_warned'.
 Import from: 'protobase/modules/erp_pricing'.
+Import from: 'protobase/modules/acme_sales'.
+Import from: 'protobase/modules/acme_delivery'.
 
 | args directory pairs merged kindOf recordOf result |
 args := Smalltalk arguments.

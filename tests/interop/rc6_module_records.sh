@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The module records of the tutorial's erp_* registry modules, from proto_db v2.0.0rc6 and from protoBaseST's
-# Smalltalk versions (plan phase 2, Task 11). For each module of MODULES below, both sides state what installing it
+# The module records of the tutorial's erp_* registry modules and the semantic kit's acme_* modules, from proto_db
+# v2.0.0rc6 and from protoBaseST's Smalltalk versions (plan phase 2, Tasks 11 and 12). For each module of MODULES below, both sides state what installing it
 # into a database that lists no module plans and writes, and what the registry of the resulting list holds:
 #   install_plan     additions (name, depends) and the registry names introduced (registry.py:1190-1239)
 #   module_list      the __currentModules an install writes (merged_module_list over an empty list)
@@ -9,8 +9,9 @@
 #                    method, intent or descriptor) and the parents of each registry name extended
 #   catalog_module   the semantic catalog's Module item of the module (compose.module_contributions;
 #                    PBCatalogItems moduleItem:in:), in PBNotation's JSON form
-# py_rc6_module_records.py (proto_db, examples/tutorial importable) and _st_rc6_module_records.st (protoBaseST,
-# the image's directory: base and src/protobase/modules/erp_*.st) write them; the two are compared as decoded
+# py_rc6_module_records.py (proto_db, examples/tutorial and docs/kit/semantic importable: the acme_* modules by
+# their names, as a modules_mapping would import them by their dotted paths) and _st_rc6_module_records.st
+# (protoBaseST, the image's directory: base, src/protobase/modules/erp_*.st and acme_*.st) write them; the two are compared as decoded
 # JSON, whole, the only normalization being the order of a described map's pairs (a dict in Python, a Dictionary
 # here: neither order is part of the value). A tampered Smalltalk record must fail the comparison. Prints
 # 'NOTE: N modules compared (E extensions, D definitions)' and exits 1 on the first difference, naming the module
@@ -28,9 +29,9 @@ trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 
 MODULES=(erp_model erp_sales erp_unknown erp_labels erp_crm erp_forecast erp_rules erp_regions erp_regions_required
-         erp_positive erp_positive_warned erp_pricing)
+         erp_positive erp_positive_warned erp_pricing acme_sales acme_delivery)
 
-(cd "$TMP" && PYTHONPATH="$ARCHIVE:$ARCHIVE/examples/tutorial" "$PY" "$HERE/py_rc6_module_records.py" "${MODULES[@]}") \
+(cd "$TMP" && PYTHONPATH="$ARCHIVE:$ARCHIVE/examples/tutorial:$ARCHIVE/docs/kit/semantic" "$PY" "$HERE/py_rc6_module_records.py" "${MODULES[@]}") \
     > "$TMP/py.json" 2> "$TMP/py.log" || { cat "$TMP/py.log"; fail "py_rc6_module_records.py failed"; }
 "$PROTOST" "$HERE/_st_rc6_module_records.st" "$TMP/st.json" "${MODULES[@]}" > "$TMP/st.log" 2>&1 \
     || { cat "$TMP/st.log"; fail "_st_rc6_module_records.st failed"; }

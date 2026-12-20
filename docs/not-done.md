@@ -125,8 +125,12 @@ Not tested, or not proven:
   others are not verified and carried to phase 3: `erp_crm`'s `label`, which reads the Computed `expected` (it
   refuses until then), and to phase 5 what `move_to` answers when an intent runs. The intent refusal names the record's type,
   `proto_db.core.dbobject.DBObject` for a plain record as in rc6; that a record of a declared type names its
-  type is phase 3's (entity records carry no persisted parents yet). The kit's `acme_*` modules
-  (Task 12) are not supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
+  type is phase 3's (entity records carry no persisted parents yet). The semantic kit's `acme_sales` and
+  `acme_delivery` ship too (Task 12, `src/protobase/modules/acme_*.st`); neither builds a text answer, so no
+  method-answer vector covers them: the refusals of `add_line` and `confirm` through a view (the same `PBIntent`
+  code as `move_to`'s) are not verified, nor what they answer when they run (phase 5). `add_line`'s block sends
+  `this relate:order:product:keywords:` (the S1-D sample's spelling) where `proto_db` reaches its effect through
+  `intent_context()` (R278); no such message exists before phase 5, which must provide it. The module declarations do not port `proto_db`'s `check_text` on module,
   registry and definition names (`registry.py` `_check_name`): protoST Strings can hold a lone surrogate
   (`String with: (Character value: 16rD800)` has size 1), so such a name is accepted where `proto_db`
   refuses it. Nothing writes these names before phase 5, where the codec refuses lone surrogates.
@@ -151,13 +155,14 @@ Not tested, or not proven:
   value of a Field or an end; a Computed's or an Aggregate's value is not, since neither side evaluates it
   (decision P2-15). It does not compare: the implicit parent of a semantic class's instance (entity records carry no persisted
   parents; phase 3); older versions. A database that lists a module with no Smalltalk version
-  (`rc6_corpus_modules.tsv`: the `acme_*` modules until Task 12, `library_model` and `erp_priced` for good) is refused by both sides (rule `MISSING_MODULE`), so its objects answer only their own
+  (`rc6_corpus_modules.tsv`: `library_model` and `erp_priced`, for good; the `acme_*` modules until Task 12) is refused by both sides (rule `MISSING_MODULE`), so its objects answer only their own
   attributes, and their answers are refusal texts matched by the rule, never answers compared: the NOTE lines
   count names compared and names refused apart. `proto_db`'s refusal text must end with the import cause,
   optionally followed by R202's remembered suffix, which protoBaseST never writes (decision P2-17 (c)); the
-  NOTE lines count the refusals that carry it. Since Task 11 the databases of the `erp_*` modules are compared:
-  their `__catalog` entries resolve every definition name of their registry, descriptor hits included (68
-  computed names in the run of 2026-12-20, their values not compared). Descriptor resolution is also checked on
+  NOTE lines count the refusals that carry it. Since Task 11 the databases of the `erp_*` modules, and since
+  Task 12 those of the `acme_*` modules (the kit's), are compared:
+  their `__catalog` entries resolve every definition name of their registry, descriptor hits included (71
+  computed names in the run of 2026-12-20 after Task 12, their values not compared). Descriptor resolution is also checked on
   rc6_corpus_resolution.sh's synthetic pair, on the unit tests (`tests/unit/descriptor_resolution.st`) and on the
   catalog resolution vectors (`tests/conformance/rc6_catalog_resolution.st`: rc6's answers for 7 objects over the
   catalog fixture, 17 names each); a record of a declared type, as opposed to a catalog entry, is not resolved

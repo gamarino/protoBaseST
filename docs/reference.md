@@ -343,12 +343,12 @@ The registry is asked for only when a lookup needs it, as `proto_db`'s resolutio
 own attribute never needs it, nor a record whose linearization holds no registry name, so a database that
 lists a module this image has no Smalltalk version of still reads those. The test-only modules are in
 `tests/conformance/_rc6_registry_fixture.st` and `tests/conformance/_rc6_catalog_fixture.st`; the module `base`
-ships with the library (below), and the kit's `acme_*` modules land in Task 12.
+ships with the library (below), as do the tutorial's `erp_*` modules and the semantic kit's `acme_*` modules.
 
 The shipped modules. `src/protobase.st` imports `'base'` only; a program loads any other with
 `Import from: 'protobase/modules/<module name>'`, which also loads the modules it depends on. Each file is the
-Smalltalk version of the `proto_db` v2.0.0rc6 module of that name in `examples/tutorial/` (every class comment
-cites the Python lines it ports). For each, `tests/interop/rc6_module_records.sh` checks that installing it over an
+Smalltalk version of the `proto_db` v2.0.0rc6 module of that name in `examples/tutorial/` (the `erp_*` modules) or
+`docs/kit/semantic/` (the `acme_*` modules; every class comment cites the Python lines it ports). For each, `tests/interop/rc6_module_records.sh` checks that installing it over an
 empty database plans what `proto_db` plans (`PBRegistry installPlanFor:over:from:`), that the module list and
 catalog an install would write (computed by the test; phase 5 writes them) equal `proto_db`'s, that the registry
 of that list holds the same extensions and definition kinds, and that its catalog Module item equals `proto_db`'s
@@ -356,8 +356,9 @@ of that list holds the same extensions and definition kinds, and that its catalo
 `'move_to'` (`'erp_model'`) through a view equal `proto_db`'s for the records the method-answer vectors cover
 (`tests/conformance/rc6_method_answers.st`, decision P2-22), as does `PBCodec pyStr:` for rc6's `str()` of each
 leaf kind the codec decodes; every other method answer is not verified, among
-them the `'label'` of `'erp_crm'` (it reads the Computed `'expected'`) and what `'move_to'` answers when it runs:
-phase 3 and phase 5 carry those comparisons.
+them the `'label'` of `'erp_crm'` (it reads the Computed `'expected'`), what `'move_to'` answers when it runs, and
+the refusals of `'add_line'` and `'confirm'` (`'acme_sales'`) through a view, which come from the same code as
+`'move_to'`'s but are not recorded: phase 3 and phase 5 carry those comparisons.
 
 | File (`src/protobase/modules/`) | Module | Depends on | Declares |
 |---|---|---|---|
@@ -374,6 +375,8 @@ phase 3 and phase 5 carry those comparisons.
 | `erp_positive.st` | `'erp_positive'` | `'erp_model'` | the structural invariant `'positive_amount'` |
 | `erp_positive_warned.st` | `'erp_positive_warned'` | `'erp_model'` | the invariant `'positive_amount'` at the level `'warned'` |
 | `erp_pricing.st` | `'erp_pricing'` | `'erp_model'`, `'erp_sales'` | `erp.PriceAgreement` (an identified relationship with a validity period) and `erp.PriceQuote` |
+| `acme_sales.st` | `'acme_sales'` | | five types of the semantic demo: `acme.core.Company`, `acme.sales.Customer` (the maintained Aggregate `'committed'` and an enforced invariant), `acme.catalog.Product`, `acme.sales.OrderLine` (a relationship, the Computed `'amount'`), `acme.sales.Order` (the Aggregate `'total'` and the intents `'add_line'` and `'confirm'`) |
+| `acme_delivery.st` | `'acme_delivery'` | `'acme_sales'` | the Field `'delivery_date'` on `acme.sales.Order`, and its `'number'` relabelled `'Order no.'` |
 
 Their intents run in phase 5, their Computed and Aggregate values in phase 3; through a view an intent is refused
 and reading a computed value is `PBNotSupportedError` (see Declarations).

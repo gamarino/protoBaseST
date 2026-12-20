@@ -16,7 +16,8 @@
  ProtoUserError). The space is opened with PBObjectSpace storage:, so its directory is the image's: base, the
  registry fixture (conformance.base, conformance.sales) and the catalog fixture (conformance.catalog_base,
  conformance.catalog_sales) and the module files src/protobase/modules/erp_*.st of the ten erp_* modules the
- corpus lists (Task 11; not erp_positive nor erp_regions_required), the modules py_rc6_module_items.py holds. Prints 'st rc6 module items ok'."
+ corpus lists (Task 11; not erp_positive nor erp_regions_required) and src/protobase/modules/acme_sales.st and
+ acme_delivery.st (Task 12), the modules py_rc6_module_items.py holds. Prints 'st rc6 module items ok'."
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
 Import from: '_rc6_catalog_fixture'.
@@ -30,6 +31,8 @@ Import from: 'protobase/modules/erp_rules'.
 Import from: 'protobase/modules/erp_regions'.
 Import from: 'protobase/modules/erp_positive_warned'.
 Import from: 'protobase/modules/erp_pricing'.
+Import from: 'protobase/modules/acme_sales'.
+Import from: 'protobase/modules/acme_delivery'.
 
 | args errorOf refused described codeOf result out space |
 args := Smalltalk arguments.

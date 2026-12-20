@@ -14,6 +14,8 @@ The process holds exactly the modules protoBaseST's image holds, so that both si
 
 - ``base`` is proto_db's own (proto_db.modules.base);
 - the erp_* modules of examples/tutorial (Task 11), each a 'smalltalk' row of the TSV;
+- the acme_* modules of docs/kit/semantic (Task 12), each a 'smalltalk' row of the TSV, imported by the dotted
+  path the space's mapping gives (docs.kit.semantic.<name>, under the archive root);
 - ``conformance.base`` and ``conformance.sales`` (the registry vector's modules) are imported from a copy of
   tests/conformance/registry_fixture.py at the tag (py_rc6_resolution_vectors.CONFORMANCE_FIXTURE, which
   tests/conformance/fetch_resolution_vectors.sh checks against the tag), written into a fresh directory;

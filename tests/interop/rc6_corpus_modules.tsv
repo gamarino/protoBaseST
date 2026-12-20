@@ -11,8 +11,8 @@ conformance.base	smalltalk tests/conformance/_rc6_registry_fixture.st
 conformance.sales	smalltalk tests/conformance/_rc6_registry_fixture.st
 conformance.catalog_base	smalltalk tests/conformance/_rc6_catalog_fixture.st
 conformance.catalog_sales	smalltalk tests/conformance/_rc6_catalog_fixture.st
-acme_delivery	none Smalltalk version lands in Task 12
-acme_sales	none Smalltalk version lands in Task 12
+acme_delivery	smalltalk src/protobase/modules/acme_delivery.st
+acme_sales	smalltalk src/protobase/modules/acme_sales.st
 erp_crm	smalltalk src/protobase/modules/erp_crm.st
 erp_forecast	smalltalk src/protobase/modules/erp_forecast.st
 erp_labels	smalltalk src/protobase/modules/erp_labels.st

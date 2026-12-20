@@ -4,8 +4,10 @@ Task 11; tests/interop/rc6_module_records.sh).
 Usage:
     python py_rc6_module_records.py NAME...
 
-Run with the rc6 venv's Python and without -I, PYTHONPATH holding the archive root and its examples/tutorial
-directory (where the tutorial's erp_* modules are importable by their names, as the corpus runs them). For each
+Run with the rc6 venv's Python and without -I, PYTHONPATH holding the archive root, its examples/tutorial
+directory (where the tutorial's erp_* modules are importable by their names, as the corpus runs them) and its
+docs/kit/semantic directory (where the kit's acme_* modules are importable by their names; the corpus imports them
+by their dotted paths, docs.kit.semantic.<name>, through its modules_mapping). For each
 module NAME it writes to standard output, in one JSON object keyed by NAME::
 
     {"install_plan": {"additions": [[name, depends]...], "introduced": [registry name...]},

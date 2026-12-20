@@ -265,6 +265,18 @@
   answered their repr; a datetime in an IANA zone is refused (`PBNotSupportedError`, no time-zone database).
   60 `pyStr` cases in the method-answer vectors (74 cases now) record rc6's `str()` of each kind, containers
   included, and `tests/unit/py_str.st` adds hand-checked edge cases (`-0.0`, `1e-05`, `1E+2`, `0E+2`).
+- The semantic kit's registry modules ship in Smalltalk (Task 12): `src/protobase/modules/acme_sales.st` and
+  `acme_delivery.st`, the versions of `proto_db` v2.0.0rc6's `docs/kit/semantic/acme_sales.py` and
+  `acme_delivery.py` in the spellings S1 and S1-D (each class comment cites the Python lines it ports).
+  `rc6_module_records.sh` compares them too (14 modules, 151 extensions, 542 definitions, all equal to
+  `proto_db`'s; its Python side imports them from `docs/kit/semantic`). `rc6_corpus_modules.tsv` gives them their
+  Smalltalk versions, so the kit's databases are compared in full by `rc6_corpus_resolution.sh` (no refused
+  database left in the kit group) and `rc6_corpus_module_items.sh` (101 code module items, 98 stored items match
+  their code); `MISSING_MODULE` refusals remain only for `library_model` and `erp_priced`.
+  `tests/unit/acme_modules.st` ports `test_semantic_compose.py::test_module_contributions_of_the_demo`, the
+  declarations checklist's last row deferred to a task of this plan (now 39 ported, 66 deferred to phases 3 and 5,
+  14 n/a). Neither module builds a text answer: the intents' refusals through a view are not recorded by the
+  method-answer vectors, and `add_line`'s effect (`intent_context()` in `proto_db`) waits for phase 5.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 
