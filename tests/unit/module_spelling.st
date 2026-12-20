@@ -1,48 +1,49 @@
-"EXPECT: ok 32"
+"EXPECT: ok 37"
 "The Smalltalk module spelling (plan phase 2, Task 9; the spelling section S1, approved as decision P2-1):
  a module is a PBModule subclass, each extension a PBExtension subclass whose own class-side unary
  methods are its definitions. PBModule class >> declaration compiles a module class to the
- PBModuleDeclaration Task 4 builds by hand; the samples of the spelling section (erp_labels, erp_crm) and
- the conformance fixture's module classes compile to declarations equal to the hand-built ones. Each
- refusal names the module, the registry name and the selector (registry.py:455-536's texts where Python
- has them). PBModuleDirectory image holds every loaded PBModule subclass and refuses two classes of one
- module name, naming both; PBObjectSpace storage:modules: restricts a space to the classes given.
-
- This program defines module classes that are refused on purpose, so the image's directory of this
- program is refused: the duplicate pair SpellTwiceAModule / SpellTwiceBModule is found first (the classes
- are visited by name and every module name is read before any extension is compiled)."
+ PBModuleDeclaration Task 4 builds by hand; the samples of the spelling section (erp_labels, erp_crm; their
+ classes take a Spell prefix here, so that no test class clashes with the shipped modules of Tasks 11 and 12)
+ and the conformance fixture's module classes compile to declarations equal to the hand-built ones, their
+ method definitions compared whole (a PBExtensionMethod is equal for one extension class and selector) and
+ their blocks' arity checked. Each refusal names the module, the registry name and the selector
+ (registry.py:455-536's texts where Python has them). PBModuleDirectory image holds every loaded PBModule
+ subclass; it and PBModuleDirectory modules: compile nothing until a build looks a module name up, so the
+ module classes this program defines to be refused (two classes of one name among them) refuse only the
+ lookups of their names, and a space over this image opens (decision P2-2). PBObjectSpace storage:modules:
+ restricts a space to the classes given."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '../conformance/_rc6_registry_fixture'.
 
-"--- the samples of the spelling section, verbatim (erp_model is a stub the registry needs) ---"
-PBModule subclass: #ErpModelStubModule.
-ErpModelStubModule class >> moduleName  ^ 'erp_model'.
-ErpModelStubModule class >> extensions  ^ { ErpModelStubOpportunity }.
-PBExtension subclass: #ErpModelStubOpportunity.
-ErpModelStubOpportunity class >> extends ^ 'erp.Opportunity'.
-ErpModelStubOpportunity class >> stage ^ 'new'.
+"--- the samples of the spelling section, classes renamed (erp_model is a stub the registry needs) ---"
+PBModule subclass: #SpellModelModule.
+SpellModelModule class >> moduleName  ^ 'erp_model'.
+SpellModelModule class >> extensions  ^ { SpellModelOpportunity }.
+PBExtension subclass: #SpellModelOpportunity.
+SpellModelOpportunity class >> extends ^ 'erp.Opportunity'.
+SpellModelOpportunity class >> stage ^ 'new'.
 
-PBModule subclass: #ErpLabelsModule.
-ErpLabelsModule class >> moduleName  ^ 'erp_labels'.
-ErpLabelsModule class >> depends     ^ #('erp_model').
-ErpLabelsModule class >> extensions  ^ { ErpLabelsOpportunity }.
+PBModule subclass: #SpellLabelsModule.
+SpellLabelsModule class >> moduleName  ^ 'erp_labels'.
+SpellLabelsModule class >> depends     ^ #('erp_model').
+SpellLabelsModule class >> extensions  ^ { SpellLabelsOpportunity }.
 
-PBExtension subclass: #ErpLabelsOpportunity.
-ErpLabelsOpportunity class >> extends  ^ 'erp.Opportunity'.
-ErpLabelsOpportunity class >> currency ^ 'ARS'.
-ErpLabelsOpportunity class >> label
+PBExtension subclass: #SpellLabelsOpportunity.
+SpellLabelsOpportunity class >> extends  ^ 'erp.Opportunity'.
+SpellLabelsOpportunity class >> currency ^ 'ARS'.
+SpellLabelsOpportunity class >> label
   ^ [:this | '#' , this number printString , ' ' , this title , ' (' , this stage , ')'].
 
-PBModule subclass: #ErpCrmModule.
-ErpCrmModule class >> moduleName  ^ 'erp_crm'.
-ErpCrmModule class >> depends     ^ #('erp_labels').
-ErpCrmModule class >> extensions  ^ { ErpCrmOpportunity }.
+PBModule subclass: #SpellCrmModule.
+SpellCrmModule class >> moduleName  ^ 'erp_crm'.
+SpellCrmModule class >> depends     ^ #('erp_labels').
+SpellCrmModule class >> extensions  ^ { SpellCrmOpportunity }.
 
-PBExtension subclass: #ErpCrmOpportunity.
-ErpCrmOpportunity class >> extends  ^ 'erp.Opportunity'.
-ErpCrmOpportunity class >> currency ^ 'USD'.
-ErpCrmOpportunity class >> label
+PBExtension subclass: #SpellCrmOpportunity.
+SpellCrmOpportunity class >> extends  ^ 'erp.Opportunity'.
+SpellCrmOpportunity class >> currency ^ 'USD'.
+SpellCrmOpportunity class >> label
   ^ [:this | this inherited label , ', expected ' , this expected printString , ' ' , this currency].
 
 "--- the reserved selectors of S1-D are not definitions; parents are registry names ---"
@@ -120,42 +121,47 @@ SpellTwiceAModule class >> moduleName ^ 'spell.twice'.
 PBModule subclass: #SpellTwiceBModule.
 SpellTwiceBModule class >> moduleName ^ 'spell.twice'.
 
-"Named to be visited after the duplicate pair (the image's directory reads module names by class name)."
+"An abstract module class: it declares no module name, so no lookup finds it."
 PBModule subclass: #SpellZNamelessModule.
 
-| c errorOf shape hand data method expected tmp space spaced |
+| c errorOf shape hand data method expected tmp space storage arities |
 c := Check new.
 "'<error class>: <text>' of what aBlock signals, or 'no error'."
 errorOf := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e class name asString , ': ' , e messageText]].
 "A declaration as nested Arrays: the name, depends, data directory, source, and per extension its
- registry name, parents, qualname and definitions (name, kind, and the value of a data default): the
- blocks of two compilations are different objects, so a method is compared by its kind."
+ registry name, parents, qualname and definitions (name -> PBDefinition, compared whole: a data default by
+ its canonical value, a method by its PBExtensionMethod, equal for one extension class and selector)."
 shape := [:decl | { decl name. decl depends. decl dataDirectory. decl source asString.
-  decl extensions collect: [:ext | { ext registryName. ext parents. ext qualname.
-    ext definitions collect: [:each | { each key. each value kind.
-      each value kind == #data ifTrue: [each value value] ifFalse: [nil] }] }] }].
+  decl extensions collect: [:ext | { ext registryName. ext parents. ext qualname. ext definitions }] }].
 data := [:v | PBDefinition data: v].
-method := PBDefinition method: [:receiver :call | nil].
+"The method aSelector of the extension class aClass, as the compiler makes it (the block is not compared)."
+method := [:aClass :aSelector | PBDefinition method: (PBExtensionMethod extension: aClass selector: aSelector
+  block: [:this | nil] where: 'hand-built')].
+"The arities of the method blocks of a declaration's first extension, name -> numArgs."
+arities := [:decl | (decl extensions first definitions select: [:each | each value kind == #method])
+  collect: [:each | each key -> each value value block numArgs]].
 hand := [:name :deps :exts :src | PBModuleDeclaration name: name depends: deps extensions: exts dataDirectory: nil source: src].
 
 "--- the samples compile to the declarations built by hand ---"
 expected := hand value: 'erp_labels' value: #('erp_model') value: {
     PBExtensionDeclaration registryName: 'erp.Opportunity' parents: #()
-      definitions: { 'currency' -> (data value: 'ARS'). 'label' -> method } qualname: 'ErpLabelsOpportunity' }
-  value: 'ErpLabelsModule'.
-c that: 'the erp_labels sample compiles to its declaration' is: (shape value: ErpLabelsModule declaration)
+      definitions: { 'currency' -> (data value: 'ARS'). 'label' -> (method value: SpellLabelsOpportunity value: 'label') } qualname: 'SpellLabelsOpportunity' }
+  value: 'SpellLabelsModule'.
+c that: 'the erp_labels sample compiles to its declaration' is: (shape value: SpellLabelsModule declaration)
   equals: (shape value: expected).
 expected := hand value: 'erp_crm' value: #('erp_labels') value: {
     PBExtensionDeclaration registryName: 'erp.Opportunity' parents: #()
-      definitions: { 'currency' -> (data value: 'USD'). 'label' -> method } qualname: 'ErpCrmOpportunity' }
-  value: 'ErpCrmModule'.
-c that: 'the erp_crm sample compiles to its declaration' is: (shape value: ErpCrmModule declaration)
+      definitions: { 'currency' -> (data value: 'USD'). 'label' -> (method value: SpellCrmOpportunity value: 'label') } qualname: 'SpellCrmOpportunity' }
+  value: 'SpellCrmModule'.
+c that: 'the erp_crm sample compiles to its declaration' is: (shape value: SpellCrmModule declaration)
   equals: (shape value: expected).
+c that: 'the method blocks keep their arity' is: { arities value: SpellLabelsModule declaration. arities value: Rc6RegistryFixture base }
+  equals: { { 'label' -> 1 }. { 'read_data_file' -> 3 } }.
 c that: 'a block answer is a method, any other answer a data default'
-  is: ((ErpCrmModule declaration extensions first definitions) collect: [:each | each key -> each value kind])
+  is: ((SpellCrmModule declaration extensions first definitions) collect: [:each | each key -> each value kind])
   equals: { 'currency' -> #data. 'label' -> #method }.
 c that: 'two compilations of one class answer equal definitions'
-  is: ErpCrmModule declaration extensions first definitions = ErpCrmModule declaration extensions first definitions
+  is: SpellCrmModule declaration extensions first definitions = SpellCrmModule declaration extensions first definitions
   equals: true.
 c that: 'the defaults of PBModule: no dependencies, no extensions, no data directory'
   is: { SpellTwiceAModule depends. SpellTwiceAModule extensions. SpellTwiceAModule dataDirectory }
@@ -180,7 +186,7 @@ c that: 'the reserved selectors of S1-D are not definitions; parents are the ext
     value: 'SpellReservedModule')).
 c that: 'the registry of the samples: chains newest first, the method of erp_labels inherited by erp_crm'
   is: (((PBRegistry build: #('base' 'erp_model' 'erp_labels' 'erp_crm')
-      from: (PBModuleDirectory modules: { Rc6RegistryFixture baseModuleClass. ErpModelStubModule. ErpLabelsModule. ErpCrmModule }))
+      from: (PBModuleDirectory modules: { Rc6RegistryFixture baseModuleClass. SpellModelModule. SpellLabelsModule. SpellCrmModule }))
     chainOf: 'erp.Opportunity') collect: [:link | link module])
   equals: #('erp_crm' 'erp_labels' 'erp_model').
 
@@ -206,48 +212,62 @@ c that: 'an extension class given twice in one module is refused' is: (errorOf v
 c that: 'a module class without a moduleName is refused' is: (errorOf value: [SpellZNamelessModule declaration])
   equals: 'PBValidationError: A module name must be a non-empty str, not None'.
 
-"--- PBModuleDirectory modules: and image ---"
-c that: 'two classes of one module name are refused, both named'
-  is: (errorOf value: [PBModuleDirectory modules: { SpellTwiceAModule. SpellTwiceBModule }])
+"--- PBModuleDirectory modules: and image: nothing is compiled until a lookup ---"
+c that: 'two classes of one module name are refused by a lookup of the name, both named'
+  is: (errorOf value: [(PBModuleDirectory modules: { SpellTwiceAModule. SpellTwiceBModule }) declarationNamed: 'spell.twice'])
   equals: 'PBValidationError: Module ''spell.twice'' is already declared at SpellTwiceAModule; it cannot be declared again at SpellTwiceBModule (one registry module name has one declaration in a process)'.
-c that: 'one extension class in two modules is refused'
-  is: (errorOf value: [PBModuleDirectory modules: { SpellReservedModule. SpellTwiceInModule }])
-  equals: 'PBValidationError: Module ''spell.twicein'': its extension class SpellReservedThing is the extension class of module ''spell.reserved'' too; an extension class belongs to one module, once'.
+c that: 'one extension class in two modules is refused by a lookup of either'
+  is: (errorOf value: [(PBModuleDirectory modules: { SpellReservedModule. SpellTwiceInModule }) declarationNamed: 'spell.reserved'])
+  equals: 'PBValidationError: Module ''spell.reserved'': its extension class SpellReservedThing is the extension class of module ''spell.twicein'' too; an extension class belongs to one module, once'.
 c that: 'a module class given twice is refused'
-  is: (errorOf value: [PBModuleDirectory modules: { ErpCrmModule. ErpCrmModule }])
-  equals: 'PBValidationError: The module class ErpCrmModule is given twice'.
+  is: (errorOf value: [PBModuleDirectory modules: { SpellCrmModule. SpellCrmModule }])
+  equals: 'PBValidationError: The module class SpellCrmModule is given twice'.
 c that: 'something that is not a module class is refused'
-  is: (errorOf value: [PBModuleDirectory modules: { ErpCrmModule. ErpCrmOpportunity }])
-  equals: 'PBValidationError: A module directory is built from PBModule subclasses, not ErpCrmOpportunity'.
+  is: (errorOf value: [PBModuleDirectory modules: { SpellCrmModule. SpellCrmOpportunity }])
+  equals: 'PBValidationError: A module directory is built from PBModule subclasses, not SpellCrmOpportunity'.
 c that: 'the classes given, by module name'
-  is: (PBModuleDirectory modules: { ErpCrmModule. ErpLabelsModule }) names equals: #('erp_crm' 'erp_labels').
+  is: (PBModuleDirectory modules: { SpellCrmModule. SpellLabelsModule }) names equals: #('erp_crm' 'erp_labels').
 c that: 'the source of a compiled declaration is its module class'
-  is: ((PBModuleDirectory modules: { ErpCrmModule }) declarationNamed: 'erp_crm') source equals: 'ErpCrmModule'.
-c that: 'the image''s directory refuses two classes of one module name, both named'
-  is: (errorOf value: [PBModuleDirectory image])
+  is: ((PBModuleDirectory modules: { SpellCrmModule }) declarationNamed: 'erp_crm') source equals: 'SpellCrmModule'.
+c that: 'the image''s directory names every module a loaded class declares, compiling nothing'
+  is: PBModuleDirectory image names
+  equals: #('base' 'conformance.base' 'conformance.sales' 'erp_crm' 'erp_labels' 'erp_model' 'spell.api' 'spell.arity'
+    'spell.atom' 'spell.binary' 'spell.keyword' 'spell.notarget' 'spell.notextension' 'spell.reserved' 'spell.twice'
+    'spell.twicein' 'spell.underscore').
+c that: 'the image''s directory compiles a sound module although broken ones are loaded'
+  is: (PBModuleDirectory image declarationNamed: 'erp_crm') source equals: 'SpellCrmModule'.
+c that: 'the image''s directory refuses two classes of one module name when the name is looked up'
+  is: (errorOf value: [PBModuleDirectory image declarationNamed: 'spell.twice'])
   equals: 'PBValidationError: Module ''spell.twice'' is already declared at SpellTwiceAModule; it cannot be declared again at SpellTwiceBModule (one registry module name has one declaration in a process)'.
+c that: 'the image''s directory refuses a broken class when its name is looked up'
+  is: (errorOf value: [PBModuleDirectory image declarationNamed: 'spell.underscore'])
+  equals: 'PBValidationError: Module ''spell.underscore'', extension of ''spell.Thing'': definition ''_helper'': a name starting with ''_'' is not a definition'.
+c that: 'a name no class declares' is: (PBModuleDirectory image declarationNamed: 'spell.nobody') equals: nil.
 
 "--- PBObjectSpace storage:modules: restricts a space to the classes given ---"
 tmp := FileSystem temp / ('pbst-module-spelling-' , Smalltalk pid printString).
 tmp deleteAll.
 tmp ensureCreateDirectory.
 space := PBObjectSpace storage: (PBFileStorage path: tmp pathString)
-  modules: { Rc6RegistryFixture baseModuleClass. ErpModelStubModule. ErpLabelsModule }.
+  modules: { Rc6RegistryFixture baseModuleClass. SpellModelModule. SpellLabelsModule }.
 c that: 'storage:modules: restricts the space''s directory to the classes given'
   is: space moduleDirectory names equals: #('base' 'erp_labels' 'erp_model').
-c that: 'the space''s directory is built once' is: space moduleDirectory == space moduleDirectory equals: true.
+c that: 'the space''s directory is made once' is: space moduleDirectory == space moduleDirectory equals: true.
 c that: 'a module the classes do not give is not in the space''s directory'
   is: (space moduleDirectory declarationNamed: 'erp_crm') equals: nil.
 space close.
+storage := PBFileStorage path: tmp pathString.
 c that: 'storage:modules: refuses a class that is not a module class'
-  is: (errorOf value: [PBObjectSpace storage: (PBFileStorage path: tmp pathString) modules: { Object }])
+  is: (errorOf value: [PBObjectSpace storage: storage modules: { Object }])
   equals: 'PBValidationError: A module directory is built from PBModule subclasses, not Object'.
 c that: 'storage:modules: refuses a collection that is not an Array'
-  is: (errorOf value: [PBObjectSpace storage: (PBFileStorage path: tmp pathString) modules: ErpCrmModule])
-  equals: 'PBValidationError: A module directory is built from an Array of PBModule subclasses, not ErpCrmModule'.
-c that: 'storage: over this image is refused: its directory has two classes of one module name'
-  is: (errorOf value: [spaced := PBObjectSpace storage: (PBFileStorage path: tmp pathString)])
-  equals: 'PBValidationError: Module ''spell.twice'' is already declared at SpellTwiceAModule; it cannot be declared again at SpellTwiceBModule (one registry module name has one declaration in a process)'.
+  is: (errorOf value: [PBObjectSpace storage: storage modules: SpellCrmModule])
+  equals: 'PBValidationError: A module directory is built from an Array of PBModule subclasses, not SpellCrmModule'.
+storage close.
+space := PBObjectSpace storage: (PBFileStorage path: tmp pathString).
+c that: 'storage: over an image holding broken module classes opens (nothing is compiled at open)'
+  is: space listDatabases equals: #().
+space close.
 tmp deleteAll.
 
 c report displayNl.

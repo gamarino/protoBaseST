@@ -1,4 +1,4 @@
-"EXPECT: ok 53"
+"EXPECT: ok 55"
 "The object view (plan phase 2, Task 9; the spelling section S1, decision P2-1; rc6 tests
  tests/unit/test_registry_resolution.py and test_resolution.py, whose rows in registry_checklist.tsv name
  the checks below). A record is read through a reader: aSnapshot view: aRecord answers a PBObjectView, the
@@ -155,6 +155,8 @@ c that: 'a bound method of a data default does not exist: at: answers the value'
 c that: 'a definition the view understands is reached through at:'
   is: { view at: 'value'. view at: 'record'. view at: 'tag'. view at: 'state' }
   equals: { 'a definition named value'. 'a definition named record'. 'model tag'. 'model state' }.
+c that: 'the view''s own selectors answer before resolution'
+  is: { view value == view. view record == rec } equals: { true. true }.
 c that: 'a definition the view understands is listed by shadowedNames'
   is: snap registry shadowedNames equals: #('record' 'value').
 c that: 'shadowedNames does not list PBAtom''s selectors: the view is not an atom'
@@ -198,6 +200,11 @@ c that: 'an own attribute needs no registry' is: (missingSnap view: rec) number 
 c that: 'a lookup that reaches a registry name refuses the missing module'
   is: (errorOf value: [(missingSnap view: rec) currency])
   equals: 'PBNotSupportedError: Database ''db'' lists modules this process cannot load: Module ''view_absent'' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:)'.
+c that: 'equality never builds a registry: two readers of one module list and directory'
+  is: ([(missingSnap view: rec) = ((PBSnapshot basicNew
+      _setRoot: (PBDatabaseRoot objects: (roots value: { t value: { 'view_absent'. t value: #() }. t value: { 'base'. t value: #() } })
+        mutables: PBDictionary new version: 1 committedAt: db history first committedAt origin: nil previous: nil)
+      database: db) view: rec)] on: PBDBError do: [:e | e messageText]) equals: true.
 noModules := db snapshotAt: db history first.
 c that: 'a version listing no module: a registry name needs a registry'
   is: (errorOf value: [(noModules view: rec) currency])

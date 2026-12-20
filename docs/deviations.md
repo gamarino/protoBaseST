@@ -342,11 +342,18 @@ collections with writes, and `PBCountedSet` since Task 22.
   Python member of the object's class answers before resolution, and a member that hides a definition is
   `ProtoValidationError` at every resolution of the name, R240) has no counterpart: the view's own selectors
   (`PBObjectView`'s and Object's, such as `value` and `record`) hide a definition of their name, which is
-  read through `at:` and listed by `aRegistry shadowedNames`, never refused (decision P2-19). A unary send of
+  read through `at:` and listed by `aRegistry shadowedNames`, never refused (decision P2-19). They hide an
+  own attribute of their name too: a field named `value` is read with `aView at: 'value'`, where Python's
+  `o.value` reads the field. A unary send of
   a miss answers nil, as `o.name` does (decision P2-18). An extension class's definitions are ordered by
   selector code point, not by declaration (protoST keeps no method order); no answer depends on that order.
   A class-side method that is not a definition (a keyword or binary selector, a name starting with `_`) is
-  refused, where a Python extension class may hold private helpers. *Cost:* a module that names a
+  refused, where a Python extension class may hold private helpers. A module class is compiled when a registry build needs its
+  module name, as `proto_db` imports a listed module then; a broken class, or two classes of one module name,
+  is refused at that point with the prefix "Database '<db>' lists modules this process cannot load: ", its
+  class kept (`PBValidationError`), where `proto_db` raises the module's `ProtoValidationError` unprefixed
+  (it adds a note naming the module path, `registry.py:736-738`) and prefixes only a failed import
+  (`ProtoNotSupportedError`). *Cost:* a module that names a
   definition like a view selector is read through `at:` only. The acceptor log of
   log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
   entry). The resolution is `PBResolution` (phase 2: C3 over object parents and registry

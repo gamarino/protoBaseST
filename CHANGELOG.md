@@ -100,9 +100,11 @@
   declaration` compiles a module class to its `PBModuleDeclaration`; the reserved selectors of S1-D are not
   definitions; a keyword or binary selector, a name starting with `_`, an API name, a default holding an atom
   and a block of the wrong arity are refused, naming module, registry name and selector.
-  `PBModuleDirectory modules:` and `image` (every loaded `PBModule` subclass) refuse two classes of one module
-  name, both named. `PBObjectSpace storage:modules:` restricts a space's directory; `moduleDirectory` is built
-  once, when the space is made. `PBSnapshot >> registry` builds the registry from it, and `view: aRecord`
+  `PBModuleDirectory modules:` and `image` (every `PBModule` subclass loaded when a build looks a name up)
+  compile a module class only when a build needs its name: a broken class, or two classes of one module name
+  (both named), refuse only the databases that list the module, at the first lookup that needs the registry,
+  with the missing module's prefix (P2-2). `PBObjectSpace storage:modules:` restricts a space's directory;
+  `moduleDirectory` is made once, when the space is made, and compiles nothing then. `PBSnapshot >> registry` builds the registry from it, and `view: aRecord`
   answers a `PBObjectView`: unary sends resolve from the start of the linearization (open recursion), keyword
   sends call methods by the argument rule (receiver first; one keyword; a Dictionary of the other keywords),
   `at:` is `o[name]` (a `PBBoundMethod` for a method), `includes:` is `name in o`, `inherited` continues after
@@ -115,8 +117,8 @@
   own attributes first, `inherited`, the argument rule, bound methods, `shadowedNames`, P2-2's timing).
   `tests/conformance/_rc6_registry_fixture.st` is rewritten as module classes (with a test version of `base`
   until Task 10); `_st_rc6_resolution.st` reads every answer through the object view over the snapshot's own
-  registry, and `rc6_missing_module.sh` through the image's directory. Six rows of `registry_checklist.tsv` are
-  ported and three read `n/a deviation: P2-19`.
+  registry, and `rc6_missing_module.sh` through the image's directory. Seven rows of `registry_checklist.tsv` are
+  ported and two read `n/a deviation: P2-19`.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

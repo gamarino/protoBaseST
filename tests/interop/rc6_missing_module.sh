@@ -14,8 +14,8 @@
 #     PBNotSupportedError whose text starts "Database '<db>' lists modules this process cannot load: Module
 #     '<m>' ", m the first module of the list the directory lacks. For library_model that is m itself. For
 #     erp_priced's space it is erp_model while the directory has no declaration of erp_model: a NOTE line
-#     says so. Once the image declares erp_model (Task 11 ships the erp_* modules; this program must then
-#     import them), the module must be erp_priced, as in proto_db, or the test fails.
+#     says so. Once the image declares erp_model (Task 11 ships the erp_* modules; the program imports every
+#     file of src/protobase/modules/), the module must be erp_priced, as in proto_db, or the test fails.
 # Needs the rc6 venv (env_rc6.sh): exit 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,9 +38,18 @@ done
 
 # protoBaseST's side: one line per database, "<db>\t<error class or ok>\t<text or key>", and the directory's
 # module names first.
-cat > "$TMP/st_missing.st" <<'ST'
-Import from: 'protobase'.
-Import from: '_rc6_registry_fixture'.
+# The program imports every module file the library ships (src/protobase/modules/*.st, base aside: protobase
+# imports it), so the image's directory declares each shipped module without an edit here: once Task 11 adds
+# erp_model.st, the erp_priced tolerance below stops applying by itself.
+module_imports=""
+for module_file in "$REPO"/src/protobase/modules/*.st; do
+    [[ -e "$module_file" ]] || continue
+    module_name="$(basename "$module_file" .st)"
+    [[ "$module_name" == base ]] && continue
+    module_imports+="Import from: 'protobase/modules/$module_name'."$'\n'
+done
+{ printf "Import from: 'protobase'.\nImport from: '_rc6_registry_fixture'.\n%s" "$module_imports"
+cat <<'ST'
 | path space |
 path := (Smalltalk arguments at: 1).
 "The image's directory: the module classes this program loaded (Task 11 adds the erp_* modules' files)."
@@ -55,6 +64,7 @@ space listDatabases do: [:name |
   (name , (String with: Character tab) , line) displayNl].
 space close.
 ST
+} > "$TMP/st_missing.st"
 
 checked=0
 for space in "$TMP"/corpus/*/mem-* "$TMP"/corpus/*/file-*; do
@@ -95,7 +105,7 @@ for db, entry in sorted(py.items()):
         # The one tolerance, and only while its reason holds: the Smalltalk directory this test uses has no
         # declaration of erp_model, so protoBaseST stops at erp_model before reaching erp_priced. Once the
         # directory declares erp_model, any difference fails: the Smalltalk side reads the image's directory
-        # (PBModuleDirectory image), which declares erp_model once Task 11's module files are imported.
+        # (PBModuleDirectory image), which declares erp_model once Task 11 ships erp_model.st (imported above).
         if module == "erp_priced" and first == "erp_model" and "erp_model" not in directory:
             print(f"NOTE: {rel} {db}: protoBaseST names erp_model, the first module of {listed} it has no Smalltalk "
                   f"version of; proto_db names {module} (the erp_* modules are Smalltalk from phase 2 Task 11)")

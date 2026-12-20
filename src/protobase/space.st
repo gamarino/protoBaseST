@@ -61,8 +61,8 @@ ProtoBase's ObjectSpace, Database, Snapshot and HistoryEntry
                                             the module classes anArray only
   aSpace moduleDirectory                    PBModuleDirectory image (every loaded
                                             PBModule subclass), or the classes
-                                            storage:modules: was given; built once
-                                            when the space is made
+                                            storage:modules: was given; nothing is
+                                            compiled until a build needs a module
 
 Every read goes to the storage's current root: there is no cache of roots. A
 space without a coordinator whose SpaceRoot carries cluster_term was committed
@@ -222,8 +222,9 @@ PBObjectSpace >> _dropKept: aCaller
   runner dropKept: aCaller.
 
 "The PBModuleDirectory the space's readers build their registries from: PBModuleDirectory image, or the
- module classes storage:modules: was given; built once, when the space is made (rc6 parity phase 2,
- Task 9)."
+ module classes storage:modules: was given; made once, when the space is made, and compiling nothing then:
+ a module class is compiled, and refused, only when a build needs its module name (decision P2-2), and the
+ image's directory finds a class loaded later (rc6 parity phase 2, Task 9)."
 PBObjectSpace >> moduleDirectory
   ^ moduleDirectory.
 
@@ -780,20 +781,30 @@ PBSnapshot >> getRootObject: aName
  registry; another directory builds one of its own, not kept. A module the directory lacks, or a
  dependency the list lacks, is PBNotSupportedError 'Database <db> lists modules this process cannot load:
  <the text of PBRegistry build:from:>' (transactions.py:1250-1263; decision P2-3); any other refusal of the
- build is signalled as it is. A failure is not kept (deviation R202): the next call builds again.
- PBSnapshot >> registry is registryFrom: the space's own directory."
+ build is signalled as it is. A module class the directory compiles to a refusal (PBModuleDirectory image or
+ modules:, a broken class or two classes of one module name) is refused at the same point, with the same
+ prefix and its own class (PBValidationError): the directory compiles a module class only when a build
+ needs its name, so a broken class refuses only the databases that list its module, as proto_db imports a
+ listed module only when it builds a registry (registry.py:664-745). A failure is not kept (deviation
+ R202): the next call builds again. PBSnapshot >> registry is registryFrom: the space's own directory."
 PBSnapshot >> registryFrom: aModuleDirectory
-  | held names failure built |
+  | held names failure found built |
   held := kept.
   (held notNil and: [held first == aModuleDirectory]) ifTrue: [^ held last].
   names := PBRegistryRoots listedModulesIn: root objects.
   names isEmpty ifTrue: [^ nil].
+  names := PBRegistry _checkList: names.
   failure := nil.
-  built := [PBRegistry build: names from: aModuleDirectory]
-    on: PBNotSupportedError do: [:e | failure := e messageText. e return: nil].
+  "The listed modules' declarations: a module the directory lacks (PBNotSupportedError) or whose class
+   compiles to a refusal (PBValidationError) is a module this process cannot load."
+  found := [PBRegistry declarationsOf: names in: aModuleDirectory]
+    on: PBNotSupportedError, PBValidationError do: [:e | failure := e. e return: nil].
+  failure isNil ifTrue: [
+    built := [PBRegistry _build: names declarations: found]
+      on: PBNotSupportedError do: [:e | failure := e. e return: nil]].
   failure isNil ifFalse: [
-    ^ PBNotSupportedError signal: 'Database ' , (PBCodec _pyRepr: database name)
-      , ' lists modules this process cannot load: ' , failure].
+    ^ failure class signal: 'Database ' , (PBCodec _pyRepr: database name)
+      , ' lists modules this process cannot load: ' , failure messageText].
   held := self _publishRegistry: { aModuleDirectory. built }.
   ^ held first == aModuleDirectory ifTrue: [held last] ifFalse: [built].
 
@@ -808,6 +819,14 @@ PBSnapshot >> _publishRegistry: aPair
  moduleDirectory; registryFrom:), or nil when the version lists no module (proto_db Snapshot.registry)."
 PBSnapshot >> registry
   ^ self registryFrom: database space moduleDirectory.
+
+"What decides this snapshot's registry, compared by object views without building it: { the space's module
+ directory. the module names the version lists, sorted by code point, or nil when the list is not registry
+ state }; two snapshots of one key build equal registries (R257)."
+PBSnapshot >> _registryKey
+  | names |
+  names := PBRegistryRoots listedModulesOrNilIn: root objects.
+  ^ { database space moduleDirectory. names isNil ifTrue: [nil] ifFalse: [PBRegistry _sortByCodePoint: names] }.
 
 "aRecord seen through this snapshot's registry (a PBObjectView, extensions.st): Python's o.name inside
  with snapshot:. The registry is built at the first lookup that needs it, never here (decision P2-2)."

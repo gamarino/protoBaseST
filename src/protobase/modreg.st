@@ -476,10 +476,26 @@ PBRegistry class >> apiNames
 "The registry of the module list anArrayOfNames, its modules found in aModuleDirectory
  (Registry.build); the list's order does not change the result (R253)."
 PBRegistry class >> build: anArrayOfNames from: aModuleDirectory
-  | names found depends order |
+  | names |
   names := self _checkList: anArrayOfNames.
+  ^ self _build: names declarations: (self declarationsOf: names in: aModuleDirectory).
+
+"The declarations of the modules anArrayOfNames in aModuleDirectory, a Dictionary name -> declaration, asked
+ for in list order (registry.py Registry.build imports the listed modules in list order): the first module
+ the directory lacks is PBNotSupportedError naming it (decision P2-3); a module class the directory compiles
+ to a refusal (PBModuleDirectory image, modules:) signals that refusal. The part of a build a reader wraps in
+ 'Database <db> lists modules this process cannot load: ' (PBSnapshot >> registryFrom:)."
+PBRegistry class >> declarationsOf: anArrayOfNames in: aModuleDirectory
+  | found |
   found := Dictionary new.
-  names do: [:each | found at: each put: (self _declarationOf: each in: aModuleDirectory)].
+  anArrayOfNames do: [:each | found at: each put: (self _declarationOf: each in: aModuleDirectory)].
+  ^ found.
+
+"The registry of the checked list names from their declarations aDictionary (name -> PBModuleDeclaration):
+ the dependency checks in list order, the load order, the assembly."
+PBRegistry class >> _build: names declarations: aDictionary
+  | found depends order |
+  found := aDictionary.
   names do: [:each |
     | declaration |
     declaration := found at: each.

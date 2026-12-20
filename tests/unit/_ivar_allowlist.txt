@@ -193,3 +193,4 @@ PBExtensionMethod>>_setExtension:selector:block:where:
 PBObjectView>>_setRecord:reader:registry:running:
 PBInheritedView>>_setView:
 PBBoundMethod>>_setView:resolved:name:
+PBModuleClassDirectory>>_setClasses:

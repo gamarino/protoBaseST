@@ -19,7 +19,9 @@ the spelling section S1, decision P2-1):
                    the same extension class and selector, so two compilations of one class answer
                    equal definitions (and two directories of the same classes equal registries)
   PBModuleDirectory modules: anArray, image
-                   a directory of module classes; image: every loaded PBModule subclass
+                   a directory of module classes (a PBModuleClassDirectory); image: every
+                   PBModule subclass loaded when a build looks a name up. A class is compiled,
+                   and refused, only when a build needs its module name (decision P2-2)
   PBObjectView     a record seen through a reader's registry (aSnapshot view: aRecord)
   PBInheritedView  what inherited answers: the lookup from the position after the running extension
   PBBoundMethod    a method definition bound to a view (view at: aMethodName)
@@ -66,7 +68,8 @@ inherited is PBUserError.
   aView linearization   the record, then the C3 order of its parents' nodes
   aView inherited       a PBInheritedView: name, name: ..., at: aName resolve after the running extension
   = and hash            two views are equal when their records are, their running extensions are, and
-                        they read through one reader or through equal registries
+                        their registries are (told from the readers' module lists and directories,
+                        never by building one)
 
 The registry is asked for only when a lookup needs it, as proto_db's resolution does
 (resolution.py _entry_and_registry, decision P2-2): an own attribute never needs it, nor a record whose
@@ -234,6 +237,10 @@ PBExtensionMethod >> extension
 PBExtensionMethod >> selector
   ^ selector.
 
+"The block the class-side method answered."
+PBExtensionMethod >> block
+  ^ block.
+
 PBExtensionMethod >> = other
   ^ (other isKindOf: PBExtensionMethod) and: [extension == other extension and: [selector = other selector]].
 
@@ -245,47 +252,94 @@ PBExtensionMethod >> printOn: aStream
 
 "=== PBModuleDirectory modules:, image ============================================="
 
-"The directory of the module classes anArray (PBModule subclasses): every module name is read first, so
- two classes of one name are refused, both named (registry.py:311-313; decision P2-8), before any
- extension is compiled; then one extension class in two modules is refused; then each class's
- declaration."
+"The directory of the module classes anArray (PBModule subclasses, each once; PBValidationError
+ otherwise): a PBModuleClassDirectory. Nothing is compiled here: a class is compiled when a build needs its
+ module name (PBModuleClassDirectory >> declarationNamed:)."
 PBModuleDirectory class >> modules: anArray
-  | byName owners |
   (anArray isClassObject not and: [(anArray isKindOf: Array) or: [anArray isKindOf: OrderedCollection]]) ifFalse: [
     ^ PBValidationError signal: 'A module directory is built from an Array of PBModule subclasses, not '
       , anArray printString].
-  byName := Dictionary new.
   anArray doWithIndex: [:each :i |
-    | name |
     (PBModule _isModuleClass: each) ifFalse: [
       ^ PBValidationError signal: 'A module directory is built from PBModule subclasses, not ' , each printString].
     ((anArray copyFrom: 1 to: i - 1) includes: each) ifTrue: [
-      ^ PBValidationError signal: 'The module class ' , each name , ' is given twice'].
-    name := PBModuleDeclaration _checkName: each moduleName what: 'A module name'.
-    (byName includesKey: name) ifTrue: [
-      ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: name) , ' is already declared at '
-        , (byName at: name) name , '; it cannot be declared again at ' , each name
-        , ' (one registry module name has one declaration in a process)'].
-    byName at: name put: each].
-  owners := Dictionary new.
-  anArray do: [:each |
-    | extensions |
-    extensions := each extensions.
-    (extensions isClassObject not and: [extensions isKindOf: Array]) ifTrue: [
-      extensions do: [:extension |
-        | owner |
-        owner := owners at: extension ifAbsent: [nil].
-        (owner notNil and: [owner ~~ each]) ifTrue: [
-          ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: each moduleName) , ': its extension class '
-            , extension name , ' is the extension class of module ' , (PBCodec _pyRepr: owner moduleName)
-            , ' too; an extension class belongs to one module, once'].
-        owners at: extension put: each]]].
-  ^ self withAll: (anArray collect: [:each | each declaration]) asArray.
+      ^ PBValidationError signal: 'The module class ' , each name , ' is given twice']].
+  ^ PBModuleClassDirectory basicNew _setClasses: (Array withAll: anArray).
 
-"The directory of every loaded PBModule subclass, visited by class name (the image's directory: loading a
- module's file with Import from: installs its code)."
+"The image's directory: every PBModule subclass loaded when a build asks for a module name (loading a
+ module's file with Import from: installs its code, and the next build finds it). Nothing is compiled
+ here."
 PBModuleDirectory class >> image
-  ^ self modules: ((PBModule allSubclasses asArray) sort: [:a :b | PBRegistry _codePoints: a name asString notAfter: b name asString]).
+  ^ PBModuleClassDirectory basicNew _setClasses: nil.
+
+"=== PBModuleClassDirectory ======================================================"
+
+"A module directory over module classes, compiled lazily (proto_db's Registry.build imports a listed
+ module, and checks its declarations, only when a build needs it, registry.py:664-745; decision P2-2): the
+ classes given (PBModuleDirectory modules:), or, with nil, every PBModule subclass loaded at the time of
+ the lookup (PBModuleDirectory image). A broken module class, two classes of one module name and one
+ extension class in two modules are refused only by a lookup of a name concerned."
+PBModuleDirectory subclass: #PBModuleClassDirectory instanceVariableNames: 'classes'.
+
+PBModuleClassDirectory >> _setClasses: anArrayOrNil
+  "Runs once, on a fresh instance (nil: the image's classes, read at each lookup)."
+  declarations isNil ifFalse: [^ PBUserError signal: 'PBModuleClassDirectory is immutable'].
+  declarations := #().
+  classes := anArrayOrNil.
+  ^ self.
+
+"The module classes, visited by class name: the classes given, or every loaded PBModule subclass."
+PBModuleClassDirectory >> _classes
+  | all |
+  all := classes isNil ifTrue: [PBModule allSubclasses asArray] ifFalse: [classes].
+  ^ (Array withAll: all) sort: [:a :b | PBRegistry _codePoints: a name asString notAfter: b name asString].
+
+"The module name aClass declares, or nil when it declares none (an abstract module class)."
+PBModuleClassDirectory >> _nameOf: aClass
+  | name |
+  name := aClass moduleName.
+  ^ (PBRegistryRoots _isName: name) ifTrue: [name] ifFalse: [nil].
+
+"The declaration of the module aName, compiled from its module class now, or nil when no class declares
+ it. Two classes declaring aName are PBValidationError naming both (registry.py:309-313; decision P2-8);
+ an extension class of the module that another module class lists too is PBValidationError; a refusal of
+ the compilation (PBModule class >> declaration) is signalled as it is."
+PBModuleClassDirectory >> declarationNamed: aName
+  | all found |
+  all := self _classes.
+  found := all select: [:each | (self _nameOf: each) = aName].
+  found isEmpty ifTrue: [^ nil].
+  found size > 1 ifTrue: [
+    ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: aName) , ' is already declared at '
+      , (found at: 1) name , '; it cannot be declared again at ' , (found at: 2) name
+      , ' (one registry module name has one declaration in a process)'].
+  self _checkOwnExtensionsOf: found first among: all.
+  ^ found first declaration.
+
+"PBValidationError when an extension class of aModuleClass is listed by another module class of
+ anArray (an extension class belongs to one module)."
+PBModuleClassDirectory >> _checkOwnExtensionsOf: aModuleClass among: anArray
+  | mine |
+  mine := aModuleClass extensions.
+  (mine isClassObject not and: [mine isKindOf: Array]) ifFalse: [^ self].
+  anArray do: [:other |
+    | theirs |
+    other == aModuleClass ifFalse: [
+      theirs := other extensions.
+      (theirs isClassObject not and: [theirs isKindOf: Array]) ifTrue: [
+        mine do: [:extension |
+          (theirs includes: extension) ifTrue: [
+            ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: aModuleClass moduleName) , ': its extension class '
+              , extension name , ' is the extension class of module ' , (PBCodec _pyRepr: other moduleName)
+              , ' too; an extension class belongs to one module, once']]]]].
+  ^ self.
+
+"The module names the classes declare, sorted by code point, each once; nothing is compiled."
+PBModuleClassDirectory >> names
+  | out |
+  out := Set new.
+  self _classes do: [:each | | name | name := self _nameOf: each. name isNil ifFalse: [out add: name]].
+  ^ PBRegistry _sortByCodePoint: out asArray.
 
 "=== PBRegistry >> shadowedNames ================================================="
 
@@ -402,13 +456,21 @@ PBObjectView class >> _definitionNameOf: aSelector
 PBObjectView class >> _notUnderstood: aSelector by: aReceiver
   ^ MessageNotUnderstood new signal: 'doesNotUnderstand: ' , aSelector , ' (receiver class: ' , aReceiver class name , ')'.
 
-"Equal records, equal running extensions, and one reader or equal registries."
+"Equal records, equal running extensions, and equal registries, told without building one: a view in a
+ method holds the registry it runs under (compared with =); a view made by a reader compares the reader's
+ registry key (_registryKey: its module directory and the set of modules its version lists), which decides
+ the registry (R257), so equality never builds a registry and never signals."
 PBObjectView >> = other
   (other isClassObject not and: [other isKindOf: PBObjectView]) ifFalse: [^ false].
   self == other ifTrue: [^ true].
   (record = other record and: [running = other _running]) ifFalse: [^ false].
+  (registry notNil and: [other _heldRegistry notNil]) ifTrue: [^ registry = other _heldRegistry].
   reader == other _reader ifTrue: [^ true].
-  ^ self registry = other registry.
+  ^ reader _registryKey = other _reader _registryKey.
+
+"The registry a view in a method holds, nil for a view made by a reader."
+PBObjectView >> _heldRegistry
+  ^ registry.
 
 PBObjectView >> hash
   ^ record hash.

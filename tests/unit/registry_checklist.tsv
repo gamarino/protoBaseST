@@ -8,7 +8,7 @@ test_resolution.py::test_item_and_attribute_agree	ported	tests/unit/object_view.
 test_resolution.py::test_miss_returns_none_in_both_forms	ported	tests/conformance/rc6_resolution.st	vector test_miss_returns_none_in_both_forms
 test_resolution.py::test_in_tells_absent_from_explicit_none	ported	tests/conformance/rc6_resolution.st	vector test_in_tells_absent_from_explicit_none
 test_resolution.py::test_writes_never_reach_a_parent	deferred	phase-5	it saves records with parents and reads them back, which writes format 5
-test_resolution.py::test_python_subclass_members_come_first	n/a	deviation: P2-19	the object view has no application members: a record class's own methods are reached through this record, never before resolution, and the view's own selectors are listed by shadowedNames
+test_resolution.py::test_python_subclass_members_come_first	ported	tests/unit/object_view.st	the view's own selectors answer before resolution
 test_resolution.py::test_linearization_is_cached_by_pointer	n/a	deviation: P2-17	it counts cache hits of resolution._compute; protoBaseST keeps no linearization cache, so every lookup computes its linearization and no answer changes
 test_resolution.py::test_without_the_atom_cache_saved_parents_are_cached_on_the_transaction	n/a	deviation: P2-17	it counts resolution._compute calls per transaction cache; protoBaseST keeps no linearization cache, so every lookup computes its linearization
 test_resolution.py::test_cost_does_not_depend_on_history_depth	deferred	phase-5	it commits a thousand versions of records with parents, which writes format 5
