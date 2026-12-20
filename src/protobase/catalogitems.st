@@ -244,8 +244,15 @@ PBCatalogItems class >> _enumerationsOf: aModuleName extensions: anArray
             known = item ifFalse: [
               ^ PBValidationError signal: 'Semantic composition: module ' , (PBCodec _pyRepr: aModuleName)
                 , ' declares the enumeration ' , (PBCodec _pyRepr: (item at: 'name')) , ' twice, as '
-                , (self describe: known) printString , ' and as ' , (self describe: item) printString]]]]].
+                , (self _enumerationRepr: known) , ' and as ' , (self _enumerationRepr: item)]]]]].
   ^ (PBRegistry _sortByCodePoint: found keys asArray) collect: [:name | found at: name].
+
+"Python's repr of the Enumeration item anItem (a Dictionary): its keys in the order Enum.item builds them
+ (descriptors.py: name, values, then enforced and meaning when stated), rendered by PBCodec _pyRepr:."
+PBCatalogItems class >> _enumerationRepr: anItem
+  ^ PBCodec _pyRepr: (PBFrozenDict withAssociations:
+    ((#('name' 'values' 'enforced' 'meaning') select: [:key | anItem includesKey: key])
+      collect: [:key | key -> (anItem at: key)])).
 
 "=== stored and code items (semantic/store.py) ===================================="
 

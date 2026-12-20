@@ -272,7 +272,7 @@ Resolution through registry names is `PBResolution`'s (above).
 | `PBDefinition class >> method: aBlock` | A method: a block of two arguments, the receiver and a `PBCall` (`selector`, `arguments`), the `PBExtensionMethod` a module class compiles a method to, or a `PBIntent`. Anything else is `PBValidationError`. |
 | `PBDefinition class >> descriptor: aDescriptor`, `intent: anIntent` | A descriptor of S1-D (`PBFieldDescriptor`, ...; kind `#descriptor`, `registry.py` `DESCRIPTOR`) and an intent (a `#method` whose value is the `PBIntent`). Anything else is `PBValidationError` "A descriptor definition is a PBDescriptor (PBFieldDescriptor, ...), not ..." or "An intent definition is a PBIntent, not ...". |
 | `PBDefinition >> kind`, `value`, `isMethod`, `isIntent`, `isSemantic` | `#data`, `#method` or `#descriptor`; the canonical default, the block or the descriptor. `isSemantic`: a descriptor or an intent (compose.py `_semantic_extension`). Equal when kind and value are equal. |
-| `PBExtensionDeclaration class >> registryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aString` [`semantic: aDictionary`] | One extension as declared: the registry name, the registry-name parents it adds, the definitions (`name -> PBDefinition`, in declaration order), the name of its declaration and its semantic declarations (the entity fields, `kind`, `supertypes` and `'constraints'` of S1-D; empty without `semantic:`). It is checked when its module is declared, because `proto_db`'s texts name the module. `semantic` answers a copy. |
+| `PBExtensionDeclaration class >> registryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aString` [`semantic: aDictionary`] | One extension as declared: the registry name, the registry-name parents it adds, the definitions (`name -> PBDefinition`, in declaration order), the name of its declaration and its semantic declarations (the entity fields, `kind`, `supertypes` and `'constraints'` of S1-D; empty without `semantic:`). It is checked when its module is declared, because `proto_db`'s texts name the module. `semantic` keeps and answers a deep copy (`PBCatalogItems copy:`). |
 | `PBModuleDeclaration class >> name: aString depends: anArray extensions: anArray dataDirectory: aStringOrNil source: aString` | One registry module. The checks keep `proto_db`'s texts: a name that is not a non-empty String, depends that are not an Array of names, a name given twice, a self dependency (`registry.py:301-303`); for each extension, the registry name and parents (`:438-448`: each once, not itself, none on `base`); and each definition name (`:484-492`: a name starting with `_`, or one of the DBObject API names `atom_pointer context has_defined_attr oid parents with_ with_parents`). Four refusals have no `proto_db` text, because Python cannot express the input: a definition name that is not a non-empty String, a name defined twice in one extension, a definition that is not a `PBDefinition`, and one `PBExtensionDeclaration` given twice in one module. Names and depends may be an Array or an OrderedCollection (Python's tuple or list). `source` is a text for messages: the refusals of `base` with dependencies and of a module declared twice name it where `proto_db` names a Python module or site (decision P2-8). |
 | `PBModuleDirectory class >> withAll: anArray` | The declarations a registry is built from. A second declaration of one name is `PBValidationError` "Module '…' is already declared at …; it cannot be declared again at … (one registry module name has one declaration in a process)". One `PBExtensionDeclaration` in two modules is `PBValidationError` (Python cannot share a declaration; an extension belongs to one module). `declarationNamed:` answers a declaration or `nil`; `names` answers the names sorted by code point. |
 | `PBRegistry class >> build: anArrayOfNames from: aModuleDirectory` | The registry of a module list (`Registry.build`). The list must be an Array of non-empty Strings, each once, starting with `base` when not empty (`proto_db`'s texts). The first listed module the directory lacks, in list order, is `PBNotSupportedError` "Module '…' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:)" (decision P2-3). Then, in list order: `base` with dependencies is `PBValidationError`, and a dependency the list lacks is `PBNotSupportedError` "Module '…' depends on '…', which is not installed". The load order is `base` first, then repeatedly the smallest name by code point whose dependencies are placed (R253-R255). The list's order plays no part, so two orders of one set build equal registries (`=`, R257). A dependency cycle is "Module dependency cycle: a -> b -> a"; a registry-name parent cycle is "Registry-name parent cycle: …". No registry is cached and no failure is remembered: every call builds again. |
@@ -284,7 +284,7 @@ Resolution through registry names is `PBResolution`'s (above).
 | `PBRegistry >> shadowedNamesFor: aClass` | The definition names (in load order, each once) that aClass understands as a unary selector or as a selector of one keyword (`name:`). |
 | `PBRegistry >> shadowedNames` | `shadowedNamesFor: PBObjectView`: the definitions a view hides behind its own selectors, read through `at:` only (decision P2-19). |
 | `PBRegistry >> dependsOf: aModuleName`, `dataDirectoryOf: aModuleName` | What the module's declaration says (`#()` or `nil` for a module not in the registry). |
-| `PBChainLink >> registryName`, `module`, `position`, `definitions`, `definitionNamed:`, `qualname`, `semantic` | One extension placed in a registry (`proto_db`'s `Extension`). `definitions` answers fresh `name -> PBDefinition` Associations; `definitionNamed:` answers a `PBDefinition` or `nil`; `semantic` a copy of the declaration's semantic declarations. |
+| `PBChainLink >> registryName`, `module`, `position`, `definitions`, `definitionNamed:`, `qualname`, `semantic` | One extension placed in a registry (`proto_db`'s `Extension`). `definitions` answers fresh `name -> PBDefinition` Associations; `definitionNamed:` answers a `PBDefinition` or `nil`; `semantic` a deep copy of the declaration's semantic declarations (`PBCatalogItems copy:`). |
 
 Every object above is immutable, built by its class-side constructor. Accessors answer copies of
 their Arrays. Every walk is iterative: the load order, the cycle search, the assembly and the
@@ -354,7 +354,7 @@ checks of a semantic class and of an Extension) in the declaration spelling S1-D
 | Class-side selector | Meaning |
 |---|---|
 | `typeName` | Instead of `extends`: a type declaration (Python's semantic class), its registry name the type name (a dotted name, `PBTypeRegistry isValidName:`). A subclass of `PBRelationship` (a `PBExtension` subclass) declares a relationship type. |
-| `supertypes` | A type declaration's supertypes (an Array of type names), which are also its registry parents. |
+| `supertypes` | A type declaration's supertypes (an Array of type names), which are also its registry parents; they stand for Python's bases, so a type is a relationship type when a supertype is one (a loaded extension class declares it as one). |
 | `entity` | The entity fields: an Array of Associations (or a Dictionary) keyed `meaning label help synonyms key certification abstract disjoint_with complete identified validity`; a String label or help means `{'und' -> text}` (R267); `'validity'` is a `PBValidity`. |
 | `descriptors` | An Array, in declaration order, of descriptors, intents and invariants. The descriptors and intents are the catalog's elements in that order; the invariants follow, in their own order (Python's `__constraints__`). |
 
@@ -385,7 +385,7 @@ AcmeSalesOrder class >> descriptors
 | `PBInvariant class >> expression: anExpression with: options` | An entity-level constraint: `'meaning'` (required), `'enforced'`, `message`, `name`, `'level'`, `'examples_conforming'`, `'examples_violating'`. Unnamed, it is named `PBInvariant nameOf:` its tree (R279). `element: aScope` answers its Constraint item. |
 | `PBIntent class >> named: aName with: options do: aBlock` | An intent: `'meaning'` (required), `'requires'` (an expression), `'commutes_with'`, `'parameters'` (an Array of `name -> type`: a value kind, a type name, a type declaration class or nil). The block follows S1's argument rule: `[:this | ...]` for no parameter, `[:this :arg | ...]` or `[:this :arg :keywords | ...]` for one, `[:this :arg :keywords | ...]` for more. |
 | `aDescriptor element`, `anIntent element` | The catalog item it contributes, a fresh Dictionary: the fields it states, none at its default (`kind 'field'` for a Field). |
-| `aDescriptor valueFor: aRecord` | What a lookup that reaches it answers: a Field's default or `PBResolution undeclared`; `nil` for an end; `PBNotSupportedError` for a Computed or an Aggregate (decision P2-15). |
+| `aDescriptor valueFor: aRecord` | What a lookup that reaches it answers: a Field's default or `PBResolution undeclared`; `nil` for an end; `PBNotSupportedError` for a Computed or an Aggregate ("The computed attribute '<name>': ..."; a resolution's hit names the type it was found for; decision P2-15). |
 | `PBDeclarationChecks class >> certifiedBy: aName on: aDate` | `proto_db`'s `Certified`: the certification text "certified by <name> on <date>". |
 
 Options are an Array of Associations (or a Dictionary) keyed by Python's keyword names; a keyword given twice is
@@ -394,11 +394,15 @@ refused. Every refusal is `PBValidationError` with Python's text "<where>: <deta
 (`declarationFor:`) refuses, with `classes.py:249-293`'s texts: `typeName` together with `extends`; `parents` on a
 type declaration; `supertypes` on a plain extension; a `PBRelationship` subclass without `typeName`; a
 `PBRoleDescriptor` outside a relationship type; `'identified'` on an entity type; `'validity'` on a relationship that is
-neither identified nor declares supertypes; a validity bound declared as another field; two constraints named alike;
+not identified and has no relationship type among its supertypes; a validity bound declared as another field; two constraints named alike;
 an unknown or malformed entity field; a descriptor or intent named with `_`, a DBObject API name or a reserved
 selector, or named like a selector of the class; an intent named like a session primitive (`create update link
-unlink relate`); a descriptor answered by a class-side method of its own instead of `descriptors`. A plain extension
-that declares a `PBRoleDescriptor` is of a relationship (`kind 'relationship'`).
+unlink relate`); a descriptor answered by a class-side method of its own instead of `descriptors`. The first refusal
+of a declaration with several faults is Python's: the entity fields in their declared order (an Array of
+Associations; a Dictionary in the order of the keys above), the constraints, the period fields, then the intents'
+names. A plain extension that declares a `PBRoleDescriptor` is of a relationship (`kind 'relationship'`). Two
+enumerations of one name that differ within a module are refused when its module item is computed, with the two
+Enumeration items in Python's repr (`compose.py:385-386`).
 
 Through a view, an intent is refused as `proto_db` refuses a call on a version no semantic session gave
 (`classes.py:454-466`): `PBUserError` "The intent '<name>' of '<type name>' is invoked on a version obtained from a
@@ -408,7 +412,10 @@ SemanticSession; this version was not", the type name of the record's class (`PB
 Tests: `tests/unit/declarations.st` (every element and refusal, the compiler), `tests/unit/descriptor_resolution.st`
 (descriptor hits through `PBResolution` and views), `tests/unit/invariant_redeclaration.st` (`PBInvariant nameOf:`
 across the class's redeclaration), `tests/conformance/rc6_catalog_modules.st` (the catalog fixture's module items
-equal `catalog_model.json`'s).
+equal `catalog_model.json`'s), `tests/conformance/rc6_catalog_resolution.st` (rc6's resolution of the catalog
+fixture's descriptors, recorded by `tests/interop/py_rc6_catalog_resolution_vectors.py`: 7 objects, 17 names each).
+Resolution parity with rc6 is verified for the recorded shapes only (decision P2-15); other shapes are not
+verified.
 
 ### The module base: PBBaseModule, PBDataFile
 

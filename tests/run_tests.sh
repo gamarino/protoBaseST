@@ -93,7 +93,7 @@ for p in "$@"; do
         files+=("$p")
     fi
 done
-TOOLING=" tests/run_tests.sh tests/interop/env.sh tests/interop/env_rc6.sh tests/interop/setup_venv.sh tests/interop/setup_venv_rc6.sh tests/interop/setup_venv_numpy.sh tests/conformance/fetch_vectors.sh tests/conformance/fetch_query_vectors.sh tests/conformance/fetch_vector_math_vectors.sh tests/conformance/fetch_resolution_vectors.sh tests/conformance/fetch_expression_text_vectors.sh tests/lib/checklist_rows.sh examples/erp/2_payments.st examples/erp/3_tag.st examples/erp/4_report.st "
+TOOLING=" tests/run_tests.sh tests/interop/env.sh tests/interop/env_rc6.sh tests/interop/setup_venv.sh tests/interop/setup_venv_rc6.sh tests/interop/setup_venv_numpy.sh tests/conformance/fetch_vectors.sh tests/conformance/fetch_query_vectors.sh tests/conformance/fetch_vector_math_vectors.sh tests/conformance/fetch_resolution_vectors.sh tests/conformance/fetch_catalog_resolution_vectors.sh tests/conformance/fetch_expression_text_vectors.sh tests/lib/checklist_rows.sh examples/erp/2_payments.st examples/erp/3_tag.st examples/erp/4_report.st "
 kept=()
 for f in "${files[@]}"; do
     [[ "$TOOLING" == *" ${f#"$REPO"/} "* ]] || kept+=("$f")

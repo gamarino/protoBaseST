@@ -1,4 +1,4 @@
-"EXPECT: ok 150"
+"EXPECT: ok 165"
 "The declarations of S1-D (plan phase 2, Task 9d; decision P2-11; declarations.st): each descriptor's element
  against the items of proto_db v2.0.0rc6 tests/unit/test_semantic_descriptors.py (value kinds, defaults omitted,
  label maps, the cardinality spellings as two ends, the unnamed invariant's name, the intent's parameters), every
@@ -80,12 +80,12 @@ c that: 'a named enumeration gives the field its name'
     element at: 'enumeration')
   equals: 'acme.State'.
 c that: 'an enforced enumeration is named'
-  is: ((errorOf value: [PBEnum values: #('a') with: { 'enforced' -> true }]) includesSubstring: 'an enforced enumeration is named')
-  equals: true.
+  is: (errorOf value: [PBEnum values: #('a') with: { 'enforced' -> true }])
+  equals: 'PBValidationError: Enum: an enforced enumeration is named (name=''module.Name''): its rule is stated once, in one place, for every field that uses it'.
 c that: 'a default outside an enforced enumeration is refused'
-  is: ((errorOf value: [PBFieldDescriptor named: 's' type: (PBEnum values: #('a') with: { 'name' -> 'acme.S'. 'enforced' -> true })
-    with: { 'default' -> 'b' }]) includesSubstring: 'is not a value of the enforced enumeration')
-  equals: true.
+  is: (errorOf value: [PBFieldDescriptor named: 's' type: (PBEnum values: #('a') with: { 'name' -> 'acme.S'. 'enforced' -> true })
+    with: { 'default' -> 'b' }])
+  equals: 'PBValidationError: Field ''s'', default: ''b'' is not a value of the enforced enumeration ''acme.S'' [''a'']'.
 
 "=== test_refused_field_arguments ==="
 c that: 'a field''s value_type is a value kind or a PBEnum'
@@ -125,6 +125,15 @@ c that: 'a lifecycle is stored in the order of the values'
 c that: 'a lifecycle needs declared values'
   is: (errorOf value: [PBFieldDescriptor named: 's' type: 'str' with: { 'transitions' -> { 'a' -> #('b') } }])
   equals: 'PBValidationError: Field ''s'', transitions: a lifecycle belongs to a stored field that declares its values (Enum(...))'.
+"catalog/model.py:310-311 (fix round 1, M2): an empty lifecycle is refused; transitions None states none (rc6 venv)."
+c that: 'an empty lifecycle is refused'
+  is: { errorOf value: [PBFieldDescriptor named: 's' type: (PBEnum values: #('a' 'b')) with: { 'transitions' -> Dictionary new }].
+        errorOf value: [PBFieldDescriptor named: 's' type: (PBEnum values: #('a' 'b')) with: { 'transitions' -> #() }] }
+  equals: { 'PBValidationError: Field ''s'', transitions: a lifecycle is a non-empty dict from a state to the list of the states an update may move it to'.
+            'PBValidationError: Field ''s'', transitions: a lifecycle is a non-empty dict from a state to the list of the states an update may move it to' }.
+c that: 'transitions nil declares no lifecycle'
+  is: ((PBFieldDescriptor named: 's' type: (PBEnum values: #('a' 'b')) with: { 'transitions' -> nil }) element includesKey: 'transitions')
+  equals: false.
 
 "=== test_text_computed_is_neutral_and_lambda_computed_is_python_only ==="
 c that: 'a computed text is stored as its tree'
@@ -184,19 +193,17 @@ c that: 'a bounded relation spelling gives its two ends'
   is: ((PBRelationDescriptor named: 'x' target: 'acme.x.T' with: { 'cardinality' -> '2..5-to-0..1'. 'inverse' -> 'b' }) element at: 'inverse_cardinality')
   equals: '2..5'.
 c that: 'an end spelling with an inverse is refused'
-  is: ((errorOf value: [PBRelationDescriptor named: 'x' target: 'acme.x.T' with: { 'cardinality' -> 'one'. 'inverse' -> 'back' }])
-    includesSubstring: 'relation spelling')
-  equals: true.
+  is: (errorOf value: [PBRelationDescriptor named: 'x' target: 'acme.x.T' with: { 'cardinality' -> 'one'. 'inverse' -> 'back' }])
+  equals: 'PBValidationError: Relation ''x'', cardinality: ''one'' gives one end only; a relation with an inverse is declared with a relation spelling [''many-to-many'', ''many-to-one'', ''one-to-many'', ''one-to-one''] or ''<inverse end>-to-<this end>'''.
 c that: 'an unknown cardinality is refused'
-  is: ((errorOf value: [PBRelationDescriptor named: 'x' target: 'acme.x.T' with: { 'cardinality' -> 'several' }])
-    beginsWith: 'PBValidationError: Relation ''x'', cardinality: ''several'' is not one of')
-  equals: true.
+  is: (errorOf value: [PBRelationDescriptor named: 'x' target: 'acme.x.T' with: { 'cardinality' -> 'several' }])
+  equals: 'PBValidationError: Relation ''x'', cardinality: ''several'' is not one of [''many-to-many'', ''many-to-one'', ''one-to-many'', ''one-to-one''], ''<inverse end>-to-<this end>'' or an end, ''one'', ''many'', ''0..1'', ''1..*'', ''n..m'' (0 <= n <= m, m >= 2) or ''n..*'' (n >= 2)'.
 c that: 'a relation''s target is a type name'
   is: (errorOf value: [PBRelationDescriptor named: 'x' target: 'Order' with: { 'cardinality' -> 'many-to-one' }])
   equals: 'PBValidationError: Relation ''x'', target: a type name such as ''acme.sales.Order'' or a type declaration class, not ''Order'''.
 c that: 'a relation needs a cardinality'
-  is: ((errorOf value: [PBRelationDescriptor named: 'x' target: 'acme.x.T' with: #()]) beginsWith: 'PBValidationError: Relation ''x'', cardinality: None is not one of')
-  equals: true.
+  is: (errorOf value: [PBRelationDescriptor named: 'x' target: 'acme.x.T' with: #()])
+  equals: 'PBValidationError: Relation ''x'', cardinality: None is not one of [''many-to-many'', ''many-to-one'', ''one-to-many'', ''one-to-one''], ''<inverse end>-to-<this end>'' or an end, ''one'', ''many'', ''0..1'', ''1..*'', ''n..m'' (0 <= n <= m, m >= 2) or ''n..*'' (n >= 2)'.
 
 "=== test_role_and_relation_to_are_the_two_ends_of_a_relationship_role ==="
 c that: 'a role is one end of a relationship'
@@ -231,10 +238,14 @@ c that: 'a role''s inverse_cardinality needs an inverse'
   is: (errorOf value: [PBRoleDescriptor named: 'x' target: 'acme.x.T' with: { 'inverse_cardinality' -> '1..*' }])
   equals: 'PBValidationError: Role ''x'', inverse_cardinality: an inverse end is named (inverse=...) to bound it'.
 c that: 'a role''s inverse_cardinality is a collection'
-  is: ((errorOf value: [PBRoleDescriptor named: 'x' target: 'acme.x.T' with: { 'inverse' -> 'y'. 'inverse_cardinality' -> '0..1' }])
-    includesSubstring: 'holds one target')
-  equals: true.
+  is: (errorOf value: [PBRoleDescriptor named: 'x' target: 'acme.x.T' with: { 'inverse' -> 'y'. 'inverse_cardinality' -> '0..1' }])
+  equals: 'PBValidationError: Role ''x'', inverse_cardinality: ''0..1'' holds one target; this end holds a collection (''many'', ''1..*'' or a bound)'.
 c that: 'an end answers nil' is: ((PBRoleDescriptor named: 'x' target: 'acme.x.T') valueFor: nil) equals: nil.
+c that: 'a computed attribute read off a resolution names no type (fix round 1, M4)'
+  is: { errorOf value: [(PBComputedDescriptor named: 'x' expression: 'a * 2') valueFor: nil].
+        errorOf value: [(PBAggregateDescriptor named: 't' with: { 'over' -> 'lines'. 'sum' -> 'amount' }) valueFor: nil] }
+  equals: #('PBNotSupportedError: The computed attribute ''x'': evaluating an expression is not implemented in this version (not-done.md)'
+            'PBNotSupportedError: The computed attribute ''t'': evaluating an expression is not implemented in this version (not-done.md)').
 c that: 'a role is a participant' is: (PBRoleDescriptor named: 'x' target: 'acme.x.T') isParticipant equals: true.
 
 "=== test_a_descriptor_declares_one_attribute ==="
@@ -275,13 +286,19 @@ c that: 'an invariant has a meaning'
   is: (errorOf value: [PBInvariant expression: 'a < b' with: { 'meaning' -> '' }])
   equals: 'PBValidationError: Invariant, meaning: a non-empty str, not '''''.
 c that: 'an enforced invariant has no level'
-  is: ((errorOf value: [PBInvariant expression: 'a < b' with: { 'meaning' -> 'm'. 'level' -> 'warned' }]) includesSubstring: 'an enforced invariant is structural')
-  equals: true.
+  is: (errorOf value: [PBInvariant expression: 'a < b' with: { 'meaning' -> 'm'. 'level' -> 'warned' }])
+  equals: 'PBValidationError: Invariant, level: a level is the level of an operational rule (enforced=False); an enforced invariant is structural and has no other level'.
 c that: 'an operational rule states its level'
   is: (((PBInvariant expression: 'a < b' with: { 'meaning' -> 'm'. 'enforced' -> false. 'level' -> 'warned' }) element: 'entity') at: 'level')
   equals: 'warned'.
 
 "=== test_intent_keeps_the_briefs_signature ==="
+"Fix round 1, M8: an intent is its spec and its block; two blocks are two intents."
+named := [:this | nil].
+c that: 'two intents with different blocks differ'
+  is: { (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named) = (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named).
+        (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named) = (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: [:this | 1]) }
+  equals: #(true false).
 c that: 'an intent keeps its meaning, parameters and commutes_with'
   is: (PBIntent named: 'add_line' with: { 'meaning' -> 'Add a product to the order'. 'commutes_with' -> #('add_line' 'remove_line').
     'parameters' -> { 'product' -> 'acme.catalog.Product'. 'quantity' -> 'decimal'. 'price' -> 'decimal' } }
@@ -415,6 +432,22 @@ c that: 'the extension of a relationship states its kind'
 c that: 'a module the registry does not contain'
   is: (errorOf value: [PBCatalogItems moduleItem: 'acme_sales' in: registry])
   equals: 'PBValidationError: Semantic composition: the registry [''base'', ''conformance.catalog_base'', ''conformance.catalog_sales''] does not contain the module ''acme_sales'''.
+"compose.py:385-386, the text recorded from rc6 (fix round 1, I1): the two items in Python's repr."
+PBModule subclass: #DeclEnumTwiceModule.
+DeclEnumTwiceModule class >> moduleName ^ 'prb.m'.
+DeclEnumTwiceModule class >> extensions ^ { DeclEnumTwiceA. DeclEnumTwiceB }.
+PBExtension subclass: #DeclEnumTwiceA.
+DeclEnumTwiceA class >> typeName ^ 'prb.A'.
+DeclEnumTwiceA class >> descriptors
+  ^ { PBFieldDescriptor named: 's' type: (PBEnum values: #('a') with: { 'name' -> 'prb.S' }) }.
+PBExtension subclass: #DeclEnumTwiceB.
+DeclEnumTwiceB class >> typeName ^ 'prb.B'.
+DeclEnumTwiceB class >> descriptors
+  ^ { PBFieldDescriptor named: 's' type: (PBEnum values: #('b') with: { 'name' -> 'prb.S'. 'enforced' -> true. 'meaning' -> 'M' }) }.
+c that: 'an enumeration declared twice in a module must agree'
+  is: (errorOf value: [PBCatalogItems moduleItem: 'prb.m'
+    in: (PBRegistry build: #('base' 'prb.m') from: (PBModuleDirectory modules: { PBBaseModule. DeclEnumTwiceModule }))])
+  equals: 'PBValidationError: Semantic composition: module ''prb.m'' declares the enumeration ''prb.S'' twice, as {''name'': ''prb.S'', ''values'': [''a'']} and as {''name'': ''prb.S'', ''values'': [''b''], ''enforced'': True, ''meaning'': ''M''}'.
 c that: 'plain: turns canonical collections into Dictionaries and Arrays'
   is: (PBCatalogItems plain: (PBFrozenDict withAssociations: { 'a' -> (PBTuple withAll: { PBFrozenList withAll: #(1 2) }) }))
   equals: (dict value: { 'a' -> #(#(1 2)) }).
@@ -471,14 +504,51 @@ PBExtension subclass: #DeclIdentified.
 DeclIdentified class >> typeName ^ 'acme.refused.I'.
 DeclIdentified class >> entity ^ { 'identified' -> true }.
 c that: 'identified on an entity is refused'
-  is: ((errorOf value: [DeclIdentified declarationFor: 'decl_m']) includesSubstring: 'identified gives the atoms of a relationship a cell of their own')
-  equals: true.
+  is: (errorOf value: [DeclIdentified declarationFor: 'decl_m'])
+  equals: 'PBValidationError: Semantic class DeclIdentified (module ''decl_m''): identified gives the atoms of a relationship a cell of their own, and an entity has one already; declare the class as a PBRelationship subclass, or remove identified'.
 
 PBRelationship subclass: #DeclValidRel.
 DeclValidRel class >> typeName ^ 'acme.refused.V'.
 DeclValidRel class >> entity ^ { 'validity' -> PBValidity default }.
 c that: 'validity on a relationship without identity is refused'
-  is: ((errorOf value: [DeclValidRel declarationFor: 'decl_m']) includesSubstring: 'its period could never end')
+  is: (errorOf value: [DeclValidRel declarationFor: 'decl_m'])
+  equals: 'PBValidationError: Semantic class DeclValidRel (module ''decl_m''): validity gives the records of the type a period, and an atom of a relationship without identity never changes, so its period could never end; declare identified as true, so that each atom lives in a cell of its own, or remove validity'.
+
+"classes.py:275-280 (fix round 1, I2): validity without identified is accepted only when a supertype is a relationship
+ type; checked in the rc6 venv: class PrbLink(Relationship, Party) with __validity__ is refused, class SubLink(IdLink),
+ IdLink a Relationship subclass, is accepted and is a relationship."
+PBExtension subclass: #DeclPrbParty.
+DeclPrbParty class >> typeName ^ 'prb.Party'.
+PBRelationship subclass: #DeclPrbLink.
+DeclPrbLink class >> typeName ^ 'prb.Link'.
+DeclPrbLink class >> supertypes ^ #('prb.Party').
+DeclPrbLink class >> entity ^ { 'validity' -> PBValidity default }.
+c that: 'validity on a relationship whose supertypes are entities is refused'
+  is: (errorOf value: [DeclPrbLink declarationFor: 'decl_m'])
+  equals: 'PBValidationError: Semantic class DeclPrbLink (module ''decl_m''): validity gives the records of the type a period, and an atom of a relationship without identity never changes, so its period could never end; declare identified as true, so that each atom lives in a cell of its own, or remove validity'.
+PBRelationship subclass: #DeclPrbIdLink.
+DeclPrbIdLink class >> typeName ^ 'prb.IdLink'.
+DeclPrbIdLink class >> entity ^ { 'identified' -> true }.
+DeclPrbIdLink class >> descriptors ^ { PBRoleDescriptor named: 'a' target: 'prb.Party' }.
+PBRelationship subclass: #DeclPrbSubLink.
+DeclPrbSubLink class >> typeName ^ 'prb.SubLink'.
+DeclPrbSubLink class >> supertypes ^ #('prb.IdLink').
+DeclPrbSubLink class >> entity ^ { 'validity' -> PBValidity default }.
+c that: 'validity on a relationship whose supertype is a relationship'
+  is: ((DeclPrbSubLink declarationFor: 'decl_m') semantic at: 'supertypes') equals: #('prb.IdLink').
+PBExtension subclass: #DeclPrbSubLinkExt.
+DeclPrbSubLinkExt class >> typeName ^ 'prb.SubLinkExt'.
+DeclPrbSubLinkExt class >> supertypes ^ #('prb.SubLink').
+DeclPrbSubLinkExt class >> entity ^ { 'validity' -> PBValidity default. 'identified' -> false }.
+decl := DeclPrbSubLinkExt declarationFor: 'decl_m'.
+c that: 'a type whose supertype is a relationship is a relationship'
+  is: { decl semantic at: 'kind'. decl semantic at: 'identified' } equals: #('relationship' false).
+PBRelationship subclass: #DeclPrbUnresolved.
+DeclPrbUnresolved class >> typeName ^ 'prb.Unresolved'.
+DeclPrbUnresolved class >> supertypes ^ #('prb.Nowhere').
+DeclPrbUnresolved class >> entity ^ { 'validity' -> PBValidity default }.
+c that: 'a supertype no loaded class declares is not a relationship'
+  is: ((errorOf value: [DeclPrbUnresolved declarationFor: 'decl_m']) includesSubstring: 'so its period could never end')
   equals: true.
 
 PBRelationship subclass: #DeclValidRelOk.
@@ -510,6 +580,22 @@ c that: 'validity adds its two fields'
   is: (decl definitions collect: [:each | each key]) equals: #('valid_from' 'valid_to').
 c that: 'validity''s start field is required'
   is: ((decl definitions first value value element) at: 'required') equals: true.
+
+"Fix round 1, M3: the semantic declarations are copied deeply, in and out, by the declaration and by its chain link."
+(decl semantic at: 'validity') at: 'kind' put: 'datetime'.
+c that: 'a declaration''s semantic answers a deep copy'
+  is: ((decl semantic at: 'validity') at: 'kind') equals: 'date'.
+named := dict value: { 'validity' -> (dict value: { 'start' -> 'a'. 'end' -> 'b'. 'kind' -> 'date' }) }.
+decl := PBExtensionDeclaration registryName: 'acme.x.T' parents: #() definitions: #() qualname: 'T' semantic: named.
+(named at: 'validity') at: 'kind' put: 'datetime'.
+c that: 'a declaration keeps a deep copy of its semantic'
+  is: ((decl semantic at: 'validity') at: 'kind') equals: 'date'.
+named := dict value: { 'key' -> (Array with: 'a') }.
+field := PBChainLink registryName: 'acme.x.T' module: 'm' position: 1 definitions: #() qualname: 'T' semantic: named.
+(named at: 'key') at: 1 put: 'z'.
+(field semantic at: 'key') at: 1 put: 'y'.
+c that: 'a chain link keeps and answers a deep copy of its semantic'
+  is: (field semantic at: 'key') equals: #('a').
 PBExtension subclass: #DeclValidityDeclared.
 DeclValidityDeclared class >> typeName ^ 'acme.accepted.Declared'.
 DeclValidityDeclared class >> entity ^ { 'validity' -> PBValidity default }.
@@ -522,8 +608,15 @@ DeclValidityClash class >> typeName ^ 'acme.refused.Clash'.
 DeclValidityClash class >> entity ^ { 'validity' -> PBValidity default }.
 DeclValidityClash class >> descriptors ^ { PBFieldDescriptor named: 'valid_to' type: 'datetime' }.
 c that: 'validity refuses a bound declared of another kind'
-  is: ((errorOf value: [DeclValidityClash declarationFor: 'decl_m']) includesSubstring: 'validity names ''valid_to'' as a bound of its period')
-  equals: true.
+  is: (errorOf value: [DeclValidityClash declarationFor: 'decl_m'])
+  equals: 'PBValidationError: Semantic class DeclValidityClash (module ''decl_m''): validity names ''valid_to'' as a bound of its period, a field of kind ''date'' (a date), and the class declares ''valid_to'' otherwise (PBFieldDescriptor(''valid_to'')); declare it as PBFieldDescriptor named: ''valid_to'' type: ''date'', or leave it out and PBValidity declares it'.
+PBExtension subclass: #DeclValidityClashData.
+DeclValidityClashData class >> typeName ^ 'acme.refused.ClashData'.
+DeclValidityClashData class >> entity ^ { 'validity' -> (PBValidity start: 'since' end: 'until' kind: 'datetime') }.
+DeclValidityClashData class >> since ^ 'x'.
+c that: 'validity refuses a bound that is not a field, in repr'
+  is: (errorOf value: [DeclValidityClashData declarationFor: 'decl_m'])
+  equals: 'PBValidationError: Semantic class DeclValidityClashData (module ''decl_m''): validity names ''since'' as a bound of its period, a field of kind ''datetime'' (a datetime), and the class declares ''since'' otherwise (''x''); declare it as PBFieldDescriptor named: ''since'' type: ''datetime'', or leave it out and PBValidity declares it'.
 
 "test_malformed_semantic_dunders_are_refused"
 PBExtension subclass: #DeclBadLabel.
@@ -565,6 +658,24 @@ c that: 'two constraints are not named alike'
   is: (errorOf value: [DeclTwoConstraints declarationFor: 'decl_m'])
   equals: 'PBValidationError: Semantic class DeclTwoConstraints (module ''decl_m''): constraints: two constraints are named alike ([''r'', ''r''])'.
 
+"Fix round 1, M9: the first refusal of a declaration with several faults is Python's (classes.py prepare_semantic_class:
+ the entity fields in their declared order, then the period fields, then the intents' names; checked in the rc6 venv)."
+PBExtension subclass: #DeclOrderLabel.
+DeclOrderLabel class >> typeName ^ 'prb.A'.
+DeclOrderLabel class >> entity ^ { 'label' -> 3. 'meaning' -> '' }.
+PBExtension subclass: #DeclOrderMeaning.
+DeclOrderMeaning class >> typeName ^ 'prb.B'.
+DeclOrderMeaning class >> entity ^ { 'meaning' -> ''. 'label' -> 3 }.
+PBExtension subclass: #DeclOrderIntent.
+DeclOrderIntent class >> typeName ^ 'prb.C'.
+DeclOrderIntent class >> entity ^ { 'meaning' -> '' }.
+DeclOrderIntent class >> descriptors ^ { PBIntent named: 'create' with: { 'meaning' -> 'x' } do: [:this | nil] }.
+c that: 'the first refusal follows the declared order of the entity fields, before the intents'' names'
+  is: ({ DeclOrderLabel. DeclOrderMeaning. DeclOrderIntent } collect: [:each | errorOf value: [each declarationFor: 'decl_m']])
+  equals: #('PBValidationError: Semantic class DeclOrderLabel (module ''decl_m''): label: a str or a dict from language tag to text, not 3'
+            'PBValidationError: Semantic class DeclOrderMeaning (module ''decl_m''): meaning: a non-empty str, not '''''
+            'PBValidationError: Semantic class DeclOrderIntent (module ''decl_m''): meaning: a non-empty str, not ''''').
+
 "test_semantic_elements_need_a_declared_type_name"
 PBExtension subclass: #DeclUnnamed.
 DeclUnnamed class >> descriptors ^ { PBFieldDescriptor named: 'n' type: 'int' }.
@@ -590,9 +701,25 @@ c that: 'an extension''s semantic is empty without entity fields' is: decl seman
 PBExtension subclass: #DeclPrivate.
 DeclPrivate class >> extends ^ 'acme.x.T'.
 DeclPrivate class >> descriptors ^ { PBFieldDescriptor named: '_private' type: 'int' }.
-c that: 'a descriptor named with a leading underscore is refused'
-  is: (errorOf value: [DeclPrivate declarationFor: 'decl_m'])
-  equals: 'PBValidationError: Module ''decl_m'', extension of ''acme.x.T'': definition ''_private'': a name starting with ''_'' is not a definition'.
+PBExtension subclass: #DeclPrivateData.
+DeclPrivateData class >> extends ^ 'acme.x.T'.
+DeclPrivateData class >> _private ^ 1.
+PBExtension subclass: #DeclInitData.
+DeclInitData class >> extends ^ 'acme.x.T'.
+DeclInitData class >> __init__ ^ 1.
+PBExtension subclass: #DeclExtendsData.
+DeclExtendsData class >> extends ^ 'acme.x.T'.
+DeclExtendsData class >> __extends__ ^ 1.
+c that: 'a descriptor or a data selector named with a leading underscore is refused'
+  is: ({ DeclPrivate. DeclPrivateData } collect: [:each | errorOf value: [each declarationFor: 'decl_m']])
+  equals: #('PBValidationError: Module ''decl_m'', extension of ''acme.x.T'': definition ''_private'': a name starting with ''_'' is not a definition'
+            'PBValidationError: Module ''decl_m'', extension of ''acme.x.T'': definition ''_private'': a name starting with ''_'' is not a definition').
+"protoST does not list a selector starting with two underscores (Behavior >> selectors), so __init__ and __extends__,
+ which Python refuses as data names, are never definitions here: not refused, and not declared (deviations.md,
+ Declarations)."
+c that: 'a selector starting with two underscores is no definition'
+  is: { (DeclInitData declarationFor: 'decl_m') definitions. (DeclExtendsData declarationFor: 'decl_m') definitions }
+  equals: #(#() #()).
 PBExtension subclass: #DeclAccepted.
 DeclAccepted class >> extends ^ 'acme.x.T'.
 DeclAccepted class >> entity ^ { 'meaning' -> 'A thing' }.

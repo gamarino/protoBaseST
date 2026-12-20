@@ -426,16 +426,23 @@ PBDeclarationChecks class >> typeName: aWhere value: aTarget
 
 "=== the entity fields, validity and elements of an extension class (classes.py) ==================="
 
-"_check_semantic (classes.py:104-142): the entity fields anOptions (a Dictionary) checked and normalized: texts,
- language maps (R267), Arrays of names, booleans, the validity item; an unknown key is refused."
-PBDeclarationChecks class >> entityFields: aWhere from: anOptions
-  | unknown out |
+"_check_semantic (classes.py:104-142): the entity fields anEntity (an Array of Associations or a Dictionary, as an
+ extension class's entity answers them) checked and normalized into a Dictionary: texts, language maps (R267),
+ Arrays of names, booleans, the validity item; an unknown key is refused."
+PBDeclarationChecks class >> entityFields: aWhere declared: anEntity
+  | anOptions order unknown out |
+  anOptions := self options: anEntity where: aWhere , ': entity'.
+  "Checked in the order they are declared (an Array of Associations), as _check_semantic checks the class dict's;
+   a Dictionary has no declared order, and is checked in entityKeys order."
+  order := (anEntity isClassObject not and: [anEntity isKindOf: Dictionary])
+    ifTrue: [self entityKeys]
+    ifFalse: [(anEntity ifNil: [#()]) collect: [:each | each key]].
   unknown := self unknownKeysOf: anOptions among: self entityKeys.
   unknown isEmpty ifFalse: [
     ^ self invalid: aWhere detail: 'unknown entity keywords ' , (self repr: unknown) , '; they are '
       , (self repr: self entityKeys)].
   out := Dictionary new.
-  self entityKeys do: [:key |
+  order do: [:key |
     (anOptions includesKey: key) ifTrue: [
       | value here |
       value := anOptions at: key.
@@ -486,8 +493,8 @@ PBDeclarationChecks class >> periodFields: aWhere validity: aValidityItem into: 
         (found value kind == #descriptor and: [(value isKindOf: PBFieldDescriptor) and: [value valueType = kind]])
           ifFalse: [
             ^ self invalid: aWhere detail: 'validity names ' , (self repr: fieldName)
-              , ' as a bound of its period, a field of kind ' , (self repr: kind) , ', and the class declares '
-              , (self repr: fieldName) , ' otherwise (' , value printString , '); declare it as PBFieldDescriptor named: '
+              , ' as a bound of its period, a field of kind ' , (self repr: kind) , ' (a ' , kind , '), and the class declares '
+              , (self repr: fieldName) , ' otherwise (' , (self repr: value) , '); declare it as PBFieldDescriptor named: '
               , (self repr: fieldName) , ' type: ' , (self repr: kind) , ', or leave it out and PBValidity declares it']]].
   ^ aDefinitions.
 
@@ -617,7 +624,7 @@ PBFieldDescriptor class >> named: aName type: aType with: anOptions
       , ' ' , (PBDeclarationChecks repr: values)].
   values isNil ifFalse: [out at: 'values' put: values].
   enumeration isNil ifFalse: [out at: 'enumeration' put: (enumeration at: 'name')].
-  (options includesKey: 'transitions') ifTrue: [
+  (options at: 'transitions' ifAbsent: [nil]) notNil ifTrue: [
     out at: 'transitions' put: (self _lifecycle: where , ', transitions' value: (options at: 'transitions') values: values)].
   (options at: 'required' ifAbsent: [false]) ifTrue: [out at: 'required' put: true].
   default isNil ifFalse: [out at: 'default' put: default first].
@@ -635,7 +642,7 @@ PBFieldDescriptor class >> _lifecycle: aWhere value: aTransitions values: aValue
   (aValues isNil or: [aValues isEmpty]) ifTrue: [
     ^ PBDeclarationChecks invalid: aWhere
       detail: 'a lifecycle belongs to a stored field that declares its values (Enum(...))'].
-  (PBDeclarationChecks isMap: aTransitions) ifFalse: [
+  ((PBDeclarationChecks isMap: aTransitions) and: [(PBDeclarationChecks pairsOf: aTransitions) notEmpty]) ifFalse: [
     ^ PBDeclarationChecks invalid: aWhere
       detail: 'a lifecycle is a non-empty dict from a state to the list of the states an update may move it to'].
   pairs := PBDeclarationChecks pairsOf: aTransitions.
@@ -717,10 +724,11 @@ PBComputedDescriptor >> tree
 PBComputedDescriptor >> valueFor: aRecord
   ^ self refuseEvaluationFor: nil.
 
-"PBNotSupportedError naming the attribute and aRegistryName (the type it was found for)."
+"PBNotSupportedError naming the attribute and aRegistryName (the type it was found for; nil, read off a resolution
+ by valueFor:, names none)."
 PBComputedDescriptor >> refuseEvaluationFor: aRegistryName
-  ^ PBNotSupportedError signal: 'The computed attribute ' , (PBDeclarationChecks repr: name) , ' of '
-    , (PBDeclarationChecks repr: aRegistryName)
+  ^ PBNotSupportedError signal: 'The computed attribute ' , (PBDeclarationChecks repr: name)
+    , (aRegistryName isNil ifTrue: [''] ifFalse: [' of ' , (PBDeclarationChecks repr: aRegistryName)])
     , ': evaluating an expression is not implemented in this version (not-done.md)'.
 
 "=== PBAggregateDescriptor (descriptors.py Aggregate, :573-610) ======================"
@@ -1248,7 +1256,8 @@ PBIntent >> _typeNameOf: aReceiver
   ^ record class typeName.
 
 PBIntent >> = other
-  ^ (other isClassObject not and: [other isKindOf: PBIntent]) and: [self element = other element].
+  ^ (other isClassObject not and: [other isKindOf: PBIntent])
+    and: [block == other block and: [self element = other element]].
 
 PBIntent >> hash
   ^ name hash.

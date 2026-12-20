@@ -229,7 +229,7 @@ PBExtensionDeclaration class >> registryName: aString parents: anArray definitio
   ^ self basicNew _setRegistryName: aString
     parents: (((anArray isKindOf: Array) or: [anArray isKindOf: OrderedCollection])
       ifTrue: [Array withAll: anArray] ifFalse: [anArray])
-    definitions: defs qualname: aQualname semantic: aDictionary.
+    definitions: defs qualname: aQualname semantic: (PBCatalogItems copy: aDictionary).
 
 PBExtensionDeclaration >> _setRegistryName: aString parents: anArray definitions: anArrayOfAssociations qualname: aQualname semantic: aDictionary
   "Runs once, on a fresh instance."
@@ -255,9 +255,9 @@ PBExtensionDeclaration >> definitions
 PBExtensionDeclaration >> qualname
   ^ qualname.
 
-"The semantic declarations, a fresh Dictionary (empty for none)."
+"The semantic declarations, a fresh deep copy (PBCatalogItems copy:; empty for none)."
 PBExtensionDeclaration >> semantic
-  ^ semantic copy.
+  ^ PBCatalogItems copy: semantic.
 
 "The checks of registry.py _checked_target (:438-448) and _check_definition_name (:484-492), for
  the module aModuleName; answers self."
@@ -461,7 +461,7 @@ PBChainLink class >> registryName: aRegistryName module: aModuleName position: a
 "As registryName:module:position:definitions:qualname:, with the semantic declarations aDictionary."
 PBChainLink class >> registryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname semantic: aDictionary
   ^ self basicNew _setRegistryName: aRegistryName module: aModuleName position: anInteger
-    definitions: (anArray collect: [:each | each key -> each value]) qualname: aQualname semantic: aDictionary copy.
+    definitions: (anArray collect: [:each | each key -> each value]) qualname: aQualname semantic: (PBCatalogItems copy: aDictionary).
 
 PBChainLink >> _setRegistryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname semantic: aDictionary
   "Runs once, on a fresh instance."
@@ -497,9 +497,9 @@ PBChainLink >> definitionNamed: aName
 PBChainLink >> qualname
   ^ qualname.
 
-"The semantic declarations of the extension (registry.py Extension.semantic), a fresh Dictionary."
+"The semantic declarations of the extension (registry.py Extension.semantic), a fresh deep copy (PBCatalogItems copy:)."
 PBChainLink >> semantic
-  ^ semantic copy.
+  ^ PBCatalogItems copy: semantic.
 
 PBChainLink >> = other
   ^ (other isKindOf: PBChainLink)

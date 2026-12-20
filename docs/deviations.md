@@ -386,20 +386,38 @@ collections with writes, and `PBCountedSet` since Task 22.
   becomes the refusal of a descriptor answered by a class-side method of its own; an intent's where is `intent
   '<name>'`; a validity is "a PBValidity (PBValidity start:end:kind:)" where Python says "a Validity(start=...,
   end=..., kind=...)"; a required argument missing is refused as nil (`a non-empty str, not None`) where Python
-  raises `TypeError`; an unknown entity field is refused, where a Python class may hold any other dunder. *No
+  raises `TypeError`; an unknown entity field is refused, where a Python class may hold any other dunder. Renamed in
+  the refusal texts, the rest of each text being Python's: `Role`, `Relationship` and `Relation` are
+  `PBRoleDescriptor`, "a PBRelationship subclass" and `PBRelationDescriptor` ("a PBRoleDescriptor is a role of a
+  relationship; declare the class as a PBRelationship subclass, or use PBRelationDescriptor"); "the class X is not a
+  type declaration" stands for Python's "... is not a semantic class with a declared __type_name__"; an intent
+  parameter's type refusal drops "a type of Field" and "(declare it with parameters=)", which name Python spellings;
+  a field's value_type is "one of [...] or a PBEnum" where Python says "or Enum(...)"; a period bound declared
+  otherwise is to be declared "as PBFieldDescriptor named: 'valid_to' type: 'date'" where Python says "as
+  Field(datetime.date)", the rest (the kind, "(a date)", the repr of the other declaration) as Python's. A
+  class-side selector starting with two underscores is no definition and is not refused: protoST does not list it
+  (`Behavior >> selectors`), where Python refuses `__init__` or `__extends__` as a data name ("a name starting with
+  '_' is not a definition"); a selector with one leading underscore is refused as Python refuses it. *No
   callable Computed*: a block is refused where `proto_db` accepts a lambda and catalogues it as Python-only
   (`languages: ['python']`, R276): a callable cannot be catalogued for another language, so S1-D takes a text or a
   tree only. *Intents*: the parameters are declared (`parameters`), never read from a signature, so Python's
   refusals of positional-only, `*args` and `**kwargs` parameters have no counterpart; the block's arity follows
-  S1's argument rule. *Validity on a relationship* needs `identified` or declared `supertypes`, where Python asks for
-  a base class that is a Relationship: a type declaration's supertypes stand for its Python bases. *Values*: a
+  S1's argument rule. *Relationship types*: Python's class is a relationship when it subclasses `Relationship`
+  (`classes.py:265`), and `validity` without `identified` is accepted only when a base is a Relationship subclass
+  (`:277`); protoBaseST takes a type's `supertypes` for its bases, so a type is a relationship when it is a
+  `PBRelationship` subclass or a supertype is a relationship type, and the same rule refuses `validity` with Python's
+  text (both checked against rc6 in `tests/unit/declarations.st`). A supertype is a relationship type when some
+  loaded extension class declares it as one; a supertype no loaded class declares is not one, the conservative
+  reading (Python cannot name a base it has no class for, so no rc6 case pins it: not verified). *Values*: a
   computed or aggregate value is refused until phase 3 (P2-15); an intent reached through a view is refused, as
   `proto_db` refuses one called off a semantic session, the type name being the record class's (a parented
   `PBObject`'s is `proto_db.core.dbobject.DBObject`), and running it is phase 5. *Order*: the elements of an
   extension are the `descriptors` Array's order, the selector definitions follow in code-point order; Python's
   are the class body's order. *Tests:* `tests/unit/declarations.st`, `tests/unit/descriptor_resolution.st`,
   `tests/conformance/rc6_catalog_modules.st` (the catalog fixture's items equal rc6's),
-  `tests/interop/rc6_corpus_module_items.sh` (code items compared with rc6's `module_contributions`).
+  `tests/conformance/rc6_catalog_resolution.st` (the resolution of the catalog fixture's descriptors equals rc6's,
+  on the recorded cases), `tests/interop/rc6_corpus_module_items.sh` (code items compared with rc6's
+  `module_contributions`).
 - **A reader's registry: no process cache, no remembered failure** (phase 2, Task 6; spec 4: no mutable
   process-wide state; decision P2-17 (b) and (c)). `proto_db` caches registries per process by the set of module names
   (R257, `registry.py:925-976`), so two snapshots, transactions or spaces of one list share one `Registry`,
@@ -538,6 +556,11 @@ the rc6 tests' fixture modules with methods reduced to a marker (a method is com
 module only); the conformance modules are `registry_fixture.py` at the tag, verbatim. Error texts that name
 objects by oid carry the placeholder `{o:<object name>}` instead (pre-flight ruling R1). The recording is
 deterministic: running the script again records the same bytes and checks them against the vendored copy.
+The catalog resolution vectors (Task 9d, decision P2-15) are recorded the same way:
+`tests/conformance/fetch_catalog_resolution_vectors.sh` runs `tests/interop/py_rc6_catalog_resolution_vectors.py`
+and writes `tests/conformance/vectors-catalog-resolution/` (7 cases, digest `29fe398a…`): rc6's answers for 17 names
+on objects parented by the catalog fixture's types (`catalog_fixture.py` at the tag, whose vendored copy the
+script compares with the tag) and one more module, whose Field states no default.
 
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs

@@ -87,7 +87,7 @@ test_semantic_classes.py::test_validity_is_a_semantic_declaration_in_every_spell
 test_semantic_classes.py::test_a_role_outside_a_relationship_is_refused	ported	tests/unit/declarations.st	a role outside a relationship is refused
 test_semantic_classes.py::test_malformed_semantic_dunders_are_refused	ported	tests/unit/declarations.st	a malformed entity label is refused
 test_semantic_classes.py::test_an_extension_has_extension_as_its_only_base_and_names_its_type	ported	tests/unit/declarations.st	an extension's definitions: descriptors first, then the selectors
-test_semantic_classes.py::test_the_decorator_keeps_its_refusals	ported	tests/unit/declarations.st	a descriptor named with a leading underscore is refused
+test_semantic_classes.py::test_the_decorator_keeps_its_refusals	ported	tests/unit/declarations.st	a descriptor or a data selector named with a leading underscore is refused
 test_semantic_classes.py::test_a_refused_semantic_class_changes_nothing_and_is_never_registered	n/a	Python-only API	it watches Python class creation register an atom class; an S1-D declaration registers no record class
 test_semantic_classes.py::test_a_refused_declaration_does_not_name_its_intents	n/a	Python-only API	it checks the name Python stores on a shared intent function object; a PBIntent carries its own name
 test_semantic_classes.py::test_one_intent_function_under_two_names_is_refused	n/a	Python-only API	one Python function assigned to two class attributes; a PBIntent is built with its one name

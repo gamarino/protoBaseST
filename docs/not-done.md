@@ -149,8 +149,10 @@ Not tested, or not proven:
   count names compared and names refused apart. `proto_db`'s refusal text must end with the import cause,
   optionally followed by R202's remembered suffix, which protoBaseST never writes (decision P2-17 (c)); the
   NOTE lines count the refusals that carry it. No compared corpus database declares a descriptor before Tasks 11
-  and 12, so the descriptor branch of both recorders runs only on rc6_corpus_resolution.sh's synthetic pair and
-  on the unit tests (`tests/unit/descriptor_resolution.st`); since Task 9d the Python recorder walks as
+  and 12, so the descriptor branch of both recorders runs only on rc6_corpus_resolution.sh's synthetic pair, on
+  the unit tests (`tests/unit/descriptor_resolution.st`) and on the catalog resolution vectors
+  (`tests/conformance/rc6_catalog_resolution.st`: rc6's answers for 7 objects over the catalog fixture, 17 names
+  each; descriptor resolution on other shapes is not verified against rc6); since Task 9d the Python recorder walks as
   `resolution._walk` does, a Field without a default passed over, and checks each non-computed hit against
   `resolution.resolve`. `_st_rc6_resolution.st` reads every answer through the object view
   (`aSnapshot view:`, `linearization`, `resolve:`) over the snapshot's own registry, so the point where the

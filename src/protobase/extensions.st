@@ -181,7 +181,7 @@ PBExtension class >> reservedSelectors
  compiler of S1-D, with the refusals of classes.py:249-293 (PBDeclarationChecks, declarations.st)."
 PBExtension class >> declarationFor: aModuleName
   | typeName registryName parents supertypes where selectors definitions descriptorDefinitions constraints
-    entity semantic participant isType |
+    entity semantic participant isType relationship relationshipSupertype |
   typeName := self typeName.
   isType := typeName notNil.
   (isType and: [self extends notNil]) ifTrue: [
@@ -231,9 +231,6 @@ PBExtension class >> declarationFor: aModuleName
         (self reservedSelectors includes: each name) ifTrue: [
           ^ PBValidationError signal: here , ': the name is a reserved selector of an extension class '
             , (PBCodec _pyRepr: self reservedSelectors)].
-        ((each isKindOf: PBIntent) and: [PBDeclarationChecks reservedIntentNames includes: each name]) ifTrue: [
-          ^ PBDeclarationChecks invalid: where detail: 'an intent may not be named ' , (PBCodec _pyRepr: each name)
-            , ': the intent log records the session operation of that name, and the two would read alike'].
         ((descriptorDefinitions anySatisfy: [:d | d key = each name]) or: [selectors includes: each name]) ifTrue: [
           ^ PBValidationError signal: here , ': the name is defined more than once'].
         descriptorDefinitions addLast: each name -> ((each isKindOf: PBIntent)
@@ -243,21 +240,28 @@ PBExtension class >> declarationFor: aModuleName
   selectors do: [:selector |
     definitions addLast: selector -> (self _definition: selector module: aModuleName registryName: registryName
       where: (PBModuleDeclaration _where: aModuleName registryName: registryName))].
-  entity := PBDeclarationChecks entityFields: where
-    from: (PBDeclarationChecks options: self entity where: where , ': entity').
+  "classes.py prepare_semantic_class's order: the entity fields in their declared order and the constraints
+   (_check_semantic), the period fields (_period_fields), then the intents' names (_check_elements)."
+  entity := PBDeclarationChecks entityFields: where declared: self entity.
+  PBDeclarationChecks constraints: where from: constraints asArray.
   PBDeclarationChecks periodFields: where validity: (entity at: 'validity' ifAbsent: [nil]) into: definitions
     module: aModuleName registryName: registryName.
-  PBDeclarationChecks constraints: where from: constraints asArray.
+  descriptorDefinitions do: [:each |
+    (each value isIntent and: [PBDeclarationChecks reservedIntentNames includes: each key]) ifTrue: [
+      ^ PBDeclarationChecks invalid: where detail: 'an intent may not be named ' , (PBCodec _pyRepr: each key)
+        , ': the intent log records the session operation of that name, and the two would read alike']].
   participant := definitions anySatisfy: [:each | each value kind == #descriptor and: [each value value isParticipant]].
   isType ifTrue: [
-    (participant and: [self isRelationship not]) ifTrue: [
+    relationshipSupertype := supertypes anySatisfy: [:each | PBExtension _isRelationshipType: each seen: (Set with: typeName)].
+    relationship := self isRelationship or: [relationshipSupertype].
+    (participant and: [relationship not]) ifTrue: [
       ^ PBDeclarationChecks invalid: where detail: 'a PBRoleDescriptor is a role of a relationship; declare the class '
         , 'as a PBRelationship subclass, or use PBRelationDescriptor'].
-    ((entity includesKey: 'identified') and: [self isRelationship not]) ifTrue: [
+    ((entity includesKey: 'identified') and: [relationship not]) ifTrue: [
       ^ PBDeclarationChecks invalid: where detail: 'identified gives the atoms of a relationship a cell of their own, and '
         , 'an entity has one already; declare the class as a PBRelationship subclass, or remove identified'].
-    ((entity includesKey: 'validity') and: [self isRelationship and: [(entity at: 'identified' ifAbsent: [false]) ~~ true
-        and: [supertypes isEmpty]]]) ifTrue: [
+    ((entity includesKey: 'validity') and: [relationship and: [(entity at: 'identified' ifAbsent: [false]) ~~ true
+        and: [relationshipSupertype not]]]) ifTrue: [
       ^ PBDeclarationChecks invalid: where detail: 'validity gives the records of the type a period, and an atom of a '
         , 'relationship without identity never changes, so its period could never end; declare identified as true, so '
         , 'that each atom lives in a cell of its own, or remove validity']].
@@ -266,11 +270,26 @@ PBExtension class >> declarationFor: aModuleName
   constraints isEmpty ifFalse: [semantic at: 'constraints' put: constraints asArray].
   isType
     ifTrue: [
-      semantic at: 'kind' put: (self isRelationship ifTrue: ['relationship'] ifFalse: ['entity']).
+      semantic at: 'kind' put: (relationship ifTrue: ['relationship'] ifFalse: ['entity']).
       supertypes isEmpty ifFalse: [semantic at: 'supertypes' put: supertypes]]
     ifFalse: [participant ifTrue: [semantic at: 'kind' put: 'relationship']].
   ^ PBExtensionDeclaration registryName: registryName parents: parents definitions: definitions asArray
     qualname: self name asString semantic: semantic.
+
+"Whether the type named aName is a relationship type, as far as the loaded extension classes tell (classes.py:265,
+ issubclass(cls, Relationship), and :277, a base that is a Relationship subclass): some PBExtension subclass whose
+ typeName is aName is a PBRelationship subclass, or names such a type among its supertypes. aSet holds the names
+ already asked, so that a cycle of supertypes ends. A name no loaded class declares is not a relationship type: the
+ conservative reading, since Python's bases are always classes it can test (decision P2-21)."
+PBExtension class >> _isRelationshipType: aName seen: aSet
+  (aName isString not or: [aSet includes: aName]) ifTrue: [^ false].
+  aSet add: aName.
+  ^ PBExtension allSubclasses anySatisfy: [:each |
+    each typeName = aName and: [each isRelationship or: [
+      | names |
+      names := each supertypes.
+      ((names isKindOf: Array) or: [names isKindOf: OrderedCollection])
+        and: [names anySatisfy: [:name | self _isRelationshipType: name seen: aSet]]]]].
 
 "The descriptors this class answers, an Array (PBValidationError otherwise)."
 PBExtension class >> _descriptorsArray

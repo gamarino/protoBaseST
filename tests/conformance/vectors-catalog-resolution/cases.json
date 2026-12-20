@@ -1,0 +1,1311 @@
+[
+ {
+  "attrs": [],
+  "id": "order",
+  "list": [
+   "base",
+   "conformance.catalog_base",
+   "conformance.catalog_sales"
+  ],
+  "lookups": [
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "state",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "str": "open"
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "number",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "date",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Relation",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "customer",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "RelationTo",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "lines",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Aggregate",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "total",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order"
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "add_line",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "confirm",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "note",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "name",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "credit_limit",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "order",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "product",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "quantity",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "price",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "amount",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "zz",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   }
+  ],
+  "parents": [
+   "conformance.sales.Order"
+  ]
+ },
+ {
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "state",
+    {
+     "str": "confirmed"
+    }
+   ]
+  ],
+  "id": "order-stored",
+  "list": [
+   "base",
+   "conformance.catalog_base",
+   "conformance.catalog_sales"
+  ],
+  "lookups": [
+   {
+    "kind": "own",
+    "module": null,
+    "name": "state",
+    "position": 0,
+    "registry_name": null,
+    "value": {
+     "str": "confirmed"
+    }
+   },
+   {
+    "kind": "own",
+    "module": null,
+    "name": "number",
+    "position": 0,
+    "registry_name": null,
+    "value": {
+     "int": "7"
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "date",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Relation",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "customer",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "RelationTo",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "lines",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Aggregate",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "total",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order"
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "add_line",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "confirm",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "note",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "name",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "credit_limit",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "order",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "product",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "quantity",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "price",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "amount",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "zz",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   }
+  ],
+  "parents": [
+   "conformance.sales.Order"
+  ]
+ },
+ {
+  "attrs": [],
+  "id": "rush-order",
+  "list": [
+   "base",
+   "conformance.catalog_base",
+   "conformance.catalog_sales"
+  ],
+  "lookups": [
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "state",
+    "position": [
+     2,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "str": "open"
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "number",
+    "position": [
+     2,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "date",
+    "position": [
+     2,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Relation",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "customer",
+    "position": [
+     2,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "RelationTo",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "lines",
+    "position": [
+     2,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Aggregate",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "total",
+    "position": [
+     2,
+     0
+    ],
+    "registry_name": "conformance.sales.Order"
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "add_line",
+    "position": [
+     2,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "confirm",
+    "position": [
+     2,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "note",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "name",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "credit_limit",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "order",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "product",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "quantity",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "price",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "amount",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "zz",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   }
+  ],
+  "parents": [
+   "conformance.sales.RushOrder"
+  ]
+ },
+ {
+  "attrs": [
+   [
+    "name",
+    {
+     "str": "Acme"
+    }
+   ]
+  ],
+  "id": "customer",
+  "list": [
+   "base",
+   "conformance.catalog_base",
+   "conformance.catalog_sales"
+  ],
+  "lookups": [
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "state",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "number",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "date",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "customer",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "lines",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "total",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "add_line",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "confirm",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "note",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "own",
+    "module": null,
+    "name": "name",
+    "position": 0,
+    "registry_name": null,
+    "value": {
+     "str": "Acme"
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "credit_limit",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Customer",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "order",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "product",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "quantity",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "price",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "amount",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "zz",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   }
+  ],
+  "parents": [
+   "conformance.sales.Customer"
+  ]
+ },
+ {
+  "attrs": [],
+  "id": "order-line",
+  "list": [
+   "base",
+   "conformance.catalog_base",
+   "conformance.catalog_sales"
+  ],
+  "lookups": [
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "state",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "number",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "date",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "customer",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "lines",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "total",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "add_line",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "confirm",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "note",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "name",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "credit_limit",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "descriptor": "Role",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "order",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.OrderLine",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Role",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "product",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.OrderLine",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "quantity",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.OrderLine",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "price",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.OrderLine",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Computed",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "amount",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.OrderLine"
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "zz",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   }
+  ],
+  "parents": [
+   "conformance.sales.OrderLine"
+  ]
+ },
+ {
+  "attrs": [],
+  "id": "order-extra",
+  "list": [
+   "base",
+   "conformance.catalog_base",
+   "conformance.catalog_sales",
+   "conformance.catalog_extra"
+  ],
+  "lookups": [
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "state",
+    "position": [
+     1,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "str": "open"
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "number",
+    "position": [
+     1,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "date",
+    "position": [
+     1,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Relation",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "customer",
+    "position": [
+     1,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "RelationTo",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "lines",
+    "position": [
+     1,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Aggregate",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "total",
+    "position": [
+     1,
+     1
+    ],
+    "registry_name": "conformance.sales.Order"
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "add_line",
+    "position": [
+     1,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "confirm",
+    "position": [
+     1,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_extra",
+    "name": "note",
+    "position": [
+     1,
+     0
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "name",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "credit_limit",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "order",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "product",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "quantity",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "price",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "amount",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "zz",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   }
+  ],
+  "parents": [
+   "conformance.sales.Order"
+  ]
+ },
+ {
+  "attrs": [
+   [
+    "note",
+    {
+     "str": "rush"
+    }
+   ]
+  ],
+  "id": "rush-order-extra",
+  "list": [
+   "base",
+   "conformance.catalog_base",
+   "conformance.catalog_sales",
+   "conformance.catalog_extra"
+  ],
+  "lookups": [
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "state",
+    "position": [
+     2,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "str": "open"
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "number",
+    "position": [
+     2,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Field",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "date",
+    "position": [
+     2,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Relation",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "customer",
+    "position": [
+     2,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "RelationTo",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "lines",
+    "position": [
+     2,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": {
+     "nil": null
+    }
+   },
+   {
+    "descriptor": "Aggregate",
+    "kind": "descriptor",
+    "module": "conformance.catalog_sales",
+    "name": "total",
+    "position": [
+     2,
+     1
+    ],
+    "registry_name": "conformance.sales.Order"
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "add_line",
+    "position": [
+     2,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "kind": "method",
+    "module": "conformance.catalog_sales",
+    "name": "confirm",
+    "position": [
+     2,
+     1
+    ],
+    "registry_name": "conformance.sales.Order",
+    "value": null
+   },
+   {
+    "kind": "own",
+    "module": null,
+    "name": "note",
+    "position": 0,
+    "registry_name": null,
+    "value": {
+     "str": "rush"
+    }
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "name",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "credit_limit",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "order",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "product",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "quantity",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "price",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "amount",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   },
+   {
+    "kind": "miss",
+    "module": null,
+    "name": "zz",
+    "position": null,
+    "registry_name": null,
+    "value": null
+   }
+  ],
+  "parents": [
+   "conformance.sales.RushOrder"
+  ]
+ }
+]

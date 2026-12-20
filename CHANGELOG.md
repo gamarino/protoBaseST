@@ -219,7 +219,10 @@
   but its value is `PBNotSupportedError` until phase 3 (P2-15). `PBResolved >> descriptor`. An intent reached
   through a view, `inherited` or a bound method is `PBUserError` "The intent '<name>' of '<type name>' is invoked
   on a version obtained from a SemanticSession; this version was not". `PBDefinition class >> descriptor:`,
-  `intent:`; `PBExtensionDeclaration` and `PBChainLink` carry `semantic`.
+  `intent:`; `PBExtensionDeclaration` and `PBChainLink` carry `semantic` (a deep copy, in and out). The catalog
+  resolution vectors (`tests/interop/py_rc6_catalog_resolution_vectors.py`,
+  `tests/conformance/fetch_catalog_resolution_vectors.sh`, 7 cases pinned by SHA-256) record rc6's resolution of
+  the catalog fixture's descriptors; `tests/conformance/rc6_catalog_resolution.st` compares protoBaseST's.
 - Catalog items of code modules (`src/protobase/catalogitems.st`): `PBCatalogItems class >> moduleItem:in:` is
   `proto_db`'s `module_contributions`; `plain:`, `stored:matches:` (the stored item less its install markers equals
   the code item, store.py:568-571) and `moduleSetIn:`. The catalog fixture's two modules

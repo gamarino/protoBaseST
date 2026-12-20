@@ -11,7 +11,10 @@
 # the same database and module). Both sides hold the same modules: proto_db cannot import a 'none' module,
 # protoBaseST declares exactly the 'smalltalk' ones. The TSV must name every module the corpus lists; a module it
 # names that no version lists is a 'smalltalk' one whose code item rc6_corpus_module_items.sh computes from a
-# stored catalog (the catalog fixture's two modules), and that harness checks that every such name is used.
+# stored catalog (the catalog fixture's two modules). This harness accepts such a row without checking that it is
+# still used: the guard against a stale row (every 'smalltalk' module has a code item compared) is
+# rc6_corpus_module_items.sh's alone, so a change to the TSV is checked by running both harnesses (a dependency
+# Task 9d's review names, M6).
 # compare_resolution.py's rule COMPUTED is also checked on a synthetic pair (no corpus database whose modules
 # both sides hold declares a descriptor before Tasks 11 and 12).
 # The spaces are resolved PBST_RC6_JOBS at a time (default 4). Prints one NOTE line per group, 'NOTE: <group>:

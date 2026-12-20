@@ -201,7 +201,8 @@ vec="$TMP/out/vectors/catalog/space"
     || fail "vectors/catalog/space was not compared with its three modules, stored and from code ($(cat "$vec/compare.log" 2>/dev/null))"
 grep -q '"code_from": "catalog"' "$vec/py.json" || fail "vectors/catalog/space's code was not read from its catalog"
 
-# Every module the TSV gives a Smalltalk version has a code item compared somewhere in the corpus.
+# Every module the TSV gives a Smalltalk version has a code item compared somewhere in the corpus (the guard
+# against a stale row; rc6_corpus_resolution.sh relies on it and does not repeat it).
 uncoded="$(awk -F'\t' '$2 ~ /^smalltalk / {print $1}' "$TSV" | sort | comm -23 - <(sort -u "$TMP/coded.txt"))"
 [[ -z "$uncoded" ]] || fail "modules with a Smalltalk version whose code item no space compares: $(echo $uncoded)"
 
