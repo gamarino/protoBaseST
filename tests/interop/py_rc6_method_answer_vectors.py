@@ -2,16 +2,20 @@
 rounds 1 and 2; decision P2-22).
 
 Usage: python py_rc6_method_answer_vectors.py OUTDIR
-       (the rc6 venv: PY_RC6; PYTHONPATH the archive root and its examples/tutorial, where the erp_* modules are)
+       (the rc6 venv: PY_RC6; PYTHONPATH the archive root, its examples/tutorial, where the erp_* modules are, and its
+       docs/kit/semantic, where the acme_* modules are)
 
 Writes OUTDIR/cases.json, a JSON list of cases, and nothing else (tests/conformance/fetch_method_answer_vectors.sh
-writes the SHA-256 beside it). Each case is an object built in memory, ``DBObject(parents=("erp.Opportunity",),
-**attrs)``, and a registry built with ``Registry.build(list)`` from the tutorial's modules; the method is called with
-the registry current (``registry.using``), as a module method runs. The object with no attributes is what an
+writes the SHA-256 beside it). Each case is an object built in memory, ``DBObject(parents=(parent,), **attrs)``
+(parent ``erp.Opportunity``, or ``acme.sales.Order`` for the acme cases), and a registry built with
+``Registry.build(list)`` from the tutorial's or the kit's modules; the method is called with the registry current
+(``registry.using``), as a module method runs, with the call's first argument positional and its keywords as
+keyword arguments, in call order. The object with no attributes is what an
 install writes as the catalog entry of ``erp.Opportunity`` (transactions.py:3780-3781), the object every corpus
 database listing erp_labels holds. A case is::
 
-    {"id": str, "list": [module names], "attrs": [[name, value]...], "call": [method, argument...],
+    {"id": str, "list": [module names], "parents": [registry name], "attrs": [[name, value]...],
+     "call": [method] or [method, argument] or [method, argument, [[keyword, argument]...]],
      "answer": {"str": text} or {"error": class, "text": str}}
 
 A value is ``{"none": null}``, ``{"bool": b}``, ``{"int": "digits"}``, ``{"str": s}``, ``{"dec": "text"}`` (the
@@ -20,8 +24,14 @@ ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError it derives from, el
 
 Covered: erp_labels' ``label`` (erp_labels.py:16-17) on the catalog entry and on records whose number, title and
 stage are missing, None, Strings, Integers, Decimals (plain, scientific, small), a Float or Booleans; erp_model's
-intent ``move_to`` (erp_model.py:83-86), refused off a semantic session. Not covered: erp_crm's ``label``, which
-reads the Computed ``expected`` (phase 3 evaluates it).
+intent ``move_to`` (erp_model.py:83-86), refused off a semantic session, and refused with a bind error when it is
+called with no argument or an unexpected keyword; acme_sales' intents ``confirm`` and ``add_line``
+(acme_sales.py:86-95; Task 12, fix round 1), refused off a semantic session when well-formed and with each bind
+error of ``inspect.Signature.bind`` (classes.py:441-451) a call through a Smalltalk message can produce: a missing
+argument, too many positional arguments, an unexpected keyword argument, multiple values for an argument (the first
+parameter given again as a keyword). A keyword ``self`` is not recorded: Python refuses it in IntentInvoker.__call__'s
+own signature (a TypeError naming ``IntentInvoker.__call__()``), before any bind. Not covered: erp_crm's ``label``, which reads the Computed ``expected``
+(phase 3 evaluates it).
 
 The pyStr cases (fix round 2) record Python's ``str()`` of one value each, the function ``PBCodec pyStr:`` ports:
 ``{"id": str, "call": ["pyStr"], "value": <proto_db.tools.notation.describe of the value>, "answer": {"str":
@@ -52,9 +62,13 @@ from proto_db.errors import (ProtoCorruptionError, ProtoNotSupportedError, Proto
                              ProtoValidationError)
 
 LABELS = ["base", "erp_model", "erp_labels"]
+ACME = ["base", "acme_sales"]
+OPPORTUNITY = "erp.Opportunity"
+ORDER = "acme.sales.Order"
 D = Decimal
 
-#: (id, module list, attributes, call).
+#: (id, module list, attributes, call), each record parented by erp.Opportunity; a call is [name], [name, the
+#: first argument] or [name, the first argument, [[keyword, value]...]], the keywords in call order.
 CASES = [
     ("catalog-entry", LABELS, [], ["label"]),
     ("full", LABELS, [["number", 7], ["title", "Ten desks"], ["stage", "won"]], ["label"]),
@@ -70,6 +84,26 @@ CASES = [
     ("float-number", LABELS, [["number", 1.5], ["title", "T"]], ["label"]),
     ("bool-values", LABELS, [["number", True], ["title", False]], ["label"]),
     ("move-to", LABELS, [["number", 7], ["title", "T"]], ["move_to", "won"]),
+    ("move-to-missing", LABELS, [["number", 7]], ["move_to"]),
+    ("move-to-unexpected", LABELS, [["number", 7]], ["move_to", "won", [["when", 1]]]),
+]
+
+#: (id, attributes, call), each record parented by acme.sales.Order under ACME (Task 12, fix round 1): acme_sales'
+#: intents confirm (no parameter) and add_line (product, quantity, price), well-formed and with each bind error
+#: inspect.Signature.bind raises for a call S1's argument rule can express.
+ACME_CASES = [
+    ("confirm", [["number", 7]], ["confirm"]),
+    ("confirm-too-many", [["number", 7]], ["confirm", 1]),
+    ("confirm-too-many-keywords", [["number", 7]], ["confirm", 1, [["when", 2]]]),
+    ("add-line", [["number", 7]], ["add_line", "p", [["quantity", 2], ["price", 3]]]),
+    ("add-line-other-order", [["number", 7]], ["add_line", "p", [["price", 3], ["quantity", 2]]]),
+    ("add-line-no-argument", [["number", 7]], ["add_line"]),
+    ("add-line-missing-quantity", [["number", 7]], ["add_line", "p"]),
+    ("add-line-missing-quantity-price-given", [["number", 7]], ["add_line", "p", [["price", 3]]]),
+    ("add-line-missing-price", [["number", 7]], ["add_line", "p", [["quantity", 2]]]),
+    ("add-line-unexpected", [["number", 7]], ["add_line", "p", [["quantity", 2], ["price", 3], ["discount", 1]]]),
+    ("add-line-unexpected-and-missing", [["number", 7]], ["add_line", "p", [["discount", 1], ["quantity", 2]]]),
+    ("add-line-multiple-values", [["number", 7]], ["add_line", "p", [["quantity", 2], ["product", "q"], ["price", 3]]]),
 ]
 
 
@@ -134,22 +168,24 @@ def error_of(e: BaseException) -> dict:
 def main(outdir: str) -> int:
     registries = {}
     cases = []
-    for case_id, listed, attrs, call in CASES:
+    every = [(i, listed, OPPORTUNITY, attrs, call) for i, listed, attrs, call in CASES]
+    every += [("acme-" + i, ACME, ORDER, attrs, call) for i, attrs, call in ACME_CASES]
+    for case_id, listed, parent, attrs, call in every:
         key = tuple(listed)
         if key not in registries:
             registries[key] = _registry.Registry.build(key)
-        obj = DBObject(parents=("erp.Opportunity",), **dict(attrs))
+        obj = DBObject(parents=(parent,), **dict(attrs))
         with _registry.using(registries[key]):
             try:
-                answer = getattr(obj, call[0])(*call[1:])
+                answer = getattr(obj, call[0])(*call[1:2], **dict(call[2] if len(call) > 2 else ()))
             except Exception as e:  # noqa: BLE001 - the refusal is the answer
                 found = error_of(e)
             else:
                 if not isinstance(answer, str):
                     raise SystemExit(f"case {case_id}: the answer {answer!r} is not a str")
                 found = {"str": answer}
-        cases.append({"id": case_id, "list": listed, "attrs": [[k, value(v)] for k, v in attrs], "call": call,
-                      "answer": found})
+        cases.append({"id": case_id, "list": listed, "parents": [parent], "attrs": [[k, value(v)] for k, v in attrs],
+                      "call": call, "answer": found})
     for case_id, v in PY_STR:
         cases.append({"id": "pyStr-" + case_id, "call": ["pyStr"], "value": notation.describe(v),
                       "answer": {"str": str(v)}})

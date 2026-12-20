@@ -52,8 +52,9 @@ is a PBFrozenDict).
 
 An intent is a method whose block follows S1's argument rule: [:this | ...] for no parameter, [:this :arg | ...]
 or [:this :arg :keywords | ...] for one, [:this :arg :keywords | ...] for more (the first parameter's argument in
-arg, the others in the Dictionary). Through a view it is refused as proto_db refuses a call off a semantic session
-(classes.py:454-466): PBUserError 'The intent <name> of <type name> is invoked on a version obtained from a
+arg, the others in the Dictionary). Through a view its arguments are bound first (PBIntent >> bind:, proto_db's
+inspect.Signature.bind with its texts, classes.py:441-451), then it is refused as proto_db refuses a call off a
+semantic session (classes.py:454-466): PBUserError 'The intent <name> of <type name> is invoked on a version obtained from a
 SemanticSession; this version was not'. Running an intent is phase 5.
 
 PBInvariant is first declared by exprtext.st for nameOf:. It is declared again here with its instance variables,
@@ -1240,12 +1241,55 @@ PBIntent >> element
 PBIntent >> numArgs
   ^ 2.
 
-"An intent reached through a view is refused as proto_db refuses a call on a version no semantic session gave
- (classes.py:454-466); running an intent is phase 5."
+"An intent reached through a view: its arguments are bound first, as proto_db's IntentInvoker binds them before
+ it invokes the intent (classes.py:425-430), so a call that does not bind is refused with the bind error (see
+ bind:); a call that binds is refused as proto_db refuses a call on a version no semantic session gave
+ (classes.py:454-466). Running an intent is phase 5."
 PBIntent >> value: aReceiver value: aPBCall
+  self bind: aPBCall.
   ^ PBUserError signal: 'The intent ' , (PBDeclarationChecks repr: name) , ' of '
     , (PBDeclarationChecks repr: (self _typeNameOf: aReceiver))
     , ' is invoked on a version obtained from a SemanticSession; this version was not'.
+
+"The arguments of aPBCall by parameter name (a Dictionary), bound to the intent's parameters as proto_db binds
+ them (classes.py _arguments, :441-451: inspect.Signature.bind over the receiver and the call's arguments). By
+ S1's argument rule the message's first argument is positional and its other keywords are keyword arguments, in
+ the selector's order; every parameter is required and may be given positionally or by keyword. A call that does
+ not bind is PBValidationError 'Intent <name>: <bind error>' with inspect.Signature.bind's texts, checked in its
+ order: a positional argument with no parameter left ('too many positional arguments') or whose parameter is also
+ given as a keyword ('multiple values for argument <p>'), then each parameter left in order ('missing a required
+ argument: <p>'), then the first keyword left ('got an unexpected keyword argument <k>'). A keyword given twice in
+ one selector, which a Python call cannot express, is refused with its own text."
+PBIntent >> bind: aPBCall
+  | where parts arguments keywords names bound next |
+  where := 'Intent ' , (PBDeclarationChecks repr: name) , ': '.
+  arguments := aPBCall arguments.
+  parts := (aPBCall selector asString subStrings: ':') asArray.
+  keywords := OrderedCollection new.
+  (parts allButFirst) doWithIndex: [:keyword :i |
+    (keywords anySatisfy: [:each | each key = keyword]) ifTrue: [
+      ^ PBValidationError signal: where , 'the keyword ' , (PBDeclarationChecks repr: keyword) , ' is given twice in #'
+        , aPBCall selector asString].
+    keywords add: keyword -> (arguments at: i + 1)].
+  names := ((spec at: 'parameters' ifAbsent: [#()]) collect: [:each | each first]) asOrderedCollection.
+  bound := Dictionary new.
+  arguments isEmpty ifFalse: [
+    names isEmpty ifTrue: [^ PBValidationError signal: where , 'too many positional arguments'].
+    next := names removeFirst.
+    (keywords anySatisfy: [:each | each key = next]) ifTrue: [
+      ^ PBValidationError signal: where , 'multiple values for argument ' , (PBDeclarationChecks repr: next)].
+    bound at: next put: arguments first].
+  names do: [:each |
+    | given |
+    given := keywords detect: [:pair | pair key = each] ifNone: [nil].
+    given isNil ifTrue: [
+      ^ PBValidationError signal: where , 'missing a required argument: ' , (PBDeclarationChecks repr: each)].
+    keywords remove: given.
+    bound at: each put: given value].
+  keywords isEmpty ifFalse: [
+    ^ PBValidationError signal: where , 'got an unexpected keyword argument '
+      , (PBDeclarationChecks repr: keywords first key)].
+  ^ bound.
 
 "The type name of the record aReceiver is (a view's record, or the record itself): Python's
  type(version).__type_name__."

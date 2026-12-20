@@ -1,4 +1,4 @@
-"EXPECT: ok 7"
+"EXPECT: ok 11"
 "The Module items of the semantic kit's two modules (plan phase 2, Task 12): proto_db v2.0.0rc6
  tests/unit/test_semantic_compose.py::test_module_contributions_of_the_demo (:41-55), ported over
  src/protobase/modules/acme_sales.st and acme_delivery.st. The registry is PBRegistry build: of base, acme_sales and
@@ -10,7 +10,7 @@ Import from: '_check'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
 
-| c registry sales delivery dictOf textOf |
+| c registry sales delivery dictOf textOf addLine confirm call |
 c := Check new.
 dictOf := [:assocs | | d | d := Dictionary new. assocs do: [:each | d at: each key put: each value]. d].
 "'<error class>: <text>' of what aBlock signals, or 'no error'."
@@ -39,7 +39,7 @@ c that: 'the acme_delivery module item'
 c that: 'the base module item'
   is: (PBCatalogItems moduleItem: 'base' in: registry)
   equals: (dictOf value: { 'name' -> 'base'. 'version' -> '1' }).
-"proto_db's text, recorded from rc6's module_contributions over the same three modules."
+"proto_db's text, checked by hand against rc6's module_contributions over the same three modules."
 c that: 'a module the registry does not contain is refused'
   is: (textOf value: [PBCatalogItems moduleItem: 'acme_rush' in: registry])
   equals: 'PBValidationError: Semantic composition: the registry [''base'', ''acme_sales'', ''acme_delivery''] does not contain the module ''acme_rush'''.
@@ -53,4 +53,21 @@ c that: 'add_line and confirm are intents of acme.sales.Order'
   is: ((((registry chainOf: 'acme.sales.Order') detect: [:each | each module = 'acme_sales']) definitions
     select: [:each | each value isIntent]) collect: [:each | each key]) asArray
   equals: #('add_line' 'confirm').
+"The binding of an intent's arguments (PBIntent >> bind:, Task 12 fix round 1). rc6's bind errors are compared by
+ tests/conformance/rc6_method_answers.st through views; these are the shapes no rc6 case records."
+addLine := AcmeSalesOrder descriptors detect: [:each | (each isKindOf: PBIntent) and: [each name = 'add_line']].
+confirm := AcmeSalesOrder descriptors detect: [:each | (each isKindOf: PBIntent) and: [each name = 'confirm']].
+call := [:selector :arguments | PBCall selector: selector arguments: arguments].
+c that: 'a call that binds answers the arguments by parameter name'
+  is: (addLine bind: (call value: #add_line:price:quantity: value: #('p' 3 2)))
+  equals: (dictOf value: { 'product' -> 'p'. 'quantity' -> 2. 'price' -> 3 }).
+c that: 'a call of an intent without parameters binds to nothing'
+  is: (confirm bind: (call value: #confirm value: #())) isEmpty
+  equals: true.
+c that: 'a keyword given twice in one selector is refused (no Python call can express it)'
+  is: (textOf value: [addLine bind: (call value: #add_line:price:price:quantity: value: #('p' 3 4 2))])
+  equals: 'PBValidationError: Intent ''add_line'': the keyword ''price'' is given twice in #add_line:price:price:quantity:'.
+c that: 'the receiver has no parameter name: a keyword self is an unexpected keyword'
+  is: (textOf value: [addLine bind: (call value: #add_line:self:quantity:price: value: #('p' 1 2 3))])
+  equals: 'PBValidationError: Intent ''add_line'': got an unexpected keyword argument ''self'''.
 c report displayNl.

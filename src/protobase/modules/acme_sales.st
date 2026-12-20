@@ -15,12 +15,15 @@ its order; its comment cites the lines it ports.
 
 The intents follow S1's argument rule: confirm takes no parameter ([:this | ...]); add_line takes three, the
 product in arg and quantity and price in the keyword Dictionary ([:this :product :keywords | ...]). Through a view
-each is refused as proto_db refuses a call off a semantic session (PBIntent >> value:value:); that refusal's text is
-compared with proto_db's for erp_model's move_to only (tests/conformance/rc6_method_answers.st), so for these two
-intents it is not verified. Running one is phase 5. add_line's block is the approved S1-D sample's: proto_db's body reaches its effect through intent_context()
-(R278), which has no Smalltalk counterpart before phase 5, so the block's send (this relate: ... order: ...
-product: ... keywords: ...) is the spelling phase 5 must provide, and what either block answers when it runs is
-not verified. Neither method builds a text answer. Computed and Aggregate descriptors keep their expression texts;
+a call is bound first and refused with proto_db's bind error when it does not bind, then refused as proto_db
+refuses a call off a semantic session (PBIntent >> value:value:, bind:); both texts equal proto_db's for the calls
+the method-answer vectors record (tests/conformance/rc6_method_answers.st: confirm and add_line well-formed, and
+each with a missing argument, too many positional arguments, an unexpected keyword or a repeated argument).
+Running an intent is phase 5, and what either block answers when it runs is not verified. add_line's block is the
+approved S1-D sample's, a placeholder: proto_db's body reaches its effect through intent_context() (R278), which
+has no Smalltalk counterpart before phase 5. Phase 5 decides the effect API (on the view or on an intent context)
+and rewrites this block; the sample also passes the view as order: where proto_db passes self, the version, which
+phase 5 must examine too. Neither method builds a text answer. Computed and Aggregate descriptors keep their expression texts;
 computing them is phase 3 (P2-15)."
 
 Import from: 'protobase'.
@@ -114,8 +117,10 @@ AcmeSalesOrder class >> descriptors
       PBIntent named: 'add_line'
         with: { 'meaning' -> 'Add a product to the order with an agreed quantity and price'.
                 'commutes_with' -> #('add_line' 'remove_line').
-                'parameters' -> { 'product' -> 'acme.catalog.Product'. 'quantity' -> 'decimal'. 'price' -> 'decimal' } }
-        do: [:this :product :keywords | this relate: 'acme.sales.OrderLine' order: this product: product keywords: keywords].
+                'parameters' -> { 'product' -> 'acme.catalog.Product'. 'quantity' -> 'decimal'.
+                                  'price' -> 'decimal' } }
+        do: [:this :product :keywords |
+          this relate: 'acme.sales.OrderLine' order: this product: product keywords: keywords].
       PBIntent named: 'confirm'
         with: { 'meaning' -> 'Confirm the order; it accepts no new lines afterwards'. 'requires' -> 'state == ''open''' }
         do: [:this | this record with: 'state' value: 'confirmed'] }.

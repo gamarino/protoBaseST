@@ -346,19 +346,20 @@ lists a module this image has no Smalltalk version of still reads those. The tes
 ships with the library (below), as do the tutorial's `erp_*` modules and the semantic kit's `acme_*` modules.
 
 The shipped modules. `src/protobase.st` imports `'base'` only; a program loads any other with
-`Import from: 'protobase/modules/<module name>'`, which also loads the modules it depends on. Each file is the
-Smalltalk version of the `proto_db` v2.0.0rc6 module of that name in `examples/tutorial/` (the `erp_*` modules) or
-`docs/kit/semantic/` (the `acme_*` modules; every class comment cites the Python lines it ports). For each, `tests/interop/rc6_module_records.sh` checks that installing it over an
-empty database plans what `proto_db` plans (`PBRegistry installPlanFor:over:from:`), that the module list and
-catalog an install would write (computed by the test; phase 5 writes them) equal `proto_db`'s, that the registry
-of that list holds the same extensions and definition kinds, and that its catalog Module item equals `proto_db`'s
-`compose.module_contributions`. Method answers: the `'label'` of `'erp_labels'` and the refusal of
-`'move_to'` (`'erp_model'`) through a view equal `proto_db`'s for the records the method-answer vectors cover
+`Import from: 'protobase/modules/<module name>'`, which also loads the modules it depends on. Each file is the Smalltalk version
+of the `proto_db` v2.0.0rc6 module of that name in `examples/tutorial/` (the `erp_*` modules) or
+`docs/kit/semantic/` (the `acme_*` modules; every class comment cites the Python lines it ports). For each,
+`tests/interop/rc6_module_records.sh` checks that installing it over an empty database plans what `proto_db` plans
+(`PBRegistry installPlanFor:over:from:`), that the module list and catalog an install would write (computed by the
+test; phase 5 writes them) equal `proto_db`'s, that the registry of that list holds the same extensions and
+definition kinds, and that its catalog Module item equals `proto_db`'s `compose.module_contributions`. Method
+answers: the `'label'` of `'erp_labels'` and the refusal of `'move_to'` (`'erp_model'`), `'confirm'` and
+`'add_line'` (`'acme_sales'`) through a view, the session refusal of a call that binds and the bind error of one
+that does not, equal `proto_db`'s for the calls the method-answer vectors cover
 (`tests/conformance/rc6_method_answers.st`, decision P2-22), as does `PBCodec pyStr:` for rc6's `str()` of each
-leaf kind the codec decodes; every other method answer is not verified, among
-them the `'label'` of `'erp_crm'` (it reads the Computed `'expected'`), what `'move_to'` answers when it runs, and
-the refusals of `'add_line'` and `'confirm'` (`'acme_sales'`) through a view, which come from the same code as
-`'move_to'`'s but are not recorded: phase 3 and phase 5 carry those comparisons.
+leaf kind the codec decodes; every other method answer is not verified, among them the `'label'` of `'erp_crm'` (it
+reads the Computed `'expected'`) and what an intent answers when it runs: phase 3 and phase 5 carry those
+comparisons.
 
 | File (`src/protobase/modules/`) | Module | Depends on | Declares |
 |---|---|---|---|
@@ -375,7 +376,7 @@ the refusals of `'add_line'` and `'confirm'` (`'acme_sales'`) through a view, wh
 | `erp_positive.st` | `'erp_positive'` | `'erp_model'` | the structural invariant `'positive_amount'` |
 | `erp_positive_warned.st` | `'erp_positive_warned'` | `'erp_model'` | the invariant `'positive_amount'` at the level `'warned'` |
 | `erp_pricing.st` | `'erp_pricing'` | `'erp_model'`, `'erp_sales'` | `erp.PriceAgreement` (an identified relationship with a validity period) and `erp.PriceQuote` |
-| `acme_sales.st` | `'acme_sales'` | | five types of the semantic demo: `acme.core.Company`, `acme.sales.Customer` (the maintained Aggregate `'committed'` and an enforced invariant), `acme.catalog.Product`, `acme.sales.OrderLine` (a relationship, the Computed `'amount'`), `acme.sales.Order` (the Aggregate `'total'` and the intents `'add_line'` and `'confirm'`) |
+| `acme_sales.st` | `'acme_sales'` | | five types of the semantic demo: `acme.core.Company`, `acme.sales.Customer` (the Aggregate `'committed'`, an enforced invariant), `acme.catalog.Product`, `acme.sales.OrderLine` (a relationship, the Computed `'amount'`), `acme.sales.Order` (the Aggregate `'total'`, the intents `'add_line'` and `'confirm'`) |
 | `acme_delivery.st` | `'acme_delivery'` | `'acme_sales'` | the Field `'delivery_date'` on `acme.sales.Order`, and its `'number'` relabelled `'Order no.'` |
 
 Their intents run in phase 5, their Computed and Aggregate values in phase 3; through a view an intent is refused
@@ -421,6 +422,7 @@ AcmeSalesOrder class >> descriptors
 | `PBValidity class >> default`, `start:end:kind:`, `with: options` | The record period of a type (kind `date` or `'datetime'`); its two fields are added to the declaration unless it declares them, each a Field of the period's kind (the start required). |
 | `PBInvariant class >> expression: anExpression with: options` | An entity-level constraint: `'meaning'` (required), `'enforced'`, `message`, `name`, `'level'`, `'examples_conforming'`, `'examples_violating'`. Unnamed, it is named `PBInvariant nameOf:` its tree (R279). `element: aScope` answers its Constraint item. |
 | `PBIntent class >> named: aName with: options do: aBlock` | An intent: `'meaning'` (required), `'requires'` (an expression), `'commutes_with'`, `'parameters'` (an Array of `name -> type`: a value kind, a type name, a type declaration class or nil). The block follows S1's argument rule: `[:this | ...]` for no parameter, `[:this :arg | ...]` or `[:this :arg :keywords | ...]` for one, `[:this :arg :keywords | ...]` for more. |
+| `PBIntent >> bind: aPBCall` | The call's arguments by parameter name (a Dictionary), bound as `proto_db` binds an intent's (`inspect.Signature.bind`): the message's first argument positional, its other keywords by name; a call that does not bind is `PBValidationError` `Intent '<name>': <bind error>` with Python's text. Through a view an intent binds first, then is refused off a semantic session. |
 | `aDescriptor element`, `anIntent element` | The catalog item it contributes, a fresh Dictionary: the fields it states, none at its default (`kind 'field'` for a Field). |
 | `aDescriptor valueFor: aRecord` | What a lookup that reaches it answers: a Field's default or `PBResolution undeclared`; `nil` for an end; `PBNotSupportedError` for a Computed or an Aggregate ("The computed attribute '<name>': ..."; a resolution's hit names the type it was found for; decision P2-15). |
 | `PBDeclarationChecks class >> certifiedBy: aName on: aDate` | `proto_db`'s `Certified`: the certification text "certified by <name> on <date>". |

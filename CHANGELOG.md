@@ -275,8 +275,16 @@
   their code); `MISSING_MODULE` refusals remain only for `library_model` and `erp_priced`.
   `tests/unit/acme_modules.st` ports `test_semantic_compose.py::test_module_contributions_of_the_demo`, the
   declarations checklist's last row deferred to a task of this plan (now 39 ported, 66 deferred to phases 3 and 5,
-  14 n/a). Neither module builds a text answer: the intents' refusals through a view are not recorded by the
-  method-answer vectors, and `add_line`'s effect (`intent_context()` in `proto_db`) waits for phase 5.
+  14 n/a). Neither module builds a text answer. `add_line`'s block is the S1-D sample's placeholder: `proto_db`
+  reaches its effect through `intent_context()`, and phase 5 decides the effect API (on the view or on an intent
+  context) and rewrites the block.
+- An intent called through a view binds its arguments before it is refused (Task 12, fix round 1): a call that
+  does not bind is `PBValidationError` `Intent '<name>': <bind error>` with `inspect.Signature.bind`'s texts, as
+  rc6's `IntentInvoker` (`classes.py:425-451`), where protoBaseST gave the session refusal for every call
+  (`PBIntent >> bind:`). The method-answer vectors now hold 88 cases (digest `677a2951…`): `confirm` and
+  `add_line` well-formed (the session refusal) and with a missing argument, too many positional arguments, an
+  unexpected keyword and a repeated argument, and `move_to` with a missing argument and an unexpected keyword;
+  `rc6_method_answers.st` sends the keyword calls. The shapes no message can express are in `deviations.md`.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The module records of the tutorial's erp_* registry modules and the semantic kit's acme_* modules, from proto_db
-# v2.0.0rc6 and from protoBaseST's Smalltalk versions (plan phase 2, Tasks 11 and 12). For each module of MODULES below, both sides state what installing it
-# into a database that lists no module plans and writes, and what the registry of the resulting list holds:
+# v2.0.0rc6 and from protoBaseST's Smalltalk versions (plan phase 2, Tasks 11 and 12). For each module of MODULES
+# below, both sides state what installing it into a database that lists no module plans and writes, and what the
+# registry of the resulting list holds:
 #   install_plan     additions (name, depends) and the registry names introduced (registry.py:1190-1239)
 #   module_list      the __currentModules an install writes (merged_module_list over an empty list)
 #   catalog          the __catalog an install writes: each introduced name with its parents, in key order
@@ -11,11 +12,11 @@
 #                    PBCatalogItems moduleItem:in:), in PBNotation's JSON form
 # py_rc6_module_records.py (proto_db, examples/tutorial and docs/kit/semantic importable: the acme_* modules by
 # their names, as a modules_mapping would import them by their dotted paths) and _st_rc6_module_records.st
-# (protoBaseST, the image's directory: base, src/protobase/modules/erp_*.st and acme_*.st) write them; the two are compared as decoded
-# JSON, whole, the only normalization being the order of a described map's pairs (a dict in Python, a Dictionary
-# here: neither order is part of the value). A tampered Smalltalk record must fail the comparison. Prints
-# 'NOTE: N modules compared (E extensions, D definitions)' and exits 1 on the first difference, naming the module
-# and the path. Needs the rc6 venv (env_rc6.sh): exit 77 without it.
+# (protoBaseST, the image's directory: base, src/protobase/modules/erp_*.st and acme_*.st) write them; the two are
+# compared as decoded JSON, whole, the only normalization being the order of a described map's pairs (a dict in
+# Python, a Dictionary here: neither order is part of the value). A tampered Smalltalk record must fail the
+# comparison. Prints 'NOTE: N modules compared (E extensions, D definitions)' and exits 1 on the first difference,
+# naming the module and the path. Needs the rc6 venv (env_rc6.sh): exit 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"

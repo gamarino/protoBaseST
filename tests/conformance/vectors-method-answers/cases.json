@@ -12,6 +12,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -46,6 +49,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -68,6 +74,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -96,6 +105,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -130,6 +142,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -158,6 +173,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -192,6 +210,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -220,6 +241,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -248,6 +272,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -276,6 +303,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -304,6 +334,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -332,6 +365,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -360,6 +396,9 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
   ]
  },
  {
@@ -390,6 +429,454 @@
    "base",
    "erp_model",
    "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'move_to': missing a required argument: 'stage'"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "move_to"
+  ],
+  "id": "move-to-missing",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'move_to': got an unexpected keyword argument 'when'"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "move_to",
+   "won",
+   [
+    [
+     "when",
+     1
+    ]
+   ]
+  ],
+  "id": "move-to-unexpected",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoUserError",
+   "text": "The intent 'confirm' of 'proto_db.core.dbobject.DBObject' is invoked on a version obtained from a SemanticSession; this version was not"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "confirm"
+  ],
+  "id": "acme-confirm",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'confirm': too many positional arguments"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "confirm",
+   1
+  ],
+  "id": "acme-confirm-too-many",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'confirm': too many positional arguments"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "confirm",
+   1,
+   [
+    [
+     "when",
+     2
+    ]
+   ]
+  ],
+  "id": "acme-confirm-too-many-keywords",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoUserError",
+   "text": "The intent 'add_line' of 'proto_db.core.dbobject.DBObject' is invoked on a version obtained from a SemanticSession; this version was not"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "add_line",
+   "p",
+   [
+    [
+     "quantity",
+     2
+    ],
+    [
+     "price",
+     3
+    ]
+   ]
+  ],
+  "id": "acme-add-line",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoUserError",
+   "text": "The intent 'add_line' of 'proto_db.core.dbobject.DBObject' is invoked on a version obtained from a SemanticSession; this version was not"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "add_line",
+   "p",
+   [
+    [
+     "price",
+     3
+    ],
+    [
+     "quantity",
+     2
+    ]
+   ]
+  ],
+  "id": "acme-add-line-other-order",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'add_line': missing a required argument: 'product'"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "add_line"
+  ],
+  "id": "acme-add-line-no-argument",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'add_line': missing a required argument: 'quantity'"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "add_line",
+   "p"
+  ],
+  "id": "acme-add-line-missing-quantity",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'add_line': missing a required argument: 'quantity'"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "add_line",
+   "p",
+   [
+    [
+     "price",
+     3
+    ]
+   ]
+  ],
+  "id": "acme-add-line-missing-quantity-price-given",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'add_line': missing a required argument: 'price'"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "add_line",
+   "p",
+   [
+    [
+     "quantity",
+     2
+    ]
+   ]
+  ],
+  "id": "acme-add-line-missing-price",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'add_line': got an unexpected keyword argument 'discount'"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "add_line",
+   "p",
+   [
+    [
+     "quantity",
+     2
+    ],
+    [
+     "price",
+     3
+    ],
+    [
+     "discount",
+     1
+    ]
+   ]
+  ],
+  "id": "acme-add-line-unexpected",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'add_line': missing a required argument: 'price'"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "add_line",
+   "p",
+   [
+    [
+     "discount",
+     1
+    ],
+    [
+     "quantity",
+     2
+    ]
+   ]
+  ],
+  "id": "acme-add-line-unexpected-and-missing",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Intent 'add_line': multiple values for argument 'product'"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "add_line",
+   "p",
+   [
+    [
+     "quantity",
+     2
+    ],
+    [
+     "product",
+     "q"
+    ],
+    [
+     "price",
+     3
+    ]
+   ]
+  ],
+  "id": "acme-add-line-multiple-values",
+  "list": [
+   "base",
+   "acme_sales"
+  ],
+  "parents": [
+   "acme.sales.Order"
   ]
  },
  {

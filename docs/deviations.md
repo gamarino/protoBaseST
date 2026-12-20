@@ -415,7 +415,17 @@ collections with writes, and `PBCountedSet` since Task 22.
   (`languages: ['python']`, R276): a callable cannot be catalogued for another language, so S1-D takes a text or a
   tree only. *Intents*: the parameters are declared (`parameters`), never read from a signature, so Python's
   refusals of positional-only, `*args` and `**kwargs` parameters have no counterpart; the block's arity follows
-  S1's argument rule. *Relationship types*: Python's class is a relationship when it subclasses `Relationship`
+  S1's argument rule. Every parameter is required and may be given positionally or by keyword, so a Python
+  intent's defaults and keyword-only parameters (`missing a required keyword-only argument`) have no counterpart.
+  A call through a view binds as `inspect.Signature.bind` does, with its texts (`missing a required argument`,
+  `too many positional arguments`, `multiple values for argument`, `got an unexpected keyword argument`, each
+  after `Intent '<name>': `; checked against rc6 by `tests/conformance/rc6_method_answers.st`), for the calls a
+  message can express: the first argument positional, the other keywords by name. A call with no positional
+  argument and keywords, or with more than one positional argument, cannot be sent. A selector that repeats a
+  keyword, which no Python call can express, is refused with its own text (`the keyword 'price' is given twice
+  in #add_line:price:price:quantity:`). The receiver has no parameter name, so a keyword `self` is an unexpected
+  keyword, where Python's `IntentInvoker.__call__` raises a `TypeError` naming itself (both
+  `tests/unit/acme_modules.st`). *Relationship types*: Python's class is a relationship when it subclasses `Relationship`
   (`classes.py:265`), and `validity` without `identified` is accepted only when a base is a Relationship subclass
   (`:277`); protoBaseST takes a type's `supertypes` for its bases, so a type is a relationship when it is a
   `PBRelationship` subclass or a supertype is a relationship type, and the same rule refuses `validity` with Python's
@@ -576,8 +586,10 @@ on objects parented by the catalog fixture's types (`catalog_fixture.py` at the 
 script compares with the tag) and one more module, whose Field states no default.
 The method-answer vectors (Task 11, decision P2-22) are recorded the same way:
 `tests/conformance/fetch_method_answer_vectors.sh` runs `tests/interop/py_rc6_method_answer_vectors.py` and writes
-`tests/conformance/vectors-method-answers/` (74 cases, digest `6556547e…`): rc6's answers of `erp_labels`' `label`
-and of `erp_model`'s intent `move_to` on records parented by `erp.Opportunity`, and rc6's `str()` of one value per
+`tests/conformance/vectors-method-answers/` (88 cases, digest `677a2951…`): rc6's answers of `erp_labels`' `label`
+and of `erp_model`'s intent `move_to` on records parented by `erp.Opportunity`, of `acme_sales`' intents `confirm`
+and `add_line` on records parented by `acme.sales.Order` (well-formed calls and bind errors; Task 12, fix round 1),
+and rc6's `str()` of one value per
 leaf kind the codec decodes, which `PBCodec pyStr:` must equal.
 
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
