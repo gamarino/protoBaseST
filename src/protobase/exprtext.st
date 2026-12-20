@@ -418,34 +418,14 @@ PBExpressionText class >> _precedenceOf: anOperator
   (anOperator = '*' or: [anOperator = '/']) ifTrue: [^ 6].
   ^ nil.
 
-"Python's -aNumber for a constant of the text: an Integer negated; a Decimal negated in the default
- decimal context (Decimal.__neg__ then _fix: 28 digits rounded half even, a zero made positive, the
- exponent kept within Etiny = -1000026 and Emax = 999999; the clamps are not verified against Python)."
+"Python's -aNumber for a constant of the text: an Integer negated; a Decimal negated in Python's default
+ decimal context (Decimal.__neg__: a zero made positive, then rounded to 28 digits half even, the exponent
+ within Etiny -1000026 and Emax 999999), which is PBDecimalMath negated: (plan phase 3, Task 6, F10: the
+ one copy of that rounding, PBDecimalMath fixed:). Above Emax it signals PBDecimalTrap (#overflow), as
+ Python's parse raises decimal.Overflow."
 PBExpressionText class >> _negated: aNumber
-  | coefficient exponent digits expMin etiny drop |
   aNumber isInteger ifTrue: [^ aNumber negated].
-  etiny := -999999 - 28 + 1.
-  coefficient := aNumber coefficient.
-  exponent := aNumber exponent.
-  coefficient = 0 ifTrue: [
-    ^ Decimal sign: 0 coefficient: 0 exponent: ((exponent max: etiny) min: 999999)].
-  digits := coefficient printString size.
-  expMin := (digits + exponent - 28) max: etiny.
-  exponent < expMin ifTrue: [
-    | power quotient remainder half |
-    drop := expMin - exponent.
-    power := 10 raisedTo: drop.
-    quotient := coefficient // power.
-    remainder := coefficient \\ power.
-    half := power // 2.
-    (remainder > half or: [remainder = half and: [quotient \\ 2 = 1]]) ifTrue: [
-      quotient := quotient + 1.
-      quotient printString size > 28 ifTrue: [
-        quotient := quotient // 10.
-        expMin := expMin + 1]].
-    coefficient := quotient.
-    exponent := expMin].
-  ^ Decimal sign: 1 - aNumber sign coefficient: coefficient exponent: exponent.
+  ^ PBDecimalMath negated: aNumber.
 
 "=== the parse of one text ================================================================"
 

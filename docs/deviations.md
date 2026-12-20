@@ -1468,6 +1468,15 @@ Purity is a documented contract ([queries.md](queries.md#extractors-and-their-pu
   it (rc6 requires Python >= 3.12 and lists 3.12, 3.13 and 3.14: Unicode 15.0, 15.1 and
   16.0); protoBaseST pins Unicode 16.0.0, the
   version of the Python 3.14.6 the vectors were recorded with (decision P2-20).
+- Decimal arithmetic (`PBDecimalMath`, phase 3 Task 6, decision P3-1) answers and traps as Python's `decimal`
+  does in rc6's contexts, checked by the Decimal vectors; it differs in two places. (a) Its operands are finite
+  `Decimal`s and Integers: an infinity, a NaN or a Float is `PBValidationError`, where Python's context would
+  compute with the special values (rc6's evaluator refuses them before any context sees them, so no answer of
+  the semantic layer differs). (b) An exact sum or difference of non-zero operands whose exponents are more
+  than 1000000 apart (`PBDecimalMath alignmentBound`) is `PBNotSupportedError`: aligning them builds a
+  coefficient of over a million digits. Python tries, and for exponents far enough apart (`1E+999999999999999999
+  + 1`) fails with `MemoryError`; below that, where Python answers, protoBaseST refuses. A trap is
+  `PBDecimalTrap`, an `Error` that is not a `PBDBError`, as Python's is the `decimal` module's own exception.
 - Key specs and the extractor registry (`PBKeySpec`) speak protoST's nouns where `proto_db`'s
   messages speak Python's: "String" for str, "nil" for None, "a block" for a function, "PBKeySpec
   element takes no argument" for "KeySpec.element() takes no argument". The text for an

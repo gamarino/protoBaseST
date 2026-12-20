@@ -215,3 +215,4 @@ PBEnum>>_setValues:name:enforced:meaning:
 PBValidity>>_setStart:end:kind:
 PBInvariant>>_setName:tree:spec:
 PBIntent>>_setName:spec:block:origin:
+PBDecimalTrap>>_setKind:text:

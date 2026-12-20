@@ -565,10 +565,11 @@ is negated in Python's default decimal context, as `proto_db`'s parser leaves it
 half even, and a zero made positive. `-1.2345678901234567890123456789012` is the constant
 `-1.234567890123456789012345679`, the exact ties `-1.0000000000000000000000000005` and
 `-1.0000000000000000000000000015` are `-1.000000000000000000000000000` and `-1.000000000000000000000000002`, and
-`-0.0` is the constant `0.0`; a literal without a `-` keeps every digit (all recorded vectors). The code also
-applies the context's exponent clamps (Etiny -1000026 and Emax 999999) to a zero and to the rounding, as
-`Decimal._fix` does; no text short of about a million digits reaches them, no vector does, and that behaviour,
-like Python's overflow beyond Emax, is not verified against Python.
+`-0.0` is the constant `0.0`; a literal without a `-` keeps every digit (all recorded vectors). The rounding is
+`PBDecimalMath negated:` ("Decimal arithmetic" under [Values](#values)), so the context's exponent limits apply as
+in Python and are checked against it by the Decimal vectors: a zero's exponent is clamped into Etiny -1000026 and
+Emax 999999, a value below Etiny is rounded to it, and a literal whose negation exceeds Emax
+(`-1E+1000000`) signals `PBDecimalTrap` of kind `#overflow`, as `proto_db`'s parser raises `decimal.Overflow`.
 
 The parser is `proto_db`'s operator-precedence parser, step for step (an operand stack and an operator stack,
 no recursion), and the check and the dependencies walk with explicit stacks, so no text or tree exhausts the
@@ -772,6 +773,44 @@ the class. A host subclass of a mapped class is stored as its base value.
   true (`DateTime >> isLegacyZone` answers false). It signals `PBNotSupportedError` whenever an
   answer needs the zone's offset. It is never written.
 - `PBZoneKeys` (`release`, `includes:`, `size`): the pinned list of IANA zone keys (tzdata 2026e).
+
+### Decimal arithmetic: PBDecimalMath
+
+protoST's `Decimal` has no arithmetic; `PBDecimalMath` (`src/protobase/decimalmath.st`, decision P3-1) computes
+as `proto_db`'s semantic layer does with Python's `decimal` module, over the coefficient and the exponent with
+Integer arithmetic only (no Float anywhere), following the General Decimal Arithmetic specification. Class side
+only; every answer is a `Decimal`. An operand is a finite `Decimal` or an Integer (read as Python's
+`Decimal(int)`, exponent 0); an infinity, a NaN, a Float or anything else is `PBValidationError`.
+
+| Selector | Context | Answer |
+|---|---|---|
+| `exactAdd: a to: b`, `exactSubtract: b from: a`, `exactMultiply: a by: b` | rc6's `_EXACT`: precision, Emax and Emin at CPython's limits (`MAX_PREC`, `MAX_EMAX` 999999999999999999, `MIN_EMIN`); traps InvalidOperation, Overflow, Inexact and Rounded | `a + b`, `a - b`, `a * b`, exact: a sum takes the smaller exponent, a product the sum of the exponents (`2.00 + 1` is `3.00`, `771.00 * 0.5` is `385.500`); a zero sum is `0` unless both operands are negative zeros |
+| `divide: a by: b` | rc6's `_DIVIDE`: 28 digits, half even, Emax `MAX_EMAX`, Emin `MIN_EMIN`; traps InvalidOperation, Overflow and Underflow | the quotient at 28 digits, an exact one at the exponent nearest `a exponent - b exponent` (`6 / 3` is `2`, `1.20 / 2` is `0.60`, `2 / 3` is `0.6666666666666666666666666667`). DivisionByZero is not trapped there: a non-zero dividend over a zero is an infinity (rc6's evaluator refuses a zero divisor before it divides); `0 / 0` traps |
+| `fixed: aDecimal` | Python's default context: 28 digits, half even, Emax 999999, Emin -999999 (Etiny -1000026); traps InvalidOperation, DivisionByZero and Overflow | the value rounded into the context, its sign kept (CPython's `_fix`; F10). The one rounding: `divide:by:` and the exact operations finish with the same method, in their own context |
+| `negated: aDecimal` | as `fixed:` | Python's `-aDecimal`: a zero made positive, any other value with the other sign, then `fixed:`; `PBExpressionText _negated:` answers it for a Decimal |
+
+A condition the context traps signals `PBDecimalTrap` (an `Error`, not a `PBDBError`: Python raises the
+`decimal` module's own exception). Its `kind` is the class Python raises, first letter in lower case
+(`#inexact`, `#rounded`, `#overflow`, `#underflow`, `#invalidOperation`, `#divisionByZero`), and its
+`messageText` is `str()` of that exception, the trapped conditions in CPython's order:
+`'[<class ''decimal.Overflow''>, <class ''decimal.Inexact''>, <class ''decimal.Rounded''>]'` for an exact
+result above `MAX_EMAX`, `'[<class ''decimal.DivisionUndefined''>]'` (kind `#invalidOperation`) for `0 / 0`.
+In the exact context, a result whose exponent falls below Etiny drops digits: `#inexact` when a dropped digit is
+not zero, `#rounded` when only zeros are dropped. An exact sum or difference of non-zero operands whose exponents
+are more than `PBDecimalMath alignmentBound` (1000000) apart is `PBNotSupportedError`, never attempted
+(docs/deviations.md).
+
+To add up decimals, fold with `exactAdd:to:` from the Integer 0, as rc6's `sum` does (a left fold from the int
+0, so `0 + 1E+1` is `10`): `lines inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each total]`.
+The answer is a `Decimal` even when every operand is an Integer; a program that needs an Integer for whole
+numbers keeps them apart, as rc6's evaluator does.
+
+Tests: `tests/unit/decimal_math.st` runs the 2612 Decimal vectors (`tests/conformance/vectors-decimal/`,
+recorded from Python by `tests/interop/py_rc6_decimal_vectors.py` through rc6's own context objects and vendored
+by `tests/conformance/fetch_decimal_vectors.sh` with its pinned SHA-256): 112 hand-picked cases (mixed exponents,
+60-digit coefficients, each trap, terminating and non-terminating quotients, ties, Emax and Emin, Etiny, division
+by zero, `0 / 0`, negative zeros) and 500 cases per operation drawn with the seed 20261220. A result's
+`printString` equals Python's `str()`; a trap's kind and text are compared whole.
 
 ## Errors
 

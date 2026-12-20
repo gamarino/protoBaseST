@@ -7,6 +7,13 @@
 protoBaseST is gaining `proto_db` v2.0.0rc6's semantic read layer. Every answer is checked against the answers rc6
 gives over its own corpus, recorded and replayed in one run.
 
+- **Exact Decimal arithmetic** (`PBDecimalMath`, `src/protobase/decimalmath.st`, decision P3-1): `+`, `-` and
+  `*` in rc6's exact context, `/` at 28 digits rounded half even in rc6's division context, and the rounding
+  into Python's default context (`fixed:`, `negated:`), with Integer coefficients only. A trapped condition
+  signals `PBDecimalTrap` with Python's exception class (`kind`) and text. `PBExpressionText _negated:` now
+  rounds through `PBDecimalMath negated:`, the one copy of that rounding, so a negated literal above Emax
+  traps as in Python. `tests/unit/decimal_math.st` checks 2612 cases recorded from Python
+  (`tests/conformance/vectors-decimal/`): 112 hand-picked and 500 per operation from the seed 20261220.
 - **`PBSemanticJson`** (`src/protobase/semjson.st`): `toJson:` answers the JSON forms of rc6's agent interface
   and of the recorder (a Decimal's text with its exponent, ISO 8601 dates and times, `{cell}`, `{bytes}`,
   `{unknown}`, `{no_value}`, `{record}`, `{collection, count}`, a version-bound role, an entity version's row),

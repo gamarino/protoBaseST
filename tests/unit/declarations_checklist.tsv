@@ -1,7 +1,7 @@
 # proto_db semantic declaration and expression tests (tag v2.0.0rc6) and where each is ported; see declarations_checklist.sh for the row rules.
 # columns: proto_db file::function, status, task or reason class, reason (or check label for ported rows)
 test_semantic_expressions.py::test_each_operator	deferred	7	it evaluates each operator on an element; the check_ast of each tree is recorded in the expression text vectors and passes
-test_semantic_expressions.py::test_int_and_decimal_arithmetic_is_exact	deferred	6	it evaluates int and Decimal arithmetic in Python's exact context, the Decimal subject
+test_semantic_expressions.py::test_int_and_decimal_arithmetic_is_exact	ported	tests/unit/decimal_math.st	rc6 test_int_and_decimal_arithmetic_is_exact
 test_semantic_expressions.py::test_missing_propagates_and_comparisons_are_false	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
 test_semantic_expressions.py::test_float_is_refused_and_unknown_division_like_operators_are_invalid	deferred	7	it evaluates arithmetic on floats and bools; its check_ast refusals of '//' and '%' are recorded in the expression text vectors and pass
 test_semantic_expressions.py::test_root_and_cell_only_in_queries	ported	tests/conformance/rc6_expression_text.st	vector test_root_and_cell_only_in_queries
@@ -15,9 +15,9 @@ test_semantic_expressions.py::test_to_planner_returns_none_for_two_attributes	de
 test_semantic_expressions.py::test_dependencies_of_sum_over_a_role	ported	tests/conformance/rc6_expression_text.st	vector test_dependencies_of_sum_over_a_role
 test_semantic_expressions.py::test_parse_the_briefs_texts	ported	tests/conformance/rc6_expression_text.st	vector test_parse_the_briefs_texts
 test_semantic_expressions.py::test_parse_refuses_in_and_calls	ported	tests/conformance/rc6_expression_text.st	vector test_parse_refuses_in_and_calls
-test_semantic_expressions.py::test_decimal_exponents_follow_the_general_decimal_arithmetic	deferred	6	it evaluates Decimal exponents as the General Decimal Arithmetic gives them, the Decimal subject
+test_semantic_expressions.py::test_decimal_exponents_follow_the_general_decimal_arithmetic	ported	tests/unit/decimal_math.st	rc6 test_decimal_exponents_follow_the_general_decimal_arithmetic
 test_semantic_expressions.py::test_wrong_kind_raises_before_missing_propagates	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_non_finite_decimals_are_refused_in_arithmetic	deferred	6	it evaluates arithmetic on non-finite Decimals, which the Decimal contexts refuse
+test_semantic_expressions.py::test_non_finite_decimals_are_refused_in_arithmetic	deferred	7	the evaluator refuses a non-finite Decimal operand before any context computes (rc6 _number); PBDecimalMath refuses one too, checked in decimal_math.st
 test_semantic_expressions.py::test_via_identity_order_and_absent_cells	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
 test_semantic_expressions.py::test_via_takes_the_member_of_an_entry_record	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
 test_semantic_expressions.py::test_root_origin_is_deduplicated_and_a_bare_root_is_an_expression	deferred	7	it evaluates a root origin through a reader; its two check_ast calls are recorded in the expression text vectors and pass
@@ -26,10 +26,10 @@ test_semantic_expressions.py::test_expression_depth_limit	deferred	7	it evaluate
 test_semantic_expressions.py::test_a_query_refuses_an_over_deep_tree_before_evaluating_any_of_it	deferred	14a	it checks and evaluates whole queries (entities.check_query), the query engine's subject
 test_semantic_expressions.py::test_sum_of_terms_depth_limit	ported	tests/conformance/rc6_expression_text.st	vector test_sum_of_terms_depth_limit
 test_semantic_expressions.py::test_parse_depth_limit	ported	tests/conformance/rc6_expression_text.st	vector test_parse_depth_limit (parse and check; the evaluation of the sum of 128 terms is phase 3)
-test_semantic_expressions.py::test_division_is_exact_decimal_at_28_digits	deferred	6	it evaluates division in the 28-digit Decimal context, the Decimal subject
-test_semantic_expressions.py::test_division_rounds_half_even	deferred	6	it evaluates division rounding half even in the Decimal context, the Decimal subject
-test_semantic_expressions.py::test_division_by_zero_is_an_error_never_infinity	deferred	6	it evaluates division by zero, which the Decimal context traps, the Decimal subject
-test_semantic_expressions.py::test_a_quotient_outside_the_range_of_decimals_is_an_error_both_ways	deferred	6	it evaluates quotients past the Decimal context's exponent limits, the Decimal subject
+test_semantic_expressions.py::test_division_is_exact_decimal_at_28_digits	ported	tests/unit/decimal_math.st	rc6 test_division_is_exact_decimal_at_28_digits
+test_semantic_expressions.py::test_division_rounds_half_even	ported	tests/unit/decimal_math.st	rc6 test_division_rounds_half_even
+test_semantic_expressions.py::test_division_by_zero_is_an_error_never_infinity	deferred	7	the evaluator refuses a zero divisor with "division by zero in '/'" before dividing (rc6 _divide); rc6's _DIVIDE context itself answers an infinity, recorded in the Decimal vectors
+test_semantic_expressions.py::test_a_quotient_outside_the_range_of_decimals_is_an_error_both_ways	deferred	7	the evaluator maps the context's Overflow and Underflow traps to its refusal text; both traps are recorded in the Decimal vectors and pass in decimal_math.st
 test_semantic_expressions.py::test_division_checks_operands_and_propagates_missing	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
 test_semantic_expressions.py::test_in_matches_by_values_equal	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
 test_semantic_expressions.py::test_is_missing_tells_absent_from_nil	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
