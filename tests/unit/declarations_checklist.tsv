@@ -1,14 +1,14 @@
 # proto_db semantic declaration and expression tests (tag v2.0.0rc6) and where each is ported; see declarations_checklist.sh for the row rules.
 # columns: proto_db file::function, status, task or reason class, reason (or check label for ported rows)
-test_semantic_expressions.py::test_each_operator	deferred	7	it evaluates each operator on an element; the check_ast of each tree is recorded in the expression text vectors and passes
-test_semantic_expressions.py::test_int_and_decimal_arithmetic_is_exact	deferred	7	it also asserts that an int times an int stays an int, the evaluator's branch; its Decimal assertions pass in tests/unit/decimal_math.st (check 'rc6 test_int_and_decimal_arithmetic_is_exact')
-test_semantic_expressions.py::test_missing_propagates_and_comparisons_are_false	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_float_is_refused_and_unknown_division_like_operators_are_invalid	deferred	7	it evaluates arithmetic on floats and bools; its check_ast refusals of '//' and '%' are recorded in the expression text vectors and pass
+test_semantic_expressions.py::test_each_operator	ported	tests/unit/expression_evaluate.st	rc6 test_each_operator
+test_semantic_expressions.py::test_int_and_decimal_arithmetic_is_exact	ported	tests/unit/expression_evaluate.st	rc6 test_int_and_decimal_arithmetic_is_exact
+test_semantic_expressions.py::test_missing_propagates_and_comparisons_are_false	ported	tests/unit/expression_evaluate.st	rc6 test_missing_propagates_and_comparisons_are_false
+test_semantic_expressions.py::test_float_is_refused_and_unknown_division_like_operators_are_invalid	ported	tests/unit/expression_evaluate.st	rc6 test_float_is_refused_and_unknown_division_like_operators_are_invalid
 test_semantic_expressions.py::test_root_and_cell_only_in_queries	ported	tests/conformance/rc6_expression_text.st	vector test_root_and_cell_only_in_queries
-test_semantic_expressions.py::test_reserved_operators_are_not_supported_and_unknown_ones_invalid	deferred	7	it also evaluates the reserved operators; every check_ast refusal it makes is recorded in the expression text vectors and passes
-test_semantic_expressions.py::test_via_two_hops_through_identity_handles	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_sum_and_count_with_where	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_absent_value_reads_the_catalogued_default_never_none	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_reserved_operators_are_not_supported_and_unknown_ones_invalid	ported	tests/unit/expression_evaluate.st	rc6 test_reserved_operators_are_not_supported_and_unknown_ones_invalid
+test_semantic_expressions.py::test_via_two_hops_through_identity_handles	ported	tests/unit/expression_evaluate.st	rc6 test_via_two_hops_through_identity_handles
+test_semantic_expressions.py::test_sum_and_count_with_where	ported	tests/unit/expression_evaluate.st	rc6 test_sum_and_count_with_where
+test_semantic_expressions.py::test_absent_value_reads_the_catalogued_default_never_none	ported	tests/unit/expression_evaluate.st	rc6 test_absent_value_reads_the_catalogued_default_never_none
 test_semantic_expressions.py::test_comparisons_agree_with_the_planner_term	deferred	14a	it compares evaluation with the planner's Term.matches, the to_planner subject
 test_semantic_expressions.py::test_to_planner_translates_simple_predicates	deferred	14a	to_planner translates predicates into planner terms, the query engine's subject
 test_semantic_expressions.py::test_to_planner_returns_none_for_two_attributes	deferred	14a	to_planner translates predicates into planner terms, the query engine's subject
@@ -16,35 +16,35 @@ test_semantic_expressions.py::test_dependencies_of_sum_over_a_role	ported	tests/
 test_semantic_expressions.py::test_parse_the_briefs_texts	ported	tests/conformance/rc6_expression_text.st	vector test_parse_the_briefs_texts
 test_semantic_expressions.py::test_parse_refuses_in_and_calls	ported	tests/conformance/rc6_expression_text.st	vector test_parse_refuses_in_and_calls
 test_semantic_expressions.py::test_decimal_exponents_follow_the_general_decimal_arithmetic	ported	tests/unit/decimal_math.st	rc6 test_decimal_exponents_follow_the_general_decimal_arithmetic
-test_semantic_expressions.py::test_wrong_kind_raises_before_missing_propagates	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_non_finite_decimals_are_refused_in_arithmetic	deferred	7	the evaluator refuses a non-finite Decimal operand before any context computes (rc6 _number); PBDecimalMath refuses one too, checked in decimal_math.st
-test_semantic_expressions.py::test_via_identity_order_and_absent_cells	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_via_takes_the_member_of_an_entry_record	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_root_origin_is_deduplicated_and_a_bare_root_is_an_expression	deferred	7	it evaluates a root origin through a reader; its two check_ast calls are recorded in the expression text vectors and pass
+test_semantic_expressions.py::test_wrong_kind_raises_before_missing_propagates	ported	tests/unit/expression_evaluate.st	rc6 test_wrong_kind_raises_before_missing_propagates
+test_semantic_expressions.py::test_non_finite_decimals_are_refused_in_arithmetic	ported	tests/unit/expression_evaluate.st	rc6 test_non_finite_decimals_are_refused_in_arithmetic
+test_semantic_expressions.py::test_via_identity_order_and_absent_cells	ported	tests/unit/expression_evaluate.st	rc6 test_via_identity_order_and_absent_cells
+test_semantic_expressions.py::test_via_takes_the_member_of_an_entry_record	ported	tests/unit/expression_evaluate.st	rc6 test_via_takes_the_member_of_an_entry_record
+test_semantic_expressions.py::test_root_origin_is_deduplicated_and_a_bare_root_is_an_expression	ported	tests/unit/expression_evaluate.st	rc6 test_root_origin_is_deduplicated_and_a_bare_root_is_an_expression
 test_semantic_expressions.py::test_parse_takes_ascii_digits_only	ported	tests/conformance/rc6_expression_text.st	vector test_parse_takes_ascii_digits_only
-test_semantic_expressions.py::test_expression_depth_limit	deferred	7	it evaluates trees at the depth limit; its check_ast calls at and past the limit are recorded in the expression text vectors and pass
+test_semantic_expressions.py::test_expression_depth_limit	ported	tests/unit/expression_evaluate.st	rc6 test_expression_depth_limit
 test_semantic_expressions.py::test_a_query_refuses_an_over_deep_tree_before_evaluating_any_of_it	deferred	14a	it checks and evaluates whole queries (entities.check_query), the query engine's subject
 test_semantic_expressions.py::test_sum_of_terms_depth_limit	ported	tests/conformance/rc6_expression_text.st	vector test_sum_of_terms_depth_limit
 test_semantic_expressions.py::test_parse_depth_limit	ported	tests/conformance/rc6_expression_text.st	vector test_parse_depth_limit (parse and check; the evaluation of the sum of 128 terms is phase 3)
 test_semantic_expressions.py::test_division_is_exact_decimal_at_28_digits	ported	tests/unit/decimal_math.st	rc6 test_division_is_exact_decimal_at_28_digits
 test_semantic_expressions.py::test_division_rounds_half_even	ported	tests/unit/decimal_math.st	rc6 test_division_rounds_half_even
-test_semantic_expressions.py::test_division_by_zero_is_an_error_never_infinity	deferred	7	the evaluator refuses a zero divisor with "division by zero in '/'" before dividing (rc6 _divide); rc6's _DIVIDE context itself answers an infinity, recorded in the Decimal vectors
-test_semantic_expressions.py::test_a_quotient_outside_the_range_of_decimals_is_an_error_both_ways	deferred	7	the evaluator maps the context's Overflow and Underflow traps to its refusal text; both traps are recorded in the Decimal vectors and pass in decimal_math.st
-test_semantic_expressions.py::test_division_checks_operands_and_propagates_missing	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_in_matches_by_values_equal	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_is_missing_tells_absent_from_nil	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_min_max_avg_over_members	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_min_max_avg_skip_a_missing_term	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_an_aggregate_over_no_members_is_missing	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_min_across_ranks_is_total_outside_agent_rules_and_refused_inside	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
-test_semantic_expressions.py::test_avg_refuses_a_non_number_term	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_division_by_zero_is_an_error_never_infinity	ported	tests/unit/expression_evaluate.st	rc6 test_division_by_zero_is_an_error_never_infinity
+test_semantic_expressions.py::test_a_quotient_outside_the_range_of_decimals_is_an_error_both_ways	ported	tests/unit/expression_evaluate.st	rc6 test_a_quotient_outside_the_range_of_decimals_is_an_error_both_ways
+test_semantic_expressions.py::test_division_checks_operands_and_propagates_missing	ported	tests/unit/expression_evaluate.st	rc6 test_division_checks_operands_and_propagates_missing
+test_semantic_expressions.py::test_in_matches_by_values_equal	ported	tests/unit/expression_evaluate.st	rc6 test_in_matches_by_values_equal
+test_semantic_expressions.py::test_is_missing_tells_absent_from_nil	ported	tests/unit/expression_evaluate.st	rc6 test_is_missing_tells_absent_from_nil
+test_semantic_expressions.py::test_min_max_avg_over_members	ported	tests/unit/expression_evaluate.st	rc6 test_min_max_avg_over_members
+test_semantic_expressions.py::test_min_max_avg_skip_a_missing_term	ported	tests/unit/expression_evaluate.st	rc6 test_min_max_avg_skip_a_missing_term
+test_semantic_expressions.py::test_an_aggregate_over_no_members_is_missing	ported	tests/unit/expression_evaluate.st	rc6 test_an_aggregate_over_no_members_is_missing
+test_semantic_expressions.py::test_min_across_ranks_is_total_outside_agent_rules_and_refused_inside	ported	tests/unit/expression_evaluate.st	rc6 test_min_across_ranks_is_total_outside_agent_rules_and_refused_inside
+test_semantic_expressions.py::test_avg_refuses_a_non_number_term	ported	tests/unit/expression_evaluate.st	rc6 test_avg_refuses_a_non_number_term
 test_semantic_expressions.py::test_min_max_avg_arity_and_dependencies	ported	tests/conformance/rc6_expression_text.st	vector test_min_max_avg_arity_and_dependencies
 test_semantic_expressions.py::test_parse_divides_with_the_precedence_of_times	ported	tests/conformance/rc6_expression_text.st	vector test_parse_divides_with_the_precedence_of_times
 test_semantic_expressions.py::test_the_reserved_operators_are_three	ported	tests/unit/expression_text.st	test_the_reserved_operators_are_three
-test_semantic_expressions.py::test_min_max_refuse_a_term_without_an_order_whatever_the_member_count	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_min_max_refuse_a_term_without_an_order_whatever_the_member_count	ported	tests/unit/expression_evaluate.st	rc6 test_min_max_refuse_a_term_without_an_order_whatever_the_member_count
 test_semantic_expressions.py::test_is_unknown_and_has_no_value_take_one_operand_and_read_its_names	ported	tests/conformance/rc6_expression_text.st	vector test_is_unknown_and_has_no_value_take_one_operand_and_read_its_names
 test_semantic_expressions.py::test_a_comparison_with_an_unknown_constant_is_never_given_to_the_planner	deferred	14a	it translates trees with to_planner and builds planner Terms, the query engine's subject
-test_semantic_expressions.py::test_under_the_agent_rules_an_unknown_operand_is_not_a_kind_mismatch	deferred	7	it evaluates a comparison under the agent rules, the evaluator's subject
+test_semantic_expressions.py::test_under_the_agent_rules_an_unknown_operand_is_not_a_kind_mismatch	ported	tests/unit/expression_evaluate.st	rc6 test_under_the_agent_rules_an_unknown_operand_is_not_a_kind_mismatch
 test_semantic_descriptors.py::test_field_types_map_to_value_kinds	ported	tests/unit/declarations.st	every value kind is a field's value_type
 test_semantic_descriptors.py::test_field_states_only_what_it_declares	ported	tests/unit/declarations.st	a field states no value at its default
 test_semantic_descriptors.py::test_enum_gives_str_with_values	ported	tests/unit/declarations.st	an enumeration gives a str field with its values

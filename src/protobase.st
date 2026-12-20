@@ -62,3 +62,4 @@ Import from: 'protobase/space'.
 Import from: 'protobase/transactions'.
 Import from: 'protobase/semjson'.
 Import from: 'protobase/decimalmath'.
+Import from: 'protobase/evaluate'.

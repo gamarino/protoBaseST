@@ -538,8 +538,8 @@ against `proto_db` rc6).
 `src/protobase/exprtext.st`: the text form of `proto_db`'s expression language (R277), read side, as rc6 has it
 (`proto_db/semantic/expressions.py`: `parse(text)`, `check_ast(tree)`, `dependencies(tree)`; `descriptors.py`: `invariant_name(tree)`).
 Phase 2 of the rc6 parity programme, Task 9b, part of the declaration side brought forward from phase 3
-(decisions P2-9, P2-11). Nothing evaluates a tree: evaluation, `to_planner(tree)` and composition are phase 3
-([not done](not-done.md)).
+(decisions P2-9, P2-11). Evaluation is the next section's (phase 3, Task 7); `to_planner(tree)` and
+composition are later tasks of phase 3 ([not done](not-done.md)).
 
 An expression is a tree, a nested list `[operator, argument...]`. A tree given to these messages is an Array, an
 OrderedCollection or a `PBFrozenList` per node; a `PBTuple` is not a node, as a Python tuple is not.
@@ -578,6 +578,56 @@ expression text vectors (`tests/conformance/vectors-expression-text/`, recorded 
 `tests/interop/py_rc6_expression_text_vectors.py`: every expression text of the corpus modules, the texts and
 trees of rc6's parse and static-check tests, and protoBaseST's own negation (exact ties included), Unicode and token cases), comparing
 the tree, the refusal's class and text, both checks, the dependencies and the invariant name.
+
+### Expression evaluation: PBExpressionEvaluator, PBExpressionReader, PBKinds
+
+`src/protobase/evaluate.st` (phase 3, Task 7): `proto_db` rc6's normative evaluation of a tree on one element
+(evaluate, fold_terms and describe_operand of `proto_db/semantic/expressions.py`; in_kind of `semantic/kinds.py`).
+Class side only.
+
+| Message | Meaning |
+|---|---|
+| `PBExpressionEvaluator class >> evaluate: aTree element: anElement cells: aCellsOrNil defaults: aDefaultsOrNil reader: aBlockOrNil` | aTree evaluated with anElement (a record, a map, or a handle followed first) as the current element. aCellsOrNil maps a cell name to its record (anything answering `at:ifAbsent:`); without it, reaching an identity handle is `PBUserError` "Evaluating this expression reaches the identity handle '<name>': pass a reader that reads cells". aDefaultsOrNil holds the catalogued defaults of anElement's own type (name -> value; no other record reached has them). aBlockOrNil, `[:record :name | ...]`, answers what a record reads for an attribute it does not hold, after those defaults (`PBMissing default` for nothing). |
+| `PBExpressionEvaluator class >> evaluate: aTree element: anElement reader: aReader`, `evaluate: aTree element: anElement` | The same over a `PBExpressionReader` (a subclass may read roots by overriding `root:`), or with no reader at all. |
+| `PBExpressionEvaluator class >> foldTerms: anOperator values: aCollection` [`skipped: aBlock`] | rc6's fold_terms: the aggregate `'sum'`, `'count'`, `'min'`, `'max'` or `'avg'` of the terms aCollection, as an aggregate folds them; aBlock receives the number of `PBUnknown` terms skipped, when there are some. |
+| `PBExpressionEvaluator class >> compare: aLeft op: anOperator with: aRight` | D28's comparison (rc6's compare of `proto_db/query/terms.py`), the one a planner term matches with. |
+| `PBExpressionEvaluator class >> describeOperand: aValue` | How a refusal names an operand, by its kind and never its value: `'an int'`, `'a Decimal'`, `'None'`, `'a missing value'`, `'an identity handle'`, `'a record of type proto_db.core.dbobject.DBObject'`, `'a collection (List)'`, ... (rc6's texts). |
+| `PBExpressionReader class >> cells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil`, `new` | rc6's `Reader`: `cell:`, `root:` (refused here), `default:name:`, `follow:`, `members:`, `period:` (none). `withAgentRules` answers the same reader under the agent-query rules (R283): a comparison, or a `'min'` or `'max'`, of two present orderable values of different kinds is `PBValidationError` instead of false. |
+| `PBKinds class >> kindOf: aValue` | The catalog's value kind of a constant: `'bool'`, `'int'`, `'decimal'`, `'float'`, `'str'`, `'bytes'`, `'datetime'`, `'date'`, `'time'`, `'timedelta'`, `'uuid'`, or nil. |
+| `PBKinds class >> inKind: aKind value: aValue` | aValue in the numeric kind it is declared to have: an Integer of a `'decimal'` term is the same number as a Decimal of exponent 0; anything else is aValue. |
+
+The answer is a canonical value, `PBMissing default` (absent), `PBUnknown default`, `PBNoValue default`, a
+Boolean, or for a `'via'` or a bare `'root'` a `PBTuple` of the members reached, each once, in first-reached
+order. As in rc6, a tree is checked node by node as evaluation reaches it (so `["or", true, ...]` never checks
+what follows); check the whole tree with `PBExpressionText check:` first.
+
+- **Arithmetic** (`+ - * /`, R264) takes Integers and finite Decimals: two Integers stay an Integer under `+`, `-`
+  and `*`; any other pair computes exactly in rc6's exact context (`PBDecimalMath`), and `/` is always the Decimal
+  quotient at 28 digits rounded half even, so `1 / 3` is `0.3333333333333333333333333333`. A zero divisor (`0`,
+  `0.00`, `-0`) is `PBValidationError` "division by zero in '/'", checked before dividing: no infinity is ever
+  answered. A quotient outside the range of decimals is `PBValidationError` "Operator '/' cannot give its result:
+  it is outside the range of decimals". A Float, a Boolean, a String, nil or a non-finite Decimal operand is
+  `PBValidationError` naming the operator, also when the other operand is absent. An operand `PBUnknown` gives
+  `PBUnknown`, else one `PBNoValue` gives `PBNoValue`, else an absent one gives absent (D83).
+- **Comparisons** are D28's: absent, unknown and no value are never equal or ordered (`!=` included); `==` is
+  order-key equality (`1 == 1.0` decimal is true, `true == 1` is false); an ordering holds only within one type
+  rank, so a comparison across kinds is false.
+- **Logic** (`'and'`, `'or'`, `'not'`) takes Booleans; an absent, unknown or no-value operand counts as false; `'and'` and
+  `'or'` stop at the first operand that decides.
+- **Paths**: `['attr', a, b]` follows the one role a (a handle through the cells, a version-bound reference to its
+  version) and reads b; the last step reads the stored own attribute, then the default, else absent.
+- **Members**: a via, a bare root and an aggregate's 'over' reach each member once (a handle by its cell name, a
+  version-bound reference by its entity and version, a record by its oid); an entry record `{member, key}` stands
+  for its member; an absent root or role has no members (R265); a role holding anything else is refused.
+- **Aggregates**: `'sum'` folds `+` from the Integer 0, `'count'` counts members, `'min'` and `'max'` keep the first least or
+  greatest term by order key (a term without one, a list or NaN, is refused), `'avg'` is the quotient of the sum by
+  the number of terms; an absent, unknown or no-value term contributes nothing, and `'min'`, `'max'` and `'avg'` of
+  nothing are absent.
+
+Tests: `tests/conformance/rc6_expressions.st` runs the 119 entries of the section expressions of the rc6 manifest (111 plain, 5
+with cells, 3 with defaults), each result compared as its notation description, so a Decimal by its text;
+`tests/unit/expression_evaluate.st` ports rc6's evaluation tests (`test_semantic_expressions.py`,
+`test_semantic_unknown.py`).
 
 ### Stored catalog items: PBCatalogItems
 

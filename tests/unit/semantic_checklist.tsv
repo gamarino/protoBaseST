@@ -116,15 +116,15 @@ test_semantic_empty_aggregates.py::test_a_grouped_decimal_sum_answers_decimal	de
 test_semantic_empty_aggregates.py::test_the_agent_interface_serializes_the_empty_sum_as_every_decimal	deferred	18	the agent's JSON form writes the empty decimal sum as a decimal string
 test_semantic_empty_aggregates.py::test_a_verified_query_whose_parameter_matches_nothing_answers_a_decimal	deferred	14b	a verified query's decimal sum over no member answers a decimal zero
 test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind	deferred	12b	a maintained aggregate a user record does not store yet reads computed in its declared kind
-test_semantic_expression_kinds.py::test_an_expression_over_a_kind_its_operator_does_not_take_is_refused_at_install	deferred	7	the static kind check of the model's expressions against the declared kinds
-test_semantic_expression_kinds.py::test_the_float_refusal_says_what_to_write_instead	deferred	7	the static kind check of the model's expressions against the declared kinds
-test_semantic_expression_kinds.py::test_the_same_division_over_a_decimal_field_installs_and_evaluates	deferred	7	the static kind check of the model's expressions against the declared kinds
-test_semantic_expression_kinds.py::test_a_float_field_nothing_computes_with_installs	deferred	7	the static kind check of the model's expressions against the declared kinds
-test_semantic_expression_kinds.py::test_a_comparison_of_two_kinds_keeps_its_d28_meaning_and_installs	deferred	7	the static kind check of the model's expressions against the declared kinds
+test_semantic_expression_kinds.py::test_an_expression_over_a_kind_its_operator_does_not_take_is_refused_at_install	deferred	15	the static kind check of the model's expressions against the declared kinds at install (kinds.py check_expressions), PBKinds checkKinds:schema: over PBSchema (pre-flight F6); the evaluation it guards is ported in Task 7
+test_semantic_expression_kinds.py::test_the_float_refusal_says_what_to_write_instead	deferred	15	the static kind check of the model's expressions against the declared kinds at install (kinds.py check_expressions), PBKinds checkKinds:schema: over PBSchema (pre-flight F6); the evaluation it guards is ported in Task 7
+test_semantic_expression_kinds.py::test_the_same_division_over_a_decimal_field_installs_and_evaluates	deferred	15	the static kind check of the model's expressions against the declared kinds at install (kinds.py check_expressions), PBKinds checkKinds:schema: over PBSchema (pre-flight F6); the evaluation it guards is ported in Task 7
+test_semantic_expression_kinds.py::test_a_float_field_nothing_computes_with_installs	deferred	15	the static kind check of the model's expressions against the declared kinds at install (kinds.py check_expressions), PBKinds checkKinds:schema: over PBSchema (pre-flight F6); the evaluation it guards is ported in Task 7
+test_semantic_expression_kinds.py::test_a_comparison_of_two_kinds_keeps_its_d28_meaning_and_installs	deferred	15	the static kind check of the model's expressions against the declared kinds at install (kinds.py check_expressions), PBKinds checkKinds:schema: over PBSchema (pre-flight F6); the evaluation it guards is ported in Task 7
 test_semantic_expression_kinds.py::test_a_defined_concept_over_a_float_field_is_refused_when_proposed	deferred	phase-5	a defined concept proposed as a statement is refused, a statement write
 test_semantic_expression_kinds.py::test_a_data_module_computed_attribute_over_a_float_field_is_refused	deferred	phase-5	a data extension written by extend is refused, a statement write
 test_semantic_expression_kinds.py::test_an_expression_over_a_field_a_migration_retyped_is_judged_by_the_kind_in_force	deferred	10	the kind check reads the kind a migration in force gives the field
-test_semantic_expression_kinds.py::test_the_same_expression_over_the_float_field_is_still_refused	deferred	7	the static kind check of the model's expressions against the declared kinds
+test_semantic_expression_kinds.py::test_the_same_expression_over_the_float_field_is_still_refused	deferred	15	the static kind check of the model's expressions against the declared kinds at install (kinds.py check_expressions), PBKinds checkKinds:schema: over PBSchema (pre-flight F6); the evaluation it guards is ported in Task 7
 test_semantic_static_kinds.py::test_the_agent_refuses_a_date_compared_with_a_text_whatever_is_stored	deferred	18	the agent's catalog-mode query refuses a date compared with a text
 test_semantic_static_kinds.py::test_check_query_reports_it_as_an_error_whatever_is_stored	deferred	15	a query comparing or computing across declared kinds is refused before reading
 test_semantic_static_kinds.py::test_a_program_query_refuses_it_too_and_diagnose_reports_it	deferred	15	a query comparing or computing across declared kinds is refused before reading
@@ -190,7 +190,7 @@ test_semantic_unknown.py::test_a_record_without_unknown_stays_format_4	deferred	
 test_semantic_unknown.py::test_a_record_holding_unknown_is_version_8	deferred	phase-5	the format version a write of a record holding UNKNOWN uses
 test_semantic_unknown.py::test_unknown_inside_a_container_is_refused	deferred	phase-5	the canonical writer refuses UNKNOWN inside a container value, a write
 test_semantic_unknown.py::test_a_sum_skips_unknown_and_says_how_many	deferred	14b	a sum skips UNKNOWN terms and its caveat says how many
-test_semantic_unknown.py::test_is_unknown_and_has_no_value	deferred	7	the evaluator's is_unknown and has_no_value predicates over the value kinds
+test_semantic_unknown.py::test_is_unknown_and_has_no_value	ported	tests/unit/expression_evaluate.st	rc6 test_is_unknown_and_has_no_value
 test_semantic_unknown.py::test_the_singletons_are_distinct_named_and_exported	n/a	Python-only API	Python identity, repr, pickle and copy of the two singleton objects
 test_semantic_unknown.py::test_neither_value_is_accepted_nested	deferred	phase-5	the canonical writer refuses either value nested in a container, a write
 test_semantic_unknown.py::test_a_root_a_cell_and_a_collection_refuse_them	deferred	phase-5	a root, a cell and a collection refuse either value on write
@@ -198,10 +198,10 @@ test_semantic_unknown.py::test_a_version_7_reader_refuses_each_kind_cleanly	defe
 test_semantic_unknown.py::test_a_space_without_them_stays_below_version_8	deferred	phase-5	the segment version written by a space without either value
 test_semantic_unknown.py::test_the_catalog_record_of_an_opted_in_attribute_is_version_8	deferred	phase-5	the format version of the Attribute record an install writes
 test_semantic_unknown.py::test_describe_shows_the_opt_in	deferred	8	describe of the composed model shows the unknown opt-in of an attribute
-test_semantic_unknown.py::test_every_comparison_with_either_is_false	deferred	7	the evaluator compares either value as false in every comparison
-test_semantic_unknown.py::test_logic_counts_either_as_false_like_missing	deferred	7	the evaluator's logic counts either value as false like missing
-test_semantic_unknown.py::test_arithmetic_propagates_unknown_then_no_value	deferred	7	the evaluator's arithmetic propagates UNKNOWN before NO_VALUE
-test_semantic_unknown.py::test_the_predicates_tell_the_three_absences_apart	deferred	7	the evaluator's predicates tell missing, UNKNOWN and NO_VALUE apart
+test_semantic_unknown.py::test_every_comparison_with_either_is_false	ported	tests/unit/expression_evaluate.st	rc6 test_every_comparison_with_either_is_false
+test_semantic_unknown.py::test_logic_counts_either_as_false_like_missing	ported	tests/unit/expression_evaluate.st	rc6 test_logic_counts_either_as_false_like_missing
+test_semantic_unknown.py::test_arithmetic_propagates_unknown_then_no_value	ported	tests/unit/expression_evaluate.st	rc6 test_arithmetic_propagates_unknown_then_no_value
+test_semantic_unknown.py::test_the_predicates_tell_the_three_absences_apart	ported	tests/unit/expression_evaluate.st	rc6 test_the_predicates_tell_the_three_absences_apart
 test_semantic_unknown.py::test_aggregates_skip_both_and_count_counts_members	deferred	14b	aggregates skip both value kinds while count counts the members
 test_semantic_unknown.py::test_no_caveat_when_nothing_unknown_was_skipped	deferred	14b	an aggregate that skipped nothing unknown carries no caveat
 test_semantic_unknown.py::test_a_nested_aggregate_reports_the_path_of_its_term	deferred	14b	an aggregate nested in a where names the path of its skipped term
@@ -234,7 +234,7 @@ test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where	deferred	13	v
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	13	a query of a defined concept that uses the valid_at operator; the final propose refusal is the write side of phase 5
 test_semantic_valid_time.py::test_an_agent_gives_valid_at_as_iso_text	deferred	18	the agent's catalog-mode query takes valid_at as ISO text
 test_semantic_valid_time.py::test_the_mcp_query_description_names_valid_at	deferred	phase-6	the MCP server's query tool description is phase 6
-test_semantic_valid_time.py::test_the_valid_at_operator_in_a_rule_reads_the_record_own_period	deferred	7	the valid_at operator in a rule expression and its enforceability check
+test_semantic_valid_time.py::test_the_valid_at_operator_in_a_rule_reads_the_record_own_period	deferred	15	it checks a rule's enforceability and operands (constraints.py) and its static kind check (kinds.py check_expression), which need PBSchema (pre-flight F6); valid_at itself is evaluated in Task 7
 test_semantic_lineage.py::test_supersede_writes_the_links_in_both_cells	deferred	phase-5	supersede writes the lineage links in both cells, a write
 test_semantic_lineage.py::test_links_are_written_only_by_supersede_and_kept_by_an_update	deferred	phase-5	the links written by supersede and kept by an update, writes
 test_semantic_lineage.py::test_unrelate_takes_the_last_member_out_of_its_lineage	deferred	phase-5	unrelate takes the last member out of its lineage, a write

@@ -216,3 +216,4 @@ PBValidity>>_setStart:end:kind:
 PBInvariant>>_setName:tree:spec:
 PBIntent>>_setName:spec:block:origin:
 PBDecimalTrap>>_setKind:text:
+PBExpressionReader>>_setCells:defaults:element:fallback:agentRules:

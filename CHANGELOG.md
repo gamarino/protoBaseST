@@ -18,6 +18,15 @@ gives over its own corpus, recorded and replayed in one run.
   operand, or a decimal outside the range Python constructs, is `PBValidationError` (rc6's evaluator refuses them first), and an exact sum whose aligned
   coefficient would exceed 2,000,000 digits is `PBNotSupportedError`, where rc6 answers up to its memory (a `sum`
   over one stored `1E+2000000` reaches it; both in `docs/deviations.md`).
+- **Expression evaluation** (`PBExpressionEvaluator`, `PBExpressionReader`, `PBKinds`,
+  `src/protobase/evaluate.st`): rc6's normative evaluation of a tree on one element, with cells and catalogued
+  defaults read through a reader: exact arithmetic over Integers and Decimals (`/` at 28 digits; a zero divisor
+  is "division by zero in '/'", never an infinity), D28's comparisons (false across kinds), two-valued logic,
+  paths through handles and version-bound references, `via` and bare roots (each member once, entry records
+  unwrapped), the five aggregates, and absent, unknown and no value as rc6 propagates them; the agent-query rule
+  that refuses a comparison across kinds; `foldTerms:values:`, `describeOperand:`, `PBKinds kindOf:` and
+  `inKind:value:`. `tests/conformance/rc6_expressions.st` passes the 119 expression vectors of the rc6 manifest
+  (section `expressions`); `tests/unit/expression_evaluate.st` ports rc6's 31 evaluation tests.
 - **`PBSemanticJson`** (`src/protobase/semjson.st`): `toJson:` answers the JSON forms of rc6's agent interface
   and of the recorder (a Decimal's text with its exponent, ISO 8601 dates and times, `{cell}`, `{bytes}`,
   `{unknown}`, `{no_value}`, `{record}`, `{collection, count}`, a version-bound role, an entity version's row),

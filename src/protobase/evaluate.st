@@ -1,0 +1,681 @@
+"-- evaluate.st: PBExpressionEvaluator, PBExpressionReader and PBKinds, the evaluation of the expression language --
+
+proto_db v2.0.0rc6 semantic/expressions.py (evaluate :483-523, _read_path :537-554, describe_operand :557-583,
+_number, _divide and _arithmetic :594-646, _contains, _truth, _identity, _reach and _members_of :649-723,
+unwrap_entry :726-737, _aggregate and fold_terms :740-797, _orderable and _extreme :822-833, check_kinds :318-341,
+period_holds :207-228, the Reader :98-161) and semantic/kinds.py (_constant_kind :41-51, in_kind :238-244), plan
+phase 3, Task 7. The text form, the static check and the dependencies are exprtext.st's (PBExpressionText);
+Decimal arithmetic is decimalmath.st's (PBDecimalMath, decision P3-1).
+
+  PBExpressionEvaluator evaluate: aTree element: anElement cells: aCellsOrNil defaults: aDefaultsOrNil
+      reader: aBlockOrNil
+        evaluate(ast, element, reader=...): aTree evaluated with anElement as the current element. aCellsOrNil
+        holds what identity handles designate (anything answering at:ifAbsent:, from a cell name to its record;
+        nil reads no cell, and reaching a handle is PBUserError); aDefaultsOrNil the catalogued defaults of
+        anElement's own type (attribute name -> value; the other records reached have none); aBlockOrNil, called
+        with a record and a name, answers what that record reads for an attribute it does not hold, after
+        aDefaultsOrNil (a registry's definitions, decision P3-11), or nil for none
+  PBExpressionEvaluator evaluate: aTree element: anElement reader: aReader
+        the same over a PBExpressionReader (or a subclass that reads roots, periods, ...)
+  PBExpressionEvaluator foldTerms: anOperator values: aCollection
+  PBExpressionEvaluator foldTerms: anOperator values: aCollection skipped: aBlockOrNil
+        fold_terms: the aggregate anOperator (sum, count, min, max, avg) of the terms aCollection, as an
+        aggregate folds them; aBlockOrNil is called with the number of PBUnknown terms skipped, when some are
+  PBExpressionEvaluator describeOperand: aValue
+        how a refusal names an operand: by its kind, never its value ('an int', 'a record of type T', ...)
+  PBKinds kindOf: aValue         the catalog's value kind of a constant ('bool', 'int', 'decimal', 'float',
+                                 'str', 'bytes', 'datetime', 'date', 'time', 'timedelta', 'uuid'), or nil
+  PBKinds inKind: aKind value: aValue
+                                 aValue given in the numeric kind it is declared to have: an Integer of a
+                                 'decimal' term is the same number as a Decimal, anything else itself
+
+The answer is a canonical value, PBMissing default (absent), PBUnknown default or PBNoValue default, a Boolean,
+or a PBTuple of the members reached (a via, a bare root), in first-reached order. As in rc6, evaluate does not
+check the whole tree first: each node is checked as evaluation reaches it (PBExpressionText's own check, as in a
+query, so the origins root and cell are evaluated), and a node past MAX_EXPRESSION_DEPTH is refused there; a
+reader checks the whole tree with PBExpressionText check: before evaluating it.
+
+The semantics are rc6's, refusal texts included:
+  - arithmetic (+ - * /) takes Integers and finite Decimals: +, - and * of two Integers stay Integers, any other
+    pair computes exactly in rc6's _EXACT context (PBDecimalMath), and / is always the Decimal quotient at 28
+    digits; a zero divisor (any numeric zero, 0, 0.00 or -0) is 'division by zero in ''/''', checked before
+    dividing, so no infinity is ever answered; an operand PBUnknown gives PBUnknown, else PBNoValue gives
+    PBNoValue, else an absent one gives absent, but an operand of a wrong kind is refused whatever the other is;
+  - a comparison is D28's (proto_db query.terms.compare): absent, unknown and no value are never equal or ordered,
+    '!=' included; '==' is order-key equality; an ordering holds only within one type rank, so a comparison
+    across kinds is false;
+  - and, or and not take Booleans, an absent, unknown or no-value operand counting as false; and and or stop at
+    the first operand that decides;
+  - an attribute path reads the stored own attribute of its last step, then the catalogued default, else
+    absent; every earlier step follows a role (a handle through the cells, a version-bound reference to its
+    version);
+  - a via, a bare root and an aggregate's 'over' reach each member once (a handle by its cell name, a
+    version-bound reference by its entity and its version's oid, a record by its oid); an entry record
+    {member, key} stands for its member; an absent root or role has no members (R265);
+  - sum folds + from the Integer 0, count counts members, min and max keep the first least or greatest term by
+    order key, avg is the quotient of the sum by the number of terms; a term absent, unknown or with no value
+    contributes nothing, and min, max and avg of nothing are absent.
+
+PBExpressionReader is rc6's Reader with the vector reader's cells and defaults (tests/conformance/generate.py
+_vector_reader). With agentRules true (rc6's agent_rules, R283), a comparison of two present orderable operands
+of different type ranks is PBValidationError instead of false, as is min or max over terms of different ranks; a
+catalog-declared expression evaluated meanwhile (a computed attribute) runs with a reader of its own, without them,
+as rc6's total_rules has it."
+
+Import from: 'protobase/errors'.
+Import from: 'protobase/values'.
+Import from: 'protobase/registry'.
+Import from: 'protobase/keys'.
+Import from: 'protobase/codec'.
+Import from: 'protobase/catalog'.
+Import from: 'protobase/collections'.
+Import from: 'protobase/records'.
+Import from: 'protobase/exprtext'.
+Import from: 'protobase/decimalmath'.
+Import from: 'decimal'.
+Import from: 'calendar'.
+Import from: 'uuid'.
+
+Object subclass: #PBExpressionReader instanceVariableNames: 'cells defaults element fallback agentRules'.
+Object subclass: #PBExpressionEvaluator.
+Object subclass: #PBKinds.
+
+"=== PBExpressionReader (expressions.py Reader, :98-161) ==========================================="
+
+"A reader of aCellsOrNil (cell name -> record) and of the catalogued defaults aDefaultsOrNil of anElement's
+ type, with aBlockOrNil answering what any record reads for an attribute it does not hold, after those
+ defaults; agentRules false."
+PBExpressionReader class >> cells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil
+  ^ self basicNew _setCells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil agentRules: false.
+
+"A reader of no cell, no root and no default (rc6's _NO_READER)."
+PBExpressionReader class >> new
+  ^ self cells: nil defaults: nil element: nil fallback: nil.
+
+PBExpressionReader >> _setCells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil agentRules: aBoolean
+  "Runs once, on a fresh instance."
+  agentRules isNil ifFalse: [^ PBUserError signal: 'PBExpressionReader is immutable'].
+  cells := aCellsOrNil.
+  defaults := aDefaultsOrNil.
+  element := anElement.
+  fallback := aBlockOrNil.
+  agentRules := aBoolean.
+  ^ self.
+
+"The same reader under the agent-query rules (R283): a comparison across type ranks is refused."
+PBExpressionReader >> withAgentRules
+  ^ self class basicNew _setCells: cells defaults: defaults element: element fallback: fallback agentRules: true.
+
+"Whether the agent-query rules hold (rc6's refusing())."
+PBExpressionReader >> agentRules
+  ^ agentRules == true.
+
+"The value of the cell aName (a record), or nil when there is no such cell; PBUserError without cells."
+PBExpressionReader >> cell: aName
+  cells isNil ifTrue: [
+    ^ PBUserError signal: 'Evaluating this expression reaches the identity handle ' , (PBExpressionText _repr: aName)
+      , ': pass a reader that reads cells'].
+  ^ cells at: aName ifAbsent: [nil].
+
+"The value of the root aName, or nil when there is no such root: this reader reads none (PBUserError); a
+ query's reader reads them."
+PBExpressionReader >> root: aName
+  ^ PBUserError signal: 'Evaluating this expression reads the root ' , (PBExpressionText _repr: aName)
+    , ': pass a reader that reads roots'.
+
+"The catalogued default of the attribute aName for aRecord, which does not hold it, or PBMissing default."
+PBExpressionReader >> default: aRecord name: aName
+  (defaults notNil and: [aRecord == element and: [defaults includesKey: aName]]) ifTrue: [^ defaults at: aName].
+  fallback isNil ifTrue: [^ PBMissing default].
+  ^ fallback value: aRecord value: aName.
+
+"What a path step aName that is not the last reads when aRecord does not hold it: absent."
+PBExpressionReader >> absent: aRecord name: aName
+  ^ PBMissing default.
+
+"The element a role's stored value designates: a handle's cell (absent when the cell is), a version-bound
+ reference's version, anything else itself."
+PBExpressionReader >> follow: aValue
+  | found |
+  (aValue isClassObject not and: [aValue isKindOf: PBMutableObject]) ifTrue: [
+    found := self cell: aValue name.
+    ^ found isNil ifTrue: [PBMissing default] ifFalse: [found]].
+  (PBExpressionEvaluator _isBoundReference: aValue) ifTrue: [^ aValue at: 'version'].
+  ^ aValue.
+
+"The element the value aValue of the role aStep of aHolder designates (a lineage binding is the catalog
+ reader's, D111): follow:."
+PBExpressionReader >> followRole: aHolder step: aStep value: aValue
+  ^ self follow: aValue.
+
+"The period (a Dictionary start, end, kind) of the type of aRecord, or nil: this reader knows none."
+PBExpressionReader >> period: aRecord
+  ^ nil.
+
+"Whether the query being run keeps aRecord (valid time, D109): always, for this reader."
+PBExpressionReader >> inPeriod: aRecord
+  ^ true.
+
+"Whether the query computes the maintained aggregate aName of aRecord at its date (D109): never, here."
+PBExpressionReader >> recomputed: aRecord name: aName
+  ^ false.
+
+"A member aMember reached through aStep of aHolder (nil for a cell origin): the agent's check of reached
+ members (checking_reached) is the agent reader's; nothing here."
+PBExpressionReader >> reached: aHolder step: aStep member: aMember
+  ^ self.
+
+"The members a role's stored value holds, not yet followed: a PBList's or a PBSet's elements in their order,
+ the single target of a one end, none for an absent or nil value."
+PBExpressionReader >> members: aValue
+  (aValue isNil or: [aValue == PBMissing default]) ifTrue: [^ #()].
+  (aValue isClassObject not and: [(aValue isKindOf: PBList) or: [aValue isKindOf: PBSet]]) ifTrue: [^ aValue elements].
+  ^ { aValue }.
+
+"=== PBExpressionEvaluator: entry points ==========================================================="
+
+PBExpressionEvaluator class >> evaluate: aTree element: anElement
+  ^ self evaluate: aTree element: anElement reader: PBExpressionReader new.
+
+PBExpressionEvaluator class >> evaluate: aTree element: anElement cells: aCellsOrNil defaults: aDefaultsOrNil reader: aBlockOrNil
+  ^ self evaluate: aTree element: anElement
+    reader: (PBExpressionReader cells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil).
+
+"evaluate (:483): aTree evaluated on anElement followed through aReader."
+PBExpressionEvaluator class >> evaluate: aTree element: anElement reader: aReader
+  ^ self _eval: aTree element: (aReader follow: anElement) reader: aReader depth: 1.
+
+PBExpressionEvaluator class >> _missing
+  ^ PBMissing default.
+
+PBExpressionEvaluator class >> _isAbsent: aValue
+  ^ aValue == PBMissing default or: [aValue == PBUnknown default or: [aValue == PBNoValue default]].
+
+"_eval (:498): one node at aDepth."
+PBExpressionEvaluator class >> _eval: aNode element: anElement reader: aReader depth: aDepth
+  | operands node op below |
+  aDepth > PBExpressionText maxExpressionDepth ifTrue: [^ PBExpressionText _tooDeep].
+  operands := PBExpressionText _children: aNode inQuery: true.
+  node := aNode asArray.
+  op := node first.
+  below := aDepth + 1.
+  op = 'const' ifTrue: [^ self _constant: (node at: 2)].
+  op = 'attr' ifTrue: [^ self _readPath: anElement steps: node allButFirst reader: aReader].
+  (PBExpressionText arithmeticOperators includes: op) ifTrue: [
+    | left |
+    left := self _eval: (operands at: 1) element: anElement reader: aReader depth: below.
+    ^ self _arithmetic: op left: left
+      right: (self _eval: (operands at: 2) element: anElement reader: aReader depth: below)].
+  (PBExpressionText comparisonOperators includes: op) ifTrue: [
+    | left right |
+    left := self _eval: (operands at: 1) element: anElement reader: aReader depth: below.
+    right := self _eval: (operands at: 2) element: anElement reader: aReader depth: below.
+    self _checkKinds: op left: left right: right reader: aReader.
+    ^ self compare: left op: op with: right].
+  op = 'and' ifTrue: [
+    operands do: [:operand |
+      (self _truth: op value: (self _eval: operand element: anElement reader: aReader depth: below) what: 'an operand')
+        ifFalse: [^ false]].
+    ^ true].
+  op = 'or' ifTrue: [
+    operands do: [:operand |
+      (self _truth: op value: (self _eval: operand element: anElement reader: aReader depth: below) what: 'an operand')
+        ifTrue: [^ true]].
+    ^ false].
+  op = 'not' ifTrue: [
+    ^ (self _truth: op value: (self _eval: (operands at: 1) element: anElement reader: aReader depth: below)
+      what: 'an operand') not].
+  (PBExpressionText predicateOperators includes: op) ifTrue: [
+    ^ (self _eval: (operands at: 1) element: anElement reader: aReader depth: below) == (self _predicateValue: op)].
+  op = 'valid_at' ifTrue: [
+    ^ self _validAt: anElement
+      instant: (self _eval: (operands at: 1) element: anElement reader: aReader depth: below) reader: aReader].
+  op = 'in' ifTrue: [
+    | value |
+    value := self _eval: (operands at: 1) element: anElement reader: aReader depth: below.
+    ^ self _contains: value in: (self _eval: (operands at: 2) element: anElement reader: aReader depth: below)].
+  (op = 'via' or: [op = 'root']) ifTrue: [^ self _membersOf: node element: anElement reader: aReader].
+  ^ self _aggregate: op args: node allButFirst element: anElement reader: aReader depth: aDepth.
+
+"canonical(node[1]): a constant's value; PBUnknown and PBNoValue are constants as they are (D83)."
+PBExpressionEvaluator class >> _constant: aValue
+  ((PBCodec _isAbsence: aValue) or: [aValue == PBMissing default]) ifTrue: [^ aValue].
+  ^ PBCodec canonical: aValue.
+
+PBExpressionEvaluator class >> _predicateValue: anOperator
+  anOperator = 'is_missing' ifTrue: [^ PBMissing default].
+  anOperator = 'is_unknown' ifTrue: [^ PBUnknown default].
+  ^ PBNoValue default.
+
+"=== paths (_read_path :537, keyspec.py _step) ====================================================="
+
+"One path step (proto_db keyspec._step): the key aName of a map, the attribute aName of an atom (a record's
+ own ones; a name no record may carry is absent), else absent."
+PBExpressionEvaluator class >> storedStep: aValue name: aName
+  aValue isClassObject ifTrue: [^ PBMissing default].
+  ((aValue isKindOf: PBFrozenDict) or: [aValue isKindOf: Dictionary]) ifTrue: [
+    ^ aValue at: aName ifAbsent: [PBMissing default]].
+  (aValue isKindOf: PBAtom) ifTrue: [
+    (PBAtomEnvelope _nameProblem: aName) isNil ifFalse: [^ PBMissing default].
+    ^ aValue _stateAt: aName ifAbsent: [PBMissing default]].
+  ^ PBMissing default.
+
+PBExpressionEvaluator class >> _isAtom: aValue
+  ^ aValue isClassObject not and: [aValue isKindOf: PBAtom].
+
+"['attr', step...]: every step but the last follows a one role; the last reads the stored own attribute, then
+ the catalogued default, else absent (preflight F15)."
+PBExpressionEvaluator class >> _readPath: anElement steps: aSteps reader: aReader
+  | value last found |
+  value := anElement.
+  1 to: aSteps size - 1 do: [:i |
+    | step stored holder |
+    step := aSteps at: i.
+    stored := self storedStep: value name: step.
+    (stored == PBMissing default and: [self _isAtom: value]) ifTrue: [stored := aReader absent: value name: step].
+    holder := value.
+    value := aReader followRole: holder step: step value: stored.
+    value == PBMissing default ifTrue: [^ value].
+    aReader reached: holder step: step member: value.
+    (aReader inPeriod: value) ifFalse: [^ PBMissing default]].
+  last := aSteps last.
+  found := self storedStep: value name: last.
+  (found ~~ PBMissing default and: [aReader recomputed: value name: last]) ifTrue: [found := PBMissing default].
+  ^ (found == PBMissing default and: [self _isAtom: value])
+    ifTrue: [aReader default: value name: last]
+    ifFalse: [found].
+
+"=== describing an operand (describe_operand :557) ================================================"
+
+"Python's type(aValue).__name__ for a value an operand may hold."
+PBExpressionEvaluator class >> _pyTypeName: aValue
+  aValue isClassObject ifTrue: [^ 'type'].
+  (aValue isKindOf: DateTime) ifTrue: [^ 'datetime'].
+  (aValue isKindOf: CalendarDate) ifTrue: [^ 'date'].
+  (aValue isKindOf: TimeOfDay) ifTrue: [^ 'time'].
+  (aValue isKindOf: TimeSpan) ifTrue: [^ 'timedelta'].
+  (aValue isKindOf: UUID) ifTrue: [^ 'UUID'].
+  ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ 'list'].
+  (aValue isKindOf: Dictionary) ifTrue: [^ 'dict'].
+  ^ PBRegistryRoots _pyTypeName: aValue.
+
+"Whether aValue is a version-bound reference {entity: handle, version: record} (R260)."
+PBExpressionEvaluator class >> _isBoundReference: aValue
+  | keys |
+  aValue isClassObject ifTrue: [^ false].
+  ((aValue isKindOf: PBFrozenDict) or: [aValue isKindOf: Dictionary]) ifFalse: [^ false].
+  keys := aValue keys asArray.
+  keys size = 2 ifFalse: [^ false].
+  ((keys includes: 'entity') and: [keys includes: 'version']) ifFalse: [^ false].
+  ^ (aValue at: 'entity') isClassObject not and: [(aValue at: 'entity') isKindOf: PBMutableObject].
+
+"How a refusal names aValue: by its kind, never by its value or contents (a scalar may be a personal value)."
+PBExpressionEvaluator class >> describeOperand: aValue
+  | name |
+  aValue == PBMissing default ifTrue: [^ 'a missing value'].
+  aValue == PBUnknown default ifTrue: [^ 'an unknown value'].
+  aValue == PBNoValue default ifTrue: [^ 'a value known not to exist'].
+  aValue isNil ifTrue: [^ 'None'].
+  (aValue isClassObject not and: [aValue isKindOf: PBMutableObject]) ifTrue: [^ 'an identity handle'].
+  (aValue isClassObject not and: [((aValue isKindOf: PBFrozenDict) or: [aValue isKindOf: Dictionary])
+      and: [(aValue keys asArray size = 2) and: [(aValue includesKey: 'entity') and: [aValue includesKey: 'version']]]])
+    ifTrue: [^ 'a version-bound reference'].
+  name := self _pyTypeName: aValue.
+  (aValue isClassObject not and: [(aValue isKindOf: PBIndexedCollection) or: [
+      (aValue isKindOf: PBTuple) or: [(aValue isKindOf: PBFrozenList) or: [(aValue isKindOf: PBFrozenDict) or: [
+      (aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: Dictionary]]]]]]])
+    ifTrue: [^ 'a collection (' , name , ')'].
+  (self _isAtom: aValue) ifTrue: [
+    | typeName |
+    typeName := aValue class typeName.
+    ^ 'a record of type ' , ((typeName isString and: [typeName isSymbol not]) ifTrue: [typeName] ifFalse: [name])].
+  ^ (('aeiou' includes: name first asLowercase) ifTrue: ['an '] ifFalse: ['a ']) , name.
+
+PBExpressionEvaluator class >> _operandError: aMessage value: aValue
+  ^ PBValidationError signal: aMessage.
+
+PBExpressionEvaluator class >> _repr: anOperator
+  ^ PBExpressionText _repr: anOperator.
+
+"=== arithmetic (_number, _divide, _arithmetic :594-646) ==========================================="
+
+PBExpressionEvaluator class >> _number: anOperator value: aValue
+  ((self _isAbsent: aValue) or: [aValue isClassObject not and: [aValue isInteger]]) ifTrue: [^ aValue].
+  (aValue isClassObject not and: [aValue isKindOf: Decimal]) ifTrue: [
+    aValue isFinite ifFalse: [
+      ^ self _operandError: 'Operator ' , (self _repr: anOperator) , ' needs a finite decimal, not an infinite or NaN one'
+        value: aValue].
+    ^ aValue].
+  ^ self _operandError: 'Operator ' , (self _repr: anOperator) , ' takes int and decimal operands only, not '
+    , (self describeOperand: aValue) value: aValue.
+
+"Whether aNumber (an Integer or a finite Decimal) is a zero: Python's right == 0, true for 0, 0.00 and -0."
+PBExpressionEvaluator class >> _isZero: aNumber
+  aNumber isInteger ifTrue: [^ aNumber = 0].
+  ^ aNumber coefficient = 0.
+
+"left / right for two present numbers: the Decimal quotient at 28 digits rounded half even (an Integer over an
+ Integer gives a Decimal); a zero divisor is refused before dividing, naming no value."
+PBExpressionEvaluator class >> _divide: aLeft by: aRight
+  (self _isZero: aRight) ifTrue: [^ PBValidationError signal: 'division by zero in ''/'''].
+  ^ [PBDecimalMath divide: aLeft by: aRight] on: PBDecimalTrap do: [:e |
+    e return: (PBValidationError signal: 'Operator ''/'' cannot give its result: it is outside the range of decimals')].
+
+"+, -, * or / (R264): PBUnknown wins, then PBNoValue, then absent; an operand of a wrong kind is refused first."
+PBExpressionEvaluator class >> _arithmetic: anOperator left: aLeft right: aRight
+  | left right |
+  left := self _number: anOperator value: aLeft.
+  right := self _number: anOperator value: aRight.
+  (left == PBUnknown default or: [right == PBUnknown default]) ifTrue: [^ PBUnknown default].
+  (left == PBNoValue default or: [right == PBNoValue default]) ifTrue: [^ PBNoValue default].
+  (left == PBMissing default or: [right == PBMissing default]) ifTrue: [^ PBMissing default].
+  anOperator = '/' ifTrue: [^ self _divide: left by: right].
+  (left isInteger and: [right isInteger]) ifTrue: [
+    anOperator = '+' ifTrue: [^ left + right].
+    anOperator = '-' ifTrue: [^ left - right].
+    ^ left * right].
+  ^ [anOperator = '+'
+      ifTrue: [PBDecimalMath exactAdd: left to: right]
+      ifFalse: [anOperator = '-'
+        ifTrue: [PBDecimalMath exactSubtract: right from: left]
+        ifFalse: [PBDecimalMath exactMultiply: left by: right]]]
+    on: PBDecimalTrap do: [:e |
+      e return: (PBValidationError signal: 'Operator ' , (self _repr: anOperator)
+        , ' cannot give its result exactly: it needs more digits than exact decimal arithmetic keeps')].
+
+"=== comparison (query.terms.compare, D28; check_kinds :318) ======================================="
+
+PBExpressionEvaluator class >> _isOrderable: aValue
+  ^ PBKeys isOrderable: aValue.
+
+PBExpressionEvaluator class >> _mirrored: anOperator
+  anOperator = '<' ifTrue: [^ '>'].
+  anOperator = '<=' ifTrue: [^ '>='].
+  anOperator = '>' ifTrue: [^ '<'].
+  anOperator = '>=' ifTrue: [^ '<='].
+  ^ anOperator.
+
+"The scalar comparison aLeft anOperator aRight of D28, as proto_db's query.terms.compare (the code a planner
+ Term matches with): absent, unknown and no value make every comparison false; '==' is order-key equality and
+ '!=' its negation between orderable values; an unorderable operand equals nothing; an ordering holds only
+ within one type rank."
+PBExpressionEvaluator class >> compare: aLeft op: anOperator with: aRight
+  | left right op k v |
+  ((self _isAbsent: aLeft) or: [self _isAbsent: aRight]) ifTrue: [^ false].
+  left := aLeft. right := aRight. op := anOperator.
+  (self _isOrderable: right) ifFalse: [
+    (self _isOrderable: left) ifFalse: [^ op = '!='].
+    left := aRight. right := aLeft. op := self _mirrored: anOperator].
+  op = '!=' ifTrue: [^ ((self _isOrderable: left) and: [(PBKeys orderKey: left) = (PBKeys orderKey: right)]) not].
+  (self _isOrderable: left) ifFalse: [^ false].
+  k := PBKeys orderKey: left.
+  v := PBKeys orderKey: right.
+  op = '==' ifTrue: [^ k = v].
+  k rank = v rank ifFalse: [^ false].
+  op = '<' ifTrue: [^ k < v].
+  op = '<=' ifTrue: [^ k <= v].
+  op = '>' ifTrue: [^ k > v].
+  ^ k >= v.
+
+"The name of each D28 type rank, as a refusal names an operand's kind (_RANK_NAMES)."
+PBExpressionEvaluator class >> _rankNames
+  ^ #('missing' 'nil' 'boolean' 'number' 'text' 'bytes' 'date' 'time' 'time with a time zone' 'datetime'
+    'datetime with a time zone' 'duration' 'uuid' 'tuple' 'record' 'identity handle' 'unknown value'
+    'value known not to exist').
+
+"check_kinds: under the agent rules, a comparison of two present orderable operands of different type ranks
+ is refused (D28 would make it false for every value)."
+PBExpressionEvaluator class >> _checkKinds: anOperator left: aLeft right: aRight reader: aReader
+  | lrank rrank |
+  aReader agentRules ifFalse: [^ self].
+  ((self _isAbsent: aLeft) or: [(self _isAbsent: aRight) or: [aLeft isNil or: [aRight isNil]]]) ifTrue: [^ self].
+  ((self _isOrderable: aLeft) and: [self _isOrderable: aRight]) ifFalse: [^ self].
+  lrank := (PBKeys orderKey: aLeft) rank.
+  rrank := (PBKeys orderKey: aRight) rank.
+  lrank = rrank ifTrue: [^ self].
+  ^ PBValidationError signal: 'Operator ' , (self _repr: anOperator) , ' compares a ' , (self _rankNames at: lrank + 1)
+    , ' with a ' , (self _rankNames at: rrank + 1)
+    , ': values of different kinds are never equal or ordered, so an agent query refuses the comparison instead of answering it as false'.
+
+"=== in, truth, valid_at ============================================================================="
+
+"['in', a, b]: whether some item of the list or tuple aCollection equals aValue by order key; an absent,
+ unknown or no-value aValue is in nothing (D83); any other aCollection is refused."
+PBExpressionEvaluator class >> _contains: aValue in: aCollection
+  (aCollection isClassObject not and: [(aCollection isKindOf: PBFrozenList) or: [(aCollection isKindOf: PBTuple)
+      or: [(aCollection isKindOf: Array) or: [aCollection isKindOf: OrderedCollection]]]]) ifFalse: [
+    ^ self _operandError: 'Operator ''in'' needs a list or a tuple as its second operand, not '
+      , (self describeOperand: aCollection) value: aCollection].
+  (self _isAbsent: aValue) ifTrue: [^ false].
+  aCollection asArray do: [:item | (PBKeys orderKey: aValue) = (PBKeys orderKey: item) ifTrue: [^ true]].
+  ^ false.
+
+"A logic operand of anOperator: a Boolean, or absent, unknown or no value, each false (D83)."
+PBExpressionEvaluator class >> _truth: anOperator value: aValue what: aWhat
+  (aValue == true or: [aValue == false]) ifTrue: [^ aValue].
+  (self _isAbsent: aValue) ifTrue: [^ false].
+  ^ self _operandError: 'Operator ' , (self _repr: anOperator) , ' needs a boolean as ' , aWhat , ', not '
+    , (self describeOperand: aValue) value: aValue.
+
+"['valid_at', instant]: whether the period of the record anElement holds at anInstant (D109)."
+PBExpressionEvaluator class >> _validAt: anElement instant: anInstant reader: aReader
+  | period |
+  period := (self _isAtom: anElement) ifTrue: [aReader period: anElement] ifFalse: [nil].
+  period isNil ifTrue: [
+    ^ self _operandError: 'Operator ''valid_at'' reads the period of the record, and ' , (self describeOperand: anElement)
+      , ' has no period (its type declares no __validity__)' value: anElement].
+  ^ self periodHolds: period record: anElement instant: anInstant owner: anElement class typeName.
+
+"Whether anInstant is an instant of the period kind aKind: a date that is not a datetime for 'date', a datetime
+ for 'datetime'."
+PBExpressionEvaluator class >> instant: anInstant ofKind: aKind
+  aKind = 'datetime' ifTrue: [^ anInstant isClassObject not and: [anInstant isKindOf: DateTime]].
+  ^ anInstant isClassObject not and: [(anInstant isKindOf: CalendarDate) and: [(anInstant isKindOf: DateTime) not]].
+
+"period_holds (:207): whether aRecord of the type anOwner, whose period is aPeriod (a Dictionary start, end,
+ kind), holds at anInstant: start <= anInstant < end (an absent or nil end is open; a record without a start
+ never holds). An instant of another kind than the period's, or bounds that do not compare with it, are
+ PBValidationError."
+PBExpressionEvaluator class >> periodHolds: aPeriod record: aRecord instant: anInstant owner: anOwner
+  | kind start end absent before |
+  kind := aPeriod at: 'kind'.
+  (self instant: anInstant ofKind: kind) ifFalse: [
+    ^ PBValidationError signal: 'The period of ' , (self _repr: anOwner) , ' is of ' , kind , 's, and the instant it is read at is '
+      , (self describeOperand: anInstant) , ': give the instant as a ' , kind].
+  start := self storedStep: aRecord name: (aPeriod at: 'start').
+  end := self storedStep: aRecord name: (aPeriod at: 'end').
+  absent := [:v | v isNil or: [self _isAbsent: v]].
+  (absent value: start) ifTrue: [^ false].
+  "Python compares the stored bounds with the instant directly: values of different ranks (a date with a
+   datetime, a naive datetime with an aware one) raise TypeError, refused here with rc6's text."
+  before := [:a :b |
+    | ka kb |
+    ka := [PBKeys orderKey: a] on: PBValidationError do: [:e | e return: nil].
+    kb := PBKeys orderKey: b.
+    (ka isNil or: [ka rank ~= kb rank]) ifTrue: [
+      ^ PBValidationError signal: 'The period of ' , (self _repr: anOwner)
+        , ' and the instant it is read at do not compare (one has a time zone and the other has none): give the instant as the period''s values are stored'].
+    ka compareWith: kb].
+  (before value: start value: anInstant) <= 0 ifFalse: [^ false].
+  (absent value: end) ifTrue: [^ true].
+  ^ (before value: end value: anInstant) > 0.
+
+"=== members (_identity, _reach, _members_of, unwrap_entry :649-737) ================================"
+
+"What makes two reached members one member: a handle by its cell name, a version-bound reference by its
+ entity's cell name and its version's oid, a record by its oid; anything else is refused."
+PBExpressionEvaluator class >> _identity: aMember
+  (aMember isClassObject not and: [aMember isKindOf: PBMutableObject]) ifTrue: [^ { #handle. aMember name }].
+  ((self _isBoundReference: aMember) and: [self _isAtom: (aMember at: 'version')]) ifTrue: [
+    ^ { #version. (aMember at: 'entity') name. (aMember at: 'version') oid }].
+  (self _isAtom: aMember) ifTrue: [^ { #record. aMember oid }].
+  ^ self _operandError: 'A role holds records, identity handles or version-bound references, not '
+    , (self describeOperand: aMember) value: aMember.
+
+"Adds to aFound each member of aRaws not yet in aSeen, followed; a handle whose cell is absent contributes
+ nothing. With a holder, every member is reported as reached through aStep."
+PBExpressionEvaluator class >> _reach: aRaws into: aFound seen: aSeen reader: aReader holder: aHolder step: aStep
+  aRaws do: [:raw |
+    | key followed |
+    key := self _identity: raw.
+    (aSeen includesKey: key)
+      ifTrue: [followed := aSeen at: key]
+      ifFalse: [
+        followed := aHolder isNil
+          ifTrue: [aReader follow: raw]
+          ifFalse: [aReader followRole: aHolder step: aStep value: raw].
+        aSeen at: key put: followed.
+        (followed ~~ PBMissing default and: [aReader inPeriod: followed]) ifTrue: [aFound addLast: followed]].
+    (aHolder notNil and: [followed ~~ PBMissing default]) ifTrue: [
+      aReader reached: aHolder step: aStep member: followed]].
+
+"The members a via or a bare root gives, from its origin through each role in turn, each once, in
+ first-reached order (a PBTuple)."
+PBExpressionEvaluator class >> _membersOf: aNode element: anElement reader: aReader
+  | node origin roles kind current |
+  node := aNode asArray.
+  node first = 'root'
+    ifTrue: [origin := node. roles := #()]
+    ifFalse: [origin := (node at: 2) asArray. roles := node copyFrom: 3 to: node size].
+  kind := origin first.
+  current := OrderedCollection new.
+  kind = 'self'
+    ifTrue: [current addLast: anElement]
+    ifFalse: [
+      kind = 'cell'
+        ifTrue: [
+          | found |
+          found := aReader cell: (origin at: 2).
+          found isNil ifFalse: [
+            current addLast: found.
+            aReader reached: nil step: (origin at: 2) member: found]]
+        ifFalse: [
+          self _reach: (aReader members: (aReader root: (origin at: 2))) into: current seen: Dictionary new
+            reader: aReader holder: nil step: nil]].
+  roles do: [:role |
+    | hop seen |
+    hop := OrderedCollection new.
+    seen := Dictionary new.
+    current do: [:member |
+      self _reach: ((aReader members: (self storedStep: member name: role)) collect: [:raw | self unwrapEntry: raw])
+        into: hop seen: seen reader: aReader holder: member step: role].
+    current := hop].
+  ^ PBTuple _trustedOn: current asArray.
+
+"The member an element of a role's collection stands for: an entry record (a plain PBObject without parents
+ whose fields are member and optionally key, R262) stands for its member; any other element for itself."
+PBExpressionEvaluator class >> unwrapEntry: aRaw
+  | names |
+  (aRaw isClassObject not and: [aRaw class == PBObject]) ifFalse: [^ aRaw].
+  aRaw _persistedParents isNil ifFalse: [^ aRaw].
+  names := aRaw state keys asArray.
+  ((names includes: 'member') and: [names allSatisfy: [:each | each = 'member' or: [each = 'key']]]) ifFalse: [^ aRaw].
+  ^ aRaw state at: 'member'.
+
+"=== aggregates (_aggregate, fold_terms :740-797) ================================================="
+
+"['sum', over, term, where?], ['count', over, where?], ['min' | 'max' | 'avg', over, term, where?]."
+PBExpressionEvaluator class >> _aggregate: anOperator args: anArgs element: anElement reader: aReader depth: aDepth
+  | over below members term where |
+  over := anArgs first.
+  below := aDepth + 1.
+  (PBExpressionText _isText: over)
+    ifTrue: [members := self _membersOf: { 'via'. { 'self' }. over } element: anElement reader: aReader]
+    ifFalse: [
+      below > PBExpressionText maxExpressionDepth ifTrue: [^ PBExpressionText _tooDeep].
+      PBExpressionText _children: over inQuery: true.
+      members := self _membersOf: over element: anElement reader: aReader].
+  anOperator = 'count'
+    ifTrue: [term := nil. where := anArgs size > 1 ifTrue: [anArgs at: 2] ifFalse: [nil]]
+    ifFalse: [term := anArgs at: 2. where := anArgs size > 2 ifTrue: [anArgs at: 3] ifFalse: [nil]].
+  "rc6 folds a generator: a member's where and term are evaluated as the fold reaches it, so a refusal of the
+   fold (a term of a wrong kind) stops before later members are read."
+  ^ self _fold: anOperator over: members
+    term: [:member |
+      (where notNil and: [(self _truth: anOperator
+          value: (self _eval: where element: member reader: aReader depth: below) what: 'its where') not])
+        ifTrue: [#skip]
+        ifFalse: [term isNil ifTrue: [1] ifFalse: [self _eval: term element: member reader: aReader depth: below]]]
+    reader: aReader skipped: nil.
+
+PBExpressionEvaluator class >> foldTerms: anOperator values: aCollection
+  ^ self foldTerms: anOperator values: aCollection skipped: nil.
+
+"fold_terms (:760): the aggregate anOperator of the terms aCollection (each a value or PBMissing default);
+ count counts every value; a PBUnknown or PBNoValue term is skipped, and aBlockOrNil is called with the number
+ of PBUnknown terms skipped, when there are some."
+PBExpressionEvaluator class >> foldTerms: anOperator values: aCollection skipped: aBlockOrNil
+  ^ self _fold: anOperator over: aCollection term: [:value | value] reader: PBExpressionReader new skipped: aBlockOrNil.
+
+"The fold of anOperator over the items of aCollection, aTermBlock giving each item's term (#skip for an item
+ its where excludes)."
+PBExpressionEvaluator class >> _fold: anOperator over: aCollection term: aTermBlock reader: aReader skipped: aBlockOrNil
+  | total count best skipped |
+  total := 0. count := 0. best := PBMissing default. skipped := 0.
+  aCollection do: [:item |
+    | value |
+    value := aTermBlock value: item.
+    value == #skip ifFalse: [
+      anOperator = 'count'
+        ifTrue: [count := count + 1]
+        ifFalse: [
+          (value == PBUnknown default or: [value == PBNoValue default])
+            ifTrue: [value == PBUnknown default ifTrue: [skipped := skipped + 1]]
+            ifFalse: [
+              (anOperator = 'min' or: [anOperator = 'max'])
+                ifTrue: [
+                  value == PBMissing default ifFalse: [
+                    self _orderable: anOperator value: value.
+                    best := best == PBMissing default
+                      ifTrue: [value]
+                      ifFalse: [self _extreme: anOperator best: best value: value reader: aReader]]]
+                ifFalse: [
+                  value := self _number: anOperator value: value.
+                  value == PBMissing default ifFalse: [
+                    count := count + 1.
+                    total := self _arithmetic: '+' left: total right: value]]]]]].
+  (skipped > 0 and: [aBlockOrNil notNil]) ifTrue: [aBlockOrNil value: skipped].
+  anOperator = 'count' ifTrue: [^ count].
+  anOperator = 'avg' ifTrue: [^ count = 0 ifTrue: [PBMissing default] ifFalse: [self _divide: total by: count]].
+  ^ (anOperator = 'min' or: [anOperator = 'max']) ifTrue: [best] ifFalse: [total].
+
+"A min or max term without an order key (a list, a map, NaN) is refused, whatever the member count."
+PBExpressionEvaluator class >> _orderable: anOperator value: aValue
+  (self _isOrderable: aValue) ifFalse: [
+    ^ self _operandError: 'Operator ' , (self _repr: anOperator) , ' needs terms that have an order, not '
+      , (self describeOperand: aValue) value: aValue].
+
+"The one of aBest and aValue that min or max keeps: aValue only when it orders strictly before (min) or after
+ (max) aBest, so the first of equal terms stays."
+PBExpressionEvaluator class >> _extreme: anOperator best: aBest value: aValue reader: aReader
+  | low high |
+  self _checkKinds: anOperator left: aBest right: aValue reader: aReader.
+  low := PBKeys orderKey: aValue.
+  high := PBKeys orderKey: aBest.
+  ^ (anOperator = 'min' ifTrue: [low < high] ifFalse: [low > high]) ifTrue: [aValue] ifFalse: [aBest].
+
+"=== PBKinds (kinds.py _constant_kind :41, in_kind :238) =========================================="
+
+"The catalog's value kind of the constant aValue, or nil when it is none of them."
+PBKinds class >> kindOf: aValue
+  aValue isClassObject ifTrue: [^ nil].
+  (aValue == true or: [aValue == false]) ifTrue: [^ 'bool'].
+  aValue isInteger ifTrue: [^ 'int'].
+  (aValue isKindOf: Decimal) ifTrue: [^ 'decimal'].
+  aValue isFloat ifTrue: [^ 'float'].
+  (aValue isString and: [aValue isSymbol not]) ifTrue: [^ 'str'].
+  (aValue isKindOf: ByteArray) ifTrue: [^ 'bytes'].
+  (aValue isKindOf: DateTime) ifTrue: [^ 'datetime'].
+  (aValue isKindOf: CalendarDate) ifTrue: [^ 'date'].
+  (aValue isKindOf: TimeOfDay) ifTrue: [^ 'time'].
+  (aValue isKindOf: TimeSpan) ifTrue: [^ 'timedelta'].
+  (aValue isKindOf: UUID) ifTrue: [^ 'uuid'].
+  ^ nil.
+
+"aValue given in the numeric kind aKind it is declared to have: an Integer (never a Boolean) of a 'decimal'
+ term is the same number as a Decimal of exponent 0 (a sum over no member, or over Integers an earlier writer
+ stored); anything else is aValue itself."
+PBKinds class >> inKind: aKind value: aValue
+  (aKind = 'decimal' and: [aValue isClassObject not and: [aValue isInteger]]) ifTrue: [
+    ^ Decimal sign: (aValue < 0 ifTrue: [1] ifFalse: [0]) coefficient: aValue abs exponent: 0].
+  ^ aValue.
