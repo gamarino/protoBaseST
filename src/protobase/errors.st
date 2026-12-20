@@ -12,8 +12,9 @@ PBDBError comment: 'Root of every error protoBaseST signals. Counterpart of Prot
  database lists that the space's binding does not match, or a list this process cannot load
  (binding.st). Set once, before the error is signalled; answers the error."
 PBDBError >> _setListedModules: anArray
+  "A copy is kept: the list given may be one the space keeps (binding.st)."
   listedModules isNil ifFalse: [^ PBUserError signal: 'PBDBError: listedModules is set once'].
-  listedModules := anArray.
+  listedModules := anArray copy.
   ^ self.
 
 "The module list the error is about (an Array of module names, base first), nil for an error about no

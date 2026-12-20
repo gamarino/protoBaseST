@@ -16,7 +16,7 @@ committed, rebind) is phase 5.
                    withStale:for:, withoutStale: answer new tables
   PBSpaceRegistries
                    the bindings of one PBObjectSpace (made by its constructor: aSpace registries).
-                   listedIn:database: (the list a version lists, read once per version),
+                   listedIn:database: (the list a version lists; a start reads it once per version),
                    started:names:key:origin: (a transaction starts), registryOf:database: (a binding's
                    registry, built on first need), boundFor:names:key:origin: (the registry of a
                    transaction that kept no binding, or the mismatch), fallback (the registry of a view
@@ -84,8 +84,13 @@ PBBinding >> _setNames: anArray seq: anInteger key: aKey origin: anOrigin regist
   registry := aRegistryOrNil.
   ^ self.
 
-"The module names, base first (an Array)."
+"The module names, base first: a copy (an Array), so a caller that changes it changes nothing kept."
 PBBinding >> names
+  ^ names copy.
+
+"The module names as kept, shared with the space's per-version list (PBSpaceRegistries >>
+ _listedIn:database:) and the transactions started on it: read, never changed (binding.st only)."
+PBBinding >> _names
   ^ names.
 
 PBBinding >> seq
@@ -168,16 +173,16 @@ PBBindingTable >> withBinding: aBinding for: aName
   newBound at: aName put: aBinding.
   lists := self adoptedFor: aName.
   newAdopted := adopted copy.
-  (lists includes: aBinding names) ifFalse: [newAdopted at: aName put: lists , { aBinding names }].
+  (lists includes: aBinding _names) ifFalse: [newAdopted at: aName put: lists , { aBinding names }].
   newStale := stale copy.
   newStale removeKey: aName ifAbsent: [nil].
   ^ PBBindingTable basicNew _setBound: newBound adopted: newAdopted stale: newStale seq: (seq max: aBinding seq).
 
-"A table that marks aList stale for the database aName."
+"A table that marks aList stale for the database aName (a copy of aList is kept)."
 PBBindingTable >> withStale: aList for: aName
   | newStale |
   newStale := stale copy.
-  newStale at: aName put: aList.
+  newStale at: aName put: aList copy.
   ^ PBBindingTable basicNew _setBound: bound adopted: adopted stale: newStale seq: seq.
 
 "A table without a stale mark for the database aName."
@@ -296,27 +301,54 @@ PBSpaceRegistries class >> mismatch: aName bound: aBoundList listed: aListedList
 "--- a transaction starts ---"
 
 "The module names the version aDatabaseRoot of the database aName lists (PBRegistryRoots
- listedModulesOrNilIn: of its roots dictionary): #() when __currentModules is absent, nil when it is not
- registry state. Read once per version (decision P2-25): the space keeps, per database, the pointer of the
- last roots dictionary read and its list, and a start whose version has that pointer reads nothing. A stored
- record never changes and its pointer is never reused (store.st: nothing appended is truncated or
- rewritten), so an entry is right whenever it is read, whatever the order of the starts; a start on
- another version reads that version's list and keeps it in place of the entry. Two starts that read at once
- both read; the one whose compare-and-swap loses keeps nothing, and its answer is right all the same. A
- roots dictionary with no pointer (never the case of a stored version) is read every time."
+ listedModulesOrNilIn: of its roots dictionary): #() when __currentModules is absent, nil when its read
+ failed or it is not registry state. A copy: see _listedIn:database:."
 PBSpaceRegistries >> listedIn: aDatabaseRoot database: aName
+  | listed |
+  listed := self _listedIn: aDatabaseRoot database: aName.
+  ^ listed isNil ifTrue: [nil] ifFalse: [listed copy].
+
+"listedIn:database: as a transaction start reads it (PBTransaction _on:), read once per version (decision
+ P2-25): the space keeps, per database, the pointer of the last roots dictionary whose list was read and that
+ list, and a start whose version has that pointer reads nothing. Only a list is kept: a read that answers nil
+ (any PBCorruptionError of the read, a malformed __currentModules or a segment that could not be opened at
+ that moment) keeps nothing and is read again at the next start, as proto_db reads at every start
+ (_listed_modules, transactions.py:1079-1086). A list is a function of the stored record alone, and a stored
+ record never changes and its pointer is never reused: protoBaseST's file storage never truncates or rewrites
+ what it appended (store.st), proto_db's FileStorage writes each segment once, created exclusively, and never
+ trims it (storage/file.py:25-31); only proto_db's TieredStorage trims, unpublished tails only, and this port
+ runs no tiered node (cluster/tier.st, CC15). So a kept entry is right whenever it is read, whatever the order
+ of the starts. A start on another version reads that version's list and keeps it in place of the entry by one
+ compare-and-swap; the loser of a race keeps nothing and answers the list it read. The Array answered is the
+ one kept, shared by every start on that version and the binding made from it: binding.st and transactions.st
+ only read it, and every public edge answers a copy (listedIn:database:, PBBinding >> names, the error's
+ listedModules, the table's stale and adopted lists). A roots dictionary with no pointer (never the case of a
+ stored version) is read every time."
+PBSpaceRegistries >> _listedIn: aDatabaseRoot database: aName
   | objects pointer current kept listed updated |
   objects := aDatabaseRoot objects.
   pointer := objects pointer.
-  pointer isNil ifTrue: [^ PBRegistryRoots listedModulesOrNilIn: objects].
+  pointer isNil ifTrue: [^ self _readListed: objects].
   current := lists value.
   kept := current at: aName ifAbsent: [nil].
   (kept notNil and: [(kept at: 1) = pointer]) ifTrue: [^ kept at: 2].
-  listed := PBRegistryRoots listedModulesOrNilIn: objects.
+  listed := self _readListed: objects.
+  listed isNil ifTrue: [^ nil].
   updated := current copy.
   updated at: aName put: { pointer. listed }.
   lists value: updated ifCurrent: current.
   ^ listed.
+
+"The read of a roots dictionary's list (PBRegistryRoots listedModulesOrNilIn:), the one place
+ _listedIn:database: reads; a test subclass overrides it to make a failed read or a race deterministic."
+PBSpaceRegistries >> _readListed: aRootsDictionary
+  ^ PBRegistryRoots listedModulesOrNilIn: aRootsDictionary.
+
+"{ the pointer. a copy of the list } the space keeps for the database aName (_listedIn:database:), or nil."
+PBSpaceRegistries >> _listedEntryOf: aName
+  | kept |
+  kept := lists value at: aName ifAbsent: [nil].
+  ^ kept isNil ifTrue: [nil] ifFalse: [{ kept at: 1. (kept at: 2) copy }].
 
 "A transaction of the database aName starts on the list anArray of the database's version aKey, in the
  space root anOrigin (cluster mode): binds the database when it is not bound yet; answers the binding the
@@ -326,14 +358,14 @@ PBSpaceRegistries >> started: aName names: anArray key: aKey origin: anOrigin
   ^ (self _started: aName names: anArray key: aKey origin: anOrigin) first.
 
 "{ the binding or nil. the list the database was bound to when the answer was decided }. The bound list is
- the one a start keeps (the fast path): a start whose list is the bound Array itself (listedIn:database:
+ the one a start keeps (the fast path): a start whose list is the bound Array itself (_listedIn:database:
  answers one Array per version) compares nothing else. The loop answers through outcome, never by a return
  from inside its block."
 PBSpaceRegistries >> _started: aName names: anArray key: aKey origin: anOrigin
   | current found committed outcome |
   [current := table value.
    found := current boundFor: aName.
-   (found notNil and: [found names == anArray or: [found names = anArray]])
+   (found notNil and: [found _names == anArray or: [found _names = anArray]])
      ifTrue: [outcome := { nil. { found. anArray } }. true]
      ifFalse: [
        "The coordinator is read outside the attempt (a read of its committed root, no lock of ours)."
@@ -349,7 +381,7 @@ PBSpaceRegistries >> _whenStarted: aName names: anArray key: aKey origin: anOrig
   binding := aTable boundFor: aName.
   fresh := [PBBinding names: anArray seq: aTable seq + 1 key: aKey origin: anOrigin registry: nil].
   binding isNil ifTrue: [| new | new := fresh value. ^ { aTable withBinding: new for: aName. { new. anArray } }].
-  binding names = anArray ifTrue: [^ { nil. { binding. anArray } }].
+  binding _names = anArray ifTrue: [^ { nil. { binding. anArray } }].
   newTable := nil.
   ((aTable adoptedFor: aName) includes: anArray) ifTrue: [
     (self class orders: aKey after: binding key) ifTrue: [
@@ -359,9 +391,9 @@ PBSpaceRegistries >> _whenStarted: aName names: anArray key: aKey origin: anOrig
       anOrigin = aCommitted ifTrue: [
         | new | new := fresh value. ^ { aTable withBinding: new for: aName. { new. anArray } }].
       (aTable staleFor: aName) = anArray ifFalse: [newTable := aTable withStale: anArray for: aName]].
-    ^ { newTable. { PBBinding names: anArray seq: 0 key: aKey origin: anOrigin registry: nil. binding names } }].
+    ^ { newTable. { PBBinding names: anArray seq: 0 key: aKey origin: anOrigin registry: nil. binding _names } }].
   (aTable staleFor: aName) = anArray ifFalse: [newTable := aTable withStale: anArray for: aName].
-  ^ { newTable. { nil. binding names } }.
+  ^ { newTable. { nil. binding _names } }.
 
 "--- registries ---"
 
@@ -370,8 +402,8 @@ PBSpaceRegistries >> _whenStarted: aName names: anArray key: aKey origin: anOrig
 PBSpaceRegistries >> registryOf: aBinding database: aName
   | found |
   found := aBinding registry.
-  (found notNil or: [aBinding names isEmpty]) ifTrue: [^ found].
-  ^ aBinding _publishRegistry: (self class build: aBinding names database: aName from: space moduleDirectory).
+  (found notNil or: [aBinding _names isEmpty]) ifTrue: [^ found].
+  ^ aBinding _publishRegistry: (self class build: aBinding _names database: aName from: space moduleDirectory).
 
 "The registry of the database aName for a transaction on the list anArray (of the version aKey, in the space
  root anOrigin) that kept no binding: the mismatch when the database is bound to another list that the

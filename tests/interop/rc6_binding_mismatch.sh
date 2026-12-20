@@ -12,6 +12,11 @@
 #   - thing's plain field in the mismatching transaction, and its reads (label, kind, status, the registry key)
 #     before and after reloadRegistry: 'db', equal to proto_db's; the reloaded registry is the next
 #     transaction's.
+# The fixture also writes empty1/ (db listing no modules) and empty2/ (empty1 after another space installed
+# conformance.base), and proto_db's answers for them (expected.json "empty"): protoBaseST opens a copy of empty1,
+# starts a transaction (bound to the empty list: no registry), copies empty2's new segment and space.root over it,
+# starts another, and must raise the same mismatch ("registry built for modules [] ...") and read thing's plain
+# field; a space opened on empty2 binds the installed list at its first start.
 # Needs the rc6 venv (env_rc6.sh): exit 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,6 +32,8 @@ PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$HERE/py_rc6_binding_fixture.py" "$TMP/p
     || { cat "$TMP/py.log"; fail "py_rc6_binding_fixture.py failed"; }
 [[ -f "$TMP/py/expected.json" && -f "$TMP/py/stage2/space.root" ]] || fail "the fixture wrote no expected.json or stage2"
 cp -r "$TMP/py/stage1" "$TMP/space"
+cp -r "$TMP/py/empty1" "$TMP/empty"
+cp -r "$TMP/py/empty2" "$TMP/empty2"
 
 cat > "$TMP/st_binding.st" <<'ST'
 Import from: 'protobase'.
@@ -62,8 +69,30 @@ tr := db newTransaction.
 ('after' , (String with: Character tab) , (reads value: tr)) displayNl.
 ('after_is_reloaded' , (String with: Character tab) , (tr registry == text) printString) displayNl.
 space close.
+"A database bound to the empty list, then another space's install."
+path := (Smalltalk arguments at: 3) asFileReference.
+stage2 := (Smalltalk arguments at: 4) asFileReference.
+space := PBObjectSpace storage: (PBFileStorage path: path pathString).
+db := space openDatabase: 'db'.
+tr := db newTransaction.
+('empty_before_registry' , (String with: Character tab) , (show value: tr registry)) displayNl.
+stage2 files do: [:f |
+  (f basename endsWith: '.seg') ifTrue: [
+    (path / f basename) exists ifFalse: [(path / f basename) binaryContents: f binaryContents]]].
+(path / 'space.root') binaryContents: (stage2 / 'space.root') binaryContents.
+tr := db newTransaction.
+line := [tr registry. 'none' , (String with: Character tab) , 'no error' , (String with: Character tab)]
+  on: PBDBError do: [:e | e class name asString , (String with: Character tab) , e messageText
+    , (String with: Character tab) , (show value: e listedModules)].
+('empty_mismatch' , (String with: Character tab) , line) displayNl.
+('empty_plain' , (String with: Character tab) , (tr view: (tr getRootObject: 'thing')) label) displayNl.
+space close.
+space := PBObjectSpace storage: (PBFileStorage path: (Smalltalk arguments at: 5)).
+tr := (space openDatabase: 'db') newTransaction.
+('empty_first_after' , (String with: Character tab) , (show value: tr registry key)) displayNl.
+space close.
 ST
-"$PROTOST" "$TMP/st_binding.st" "$TMP/space" "$TMP/py/stage2" > "$TMP/st.tsv" 2> "$TMP/st.log" \
+"$PROTOST" "$TMP/st_binding.st" "$TMP/space" "$TMP/py/stage2" "$TMP/empty" "$TMP/py/empty2" "$TMP/empty2" > "$TMP/st.tsv" 2> "$TMP/st.log" \
     || { cat "$TMP/st.log" "$TMP/st.tsv"; fail "the protoBaseST program failed"; }
 
 python3 -I - "$TMP/py/expected.json" "$TMP/st.tsv" <<'PY' || exit 1
@@ -105,9 +134,25 @@ if words(rows["reloaded"][0]) != expected["reloaded"]:
     problems.append(f"reloaded: {rows['reloaded']} vs {expected['reloaded']}")
 if rows["after_is_reloaded"] != ["true"] or expected["after_is_reloaded"] is not True:
     problems.append(f"after_is_reloaded: {rows['after_is_reloaded']} vs {expected['after_is_reloaded']}")
+empty = expected["empty"]
+if rows["empty_before_registry"] != ["null"] or empty["before_registry"] is not None:
+    problems.append(f"empty, the binding transaction's registry: {rows['empty_before_registry']} vs {empty['before_registry']}")
+kind, text, listed = rows["empty_mismatch"]
+want = empty["mismatch"]["text"].replace("ObjectSpace.reload_registry('db')", "PBObjectSpace >> reloadRegistry: 'db'")
+if empty["mismatch"]["error"] != "ProtoValidationError" or kind != "PBValidationError":
+    problems.append(f"empty, mismatch class: protoBaseST {kind}, proto_db {empty['mismatch']['error']}")
+if "registry built for modules [] " not in want or text != want:
+    problems.append(f"empty, mismatch text:\n  protoBaseST {text!r}\n  expected    {want!r}")
+if words(listed) != empty["mismatch"]["listed_modules"]:
+    problems.append(f"empty, listedModules {words(listed)}, proto_db {empty['mismatch']['listed_modules']}")
+if rows["empty_plain"] != [empty["plain"]]:
+    problems.append(f"empty, plain: {rows['empty_plain']} vs {empty['plain']}")
+if words(rows["empty_first_after"][0]) != empty["first_after"]:
+    problems.append(f"empty, first start after the install: {rows['empty_first_after']} vs {empty['first_after']}")
 if problems:
     print("FAIL: " + "\n".join(problems))
     sys.exit(1)
-print("CHECKED mismatch text, listedModules, plain read, reads before and after reloadRegistry:")
+print("CHECKED mismatch text, listedModules, plain read, reads before and after reloadRegistry:; "
+      "the empty list bound at the start, then the mismatch after an install")
 PY
 echo "rc6 binding mismatch ok"

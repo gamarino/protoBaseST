@@ -3320,6 +3320,9 @@ measured serially on 2026-12-20 on an AMD Ryzen 5 5500U at a 1-minute load avera
 desktop's steady load; the machine never became idle). Instruction counts hold; cycles and time are
 indicative at that load.
 
+Every run of the bench also checks what the starts bound: the space's binding of `erp` and the last
+transaction's list (`[]` on `plain`, the four modules on `modules`; none before the binding).
+
 | Space | Loop | Before: instructions | Binding: instructions (added) | Now: instructions (added) |
 |---|---|---|---|---|
 | `plain` | start | 3.10 M | 4.72 M (+1.62 M, +52 %) | 3.27 M (+0.17 M, +5 %) |
@@ -3329,6 +3332,9 @@ indicative at that load.
 
 In cycles, a start costs 2.94 M before, 4.44 M with the binding and 3.22 M now (`plain`), and 2.70 M,
 6.13 M and 2.76 M (`modules`); about 1.04 ms, 1.54 ms and 1.08 ms of task-clock on `plain`.
+After fix round 1 of P2-25 (a `nil` read never kept, copies at the public edges, the bench's binding
+check), re-measured the same day against `7cc1d82` at a load average of 5.4 to 5.8: 3.26 M and 3.27 M
+instructions per start (+0.16 M and +0.17 M), the same cost within the noise.
 
 Where the binding's 1.6 M to 2.4 M instructions went (`perf stat` of each piece run 300 times in a loop, less
 the same at 0, on the bench spaces; `perf record` shows only protoST's interpreter, so the pieces were timed
@@ -3341,11 +3347,18 @@ names` 0.43 M on the four-module list; and `started:`'s fast path 0.17 M, mostly
 block of its compare-and-set loop. The binding table was not the cost.
 
 The fix (decision P2-25) reads the list once per version. A version's roots dictionary is a stored record,
-which never changes, and a pointer is never reused (a file storage never truncates or rewrites what it
-appended), so `PBSpaceRegistries >> listedIn:database:` keeps, per database, the pointer of the last roots
-dictionary read and the list it lists; a start whose version has that pointer reads nothing, and a start on any
-other version reads its own list, so a foreign install is seen at the next start as before. The entry is right
-whenever it is read, whatever the order of the starts; nothing depends on timing. `started:`'s fast path
+which never changes, at a pointer never reused: protoBaseST's file storage never truncates or rewrites what it
+appended, and `proto_db`'s `FileStorage`, which writes the same directory, writes each segment once, created
+with `O_EXCL`, and never trims it (`storage/file.py:25-31`; only its `TieredStorage` trims, unpublished tails of
+its own, and this port runs no tiered node). So `PBSpaceRegistries >> _listedIn:database:` keeps, per database,
+the pointer of the last roots dictionary whose list was read and that list; a start whose version has that
+pointer reads nothing, and a start on any other version reads its own list, so a foreign install is seen at the
+next start as before. Only a list is kept: a read that answers `nil` (a `__currentModules` that is not registry
+state, or a segment that could not be opened at that moment) keeps nothing and is read again at the next start,
+as `proto_db` reads at every start. The entry is right whenever it is read, whatever the order of the starts;
+nothing depends on timing. The kept Array is shared by the starts on a version and their binding, which only
+read it; every public edge (`listedIn:database:`, `PBBinding >> names`, `PBDBError >> listedModules`) answers a
+copy. `started:`'s fast path
 compares the list by identity first (a version's list is one Array) and no longer returns from inside its
 loop. What remains, about 0.15 M to 0.19 M instructions, is the work a start must do to bind as rc6 does:
 read the version's roots-dictionary pointer and compare it (0.06 M, of which 0.04 M is reading the field

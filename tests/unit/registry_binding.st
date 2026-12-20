@@ -1,4 +1,4 @@
-"EXPECT: ok 74"
+"EXPECT: ok 82"
 "The space binding, read side (plan phase 2, Task 9a; proto_db v2.0.0rc6 transactions.py:1088-1470 and
  :3136-3146, :3820-3858; decisions P2-2, P2-12, P2-13, P2-14; rc6 tests tests/unit/test_registry_database.py
  and test_registry_load_order.py, whose rows in registry_checklist.tsv name the checks below).
@@ -38,6 +38,22 @@ BindingHookRegistries >> _currentListOf: aName
   reads := reads + 1.
   reads = 1 ifTrue: [hook value].
   ^ answer.
+
+"PBSpaceRegistries whose next read of a roots dictionary's list (_readListed:) runs aBlock with the
+ dictionary instead, once, and that counts its reads: a failed read and a race, made deterministic."
+PBSpaceRegistries subclass: #ListedHookRegistries instanceVariableNames: 'readHook reads'.
+ListedHookRegistries >> onRead: aBlock
+  readHook := aBlock.
+  reads := 0.
+ListedHookRegistries >> reads
+  ^ reads.
+ListedHookRegistries >> _readListed: aRootsDictionary
+  | hook |
+  reads := (reads ifNil: [0]) + 1.
+  hook := readHook.
+  readHook := nil.
+  hook isNil ifFalse: [^ hook value: aRootsDictionary].
+  ^ super _readListed: aRootsDictionary.
 
 | c t bytes deps l1 l2 l2b textOf write open full tmp dirA dirB dirC dirD dirE refs space db tr tr0 tr1 tr2 tr3
   tr4 tr5 tr6 trc ta tb td te r2 r3 ra rb ro rOther before binding mismatchL1L2 snap entry value pager err
@@ -332,9 +348,11 @@ space close.
 
 "=== (10) a version's module list is read once (decision P2-25) ===
  A start reads the list of its version's roots dictionary through the space's registries
- (PBSpaceRegistries >> listedIn:database:), keyed by the pointer of that dictionary. A stored record never
+ (PBSpaceRegistries >> _listedIn:database:), keyed by the pointer of that dictionary. A stored record never
  changes, so a start on a version whose list was read reads nothing, and a start on any other version reads
- that version's list: a foreign install is seen at the next start, as before."
+ that version's list: a foreign install is seen at the next start, as before. Only a list is kept: a read
+ that answers nil is read again at the next start. The kept Array never reaches a caller: every public edge
+ answers a copy."
 dirE := tmp / 'g'.
 refs := write value: dirE value: 12 value: 10 value: { { 'db'. l1. 1. nil }. { 'c'. nil. 1. nil }. { 'bad'. #corrupt. 1. nil } }.
 space := open value: dirE value: full.
@@ -342,30 +360,67 @@ reg := space registries.
 db := space openDatabase: 'db'.
 tr0 := db newTransaction.
 plain := space _databaseRootNamed: 'db' in: space _currentSpaceRoot.
-answer := reg listedIn: plain database: 'db'.
+answer := reg _listedIn: plain database: 'db'.
 c that: 'a start on a version whose list was read reads nothing: the roots dictionary stays unloaded'
   is: { answer. plain objects isLoaded.
-    answer == (reg listedIn: (space _databaseRootNamed: 'db' in: space _currentSpaceRoot) database: 'db') }
+    answer == (reg _listedIn: (space _databaseRootNamed: 'db' in: space _currentSpaceRoot) database: 'db') }
   equals: { l1. false. true }.
 c that: 'starts on one version share the list read, which the binding holds'
-  is: (reg bindingOf: 'db') names == answer equals: true.
+  is: (reg bindingOf: 'db') _names == answer equals: true.
+c that: 'the public edges answer copies: listedIn:database: and PBBinding >> names'
+  is: { reg listedIn: plain database: 'db'. (reg listedIn: plain database: 'db') == answer.
+    (reg bindingOf: 'db') names. (reg bindingOf: 'db') names == answer }
+  equals: { l1. false. l1. false }.
+other := (reg bindingOf: 'db') names.
+other at: 2 put: 'changed'.
+c that: 'changing a copy changes nothing kept'
+  is: { reg _listedIn: plain database: 'db'. (reg bindingOf: 'db') names. db newTransaction registry key }
+  equals: { l1. l1. l1 }.
 c that: 'a database listing no modules: the empty list, bound, no registry'
   is: { reg listedIn: (space _databaseRootNamed: 'c' in: space _currentSpaceRoot) database: 'c'.
     (space openDatabase: 'c') newTransaction registry. (reg bindingOf: 'c') names }
   equals: { #(). nil. #() }.
-c that: 'a list that is not registry state: nil at every start, never bound, PBCorruptionError at each first resolution'
+c that: 'a list that is not registry state: nil at every start, nothing kept, never bound, PBCorruptionError at each first resolution'
   is: { reg listedIn: (space _databaseRootNamed: 'bad' in: space _currentSpaceRoot) database: 'bad'.
     textOf value: [(space openDatabase: 'bad') newTransaction registry].
-    textOf value: [(space openDatabase: 'bad') newTransaction registry]. reg bindingOf: 'bad' }
+    textOf value: [(space openDatabase: 'bad') newTransaction registry]. reg bindingOf: 'bad'. reg _listedEntryOf: 'bad' }
   equals: { nil. 'PBCorruptionError: Registry root ''__currentModules'': modules is a str, not a tuple'.
-    'PBCorruptionError: Registry root ''__currentModules'': modules is a str, not a tuple'. nil }.
+    'PBCorruptionError: Registry root ''__currentModules'': modules is a str, not a tuple'. nil. nil }.
+"A failed read (ListedHookRegistries: the first read answers nil, as PBRegistryRoots
+ listedModulesOrNilIn: answers for a PBCorruptionError, such as a segment that could not be opened at that
+ moment): nothing is kept, and the next read reads the list."
+reg := ListedHookRegistries space: space.
+reg onRead: [:objects | [PBCorruptionError signal: 'the segment is missing'] on: PBCorruptionError do: [:e | e return: nil]].
+plain := space _databaseRootNamed: 'db' in: space _currentSpaceRoot.
+c that: 'a failed read answers nil and keeps nothing'
+  is: { reg _listedIn: plain database: 'db'. reg _listedEntryOf: 'db'. reg reads } equals: { nil. nil. 1 }.
+c that: 'the next start on that version reads again, and keeps the list'
+  is: { reg _listedIn: plain database: 'db'. (reg _listedEntryOf: 'db') last. reg reads. reg _listedIn: plain database: 'db'. reg reads }
+  equals: { l1. l1. 2. l1. 2 }.
+c that: 'a start on that version after the failed read binds the list, as rc6 reading at every start does'
+  is: { (reg started: 'db' names: (reg _listedIn: plain database: 'db') key: #(0 1) origin: nil) names. (reg bindingOf: 'db') names }
+  equals: { l1. l1 }.
+"A lost compare-and-swap: while one read runs, another start keeps the list of database c; the first read's
+ compare-and-swap loses, keeps nothing, and answers the list it read."
+reg := ListedHookRegistries space: space.
+reg onRead: [:objects |
+  reg _listedIn: (space _databaseRootNamed: 'c' in: space _currentSpaceRoot) database: 'c'.
+  PBRegistryRoots listedModulesOrNilIn: objects].
+c that: 'the loser of the race keeps nothing and answers the list it read; the winner''s entry stays'
+  is: { reg _listedIn: plain database: 'db'. reg _listedEntryOf: 'db'. (reg _listedEntryOf: 'c') last. reg reads }
+  equals: { l1. nil. #(). 2 }.
+c that: 'the next start reads again and keeps the list'
+  is: { reg _listedIn: plain database: 'db'. (reg _listedEntryOf: 'db') last. reg reads } equals: { l1. l1. 3 }.
+reg := space registries.
 "Another process installs conformance.sales in db, and a first module list in c: a new segment and space.root."
 write value: dirE value: 13 value: 70 value: { { 'db'. l2. 2. refs at: 'db' }. { 'c'. l1. 2. refs at: 'c' }. { 'bad'. #keep. refs at: 'bad' } }.
 tr1 := db newTransaction.
 tr2 := (space openDatabase: 'c') newTransaction.
-c that: 'a database bound to the empty list, then a foreign install: the mismatch, as in rc6 (bound at the start)'
+c that: 'a database bound to the empty list, then a foreign install: the mismatch, as in rc6 (bound at the start; tests/interop/rc6_binding_mismatch.sh records rc6''s text)'
   is: { (tr2 getRootObject: 'plain') at: 'x'. textOf value: [tr2 registry] }
   equals: { 1. 'PBValidationError: Database ''c'': registry built for modules [] but the database lists [''base'', ''conformance.base'']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: ''c'' to rebuild it' }.
+err := [tr2 registry. nil] on: PBValidationError do: [:e | e return: e listedModules].
+c that: 'the error''s listedModules is a copy' is: { err. err == (reg _listedIn: tr2 _root database: 'c') } equals: { l1. false }.
 c that: 'a start on a new version reads that version''s list: the mismatch after a foreign install'
   is: { reg listedIn: tr1 _root database: 'db'. textOf value: [tr1 registry]. tr0 registry key }
   equals: { l2. mismatchL1L2 value: 'db'. l1 }.
@@ -374,9 +429,15 @@ write value: dirE value: 14 value: 130 value: { { 'db'. #keep. refs at: 'db' }. 
 tr := db newTransaction.
 c that: 'a start on the first version again reads L1 and keeps the binding'
   is: { reg listedIn: tr _root database: 'db'. tr registry == tr0 registry } equals: { l1. true }.
+"One entry per database: the first version's list is kept now, so a fresh stub of the second version misses
+ (its roots dictionary is loaded), and another fresh stub of it then hits (its roots dictionary stays unloaded)."
+thing := tr1 _root unloadedCopy.
+a := tr1 _root unloadedCopy.
+b := tr _root unloadedCopy.
 c that: 'one entry per database: the last version read'
-  is: { (reg listedIn: tr1 _root database: 'db') == (reg listedIn: tr1 _root database: 'db'). reg listedIn: tr _root database: 'db' }
-  equals: { true. l1 }.
+  is: { reg _listedIn: thing database: 'db'. thing objects isLoaded. reg _listedIn: a database: 'db'. a objects isLoaded.
+    reg _listedIn: b database: 'db'. b objects isLoaded }
+  equals: { l2. true. l2. false. l1. true }.
 space close.
 tmp deleteAll.
 

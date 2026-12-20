@@ -518,14 +518,14 @@ build, also a snapshot's).
 | Message | Meaning |
 |---|---|
 | `PBSpaceRegistries class >> space: aSpace` | Made by the space's constructor; nothing bound. |
-| `listedIn: aDatabaseRoot database: aName` | The module names the version lists (`#()` without `__currentModules`, `nil` when it is not registry state), read once per version: the space keeps, per database, the pointer of the last roots dictionary read and its list (decision P2-25). What a transaction start binds. |
+| `listedIn: aDatabaseRoot database: aName` | The module names the version lists (`#()` without `__currentModules`, `nil` when its read fails or it is not registry state), a copy. What a transaction start binds, read once per version: the space keeps, per database, the pointer of the last roots dictionary whose list was read and that list; a `nil` read is never kept (decision P2-25). |
 | `started: aName names: anArray key: aKey origin: anOrigin` | A transaction starts (`proto_db`'s `_SpaceRegistries.started`, every branch): binds the database when unbound; answers the binding the transaction keeps, or `nil` (a mismatch, marked stale). Builds nothing. |
 | `registryOf: aBinding database: aName` | The binding's registry, `nil` for an empty list, built on first need outside every table change and published once. |
 | `boundFor: aName names: anArray key: aKey origin: anOrigin` | The registry for a transaction that kept no binding, or the mismatch. |
 | `fallback` | `PBObjectSpace >> fallbackRegistry`. |
 | `reload: aName` | `PBObjectSpace >> reloadRegistry:`. |
 | `committedOrigin` | `{ label. epoch }` of the coordinator's committed root, `nil` without a coordinator or root. `_committedOrigin: aBlock` replaces it, once, for tests. |
-| `table`, `bindingOf: aName` | The current `PBBindingTable` (immutable: `bound`, `adopted`, `stale`, `seq`, `boundFor:`, `adoptedFor:`, `staleFor:`; `withBinding:for:`, `withStale:for:`, `withoutStale:` answer new tables) and a database's `PBBinding` (`names`, `seq`, `key`, `origin`, `registry`). |
+| `table`, `bindingOf: aName` | The current `PBBindingTable` (immutable: `bound`, `adopted`, `stale`, `seq`, `boundFor:`, `adoptedFor:`, `staleFor:`; `withBinding:for:`, `withStale:for:`, `withoutStale:` answer new tables) and a database's `PBBinding` (`names`, a copy, `seq`, `key`, `origin`, `registry`). |
 
 Every change of the table is a compare-and-set loop on a protoST Atom whose attempt computes the new table and
 the answer from the table it read and does nothing else; nothing holds a lock, and a registry is built outside

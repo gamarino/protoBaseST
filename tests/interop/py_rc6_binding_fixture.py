@@ -13,7 +13,14 @@ Run with the rc6 venv's Python, PYTHONPATH holding the archive root. It writes:
   space installed: ``mismatch`` (the class and text of ``Transaction.registry`` in a transaction started after the
   install), ``before`` and ``after`` (the reads of ``thing`` through the transaction that bound, and through a
   transaction after ``ObjectSpace.reload_registry('db')``: ``label``, ``kind``, ``status``, and the registry key),
-  and ``plain`` (``thing.label`` in the mismatching transaction: plain data needs no registry).
+  and ``plain`` (``thing.label`` in the mismatching transaction: plain data needs no registry);
+- OUTDIR/empty1/: a space whose database ``db`` lists no modules (no ``__currentModules``) and holds the root
+  ``thing``, a record with ``label`` = ``'e'`` and no parents; OUTDIR/empty2/: a copy of empty1 after another
+  space installed ``conformance.base``; and, in expected.json, ``empty``: what proto_db answers in a space that
+  bound ``db`` to the empty list before that install (``before_registry``, the registry of the transaction
+  that bound: None; ``mismatch``, the class, text and ``listed_modules`` of ``Transaction.registry`` in a
+  transaction started after it; ``plain``, ``thing.label`` there) and in a space that starts its first
+  transaction after the install (``first_after``, its registry key: the database binds the new list).
 
 The modules are tests/conformance/registry_fixture.py at the tag, verbatim (written to OUTDIR/modules/).
 """
@@ -57,6 +64,46 @@ def reads(tr) -> dict:
     registry = tr.registry
     return {"label": thing.label, "kind": thing.kind, "status": thing.status,
             "key": None if registry is None else list(registry.key)}
+
+
+def empty_list(out: str, mapping: dict, ObjectSpace, FileStorage) -> dict:
+    """A database bound to the empty list (no ``__currentModules``), then another space's install: rc6 binds the
+    absent list as ``()`` at the start (``registry.listed_modules``) and raises the mismatch at the first
+    resolution after the install."""
+    empty1, empty2 = os.path.join(out, "empty1"), os.path.join(out, "empty2")
+    writer = ObjectSpace(FileStorage(empty1), modules_mapping=mapping)
+    db = writer.new_database("db")
+    tr = db.new_transaction()
+    tr.set_root_object("thing", tr.new_object(label="e"))
+    tr.commit()
+    writer.close()
+    shutil.copytree(empty1, empty2)
+    answer = {}
+    binder = ObjectSpace(FileStorage(empty2), modules_mapping=mapping)
+    bound = binder.open_database("db").new_transaction()
+    answer["before_registry"] = bound.registry
+    bound.abort()
+    installer = ObjectSpace(FileStorage(empty2), modules_mapping=mapping)
+    tr = installer.open_database("db").new_transaction()
+    tr.install_module("conformance.base")
+    tr.commit()
+    installer.close()
+    stale = binder.open_database("db").new_transaction()
+    try:
+        stale.registry
+        raise SystemExit("proto_db raised no mismatch after an install on a database bound to the empty list")
+    except Exception as e:                       # noqa: BLE001 - the refusal is the answer
+        answer["mismatch"] = {"error": type(e).__name__, "text": str(e),
+                              "listed_modules": list(getattr(e, "listed_modules", ()))}
+    answer["plain"] = stale.get_root_object("thing").label
+    stale.abort()
+    binder.close()
+    fresh = ObjectSpace(FileStorage(empty2), modules_mapping=mapping)
+    first = fresh.open_database("db").new_transaction()
+    answer["first_after"] = list(first.registry.key)
+    first.abort()
+    fresh.close()
+    return answer
 
 
 def main(out: str) -> int:
@@ -107,6 +154,7 @@ def main(out: str) -> int:
     expected["after_is_reloaded"] = after.registry is reloaded
     after.abort()
     binder.close()
+    expected["empty"] = empty_list(out, mapping, ObjectSpace, FileStorage)
     with open(os.path.join(out, "expected.json"), "w", encoding="utf-8") as f:
         json.dump(expected, f, indent=1, sort_keys=True)
     return 0

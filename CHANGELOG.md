@@ -367,6 +367,14 @@
   canonical form, the list's `names`, and a non-local return, not the binding table.
   `tests/unit/registry_binding.st` section 10 checks the per-version read and rc6's mismatch after a foreign
   install on a database bound to the empty list.
+- Fix round 1 of P2-25: a list read that answers `nil` (a `__currentModules` that is not registry state, or a
+  segment that could not be opened at that moment) is never kept, so it is read again at the next start, as rc6
+  reads at every start; the kept list never reaches a caller (`listedIn:database:`, `PBBinding >> names` and
+  `PBDBError >> listedModules` answer copies; `PBBinding >> _names` is the shared one). Section 10 adds a failed
+  read and a lost compare-and-swap made deterministic through `_readListed:`, the copies, and a miss proved by a
+  loaded roots dictionary. `tests/interop/rc6_binding_mismatch.sh` records rc6's answers for a database bound to
+  the empty list and then installed into by another space. `bench/run_tx_start.sh` checks what each measured
+  run bound (`bound [...]`, `kept [...]`).
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

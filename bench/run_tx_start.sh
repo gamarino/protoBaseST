@@ -9,7 +9,10 @@
 # For each space (plain: the database lists no modules; modules: it lists four) it runs bench/tx_start.st with 0
 # starts and with the given number, each under `perf stat -r 3 -e cycles,instructions,task-clock`, serially. Each
 # of perf's three runs must print 'tx_start ok <n>' with the n asked for, else the script fails: a run that did not do the work is
-# never reported. It prints one line per run, then per space the cost of one start: (value at n - value at 0) / n,
+# never reported. Each run must also print what the starts bound ('bound [...]', the space's binding of erp, and
+# 'kept [...]', the last transaction's list in code-point order): at n > 0, for sources with the space binding
+# (src/protobase/binding.st), [] for plain and the four modules of chapter M8 for modules; '[none]' otherwise. So
+# the figures of every version are known to come from starts that read the list and bound it. It prints one line per run, then per space the cost of one start: (value at n - value at 0) / n,
 # in cycles, instructions and nanoseconds of task-clock (the means of perf's three repetitions). With 'read', each
 # transaction also reads one absent root (tx_start.st says why), and the figures are per start and read.
 # Run it on an idle machine, one measurement at a time (the load average is printed before each run).
@@ -33,6 +36,19 @@ measure() {
     oks="$(printf '%s\n' "$out" | grep -cx "tx_start ok $count")"
     [[ "$oks" -eq 3 ]] \
         || { printf '%s\n' "$out" >&2; echo "FAIL: $label $space n=$count: expected 3 lines 'tx_start ok $count', got $oks" >&2; exit 1; }
+    local bound="[none]" kept="[none]"
+    if [[ "$count" -gt 0 && -f "$src/protobase/binding.st" ]]; then
+        case "$space" in
+            plain) bound="[]"; kept="[]" ;;
+            modules) bound="[base,erp_model,erp_labels,erp_crm]"; kept="[base,erp_crm,erp_labels,erp_model]" ;;
+        esac
+    fi
+    oks="$(printf '%s\n' "$out" | grep -Fcx "bound $bound")"
+    [[ "$oks" -eq 3 ]] \
+        || { printf '%s\n' "$out" >&2; echo "FAIL: $label $space n=$count: expected 3 lines 'bound $bound', got $oks" >&2; exit 1; }
+    oks="$(printf '%s\n' "$out" | grep -Fcx "kept $kept")"
+    [[ "$oks" -eq 3 ]] \
+        || { printf '%s\n' "$out" >&2; echo "FAIL: $label $space n=$count: expected 3 lines 'kept $kept', got $oks" >&2; exit 1; }
     # perf -x; lines (C locale): value;unit;event;...; the three repetitions are averaged by perf itself.
     awk -F';' '$3 ~ /^cycles/ {c=$1} $3 ~ /^instructions/ {i=$1} $3 ~ /^task-clock/ {t=$1}
              END {if (c=="" || i=="" || t=="") exit 1; printf "%s %s %s\n", c, i, t}' "$work/perf" \
