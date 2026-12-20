@@ -11,8 +11,11 @@
 # 'canonical' vector (catalog_database) has a '<section>.canonical' sub-part too. A phase-3 row (the
 # semantic read side, plan docs/superpowers/plans/2026-12-20-phase3-semantic-read.md) names its test as a
 # phase-1 row does, or reads "planned:<task id>", a task the phase-3 plan has a '### Task <id>:' heading
-# for (STRICT=1 refuses it too). Phase 4 keeps '-' until its plan. Exit 77 when rc6/manifest.json is
-# absent and PROTOBASE_REPO was not given.
+# for (STRICT=1 refuses it too). So the 'planned:' prefix has two grammars, chosen by the phase column:
+# a test path in phases 1 and 2, a task id in phase 3. STRICT=1 is red during phase 3 by design, until
+# the phase's last task (plan Task 22) names a test in every phase-3 row; to check phases 1 and 2 alone
+# meanwhile, read its output for errors on rows of those phases. Phase 4 keeps '-' until its plan.
+# Exit 77 when rc6/manifest.json is absent and PROTOBASE_REPO was not given.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"

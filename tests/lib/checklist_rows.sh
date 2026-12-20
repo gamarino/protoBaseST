@@ -25,6 +25,13 @@
 #                                     argument lists, space separated, further task ids accepted as
 #                                     written (the vectors phase's V0 ... V10, V-pin, VP), reported
 #                                     after the numbered ones in the order given
+#   checklist_run_phase3 <table> <sh check command>
+#                                     checklist_run over the phase-3 plan
+#                                     (docs/superpowers/plans/2026-12-20-phase3-semantic-read.md, tasks
+#                                     2..22, strict), the named tasks phase-5 and phase-6 (both exempt
+#                                     under PHASE3_FINAL=1, which sets CHECKLIST_FINAL), and the n/a
+#                                     reasons 'Python-only API' plus 'deviation: P2-<n>' and
+#                                     'deviation: P3-<n>' for each row docs/decisions.md has
 # and reads REPO (the repository root) and PB (the protoBase checkout).
 
 checklist_prepare() {
@@ -203,4 +210,14 @@ if errors:
     sys.exit(1)
 print("ok")
 PY
+}
+
+checklist_run_phase3() {
+    local table="$1" shcheck="$2" na="Python-only API" row
+    for row in $(grep -o -E '^\| *P[23]-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null | grep -o -E 'P[23]-[0-9]+' | sort -u); do
+        na="$na|deviation: $row"
+    done
+    CHECKLIST_FINAL="${PHASE3_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-5 phase-6" \
+        checklist_run "$table" "$REPO/docs/superpowers/plans/2026-12-20-phase3-semantic-read.md" 2 22 1 \
+        "$na" "$shcheck" "phase-5 phase-6"
 }

@@ -40,10 +40,4 @@ checklist_list \
     tests/unit/test_semantic_promotion_restart.py tests/property/test_semantic_migration_property.py tests/concurrency/test_semantic_promotion_concurrency.py
 
 TABLE="$HERE/migrations_checklist.tsv"
-NA="Python-only API"
-for row in $(grep -o -E '^\| *P[23]-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null | grep -o -E 'P[23]-[0-9]+' | sort -u); do
-    NA="$NA|deviation: $row"
-done
-CHECKLIST_FINAL="${PHASE3_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-5 phase-6" \
-    checklist_run "$TABLE" "$REPO/docs/superpowers/plans/2026-12-20-phase3-semantic-read.md" 2 22 1 \
-    "$NA" migrations_check "phase-5 phase-6" || exit 1
+checklist_run_phase3 "$TABLE" migrations_check || exit 1

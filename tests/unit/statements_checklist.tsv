@@ -138,9 +138,9 @@ test_semantic_concept_names.py::test_an_install_racing_the_acceptance_of_the_con
 test_semantic_concept_names.py::test_one_transaction_that_accepts_the_concept_then_installs_the_module_is_refused	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
 test_semantic_concept_names.py::test_one_transaction_that_installs_the_module_then_accepts_the_concept_is_refused	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
 test_semantic_concept_names.py::test_one_transaction_with_the_concept_and_a_data_extension_of_its_name_is_refused	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
-test_semantic_concept_names.py::test_after_the_concept_is_retracted_the_install_goes_through	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
+test_semantic_concept_names.py::test_after_the_concept_is_retracted_the_install_goes_through	deferred	phase-5	an install accepted once the clashing concept is retracted, an install write
 test_semantic_concept_names.py::test_a_data_extension_of_a_supertype_cannot_take_the_name_of_a_subtypes_concept	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
-test_semantic_concept_names.py::test_a_database_that_already_holds_the_clash_still_opens_and_installs	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
+test_semantic_concept_names.py::test_a_database_that_already_holds_the_clash_still_opens_and_installs	deferred	phase-5	installs accepted over a stored clash of a module and a concept, install writes
 test_semantic_concept_audit.py::test_a_replacement_that_breaks_a_structural_rule_over_stored_data_is_refused	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
 test_semantic_concept_audit.py::test_a_replacement_the_stored_data_satisfies_is_accepted_and_the_rule_binds	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
 test_semantic_concept_audit.py::test_fixing_the_violators_then_replacing_is_accepted	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
@@ -190,8 +190,8 @@ test_semantic_data_modules.py::test_a_data_module_describes_a_code_element	defer
 test_semantic_data_modules.py::test_a_data_module_states_no_certification_of_a_type	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
 test_semantic_data_modules.py::test_code_installed_later_with_the_same_structure_keeps_the_data_meaning_by_layer_order	deferred	9	the composition keeps a data meaning by layer order over later code
 test_semantic_data_types.py::test_a_declared_type_composes_like_a_code_type	deferred	9	a data_type statement in force composes like a code type
-test_semantic_data_types.py::test_records_of_a_data_type_are_created_read_updated_and_queried	deferred	phase-5	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_notes_attach_to_a_record_of_a_data_type	deferred	phase-5	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_records_of_a_data_type_are_created_read_updated_and_queried	deferred	12a	the fields and the role of a data type's record read on its version (D110); its extent and via queries are Task 14a's subject
+test_semantic_data_types.py::test_notes_attach_to_a_record_of_a_data_type	deferred	12a	the notes of a record of a data type read through notes
 test_semantic_data_types.py::test_a_record_is_reclassified_between_a_data_type_and_its_data_subtype	deferred	phase-5	a data_type statement or a record of a data type checked when written
 test_semantic_data_types.py::test_a_data_type_may_specialize_a_code_type	deferred	12a	a record of a data type specializing a code type read through implicit parents
 test_semantic_data_types.py::test_a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role	deferred	12a	a data subtype's record inherits the defaults and intents of its code type

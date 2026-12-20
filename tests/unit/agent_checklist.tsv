@@ -156,7 +156,7 @@ test_agent_operations.py::test_a_corrupt_store_reaches_the_agent_by_its_kind_onl
 test_agent_operations.py::test_a_lookup_failure_is_scrubbed_for_the_agent_and_logged_for_the_operator	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
 test_agent_operations.py::test_raw_describe_of_cells_holding_non_records	deferred	phase-6	the agent's raw mode describe is phase 6
 test_agent_operations.py::test_a_malformed_after_token_is_explained	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_version_bound_reference_to_a_collection_is_a_row_value	deferred	18	a version-bound reference to a collection in a catalog-mode row; the raw-mode half is phase 6
+test_agent_operations.py::test_a_version_bound_reference_to_a_collection_is_a_row_value	deferred	phase-6	a version-bound reference to a collection read only in the agent's raw mode, phase 6
 test_agent_operations.py::test_catalog_mode_refuses_a_term_the_entity_does_not_declare	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
 test_agent_operations.py::test_raw_mode_refuses_a_term_a_row_does_not_hold	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
 test_agent_operations.py::test_a_declared_attribute_without_a_value_keeps_its_meaning	deferred	18	a declared attribute without a value in catalog-mode query; the raw-mode half is phase 6
@@ -171,8 +171,8 @@ test_agent_operations.py::test_a_path_through_an_undeclared_step_is_checked_afte
 test_agent_operations.py::test_serve_restores_the_operator_log_after_it_returns	deferred	phase-6	the MCP serve entry point and the operator log are phase 6
 test_agent_operations.py::test_a_member_of_another_type_than_its_role_or_cell_declares_refuses_the_query	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
 test_agent_operations.py::test_an_undeclared_attribute_holding_a_handle_stays_withheld_not_refused	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_record_inside_a_plain_container_is_summarized_never_dumped	deferred	18	a record inside a plain container is summarized in catalog mode; the raw-mode half is phase 6
-test_agent_operations.py::test_map_keys_the_codec_stores_are_written_as_their_text	deferred	18	the agent's JSON form writes stored map keys as text; the raw-mode half is phase 6
+test_agent_operations.py::test_a_record_inside_a_plain_container_is_summarized_never_dumped	deferred	phase-6	a record inside a plain container summarized only by the agent's raw mode, phase 6
+test_agent_operations.py::test_map_keys_the_codec_stores_are_written_as_their_text	deferred	phase-6	stored map keys written as text by the agent's raw-mode query only, phase 6
 test_agent_operations.py::test_to_json_refuses_a_record	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
 test_agent_operations.py::test_raw_mode_reads_the_stored_fields_without_the_models_code	deferred	phase-6	the agent's raw mode server without the model's code is phase 6
 test_agent_operations.py::test_a_record_inside_a_plain_container_is_summarized_in_a_process_without_the_code	deferred	phase-6	the agent's code-less raw server is phase 6

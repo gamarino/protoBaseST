@@ -56,18 +56,18 @@ test_semantic_relations.py::test_direct_mode_concurrent_lines_on_one_order_confl
 test_semantic_relations.py::test_concurrent_link_and_unlink_from_both_ends_of_an_inverse	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_semantic_operations_are_atomic_on_a_shared_transaction	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_a_commit_from_another_thread_waits_for_a_semantic_operation	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
-test_semantic_relations.py::test_a_read_from_another_thread_sees_a_semantic_operation_entirely_before_or_after	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_read_from_another_thread_sees_a_semantic_operation_entirely_before_or_after	deferred	phase-5	a read sees a relate of the same transaction entirely before or after it
 test_semantic_relations.py::test_a_raw_write_from_another_thread_waits_for_a_semantic_operation	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
-test_semantic_relations.py::test_a_session_read_holds_the_transaction_for_its_whole_call	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_session_read_holds_the_transaction_for_its_whole_call	deferred	phase-5	a session read stays atomic against links and unlinks of the same transaction
 test_semantic_relations.py::test_install_module_inside_a_semantic_operation_is_refused	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
-test_semantic_relations.py::test_the_raw_path_takes_one_lock_once	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_the_raw_path_takes_one_lock_once	deferred	phase-5	a raw read or write takes the transaction's lock once, the write path's locking
 test_semantic_relations.py::test_an_operation_after_a_commit_fails_before_its_body	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_a_commit_or_abort_inside_a_semantic_operation_is_refused	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
-test_semantic_relations.py::test_role_typed_by_supertype_accepts_a_subtype	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_role_typed_by_supertype_accepts_a_subtype	deferred	12b	a role typed by a supertype reads subtype members, their records and maintained totals
 test_semantic_relations.py::test_query_select_aggregate_and_residual	deferred	14b	a query with a select, an aggregate and a residual condition
 test_semantic_relations.py::test_a_maintained_key_through_an_entity_role_is_rekeyed_by_link_and_update	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_a_member_attribute_index_and_a_refused_shape	deferred	14a	a query through a member attribute index and a refused query shape
-test_semantic_relations.py::test_a_query_from_another_thread_sees_a_semantic_operation_entirely_before_or_after	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_query_from_another_thread_sees_a_semantic_operation_entirely_before_or_after	deferred	phase-5	a query sees links and unlinks of the same transaction entirely before or after them
 test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained	deferred	12b	a maintained aggregate not stored in a record is read computed from the members
 test_semantic_relations.py::test_a_missing_required_field_is_a_constraint_error_named_by_its_rule	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_a_required_field_is_required_on_every_write	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
@@ -115,7 +115,7 @@ test_semantic_empty_aggregates.py::test_a_computed_aggregate_over_no_member_is_d
 test_semantic_empty_aggregates.py::test_a_grouped_decimal_sum_answers_decimal	deferred	14b	an aggregate over no member answers in the declared kind of its term
 test_semantic_empty_aggregates.py::test_the_agent_interface_serializes_the_empty_sum_as_every_decimal	deferred	18	the agent's JSON form writes the empty decimal sum as a decimal string
 test_semantic_empty_aggregates.py::test_a_verified_query_whose_parameter_matches_nothing_answers_a_decimal	deferred	14b	a verified query's decimal sum over no member answers a decimal zero
-test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind	deferred	phase-5	a maintained aggregate of an entity created in the transaction reads a pending write
+test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind	deferred	12b	a maintained aggregate a user record does not store yet reads computed in its declared kind
 test_semantic_expression_kinds.py::test_an_expression_over_a_kind_its_operator_does_not_take_is_refused_at_install	deferred	7	the static kind check of the model's expressions against the declared kinds
 test_semantic_expression_kinds.py::test_the_float_refusal_says_what_to_write_instead	deferred	7	the static kind check of the model's expressions against the declared kinds
 test_semantic_expression_kinds.py::test_the_same_division_over_a_decimal_field_installs_and_evaluates	deferred	7	the static kind check of the model's expressions against the declared kinds
@@ -231,7 +231,7 @@ test_semantic_valid_time.py::test_a_query_over_a_type_with_a_period_and_no_date_
 test_semantic_valid_time.py::test_valid_at_of_the_wrong_kind_or_shape_is_refused	deferred	15	valid_at of the wrong kind or shape is refused before reading
 test_semantic_valid_time.py::test_a_period_of_datetimes	deferred	13	a record period of datetimes read through valid_at
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where	deferred	13	valid time: record periods, valid_at and the bitemporal read
-test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	phase-5	the valid_at operator in a defined concept proposed and accepted as a statement
+test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	13	a query of a defined concept that uses the valid_at operator; the final propose refusal is the write side of phase 5
 test_semantic_valid_time.py::test_an_agent_gives_valid_at_as_iso_text	deferred	18	the agent's catalog-mode query takes valid_at as ISO text
 test_semantic_valid_time.py::test_the_mcp_query_description_names_valid_at	deferred	phase-6	the MCP server's query tool description is phase 6
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_rule_reads_the_record_own_period	deferred	7	the valid_at operator in a rule expression and its enforceability check
@@ -354,7 +354,7 @@ test_semantic_audits.py::test_a_model_without_examples_verifies_clean	deferred	p
 test_semantic_audits.py::test_an_agent_describe_shows_reports_but_not_those_of_a_rule_over_a_withheld_attribute	deferred	18	the agent's describe screens the reports of a rule over a withheld attribute
 test_semantic_audits.py::test_an_audit_in_a_writing_transaction_describes_the_version_it_read_only	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_an_audit_ignores_the_pending_statements_of_its_transaction	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_an_audit_covers_the_cells_of_subtypes	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_covers_the_cells_of_subtypes	deferred	phase-5	the cells of a type family an audit reads, the audit being a write
 test_semantic_audits.py::test_a_concurrent_update_of_an_audited_cell_conflicts_the_audit	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_caveats_never_present_an_unchecked_rule_as_checked	deferred	15	query_caveats never present an unchecked rule as checked
 test_semantic_audits.py::test_caveats_follow_aggregates_and_roles_to_the_type_they_read	deferred	15	query_caveats follow aggregates and roles to the type they read

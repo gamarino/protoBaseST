@@ -7,8 +7,8 @@ test_semantic_migrations.py::test_a_renamed_name_is_never_reused	deferred	phase-
 test_semantic_migrations.py::test_a_later_module_cannot_declare_a_renamed_or_retired_name	deferred	phase-5	an install declaring a renamed or retired name is refused
 test_semantic_migrations.py::test_an_element_the_catalog_reads_is_renamed_and_its_old_name_keeps_resolving	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
 test_semantic_migrations.py::test_retiring_an_element_the_catalog_reads_is_refused	deferred	phase-5	declare_migration retiring an element the catalog reads is refused
-test_semantic_migrations.py::test_python_code_reads_a_renamed_attribute_by_its_old_name	n/a	Python-only API	a Python computed attribute's own code reads the renamed attribute, and protoBaseST runs no Python
-test_semantic_migrations.py::test_python_code_reading_a_retired_attribute_is_refused_naming_the_migration	n/a	Python-only API	a Python computed attribute's own code reads a retired attribute, and protoBaseST runs no Python
+test_semantic_migrations.py::test_python_code_reads_a_renamed_attribute_by_its_old_name	deferred	10	a Python computed attribute read through the session after a rename; S3-P refuses it, n/a deviation P3-4 once that row exists
+test_semantic_migrations.py::test_python_code_reading_a_retired_attribute_is_refused_naming_the_migration	deferred	10	a Python computed attribute read through the session after a retirement; S3-P refuses it, n/a deviation P3-4 once that row exists
 test_semantic_migrations.py::test_a_new_subtype_or_a_supertype_extension_cannot_reuse_a_perennial_name	deferred	phase-5	an install reusing a perennial name is refused, an install write
 test_semantic_migrations.py::test_a_reclassification_is_not_a_migration_statement	deferred	phase-5	declare_migration refuses a reclassification, a statement write
 test_semantic_migrations.py::test_a_migration_is_never_retracted	deferred	phase-5	a retract of a migration is refused, a statement write

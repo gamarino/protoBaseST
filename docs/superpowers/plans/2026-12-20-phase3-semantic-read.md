@@ -339,6 +339,8 @@ order custmer.                       "doesNotUnderstand: (not nil; departure fro
 - Modify:
   - `tests/unit/declarations_checklist.tsv` and `.sh`;
   - `tests/conformance/rc6_sections.tsv`;
+  - `tests/conformance/rc6_sections.sh` (phase-3 `planned:<task id>` rows and the `catalog_database.canonical` sub-part; found necessary in Task 1);
+  - `tests/lib/checklist_rows.sh` (`checklist_run_phase3`, the shared call of the five checkers; Task 1 fix round 1);
   - `tests/run_tests.sh` (`TOOLING`, only if a non-test script needs it).
 
 **Interfaces:**

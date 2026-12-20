@@ -27,9 +27,9 @@
 # file, label not a whole check label, reasons of at least six words) and the output are those of
 # tests/lib/checklist_rows.sh. With PHASE3_FINAL=1 (the phase-3 verification, plan Task 22) a row still
 # deferred to a task of the phase-3 plan is an error; rows deferred to phase-5 or phase-6 stay.
-# PHASE2_FINAL=1 (the phase-2 verification) is kept as an alias of the phase-2 check, which the switch
-# satisfies by construction: a numbered deferral now names a task of the phase-3 plan, so no row can be
-# deferred to a phase-2 task; it adds no check of its own.
+# PHASE2_FINAL=1 (the phase-2 verification) is accepted and ignored: the script never reads it. The
+# phase-2 condition, no row deferred to a phase-2 task, is satisfied by construction, since a numbered
+# deferral now names a task of the phase-3 plan.
 #
 # The expression text vectors (tests/conformance/vectors-expression-text/cases.json, recorded by
 # tests/interop/py_rc6_expression_text_vectors.py) are checked against this table too: every case whose
@@ -51,13 +51,7 @@ checklist_list \
     tests/unit/test_semantic_classes.py tests/unit/test_semantic_compose.py
 
 TABLE="$HERE/declarations_checklist.tsv"
-NA="Python-only API"
-for row in $(grep -o -E '^\| *P[23]-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null | grep -o -E 'P[23]-[0-9]+' | sort -u); do
-    NA="$NA|deviation: $row"
-done
-CHECKLIST_FINAL="${PHASE3_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-5 phase-6" \
-    checklist_run "$TABLE" "$REPO/docs/superpowers/plans/2026-12-20-phase3-semantic-read.md" 2 22 1 \
-    "$NA" declarations_check "phase-5 phase-6" || exit 1
+checklist_run_phase3 "$TABLE" declarations_check || exit 1
 
 CASES="$REPO/tests/conformance/vectors-expression-text/cases.json"
 [[ -f "$CASES" ]] || { echo "FAIL: no expression text vectors ($CASES)"; exit 1; }
