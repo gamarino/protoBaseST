@@ -19,12 +19,12 @@ from one date to another.
 
 ## The problem
 
-In March a report said that the orders of the two business units added up to 13560.00 and 1391.50. In
-September someone reruns the report and gets the same figures, and concludes that nothing changed. But in
-between the company agreed on what "sales" means in each unit: for Retail, the invoices; for Wholesale, the
-orders. The figures did not move; their meaning did, and the September report presents them as if it had
-not. The opposite happens too: a spreadsheet keeps March's figures, exported, and a later reader cannot say
-what they were computed from, or check them, because the export kept the numbers and lost the moment.
+The board's report said that the orders of the two business units added up to 13560.00 and 1391.50. Later
+someone reruns the report and gets the same figures, and concludes that nothing changed. But in between the
+company agreed on what "sales" means in each unit: for Retail, the invoices; for Wholesale, the orders. The
+figures did not move; their meaning did, and the rerun presents them as if it had not. The opposite happens
+too: a spreadsheet keeps the board's figures, exported, and a later reader cannot say what they were computed
+from, or check them, because the export kept the numbers and lost the moment.
 
 The catalogue team renames a product's `sku` to `code`. A program written last year asks for `sku` and must
 still work; a report about last year must still find `sku`, because that is what the model said then. And
@@ -181,7 +181,7 @@ lesson check: 'changed at version 9' is: ((changed at: 'statements') collect: [:
 lesson check: 'by the glossary review' is: (((changed at: 'statements') first at: 'attribution') at: 'agent') equals: 'sales-glossary'.
 ```
 
-This is the September report of the problem, asked as a point of a series that started at the CRM import:
+This is the rerun of the problem, asked as a point of a series that started at the CRM import:
 `since: 5` names the version the series started at (a version number from `history`, or a reference). The
 answer carries a caveat, `definition_changed`, for each part of the model it read whose definition differs
 between version 5 and the version it read. Here there is one: `erp.SalesOrder.total`, whose
@@ -217,30 +217,36 @@ lesson check: 'in March it cost 38.00' is: (priceAt value: (CalendarDate year: 2
 lesson check: 'in September 39.50' is: (priceAt value: (CalendarDate year: 2026 month: 9 day: 1)) equals: #('39.50').
 september := view validAt: (CalendarDate year: 2026 month: 9 day: 1).
 lesson check: 'a view at a date keeps the links that hold then' is: (((september entityAt: gadget cell) agreements) collect: [:each | each price printString]) asArray equals: #('39.50').
+lesson check: 'asked of version 5 at that date: the same price, recorded at the import' is: (((((import from: (import entityAt: gadget cell) via: 'agreements') validAt: (CalendarDate year: 2026 month: 9 day: 1)) project: #('price')) asArray collect: [:row | (row at: 'price') printString]) asArray) equals: #('39.50').
 ```
 
 `validAt:` on a query asks it about one moment of the world: in March the gadget's agreements hold one price,
 38.00; in September another, 39.50; and neither answer carries M5's caveat, because each read one moment.
 `validAt:` on a view answers a new view that reads every question, and every end it navigates, at that date:
 in September's view the gadget's `agreements` hold only the agreement in force. The two times combine: the
-same question asked of version 5's view, at the same date, reads what the database knew then about that
-moment.
+last check asks the same question of version 5's view, at the same date, and reads what version 5 recorded
+about that moment. Here it answers the same price, because both agreements were recorded by the import, at
+version 5; had the July price been recorded later, version 5 would answer 38.00 for September, the price it
+knew.
 
 <!-- example: examples/model/06_history_3_edge.st -->
 ```smalltalk
 "The two agreements are one lineage: the second succeeds the first."
 old := gadget agreements detect: [:each | each price printString = '38.00'].
 lineage := view lineageOf: old.
-lineage do: [:member | ((member at: 'start') printString , ' to ' , (member at: 'end') printString) displayNl].
+lineage do: [:member | (member start printString , ' to ' , member end printString) displayNl].
 lesson check: 'two agreements in the lineage' is: lineage size equals: 2.
-lesson check: 'the first held from January to July' is: {(lineage first at: 'start') printString. (lineage first at: 'end') printString} equals: #('2026-01-01' '2026-07-01').
-lesson check: 'the second holds from July, with no end' is: {(lineage last at: 'start') printString. lineage last at: 'end'} equals: {'2026-07-01'. nil}.
-lesson check: 'the first is the old agreement, succeeded once' is: {lineage first at: 'entity'. (lineage first at: 'successors') size} equals: {old cell. 1}.
+lesson check: 'the first held from January to July' is: {lineage first start printString. lineage first end printString} equals: #('2026-01-01' '2026-07-01').
+lesson check: 'the second holds from July, with no end' is: {lineage last start printString. lineage last end} equals: {'2026-07-01'. nil}.
+lesson check: 'the first is the old agreement, succeeded once, at 39.50' is: {lineage first entity = old. lineage first successors size. lineage first successors first price printString} equals: {true. 1. '39.50'}.
+lesson check: 'as data, a member names its agreement by its cell' is: ((lineage first asDictionary at: 'entity') at: 'cell') equals: old cell.
 ```
 
 The second agreement was not typed in as an unrelated price: it was recorded as succeeding the first, from
-2026-07-01. `lineageOf:` answers that chain, in the order of the periods: each member names its cell under
-`'entity'`, its `'start'` and `'end'` (`nil` when it is open), and the cells it succeeds and that succeed it.
+2026-07-01. `lineageOf:` answers that chain, in the order of the periods: each member answers its `entity`,
+the agreement as this view reads it, its `start` and `end` (`nil` when it is open), and its `predecessors` and
+`successors`, the agreements it succeeds and that succeed it. As data (`asDictionary`), a member names each
+agreement by its cell, the form a program exchanges with Python.
 A correction is different: had the 38.00 been a typing error, the agreement would have been changed in place,
 and the version before the correction would still say what was typed. The lineage is for a change in the
 world; versions are for changes in what the database knows.
@@ -259,7 +265,7 @@ version says which names it has, and `migrations` says which changed and how.
 
 ## The copy that drifts
 
-The tempting copy is the export: the figures of March in a spreadsheet, with no version. A month later the
+The tempting copy is the export: the board's figures in a spreadsheet, with no version. A month later the
 database says something else, about the same deals or about the same words, and the export is a second truth
 with no date on it. Keep the version reference with the figures instead (example 1), and the copy stops being
 a rival: it is a claim about one named version, which anyone can check against the database at any time.
@@ -311,7 +317,9 @@ and a series names its start with the key `since`, as in its chapter on history
 
 `semantic(snapshot)` is Python's `model`, and `as_of(number)` opens the version with that number, as
 `snapshotAt:` does. In Python, a version read through a name its model does not give answers `None`, where
-protoBaseST's send fails (example 2); every other answer of this chapter is the one Python gives.
+protoBaseST's send fails (example 2). Python's `lineage` answers one dictionary per member, with the
+agreements as handles to their cells; protoBaseST answers one object per member, whose `asDictionary` is
+Python's data form. Every other answer of this chapter is the one Python gives.
 
 ## Exercises
 
@@ -362,7 +370,7 @@ lesson check: 'exercise 2, July 1' is: (priceOn value: (CalendarDate year: 2026 
 widget := ((view extentOf: 'erp.Product') where: ((PBAttr named: 'name') eq: 'widget')) members first.
 lineage := view lineageOf: widget agreements first.
 lesson check: 'exercise 3, a lineage of one' is: lineage size equals: 1.
-lesson check: 'exercise 3, nothing before or after it' is: {(lineage first at: 'predecessors') size. (lineage first at: 'successors') size} equals: #(0 0).
+lesson check: 'exercise 3, nothing before or after it' is: {lineage first predecessors size. lineage first successors size} equals: #(0 0).
 lesson check: 'exercise 3, a product has no period, so no lineage' signals: PBValidationError containing: 'has no period' during: [view lineageOf: widget].
 ```
 
@@ -392,8 +400,10 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) of the rc6 parity programme and "writing
 the model" phase 5; the agent's `history` operation is phase 6. The Pending marker under the title is the step
 the sync guard checks. As-of reads are `snapshotAt:` (P0-1); definitions as of a version are Tasks 8 and 9;
-read-time conversion is `proto_db`'s `migrations.convert` (Task 10; the acceptance check of a fallible
-conversion is its D106, a write, phase 5); `since:` and `definition_changed` are D105 (Task 15); `validAt:`,
-`lineageOf:` and supersede are D109 and D111 (Task 13). A miss on an entity version raising
-`doesNotUnderstand:` is gate answer Q1 (S3-A), and an alias answered through it is assumed in Tasks 10 and 19.
+read-time conversion is `proto_db`'s `migrations.convert`, its D78 (Task 10; the acceptance check of a
+fallible conversion is its D106, a write, phase 5); `since:` and `definition_changed` are D105 (Task 15);
+`validAt:`, `lineageOf:` and supersede are D109 and D111 (Task 13), and the lineage members as objects are S3-L
+(decision P3-9, at the Task 17 gate). A miss on an entity version raising `doesNotUnderstand:` is gate answer Q1
+(S3-A); an alias answering, and `record` answering the converted record, follow rc6 and refine S3-A (decision
+P3-9, Task 19).
 The gadget's agreements and the rename in `build_erp.py` are decision P3-8.

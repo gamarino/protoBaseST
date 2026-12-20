@@ -47,6 +47,6 @@ lesson check: 'exercise 2, July 1' is: (priceOn value: (CalendarDate year: 2026 
 widget := ((view extentOf: 'erp.Product') where: ((PBAttr named: 'name') eq: 'widget')) members first.
 lineage := view lineageOf: widget agreements first.
 lesson check: 'exercise 3, a lineage of one' is: lineage size equals: 1.
-lesson check: 'exercise 3, nothing before or after it' is: {(lineage first at: 'predecessors') size. (lineage first at: 'successors') size} equals: #(0 0).
+lesson check: 'exercise 3, nothing before or after it' is: {lineage first predecessors size. lineage first successors size} equals: #(0 0).
 lesson check: 'exercise 3, a product has no period, so no lineage' signals: PBValidationError containing: 'has no period' during: [view lineageOf: widget].
 lesson finish.

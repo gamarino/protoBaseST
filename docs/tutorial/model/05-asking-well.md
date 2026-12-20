@@ -50,8 +50,8 @@ Neither is the same as a fact that was never written down.
 **For a Smalltalker.** A query reads like `select:` and `detect:` over a collection, with two
 differences. The database answers it, not your image, so every program gets the same answer from the same
 data. And the question is data the database can inspect before running it: it knows the names, the sort
-of value each fact holds and the values the model lists, which a block passed to `select:` hides. Unknown
-and no value are the two meanings `nil` collapses into one.
+of value each fact holds and the values the model lists, which a block passed to `select:` hides. And `nil`
+collapses three absences into one: unknown, no value, and never recorded; the database keeps them apart.
 
 ## Examples
 
@@ -78,8 +78,8 @@ The question has four parts. `view from: ann via: 'opportunities'` says which de
 the relation (M3). `where:` keeps those whose stage is one of three, `isIn:` being "is one of": the open
 stages. `orderBy: 'amount' descending: true` puts the largest first, and `project:` names the facts each row
 holds. `asArray` answers the rows, each a Dictionary from a fact's name to its value: Northgate supply at
-12000, then Northgate spares at 5000. The stages are words the model lists; the program took them from the
-model (example 3 shows what happens when it does not).
+12000, then Northgate spares at 5000. The stages are words the model lists, and the program spells them
+exactly as the description of `stage` lists them (example 3 shows what happens when a question does not).
 
 <!-- example: examples/model/05_asking_well_1_simple.st -->
 ```smalltalk
@@ -126,7 +126,10 @@ The answer says one more thing. `answer diagnostics` holds the findings the data
 question, and here there is one, `mixed_units`: an order's total is in the currency of its order, and the
 model does not say which currency that is, so the database cannot check that the sum adds one currency. It
 answers, and says "unit not checked". The figures may well share one currency; nothing stored says so, and
-the finding is honest about it.
+the finding is honest about it. Where the model does record each value's currency, and a group really adds two
+of them, the same code `mixed_units` is an error, not a warning: the figure would mean nothing. Diagnostics are
+findings about the question as asked; caveats, which the next examples meet, are notes about the answer, about
+what it read or left out.
 
 <!-- example: examples/model/05_asking_well_2_realistic.st -->
 ```smalltalk
@@ -306,7 +309,7 @@ the numbers of those that meet it.
 
 1. Which of Ann's deals has a close date nobody knows yet, which has no close date by its nature, and which
    has none recorded? Use `isUnknown`, `hasNoValue` and `isMissing` on `PBAttr named: 'expected_close'`.
-2. How many deals, of every owner, are closed, won or lost?
+2. How many deals, of every owner, are closed (won or lost)?
 3. Ask for Ann's deals whose stage is `'Won'`, with a capital letter. What does the answer say?
 
 **Solutions.**
@@ -326,7 +329,7 @@ lesson check: 'exercise 1, never recorded' is: (numbersWhere value: close isMiss
 
 <!-- example: examples/model/05_asking_well_exercises.st -->
 ```smalltalk
-"Exercise 2: how many deals are closed, won or lost."
+"Exercise 2: how many deals are closed (won or lost)."
 closedCount := (((view extentOf: 'erp.Opportunity') where: ((PBAttr named: 'stage') isIn: #('won' 'lost'))) aggregate: PBAggregate count) answer rows first at: 'count'.
 lesson check: 'exercise 2' is: closedCount equals: 2.
 ```

@@ -1,4 +1,4 @@
-"EXPECT: m06_3 ok (14 checks)"
+"EXPECT: m06_3 ok (16 checks)"
 "PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
 'SKIP: pending phase 3' displayNl.
 Smalltalk exit: 0.
@@ -17,8 +17,9 @@ Import from: '../tutorial/_lesson'.
  total changed (its definitions per business unit, stated by the glossary review at version 9), though the
  figures did not move; read at version 5 itself the series carries no note, and a series cannot start
  after the point it reads. Second, the world's time: the gadget cost 38.00 until 2026-07-01 and 39.50 from
- then; a question at a date, or a view at a date, reads the price that held then, and the two agreements
- are one lineage, the second succeeding the first.
+ then; a question at a date, or a view at a date, reads the price that held then, and a question at a date
+ asked of version 5 reads what version 5 recorded about that moment (the same price: both agreements were
+ recorded at the import). The two agreements are one lineage, the second succeeding the first.
 
  It reads the database examples/model/build_erp.py writes (see examples/model/README.md), from the
  directory named by PROTOBASEST_MODEL_ERP. It commits nothing.
@@ -54,13 +55,15 @@ lesson check: 'in March it cost 38.00' is: (priceAt value: (CalendarDate year: 2
 lesson check: 'in September 39.50' is: (priceAt value: (CalendarDate year: 2026 month: 9 day: 1)) equals: #('39.50').
 september := view validAt: (CalendarDate year: 2026 month: 9 day: 1).
 lesson check: 'a view at a date keeps the links that hold then' is: (((september entityAt: gadget cell) agreements) collect: [:each | each price printString]) asArray equals: #('39.50').
+lesson check: 'asked of version 5 at that date: the same price, recorded at the import' is: (((((import from: (import entityAt: gadget cell) via: 'agreements') validAt: (CalendarDate year: 2026 month: 9 day: 1)) project: #('price')) asArray collect: [:row | (row at: 'price') printString]) asArray) equals: #('39.50').
 
 "The two agreements are one lineage: the second succeeds the first."
 old := gadget agreements detect: [:each | each price printString = '38.00'].
 lineage := view lineageOf: old.
-lineage do: [:member | ((member at: 'start') printString , ' to ' , (member at: 'end') printString) displayNl].
+lineage do: [:member | (member start printString , ' to ' , member end printString) displayNl].
 lesson check: 'two agreements in the lineage' is: lineage size equals: 2.
-lesson check: 'the first held from January to July' is: {(lineage first at: 'start') printString. (lineage first at: 'end') printString} equals: #('2026-01-01' '2026-07-01').
-lesson check: 'the second holds from July, with no end' is: {(lineage last at: 'start') printString. lineage last at: 'end'} equals: {'2026-07-01'. nil}.
-lesson check: 'the first is the old agreement, succeeded once' is: {lineage first at: 'entity'. (lineage first at: 'successors') size} equals: {old cell. 1}.
+lesson check: 'the first held from January to July' is: {lineage first start printString. lineage first end printString} equals: #('2026-01-01' '2026-07-01').
+lesson check: 'the second holds from July, with no end' is: {lineage last start printString. lineage last end} equals: {'2026-07-01'. nil}.
+lesson check: 'the first is the old agreement, succeeded once, at 39.50' is: {lineage first entity = old. lineage first successors size. lineage first successors first price printString} equals: {true. 1. '39.50'}.
+lesson check: 'as data, a member names its agreement by its cell' is: ((lineage first asDictionary at: 'entity') at: 'cell') equals: old cell.
 lesson finish.

@@ -48,7 +48,10 @@ gives over its own corpus, recorded and replayed in one run.
   the read layer exists; every figure they check was computed by rc6 on the database they read. The ERP builder
   adds the gadget's two price agreements, one succeeding the other, and the rename of a product's `sku` to `code`,
   with no new commit (decision P3-8). The glossary teaches caveat in M5 and migration, valid time and lineage in
-  M6; `tests/docs/pending_selectors.tsv` lists ten more selectors the chapters cite.
+  M6; `tests/docs/pending_selectors.tsv` lists the selectors the chapters cite. Decision P3-9, following rc6,
+  refines S3-A (an entity version's `record` is the record as read, and a name a rename left answers) and adds
+  S3-L (`lineageOf:` answers `PBLineageMember` objects, whose `asDictionary` is rc6's data form); both are listed
+  for the spelling gate.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 
