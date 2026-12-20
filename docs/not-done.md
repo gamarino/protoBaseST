@@ -161,7 +161,10 @@ Not tested, or not proven:
   build and about 100 times numpy's, and a commit to a vector-indexed collection 8.5 to 12.3 times
   ([Vectors](deviations.md#vectors)). The
   dated figures, and how they were measured, are in [deviations.md](deviations.md#performance);
-  they are indicative only.
+  they are indicative only. The cost the space binding (phase 2, Task 9a) adds to every transaction start
+  (one read of `__currentModules` and the binding table's fast path, as `proto_db`'s start does) is not
+  measured yet: phase 2's verification (plan Task 16) measures it with `perf stat -r 3` on a loop of
+  transaction starts, with and without a module list.
 - **Memory and long runs.** A segment rolls over at 256 MiB as `proto_db`'s does; nothing was run
   near that size.
 - **Heavy contention.** The lock backoff no longer blocks the caller's worker (CC10); the

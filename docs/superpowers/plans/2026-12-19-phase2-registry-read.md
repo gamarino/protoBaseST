@@ -793,6 +793,11 @@ S1-D was approved by the maintainer on 2026-12-19 (P2-11); this task needs Tasks
 - [ ] **Step 1:** `STRICT=1 tests/conformance/rc6_sections.sh` , `PHASE2_FINAL=1 tests/unit/registry_checklist.sh` and `PHASE2_FINAL=1 tests/unit/declarations_checklist.sh`. Expected: PASS; no row deferred to a task of this plan; rows deferred to `phase-3`, `phase-5` or `protost-fd` stay.
 - [ ] **Step 2:** The full default suite with both venvs: `tests/run_tests.sh`. Expected: 0 failed; record totals and skips in the commit body. No `--audit`: no file under `src/protobase/cluster/` changes (if one did, run `tests/run_tests.sh --audit` serially, after the machine's running audit ends).
 - [ ] **Step 3:** `tests/run_tests.sh tests/docs`. Expected: PASS.
+- [ ] **Step 3b (Task 9a review, Minor 3):** measure the start cost the space binding adds (one
+  `__currentModules` read and the binding table's fast path per `PBTransaction _on:`): `perf stat -r 3` on a
+  loop of transaction starts over a space without a module list and one with a list, at `d33b298^` and at
+  this commit, serially on an idle machine; record the figures in `docs/not-done.md` ("Speed") and
+  `docs/deviations.md` ("Performance").
 - [ ] **Step 4:** Commit `Phase 2 of the rc6 parity programme verified`.
 
 ---

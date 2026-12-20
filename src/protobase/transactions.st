@@ -449,7 +449,13 @@ PBTransaction >> _readerRegistry
 
 "What decides this transaction's registry, compared by PBObjectView >> = without building it, as PBSnapshot >>
  _registryKey: { the space's module directory. the module names the version lists, sorted by code point, or
- nil when the list is not registry state }; two readers of one key resolve with equal registries (R257)."
+ nil when the list is not registry state }; two readers of one key resolve with equal registries (R257).
+ The key says which registry a reader resolves with once it can resolve, not that it can: a stale
+ transaction (its list never adopted by the space) has the key of a snapshot of the same list, so their
+ views of one record are equal, although the transaction's lookups raise the mismatch until
+ PBObjectSpace >> reloadRegistry: adopts the list, and the snapshot's answer. After the reload the
+ transaction resolves with a registry equal to the snapshot's, so = never relates views that would answer
+ differently; a module the directory cannot load makes both raise alike."
 PBTransaction >> _registryKey
   ^ { database space moduleDirectory. listed isNil ifTrue: [nil] ifFalse: [PBRegistry _sortByCodePoint: listed] }.
 

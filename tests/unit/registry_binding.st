@@ -1,4 +1,4 @@
-"EXPECT: ok 65"
+"EXPECT: ok 66"
 "The space binding, read side (plan phase 2, Task 9a; proto_db v2.0.0rc6 transactions.py:1088-1470 and
  :3136-3146, :3820-3858; decisions P2-2, P2-12, P2-13, P2-14; rc6 tests tests/unit/test_registry_database.py
  and test_registry_load_order.py, whose rows in registry_checklist.tsv name the checks below).
@@ -22,6 +22,22 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_spaces'.
 Import from: '../conformance/_rc6_registry_fixture'.
+
+"PBSpaceRegistries whose read of a database's current list runs aBlock once, right after its first read:
+ the moment between reload:'s read and its rebind, made deterministic."
+PBSpaceRegistries subclass: #BindingHookRegistries instanceVariableNames: 'hook reads'.
+BindingHookRegistries >> afterFirstRead: aBlock
+  hook := aBlock.
+  reads := 0.
+BindingHookRegistries >> reads
+  ^ reads.
+BindingHookRegistries >> _currentListOf: aName
+  | answer |
+  answer := super _currentListOf: aName.
+  hook isNil ifTrue: [^ answer].
+  reads := reads + 1.
+  reads = 1 ifTrue: [hook value].
+  ^ answer.
 
 | c t bytes deps l1 l2 l2b textOf write open full tmp dirA dirB dirC dirD dirE refs space db tr tr0 tr1 tr2 tr3
   tr4 tr5 tr6 trc ta tb td te r2 r3 ra rb ro rOther before binding mismatchL1L2 snap entry value pager err
@@ -135,9 +151,20 @@ c that: 'the first transaction keeps its binding' is: tr0 registry key equals: l
 c that: 'the mismatch is not an automatic rebuild' is: (space registries bindingOf: 'db') names equals: l1.
 c that: 'a stale database bound to another list: the fallback is the mismatch first'
   is: (textOf value: [space fallbackRegistry]) equals: (mismatchL1L2 value: 'db').
+"proto_db's pager builds a Snapshot of the stale root (transactions.py Transaction.pager); protoBaseST's
+ PBPager makes none (pager tokens are deferred, IQ7), so the row is ported adapted: the as-of read of the stale
+ version is a snapshot taken while tr1 is stale, which builds L2's registry and must neither bind nor clear the
+ mismatch. A PBPager over the stale transaction's data changes nothing either."
+binding := space registries bindingOf: 'db'.
+snap := db snapshotAt: db history first.
 pager := PBPager on: (PBQuery from: (tr1 newList appendLast: 1)) pageSize: 1.
 c that: 'test_a_pager_on_a_stale_list_keeps_the_mismatch'
-  is: { pager page: 0. textOf value: [(tr1 view: (tr1 getRootObject: 'thing')) status] } equals: { #(1). mismatchL1L2 value: 'db' }.
+  is: { snap version. snap registry key. (snap view: (snap getRootObject: 'thing')) status. pager page: 0.
+    textOf value: [tr1 registry]. textOf value: [(tr1 view: (tr1 getRootObject: 'thing')) status].
+    textOf value: [space fallbackRegistry]. (space registries bindingOf: 'db') == binding.
+    (space registries bindingOf: 'db') names. space registries table staleFor: 'db' }
+  equals: { 2. l2. 'draft'. #(1). mismatchL1L2 value: 'db'. mismatchL1L2 value: 'db'. mismatchL1L2 value: 'db'.
+    true. l1. l2 }.
 "--- (3) reloadRegistry: ---"
 r2 := space reloadRegistry: 'db'.
 tr3 := db newTransaction.
@@ -278,6 +305,29 @@ c that: 'and the mismatch through boundFor:'
   is: (textOf value: [reg boundFor: 'db' names: #('base') key: #(9 9) origin: #(9 9)])
   equals: 'PBValidationError: Database ''db'': registry built for modules [''base'', ''conformance.base'', ''conformance.sales''] but the database lists [''base'']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: ''db'' to rebuild it'.
 c that: 'the adopted lists are never pruned' is: (reg table adoptedFor: 'db') equals: { l1. l2 }.
+space close.
+
+"=== (9) reload: finds a newer binding, and the newer version is current by its re-read ===
+ (proto_db reload, transactions.py:1307-1312: observed, read again, observed := None.) The registries bound
+ L1 at version 1, then a first reload bound L2 at version 2 (both lists adopted). Between a second reload's
+ read (L2, version 2) and its rebind, another writer publishes version 3 listing L1 and a transaction on it
+ binds L1 at { 0. 3 } (adopted, later). The rebind finds that binding ordering after what it read, reads
+ again (version 3 now current), and reloads the newer version: L1 at { 0. 3 }, a new binding."
+dirE := tmp / 'f'.
+refs := write value: dirE value: 9 value: 10 value: { { 'db'. l1. 1. nil } }.
+space := open value: dirE value: full.
+reg := BindingHookRegistries space: space.
+reg started: 'db' names: l1 key: #(0 1) origin: nil.
+refs := write value: dirE value: 10 value: 60 value: { { 'db'. l2. 2. refs at: 'db' } }.
+reg reload: 'db'.
+reg afterFirstRead: [
+  write value: dirE value: 11 value: 120 value: { { 'db'. l1. 3. refs at: 'db' } }.
+  answer := reg started: 'db' names: l1 key: #(0 3) origin: nil].
+r2 := reg reload: 'db'.
+c that: 'a binding newer than reload:''s read: the reload reads again and reloads the newer version'
+  is: { reg reads. answer key. r2 key. (reg bindingOf: 'db') key. (reg bindingOf: 'db') names.
+    (reg bindingOf: 'db') == answer. (reg bindingOf: 'db') registry == r2 }
+  equals: { 2. #(0 3). l1. #(0 3). l1. false. true }.
 space close.
 tmp deleteAll.
 
