@@ -3,6 +3,10 @@
 # P2-21 (d): a declaration refused by its descriptor names the element it declares ("Field 'p', default: ..."),
 # where rc6's descriptor, which is built before it is bound to a name, says "Field, default: ...". The rows name the
 # elements of the rc6 tests catalog_declarations.st ports (test_semantic_uml.py, test_semantic_lineage.py).
+# The element name cannot be a placeholder: both texts must hold the same placeholders (P3-5), and rc6's text holds
+# no name to match one ("Field 'p'" against "Field" would need a ${2} only protoBaseST's side has). So a refusal
+# of this kind for an element named otherwise (a new ported test, or another element of one of these) needs a row of
+# its own here, with that name written out.
 rc6_text	protobasest_text	ruling
 Field, default: ${1}	Field 'p', default: ${1}	P2-21
 Field, transitions: ${1}	Field 's', transitions: ${1}	P2-21
