@@ -1,4 +1,4 @@
-"EXPECT: decimal math ok (2620 cases, 33 checks)"
+"EXPECT: decimal math ok (2624 cases, 38 checks)"
 "PBDecimalMath (plan phase 3, Task 6; decision P3-1): Decimal arithmetic in the two contexts of proto_db
  v2.0.0rc6's semantic layer (proto_db/semantic/expressions.py :90-95 at the tag): +, - and * exact (_EXACT:
  precision MAX_PREC, traps InvalidOperation, Overflow, Inexact and Rounded), / at 28 digits rounded half even
@@ -20,7 +20,7 @@ Import from: '_check'.
 c := Check new.
 dec := [:aString | Decimal fromString: aString].
 text := [:aDecimal | aDecimal printString].
-pinned := 'e2b6ac05431ed8fa0155b9b91eca460a69a0c8f73084f30df3290e2cfa3e1232'.
+pinned := '00033508ed7584842cc2f593b6b23fe6d0ce596f4824942dc873713f645f9cfc'.
 bytes := '../conformance/vectors-decimal/cases.json' asFileReference binaryContents.
 listed := '../conformance/vectors-decimal/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
 (bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [
@@ -118,6 +118,14 @@ c that: 'a non-zero dividend over zero is an infinity: _DIVIDE does not trap Div
 "=== operands refused ==="
 c that: 'an infinite operand is refused' signals: PBValidationError containing: 'finite' during: [PBDecimalMath exactAdd: (dec value: 'Infinity') to: 1].
 c that: 'a NaN operand is refused' signals: PBValidationError containing: 'finite' during: [PBDecimalMath divide: (dec value: 'NaN') by: 1].
+"Python's decimal constructs no exponent below MIN_ETINY and no adjusted exponent above MAX_EMAX (Decimal(text)
+ is InvalidOperation; checked in the rc6 venv); the edges themselves are held (two vectors)."
+c that: 'the construct range is libmpdec''s on 64 bits' is: { PBDecimalMath minEtiny. PBDecimalMath maxEmax }
+  equals: #(-1999999999999999997 999999999999999999).
+c that: 'an exponent below MIN_ETINY is refused' signals: PBValidationError containing: 'Python can hold' during: [PBDecimalMath exactMultiply: (dec value: '10E-1999999999999999998') by: 1].
+c that: 'a zero below MIN_ETINY is refused' signals: PBValidationError containing: 'Python can hold' during: [PBDecimalMath fixed: (dec value: '0E-1999999999999999998')].
+c that: 'an adjusted exponent above MAX_EMAX is refused' signals: PBValidationError containing: 'Python can hold' during: [PBDecimalMath divide: (dec value: '99E+999999999999999999') by: 1].
+c that: 'a zero above MAX_EMAX is refused' signals: PBValidationError containing: 'Python can hold' during: [PBDecimalMath exactAdd: 1 to: (dec value: '0E+1000000000000000000')].
 c that: 'a Float operand is refused' signals: PBValidationError containing: 'Float' during: [PBDecimalMath exactMultiply: 1.5 by: 2].
 c that: 'the bound on an aligned coefficient is 2000000 digits (P3-10)' is: PBDecimalMath exactDigitsBound equals: 2000000.
 c that: 'an exact sum building 2000001 digits is refused, never attempted' signals: PBNotSupportedError containing: '2000000 digits' during: [PBDecimalMath exactAdd: (dec value: '1E+2000000') to: 1].
@@ -187,6 +195,6 @@ c that: 'rc6 test_division_rounds_half_even' is: {
     dec value: '1.000000000000000000000000000' }.
 
 report := c report.
-(failures isEmpty and: [report = 'ok 33'])
-  ifTrue: [('decimal math ok (' , cases size printString , ' cases, 33 checks)') displayNl]
+(failures isEmpty and: [report = 'ok 38'])
+  ifTrue: [('decimal math ok (' , cases size printString , ' cases, 38 checks)') displayNl]
   ifFalse: [('decimal math failed: ' , report) displayNl].

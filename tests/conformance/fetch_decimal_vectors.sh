@@ -11,7 +11,7 @@
 # script records again and compares; the same bytes pass, different bytes fail and leave both copies. To
 # replace the vectors, move vectors-decimal/ aside by hand and update the pins below. Nothing is removed.
 #
-# Pinned: 2620 cases, cases.json SHA-256 e2b6ac05431ed8fa0155b9b91eca460a69a0c8f73084f30df3290e2cfa3e1232.
+# Pinned: 2624 cases, cases.json SHA-256 00033508ed7584842cc2f593b6b23fe6d0ce596f4824942dc873713f645f9cfc.
 # Exit 77 without the rc6 venv. Not a test: the runner never runs it (TOOLING in tests/run_tests.sh).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,8 +19,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_decimal_vectors: $*" >&2; exit 1; }
-PINNED_CASES=2620
-PINNED_SHA256=e2b6ac05431ed8fa0155b9b91eca460a69a0c8f73084f30df3290e2cfa3e1232
+PINNED_CASES=2624
+PINNED_SHA256=00033508ed7584842cc2f593b6b23fe6d0ce596f4824942dc873713f645f9cfc
 RECORDER="$REPO/tests/interop/py_rc6_decimal_vectors.py"
 
 DEST="$HERE/vectors-decimal"

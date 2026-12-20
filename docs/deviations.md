@@ -1473,7 +1473,11 @@ Purity is a documented contract ([queries.md](queries.md#extractors-and-their-pu
   `PBDecimalTrap`, an `Error` that is not a `PBDBError`, as Python's is the `decimal` module's own exception.
   (a) Its operands are finite `Decimal`s and Integers: an infinity, a NaN or a Float is `PBValidationError`,
   where Python's context would compute with the special values. rc6's evaluator refuses them before any
-  context sees them, so no answer of the semantic layer differs.
+  context sees them, so no answer of the semantic layer differs. So is a `Decimal` Python cannot construct:
+  an exponent below libmpdec's `MIN_ETINY` (-1999999999999999997 on 64 bits) or an adjusted exponent above
+  `MAX_EMAX` (999999999999999999), zeros included (`PBDecimalMath minEtiny`, `maxEmax`). `Decimal(text)` is
+  InvalidOperation for them in the rc6 venv, so rc6 never holds one; protoST's `Decimal` parses them, and
+  computing with one would answer where Python could not even start.
   (b) An exact sum or difference whose aligned coefficient would have more than
   `PBDecimalMath exactDigitsBound` (2,000,000) digits is `PBNotSupportedError`, never attempted; rc6 answers it
   (up to about 10^8 digits, where memory runs out). This answer of the semantic layer does differ, and one

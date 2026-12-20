@@ -780,7 +780,9 @@ protoST's `Decimal` has no arithmetic; `PBDecimalMath` (`src/protobase/decimalma
 as `proto_db`'s semantic layer does with Python's `decimal` module, over the coefficient and the exponent with
 Integer arithmetic only (no Float anywhere), following the General Decimal Arithmetic specification. Class side
 only; every answer is a `Decimal`. An operand is a finite `Decimal` or an Integer (read as Python's
-`Decimal(int)`, exponent 0); an infinity, a NaN, a Float or anything else is `PBValidationError`.
+`Decimal(int)`, exponent 0); an infinity, a NaN, a Float or anything else is `PBValidationError`, and so is a
+`Decimal` Python cannot construct: an exponent below `PBDecimalMath minEtiny` (-1999999999999999997) or an
+adjusted exponent above `PBDecimalMath maxEmax` (999999999999999999), libmpdec's limits on 64 bits.
 
 | Selector | Context | Answer |
 |---|---|---|
@@ -810,9 +812,9 @@ To add up decimals, fold with `exactAdd:to:` from the Integer 0, as rc6's sum ag
 The answer is a `Decimal` even when every operand is an Integer; a program that needs an Integer for whole
 numbers keeps them apart, as rc6's evaluator does.
 
-Tests: `tests/unit/decimal_math.st` runs the 2620 Decimal vectors (`tests/conformance/vectors-decimal/`,
+Tests: `tests/unit/decimal_math.st` runs the 2624 Decimal vectors (`tests/conformance/vectors-decimal/`,
 recorded from Python by `tests/interop/py_rc6_decimal_vectors.py` through rc6's own context objects and vendored
-by `tests/conformance/fetch_decimal_vectors.sh` with its pinned SHA-256): 120 hand-picked cases (mixed exponents,
+by `tests/conformance/fetch_decimal_vectors.sh` with its pinned SHA-256): 124 hand-picked cases (mixed exponents,
 60-digit coefficients, sums of a million digits, 2000-digit products below Etiny, each trap, terminating and non-terminating quotients, ties, Emax and Emin, Etiny, division
 by zero, `0 / 0`, negative zeros) and 500 cases per operation drawn with the seed 20261220. A result's
 printString equals Python's `str()` (a result of more than 4096 characters is recorded as runs of one

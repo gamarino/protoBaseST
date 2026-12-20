@@ -84,6 +84,14 @@ PBDecimalMath class >> _divisionContext
 PBDecimalMath class >> _defaultContext
   ^ { 28. 999999. -999999. #(#invalidOperation #divisionByZero #overflow) }.
 
+"CPython's decimal.MAX_EMAX and decimal.MIN_ETINY on 64 bits (checked in the rc6 venv): the range of
+ the decimals Python constructs."
+PBDecimalMath class >> maxEmax
+  ^ 999999999999999999.
+
+PBDecimalMath class >> minEtiny
+  ^ -1999999999999999997.
+
 PBDecimalMath class >> _precisionOf: aContext
   ^ aContext at: 1.
 
@@ -180,12 +188,25 @@ PBDecimalMath class >> negated: aDecimal
 
 "=== private ==================================================================================="
 
-"anObject as a finite Decimal: an Integer is Decimal(int), exponent 0."
+"anObject as a finite Decimal: an Integer is Decimal(int), exponent 0. A Decimal Python's decimal module
+ cannot construct (libmpdec, 64 bits: an exponent below MIN_ETINY, or an adjusted exponent above MAX_EMAX;
+ Decimal(text) signals InvalidOperation for it) is refused like a non-finite one: rc6 can never hold it
+ (decision P3-10)."
 PBDecimalMath class >> _operand: anObject
   anObject isInteger ifTrue: [
     ^ Decimal sign: (anObject < 0 ifTrue: [1] ifFalse: [0]) coefficient: anObject abs exponent: 0].
   (anObject isKindOf: Decimal) ifTrue: [
-    anObject isFinite ifTrue: [^ anObject].
+    anObject isFinite ifTrue: [
+      "A coefficient has no more digits than bits, so the digits are counted only near MAX_EMAX."
+      (anObject exponent < self minEtiny
+          or: [anObject coefficient = 0
+            ifTrue: [anObject exponent > self maxEmax]
+            ifFalse: [anObject exponent + (self _bitLength: anObject coefficient) - 1 > self maxEmax
+              and: [anObject exponent + (self _digits: anObject coefficient) - 1 > self maxEmax]]])
+        ifTrue: [^ PBValidationError signal: 'PBDecimalMath computes with decimals Python can hold (an exponent of at least '
+          , self minEtiny printString , ' and an adjusted exponent of at most ' , self maxEmax printString , '), not '
+          , anObject printString].
+      ^ anObject].
     ^ PBValidationError signal: 'PBDecimalMath computes with finite decimals, not ' , anObject printString].
   ^ PBValidationError signal: 'PBDecimalMath computes with finite Decimals and Integers, not '
     , (anObject isNil ifTrue: ['nil'] ifFalse: [anObject class name , ' ' , anObject printString]).
@@ -391,11 +412,12 @@ PBDecimalMath class >> _fix: aSign coefficient: aCoefficient digits: aCount expo
     | kept quotient changed |
     kept := digits + anExponent - expMin.
     "A context that traps Rounded (the exact one) never answers a rounded value: only whether a dropped
-     digit is not zero matters (Inexact), so the dropped digits are read from the bottom, 18 at a time, and
-     nothing is divided by a large power. Rounding there happens only below Etiny (its precision is
-     MAX_PREC), so the conditions are those of a subnormal value."
+     digit is not zero matters (Inexact). When every digit is dropped (kept <= 0) the coefficient, not zero
+     here, is such a digit; otherwise _hasNonZero:digitsBelow: decides, with a 2-adic test and at most one
+     long division by 5^k, whose size is bounded by the coefficient's. Rounding there happens only below
+     Etiny (its precision is MAX_PREC), so the conditions are those of a subnormal value."
     ((self _trapsOf: aContext) includes: #rounded) ifTrue: [
-      changed := self _hasNonZero: aCoefficient digitsBelow: expMin - anExponent.
+      changed := kept <= 0 or: [self _hasNonZero: aCoefficient digitsBelow: expMin - anExponent].
       changed ifTrue: [aCollection add: #underflow; add: #inexact].
       aCollection add: #subnormal; add: #rounded.
       ^ nil].
