@@ -1,0 +1,633 @@
+# proto_db semantic catalog, query, valid-time, lineage, rule and history tests (tag v2.0.0rc6) and where each is ported; see semantic_checklist.sh for the row rules.
+# columns: proto_db file::function, status, task or reason class, reason (or check label for ported rows)
+test_semantic_catalog_store.py::test_install_writes_the_semantic_catalog	deferred	phase-5	an install writes the semantic catalog records, a write of phase 5
+test_semantic_catalog_store.py::test_install_order_does_not_change_the_stored_composition	deferred	phase-5	the stored composition written by installs in two orders, a write
+test_semantic_catalog_store.py::test_reinstall_adds_nothing	deferred	phase-5	a second install of the same module writes nothing, an install write
+test_semantic_catalog_store.py::test_a_database_without_semantic_modules_writes_no_v6_segment	deferred	phase-5	which segment version a commit without semantic modules writes, a write
+test_semantic_catalog_store.py::test_rc4_database_without_semantic_catalog	deferred	11	a database stored without a semantic catalog read by describe, the loading rule
+test_semantic_catalog_store.py::test_code_that_differs_from_the_stored_catalog_raises	deferred	11	the loading rule refuses code that differs from the stored catalog
+test_semantic_catalog_store.py::test_a_catalog_whose_module_set_is_not_the_installed_list_is_not_supported_until_the_next_install	deferred	11	the loading rule refuses a catalog whose module set is not the installed list
+test_semantic_catalog_store.py::test_a_stored_catalog_is_checked_when_read	deferred	11	a stored catalog is checked when the session first reads it (loading rule)
+test_semantic_catalog_store.py::test_an_extending_module_with_a_forbidden_change_fails_the_install	deferred	phase-5	an install refused for a forbidden change of an extending module, a write
+test_semantic_catalog_store.py::test_reading_the_catalog_does_not_enter_the_read_set	deferred	11	reading the catalog through the session adds nothing to the transaction's read set
+test_semantic_catalog_store.py::test_a_transaction_sees_its_own_pending_install	deferred	phase-5	describe over a pending install of the same transaction reads a pending write
+test_semantic_catalog_store.py::test_list_entities_gives_type_name_label_and_meaning	deferred	11	list_entities answers the type name, label and meaning of each entity
+test_semantic_catalog_store.py::test_semantic_takes_a_transaction_or_a_snapshot	deferred	11	the semantic session is built over a transaction or a snapshot
+test_semantic_catalog_store.py::test_class_describe_reads_the_snapshots_composition	deferred	8	describe of a semantic class reads the composition of the snapshot it names
+test_semantic_catalog_store.py::test_as_of_describe_uses_that_versions_catalog	deferred	11	describe through a snapshot uses the catalog stored at that version
+test_semantic_catalog_store.py::test_the_binding_ends_on_the_newest_committed_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_transaction_started_between_publish_and_rebind_resolves	deferred	phase-5	a transaction racing an install's publish and the rebind, an install write
+test_semantic_catalog_store.py::test_a_reload_that_finds_a_newer_binding_reloads_the_newer_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_reinstall_on_a_database_without_a_catalog_keeps_rc4_behaviour	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_session_kept_across_an_install_sees_the_new_catalog	deferred	phase-5	a session kept across an install in its transaction sees the pending catalog
+test_semantic_catalog_store.py::test_a_catalog_holding_modules_the_database_does_not_list_names_them	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_overlapping_install_commits_each_keep_their_publish_record	deferred	phase-5	overlapping install commits each keep their publish record, install writes
+test_semantic_catalog_store.py::test_a_registry_build_in_flight_across_a_losing_reload_is_not_stored	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_transaction_that_read_its_snapshot_before_a_rebind_keeps_its_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_transaction_on_a_bound_list_that_binds_after_an_install_keeps_its_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_an_install_publish_of_unknown_outcome_that_landed_binds_the_next_transaction	deferred	phase-5	an install publish of unknown outcome binds the next transaction, an install write
+test_semantic_catalog_store.py::test_a_transaction_on_a_list_read_before_the_space_bound_it_keeps_it	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_database_moved_to_a_later_lineage_on_a_list_never_adopted_mismatches_until_reloaded	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_reload_rebinds_a_database_whose_current_root_orders_below_its_binding	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_reload_that_read_before_an_own_install_published_ends_on_the_newest_list	deferred	phase-5	a reload racing the space's own install publish, an install write
+test_semantic_catalog_store.py::test_a_space_without_a_coordinator_over_a_cluster_labelled_root_follows_its_own_install	deferred	phase-5	the space follows its own install over a labelled root, an install write
+test_semantic_catalog_store.py::test_a_database_moved_to_a_later_lineage_binds_its_adopted_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_force_rejoin_survivor_rebinds_to_the_root_it_now_follows	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_survivor_transaction_on_another_root_marks_the_database_stale_until_reloaded	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_inside_the_failure_model_an_older_snapshot_changes_nothing	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_relations.py::test_create_names_the_cell_by_type_and_uuid	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_required_field_missing_is_refused	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_type_without_a_python_class_is_not_supported	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_writes_on_a_snapshot_session_are_refused	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_link_maintains_both_ends	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_link_of_an_unrelated_type_is_refused	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_relationship_atom_is_shared_by_both_collections	deferred	12b	both ends of a relationship read the one atom through roles and members
+test_semantic_relations.py::test_version_binding_keeps_the_product_as_sold	deferred	12b	a bound reference reads the version of the product as sold
+test_semantic_relations.py::test_bindings_of_one_product_in_one_transaction_share_one_version	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_relate_then_update_keeps_the_old_price	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_an_update_to_the_same_value_keeps_the_committed_record_bound	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_raw_write_of_fields_binds_the_record_seen_at_the_first_binding	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_fields_back_to_a_kept_state_rebind_the_kept_record	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_writer_forms_of_ends	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_sales_by_order_date_use_the_index	deferred	14a	a query by order date is answered through the maintained index
+test_semantic_relations.py::test_changing_an_order_date_rekeys_its_lines	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_order_total_and_customer_committed_are_maintained_by_deltas	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_direct_mode_concurrent_lines_on_one_order_conflict	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_concurrent_link_and_unlink_from_both_ends_of_an_inverse	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_semantic_operations_are_atomic_on_a_shared_transaction	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_commit_from_another_thread_waits_for_a_semantic_operation	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_read_from_another_thread_sees_a_semantic_operation_entirely_before_or_after	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_raw_write_from_another_thread_waits_for_a_semantic_operation	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_session_read_holds_the_transaction_for_its_whole_call	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_install_module_inside_a_semantic_operation_is_refused	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_the_raw_path_takes_one_lock_once	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_an_operation_after_a_commit_fails_before_its_body	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_commit_or_abort_inside_a_semantic_operation_is_refused	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_role_typed_by_supertype_accepts_a_subtype	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_query_select_aggregate_and_residual	deferred	14b	a query with a select, an aggregate and a residual condition
+test_semantic_relations.py::test_a_maintained_key_through_an_entity_role_is_rekeyed_by_link_and_update	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_member_attribute_index_and_a_refused_shape	deferred	14a	a query through a member attribute index and a refused query shape
+test_semantic_relations.py::test_a_query_from_another_thread_sees_a_semantic_operation_entirely_before_or_after	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained	deferred	12b	a maintained aggregate not stored in a record is read computed from the members
+test_semantic_relations.py::test_a_missing_required_field_is_a_constraint_error_named_by_its_rule	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_required_field_is_required_on_every_write	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_required_field_judges_what_the_write_does_not_stored_data	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_extent.py::test_the_shape_of_an_extent	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_extent_is_an_origin_of_the_from_only	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_extent_of_a_type_the_catalog_does_not_describe_is_refused	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_extent_is_every_entity_of_the_type_and_its_subtypes_in_cell_name_order	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_extent_with_where_select_order_and_limit	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_extent_with_aggregates_and_groups	deferred	14b	aggregates and groups over the entities of an extent origin
+test_semantic_extent.py::test_an_extent_with_of_type	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_a_term_the_type_does_not_declare_is_refused_before_reading	deferred	15	a term the type does not declare is refused before anything is read
+test_semantic_extent.py::test_an_extent_as_of_reads_the_entities_of_that_version	deferred	15	an extent read as of an earlier version answers that version's entities
+test_semantic_extent.py::test_an_extent_finds_an_entity_reclassified_into_a_subtype	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_extent_inside_a_transaction_sees_its_own_new_entities	deferred	phase-5	an extent that sees entities created by its own transaction reads pending writes
+test_semantic_extent.py::test_an_empty_extent	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_the_raw_engine_refuses_an_extent	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_check_query_knows_an_extent	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_the_agent_reads_an_extent	deferred	18	the agent's catalog-mode query reads an extent origin
+test_semantic_extent.py::test_the_agent_never_reads_a_withheld_attribute_through_an_extent	deferred	18	the agent's catalog-mode query withholds a personal attribute read through an extent
+test_semantic_extent.py::test_the_agent_may_not_enumerate_a_type_the_catalog_does_not_describe	deferred	18	the agent's catalog-mode query refuses an extent of an undescribed type
+test_semantic_extent.py::test_raw_mode_refuses_an_extent	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
+test_semantic_extent.py::test_the_mcp_query_description_teaches_the_extent_and_the_baseline_is_unchanged	deferred	phase-6	the MCP server's tool description and the baseline arm are phase 6
+test_semantic_extent.py::test_a_cell_handle_is_the_entity_an_extent_row_reads	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_extent_finds_an_entity_in_a_cell_named_for_a_second_supertype	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_query_keys.py::test_group_by_sums_the_orders_of_each_customer	deferred	14b	the aggregates min, max and avg and the group_by key of a query
+test_semantic_query_keys.py::test_order_by_and_limit_name_the_customer_closest_to_its_limit	deferred	14a	the query keys order_by and limit over the customers
+test_semantic_query_keys.py::test_max_of_an_expression	deferred	14b	the aggregates min, max and avg and the group_by key of a query
+test_semantic_query_keys.py::test_avg_of_the_widget_prices	deferred	14b	the aggregates min, max and avg and the group_by key of a query
+test_semantic_query_keys.py::test_a_limit_still_reads_every_member	deferred	14a	a limit still reads every member before it cuts the rows
+test_semantic_query_keys.py::test_a_member_lacking_the_ordered_term_sorts_last_and_never_wins_a_limit	deferred	14a	a member lacking the ordered term sorts last under order_by
+test_semantic_query_keys.py::test_ties_keep_the_scan_order_and_a_second_key_breaks_them	deferred	14a	ties keep the scan order and a second order key breaks them
+test_semantic_query_keys.py::test_limit_without_an_order_still_reads_every_member	deferred	14a	a limit without order_by still reads every member of the origin
+test_semantic_query_keys.py::test_limit_cuts_grouped_rows_after_the_order	deferred	14b	the aggregates min, max and avg and the group_by key of a query
+test_semantic_query_keys.py::test_an_aggregate_with_no_contributing_term_is_a_row_without_the_key	deferred	14b	the aggregates min, max and avg and the group_by key of a query
+test_semantic_query_keys.py::test_members_without_the_group_term_form_one_group_read_as_none	deferred	14b	the aggregates min, max and avg and the group_by key of a query
+test_semantic_query_keys.py::test_a_missing_group_value_is_null_through_the_agent_interface	deferred	18	the agent's JSON form writes a missing group value as null
+test_semantic_query_keys.py::test_group_by_on_a_withheld_attribute_is_refused_to_agents	deferred	18	the agent's catalog-mode query refuses a group_by over a withheld attribute
+test_semantic_query_keys.py::test_a_grouped_row_is_json_through_the_agent_interface	deferred	18	a grouped row in the agent's JSON form through catalog-mode query
+test_semantic_query_keys.py::test_check_query_refuses_malformed_keys	deferred	14a	check_query refuses malformed query keys before running the query
+test_semantic_empty_aggregates.py::test_a_decimal_sum_over_no_member_is_the_decimal_zero	deferred	14b	an aggregate over no member answers in the declared kind of its term
+test_semantic_empty_aggregates.py::test_an_int_sum_over_no_member_stays_the_int_zero	deferred	14b	an aggregate over no member answers in the declared kind of its term
+test_semantic_empty_aggregates.py::test_a_sum_of_a_decimal_expression_over_no_member_is_decimal	deferred	14b	an aggregate over no member answers in the declared kind of its term
+test_semantic_empty_aggregates.py::test_a_computed_aggregate_over_no_member_is_decimal	deferred	14b	an aggregate over no member answers in the declared kind of its term
+test_semantic_empty_aggregates.py::test_a_grouped_decimal_sum_answers_decimal	deferred	14b	an aggregate over no member answers in the declared kind of its term
+test_semantic_empty_aggregates.py::test_the_agent_interface_serializes_the_empty_sum_as_every_decimal	deferred	18	the agent's JSON form writes the empty decimal sum as a decimal string
+test_semantic_empty_aggregates.py::test_a_verified_query_whose_parameter_matches_nothing_answers_a_decimal	deferred	14b	a verified query's decimal sum over no member answers a decimal zero
+test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind	deferred	phase-5	a maintained aggregate of an entity created in the transaction reads a pending write
+test_semantic_expression_kinds.py::test_an_expression_over_a_kind_its_operator_does_not_take_is_refused_at_install	deferred	7	the static kind check of the model's expressions against the declared kinds
+test_semantic_expression_kinds.py::test_the_float_refusal_says_what_to_write_instead	deferred	7	the static kind check of the model's expressions against the declared kinds
+test_semantic_expression_kinds.py::test_the_same_division_over_a_decimal_field_installs_and_evaluates	deferred	7	the static kind check of the model's expressions against the declared kinds
+test_semantic_expression_kinds.py::test_a_float_field_nothing_computes_with_installs	deferred	7	the static kind check of the model's expressions against the declared kinds
+test_semantic_expression_kinds.py::test_a_comparison_of_two_kinds_keeps_its_d28_meaning_and_installs	deferred	7	the static kind check of the model's expressions against the declared kinds
+test_semantic_expression_kinds.py::test_a_defined_concept_over_a_float_field_is_refused_when_proposed	deferred	phase-5	a defined concept proposed as a statement is refused, a statement write
+test_semantic_expression_kinds.py::test_a_data_module_computed_attribute_over_a_float_field_is_refused	deferred	phase-5	a data extension written by extend is refused, a statement write
+test_semantic_expression_kinds.py::test_an_expression_over_a_field_a_migration_retyped_is_judged_by_the_kind_in_force	deferred	10	the kind check reads the kind a migration in force gives the field
+test_semantic_expression_kinds.py::test_the_same_expression_over_the_float_field_is_still_refused	deferred	7	the static kind check of the model's expressions against the declared kinds
+test_semantic_static_kinds.py::test_the_agent_refuses_a_date_compared_with_a_text_whatever_is_stored	deferred	18	the agent's catalog-mode query refuses a date compared with a text
+test_semantic_static_kinds.py::test_check_query_reports_it_as_an_error_whatever_is_stored	deferred	15	a query comparing or computing across declared kinds is refused before reading
+test_semantic_static_kinds.py::test_a_program_query_refuses_it_too_and_diagnose_reports_it	deferred	15	a query comparing or computing across declared kinds is refused before reading
+test_semantic_static_kinds.py::test_every_declared_cross_kind_comparison_is_refused_over_no_member	deferred	18	the agent's catalog-mode query refuses every declared cross-kind comparison over no member
+test_semantic_static_kinds.py::test_what_one_kind_compares_is_answered	deferred	15	a query comparing or computing across declared kinds is refused before reading
+test_semantic_static_kinds.py::test_arithmetic_and_sums_over_a_kind_they_do_not_take_are_refused_over_no_member	deferred	15	a query comparing or computing across declared kinds is refused before reading
+test_semantic_static_kinds.py::test_the_withholding_screen_comes_before_the_kind	deferred	18	the agent's withholding screen runs before the kind check of a query
+test_semantic_static_kinds.py::test_a_fault_in_the_judge_is_never_an_acceptance	deferred	15	a query comparing or computing across declared kinds is refused before reading
+test_semantic_diagnostics.py::test_the_codes_are_the_five_of_the_spec_wrong_kind_and_not_computed	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_sum_across_currencies_is_mixed_units	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_unit_that_reaches_an_entity_is_not_checked_where_a_group_reaches_more_than_one	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_unit_whose_source_is_not_a_path_is_stated_as_not_checked	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_count_reads_no_unit	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_an_undeclared_enumeration_value	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_declared_value_and_an_in_list	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_role_followed_in_the_wrong_direction	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_an_attribute_path_in_the_wrong_direction	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_path_across_a_many_end	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_caveat_warns_and_rows_still_come	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_checked_query_answers_diagnostics_instead_of_rows	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_catalog_mode_carries_the_check_every_query_runs_and_the_unit_findings	deferred	18	the agent's catalog-mode query carries the static check and the unit findings
+test_semantic_diagnostics.py::test_a_clean_checked_query_answers_as_before	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_check_query_answers_ok_or_the_diagnostics	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_personal_attribute_is_no_oracle_for_the_diagnostics	deferred	18	the agent's withholding keeps a personal attribute from leaking through diagnostics
+test_semantic_diagnostics.py::test_check_query_refuses_what_query_refuses	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_diagnose_records_no_reads_in_a_transaction	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_the_session_query_refuses_an_undeclared_step	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_the_agent_query_refuses_an_undeclared_step	deferred	18	the agent's catalog-mode query refuses a step the catalog does not declare
+test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_step	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_attribute_as_query_does	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_step_in_the_wrong_direction_is_refused_and_check_query_still_names_the_inverse	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_withheld_step_is_still_refused_as_withheld_not_as_undeclared	deferred	18	the agent's withholding refusal comes before the undeclared-step refusal
+test_semantic_diagnostics.py::test_a_declared_path_still_answers	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_the_session_query_refuses_a_step_through_a_many_end	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_the_agent_query_refuses_a_step_through_a_many_end	deferred	18	the agent's catalog-mode query refuses a step through a many end
+test_semantic_diagnostics.py::test_check_query_and_query_give_the_same_text_for_a_many_step	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_many_step_over_entities_whose_end_is_empty_is_refused_not_an_empty_answer	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_many_end_as_the_last_step_or_in_the_from_path_is_not_a_many_step	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_program_query_outside_described_values_answers_with_a_warning	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_program_query_outside_enforced_values_is_refused_before_reading	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_declared_value_or_nil_raises_nothing	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_the_agent_query_warns_or_refuses_as_a_program_does	deferred	18	the agent's catalog-mode query warns or refuses over enumerations as a program does
+test_semantic_diagnostics.py::test_check_query_says_the_same	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_an_enforced_list_answers_a_comparison_that_depends_on_the_data_with_a_warning	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_the_answers_over_enforced_values_are_the_datas	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_an_enforced_list_refuses_a_comparison_that_can_never_hold	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_verified_query_that_can_never_hold_is_refused_when_written_with_the_query_message	deferred	phase-5	a verified query refused when it is proposed and accepted, a statement write
+test_semantic_diagnostics.py::test_a_verified_query_that_depends_on_the_data_is_written	deferred	phase-5	a verified query accepted as a statement, a statement write of phase 5
+test_semantic_diagnostics.py::test_a_comparison_outside_the_filter_is_never_refused	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_parameter_is_not_judged_when_written	deferred	phase-5	a parameterised verified query is proposed without judging the parameter, a write
+test_semantic_diagnostics.py::test_a_plain_program_query_carries_the_unit_findings_diagnose_gives	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_unit_not_checked_is_carried_too	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_a_query_without_a_unit_aggregate_runs_no_probe	deferred	15	the diagnostics of a query tree against the catalog (diagnose, check_query, caveats)
+test_semantic_diagnostics.py::test_the_agent_plain_query_carries_them_as_check_query_gives_them	deferred	18	the agent's catalog-mode query carries the unit findings check_query gives
+test_semantic_diagnostics.py::test_the_baseline_and_raw_answers_are_unchanged	deferred	phase-6	the agent experiment's baseline and raw arms are phase 6
+test_semantic_diagnostics.py::test_the_unit_findings_judge_the_transaction_s_own_writes_as_its_rows_do	deferred	phase-5	the unit findings over the transaction's own pending writes read pending writes
+test_semantic_diagnostics.py::test_a_pending_fix_to_one_currency_carries_no_unit_error	deferred	phase-5	the unit findings over a pending update of the transaction read pending writes
+test_semantic_diagnostics.py::test_checked_mode_and_the_baseline_probe_the_units_once	deferred	phase-6	the experiment's checked mode and baseline arm probing units are phase 6
+test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in	deferred	12a	the opt-in value kinds UNKNOWN and NO_VALUE read from an entity record
+test_semantic_unknown.py::test_unknown_and_no_value_read_as_themselves	deferred	12a	the opt-in value kinds UNKNOWN and NO_VALUE read from an entity record
+test_semantic_unknown.py::test_unknown_without_the_opt_in_is_refused	deferred	phase-5	an update writing UNKNOWN without the opt-in is refused, a write
+test_semantic_unknown.py::test_a_record_without_unknown_stays_format_4	deferred	phase-5	the format version a write of a record without UNKNOWN uses
+test_semantic_unknown.py::test_a_record_holding_unknown_is_version_8	deferred	phase-5	the format version a write of a record holding UNKNOWN uses
+test_semantic_unknown.py::test_unknown_inside_a_container_is_refused	deferred	phase-5	the canonical writer refuses UNKNOWN inside a container value, a write
+test_semantic_unknown.py::test_a_sum_skips_unknown_and_says_how_many	deferred	14b	a sum skips UNKNOWN terms and its caveat says how many
+test_semantic_unknown.py::test_is_unknown_and_has_no_value	deferred	7	the evaluator's is_unknown and has_no_value predicates over the value kinds
+test_semantic_unknown.py::test_the_singletons_are_distinct_named_and_exported	n/a	Python-only API	Python identity, repr, pickle and copy of the two singleton objects
+test_semantic_unknown.py::test_neither_value_is_accepted_nested	deferred	phase-5	the canonical writer refuses either value nested in a container, a write
+test_semantic_unknown.py::test_a_root_a_cell_and_a_collection_refuse_them	deferred	phase-5	a root, a cell and a collection refuse either value on write
+test_semantic_unknown.py::test_a_version_7_reader_refuses_each_kind_cleanly	deferred	phase-5	a format-7 reader over segments a write of either value produced
+test_semantic_unknown.py::test_a_space_without_them_stays_below_version_8	deferred	phase-5	the segment version written by a space without either value
+test_semantic_unknown.py::test_the_catalog_record_of_an_opted_in_attribute_is_version_8	deferred	phase-5	the format version of the Attribute record an install writes
+test_semantic_unknown.py::test_describe_shows_the_opt_in	deferred	8	describe of the composed model shows the unknown opt-in of an attribute
+test_semantic_unknown.py::test_every_comparison_with_either_is_false	deferred	7	the evaluator compares either value as false in every comparison
+test_semantic_unknown.py::test_logic_counts_either_as_false_like_missing	deferred	7	the evaluator's logic counts either value as false like missing
+test_semantic_unknown.py::test_arithmetic_propagates_unknown_then_no_value	deferred	7	the evaluator's arithmetic propagates UNKNOWN before NO_VALUE
+test_semantic_unknown.py::test_the_predicates_tell_the_three_absences_apart	deferred	7	the evaluator's predicates tell missing, UNKNOWN and NO_VALUE apart
+test_semantic_unknown.py::test_aggregates_skip_both_and_count_counts_members	deferred	14b	aggregates skip both value kinds while count counts the members
+test_semantic_unknown.py::test_no_caveat_when_nothing_unknown_was_skipped	deferred	14b	an aggregate that skipped nothing unknown carries no caveat
+test_semantic_unknown.py::test_a_nested_aggregate_reports_the_path_of_its_term	deferred	14b	an aggregate nested in a where names the path of its skipped term
+test_semantic_unknown.py::test_group_by_keeps_each_kind_apart_and_order_by_puts_them_last	deferred	14b	group_by keeps each value kind apart and order_by puts them last
+test_semantic_unknown.py::test_a_where_on_unknown_selects_with_is_unknown	deferred	14a	a where clause selects members with the is_unknown predicate
+test_semantic_unknown.py::test_a_rule_never_presents_an_unknown_value_as_conforming	deferred	phase-6	a rule over an unknown value read through commit_report, a report of phase 6
+test_semantic_unknown.py::test_the_agent_reads_them_as_json_and_receives_the_skipped_caveat	deferred	18	the agent's JSON form of either value and the skipped caveat
+test_semantic_unknown.py::test_the_query_help_names_them_and_the_baseline_help_does_not	deferred	phase-6	the MCP query help text and the baseline arm are phase 6
+test_semantic_unknown.py::test_the_format_layer_and_the_catalog_name_the_same_attribute_fields	deferred	phase-5	the evolved Attribute fields that decide a written record's feature
+test_semantic_unknown.py::test_the_agent_keeps_only_the_caveats_it_knows_and_may_read	deferred	18	the agent's withholding screens the caveats of a query it may read
+test_semantic_unknown.py::test_no_skipped_count_over_a_withheld_attribute_reaches_the_agent	deferred	18	the agent's withholding refuses a skipped count over a withheld attribute
+test_semantic_valid_time.py::test_validity_declares_a_period_and_its_fields	deferred	13	valid time: record periods, valid_at and the bitemporal read
+test_semantic_valid_time.py::test_the_validity_descriptor_checks_its_arguments	deferred	8	the Validity declaration checks its arguments when the model is composed
+test_semantic_valid_time.py::test_validity_on_a_relationship_without_identity_is_refused	deferred	8	the composition refuses validity on a relationship without identity
+test_semantic_valid_time.py::test_validity_that_is_not_a_validity_or_on_fields_of_another_kind_is_refused	deferred	8	the composition refuses a malformed validity declaration or wrong field kinds
+test_semantic_valid_time.py::test_a_period_is_inherited_and_never_redefined	deferred	8	compose_modules inherits a period and refuses a redefinition of it
+test_semantic_valid_time.py::test_an_install_that_gives_a_stored_type_a_period_is_refused_while_it_has_records	deferred	phase-5	an install refused over stored records of the type, an install write
+test_semantic_valid_time.py::test_a_period_needs_its_start_and_ends_after_it	deferred	phase-5	create and update refuse a period without a start or ending first
+test_semantic_valid_time.py::test_two_atoms_of_one_key_value_may_not_have_overlapping_periods	deferred	phase-5	writes refused for overlapping periods of one key value
+test_semantic_valid_time.py::test_a_correction_is_an_update_and_a_change_in_the_world_is_a_supersede	deferred	phase-5	update and supersede of a record with a period, writes
+test_semantic_valid_time.py::test_supersede_keeps_a_closed_end_and_checks_the_instant	deferred	phase-5	supersede of a record with a period checks the instant, a write
+test_semantic_valid_time.py::test_supersede_refuses_an_entity_and_a_type_without_a_period	deferred	phase-5	supersede refuses an entity or a type without a period, a write
+test_semantic_valid_time.py::test_valid_at_keeps_the_records_whose_period_holds_the_date	deferred	13	valid time: record periods, valid_at and the bitemporal read
+test_semantic_valid_time.py::test_valid_at_leaves_types_without_a_period_alone	deferred	13	valid time: record periods, valid_at and the bitemporal read
+test_semantic_valid_time.py::test_valid_at_composes_with_as_of	deferred	13	valid time: record periods, valid_at and the bitemporal read
+test_semantic_valid_time.py::test_a_query_over_a_type_with_a_period_and_no_date_carries_a_caveat	deferred	15	a query over a type with a period and no date carries a caveat
+test_semantic_valid_time.py::test_valid_at_of_the_wrong_kind_or_shape_is_refused	deferred	15	valid_at of the wrong kind or shape is refused before reading
+test_semantic_valid_time.py::test_a_period_of_datetimes	deferred	13	a record period of datetimes read through valid_at
+test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where	deferred	13	valid time: record periods, valid_at and the bitemporal read
+test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	phase-5	the valid_at operator in a defined concept proposed and accepted as a statement
+test_semantic_valid_time.py::test_an_agent_gives_valid_at_as_iso_text	deferred	18	the agent's catalog-mode query takes valid_at as ISO text
+test_semantic_valid_time.py::test_the_mcp_query_description_names_valid_at	deferred	phase-6	the MCP server's query tool description is phase 6
+test_semantic_valid_time.py::test_the_valid_at_operator_in_a_rule_reads_the_record_own_period	deferred	7	the valid_at operator in a rule expression and its enforceability check
+test_semantic_lineage.py::test_supersede_writes_the_links_in_both_cells	deferred	phase-5	supersede writes the lineage links in both cells, a write
+test_semantic_lineage.py::test_links_are_written_only_by_supersede_and_kept_by_an_update	deferred	phase-5	the links written by supersede and kept by an update, writes
+test_semantic_lineage.py::test_unrelate_takes_the_last_member_out_of_its_lineage	deferred	phase-5	unrelate takes the last member out of its lineage, a write
+test_semantic_lineage.py::test_a_lineage_binding_needs_a_target_with_identity_and_a_period	deferred	8	the composition refuses a lineage binding without identity and a period
+test_semantic_lineage.py::test_the_descriptors_take_the_lineage_binding	deferred	8	the Role and Relation declarations take the lineage binding into the catalog
+test_semantic_lineage.py::test_describe_states_the_binding	deferred	8	describe of the composed model states a role's binding
+test_semantic_lineage.py::test_a_lineage_role_follows_the_member_that_holds_at_the_session_date	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_without_a_date_a_lineage_role_reads_now	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_an_entity_with_a_period_is_its_own_lineage	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_a_lineage_with_two_members_at_the_date_is_refused_naming_them	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_a_relationship_role_bound_by_lineage_and_one_bound_by_identity	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_a_period_of_datetimes_and_a_session_date_of_another_kind	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_a_session_date_is_a_date_or_a_datetime	deferred	13	the session date is checked as a date or a datetime
+test_semantic_lineage.py::test_the_session_date_filters_navigation_of_a_many_end	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_navigation_of_ends_without_a_period_is_not_filtered	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_a_query_step_through_a_lineage_role_resolves_at_the_query_date	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_a_query_without_a_date_takes_the_session_date_or_now	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_the_mcp_query_description_names_the_lineage_binding	deferred	phase-6	the MCP server's query tool description is phase 6
+test_semantic_lineage.py::test_lineage_lists_the_members_in_order_of_their_periods	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_lineage_through_a_snapshot_reads_the_version	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_a_fresh_session_on_disk_reads_the_links_back	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_a_role_bound_by_lineage_uses_semantic_evolution	deferred	phase-5	the format feature a Role record with a lineage binding is written with
+test_semantic_relationship_identity.py::test_relate_creates_a_cell_and_answers_a_version_with_its_entity	deferred	phase-5	relate writes an identified atom into a cell of its own, a write
+test_semantic_relationship_identity.py::test_an_update_rewrites_the_cell_in_place	deferred	phase-5	update of an identified relationship atom rewrites its cell, a write
+test_semantic_relationship_identity.py::test_an_update_refuses_a_role	deferred	phase-5	update of an identified atom refuses a role, a write
+test_semantic_relationship_identity.py::test_an_update_that_repeats_a_key_value_of_another_atom_is_refused	deferred	phase-5	update refused for a repeated key value, a write
+test_semantic_relationship_identity.py::test_an_update_checks_the_structural_invariants	deferred	phase-5	update of an identified atom checks the structural invariants, a write
+test_semantic_relationship_identity.py::test_a_warned_rule_of_an_identified_relationship_is_checked_at_commit_and_audited	deferred	phase-5	commit_report and audit of a warned rule on identified atoms, writes
+test_semantic_relationship_identity.py::test_an_identified_atom_carries_notes	deferred	12a	notes read from an identified relationship atom
+test_semantic_relationship_identity.py::test_unrelate_removes_the_handle_from_every_end_and_the_cell	deferred	phase-5	unrelate removes an identified atom from every end, a write
+test_semantic_relationship_identity.py::test_unrelate_refuses_an_identified_atom_another_relationship_still_holds	deferred	phase-5	unrelate refused while another relationship holds the atom, a write
+test_semantic_relationship_identity.py::test_the_extent_of_an_identified_relationship_reads_its_cells	deferred	14a	the extent origin of an identified relationship reads its cells
+test_semantic_relationship_identity.py::test_a_via_row_of_an_identified_atom_carries_its_entity	deferred	14a	a via row of an identified atom carries its entity in a query
+test_semantic_relationship_identity.py::test_an_identified_relationship_is_a_role_target	deferred	13	relationship identity: an identified atom in a cell of its own, read as of a version
+test_semantic_relationship_identity.py::test_a_relationship_that_is_not_identified_is_unchanged	deferred	phase-5	relate, update and note of a relationship without identity, writes
+test_semantic_relationship_identity.py::test_describe_states_identity	deferred	8	describe of the composed model states a relationship's identity
+test_semantic_relationship_identity.py::test_a_subtype_inherits_identity	deferred	8	describe of the composed model shows a subtype inheriting identity
+test_semantic_relationship_identity.py::test_a_subtype_agrees_with_its_supertype_on_identity	deferred	8	compose_modules refuses a subtype that disagrees with its supertype on identity
+test_semantic_relationship_identity.py::test_an_entity_type_cannot_be_identified	deferred	8	the declaration of an identified entity type is refused when composed
+test_semantic_relationship_identity.py::test_an_install_that_makes_a_stored_relationship_identified_is_refused_while_it_has_atoms	deferred	phase-5	an install refused over stored atoms, an install write
+test_semantic_relationship_identity.py::test_a_new_relationship_may_be_identified_on_a_database_without_it	deferred	8	describe of a composed model with a newly identified relationship
+test_semantic_relationship_identity.py::test_a_relation_cannot_become_an_identified_relationship_by_migration	deferred	phase-5	declare_migration refused for a relation to identified relationship, a write
+test_semantic_relationship_rules.py::test_relate_refuses_an_atom_that_violates_a_structural_invariant	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_an_atom_cannot_be_updated_so_a_valid_atom_stays_valid	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_describe_and_the_verbalization_call_an_enforced_relationship_rule_structural	deferred	18	describe and its verbalization call an enforced relationship rule structural
+test_semantic_relationship_rules.py::test_an_install_adding_a_structural_invariant_audits_the_stored_atoms	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_an_install_adding_a_structural_invariant_over_conforming_atoms_is_accepted	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_install	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_an_atom_related_before_the_install_in_its_transaction_meets_the_added_invariant	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_relationship_invariant_through_a_role_into_another_entity_is_refused_at_composition	deferred	8	the composition refuses a relationship invariant that reaches another entity
+test_semantic_relationship_rules.py::test_unrelate_removes_an_atom_from_every_end_by_its_version	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_unrelate_names_an_atom_by_its_roles_and_fields	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_unrelate_is_refused_under_a_lower_bound	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_concurrent_relate_and_unrelate_of_one_owner_conflict	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_the_refused_install_is_repaired_with_unrelate	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_an_intent_unrelates_through_its_context	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_agents_cannot_unrelate	deferred	phase-6	the MCP server's tool list and the agent's write operations are phase 6
+test_semantic_relationship_rules.py::test_unrelate_by_version_after_a_rename_of_the_relationship	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_an_intent_unrelates_atoms_read_through_a_migration	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_an_upgrade_never_enforces_a_stored_relationship_invariant	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_stored_relationship_invariant_is_enforced_by_an_audited_promotion	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_promotion_binds_the_atoms_its_own_transaction_relates	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_promotion	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_warned_relationship_rule_reads_as_described_and_a_promotion_audits_it	deferred	phase-5	a warned relationship rule installed and promoted with its audit, writes
+test_semantic_relationship_rules.py::test_an_install_restating_a_stored_unmarked_invariant_audits_the_atoms	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_restating_install_binds_the_atoms_its_transaction_relates	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_restating_install	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_describe_shows_the_level_not_the_enforcement_markers	deferred	8	describe of the composed model shows the rule level, not internal markers
+test_semantic_relationship_rules.py::test_a_field_named_stored_reads_on_an_atom_version	deferred	12a	a relationship atom's field named stored reads its value on the version
+test_semantic_rules.py::test_a_warned_rule_never_refuses_and_reports_the_violation	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_the_next_commit_drops_the_commit_report	deferred	phase-6	the commit report a later commit drops, a report of phase 6
+test_semantic_rules.py::test_a_described_rule_is_never_checked	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_an_exception_exempts_one_entity	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_structural_rule_admits_no_exception_and_no_level	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_level_on_an_enforced_invariant_is_refused	deferred	8	the Invariant declaration refuses a level on an enforced rule when composed
+test_semantic_rules.py::test_warned_rules_run_outside_the_root_lock	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_module_cannot_change_enforced	deferred	8	the composition refuses a later module that changes enforced
+test_semantic_rules.py::test_effective_level	deferred	11	rules.effective_level of a constraint, which describe's reports read
+test_semantic_rules.py::test_a_level_is_one_of_the_levels	deferred	8	the Invariant declaration accepts only the declared levels
+test_semantic_rules.py::test_an_audited_rule_is_checked_at_commit_too	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_module_cannot_make_an_enforced_rule_operational	deferred	8	the composition refuses a later module making an enforced rule operational
+test_semantic_rules.py::test_a_later_module_changes_the_level_freely	deferred	8	the composition lets a later module change a rule's level
+test_semantic_rules.py::test_a_later_module_changes_the_examples_freely	deferred	8	the composition lets a later module change a rule's examples
+test_semantic_rules.py::test_a_rule_level_statement_sets_the_level_and_its_retraction_restores_it	deferred	9	a rule_level statement in force sets the level read through describe
+test_semantic_rules.py::test_a_warned_rule_over_another_entity_is_refused_at_composition	deferred	8	the composition refuses a warned rule that reads another entity
+test_semantic_rules.py::test_a_redefinition_that_omits_enforced_of_an_operational_rule_is_refused	deferred	8	the composition refuses a redefinition omitting enforced of an operational rule
+test_semantic_rules.py::test_a_rule_level_statement_cannot_raise_an_uncheckable_rule_to_a_checked_level	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_rule_level_statement_on_a_checkable_rule_is_accepted	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_stored_uncheckable_rule_reads_as_described_and_not_checked	deferred	11	a stored uncheckable rule reads as described through the loading rule
+test_semantic_rules.py::test_exempted_reads_the_exceptions_in_force	deferred	9	the exceptions in force read from the statements of a version
+test_semantic_rules.py::test_rule_statements_are_checked	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_report_counts_checked_conforming_and_exempted	deferred	phase-6	the commit report's counts read through reports_of, a report of phase 6
+test_semantic_rules.py::test_the_violators_are_a_bounded_sample	deferred	phase-6	the commit report's bounded sample of violators, a report of phase 6
+test_semantic_rules.py::test_a_report_is_the_rule_evaluated_on_its_version	deferred	phase-6	the commit report reproduced from a version's records, a report of phase 6
+test_semantic_rules.py::test_the_report_adds_no_precondition	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_an_exception_accepted_concurrently_conflicts_the_data_write	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_proposal_concurrent_with_a_data_write_does_not_conflict_it	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_transaction_sees_the_report_of_its_snapshot	deferred	phase-6	commit_report read through a transaction's snapshot, a report of phase 6
+test_semantic_rules.py::test_the_validation_report_record	deferred	phase-6	the ValidationReport record of commit reports, a report of phase 6
+test_semantic_rules.py::test_a_constraint_with_a_level_and_a_report_use_the_feature_semantic_evolution	deferred	phase-5	the format feature a Constraint record with a level is written with
+test_semantic_rules.py::test_a_database_without_reports_keeps_its_roots	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
+test_semantic_audits.py::test_an_audit_counts_and_samples	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_skips_exempted_entities_and_counts_them	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_a_report_is_reproducible_at_its_version	deferred	phase-6	audit_at recomputes a report at a version, a report of phase 6
+test_semantic_audits.py::test_the_audit_is_stored_and_replaced_by_the_next_one	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_conflicts_with_a_concurrent_new_entity	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_two_audits_of_one_rule_conflict_and_of_two_rules_do_not	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_runs_outside_the_root_lock_and_records_no_precondition_through_its_evaluation	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_of_a_structural_unknown_or_unauditable_rule_is_refused	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_in_a_read_only_session_is_refused	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_describe_shows_the_latest_report_and_its_version	deferred	11	describe reads the stored reports root and names its version
+test_semantic_audits.py::test_query_caveats_name_the_rule_its_level_and_report	deferred	15	query caveats name the rule, its level and its stored report
+test_semantic_audits.py::test_a_query_that_reads_no_attribute_of_a_rule_has_no_caveat	deferred	15	a query reading no attribute of a rule carries no caveat
+test_semantic_audits.py::test_caveats_point_at_each_term_that_reads_the_attribute	deferred	15	the query caveats point at each term that reads the governed attribute
+test_semantic_audits.py::test_verify_model_reports_an_example_that_misbehaves	deferred	phase-6	verify_model runs the model's examples, a report of phase 6
+test_semantic_audits.py::test_a_model_without_examples_verifies_clean	deferred	phase-6	verify_model over a model without examples, a report of phase 6
+test_semantic_audits.py::test_an_agent_describe_shows_reports_but_not_those_of_a_rule_over_a_withheld_attribute	deferred	18	the agent's describe screens the reports of a rule over a withheld attribute
+test_semantic_audits.py::test_an_audit_in_a_writing_transaction_describes_the_version_it_read_only	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_ignores_the_pending_statements_of_its_transaction	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_covers_the_cells_of_subtypes	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_a_concurrent_update_of_an_audited_cell_conflicts_the_audit	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_caveats_never_present_an_unchecked_rule_as_checked	deferred	15	query_caveats never present an unchecked rule as checked
+test_semantic_audits.py::test_caveats_follow_aggregates_and_roles_to_the_type_they_read	deferred	15	query_caveats follow aggregates and roles to the type they read
+test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute	deferred	18	the agent's withholding drops the caveat of a rule over a withheld attribute
+test_semantic_audits.py::test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits	deferred	11	describe reads the stored write_reports root that later commits leave in place
+test_semantic_audits.py::test_an_audit_clears_the_write_report_and_a_later_violating_write_sets_it_again	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_a_transaction_that_audits_and_violates_keeps_both	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_two_concurrent_violating_writes_do_not_conflict_and_the_later_version_is_kept	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_agent_never_sees_the_write_report_of_a_rule_over_a_withheld_attribute	deferred	18	the agent's describe screens the write report of a withheld rule
+test_semantic_audits.py::test_a_corrupt_report_entry_is_corruption_naming_the_root_and_the_rule	deferred	11	describe refuses a corrupt report entry naming the root and the rule
+test_semantic_audits.py::test_a_report_root_that_is_not_a_dictionary_is_corruption	deferred	11	describe refuses a reports root that is not a dictionary as corruption
+test_semantic_constraints.py::test_concurrent_orders_within_the_limit_both_commit_through_run	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_the_later_order_over_the_limit_fails_with_the_rule	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_cancelled_orders_leave_the_aggregate	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_constraint_error_is_not_retried_by_run	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_missing_credit_limit_names_the_operand	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_cardinality_one_is_enforced	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_cardinality_at_least_one_is_enforced	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_inherited_invariant_binds_subtype_instances	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_informative_constraint_is_not_enforced	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_direct_mode_checks_at_the_operation	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_an_enforced_invariant_over_another_entity_is_refused	deferred	8	the composition refuses an enforced invariant that reads another entity
+test_semantic_constraints.py::test_a_stored_cross_entity_invariant_opens_for_reading_and_is_not_enforced	deferred	11	a stored cross-entity invariant opens for reading under the loading rule
+test_semantic_constraints.py::test_a_session_read_allocates_no_undo_log	deferred	12a	a session read of entity versions allocates no undo log
+test_semantic_constraints.py::test_a_direct_write_conflicts_with_a_concurrent_install_that_adds_an_invariant	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_constraints.py::test_a_direct_read_only_transaction_does_not_conflict_with_an_install	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
+test_semantic_uml.py::test_bounds_are_checked_at_commit	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_the_four_cardinalities_stay_valid	deferred	8	describe of the composed model keeps the four cardinalities
+test_semantic_uml.py::test_an_enforced_enumeration_refuses_an_undeclared_value	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_abstract_type_has_no_direct_instances	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_disjoint_types_refuse_reclassification_between_them	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_bounds_are_verbalized	deferred	18	the verbalization of describe states multiplicity bounds
+test_semantic_uml.py::test_a_count_within_the_bounds_commits	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_lower_bound_refuses_an_end_with_too_few	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_order_without_lines_is_refused	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_bound_is_stored_as_both_ends	deferred	8	the composed catalog stores a bound as both ends of the relation
+test_semantic_uml.py::test_a_bound_counts_the_members_after_an_unlink	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_malformed_bound_is_refused	deferred	8	the Relation declaration refuses a malformed bound when composed
+test_semantic_uml.py::test_the_bound_spellings	deferred	8	the Relation declaration's bound spellings in the composed catalog
+test_semantic_uml.py::test_an_open_bound_is_verbalized	deferred	18	verbalize states an open multiplicity bound
+test_semantic_uml.py::test_an_enumeration_is_a_named_record_the_fields_name	deferred	8	the composed catalog holds a named Enumeration record its fields name
+test_semantic_uml.py::test_describe_enumeration	deferred	8	compose.describe_enumeration describes a named enumeration and its values
+test_semantic_uml.py::test_an_enforced_enumeration_refuses_at_creation_and_accepts_its_values	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_operational_enumeration_never_refuses	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_unnamed_enum_is_written_as_before	deferred	8	the composed catalog keeps an unnamed enumeration as before
+test_semantic_uml.py::test_an_enforced_enumeration_is_named	deferred	8	the declaration requires a name for an enforced enumeration
+test_semantic_uml.py::test_an_enforced_enumeration_refuses_a_default_outside_it	deferred	8	the declaration refuses a default outside an enforced enumeration
+test_semantic_uml.py::test_two_modules_declare_one_enumeration_alike	deferred	8	the composition accepts two modules declaring one enumeration alike
+test_semantic_uml.py::test_an_enumeration_declared_with_other_values_is_refused	deferred	8	the composition refuses one enumeration declared with other values
+test_semantic_uml.py::test_an_enumeration_named_like_a_type_is_refused	deferred	8	the composition refuses an enumeration named like a type
+test_semantic_uml.py::test_a_value_meaning_states_what_an_enumeration_value_means	deferred	8	describe of the composed model states a value's meaning
+test_semantic_uml.py::test_disjointness_is_symmetric_after_composition	deferred	8	the composition makes disjointness symmetric between types
+test_semantic_uml.py::test_a_complete_type_has_no_direct_instances	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_reclassification_into_an_abstract_type_is_refused	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_subtype_of_a_disjoint_type_is_disjoint_too	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_type_under_two_disjoint_types_is_refused	deferred	8	the composition refuses a type under two disjoint types
+test_semantic_uml.py::test_reclassification_from_company_to_key_account_still_works	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_the_enumeration_record_is_alias_39_under_semantic_evolution	deferred	8	the Enumeration record decoded as alias 39 under semantic_evolution
+test_semantic_uml.py::test_a_record_that_carries_an_addition_is_version_8	deferred	phase-5	the format feature a written record carrying an addition uses
+test_semantic_uml.py::test_a_record_without_the_additions_keeps_its_feature	deferred	phase-5	the format feature a written record without additions keeps
+test_semantic_uml.py::test_the_record_features_agree_with_the_format	deferred	phase-5	the record features an install writes agree with the format
+test_semantic_uml.py::test_a_version_7_reader_refuses_a_space_with_an_enumeration	deferred	phase-5	a format-7 reader over a space an install of an enumeration wrote
+test_semantic_uml.py::test_a_later_module_cannot_make_a_stored_type_abstract	deferred	8	the composition refuses a later module making a stored type abstract
+test_semantic_uml.py::test_a_later_module_cannot_close_a_stored_field	deferred	8	the composition refuses a later module closing a stored field
+test_semantic_uml.py::test_an_install_adding_a_lower_bound_is_refused_over_a_stored_entity_that_violates_it	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_lower_bound_counts_the_subtypes_entities	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_lower_bound_to_a_type_without_entities_is_accepted	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_lower_bound_is_accepted_over_conforming_entities	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_concurrent_violating_write_conflicts_the_auditing_install	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_required_field_is_audited	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_entity_written_in_the_installing_transaction_meets_the_added_required_field	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_entity_written_in_the_installing_transaction_meets_an_added_end	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_one_end_is_audited_only_over_stored_entities	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_structural_invariant_is_refused_over_a_stored_violator	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_the_refusal_counts_every_violator	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_structural_invariant_is_accepted_over_conforming_entities	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_the_audit_reads_a_default_the_same_install_adds	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_concurrent_violating_write_conflicts_the_install_of_an_invariant	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_concurrent_write_that_breaks_a_stored_entity_conflicts_the_install	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_entity_written_before_the_install_in_its_transaction_meets_the_added_invariant	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_the_audited_way_installs_the_rule_operational_fixes_the_data_and_promotes_it	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_invariant_over_an_aggregate_the_same_install_adds_is_refused_without_claiming_violators	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_invariant_over_an_aggregate_the_same_install_adds_installs_over_a_type_without_entities	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_stored_violator_of_a_subtype_refuses_the_install	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_invariant_whose_evaluation_is_refused_counts_the_entity_as_a_violator	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_type_becomes_abstract_only_without_direct_instances	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_type_becomes_complete_through_a_tighten	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_direct_instance_created_in_the_promoting_transaction_is_refused_at_commit	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_concurrent_direct_instance_conflicts_the_promotion	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_write_that_read_the_catalog_before_the_promotion_conflicts	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_bound_is_tightened_only_to_a_narrower_one	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_bound_tighten_is_refused_while_a_stored_entity_violates_it	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_accepting_a_declared_bound_tighten_audits_the_bound	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_accepting_a_declared_required_tighten_audits_the_field	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_accepting_a_declared_type_tighten_audits_the_direct_instances	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_accepting_a_declared_enumeration_tighten_audits_the_values	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_described_enumeration_is_promoted_over_conforming_data	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_described_enumeration_is_not_promoted_over_a_violating_value	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_enforced_enumeration_is_not_tightened_again	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_concurrent_violating_value_conflicts_the_enumeration_promotion	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_violating_value_written_in_the_promoting_transaction_is_refused_at_commit	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_write_that_read_the_catalog_before_the_enumeration_promotion_conflicts	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_data_module_cannot_add_the_additions	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_the_baseline_describe_shows_none_of_the_additions	deferred	phase-6	the agent experiment's baseline describe is phase 6
+test_semantic_uml.py::test_a_relationship_key_refuses_a_second_line_for_one_product	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_lifecycle_refuses_an_undeclared_transition	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_lifecycle_allows_a_declared_transition	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_relationship_key_refuses_a_line_for_a_product_the_order_holds	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_relationship_key_is_unique_per_owner_only	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_new_order_with_two_lines_for_one_product_is_refused	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_key_with_a_field_refuses_one_position_twice	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_relationship_without_a_key_takes_duplicates	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_malformed_relationship_key_is_refused_by_the_composition	deferred	8	compose_modules refuses a malformed relationship key
+test_semantic_uml.py::test_a_relationship_key_composes	deferred	8	compose_modules composes a relationship key into the catalog
+test_semantic_uml.py::test_an_install_adding_a_key_is_refused_over_stored_duplicates	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_key_is_accepted_over_unique_atoms_and_then_enforced	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_concurrent_duplicate_conflicts_the_install_adding_the_key	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_duplicate_written_in_the_installing_transaction_is_refused_at_commit	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_change_of_type_of_a_key_field_is_refused	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_renamed_key_field_keeps_the_key	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_upgrade_never_enforces_a_stored_key	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_stored_key_is_audited_as_not_enforced	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_stored_key_is_promoted_only_once_its_duplicates_are_resolved	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_concurrent_duplicate_conflicts_the_promotion_of_a_key	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_later_module_that_restates_a_stored_key_is_audited	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_of_this_revision_marks_its_module_and_enforces_its_keys	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_stored_duplicate_refuses_no_unrelated_commit	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_atom_added_beside_a_stored_duplicate_is_refused_even_when_one_is_removed	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_end_the_commit_did_not_change_is_not_recounted	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_final_state_is_left_by_no_write	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_writing_the_same_state_is_no_transition	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_creation_may_set_any_declared_state	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_intent_meets_the_lifecycle	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_lifecycle_is_stored_with_the_field_and_described	deferred	8	the composed catalog stores a lifecycle with its field
+test_semantic_uml.py::test_a_lifecycle_is_verbalized	deferred	18	the verbalization of describe states a lifecycle
+test_semantic_uml.py::test_a_malformed_lifecycle_is_refused	deferred	8	the Field declaration refuses a malformed lifecycle when composed
+test_semantic_uml.py::test_a_lifecycle_needs_declared_values	deferred	8	the Field declaration refuses a lifecycle without declared values
+test_semantic_uml.py::test_a_lifecycle_lists_its_states_in_the_order_of_the_values	deferred	8	the composed lifecycle lists its states in value order
+test_semantic_uml.py::test_an_install_adding_a_lifecycle_over_stored_states_is_accepted_and_enforced	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_data_module_cannot_declare_a_lifecycle	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_the_baseline_describe_shows_no_lifecycle_and_no_relationship_key	deferred	phase-6	the agent experiment's baseline describe is phase 6
+test_semantic_uml.py::test_a_record_that_carries_an_enforced_key_or_a_lifecycle_is_version_8	deferred	phase-5	the format feature a written record with a key or lifecycle uses
+test_semantic_uml.py::test_a_described_key_keeps_its_feature	deferred	phase-5	the format feature a written record with a described key keeps
+test_semantic_uml.py::test_the_key_and_lifecycle_records_agree_with_the_format	deferred	phase-5	the record features an install writes agree with the format
+test_semantic_uml.py::test_describe_states_whether_each_value_list_is_enforced	deferred	8	describe of the composed model states whether each value list is enforced
+test_semantic_value_types.py::test_a_value_of_another_kind_is_refused_at_creation	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_value_of_another_kind_is_refused_at_update_and_relate	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_nil_and_unset_stay_allowed	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_unknown_and_no_value_stay_allowed_where_the_field_opts_in	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_refusal_never_quotes_the_value_of_a_personal_or_secret_field	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_an_int_is_widened_losslessly_into_a_decimal_or_a_float_field	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_lossy_or_cross_kind_value_is_refused	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_described_field_widens_an_int_too_and_stores_any_other_value	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_huge_int_into_a_float_field_is_a_value_type_refusal	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_promotion_accepts_an_int_stored_in_a_decimal_field	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_stored_value_no_write_would_accept_is_refused_naming_the_rewrite	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_field_a_data_extension_declares_is_enforced	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_an_older_data_extension_reads_described_until_promoted	deferred	9	a data extension accepted by an earlier writer reads as described
+test_semantic_value_types.py::test_accepting_a_data_extension_over_stored_violators_is_refused	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_describe_states_per_field_whether_its_value_type_is_enforced	deferred	8	describe of the composed model states whether each value type is enforced
+test_semantic_value_types.py::test_an_old_catalog_refuses_nothing_until_a_promotion_audits_it	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_promotion_checks_the_transactions_own_writes_at_commit	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_what_a_value_type_promotion_takes	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_an_install_that_enforces_a_stored_value_type_audits_the_stored_entities	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_an_install_checks_the_transactions_own_writes_at_commit	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_an_install_of_a_new_field_over_stored_entities_is_audited_too	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_an_install_of_this_revision_marks_its_module_and_no_field	deferred	phase-5	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_record_that_carries_a_value_type_marker_is_version_8	deferred	phase-5	the format feature a written record with a value type marker uses
+test_semantic_value_types.py::test_the_markers_agree_with_the_format	deferred	phase-5	the evolved fields that decide a written record's format feature
+test_semantic_intents.py::test_the_session_writes_the_plain_workloads_bytes	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_two_orders_for_one_customer_conflict_on_the_cell_and_run_retries	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_reading_a_changed_cell_conflicts	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_navigating_a_many_end_conflicts_when_the_collection_changed	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_an_intent_creates_inside_a_transaction	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_add_line_super_chain_runs_once_per_module	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_confirm_returning_with_updates_the_target	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_intent_context_outside_an_intent_raises	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_session_writes_inside_an_intent_go_through_the_context	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_requires_is_decided_when_the_intent_is_called	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_raw_access_to_a_cell_the_session_touched_is_allowed	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_member_iteration_waits_for_an_operation_in_progress	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_a_concurrent_unlink_conflicts_and_the_retry_decides_on_the_new_state	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_the_first_registry_build_of_a_transaction_holds_no_transaction_lock	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_a_catalog_root_change_during_a_transaction_conflicts	deferred	phase-5	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_an_intent_named_like_a_primitive_is_refused	deferred	8	the composition refuses an intent named like a primitive operation
+test_semantic_history_verifier.py::test_verifier_finds_a_planted_violation	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_verifier_finds_an_aggregate_mismatch	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_verifier_passes_a_clean_history	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_the_verifier_does_not_trust_the_customers_order_collection	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_reconcile_accepts_counts_that_add_up	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_reconcile_flags_an_order_without_an_outcome	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_reconcile_flags_an_error_outcome	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_reconcile_flags_a_committed_order_missing_from_the_database	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_reconcile_flags_a_wrong_total_and_a_wrong_aggregate	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_reconcile_flags_retry_counts_that_do_not_match_the_attempts	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_reconcile_flags_a_constraint_refusal_the_final_state_cannot_explain	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_reconcile_flags_a_customer_above_its_limit_and_a_missing_version	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_the_plan_is_deterministic_and_some_demand_exceeds_the_limits	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_the_command_line_writes_a_verified_self_reporting_result	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_the_command_line_refuses_an_existing_workdir	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_a_failed_check_makes_the_run_unverified	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_summarize_gives_medians_and_ranges_per_cell	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_the_verifier_does_not_trust_the_orders_line_collection	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_a_verifier_failure_alone_makes_the_run_unverified	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_check_timings_flags_inconsistent_parts	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_both_read_variants_conflict_with_a_change_of_the_customer_cell	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_history_verifier.py::test_the_command_line_reports_consistent_commit_timings	deferred	phase-5	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
+test_semantic_tutorial_modules.py::test_every_registry_module_file_is_listed	deferred	8	the tutorials' registry modules compose into one catalog
+test_semantic_tutorial_modules.py::test_every_tutorial_module_installs_into_one_database	deferred	8	every tutorial module composes with the others into one catalog
+test_semantic_tutorial_modules.py::test_the_alternatives_of_one_element_do_not_compose	deferred	8	the composition refuses alternative modules of one element together
+test_semantic_erp_experiment.py::test_the_erp_schema_has_at_least_20_types	deferred	11	the session catalog of the ERP schema lists at least twenty types
+test_semantic_erp_experiment.py::test_two_role_paths_connect_orders_and_persons	deferred	8	the composed ERP catalog has two role paths from orders to persons
+test_semantic_erp_experiment.py::test_the_build_is_deterministic	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
+test_semantic_erp_experiment.py::test_every_erp_question_has_its_axes	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
+test_semantic_erp_experiment.py::test_every_erp_truth_is_non_zero_and_distinct	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
+test_semantic_erp_experiment.py::test_the_history_holds_two_redefinitions_with_an_order_between	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
+test_semantic_erp_experiment.py::test_the_evolution_questions_tell_the_definitions_and_versions_apart	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
+test_semantic_erp_experiment.py::test_the_loader_refuses_a_question_without_its_axes	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
+test_semantic_erp_experiment.py::test_the_starting_cells_are_what_the_fixtures_promise	deferred	14a	a query over the ERP fixtures reads the promised starting cells
+test_semantic_erp_experiment.py::test_the_erp_states_what_sales_and_the_state_codes_mean	deferred	8	describe of the composed ERP model states what sales and state codes mean
+test_catalog_atoms.py::test_catalog_types_are_appended_aliases_24_to_34	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_role_fields_are_the_attribute_fields_minus_the_value_ones_plus_its_own	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_a_catalog_record_lands_in_a_v6_segment	deferred	phase-5	the segment version a commit of a catalog record writes
+test_catalog_atoms.py::test_a_space_without_catalog_keeps_v4_and_v5_bytes	deferred	phase-5	the bytes of spaces a writer without a catalog produces
+test_catalog_atoms.py::test_a_v5_reader_refuses_a_v6_segment	deferred	phase-5	a format-5 reader over a segment a catalog install wrote
+test_catalog_atoms.py::test_model_round_trips_through_atoms	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_defaults_are_not_written	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_ext_is_kept_byte_for_byte	deferred	8	the ext field of a stored catalog record is kept byte for byte when read
+test_catalog_atoms.py::test_canonical_form_ignores_oids_and_placement	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_wrong_typed_semantic_root_is_corrupt	deferred	11	the loading rule refuses a semantic root of the wrong type as corrupt
+test_catalog_atoms.py::test_a_malformed_stored_catalog_is_corrupt	deferred	8	from_atoms refuses a malformed stored catalog as corrupt
+test_catalog_atoms.py::test_applications_cannot_write_semantic_roots	deferred	phase-5	a write of a reserved semantic root is refused, a write
+test_catalog_atoms.py::test_an_invalid_model_is_refused_naming_where	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_intent_records_are_checked_when_built	deferred	8	the IntentRecord and SemanticCatalog records are checked when built
+test_catalog_atoms.py::test_an_entity_contribution_holding_only_defaults_is_omitted	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_defaults_inside_an_entity_contribution_are_dropped_and_the_rest_kept	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_inherited_intents_and_constraints_carry_inherited_from	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_a_subtype_inherits_the_key_but_not_the_presentation	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_composition_from_contributions_reproduces_the_stored_records	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_atoms.py::test_relationship_markers_are_checked	deferred	8	the catalog atom types and the neutral model: from_atoms, check_model, canonical_form
+test_catalog_cross_language.py::test_step6_expected_output_is_stable	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_step6_expected_output_is_complete	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_step6_canonical_form_is_the_catalogs	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_the_comparator_accepts_equal_and_flags_a_planted_difference	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_the_comparison_is_semantic_not_textual	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_the_canonical_comparator_flags_a_planted_difference	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_the_command_line_writes_the_same_bytes	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_demo_step6_without_a_command_is_external	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_demo_step6_runs_the_command_and_compares	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_protobasest_step6_output_equals_pythons	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_protobasest_canonical_form_equals_pythons	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_semantic_extent_concurrency.py::test_a_new_entity_of_the_type_conflicts_a_commit_that_relied_on_the_extent	deferred	phase-5	an extent read against concurrent creates and updates that conflict its commit
+test_semantic_extent_concurrency.py::test_a_new_entity_of_a_subtype_conflicts_it_too	deferred	phase-5	an extent read against concurrent creates and updates that conflict its commit
+test_semantic_extent_concurrency.py::test_a_change_of_a_member_conflicts_it	deferred	phase-5	an extent read against concurrent creates and updates that conflict its commit
+test_semantic_extent_concurrency.py::test_a_change_outside_the_family_does_not_conflict_it	deferred	phase-5	an extent read against concurrent creates and updates that conflict its commit
+test_semantic_extent_concurrency.py::test_every_committed_count_is_the_count_of_its_own_version_under_any_schedule	deferred	phase-5	an extent read against concurrent creates and updates that conflict its commit
+test_semantic_install_concurrency.py::test_concurrent_semantic_installs_compose_the_union	deferred	phase-5	concurrent installs of semantic modules compose the union, install writes
+test_semantic_intents_concurrency.py::test_orders_of_one_company_all_commit_through_run	deferred	phase-5	semantic orders created and committed concurrently on the cell path
+test_semantic_value_types_concurrency.py::test_a_write_of_another_kind_committed_first_conflicts_the_promotion	deferred	phase-5	value type enforcement by promotion or install against concurrent writes
+test_semantic_value_types_concurrency.py::test_a_write_that_read_the_old_catalog_conflicts_after_the_promotion	deferred	phase-5	value type enforcement by promotion or install against concurrent writes
+test_semantic_value_types_concurrency.py::test_a_write_of_another_kind_committed_first_conflicts_the_install	deferred	phase-5	value type enforcement by promotion or install against concurrent writes
+test_semantic_value_types_concurrency.py::test_no_value_of_another_kind_survives_a_promotion_under_any_schedule	deferred	phase-5	value type enforcement by promotion or install against concurrent writes
+test_semantic_value_types_concurrency.py::test_a_promotion_that_wins_the_race_refuses_every_later_value_of_another_kind	deferred	phase-5	value type enforcement by promotion or install against concurrent writes
+test_history_links.py::test_loaded_roots_stay_within_the_cache_bound_however_long_the_history	n/a	Python-only API	counts live Python atoms through gc, the decoded-atom cache of proto_db's process
+test_history_links.py::test_with_the_cache_disabled_no_loaded_root_outlives_its_use	n/a	Python-only API	counts live Python atoms through gc and weakref after each use
+test_history_links.py::test_the_link_does_not_hold_the_loaded_predecessor	n/a	Python-only API	checks through weakref and gc.collect that a Python object is freed
+test_history_links.py::test_the_stored_form_is_unchanged	deferred	15	history reads: an old root and an as-of walk of previous links
+test_history_links.py::test_a_new_root_built_in_this_process_links_its_base_by_pointer	n/a	Python-only API	inspects the Python attributes of a root object through vars
+test_history_links.py::test_a_reader_holding_an_old_root_reads_it_after_eviction	deferred	15	history reads: an old root and an as-of walk of previous links
+test_history_links.py::test_as_of_reads_walk_previous_after_eviction	deferred	15	history reads: an old root and an as-of walk of previous links
+test_history_links.py::test_a_link_to_an_unsaved_atom_holds_it_until_it_is_saved	n/a	Python-only API	exercises Python's DirectContext and DictStorage test persistence internals
+test_history_links.py::test_a_link_set_without_a_context_holds_the_atom	n/a	Python-only API	exercises Python's DirectContext and DictStorage test persistence internals
+test_history_links.py::test_assigning_a_link_after_construction_is_refused_at_save	n/a	Python-only API	exercises Python's DirectContext save of an atom built in Python
+test_history_retention.py::test_an_old_root_stays_readable_after_every_node_released_its_segments	deferred	15	an old root of a long reader stays readable after cluster nodes release segments
+test_history_readers.py::test_readers_walk_history_while_writers_commit	deferred	15	readers walk old roots and history while writers commit
+test_history_readers.py::test_cluster_readers_walk_both_links_while_two_nodes_commit	deferred	15	readers walk old roots and history while writers commit

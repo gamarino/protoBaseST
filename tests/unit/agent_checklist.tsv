@@ -1,0 +1,214 @@
+# proto_db agent interface tests (tag v2.0.0rc6) and where each is ported; see agent_checklist.sh for the row rules.
+# columns: proto_db file::function, status, task or reason class, reason (or check label for ported rows)
+test_semantic_agent_experiment.py::test_the_question_set_follows_the_spec	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_every_question_is_one_tree	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_published_page_lists_every_question_with_its_ground_truth	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_load_questions_refuses_a_ground_truth_it_cannot_compute	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_demo_refused_exactly_one_of_fabrikams_orders	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_every_ground_truth_answers_its_question	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_no_ground_truth_is_zero_or_shared_with_another_question	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_built_database_s_truths_are_distinct_and_non_zero	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_customer_closest_to_its_limit_is_named_by_its_cell	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_no_tie_decides_an_ordered_answer	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_answer_of_a_tree_is_its_one_row	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_answer_is_the_last_answer_line	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_score_never_judges_by_similarity	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_a_failed_or_timed_out_agent_is_never_correct	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_agent_command_keeps_the_question_one_argument	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_mcp_configuration_serves_the_database_in_its_mode	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_prompt_asks_for_one_answer_line_and_allows_not_answerable	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_echo_agent_is_scored_all_correct	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_a_planted_near_miss_is_scored_incorrect	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_a_planted_answer_to_an_unanswerable_question_is_scored_incorrect	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_a_crashed_agent_never_counts_as_correct	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_a_malformed_declaration_has_its_own_verdict	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_agents_directory_must_lie_outside_what_the_harness_writes	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_a_timed_out_agent_is_killed_and_its_output_awaited_for_a_bounded_time	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_verify_reports_a_malformed_transcript_as_a_problem	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_verify_finds_a_report_its_transcripts_contradict	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_echo_agent_through_the_mcp_server_in_every_mode	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_checked_mode_serves_check_query	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_command_line_runs_and_names_the_model_and_commit	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_each_question_runs_once_per_repetition	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_usage_log_counts_tool_calls_and_context	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_an_agent_that_calls_nothing_reports_zero_tool_calls	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_server_logs_one_line_per_tool_call	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_mcp_configuration_carries_the_schema_and_the_usage_log	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_combine_reports_the_models_and_the_protocol	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_a_partial_run_never_meets_the_protocol	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_combine_refuses_a_report_that_does_not_verify	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_verify_names_a_combined_report_instead_of_failing_on_it	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_verify_refuses_a_missing_repetition	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_verify_finds_a_usage_count_the_transcript_contradicts	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_repetitions_must_be_at_least_one	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_experiment.py::test_the_erp_schema_runs_with_the_echo_agent	deferred	phase-6	the agent experiment's questions, harness, scoring and MCP configuration are phase 6
+test_semantic_agent_history.py::test_history_tells_what_each_statement_did_who_did_it_and_when	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_retraction_is_in_the_history	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_the_history_of_a_statement_is_its_chain	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_an_attributes_history_holds_the_meanings_of_its_values	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_statement_about_a_withheld_attribute_is_redacted	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_describe_redacts_the_notes_on_a_withheld_attribute_as_history_does	deferred	18	the agent's describe redacts the notes on a withheld attribute
+test_semantic_agent_history.py::test_a_hidden_label_is_never_shown	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_verified_query_that_reads_a_withheld_attribute_is_redacted	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_defined_concept_that_reads_a_withheld_attribute_stays_redacted_after_retraction	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_rule_has_a_history_screened_by_what_it_reads	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_history_refuses_what_names_nothing	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_raw_mode_has_no_history	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_describe_reads_the_model_as_of_a_version	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_describe_as_of_names_the_version_when_the_type_is_not_there	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_describe_as_of_screens_under_todays_policy_too	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_required_fields_rule_is_screened_by_its_field	deferred	18	the agent's withholding screens a required-field rule by its field
+test_semantic_agent_history.py::test_the_server_serves_history_and_describe_as_of	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_the_baseline_offers_none_of_it_and_its_texts_are_unchanged	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_an_answer_says_how_it_was_produced	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_verified_query_retracted_between_two_reads_is_never_claimed_verified	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_history_and_trust_read_the_statement_records_not_the_commits	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_record_without_its_attribution_walks_back_only_to_its_version	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_warning_leaves_an_answer_checked_and_an_error_gives_no_answer	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_the_caller_never_states_the_trust	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_the_baseline_answer_has_no_trust	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_a_word_that_is_a_declared_value_is_grounded_to_its_attribute	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_grounding_follows_the_values_the_model_declares	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_history.py::test_the_baseline_grounds_nothing	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
+test_semantic_agent_writes.py::test_propose_writes_a_proposal_with_the_agents_attribution	deferred	phase-6	the agent's one write, propose, is part of the agent of phase 6
+test_semantic_agent_writes.py::test_propose_carries_qualifiers_evidence_and_reason	deferred	phase-6	the agent's one write, propose, is part of the agent of phase 6
+test_semantic_agent_writes.py::test_propose_refuses_what_is_not_a_proposal	deferred	phase-6	the agent's one write, propose, is part of the agent of phase 6
+test_semantic_agent_writes.py::test_an_agent_cannot_accept	deferred	phase-6	the MCP server's tool list is part of the agent of phase 6
+test_semantic_agent_writes.py::test_a_read_only_server_offers_no_write	deferred	phase-6	the MCP server's read-only tool list is part of the agent of phase 6
+test_semantic_agent_writes.py::test_the_server_writes_its_own_attribution	deferred	phase-6	the MCP server's propose and its attribution are phase 6
+test_semantic_agent_writes.py::test_a_verified_query_is_reused_by_reference	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_only_a_verified_query_in_force_is_listed_or_run	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_verified_query_runs_on_the_version_it_names	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_verified_query_that_reads_a_personal_attribute_is_neither_run_nor_listed	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_describe_offers_the_verified_queries_of_the_type	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_verbalization_follows_the_catalog	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_rule_is_verbalized_with_its_level	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_many_role_and_a_relationship_role_are_verbalized	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_every_cardinality_has_its_quantity	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_verified_query_selecting_a_personal_attribute_returns_no_value_for_it	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_the_baseline_serves_exactly_the_four_original_tools_and_instructions	deferred	phase-6	the experiment's baseline server and its texts are phase 6
+test_semantic_agent_writes.py::test_the_baseline_describe_keeps_the_old_shape	deferred	phase-6	the experiment's baseline describe is phase 6
+test_semantic_agent_writes.py::test_the_article_follows_the_letter_with_the_regular_exceptions	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_the_baseline_describe_hides_a_verified_query_that_reads_a_personal_attribute	deferred	phase-6	the experiment's baseline describe is phase 6
+test_semantic_agent_writes.py::test_a_verified_query_binds_its_parameters	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_reference_must_bind_every_parameter_and_no_other	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_parameter_value_is_judged_by_its_declared_kind_and_never_quoted	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_check_query_diagnoses_a_bound_verified_query	deferred	phase-6	the agent's check_query operation, the checked mode's tool, is phase 6
+test_semantic_agent_writes.py::test_a_parameter_declaration_is_checked_when_proposed	deferred	phase-5	a verified query's parameter declaration is checked when proposed, a write
+test_semantic_agent_writes.py::test_a_parameter_is_valid_only_in_a_verified_query	deferred	14a	the session's query refuses a parameter outside a verified query
+test_semantic_agent_writes.py::test_verified_queries_lists_the_parameters	deferred	11	the session's verified_queries lists the parameters of each query
+test_semantic_agent_writes.py::test_a_parameterised_query_that_reads_a_personal_attribute_is_neither_run_nor_listed	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_the_mcp_query_tool_binds_parameters_from_json	deferred	phase-6	the MCP server's query tool is phase 6
+test_semantic_agent_writes.py::test_a_propose_refusal_names_the_unexpected_fields	deferred	phase-6	the agent's propose and its refusals are phase 6
+test_semantic_agent_writes.py::test_a_propose_refusal_names_the_missing_fields	deferred	phase-6	the agent's propose and its refusals are phase 6
+test_semantic_agent_writes.py::test_the_instructions_follow_the_answer_policy_and_the_baseline_texts_are_unchanged	deferred	phase-6	the MCP server's instructions and the baseline texts are phase 6
+test_agent_evaluate.py::test_a_figure_in_a_sentence_is_found_by_the_scorers_own_figures	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_the_harness_and_the_evaluation_share_one_scorer	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_the_comparison_is_exact_on_decimals_dates_cells_and_not_answerable	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_a_failed_run_is_never_correct	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_the_ground_truth_is_the_verified_query_in_force_at_the_version_evaluated	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_a_retracted_verified_query_is_no_ground_truth	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_the_chain_is_read_from_the_statements_of_the_version_evaluated	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_a_malformed_evaluation_set_is_refused	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_answers_for_an_unknown_case_are_refused	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_the_usage_log_holds_each_query_tree_its_trust_and_version_only_when_asked	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_a_case_is_evaluated_at_the_version_its_run_read	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_a_run_that_read_several_versions_needs_a_version_named	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_evaluation_is_no_agent_tool	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_a_report_verifies_against_its_inputs_and_notices_a_change	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_the_command_line_writes_and_verifies_a_report	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_the_server_logs_trees_only_on_request_and_the_experiment_asks	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_a_stored_verified_query_refused_at_run_time_is_refused_ground_truth_not_the_agents_error	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_evaluate.py::test_parameters_that_do_not_bind_are_named_as_the_cases_error	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
+test_agent_operations.py::test_list_entities_gives_label_and_meaning	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_list_entities_pages_its_cells	deferred	18	the agent's catalog-mode list_entities pages its cells; the raw-mode half is phase 6
+test_agent_operations.py::test_describe_includes_provenance	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_advertising_is_not_answerable	deferred	phase-6	check_answerable is an agent operation of phase 6
+test_agent_operations.py::test_answerable_terms_match_by_name_label_and_synonym_case_folded	deferred	phase-6	check_answerable is an agent operation of phase 6
+test_agent_operations.py::test_product_sales_in_june	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_closest_to_limit	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_query_as_of_reads_that_version	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_query_over_orders_includes_subtypes_and_of_type_narrows	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_entity_rows_are_json_values_of_the_catalogued_attributes	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_personal_attributes_are_omitted	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_raw_mode_hides_the_catalog	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
+test_agent_operations.py::test_raw_and_catalog_modes_run_one_engine	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
+test_agent_operations.py::test_a_version_bound_role_keeps_the_version_it_binds	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_root_origin_select_agrees_with_the_default_selection	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_to_json	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_withheld_path_is_never_evaluated	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_failing_selected_path_is_reported_without_its_value	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_raw_roots_are_paged_like_cells	deferred	phase-6	the agent's raw mode listing of roots is phase 6
+test_agent_operations.py::test_paging_does_not_sort_every_name_per_page	deferred	18	the agent's catalog-mode list_entities pages without sorting; the raw-mode half is phase 6
+test_agent_operations.py::test_raw_planning_reads_the_kind_of_the_whole_collection	deferred	phase-6	the agent's raw mode planning over stored collections is phase 6
+test_agent_operations.py::test_an_evaluation_failure_never_carries_a_value_to_the_agent	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_the_evaluator_describes_a_record_or_a_collection_by_kind	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_term_carries_its_own_sensitivity_and_why_it_was_withheld	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_storage_failure_during_evaluation_propagates_unchanged	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_no_agent_operation_shows_a_stored_value_through_an_error_explain_or_terms	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_root_of_strings_fails_the_from_by_type_only	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_the_engine_describes_a_role_holding_a_scalar_by_its_type	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_scrubbed_failure_names_the_part_the_kind_and_the_operand_type	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_mistake_in_the_agents_own_input_is_still_explained	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_raw_planning_skips_the_element_scan_when_no_conjunct_could_plan	deferred	phase-6	the agent's raw mode planning over stored collections is phase 6
+test_agent_operations.py::test_a_member_that_is_a_stored_collection_is_a_row_without_values	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_corrupt_store_reaches_the_agent_by_its_kind_only	deferred	18	the agent's catalog-mode operations scrub a corrupt store; the raw-mode half is phase 6
+test_agent_operations.py::test_a_lookup_failure_is_scrubbed_for_the_agent_and_logged_for_the_operator	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_raw_describe_of_cells_holding_non_records	deferred	phase-6	the agent's raw mode describe is phase 6
+test_agent_operations.py::test_a_malformed_after_token_is_explained	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_version_bound_reference_to_a_collection_is_a_row_value	deferred	18	a version-bound reference to a collection in a catalog-mode row; the raw-mode half is phase 6
+test_agent_operations.py::test_catalog_mode_refuses_a_term_the_entity_does_not_declare	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_raw_mode_refuses_a_term_a_row_does_not_hold	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
+test_agent_operations.py::test_a_declared_attribute_without_a_value_keeps_its_meaning	deferred	18	a declared attribute without a value in catalog-mode query; the raw-mode half is phase 6
+test_agent_operations.py::test_catalog_mode_reads_an_uncatalogued_record_by_the_raw_rule	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_raw_mode_withholds_from_the_stored_catalog_without_the_code	deferred	phase-6	the agent's raw mode server without the model's code is phase 6
+test_agent_operations.py::test_a_damaged_sensitivity_refuses_to_serve_never_serves_everything	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_code_difference_reaches_the_agent_without_stored_catalog_values	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_as_of_applies_the_stricter_of_then_and_now	deferred	18	the agent's withholding as of a version takes the stricter policy; the raw-mode half is phase 6
+test_agent_operations.py::test_raw_as_of_before_the_catalog_uses_the_current_policy	deferred	phase-6	the agent's raw mode read before the catalog existed is phase 6
+test_agent_operations.py::test_an_inherited_intermediate_step_of_an_uncatalogued_row_is_refused_for_what_it_is	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_path_through_an_undeclared_step_is_checked_after_it	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_serve_restores_the_operator_log_after_it_returns	deferred	phase-6	the MCP serve entry point and the operator log are phase 6
+test_agent_operations.py::test_a_member_of_another_type_than_its_role_or_cell_declares_refuses_the_query	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_an_undeclared_attribute_holding_a_handle_stays_withheld_not_refused	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_record_inside_a_plain_container_is_summarized_never_dumped	deferred	18	a record inside a plain container is summarized in catalog mode; the raw-mode half is phase 6
+test_agent_operations.py::test_map_keys_the_codec_stores_are_written_as_their_text	deferred	18	the agent's JSON form writes stored map keys as text; the raw-mode half is phase 6
+test_agent_operations.py::test_to_json_refuses_a_record	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_raw_mode_reads_the_stored_fields_without_the_models_code	deferred	phase-6	the agent's raw mode server without the model's code is phase 6
+test_agent_operations.py::test_a_record_inside_a_plain_container_is_summarized_in_a_process_without_the_code	deferred	phase-6	the agent's code-less raw server is phase 6
+test_agent_operations.py::test_an_agent_query_refuses_a_comparison_across_kinds	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_an_index_answered_comparison_across_kinds_is_refused_too	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_raw_planned_comparison_across_kinds_is_refused	deferred	phase-6	the agent's raw mode planning over stored collections is phase 6
+test_agent_operations.py::test_a_missing_or_nil_operand_keeps_its_meaning_in_an_agent_query	deferred	18	missing and nil operands under the agent rules in catalog mode; the raw-mode half is phase 6
+test_agent_operations.py::test_a_missing_attribute_compared_across_kinds	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_outside_agent_queries_a_comparison_across_kinds_stays_false	deferred	7	outside the agent rules a comparison across kinds evaluates to false (D28)
+test_agent_operations.py::test_an_agent_query_refuses_an_absent_root_or_cell	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_an_origin_absent_from_the_version_read_is_refused_naming_it	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_withheld_attribute_compared_across_kinds_is_refused_as_withheld	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_the_code_less_raw_server_refuses_the_footguns_too	deferred	phase-6	the agent's code-less raw server is phase 6
+test_agent_operations.py::test_a_derived_field_comparing_across_kinds_keeps_d28_in_an_agent_query	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_an_absent_origin_is_refused_whatever_evaluation_reaches	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_root_holding_nil_exists_and_is_empty	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_origin_existence_never_scans_the_version_names	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_the_origin_walk_keeps_tree_order_and_names_each_origin_once	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_an_absent_origin_refusal_names_the_query_part	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_planned_or_is_checked_on_every_disjunct	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_planned_refusal_names_the_first_mismatching_comparison	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_proposal_cap.py::test_the_default_cap_is_documented_and_positive	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6
+test_agent_proposal_cap.py::test_an_attribution_at_its_cap_is_refused_saying_how_to_make_room	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6
+test_agent_proposal_cap.py::test_the_cap_counts_only_this_attributions_open_proposals	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6
+test_agent_proposal_cap.py::test_a_program_writing_through_the_session_is_not_capped	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6
+test_agent_proposal_cap.py::test_the_cap_is_a_positive_int	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6
+test_agent_proposal_cap.py::test_the_server_applies_its_configured_cap	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6
+test_agent_proposal_cap.py::test_the_command_line_passes_the_cap_to_the_server	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6
+test_agent_mcp.py::test_mcp_server_lists_the_tools_and_answers_describe	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_a_root_of_strings_reaches_the_agent_as_a_type_only	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_a_corrupt_store_reaches_the_agent_by_its_kind_only_over_mcp	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_both_modes_present_the_same_server_to_the_agent	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_the_operators_log_never_reaches_the_servers_stderr	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_a_parameterised_verified_query_over_stdio	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_a_verified_query_whose_parameter_matches_nothing_answers_a_decimal_over_stdio	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_a_live_server_keeps_proposing_after_another_process_installs_a_module	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_a_live_server_that_cannot_load_a_new_module_tells_the_agent_what_to_do	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_history_and_describe_as_of_over_stdio	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6
+test_agent_mcp.py::test_trust_and_grounding_over_stdio	deferred	phase-6	the MCP server of the agent interface over stdio is phase 6

@@ -7,8 +7,12 @@
 # rows read "planned:<path>" and the check requires the file only for a row without the prefix.
 # STRICT=1 refuses "planned:" rows (the check of the last task of a phase). A phase-2 row (the registry
 # read side: the resolution of the parents vector, the registry vector read) follows the rules of a
-# phase-1 row; a section may have one row per phase. Phases 3 and 4 keep '-' until their plans. Exit 77 when
-# rc6/manifest.json is absent and PROTOBASE_REPO was not given.
+# phase-1 row; a section may have one row per phase. A plain section whose manifest entry holds a
+# 'canonical' vector (catalog_database) has a '<section>.canonical' sub-part too. A phase-3 row (the
+# semantic read side, plan docs/superpowers/plans/2026-12-20-phase3-semantic-read.md) names its test as a
+# phase-1 row does, or reads "planned:<task id>", a task the phase-3 plan has a '### Task <id>:' heading
+# for (STRICT=1 refuses it too). Phase 4 keeps '-' until its plan. Exit 77 when rc6/manifest.json is
+# absent and PROTOBASE_REPO was not given.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -17,7 +21,7 @@ if [[ ! -f "$HERE/rc6/manifest.json" && -z "${PROTOBASE_REPO:-}" ]]; then
   exit 77
 fi
 exec python3 -I - "$HERE" "$REPO" "${STRICT:-}" <<'PY'
-import json, os, sys
+import json, os, re, sys
 here, repo, strict = sys.argv[1:4]
 manifest = json.load(open(os.path.join(here, "rc6", "manifest.json")))
 sections = {"statements": ("record_value",), "migrations": ("record",), "uml": ("record",),
@@ -33,9 +37,13 @@ for key in manifest:
         want += ["cluster." + k for k in cluster]
     elif key in sections:
         want += [key + "." + k for k in sections[key]] + [key + ".canonical"]
+    elif isinstance(manifest[key], dict) and "canonical" in manifest[key]:
+        want += [key, key + ".canonical"]
     else:
         want.append(key)
 want += ["concurrency_scenarios.json", "frozen/v6-catalog"]
+plan3 = os.path.join(repo, "docs", "superpowers", "plans", "2026-12-20-phase3-semantic-read.md")
+phase3_tasks = set(re.findall(r"^### Task ([0-9]+[a-z]?):", open(plan3).read(), re.M)) if os.path.isfile(plan3) else set()
 rows = {}
 errors = []
 lines = open(os.path.join(here, "rc6_sections.tsv")).read().splitlines()
@@ -56,7 +64,13 @@ for (s, p), c in rows.items():
         errors.append("row for unknown section " + s)
     if p not in ("1", "2", "3", "4"):
         errors.append("%s: phase %s" % (s, p))
-    if p in ("1", "2"):
+    if p == "3" and c.startswith("planned:"):
+        if strict:
+            errors.append("%s: still %s (STRICT)" % (s, c)); continue
+        if c[len("planned:"):] not in phase3_tasks:
+            errors.append("%s: phase 3 row names no task of the phase-3 plan: %s" % (s, c))
+        continue
+    if p in ("1", "2", "3"):
         planned = c.startswith("planned:")
         if planned and strict:
             errors.append("%s: still %s (STRICT)" % (s, c)); continue

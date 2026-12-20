@@ -1,50 +1,50 @@
 # proto_db semantic declaration and expression tests (tag v2.0.0rc6) and where each is ported; see declarations_checklist.sh for the row rules.
 # columns: proto_db file::function, status, task or reason class, reason (or check label for ported rows)
-test_semantic_expressions.py::test_each_operator	deferred	phase-3	it evaluates each operator on an element; the check_ast of each tree is recorded in the expression text vectors and passes
-test_semantic_expressions.py::test_int_and_decimal_arithmetic_is_exact	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_missing_propagates_and_comparisons_are_false	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_float_is_refused_and_unknown_division_like_operators_are_invalid	deferred	phase-3	it evaluates arithmetic on floats and bools; its check_ast refusals of '//' and '%' are recorded in the expression text vectors and pass
+test_semantic_expressions.py::test_each_operator	deferred	7	it evaluates each operator on an element; the check_ast of each tree is recorded in the expression text vectors and passes
+test_semantic_expressions.py::test_int_and_decimal_arithmetic_is_exact	deferred	6	it evaluates int and Decimal arithmetic in Python's exact context, the Decimal subject
+test_semantic_expressions.py::test_missing_propagates_and_comparisons_are_false	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_float_is_refused_and_unknown_division_like_operators_are_invalid	deferred	7	it evaluates arithmetic on floats and bools; its check_ast refusals of '//' and '%' are recorded in the expression text vectors and pass
 test_semantic_expressions.py::test_root_and_cell_only_in_queries	ported	tests/conformance/rc6_expression_text.st	vector test_root_and_cell_only_in_queries
-test_semantic_expressions.py::test_reserved_operators_are_not_supported_and_unknown_ones_invalid	deferred	phase-3	it also evaluates the reserved operators; every check_ast refusal it makes is recorded in the expression text vectors and passes
-test_semantic_expressions.py::test_via_two_hops_through_identity_handles	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_sum_and_count_with_where	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_absent_value_reads_the_catalogued_default_never_none	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_comparisons_agree_with_the_planner_term	deferred	phase-3	it compares evaluation with the planner's Term.matches, which is phase 3
-test_semantic_expressions.py::test_to_planner_translates_simple_predicates	deferred	phase-3	to_planner translates predicates into planner terms, which is phase 3
-test_semantic_expressions.py::test_to_planner_returns_none_for_two_attributes	deferred	phase-3	to_planner translates predicates into planner terms, which is phase 3
+test_semantic_expressions.py::test_reserved_operators_are_not_supported_and_unknown_ones_invalid	deferred	7	it also evaluates the reserved operators; every check_ast refusal it makes is recorded in the expression text vectors and passes
+test_semantic_expressions.py::test_via_two_hops_through_identity_handles	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_sum_and_count_with_where	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_absent_value_reads_the_catalogued_default_never_none	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_comparisons_agree_with_the_planner_term	deferred	14a	it compares evaluation with the planner's Term.matches, the to_planner subject
+test_semantic_expressions.py::test_to_planner_translates_simple_predicates	deferred	14a	to_planner translates predicates into planner terms, the query engine's subject
+test_semantic_expressions.py::test_to_planner_returns_none_for_two_attributes	deferred	14a	to_planner translates predicates into planner terms, the query engine's subject
 test_semantic_expressions.py::test_dependencies_of_sum_over_a_role	ported	tests/conformance/rc6_expression_text.st	vector test_dependencies_of_sum_over_a_role
 test_semantic_expressions.py::test_parse_the_briefs_texts	ported	tests/conformance/rc6_expression_text.st	vector test_parse_the_briefs_texts
 test_semantic_expressions.py::test_parse_refuses_in_and_calls	ported	tests/conformance/rc6_expression_text.st	vector test_parse_refuses_in_and_calls
-test_semantic_expressions.py::test_decimal_exponents_follow_the_general_decimal_arithmetic	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_wrong_kind_raises_before_missing_propagates	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_non_finite_decimals_are_refused_in_arithmetic	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_via_identity_order_and_absent_cells	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_via_takes_the_member_of_an_entry_record	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_root_origin_is_deduplicated_and_a_bare_root_is_an_expression	deferred	phase-3	it evaluates a root origin through a reader; its two check_ast calls are recorded in the expression text vectors and pass
+test_semantic_expressions.py::test_decimal_exponents_follow_the_general_decimal_arithmetic	deferred	6	it evaluates Decimal exponents as the General Decimal Arithmetic gives them, the Decimal subject
+test_semantic_expressions.py::test_wrong_kind_raises_before_missing_propagates	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_non_finite_decimals_are_refused_in_arithmetic	deferred	6	it evaluates arithmetic on non-finite Decimals, which the Decimal contexts refuse
+test_semantic_expressions.py::test_via_identity_order_and_absent_cells	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_via_takes_the_member_of_an_entry_record	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_root_origin_is_deduplicated_and_a_bare_root_is_an_expression	deferred	7	it evaluates a root origin through a reader; its two check_ast calls are recorded in the expression text vectors and pass
 test_semantic_expressions.py::test_parse_takes_ascii_digits_only	ported	tests/conformance/rc6_expression_text.st	vector test_parse_takes_ascii_digits_only
-test_semantic_expressions.py::test_expression_depth_limit	deferred	phase-3	it evaluates trees at the depth limit; its check_ast calls at and past the limit are recorded in the expression text vectors and pass
-test_semantic_expressions.py::test_a_query_refuses_an_over_deep_tree_before_evaluating_any_of_it	deferred	phase-3	it checks and evaluates whole queries (entities.check_query), which is phase 3
+test_semantic_expressions.py::test_expression_depth_limit	deferred	7	it evaluates trees at the depth limit; its check_ast calls at and past the limit are recorded in the expression text vectors and pass
+test_semantic_expressions.py::test_a_query_refuses_an_over_deep_tree_before_evaluating_any_of_it	deferred	14a	it checks and evaluates whole queries (entities.check_query), the query engine's subject
 test_semantic_expressions.py::test_sum_of_terms_depth_limit	ported	tests/conformance/rc6_expression_text.st	vector test_sum_of_terms_depth_limit
 test_semantic_expressions.py::test_parse_depth_limit	ported	tests/conformance/rc6_expression_text.st	vector test_parse_depth_limit (parse and check; the evaluation of the sum of 128 terms is phase 3)
-test_semantic_expressions.py::test_division_is_exact_decimal_at_28_digits	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_division_rounds_half_even	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_division_by_zero_is_an_error_never_infinity	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_a_quotient_outside_the_range_of_decimals_is_an_error_both_ways	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_division_checks_operands_and_propagates_missing	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_in_matches_by_values_equal	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_is_missing_tells_absent_from_nil	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_min_max_avg_over_members	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_min_max_avg_skip_a_missing_term	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_an_aggregate_over_no_members_is_missing	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_min_across_ranks_is_total_outside_agent_rules_and_refused_inside	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_expressions.py::test_avg_refuses_a_non_number_term	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
+test_semantic_expressions.py::test_division_is_exact_decimal_at_28_digits	deferred	6	it evaluates division in the 28-digit Decimal context, the Decimal subject
+test_semantic_expressions.py::test_division_rounds_half_even	deferred	6	it evaluates division rounding half even in the Decimal context, the Decimal subject
+test_semantic_expressions.py::test_division_by_zero_is_an_error_never_infinity	deferred	6	it evaluates division by zero, which the Decimal context traps, the Decimal subject
+test_semantic_expressions.py::test_a_quotient_outside_the_range_of_decimals_is_an_error_both_ways	deferred	6	it evaluates quotients past the Decimal context's exponent limits, the Decimal subject
+test_semantic_expressions.py::test_division_checks_operands_and_propagates_missing	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_in_matches_by_values_equal	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_is_missing_tells_absent_from_nil	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_min_max_avg_over_members	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_min_max_avg_skip_a_missing_term	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_an_aggregate_over_no_members_is_missing	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_min_across_ranks_is_total_outside_agent_rules_and_refused_inside	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
+test_semantic_expressions.py::test_avg_refuses_a_non_number_term	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
 test_semantic_expressions.py::test_min_max_avg_arity_and_dependencies	ported	tests/conformance/rc6_expression_text.st	vector test_min_max_avg_arity_and_dependencies
 test_semantic_expressions.py::test_parse_divides_with_the_precedence_of_times	ported	tests/conformance/rc6_expression_text.st	vector test_parse_divides_with_the_precedence_of_times
 test_semantic_expressions.py::test_the_reserved_operators_are_three	ported	tests/unit/expression_text.st	test_the_reserved_operators_are_three
-test_semantic_expressions.py::test_min_max_refuse_a_term_without_an_order_whatever_the_member_count	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
+test_semantic_expressions.py::test_min_max_refuse_a_term_without_an_order_whatever_the_member_count	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
 test_semantic_expressions.py::test_is_unknown_and_has_no_value_take_one_operand_and_read_its_names	ported	tests/conformance/rc6_expression_text.st	vector test_is_unknown_and_has_no_value_take_one_operand_and_read_its_names
-test_semantic_expressions.py::test_a_comparison_with_an_unknown_constant_is_never_given_to_the_planner	deferred	phase-3	it translates trees with to_planner and builds planner Terms, which is phase 3
-test_semantic_expressions.py::test_under_the_agent_rules_an_unknown_operand_is_not_a_kind_mismatch	deferred	phase-3	it evaluates a comparison under the agent rules, which is phase 3
+test_semantic_expressions.py::test_a_comparison_with_an_unknown_constant_is_never_given_to_the_planner	deferred	14a	it translates trees with to_planner and builds planner Terms, the query engine's subject
+test_semantic_expressions.py::test_under_the_agent_rules_an_unknown_operand_is_not_a_kind_mismatch	deferred	7	it evaluates a comparison under the agent rules, the evaluator's subject
 test_semantic_descriptors.py::test_field_types_map_to_value_kinds	ported	tests/unit/declarations.st	every value kind is a field's value_type
 test_semantic_descriptors.py::test_field_states_only_what_it_declares	ported	tests/unit/declarations.st	a field states no value at its default
 test_semantic_descriptors.py::test_enum_gives_str_with_values	ported	tests/unit/declarations.st	an enumeration gives a str field with its values
@@ -62,24 +62,24 @@ test_semantic_descriptors.py::test_an_invariant_refuses_examples_that_are_not_ma
 test_semantic_descriptors.py::test_unknown_allowed_is_stated_only_when_true	ported	tests/unit/declarations.st	unknown_allowed is stated when true
 test_semantic_classes.py::test_a_class_without_semantic_elements_is_untouched	n/a	Python-only API	it inspects a Python class namespace and its Python-built workload digest; an S1-D declaration never changes a record class
 test_semantic_classes.py::test_a_plain_subclass_of_relationship_is_untouched	n/a	Python-only API	it inspects the namespace of a Python subclass of Relationship; S1-D declares types in modules, not by subclassing
-test_semantic_classes.py::test_semantic_class_records_keep_their_type_name_and_no_p	deferred	phase-3	a record of a declared type carries its type name and reaches its chain through the implicit parent of a semantic type, which phase 3 brings; phase 2 records reach a type only through persisted parents
+test_semantic_classes.py::test_semantic_class_records_keep_their_type_name_and_no_p	deferred	12a	a record of a declared type carries its type name and reaches its chain through the implicit parent of a semantic type; phase 2 records reach a type only through persisted parents
 test_semantic_classes.py::test_semantic_elements_move_into_the_registry_chain	ported	tests/unit/declarations.st	a descriptor moves into the chain
 test_semantic_classes.py::test_stored_field_read_does_not_call_the_descriptor	ported	tests/unit/descriptor_resolution.st	a stored field is an own attribute
-test_semantic_classes.py::test_absent_field_resolves_to_its_default_or_none	deferred	phase-3	it reads computed attributes and a sum over members, which needs evaluation
-test_semantic_classes.py::test_a_computed_reads_an_rc4_data_default	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
-test_semantic_classes.py::test_a_computed_reading_another_computed_sees_missing	deferred	phase-3	it reads computed attributes through the RegistryReader, which needs evaluation
-test_semantic_classes.py::test_a_sum_over_members_whose_computed_term_is_missing_skips_them	deferred	phase-3	it evaluates trees on an element (the normative evaluation), which is phase 3
+test_semantic_classes.py::test_absent_field_resolves_to_its_default_or_none	deferred	12a	it reads absent fields as their defaults through entity versions, which needs evaluation
+test_semantic_classes.py::test_a_computed_reads_an_rc4_data_default	deferred	12a	a computed attribute reads an rc4 data default through the record's fields
+test_semantic_classes.py::test_a_computed_reading_another_computed_sees_missing	deferred	12a	it reads computed attributes through the RegistryReader, which needs evaluation of fields
+test_semantic_classes.py::test_a_sum_over_members_whose_computed_term_is_missing_skips_them	deferred	12b	a sum over members skips a missing computed term, the members subject
 test_semantic_classes.py::test_an_absent_field_needs_the_registry	ported	tests/unit/descriptor_resolution.st	an absent field without a registry
 test_semantic_classes.py::test_a_redefinition_without_a_default_keeps_the_earlier_default	ported	tests/unit/descriptor_resolution.st	a field without a default is passed over to the older default
 test_semantic_classes.py::test_an_intent_off_a_session_is_refused	ported	tests/unit/descriptor_resolution.st	an intent through a view is refused
 test_semantic_classes.py::test_invoke_runs_the_intent_with_its_context	deferred	phase-5	it runs an intent with its context, and intents run in a session in phase 5
 test_semantic_classes.py::test_invoke_refuses_an_unknown_intent_and_bad_arguments	deferred	phase-5	it invokes intents with arguments, and intents run in a session in phase 5
 test_semantic_classes.py::test_subclass_intent_super_reaches_the_supertype_implementation	deferred	phase-5	it runs a subtype's intent and its super call, and intents run in phase 5
-test_semantic_classes.py::test_supertype_extension_reaches_the_subtype	deferred	phase-3	it resolves through the implicit parents of semantic subclasses, which are phase 3
-test_semantic_classes.py::test_subclass_presentation_wins_over_supertype_extensions_in_resolution	deferred	phase-3	it resolves through the implicit parents of semantic subclasses, which are phase 3
-test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution	deferred	phase-3	it resolves through the implicit parents of semantic subclasses, which are phase 3
-test_semantic_classes.py::test_describe_class_method_needs_a_snapshot	deferred	phase-3	describe of a semantic type reads the composed model, which is phase 3
-test_semantic_classes.py::test_describe_reads_the_registry_of_the_snapshot	deferred	phase-3	describe of a semantic type reads the composed model of a snapshot, which is phase 3
+test_semantic_classes.py::test_supertype_extension_reaches_the_subtype	deferred	12a	it resolves through the implicit parents of semantic subclasses
+test_semantic_classes.py::test_subclass_presentation_wins_over_supertype_extensions_in_resolution	deferred	12a	it resolves through the implicit parents of semantic subclasses
+test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution	deferred	12a	it resolves through the implicit parents of semantic subclasses
+test_semantic_classes.py::test_describe_class_method_needs_a_snapshot	deferred	8	describe of a semantic type reads the composed model (compose.describe)
+test_semantic_classes.py::test_describe_reads_the_registry_of_the_snapshot	deferred	8	describe of a semantic type reads the composed model of a snapshot (compose.describe)
 test_semantic_classes.py::test_a_semantic_class_needs_a_registry_module	n/a	Python-only API	a Python class finds its registry module in its Python module's namespace; an S1-D type is listed by its PBModule
 test_semantic_classes.py::test_a_semantic_class_chooses_among_several_registry_modules	n/a	Python-only API	__registry_module__ picks among module handles in a Python namespace; an S1-D type is listed by its PBModule
 test_semantic_classes.py::test_semantic_elements_need_a_declared_type_name	ported	tests/unit/declarations.st	semantic elements need a typeName or extends
@@ -94,25 +94,25 @@ test_semantic_classes.py::test_one_intent_function_under_two_names_is_refused	n/
 test_semantic_compose.py::test_module_contributions_of_the_demo	ported	tests/unit/acme_modules.st	the acme_delivery module item
 test_semantic_compose.py::test_extension_subclass_equals_the_decorator	n/a	Python-only API	it compares the two Python spellings of an extension (subclass and decorator); S1-D has one spelling
 test_semantic_compose.py::test_an_extension_of_a_relationship_states_its_kind	ported	tests/unit/declarations.st	the extension of a relationship states its kind
-test_semantic_compose.py::test_delivery_redefines_the_number_label	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_restated_structural_field_must_be_equal	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_cardinality_spellings_give_both_ends	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_relation_to_agrees_with_the_role	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_index_by_through_a_role_is_catalogued_as_a_maintained_key	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_text_and_neutral_aggregates_are_catalogued_as_trees	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_subclass_composes_over_its_superclass	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_supertype_extension_reaches_the_subtype	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_subclass_redefines_presentation_and_wins_over_supertype_extensions	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_multiple_semantic_bases_follow_c3	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_subclass_changing_an_inherited_element_is_refused	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_subtypes_and_is_a	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_composition_is_independent_of_install_order	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_composition_is_independent_of_the_order_of_the_contributions	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_provenance_follows_the_load_order_not_the_fold_order	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_provenance_lists_the_definer_first	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_on_delete_restrict_is_the_omitted_default	deferred	phase-3	it composes the semantic catalog with provenance (compose), which is phase 3
-test_semantic_compose.py::test_describe_returns_only_neutral_data	deferred	phase-3	describe of the composed model, and composition itself, are phase 3
-test_semantic_compose.py::test_the_composed_model_round_trips_through_the_records	deferred	phase-3	it composes a model and checks its canonical form and records, which is phase 3
+test_semantic_compose.py::test_delivery_redefines_the_number_label	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_restated_structural_field_must_be_equal	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_cardinality_spellings_give_both_ends	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_relation_to_agrees_with_the_role	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_index_by_through_a_role_is_catalogued_as_a_maintained_key	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_text_and_neutral_aggregates_are_catalogued_as_trees	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_subclass_composes_over_its_superclass	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_supertype_extension_reaches_the_subtype	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_subclass_redefines_presentation_and_wins_over_supertype_extensions	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_multiple_semantic_bases_follow_c3	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_subclass_changing_an_inherited_element_is_refused	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_subtypes_and_is_a	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_composition_is_independent_of_install_order	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_composition_is_independent_of_the_order_of_the_contributions	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_provenance_follows_the_load_order_not_the_fold_order	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_provenance_lists_the_definer_first	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_on_delete_restrict_is_the_omitted_default	deferred	8	it composes the semantic catalog with provenance (compose)
+test_semantic_compose.py::test_describe_returns_only_neutral_data	deferred	8	describe of the composed model, and the composition itself (compose)
+test_semantic_compose.py::test_the_composed_model_round_trips_through_the_records	deferred	8	it composes a model and checks its canonical form and records
 test_semantic_compose.py::test_a_maintained_aggregate_over_a_python_only_computed_is_refused	n/a	Python-only API	a Python-only computed is a Python callable; S1-D refuses a block as a computed's expression
 test_semantic_compose.py::test_a_maintained_aggregate_over_a_transitively_python_only_computed_is_refused	n/a	Python-only API	a Python-only computed is a Python callable; S1-D refuses a block as a computed's expression
 test_semantic_compose.py::test_a_maintained_aggregate_through_a_via_to_a_python_only_term_is_refused	n/a	Python-only API	a Python-only computed is a Python callable; S1-D refuses a block as a computed's expression
