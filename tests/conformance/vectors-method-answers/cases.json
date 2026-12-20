@@ -495,6 +495,533 @@
  },
  {
   "answer": {
+   "str": "#None None (lead), expected None USD"
+  },
+  "attrs": [],
+  "call": [
+   "label"
+  ],
+  "id": "crm-catalog-entry",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 Ten desks (lead), expected 150.000 USD"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "Ten desks"
+    }
+   ],
+   [
+    "amount",
+    {
+     "dec": "1500.00"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-default-probability",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (won), expected 1125.0000 USD"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "stage",
+    {
+     "str": "won"
+    }
+   ],
+   [
+    "amount",
+    {
+     "dec": "1500.00"
+    }
+   ],
+   [
+    "probability",
+    {
+     "dec": "0.75"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-full",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (lead), expected 200.0 USD"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "amount",
+    {
+     "int": "2000"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-int-amount",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (lead), expected 2000 USD"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "amount",
+    {
+     "int": "2000"
+    }
+   ],
+   [
+    "probability",
+    {
+     "int": "1"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-int-operands",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (lead), expected 0 USD"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "amount",
+    {
+     "dec": "10"
+    }
+   ],
+   [
+    "probability",
+    {
+     "dec": "0"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-zero-probability",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (lead), expected 4115226300411522630.041152262995884773699588477369958847737 USD"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "amount",
+    {
+     "dec": "12345678901234567890.123456789"
+    }
+   ],
+   [
+    "probability",
+    {
+     "dec": "0.333333333333333333333333333333"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-long-product",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (lead), expected 5E+2 USD"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "amount",
+    {
+     "dec": "1E+3"
+    }
+   ],
+   [
+    "probability",
+    {
+     "dec": "0.5"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-scientific",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (lead), expected None USD"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "probability",
+    {
+     "dec": "0.5"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-missing-amount",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Operator '*' takes int and decimal operands only, not a str"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "amount",
+    {
+     "str": "1500"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-str-amount",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Operator '*' takes int and decimal operands only, not a float"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "amount",
+    {
+     "float": "1.5"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-float-amount",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Operator '*' takes int and decimal operands only, not a bool"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "amount",
+    {
+     "dec": "10"
+    }
+   ],
+   [
+    "probability",
+    {
+     "bool": true
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-bool-probability",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Operator '*' takes int and decimal operands only, not None"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "amount",
+    {
+     "dec": "10"
+    }
+   ],
+   [
+    "probability",
+    {
+     "none": null
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "crm-none-probability",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels",
+   "erp_crm"
+  ],
+  "parents": [
+   "erp.Opportunity"
+  ]
+ },
+ {
+  "answer": {
    "error": "ProtoUserError",
    "text": "The intent 'confirm' of 'proto_db.core.dbobject.DBObject' is invoked on a version obtained from a SemanticSession; this version was not"
   },

@@ -98,10 +98,12 @@ PBResolution undeclared, and the walk passes it over to the next definition
 (an older module's default, R150), the hit staying at the first such Field's
 position when nothing after it answers (value nil); an end (Relation, Role,
 RelationTo) answers nil; a computed attribute or an aggregate is a hit of kind
-#descriptor whose value is not read: reading it is PBNotSupportedError 'The
+#descriptor whose value is computed when read, for the record the lookup
+started from (phase 3, Task 7): an expression reading only the record's own
+fields is evaluated (absent reads as nil); any other is PBNotSupportedError 'The
 computed attribute <name> of <registry name>: evaluating an expression is not
-implemented in this version (not-done.md)' (decision P2-15; evaluation is
-phase 3). An intent is a method definition: running it through a view is
+implemented in this version (not-done.md)' until Task 12b (decision P2-15), and
+a computed value defined in Python is refused (P3-4). An intent is a method definition: running it through a view is
 refused (declarations.st PBIntent).
 
 No linearization is cached (decision P2-17, docs/not-done.md): each call walks
@@ -110,7 +112,7 @@ the parents, which changes no answer.
 PBResolved is the answer of resolve:in:registry:, immutable:
 
   value         the definition found (nil for a miss); for a descriptor its
-                resolved value (a computed one refuses, P2-15)
+                resolved value (a computed one evaluated or refused, above)
   position      0 (own), k (the node k of the linearization), {k. j} (the
                 extension j of the registry name at k), nil for a miss
   kind          #own, #data, #method, #descriptor or #miss
@@ -126,7 +128,7 @@ Import from: 'protobase/codec'.
 Import from: 'protobase/records'.
 Import from: 'uuid'.
 
-Object subclass: #PBResolved instanceVariableNames: 'value position kind module registryName descriptor'.
+Object subclass: #PBResolved instanceVariableNames: 'value position kind module registryName descriptor record registry'.
 
 "A definition found: aValue at aPosition, of the kind aSymbol, from the extension of aModule for
  aRegistryName (both nil for an own attribute)."
@@ -134,10 +136,10 @@ PBResolved class >> value: aValue position: aPosition kind: aSymbol module: aMod
   ^ self basicNew _setValue: aValue position: aPosition kind: aSymbol module: aModule registryName: aRegistryName.
 
 "A hit of the descriptor aDescriptor (kind #descriptor) whose resolved value is aValue (ignored for a descriptor
- that evaluates: its value is refused when read)."
-PBResolved class >> descriptor: aDescriptor value: aValue position: aPosition module: aModule registryName: aRegistryName
+ that evaluates: its value is computed for aRecord under aRegistry when read, or refused)."
+PBResolved class >> descriptor: aDescriptor value: aValue position: aPosition module: aModule registryName: aRegistryName record: aRecord registry: aRegistry
   ^ (self basicNew _setValue: aValue position: aPosition kind: #descriptor module: aModule registryName: aRegistryName)
-    _setDescriptor: aDescriptor.
+    _setDescriptor: aDescriptor record: aRecord registry: aRegistry.
 
 "A miss: nothing along the linearization defines the name."
 PBResolved class >> miss
@@ -153,15 +155,22 @@ PBResolved >> _setValue: aValue position: aPosition kind: aSymbol module: aModul
   registryName := aRegistryName.
   ^ self.
 
-PBResolved >> _setDescriptor: aDescriptor
-  "Runs once, on the fresh instance descriptor:value:position:module:registryName: built."
+PBResolved >> _setDescriptor: aDescriptor record: aRecord registry: aRegistry
+  "Runs once, on the fresh instance descriptor:value:position:module:registryName:record:registry: built."
   descriptor isNil ifFalse: [^ PBUserError signal: 'PBResolved is immutable'].
   descriptor := aDescriptor.
+  record := aRecord.
+  registry := aRegistry.
   ^ self.
 
-"The definition found; reading the value of a computed descriptor is PBNotSupportedError (P2-15)."
+"The definition found. A computed descriptor's value is computed for the record the lookup started from, as the
+ user-facing read answers it (descriptors.py resolve: absent is nil), or refused: a computed attribute that
+ navigates a role and an aggregate until phase 3 Task 12b (P2-15), one defined in Python for good (P3-4)."
 PBResolved >> value
-  (descriptor notNil and: [descriptor evaluates]) ifTrue: [^ descriptor refuseEvaluationFor: registryName].
+  (descriptor notNil and: [descriptor evaluates]) ifTrue: [
+    | found |
+    found := descriptor valueFor: record registryName: registryName registry: registry running: #().
+    ^ found == PBMissing default ifTrue: [nil] ifFalse: [found]].
   ^ value.
 
 "The descriptor of a #descriptor hit, nil otherwise."
@@ -196,6 +205,23 @@ Object subclass: #PBResolution.
  passes it over (resolution.py UNDECLARED)."
 PBResolution class >> undeclared
   ^ #undeclared.
+
+"What an expression evaluated for a computed attribute reads for the attribute aName that aRecord does not hold
+ (descriptors.py RegistryReader.default, preflight F15): the first definition along aRecord's linearization under
+ aRegistryOrNil that gives a value: an object parent's attribute or a data default as it is, a Field's default (a
+ Field without one is passed over), an end's nil, a computed attribute's value (computed, aRunning holding the
+ computed attributes being evaluated, so a cycle is refused); a method or a miss is absent (PBMissing default)."
+PBResolution class >> expressionValueOf: aName in: aRecord registry: aRegistryOrNil running: aRunning
+  | resolved |
+  resolved := self resolve: aName in: aRecord registry: aRegistryOrNil.
+  (resolved kind == #own or: [resolved kind == #data]) ifTrue: [^ resolved value].
+  resolved kind == #descriptor ifFalse: [^ PBMissing default].
+  resolved descriptor evaluates ifTrue: [
+    ^ resolved descriptor valueFor: aRecord registryName: resolved registryName registry: aRegistryOrNil
+      running: aRunning].
+  ^ (resolved descriptor valueFor: aRecord) == self undeclared
+    ifTrue: [PBMissing default]
+    ifFalse: [resolved value].
 
 "The names of the DBObject API that o[name] refuses (proto_db _API_NAMES, in their Smalltalk
  form: the names every atom reserves and DBObject's behaviour names); parents and with_parents are
@@ -356,10 +382,10 @@ PBResolution class >> _walk: aNodes record: aRecord name: aName registry: aRegis
                   ifTrue: [
                     passed isNil ifTrue: [
                       passed := PBResolved descriptor: descriptor value: nil position: { k. j }
-                        module: link module registryName: link registryName]]
+                        module: link module registryName: link registryName record: aRecord registry: aRegistryOrNil]]
                   ifFalse: [
                     ^ PBResolved descriptor: descriptor value: resolved position: { k. j }
-                      module: link module registryName: link registryName]]
+                      module: link module registryName: link registryName record: aRecord registry: aRegistryOrNil]]
               ifFalse: [
                 ^ PBResolved value: definition value position: { k. j } kind: definition kind
                   module: link module registryName: link registryName]]]]

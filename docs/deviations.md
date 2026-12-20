@@ -651,8 +651,9 @@ on objects parented by the catalog fixture's types (`catalog_fixture.py` at the 
 script compares with the tag) and one more module, whose Field states no default.
 The method-answer vectors (Task 11, decision P2-22) are recorded the same way:
 `tests/conformance/fetch_method_answer_vectors.sh` runs `tests/interop/py_rc6_method_answer_vectors.py` and writes
-`tests/conformance/vectors-method-answers/` (88 cases, digest `677a2951…`): rc6's answers of `erp_labels`' `label`
-and of `erp_model`'s intent `move_to` on records parented by `erp.Opportunity`, of `acme_sales`' intents `confirm`
+`tests/conformance/vectors-method-answers/` (101 cases, digest `c97c6d3c…`): rc6's answers of `erp_labels`' and
+`erp_crm`'s `label` (the latter reads the computed `expected`; phase 3, Task 7) and of `erp_model`'s intent
+`move_to` on records parented by `erp.Opportunity`, of `acme_sales`' intents `confirm`
 and `add_line` on records parented by `acme.sales.Order` (well-formed calls and bind errors; Task 12, fix round 1),
 and rc6's `str()` of one value per
 leaf kind the codec decodes, which `PBCodec pyStr:` must equal.

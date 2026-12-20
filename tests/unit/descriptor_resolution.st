@@ -1,11 +1,16 @@
-"EXPECT: ok 24"
+"EXPECT: ok 26"
 "Descriptor resolution (plan phase 2, Task 9d; decision P2-15; resolution.py _walk and _bound, descriptors.py
  value; rc6 tests test_semantic_classes.py, whose rows in declarations_checklist.tsv name the checks below). A
  descriptor of S1-D is a definition of kind #descriptor: a Field answers its default, at its position {k. j}; a
  Field without a default answers undeclared and the walk passes it over to an older module's default (R150); when
  nothing after it answers, the hit is the first Field passed over, its value nil; an end answers nil; a computed
- attribute or an aggregate is a hit at its exact position whose value is refused (PBNotSupportedError: evaluation
- is phase 3). An own attribute is found before any descriptor. An intent is a method; through a view, and through
+ attribute or an aggregate is a hit at its exact position. A computed attribute that reads only its record's own
+ fields is evaluated (phase 3, Task 7), an absent result read as nil; one that navigates a role, and an aggregate,
+ is refused until Task 12b (PBNotSupportedError, P2-15). The computed values expected are rc6's, read through
+ Registry.build on a Python module declaring the same res.Order (number, state default 'open', customer, and the
+ computed double, twice, is_open, loop1, loop2 and cust_name with these texts): on a record holding nothing,
+ double None, twice None, is_open True; on number 7 and state 'confirmed', double 14, twice 15, is_open False;
+ loop1 'The computed attribute 'loop1' reads itself, directly or through other computed attributes' on both. An own attribute is found before any descriptor. An intent is a method; through a view, and through
  inherited, it is refused as proto_db refuses a call off a semantic session.
 
  Two modules over base: res_model declares the type res.Order; res_label, which depends on it, extends it with a
@@ -25,6 +30,11 @@ ResModelOrder class >> descriptors
       PBFieldDescriptor named: 'note' type: 'str' with: { 'default' -> nil }.
       PBRelationDescriptor named: 'customer' target: 'res.Customer' with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'orders' }.
       PBComputedDescriptor named: 'double' expression: 'number * 2'.
+      PBComputedDescriptor named: 'twice' expression: 'double + 1'.
+      PBComputedDescriptor named: 'is_open' expression: 'state == ''open'''.
+      PBComputedDescriptor named: 'loop1' expression: 'loop2 + 1'.
+      PBComputedDescriptor named: 'loop2' expression: 'loop1 + 1'.
+      PBComputedDescriptor named: 'cust_name' expression: 'customer.name'.
       PBAggregateDescriptor named: 'total' with: { 'over' -> 'lines'. 'sum' -> 'amount' }.
       PBIntent named: 'confirm' with: { 'meaning' -> 'Confirm the order' } do: [:this | nil] }.
 
@@ -100,11 +110,19 @@ c that: 'an end answers nil at its position' is: { hit kind. hit value. hit posi
 c that: 'a view reads nil for an end' is: view customer equals: nil.
 
 "--- a computed hit ---"
-refusal := 'PBNotSupportedError: The computed attribute ''double'' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'.
 hit := PBResolution resolve: 'double' in: rec registry: registry.
 c that: 'a computed hit''s position is exact' is: { hit kind. hit position. hit module. hit descriptor pythonName } equals: { #descriptor. #(1 1). 'res_model'. 'Computed' }.
-c that: 'a computed hit''s value is refused' is: (errorOf value: [hit value]) equals: refusal.
-c that: 'a view refuses a computed value' is: (errorOf value: [view double]) equals: refusal.
+c that: 'a computed hit''s value is evaluated for its record' is: { hit value. (PBResolution resolve: 'double' in: stored registry: registry) value } equals: #(nil 14).
+c that: 'a view evaluates element-local computed values'
+  is: { view double. view twice. view is_open. (snap view: stored) double. (snap view: stored) twice. (snap view: stored) is_open }
+  equals: #(nil nil true 14 15 false).
+c that: 'a computed attribute that reads itself is refused'
+  is: { errorOf value: [view loop1]. errorOf value: [(snap view: stored) loop1] }
+  equals: #('PBValidationError: The computed attribute ''loop1'' reads itself, directly or through other computed attributes'
+    'PBValidationError: The computed attribute ''loop1'' reads itself, directly or through other computed attributes').
+c that: 'a view refuses a computed value that navigates a role'
+  is: (errorOf value: [view cust_name])
+  equals: 'PBNotSupportedError: The computed attribute ''cust_name'' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'.
 c that: 'a view refuses an aggregate''s value'
   is: (errorOf value: [view total])
   equals: 'PBNotSupportedError: The computed attribute ''total'' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'.

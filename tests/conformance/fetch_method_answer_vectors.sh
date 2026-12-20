@@ -6,7 +6,8 @@
 # directory under tests/conformance/out/method-answer-vectors (ignored by git), writes cases.sha256 beside
 # cases.json, and copies both to tests/conformance/vectors-method-answers/. The answers are rc6's: erp_labels'
 # label and erp_model's intent move_to called on records parented by erp.Opportunity, acme_sales' intents confirm
-# and add_line on records parented by acme.sales.Order, well-formed and with bind errors (Task 12, fix round 1), and
+# and add_line on records parented by acme.sales.Order, well-formed and with bind errors (Task 12, fix round 1),
+# erp_crm's label, which reads the computed expected (phase 3, Task 7), and
 # Python's str() of one value per pyStr case (Task 11, fix round 2); see the recorder's docstring.
 # tests/conformance/rc6_method_answers.st compares protoBaseST's.
 #
@@ -14,7 +15,7 @@
 # same bytes pass, different bytes fail and leave both copies; to replace the vectors, move the directory aside by
 # hand and update the pins below. Nothing is removed.
 #
-# Pinned: 88 cases, cases.json SHA-256 677a2951226ae71e361531821f2cb5c879fe235274da3511bce8ea860c04fa45.
+# Pinned: 101 cases, cases.json SHA-256 c97c6d3cce529185b181e85322aa1ffd326d5d9edd432ed93c15249e91d1f9f1.
 # Exit 77 without the rc6 venv. Not a test: the runner never runs it (TOOLING in tests/run_tests.sh).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,8 +23,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_method_answer_vectors: $*" >&2; exit 1; }
-PINNED_CASES=88
-PINNED_SHA256=677a2951226ae71e361531821f2cb5c879fe235274da3511bce8ea860c04fa45
+PINNED_CASES=101
+PINNED_SHA256=c97c6d3cce529185b181e85322aa1ffd326d5d9edd432ed93c15249e91d1f9f1
 RECORDER="$REPO/tests/interop/py_rc6_method_answer_vectors.py"
 ARCHIVE="$REPO/tests/interop/.venv-rc6/protobase"
 

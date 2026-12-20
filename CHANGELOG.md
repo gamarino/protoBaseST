@@ -27,6 +27,19 @@ gives over its own corpus, recorded and replayed in one run.
   that refuses a comparison across kinds; `foldTerms:values:`, `describeOperand:`, `PBKinds kindOf:` and
   `inKind:value:`. `tests/conformance/rc6_expressions.st` passes the 119 expression vectors of the rc6 manifest
   (section `expressions`); `tests/unit/expression_evaluate.st` ports rc6's 31 evaluation tests.
+- **Computed attributes are evaluated when read, element-local ones first** (decision P2-15 narrowed): a
+  `PBComputedDescriptor` whose expression reads only its record's own fields answers its value through a view and
+  through `PBResolution` (`PBResolved >> value`), an attribute the record does not hold read through the registry's
+  definitions as rc6's `RegistryReader.default` reads it, a cycle refused with rc6's text. One that navigates a
+  role, and an Aggregate, keep P2-15's refusal until Task 12b. `erp_crm`'s `label`, which reads `expected`, now
+  answers rc6's text: the method-answer vectors gain 13 `erp_crm` cases (101 cases, re-pinned).
+- **A computed value defined in Python has a Smalltalk spelling** (S3-P, decision P3-11):
+  `PBComputedDescriptor named: aName languages: #('python') with: options` states rc6's catalog item (`languages
+  ['python']`, no expression); reading it is `PBNotSupportedError` "The computed attribute '<name>' of '<type>' is
+  defined in Python; protoBaseST does not evaluate Python" (P3-4). `examples/model/_erp_python_rule.st` uses it,
+  and the corpus harnesses compare the module `erp_python_rule` with rc6's (`rc6_corpus_modules.tsv`).
+  `tests/interop/rc6_python_computed.sh` reads rc6's three fixtures of such values from a space rc6 builds and
+  checks the refusal, directly and through an expression that reaches the value.
 - **`PBSemanticJson`** (`src/protobase/semjson.st`): `toJson:` answers the JSON forms of rc6's agent interface
   and of the recorder (a Decimal's text with its exponent, ISO 8601 dates and times, `{cell}`, `{bytes}`,
   `{unknown}`, `{no_value}`, `{record}`, `{collection, count}`, a version-bound role, an entity version's row),

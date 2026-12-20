@@ -9,9 +9,9 @@ this inherited (Python's self._super()), and its currency default replaces the e
   ErpCrmOpportunity   its extension of erp.Opportunity (:11-16): currency 'USD' and label
 
 The label renders each value as Python's f-string does, with PBCodec pyStr: (decision P2-22). It reads
-expected, erp_model's Computed: computing it is phase 3 (P2-15), so until then running label through a view
-refuses with PBNotSupportedError where proto_db answers the text (or raises, when amount is missing). Its answers
-are not verified against proto_db: phase 3 carries the comparison, once expected is computed."
+expected, erp_model's Computed amount * probability, evaluated for the record (phase 3, Task 7): None when amount
+is absent, and the evaluation's PBValidationError when an operand is of the wrong kind. Its answers are rc6's,
+compared by tests/conformance/rc6_method_answers.st (13 cases)."
 
 Import from: 'protobase/modules/erp_labels'.
 

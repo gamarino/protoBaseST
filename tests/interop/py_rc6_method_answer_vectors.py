@@ -30,8 +30,11 @@ called with no argument or an unexpected keyword; acme_sales' intents ``confirm`
 error of ``inspect.Signature.bind`` (classes.py:441-451) a call through a Smalltalk message can produce: a missing
 argument, too many positional arguments, an unexpected keyword argument, multiple values for an argument (the first
 parameter given again as a keyword). A keyword ``self`` is not recorded: Python refuses it in IntentInvoker.__call__'s
-own signature (a TypeError naming ``IntentInvoker.__call__()``), before any bind. Not covered: erp_crm's ``label``, which reads the Computed ``expected``
-(phase 3 evaluates it).
+own signature (a TypeError naming ``IntentInvoker.__call__()``), before any bind. erp_crm's ``label``
+(erp_crm.py:15-16; phase 3, Task 7), which reads erp_model's Computed ``expected`` (``amount * probability``,
+erp_model.py:71) and the earlier ``label`` through ``self._super()``: on the catalog entry, with amount and
+probability Decimals, Integers, a probability left at its default, a zero, and with an operand of the wrong kind (a
+str, a float, a bool, None), which the evaluation refuses.
 
 The pyStr cases (fix round 2) record Python's ``str()`` of one value each, the function ``PBCodec pyStr:`` ports:
 ``{"id": str, "call": ["pyStr"], "value": <proto_db.tools.notation.describe of the value>, "answer": {"str":
@@ -63,6 +66,7 @@ from proto_db.errors import (ProtoCorruptionError, ProtoNotSupportedError, Proto
 
 LABELS = ["base", "erp_model", "erp_labels"]
 ACME = ["base", "acme_sales"]
+CRM = ["base", "erp_model", "erp_labels", "erp_crm"]
 OPPORTUNITY = "erp.Opportunity"
 ORDER = "acme.sales.Order"
 D = Decimal
@@ -86,6 +90,25 @@ CASES = [
     ("move-to", LABELS, [["number", 7], ["title", "T"]], ["move_to", "won"]),
     ("move-to-missing", LABELS, [["number", 7]], ["move_to"]),
     ("move-to-unexpected", LABELS, [["number", 7]], ["move_to", "won", [["when", 1]]]),
+    ("crm-catalog-entry", CRM, [], ["label"]),
+    ("crm-default-probability", CRM, [["number", 7], ["title", "Ten desks"], ["amount", D("1500.00")]], ["label"]),
+    ("crm-full", CRM, [["number", 7], ["title", "T"], ["stage", "won"], ["amount", D("1500.00")],
+                       ["probability", D("0.75")]], ["label"]),
+    ("crm-int-amount", CRM, [["number", 7], ["title", "T"], ["amount", 2000]], ["label"]),
+    ("crm-int-operands", CRM, [["number", 7], ["title", "T"], ["amount", 2000], ["probability", 1]], ["label"]),
+    ("crm-zero-probability", CRM, [["number", 7], ["title", "T"], ["amount", D("10")], ["probability", D("0")]],
+     ["label"]),
+    ("crm-long-product", CRM, [["number", 7], ["title", "T"], ["amount", D("12345678901234567890.123456789")],
+                               ["probability", D("0.333333333333333333333333333333")]], ["label"]),
+    ("crm-scientific", CRM, [["number", 7], ["title", "T"], ["amount", D("1E+3")], ["probability", D("5E-1")]],
+     ["label"]),
+    ("crm-missing-amount", CRM, [["number", 7], ["title", "T"], ["probability", D("0.5")]], ["label"]),
+    ("crm-str-amount", CRM, [["number", 7], ["title", "T"], ["amount", "1500"]], ["label"]),
+    ("crm-float-amount", CRM, [["number", 7], ["title", "T"], ["amount", 1.5]], ["label"]),
+    ("crm-bool-probability", CRM, [["number", 7], ["title", "T"], ["amount", D("10")], ["probability", True]],
+     ["label"]),
+    ("crm-none-probability", CRM, [["number", 7], ["title", "T"], ["amount", D("10")], ["probability", None]],
+     ["label"]),
 ]
 
 #: (id, attributes, call), each record parented by acme.sales.Order under ACME (Task 12, fix round 1): acme_sales'

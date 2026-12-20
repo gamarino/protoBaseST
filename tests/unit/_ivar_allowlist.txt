@@ -193,7 +193,7 @@ PBQuery>>_setSource:ops:
 PBPager>>_setPlan:pageSize:rows:ranked:
 PBNearQuery>>_setVector:k:threshold:metric:
 PBResolved>>_setValue:position:kind:module:registryName:
-PBResolved>>_setDescriptor:
+PBResolved>>_setDescriptor:record:registry:
 PBCall>>_setSelector:arguments:
 PBDefinition>>_setKind:value:
 PBExtensionDeclaration>>_setRegistryName:parents:definitions:qualname:semantic:

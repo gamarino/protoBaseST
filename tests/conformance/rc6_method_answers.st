@@ -1,4 +1,4 @@
-"EXPECT: rc6 method answers ok (88 cases)"
+"EXPECT: rc6 method answers ok (101 cases)"
 "The method-answer vectors of phase 2 (Task 11, fix rounds 1 and 2; decision P2-22): proto_db v2.0.0rc6's answers of the
  tutorial's module methods, recorded from Python by tests/interop/py_rc6_method_answer_vectors.py (whose docstring
  states the case format) and vendored by tests/conformance/fetch_method_answer_vectors.sh with its pinned SHA-256:
@@ -10,24 +10,25 @@
  message: unary (label, confirm), of one keyword (move_to:), or of the first argument and the case's keywords in
  call order (add_line:quantity:price:, the selector built from them): the answer (a String) or the refusal (its
  class in proto_db's name and its text) must equal the vector's exactly. The modules are the shipped files
- src/protobase/modules/erp_model.st, erp_labels.st and acme_sales.st (the image's directory). Nothing in phase 2 writes
+ src/protobase/modules/erp_model.st, erp_labels.st, erp_crm.st and acme_sales.st (the image's directory). Nothing in phase 2 writes
  __currentModules, so the snapshot is built by its private initialiser over an in-memory PBDatabaseRoot, as
  tests/unit/object_view.st does; view: is the public method under test. Covered: erp_labels' label; the intents
  move_to (erp_model), confirm and add_line (acme_sales) refused off a semantic session when the call binds, and
  refused with proto_db's bind error when it does not (a missing argument, too many positional arguments, an
- unexpected keyword, multiple values for an argument; Task 12, fix round 1). Not covered: erp_crm's label (it reads
- a Computed, phase 3).
+ unexpected keyword, multiple values for an argument; Task 12, fix round 1); erp_crm's label (phase 3, Task 7),
+ which reads erp_model's Computed expected (amount * probability) evaluated for the record, its result or the
+ evaluation's refusal of an operand of the wrong kind.
 
  A pyStr case (call pyStr) holds one value in proto_db's notation (PBNotation build: turns it back into the value
  protoBaseST decodes) and Python's str() of it: PBCodec pyStr: must answer the same text, for every leaf kind the
  codec decodes and for a list, a tuple and a map."
 Import from: 'protobase'.
 Import from: '_vectors'.
-Import from: 'protobase/modules/erp_labels'.
+Import from: 'protobase/modules/erp_crm'.
 Import from: 'protobase/modules/acme_sales'.
 
 | pinned bytes listed cases t modules roots snapshots tmp space db failures valueOf errorOf answerOf |
-pinned := '677a2951226ae71e361531821f2cb5c879fe235274da3511bce8ea860c04fa45'.
+pinned := 'c97c6d3cce529185b181e85322aa1ffd326d5d9edd432ed93c15249e91d1f9f1'.
 bytes := 'vectors-method-answers/cases.json' asFileReference binaryContents.
 listed := 'vectors-method-answers/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
 (bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [

@@ -3,7 +3,9 @@
 proto_db v2.0.0rc6 semantic/descriptors.py (Field, Enum, Computed, Aggregate, Relation, Role, RelationTo,
 Invariant, intent, Validity: :176-219, :342-834) and semantic/classes.py (the checks of a semantic class and of an
 Extension, :104-192, :249-293), in the Smalltalk declaration spelling the maintainer approved (rc6 parity phase 2,
-spelling section S1-D, decision P2-11). Nothing here evaluates an expression: evaluation is phase 3 (P2-15).
+spelling section S1-D, decision P2-11). A computed attribute whose expression reads only its record's own
+fields is evaluated when read (evaluate.st, phase 3 Task 7); one that navigates a role, and an aggregate, are
+refused until phase 3 Task 12b (P2-15); a computed value defined in Python is refused (P3-4).
 
 A module's extension class answers, beside S1's extends and parents (extensions.st):
 
@@ -25,6 +27,8 @@ since a Smalltalk descriptor is named when it is built):
   PBComputedDescriptor named: aName expression: aTextOrTree [with: ...]  Computed (a text or a tree; a block is
                                                                         refused: proto_db's callable Computed
                                                                         is Python-only, R276)
+  PBComputedDescriptor named: aName languages: #('python') with: options a Computed defined in Python: its catalog
+                                                                        item, not its value (S3-P, P3-11)
   PBAggregateDescriptor named: aName with: options (over is required)   Aggregate
   PBRelationDescriptor named: aName target: aType with: options          Relation (cardinality is required)
   PBRoleDescriptor named: aName target: aType [with: options]            Role
@@ -47,6 +51,10 @@ is a PBFrozenDict).
                                    _bound): a Field's default, or PBResolution undeclared when it states none (the
                                    lookup goes on, R150); nil for the three ends; a computed or an aggregate
                                    refuses with PBNotSupportedError (P2-15)
+  aDescriptor valueFor: aRecord registryName: aName registry: aRegistry running: anArray
+                                   what reading it answers: valueFor:, but a computed attribute reading only
+                                   aRecord's own fields is evaluated (Task 7; a cycle is PBValidationError), one
+                                   defined in Python refuses (P3-4), the others refuse (P2-15)
   anInvariant element: aScope      the Constraint item with the scope its module's composition infers
   anIntent element                 the Intent item
 
@@ -554,6 +562,11 @@ PBDescriptor >> element
 PBDescriptor >> valueFor: aRecord
   ^ self subclassResponsibility.
 
+"What reading it answers for aRecord, found for aRegistryName under aRegistry, while the computed attributes
+ aRunning lists (pairs { record. name }) are being evaluated: valueFor:, but for a descriptor that evaluates."
+PBDescriptor >> valueFor: aRecord registryName: aRegistryName registry: aRegistry running: aRunning
+  ^ self valueFor: aRecord.
+
 "Whether reading its value evaluates an expression (a computed attribute or an aggregate: phase 3, P2-15)."
 PBDescriptor >> evaluates
   ^ false.
@@ -715,15 +728,79 @@ PBComputedDescriptor class >> named: aName expression: anExpression with: anOpti
     out at: 'unit' put: (PBDeclarationChecks text: where , ', unit' value: (options at: 'unit'))].
   ^ self _name: aName semantic: semantic fields: out extra: (Dictionary new at: 'tree' put: tree; yourself).
 
+"A computed value defined in another language (spelling S3-P, decision P3-11): proto_db catalogues a Computed
+ whose expression is a Python callable with languages ['python'] and no expression (descriptors.py Computed
+ _fields, R276), and that item is what this declaration states, so a module whose Python version declares
+ such a value has a Smalltalk version with the same catalog item. anArray names the languages and is exactly
+ #('python'): proto_db defines no other. The options are unit and the semantic keywords. Reading the value is
+ refused at evaluation (P3-4); describing it shows it as rc6 does."
+PBComputedDescriptor class >> named: aName languages: anArray with: anOptions
+  | where options semantic out |
+  where := self where: (self _checkName: aName).
+  options := PBDeclarationChecks options: anOptions where: where.
+  semantic := PBDeclarationChecks semanticFields: where from: options own: #('unit').
+  ((PBDeclarationChecks isList: anArray) and: [anArray asArray = #('python')]) ifFalse: [
+    ^ PBDeclarationChecks invalid: where , ', languages'
+      detail: 'a computed value defined in another language is catalogued with the languages [''python''], not '
+        , (PBDeclarationChecks repr: anArray)].
+  out := Dictionary new.
+  out at: 'kind' put: 'computed'.
+  out at: 'languages' put: #('python').
+  (options includesKey: 'unit') ifTrue: [
+    out at: 'unit' put: (PBDeclarationChecks text: where , ', unit' value: (options at: 'unit'))].
+  ^ self _name: aName semantic: semantic fields: out extra: (Dictionary new at: 'tree' put: nil; yourself).
+
 PBComputedDescriptor >> evaluates
   ^ true.
 
+"The expression's tree (a copy), or nil for a computed value defined in Python."
 PBComputedDescriptor >> tree
-  ^ PBDeclarationChecks copyTree: (extra at: 'tree').
+  | tree |
+  tree := extra at: 'tree'.
+  ^ tree isNil ifTrue: [nil] ifFalse: [PBDeclarationChecks copyTree: tree].
 
-"Reading the value evaluates the expression: phase 3 (P2-15)."
+"Whether its value is defined in Python (catalogued with languages, no expression; S3-P)."
+PBComputedDescriptor >> isPython
+  ^ (extra at: 'tree') isNil.
+
+"Whether its expression reads only fields of its own element: every attr a single step, and no aggregate, via,
+ root or valid_at (which reach members or a period). The others wait for the reader of members (Task 12b)."
+PBComputedDescriptor >> isElementLocal
+  | stack |
+  stack := OrderedCollection with: (extra at: 'tree').
+  [stack isEmpty] whileFalse: [
+    | node op |
+    node := stack removeLast asArray.
+    op := node first.
+    op = 'attr' ifTrue: [node size = 2 ifFalse: [^ false]] ifFalse: [
+    op = 'const' ifFalse: [
+      ((PBExpressionText aggregateOperators includes: op) or: [#('via' 'root' 'valid_at') includes: op]) ifTrue: [^ false].
+      stack addAll: node allButFirst]]].
+  ^ true.
+
+"Reading the value through a resolution without its record: refused (P2-15)."
 PBComputedDescriptor >> valueFor: aRecord
   ^ self refuseEvaluationFor: nil.
+
+"The value for aRecord (descriptors.py Computed.value): a computed value defined in Python is refused (P3-4); an
+ expression that reads only aRecord's own fields is evaluated (rc6's _evaluate_guarded), an attribute aRecord
+ does not hold read through aRegistry's definitions (PBResolution expressionValueOf:in:registry:running:); any
+ other expression is refused until phase 3 Task 12b (P2-15). A computed attribute that reads itself, directly
+ or through others, is PBValidationError, as rc6 has it."
+PBComputedDescriptor >> valueFor: aRecord registryName: aRegistryName registry: aRegistry running: aRunning
+  | running |
+  self isPython ifTrue: [
+    ^ PBNotSupportedError signal: 'The computed attribute ' , (PBDeclarationChecks repr: name) , ' of '
+      , (PBDeclarationChecks repr: aRegistryName) , ' is defined in Python; protoBaseST does not evaluate Python'].
+  self isElementLocal ifFalse: [^ self refuseEvaluationFor: aRegistryName].
+  (aRunning anySatisfy: [:each | (each at: 1) == aRecord and: [(each at: 2) = name]]) ifTrue: [
+    ^ PBValidationError signal: 'The computed attribute ' , (PBDeclarationChecks repr: name)
+      , ' reads itself, directly or through other computed attributes'].
+  running := aRunning , { { aRecord. name } }.
+  ^ PBExpressionEvaluator evaluate: (extra at: 'tree') element: aRecord
+    reader: (PBExpressionReader cells: nil defaults: nil element: aRecord
+      fallback: [:aHolder :anAttribute |
+        PBResolution expressionValueOf: anAttribute in: aHolder registry: aRegistry running: running]).
 
 "PBNotSupportedError naming the attribute and aRegistryName (the type it was found for; nil, read off a resolution
  by valueFor:, names none)."
@@ -776,6 +853,10 @@ PBAggregateDescriptor class >> named: aName with: anOptions
 
 PBAggregateDescriptor >> isMaintainedAggregate
   ^ (extra at: 'maintained') == true.
+
+"An aggregate reads the members of a role: refused until phase 3 Task 12b (P2-15)."
+PBAggregateDescriptor >> valueFor: aRecord registryName: aRegistryName registry: aRegistry running: aRunning
+  ^ self refuseEvaluationFor: aRegistryName.
 
 "=== the ends (descriptors.py _End, Relation, Role, RelationTo, :613-742) ==============="
 

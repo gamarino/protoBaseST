@@ -14,7 +14,7 @@ Decimal arithmetic is decimalmath.st's (PBDecimalMath, decision P3-1).
         nil reads no cell, and reaching a handle is PBUserError); aDefaultsOrNil the catalogued defaults of
         anElement's own type (attribute name -> value; the other records reached have none); aBlockOrNil, called
         with a record and a name, answers what that record reads for an attribute it does not hold, after
-        aDefaultsOrNil (a registry's definitions, decision P3-11), or nil for none
+        aDefaultsOrNil (rc6's RegistryReader.default over a registry's definitions), or nil for none
   PBExpressionEvaluator evaluate: aTree element: anElement reader: aReader
         the same over a PBExpressionReader (or a subclass that reads roots, periods, ...)
   PBExpressionEvaluator foldTerms: anOperator values: aCollection
