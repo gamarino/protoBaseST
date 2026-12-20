@@ -155,7 +155,7 @@ expected := hand value: 'erp_crm' value: #('erp_labels') value: {
   value: 'SpellCrmModule'.
 c that: 'the erp_crm sample compiles to its declaration' is: (shape value: SpellCrmModule declaration)
   equals: (shape value: expected).
-c that: 'the method blocks keep their arity' is: { arities value: SpellLabelsModule declaration. arities value: Rc6RegistryFixture base }
+c that: 'the method blocks keep their arity' is: { arities value: SpellLabelsModule declaration. arities value: PBBaseModule declaration }
   equals: { { 'label' -> 1 }. { 'read_data_file' -> 3 } }.
 c that: 'a block answer is a method, any other answer a data default'
   is: ((SpellCrmModule declaration extensions first definitions) collect: [:each | each key -> each value kind])
@@ -186,7 +186,7 @@ c that: 'the reserved selectors of S1-D are not definitions; parents are the ext
     value: 'SpellReservedModule')).
 c that: 'the registry of the samples: chains newest first, the method of erp_labels inherited by erp_crm'
   is: (((PBRegistry build: #('base' 'erp_model' 'erp_labels' 'erp_crm')
-      from: (PBModuleDirectory modules: { Rc6RegistryFixture baseModuleClass. SpellModelModule. SpellLabelsModule. SpellCrmModule }))
+      from: (PBModuleDirectory modules: { PBBaseModule. SpellModelModule. SpellLabelsModule. SpellCrmModule }))
     chainOf: 'erp.Opportunity') collect: [:link | link module])
   equals: #('erp_crm' 'erp_labels' 'erp_model').
 
@@ -249,7 +249,7 @@ tmp := FileSystem temp / ('pbst-module-spelling-' , Smalltalk pid printString).
 tmp deleteAll.
 tmp ensureCreateDirectory.
 space := PBObjectSpace storage: (PBFileStorage path: tmp pathString)
-  modules: { Rc6RegistryFixture baseModuleClass. SpellModelModule. SpellLabelsModule }.
+  modules: { PBBaseModule. SpellModelModule. SpellLabelsModule }.
 c that: 'storage:modules: restricts the space''s directory to the classes given'
   is: space moduleDirectory names equals: #('base' 'erp_labels' 'erp_model').
 c that: 'the space''s directory is made once' is: space moduleDirectory == space moduleDirectory equals: true.

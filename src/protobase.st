@@ -43,6 +43,7 @@ Import from: 'protobase/unicodeclasses'.
 Import from: 'protobase/exprtext'.
 Import from: 'protobase/catalogitems'.
 Import from: 'protobase/extensions'.
+Import from: 'protobase/modules/base'.
 Import from: 'protobase/indexes'.
 Import from: 'protobase/vectors'.
 Import from: 'protobase/terms'.

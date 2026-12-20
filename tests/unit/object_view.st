@@ -6,20 +6,13 @@
  linearization every time (open recursion), a keyword send calls a method with the argument rule, at: is
  the item form, inherited continues after the running extension. A miss is nil (decision P2-18).
 
- Three modules: base (a test version: one method), view_model and view_crm (which depends on view_model
- and overrides some of its definitions). The space is restricted to them (storage:modules:). Nothing in
+ Three modules: base (the library's PBBaseModule, whose one definition is read_data_file), view_model and
+ view_crm (which depends on view_model and overrides some of its definitions). The space is restricted to them (storage:modules:). Nothing in
  phase 2 writes __currentModules (installing is phase 5), so the snapshot whose version lists the three
  modules is built by its private initialiser over an in-memory PBDatabaseRoot, as registry_roots.st does;
  view: and registry are the public methods under test. Records with parents are built in memory."
 Import from: 'protobase'.
 Import from: '_check'.
-
-PBModule subclass: #ViewBaseModule.
-ViewBaseModule class >> moduleName ^ 'base'.
-ViewBaseModule class >> extensions ^ { ViewBaseBase }.
-PBExtension subclass: #ViewBaseBase.
-ViewBaseBase class >> extends ^ 'base'.
-ViewBaseBase class >> greeting ^ [:this | 'hello from base'].
 
 PBModule subclass: #ViewModelModule.
 ViewModelModule class >> moduleName ^ 'view_model'.
@@ -48,7 +41,7 @@ ViewCrmThing class >> extends ^ 'view.Thing'.
 ViewCrmThing class >> currency ^ 'USD'.
 ViewCrmThing class >> label ^ [:this | this inherited label , ' (crm)'].
 ViewCrmThing class >> deep ^ [:this | this inherited deep].
-ViewCrmThing class >> greet ^ [:this | this inherited greeting].
+ViewCrmThing class >> greet ^ [:this | this inherited read_data_file: 'data/greeting.txt'].
 ViewCrmThing class >> olderCurrency ^ [:this | this inherited currency].
 ViewCrmThing class >> scaledTwice ^ [:this :factor | (this inherited at: 'scaled') value: factor * 2].
 
@@ -63,7 +56,7 @@ tmp := FileSystem temp / ('pbst-object-view-' , Smalltalk pid printString).
 tmp deleteAll.
 tmp ensureCreateDirectory.
 space := PBObjectSpace storage: (PBFileStorage path: tmp pathString)
-  modules: { ViewBaseModule. ViewModelModule. ViewCrmModule }.
+  modules: { PBBaseModule. ViewModelModule. ViewCrmModule }.
 db := space newDatabase: 'db'.
 "A version listing the three modules, built in memory (see the header)."
 snap := PBSnapshot basicNew
@@ -105,7 +98,9 @@ c that: 'a method''s receiver is a view of the record' is: { view me record == r
 "--- inherited ---"
 c that: 'inherited continues after the running extension' is: view label equals: 'label of 7 in USD (crm)'.
 c that: 'inherited reaches the older data default' is: view olderCurrency equals: 'ARS'.
-c that: 'inherited crosses into the parent registry name base' is: view greet equals: 'hello from base'.
+c that: 'inherited crosses into the parent registry name base'
+  is: (errorOf value: [view greet])
+  equals: 'PBNotSupportedError: read_data_file(): module ''view_crm'' has no directory (its module class declares no dataDirectory)'.
 c that: 'inherited past the end is nil' is: view deep equals: nil.
 c that: 'inherited at: answers a bound method' is: (view scaledTwice: 3) equals: 42.
 c that: 'inherited outside a method frame is PBUserError'

@@ -48,7 +48,9 @@ definition even when an earlier module's own method sends it), this inherited na
 the running extension (Python's self._super().name), this record answers the PBObject, this at: 'name' reads
 any name, the view's own selectors included. A view knows its running extension because the registry
 passes it one: protoST has no thisContext, so a view made by a reader (aSnapshot view:) has none, and its
-inherited is PBUserError.
+inherited is PBUserError. The view a method runs on (a frame) also knows the definition it runs and the view
+the message was sent to (_invoked, _caller): the calling frames, which base's read_data_file walks to find
+the module that asked (R208, src/protobase/modules/base.st). Neither takes part in =.
 
   aView record          the record (a PBAtom)
   aView registry        the reader's PBRegistry, or nil when the version lists no module (built at the
@@ -103,7 +105,8 @@ PBModule class >> depends
 PBModule class >> extensions
   ^ #().
 
-"The directory of its data files (base's read_data_file, plan Task 10), nil for none."
+"The directory of its data files (a String or a FileReference; base's read_data_file reads there,
+ src/protobase/modules/base.st), nil for none."
 PBModule class >> dataDirectory
   ^ nil.
 
@@ -351,7 +354,7 @@ PBRegistry >> shadowedNames
 
 "=== PBObjectView ================================================================"
 
-Object subclass: #PBObjectView instanceVariableNames: 'record reader registry running'.
+Object subclass: #PBObjectView instanceVariableNames: 'record reader registry running invoked caller'.
 
 PBObjectView class >> new
   ^ PBUserError signal: 'A PBObjectView is made by a reader: aSnapshot view: aRecord'.
@@ -361,15 +364,18 @@ PBObjectView class >> new
 PBObjectView class >> record: aRecord reader: aReader
   (aRecord isClassObject not and: [aRecord isKindOf: PBAtom]) ifFalse: [
     ^ PBValidationError signal: 'aSnapshot view: reads a record (a PBAtom), not ' , aRecord printString].
-  ^ self basicNew _setRecord: aRecord reader: aReader registry: nil running: nil.
+  ^ self basicNew _setRecord: aRecord reader: aReader registry: nil running: nil invoked: nil caller: nil.
 
-PBObjectView >> _setRecord: aRecord reader: aReader registry: aRegistryOrNil running: aChainLinkOrNil
-  "Runs once, on a fresh instance."
+PBObjectView >> _setRecord: aRecord reader: aReader registry: aRegistryOrNil running: aChainLinkOrNil invoked: aNameOrNil caller: aViewOrNil
+  "Runs once, on a fresh instance. A view made by a reader has none of the last four; a view a method
+   runs on (_frameFor:registry:name:) has all four."
   record isNil ifFalse: [^ PBUserError signal: 'PBObjectView is immutable'].
   record := aRecord.
   reader := aReader.
   registry := aRegistryOrNil.
   running := aChainLinkOrNil.
+  invoked := aNameOrNil.
+  caller := aViewOrNil.
   ^ self.
 
 PBObjectView >> record
@@ -386,6 +392,15 @@ PBObjectView >> _reader
 PBObjectView >> _running
   ^ running.
 
+"The name of the definition the view's method runs (nil for a view made by a reader)."
+PBObjectView >> _invoked
+  ^ invoked.
+
+"The view the message that runs the view's method was sent to (nil for a view made by a reader): the
+ calling frame, which base's read_data_file walks to find the asking module (R208)."
+PBObjectView >> _caller
+  ^ caller.
+
 "The PBResolved of aName (resolve:in:registry: semantics: no name is validated)."
 PBObjectView >> resolve: aName
   ^ (self _lookup: aName) first.
@@ -401,7 +416,7 @@ PBObjectView >> at: aName
   PBResolution _checkItemName: aName.
   found := self _lookup: aName.
   found first kind == #method ifTrue: [
-    ^ PBBoundMethod view: (self _frameFor: found first registry: found last) resolved: found first name: aName].
+    ^ PBBoundMethod view: (self _frameFor: found first registry: found last name: aName) resolved: found first name: aName].
   ^ found first value.
 
 "name in o: whether aName is defined; false for anything that is not an attribute name."
@@ -423,7 +438,8 @@ PBObjectView >> doesNotUnderstand: aMessage
   name := PBObjectView _definitionNameOf: selector.
   name isNil ifTrue: [^ PBObjectView _notUnderstood: selector by: self].
   found := self _lookup: name.
-  ^ self _invoke: found first registry: found last call: (PBCall selector: selector asSymbol arguments: aMessage arguments).
+  ^ self _invoke: found first registry: found last name: name
+    call: (PBCall selector: selector asSymbol arguments: aMessage arguments).
 
 "{ the PBResolved of aName. the registry it was found under, or nil }; the registry is asked for only
  when the lookup needs it (PBResolution resolve:in:registryFrom:)."
@@ -433,17 +449,20 @@ PBObjectView >> _lookup: aName
   resolved := PBResolution resolve: aName in: record registryFrom: [used := self registry].
   ^ { resolved. used }.
 
-"aResolved invoked with aPBCall: a method runs with a view whose running extension is the link found."
-PBObjectView >> _invoke: aResolved registry: aRegistry call: aPBCall
+"aResolved, the definition aName, invoked with aPBCall: a method runs with a view whose running extension
+ is the link found."
+PBObjectView >> _invoke: aResolved registry: aRegistry name: aName call: aPBCall
   aResolved kind == #method ifFalse: [^ PBResolution invoke: aResolved on: self call: aPBCall].
-  ^ PBResolution invoke: aResolved on: (self _frameFor: aResolved registry: aRegistry) call: aPBCall.
+  ^ PBResolution invoke: aResolved on: (self _frameFor: aResolved registry: aRegistry name: aName) call: aPBCall.
 
-"The view of the record for running the method aResolved (found under aRegistry): its running extension
- is the chain link at aResolved's position."
-PBObjectView >> _frameFor: aResolved registry: aRegistry
+"The view of the record for running the method aResolved, the definition aName found under aRegistry: its
+ running extension is the chain link at aResolved's position, and its caller this view (the frame the
+ message was sent from, or the reader's view)."
+PBObjectView >> _frameFor: aResolved registry: aRegistry name: aName
   | link |
   link := (aRegistry chainOf: aResolved registryName) at: (aResolved position at: 2) + 1.
-  ^ PBObjectView basicNew _setRecord: record reader: reader registry: aRegistry running: link.
+  ^ PBObjectView basicNew _setRecord: record reader: reader registry: aRegistry running: link
+    invoked: aName caller: self.
 
 "The definition name a message names: the selector of a unary message, the first keyword of a keyword
  message; nil for a binary selector, a name starting with _ and an API name of DBObject (not attribute
@@ -504,7 +523,7 @@ PBInheritedView >> at: aName
   | found |
   found := self _resolve: aName.
   found kind == #method ifTrue: [
-    ^ PBBoundMethod view: (view _frameFor: found registry: view registry) resolved: found name: aName].
+    ^ PBBoundMethod view: (view _frameFor: found registry: view registry name: aName) resolved: found name: aName].
   ^ found value.
 
 PBInheritedView >> doesNotUnderstand: aMessage
@@ -512,7 +531,7 @@ PBInheritedView >> doesNotUnderstand: aMessage
   selector := aMessage selector asString.
   name := PBObjectView _definitionNameOf: selector.
   name isNil ifTrue: [^ PBObjectView _notUnderstood: selector by: self].
-  ^ view _invoke: (self _resolve: name) registry: view registry
+  ^ view _invoke: (self _resolve: name) registry: view registry name: name
     call: (PBCall selector: selector asSymbol arguments: aMessage arguments).
 
 PBInheritedView >> _resolve: aName

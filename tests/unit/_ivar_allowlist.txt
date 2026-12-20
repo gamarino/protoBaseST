@@ -198,7 +198,7 @@ PBModuleDirectory>>_setDeclarations:
 PBChainLink>>_setRegistryName:module:position:definitions:qualname:
 PBRegistry>>_setKey:extensions:names:chains:parents:modules:
 PBExtensionMethod>>_setExtension:selector:block:where:
-PBObjectView>>_setRecord:reader:registry:running:
+PBObjectView>>_setRecord:reader:registry:running:invoked:caller:
 PBInheritedView>>_setView:
 PBBoundMethod>>_setView:resolved:name:
 PBModuleClassDirectory>>_setClasses:

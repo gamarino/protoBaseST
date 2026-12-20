@@ -338,8 +338,25 @@ extension class the module's CamelCase followed by the last segment of the regis
 The registry is asked for only when a lookup needs it, as `proto_db`'s resolution does (decision P2-2): an
 own attribute never needs it, nor a record whose linearization holds no registry name, so a database that
 lists a module this image has no Smalltalk version of still reads those. The test-only modules are in
-`tests/conformance/_rc6_registry_fixture.st`; the module `base` ships in Task 10, the tutorial's `erp_*` and
-the kit's `acme_*` modules in Tasks 11 and 12.
+`tests/conformance/_rc6_registry_fixture.st`; the module `base` ships with the library (below), the tutorial's
+`erp_*` and the kit's `acme_*` modules in Tasks 11 and 12.
+
+### The module base: PBBaseModule, PBDataFile
+
+`src/protobase/modules/base.st`, imported by `src/protobase.st`, so every program has it in its image
+(`proto_db`'s `modules/base.py`, rulings R204-R209; phase 2, Task 10). No other class may declare the module
+`base`: two classes of one module name are refused by `PBModuleDirectory image`.
+
+| Message | Meaning |
+|---|---|
+| `PBBaseModule` | The module `base`: `moduleName` `'base'`, no dependencies, no `dataDirectory`, one extension, `PBBaseModuleBase`. Installed first in every database that installs a module (phase 5 writes it); the registry name `base` is the last parent of every other registry name (R204). |
+| `PBBaseModuleBase` | Its extension of the registry name `base`, with one definition, the method `read_data_file`. A module overrides it and reaches it through `inherited` (this inherited read_data_file: path module: m binary: b). |
+| `read_data_file`, sent to a view with the path and, optionally, the keywords module: and binary: | Python's `read_data_file(path, *, module=None, binary=False)`: `PBDataFile read: aPath for: this keywords: aDictionary`. It refuses after the path checks until protoST can open a file without blocking and tell its type, real path and identity (decision P2-4): see `PBDataFile`. |
+| `PBDataFile class >> read: aPath for: aView keywords: aDictionary` | In `base.py`'s order: a keyword other than module and binary is `PBValidationError` "read_data_file() got an unexpected keyword argument '…'"; with no module, `askingModuleOf: aView`; then `directoryOf:in:` the view's registry; then `checkPath:directory:module:`; then `PBNotSupportedError` "read_data_file(): reading '<path>' of module '<m>' needs the real path, type and identity of an open file, which protoST does not provide yet (BinaryFile >> realPath, stat, isSameFileAs:; docs/proposals/2026-12-19-protost-open-file-identity.md)". Nothing is opened, so a regular file, a FIFO, a directory and a missing file all end in that refusal. The keyword binary: changes no check. |
+| `PBDataFile class >> askingModuleOf: aView` | The module of the registry method that asked (R208): from aView through the calling frames (`PBObjectView >> _caller`), the first frame that does not run a definition named `read_data_file`, so an override passing `module: nil` on keeps the asker. A view made by a reader is not a registry method: `PBUserError` "read_data_file called outside a registry method: pass module: to name the registry module whose data file it reads". A helper a method calls with its receiver asks as that method (deviations.md). |
+| `PBDataFile class >> directoryOf: aName in: aRegistry` | The real path (`FileReference >> realPath`) of the module's `dataDirectory`, a String or a `FileReference`; a relative one is resolved against the process's working directory. A name that is not a module of aRegistry is `PBValidationError` "read_data_file(): module '<m>' is not in the registry ('base', …)"; no `dataDirectory` is `PBNotSupportedError` "read_data_file(): module '<m>' has no directory (its module class declares no dataDirectory)", and one that is not a directory "… (its module class declares the dataDirectory '<d>', which is not a directory)". |
+| `PBDataFile class >> checkPath: aPath directory: aDirectory module: aName` | The checks that need no file, `base.py:123-150`'s texts (`PBValidationError`): "read_data_file(): the path must be a non-empty str, not <repr>" (anything but a non-empty String, a Symbol included); "the path <repr> holds a NUL character"; "the path <repr> is absolute; a data file is named relative to its module's directory" (`isAbsolute:`: a first character `/` or `\`, or `:` as the second, on every platform: /x, \x, C:x, C:\x, UNC paths); "the path <repr> leaves the directory of module <m> (<directory>)" when the real path of aDirectory joined with aPath (symbolic links resolved, `..` folded, as `os.path.realpath`) is not aDirectory or inside it (`check:inside:path:module:`). Answers the joined path. |
+
 
 ### The space binding
 

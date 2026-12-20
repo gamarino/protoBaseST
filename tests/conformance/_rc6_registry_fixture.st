@@ -8,18 +8,15 @@ spelling (plan phase 2, Task 9; decision P2-1): two module classes and two exten
 declarations (PBModule class >> declaration) equal the hand-built ones of Task 6
 (tests/unit/module_spelling.st compares them).
 
-base is a test version until Task 10 ships the module base (preflight ruling R2): module class
-Rc6FixtureBaseModule, name 'base', no dependencies, one extension of 'base' whose one definition,
-read_data_file, is a method that refuses with PBNotSupportedError 'read_data_file: phase 2 Task 10'. Task 10
-deletes it, since two loaded classes of one module name are refused (PBModuleDirectory image).
+base is the library's own module (PBBaseModule, src/protobase/modules/base.st, plan Task 10), which every
+program that imports protobase has in its image; the fixture declares no base of its own, since two loaded
+classes of one module name are refused (PBModuleDirectory image).
 
-A program that imports this file has these three module classes in its image, so PBModuleDirectory image
-(the directory of a space opened with PBObjectSpace storage:) declares base, conformance.base and
+A program that imports this file has these module classes in its image, so PBModuleDirectory image (the
+directory of a space opened with PBObjectSpace storage:) declares base, conformance.base and
 conformance.sales.
 
-  Rc6RegistryFixture moduleClasses      the three module classes: base, conformance.base, conformance.sales
-  Rc6RegistryFixture baseModuleClass    the module class of the test version of base
-  Rc6RegistryFixture base               the declaration of base
+  Rc6RegistryFixture moduleClasses      the three module classes: PBBaseModule, conformance.base, conformance.sales
   Rc6RegistryFixture conformanceBase    the declaration of conformance.base
   Rc6RegistryFixture conformanceSales   the declaration of conformance.sales
   Rc6RegistryFixture declarations       the three, in that order
@@ -32,16 +29,6 @@ conformance.sales.
 Each call compiles the classes again: a PBModuleDirectory is immutable and holds declarations of its own."
 
 Import from: 'protobase'.
-
-"--- base, a test version until Task 10 ---"
-PBModule subclass: #Rc6FixtureBaseModule.
-Rc6FixtureBaseModule class >> moduleName  ^ 'base'.
-Rc6FixtureBaseModule class >> extensions  ^ { Rc6FixtureBaseModuleBase }.
-
-PBExtension subclass: #Rc6FixtureBaseModuleBase.
-Rc6FixtureBaseModuleBase class >> extends ^ 'base'.
-Rc6FixtureBaseModuleBase class >> read_data_file
-  ^ [:this :path :keywords | PBNotSupportedError signal: 'read_data_file: phase 2 Task 10'].
 
 "--- conformance.base (registry_fixture.py) ---"
 PBModule subclass: #ConformanceBaseModule.
@@ -65,17 +52,11 @@ ConformanceSalesOrder class >> status  ^ 'draft'.
 
 Object subclass: #Rc6RegistryFixture.
 
-Rc6RegistryFixture class >> baseModuleClass
-  ^ Rc6FixtureBaseModule.
-
 Rc6RegistryFixture class >> moduleClasses
-  ^ { Rc6FixtureBaseModule. ConformanceBaseModule. ConformanceSalesModule }.
+  ^ { PBBaseModule. ConformanceBaseModule. ConformanceSalesModule }.
 
 Rc6RegistryFixture class >> moduleClassesWithout: anArrayOfNames
   ^ self moduleClasses reject: [:each | anArrayOfNames includes: each moduleName].
-
-Rc6RegistryFixture class >> base
-  ^ Rc6FixtureBaseModule declaration.
 
 Rc6RegistryFixture class >> conformanceBase
   ^ ConformanceBaseModule declaration.
@@ -84,7 +65,7 @@ Rc6RegistryFixture class >> conformanceSales
   ^ ConformanceSalesModule declaration.
 
 Rc6RegistryFixture class >> declarations
-  ^ { self base. self conformanceBase. self conformanceSales }.
+  ^ { PBBaseModule declaration. self conformanceBase. self conformanceSales }.
 
 Rc6RegistryFixture class >> directory
   ^ PBModuleDirectory modules: self moduleClasses.

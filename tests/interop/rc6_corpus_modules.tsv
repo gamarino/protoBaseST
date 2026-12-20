@@ -3,7 +3,7 @@
 # proto_db process cannot import a 'none' module (py_rc6_resolution.py), protoBaseST's directory declares exactly
 # the 'smalltalk' modules, and compare_resolution.py's rule MISSING_MODULE tolerates a refusal only of a 'none'
 # module. A module the corpus lists and this file does not name fails the harness.
-base	smalltalk tests/conformance/_rc6_registry_fixture.st
+base	smalltalk src/protobase/modules/base.st
 conformance.base	smalltalk tests/conformance/_rc6_registry_fixture.st
 conformance.sales	smalltalk tests/conformance/_rc6_registry_fixture.st
 acme_delivery	none Smalltalk version lands in Task 11/12

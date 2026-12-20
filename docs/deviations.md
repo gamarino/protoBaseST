@@ -392,6 +392,35 @@ collections with writes, and `PBCountedSet` since Task 22.
   cache or the remembered failure are `n/a deviation: P2-17` in `registry_checklist.tsv`. *Cost:* each
   snapshot that needs a registry builds one (a load order and the chains of its modules), where `proto_db`
   builds one per list per process; a failing build is retried, and fails again, on every call.
+- **The module `base`: `read_data_file` checks the path, then refuses** (phase 2, Task 10; decision P2-4;
+  `src/protobase/modules/base.st`). `PBBaseModule` declares `base` as `proto_db`'s `modules/base.py` does (no
+  dependencies, one extension of the registry name `base`, one definition `read_data_file`), and
+  `PBDataFile` runs its checks in its order with its texts: the asking module (R208), the module in the
+  registry ("read_data_file(): module 'm' is not in the registry ('base', 'm')", the key as Python's tuple),
+  its directory, and the path (not a non-empty str, a NUL character, absolute in POSIX or Windows form, a
+  real path outside the directory: `base.py:123-150`'s texts, compared whole in `tests/unit/base_module.st`
+  with the texts recorded from rc6). Where `proto_db` then opens the file and verifies the open descriptor,
+  protoBaseST refuses with `PBNotSupportedError` "read_data_file(): reading '<path>' of module '<m>' needs the
+  real path, type and identity of an open file, which protoST does not provide yet (…)": no content is
+  answered, a missing file is not `OSError`, and a FIFO or a directory is not "not a regular file", since the
+  type is checked on the open descriptor (not-done.md; the request is
+  [proposals/2026-12-19-protost-open-file-identity.md](proposals/2026-12-19-protost-open-file-identity.md)).
+  Five more differences, each because the Smalltalk cause differs. (1) The asking module is found through
+  the views the registry passes to methods, since protoST has no `thisContext`: a view a method runs on
+  knows the view the message was sent to (`PBObjectView >> _caller`), and the walk skips frames running a
+  definition named `read_data_file`, as `_asking_module` skips frames whose code is one. A helper that a
+  method calls with its receiver therefore asks as that method, where `proto_db` stops at the helper's frame
+  and raises `ProtoUserError` (`test_read_data_file_needs_a_registry_method_or_an_explicit_module`,
+  `o.via_helper()`). (2) A call outside a registry method is `PBUserError` "read_data_file called outside a
+  registry method: pass module: to name the registry module whose data file it reads", where `proto_db`
+  names the calling code, "read_data_file() called from <qualname> (<file>:<line>), which is not a registry
+  method: pass module= …". (3) A module's directory is its class's `dataDirectory`, not the directory of a
+  Python module file: none is `PBNotSupportedError` "read_data_file(): module '<m>' has no directory (its
+  module class declares no dataDirectory)", where `proto_db` says "(its Python module '<p>' was not imported
+  from a file)"; `base` declares none, where `proto_db`'s `base` reads from its package directory, which
+  holds no data files. (4) A keyword `read_data_file` does not take is `PBValidationError`
+  "read_data_file() got an unexpected keyword argument 'x'", Python's `TypeError`. (5) A Symbol path is not a
+  str and is refused as one.
 - **The space binding: the mismatch and the fallback name Smalltalk entry points** (phase 2, Task 9a;
   decision P2-12). The mismatch keeps `proto_db`'s text and structure (`transactions.py:1098-1102`) with its
   one recovery spelled for Smalltalk: "Database 'db': registry built for modules ['base', 'm1'] but the

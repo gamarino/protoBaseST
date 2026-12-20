@@ -20,8 +20,8 @@ src := 'tests/unit/registry_load_order.st'.
 method := [:marker | PBDefinition method: [:receiver :call | marker]].
 ext := [:name :parents :defs | PBExtensionDeclaration registryName: name parents: parents definitions: defs qualname: name].
 mod := [:name :deps :exts | PBModuleDeclaration name: name depends: deps extensions: exts dataDirectory: nil source: src].
-base := mod value: 'base' value: #() value: {
-  ext value: 'base' value: #() value: { 'read_data_file' -> (method value: 'base') } }.
+"The module base: the library's own (PBBaseModule, src/protobase/modules/base.st)."
+base := PBBaseModule declaration.
 dir := PBModuleDirectory withAll: {
   base.
   mod value: 'regtb_alpha' value: #() value: {

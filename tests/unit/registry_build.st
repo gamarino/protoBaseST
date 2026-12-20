@@ -26,8 +26,8 @@ ext := [:name :parents :defs | PBExtensionDeclaration registryName: name parents
 mod := [:name :deps :exts | PBModuleDeclaration name: name depends: deps extensions: exts dataDirectory: nil source: src].
 "'<error class>: <text>' of what aBlock signals, or 'no error'."
 errorOf := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e class name asString , ': ' , e messageText]].
-base := mod value: 'base' value: #() value: {
-  ext value: 'base' value: #() value: { 'read_data_file' -> (method value: 'base') } }.
+"The module base: the library's own (PBBaseModule, src/protobase/modules/base.st)."
+base := PBBaseModule declaration.
 dir := PBModuleDirectory withAll: {
   base.
   PBModuleDeclaration name: 'reg_base' depends: #() extensions: {
@@ -87,7 +87,7 @@ c that: 'the directory answers nil for a name it lacks' isTrue: (dir declaration
 c that: 'PBModuleDirectory withAll: refuses two declarations of one module name'
   is: (errorOf value: [PBModuleDirectory withAll: { base. PBModuleDeclaration name: 'base' depends: #() extensions: #()
     dataDirectory: nil source: 'other.st' }])
-  equals: 'PBValidationError: Module ''base'' is already declared at tests/unit/registry_build.st; it cannot be declared again at other.st (one registry module name has one declaration in a process)'.
+  equals: 'PBValidationError: Module ''base'' is already declared at PBBaseModule; it cannot be declared again at other.st (one registry module name has one declaration in a process)'.
 
 "=== Extensions: test_refused_container_shapes, test_an_extension_of_base_may_not_declare_parents ==="
 

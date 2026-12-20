@@ -182,6 +182,22 @@
   `tests/conformance/rc6_catalog_modules.st` (the catalog vector's items equal `catalog_model.json`'s
   `modules`), `tests/interop/rc6_corpus_module_items.sh` (every corpus database with a catalog: 34 databases,
   105 module items, equal to rc6's `from_atoms(...)["modules"]`).
+- The module `base` (phase 2 Task 10, `src/protobase/modules/base.st`, imported by `src/protobase.st`):
+  `PBBaseModule` declares `base` as `proto_db`'s `modules/base.py` does, with one extension of the registry
+  name `base` and one definition, `read_data_file`. `PBDataFile` finds the asking module (R208: the module of
+  the registry method that asked, past overrides that pass the request on; a call outside a registry method
+  is `PBUserError`), checks that the module is in the registry and has a `dataDirectory`, and makes
+  `proto_db`'s path checks with its texts (type, NUL, absolute in POSIX and Windows forms, a real path that
+  leaves the directory, through `..` or a symbolic link). It then refuses with `PBNotSupportedError`: reading
+  the file safely needs protoST to open it without blocking and tell the open file's type, real path and
+  identity (decision P2-4). The request is `docs/proposals/2026-12-19-protost-open-file-identity.md`; no
+  timing-dependent check is shipped. A view a method runs on now knows the view the message was sent to
+  and the definition it runs (`PBObjectView >> _caller`, `_invoked`), the calling frames the asking module
+  is found through. `tests/unit/base_module.st` builds `proto_db`'s fixture tree under `mktemp -d` (symbolic
+  links and a FIFO through `ln -s` and `mkfifo`); eight rows of `registry_checklist.tsv` are ported, six stay
+  `deferred protost-fd`. The test-only `base` of `_rc6_registry_fixture.st` and `object_view.st`, and the
+  hand-built `base` declarations of `registry_build.st`, `registry_load_order.st` and
+  `resolution_registry.st`, are replaced by `PBBaseModule`.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

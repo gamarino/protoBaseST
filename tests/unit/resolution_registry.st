@@ -31,8 +31,7 @@ mod := [:name :deps :exts | PBModuleDeclaration name: name depends: deps extensi
 "The conformance modules (tests/conformance/registry_fixture.py at the tag), base, and two modules that
  extend one name (the chain x.Item: item_new newest, item_old oldest)."
 dir := PBModuleDirectory withAll: {
-  mod value: 'base' value: #() value: {
-    ext value: 'base' value: #() value: { 'read_data_file' -> (method value: 'base') } }.
+  PBBaseModule declaration.
   mod value: 'conformance.base' value: #() value: {
     ext value: 'acme.Partner' value: #() value: { 'kind' -> (PBDefinition data: 'partner') } }.
   mod value: 'conformance.sales' value: #('conformance.base') value: {

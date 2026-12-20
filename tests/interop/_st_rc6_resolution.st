@@ -6,8 +6,8 @@
 
  The modules: the space is opened with PBObjectSpace storage:, so its directory is the image's
  (PBModuleDirectory image): every PBModule subclass this program loaded, here the module classes of
- tests/conformance/_rc6_registry_fixture.st (base, a test version until plan Task 10, conformance.base and
- conformance.sales). Tasks 11 and 12 add the erp_* and acme_* modules.
+ src/protobase/modules/base.st (base, plan Task 10) and tests/conformance/_rc6_registry_fixture.st
+ (conformance.base and conformance.sales). Tasks 11 and 12 add the erp_* and acme_* modules.
 
  For each database, the newest version, read through a snapshot only:
    - list: the module names of the version's __currentModules root (PBModuleList >> names, base first);
