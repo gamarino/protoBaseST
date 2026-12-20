@@ -1,4 +1,4 @@
-"EXPECT: ok 76"
+"EXPECT: ok 84"
 "The catalog model, the composition and the canonical form against proto_db v2.0.0rc6 (plan phase 3, Task 8;
  model.py check_model, canonical_form; compose.py compose_modules, describe, describe_enumeration, linearization,
  subtypes, is_a, index_paths; constraints.py check_enforceable).
@@ -15,17 +15,27 @@
    describe_enumeration, linearization, subtypes, is_a, index_paths
                          PBComposition describeEnumeration:in:, linearizationOf:in:, subtypesOf:in:, is:a:in:,
                          indexPathsOf:of:in:
- A refusal must be rc6's: its class (Proto<X>Error is PB<X>Error) and its text, whole. An answer is compared as
- data: a tuple and a list are one sequence, a frozenset a Set, a dict a Dictionary (describe answers neutral
- data, the comparator of the semantic corpus reads it so). Each rc6 test is one check, labelled 'rc6 <function>':
- it passes when it made at least one recorded call and every call it made is answered as rc6 answered. The
- tests that make no call into the composition (a declaration refused or checked in Python before anything is
- composed) are the declarations' and are not listed here.
+ A refusal must be rc6's through decision P3-5's mappings (_rc6refusal.st): its class the counterpart errors.st
+ names, its text whole (or a row of rc6_refusal_texts.tsv). An answer is compared strictly, as Python tells values
+ apart: a dict a map with the same keys in the same order (decision P3-12: rc6's dicts keep insertion order), a
+ tuple a PBTuple and a list an Array, a frozenset a Set, an int an Integer and a float a Float, a str a String, a
+ bool true or false, any other value of the same class and equal. Every describe answer is also checked for its
+ key order alone, at every depth, and the count is printed. Each rc6 test is one check, labelled
+ 'rc6 <function>': it passes when it made at least one recorded call and every call it made is answered as rc6
+ answered. The tests that make no call into the composition (a declaration refused or checked in Python before
+ anything is composed) are the declarations' (catalog_declarations.st) and are not listed here. The cases
+ 'interop/rc6_compose_cases.py::...' are protoBaseST's own, recorded from rc6 the same way: the first failure a
+ fold or a check names, and describe's key order.
+
+ Every call a listed test makes is recorded: the recorder numbers the statements' ids (no call is left out for
+ Task 9's statement model), and a check_model argument holding a DBObject is recorded by its type. The count of
+ calls the recorder left out, per reason, is printed and must stay 0.
 
  The _super walk carry: a descriptor that signals during inherited includes: (a computed attribute whose
  expression is a cycle) answers false, as rc6's _super answers False (resolution.py)."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_rc6refusal'.
 
 PBModule subclass: #CmModelModule.
 CmModelModule class >> moduleName ^ 'res_model'.
@@ -35,7 +45,9 @@ CmModelOrder class >> typeName ^ 'res.Order'.
 CmModelOrder class >> descriptors
   ^ { PBFieldDescriptor named: 'number' type: 'int'.
       PBComputedDescriptor named: 'loop1' expression: 'loop2 + 1'.
-      PBComputedDescriptor named: 'loop2' expression: 'loop1 + 1' }.
+      PBComputedDescriptor named: 'loop2' expression: 'loop1 + 1'.
+      PBComputedDescriptor named: 'py' languages: #('python') with: #().
+      PBComputedDescriptor named: 'viaother' expression: 'customer.number + 1' }.
 
 PBModule subclass: #CmLabelModule.
 CmLabelModule class >> moduleName ^ 'res_label'.
@@ -46,14 +58,14 @@ CmLabelOrder class >> extends ^ 'res.Order'.
 CmLabelOrder class >> descriptors ^ { PBFieldDescriptor named: 'number' type: 'int' with: { 'label' -> 'Number' } }.
 CmLabelOrder class >> olderHas ^ [:this :name | this inherited includes: name].
 
-| composeOutcome decodedValues composedModels c json cases calls values decoded decode composedOf outcomeOf answerOf norm replay results check failures
-  digestOf pinnedCalls pinnedSha t modules roots tmp space db snap view |
+| composeOutcome decodedValues composedModels c json cases calls values decoded decode composedOf outcomeOf answerOf replay results check failures
+  digestOf pinnedCalls pinnedSha t modules roots tmp space db snap view strict keyOrder orders orderFailures left |
 c := Check new.
 json := (Import from: 'json') JSON.
 
 "--- the vectors -----------------------------------------------------------------------------------------------"
-pinnedCalls := 1196.
-pinnedSha := '472e74e3d830a69a7045f1247d9e3e685eb17074f6120a7af33bb3b3b9b1e228'.
+pinnedCalls := 1264.
+pinnedSha := '7278bab8044ef3dab150e732d7cc1c8f68a0f7f4d21650e8884f0e49d1998732'.
 c that: 'the compose vectors have the pinned digest'
   is: '../conformance/vectors-compose/cases.json' asFileReference binaryContents sha256 hex asLowercase
   equals: pinnedSha.
@@ -62,16 +74,17 @@ calls := cases at: 'calls'.
 values := cases at: 'values'.
 c that: 'the compose vectors hold the pinned number of calls' is: calls size equals: pinnedCalls.
 
-"The value of a typed form (py_rc6_compose_vectors.py): @map a Dictionary, @tup a PBTuple, @set a Set, @codec the
- codec's value, @modules the Module items by name, @composed the model PBComposition composes from that call's
- modules; a list an Array."
+"The value of a typed form (py_rc6_compose_vectors.py): @map a PBItemMap in rc6's order, @tup a PBTuple, @set a
+ Set, @codec the codec's value, @pytype a value of the counterpart type (a DBObject a PBObject), @modules the
+ Module items by name in rc6's order, @composed the model PBComposition composes from that call's modules; a list
+ an Array."
 decode := nil.
 decode := [:form |
   (form isKindOf: Dictionary)
     ifTrue: [
       (form includesKey: '@map') ifTrue: [
         | d |
-        d := Dictionary new.
+        d := PBItemMap new.
         (form at: '@map') do: [:pair | d at: (decode value: pair first) put: (decode value: pair last)].
         d]
       ifFalse: [
@@ -83,13 +96,15 @@ decode := [:form |
             ifFalse: [
               (form includesKey: '@modules') ifTrue: [
                 | d |
-                d := Dictionary new.
+                d := PBItemMap new.
                 (form at: '@modules') do: [:pair |
                   d at: pair first put: (decode value: (values at: pair last + 1))].
                 d]
               ifFalse: [
                 (form includesKey: '@composed') ifTrue: [composedOf value: (form at: '@composed')]
-                ifFalse: [PBUnexpectedError signal: 'catalog_model.st: an unknown typed form ' , form keys printString]]]]]]]
+                ifFalse: [
+                  (form at: '@pytype' ifAbsent: [nil]) = 'DBObject' ifTrue: [PBObject new]
+                  ifFalse: [PBUnexpectedError signal: 'catalog_model.st: an unknown typed form ' , form printString]]]]]]]]
     ifFalse: [
       (form isKindOf: Array) ifTrue: [form collect: [:v | decode value: v]] ifFalse: [form]]].
 "An argument, decoded once: no call changes what it is given (a change would show in the later calls that read
@@ -97,9 +112,11 @@ decode := [:form |
 decodedValues := Dictionary new.
 decoded := [:index | decodedValues at: index ifAbsent: [decodedValues at: index put: (decode value: (values at: index + 1))]].
 "The outcome of composing the Module items of a compose_modules argument: {#answer. model. the outcome of its
- canonical form, filled when first asked} or {#refusal. class. text}, computed once per input. A Dictionary holds no order, so two recorded calls whose items differ only in
- their order (rc6's tests compose permutations to show that order does not matter) are one input here; every
- recorded call is still compared with its own recorded answer."
+ canonical form, filled when first asked} or {#refusal. the error}, computed once per input. compose_modules
+ reads its mapping only through sorted(modules) (compose.py:1050), so two arguments that pair the same names with
+ the same items (each item a value index, its typed form in rc6's order) in another order are one input (rc6's
+ tests compose permutations to show that order does not matter); every recorded call is still compared with its
+ own recorded answer."
 composedModels := Dictionary new.
 composeOutcome := [:valueIndex |
   | key |
@@ -107,28 +124,66 @@ composeOutcome := [:valueIndex |
     asSortedCollection asArray printString.
   composedModels at: key ifAbsent: [
     composedModels at: key put: ([Array with: #answer with: (PBComposition composeModules: (decoded value: valueIndex)) with: nil]
-      on: Error do: [:e | e return: (Array with: #refusal with: e class name asString with: e messageText asString)])]].
+      on: Error do: [:e | e return: (Array with: #refusal with: e)])]].
 composedOf := [:index |
   | outcome |
   outcome := composeOutcome value: ((calls at: index + 1) at: 'args') first.
   outcome first = #refusal ifTrue: [PBUnexpectedError signal: 'catalog_model.st: a @composed model rc6 composed is refused: '
-    , (outcome at: 3)].
+    , (outcome at: 2) messageText].
   outcome at: 2].
 
 digestOf := [:bytes | Dictionary new at: 'sha256' put: bytes sha256 hex asLowercase; at: 'size' put: bytes size; yourself].
-"Neutral data: a sequence an Array, a Set a sorted Array of its normal forms' printStrings, a Dictionary's values
- normal; symbols stay as they are (none reaches an answer)."
-norm := nil.
-norm := [:v |
-  (v isKindOf: Dictionary)
-    ifTrue: [| d | d := Dictionary new. v keysAndValuesDo: [:k :x | d at: k put: (norm value: x)]. d]
+"nil when the answer anActual is the value anExpected as Python tells values apart, else the path where they
+ differ: a map has the same keys in the same order (PBItemMap keysOf:), a tuple is a PBTuple, a list an Array or
+ an OrderedCollection, a set a Set, an int an Integer, a str a String that is not a Symbol, a bool and None
+ themselves; any other value (a canonical value of the codec) is of the same class and equal."
+strict := nil.
+strict := [:expected :actual :path |
+  (expected isKindOf: Dictionary)
+    ifTrue: [
+      ((actual isKindOf: Dictionary) and: [(PBItemMap keysOf: expected) asArray = (PBItemMap keysOf: actual) asArray])
+        ifFalse: [path , ': rc6 keys ' , (PBItemMap keysOf: expected) asArray printString , ', protoBaseST '
+          , ((actual isKindOf: Dictionary) ifTrue: [(PBItemMap keysOf: actual) asArray printString] ifFalse: [actual printString])]
+        ifTrue: [
+          ((PBItemMap keysOf: expected) collect: [:k | strict value: (expected at: k) value: (actual at: k) value: path , '.' , k printString])
+            detect: [:d | d notNil] ifNone: [nil]]]
     ifFalse: [
-      (v isKindOf: Set)
-        ifTrue: [((v asArray collect: [:x | norm value: x]) asSortedCollection: [:a :b | a printString <= b printString]) asArray]
+      ((expected isKindOf: PBTuple) or: [expected isKindOf: Array])
+        ifTrue: [
+          (((expected isKindOf: PBTuple) ifTrue: [actual isKindOf: PBTuple] ifFalse: [(actual isKindOf: Array) or: [actual isKindOf: OrderedCollection]])
+              and: [expected asArray size = actual asArray size])
+            ifFalse: [path , ': rc6 ' , expected printString , ', protoBaseST ' , actual printString]
+            ifTrue: [
+              ((1 to: expected asArray size) asArray collect: [:i |
+                strict value: (expected asArray at: i) value: (actual asArray at: i) value: path , '[' , (i - 1) printString , ']'])
+                detect: [:d | d notNil] ifNone: [nil]]]
         ifFalse: [
-          ((v isKindOf: Array) or: [(v isKindOf: OrderedCollection) or: [v isKindOf: PBTuple]])
-            ifTrue: [v asArray collect: [:x | norm value: x]]
-            ifFalse: [v]]]].
+          (expected isKindOf: Set)
+            ifTrue: [((actual isKindOf: Set) and: [expected = actual]) ifTrue: [nil] ifFalse: [path , ': rc6 ' , expected printString , ', protoBaseST ' , actual printString]]
+            ifFalse: [
+              ((expected == true or: [expected == false]) or: [expected isNil])
+                ifTrue: [expected == actual ifTrue: [nil] ifFalse: [path , ': rc6 ' , expected printString , ', protoBaseST ' , actual printString]]
+                ifFalse: [
+                  ((expected isString and: [expected isSymbol not])
+                      ifTrue: [(actual isString and: [actual isSymbol not]) and: [expected = actual]]
+                      ifFalse: [
+                        (expected isKindOf: Integer)
+                          ifTrue: [(actual isKindOf: Integer) and: [expected = actual]]
+                          ifFalse: [(actual isClassObject not and: [actual class == expected class]) and: [expected = actual]]])
+                    ifTrue: [nil]
+                    ifFalse: [path , ': rc6 ' , expected printString , ', protoBaseST ' , actual printString]]]]]].
+
+"The key order of a map at every depth: the list of (path, keys) of each map inside aValue."
+keyOrder := nil.
+keyOrder := [:aValue :path :out |
+  (aValue isKindOf: Dictionary)
+    ifTrue: [
+      out add: path -> (PBItemMap keysOf: aValue) asArray.
+      (PBItemMap keysOf: aValue) do: [:k | keyOrder value: (aValue at: k) value: path , '.' , k printString value: out]]
+    ifFalse: [
+      ((aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: PBTuple]]) ifTrue: [
+        aValue asArray doWithIndex: [:each :i | keyOrder value: each value: path , '[' , (i - 1) printString , ']' value: out]]].
+  out].
 
 "The answer protoBaseST gives to a call, as rc6's recorder writes it."
 answerOf := [:call |
@@ -142,12 +197,15 @@ answerOf := [:call |
       nil]
   ifFalse: [fn = 'check_model' ifTrue: [PBCatalogModel check: args first. nil]
   ifFalse: [fn = 'canonical_form' ifTrue: [digestOf value: (PBCatalogModel canonicalBytes: args first)]
-  ifFalse: [fn = 'describe' ifTrue: [norm value: (PBComposition describe: args last in: args first)]
-  ifFalse: [fn = 'describe_enumeration' ifTrue: [norm value: (PBComposition describeEnumeration: args last in: args first)]
-  ifFalse: [fn = 'linearization' ifTrue: [norm value: (PBComposition linearizationOf: args last in: args first)]
-  ifFalse: [fn = 'subtypes' ifTrue: [norm value: (PBComposition subtypesOf: args last in: args first)]
+  ifFalse: [fn = 'describe' ifTrue: [
+      args size = 2
+        ifTrue: [PBComposition describe: (args at: 2) in: args first]
+        ifFalse: [PBComposition describe: (args at: 2) in: args first notes: (args at: 3) conflicts: (args at: 4)]]
+  ifFalse: [fn = 'describe_enumeration' ifTrue: [PBComposition describeEnumeration: args last in: args first]
+  ifFalse: [fn = 'linearization' ifTrue: [PBComposition linearizationOf: args last in: args first]
+  ifFalse: [fn = 'subtypes' ifTrue: [PBComposition subtypesOf: args last in: args first]
   ifFalse: [fn = 'is_a' ifTrue: [PBComposition is: (args at: 2) a: (args at: 3) in: args first]
-  ifFalse: [fn = 'index_paths' ifTrue: [norm value: (PBComposition indexPathsOf: (args at: 3) of: (args at: 2) in: args first)]
+  ifFalse: [fn = 'index_paths' ifTrue: [PBComposition indexPathsOf: (args at: 3) of: (args at: 2) in: args first]
   ifFalse: [PBUnexpectedError signal: 'catalog_model.st: an unknown call ' , fn]]]]]]]]]]].
 
 "nil when protoBaseST answers the call as rc6 did, else what differs."
@@ -164,41 +222,43 @@ outcomeOf := [:call |
           (composed at: 3) isNil ifTrue: [
             composed at: 3 put: ([Array with: #answer
                 with: (digestOf value: (PBCatalogModel canonicalBytes: (composed at: 2)))]
-              on: Error do: [:e |
-                e return: (Array with: #refusal with: e class name asString with: e messageText asString)])].
+              on: Error do: [:e | e return: (Array with: #refusal with: e)])].
           composed at: 3]]
     ifFalse: [
-      [Array with: #answer with: (answerOf value: call)] on: Error do: [:e |
-        e return: (Array with: #refusal with: e class name asString with: e messageText asString)]].
+      [Array with: #answer with: (answerOf value: call)] on: Error do: [:e | e return: (Array with: #refusal with: e)]].
   (call includesKey: 'refusal')
     ifTrue: [
-      | expected |
-      expected := call at: 'refusal'.
-      (got first = #refusal
-          and: [(got at: 2) = ('PB' , ((expected at: 'class') copyFrom: 6 to: (expected at: 'class') size))
-          and: [(got at: 3) = (expected at: 'text')]])
-        ifTrue: [nil]
-        ifFalse: [
-          'rc6 refuses ' , (expected at: 'class') , ': ' , (expected at: 'text') , '; protoBaseST '
-            , (got first = #refusal
-              ifTrue: ['refuses ' , (got at: 2) , ': ' , (got at: 3)]
-              ifFalse: ['answers ' , (got at: 2) printString])]]
+      got first = #refusal
+        ifTrue: [Rc6Refusal differenceOf: (got at: 2) from: (call at: 'refusal')]
+        ifFalse: ['rc6 refuses ' , ((call at: 'refusal') at: 'class') , ': ' , ((call at: 'refusal') at: 'text')
+          , '; protoBaseST answers ' , (got at: 2) printString]]
     ifFalse: [
       | expected |
       expected := (#('compose_modules' 'canonical_form') includes: (call at: 'fn'))
         ifTrue: [call at: 'answer']
-        ifFalse: [norm value: (decode value: (call at: 'answer'))].
-      (got first = #answer and: [(got at: 2) = expected])
-        ifTrue: [nil]
+        ifFalse: [decode value: (call at: 'answer')].
+      got first = #refusal
+        ifTrue: ['rc6 answers ' , expected printString , '; protoBaseST refuses ' , (got at: 2) class name , ': '
+          , (got at: 2) messageText]
         ifFalse: [
-          'rc6 answers ' , expected printString , '; protoBaseST '
-            , (got first = #refusal
-              ifTrue: ['refuses ' , (got at: 2) , ': ' , (got at: 3)]
-              ifFalse: ['answers ' , (got at: 2) printString])]]].
+          (#('compose_modules' 'canonical_form') includes: (call at: 'fn'))
+            ifTrue: [(got at: 2) = expected ifTrue: [nil] ifFalse: ['rc6 answers ' , expected printString , '; protoBaseST ' , (got at: 2) printString]]
+            ifFalse: [
+              | difference |
+              difference := strict value: expected value: (got at: 2) value: '$'.
+              "Every describe answer: its key order, compared on its own (the count is printed)."
+              ((call at: 'fn') = 'describe' and: [difference isNil]) ifTrue: [
+                orders := orders + 1.
+                (keyOrder value: expected value: '$' value: OrderedCollection new) asArray
+                    = (keyOrder value: (got at: 2) value: '$' value: OrderedCollection new) asArray
+                  ifFalse: [orderFailures := orderFailures + 1. difference := 'the key order differs']].
+              difference]]]].
 
 "--- every recorded call, then one check per rc6 test -------------------------------------------------------------"
 results := Dictionary new.
 failures := 0.
+orders := 0.
+orderFailures := 0.
 calls doWithIndex: [:call :i |
   | outcome |
   outcome := outcomeOf value: call.
@@ -206,9 +266,20 @@ calls doWithIndex: [:call :i |
   outcome isNil ifFalse: [
     failures := failures + 1.
     failures <= 20 ifTrue: [
-      ('DIFF call ' , (i - 1) printString , ' ' , (call at: 'fn') , ': ' , (outcome copyFrom: 1 to: (outcome size min: 600)))
+      ('DIFF call ' , (i - 1) printString , ' ' , (call at: 'fn') , ': ' , (outcome size <= 900
+          ifTrue: [outcome]
+          ifFalse: [(outcome copyFrom: 1 to: 300) , ' ... ' , (outcome copyFrom: outcome size - 599 to: outcome size)]))
         displayNl]]].
 c that: 'every recorded call into the composition is answered as rc6 answered' is: failures equals: 0.
+('describes compared with their key order: ' , orders printString , ' (' , orderFailures printString , ' differ)') displayNl.
+c that: 'the describes are compared with their key order' is: (orders > 0 and: [orderFailures = 0]) equals: true.
+
+"The calls the recorder left out, per reason (skipped in each test): none."
+left := Dictionary new.
+(cases at: 'tests') do: [:test |
+  (test at: 'skipped') keysAndValuesDo: [:reason :n | left at: reason put: (left at: reason ifAbsent: [0]) + n]].
+('calls left out of the recording: ' , left size printString , ' reasons ' , left printString) displayNl.
+c that: 'every call a listed test makes is recorded (no reason leaves one out)' is: left size equals: 0.
 
 check := [:aLabel :anId |
   | test |
@@ -296,7 +367,18 @@ check value: 'rc6 test_on_delete_restrict_is_the_omitted_default' value: 'unit/t
 check value: 'rc6 test_describe_returns_only_neutral_data' value: 'unit/test_semantic_compose.py::test_describe_returns_only_neutral_data'.
 check value: 'rc6 test_the_composed_model_round_trips_through_the_records' value: 'unit/test_semantic_compose.py::test_the_composed_model_round_trips_through_the_records'.
 
-"--- the _super walk carry ---------------------------------------------------------------------------------------"
+"--- protoBaseST's own cases, recorded from rc6 (tests/interop/rc6_compose_cases.py; decision P3-12) ---"
+check value: 'order: a redefinition is folded in the order it states its fields' value: 'interop/rc6_compose_cases.py::test_a_redefinition_is_folded_in_the_order_it_states_its_fields'.
+check value: 'order: a redefinition names the first differing field in its own order' value: 'interop/rc6_compose_cases.py::test_a_redefinition_names_the_first_differing_field_in_its_own_order'.
+check value: 'order: the model check names the first invalid entity in its order' value: 'interop/rc6_compose_cases.py::test_the_model_check_names_the_first_invalid_entity_in_its_order'.
+check value: 'order: describe writes the keys in the order rc6 builds them' value: 'interop/rc6_compose_cases.py::test_describe_writes_the_keys_in_the_order_rc6_builds_them'.
+
+"--- the _super walk carry ---------------------------------------------------------------------------------------
+ The snapshot is built from its root (PBSnapshot basicNew _setRoot:database:), as descriptor_resolution.st,
+ object_view.st and the registry tests build theirs: protoBaseST has no public way yet to install modules into a
+ database (writing a version's module list is a later phase's), and the walk reads only the root's module list.
+ A Python-defined computed and one whose evaluation is not implemented here (PBNotSupportedError) are found, as
+ rc6, which evaluates them, finds them."
 t := [:items | PBTuple withAll: items].
 modules := [:pairs | PBModuleList _unsavedWithState: (PBFrozenDict withAssociations: { 'modules' -> (t value: pairs) })].
 roots := [:list | PBDictionary new setAt: '__currentModules' value: (modules value: list)].
@@ -314,7 +396,11 @@ snap := PBSnapshot basicNew
 view := snap view: (PBObject withAll: #() parents: { 'res.Order' }).
 c that: 'reading loop1 is refused (its expression is a cycle)' signals: PBValidationError during: [view loop1].
 c that: 'includes false when a descriptor fails during the super walk'
-  is: { view olderHas: 'loop1'. view olderHas: 'number' } equals: { false. true }]
+  is: { view olderHas: 'loop1'. view olderHas: 'number' } equals: { false. true }.
+c that: 'includes true for a Python-defined computed (rc6 evaluates it and finds the name)'
+  is: (view olderHas: 'py') equals: true.
+c that: 'includes true for a computed whose evaluation is not implemented here'
+  is: (view olderHas: 'viaother') equals: true]
   ensure: [space isNil ifFalse: [space close]. tmp deleteAll].
 
 c report displayNl.

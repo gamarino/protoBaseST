@@ -13,8 +13,8 @@ with what rc6 answered:
     check_enforceable(entities)     null, or the refusal
     check_model(model)              null, or the refusal
     canonical_form(model)           the canonical form ({sha256, size} of its bytes), or the refusal
-    describe(model, type_name)      the description, or the refusal (calls with notes or conflicts are Task 9's
-                                    and are counted, not recorded)
+    describe(model, type_name)      the description, or the refusal; describe(model, type_name, notes, conflicts)
+                                    when the test passes notes or conflicts
     describe_enumeration(model, name), linearization(model, type_name), subtypes(model, type_name),
     is_a(model, type_name, supertype), index_paths(model, type_name, role)
                                     the answer, or the refusal
@@ -28,19 +28,28 @@ frozenset or set (sorted by repr), a list as a JSON array, str, int, bool and No
 value as {"@codec": hex}, the msgpack bytes of codec.encode_value's wire form. A call's args are indices into
 "values", where each distinct typed argument is written once (a model is passed to many calls); the argument of
 compose_modules is {"@modules": [[name, index], ...]}, its Module items shared the same way, and a model equal
-(in its typed form, the order of its maps aside) to what a recorded compose_modules call answered is written {"@composed": the call's index}:
-the replay composes it. A call whose arguments hold a value the codec cannot
-encode is counted as untransportable and not recorded, and so is a call whose arguments hold an element a
-statement contributed (provenance 'stmt#<random id>': the statements are Task 9's, and their ids differ per
-run). A refusal is {"class": rc6's class name, "text": str(e)}.
+(in its typed form, the order of its maps included) to what a recorded compose_modules call answered is written
+{"@composed": the call's index}: the replay composes it. In check_model's argument a value the codec refuses (a
+DBObject) is {"@pytype": its type's name}. A call whose arguments hold a value the codec cannot encode is counted as
+untransportable and not recorded. A statement's id is numbered per test instead of random (see STATEMENT_IDS), so
+the calls that hold a statement's elements are recorded like the others. A call that raises an exception not of
+proto_db is counted and fails the recording. A refusal is {"class": rc6's class name, "text": str(e)}.
 
-OUTDIR/cases.json is a JSON object: "tests", one entry per test function in the order of TESTS ({id, outcome:
-"passed" or the failure, calls: [index...], skipped: counts by reason}); "calls", the recorded calls ({fn, args,
-answer or refusal}); "values", the arguments. The recording is deterministic: no time, no randomness, no paths.
+Every refusal a test's pytest.raises catches is recorded in the test's "raises", in order: the declarations a test
+refuses before anything is composed (catalog_declarations.st compares its own refusals to them whole). A line
+'interop/<file>::<function>' of TESTS names a case of protoBaseST's own in rc6's test style beside this recorder
+(rc6_compose_cases.py), recorded the same way.
+
+OUTDIR/cases.json is a JSON object: "tests", one entry per test function in the order of TESTS ({id, calls:
+[index...], skipped: counts by reason, raises: [refusal...], outcome: "passed" or the failure}); "calls", the
+recorded calls ({fn, args, answer or refusal}); "values", the arguments. It is written one test, call or value per
+line, each dict in the order it was built (no sorted keys). The recording is deterministic: no time, no
+randomness, no paths (a test's temporary directory is written <tmp> in a text).
 """
 import contextlib
 import hashlib
 import importlib
+import importlib.util
 import inspect
 import json
 import os
@@ -53,6 +62,7 @@ import types
 import msgpack
 
 ROOT, TESTS, OUTDIR = sys.argv[1:4]
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 # --- a minimal pytest ----------------------------------------------------------------------------------------
@@ -72,6 +82,8 @@ class _Raises:
         if self.match is not None and not re.search(self.match, str(value)):
             raise AssertionError(f"Regex pattern did not match: {self.match!r} in {str(value)!r}")
         self.value = value
+        if CURRENT["test"] is not None:
+            CURRENT["test"]["raises"].append(refusal(value))
         return True
 
 
@@ -137,8 +149,13 @@ class _Mark:
             return fn
         return mark
 
+    def timeout(self, *_, **__):
+        return lambda fn: fn                # no time limit here: the fetch runs under its own
+
     def __getattr__(self, name):
-        return lambda *a, **k: (lambda fn: fn)
+        # Only parametrize and timeout are stood in for: any other mark (skipif, xfail, usefixtures, ...) changes
+        # what a test runs, and passing it through silently would record another test.
+        raise AssertionError(f"the pytest stand-in has no mark {name!r}: support it before recording such a test")
 
 
 class _Skipped(Exception):
@@ -168,7 +185,22 @@ from proto_db.core import codec  # noqa: E402
 from proto_db.catalog import model as model_module  # noqa: E402
 from proto_db.semantic import compose as compose_module  # noqa: E402
 from proto_db.semantic import constraints as constraints_module  # noqa: E402
+from proto_db.semantic import statements as statements_module  # noqa: E402
 import proto_db  # noqa: E402
+
+# A statement id is 'stmt#' and a random UUID's 32 hexadecimal digits (statements.py new_statement_id, which every
+# statement the session writes takes through the module attribute). The recording numbers them instead, from 1 in
+# each test function ('stmt#' and the number in 32 hexadecimal digits): the same form, so a statement's elements
+# compose, check and describe as rc6's do, and the same ids in every run.
+STATEMENT_IDS = {"next": 0}
+
+
+def _statement_id():
+    STATEMENT_IDS["next"] += 1
+    return "stmt#%032x" % STATEMENT_IDS["next"]
+
+
+statements_module.new_statement_id = _statement_id
 
 
 # --- the typed JSON form ----------------------------------------------------------------------------------------
@@ -177,22 +209,26 @@ class _Untransportable(Exception):
     pass
 
 
-def typed(value):
+def typed(value, opaque=False):
+    """The typed form of value; with opaque, a value the codec refuses is {"@pytype": its type's name} instead of
+    untransportable (check_model's argument: the check reads nothing of such a value but its type)."""
     if value is None or isinstance(value, (bool, str)):
         return value
     if type(value) is int:
         return value
     if isinstance(value, dict):
-        return {"@map": [[typed(k), typed(v)] for k, v in value.items()]}
+        return {"@map": [[typed(k, opaque), typed(v, opaque)] for k, v in value.items()]}
     if isinstance(value, tuple):
-        return {"@tup": [typed(v) for v in value]}
+        return {"@tup": [typed(v, opaque) for v in value]}
     if isinstance(value, list):
-        return [typed(v) for v in value]
+        return [typed(v, opaque) for v in value]
     if isinstance(value, (set, frozenset)):
-        return {"@set": [typed(v) for v in sorted(value, key=repr)]}
+        return {"@set": [typed(v, opaque) for v in sorted(value, key=repr)]}
     try:
         return {"@codec": msgpack.packb(codec.encode_value(value, _no_atoms), use_bin_type=True).hex()}
     except Exception as e:  # a value the codec refuses: a callable, an atom, an object of the test
+        if opaque:
+            return {"@pytype": type(value).__name__}
         raise _Untransportable(type(value).__name__) from e
 
 
@@ -202,6 +238,14 @@ def _no_atoms(atom):
 
 VALUES = []
 VALUE_INDEX = {}
+
+
+class Opaque:
+    """check_model's argument: typed with opaque (a value the codec refuses, a DBObject say, is {"@pytype": its
+    type's name}; the replay builds a value of the counterpart type)."""
+
+    def __init__(self, value):
+        self.value = value
 
 
 class Modules:
@@ -216,27 +260,32 @@ def shared(value):
     """The index of value's typed form in the table of argument values (each distinct form written once)."""
     if isinstance(value, Modules):
         form = {"@modules": [[name, shared(item)] for name, item in value.modules.items()]}
+    elif isinstance(value, Opaque):
+        form = typed(value.value, opaque=True)
     else:
         form = typed(value)
-        if isinstance(value, dict) and unordered(value) in COMPOSED:
-            form = {"@composed": COMPOSED[unordered(value)]}
+        if isinstance(value, dict) and typed_text(value) in COMPOSED:
+            form = {"@composed": COMPOSED[typed_text(value)]}
     text = json.dumps(form, ensure_ascii=False, sort_keys=True)
-    if '"stmt#' in text:
-        raise _Skip("a statement's element (Task 9)")
     if text not in VALUE_INDEX:
         VALUE_INDEX[text] = len(VALUES)
-        VALUES.append(json.loads(text))
+        VALUES.append(form)
     return VALUE_INDEX[text]
 
 
 def refusal(e):
-    return {"class": type(e).__name__, "text": str(e)}
+    """{class, text} of the exception e, the test's temporary directory in its text written <tmp>."""
+    text = str(e)
+    if CURRENT.get("tmp"):
+        text = text.replace(CURRENT["tmp"], "<tmp>")
+    return {"class": type(e).__name__, "text": text}
 
 
 # --- the recorded calls ----------------------------------------------------------------------------------------
 
 CALLS = []
-CURRENT = {"test": None, "depth": 0}
+CURRENT = {"test": None, "depth": 0, "tmp": None}
+FOREIGN = []      # calls that raised an exception that is not proto_db's: counted, and they fail the recording
 ORIGINAL = {}
 
 
@@ -267,15 +316,16 @@ def recorder(name, fn, answer_of, args_of):
         except _Untransportable as e:
             test["skipped"][f"{name}: untransportable {e}"] = test["skipped"].get(f"{name}: untransportable {e}", 0) + 1
             recorded = None
-        except _Skip as e:
-            test["skipped"][f"{name}: {e}"] = test["skipped"].get(f"{name}: {e}", 0) + 1
-            recorded = None
         CURRENT["depth"] += 1
         try:
             result = fn(*args, **kwargs)
         except Exception as e:
             CURRENT["depth"] -= 1
-            if recorded is not None and type(e).__module__.startswith("proto_db"):
+            if not type(e).__module__.startswith("proto_db"):
+                reason = f"{name}: an exception not of proto_db, {type(e).__name__}"
+                test["skipped"][reason] = test["skipped"].get(reason, 0) + 1
+                FOREIGN.append(f"{test['id']}: {reason}: {e}")
+            elif recorded is not None:
                 add(test, {"fn": name, "args": recorded, "refusal": refusal(e)})
             raise
         CURRENT["depth"] -= 1
@@ -291,14 +341,10 @@ def recorder(name, fn, answer_of, args_of):
     return wrapper
 
 
-class _Skip(Exception):
-    pass
-
-
 def _describe_args(model, type_name, *, notes=None, conflicts=None):
-    if notes or conflicts:
-        raise _Skip("notes or conflicts (Task 9)")
-    return [model, type_name]
+    if notes is None and conflicts is None:
+        return [model, type_name]
+    return [model, type_name, notes, conflicts]
 
 
 canonical = model_module.canonical_form
@@ -308,21 +354,14 @@ COMPOSED = {}     # the typed text of a model compose_modules answered -> the in
 PENDING = []      # the typed text of the model the running compose_modules call answers
 
 
-def unordered(value):
-    """The typed text of value with every map's pairs sorted: equal for two dicts that differ only in key order."""
-    def sort(form):
-        if isinstance(form, dict) and "@map" in form:
-            return {"@map": sorted(([sort(k), sort(v)] for k, v in form["@map"]), key=json.dumps)}
-        if isinstance(form, dict):
-            return {k: sort(v) for k, v in form.items()}
-        if isinstance(form, list):
-            return [sort(v) for v in form]
-        return form
-    return json.dumps(sort(typed(value)), ensure_ascii=False, sort_keys=True)
+def typed_text(value):
+    """The typed text of value: equal for two values Python tells apart in no way the composition reads (a dict's
+    order included)."""
+    return json.dumps(typed(value), ensure_ascii=False, sort_keys=True)
 
 
 def composed_answer(model):
-    PENDING.append(unordered(model))
+    PENDING.append(typed_text(model))
     return digest(canonical(model))
 
 
@@ -332,7 +371,7 @@ def digest(data):
 SPECS = [
     (compose_module, "compose_modules", composed_answer, lambda modules: [Modules(modules)]),
     (constraints_module, "check_enforceable", lambda r: None, lambda entities: [entities]),
-    (model_module, "check_model", lambda r: None, lambda model: [model]),
+    (model_module, "check_model", lambda r: None, lambda model: [Opaque(model)]),
     (model_module, "canonical_form", digest, lambda model: [model]),
     (compose_module, "describe", typed, _describe_args),
     (compose_module, "describe_enumeration", typed, lambda model, name: [model, name]),
@@ -407,11 +446,11 @@ def run(fn, module, test):
             for f in autouse:
                 call(f)
             arguments = {p: resolve(p) for p in inspect.signature(fn).parameters}
-            CURRENT["test"] = test
+            CURRENT["test"], CURRENT["tmp"] = test, tmp
             try:
                 fn(**arguments)
             finally:
-                CURRENT["test"] = None
+                CURRENT["test"], CURRENT["tmp"] = None, None
 
 
 tests = []
@@ -420,9 +459,17 @@ for line in open(TESTS, encoding="utf-8"):
     if not line:
         continue
     path, function = line.split("::")
-    module = importlib.import_module("tests." + path[:-3].replace("/", "."))
+    if path.startswith("interop/"):
+        # A case of protoBaseST's own, in rc6's test style, beside this recorder (rc6_compose_cases.py): a
+        # behaviour no rc6 test reaches whose answer is still rc6's.
+        spec = importlib.util.spec_from_file_location("rc6_cases_" + function, os.path.join(HERE, path[8:]))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    else:
+        module = importlib.import_module("tests." + path[:-3].replace("/", "."))
     patch_all()
-    test = {"id": line, "calls": [], "skipped": {}}
+    STATEMENT_IDS["next"] = 0
+    test = {"id": line, "calls": [], "skipped": {}, "raises": []}
     try:
         run(getattr(module, function), module, test)
         test["outcome"] = "passed"
@@ -432,10 +479,19 @@ for line in open(TESTS, encoding="utf-8"):
         test["outcome"] = f"failed: {type(e).__name__}: {e}"
     tests.append(test)
 
+def _lines(name, items, last=False):
+    """One JSON member of the output: a list written one item per line."""
+    body = ",\n".join(json.dumps(item, ensure_ascii=False) for item in items)
+    return f'"{name}": [\n{body}\n]' + ("" if last else ",\n")
+
+
+# Written without sort_keys: every dict here is built in a fixed order, and a dict of an answer is an "@map" of
+# pairs in rc6's order. One test, call or value per line.
 with open(os.path.join(OUTDIR, "cases.json"), "w", encoding="utf-8") as f:
-    json.dump({"tests": tests, "calls": CALLS, "values": VALUES}, f, ensure_ascii=False, sort_keys=True)
-    f.write("\n")
+    f.write("{\n" + _lines("tests", tests) + _lines("calls", CALLS) + _lines("values", VALUES, last=True) + "\n}\n")
 failed = [t["id"] + " " + t["outcome"] for t in tests if t["outcome"] != "passed"]
-print(f"{len(tests)} tests, {len(CALLS)} calls, {len(failed)} not passed")
-for line in failed:
+print(f"{len(tests)} tests, {len(CALLS)} calls, {len(failed)} not passed, {len(FOREIGN)} exceptions not of proto_db")
+for line in failed + FOREIGN:
     print(line)
+if FOREIGN:
+    sys.exit(1)

@@ -808,6 +808,8 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run** the tests, and `rc6_canonical.st` for the rows owned here. Expected: PASS.
+  - Routed here by Task 8 (its fix round 1): the `statements_checklist.tsv` row `test_semantic_concept_audit.py::test_describe_states_every_rule_level_structural_included` (describe of a model whose rule a data module's statement declares). Port it in `statements_read.st`, comparing the describe answer, its key order included, with rc6's.
+  - The calls of the Task 8 rc6 tests that hold a statement's elements, and the describes with notes or conflicts, are recorded and replayed by Task 8 itself (`tests/unit/catalog_model.st`: the recorder numbers the statement ids; 0 calls are left out, and that count is asserted there). This task replays them again only if its composition of statements changes what `PBComposition` is given.
 - [ ] **Step 4: Commit** `Statements as of a version: composition, in force, views`.
 
 **Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
@@ -1281,6 +1283,7 @@ The questions are asked in one message, each with its recommendation:
   - Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
+  - Routed here by Task 8 (its fix round 1): the `declarations_checklist.tsv` row `test_semantic_classes.py::test_describe_class_method_needs_a_snapshot` (the class-side describe of a semantic type takes a read snapshot; rc6's `ProtoUserError` text is recorded in the compose vectors' `raises` of that test). Port it in `model_view.st` with the S3-D spelling, its refusal compared whole through `tests/unit/_rc6refusal.st`.
 - [ ] **Step 4: Commit** `The model view: entity versions, the query spelling, the description object`.
 
 **Assumed by the M3/M4 drafts (Task 4 fix round 1).** The chapters' programs run in Task 20 and rely on these; this task's tests cover them.
@@ -1371,7 +1374,7 @@ The questions are asked in one message, each with its recommendation:
 
 ## Out of scope (and where it goes)
 
-- **Phase 5 (writes):** every write of the semantic layer (`create`, updates, `install_module`, promotions, backfills, audits as writes, `declare_type` as a write, `supersede`). Also the recorded queries over pending writes (gate Q5).
+- **Phase 5 (writes):** every write of the semantic layer (`create`, updates, `install_module`, promotions, backfills, audits as writes, `declare_type` as a write, `supersede`). Also the recorded queries over pending writes (gate Q5), and the checks a catalog record makes when it is built (`semantic_checklist.tsv`, `test_catalog_atoms.py::test_intent_records_are_checked_when_built`: an `IntentRecord`, an `Intent` item and a `SemanticCatalog` built with a malformed or missing field; only a write builds them; routed by Task 8's fix round 1, rc6's eight texts recorded in the compose vectors' `raises`).
 - **Phase 6 (agent and reports):** the rest of the agent (writes, `history`, experiment, MCP, `coverage`, `commit_report`, `check_answerable`, `evaluate`).
 - **Not planned:**
   - a model cache beyond what Task 22's figures justify;

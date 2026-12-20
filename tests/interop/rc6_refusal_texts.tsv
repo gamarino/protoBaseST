@@ -1,0 +1,10 @@
+# The rc6 refusal texts protoBaseST words differently (decision P3-5 (b); read by tests/interop/compare_semantic.py
+# and tests/unit/_rc6refusal.st). Tab-separated: the rc6 text, protoBaseST's, the ruling that allows the difference.
+# P2-21 (d): a declaration refused by its descriptor names the element it declares ("Field 'p', default: ..."),
+# where rc6's descriptor, which is built before it is bound to a name, says "Field, default: ...". The rows name the
+# elements of the rc6 tests catalog_declarations.st ports (test_semantic_uml.py, test_semantic_lineage.py).
+rc6_text	protobasest_text	ruling
+Field, default: ${1}	Field 'p', default: ${1}	P2-21
+Field, transitions: ${1}	Field 's', transitions: ${1}	P2-21
+Role, binding: ${1}	Role 'price', binding: ${1}	P2-21
+Relation, cardinality: ${1}	Relation 'wheels', cardinality: ${1}	P2-21

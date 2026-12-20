@@ -588,7 +588,7 @@ test_catalog_atoms.py::test_wrong_typed_semantic_root_is_corrupt	deferred	11	the
 test_catalog_atoms.py::test_a_malformed_stored_catalog_is_corrupt	ported	tests/unit/catalog_model.st	rc6 test_a_malformed_stored_catalog_is_corrupt
 test_catalog_atoms.py::test_applications_cannot_write_semantic_roots	deferred	phase-5	a write of a reserved semantic root is refused, a write
 test_catalog_atoms.py::test_an_invalid_model_is_refused_naming_where	ported	tests/unit/catalog_model.st	rc6 test_an_invalid_model_is_refused_naming_where
-test_catalog_atoms.py::test_intent_records_are_checked_when_built	deferred	18	the IntentRecord of the intent log is built by the agent subset, which writes and checks it
+test_catalog_atoms.py::test_intent_records_are_checked_when_built	deferred	phase-5	an IntentRecord, an Intent item and a SemanticCatalog checked when built, which only a write builds
 test_catalog_atoms.py::test_an_entity_contribution_holding_only_defaults_is_omitted	ported	tests/unit/catalog_model.st	rc6 test_an_entity_contribution_holding_only_defaults_is_omitted
 test_catalog_atoms.py::test_defaults_inside_an_entity_contribution_are_dropped_and_the_rest_kept	ported	tests/unit/catalog_model.st	rc6 test_defaults_inside_an_entity_contribution_are_dropped_and_the_rest_kept
 test_catalog_atoms.py::test_inherited_intents_and_constraints_carry_inherited_from	ported	tests/unit/catalog_model.st	rc6 test_inherited_intents_and_constraints_carry_inherited_from

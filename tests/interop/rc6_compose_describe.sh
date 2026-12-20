@@ -11,15 +11,20 @@
 # out of the comparison and counted. The other keys of each record are compared strictly: the records are grouped
 # by that key set, compare_semantic.py --strict --keys <the set> compares each group, and a group whose answers
 # hold a key set other than the recorded one (a key compose.describe adds or drops) fails here first.
-# Records held out by the corpus (q4, pending_writes) are counted and printed, never failed and never silent.
+# Records held out by the corpus (q4, pending_writes) are counted and printed, never failed and never silent; a
+# record held out for another reason (a kind this script does not know) fails the run.
 #
-# The pinned count: DESCRIBES describe records in the corpus. A recorder that answers more or fewer fails the run.
+# The pinned counts: DESCRIBES describe records in the corpus, COMPARED of them compared, HELD_OUT_Q4 held out as
+# q4. A recorder that answers more or fewer, or a corpus that compares or holds out another number, fails the run.
 # Prints 'compared N describes' and 'rc6 compose describe ok'. Exits 0 when every compared record is equal, 1
 # otherwise. Needs the rc6 venv (env_rc6.sh): exit 77 without it. The corpus takes about two minutes.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 DESCRIBES=1634
+COMPARED=1604
+HELD_OUT_Q4=30
+HELD_OUT_KINDS="q4"
 SESSION_KEYS="notes,conflicts,migrations,key_level,reports,write_reports,not_computed"
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
@@ -37,12 +42,13 @@ else
 fi
 
 mkdir -p "$TMP/replay"
-PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$CORPUS" "$TMP/replay" "$DESCRIBES" "$SESSION_KEYS" <<'PY' \
-    || fail "the describe records could not be selected"
+PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$CORPUS" "$TMP/replay" "$DESCRIBES" "$SESSION_KEYS" "$COMPARED" \
+        "$HELD_OUT_Q4" "$HELD_OUT_KINDS" <<'PY' || fail "the describe records could not be selected"
 import collections, json, os, sys
 
-corpus, replay, pinned, session = sys.argv[1:]
+corpus, replay, pinned, session, pinned_compared, pinned_q4, kinds = sys.argv[1:]
 session = set(session.split(","))
+kinds = set(kinds.split(","))
 files = sorted(os.path.join(root, "answers.jsonl") for root, _, names in os.walk(corpus) if "answers.jsonl" in names)
 if not files:
     sys.exit("the corpus holds no answers.jsonl")
@@ -59,6 +65,9 @@ for n, path in enumerate(files, 1):
                 continue
             counts["selected"] += 1
             if record.get("held_out") is not None:
+                if record["held_out"] not in kinds:
+                    sys.exit(f"{space}:{line_no}: a describe held out as {record['held_out']!r}, a kind this script "
+                             f"does not know ({sorted(kinds)})")
                 counts["held_out_" + record["held_out"]] += 1
                 continue
             if record["pending_writes"]:
@@ -92,6 +101,9 @@ with open(os.path.join(replay, "counts.json"), "w", encoding="utf-8") as f:
     json.dump({"counts": counts, "excluded": excluded}, f)
 if counts["selected"] != int(pinned):
     sys.exit(f"the corpus holds {counts['selected']} describe records, and {pinned} are pinned")
+if counts["compared"] != int(pinned_compared) or counts["held_out_q4"] != int(pinned_q4):
+    sys.exit(f"the corpus compares {counts['compared']} describes and holds out {counts['held_out_q4']} as q4; "
+             f"{pinned_compared} and {pinned_q4} are pinned")
 PY
 
 differ=0
