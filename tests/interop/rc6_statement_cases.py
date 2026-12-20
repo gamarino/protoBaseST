@@ -238,3 +238,16 @@ def test_a_conflict_among_statements_of_several_subjects_and_kinds():
     found, conflicts = statements.applicable(items)
     assert [c["subject"] for c in conflicts] == [SALES + "Customer", SALES + "Order"]
     assert len(found) == 3
+
+
+# -- the checks of the Statement constructor, in its order ------------------------------------------------------
+
+def test_the_statement_constructor_refuses_unknown_fields_first():
+    from proto_db.catalog.atoms import Statement
+    fields = {"id": "stmt#" + "0" * 32, "kind": "definition", "subject": SALES + "Customer", "status": "maybe"}
+    with pytest.raises(ProtoValidationError, match="has no fields"):
+        Statement(**fields, zeta=1, colour="red")
+    with pytest.raises(ProtoValidationError, match="has no fields"):
+        Statement(**fields, ext_data=1)
+    with pytest.raises(ProtoValidationError, match="lacks the required fields"):
+        Statement(**fields)

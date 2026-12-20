@@ -310,12 +310,18 @@ PBStatements class >> statementProblem: aFieldMap
       problem isNil ifFalse: [^ 'attribution is malformed: ' , problem]]].
   ^ nil.
 
-"The checks rc6 makes when a Statement record is built (Statement.__init__ over _CatalogRecord): a field map that
- lacks a required field is PBValidationError '<type name> lacks the required fields [...]', one statementProblem:
- refuses is PBValidationError 'Invalid statement: <problem>'. Answers aFieldMap. protoBaseST builds no Statement
- before phase 5 writes them; this is the check those writes make, and what rc6's constructor refuses."
+"The checks rc6 makes when a Statement record is built (Statement.__init__ over _CatalogRecord.__init__), in its
+ order: a field map naming a field the record does not have is PBValidationError '<type name> has no fields
+ [...]; its fields are [...]' (the unknown names sorted by code point), one that lacks a required field is
+ PBValidationError '<type name> lacks the required fields [...]', and one statementProblem: refuses is
+ PBValidationError 'Invalid statement: <problem>'. Answers aFieldMap. protoBaseST builds no Statement before phase 5
+ writes them; this is the check those writes make, and what rc6's constructor refuses."
 PBStatements class >> checkStatement: aFieldMap
-  | missing problem |
+  | unknown missing problem |
+  unknown := _PBNames sorted: ((self _keysOf: aFieldMap) reject: [:name | PBStatement fieldOrder includes: name]) asArray.
+  unknown isEmpty ifFalse: [
+    ^ PBValidationError signal: PBStatement typeName , ' has no fields ' , (self repr: unknown) , '; its fields are '
+      , (self repr: PBStatement fieldOrder)].
   missing := PBStatement requiredFields reject: [:name | aFieldMap includesKey: name].
   missing isEmpty ifFalse: [
     ^ PBValidationError signal: PBStatement typeName , ' lacks the required fields ' , (self repr: missing asArray)].

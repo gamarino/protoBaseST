@@ -1,4 +1,4 @@
-"EXPECT: ok 90"
+"EXPECT: ok 91"
 "The statements of a version against proto_db v2.0.0rc6 (plan phase 3, Task 9; proto_db/semantic/statements.py
  statement_items, check_supersessions, in_force, qualified_concepts, applicable, view, compose_statements,
  same_value; compose.py describe with notes and conflicts; session.py verified_queries).
@@ -41,7 +41,7 @@ json := (Import from: 'json') JSON.
 
 "--- the vectors -----------------------------------------------------------------------------------------------"
 pinnedCalls := 804.
-pinnedSha := '46ad7245f14baee2d86138d48633bca7f02dfbacc047db84b3dc15d5fffca374'.
+pinnedSha := '111828aa98ade85dda9f09fb4546ff2e3de25fe8fbc1cee1335663f0768eaf1d'.
 c that: 'the statement vectors have the pinned digest'
   is: '../conformance/vectors-statements/cases.json' asFileReference binaryContents sha256 hex asLowercase
   equals: pinnedSha.
@@ -341,6 +341,21 @@ c that: 'rc6 test_a_malformed_statement_record_is_refused'
         at: 'subject' put: 'acme.sales.Customer'; at: 'status' put: 'proposed'; yourself)] from: (malformed at: 2).
       malformed size }
   equals: { nil. nil. 2 }.
+
+"The constructor's checks in rc6's order (rc6_statement_cases.py, which makes no recorded call: its three refusals
+ are recorded from pytest.raises): unknown fields first, sorted by code point, before the required fields, which
+ come before the statement's own problems; each refusal compared whole (P3-5)."
+malformed := (testOf value: 'interop/rc6_statement_cases.py::test_the_statement_constructor_refuses_unknown_fields_first') at: 'raises'.
+c that: 'own: the statement constructor refuses unknown fields first'
+  is: (({ { 'zeta' -> 1. 'colour' -> 'red' }. { 'ext_data' -> 1 }. #() } collect: [:extra |
+      | fields |
+      fields := PBItemMap new.
+      fields at: 'id' put: 'stmt#' , (String new: 32 withAll: $0); at: 'kind' put: 'definition';
+        at: 'subject' put: 'conformance.sales.Customer'; at: 'status' put: 'maybe'.
+      extra do: [:assoc | fields at: assoc key put: assoc value].
+      fields]) asArray withIndexCollect: [:fields :i |
+        Rc6Refusal differenceDuring: [PBStatements checkStatement: fields] from: (malformed at: i)]) , { malformed size }
+  equals: { nil. nil. nil. 3 }.
 
 "--- the statement cache's properties that do not need a cache (decision P3-13) ------------------------------------
  rc6 keeps the decoded items of a statements root in a process-wide cache (D104) and hands each consumer copies;

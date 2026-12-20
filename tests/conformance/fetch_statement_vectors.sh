@@ -28,7 +28,7 @@ REPO="$(cd "$HERE/../.." && pwd)"
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_statement_vectors: $*" >&2; exit 1; }
 PINNED_CALLS=804
-PINNED_SHA256=46ad7245f14baee2d86138d48633bca7f02dfbacc047db84b3dc15d5fffca374
+PINNED_SHA256=111828aa98ade85dda9f09fb4546ff2e3de25fe8fbc1cee1335663f0768eaf1d
 RECORDER="$REPO/tests/interop/py_rc6_compose_vectors.py"
 SRC="${PROTOBASE_REPO:-$REPO/../ProtoBase}"
 TAG_COMMIT="$(sed -n 's/^TAG_COMMIT="\(.*\)"$/\1/p' "$REPO/tests/interop/setup_venv_rc6.sh")"
