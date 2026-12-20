@@ -3,7 +3,7 @@
 [Concept guide](README.md) · previous: [Things, kinds and facts](02-things-kinds-and-facts.md) · next:
 [Rules and how strongly they hold](04-rules-and-how-strongly.md)
 
-> **Status:** this page has no code. Its chapter, M3, is not written yet; it waits for protoBaseST to read the
+> **Status:** this page has no code. Its chapter, M3, is drafted; its programs wait for protoBaseST to read the
 > model (planned for 0.5.0).
 
 ## A situation in the ERP
@@ -36,9 +36,10 @@ Pat is the *contact* of a deal and the *recipient* of a quote.
 Each end also says **how many**: one owner per deal, any number of deals per user, at most one of
 something, at least one of something else.
 
-Some links **carry facts and have an identity of their own**: Carla's membership of Sales has a level
-(manager); each quote has an amount and a date. Such a link is a thing in its own right that happens to
-connect two others.
+Some links **carry facts of their own**: Carla's membership of Sales has a level (manager); each quote has
+an amount. Such a link is a small record that connects two others. Usually it has no identity of its own:
+it is kept with its two ends and found from them. When it must be found on its own, changed in place or
+pointed at by another link, the model gives it an identity, and says so.
 
 ## Their names
 
@@ -81,4 +82,6 @@ connected to a user, and how many of each?" and get a sentence back, instead of 
 
 ## Where it runs
 
-The model tutorial makes this idea run in chapter M3 (Relations and roles), not written yet. See [From idea to chapter](README.md#from-idea-to-chapter).
+The model tutorial makes this idea run in chapter [M3, Relations and
+roles](../tutorial/model/03-relations-and-roles.md), drafted. See [From idea to
+chapter](README.md#from-idea-to-chapter).

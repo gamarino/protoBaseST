@@ -27,6 +27,13 @@ gives over its own corpus, recorded and replayed in one run.
   (a term wrapped there is found) and leaves code alone wherever it is fenced or inlined;
   `tests/docs/tutorial_chapters_sync.sh` asks Smalltalk guard lines of `.st` programs only. Both take a
   repository root, and `tests/docs/guard_selftests.sh` proves each case.
+- **Model track, chapters M3 and M4 drafted**: relations and roles (both ends of one link, a link that carries
+  facts, a link without a cell of its own, a quote's recipient kept as it was) and what is computed (a value
+  worked out when read, a sum the database keeps, exact decimals and division at 28 digits, a value written
+  in Python described and refused). Their eight programs skip until the read layer exists; every figure they
+  check was computed by rc6 on the ERP database. `tests/docs/reference_selectors.sh` now reads the model
+  track's chapters (keyword selectors checked, unary spans only cite pending ones) and accepts the phase-3
+  plan's task numbers in `tests/docs/pending_selectors.tsv`, which lists the read API the chapters cite.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

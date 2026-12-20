@@ -100,6 +100,14 @@ the section "When another program installs a module": the mismatch text it quote
 | [`02_things_and_kinds_2_realistic.st`](02_things_and_kinds_2_realistic.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 2 | Phase 3 (0.5.0) |
 | [`02_things_and_kinds_3_edge.st`](02_things_and_kinds_3_edge.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 3 | Phase 3 (0.5.0) |
 | [`02_things_and_kinds_exercises.st`](02_things_and_kinds_exercises.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), exercises | Phase 3 (0.5.0) |
+| [`03_relations_and_roles_1_simple.st`](03_relations_and_roles_1_simple.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), example 1 | Phase 3 (0.5.0) |
+| [`03_relations_and_roles_2_realistic.st`](03_relations_and_roles_2_realistic.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), example 2 | Phase 3 (0.5.0) |
+| [`03_relations_and_roles_3_edge.st`](03_relations_and_roles_3_edge.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), example 3 | Phase 3 (0.5.0) |
+| [`03_relations_and_roles_exercises.st`](03_relations_and_roles_exercises.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), exercises | Phase 3 (0.5.0) |
+| [`04_what_is_computed_1_simple.st`](04_what_is_computed_1_simple.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 1 | Phase 3 (0.5.0) |
+| [`04_what_is_computed_2_realistic.st`](04_what_is_computed_2_realistic.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 2 | Phase 3 (0.5.0) |
+| [`04_what_is_computed_3_edge.st`](04_what_is_computed_3_edge.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 3 | Phase 3 (0.5.0) |
+| [`04_what_is_computed_exercises.st`](04_what_is_computed_exercises.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), exercises | Phase 3 (0.5.0) |
 | [`08_modules_and_extension_1_simple.st`](08_modules_and_extension_1_simple.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 1 | Phase 2 (runs today) |
 | [`08_modules_and_extension_2_realistic.st`](08_modules_and_extension_2_realistic.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 2 | Phase 3 (0.5.0) |
 | [`08_modules_and_extension_3_edge.st`](08_modules_and_extension_3_edge.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 3 | Phase 2 (runs today) |
@@ -107,4 +115,4 @@ the section "When another program installs a module": the mismatch text it quote
 
 `build_erp.py` and `build_modules.py` are not programs of a chapter: the test runner does not run them;
 `run_with_modules_database.sh` is a test, not a chapter program. The
-programs of M3 to M6 wait for phase 3 as well; those of M7 and M9 to M13 for the phase of their chapter.
+programs of M5 and M6 wait for phase 3 as well; those of M7 and M9 to M13 for the phase of their chapter.

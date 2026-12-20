@@ -19,8 +19,8 @@
 # docs/superpowers/specs/2026-11-19-vectors-addendum.md). A pending
 # selector, and each keyword part of one, is accepted like a defined selector. A listed selector
 # that is now defined in src/protobase, or that no document cites any more, is an error (a stale
-# line: the task that builds it removes it), and so is a malformed line, a task outside 1-9 or a
-# duplicate. With PENDING_FINAL=1 (the final task) any line left is an error. The marker
+# line: the task that builds it removes it), and so is a malformed line, a task outside 1-22 and
+# V1-V10, or a duplicate. With PENDING_FINAL=1 (the final task) any line left is an error. The marker
 # "[measured in T<n>: ...]" or "[measured in V<n>: ...]" (tests/docs/measured_markers.sh) and a file citation
 # (`keyed.py:596-622`) are not selectors and are skipped.
 # Granularity limits of the pending list: a selector is listed once, under the first task whose
@@ -35,6 +35,14 @@
 # descending: aBoolean` cites orderBy:descending:, even when `descending:` is also a part of a
 # defined selector), or when it is a lone keyword part of no defined selector that belongs to that
 # pending selector. A lone part that some defined selector has never cites a pending one.
+# The model track (docs/tutorial/model/*.md, rc6 parity programme) is guarded too, with one
+# difference: its unary spans are mostly names of the stored model (`title`, `owner`, `total`),
+# which an entity answers through doesNotUnderstand: and no method defines (spelling S3-A of
+# docs/superpowers/plans/2026-12-20-phase3-semantic-read.md), and values (`lead`, `erp_model`). So
+# there a unary span is never an error; it only cites a pending selector (which keeps the line from
+# being stale). Its keyword selectors are checked as everywhere, and the labels and Python names its
+# prose quotes are listed in `model_words`, allowed only there. A selector of that programme's plan
+# names its task, 10 to 22 (the plan's numbering; the queries plan, whose tasks are 1-9, is done).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -75,6 +83,7 @@ flock fsync nil true false proto_db remove aName atom_pointer context cluster_te
 avl calendar codec collections decimal errors framing net notation publisher registry roots round store transactions uuid zonekeys
 raisedTo: squared asFloat
 install_plan with_parents
+allSatisfy: anySatisfy: detect: reject: inject: into: at:put: fromString: subclass: instanceVariableNames:
 """.split())
 # selectors of GemStone/S and Soil, cited from their documentation by the chapters of
 # docs/tutorial/ (mainly gemstone.md and soil.md) to compare them; they are not protoBaseST's and
@@ -85,6 +94,12 @@ migrateFrom:instVarMap: cluster clusterDepthFirst markForCollection
 createOnPath: openOnPath: root: makeRoot: markDirty: commitAndContinue
 newTransactionForVersion: allVersionsOf: garbageCollect renameClassNamed:to: isFsyncEnabled
 beAutomaticWriteTracking beManualWriteTracking transactionConflicts
+""".split())
+# words of the model track (docs/tutorial/model/) that are not selectors: the label of a skipped
+# program's line (`SKIP:`), labels of printed figures (`assistant: 6500.0`) and Python spans
+# (`lambda each: ...`, `with snapshot:`); allowed only there
+model_words = set("""
+SKIP: assistant: model: report: each: e: snapshot:
 """.split())
 # selectors the programs of examples/tutorial define themselves (Book >> isClassic...), which the
 # chapters quote; allowed only in docs/tutorial/ and examples/tutorial/README.md
@@ -103,9 +118,9 @@ for n, line in enumerate(open(pending_file, encoding="utf-8"), 1):
     line = line.rstrip("\n")
     if not line.strip() or line.startswith("#"):
         continue
-    m = re.fullmatch(r"((?:[A-Za-z_]\w*:)+|[a-z]\w*)\t([1-9]|V(?:[1-9]|10))", line)
+    m = re.fullmatch(r"((?:[A-Za-z_]\w*:)+|[a-z]\w*)\t([1-9]|1[0-9]|2[0-2]|V(?:[1-9]|10))", line)
     if not m:
-        bad.append("tests/docs/pending_selectors.tsv:%d: malformed line (want <selector><TAB><task 1-9 or V1-V10>): %r" % (n, line)); continue
+        bad.append("tests/docs/pending_selectors.tsv:%d: malformed line (want <selector><TAB><task 1-22 or V1-V10>): %r" % (n, line)); continue
     sel = m.group(1)
     if sel in pending:
         bad.append("tests/docs/pending_selectors.tsv:%d: %s is listed twice" % (n, sel)); continue
@@ -124,9 +139,14 @@ docs = ["docs/reference.md", "docs/queries.md", "README.md", "examples/tutorial/
 # names variables and roots in backticks, so it stays outside this guard, as before its move
 docs += sorted(os.path.relpath(f, repo) for f in glob.glob(repo + "/docs/tutorial/*.md")
                if not f.endswith("/erp.md"))
+# the model track: unary spans only cite pending selectors there (see the header)
+docs += sorted(os.path.relpath(f, repo) for f in glob.glob(repo + "/docs/tutorial/model/*.md"))
 for doc in docs:
     allow_here = allow | (foreign | lessons | {p for d in lessons for p in re.findall(r"[A-Za-z_]\w*:", d)}
                           if doc.startswith(("docs/tutorial/", "examples/tutorial/")) else set())
+    model_doc = doc.startswith("docs/tutorial/model/")
+    if model_doc:
+        allow_here = allow_here | model_words
     text = open(repo + "/" + doc, encoding="utf-8").read()
     text = re.sub(r"```.*?```", "", text, flags=re.S)
     if doc == "docs/reference.md":
@@ -159,13 +179,15 @@ for doc in docs:
         if re.fullmatch(r"[a-z]\w*", span) and span not in defined and span not in allow_here:
             if span in pending:
                 used.add(span); continue
+            if model_doc:
+                continue   # a name of the stored model or a value, not a selector (see the header)
             bad.append("%s: `%s` is not a unary selector defined in src/protobase" % (doc, span))
 for sel in sorted(set(pending) - used - defined):
     bad.append("tests/docs/pending_selectors.tsv: %s (task %s) is cited by no document: remove the line" % (sel, pending[sel]))
 if bad:
     print("\n".join(sorted(set(bad)))); sys.exit(1)
 def task_order(t):
-    # the queries plan's tasks 1-9 first, then the vectors phase's V1-V10
+    # the queries plan's tasks 1-9 and the phase-3 plan's 10-22 first, then the vectors phase's V1-V10
     return (0, int(t)) if t.isdigit() else (1, int(t[1:]))
 print("every backticked selector of %d documents is defined in src/protobase, or pending (%d selectors: %s)"
       % (len(docs), len(pending), ", ".join("%s %d" % ("T" + t if t.isdigit() else t, sum(1 for v in pending.values() if v == t))

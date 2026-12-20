@@ -13,7 +13,7 @@ mark the paragraph with
 alphabetical order; to read the terms in the order the track teaches them, follow the `Taught in` column. The code of
 the chapters is explained in [Reading the Smalltalk of the model track](reading-smalltalk.md).
 
-> **Status:** the terms of chapters M0 to M2 and M8 are taught in drafts; only three of M8's four programs run today, and the
+> **Status:** the terms of chapters M0 to M4 and M8 are taught in drafts; only three of M8's four programs run today, and the
 > other chapters' programs wait for protoBaseST to read or write the model. A term of a chapter not written yet is
 > defined here ahead of it.
 
@@ -45,6 +45,7 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 | entity / entities | A thing the business talks about that stays itself while its facts change: deal 1, the user Ann. | M2 | an object with identity, but its facts and kind are stored data, not only an image's state |
 | entity type / entity types | A kind of entity, with a meaning in words and the attributes it carries; the chapters also say "kind", the code says "type". | M2 | a class, but stored and versioned in the database, readable from Python |
 | extension / extensions | What one module adds under one registry name (its methods and data defaults), without editing any other module's code; every module's extension of a name is kept, and a name is searched from the extension of the module last in load order to the first. | M8 | a class extension of another package's class, but the earlier definition stays reachable, the module list is stored in the database, and the order does not depend on which package loaded last |
+| identified relationship | A relationship kept in a cell of its own, so that it has an identity: it can be found on its own, changed in place, and pointed at by another link. The model states which relationships are identified. | M3 | an association object with identity, which every association object in an image has; in the database only the relationships the model marks have it |
 | identity | Being the same one over time, whatever its facts become. | M2 | object identity, as the == test, but stored in the database and shared by every language |
 | image | A Smalltalk system's saved memory: its classes, methods and objects, run as one program. | M0 | the image itself; Python has no equivalent, a Python program starts from its source files each time |
 | inherited | Inside a module's method, `this inherited` answers a lookup that starts just after the running extension; a name sent to it (`this inherited label`) is searched from there, with the same receiver, so it reaches the definition the method replaces. Past the last definition it answers nil, a miss: reading matches Python's `self._super().label` (None), but where Python's call `self._super().label()` raises TypeError, the Smalltalk send answers nil, so ask first with `this inherited at: 'label'`. | M8 | super, but it reaches the next definition in the record's linearization, not the superclass of the class that defines the method |
@@ -70,7 +71,7 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 | registry module / registry modules | A module that adds definitions to registry names, written as code in each language and listed by name in the database; the database stores the name, not the code. | M8 | a Monticello package that extends other packages' classes, but its name is listed in the database and every language supplies its own code |
 | registry name / registry names | A dotted name such as erp.Opportunity under which modules add definitions, and which a record names as a parent. A kind's registry name is its entity type's name: when an entity is read as one of its kind, that name is its last parent (never stored), so a name sent to the entity reaches the modules' definitions. It is bound to no class in any language. | M8 | a class name, but shared by every module and every language, and bound to no class |
 | relation | A declared link between two entity types, readable from both ends. | M3 | two instance variables kept in step by hand |
-| relationship | A link that carries facts of its own, so that it has an identity: a membership, a quote. | M3 | an association object, but declared and stored as part of the model |
+| relationship | A link that carries facts of its own: an order line's quantity and agreed price, a quote's amount, a membership's role. Unless it is an identified relationship, it has no cell of its own: it is kept with its ends and found from them. | M3 | an association object, but declared and stored as part of the model, and without identity unless the model gives it one |
 | role | The part one end of a relation plays: owner, opportunities, contact. | M3 | no analogue |
 | rule level | How strongly a rule is held: structural (refused at commit), warned, audited or described. | M9 | no analogue |
 | snapshot / snapshots | The database as one of its states left it, read only: the programs read from one. | M0 | no analogue: an image has one current state |

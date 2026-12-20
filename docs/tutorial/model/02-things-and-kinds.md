@@ -6,7 +6,7 @@
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Things, kinds and facts](../../concepts/02-things-kinds-and-facts.md) · previous:
-[M1, Ask the model](01-ask-the-model.md) · next: chapter M3.
+[M1, Ask the model](01-ask-the-model.md) · next: [chapter M3](03-relations-and-roles.md).
 
 Programs: [examples/model/](../../../examples/model/README.md), the four files `02_things_and_kinds_*.st`.
 New to Smalltalk? Read [Reading the Smalltalk of the model track](reading-smalltalk.md) first.

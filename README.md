@@ -225,7 +225,7 @@ queries, go to the storage tutorial: the rows from "The tutorial, chapters 1-12"
 
 | Read | What you learn |
 |---|---|
-| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M2 and M8 are drafted: why a model, asking it, things and kinds, and modules that extend a kind. Their programs run from phase 3 (planned protoBaseST 0.5.0); until then they skip, but for three of M8's, which run now. Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
+| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M4 and M8 are drafted: why a model, asking it, things and kinds, relations and roles, what is computed, and modules that extend a kind. Their programs run from phase 3 (planned protoBaseST 0.5.0); until then they skip, but for three of M8's, which run now. Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
 | [The concept guide](docs/concepts/README.md) **(draft)** | Seven ideas without code (copies and drift, things and kinds, relations, rules, meaning that changes, one truth for many consumers, modules and extension), in plain words, before any term. |
 | [The tutorial, chapters 1-12](docs/tutorial/README.md) | A single process: first commit, values and versions, records, collections and queries, transactions and conflicts, blind writes, mutables and history, bytes, actors, crash recovery, Python interop, refusals. |
 | [Cluster mode, chapters 13-16](docs/tutorial/13-cluster-concepts.md) | Several processes sharing one database: [the ideas](docs/tutorial/13-cluster-concepts.md), [a three-node cluster](docs/tutorial/14-a-three-node-cluster.md), [failures and recovery](docs/tutorial/15-failures-and-recovery.md), [operating a cluster](docs/tutorial/16-operating-a-cluster.md). |
@@ -317,7 +317,7 @@ the file. [docs/deviations.md](docs/deviations.md) lists all of them and the cos
 | | |
 |---|---|
 | [docs/concepts/](docs/concepts/README.md) | The concept guide: seven ideas without code behind the model tutorial. Drafted. |
-| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M2 and M8 drafted, their programs run from phase 3 (planned 0.5.0), three of M8's already; with a [glossary](docs/tutorial/model/glossary.md). |
+| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M4 and M8 drafted, their programs run from phase 3 (planned 0.5.0), three of M8's already; with a [glossary](docs/tutorial/model/glossary.md). |
 | [docs/tutorial/erp.md](docs/tutorial/erp.md) | A guided build of a small ERP, with the reasoning at each step. Every snippet is run by the tests. |
 | [docs/tutorial/](docs/tutorial/README.md) | The chaptered tutorial: chapters 1-12 on a single process, chapters 13-16 on cluster mode, chapters 17-19 on indexed queries, chapter 20 on vector search (0.4.0), each quoting a program of `examples/tutorial/` or `examples/cluster/`; and two orientation chapters, coming from GemStone/S and coming from Soil, with their sources. |
 | [examples/cluster/](examples/cluster/README.md) | The cluster chapters' programs, run by the tests; `pending/` is for those that need API still being built (none today). |
