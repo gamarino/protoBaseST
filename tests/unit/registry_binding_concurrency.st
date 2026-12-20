@@ -11,12 +11,16 @@
    - Eight actors start transactions on the unbound database and ask their registry at once: the binding is
      made once (compare-and-swap on the binding table), the registry built by more than one actor is
      published once in the binding, so every answer is one registry (==), and every lookup answers 'draft'.
-   - Seven resolving actors (40 rounds each) run while another reloads the registry over and over until they
-     are done (at most 160 reloads), as proto_db's reloader runs until its stop event: at least one reload
-     ends while resolutions have started and are not all done, and at least one resolution answers a reload's
-     registry. The list never changes (as in proto_db's test), so no answer is an error, not even the
-     mismatch; each answer is the registry of the first binding or of one of the reloads (all of key L2);
-     when all are done the database's binding is the last reload's.
+   - Seven resolving actors (40 rounds each) race with reloads of the registry, as proto_db's reloader runs
+     until its stop event. The program fixes the overlap the checks rely on, with Futures only (nothing waits
+     on time): each resolver runs its first 20 rounds; once one resolver's first half is done, the reloader
+     reloads once (so a reload runs after resolutions have started and before any resolver is done); once
+     that reload is done, each resolver runs its last 20 rounds (so those start after a reload and answer a
+     reload's registry) while the reloader reloads over and over until the resolvers are done (at most 160
+     reloads). The other first halves and the later reloads race freely. The list never changes (as in
+     proto_db's test), so no answer is an error, not even the mismatch; each answer is the registry of the
+     first binding or of one of the reloads (all of key L2); when all are done the database's binding is the
+     last reload's.
    - Eight actors read the chains and parents of one built registry, and eight build the same set listed in
      two orders: the reads agree, the builds answer one key.
 
@@ -37,18 +41,27 @@ BindingResolver >> resolve: aDatabase
 BindingResolver class >> bump: anAtom
   | v |
   [v := anAtom value. anAtom value: v + 1 ifCurrent: v] whileFalse.
-"aCount resolutions, each as resolve: answers it; each one bumps aResolved, and the end bumps aFinished."
+"aCount resolutions, each as resolve: answers it; each one bumps aResolved, and the end bumps aFinished
+ (unless nil)."
 BindingResolver >> resolve: aDatabase times: aCount resolved: aResolved finished: aFinished
   ^ [(1 to: aCount) collect: [:i | | answer |
       answer := self resolve: aDatabase.
       BindingResolver bump: aResolved.
       answer]]
-    ensure: [BindingResolver bump: aFinished].
+    ensure: [aFinished isNil ifFalse: [BindingResolver bump: aFinished]].
 
-"An actor that reloads the registry of aName in aSpace until aFinished holds aCount (the resolvers are done),
+"An actor that reloads the registry of aName in aSpace once, and answers { the registry. resolutions done
+ before. resolutions done after. resolvers done after }, or the error's class and text."
+Object subclass: #BindingReloader.
+BindingReloader >> reloadOnce: aName in: aSpace resolved: aResolved finished: aFinished
+  ^ [| before registry |
+     before := aResolved value.
+     registry := aSpace reloadRegistry: aName.
+     { registry. before. aResolved value. aFinished value }]
+    on: Error do: [:e | e class name , ': ' , e messageText].
+"It reloads the registry of aName in aSpace until aFinished holds aCount (the resolvers are done),
  at most aMax times, and answers, in order, { the registry. resolutions done before. resolutions done after.
  resolvers done after } for each reload, or the error's class and text."
-Object subclass: #BindingReloader.
 BindingReloader >> reload: aName in: aSpace until: aFinished reaches: aCount max: aMax resolved: aResolved
   | out |
   out := OrderedCollection new.
@@ -69,7 +82,7 @@ BindingRegistryReader >> build: aList from: aDirectory
   ^ [(PBRegistry build: aList from: aDirectory) key] on: Error do: [:e | e class name , ': ' , e messageText].
 
 | c t bytes tmp write space db l2 answers first reloads results errors final known registry expected keys
-  directory safe resolved finished futures registries |
+  directory safe resolved finished futures registries resolvers reloader firstHalves firstReload |
 c := Check new.
 "aBlock's value, or 'error: <class>: <text>' when it signals."
 safe := [:aBlock | [aBlock value] on: Error do: [:e | 'error: ' , e class name , ': ' , (e messageText ifNil: [''])]].
@@ -110,19 +123,27 @@ c that: 'the binding holds that registry'
   is: (safe value: [first notNil and: [(space registries bindingOf: 'db') registry == first]]) equals: true.
 space close.
 
-"--- resolutions racing with five reloads ---"
+"--- resolutions racing with reloads ---"
 write value: tmp / 'race'.
 space := PBObjectSpace storage: (PBFileStorage path: (tmp / 'race') pathString) modules: Rc6RegistryFixture moduleClasses.
 db := space openDatabase: 'db'.
 first := safe value: [db newTransaction registry].
 resolved := Atom on: 0.
 finished := Atom on: 0.
-"The reloader first, so that it is running when the resolvers start."
-reloads := BindingReloader new asActor reload: 'db' in: space until: finished reaches: 7 max: 160 resolved: resolved.
-futures := (1 to: 7) collect: [:i | BindingResolver new asActor resolve: db times: 40 resolved: resolved finished: finished].
-results := futures inject: #() into: [:all :f | all , f wait].
+resolvers := (1 to: 7) collect: [:i | BindingResolver new asActor].
+reloader := BindingReloader new asActor.
+"First halves; one reload once a first half is done, before any resolver is done (no second half is sent
+ yet); then the second halves, racing with reloads until they are done."
+firstHalves := resolvers collect: [:r | r resolve: db times: 20 resolved: resolved finished: nil].
+firstHalves first wait.
+firstReload := (reloader reloadOnce: 'db' in: space resolved: resolved finished: finished) wait.
+futures := resolvers collect: [:r | r resolve: db times: 20 resolved: resolved finished: finished].
+reloads := reloader reload: 'db' in: space until: finished reaches: 7 max: 160 resolved: resolved.
+results := (firstHalves , futures) inject: #() into: [:all :f | all , f wait].
 reloads := reloads wait.
-reloads isArray ifFalse: [reloads := { { reloads. 0. 0. 0 } }].
+reloads := (firstReload isArray and: [reloads isArray])
+  ifTrue: [{ firstReload } , reloads]
+  ifFalse: [{ { firstReload isArray ifTrue: [reloads] ifFalse: [firstReload]. 0. 0. 0 } }].
 registries := reloads collect: [:each | each first].
 c that: 'the reloads answered registries of key L2, and ran while resolutions were in flight'
   is: (safe value: [{ reloads notEmpty. registries allSatisfy: [:each | (each respondsTo: #key) and: [each key = l2]].

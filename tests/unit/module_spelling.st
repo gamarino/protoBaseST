@@ -1,4 +1,4 @@
-"EXPECT: ok 37"
+"EXPECT: ok 46"
 "The Smalltalk module spelling (plan phase 2, Task 9; the spelling section S1, approved as decision P2-1):
  a module is a PBModule subclass, each extension a PBExtension subclass whose own class-side unary
  methods are its definitions. PBModule class >> declaration compiles a module class to the
@@ -126,7 +126,27 @@ SpellTwiceBModule class >> moduleName ^ 'spell.twice'.
 "An abstract module class: it declares no module name, so no lookup finds it."
 PBModule subclass: #SpellZNamelessModule.
 
-| c errorOf shape hand data method expected tmp space storage arities |
+"--- module classes that signal (each refers to a global that did not load): a lookup that does not need its
+ module never meets the error; the lookup of its module does (decision P2-2) ---"
+PBModule subclass: #SpellBrokenNameModule.
+SpellBrokenNameModule class >> moduleName ^ SpellNoSuchGlobalName.
+PBModule subclass: #SpellBrokenExtModule.
+SpellBrokenExtModule class >> moduleName ^ 'spell.brokenext'.
+SpellBrokenExtModule class >> extensions ^ { SpellNoSuchGlobalExt }.
+PBModule subclass: #SpellBrokenTypeModule.
+SpellBrokenTypeModule class >> moduleName ^ 'spell.brokentype'.
+SpellBrokenTypeModule class >> extensions ^ { SpellBrokenTypeThing }.
+PBExtension subclass: #SpellBrokenTypeThing.
+SpellBrokenTypeThing class >> typeName ^ SpellNoSuchGlobalType.
+"A sound type with a supertype: its compilation asks every loaded extension class for its typeName (P2-21)."
+PBModule subclass: #SpellTypedModule.
+SpellTypedModule class >> moduleName ^ 'spell.typed'.
+SpellTypedModule class >> extensions ^ { SpellTypedThing }.
+PBExtension subclass: #SpellTypedThing.
+SpellTypedThing class >> typeName ^ 'spell.Typed'.
+SpellTypedThing class >> supertypes ^ #('spell.Base').
+
+| c errorOf shape hand data method expected tmp space storage arities db listing |
 c := Check new.
 "'<error class>: <text>' of what aBlock signals, or 'no error'."
 errorOf := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e class name asString , ': ' , e messageText]].
@@ -234,8 +254,8 @@ c that: 'the source of a compiled declaration is its module class'
 c that: 'the image''s directory names every module a loaded class declares, compiling nothing'
   is: PBModuleDirectory image names
   equals: #('base' 'conformance.base' 'conformance.sales' 'erp_crm' 'erp_labels' 'erp_model' 'spell.api' 'spell.arity'
-    'spell.atom' 'spell.binary' 'spell.keyword' 'spell.notarget' 'spell.notextension' 'spell.reserved' 'spell.twice'
-    'spell.twicein' 'spell.underscore').
+    'spell.atom' 'spell.binary' 'spell.brokenext' 'spell.brokentype' 'spell.keyword' 'spell.notarget'
+    'spell.notextension' 'spell.reserved' 'spell.twice' 'spell.twicein' 'spell.typed' 'spell.underscore').
 c that: 'the image''s directory compiles a sound module although broken ones are loaded'
   is: (PBModuleDirectory image declarationNamed: 'erp_crm') source equals: 'SpellCrmModule'.
 c that: 'the image''s directory refuses two classes of one module name when the name is looked up'
@@ -245,6 +265,23 @@ c that: 'the image''s directory refuses a broken class when its name is looked u
   is: (errorOf value: [PBModuleDirectory image declarationNamed: 'spell.underscore'])
   equals: 'PBValidationError: Module ''spell.underscore'', extension of ''spell.Thing'': definition ''_helper'': a name starting with ''_'' is not a definition'.
 c that: 'a name no class declares' is: (PBModuleDirectory image declarationNamed: 'spell.nobody') equals: nil.
+c that: 'a module class whose moduleName signals declares no name'
+  is: (PBModuleDirectory image names includes: nil) equals: false.
+c that: 'a module compiles although another module class''s extensions signals'
+  is: (PBModuleDirectory image declarationNamed: 'erp_labels') source equals: 'SpellLabelsModule'.
+c that: 'a type with a supertype compiles although another extension class''s typeName signals'
+  is: (PBModuleDirectory image declarationNamed: 'spell.typed') source equals: 'SpellTypedModule'.
+c that: 'the lookup of a module whose classes signal refuses it, as an import that raises'
+  is: { errorOf value: [PBModuleDirectory image declarationNamed: 'spell.brokenext'].
+    errorOf value: [PBModuleDirectory image declarationNamed: 'spell.brokentype'] }
+  equals: { 'PBNotSupportedError: Module ''spell.brokenext'' cannot be compiled from SpellBrokenExtModule: undefined global: SpellNoSuchGlobalExt'.
+    'PBNotSupportedError: Module ''spell.brokentype'' cannot be compiled from SpellBrokenTypeModule: undefined global: SpellNoSuchGlobalType' }.
+c that: 'a listed module no class declares names the module class whose moduleName signals'
+  is: (errorOf value: [PBRegistry build: #('base' 'spell.ghost') from: PBModuleDirectory image])
+  equals: 'PBNotSupportedError: Module ''spell.ghost'' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:); the module class SpellBrokenNameModule cannot answer its moduleName (Error: undefined global: SpellNoSuchGlobalName) and may be its class'.
+c that: 'a directory of given classes adds nothing when its classes answer'
+  is: (errorOf value: [PBRegistry build: #('base' 'spell.ghost') from: (PBModuleDirectory modules: { PBBaseModule })])
+  equals: 'PBNotSupportedError: Module ''spell.ghost'' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:)'.
 
 "--- PBObjectSpace storage:modules: restricts a space to the classes given ---"
 tmp := FileSystem temp / ('pbst-module-spelling-' , Smalltalk pid printString).
@@ -269,6 +306,23 @@ storage close.
 space := PBObjectSpace storage: (PBFileStorage path: tmp pathString).
 c that: 'storage: over an image holding broken module classes opens (nothing is compiled at open)'
   is: space listDatabases equals: #().
+"Three versions of one database over this image, built in memory as object_view.st builds them: one lists
+ sound modules only, one a module whose class signals, one a module no class declares."
+db := space newDatabase: 'db'.
+listing := [:names | PBSnapshot basicNew
+  _setRoot: (PBDatabaseRoot objects: (PBDictionary new setAt: '__currentModules'
+      value: (PBModuleList _unsavedWithState: (PBFrozenDict withAssociations: { 'modules' -> (PBTuple withAll:
+        (names collect: [:each | PBTuple withAll: { each. PBTuple withAll: #() }])) })))
+    mutables: PBDictionary new version: 1 committedAt: db history first committedAt origin: nil previous: nil)
+  database: db].
+c that: 'a database that does not list a module whose class signals builds its registry'
+  is: ((listing value: #('base' 'erp_model' 'spell.typed')) registry key) equals: #('base' 'erp_model' 'spell.typed').
+c that: 'a database that lists the module whose class signals is refused at its first registry need'
+  is: (errorOf value: [(listing value: #('base' 'spell.brokenext')) registry])
+  equals: 'PBNotSupportedError: Database ''db'' lists modules this process cannot load: Module ''spell.brokenext'' cannot be compiled from SpellBrokenExtModule: undefined global: SpellNoSuchGlobalExt'.
+c that: 'a database that lists a module no class declares is told of the module class whose moduleName signals'
+  is: (errorOf value: [(listing value: #('base' 'spell.ghost')) registry])
+  equals: 'PBNotSupportedError: Database ''db'' lists modules this process cannot load: Module ''spell.ghost'' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:); the module class SpellBrokenNameModule cannot answer its moduleName (Error: undefined global: SpellNoSuchGlobalName) and may be its class'.
 space close.
 tmp deleteAll.
 

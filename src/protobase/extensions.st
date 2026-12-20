@@ -75,7 +75,9 @@ copy (_activeCopy).
                         false for anything that is not an attribute name
   aView resolve: aName  the PBResolved of aName (PBResolution resolve:in:registry: semantics)
   aView linearization   the record, then the C3 order of its parents' nodes
-  aView inherited       a PBInheritedView: name, name: ..., at: aName resolve after the running extension
+  aView inherited       a PBInheritedView: name, name: ..., at: aName resolve after the running extension;
+                        includes: aName tells a definition there from a miss (name in self._super()); it
+                        is not a value (= and hash are PBUserError)
   = and hash            two views are equal when their records are, their running extensions are, and
                         their registries are (told from the readers' module lists and directories,
                         never by building one)
@@ -135,6 +137,12 @@ PBModule class >> declaration
   ^ PBModuleDeclaration name: name depends: self depends
     extensions: (extensions collect: [:each | each declarationFor: name])
     dataDirectory: self dataDirectory source: self name asString.
+
+"What aClass answers to the unary aSelector, or nil when the answer signals an Error: how a lookup reads a
+ class it is not compiling (another module's class, which proto_db would not import for this build). The
+ class's own module is refused when a build compiles it, which sends aSelector again, unguarded."
+PBModule class >> _answerOf: aClass to: aSelector
+  ^ [aClass perform: aSelector] on: Error do: [:e | e return: nil].
 
 "Whether aValue is a PBModule subclass (not PBModule itself)."
 PBModule class >> _isModuleClass: aValue
@@ -290,14 +298,16 @@ PBExtension class >> declarationFor: aModuleName
  issubclass(cls, Relationship), and :277, a base that is a Relationship subclass): some PBExtension subclass whose
  typeName is aName is a PBRelationship subclass, or names such a type among its supertypes. aSet holds the names
  already asked, so that a cycle of supertypes ends. A name no loaded class declares is not a relationship type: the
- conservative reading, since Python's bases are always classes it can test (decision P2-21)."
+ conservative reading, since Python's bases are always classes it can test (decision P2-21). A class that
+ signals answering typeName or supertypes tells nothing here: it is another module's class, which Python would not
+ import for this build, and its own module's build meets the error (PBModule class >> _answerOf:to:)."
 PBExtension class >> _isRelationshipType: aName seen: aSet
   (aName isString not or: [aSet includes: aName]) ifTrue: [^ false].
   aSet add: aName.
   ^ PBExtension allSubclasses anySatisfy: [:each |
-    each typeName = aName and: [each isRelationship or: [
+    (PBModule _answerOf: each to: #typeName) = aName and: [each isRelationship or: [
       | names |
-      names := each supertypes.
+      names := PBModule _answerOf: each to: #supertypes.
       ((names isKindOf: Array) or: [names isKindOf: OrderedCollection])
         and: [names anySatisfy: [:name | self _isRelationshipType: name seen: aSet]]]]].
 
@@ -440,22 +450,60 @@ PBModuleClassDirectory >> _setClasses: anArrayOrNil
   classes := anArrayOrNil.
   ^ self.
 
+"The classes given (PBModuleDirectory modules:), or nil for the image's directory."
+PBModuleClassDirectory >> _givenClasses
+  ^ classes.
+
+"Equal when both answer the same declarations for every name at every moment: two image directories (each
+ reads the loaded classes at each lookup), or two directories of the same module classes, in any order (a
+ build visits them by class name). Two spaces opened with equal module sets therefore build equal registries
+ for one module list (R257), and their views of one record compare equal. An image directory and a
+ directory of given classes are never equal: the image's classes change as files load."
+PBModuleClassDirectory >> = other
+  | theirs |
+  self == other ifTrue: [^ true].
+  (other isClassObject not and: [other isKindOf: PBModuleClassDirectory]) ifFalse: [^ false].
+  theirs := other _givenClasses.
+  (classes isNil or: [theirs isNil]) ifTrue: [^ classes isNil and: [theirs isNil]].
+  ^ classes size = theirs size and: [classes allSatisfy: [:each | theirs includes: each]].
+
+PBModuleClassDirectory >> hash
+  classes isNil ifTrue: [^ PBModuleClassDirectory name hash].
+  ^ classes inject: classes size into: [:sum :each | sum bitXor: each name hash].
+
 "The module classes, visited by class name: the classes given, or every loaded PBModule subclass."
 PBModuleClassDirectory >> _classes
   | all |
   all := classes isNil ifTrue: [PBModule allSubclasses asArray] ifFalse: [classes].
   ^ (Array withAll: all) sort: [:a :b | PBRegistry _codePoints: a name asString notAfter: b name asString].
 
-"The module name aClass declares, or nil when it declares none (an abstract module class)."
+"The module name aClass declares, or nil when it declares none (an abstract module class) or cannot answer
+ one (its moduleName signals: missingNoteFor: names it)."
 PBModuleClassDirectory >> _nameOf: aClass
   | name |
-  name := aClass moduleName.
+  name := PBModule _answerOf: aClass to: #moduleName.
   ^ (PBRegistryRoots _isName: name) ifTrue: [name] ifFalse: [nil].
+
+"What the refusal of the module aName, which no class declares, adds: the module classes whose moduleName
+ signals, each with its error, any of which may be the module's class ('' when there is none). Such a class
+ declares no name a lookup can find, so only a database that lists a module no class declares meets it."
+PBModuleClassDirectory >> missingNoteFor: aName
+  ^ String new: 0 streamContents: [:out |
+    self _classes do: [:each |
+      [each moduleName] on: Error do: [:e |
+        out nextPutAll: '; the module class '; nextPutAll: each name asString
+          ; nextPutAll: ' cannot answer its moduleName ('; nextPutAll: e class name asString; nextPutAll: ': '
+          ; nextPutAll: e messageText asString; nextPutAll: ') and may be its class'.
+        e return: nil]]].
 
 "The declaration of the module aName, compiled from its module class now, or nil when no class declares
  it. Two classes declaring aName are PBValidationError naming both (registry.py:309-313; decision P2-8);
  an extension class of the module that another module class lists too is PBValidationError; a refusal of
- the compilation (PBModule class >> declaration) is signalled as it is."
+ the compilation (PBModule class >> declaration) is signalled as it is. Any other Error the module's classes
+ signal while compiled (a method referring to a global that did not load) is PBNotSupportedError 'Module
+ <name> cannot be compiled from <class>: <error>', as proto_db refuses a module whose import raises
+ (registry.py:732-745, 'Module <name> cannot be imported from <path>: <error>'); a reader wraps it in its
+ 'Database ... lists modules this process cannot load' refusal, as for a missing module."
 PBModuleClassDirectory >> declarationNamed: aName
   | all found |
   all := self _classes.
@@ -465,11 +513,16 @@ PBModuleClassDirectory >> declarationNamed: aName
     ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: aName) , ' is already declared at '
       , (found at: 1) name , '; it cannot be declared again at ' , (found at: 2) name
       , ' (one registry module name has one declaration in a process)'].
-  self _checkOwnExtensionsOf: found first among: all.
-  ^ found first declaration.
+  ^ [self _checkOwnExtensionsOf: found first among: all.
+    found first declaration]
+    on: Error do: [:e |
+      (e isKindOf: PBDBError) ifTrue: [e pass].
+      PBNotSupportedError signal: 'Module ' , (PBCodec _pyRepr: aName) , ' cannot be compiled from '
+        , found first name asString , ': ' , e messageText asString].
 
 "PBValidationError when an extension class of aModuleClass is listed by another module class of
- anArray (an extension class belongs to one module)."
+ anArray (an extension class belongs to one module). Another class whose extensions signals lists nothing
+ here (Python would not import it for this build); its own module's build meets the error."
 PBModuleClassDirectory >> _checkOwnExtensionsOf: aModuleClass among: anArray
   | mine |
   mine := aModuleClass extensions.
@@ -477,7 +530,7 @@ PBModuleClassDirectory >> _checkOwnExtensionsOf: aModuleClass among: anArray
   anArray do: [:other |
     | theirs |
     other == aModuleClass ifFalse: [
-      theirs := other extensions.
+      theirs := PBModule _answerOf: other to: #extensions.
       (theirs isClassObject not and: [theirs isKindOf: Array]) ifTrue: [
         mine do: [:extension |
           (theirs includes: extension) ifTrue: [
@@ -688,7 +741,8 @@ PBObjectView >> printOn: aStream
 "=== PBInheritedView ============================================================="
 
 "The lookup from the position after the running extension of a view (Python's SuperProxy): a name, a
- call, or at:. It is not a value: a record refuses it as any other unsupported value."
+ call, at: or includes:. It is not a value: a record refuses it as any other unsupported value, and = and
+ hash are PBUserError."
 Object subclass: #PBInheritedView instanceVariableNames: 'view'.
 
 PBInheritedView class >> new
@@ -708,6 +762,18 @@ PBInheritedView >> at: aName
   found kind == #method ifTrue: [
     ^ PBBoundMethod view: (view _boundFrameFor: found registry: view registry name: aName) resolved: found name: aName].
   ^ found value.
+
+"name in proxy (SuperProxy.__contains__): whether a definition of aName is found from the position after
+ the running extension; false for anything that is not an attribute name."
+PBInheritedView >> includes: aName
+  ^ PBResolution includes: aName in: view record registry: view registry after: view _link.
+
+"Not a value (SuperProxy.__eq__ raises, and __hash__ is None): it is never compared nor hashed."
+PBInheritedView >> = other
+  ^ PBUserError signal: 'A PBInheritedView is a transient lookup, not a value; it is never compared'.
+
+PBInheritedView >> hash
+  ^ PBUserError signal: 'A PBInheritedView is a transient lookup, not a value; it is never hashed'.
 
 PBInheritedView >> doesNotUnderstand: aMessage
   | selector name |

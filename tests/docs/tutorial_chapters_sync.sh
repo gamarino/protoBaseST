@@ -32,8 +32,8 @@
 # waits for is a Pending marker, an HTML comment the reader of the rendered page does not see (the
 # page's visible status note says the same thing without plan steps, decision P2-23). A chapter
 # carrying the phase-3 Pending marker starts every program it names with the four phase-3 guard lines
-# (EXPECT text aside). A chapter whose programs wait for different steps (chapter M8: phase 2 Task 14
-# and phase 3) carries another marker starting "<!-- pending: phase";
+# (EXPECT text aside). A chapter whose programs wait for different steps (chapter M8: some run, example 2
+# waits for phase 3) carries another marker starting "<!-- pending: phase";
 # each program it names then carries a well-formed guard (line 2 '"PENDING: phase N[ Task M] ...',
 # line 3 "'SKIP: pending phase N[ Task M]' displayNl." with the same step, line 4 "Smalltalk exit: 0.")
 # or none, and at least one carries one. A chapter without a Pending marker has no guarded program.

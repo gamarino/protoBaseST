@@ -1,4 +1,4 @@
-"EXPECT: ok 23"
+"EXPECT: ok 24"
 "Descriptor resolution (plan phase 2, Task 9d; decision P2-15; resolution.py _walk and _bound, descriptors.py
  value; rc6 tests test_semantic_classes.py, whose rows in declarations_checklist.tsv name the checks below). A
  descriptor of S1-D is a definition of kind #descriptor: a Field answers its default, at its position {k. j}; a
@@ -37,6 +37,7 @@ ResLabelOrder class >> extends ^ 'res.Order'.
 ResLabelOrder class >> descriptors
   ^ { PBFieldDescriptor named: 'state' type: (PBEnum values: #('open' 'confirmed')) with: { 'label' -> 'State' } }.
 ResLabelOrder class >> confirmInherited ^ [:this | this inherited confirm].
+ResLabelOrder class >> olderHas ^ [:this :name | this inherited includes: name].
 
 | c errorOf t modules roots tmp space db snap registry rec stored view hit refusal |
 c := Check new.
@@ -80,6 +81,8 @@ hit := PBResolution resolve: 'number' in: rec registry: registry.
 c that: 'a field without a default anywhere: nil at the first field passed over'
   is: { hit kind. hit value. hit position. hit module } equals: { #descriptor. nil. #(1 1). 'res_model' }.
 c that: 'a view reads nil for a field without a default' is: view number equals: nil.
+c that: 'inherited includes: a field passed over with nothing after it (its position is answered), and a miss'
+  is: { view olderHas: 'number'. view olderHas: 'state'. view olderHas: 'nothing' } equals: { true. true. false }.
 
 "--- test_stored_field_read_does_not_call_the_descriptor ---"
 hit := PBResolution resolve: 'number' in: stored registry: registry.

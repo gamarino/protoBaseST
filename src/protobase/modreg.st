@@ -49,7 +49,8 @@ PBRegistry build: aList from: aDirectory (Registry.build, registry.py:664-715) c
 listed module in aDirectory, the first missing one in list order refused with PBNotSupportedError
 'Module <name> has no Smalltalk version in this image: no PBModule subclass declares it (load its
 file with Import from:)' (decision P2-3; Python's 'Module <name> cannot be imported from ...'),
-then refuses base with dependencies and a dependency the list lacks, in list order. The load order
+followed, for a directory of module classes, by each class whose moduleName signals (it may be the
+module's class), then refuses base with dependencies and a dependency the list lacks, in list order. The load order
 (R253-R255, :805-821) is base first, then repeatedly the smallest name by code point whose
 dependencies are placed: the list's order plays no part, so two orders of one set build equal
 registries (=, R257). A dependency cycle is 'Module dependency cycle: a -> b -> a'. Chains are newest
@@ -444,6 +445,11 @@ PBModuleDirectory >> _setDeclarations: aDictionary
 PBModuleDirectory >> declarationNamed: aName
   ^ declarations at: aName ifAbsent: [nil].
 
+"What the refusal of the module aName, which the directory does not declare, adds to its text: nothing here
+ (PBModuleClassDirectory names the module classes it could not ask)."
+PBModuleDirectory >> missingNoteFor: aName
+  ^ ''.
+
 "The declared module names, sorted by code point."
 PBModuleDirectory >> names
   ^ PBRegistry _sortByCodePoint: declarations keys asArray.
@@ -635,13 +641,14 @@ PBRegistry class >> _checkList: anArray
   ^ names.
 
 "The declaration of the module aName in aModuleDirectory; PBNotSupportedError naming it when the
- directory has none (decision P2-3)."
+ directory has none (decision P2-3), followed by what the directory adds (missingNoteFor:)."
 PBRegistry class >> _declarationOf: aName in: aModuleDirectory
   | found |
   found := aModuleDirectory declarationNamed: aName.
   found isNil ifTrue: [
     ^ PBNotSupportedError signal: 'Module ' , (PBCodec _pyRepr: aName)
-      , ' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:)'].
+      , ' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:)'
+      , (aModuleDirectory missingNoteFor: aName)].
   ^ found.
 
 "aNames in load order (R253-R255, registry.py _load_order): base first when listed, then

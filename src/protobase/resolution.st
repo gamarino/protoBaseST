@@ -24,6 +24,9 @@ the record's linearization.
         the core of inherited (the super send) (resolution.py super_proxy, SuperProxy._find): the
         first definition of aName from the position after aChainLink, the
         running extension: (k, position + 1), k the index of its registry name
+  PBResolution includes: aName in: aRecord registry: aRegistry after: aChainLink
+        name in a super proxy (SuperProxy.__contains__): whether the walk above
+        finds a definition; false for a name that is not an attribute name
   PBResolution invoke: aResolved on: aReceiver call: aPBCall
         a definition at work: a method's block run with aReceiver and aPBCall;
         a data default, an attribute or a miss answered to a call without
@@ -250,6 +253,32 @@ PBResolution class >> registryFor: aRecord from: aBlock
  Python finds it by its code object in the current registry, so a link taken from another registry that
  holds the same extension at another position is accepted and its position here is used."
 PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aChainLink
+  | start |
+  start := self _superStart: aRecord registry: aRegistry after: aChainLink.
+  self _checkAttributeName: aName.
+  "resolution.py:640 runs _check_python_members here; the view has no application members, and the
+   definitions it understands are listed by PBRegistry >> shadowedNames (decision P2-19)."
+  ^ self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry start: (start at: 2)
+    extension: (start at: 3).
+
+"name in proxy (SuperProxy.__contains__, resolution.py:677-681): whether a definition of aName is found
+ from the position after the running extension aChainLink (a descriptor passed over counts, as its position
+ is answered). The refusals of the running extension and of the linearization are signalled, as Python's
+ _super() raises them before the proxy exists; a name that is not an attribute name, and a
+ PBValidationError of the walk (a descriptor's refusal), answer false, as Python catches TypeError and
+ ProtoValidationError around _find."
+PBResolution class >> includes: aName in: aRecord registry: aRegistry after: aChainLink
+  | start |
+  start := self _superStart: aRecord registry: aRegistry after: aChainLink.
+  ^ [self _checkAttributeName: aName.
+    (self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry start: (start at: 2)
+      extension: (start at: 3)) isMiss not]
+    on: PBValidationError do: [:e | e return: false].
+
+"{ the linearization of aRecord without the record. the index of the running extension's registry name in
+ it. the position after the running extension in that name's chain }: where a super send starts
+ (resolution.py super_proxy, :604-641), with its refusals."
+PBResolution class >> _superStart: aRecord registry: aRegistry after: aChainLink
   | where parents nodes k running |
   (aChainLink isKindOf: PBChainLink) ifFalse: [
     ^ PBValidationError signal: 'inherited needs the PBChainLink of the running extension, not '
@@ -269,10 +298,7 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aCha
   k isNil ifTrue: [
     ^ PBUserError signal: 'inherited from ' , where , ': the linearization of ' , aRecord printString
       , ' does not contain ' , (PBCodec repr: aChainLink registryName)].
-  self _checkAttributeName: aName.
-  "resolution.py:640 runs _check_python_members here; the view has no application members, and the
-   definitions it understands are listed by PBRegistry >> shadowedNames (decision P2-19)."
-  ^ self _walk: nodes record: aRecord name: aName registry: aRegistry start: k extension: running position + 1.
+  ^ { nodes. k. running position + 1 }.
 
 "The extension of aRegistry that aChainLink stands for: the link of the same registry name declared by
  the same module with the same qualname and definitions (registry.extension_of_code finds it by its code

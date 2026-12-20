@@ -1,4 +1,4 @@
-"EXPECT: ok 57"
+"EXPECT: ok 65"
 "The object view (plan phase 2, Task 9; the spelling section S1, decision P2-1; rc6 tests
  tests/unit/test_registry_resolution.py and test_resolution.py, whose rows in registry_checklist.tsv name
  the checks below). A record is read through a reader: aSnapshot view: aRecord answers a PBObjectView, the
@@ -46,8 +46,12 @@ ViewCrmThing class >> deepItem ^ [:this | this inherited at: 'deep'].
 ViewCrmThing class >> greet ^ [:this | this inherited read_data_file: 'data/greeting.txt'].
 ViewCrmThing class >> olderCurrency ^ [:this | this inherited currency].
 ViewCrmThing class >> scaledTwice ^ [:this :factor | (this inherited at: 'scaled') value: factor * 2].
+ViewCrmThing class >> olderHas ^ [:this :name | this inherited includes: name].
+ViewCrmThing class >> compareInherited ^ [:this | this inherited = this inherited].
+ViewCrmThing class >> hashInherited ^ [:this | this inherited hash].
 
-| c errorOf t modules roots tmp space db snap rec view own plain other otherSnap noModules missingSnap missingDir |
+| c errorOf t modules roots tmp space db snap rec view own plain other otherSnap noModules missingSnap missingDir
+  snapIn sameSpace fewerSpace sameView fewerView |
 c := Check new.
 errorOf := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e class name asString , ': ' , e messageText]].
 t := [:items | PBTuple withAll: items].
@@ -115,6 +119,22 @@ c that: 'inherited outside a method frame is PBUserError'
     , ' was made by a reader (aSnapshot view:), not passed to a method by its registry, so it has no running extension'.
 c that: 'the inherited lookup is not a value'
   is: ((errorOf value: [view keep]) includesSubstring: 'PBCodec: a PBInheritedView cannot be stored') equals: true.
+c that: 'inherited includes: an older definition (name in self._super())'
+  is: { view olderHas: 'currency'. view olderHas: 'label'. view olderHas: 'read_data_file' }
+  equals: { true. true. true }.
+c that: 'inherited includes: a miss past the running extension, and the own attribute it skips'
+  is: { view olderHas: 'deep'. view includes: 'deep'. view olderHas: 'number'. view includes: 'number'.
+    view olderHas: 'nothing' }
+  equals: { false. true. false. true. false }.
+c that: 'inherited includes: is false for anything that is not an attribute name'
+  is: { view olderHas: '_x'. view olderHas: 3. view olderHas: 'oid'. view olderHas: ''. view olderHas: #currency }
+  equals: { false. false. false. false. false }.
+c that: 'inherited includes: walks a DBObject API name that is not reserved, as SuperProxy._find does'
+  is: { view olderHas: 'with_'. view includes: 'with_' } equals: { false. false }.
+c that: 'the inherited lookup is never compared nor hashed'
+  is: { errorOf value: [view compareInherited]. errorOf value: [view hashInherited] }
+  equals: { 'PBUserError: A PBInheritedView is a transient lookup, not a value; it is never compared'.
+    'PBUserError: A PBInheritedView is a transient lookup, not a value; it is never hashed' }.
 
 "--- the argument rule ---"
 c that: 'one keyword: the argument' is: (view scaled: 3) equals: 21.
@@ -187,6 +207,36 @@ otherSnap := PBSnapshot basicNew
     mutables: PBDictionary new version: 1 committedAt: db history first committedAt origin: nil previous: nil)
   database: db.
 c that: 'views under two registries differ' is: (otherSnap view: rec) = view equals: false.
+"Two more spaces: one given the same module classes in another order, one given fewer; the version is the
+ same in-memory list. A space's directory decides its registries with the list (R257)."
+snapIn := [:aSpace | | aDb |
+  aDb := aSpace newDatabase: 'db'.
+  PBSnapshot basicNew
+    _setRoot: (PBDatabaseRoot objects: (roots value: { t value: { 'base'. t value: #() }.
+        t value: { 'view_model'. t value: #() }. t value: { 'view_crm'. t value: #('view_model') } })
+      mutables: PBDictionary new version: 1 committedAt: aDb history first committedAt origin: nil previous: nil)
+    database: aDb].
+(tmp / 'same') ensureCreateDirectory.
+(tmp / 'fewer') ensureCreateDirectory.
+sameSpace := PBObjectSpace storage: (PBFileStorage path: (tmp / 'same') pathString)
+  modules: { ViewCrmModule. PBBaseModule. ViewModelModule }.
+fewerSpace := PBObjectSpace storage: (PBFileStorage path: (tmp / 'fewer') pathString)
+  modules: { PBBaseModule. ViewModelModule }.
+sameView := (snapIn value: sameSpace) view: rec.
+fewerView := (snapIn value: fewerSpace) view: rec.
+c that: 'views of one record through two spaces of equal module sets are equal'
+  is: { sameView = view. sameView hash = view hash. view = sameView. sameView label }
+  equals: { true. true. true. 'label of 7 in USD (crm)' }.
+c that: 'views of one record through spaces of different module sets differ'
+  is: { fewerView = view. view = fewerView } equals: { false. false }.
+c that: 'module class directories: equal sets in any order, two image directories; never an image and a set'
+  is: { space moduleDirectory = sameSpace moduleDirectory. space moduleDirectory hash = sameSpace moduleDirectory hash.
+    space moduleDirectory = fewerSpace moduleDirectory. PBModuleDirectory image = PBModuleDirectory image.
+    PBModuleDirectory image hash = PBModuleDirectory image hash. PBModuleDirectory image = space moduleDirectory.
+    space moduleDirectory = PBModuleDirectory image. space moduleDirectory = 3 }
+  equals: { true. true. false. true. true. false. false. false }.
+sameSpace close.
+fewerSpace close.
 c that: 'printString names the record' is: view printString equals: 'PBObjectView(' , rec printString , ')'.
 
 "--- the registry is asked for only when a lookup needs it (decision P2-2) ---"

@@ -149,6 +149,17 @@ expect value: 'the mapping message' value: (msg value: [t value: 'v' value: 'nea
 expect value: 'a date key reads as Python''s str() of it' value: (msg value: [t value: 'v' value: 'near[]'
     value: (dict value: { 'vector' -> #(1.0). (CalendarDate year: 2026 month: 1 day: 2) -> 2 })])
   value: 'PBValidationError: A near[] mapping needs ''vector'' and only vector/k/threshold/metric, got [''2026-01-02'', ''vector'']'.
+"A datetime in an IANA zone has no str() here (deviations.md, Python's str() of a zoned datetime): such a key
+ is listed by its repr, the format-3 form as Python's repr, the instant form by its printString, where
+ proto_db lists '2026-01-01 01:02:00+01:00' and '2026-01-01 02:02:00+01:00'."
+expect value: 'a format-3 zoned datetime key is listed by its repr' value: (msg value: [t value: 'v' value: 'near[]'
+    value: (dict value: { 'vector' -> #(1.0). (PBLegacyZoneDateTime wallClockFields: #(2026 1 1 1 2 0 0) fold: 0
+      zoneName: (ZoneName key: 'Europe/Rome')) -> 2 })])
+  value: 'PBValidationError: A near[] mapping needs ''vector'' and only vector/k/threshold/metric, got ["datetime.datetime(2026, 1, 1, 1, 2, tzinfo=zoneinfo.ZoneInfo(key=''Europe/Rome''))", ''vector'']'.
+n := Dictionary new.
+n at: 'vector' put: #(1.0); at: (DateTime utcFields: #(2026 1 1 1 2 0 0) zoneName: (ZoneName key: 'Europe/Rome')) put: 2.
+expect value: 'an instant-form zoned datetime key is listed by its printString' value: (msg value: [t value: 'v' value: 'near[]' value: n])
+  value: 'PBValidationError: A near[] mapping needs ''vector'' and only vector/k/threshold/metric, got [''2026-01-01 01:02:00Z[Europe/Rome]'', ''vector'']'.
 expect value: 'the other message' value: (msg value: [t value: 'v' value: 'near[]' value: 5])
   value: 'PBValidationError: near[] needs a NearQuery (or a mapping of its fields), not 5'.
 n := Dictionary new. n at: 'vector' put: #(1 2); at: 'k' put: 2; at: 'threshold' put: 0.5; at: 'metric' put: 'l2'.

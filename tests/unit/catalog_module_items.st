@@ -1,4 +1,4 @@
-"EXPECT: ok 81"
+"EXPECT: ok 82"
 "The stored Module items of a semantic catalog, read as proto_db reads them (plan phase 2, Task 9c; decision
  P2-16; proto_db v2.0.0rc6 catalog/model.py from_atoms's _read_dictionary, _read and _read_value, :615-684,
  the defaults of :151-170, and catalog/atoms.py semantic_catalog_value, :755-768; semantic/store.py:569-570 for
@@ -213,6 +213,15 @@ parts := [:anArray |
   anArray do: [:each | d at: each key put: each value].
   PBSemanticCatalog _unsavedWithState: (fd value: (d associations asArray))].
 partsText := [:anArray | textOf value: [PBCatalogItems moduleItemsOf: (parts value: anArray)]].
+"A required part absent from an in-memory catalog reads as one holding nil, where rc6's from_atoms raises
+ KeyError (state['module_set']); a stored catalog cannot lack one (deviations.md, the stored catalog)."
+c that: 'an in-memory catalog without module_set or modules reads them as nil'
+  is: { textOf value: [PBCatalogItems moduleItemsOf: (PBSemanticCatalog _unsavedWithState: (fd value: {
+        'modules' -> (PBDictionary new setAt: 'm' value: (memModule value: #())). 'entities' -> PBDictionary new }))].
+    textOf value: [PBCatalogItems moduleItemsOf: (PBSemanticCatalog _unsavedWithState: (fd value: {
+        'module_set' -> (t value: #('m')). 'entities' -> PBDictionary new }))] }
+  equals: { 'PBCorruptionError: Malformed semantic catalog record at module_set: a tuple, not a NoneType'.
+    'PBCorruptionError: Malformed semantic catalog record at modules: a Dictionary, not a NoneType' }.
 { 'module_set a list' -> { 'module_set' -> (l value: #('m')) }
     -> 'at module_set: a tuple, not a FrozenList'.
   'module_set read before modules' -> { 'module_set' -> nil. 'modules' -> (PBDictionary new setAt: 'm' value: (memExt value: #())) }

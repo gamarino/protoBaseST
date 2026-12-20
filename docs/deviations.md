@@ -107,8 +107,10 @@ explicit.
   `datetime.datetime(..., tzinfo=zoneinfo.ZoneInfo(key='Europe/Rome'))`) where `proto_db` lists
   its `str()`, so the refusal keeps `proto_db`'s class (`PBValidationError`). *Cost:* a module
   method that formats such a datetime fails where `proto_db` answers text; the `near[]` refusal's
-  text differs in that one key, and its order among the keys may differ (`tests/unit/py_str.st`,
-  `tests/unit/vec_terms.st`).
+  text differs in that one key, and its order among the keys may differ (`tests/unit/py_str.st`; the full
+  refusal texts for a key of each form in `tests/unit/vec_terms.st`, "a format-3 zoned datetime key is listed
+  by its repr" and "an instant-form zoned datetime key is listed by its printString"; the instant form can be
+  such a key only in a Dictionary, since a PBFrozenDict refuses it as a map key).
 - **`TimeSpan`** counts microseconds (protoST's kernel `Duration` counts milliseconds).
 
 ## Collections and records
@@ -369,7 +371,17 @@ collections with writes, and `PBCountedSet` since Task 22.
   Python's `if self._super().label:`. With an argument, `this inherited label: x` past the end is the
   `PBValidationError` above where Python raises `TypeError`. Tests: `tests/unit/object_view.st`
   ("inherited past the end is nil", "inherited at: past the end is nil", "inherited past the end with an
-  argument is refused"). An extension class's definitions are ordered by
+  argument is refused"). `this inherited includes: 'label'` answers what `"label" in self._super()` answers,
+  and differs from `this includes: 'label'` where `SuperProxy.__contains__` differs from
+  `DBObject.__contains__` (`resolution.py:660-681`, `core/dbobject.py:304-315` at `v2.0.0rc6`), kept as
+  `proto_db` has them: besides starting after the running extension (an own attribute is never found), it
+  refuses only `oid`, `atom_pointer` and `context` among the API names, so `with_` and `has_defined_attr` are
+  looked up (false unless a parent node holds such a field) where `this includes:` answers false for every API
+  name; and a `PBValidationError` raised while walking (a descriptor's refusal) answers false, where
+  `this includes:` signals it (no descriptor of phase 2 refuses while walking, so no case shows it yet). The
+  refusals of the running extension and of the linearization are signalled by both, as `_super()` raises them
+  before the proxy exists. Tests: `tests/unit/object_view.st` ("inherited includes: …"),
+  `tests/unit/descriptor_resolution.st` ("inherited includes: a field passed over …"). An extension class's definitions are ordered by
   selector code point, not by declaration (protoST keeps no method order); no answer depends on that order.
   A class-side method that is not a definition (a keyword or binary selector, a name starting with `_`) is
   refused, where a Python extension class may hold private helpers. A module class is compiled when a registry build needs its
@@ -377,7 +389,16 @@ collections with writes, and `PBCountedSet` since Task 22.
   is refused at that point with the prefix "Database '<db>' lists modules this process cannot load: ", its
   class kept (`PBValidationError`), where `proto_db` raises the module's `ProtoValidationError` unprefixed
   (it adds a note naming the module path, `registry.py:736-738`) and prefixes only a failed import
-  (`ProtoNotSupportedError`). *Cost:* a module that names a
+  (`ProtoNotSupportedError`). Any other `Error` a listed module's classes signal while compiled (a method
+  referring to a global that did not load) is `PBNotSupportedError` "Module '<m>' cannot be compiled from
+  <class>: <error>", prefixed alike, as `proto_db` refuses an import that raises. Python never imports an
+  unlisted module's file, whereas every loaded module class is in the image: a build reads the other classes'
+  `moduleName`, `extensions`, `typeName` and `supertypes` without compiling them, and a class that signals
+  there is taken to declare nothing, so only a database that lists its module meets the error. A class whose
+  `moduleName` signals cannot be tied to a name; the refusal of a listed module that no class declares names
+  it as possibly that module's class, where Python names the failed import of that module itself. Tests:
+  `tests/unit/module_spelling.st` ("a database that does not list a module whose class signals builds its
+  registry" and the checks around it). *Cost:* a module that names a
   definition like a view selector is read through `at:` only. The acceptor log of
   log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
   entry). The resolution is `PBResolution` (phase 2: C3 over object parents and registry
@@ -669,7 +690,12 @@ protoBaseST makes the field-kind checks of the fields it reads (`module_set`, `m
 catalog gives no data type and the database is described, as in `proto_db` (`tests/conformance/rc6_contents.st`).
 It does not make the other checks of `from_atoms`, nor `check_model`, before phase 3, so for a catalog refused
 only by one of those it would describe such a record as an object where `proto_db` describes it as opaque. No
-space of the corpus has one. No chapter is excluded: the rc6 venv needs an interpreter with the standard library's `sqlite3` (chapter
+space of the corpus has one. A catalog built in memory without one of the required parts `module_set`, `modules`
+and `entities` is read by `PBCatalogItems` as if the part held nil, so the refusal is the type text
+(`PBCorruptionError` "Malformed semantic catalog record at module_set: a tuple, not a NoneType"), where
+`from_atoms` raises `KeyError` indexing the record's state (`catalog/model.py:546-548` at `v2.0.0rc6`). A
+stored catalog cannot lack a required field (its load refuses it), so only a catalog built in memory reaches this
+(`tests/unit/catalog_module_items.st`, "an in-memory catalog without module_set or modules reads them as nil"). No chapter is excluded: the rc6 venv needs an interpreter with the standard library's `sqlite3` (chapter
 `semantic/14a`) and holds the MCP SDK (`mcp==1.30.0`, chapters 15 and 15a). What the corpus does not cover is in
 [not-done.md](not-done.md).
 
