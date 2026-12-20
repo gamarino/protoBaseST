@@ -15,10 +15,21 @@
  PBCorruptionError -> ProtoCorruptionError, PBNotSupportedError -> ProtoNotSupportedError, PBUserError ->
  ProtoUserError). The space is opened with PBObjectSpace storage:, so its directory is the image's: base, the
  registry fixture (conformance.base, conformance.sales) and the catalog fixture (conformance.catalog_base,
- conformance.catalog_sales), the modules py_rc6_module_items.py holds. Prints 'st rc6 module items ok'."
+ conformance.catalog_sales) and the module files src/protobase/modules/erp_*.st of the ten erp_* modules the
+ corpus lists (Task 11; not erp_positive nor erp_regions_required), the modules py_rc6_module_items.py holds. Prints 'st rc6 module items ok'."
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
 Import from: '_rc6_catalog_fixture'.
+Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_sales'.
+Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_labels'.
+Import from: 'protobase/modules/erp_crm'.
+Import from: 'protobase/modules/erp_forecast'.
+Import from: 'protobase/modules/erp_rules'.
+Import from: 'protobase/modules/erp_regions'.
+Import from: 'protobase/modules/erp_positive_warned'.
+Import from: 'protobase/modules/erp_pricing'.
 
 | args errorOf refused described codeOf result out space |
 args := Smalltalk arguments.

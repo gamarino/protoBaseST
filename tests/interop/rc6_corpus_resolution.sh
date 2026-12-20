@@ -15,8 +15,8 @@
 # still used: the guard against a stale row (every 'smalltalk' module has a code item compared) is
 # rc6_corpus_module_items.sh's alone, so a change to the TSV is checked by running both harnesses (a dependency
 # Task 9d's review names, M6).
-# compare_resolution.py's rule COMPUTED is also checked on a synthetic pair (no corpus database whose modules
-# both sides hold declares a descriptor before Tasks 11 and 12).
+# compare_resolution.py's rule COMPUTED is also checked on a synthetic pair (it was the only check of the rule
+# until Task 11 gave the erp_* modules, whose databases declare descriptors, their Smalltalk versions).
 # The spaces are resolved PBST_RC6_JOBS at a time (default 4). Prints one NOTE line per group, 'NOTE: <group>:
 # N objects (L linearizations compared), M names compared, K names refused (MISSING_MODULE), D computed names
 # (COMPUTED), R refused databases, S refusals with R202's remembered suffix' (compare_resolution.py's counts: a
@@ -29,7 +29,9 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
 PY="$PY_RC6"
-export PYTHONPATH="$PYTHONPATH_RC6"
+# examples/tutorial holds the erp_* modules, importable by their names as the corpus runs them (Task 11: they
+# have Smalltalk versions; the 'none' modules stay refused by the scripts' import finder).
+export PYTHONPATH="$PYTHONPATH_RC6:$HERE/.venv-rc6/protobase/examples/tutorial"
 export STPATH="$REPO/src:$REPO/tests/conformance${STPATH:+:$STPATH}"
 TSV="$HERE/rc6_corpus_modules.tsv"
 TMP="$(mktemp -d)"

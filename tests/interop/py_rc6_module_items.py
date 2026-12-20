@@ -4,9 +4,9 @@ Tasks 9c and 9d; tests/interop/rc6_corpus_module_items.sh).
 Usage:
     python py_rc6_module_items.py SPACE MAPPING_JSON MODULES_TSV OUT
 
-Run with the rc6 venv's Python and without -I, PYTHONPATH holding the archive root only (PYTHONPATH_RC6 of
-env_rc6.sh). MAPPING_JSON is the modules_mapping the space's writer passed (corpus.json's "mapping", as JSON text);
-MODULES_TSV is rc6_corpus_modules.tsv. The process holds the modules py_rc6_resolution.py holds (``base``, the
+Run with the rc6 venv's Python and without -I, PYTHONPATH holding the archive root (PYTHONPATH_RC6 of
+env_rc6.sh) and its examples/tutorial directory (the erp_* modules, Task 11). MAPPING_JSON is the modules_mapping
+the space's writer passed (corpus.json's "mapping", as JSON text); MODULES_TSV is rc6_corpus_modules.tsv. The process holds the modules py_rc6_resolution.py holds (``base``, the
 registry fixture's ``conformance.base`` and ``conformance.sales``; every module that is ``none`` in the TSV refused
 by the same import finder) and the catalog fixture's ``conformance.catalog_base`` and ``conformance.catalog_sales``,
 imported from rc6_catalog_fixture.py beside this script: a verbatim copy of proto_db's

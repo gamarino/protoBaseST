@@ -342,7 +342,32 @@ The registry is asked for only when a lookup needs it, as `proto_db`'s resolutio
 own attribute never needs it, nor a record whose linearization holds no registry name, so a database that
 lists a module this image has no Smalltalk version of still reads those. The test-only modules are in
 `tests/conformance/_rc6_registry_fixture.st` and `tests/conformance/_rc6_catalog_fixture.st`; the module `base`
-ships with the library (below), the tutorial's `erp_*` and the kit's `acme_*` modules in Tasks 11 and 12.
+ships with the library (below), and the kit's `acme_*` modules land in Task 12.
+
+The shipped modules. `src/protobase.st` imports `'base'` only; a program loads any other with
+`Import from: 'protobase/modules/<module name>'`, which also loads the modules it depends on. Each file is the
+Smalltalk version of the `proto_db` v2.0.0rc6 module of that name in `examples/tutorial/` (every class comment
+cites the Python lines it ports). Installing each over an empty database plans, lists and catalogs what `proto_db`
+does, and its catalog Module item equals `proto_db`'s `compose.module_contributions` (`tests/interop/rc6_module_records.sh`).
+
+| File (`src/protobase/modules/`) | Module | Depends on | Declares |
+|---|---|---|---|
+| `base.st` | `'base'` | | `read_data_file` on the registry name `'base'` (below) |
+| `erp_model.st` | `'erp_model'` | | six types: `erp.Group`, `erp.User`, `erp.Membership` (a relationship), `erp.Person`, `erp.Opportunity` (an invariant and the intent `'move_to'`), `erp.Quote` (a relationship) |
+| `erp_sales.st` | `'erp_sales'` | `'erp_model'` | twenty types of the sales side, with the enumerations `erp.OrderState` (enforced, with a lifecycle) and `erp.Carrier` (described) |
+| `erp_unknown.st` | `'erp_unknown'` | `'erp_model'` | the Field `'expected_close'` on `erp.Opportunity`, with `'unknown_allowed' -> true` |
+| `erp_labels.st` | `'erp_labels'` | `'erp_model'` | the data default `'currency'` and the method `'label'` on `erp.Opportunity` |
+| `erp_crm.st` | `'erp_crm'` | `'erp_labels'` | `'currency'` and `'label'` again, the method calling `this inherited label`; it reads the Computed `'expected'`, so running it is refused until phase 3 |
+| `erp_forecast.st` | `'erp_forecast'` | `'erp_model'` | the Fields `'close_date'` and `'title'` (relabelled) on `erp.Opportunity`; the type `erp.KeyContact`, a person |
+| `erp_rules.st` | `'erp_rules'` | `'erp_model'` | the invariants `'amount_cap'` (level `'warned'`) and `'positive_amount'` (level `'audited'`) on `erp.Opportunity` |
+| `erp_regions.st` | `'erp_regions'` | `'erp_model'` | the optional Field `'region'` on `erp.Opportunity`, the Aggregate `'won'` on `erp.User` |
+| `erp_regions_required.st` | `'erp_regions_required'` | `'erp_model'` | the Field `'region'`, required |
+| `erp_positive.st` | `'erp_positive'` | `'erp_model'` | the structural invariant `'positive_amount'` |
+| `erp_positive_warned.st` | `'erp_positive_warned'` | `'erp_model'` | the invariant `'positive_amount'` at the level `'warned'` |
+| `erp_pricing.st` | `'erp_pricing'` | `'erp_model'`, `'erp_sales'` | `erp.PriceAgreement` (an identified relationship with a validity period) and `erp.PriceQuote` |
+
+Their intents run in phase 5, their Computed and Aggregate values in phase 3; through a view an intent is refused
+and reading a computed value is `PBNotSupportedError` (see Declarations).
 
 ### Declarations: descriptors, intents, invariants and type declarations
 

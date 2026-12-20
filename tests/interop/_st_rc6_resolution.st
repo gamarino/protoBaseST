@@ -8,7 +8,9 @@
  (PBModuleDirectory image): every PBModule subclass this program loaded, here the module classes of
  src/protobase/modules/base.st (base, plan Task 10), tests/conformance/_rc6_registry_fixture.st
  (conformance.base and conformance.sales) and tests/conformance/_rc6_catalog_fixture.st (conformance.catalog_base
- and conformance.catalog_sales, Task 9d). Tasks 11 and 12 add the erp_* and acme_* modules.
+ and conformance.catalog_sales, Task 9d) and the module files src/protobase/modules/erp_*.st of the ten erp_*
+ modules the corpus lists (Task 11; erp_positive and erp_regions_required, which no corpus space lists, are not
+ loaded: the directory declares exactly the TSV's 'smalltalk' modules). Task 12 adds the acme_* modules.
 
  A descriptor hit (Task 9d; PBResolved kind #descriptor) adds 'descriptor', the descriptor's class in proto_db's
  name (Field, Computed, Aggregate, Relation, Role, RelationTo), and 'value', the value the lookup answers (a
@@ -39,6 +41,16 @@
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
 Import from: '_rc6_catalog_fixture'.
+Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_sales'.
+Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_labels'.
+Import from: 'protobase/modules/erp_crm'.
+Import from: 'protobase/modules/erp_forecast'.
+Import from: 'protobase/modules/erp_rules'.
+Import from: 'protobase/modules/erp_regions'.
+Import from: 'protobase/modules/erp_positive_warned'.
+Import from: 'protobase/modules/erp_pricing'.
 
 | json args py space out errorOf isName nodeOf parented ownNames definitionNames answer hitOf result |
 json := (Import from: 'json') JSON.

@@ -117,8 +117,11 @@ Not tested, or not proven:
   view (Task 9: module and extension classes, `aSnapshot view:`, `inherited`), and a transaction's registry
   and views through the space binding with `reloadRegistry:` and the fallback (Task 9a; installs' adoption is
   phase 5) and the module `base` (Task 10, `PBBaseModule`) are supported, except that `base`'s
-  `read_data_file` reads nothing yet (see "The cuts" below); the shipped `erp_*` and
-  `acme_*` modules (Tasks 11 and 12) are not supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
+  `read_data_file` reads nothing yet (see "The cuts" below). The tutorial's twelve `erp_*` modules ship
+  (Task 11, `src/protobase/modules/erp_*.st`): their declarations, data defaults and methods, with their intents
+  refused through a view until phase 5 and their Computed and Aggregate values refused until phase 3 (so
+  `erp_crm`'s `label`, which reads `expected`, refuses too); the kit's `acme_*` modules (Task 12) are not
+  supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
   registry and definition names (`registry.py` `_check_name`): protoST Strings can hold a lone surrogate
   (`String with: (Character value: 16rD800)` has size 1), so such a name is accepted where `proto_db`
   refuses it. Nothing writes these names before phase 5, where the codec refuses lone surrogates.
@@ -143,16 +146,17 @@ Not tested, or not proven:
   value of a Field or an end; a Computed's or an Aggregate's value is not, since neither side evaluates it
   (decision P2-15). It does not compare: the implicit parent of a semantic class's instance (entity records carry no persisted
   parents; phase 3); older versions. A database that lists a module with no Smalltalk version
-  (`rc6_corpus_modules.tsv`: the `erp_*` and `acme_*` modules until Tasks 11 and 12, `library_model` and
-  `erp_priced` for good) is refused by both sides (rule `MISSING_MODULE`), so its objects answer only their own
+  (`rc6_corpus_modules.tsv`: the `acme_*` modules until Task 12, `library_model` and `erp_priced` for good) is refused by both sides (rule `MISSING_MODULE`), so its objects answer only their own
   attributes, and their answers are refusal texts matched by the rule, never answers compared: the NOTE lines
   count names compared and names refused apart. `proto_db`'s refusal text must end with the import cause,
   optionally followed by R202's remembered suffix, which protoBaseST never writes (decision P2-17 (c)); the
-  NOTE lines count the refusals that carry it. No compared corpus database declares a descriptor before Tasks 11
-  and 12, so the descriptor branch of both recorders runs only on rc6_corpus_resolution.sh's synthetic pair, on
-  the unit tests (`tests/unit/descriptor_resolution.st`) and on the catalog resolution vectors
-  (`tests/conformance/rc6_catalog_resolution.st`: rc6's answers for 7 objects over the catalog fixture, 17 names
-  each; descriptor resolution on other shapes is not verified against rc6); since Task 9d the Python recorder walks as
+  NOTE lines count the refusals that carry it. Since Task 11 the databases of the `erp_*` modules are compared:
+  their `__catalog` entries resolve every definition name of their registry, descriptor hits included (68
+  computed names in the run of 2026-12-20, their values not compared). Descriptor resolution is also checked on
+  rc6_corpus_resolution.sh's synthetic pair, on the unit tests (`tests/unit/descriptor_resolution.st`) and on the
+  catalog resolution vectors (`tests/conformance/rc6_catalog_resolution.st`: rc6's answers for 7 objects over the
+  catalog fixture, 17 names each); a record of a declared type, as opposed to a catalog entry, is not resolved
+  (phase 3, above). Since Task 9d the Python recorder walks as
   `resolution._walk` does, a Field without a default passed over, and checks each non-computed hit against
   `resolution.resolve`. `_st_rc6_resolution.st` reads every answer through the object view
   (`aSnapshot view:`, `linearization`, `resolve:`) over the snapshot's own registry, so the point where the

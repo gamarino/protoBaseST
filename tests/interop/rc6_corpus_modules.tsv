@@ -11,17 +11,17 @@ conformance.base	smalltalk tests/conformance/_rc6_registry_fixture.st
 conformance.sales	smalltalk tests/conformance/_rc6_registry_fixture.st
 conformance.catalog_base	smalltalk tests/conformance/_rc6_catalog_fixture.st
 conformance.catalog_sales	smalltalk tests/conformance/_rc6_catalog_fixture.st
-acme_delivery	none Smalltalk version lands in Task 11/12
-acme_sales	none Smalltalk version lands in Task 11/12
-erp_crm	none Smalltalk version lands in Task 11/12
-erp_forecast	none Smalltalk version lands in Task 11/12
-erp_labels	none Smalltalk version lands in Task 11/12
-erp_model	none Smalltalk version lands in Task 11/12
-erp_positive_warned	none Smalltalk version lands in Task 11/12
-erp_pricing	none Smalltalk version lands in Task 11/12
-erp_regions	none Smalltalk version lands in Task 11/12
-erp_rules	none Smalltalk version lands in Task 11/12
-erp_sales	none Smalltalk version lands in Task 11/12
-erp_unknown	none Smalltalk version lands in Task 11/12
+acme_delivery	none Smalltalk version lands in Task 12
+acme_sales	none Smalltalk version lands in Task 12
+erp_crm	smalltalk src/protobase/modules/erp_crm.st
+erp_forecast	smalltalk src/protobase/modules/erp_forecast.st
+erp_labels	smalltalk src/protobase/modules/erp_labels.st
+erp_model	smalltalk src/protobase/modules/erp_model.st
+erp_positive_warned	smalltalk src/protobase/modules/erp_positive_warned.st
+erp_pricing	smalltalk src/protobase/modules/erp_pricing.st
+erp_regions	smalltalk src/protobase/modules/erp_regions.st
+erp_rules	smalltalk src/protobase/modules/erp_rules.st
+erp_sales	smalltalk src/protobase/modules/erp_sales.st
+erp_unknown	smalltalk src/protobase/modules/erp_unknown.st
 erp_priced	none declared inside the chapter script semantic/08_one_question_one_tree.py, not in a module file: no Smalltalk version (R-P4; plan Task 13)
 library_model	none declared inside the chapter script semantic/01a_your_first_model.py, not in a module file: no Smalltalk version (R-P4; plan Task 13)

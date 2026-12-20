@@ -240,6 +240,19 @@
 - `tests/unit/declarations.st` (150 checks), `tests/unit/descriptor_resolution.st` (23):
   `declarations_checklist.tsv` now has 38 rows ported, 67 deferred (1 to Task 12, 63 to phase 3, 3 to phase 5) and
   14 n/a; no row is deferred to Task 9d.
+- The tutorial's registry modules ship in Smalltalk (Task 11): `src/protobase/modules/erp_model.st`,
+  `erp_sales.st`, `erp_unknown.st`, `erp_labels.st`, `erp_crm.st`, `erp_forecast.st`, `erp_rules.st`,
+  `erp_regions.st`, `erp_regions_required.st`, `erp_positive.st`, `erp_positive_warned.st` and `erp_pricing.st`, the
+  versions of `proto_db` v2.0.0rc6's `examples/tutorial/erp_*.py` in the spellings S1 and S1-D (each class comment
+  cites the Python lines it ports). A program loads one with `Import from: 'protobase/modules/<name>'`.
+  `tests/interop/rc6_module_records.sh` (`py_rc6_module_records.py`, `_st_rc6_module_records.st`) compares, for
+  each of the twelve, what installing it over an empty database plans, lists and catalogs, the registry of the
+  resulting list (key, extensions with each definition's kind, parents) and its catalog Module item, as decoded
+  JSON, whole: all equal to `proto_db`'s. `rc6_corpus_modules.tsv` gives the ten `erp_*` modules the corpus lists
+  their Smalltalk versions, so `rc6_corpus_resolution.sh` and `rc6_corpus_module_items.sh` now compare their
+  databases in full (`proto_db`'s side imports them from `examples/tutorial`): 95 stored module items match their
+  code, and `MISSING_MODULE` refusals remain only for `acme_*`, `library_model` and `erp_priced`.
+  `rc6_missing_module.sh` names `erp_priced` as `proto_db` does; its `erp_model` tolerance is removed.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

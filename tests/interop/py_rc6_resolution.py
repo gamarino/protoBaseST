@@ -4,14 +4,16 @@ tests/interop/rc6_corpus_resolution.sh).
 Usage:
     python py_rc6_resolution.py SPACE MAPPING_JSON MODULES_TSV OUT
 
-Run with the rc6 venv's Python and without -I, PYTHONPATH holding the archive root only (PYTHONPATH_RC6 of
-env_rc6.sh; not examples/tutorial). MAPPING_JSON is the modules_mapping the space's writer passed (corpus.json's
-"mapping", as JSON text). MODULES_TSV is rc6_corpus_modules.tsv: the modules the corpus lists, each either with a
+Run with the rc6 venv's Python and without -I, PYTHONPATH holding the archive root (PYTHONPATH_RC6 of
+env_rc6.sh) and its examples/tutorial directory, where the erp_* modules are importable by their names, as the
+corpus runs them (plan Task 11: they have Smalltalk versions). MAPPING_JSON is the modules_mapping the space's
+writer passed (corpus.json's "mapping", as JSON text). MODULES_TSV is rc6_corpus_modules.tsv: the modules the corpus lists, each either with a
 Smalltalk version (``smalltalk <file>``) or without one (``none <reason>``).
 
 The process holds exactly the modules protoBaseST's image holds, so that both sides answer the same questions:
 
 - ``base`` is proto_db's own (proto_db.modules.base);
+- the erp_* modules of examples/tutorial (Task 11), each a 'smalltalk' row of the TSV;
 - ``conformance.base`` and ``conformance.sales`` (the registry vector's modules) are imported from a copy of
   tests/conformance/registry_fixture.py at the tag (py_rc6_resolution_vectors.CONFORMANCE_FIXTURE, which
   tests/conformance/fetch_resolution_vectors.sh checks against the tag), written into a fresh directory;
@@ -51,9 +53,9 @@ over with the value None. ``{"kind": "descriptor", "descriptor": its class name,
 three ends (Relation, Role, RelationTo: None); a Computed's or an Aggregate's value is not recorded (its evaluation
 may raise; phase 3 compares it, decision P2-15), and resolve is not called for it: the walk that finds it is this
 script's ``walk``, the same as _walk without evaluation, and for every other hit its position and value are
-checked against resolution.resolve's. An intent is a method hit (kind ``method``). No corpus database whose
-modules this process holds declares a descriptor before Tasks 11 and 12 (the counts show 0 descriptor names), so
-this branch runs only in rc6_corpus_resolution.sh's synthetic check until then, and errors are ``{"error": class, "text": str}``, ``class`` the first of
+checked against resolution.resolve's. An intent is a method hit (kind ``method``). Since Task 11 the corpus
+databases of the erp_* modules declare descriptors, so this branch runs over the corpus too (before, only
+rc6_corpus_resolution.sh's synthetic check ran it), and errors are ``{"error": class, "text": str}``, ``class`` the first of
 ProtoValidationError, ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError the raised class derives from.
 """
 from __future__ import annotations
