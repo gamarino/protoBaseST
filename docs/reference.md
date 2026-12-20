@@ -444,6 +444,41 @@ expression text vectors (`tests/conformance/vectors-expression-text/`, recorded 
 trees of rc6's parse and static-check tests, and protoBaseST's own negation (exact ties included), Unicode and token cases), comparing
 the tree, the refusal's class and text, both checks, the dependencies and the invariant name.
 
+### Stored catalog items: PBCatalogItems
+
+`src/protobase/catalogitems.st`: the stored `Module` records of a version's semantic catalog, read into items as
+`proto_db` rc6 reads them (`catalog/model.py` `from_atoms(catalog)`: `_read_dictionary`, `_read` and `_read_value`,
+`model.py:615-684`). Phase 2 of the rc6 parity programme, Task 9c (decisions P2-9, P2-16). The items are read for
+comparison: `check_model(model)`, the rest of the model (`'module_set'`, `'entities'`, `'code_entities'`, enumerations,
+`'ext'`) and the loading rule are phase 3 ([not done](not-done.md)).
+
+| Message | Meaning |
+|---|---|
+| `PBCatalogItems class >> moduleItemsIn: aSnapshotOrTransaction` | A Dictionary from module name to its item, read from the version's `__semanticCatalog`; nil when the version has none. A value of another type is `PBCorruptionError` "Semantic root '__semanticCatalog': its value is a <type>, not a proto_db.catalog.SemanticCatalog" (`catalog/atoms.py:755-768`, <type> Python's name of the value's type). |
+| `PBCatalogItems class >> moduleItemsOf: aSemanticCatalog` | The same for a `PBSemanticCatalog`; anything else is `PBCorruptionError` "A semantic catalog is a proto_db.catalog.SemanticCatalog, not a <type>". |
+| `PBCatalogItems class >> catalogValue: aValue` | aValue when it is nil or a `PBSemanticCatalog`; otherwise the refusal of `moduleItemsIn:`. |
+| `PBCatalogItems class >> withoutInstallMarkers: anItem` | A copy of a Module item without `'keys_enforced'`, `'invariants_enforced'` and `'value_types_enforced'`, the markers an install writes (`semantic/store.py:569-570`). |
+| `PBCatalogItems class >> describe: anItem` | The `PBNotation` description of an item or of one of its values: a Dictionary is a `'map'` (keys sorted when they are all Strings), an Array a `'list'`, every other value as `PBNotation describe:` describes it. |
+| `PBCatalogItems class >> fieldKindsOf: aCatalogRecordClass`, `entityMapKinds`, `collectionKinds`, `fieldDefaults`, `installMarkers`, `catalogRoot` | The tables of `catalog/atoms.py` the reading follows: each field's value kind in field order (Module, Extension, Enumeration, Attribute, Role, Constraint, Intent, Expression), the fields an Extension's `'entity'` map may state, the kinds whose empty value is the default, `FIELD_DEFAULTS`. |
+
+**Items.** An item is a Dictionary of the fields the record holds, by catalog name; a field the record type does
+not list (a later revision's) is skipped. A field that is not required is omitted at its default: an empty
+collection (names, elements, a map, `'ext'`, ...), the `FIELD_DEFAULTS` value (`false` for the flags, `'internal'`
+for `'sensitivity'`, `'identity'` for `'binding'`, `'restrict'` for `'on_delete'`, `true` for a Constraint's `'enforced'`,
+`false` for an Enumeration's), compared by type and value (`'required'` stored as 0 is kept), and an Extension's
+`'entity'` map whose fields are all at their defaults (its `'kind'` at `'entity'`). Elements are items (an Array), an
+`'expression'` or `'requires'` the item `{'ast' -> tree}`, a `@tup` of names, values or parameters an Array (a parameter
+an Array of two Strings), a map (`'label'`, `'help'`, `'ext'`, `'entity'`, `'transitions'`, each map of `'examples_*'`) a
+Dictionary; text, flags, integers, canonical values and trees are the stored values. A malformed record is
+`PBCorruptionError` "Malformed semantic catalog record at <path>: <detail>" with `proto_db`'s path
+(`modules['m'].extensions[0].elements[2].expression`) and detail ("a tuple, not a FrozenList", "a
+proto_db.catalog.Extension, not a str", "'colour' is not an entity-level field", "a tuple of maps", ...).
+
+Tests: `tests/unit/catalog_module_items.st` (a hand-built catalog and each malformed kind, the texts read from rc6);
+`tests/conformance/rc6_catalog_modules.st` (the catalog vector's items equal `catalog_model.json`'s `'modules'`);
+`tests/interop/rc6_corpus_module_items.sh` (every database of the rc6 corpus that holds a catalog, compared exactly
+with rc6's `from_atoms(...)["modules"]`).
+
 ### PBAtom, PBTypeRegistry, PBOpaqueAtom
 
 `PBAtom` is the base of everything persisted. `PBTypeRegistry` maps type tags to classes.

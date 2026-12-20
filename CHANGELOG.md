@@ -165,6 +165,19 @@
   Task 9d (descriptors, S1-D declarations, their refusals, `module_contributions`, static descriptor
   defaults), 62 to phase 3 (evaluation, `to_planner`, composition, `describe`, implicit parents), 3 to phase 5
   (intents run in a session), 14 n/a (Python-only API). The vectors' test sources are checked against it.
+- Stored catalog Module items, read as `proto_db` reads them (phase 2 Task 9c, `src/protobase/catalogitems.st`;
+  decisions P2-9 and P2-16). `PBCatalogItems class >> moduleItemsIn:` reads a version's `__semanticCatalog` (nil
+  when it is absent, `PBCorruptionError` with rc6's text when it holds another type) and answers a Dictionary
+  from module name to its item: the fields of each record by catalog name, nested records as items, an
+  Expression as `{ast -> tree}`, `@tup` fields as Arrays, maps as Dictionaries, every field that is not
+  required omitted at its default, each field kind checked as `catalog/model.py` `_read_value` checks it (a
+  malformed record is `PBCorruptionError` "Malformed semantic catalog record at <path>: <detail>", path and
+  detail `proto_db`'s). `withoutInstallMarkers:` drops the three install markers (`store.py:569-570`);
+  `describe:` gives an item's `PBNotation` description. `check_model`, the rest of `from_atoms`'s model and the
+  loading rule are phase 3 (not-done.md). Tests: `tests/unit/catalog_module_items.st`,
+  `tests/conformance/rc6_catalog_modules.st` (the catalog vector's items equal `catalog_model.json`'s
+  `modules`), `tests/interop/rc6_corpus_module_items.sh` (every corpus database with a catalog: 34 databases,
+  105 module items, equal to rc6's `from_atoms(...)["modules"]`).
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

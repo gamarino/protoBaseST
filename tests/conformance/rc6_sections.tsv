@@ -18,6 +18,7 @@ parents_database	2	tests/conformance/rc6_resolution.st
 registry_database	1	tests/conformance/rc6_contents.st
 registry_database	2	tests/conformance/rc6_registry_read.st
 catalog_database	1	tests/conformance/rc6_contents.st
+catalog_database	2	tests/conformance/rc6_catalog_modules.st
 attribution_database	1	tests/conformance/rc6_contents.st
 unknown_database	1	tests/conformance/rc6_contents.st
 rules_database	1	tests/conformance/rc6_contents.st
