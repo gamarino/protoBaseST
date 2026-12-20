@@ -96,6 +96,19 @@ explicit.
   rewrites such keys, because refusing them on write would make it unable to re-save an atom that
   `proto_db` wrote legitimately. Cross-implementation tests use canonical Zone names only.
 - **`["zone", key]` inside a `@time`** is a wall clock without a date, fully supported.
+- **Python's `str()` of a zoned datetime (Task 11, decision P2-22).** `PBCodec pyStr:` is
+  `PBNotSupportedError` naming the zone for a datetime in an IANA zone, in both its forms (the
+  format-4 instant, whose wall clock needs a database, and a format-3 `PBLegacyZoneDateTime`, which
+  keeps its wall clock but has no offset). Python's `str()` writes the wall clock and the zone's UTC
+  offset (`2026-01-01 01:02:00+01:00`). A time in an IANA zone has no offset in Python either, so
+  its `str()` is answered. One caller does not refuse: the text of `near[]`'s unknown-key refusal
+  lists the keys as `sorted(map(str, keys))`, and a key that is such a datetime is listed by its
+  repr (`PBCodec _pyRepr:`: the instant form's `printString`, the format-3 form's
+  `datetime.datetime(..., tzinfo=zoneinfo.ZoneInfo(key='Europe/Rome'))`) where `proto_db` lists
+  its `str()`, so the refusal keeps `proto_db`'s class (`PBValidationError`). *Cost:* a module
+  method that formats such a datetime fails where `proto_db` answers text; the `near[]` refusal's
+  text differs in that one key, and its order among the keys may differ (`tests/unit/py_str.st`,
+  `tests/unit/vec_terms.st`).
 - **`TimeSpan`** counts microseconds (protoST's kernel `Duration` counts milliseconds).
 
 ## Collections and records

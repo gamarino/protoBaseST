@@ -1,4 +1,4 @@
-"EXPECT: ok 40"
+"EXPECT: ok 41"
 "PBCodec pyStr: (decision P2-22): Python's str() of a value, the text an f-string makes of it. The expected
  texts are CPython 3's str() of the same values (str(None), str(Decimal('1E+3')), str(1e16), ...), checked by hand
  against the rc6 venv's interpreter; tests/conformance/rc6_method_answers.st compares the module methods that use it
@@ -53,6 +53,8 @@ c that: 'a datetime in UTC' is: (str value: (DateTime year: 2026 month: 1 day: 1
   microsecond: 123 fold: 0 zone: ZoneOffset utc)) equals: '2026-01-01 09:00:05.000123+00:00'.
 c that: 'a datetime in an IANA zone is refused' is: ([str value: (PBLegacyZoneDateTime wallClockFields: #(2026 1 1 1 2 0 0)
   fold: 0 zoneName: (ZoneName key: 'Europe/Rome'))] on: PBNotSupportedError do: [:e | e return: #refused]) equals: #refused.
+c that: 'an instant-form datetime in an IANA zone is refused' is: ([str value: (DateTime utcFields: #(2026 1 1 1 2 0 0)
+  zoneName: (ZoneName key: 'Europe/Rome'))] on: PBNotSupportedError do: [:e | e return: #refused]) equals: #refused.
 c that: 'a zero timedelta' is: (str value: (TimeSpan days: 0 seconds: 0 microseconds: 0)) equals: '0:00:00'.
 c that: 'a negative timedelta' is: (str value: (TimeSpan days: 0 seconds: -1 microseconds: 0)) equals: '-1 day, 23:59:59'.
 c that: 'a timedelta of days' is: (str value: (TimeSpan days: 2 seconds: 3661 microseconds: 7)) equals: '2 days, 1:01:01.000007'.
