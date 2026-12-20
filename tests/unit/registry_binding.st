@@ -1,4 +1,4 @@
-"EXPECT: ok 66"
+"EXPECT: ok 74"
 "The space binding, read side (plan phase 2, Task 9a; proto_db v2.0.0rc6 transactions.py:1088-1470 and
  :3136-3146, :3820-3858; decisions P2-2, P2-12, P2-13, P2-14; rc6 tests tests/unit/test_registry_database.py
  and test_registry_load_order.py, whose rows in registry_checklist.tsv name the checks below).
@@ -328,6 +328,55 @@ c that: 'a binding newer than reload:''s read: the reload reads again and reload
   is: { reg reads. answer key. r2 key. (reg bindingOf: 'db') key. (reg bindingOf: 'db') names.
     (reg bindingOf: 'db') == answer. (reg bindingOf: 'db') registry == r2 }
   equals: { 2. #(0 3). l1. #(0 3). l1. false. true }.
+space close.
+
+"=== (10) a version's module list is read once (decision P2-25) ===
+ A start reads the list of its version's roots dictionary through the space's registries
+ (PBSpaceRegistries >> listedIn:database:), keyed by the pointer of that dictionary. A stored record never
+ changes, so a start on a version whose list was read reads nothing, and a start on any other version reads
+ that version's list: a foreign install is seen at the next start, as before."
+dirE := tmp / 'g'.
+refs := write value: dirE value: 12 value: 10 value: { { 'db'. l1. 1. nil }. { 'c'. nil. 1. nil }. { 'bad'. #corrupt. 1. nil } }.
+space := open value: dirE value: full.
+reg := space registries.
+db := space openDatabase: 'db'.
+tr0 := db newTransaction.
+plain := space _databaseRootNamed: 'db' in: space _currentSpaceRoot.
+answer := reg listedIn: plain database: 'db'.
+c that: 'a start on a version whose list was read reads nothing: the roots dictionary stays unloaded'
+  is: { answer. plain objects isLoaded.
+    answer == (reg listedIn: (space _databaseRootNamed: 'db' in: space _currentSpaceRoot) database: 'db') }
+  equals: { l1. false. true }.
+c that: 'starts on one version share the list read, which the binding holds'
+  is: (reg bindingOf: 'db') names == answer equals: true.
+c that: 'a database listing no modules: the empty list, bound, no registry'
+  is: { reg listedIn: (space _databaseRootNamed: 'c' in: space _currentSpaceRoot) database: 'c'.
+    (space openDatabase: 'c') newTransaction registry. (reg bindingOf: 'c') names }
+  equals: { #(). nil. #() }.
+c that: 'a list that is not registry state: nil at every start, never bound, PBCorruptionError at each first resolution'
+  is: { reg listedIn: (space _databaseRootNamed: 'bad' in: space _currentSpaceRoot) database: 'bad'.
+    textOf value: [(space openDatabase: 'bad') newTransaction registry].
+    textOf value: [(space openDatabase: 'bad') newTransaction registry]. reg bindingOf: 'bad' }
+  equals: { nil. 'PBCorruptionError: Registry root ''__currentModules'': modules is a str, not a tuple'.
+    'PBCorruptionError: Registry root ''__currentModules'': modules is a str, not a tuple'. nil }.
+"Another process installs conformance.sales in db, and a first module list in c: a new segment and space.root."
+write value: dirE value: 13 value: 70 value: { { 'db'. l2. 2. refs at: 'db' }. { 'c'. l1. 2. refs at: 'c' }. { 'bad'. #keep. refs at: 'bad' } }.
+tr1 := db newTransaction.
+tr2 := (space openDatabase: 'c') newTransaction.
+c that: 'a database bound to the empty list, then a foreign install: the mismatch, as in rc6 (bound at the start)'
+  is: { (tr2 getRootObject: 'plain') at: 'x'. textOf value: [tr2 registry] }
+  equals: { 1. 'PBValidationError: Database ''c'': registry built for modules [] but the database lists [''base'', ''conformance.base'']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: ''c'' to rebuild it' }.
+c that: 'a start on a new version reads that version''s list: the mismatch after a foreign install'
+  is: { reg listedIn: tr1 _root database: 'db'. textOf value: [tr1 registry]. tr0 registry key }
+  equals: { l2. mismatchL1L2 value: 'db'. l1 }.
+"The root rewritten back to the first version, whose list was read before."
+write value: dirE value: 14 value: 130 value: { { 'db'. #keep. refs at: 'db' }. { 'c'. #keep. refs at: 'c' }. { 'bad'. #keep. refs at: 'bad' } }.
+tr := db newTransaction.
+c that: 'a start on the first version again reads L1 and keeps the binding'
+  is: { reg listedIn: tr _root database: 'db'. tr registry == tr0 registry } equals: { l1. true }.
+c that: 'one entry per database: the last version read'
+  is: { (reg listedIn: tr1 _root database: 'db') == (reg listedIn: tr1 _root database: 'db'). reg listedIn: tr _root database: 'db' }
+  equals: { true. l1 }.
 space close.
 tmp deleteAll.
 

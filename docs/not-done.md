@@ -196,14 +196,12 @@ Not tested, or not proven:
   ([Vectors](deviations.md#vectors)). The
   dated figures, and how they were measured, are in [deviations.md](deviations.md#performance);
   they are indicative only. The space binding (phase 2, Task 9a) adds to every transaction start a
-  lookup of `__currentModules` in the version's root dictionary and the binding table's fast path, as
-  `proto_db`'s start does. Measured with `bench/run_tx_start.sh` (`perf stat -r 3`, 1000 starts, protoST
-  0.17.6, load average about 4) at `7cc1d82` and `a53f16f`, a start costs 1.33 M more cycles (+47 %,
-  +417 us) on a database that lists no modules and 2.40 M more (+83 %, +801 us) on one that lists four;
-  with one root read after each start, 0.91 M (+20 %) and 1.63 M (+42 %) more
-  ([the figures](deviations.md#transaction-starts-and-the-space-binding)). Most of it is the first lookup
-  in the fresh root dictionary each start reads. Nothing avoids it yet: deferring the lookup to the first
-  read that needs it, or keeping the list of a version already read, is not decided.
+  read of the version's module list and the binding table's fast path, as `proto_db`'s start does. Since the
+  list is read once per version (decision P2-25), a start costs about 0.17 M instructions more than before the
+  binding (+5 %), where the binding as first shipped added 1.62 M (+52 %) on a database that lists no modules
+  and 2.35 M (+76 %) on one that lists four (`bench/run_tx_start.sh`, `perf stat -r 3`, 1000 starts, protoST
+  0.17.6; [the figures](deviations.md#transaction-starts-and-the-space-binding)). The first start on each new
+  version still reads the list in full.
 - **Memory and long runs.** A segment rolls over at 256 MiB as `proto_db`'s does; nothing was run
   near that size.
 - **Heavy contention.** The lock backoff no longer blocks the caller's worker (CC10); the

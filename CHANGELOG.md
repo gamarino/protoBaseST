@@ -357,6 +357,16 @@
   no modules and 2.40 M (+83 %) on one that lists four, about 0.4 and 0.8 ms on the machine measured, less
   with one root read after the start (`docs/deviations.md`, "Transaction starts and the space binding";
   `docs/not-done.md`, "Speed").
+- A transaction start reads its version's module list once per version (decision P2-25,
+  `PBSpaceRegistries >> listedIn:database:`): the space keeps, per database, the pointer of the last roots
+  dictionary read and its list, which a stored record never changes, and the binding's fast path compares the
+  list by identity first and no longer returns from inside its loop. The binding is still taken at the start,
+  as rc6 takes it. What the binding adds to a start falls from 1.62 M to 0.17 M instructions on a database
+  that lists no modules and from 2.35 M to 0.15 M on one that lists four (about +5 % over `7cc1d82`); the
+  added cost was the fresh roots dictionary and key nodes each start loaded from the atom cache, the key's
+  canonical form, the list's `names`, and a non-local return, not the binding table.
+  `tests/unit/registry_binding.st` section 10 checks the per-version read and rc6's mismatch after a foreign
+  install on a database bound to the empty list.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

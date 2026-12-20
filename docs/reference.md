@@ -518,6 +518,7 @@ build, also a snapshot's).
 | Message | Meaning |
 |---|---|
 | `PBSpaceRegistries class >> space: aSpace` | Made by the space's constructor; nothing bound. |
+| `listedIn: aDatabaseRoot database: aName` | The module names the version lists (`#()` without `__currentModules`, `nil` when it is not registry state), read once per version: the space keeps, per database, the pointer of the last roots dictionary read and its list (decision P2-25). What a transaction start binds. |
 | `started: aName names: anArray key: aKey origin: anOrigin` | A transaction starts (`proto_db`'s `_SpaceRegistries.started`, every branch): binds the database when unbound; answers the binding the transaction keeps, or `nil` (a mismatch, marked stale). Builds nothing. |
 | `registryOf: aBinding database: aName` | The binding's registry, `nil` for an empty list, built on first need outside every table change and published once. |
 | `boundFor: aName names: anArray key: aKey origin: anOrigin` | The registry for a transaction that kept no binding, or the mismatch. |

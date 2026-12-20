@@ -3306,35 +3306,52 @@ between 1.98 and 2.63 at the two runs' ends; nothing is asserted about time.
 ### Transaction starts and the space binding
 
 Since the space binding (phase 2 Task 9a, `d33b298`), every `PBDatabase >> newTransaction`
-(`PBTransaction _on:`) looks `__currentModules` up in the version's root dictionary and binds the
-database (`PBSpaceRegistries >> started:...`), as `proto_db`'s start does (`transactions.py:3136-3146`).
-`bench/run_tx_start.sh` measures that cost: `bench/tx_start.st` starts 1000 transactions on the
-database `erp` of two spaces written by `proto_db` rc6 (`bench/build_tx_start_spaces.py`): `plain`,
-whose database has no `__currentModules` (the start reads an empty list), and `modules`, chapter M8's
-database, which lists four modules. Each figure is the mean of `perf stat -r 3 -e
-cycles,instructions,task-clock` at 1000 starts less the same at 0 starts (start-up, loading and
-opening), divided by 1000; each of the three runs must report its 1000 starts, or the script fails.
-"Before" is protoBaseST at `7cc1d82` (`d33b298^`), "after" at `a53f16f`, both on protoST 0.17.6
-(`/usr/bin/protost`), measured serially on 2026-12-20 on an AMD Ryzen 5 5500U at a 1-minute load
-average of 3.9 to 4.4 (the desktop's steady load; the machine never became idle). Instruction counts
-hold better than time at that load.
+(`PBTransaction _on:`) reads the version's module list (`__currentModules`) and binds the database
+(`PBSpaceRegistries >> started:...`), as `proto_db`'s start does (`transactions.py:3136-3146`: the list is read
+and `started` called in the `Transaction` constructor, an empty list included). `bench/run_tx_start.sh`
+measures that cost: `bench/tx_start.st` starts 1000 transactions on the database `erp` of two spaces written
+by `proto_db` rc6 (`bench/build_tx_start_spaces.py`): `plain`, whose database has no `__currentModules` (the
+start reads an empty list), and `modules`, chapter M8's database, which lists four modules. Each figure is the
+mean of `perf stat -r 3 -e cycles,instructions,task-clock` at 1000 starts less the same at 0 starts (start-up,
+loading and opening), divided by 1000; each of the three runs must report its 1000 starts, or the script fails.
+"Before" is protoBaseST at `7cc1d82` (`d33b298^`), "binding" at `4a08a67` (the binding as `d33b298` shipped
+it), "now" with the list read once per version (decision P2-25), all on protoST 0.17.6 (`/usr/bin/protost`),
+measured serially on 2026-12-20 on an AMD Ryzen 5 5500U at a 1-minute load average of 3.3 to 5.8 (the
+desktop's steady load; the machine never became idle). Instruction counts hold; cycles and time are
+indicative at that load.
 
-| Space | Loop | Before: cycles / instructions / time | After: cycles / instructions / time | Added per start |
+| Space | Loop | Before: instructions | Binding: instructions (added) | Now: instructions (added) |
 |---|---|---|---|---|
-| `plain` | start | 2.83 M / 3.10 M / 966 us | 4.16 M / 4.73 M / 1384 us | +1.33 M cycles, +1.63 M instructions, +417 us (+47 % cycles) |
-| `modules` | start | 2.87 M / 3.10 M / 1004 us | 5.27 M / 5.45 M / 1804 us | +2.40 M cycles, +2.35 M instructions, +801 us (+83 % cycles) |
-| `plain` | start, then read one absent root | 4.55 M / 5.17 M / 1597 us | 5.46 M / 6.07 M / 1888 us | +0.91 M cycles, +0.91 M instructions, +291 us (+20 % cycles) |
-| `modules` | start, then read one absent root | 3.89 M / 4.54 M / 1339 us | 5.52 M / 6.17 M / 1870 us | +1.63 M cycles, +1.63 M instructions, +531 us (+42 % cycles) |
+| `plain` | start | 3.10 M | 4.72 M (+1.62 M, +52 %) | 3.27 M (+0.17 M, +5 %) |
+| `modules` | start | 3.10 M | 5.45 M (+2.35 M, +76 %) | 3.25 M (+0.15 M, +5 %) |
+| `plain` | start, then read one absent root | 5.16 M | 6.06 M (+0.91 M) | 5.35 M (+0.19 M) |
+| `modules` | start, then read one absent root | 4.56 M | 6.16 M (+1.60 M) | 4.75 M (+0.19 M) |
 
-The cost is the binding's: a run at `d33b298` itself gave the same instruction counts as `a53f16f`
-(4.73 M and 5.45 M per start), so the commits after it added nothing measurable to a start. Most of it
-is the first lookup in a version's root dictionary, not the binding table: a wall-clock probe (not
-`perf`, indicative only) timed the `__currentModules` lookup at about 70 us on a dictionary already
-read and about 0.9 ms on the fresh one each start reads, and `started:` at about 40 us. A transaction
-that reads a root pays part of that lookup anyway, which is why the added cost falls by 0.7 M
-instructions with one read. The figures are one machine's; nothing is asserted beyond them. Nothing
-avoids the lookup today; whether a start should defer it, or keep the list of a version it has already
-read, is not decided ([not-done.md](not-done.md)).
+In cycles, a start costs 2.94 M before, 4.44 M with the binding and 3.22 M now (`plain`), and 2.70 M,
+6.13 M and 2.76 M (`modules`); about 1.04 ms, 1.54 ms and 1.08 ms of task-clock on `plain`.
+
+Where the binding's 1.6 M to 2.4 M instructions went (`perf stat` of each piece run 300 times in a loop, less
+the same at 0, on the bench spaces; `perf record` shows only protoST's interpreter, so the pieces were timed
+from Smalltalk). Every start reads its version afresh: the space root, the database root and every node under
+them are new stubs, so the lookup of `__currentModules` loaded the roots dictionary and the two or three key
+nodes on its path from the storage's atom cache, each a rebuilt envelope with new stubs and the class's load
+checks, about 0.39 M instructions per record; the lookup itself, on a loaded dictionary, cost 0.26 M to
+0.34 M, half of it the canonical form of the key String (`PBCodec canonical:`, 0.14 M); `PBModuleList >>
+names` 0.43 M on the four-module list; and `started:`'s fast path 0.17 M, mostly a return from inside the
+block of its compare-and-set loop. The binding table was not the cost.
+
+The fix (decision P2-25) reads the list once per version. A version's roots dictionary is a stored record,
+which never changes, and a pointer is never reused (a file storage never truncates or rewrites what it
+appended), so `PBSpaceRegistries >> listedIn:database:` keeps, per database, the pointer of the last roots
+dictionary read and the list it lists; a start whose version has that pointer reads nothing, and a start on any
+other version reads its own list, so a foreign install is seen at the next start as before. The entry is right
+whenever it is read, whatever the order of the starts; nothing depends on timing. `started:`'s fast path
+compares the list by identity first (a version's list is one Array) and no longer returns from inside its
+loop. What remains, about 0.15 M to 0.19 M instructions, is the work a start must do to bind as rc6 does:
+read the version's roots-dictionary pointer and compare it (0.06 M, of which 0.04 M is reading the field
+`objects` again), the binding table's fast path (about 0.05 M) and the version's order key (0.01 M), each a
+few dozen protoST sends. The first start on each new version still pays the full lookup, as a first root read
+would. The figures are one machine's; nothing is asserted beyond them.
 
 ## Known protoST limits
 

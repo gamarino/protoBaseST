@@ -353,10 +353,11 @@ PBTransaction class >> _on: aDatabase
   dbRoot isNil ifTrue: [
     ^ PBValidationError signal: 'Database ' , (PBCodec repr: aDatabase name) , ' does not exist'].
   "The space binding (binding.st; proto_db transactions.py:3136-3146): the list the version lists (nil when
-   __currentModules is not registry state: its refusal comes at the first resolution), the version's key
-   { label. version } and the space root's origin (cluster mode); the space binds the database, building
-   nothing, and answers the binding this transaction keeps, or nil (a mismatch)."
-  listed := PBRegistryRoots listedModulesOrNilIn: dbRoot objects.
+   __currentModules is not registry state: its refusal comes at the first resolution; read once per version,
+   PBSpaceRegistries >> listedIn:database:, decision P2-25), the version's key { label. version } and the
+   space root's origin (cluster mode); the space binds the database, building nothing, and answers the
+   binding this transaction keeps, or nil (a mismatch)."
+  listed := space registries listedIn: dbRoot database: aDatabase name.
   order := space registries orderOf: spaceRoot record: record.
   key := { order first. dbRoot version }.
   binding := listed isNil ifTrue: [nil]

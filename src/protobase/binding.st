@@ -16,6 +16,7 @@ committed, rebind) is phase 5.
                    withStale:for:, withoutStale: answer new tables
   PBSpaceRegistries
                    the bindings of one PBObjectSpace (made by its constructor: aSpace registries).
+                   listedIn:database: (the list a version lists, read once per version),
                    started:names:key:origin: (a transaction starts), registryOf:database: (a binding's
                    registry, built on first need), boundFor:names:key:origin: (the registry of a
                    transaction that kept no binding, or the mismatch), fallback (the registry of a view
@@ -191,7 +192,7 @@ PBBindingTable >> printOn: aStream
 
 "=== PBSpaceRegistries =========================================================="
 
-Object subclass: #PBSpaceRegistries instanceVariableNames: 'space table committedHook'.
+Object subclass: #PBSpaceRegistries instanceVariableNames: 'space table committedHook lists'.
 
 PBSpaceRegistries class >> new
   ^ PBUserError signal: 'PBSpaceRegistries is made by PBSpaceRegistries space:'.
@@ -205,6 +206,7 @@ PBSpaceRegistries >> _setSpace: aSpace
   space isNil ifFalse: [^ PBUserError signal: 'PBSpaceRegistries is initialised once'].
   space := aSpace.
   table := Atom on: PBBindingTable empty.
+  lists := Atom on: Dictionary new.
   ^ self.
 
 "The current PBBindingTable."
@@ -293,6 +295,29 @@ PBSpaceRegistries class >> mismatch: aName bound: aBoundList listed: aListedList
 
 "--- a transaction starts ---"
 
+"The module names the version aDatabaseRoot of the database aName lists (PBRegistryRoots
+ listedModulesOrNilIn: of its roots dictionary): #() when __currentModules is absent, nil when it is not
+ registry state. Read once per version (decision P2-25): the space keeps, per database, the pointer of the
+ last roots dictionary read and its list, and a start whose version has that pointer reads nothing. A stored
+ record never changes and its pointer is never reused (store.st: nothing appended is truncated or
+ rewritten), so an entry is right whenever it is read, whatever the order of the starts; a start on
+ another version reads that version's list and keeps it in place of the entry. Two starts that read at once
+ both read; the one whose compare-and-swap loses keeps nothing, and its answer is right all the same. A
+ roots dictionary with no pointer (never the case of a stored version) is read every time."
+PBSpaceRegistries >> listedIn: aDatabaseRoot database: aName
+  | objects pointer current kept listed updated |
+  objects := aDatabaseRoot objects.
+  pointer := objects pointer.
+  pointer isNil ifTrue: [^ PBRegistryRoots listedModulesOrNilIn: objects].
+  current := lists value.
+  kept := current at: aName ifAbsent: [nil].
+  (kept notNil and: [(kept at: 1) = pointer]) ifTrue: [^ kept at: 2].
+  listed := PBRegistryRoots listedModulesOrNilIn: objects.
+  updated := current copy.
+  updated at: aName put: { pointer. listed }.
+  lists value: updated ifCurrent: current.
+  ^ listed.
+
 "A transaction of the database aName starts on the list anArray of the database's version aKey, in the
  space root anOrigin (cluster mode): binds the database when it is not bound yet; answers the binding the
  transaction keeps, or nil (a mismatch, marked stale for the fallback). Builds nothing (proto_db started,
@@ -300,16 +325,21 @@ PBSpaceRegistries class >> mismatch: aName bound: aBoundList listed: aListedList
 PBSpaceRegistries >> started: aName names: anArray key: aKey origin: anOrigin
   ^ (self _started: aName names: anArray key: aKey origin: anOrigin) first.
 
-"{ the binding or nil. the list the database was bound to when the answer was decided }."
+"{ the binding or nil. the list the database was bound to when the answer was decided }. The bound list is
+ the one a start keeps (the fast path): a start whose list is the bound Array itself (listedIn:database:
+ answers one Array per version) compares nothing else. The loop answers through outcome, never by a return
+ from inside its block."
 PBSpaceRegistries >> _started: aName names: anArray key: aKey origin: anOrigin
   | current found committed outcome |
   [current := table value.
    found := current boundFor: aName.
-   (found notNil and: [found names = anArray]) ifTrue: [^ { found. anArray }].
-   "The coordinator is read outside the attempt (a read of its committed root, no lock of ours)."
-   committed := (found notNil and: [found origin notNil]) ifTrue: [self committedOrigin] ifFalse: [nil].
-   outcome := self _whenStarted: aName names: anArray key: aKey origin: anOrigin in: current committed: committed.
-   outcome first isNil or: [table value: outcome first ifCurrent: current]] whileFalse.
+   (found notNil and: [found names == anArray or: [found names = anArray]])
+     ifTrue: [outcome := { nil. { found. anArray } }. true]
+     ifFalse: [
+       "The coordinator is read outside the attempt (a read of its committed root, no lock of ours)."
+       committed := (found notNil and: [found origin notNil]) ifTrue: [self committedOrigin] ifFalse: [nil].
+       outcome := self _whenStarted: aName names: anArray key: aKey origin: anOrigin in: current committed: committed.
+       outcome first isNil or: [table value: outcome first ifCurrent: current]]] whileFalse.
   ^ outcome last.
 
 "The attempt of _started:...: { the new table, or nil when it is unchanged. the answer }, computed from
