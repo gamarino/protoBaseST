@@ -7,3 +7,4 @@ tests/interop/.venv-numpy
 tests/**/out/
 __pycache__/
 bench/out/
+.claude/worktrees/

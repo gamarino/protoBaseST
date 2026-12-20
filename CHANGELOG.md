@@ -4,377 +4,158 @@
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 
-- `tests/unit/registry_checklist.tsv` and `.sh`: every one of the 254 test functions of `proto_db`'s eleven
-  runtime-registry test files at `v2.0.0rc6` has a row. At Task 1: 12 ported (phase 1's envelope and legacy-field tests),
-  108 deferred to a task of the phase-2 plan, 71 to phase 5 (installs, merges, commits, binding, mismatch,
-  concurrency), 63 n/a (Python-only API: code objects, generators, coroutines, `contextvars`, `importlib`,
-  `functools.wraps`, Python's internal caches). `PHASE2_FINAL=1` makes a row still deferred to a task of the
-  plan an error; rows of a later phase stay. The checklist library accepts such exempt named tasks
-  (`CHECKLIST_FINAL_EXEMPT`).
-- Resolution vectors recorded from rc6 (`proto_db` ships none): `tests/conformance/fetch_resolution_vectors.sh`
-  and `tests/interop/py_rc6_resolution_vectors.py` write `tests/conformance/vectors-resolution/` (65 cases:
-  linearizations, lookups and super positions; see `docs/deviations.md`, "Conformance vectors").
-- `tests/conformance/rc6_sections.tsv` has phase-2 rows for `parents_database` and `registry_database`
-  (`parents_database` names `rc6_resolution.st` since Task 3, `registry_database` is `planned:` until
-  Task 6); `rc6_sections.sh` accepts phase 2 with phase 1's rules.
-- Records with parents in memory: `PBObject class >> withAll:parents:` and `PBObject >> withParents:` build
-  unsaved records whose parents are registry names and parented atoms, checked with `proto_db`'s texts
-  (`core/dbobject.py` `_checked_parents`). `with:value:` and `withAll:` now keep a record's parents (they
-  were `PBNotSupportedError`); saving a record with parents is refused instead (`PBNotSupportedError`,
-  format 5, phase 5), where the save used to drop them silently for a record built in memory. A subclass
-  may define its own `parents` method: protoBaseST reads the persisted parents through
-  `PBAtom >> _persistedParents` (the resolution, the save, the atom cache, `PBNotation`), and a stored field
-  `parents` on a record of such a class is `PBCorruptionError`.
+protoBaseST reads what `proto_db` v2.0.0rc6's runtime registry stores and resolves records through it, as
+rc6 does: records with parents, registry modules written in Smalltalk, the registry a reader builds from
+its version's module list, and the object view that reads a record through it. Nothing in this release
+writes registry state: installing a module is phase 5 (`docs/not-done.md`). Decisions P2-1 to P2-25 are in
+`docs/decisions.md`, section 6; every departure from rc6 is in `docs/deviations.md`.
+
+**Records with parents and resolution.**
+
+- `PBObject class >> withAll:parents:` and `PBObject >> withParents:` build unsaved records whose parents are
+  registry names and parented atoms, checked with `proto_db`'s texts (`core/dbobject.py` `_checked_parents`).
+  `with:value:` and `withAll:` keep a record's parents. Saving a record with parents is `PBNotSupportedError`
+  (format 5 is written in phase 5); a save no longer drops them silently. The persisted parents are read
+  through `PBAtom >> _persistedParents`, so a subclass may define its own `parents` method, and a stored field
+  `parents` on such a class is `PBCorruptionError`.
 - `PBResolution` and `PBResolved` (`src/protobase/resolution.st`): the C3 linearization over object parents
-  (an iterative walk, R159: one node per oid, the first met) and the lookup along it, with `proto_db`'s
-  texts for an inconsistent hierarchy, a stored cycle and a registry name reached without a registry.
-  `resolve:in:registry:` validates no name, as `resolution.resolve`; `resolveItem:in:registry:` is the
-  item form `o[name]` with its refusals (decisions P2-5 to P2-7).
-- `tests/unit/resolution_objects.st`; `tests/conformance/rc6_resolution.st` runs the 19 resolution vectors
-  without modules (Task 3; Task 5 runs them all); 29 rows of `registry_checklist.tsv` ported, one n/a.
-- Module declarations and the registry built from them (`src/protobase/modreg.st`): `PBDefinition`
-  (`data:` takes the canonical form and refuses an atom at any depth; `method:` takes a block of the receiver
-  and a `PBCall`), `PBExtensionDeclaration`, `PBModuleDeclaration`, `PBModuleDirectory`, `PBRegistry` and
+  and registry names (an iterative walk; R159: one node per oid, the first met), the lookup along it at
+  positions `0`, `k` and `{k. j}`, and `proto_db`'s texts for an inconsistent hierarchy, a stored cycle and a
+  registry name reached without a registry. Under a registry, a name's parents are the registry's (`base`
+  last); a name no module extends is an empty node the lookup passes. `resolve:in:registry:` validates no
+  name, as `resolution.resolve`; `resolveItem:in:registry:` is `o[name]` with its refusals (P2-5 to P2-7).
+  `resolve:in:registry:after:` is the super-send core, and `includes:in:registry:after:` is
+  `"name" in self._super()`. `invoke:on:call:` runs a method's block with the receiver and a `PBCall`. No
+  linearization or position is cached (P2-17).
+- Descriptors resolve as rc6's `_walk` resolves them: a Field answers its default, a Field without one is
+  passed over to an older declaration's (R150), an end answers nil, and a Computed's or an Aggregate's hit is
+  exact but its value is `PBNotSupportedError` until phase 3 (P2-15).
+
+**Module declarations and the registry** (`src/protobase/modreg.st`).
+
+- `PBDefinition`, `PBExtensionDeclaration`, `PBModuleDeclaration`, `PBModuleDirectory`, `PBRegistry` and
   `PBChainLink`. `PBRegistry build:from:` checks the module list, then orders the modules: `base` first, then
-  the smallest name by code point whose dependencies are placed (R253-R255). Two orders of one set build equal
-  registries (R257); no registry is cached. It builds the chains newest first and the parents of a registry
-  name (their union in load order, then `base`), and refuses dependency and parent-name cycles.
-  `PBRegistry installPlanFor:over:from:` answers the additions and the registry names introduced. Every
-  refusal keeps `proto_db`'s text. A module with no Smalltalk version is `PBNotSupportedError` naming it
-  (decision P2-3). The Smalltalk spelling of modules comes with Task 9, after the gate.
-- `tests/unit/registry_build.st` and `registry_load_order.st` (every permutation of a four-module set gives an
-  equal registry). 27 more rows of `registry_checklist.tsv` are ported.
-- Resolution through registry names (`PBResolution`, phase 2 Task 5): under a `PBRegistry`, a registry name's
-  parents are the registry's (`base` last) and its chain contributes definitions at positions `{k. j}`, newest
-  extension first; a data default resolves as itself (kind `#data`), a method as its block (kind `#method`).
-  A name no module extends is an empty node: the lookup goes on past it and `base` still comes last.
-  `resolve:in:registry:after:` is the super-send core: it finds the running extension in the current
-  registry by module, qualname and definitions (as Python does by its code object) and walks from
-  `{k. position + 1}` of its position there, refusing a missing registry, a foreign chain link and a linearization without its name
-  (`PBUserError`), and a name that is not an attribute name (`PBValidationError`, `resolution.py:660-664`).
-  `invoke:on:call:` runs a method's block with the receiver and a `PBCall`, answers data and misses to a call
-  without arguments, and refuses a call with arguments to anything but a method. No linearization or position
-  is cached (decision P2-17).
-- `tests/unit/resolution_registry.st` (the `parents_database` order with the conformance modules, Review Focus
-  3 and 4, empty nodes, super starts past the end of a chain); `tests/conformance/rc6_resolution.st` now runs
-  all 65 resolution vectors, the 46 with modules under a registry built from them, with their super entries
-  and the markers of method hits. 13 more rows of `registry_checklist.tsv` are ported; the five cache rows
-  read `n/a deviation: P2-17`.
-- The registry roots are read (phase 2 Task 6, `src/protobase/catalog.st`). `PBModuleList >> entries` checks
-  the stored pairs and answers `name -> depends` Associations; `names` reads a list that does not start with
-  `base` as if `base` came first (R235, Review Focus 1). `PBRegistryCatalog >> at:` answers a catalog object
-  only when it is a plain `PBObject` with the name among its persisted parents, and `names` lists the
-  registry names in key order. `PBRegistryRoots` reads the two roots of a version: `modulesIn:`,
-  `catalogIn:`, `root:in:class:`, `listedModulesIn:` and `listedModulesOrNilIn:`. A root of another class
-  is refused, and so is a malformed list or catalog: each is `PBCorruptionError` with `proto_db`'s text.
-- A reader's registry: `PBSnapshot >> registryFrom: aModuleDirectory` builds the registry of the version's
-  module list at the first call and keeps it with its directory (written once, by a compare-and-swap from
-  nil). A version that lists no module answers nil. A listed module the directory lacks is
-  `PBNotSupportedError` "Database '<db>' lists modules this process cannot load: Module '<m>' has no
-  Smalltalk version in this image: …", as `proto_db` refuses a module it cannot import. Opening and dumping
-  such a space need no registry (P2-2). No failure is remembered (deviation R202).
-- `tests/unit/registry_roots.st`, `registry_missing_module.st`, `tests/conformance/rc6_registry_read.st` (the
-  `registry_database` vector: installed names, catalog names, catalog parents, the registry's key; its
-  phase-2 row in `rc6_sections.tsv` is no longer planned) and `tests/interop/rc6_missing_module.sh` (the
-  corpus spaces of `semantic/01a_your_first_model` and `08_one_question_one_tree`: `proto_db` and protoBaseST
-  refuse the same database, with the same text up to the module's name). `tests/conformance/_rc6_registry_fixture.st`
-  declares `base` and the conformance modules as data. Three rows of `registry_checklist.tsv` are ported, three
-  read `n/a deviation: P2-17` (no registry shared across spaces, no remembered failure), and the rows that need a
-  transaction's registry move to Task 9a.
-- The rc6 corpus resolved by both sides (phase 2 Task 7, `tests/interop/rc6_corpus_resolution.sh`): for every
-  space of the rc6 corpus, `py_rc6_resolution.py` (`proto_db`, inside `with snapshot:`) and
-  `_st_rc6_resolution.st` (`PBResolution` under `registryFrom:`) resolve every object with persisted parents
-  reachable from the roots and mutables: its linearization, and its answer for its own and its parents'
-  attributes, every definition name of the registry and `zz_missing`. `compare_resolution.py` requires
-  equality but for two named rules: `DESCRIPTOR` (a descriptor hit is counted, phase 3 compares it) and
-  `MISSING_MODULE` (both sides refuse a database listing a module that `rc6_corpus_modules.tsv` marks `none`,
-  naming the same database and module). The two sides hold the same modules: the `proto_db` process cannot
-  import a `none` module, and protoBaseST declares exactly the `smalltalk` ones (`base` and the conformance
-  modules, as data). At this step the two vector spaces with parented records are compared in full, and the 32
-  databases that list an `erp_*`, `acme_*`, `library_model` or `erp_priced` module are refused by both. The run
-  takes about 3 minutes, within the runner's limit.
-- The Smalltalk module spelling and the object view (phase 2 Task 9, `src/protobase/extensions.st`; spelling S1,
-  decision P2-1). A registry module is a `PBModule` subclass (class side `moduleName`, `depends`, `extensions`,
-  `dataDirectory`), each extension a `PBExtension` subclass (`extends`, `parents`) whose other unary class-side
-  methods are its definitions: a block answer is a method, any other answer a data default. `PBModule class >>
-  declaration` compiles a module class to its `PBModuleDeclaration`; the reserved selectors of S1-D are not
-  definitions; a keyword or binary selector, a name starting with `_`, an API name, a default holding an atom
-  and a block of the wrong arity are refused, naming module, registry name and selector.
-  `PBModuleDirectory modules:` and `image` (every `PBModule` subclass loaded when a build looks a name up)
-  compile a module class only when a build needs its name: a broken class, or two classes of one module name
-  (both named), refuse only the databases that list the module, at the first lookup that needs the registry,
-  with the missing module's prefix (P2-2). `PBObjectSpace storage:modules:` restricts a space's directory;
-  `moduleDirectory` is made once, when the space is made, and compiles nothing then. `PBSnapshot >> registry` builds the registry from it, and `view: aRecord`
-  answers a `PBObjectView`: unary sends resolve from the start of the linearization (open recursion), keyword
-  sends call methods by the argument rule (receiver first; one keyword; a Dictionary of the other keywords),
-  `at:` is `o[name]` (a `PBBoundMethod` for a method), `includes:` is `name in o`, `inherited` continues after
-  the running extension (`PBUserError` outside a method). A miss answers nil (decision P2-18). The registry is
-  asked for only when a lookup needs it (P2-2). `PBRegistry >> shadowedNames` lists the definitions the view
-  hides behind its own selectors (decision P2-19, replacing `proto_db`'s members-first refusal). The refusals
-  of the super-send core now read "inherited from …".
-- `tests/unit/module_spelling.st` (the samples of the spelling and the conformance fixture compile to the
-  hand-built declarations; every refusal; `storage:modules:`) and `tests/unit/object_view.st` (open recursion,
-  own attributes first, `inherited`, the argument rule, bound methods, `shadowedNames`, P2-2's timing).
-  `tests/conformance/_rc6_registry_fixture.st` is rewritten as module classes (with a test version of `base`
-  until Task 10); `_st_rc6_resolution.st` reads every answer through the object view over the snapshot's own
-  registry, and `rc6_missing_module.sh` through the image's directory. Seven rows of `registry_checklist.tsv` are
-  ported and two read `n/a deviation: P2-19`.
-- The space binding, read side (phase 2 Task 9a, `src/protobase/binding.st`; decisions P2-10, P2-12 to
-  P2-14). `PBObjectSpace >> registries` (a `PBSpaceRegistries`, per space) binds each database, at its first
-  transaction, to the module list of its snapshot, building nothing (P2-2); the registry of a binding is built
-  at the first lookup that needs it and published once. `PBTransaction >> registry` and `view:` resolve
-  through the binding the transaction kept at its start; a list the space never adopted (another process
-  installed a module) is the mismatch `PBValidationError` "Database 'db': registry built for modules [...]
-  but the database lists [...]; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: 'db' to
-  rebuild it", never an automatic rebuild. `PBObjectSpace >> reloadRegistry:` rebuilds and rebinds (no cache
-  to invalidate, P2-13). Adopted lists of older versions get a binding of their own and never move the
-  database's binding; as-of reads never bind. `PBObjectSpace >> view:` and `fallbackRegistry` use the one
-  bound module set (two orders of one set are one; several sets are `PBUserError`). The cluster rule
-  (`committedOrigin`, a binding above the coordinator's committed root replaced or marked stale) is ported.
-  Every table change is a compare-and-set loop on an `Atom`. `PBDBError >> listedModules` answers the module
-  list of the mismatch and of a failed build (a snapshot's too). Transactions answer `_registryKey`, so
-  their views compare with `=` as a snapshot's do. Records name no transaction and there are no reader
-  blocks: `_check_block` is not ported (P2-14).
-- `tests/unit/registry_binding.st`, `registry_binding_concurrency.st` (actors: concurrent first builds share
-  one registry; resolutions racing with reloads never fail) and `tests/interop/rc6_binding_mismatch.sh` (a
-  space bound on `proto_db`'s stage-1 list sees another writer's install: the mismatch text equals rc6's, the
-  remedy spelled for Smalltalk, and the reads before and after `reloadRegistry:` equal rc6's).
-  `tests/unit/_spaces.st` writes several databases and versions (`databaseRoot:mutables:version:previous:oids:`,
-  `spaceRoot:oids:`). The 22 rows of `registry_checklist.tsv` deferred to Task 9a are ported; the
-  cache-invalidation row reads `n/a deviation: P2-13`, and the no-revalidation row stays phase 5.
-- The expression text form, read side (phase 2 Task 9b, `src/protobase/exprtext.st`; brought forward from phase
-  3 by decision P2-9). `PBExpressionText class >> parse:` parses a text as `proto_db` rc6 does (its
-  operator-precedence parser, step for step, no recursion): the tree is an Array per node, the constants
-  Strings, Integers and Decimals, `a and b and c` one node, a `-` before a decimal Python's unary minus (28
-  digits, half even with recorded exact ties, a zero positive; the exponent clamps of the context are not
-  verified against Python); every refusal has `proto_db`'s text and 1-based column. `check:`,
-  `check:inQuery:` (`check_ast`, depth limit 128) and `dependencies:` port the static check and the names a
-  tree reads; `PBInvariant class >> nameOf:` is the R279 name, byte for byte (`PBCodec`'s canonical msgpack).
-  Code points are classified as Python's `str` classifies them, through `PBUnicodeClasses`
-  (`src/protobase/unicodeclasses.st`, generated by `tools/gen_unicode_classes.py` from the rc6 venv's Python,
-  Unicode 16.0.0, decision P2-20; `tests/unit/unicode_classes_generated.sh` regenerates it and compares the
-  bytes). Nothing is evaluated (phase 3).
-- Expression text vectors recorded from rc6: `tests/conformance/fetch_expression_text_vectors.sh` and
-  `tests/interop/py_rc6_expression_text_vectors.py` write `tests/conformance/vectors-expression-text/` (251
-  cases: the 18 expression texts of the corpus modules and fixtures, found with Python's `ast` at the tag; the
-  texts and trees of rc6's parse and static-check tests; protoBaseST's own negation (exact ties included), Unicode and token
-  cases), run by `tests/conformance/rc6_expression_text.st`; `tests/unit/expression_text.st`.
-- `tests/unit/declarations_checklist.tsv` and `.sh`: every one of the 119 test functions of
-  `test_semantic_expressions.py`, `test_semantic_descriptors.py`, `test_semantic_classes.py` and
-  `test_semantic_compose.py` at `v2.0.0rc6` has a row: 11 ported (parse, check, dependencies), 29 deferred to
-  Task 9d (descriptors, S1-D declarations, their refusals, `module_contributions`, static descriptor
-  defaults), 62 to phase 3 (evaluation, `to_planner`, composition, `describe`, implicit parents), 3 to phase 5
-  (intents run in a session), 14 n/a (Python-only API). The vectors' test sources are checked against it.
-- Stored catalog Module items, read as `proto_db` reads them (phase 2 Task 9c, `src/protobase/catalogitems.st`;
-  decisions P2-9 and P2-16). `PBCatalogItems class >> moduleItemsIn:` reads a version's `__semanticCatalog` (nil
-  when it is absent, `PBCorruptionError` with rc6's text when it holds another type) and answers a Dictionary
-  from module name to its item: the fields of each record by catalog name, nested records as items, an
-  Expression as `{ast -> tree}`, `@tup` fields as Arrays, maps as Dictionaries, every field that is not
-  required omitted at its default, each field kind checked as `catalog/model.py` `_read_value` checks it (a
-  malformed record is `PBCorruptionError` "Malformed semantic catalog record at <path>: <detail>", path and
-  detail `proto_db`'s). `withoutInstallMarkers:` drops the three install markers (`store.py:569-570`);
-  `describe:` gives an item's `PBNotation` description. Every part `from_atoms` reads (`module_set`, `modules`,
-  `entities`, `code_entities`, the enumerations, `ext`) is read in its order with its checks, so a malformed part
-  is refused with rc6's text; only `check_model` and the loading rule are phase 3 (not-done.md). The field-kind
-  tables take their names and order from `catalog.st`'s `fieldOrder`. Tests: `tests/unit/catalog_module_items.st`,
-  `tests/interop/rc6_catalog_items.sh` (37 hand-built catalogs, rc6's answers recorded by
-  `py_rc6_catalog_items.py` and compared),
-  `tests/conformance/rc6_catalog_modules.st` (the catalog vector's items equal `catalog_model.json`'s
-  `modules`), `tests/interop/rc6_corpus_module_items.sh` (every corpus database with a catalog: 34 databases,
-  105 module items, equal to rc6's `from_atoms(...)["modules"]`).
-- The module `base` (phase 2 Task 10, `src/protobase/modules/base.st`, imported by `src/protobase.st`):
-  `PBBaseModule` declares `base` as `proto_db`'s `modules/base.py` does, with one extension of the registry
-  name `base` and one definition, `read_data_file`. `PBDataFile` finds the asking module (R208: the module of
-  the registry method that asked, past overrides that pass the request on; a call outside a registry method
-  is `PBUserError`), checks that the module is in the registry and has a `dataDirectory`, and makes
-  `proto_db`'s path checks with its texts (type, NUL, absolute in POSIX and Windows forms, a real path that
-  leaves the directory, through `..` or a symbolic link). It then refuses with `PBNotSupportedError`: reading
-  the file safely needs protoST to open it without blocking and tell the open file's type, real path and
-  identity (decision P2-4). The request is `docs/proposals/2026-12-19-protost-open-file-identity.md`; no
-  timing-dependent check is shipped. A view a method runs on now knows the view the message was sent to
-  and the definition it runs (`PBObjectView >> _caller`, `_invoked`), the calling frames the asking module
-  is found through, and answers its running extension only while its method is active (a once-only mark set
-  in an `ensure:` when the method returns or unwinds): a receiver that escapes its method (a method that
-  answers `this`, a bound method's `receiver`) is no longer a registry method, as in `proto_db`, and its
-  `inherited` is `PBUserError`. A bound method runs each call on a fresh frame. A symbolic-link loop on a data
-  path is kept unresolved, as CPython's non-strict `realpath` does, instead of escaping as `FileSystemError`;
-  a view whose reader has no registry is `PBUserError` "read_data_file() called with no registry current".
-  `tests/unit/base_module.st` builds `proto_db`'s fixture tree under `mktemp -d` (symbolic links, loops and a
-  FIFO through `ln -s` and `mkfifo`) and removes it in an `ensure:`; nine rows of `registry_checklist.tsv`
-  are ported, five stay `deferred protost-fd`. The test-only `base` of `_rc6_registry_fixture.st` and `object_view.st`, and the
-  hand-built `base` declarations of `registry_build.st`, `registry_load_order.st` and
-  `resolution_registry.st`, are replaced by `PBBaseModule`.
-- Declarations in modules, spelling S1-D (phase 2 Task 9d, `src/protobase/declarations.st`; decisions P2-11, P2-15,
-  P2-21): an extension class may answer `typeName` (a type declaration; a `PBRelationship` subclass declares a
-  relationship type), `supertypes`, `entity` (the entity fields) and `descriptors`, an Array of
-  `PBFieldDescriptor`, `PBComputedDescriptor`, `PBAggregateDescriptor`, `PBRelationDescriptor`, `PBRoleDescriptor`,
-  `PBRelationToDescriptor` (with `PBEnum` and `PBValidity`), `PBIntent` and `PBInvariant`. Each is validated when
-  built, with `proto_db`'s texts, and answers its catalog item (`element`, defaults omitted); `PBExtension class >>
-  declarationFor:` compiles them into the chain (definitions of kind `#descriptor`, intents as methods) and the
-  extension's semantic declarations, with the refusals of `classes.py:249-293`. `PBInvariant` is declared again
-  with its instance variables and its class-side `nameOf:` defined again after it (the name itself is now
-  `PBExpressionText invariantNameOf:`; `tests/unit/invariant_redeclaration.st`).
-- Descriptor resolution (`src/protobase/resolution.st`): a Field answers its default, a Field without one is
-  passed over to an older declaration's (R150), an end answers nil, and a Computed's or an Aggregate's hit is exact
-  but its value is `PBNotSupportedError` until phase 3 (P2-15). `PBResolved >> descriptor`. An intent reached
-  through a view, `inherited` or a bound method is `PBUserError` "The intent '<name>' of '<type name>' is invoked
-  on a version obtained from a SemanticSession; this version was not". `PBDefinition class >> descriptor:`,
-  `intent:`; `PBExtensionDeclaration` and `PBChainLink` carry `semantic` (a deep copy, in and out). The catalog
-  resolution vectors (`tests/interop/py_rc6_catalog_resolution_vectors.py`,
-  `tests/conformance/fetch_catalog_resolution_vectors.sh`, 7 cases pinned by SHA-256) record rc6's resolution of
-  the catalog fixture's descriptors; `tests/conformance/rc6_catalog_resolution.st` compares protoBaseST's.
-- Catalog items of code modules (`src/protobase/catalogitems.st`): `PBCatalogItems class >> moduleItem:in:` is
-  `proto_db`'s `module_contributions`; `plain:`, `stored:matches:` (the stored item less its install markers equals
-  the code item, store.py:568-571) and `moduleSetIn:`. The catalog fixture's two modules
-  (`tests/conformance/_rc6_catalog_fixture.st`) give items equal to `catalog_model.json`'s
-  (`tests/conformance/rc6_catalog_modules.st`, 21 checks).
-- `tests/interop/rc6_corpus_module_items.sh` also compares the code items (`module_contributions` over the
-  version's registry, or over the catalog's `module_set` when the version lists none) and whether each stored
-  item matches its code; a code answer refused for a module without a Smalltalk version is matched by
-  `compare_resolution.py`'s rule `MISSING_MODULE`. The rc6 catalog fixture is vendored as
-  `tests/interop/rc6_catalog_fixture.py`, pinned by its SHA-256 and compared with the tag when the checkout is
-  there. `compare_resolution.py`'s rule `DESCRIPTOR` becomes `COMPUTED` (every descriptor hit compared, a
-  computed one without its value), checked on a synthetic pair by `rc6_corpus_resolution.sh`;
-  `py_rc6_resolution.py` records a descriptor hit as `resolution._walk` resolves it. `rc6_corpus_modules.tsv`
-  names `conformance.catalog_base` and `conformance.catalog_sales`.
-- `tests/unit/declarations.st` (150 checks), `tests/unit/descriptor_resolution.st` (23):
-  `declarations_checklist.tsv` now has 38 rows ported, 67 deferred (1 to Task 12, 63 to phase 3, 3 to phase 5) and
-  14 n/a; no row is deferred to Task 9d.
-- The tutorial's registry modules ship in Smalltalk (Task 11): `src/protobase/modules/erp_model.st`,
-  `erp_sales.st`, `erp_unknown.st`, `erp_labels.st`, `erp_crm.st`, `erp_forecast.st`, `erp_rules.st`,
-  `erp_regions.st`, `erp_regions_required.st`, `erp_positive.st`, `erp_positive_warned.st` and `erp_pricing.st`, the
-  versions of `proto_db` v2.0.0rc6's `examples/tutorial/erp_*.py` in the spellings S1 and S1-D (each class comment
-  cites the Python lines it ports). A program loads one with `Import from: 'protobase/modules/<name>'`.
-  `tests/interop/rc6_module_records.sh` (`py_rc6_module_records.py`, `_st_rc6_module_records.st`) compares, for
-  each of the twelve, what installing it over an empty database plans, lists and catalogs, the registry of the
-  resulting list (key, extensions with each definition's kind, parents) and its catalog Module item, as decoded
-  JSON, whole: all equal to `proto_db`'s. `rc6_corpus_modules.tsv` gives the ten `erp_*` modules the corpus lists
-  their Smalltalk versions, so `rc6_corpus_resolution.sh` and `rc6_corpus_module_items.sh` now compare their
-  databases in full (`proto_db`'s side imports them from `examples/tutorial`): 95 stored module items match their
-  code, and `MISSING_MODULE` refusals remain only for `acme_*`, `library_model` and `erp_priced`.
-  `rc6_missing_module.sh` names `erp_priced` as `proto_db` does; its `erp_model` tolerance is removed.
-- Module methods answer as `proto_db`'s (decision P2-22): `PBCodec pyStr:` (Python's `str()`, formerly the private
-  `_pyStr:`; `tests/unit/py_str.st`) renders the values `erp_labels`' and `erp_crm`'s `label` format, where the
-  S1 samples used `printString` and `,` (on the catalog entry of `erp.Opportunity` the label raised a protoST
-  `Error` where `proto_db` answers `'#None None (lead)'`). The method-answer vectors
-  (`tests/interop/py_rc6_method_answer_vectors.py`, `tests/conformance/fetch_method_answer_vectors.sh`, 14 cases
-  pinned by SHA-256) record rc6's answers of `label` and `move_to`; `tests/conformance/rc6_method_answers.st`
-  compares protoBaseST's exactly. Other method answers (`erp_crm`'s `label`) are not verified until phase 3.
-- `PBCodec pyStr:` answers Python's `str()` for every leaf kind the codec decodes (fix round 2): a date, time,
-  naive or fixed-offset datetime and timedelta in their `str()` forms and a UUID as its bare hex form, where it
-  answered their repr; a datetime in an IANA zone is refused (`PBNotSupportedError`, no time-zone database).
-  60 `pyStr` cases in the method-answer vectors (74 cases now) record rc6's `str()` of each kind, containers
-  included, and `tests/unit/py_str.st` adds hand-checked edge cases (`-0.0`, `1e-05`, `1E+2`, `0E+2`).
-- The semantic kit's registry modules ship in Smalltalk (Task 12): `src/protobase/modules/acme_sales.st` and
-  `acme_delivery.st`, the versions of `proto_db` v2.0.0rc6's `docs/kit/semantic/acme_sales.py` and
-  `acme_delivery.py` in the spellings S1 and S1-D (each class comment cites the Python lines it ports).
-  `rc6_module_records.sh` compares them too (14 modules, 151 extensions, 542 definitions, all equal to
-  `proto_db`'s; its Python side imports them from `docs/kit/semantic`). `rc6_corpus_modules.tsv` gives them their
-  Smalltalk versions, so the kit's databases are compared in full by `rc6_corpus_resolution.sh` (no refused
-  database left in the kit group) and `rc6_corpus_module_items.sh` (101 code module items, 98 stored items match
-  their code); `MISSING_MODULE` refusals remain only for `library_model` and `erp_priced`.
-  `tests/unit/acme_modules.st` ports `test_semantic_compose.py::test_module_contributions_of_the_demo`, the
-  declarations checklist's last row deferred to a task of this plan (now 39 ported, 66 deferred to phases 3 and 5,
-  14 n/a). Neither module builds a text answer. `add_line`'s block is the S1-D sample's placeholder: `proto_db`
-  reaches its effect through `intent_context()`, and phase 5 decides the effect API (on the view or on an intent
-  context) and rewrites the block.
-- An intent called through a view binds its arguments before it is refused (Task 12, fix round 1): a call that
-  does not bind is `PBValidationError` `Intent '<name>': <bind error>` with `inspect.Signature.bind`'s texts, as
-  rc6's `IntentInvoker` (`classes.py:425-451`), where protoBaseST gave the session refusal for every call
-  (`PBIntent >> bind:`). The method-answer vectors now hold 88 cases (digest `677a2951…`): `confirm` and
-  `add_line` well-formed (the session refusal) and with a missing argument, too many positional arguments, an
-  unexpected keyword and a repeated argument, and `move_to` with a missing argument and an unexpected keyword;
-  `rc6_method_answers.st` sends the keyword calls. The shapes no message can express are in `deviations.md`.
-- Acceptance over the whole rc6 corpus for phase 2 (Task 13): every parented object of the corpus resolves as in
-  `proto_db` (`rc6_corpus_resolution.sh`: 330 objects, 315 linearizations and 12,214 names compared, 71 computed
-  names whose values are not compared, 15 names refused under `MISSING_MODULE` in 3 refused databases).
-  `rc6_corpus_resolution.sh` now also ports `test_registry_load_order.py::
-  test_two_databases_installing_in_opposite_orders_compose_the_same_registry`, the registry checklist's last row
-  deferred to a task of this plan: the corpus's two databases listing one module set in two orders
-  (`semantic/05_modules_and_composition` and `07_history`) build the same registry and their objects answer alike,
-  on both sides, and a tampered copy fails the check. `rc6_corpus_modules.tsv` is final: `library_model` and
-  `erp_priced`, declared inside chapter scripts, have no Smalltalk version, and databases listing them stay
-  refused (R-P4; `docs/not-done.md`).
-- The documentation on the approved module spelling (Task 14). Chapter M8 of the model track
-  (`docs/tutorial/model/08-modules-and-extension.md`) drops its review banner and quotes the shipped
-  `src/protobase/modules/erp_labels.st` and `erp_crm.st` line for line; a new section, "When another program
-  installs a module", in the chapter's concept part, teaches the space binding, adopted lists, the mismatch
-  and `reloadRegistry:`, with a "what to try"; `tests/docs/model_mismatch_text.sh` checks its quoted text
-  against `PBSpaceRegistries mismatch:bound:listed:`. "What this does not do" says what phases 3 and 5 bring.
-  Its examples 1 and 3 and its exercises lose their pending guard and run under
-  `examples/model/run_with_modules_database.sh` (a test, exit 77 without the rc6 venv), which builds
-  `build_modules.py`'s database, runs them, and stages the section's second writer to check its text and the
-  `'USD'` read after the reload; `tests/run_tests.sh` excludes the three programs, as it excludes the ERP
-  demo's step scripts, and each skips when `PROTOBASEST_MODEL_MODULES` is not set. Example 2 waits for
-  phase 3. Every `Import from: 'erp_*'` of `examples/model/` is now `'protobase/modules/erp_*'`, resolved on
-  `STPATH` (the read API sketch's section 4 follows). Chapter M2's edge example checks that the image holds
-  `ErpModelOpportunity`, the module's code, and still no class `Opportunity` (9 checks; it runs from phase 3),
-  and the chapter says why that is the lesson. The glossary adds `adopted list`, `binding` and `descriptor`.
-  `tests/docs/tutorial_chapters_sync.sh` checks that a model chapter's `smalltalk` block that follows
-  `<!-- module: src/protobase/modules/<name>.st -->` is a run of consecutive lines of that file, blank lines
-  included (decision P2-22: quotes of the shipped modules are exact). `docs/reference.md`'s "The module and its files" lists the phase-2 files and
-  `src/protobase/modules/`; `docs/deviations.md` says which registry each reader's view uses and that the
-  fallback is reached only through `PBObjectSpace >> view:`; `docs/not-done.md` and the README state that the
-  runtime registry is read, not installed.
-- Learner review of chapter M8 (`docs/tutorial/model/reviews/2026-12-phase2.md`, decision P2-23): two fresh readers,
-  a Smalltalker and a Python programmer, read the concept guide, M2, M8 and the glossary; every finding is fixed or
-  answered in the text. A new concept page, `docs/concepts/07-modules-and-extension.md`, says first that the database
-  stores module names and each language supplies the code; a new page, `docs/tutorial/model/reading-smalltalk.md`,
-  teaches Python readers the Smalltalk the chapters use. Every learner page has one status note at the top, and its
-  prose carries no phase, release or decision numbers (they move to "For maintainers" lines). M8 is re-paced: its terms come
-  one at a time, "record" is settled against M2's stored record, a registry name is told apart from the entity type of
-  the same name, `resolve:`'s `kind` is called the sort of definition, and "newest first" is now "last in load order
-  first"; the second-writer section moves after the examples and defines transaction, binding and adopted list in
-  turn. Example 1 (11 checks) declares two modules that do not depend on each other and shows that two lists of the
-  same names build one load order, broken by name, and one answer. Example 2 explains `this inherited label` as two
-  messages and what it answers past the last definition; `tests/unit/object_view.st` (57 checks) adds two checks for
-  it. The glossary adds image, object view, registry, snapshot, space, stored record and transaction; M0 defines a
-  transaction.
-  A follow-up corrects the `inherited` statement: reading past the last definition matches `proto_db` (`None`),
-  but a call does not, since Python's `self._super().label()` raises `TypeError` where the unary send answers nil;
-  `docs/deviations.md` records it. M0 and M1 get the same status note and maintainer line, and the step a chapter
-  waits for is now a Pending marker, an HTML comment `tests/docs/tutorial_chapters_sync.sh` reads, in place of the
-  visible "runs from phase" line.
-- Fixed: two builds of one module list from `PBModuleDirectory image` built unequal registries once a listed
-  module declared an intent (`erp_model`'s `move_to`, `acme_sales`' `add_line` and `confirm`). Each build
-  evaluates an extension class's `descriptors` again, and `PBIntent >> =` compared blocks by identity, so the
-  fresh closure made the intent, its `PBDefinition`, its `PBChainLink` and the registry unequal; two in-method
-  views of one record under two such builds compared unequal, and `inherited` refused the other build's running
-  link. An intent now records the extension class that declared it (`PBIntent >> origin`), and two intents are
-  equal when they have the same name and element and the same declaring class, or, when neither has one, the
-  same block (decision P2-24); `hash` is unchanged. An extension class or type declaration that is not a direct
-  subclass of `PBExtension` or `PBRelationship` is now refused when a registry is built (it inherited its
-  superclass's `descriptors`, and rc6 refuses an `Extension` subclass of another class); for a type declaration
-  the refusal points to `supertypes`, naming the superclass's type when it declares one.
-  `tests/unit/registry_equality.st` (new) and three checks in `tests/unit/declarations.st`.
-- Phase 2 verified (Task 16). The checklists are final: `registry_checklist.tsv` has 123 rows ported, 56
-  deferred to phase 5, 5 deferred to `protost-fd` (until protoST ships the open-file identity) and 70 n/a;
-  `declarations_checklist.tsv` has 39 ported, 63 deferred to phase 3, 3 to phase 5 and 14 n/a; no row is
-  deferred to a task of the phase-2 plan, and `rc6_sections.sh` passes with `STRICT=1`. The full default suite
-  passes with both interop venvs: 382 passed, 0 failed, 14 skipped (the numpy interop venv is absent, and 13
-  model-track programs wait for phase 3). `bench/run_tx_start.sh` (`tx_start.st`, `build_tx_start_spaces.py`)
-  measures what the space binding adds to a transaction start: 1.33 M cycles (+47 %) on a database that lists
-  no modules and 2.40 M (+83 %) on one that lists four, about 0.4 and 0.8 ms on the machine measured, less
-  with one root read after the start (`docs/deviations.md`, "Transaction starts and the space binding";
-  `docs/not-done.md`, "Speed").
-- A transaction start reads its version's module list once per version (decision P2-25,
-  `PBSpaceRegistries >> listedIn:database:`): the space keeps, per database, the pointer of the last roots
-  dictionary read and its list, which a stored record never changes, and the binding's fast path compares the
-  list by identity first and no longer returns from inside its loop. The binding is still taken at the start,
-  as rc6 takes it. What the binding adds to a start falls from 1.62 M to 0.17 M instructions on a database
-  that lists no modules and from 2.35 M to 0.15 M on one that lists four (about +5 % over `7cc1d82`); the
-  added cost was the fresh roots dictionary and key nodes each start loaded from the atom cache, the key's
-  canonical form, the list's `names`, and a non-local return, not the binding table.
-  `tests/unit/registry_binding.st` section 10 checks the per-version read and rc6's mismatch after a foreign
-  install on a database bound to the empty list.
-- Fix round 1 of P2-25: a list read that answers `nil` (a `__currentModules` that is not registry state, or a
-  segment that could not be opened at that moment) is never kept, so it is read again at the next start, as rc6
-  reads at every start; the kept list never reaches a caller (`listedIn:database:`, `PBBinding >> names` and
-  `PBDBError >> listedModules` answer copies; `PBBinding >> _names` is the shared one). Section 10 adds a failed
-  read and a lost compare-and-swap made deterministic through `_readListed:`, the copies, and a miss proved by a
-  loaded roots dictionary. `tests/interop/rc6_binding_mismatch.sh` records rc6's answers for a database bound to
-  the empty list and then installed into by another space. `bench/run_tx_start.sh` checks what each measured
-  run bound (`bound [...]`, `kept [...]`).
+  the smallest name by code point whose dependencies are placed (R253-R255), so two orders of one set build
+  equal registries (R257). Chains are newest first; a registry name's parents are their union in load order,
+  then `base`. Dependency and parent-name cycles are refused, and `installPlanFor:over:from:` answers what an
+  install would add. Every refusal keeps `proto_db`'s text. A listed module with no Smalltalk version is
+  `PBNotSupportedError` naming it (P2-3).
+
+**The registry roots** (`src/protobase/catalog.st`).
+
+- `PBModuleList >> entries` and `names` (a list that does not start with `base` reads as if `base` came
+  first, R235), `PBRegistryCatalog >> at:` and `names`, and `PBRegistryRoots` (`modulesIn:`, `catalogIn:`,
+  `listedModulesIn:`, `listedModulesOrNilIn:`). A malformed list or catalog, and a root of another class, are
+  `PBCorruptionError` with `proto_db`'s texts.
+
+**Registry modules in Smalltalk and the object view** (`src/protobase/extensions.st`; spelling S1, P2-1).
+
+- A registry module is a `PBModule` subclass (`moduleName`, `depends`, `extensions`, `dataDirectory`), each
+  extension a `PBExtension` subclass (`extends`, `parents`) whose other unary class-side methods are its
+  definitions: a block is a method, any other answer a data default. `PBModule class >> declaration` compiles
+  a module class; each refusal names the module, the registry name and the selector.
+- `PBModuleDirectory modules:` and `image` compile a module class only when a build needs its module name
+  (P2-2). A broken class, or two classes of one module name, refuse only the databases that list that module,
+  at the first lookup that needs their registry, with the prefix "Database '<db>' lists modules this process
+  cannot load: ". Any other `Error` a listed module's classes signal while compiled is `PBNotSupportedError`
+  "Module '<m>' cannot be compiled from <class>: <error>", as rc6 refuses an import that raises. Other classes
+  are read without being compiled, and one that signals there declares nothing for that build. Two directories
+  of the same module classes, in any order, are equal, and so are two image directories.
+- `PBObjectSpace storage:modules:` restricts a space's directory. `PBSnapshot >> registry`,
+  `PBTransaction >> registry` and `view: aRecord` answer the reader's registry and a `PBObjectView`: a unary send
+  resolves from the start of the linearization (open recursion) and answers nil on a miss (P2-18); a keyword
+  send calls a method by the argument rule; `at:` is `o[name]`, `includes:` is `name in o`, and `inherited`
+  (inside a method) continues after the running extension, with `name`, `at:` and `includes:`; it is never
+  compared nor stored. The registry is asked for only when a lookup needs it (P2-2). `PBRegistry >>
+  shadowedNames` lists the definitions the view's own selectors hide (P2-19). Views of one record are equal
+  when their registries would be equal, through one space or two spaces of equal module sets.
+
+**The space binding** (`src/protobase/binding.st`; P2-10, P2-12 to P2-14, P2-25).
+
+- `PBObjectSpace >> registries` binds each database, at its first transaction, to its version's module list,
+  building nothing; the registry is built at the first lookup that needs it and published once. A transaction
+  resolves through the binding it kept at its start. A list the space never adopted (another process installed
+  a module) is the mismatch `PBValidationError` "Database 'db': registry built for modules [...] but the
+  database lists [...]; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: 'db' to rebuild
+  it". `PBObjectSpace >> reloadRegistry:` rebuilds and rebinds; `view:` and `fallbackRegistry` use the one
+  bound module set. The cluster rule (`committedOrigin`) is ported. Every table change is a compare-and-set on
+  an `Atom`; no failure is remembered. `PBDBError >> listedModules` answers the list of a mismatch or of a
+  failed build.
+- A start reads its version's module list once per version (P2-25), since a stored record never changes; a
+  read that fails is never kept. The binding adds about 0.16 M to 0.17 M instructions (+5 %) to a transaction
+  start (`bench/run_tx_start.sh`, which checks what each run bound; `docs/deviations.md`, "Transaction starts
+  and the space binding"). History, not the cost of this release: as first written the binding added 1.6 M to
+  2.4 M instructions per start, which led to P2-25.
+
+**The expression text form, read side** (`src/protobase/exprtext.st`; brought forward from phase 3, P2-9).
+
+- `PBExpressionText class >> parse:`, `check:`, `check:inQuery:` and `dependencies:` port rc6's parser and
+  static check step for step, with its texts and 1-based columns; `PBInvariant class >> nameOf:` is the R279
+  name, byte for byte. Code points are classified as Python's `str` does, through `PBUnicodeClasses`
+  (`src/protobase/unicodeclasses.st`, generated from Unicode 16.0.0, P2-20). The exponent clamps of the
+  decimal context are not verified against Python. Nothing is evaluated (phase 3).
+
+**Declarations in modules** (`src/protobase/declarations.st`; spelling S1-D, P2-11, P2-15, P2-21).
+
+- An extension class may answer `typeName` (a `PBRelationship` subclass declares a relationship type),
+  `supertypes`, `entity` and `descriptors`: `PBFieldDescriptor`, `PBComputedDescriptor`,
+  `PBAggregateDescriptor`, `PBRelationDescriptor`, `PBRoleDescriptor`, `PBRelationToDescriptor` (with `PBEnum`
+  and `PBValidity`), `PBIntent` and `PBInvariant`, each validated with `proto_db`'s texts and answering its
+  catalog item. An intent reached through a view is `PBUserError` (it runs in a session, phase 5); a call that
+  does not bind is refused first with `inspect.Signature.bind`'s texts. Two intents are equal when they are one
+  declaration (P2-24), so two builds of one list from the image are equal registries.
+
+**Stored catalog Module items** (`src/protobase/catalogitems.st`; P2-9, P2-16).
+
+- `PBCatalogItems class >> moduleItemsIn:` reads a version's `__semanticCatalog` as rc6's `from_atoms` reads
+  it, every part in its order with its field-kind checks and texts; `moduleItem:in:` is
+  `module_contributions`, and `stored:matches:` compares a stored item with its code. `check_model` and the
+  loading rule are phase 3.
+
+**The module `base` and the shipped modules** (`src/protobase/modules/`).
+
+- `PBBaseModule` declares `base` with one definition, `read_data_file`. `PBDataFile` finds the asking module
+  (R208), checks the module and makes `proto_db`'s path checks with its texts, then refuses with
+  `PBNotSupportedError`: reading safely needs an open-file identity protoST does not offer yet (P2-4; the
+  request is `docs/proposals/2026-12-19-protost-open-file-identity.md`).
+- The tutorial's twelve `erp_*` modules and the semantic kit's `acme_sales` and `acme_delivery` ship in
+  Smalltalk (each class comment cites the Python lines it ports); a program loads one with
+  `Import from: 'protobase/modules/<name>'`. Their method answers match rc6's (P2-22): `PBCodec pyStr:` is
+  Python's `str()` for every leaf kind the codec decodes; a datetime in an IANA zone is refused.
+  `erp_crm`'s `label` answer is not verified until phase 3. `add_line`'s block is a placeholder until phase 5
+  decides the effect API.
+
+**Documentation.**
+
+- Chapter M8 of the model track (`docs/tutorial/model/08-modules-and-extension.md`) quotes the shipped
+  modules line for line and teaches the binding, the mismatch and `reloadRegistry:`; its examples 1 and 3 and
+  its exercises run under `examples/model/run_with_modules_database.sh`, and example 2 waits for phase 3. A
+  concept page (`docs/concepts/07-modules-and-extension.md`) and a page for Python readers
+  (`docs/tutorial/model/reading-smalltalk.md`) are new, and the glossary gains the phase's terms. The learner
+  review of the chapter, by a Smalltalker and a Python programmer, is recorded in
+  `docs/tutorial/model/reviews/2026-12-phase2.md` (P2-23).
+  `tests/docs/tutorial_chapters_sync.sh` checks that a quoted module is a run of lines of the shipped file, and
+  `tests/docs/model_mismatch_text.sh` checks the quoted mismatch text.
+
+**Verification.**
+
+- Checklists: `tests/unit/registry_checklist.tsv` has a row for each of the 254 test functions of rc6's
+  runtime-registry tests: 123 ported, 56 deferred to phase 5, 5 deferred to `protost-fd` (the open-file
+  identity) and 70 n/a. `tests/unit/declarations_checklist.tsv` covers the 119 test functions of rc6's semantic
+  expression, descriptor, class and compose tests: 39 ported, 63 deferred to phase 3, 3 to phase 5 and 14 n/a.
+  Run with `PHASE2_FINAL=1`, no row is deferred to phase-2 work.
+- Vectors recorded from rc6, each pinned by SHA-256: 65 resolution cases (`tests/conformance/vectors-resolution/`),
+  251 expression-text cases, 88 method-answer cases (with 60 `str()` cases) and 7 catalog-resolution cases.
+- The rc6 corpus: `tests/interop/rc6_corpus_resolution.sh` resolves every parented object of the corpus on both
+  sides (330 objects, 315 linearizations and 12,214 names equal; 71 computed names whose values wait for phase
+  3; 3 databases refused alike because they list `library_model` or `erp_priced`, which have no Smalltalk
+  version), including the two databases that list one module set in two orders.
+  `tests/interop/rc6_module_records.sh` compares what installing each of the 14 shipped modules plans, lists,
+  catalogs and builds (151 extensions, 542 definitions), and `rc6_corpus_module_items.sh` the corpus's catalog
+  Module items. `rc6_missing_module.sh`, `rc6_binding_mismatch.sh` and `rc6_catalog_items.sh` compare refusals
+  and reads with rc6's.
+- When phase 2 was verified, the full default suite passed with both interop venvs (382 passed, 0 failed, 14
+  skipped: the numpy interop venv was absent, and 13 model-track programs wait for phase 3).
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

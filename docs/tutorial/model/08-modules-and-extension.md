@@ -1,6 +1,6 @@
 # M8. Modules and extension
 
-<!-- pending: phase 2 Task 14 for examples 1, 3 and the exercises; phase 3 (protoBaseST 0.5.0) for example 2 -->
+<!-- pending: phase 3 (protoBaseST 0.5.0) for example 2; examples 1, 3 and the exercises run -->
 > **Status:** examples 1 and 3 and the exercises run, against a database Python wrote. Example 2 waits for
 > protoBaseST to read a deal as one of its kind. Installing a module from Smalltalk is not built yet.
 

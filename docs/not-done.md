@@ -334,4 +334,20 @@ In the order the cost of the omission is felt:
 4. Speed of the record and node paths, which is protoST VM work more than library work.
 5. For the cluster: Phase D (tiered storage), once Phases A-C are reviewed, and pipelined permits
    if the measured throughput matters to someone.
-6. The runtime registry (format 5), in its own plan.
+6. Installing registry modules from Smalltalk (the registry's write side, phase 5); the read side ships
+   (phase 2).
+
+Carried to phase 3 from the reviews of phase 2 (each is phase-3 work, recorded here so it outlives the
+phase-2 working notes):
+
+- **The glossary-order guard in chapters M3-M7.** Chapter M8 made "parent", "base" and "inherited" glossary
+  terms. M3-M7 come before it and their phase-3 drafts may use these words in their ordinary sense; where
+  `tests/docs/model_glossary_order.sh` flags such a use, the draft needs a `glossary-ok` escape (or another
+  word) when it is written.
+- **The `6000.0` in chapter M8's example 2.** The example expects `Decimal` `printString` to keep Python's
+  exponent for the product `12000 * 0.5`. It is marked not verified in the chapter and is checked when
+  example 2 runs (phase 3).
+- **One reader of the stored catalog.** `PBNotation _isReadableCatalog:` (`notation.st`, the dump's data
+  types) checks some of `from_atoms`'s field kinds, and `PBCatalogItems` (`catalogitems.st`) reads every part
+  with all of them. Phase 3, which reads the catalog for the session, merges the first into the second, so one
+  reader decides what a readable catalog is.
