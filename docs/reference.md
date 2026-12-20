@@ -799,21 +799,23 @@ In the exact context, a result whose exponent falls below Etiny drops digits: `#
 not zero, `#rounded` when only zeros are dropped. An exact sum or difference aligns the coefficient of the operand
 with the larger exponent on the other's, as Python does, so `1E+1000001 + 1` is a coefficient of 1,000,002 digits
 (about 1 s); an aligned coefficient of more than `PBDecimalMath exactDigitsBound` (2,000,000) digits is
-`PBNotSupportedError`, never attempted (decision P3-10, with the measurements). No digit count prints a large
-Integer and no rounding divides two large ones (protoST does both in quadratic time), so `fixed:` of a
-100,000-digit coefficient takes milliseconds.
+`PBNotSupportedError`, never attempted (decision P3-10, with the measurements; one stored value reaches it, since
+an rc6 sum folds from 0: `docs/deviations.md`). No digit count prints a large Integer and no rounding uses protoST's
+`//` on two large ones, but the cost of every operation still scales with the input's size as one schoolbook
+multiplication does, since protoCore multiplies large Integers schoolbook-style (`fixed:` of a 100,000-digit
+coefficient takes about 20 ms, of a 1,000,000-digit one about 3 s); only the exponent gap is bounded.
 
-To add up decimals, fold with `exactAdd:to:` from the Integer 0, as rc6's `sum` does (a left fold from the int
+To add up decimals, fold with `exactAdd:to:` from the Integer 0, as rc6's sum aggregate does (a left fold from the int
 0, so `0 + 1E+1` is `10`): `lines inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each total]`.
 The answer is a `Decimal` even when every operand is an Integer; a program that needs an Integer for whole
 numbers keeps them apart, as rc6's evaluator does.
 
-Tests: `tests/unit/decimal_math.st` runs the 2617 Decimal vectors (`tests/conformance/vectors-decimal/`,
+Tests: `tests/unit/decimal_math.st` runs the 2620 Decimal vectors (`tests/conformance/vectors-decimal/`,
 recorded from Python by `tests/interop/py_rc6_decimal_vectors.py` through rc6's own context objects and vendored
-by `tests/conformance/fetch_decimal_vectors.sh` with its pinned SHA-256): 117 hand-picked cases (mixed exponents,
-60-digit coefficients, sums of a million digits, each trap, terminating and non-terminating quotients, ties, Emax and Emin, Etiny, division
+by `tests/conformance/fetch_decimal_vectors.sh` with its pinned SHA-256): 120 hand-picked cases (mixed exponents,
+60-digit coefficients, sums of a million digits, 2000-digit products below Etiny, each trap, terminating and non-terminating quotients, ties, Emax and Emin, Etiny, division
 by zero, `0 / 0`, negative zeros) and 500 cases per operation drawn with the seed 20261220. A result's
-`printString` equals Python's `str()` (a result of more than 4096 characters is recorded as runs of one
+printString equals Python's `str()` (a result of more than 4096 characters is recorded as runs of one
 character and compared as the sign, coefficient and exponent its text denotes); a trap's kind and text are
 compared whole.
 

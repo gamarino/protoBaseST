@@ -1469,11 +1469,18 @@ Purity is a documented contract ([queries.md](queries.md#extractors-and-their-pu
   16.0); protoBaseST pins Unicode 16.0.0, the
   version of the Python 3.14.6 the vectors were recorded with (decision P2-20).
 - Decimal arithmetic (`PBDecimalMath`, phase 3 Task 6, decision P3-1) answers and traps as Python's `decimal`
-  does in rc6's contexts, checked by the Decimal vectors. Its operands are finite `Decimal`s and Integers: an
-  infinity, a NaN or a Float is `PBValidationError`, where Python's context would compute with the special
-  values (rc6's evaluator refuses them before any context sees them, so no answer of the semantic layer
-  differs; decision P3-10). A trap is `PBDecimalTrap`, an `Error` that is not a `PBDBError`, as Python's is the
-  `decimal` module's own exception.
+  does in rc6's contexts, checked by the Decimal vectors, with two differences (decision P3-10). A trap is
+  `PBDecimalTrap`, an `Error` that is not a `PBDBError`, as Python's is the `decimal` module's own exception.
+  (a) Its operands are finite `Decimal`s and Integers: an infinity, a NaN or a Float is `PBValidationError`,
+  where Python's context would compute with the special values. rc6's evaluator refuses them before any
+  context sees them, so no answer of the semantic layer differs.
+  (b) An exact sum or difference whose aligned coefficient would have more than
+  `PBDecimalMath exactDigitsBound` (2,000,000) digits is `PBNotSupportedError`, never attempted; rc6 answers it
+  (up to about 10^8 digits, where memory runs out). This answer of the semantic layer does differ, and one
+  stored value reaches it: rc6's `sum` folds from the int 0, so a `sum` over a single stored `1E+2000000`, or
+  `amount + 1` on it, is refused here while rc6 answers in about 2 ms. Aligning builds 10^gap, and protoCore
+  multiplies large Integers schoolbook-style, so the cost grows with the square of the gap (5.0 s at
+  2,000,000 digits); the bound is where a sum stops finishing within a few seconds.
 - Key specs and the extractor registry (`PBKeySpec`) speak protoST's nouns where `proto_db`'s
   messages speak Python's: "String" for str, "nil" for None, "a block" for a function, "PBKeySpec
   element takes no argument" for "KeySpec.element() takes no argument". The text for an

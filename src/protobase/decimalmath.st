@@ -32,11 +32,16 @@ finalisation), which fixed: (and so negated: and PBExpressionText _negated:), di
 operations call with their context. tests/unit/decimal_math.st checks every operation against Python's
 answers (tests/conformance/vectors-decimal/cases.json).
 
-Large coefficients. protoST prints an Integer, and divides two large ones, in time quadratic in their
-digits, so a digit count never prints a large one (_digits: estimates from the bit length and settles with
-comparisons against powers of ten) and a small quotient is estimated from the leading bits and corrected
-(_quotientOf:by:). An exact sum of operands whose exponents are far apart aligns one coefficient to the other's exponent,
-as Python does; the cost is building that power of ten, quadratic in protoST (measured on protoST 0.17.6:
+Large coefficients. protoST prints an Integer, and divides two large ones, slowly (the division runs out of
+memory near 10^5 digits), so a digit count never prints a large one (_digits: estimates from the bit length
+and settles with comparisons against powers of ten), a quotient is taken by long division in 1024-bit chunks
+(_quotientOf:by:), and where Rounded is trapped only whether a dropped digit is not zero is read
+(_hasNonZero:digitsBelow:). Every cost still scales with the input's size as one schoolbook multiplication
+does, because protoCore multiplies large Integers schoolbook-style: _digits: and the rounding build a power of
+ten the size of the coefficient (fixed: takes about 20 ms at 100000 digits, 3 s at 1000000). Only the
+exponent gap is bounded, as it alone grows the work without growing the input: an exact sum of operands
+whose exponents are far apart aligns one coefficient to the other's exponent, as Python does, and building
+that power of ten grows with the square of the gap (measured on protoST 0.17.6:
 1E+1000001 + 1 in 1.0 s, 1E+1500000 + 1 in 2.5 s, 1E+2000000 + 1 in 5.0 s, 1E+3000000 + 1 in 9.8 s;
 rc6 answers each in under 5 ms). An aligned coefficient of more than exactDigitsBound (2000000) digits is
 PBNotSupportedError, never attempted (decision P3-10): without a bound, 1E+999999999999999999 + 1 would
@@ -236,21 +241,62 @@ PBDecimalMath class >> _digits: anInteger power: aPower exponent: anExponent
     threshold := threshold * 10].
   ^ digits.
 
-"anInteger // aDivisor for positive Integers. protoST divides two large Integers slowly, and runs out of
- memory beyond about 10^5 digits, so when the quotient is small (at most 2^128) and the divisor large, the
- quotient is estimated from the leading 192 bits of both (off by at most one) and corrected with a product
- and a comparison; any other division is protoST's."
+"anInteger // aDivisor for positive Integers, never through protoST's // on two large Integers (protoST
+ divides them in time quadratic in the bits and runs out of memory near 10^5 digits). A divisor of at most
+ 64 bits is protoST's (fast). Otherwise the division is long division by chunks of 1024 quotient bits, from
+ the top: each chunk is _chunkOf:by:bits:, and the dividend's remainder shrinks by the chunk times the
+ divisor shifted into place. The invariant is rest < aDivisor * 2^(shift + 1025)."
 PBDecimalMath class >> _quotientOf: anInteger by: aDivisor
-  | divisorBits drop estimate rest |
+  | divisorBits shift quotient rest |
   anInteger < aDivisor ifTrue: [^ 0].
   divisorBits := self _bitLength: aDivisor.
-  (divisorBits < 256 or: [(self _bitLength: anInteger) - divisorBits > 128]) ifTrue: [^ anInteger // aDivisor].
-  drop := divisorBits - 192.
+  divisorBits <= 64 ifTrue: [^ anInteger // aDivisor].
+  shift := (self _bitLength: anInteger) - divisorBits - 1024.
+  quotient := 0.
+  rest := anInteger.
+  [shift > 0] whileTrue: [
+    | chunk |
+    chunk := self _chunkOf: (self _shift: rest right: shift) by: aDivisor bits: divisorBits.
+    rest := rest - (self _shift: chunk * aDivisor left: shift).
+    quotient := quotient + (self _shift: chunk left: shift).
+    shift := shift - 1024].
+  ^ quotient + (self _chunkOf: rest by: aDivisor bits: divisorBits).
+
+"anInteger // aDivisor when the quotient is below 2^1026: estimated from the leading 1100 bits of the
+ divisor (and the matching bits of anInteger) with protoST's // on numbers of about 2200 bits, which is off
+ by a few units at most, then corrected with products and comparisons, so the answer is exact whatever the
+ estimate. divisorBits is aDivisor's bit length."
+PBDecimalMath class >> _chunkOf: anInteger by: aDivisor bits: divisorBits
+  | drop estimate rest |
+  anInteger < aDivisor ifTrue: [^ 0].
+  drop := divisorBits - 1100 max: 0.
   estimate := (self _shift: anInteger right: drop) // (self _shift: aDivisor right: drop).
   rest := anInteger - (estimate * aDivisor).
   [rest < 0] whileTrue: [estimate := estimate - 1. rest := rest + aDivisor].
   [rest >= aDivisor] whileTrue: [estimate := estimate + 1. rest := rest - aDivisor].
   ^ estimate.
+
+"Whether one of the aCount lowest decimal digits of the positive Integer anInteger is not zero, that is,
+ whether 10^aCount does not divide it. A non-zero last digit, or fewer than aCount trailing zero bits,
+ answers at once (a shift and a comparison); otherwise anInteger / 2^aCount is divided by 5^aCount with
+ _quotientOf:by:, never with protoST's // on two large Integers."
+PBDecimalMath class >> _hasNonZero: anInteger digitsBelow: aCount
+  | odd power |
+  anInteger \\ 10 = 0 ifFalse: [^ true].
+  odd := self _shift: anInteger right: aCount.
+  (self _shift: odd left: aCount) = anInteger ifFalse: [^ true].
+  power := 5 raisedTo: aCount.
+  ^ odd - ((self _quotientOf: odd by: power) * power) ~= 0.
+
+"anInteger shifted left by aCount places, at most 2^19 at a time (protoST's bitShift: limit)."
+PBDecimalMath class >> _shift: anInteger left: aCount
+  | value rest |
+  value := anInteger.
+  rest := aCount.
+  [rest > 524288] whileTrue: [
+    value := value bitShift: 524288.
+    rest := rest - 524288].
+  ^ value bitShift: rest.
 
 "anInteger shifted right by aCount places, at most 2^19 at a time (protoST's bitShift: limit)."
 PBDecimalMath class >> _shift: anInteger right: aCount
@@ -266,14 +312,10 @@ PBDecimalMath class >> _shift: anInteger right: aCount
  has under three quarters of the digits, which halves protoST's cost (multiplication is quadratic there).
  The shift goes by at most 2^19 places at a time (protoST's bitShift: limit)."
 PBDecimalMath class >> _pow10: anInteger
-  | power rest |
+  | power |
   anInteger < 64 ifTrue: [^ 10 raisedTo: anInteger].
   power := 5 raisedTo: anInteger.
-  rest := anInteger.
-  [rest > 524288] whileTrue: [
-    power := power bitShift: 524288.
-    rest := rest - 524288].
-  ^ power bitShift: rest.
+  ^ self _shift: power left: anInteger.
 
 "The number of bits of the positive Integer anInteger, by right shifts (protoST's highBit is slow on
  large Integers, and bitShift: takes at most about a million places at once, so the shifts go by 2^19)."
@@ -324,7 +366,8 @@ PBDecimalMath class >> _classNameOf: aCondition
  into [Etiny, Emax]; an adjusted exponent above Emax overflows; a value with more digits than the
  precision, or below Etiny, is rounded half even to the precision or to Etiny, and a carry that makes
  one digit too many drops a zero and raises the exponent. The conditions raised are added to
- aCollection; the answer is a Decimal (an infinity on overflow, which every context here traps). aCount
+ aCollection; the answer is a Decimal (an infinity on overflow, which every context here traps), or nil
+ when the context traps Rounded and the value is rounded (the trap is signalled, so nothing is answered). aCount
  is the number of digits of aCoefficient (any value when it is zero)."
 PBDecimalMath class >> _fix: aSign coefficient: aCoefficient digits: aCount exponent: anExponent context: aContext conditions: aCollection
   | precision emax etiny etop digits expMin subnormal |
@@ -347,6 +390,15 @@ PBDecimalMath class >> _fix: aSign coefficient: aCoefficient digits: aCount expo
   anExponent < expMin ifTrue: [
     | kept quotient changed |
     kept := digits + anExponent - expMin.
+    "A context that traps Rounded (the exact one) never answers a rounded value: only whether a dropped
+     digit is not zero matters (Inexact), so the dropped digits are read from the bottom, 18 at a time, and
+     nothing is divided by a large power. Rounding there happens only below Etiny (its precision is
+     MAX_PREC), so the conditions are those of a subnormal value."
+    ((self _trapsOf: aContext) includes: #rounded) ifTrue: [
+      changed := self _hasNonZero: aCoefficient digitsBelow: expMin - anExponent.
+      changed ifTrue: [aCollection add: #underflow; add: #inexact].
+      aCollection add: #subnormal; add: #rounded.
+      ^ nil].
     kept < 0
       ifTrue: [
         "Every digit lies below the rounding position and more than one place below: less than half."

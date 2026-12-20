@@ -96,6 +96,11 @@ HAND = {
         ("1E-" + MAXE, "1E-999999999999999998"),                       # subnormal and exact
         ("1E+1000001", "3E-1000001"),                                  # large exponents that cancel
         ("12345E+499999999999999990", "6E+499999999999999990"),        # large exponents, just below Emax
+        # 2000-digit coefficients 1000 digits below Etiny: a non-zero last digit (inexact), a power of two
+        # (2000 trailing zero bits, still inexact), and 1000 trailing zero digits (rounded only)
+        ("9" * 1999 + "3E-" + MAXE, "1E-1000000000000000998"),
+        (str(2 ** 6640) + "E-" + MAXE, "1E-1000000000000000998"),
+        ("9" * 999 + "3" + "0" * 1000 + "E-" + MAXE, "1E-1000000000000000998"),
     ],
     "divide": [
         ("29", "3"), ("6", "3"), ("1", "8"), ("5", "2"), ("1", "3"), ("2", "3"), ("100", "4"), ("1.20", "2"),

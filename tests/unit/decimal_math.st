@@ -1,4 +1,4 @@
-"EXPECT: decimal math ok (2617 cases, 32 checks)"
+"EXPECT: decimal math ok (2620 cases, 33 checks)"
 "PBDecimalMath (plan phase 3, Task 6; decision P3-1): Decimal arithmetic in the two contexts of proto_db
  v2.0.0rc6's semantic layer (proto_db/semantic/expressions.py :90-95 at the tag): +, - and * exact (_EXACT:
  precision MAX_PREC, traps InvalidOperation, Overflow, Inexact and Rounded), / at 28 digits rounded half even
@@ -20,7 +20,7 @@ Import from: '_check'.
 c := Check new.
 dec := [:aString | Decimal fromString: aString].
 text := [:aDecimal | aDecimal printString].
-pinned := 'dd38e0f13dcfb48f0bfa32c25019fe5f84fbcaf4da25e52a51e7264acff10b89'.
+pinned := 'e2b6ac05431ed8fa0155b9b91eca460a69a0c8f73084f30df3290e2cfa3e1232'.
 bytes := '../conformance/vectors-decimal/cases.json' asFileReference binaryContents.
 listed := '../conformance/vectors-decimal/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
 (bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [
@@ -132,6 +132,13 @@ c that: 'a small quotient of large Integers equals protoST''s, the estimate corr
       { b. (3 raisedTo: 350). (10 raisedTo: 650) + 1 } allSatisfy: [:d |
         (PBDecimalMath _quotientOf: a by: d) = (a // d)]]] value) equals: true.
 
+"An exact product of a 100000-digit coefficient 50000 digits below Etiny: the exact context traps Rounded,
+ so only whether a dropped digit is not zero is read, and nothing large is divided (the vectors hold the
+ same three outcomes at 2000 digits)."
+c that: 'a 100000-digit exact product below Etiny traps inexact without a large division' is: (trapOf value: [
+    PBDecimalMath exactMultiply: (Decimal sign: 0 coefficient: (10 raisedTo: 100000) - 7 exponent: -999999999999999999)
+      by: (Decimal sign: 0 coefficient: 1 exponent: -1000000000000049998)]) kind equals: #inexact.
+
 "=== PBExpressionText _negated: is negated: (one rounding, F10) ==="
 c that: '_negated: of a decimal is negated:' is: (#('1.0000000000000000000000000015' '-0' '0E-2000000' '15E-1000027' '987654321098765432109876543210987654321098765432109876543210')
   allSatisfy: [:t | (PBExpressionText _negated: (dec value: t)) printString = (PBDecimalMath negated: (dec value: t)) printString]) equals: true.
@@ -180,6 +187,6 @@ c that: 'rc6 test_division_rounds_half_even' is: {
     dec value: '1.000000000000000000000000000' }.
 
 report := c report.
-(failures isEmpty and: [report = 'ok 32'])
-  ifTrue: [('decimal math ok (' , cases size printString , ' cases, 32 checks)') displayNl]
+(failures isEmpty and: [report = 'ok 33'])
+  ifTrue: [('decimal math ok (' , cases size printString , ' cases, 33 checks)') displayNl]
   ifFalse: [('decimal math failed: ' , report) displayNl].
