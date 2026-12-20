@@ -98,9 +98,10 @@ Not tested, or not proven:
   written** (the writer-side gap for parents closes in phase 5). `PBResolution` keeps no linearization cache and no per-name
   position cache (`proto_db` caches linearizations per context and positions per linearization entry,
   `resolution.py` spec section 9; decision P2-17): each lookup past the own attributes computes its
-  linearization and walks it again; a performance matter, not an answer. `PBResolution` does not run `proto_db`'s
-  Python-members check (`resolution.py` `_check_python_members`, a class member that hides a registry
-  definition): the view runs it (`PBRegistry shadowedNamesFor:`, plan phase 2, Task 9). A commit that writes to a space of version 5 to 8, and
+  linearization and walks it again; a performance matter, not an answer. `proto_db`'s Python-members check
+  (`resolution.py` `_check_python_members`, a class member that hides a registry definition, refused) is not
+  run: the object view has no application members, and the definitions its own selectors hide are listed by
+  `PBRegistry >> shadowedNames` and read through `at:` (decision P2-19). A commit that writes to a space of version 5 to 8, and
   `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) and
   nothing is published, also when `proto_db` upgrades the space between the transaction's start and its
   publish. Nothing is saved either, except in that race on a space without a coordinator: the atoms
@@ -108,8 +109,10 @@ Not tested, or not proven:
   [deviations](deviations.md#transactions-and-storage)). Of the runtime registry, the C3 resolution
   over object parents (`PBResolution`, phase 2 Task 3), the module declarations and the registry built
   from them (Task 4), and resolution through registry names, positions `{k. j}` and super-send starts
-  (Task 5) are supported; the registry roots and a reader's registry (Task 6) and the module spelling
-  (Tasks 9 to 12) are not supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
+  (Task 5), the registry roots and a snapshot's registry (Task 6), and the module spelling with the object
+  view (Task 9: module and extension classes, `aSnapshot view:`, `inherited`) are supported; a transaction's
+  registry and views, the space binding (Task 9a), the module `base` (Task 10) and the shipped `erp_*` and
+  `acme_*` modules (Tasks 11 and 12) are not supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
   registry and definition names (`registry.py` `_check_name`): protoST Strings can hold a lone surrogate
   (`String with: (Character value: 16rD800)` has size 1), so such a name is accepted where `proto_db`
   refuses it. Nothing writes these names before phase 5, where the codec refuses lone surrogates.
@@ -141,9 +144,9 @@ Not tested, or not proven:
   NOTE lines count the refusals that carry it. The descriptor branch of `py_rc6_resolution.py` has not run
   yet (no compared database declares a descriptor before Tasks 11 and 12), and the value it records for a
   `Field` is the declaration's own default, not the resolved value (a declaration without a default resolves
-  to the previous declaration's). Until Task 9, `_st_rc6_resolution.st` decides itself where the registry is
-  needed (P2-2, its `registryFor` block, with private `PBResolution` selectors); Task 9 replaces that with the
-  snapshot's own registry. The whole run takes about 3 minutes, so it needs no `PBST_RC6_CORPUS_FULL` gate.
+  to the previous declaration's). `_st_rc6_resolution.st` reads every answer through the object view
+  (`aSnapshot view:`, `linearization`, `resolve:`) over the snapshot's own registry, so the point where the
+  registry is needed, and refused, is the library's (P2-2). The whole run takes about 3 minutes, so it needs no `PBST_RC6_CORPUS_FULL` gate.
 - **Phase D of the cluster (peer fetch):** the fetch service, `commit_query`, their read capping
   after a lease expires (R212) and the `unknown` answers of a member that cannot tell (R240L,
   R234L-R245L) are not ported; the port ignores `fetched` and `commit_info` at DEPTH = 0. Nor

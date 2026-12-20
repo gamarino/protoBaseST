@@ -93,6 +93,30 @@
   modules, as data). Today the two vector spaces with parented records are compared in full, and the 32
   databases that list an `erp_*`, `acme_*`, `library_model` or `erp_priced` module are refused by both. The run
   takes about 3 minutes, within the runner's limit.
+- The Smalltalk module spelling and the object view (phase 2 Task 9, `src/protobase/extensions.st`; spelling S1,
+  decision P2-1). A registry module is a `PBModule` subclass (class side `moduleName`, `depends`, `extensions`,
+  `dataDirectory`), each extension a `PBExtension` subclass (`extends`, `parents`) whose other unary class-side
+  methods are its definitions: a block answer is a method, any other answer a data default. `PBModule class >>
+  declaration` compiles a module class to its `PBModuleDeclaration`; the reserved selectors of S1-D are not
+  definitions; a keyword or binary selector, a name starting with `_`, an API name, a default holding an atom
+  and a block of the wrong arity are refused, naming module, registry name and selector.
+  `PBModuleDirectory modules:` and `image` (every loaded `PBModule` subclass) refuse two classes of one module
+  name, both named. `PBObjectSpace storage:modules:` restricts a space's directory; `moduleDirectory` is built
+  once, when the space is made. `PBSnapshot >> registry` builds the registry from it, and `view: aRecord`
+  answers a `PBObjectView`: unary sends resolve from the start of the linearization (open recursion), keyword
+  sends call methods by the argument rule (receiver first; one keyword; a Dictionary of the other keywords),
+  `at:` is `o[name]` (a `PBBoundMethod` for a method), `includes:` is `name in o`, `inherited` continues after
+  the running extension (`PBUserError` outside a method). A miss answers nil (decision P2-18). The registry is
+  asked for only when a lookup needs it (P2-2). `PBRegistry >> shadowedNames` lists the definitions the view
+  hides behind its own selectors (decision P2-19, replacing `proto_db`'s members-first refusal). The refusals
+  of the super-send core now read "inherited from …".
+- `tests/unit/module_spelling.st` (the samples of the spelling and the conformance fixture compile to the
+  hand-built declarations; every refusal; `storage:modules:`) and `tests/unit/object_view.st` (open recursion,
+  own attributes first, `inherited`, the argument rule, bound methods, `shadowedNames`, P2-2's timing).
+  `tests/conformance/_rc6_registry_fixture.st` is rewritten as module classes (with a test version of `base`
+  until Task 10); `_st_rc6_resolution.st` reads every answer through the object view over the snapshot's own
+  registry, and `rc6_missing_module.sh` through the image's directory. Six rows of `registry_checklist.tsv` are
+  ported and three read `n/a deviation: P2-19`.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

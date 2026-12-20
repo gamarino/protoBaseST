@@ -4,11 +4,11 @@ test_resolution.py::test_own_then_parents_in_c3_order	ported	tests/conformance/r
 test_resolution.py::test_c3_order_matches_python_mro	ported	tests/conformance/rc6_resolution.st	vector test_c3_order_matches_python_mro
 test_resolution.py::test_diamond_visits_each_node_once	ported	tests/conformance/rc6_resolution.st	vector test_diamond_visits_each_node_once
 test_resolution.py::test_inconsistent_hierarchy_raises	ported	tests/conformance/rc6_resolution.st	vector test_inconsistent_hierarchy_raises
-test_resolution.py::test_item_and_attribute_agree	deferred	9	at: and the view's unary sends must agree; the view is the gated spelling
+test_resolution.py::test_item_and_attribute_agree	ported	tests/unit/object_view.st	at: and the unary send agree
 test_resolution.py::test_miss_returns_none_in_both_forms	ported	tests/conformance/rc6_resolution.st	vector test_miss_returns_none_in_both_forms
 test_resolution.py::test_in_tells_absent_from_explicit_none	ported	tests/conformance/rc6_resolution.st	vector test_in_tells_absent_from_explicit_none
 test_resolution.py::test_writes_never_reach_a_parent	deferred	phase-5	it saves records with parents and reads them back, which writes format 5
-test_resolution.py::test_python_subclass_members_come_first	deferred	9	a PBObject subclass method answers before resolution through the object view
+test_resolution.py::test_python_subclass_members_come_first	n/a	deviation: P2-19	the object view has no application members: a record class's own methods are reached through this record, never before resolution, and the view's own selectors are listed by shadowedNames
 test_resolution.py::test_linearization_is_cached_by_pointer	n/a	deviation: P2-17	it counts cache hits of resolution._compute; protoBaseST keeps no linearization cache, so every lookup computes its linearization and no answer changes
 test_resolution.py::test_without_the_atom_cache_saved_parents_are_cached_on_the_transaction	n/a	deviation: P2-17	it counts resolution._compute calls per transaction cache; protoBaseST keeps no linearization cache, so every lookup computes its linearization
 test_resolution.py::test_cost_does_not_depend_on_history_depth	deferred	phase-5	it commits a thousand versions of records with parents, which writes format 5
@@ -61,12 +61,12 @@ test_dbobject_parents.py::test_a_record_with_duplicate_parents_is_corrupt	ported
 test_dbobject_parents.py::test_with_does_not_load_saved_parents	ported	tests/unit/resolution_objects.st	with: does not load a stored parent
 test_dbobject_parents.py::test_a_record_holding_unknown_declares_semantic_evolution	ported	tests/unit/absence_values.st	with parents
 test_registry_resolution.py::test_method_and_field_resolve_alike	ported	tests/conformance/rc6_resolution.st	vector test_method_and_field_resolve_alike
-test_registry_resolution.py::test_self_is_o	deferred	9	a bound method's receiver is the object; the bound method is the gated spelling
+test_registry_resolution.py::test_self_is_o	ported	tests/unit/object_view.st	a method's receiver is a view of the record
 test_registry_resolution.py::test_super_walks_three_modules_once_in_load_order	ported	tests/conformance/rc6_resolution.st	vector test_super_walks_three_modules_once_in_load_order
-test_registry_resolution.py::test_late_binding_inside_methods	deferred	9	open recursion through the object view: an earlier module's method sees a later override
+test_registry_resolution.py::test_late_binding_inside_methods	ported	tests/unit/object_view.st	open recursion: an earlier module's method sees a later override
 test_registry_resolution.py::test_catalog_object_before_its_registry_name	ported	tests/conformance/rc6_resolution.st	vector test_catalog_object_before_its_registry_name
 test_registry_resolution.py::test_data_default_overridden_by_later_module_and_by_instance	ported	tests/conformance/rc6_resolution.st	vector test_data_default_overridden_by_later_module_and_by_instance
-test_registry_resolution.py::test_super_outside_a_method_raises	deferred	9	inherited outside a method frame is PBUserError in the gated spelling
+test_registry_resolution.py::test_super_outside_a_method_raises	ported	tests/unit/object_view.st	inherited outside a method frame is PBUserError
 test_registry_resolution.py::test_super_from_closure_raises	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk to tell a closure from a method
 test_registry_resolution.py::test_super_from_generator_raises	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk; Smalltalk has no generator functions
 test_registry_resolution.py::test_super_in_a_coroutine_method_works	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk; Smalltalk has no coroutine methods
@@ -74,10 +74,10 @@ test_registry_resolution.py::test_super_from_a_method_bound_under_another_regist
 test_registry_resolution.py::test_methods_wrapped_with_functools_wraps_are_indexed_by_their_own_code	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk; functools.wraps does not exist
 test_registry_resolution.py::test_a_decorator_without_wraps_on_two_methods_is_refused_naming_functools_wraps	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk; Python decorators do not exist
 test_registry_resolution.py::test_super_inside_a_method_wrapped_without_wraps_names_functools_wraps	n/a	Python-only API	the view carries its extension, so no code-object lookup exists in Smalltalk; functools.wraps does not exist
-test_registry_resolution.py::test_super_on_foreign_object_raises	deferred	9	inherited on a view whose linearization lacks the running extension is refused
-test_registry_resolution.py::test_super_proxy_is_not_a_value	deferred	9	the inherited lookup object is refused as a value in the gated spelling
-test_registry_resolution.py::test_registry_cannot_shadow_a_python_member	deferred	9	a definition a PBObjectView understands is listed by shadowedNames and reached through at:
-test_registry_resolution.py::test_a_python_member_conflict_is_refused_at_every_resolution_of_the_name	deferred	9	the gated spelling decides how a definition the view understands is reported
+test_registry_resolution.py::test_super_on_foreign_object_raises	ported	tests/unit/resolution_registry.st	a super send from a registry name the linearization lacks
+test_registry_resolution.py::test_super_proxy_is_not_a_value	ported	tests/unit/object_view.st	the inherited lookup is not a value
+test_registry_resolution.py::test_registry_cannot_shadow_a_python_member	n/a	deviation: P2-19	the view refuses nothing: a definition the view understands is listed by shadowedNames and reached through at:, where Python refuses the member that hides it
+test_registry_resolution.py::test_a_python_member_conflict_is_refused_at_every_resolution_of_the_name	n/a	deviation: P2-19	no resolution refuses a conflict: the view has no application members and its own selectors are listed by shadowedNames, never refused
 test_registry_resolution.py::test_python_member_check_runs_once_per_class_and_registry	n/a	Python-only API	it counts class_defines calls in Python's per-registry memo, an internal Python cache
 test_registry_resolution.py::test_a_registry_name_no_module_extends_is_an_empty_node	ported	tests/conformance/rc6_resolution.st	vector test_a_registry_name_no_module_extends_is_an_empty_node
 test_registry_resolution.py::test_unknown_names_flags_names_no_module_extends	ported	tests/unit/registry_build.st	unknownNames: lists the registry names no module extends, in order, each once

@@ -54,6 +54,15 @@ ProtoBase's ObjectSpace, Database, Snapshot and HistoryEntry
                                             version lists, nil for none; built at
                                             the first call and kept (rc6 parity
                                             phase 2, Task 6; see the method)
+  aSnapshot registry                        registryFrom: the space's directory
+  aSnapshot view: aRecord                   a PBObjectView: the record read
+                                            through the registry (extensions.st)
+  PBObjectSpace storage: s modules: anArray a space whose module directory holds
+                                            the module classes anArray only
+  aSpace moduleDirectory                    PBModuleDirectory image (every loaded
+                                            PBModule subclass), or the classes
+                                            storage:modules: was given; built once
+                                            when the space is made
 
 Every read goes to the storage's current root: there is no cache of roots. A
 space without a coordinator whose SpaceRoot carries cluster_term was committed
@@ -80,6 +89,8 @@ Import from: 'protobase/format'.
 Import from: 'protobase/round'.
 Import from: 'protobase/cluster/tier'.
 Import from: 'protobase/cluster/persister'.
+Import from: 'protobase/modreg'.
+Import from: 'protobase/extensions'.
 
 Object subclass: #_PBNameCheck.
 
@@ -90,7 +101,7 @@ _PBNameCheck class >> check: aName what: aWhat
 
 "=== PBObjectSpace ============================================================"
 
-Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister'.
+Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory'.
 
 PBObjectSpace class >> registerAtomClass: aClass
   ^ PBTypeRegistry register: aClass.
@@ -102,11 +113,20 @@ PBObjectSpace class >> storage: aStorage
   ^ self storage: aStorage lockTimeout: self defaultLockTimeout.
 
 PBObjectSpace class >> storage: aStorage lockTimeout: milliseconds
+  ^ self _storage: aStorage lockTimeout: milliseconds directory: PBModuleDirectory image.
+
+"A space over aStorage (as storage:) whose module directory holds the module classes anArray only, not
+ every loaded PBModule subclass (the role of proto_db's modules_mapping; PBModuleDirectory modules:)."
+PBObjectSpace class >> storage: aStorage modules: anArray
+  ^ self _storage: aStorage lockTimeout: self defaultLockTimeout directory: (PBModuleDirectory modules: anArray).
+
+PBObjectSpace class >> _storage: aStorage lockTimeout: milliseconds directory: aModuleDirectory
   self _checkStorage: aStorage lockTimeout: milliseconds.
   ((aStorage respondsTo: #isClusterMode) and: [aStorage isClusterMode]) ifTrue: [
     ^ PBValidationError signal: 'PBObjectSpace storage: ' , aStorage printString
       , ' was opened in cluster mode (PBFileStorage clusterPath:): it is written only through a coordinator, PBObjectSpace storage:coordinator:'].
-  ^ self basicNew _setStorage: aStorage lockTimeout: milliseconds coordinator: nil tier: nil permitTimeout: nil.
+  ^ self basicNew _setStorage: aStorage lockTimeout: milliseconds coordinator: nil tier: nil permitTimeout: nil
+    moduleDirectory: aModuleDirectory.
 
 "A space of the cluster node aCoordinator (a started PBClusterCoordinator) over aClusterStorage,
  a storage opened in cluster mode (PBFileStorage clusterPath:, CC20), with the default lock
@@ -125,8 +145,9 @@ PBObjectSpace class >> storage: aClusterStorage coordinator: aCoordinator lockTi
   ^ self _storage: aClusterStorage coordinator: aCoordinator lockTimeout: milliseconds permitTimeout: milliseconds.
 
 PBObjectSpace class >> _storage: aClusterStorage coordinator: aCoordinator lockTimeout: milliseconds permitTimeout: aBound
-  | aTier ok |
+  | aTier ok directory |
   self _checkStorage: aClusterStorage lockTimeout: milliseconds.
+  directory := PBModuleDirectory image.
   "A storage not in cluster mode is refused by PBSharedTier storage:nodeId: (PBValidationError)."
   (aCoordinator isKindOf: PBClusterCoordinator) ifFalse: [
     ^ PBValidationError signal: 'PBObjectSpace storage:coordinator: a PBClusterCoordinator was expected, not ' , aCoordinator printString].
@@ -134,7 +155,7 @@ PBObjectSpace class >> _storage: aClusterStorage coordinator: aCoordinator lockT
   ok := false.
   [(aCoordinator _attach: aTier) wait. ok := true] ensure: [ok ifFalse: [aTier close]].
   ^ (self basicNew _setStorage: aClusterStorage lockTimeout: milliseconds coordinator: aCoordinator tier: aTier
-    permitTimeout: aBound) _startPersister.
+    permitTimeout: aBound moduleDirectory: directory) _startPersister.
 
 PBObjectSpace class >> _checkStorage: aStorage lockTimeout: milliseconds
   (aStorage isNil or: [aStorage isClassObject]) ifTrue: [
@@ -143,10 +164,11 @@ PBObjectSpace class >> _checkStorage: aStorage lockTimeout: milliseconds
     ^ PBValidationError signal: 'PBObjectSpace: lockTimeout is a positive SmallInteger of milliseconds, not '
       , milliseconds printString].
 
-PBObjectSpace >> _setStorage: aStorage lockTimeout: milliseconds coordinator: aCoordinator tier: aTier permitTimeout: aBound
+PBObjectSpace >> _setStorage: aStorage lockTimeout: milliseconds coordinator: aCoordinator tier: aTier permitTimeout: aBound moduleDirectory: aModuleDirectory
   "Runs once, on a fresh instance."
   storage isNil ifFalse: [^ PBUserError signal: 'PBObjectSpace is initialised once'].
   storage := aStorage.
+  moduleDirectory := aModuleDirectory.
   lockTimeout := milliseconds.
   permitTimeout := aBound.
   coordinator := aCoordinator.
@@ -198,6 +220,12 @@ PBObjectSpace >> _dropKept: aCaller
   coordinator isNil ifTrue: [^ self].
   closed value ifTrue: [^ self].
   runner dropKept: aCaller.
+
+"The PBModuleDirectory the space's readers build their registries from: PBModuleDirectory image, or the
+ module classes storage:modules: was given; built once, when the space is made (rc6 parity phase 2,
+ Task 9)."
+PBObjectSpace >> moduleDirectory
+  ^ moduleDirectory.
 
 "The cluster coordinator of the space, nil for a space opened without one (proto_db coordinator)."
 PBObjectSpace >> coordinator
@@ -752,8 +780,8 @@ PBSnapshot >> getRootObject: aName
  registry; another directory builds one of its own, not kept. A module the directory lacks, or a
  dependency the list lacks, is PBNotSupportedError 'Database <db> lists modules this process cannot load:
  <the text of PBRegistry build:from:>' (transactions.py:1250-1263; decision P2-3); any other refusal of the
- build is signalled as it is. A failure is not kept (deviation R202): the next call builds again. Task 9
- adds registry, from the space's own directory."
+ build is signalled as it is. A failure is not kept (deviation R202): the next call builds again.
+ PBSnapshot >> registry is registryFrom: the space's own directory."
 PBSnapshot >> registryFrom: aModuleDirectory
   | held names failure built |
   held := kept.
@@ -775,6 +803,16 @@ PBSnapshot >> registryFrom: aModuleDirectory
 PBSnapshot >> _publishRegistry: aPair
   self compareAndSet: #kept from: nil to: aPair.
   ^ kept.
+
+"The registry of the module list this version lists, from the space's directory (PBObjectSpace >>
+ moduleDirectory; registryFrom:), or nil when the version lists no module (proto_db Snapshot.registry)."
+PBSnapshot >> registry
+  ^ self registryFrom: database space moduleDirectory.
+
+"aRecord seen through this snapshot's registry (a PBObjectView, extensions.st): Python's o.name inside
+ with snapshot:. The registry is built at the first lookup that needs it, never here (decision P2-2)."
+PBSnapshot >> view: aRecord
+  ^ PBObjectView record: aRecord reader: self.
 
 PBSnapshot >> printOn: aStream
   aStream nextPutAll: 'PBSnapshot('; print: database name; nextPutAll: ', version '; print: root version; nextPut: $).

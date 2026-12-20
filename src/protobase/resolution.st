@@ -12,11 +12,16 @@ the record's linearization.
         a PBResolved: the first definition of aName, the record's own
         attributes first (position 0), then the nodes of the linearization in
         order (position k for the node k, kind #own), or a miss
+  PBResolution resolve: aName in: aRecord registryFrom: aBlock
+  PBResolution linearize: aRecord registryFrom: aBlock
+        the same, aBlock asked for the registry only when the lookup needs it
+        (registryFor:from:, resolution.py _entry_and_registry): the object
+        view's form (extensions.st, decision P2-2)
   PBResolution resolveItem: aName in: aRecord registry: aRegistryOrNil
         the item form o[name]: aName checked as an attribute name first, then
         resolve:in:registry:
   PBResolution resolve: aName in: aRecord registry: aRegistry after: aChainLink
-        the super-send core (resolution.py super_proxy, SuperProxy._find): the
+        the core of inherited (the super send) (resolution.py super_proxy, SuperProxy._find): the
         first definition of aName from the position after aChainLink, the
         running extension: (k, position + 1), k the index of its registry name
   PBResolution invoke: aResolved on: aReceiver call: aPBCall
@@ -67,14 +72,15 @@ node has no parents and a lookup that reaches it is PBNotSupportedError
 (resolution.py:512-519); an own attribute and a hit before the name node never
 are.
 
-The super-send core, resolve:in:registry:after:, refuses with PBUserError, in
+The core of inherited (PBObjectView >> inherited, the spelling's super send), resolve:in:registry:after:,
+refuses with PBUserError, its texts starting 'inherited from <qualname> (registry name ..., module ...)', in
 super_proxy's order: no registry; a chain link whose extension aRegistry does
 not hold (found by module, qualname and definitions, as Python finds it by its
 code object; its position is aRegistry's, which may differ from the link's); a
 linearization that does not contain the link's registry name. A nil or other
 non-PBChainLink argument is PBValidationError. Python's _check_python_members
-(resolution.py:640) is not run here: the check of a class's own members that hide
-a definition belongs to the view (plan Task 9). Then aName must be an attribute name (SuperProxy._find): a
+(resolution.py:640) has no counterpart: the view has no application members, and
+PBRegistry >> shadowedNames lists the definitions it understands (decision P2-19). Then aName must be an attribute name (SuperProxy._find): a
 non-String is PBValidationError 'attribute names are str, not <class>' (Python:
 TypeError), an empty name, one starting with _ and oid, atom_pointer, context are
 PBValidationError '<repr> is not an attribute name' (Python's
@@ -173,6 +179,30 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil
   ^ self _walk: (self _compute: parents registry: aRegistryOrNil) name: aName registry: aRegistryOrNil
     start: 1 extension: 0.
 
+"As resolve:in:registry:, the registry asked for only when the lookup needs it (resolution.py resolve and
+ _entry_and_registry): an own attribute needs none, and registryFor:from: decides for the rest."
+PBResolution class >> resolve: aName in: aRecord registryFrom: aBlock
+  (self _probe: aRecord name: aName) == self _absent ifFalse: [
+    ^ self resolve: aName in: aRecord registry: nil].
+  ^ self resolve: aName in: aRecord registry: (self registryFor: aRecord from: aBlock).
+
+"As linearize:registry:, the registry asked for only when the linearization needs it."
+PBResolution class >> linearize: aRecord registryFrom: aBlock
+  ^ self linearize: aRecord registry: (self registryFor: aRecord from: aBlock).
+
+"The registry a lookup past the own attributes of aRecord needs (resolution.py _entry_and_registry): nil
+ when aRecord has no parents, or when no parent is a registry name and the linearization computed without
+ a registry holds none (a linearization without a name node is the same under every registry); aBlock's
+ value otherwise. Computing that linearization may refuse an inconsistent hierarchy or a cycle, as
+ Python's does."
+PBResolution class >> registryFor: aRecord from: aBlock
+  | parents |
+  parents := self _parentsOf: aRecord.
+  parents isEmpty ifTrue: [^ nil].
+  ((parents anySatisfy: [:each | self _isName: each]) or: [
+    (self _compute: parents registry: nil) anySatisfy: [:each | self _isName: each]]) ifFalse: [^ nil].
+  ^ aBlock value.
+
 "The super-send core (resolution.py super_proxy and SuperProxy._find): the first definition of aName in
  the linearization of aRecord from the position after the running extension aChainLink: (k, its
  position in aRegistry + 1), k the index of its registry name; a miss past the end (R150, R170). The
@@ -182,26 +212,26 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil
 PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aChainLink
   | where parents nodes k running |
   (aChainLink isKindOf: PBChainLink) ifFalse: [
-    ^ PBValidationError signal: 'A super send needs the PBChainLink of the running extension, not '
+    ^ PBValidationError signal: 'inherited needs the PBChainLink of the running extension, not '
       , aChainLink printString].
   where := (aChainLink qualname isString ifTrue: [aChainLink qualname] ifFalse: [aChainLink qualname printString])
     , ' (registry name ' , (PBCodec repr: aChainLink registryName)
     , ', module ' , (PBCodec repr: aChainLink module) , ')'.
   aRegistry isNil ifTrue: [
-    ^ PBUserError signal: 'A super send from ' , where , ' with no registry current'].
+    ^ PBUserError signal: 'inherited from ' , where , ' with no registry current'].
   running := self _runningLink: aChainLink in: aRegistry.
   running isNil ifTrue: [
-    ^ PBUserError signal: 'A super send from ' , where , ', an extension bound under another registry: the current registry '
+    ^ PBUserError signal: 'inherited from ' , where , ', an extension bound under another registry: the current registry '
       , (PBCodec _pyRepr: (PBTuple withAll: aRegistry key)) , ' does not contain it'].
   parents := self _parentsOf: aRecord.
   nodes := parents isEmpty ifTrue: [#()] ifFalse: [self _compute: parents registry: aRegistry].
   k := (1 to: nodes size) detect: [:i | (self _isName: (nodes at: i)) and: [(nodes at: i) = aChainLink registryName]] ifNone: [nil].
   k isNil ifTrue: [
-    ^ PBUserError signal: 'A super send from ' , where , ': the linearization of ' , aRecord printString
+    ^ PBUserError signal: 'inherited from ' , where , ': the linearization of ' , aRecord printString
       , ' does not contain ' , (PBCodec repr: aChainLink registryName)].
   self _checkAttributeName: aName.
-  "resolution.py:640 runs _check_python_members here; the check of a record class's own members that hide
-   a definition belongs to the view (plan Task 9, PBRegistry shadowedNamesFor:)."
+  "resolution.py:640 runs _check_python_members here; the view has no application members, and the
+   definitions it understands are listed by PBRegistry >> shadowedNames (decision P2-19)."
   ^ self _walk: nodes name: aName registry: aRegistry start: k extension: running position + 1.
 
 "The extension of aRegistry that aChainLink stands for: the link of the same registry name declared by

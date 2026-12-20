@@ -2,14 +2,15 @@
 
 proto_db v2.0.0rc6 registry.py (spec sections 6 and 7), the read side: the declarations of registry
 modules as plain data, and the immutable registry a module list builds from them. The Smalltalk
-spelling of modules (classes that produce these declarations) comes after the maintainer's gate
-(plan phase 2, Task 9); here every declaration is built by hand, as tests and the resolution
-vectors do.
+spelling of modules (module and extension classes, extensions.st, plan phase 2 Task 9) compiles to
+these declarations (PBModule class >> declaration); tests and the resolution vectors also build them
+by hand.
 
   PBCall                   a message sent to a definition: selector, arguments
   PBDefinition             one definition of an extension: data: aValue (the canonical form; an
                            atom at any depth refused) or method: aBlock (a block of two arguments,
-                           the receiver and a PBCall); kind #data or #method, value
+                           the receiver and a PBCall, or a PBExtensionMethod); kind #data or
+                           #method, value
   PBExtensionDeclaration   registryName:parents:definitions:qualname: one extension as declared:
                            the registry name it extends, the registry-name parents it adds, its
                            definitions (an Array of name -> PBDefinition, in declaration order)
@@ -18,6 +19,7 @@ vectors do.
                            on, its extensions in declaration order, the directory its data files
                            live in (nil for none) and where it is declared (a text, for messages)
   PBModuleDirectory        withAll: the declarations a registry is built from, one per name
+                           (modules: and image, from module classes: extensions.st)
   PBRegistry               build: aList from: aDirectory, and installPlanFor:over:from:
   PBChainLink              one extension placed in a registry (registry.py Extension)
 
@@ -115,9 +117,12 @@ PBDefinition class >> data: aValue module: aModuleName registryName: aRegistryNa
     PBValidationError signal: (PBModuleDeclaration _where: aModuleName registryName: aRegistryName)
       , ': definition ' , (PBCodec _pyRepr: aName) , ': ' , e messageText].
 
-"A method: aBlock, a block of two arguments (the receiver and a PBCall)."
+"A method: aBlock, a block of two arguments (the receiver and a PBCall), or the PBExtensionMethod the
+ module spelling compiles a class-side method to (extensions.st), which answers value:value: as such a
+ block does."
 PBDefinition class >> method: aBlock
-  ((aBlock isKindOf: BlockClosure) and: [aBlock numArgs = 2]) ifFalse: [
+  ((aBlock isClassObject not and: [(aBlock isKindOf: BlockClosure) or: [aBlock isKindOf: PBExtensionMethod]])
+    and: [aBlock numArgs = 2]) ifFalse: [
     ^ PBValidationError signal: 'A method definition is a block of two arguments (the receiver and a PBCall), not '
       , aBlock printString].
   ^ self basicNew _setKind: #method value: aBlock.
@@ -725,14 +730,16 @@ PBRegistry >> unknownNames: anArray
     ((chains includesKey: each) or: [out includes: each]) ifFalse: [out addLast: each]].
   ^ out asArray.
 
-"The definition names of this registry (in load order, each once) that aClass understands as
- unary selectors: the members of aClass that would hide a definition (resolution.py:522-546)."
+"The definition names of this registry (in load order, each once) that aClass understands as a unary
+ selector or as a selector of one keyword (name:): the members of aClass that would hide a definition
+ (resolution.py:522-546). PBRegistry >> shadowedNames (extensions.st) asks it for PBObjectView."
 PBRegistry >> shadowedNamesFor: aClass
   | out |
   out := OrderedCollection new.
   extensions do: [:link |
     link definitions do: [:each |
-      ((out includes: each key) not and: [aClass canUnderstand: each key asSymbol]) ifTrue: [out addLast: each key]]].
+      ((out includes: each key) not and: [(aClass canUnderstand: each key asSymbol)
+        or: [aClass canUnderstand: (each key , ':') asSymbol]]) ifTrue: [out addLast: each key]]].
   ^ out asArray.
 
 "The dependencies the declaration of the module aModuleName declares (empty when the registry

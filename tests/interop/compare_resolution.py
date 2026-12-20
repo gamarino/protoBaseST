@@ -25,12 +25,12 @@ and no other allowance:
 
 protoBaseST's 'directory' (the modules its side declares) must be exactly the TSV's 'smalltalk' modules.
 
-Prints 'counts: N L M K D R S' and exits 0: N objects, L of them whose linearizations compare equal (the
-others are refusals matched by MISSING_MODULE), M names whose answers compare equal, K names whose answers are
-refusals matched by MISSING_MODULE, D descriptor names (counted, not compared), R databases whose registry is
-refused under MISSING_MODULE, S refusals matched by MISSING_MODULE (registry, linearization or name) whose
-proto_db text carries R202's remembered suffix. Otherwise it or prints the first difference, naming the space, the database, the oid
-and the name, and exits 1.
+Prints 'counts: N L M K D R S' and exits 0: N objects, L of them whose linearizations compare equal (the others are
+refusals matched by MISSING_MODULE), M names whose answers compare equal, K names whose answers are refusals
+matched by MISSING_MODULE, D descriptor names (counted, not compared), R databases whose registry is refused under
+MISSING_MODULE, S refusals matched by MISSING_MODULE (registry, linearization or name) whose proto_db text carries
+R202's remembered suffix. Otherwise it prints the first difference, naming the space, the database, the oid and the
+name, and exits 1.
 """
 from __future__ import annotations
 

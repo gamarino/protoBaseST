@@ -1,0 +1,504 @@
+"-- extensions.st: the Smalltalk module spelling and the object view --
+
+proto_db v2.0.0rc6 registry.py (module(), ModuleHandle.extends) and dbobject.py/resolution.py (o.name,
+o[name], name in o, self._super()), in the Smalltalk spelling the maintainer approved (rc6 parity phase 2,
+the spelling section S1, decision P2-1):
+
+  PBModule         a registry module is a subclass; class side: moduleName (the registry module
+                   name, a non-empty String), depends (an Array of module names, #() by default),
+                   extensions (an Array of PBExtension subclasses in declaration order: the order
+                   decides the chain; #() by default), dataDirectory (nil by default); declaration
+                   compiles the class to its PBModuleDeclaration (source: the class name)
+  PBExtension      an extension is a subclass; class side: extends (the registry name it extends),
+                   parents (an Array of registry names, #() by default). Every other unary class-side
+                   method the class defines itself is a definition named by its selector: one that
+                   answers a block is a method, any other answer a data default (PBDefinition
+                   data:module:registryName:definition:, evaluated when the class is compiled)
+  PBExtensionMethod
+                   the body of a method definition: the block, run with the argument rule; equal for
+                   the same extension class and selector, so two compilations of one class answer
+                   equal definitions (and two directories of the same classes equal registries)
+  PBModuleDirectory modules: anArray, image
+                   a directory of module classes; image: every loaded PBModule subclass
+  PBObjectView     a record seen through a reader's registry (aSnapshot view: aRecord)
+  PBInheritedView  what inherited answers: the lookup from the position after the running extension
+  PBBoundMethod    a method definition bound to a view (view at: aMethodName)
+
+The compiler of an extension class reads the selectors the class side defines itself (protoST's
+aClass class selectors answers them, not inherited ones: checked in plan Task 9, Step 1), less the
+reserved selectors of S1-D, extends parents typeName supertypes entity descriptors (the declarations of
+phase 3, Task 9d, add behaviour to them without changing what a definition is), in code-point order of the
+selector (protoST keeps no declaration order of methods; Python's class-body order is not available, and the
+order of the definitions of one extension changes no answer). A keyword or binary class-side selector, one
+starting with _ and an API name of DBObject are refused with PBValidationError 'Module <m>, extension of
+<r>: definition <selector>: ...', the texts of registry.py:484-492 where Python has one.
+
+A method block takes the receiver first (written this by convention), then the message's arguments:
+[:this | ...] answers a unary message, [:this :arg | ...] a message of one keyword, [:this :arg :keywords |
+...] a message of one or more keywords, the first keyword's argument in arg and the others in a Dictionary
+keyed by keyword without its colon (Python's keyword arguments). Any other message is PBValidationError
+naming the definition. A block of another arity is refused when the class is compiled.
+
+The receiver of a method is a PBObjectView (Python's self is the object): this name resolves name from the
+start of the record's linearization every time (open recursion: a module loaded later overrides a
+definition even when an earlier module's own method sends it), this inherited name from the position after
+the running extension (Python's self._super().name), this record answers the PBObject, this at: 'name' reads
+any name, the view's own selectors included. A view knows its running extension because the registry
+passes it one: protoST has no thisContext, so a view made by a reader (aSnapshot view:) has none, and its
+inherited is PBUserError.
+
+  aView record          the record (a PBAtom)
+  aView registry        the reader's PBRegistry, or nil when the version lists no module (built at the
+                        first call; a module the image lacks is PBNotSupportedError, decisions P2-2, P2-3)
+  aView name            a unary send of a name the view does not understand: the definition's value (a
+                        data default, an attribute), a method's answer, nil on a miss (o.name, R150;
+                        decision P2-18); a name starting with _ or an API name of DBObject is not an
+                        attribute name and is not understood (MessageNotUnderstood), as Python raises
+                        AttributeError
+  aView name: x ...     a keyword send: the method name called with the arguments (the argument rule); a
+                        data default, an attribute or a miss called with arguments is PBValidationError
+  aView at: aName       o[name]: aName checked as an attribute name (PBResolution resolveItem:...), then
+                        the value, a PBBoundMethod for a method, nil on a miss. The only way to read a
+                        definition whose name the view understands (value, copy, record, ...)
+  aView includes: aName name in o: whether aName is defined (an own attribute, inherited, a definition);
+                        false for anything that is not an attribute name
+  aView resolve: aName  the PBResolved of aName (PBResolution resolve:in:registry: semantics)
+  aView linearization   the record, then the C3 order of its parents' nodes
+  aView inherited       a PBInheritedView: name, name: ..., at: aName resolve after the running extension
+  = and hash            two views are equal when their records are, their running extensions are, and
+                        they read through one reader or through equal registries
+
+The registry is asked for only when a lookup needs it, as proto_db's resolution does
+(resolution.py _entry_and_registry, decision P2-2): an own attribute never needs it, nor a record whose
+linearization holds no registry name. PBRegistry >> shadowedNames lists the definition names the view
+understands, unary or with one keyword: those are reached only through at: (Python refuses a class member
+that hides a definition, R240; the view has no application members, so the list is the whole conflict,
+decision P2-19)."
+
+Import from: 'protobase/errors'.
+Import from: 'protobase/values'.
+Import from: 'protobase/registry'.
+Import from: 'protobase/codec'.
+Import from: 'protobase/records'.
+Import from: 'protobase/resolution'.
+Import from: 'protobase/modreg'.
+
+"=== PBModule ===================================================================="
+
+Object subclass: #PBModule.
+
+"The registry module name; a module class defines it (nil here: refused by declaration)."
+PBModule class >> moduleName
+  ^ nil.
+
+"The modules it depends on."
+PBModule class >> depends
+  ^ #().
+
+"Its extension classes, in declaration order."
+PBModule class >> extensions
+  ^ #().
+
+"The directory of its data files (base's read_data_file, plan Task 10), nil for none."
+PBModule class >> dataDirectory
+  ^ nil.
+
+"The PBModuleDeclaration of this module class: its name, dependencies, data directory and the
+ declaration of each extension class (PBExtension class >> declarationFor:), declared at the class name."
+PBModule class >> declaration
+  | name extensions |
+  name := PBModuleDeclaration _checkName: self moduleName what: 'A module name'.
+  extensions := self extensions.
+  (extensions isClassObject not and: [extensions isKindOf: Array]) ifFalse: [
+    ^ PBValidationError signal: 'The extensions of module ' , (PBCodec _pyRepr: name)
+      , ' must be an Array of PBExtension subclasses, not ' , (PBModuleDeclaration _pyTypeName: extensions)].
+  extensions doWithIndex: [:each :i |
+    (PBExtension _isExtensionClass: each) ifFalse: [
+      ^ PBValidationError signal: 'The extensions of module ' , (PBCodec _pyRepr: name)
+        , ' must be PBExtension subclasses, not ' , each printString].
+    ((extensions copyFrom: 1 to: i - 1) includes: each) ifTrue: [
+      ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: name) , ': its extension class ' , each name
+        , ' is given twice; an extension class belongs to one module, once']].
+  ^ PBModuleDeclaration name: name depends: self depends
+    extensions: (extensions collect: [:each | each declarationFor: name])
+    dataDirectory: self dataDirectory source: self name asString.
+
+"Whether aValue is a PBModule subclass (not PBModule itself)."
+PBModule class >> _isModuleClass: aValue
+  ^ aValue isClassObject and: [aValue ~~ PBModule and: [aValue inheritsFrom: PBModule]].
+
+"=== PBExtension ================================================================="
+
+Object subclass: #PBExtension.
+
+"The registry name it extends; an extension class defines it (nil here: refused)."
+PBExtension class >> extends
+  ^ nil.
+
+"The registry-name parents it adds."
+PBExtension class >> parents
+  ^ #().
+
+"The class-side selectors that are not definitions: the protocol of an extension class (S1, and S1-D's
+ declarations, decision P2-11)."
+PBExtension class >> reservedSelectors
+  ^ #('extends' 'parents' 'typeName' 'supertypes' 'entity' 'descriptors').
+
+"The PBExtensionDeclaration of this extension class in the module aModuleName: its registry name, its
+ parents, its definitions (the class-side selectors it defines itself, less the reserved ones, by code
+ point) and its class name as qualname."
+PBExtension class >> declarationFor: aModuleName
+  | registryName where selectors definitions |
+  registryName := PBModuleDeclaration _checkName: self extends
+    what: 'The registry name of an extension in module ' , (PBCodec _pyRepr: aModuleName).
+  where := PBModuleDeclaration _where: aModuleName registryName: registryName.
+  selectors := PBRegistry _sortByCodePoint:
+    ((self class selectors collect: [:each | each asString]) reject: [:each | self reservedSelectors includes: each]) asArray.
+  definitions := selectors collect: [:selector |
+    selector -> (self _definition: selector module: aModuleName registryName: registryName where: where)].
+  ^ PBExtensionDeclaration registryName: registryName parents: self parents definitions: definitions
+    qualname: self name asString.
+
+"The PBDefinition of the class-side selector aSelector (a String)."
+PBExtension class >> _definition: aSelector module: aModuleName registryName: aRegistryName where: aWhere
+  | here answer |
+  (aSelector includes: $:) ifTrue: [
+    ^ PBValidationError signal: aWhere , ': definition ' , (PBCodec _pyRepr: aSelector)
+      , ': a definition is a unary class-side selector, not a keyword selector (' , self name , ' class >> ' , aSelector , ')'].
+  (aSelector first = $_ or: [aSelector first isLetter]) ifFalse: [
+    ^ PBValidationError signal: aWhere , ': definition ' , (PBCodec _pyRepr: aSelector)
+      , ': a definition is a unary class-side selector, not a binary selector (' , self name , ' class >> ' , aSelector , ')'].
+  here := PBExtensionDeclaration _checkDefinitionName: aSelector where: aWhere.
+  answer := self perform: aSelector asSymbol.
+  (answer isClassObject not and: [answer isKindOf: BlockClosure]) ifFalse: [
+    ^ PBDefinition data: answer module: aModuleName registryName: aRegistryName definition: aSelector].
+  (answer numArgs between: 1 and: 3) ifFalse: [
+    ^ PBValidationError signal: here , ': a method block takes the receiver, then nothing (a unary message), an argument '
+      , '(one keyword) or an argument and a Dictionary of the other keywords; this block takes '
+      , answer numArgs printString , ' arguments'].
+  ^ PBDefinition method: (PBExtensionMethod extension: self selector: aSelector block: answer where: here).
+
+"Whether aValue is a PBExtension subclass (not PBExtension itself)."
+PBExtension class >> _isExtensionClass: aValue
+  ^ aValue isClassObject and: [aValue ~~ PBExtension and: [aValue inheritsFrom: PBExtension]].
+
+"=== PBExtensionMethod ==========================================================="
+
+Object subclass: #PBExtensionMethod instanceVariableNames: 'extension selector block where'.
+
+"The method aSelector of the extension class anExtensionClass, whose class-side method answered aBlock;
+ aWhere names the definition in refusals ('Module <m>, extension of <r>: definition <name>')."
+PBExtensionMethod class >> extension: anExtensionClass selector: aSelector block: aBlock where: aWhere
+  ^ self basicNew _setExtension: anExtensionClass selector: aSelector block: aBlock where: aWhere.
+
+PBExtensionMethod >> _setExtension: anExtensionClass selector: aSelector block: aBlock where: aWhere
+  "Runs once, on a fresh instance."
+  block isNil ifFalse: [^ PBUserError signal: 'PBExtensionMethod is immutable'].
+  extension := anExtensionClass.
+  selector := aSelector.
+  block := aBlock.
+  where := aWhere.
+  ^ self.
+
+"Two, as PBDefinition method: wants: the receiver and a PBCall."
+PBExtensionMethod >> numArgs
+  ^ 2.
+
+"Runs the block with aReceiver and the arguments of aPBCall, by the argument rule."
+PBExtensionMethod >> value: aReceiver value: aPBCall
+  | arguments name keywords |
+  arguments := aPBCall arguments.
+  name := aPBCall selector asString.
+  block numArgs = 1 ifTrue: [
+    arguments isEmpty ifFalse: [^ self _mismatch: name].
+    ^ block value: aReceiver].
+  block numArgs = 2 ifTrue: [
+    arguments size = 1 ifFalse: [^ self _mismatch: name].
+    ^ block value: aReceiver value: arguments first].
+  arguments isEmpty ifTrue: [^ self _mismatch: name].
+  keywords := Dictionary new.
+  (name subStrings: ':') allButFirst doWithIndex: [:keyword :i |
+    (keywords includesKey: keyword) ifTrue: [
+      ^ PBValidationError signal: where , ': the keyword ' , (PBCodec _pyRepr: keyword) , ' is given twice in #' , name].
+    keywords at: keyword put: (arguments at: i + 1)].
+  ^ block value: aReceiver value: arguments first value: keywords.
+
+PBExtensionMethod >> _mismatch: aSelector
+  | form |
+  form := #('a unary message' 'a message of one keyword' 'a message of one or more keywords') at: block numArgs.
+  ^ PBValidationError signal: where , ': the block answers ' , form , ', not the message #' , aSelector.
+
+PBExtensionMethod >> extension
+  ^ extension.
+
+PBExtensionMethod >> selector
+  ^ selector.
+
+PBExtensionMethod >> = other
+  ^ (other isKindOf: PBExtensionMethod) and: [extension == other extension and: [selector = other selector]].
+
+PBExtensionMethod >> hash
+  ^ selector hash.
+
+PBExtensionMethod >> printOn: aStream
+  aStream nextPutAll: 'PBExtensionMethod('; nextPutAll: extension name; nextPutAll: ' class >> '; nextPutAll: selector; nextPut: $).
+
+"=== PBModuleDirectory modules:, image ============================================="
+
+"The directory of the module classes anArray (PBModule subclasses): every module name is read first, so
+ two classes of one name are refused, both named (registry.py:311-313; decision P2-8), before any
+ extension is compiled; then one extension class in two modules is refused; then each class's
+ declaration."
+PBModuleDirectory class >> modules: anArray
+  | byName owners |
+  (anArray isClassObject not and: [(anArray isKindOf: Array) or: [anArray isKindOf: OrderedCollection]]) ifFalse: [
+    ^ PBValidationError signal: 'A module directory is built from an Array of PBModule subclasses, not '
+      , anArray printString].
+  byName := Dictionary new.
+  anArray doWithIndex: [:each :i |
+    | name |
+    (PBModule _isModuleClass: each) ifFalse: [
+      ^ PBValidationError signal: 'A module directory is built from PBModule subclasses, not ' , each printString].
+    ((anArray copyFrom: 1 to: i - 1) includes: each) ifTrue: [
+      ^ PBValidationError signal: 'The module class ' , each name , ' is given twice'].
+    name := PBModuleDeclaration _checkName: each moduleName what: 'A module name'.
+    (byName includesKey: name) ifTrue: [
+      ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: name) , ' is already declared at '
+        , (byName at: name) name , '; it cannot be declared again at ' , each name
+        , ' (one registry module name has one declaration in a process)'].
+    byName at: name put: each].
+  owners := Dictionary new.
+  anArray do: [:each |
+    | extensions |
+    extensions := each extensions.
+    (extensions isClassObject not and: [extensions isKindOf: Array]) ifTrue: [
+      extensions do: [:extension |
+        | owner |
+        owner := owners at: extension ifAbsent: [nil].
+        (owner notNil and: [owner ~~ each]) ifTrue: [
+          ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: each moduleName) , ': its extension class '
+            , extension name , ' is the extension class of module ' , (PBCodec _pyRepr: owner moduleName)
+            , ' too; an extension class belongs to one module, once'].
+        owners at: extension put: each]]].
+  ^ self withAll: (anArray collect: [:each | each declaration]) asArray.
+
+"The directory of every loaded PBModule subclass, visited by class name (the image's directory: loading a
+ module's file with Import from: installs its code)."
+PBModuleDirectory class >> image
+  ^ self modules: ((PBModule allSubclasses asArray) sort: [:a :b | PBRegistry _codePoints: a name asString notAfter: b name asString]).
+
+"=== PBRegistry >> shadowedNames ================================================="
+
+"The definition names a PBObjectView understands (shadowedNamesFor: PBObjectView): reached only through
+ at:."
+PBRegistry >> shadowedNames
+  ^ self shadowedNamesFor: PBObjectView.
+
+"=== PBObjectView ================================================================"
+
+Object subclass: #PBObjectView instanceVariableNames: 'record reader registry running'.
+
+PBObjectView class >> new
+  ^ PBUserError signal: 'A PBObjectView is made by a reader: aSnapshot view: aRecord'.
+
+"The view of aRecord read by aReader (a PBSnapshot: anything that answers registry). Readers call it."
+PBObjectView class >> record: aRecord reader: aReader
+  (aRecord isClassObject not and: [aRecord isKindOf: PBAtom]) ifFalse: [
+    ^ PBValidationError signal: 'aSnapshot view: reads a record (a PBAtom), not ' , aRecord printString].
+  ^ self basicNew _setRecord: aRecord reader: aReader registry: nil running: nil.
+
+PBObjectView >> _setRecord: aRecord reader: aReader registry: aRegistryOrNil running: aChainLinkOrNil
+  "Runs once, on a fresh instance."
+  record isNil ifFalse: [^ PBUserError signal: 'PBObjectView is immutable'].
+  record := aRecord.
+  reader := aReader.
+  registry := aRegistryOrNil.
+  running := aChainLinkOrNil.
+  ^ self.
+
+PBObjectView >> record
+  ^ record.
+
+"The registry the view reads through: the reader's (nil when the version lists no module)."
+PBObjectView >> registry
+  ^ registry isNil ifTrue: [reader registry] ifFalse: [registry].
+
+PBObjectView >> _reader
+  ^ reader.
+
+PBObjectView >> _running
+  ^ running.
+
+"The PBResolved of aName (resolve:in:registry: semantics: no name is validated)."
+PBObjectView >> resolve: aName
+  ^ (self _lookup: aName) first.
+
+"The record, then the C3 order of its parents' nodes."
+PBObjectView >> linearization
+  ^ PBResolution linearize: record registryFrom: [self registry].
+
+"o[name]: the value of aName, a PBBoundMethod for a method, nil on a miss; aName must be an attribute
+ name (PBValidationError otherwise)."
+PBObjectView >> at: aName
+  | found |
+  PBResolution _checkItemName: aName.
+  found := self _lookup: aName.
+  found first kind == #method ifTrue: [
+    ^ PBBoundMethod view: (self _frameFor: found first registry: found last) resolved: found first name: aName].
+  ^ found first value.
+
+"name in o: whether aName is defined; false for anything that is not an attribute name."
+PBObjectView >> includes: aName
+  ([PBResolution _checkItemName: aName. true] on: PBValidationError do: [:e | e return: false]) ifFalse: [^ false].
+  ^ (self _lookup: aName) first isMiss not.
+
+"The lookup from the position after the running extension; PBUserError for a view made by a reader."
+PBObjectView >> inherited
+  running isNil ifTrue: [
+    ^ PBUserError signal: 'inherited outside a registry method: ' , self printString
+      , ' was made by a reader (aSnapshot view:), not passed to a method by its registry, so it has no running extension'].
+  ^ PBInheritedView basicNew _setView: self.
+
+"A message the view does not understand: a definition's name (unary) or a call of a method (keywords)."
+PBObjectView >> doesNotUnderstand: aMessage
+  | selector name found |
+  selector := aMessage selector asString.
+  name := PBObjectView _definitionNameOf: selector.
+  name isNil ifTrue: [^ PBObjectView _notUnderstood: selector by: self].
+  found := self _lookup: name.
+  ^ self _invoke: found first registry: found last call: (PBCall selector: selector asSymbol arguments: aMessage arguments).
+
+"{ the PBResolved of aName. the registry it was found under, or nil }; the registry is asked for only
+ when the lookup needs it (PBResolution resolve:in:registryFrom:)."
+PBObjectView >> _lookup: aName
+  | used resolved |
+  used := nil.
+  resolved := PBResolution resolve: aName in: record registryFrom: [used := self registry].
+  ^ { resolved. used }.
+
+"aResolved invoked with aPBCall: a method runs with a view whose running extension is the link found."
+PBObjectView >> _invoke: aResolved registry: aRegistry call: aPBCall
+  aResolved kind == #method ifFalse: [^ PBResolution invoke: aResolved on: self call: aPBCall].
+  ^ PBResolution invoke: aResolved on: (self _frameFor: aResolved registry: aRegistry) call: aPBCall.
+
+"The view of the record for running the method aResolved (found under aRegistry): its running extension
+ is the chain link at aResolved's position."
+PBObjectView >> _frameFor: aResolved registry: aRegistry
+  | link |
+  link := (aRegistry chainOf: aResolved registryName) at: (aResolved position at: 2) + 1.
+  ^ PBObjectView basicNew _setRecord: record reader: reader registry: aRegistry running: link.
+
+"The definition name a message names: the selector of a unary message, the first keyword of a keyword
+ message; nil for a binary selector, a name starting with _ and an API name of DBObject (not attribute
+ names: Python's AttributeError)."
+PBObjectView class >> _definitionNameOf: aSelector
+  | name |
+  aSelector isEmpty ifTrue: [^ nil].
+  (aSelector first isLetter or: [aSelector first = $_]) ifFalse: [^ nil].
+  name := (aSelector includes: $:) ifTrue: [(aSelector subStrings: ':') first] ifFalse: [aSelector].
+  (name first = $_ or: [PBResolution apiNames includes: name]) ifTrue: [^ nil].
+  ^ name.
+
+PBObjectView class >> _notUnderstood: aSelector by: aReceiver
+  ^ MessageNotUnderstood new signal: 'doesNotUnderstand: ' , aSelector , ' (receiver class: ' , aReceiver class name , ')'.
+
+"Equal records, equal running extensions, and one reader or equal registries."
+PBObjectView >> = other
+  (other isClassObject not and: [other isKindOf: PBObjectView]) ifFalse: [^ false].
+  self == other ifTrue: [^ true].
+  (record = other record and: [running = other _running]) ifFalse: [^ false].
+  reader == other _reader ifTrue: [^ true].
+  ^ self registry = other registry.
+
+PBObjectView >> hash
+  ^ record hash.
+
+PBObjectView >> printOn: aStream
+  aStream nextPutAll: 'PBObjectView('; print: record.
+  running isNil ifFalse: [aStream nextPutAll: ' in '; print: running].
+  aStream nextPut: $).
+
+"=== PBInheritedView ============================================================="
+
+"The lookup from the position after the running extension of a view (Python's SuperProxy): a name, a
+ call, or at:. It is not a value: a record refuses it as any other unsupported value."
+Object subclass: #PBInheritedView instanceVariableNames: 'view'.
+
+PBInheritedView class >> new
+  ^ PBUserError signal: 'A PBInheritedView is answered by inherited, inside a registry method'.
+
+PBInheritedView >> _setView: aView
+  "Runs once, on a fresh instance."
+  view isNil ifFalse: [^ PBUserError signal: 'PBInheritedView is immutable'].
+  view := aView.
+  ^ self.
+
+"The value of aName from the position after the running extension, a PBBoundMethod for a method, nil past
+ the end."
+PBInheritedView >> at: aName
+  | found |
+  found := self _resolve: aName.
+  found kind == #method ifTrue: [
+    ^ PBBoundMethod view: (view _frameFor: found registry: view registry) resolved: found name: aName].
+  ^ found value.
+
+PBInheritedView >> doesNotUnderstand: aMessage
+  | selector name |
+  selector := aMessage selector asString.
+  name := PBObjectView _definitionNameOf: selector.
+  name isNil ifTrue: [^ PBObjectView _notUnderstood: selector by: self].
+  ^ view _invoke: (self _resolve: name) registry: view registry
+    call: (PBCall selector: selector asSymbol arguments: aMessage arguments).
+
+PBInheritedView >> _resolve: aName
+  ^ PBResolution resolve: aName in: view record registry: view registry after: view _running.
+
+PBInheritedView >> printOn: aStream
+  aStream nextPutAll: 'PBInheritedView('; print: view; nextPut: $).
+
+"=== PBBoundMethod ==============================================================="
+
+"A method definition bound to a view (Python's bound method, o[name] or o.name of a method): value runs it
+ as a unary message, value: with one keyword, value:keywords: with the first argument and a Dictionary of
+ the other keywords."
+Object subclass: #PBBoundMethod instanceVariableNames: 'view resolved name'.
+
+PBBoundMethod class >> view: aView resolved: aResolved name: aName
+  ^ self basicNew _setView: aView resolved: aResolved name: aName.
+
+PBBoundMethod >> _setView: aView resolved: aResolved name: aName
+  "Runs once, on a fresh instance."
+  view isNil ifFalse: [^ PBUserError signal: 'PBBoundMethod is immutable'].
+  view := aView.
+  resolved := aResolved.
+  name := aName.
+  ^ self.
+
+"The view the method runs on (its receiver)."
+PBBoundMethod >> receiver
+  ^ view.
+
+PBBoundMethod >> value
+  ^ self _call: name asSymbol arguments: #().
+
+PBBoundMethod >> value: anArgument
+  ^ self _call: (name , ':') asSymbol arguments: { anArgument }.
+
+"The method called with anArgument and the keywords aDictionary (keyword without its colon -> value)."
+PBBoundMethod >> value: anArgument keywords: aDictionary
+  | keys selector |
+  keys := aDictionary keys asArray.
+  keys do: [:each |
+    ((each isString and: [each isSymbol not]) and: [each notEmpty and: [(each includes: $:) not]]) ifFalse: [
+      ^ PBValidationError signal: 'A keyword of value:keywords: is a non-empty String without a colon, not '
+        , each printString]].
+  keys := PBRegistry _sortByCodePoint: keys.
+  selector := name , ':'.
+  keys do: [:each | selector := selector , each , ':'].
+  ^ self _call: selector asSymbol arguments: { anArgument } , (keys collect: [:each | aDictionary at: each]).
+
+PBBoundMethod >> _call: aSelector arguments: anArray
+  ^ PBResolution invoke: resolved on: view call: (PBCall selector: aSelector arguments: anArray).
+
+PBBoundMethod >> printOn: aStream
+  aStream nextPutAll: 'PBBoundMethod('; nextPutAll: (PBCodec _pyRepr: name); nextPutAll: ' of '; print: view; nextPut: $).

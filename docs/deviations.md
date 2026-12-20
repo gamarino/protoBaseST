@@ -318,28 +318,45 @@ collections with writes, and `PBCountedSet` since Task 22.
   `resolveItem:in:registry:` (`o[name]`) refuses a name that is not a String with `PBValidationError`
   ("DBObject attribute names are str, not …") where Python raises `TypeError` (`dbobject.py:320`):
   protoBaseST signals its own error classes only (decisions P2-7). Through registry names (phase 2,
-  Task 5) three more departures stand, each for the same reason: the super-send core
-  `resolve:in:registry:after:` refuses a name that is not a String with `PBValidationError` ("attribute
+  Task 5) three more departures stand, each for the same reason: the core of `inherited` (the super send),
+  `resolve:in:registry:after:`, refuses a name that is not a String with `PBValidationError` ("attribute
   names are str, not …") where `SuperProxy._find` raises `TypeError` (`resolution.py:662`);
   `invoke:on:call:` refuses a call with arguments to a data default, an attribute or a miss with
   `PBValidationError` ("'<selector>' is not a method: …", "'<selector>' cannot be called with arguments:
   nothing defines it for …") where Python raises `TypeError` calling a value that is not callable, with no
-  `proto_db` text; and the super-send refusals read "A super send from <qualname> (registry name '…',
+  `proto_db` text; and the refusals of `inherited` read "inherited from <qualname> (registry name '…',
   module '…') …" where `super_proxy` says "_super() called from <code> (<file>:<line>) …"
-  (`resolution.py:611-638`): protoST has no `thisContext`, so the caller passes the running extension's
-  `PBChainLink`, and the texts keep Python's structure (no registry current; an extension the current
-  registry does not contain; a linearization that does not contain the registry name) and name the same
-  things. The running extension is found in the current registry by module, qualname and definitions, as
-  Python finds it by its code object, and the walk starts after its position there. Python's refusals of
-  a super send from a closure, a helper or a generator have no counterpart: the caller names the
-  extension. The acceptor log of
+  (`resolution.py:611-638`): protoST has no `thisContext`, so the view a method receives carries the
+  running extension's `PBChainLink` (phase 2, Task 9), and the texts keep Python's structure (no registry
+  current; an extension the current registry does not contain; a linearization that does not contain the
+  registry name) and name the same things. The running extension is found in the current registry by
+  module, qualname and definitions, as Python finds it by its code object, and the walk starts after its
+  position there. Python's refusals of `_super()` from a closure, a helper or a generator have no
+  counterpart: `inherited` is sent to the view the registry passed the method, which any block inside the
+  method may use; a view made by a reader has no running extension, and its `inherited` is `PBUserError`
+  "inherited outside a registry method: …" where Python says "_super() must be called directly in the body
+  of a registry method; …". The inherited lookup stored in a record is refused by the codec ("PBCodec: a
+  PBInheritedView cannot be stored …") where `proto_db` says "Unsupported value type: SuperProxy".
+- **The object view** (phase 2, Task 9; the spelling S1, decision P2-1). A record is read through a reader
+  (`aSnapshot view: aRecord`), never through the record's class, so `proto_db`'s members-first rule (a
+  Python member of the object's class answers before resolution, and a member that hides a definition is
+  `ProtoValidationError` at every resolution of the name, R240) has no counterpart: the view's own selectors
+  (`PBObjectView`'s and Object's, such as `value` and `record`) hide a definition of their name, which is
+  read through `at:` and listed by `aRegistry shadowedNames`, never refused (decision P2-19). A unary send of
+  a miss answers nil, as `o.name` does (decision P2-18). An extension class's definitions are ordered by
+  selector code point, not by declaration (protoST keeps no method order); no answer depends on that order.
+  A class-side method that is not a definition (a keyword or binary selector, a name starting with `_`) is
+  refused, where a Python extension class may hold private helpers. *Cost:* a module that names a
+  definition like a view selector is read through `at:` only. The acceptor log of
   log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
   entry). The resolution is `PBResolution` (phase 2: C3 over object parents and registry
   names, positions `{k. j}`, the super-send core), the module declarations and the registry built from
   them are `PBModuleDeclaration` and `PBRegistry` (Task 4); the registry roots are read as registry
   state (`PBRegistryRoots`, `PBModuleList >> entries` and `names`, `PBRegistryCatalog >> at:` and `names`,
   Task 6) and a snapshot builds its registry from a directory it is given (`PBSnapshot >> registryFrom:`,
-  below); a transaction's registry and the Smalltalk module spelling are not supported yet; the registry of
+  below; `PBSnapshot >> registry` builds it from the space's own directory, Task 9), records are read
+  through the object view in the Smalltalk module spelling (Task 9); a transaction's registry is not
+  supported yet (Task 9a); the registry of
   record classes is process-wide, as `proto_db`'s. The cluster wire
   still refuses a root of format above 4 (protocol 14, unchanged). Tests:
   `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
@@ -358,7 +375,8 @@ collections with writes, and `PBCountedSet` since Task 22.
   reload forgets the failure. protoBaseST keeps neither. `PBSnapshot >> registryFrom:` keeps the registry it
   built for that snapshot only (with its directory); another snapshot, or another space, builds its own,
   equal in every answer (`=`) but not the same object. A failure is not kept anywhere: every call builds
-  again, so a module whose Smalltalk version is loaded later is found by the next call, and the refusal's
+  again, so a module whose Smalltalk version is loaded later is found by the next space made (a space's
+  directory is built once, when it is made: `PBObjectSpace >> moduleDirectory`), and the refusal's
   text never carries the remembered suffix. The refusal itself reads "Database '<db>' lists modules this
   process cannot load: Module '<m>' has no Smalltalk version in this image: …" where `proto_db` says "…
   Module '<m>' cannot be imported from '<path>': No module named '<m>'" (decision P2-3: the cause differs,

@@ -1,4 +1,4 @@
-"EXPECT: rc6 registry read ok (20 checks)"
+"EXPECT: rc6 registry read ok (23 checks)"
 "The registry_database section of the rc6 manifest, read through the registry roots (plan phase 2,
  Task 6; the phase-2 row of rc6_sections.tsv): on a copy of the space, the newest version's
  __currentModules lists the manifest's installed names (PBModuleList >> names, its entries the pairs as
@@ -7,7 +7,9 @@
  its registry name alone. The registry of the version, built from the conformance modules declared as
  data (_rc6_registry_fixture.st: base, conformance.base, conformance.sales), has the key the manifest's
  installed list gives, and the snapshot keeps it: a second registryFrom: of the same directory answers
- the same registry, another directory a registry of its own."
+ the same registry, another directory a registry of its own. The conformance modules are module classes
+ (the Smalltalk spelling, plan Task 9), loaded into this program by the fixture, so PBSnapshot >> registry,
+ over the space's directory (PBModuleDirectory image), builds the same registry."
 Import from: 'protobase'.
 Import from: '_vectors'.
 Import from: '_rc6_registry_fixture'.
@@ -61,6 +63,12 @@ check value: 'another directory builds its own registry' value: other == registr
 check value: 'of the same key' value: other key value: registry key.
 check value: 'a new snapshot of the version builds again'
   value: ((db snapshotAt: db history first) registryFrom: dirA) == registry value: false.
+check value: 'the space''s directory is the image''s' value: space moduleDirectory names
+  value: #('base' 'conformance.base' 'conformance.sales').
+check value: 'PBSnapshot >> registry: the installed list' value: (db snapshotAt: db history first) registry key
+  value: (section at: 'installed') asArray.
+check value: 'PBSnapshot >> registry equals the fixture directory''s registry'
+  value: (db snapshotAt: db history first) registry = registry value: true.
 
 space close.
 dir deleteAll.

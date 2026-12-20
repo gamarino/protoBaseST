@@ -54,7 +54,7 @@ _PBAtomCache>>_setCapacity:bytes:
 PBHistoryEntry>>_setRoot:database:
 PBSnapshot>>_setRoot:database:
 PBSnapshot>>_publishRegistry:
-PBObjectSpace>>_setStorage:lockTimeout:coordinator:tier:permitTimeout:
+PBObjectSpace>>_setStorage:lockTimeout:coordinator:tier:permitTimeout:moduleDirectory:
 PBDatabase>>_setSpace:name:
 PBNotation class>>_setJSON:
 PBTxState>>_setReads:writes:replaced:mreads:mwrites:mexpected:state:
@@ -189,3 +189,7 @@ PBModuleDeclaration>>_setName:depends:extensions:dataDirectory:source:
 PBModuleDirectory>>_setDeclarations:
 PBChainLink>>_setRegistryName:module:position:definitions:qualname:
 PBRegistry>>_setKey:extensions:names:chains:parents:modules:
+PBExtensionMethod>>_setExtension:selector:block:where:
+PBObjectView>>_setRecord:reader:registry:running:
+PBInheritedView>>_setView:
+PBBoundMethod>>_setView:resolved:name:

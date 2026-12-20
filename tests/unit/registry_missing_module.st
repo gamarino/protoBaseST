@@ -1,4 +1,4 @@
-"EXPECT: ok 11"
+"EXPECT: ok 12"
 "A database that lists a module this image has no Smalltalk version of (plan phase 2, Task 6; proto_db
  v2.0.0rc6 transactions.py:736-745 and :1250-1263, registry.py:683; decisions P2-2, P2-3; rc6 tests
  tests/unit/test_registry_database.py, whose rows in registry_checklist.tsv name the checks below).
@@ -9,14 +9,14 @@
  (decision P2-3), naming the first module the directory lacks in list order. Opening the space, the
  database and the snapshot, reading its roots and PBNotation dumpSpace:to: need no registry and keep
  working (P2-2: the refusal comes at the first use of the registry, never at open). No failure is
- remembered (deviation R202): a later registryFrom: with a directory that has the module builds it, and
- the text never carries proto_db's remembered suffix. A version that lists no module has no registry.
+ remembered (deviation R202): a space made later over a directory that has the module (the image's, PBSnapshot
+ >> registry, plan Task 9) builds it, and the text never carries proto_db's remembered suffix. A version that lists no module has no registry.
  SKIP without the rc6 vectors."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '../conformance/_rc6_registry_fixture'.
 
-| c vector tmp copy space db snap textOf prefix missing dumped otherTmp otherSpace otherDb full |
+| c vector tmp copy space db snap textOf prefix missing dumped otherTmp otherSpace otherDb |
 c := Check new.
 vector := '../conformance/rc6/vectors/registry' asFileReference.
 (vector / 'space.root') exists ifFalse: [
@@ -55,14 +55,25 @@ c that: 'a record still reads' is: ((snap getRootObject: 'plain') at: 'n') equal
 dumped := tmp / 'dump.json'.
 PBNotation dumpSpace: space to: dumped pathString.
 c that: 'PBNotation dumpSpace:to: needs no registry' is: (dumped exists and: [dumped size > 0]) equals: true.
-"A PBModuleDirectory is immutable, so 'a module loaded later' is, here, a new directory that holds it: the
- failures above kept nothing that could stop it. Task 9 brings PBSnapshot >> registry over the image's
- directory; there this check is redone with the one directory before and after the module's file is
- imported."
-full := Rc6RegistryFixture directory.
+space close.
+"A PBModuleDirectory is immutable and a space builds its directory once, when it is made, so 'a module
+ loaded later' is a space made after it: one directory per space, never a second directory given to one
+ snapshot. A space restricted to the module classes less conformance.sales (storage:modules:) refuses its
+ snapshot's registry; a space made afterwards over the image's directory (storage:; this program has loaded
+ the fixture's three module classes) finds it: the refusal kept nothing (R202)."
+space := PBObjectSpace storage: (PBFileStorage path: copy pathString)
+  modules: (Rc6RegistryFixture moduleClassesWithout: #('conformance.sales')).
+db := space openDatabase: 'db'.
+snap := db snapshotAt: db history first.
+c that: 'a space without the module refuses its registry'
+  is: (textOf value: [snap registry]) equals: prefix , (missing value: 'conformance.sales').
+space close.
+space := PBObjectSpace storage: (PBFileStorage path: copy pathString).
+db := space openDatabase: 'db'.
+snap := db snapshotAt: db history first.
 c that: 'a module loaded later is found (R202: no remembered failure)'
-  is: (snap registryFrom: full) key equals: #('base' 'conformance.base' 'conformance.sales').
-c that: 'the failures kept nothing; the registry built is kept' is: (snap registryFrom: full) == (snap registryFrom: full)
+  is: snap registry key equals: #('base' 'conformance.base' 'conformance.sales').
+c that: 'the failures kept nothing; the registry built is kept' is: snap registry == snap registry
   equals: true.
 space close.
 

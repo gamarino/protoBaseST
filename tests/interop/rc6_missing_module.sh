@@ -8,14 +8,14 @@
 #   - proto_db's Snapshot.registry (py_rc6_missing_module.py, the archive and examples/tutorial importable, as
 #     the corpus runs them) raises ProtoNotSupportedError "Database '<db>' lists modules this process cannot
 #     load: Module '<m>' cannot be imported from ...", m the chapter's module;
-#   - protoBaseST's PBSnapshot >> registryFrom: (the directory of every module this phase declares:
-#     tests/conformance/_rc6_registry_fixture.st, base and the conformance modules as data) raises
+#   - protoBaseST's PBSnapshot >> registry, over the image's directory (PBModuleDirectory image: the space is
+#     opened with PBObjectSpace storage:, and the program loads the module classes of
+#     tests/conformance/_rc6_registry_fixture.st, base and the conformance modules; plan Task 9) raises
 #     PBNotSupportedError whose text starts "Database '<db>' lists modules this process cannot load: Module
 #     '<m>' ", m the first module of the list the directory lacks. For library_model that is m itself. For
 #     erp_priced's space it is erp_model while the directory has no declaration of erp_model: a NOTE line
-#     says so. Once the directory declares erp_model, the module must be erp_priced, as in proto_db, or the
-#     test fails. Task 11 switches the Smalltalk side from the fixture's directory to the image's directory
-#     (PBModuleDirectory image), which declares the erp_* modules.
+#     says so. Once the image declares erp_model (Task 11 ships the erp_* modules; this program must then
+#     import them), the module must be erp_priced, as in proto_db, or the test fails.
 # Needs the rc6 venv (env_rc6.sh): exit 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,17 +41,16 @@ done
 cat > "$TMP/st_missing.st" <<'ST'
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
-| path space directory |
+| path space |
 path := (Smalltalk arguments at: 1).
-"The declarations of this phase as data; Task 11 switches this to PBModuleDirectory image."
-directory := Rc6RegistryFixture directory.
-('names' , (String with: Character tab) , (' ' join: directory names)) displayNl.
+"The image's directory: the module classes this program loaded (Task 11 adds the erp_* modules' files)."
 space := PBObjectSpace storage: (PBFileStorage path: path).
+('names' , (String with: Character tab) , (' ' join: space moduleDirectory names)) displayNl.
 space listDatabases do: [:name |
   | db snap line |
   db := space openDatabase: name.
   snap := db snapshotAt: db history first.
-  line := [| r | r := snap registryFrom: directory. 'ok' , (String with: Character tab) , (r isNil ifTrue: [''] ifFalse: [' ' join: r key])]
+  line := [| r | r := snap registry. 'ok' , (String with: Character tab) , (r isNil ifTrue: [''] ifFalse: [' ' join: r key])]
     on: PBDBError do: [:e | e class name asString , (String with: Character tab) , e messageText].
   (name , (String with: Character tab) , line) displayNl].
 space close.
@@ -95,8 +94,8 @@ for db, entry in sorted(py.items()):
     if first != module:
         # The one tolerance, and only while its reason holds: the Smalltalk directory this test uses has no
         # declaration of erp_model, so protoBaseST stops at erp_model before reaching erp_priced. Once the
-        # directory declares erp_model, any difference fails. Task 11 switches the Smalltalk side to the image's
-        # directory (PBModuleDirectory image), where erp_model is declared, so this branch stops applying.
+        # directory declares erp_model, any difference fails: the Smalltalk side reads the image's directory
+        # (PBModuleDirectory image), which declares erp_model once Task 11's module files are imported.
         if module == "erp_priced" and first == "erp_model" and "erp_model" not in directory:
             print(f"NOTE: {rel} {db}: protoBaseST names erp_model, the first module of {listed} it has no Smalltalk "
                   f"version of; proto_db names {module} (the erp_* modules are Smalltalk from phase 2 Task 11)")
