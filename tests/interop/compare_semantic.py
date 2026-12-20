@@ -1,0 +1,370 @@
+"""The one strict comparator of the semantic layer (plan phase 3, Task 2b; Review Focus 4).
+
+Usage: python3 -I compare_semantic.py EXPECTED ACTUAL --strict [--keys k1,k2] [--refusal-texts TSV] [--labels FILE]
+
+EXPECTED and ACTUAL each hold a sequence of JSON values (one per line, or any JSON whitespace between them):
+EXPECTED what proto_db v2.0.0rc6 answered (tests/interop/py_rc6_semantic_record.py's forms), ACTUAL what
+protoBaseST answered (written through PBSemanticJson). Entry i of one is compared with entry i of the other, and
+the two must hold as many entries. ``--strict`` is required: there is no other mode.
+
+**An entry** is either an outcome, an object holding ``answer`` or ``refusal`` (with ``members``, as a record of
+answers.jsonl keeps them), or a bare value (an answer itself). The comparison is of decoded data and is strict:
+
+- objects have the same keys: a key missing from ACTUAL fails, and so does an extra one (``null`` is a value, not
+  an absent key); a duplicate key in either file fails, it is never dropped;
+- values have the same JSON type: ``1`` is not ``1.0``, ``true`` is not ``1``; floats are equal when their
+  ``repr`` is (so ``-0.0`` is not ``0.0``); nothing is rounded or normalised;
+- arrays have the same length and the same order: rows are never sorted;
+- ``explain`` and ``terms``, keys of an answer object (an outcome's ``answer``, or a bare value), are checked for
+  presence only: the handoff (docs/kit/semantic/protoBaseST-handoff.md, "The step-6 queries", at v2.0.0rc6) has
+  them as Python's own output, neither written nor compared (plan, Not-confirmed item 4). Nowhere else is a key
+  exempt;
+- a refusal is ``{"class", "text"}`` on both sides (no other key). Its class is compared through the error map:
+  the rc6 class must be the counterpart of protoBaseST's class, as src/protobase/errors.st's class comments name
+  it ("Counterpart of ProtoBase ProtoValidationError" for PBValidationError); an rc6 class with no counterpart
+  fails. Its text is compared exactly, unless the refusal-text file has a row for the rc6 text (plan,
+  Not-confirmed item 5): then protoBaseST's text must be that row's text.
+
+``--keys k1,k2`` limits the comparison to those keys of the answer object (a layer task compares only what its layer
+produces); it stays strict on them: a named key missing from either side fails, and each is compared as above.
+A refusal is still compared whole.
+
+**The refusal-text file** (``--refusal-texts``; default ``rc6_refusal_texts.tsv`` beside this script, created by
+Task 11 (pre-flight F23)). While the file does not exist, refusal texts are compared exactly, with no mapping. It is
+tab-separated, ``#`` lines and empty lines ignored, its first line the header
+``rc6_text<TAB>protobasest_text<TAB>ruling``, then one row per rc6 text that protoBaseST words differently:
+
+- ``rc6_text``: the text rc6 gives; ``${1}`` to ``${9}``, each at most once, stand for any non-empty text (a ref, a
+  cell name, a type name);
+- ``protobasest_text``: the text protoBaseST must give; a placeholder there is the text its namesake matched;
+- ``ruling``: the decision that allows the difference (``P0-1`` for existing API, or the ``P3-n`` row of the task
+  that introduced the Smalltalk name).
+
+A row whose two texts are equal, a row without a ruling, two rows with the same rc6 text and an rc6 text that
+two rows match are errors of the file (exit 2), never a pass.
+
+``--labels FILE`` holds one label per EXPECTED entry (one per line) that names it in the messages (the replay
+driver gives the space, the source and the call of each record).
+
+Prints ``DIFF entry N [label]: <path>: <what differs>`` for the first difference of each differing entry, the path
+from ``$`` (``$.answer.rows[0].values.price``), then ``compare_semantic: N entries, D differ`` and exits 0 when
+D is 0 and the counts match, 1 otherwise. Exit 2: a usage error, a file that is not JSON, or a malformed
+refusal-text file or error map.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ERRORS_ST = os.path.join(HERE, "..", "..", "src", "protobase", "errors.st")
+DEFAULT_TEXTS = os.path.join(HERE, "rc6_refusal_texts.tsv")
+PRESENCE_ONLY = ("explain", "terms")
+TEXTS_HEADER = ["rc6_text", "protobasest_text", "ruling"]
+PLACEHOLDER = re.compile(r"\$\{([1-9])\}")
+RULING = re.compile(r"^P\d+-\d+$")
+IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+class InputError(Exception):
+    """A usage or input error: the comparison cannot be made (exit 2)."""
+
+
+class Difference(Exception):
+    def __init__(self, path: str, message: str):
+        super().__init__(f"{path}: {message}")
+
+
+class DuplicateKey(Exception):
+    pass
+
+
+# -- reading -------------------------------------------------------------------------------------------------------
+
+def _pairs(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise DuplicateKey(key)
+        out[key] = value
+    return out
+
+
+def _constant(name):
+    raise InputError(f"{name} is not JSON")
+
+
+def load_entries(path: str, side: str) -> list:
+    """The JSON values of ``path``, in order. A duplicate key is a difference, reported as entry N of ``side``."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError as e:
+        raise InputError(f"{side}: {e}") from e
+    decoder = json.JSONDecoder(object_pairs_hook=_pairs, parse_constant=_constant)
+    entries, position = [], 0
+    while True:
+        while position < len(text) and text[position] in " \t\r\n":
+            position += 1
+        if position >= len(text):
+            return entries
+        try:
+            value, position = decoder.raw_decode(text, position)
+        except DuplicateKey as e:
+            raise Difference(f"{side} entry {len(entries) + 1}", f"duplicate key {json.dumps(e.args[0])}") from e
+        except json.JSONDecodeError as e:
+            raise InputError(f"{side} is not a sequence of JSON values: {e}") from e
+        entries.append(value)
+
+
+def error_map(path: str = ERRORS_ST) -> dict:
+    """rc6 class name -> protoBaseST class name, from the class comments of errors.st."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            source = f.read()
+    except OSError as e:
+        raise InputError(f"the error map: {e}") from e
+    declared = re.findall(r"subclass: #(PB\w+)", source)
+    counterparts = re.findall(r"^(PB\w+) comment: '.*Counterpart of (?:ProtoBase|proto_db) (\w+)\b[^']*'", source, re.M)
+    mapping = {}
+    for st_name, rc6_name in counterparts:
+        if rc6_name in mapping:
+            raise InputError(f"the error map: {rc6_name} is the counterpart of two classes")
+        mapping[rc6_name] = st_name
+    if sorted(declared) != sorted(mapping.values()):
+        raise InputError("the error map: every class of src/protobase/errors.st must name its counterpart once")
+    return mapping
+
+
+class RefusalTexts:
+    """The rows of the refusal-text file; none when the file does not exist."""
+
+    def __init__(self, path: str):
+        self.path = path
+        self.rows = []                      # (pattern, rc6 text, protoBaseST text)
+        if not os.path.exists(path):
+            return
+        seen = set()
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+        header = None
+        for number, line in enumerate(lines, 1):
+            if not line or line.startswith("#"):
+                continue
+            fields = line.split("\t")
+            if header is None:
+                if fields != TEXTS_HEADER:
+                    self._bad(number, f"the header must be {chr(9).join(TEXTS_HEADER)!r}")
+                header = fields
+                continue
+            if len(fields) != 3:
+                self._bad(number, "a row has three tab-separated fields")
+            rc6, st, ruling = fields
+            if not rc6 or not st:
+                self._bad(number, "both texts are non-empty")
+            if rc6 == st:
+                self._bad(number, "the two texts are equal: a row is a text that differs")
+            if not RULING.match(ruling):
+                self._bad(number, f"the ruling must be a decision row such as P0-1 or P3-n, not {ruling!r}")
+            if rc6 in seen:
+                self._bad(number, "the rc6 text has two rows")
+            seen.add(rc6)
+            given = PLACEHOLDER.findall(rc6)
+            if len(given) != len(set(given)):
+                self._bad(number, "a placeholder appears twice in the rc6 text")
+            if not set(PLACEHOLDER.findall(st)) <= set(given):
+                self._bad(number, "the protoBaseST text uses a placeholder the rc6 text lacks")
+            pieces = PLACEHOLDER.split(rc6)
+            pattern = "".join(re.escape(piece) if i % 2 == 0 else f"(?P<p{piece}>.+?)" for i, piece in enumerate(pieces))
+            self.rows.append((re.compile(pattern, re.S), rc6, st))
+        if header is None:
+            self._bad(0, "the file has no header")
+
+    def _bad(self, number: int, message: str):
+        raise InputError(f"{os.path.basename(self.path)}:{number}: {message}")
+
+    def expected(self, rc6_text: str) -> str:
+        """The text protoBaseST must give for ``rc6_text``."""
+        found = [(match, st) for pattern, _, st in self.rows for match in [pattern.fullmatch(rc6_text)] if match]
+        if not found:
+            return rc6_text
+        if len(found) > 1:
+            raise InputError(f"{os.path.basename(self.path)}: two rows match the rc6 text {rc6_text!r}")
+        match, st = found[0]
+        return PLACEHOLDER.sub(lambda m: match.group(f"p{m.group(1)}"), st)
+
+
+# -- comparing -----------------------------------------------------------------------------------------------------
+
+def _shown(value) -> str:
+    text = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    if len(text) > 160:
+        text = text[:157] + "..."
+    kind = {bool: "boolean", int: "integer", float: "float", str: "string", list: "array", dict: "object",
+            type(None): "null"}[type(value)]
+    return f"{text} ({kind})"
+
+
+def _member(path: str, key: str) -> str:
+    return f"{path}.{key}" if IDENTIFIER.match(key) else f"{path}[{json.dumps(key, ensure_ascii=False)}]"
+
+
+def _same_keys(expected: dict, actual: dict, path: str) -> None:
+    for key in expected:
+        if key not in actual:
+            raise Difference(path, f"missing key {json.dumps(key, ensure_ascii=False)}")
+    for key in actual:
+        if key not in expected:
+            raise Difference(path, f"unexpected key {json.dumps(key, ensure_ascii=False)}")
+
+
+def _same_type(expected, actual, path: str) -> None:
+    if type(expected) is not type(actual):
+        raise Difference(path, f"expected {_shown(expected)}, actual {_shown(actual)}")
+
+
+def compare(expected, actual, path: str) -> None:
+    """Strict equality of two decoded JSON values, with an explicit stack (any depth)."""
+    stack = [(expected, actual, path)]
+    while stack:
+        e, a, p = stack.pop()
+        _same_type(e, a, p)
+        if isinstance(e, dict):
+            _same_keys(e, a, p)
+            stack.extend(reversed([(e[k], a[k], _member(p, k)) for k in e]))
+        elif isinstance(e, list):
+            if len(e) != len(a):
+                raise Difference(p, f"{len(e)} items expected, {len(a)}")
+            stack.extend(reversed([(x, y, f"{p}[{i}]") for i, (x, y) in enumerate(zip(e, a))]))
+        elif isinstance(e, float):
+            if repr(e) != repr(a):
+                raise Difference(p, f"expected {_shown(e)}, actual {_shown(a)}")
+        elif e != a:
+            raise Difference(p, f"expected {_shown(e)}, actual {_shown(a)}")
+
+
+def compare_answer(expected, actual, path: str, keys) -> None:
+    if keys is not None:
+        _same_type(expected, actual, path)
+        if not isinstance(expected, dict):
+            raise Difference(path, f"--keys needs an object, not {_shown(expected)}")
+        for key in keys:
+            for side, value in (("expected", expected), ("actual", actual)):
+                if key not in value:
+                    raise Difference(path, f"missing key {json.dumps(key)}" + (" in EXPECTED" if side == "expected" else ""))
+            if key not in PRESENCE_ONLY:
+                compare(expected[key], actual[key], _member(path, key))
+        return
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        _same_keys(expected, actual, path)
+        for key in expected:
+            if key not in PRESENCE_ONLY:
+                compare(expected[key], actual[key], _member(path, key))
+        return
+    compare(expected, actual, path)
+
+
+def compare_refusal(expected, actual, path: str, errors: dict, texts: RefusalTexts) -> None:
+    _same_type(expected, actual, path)
+    if not isinstance(expected, dict) or set(expected) != {"class", "text"}:
+        raise Difference(path, f"the recorded refusal is not {{class, text}}: {_shown(expected)}")
+    _same_keys(expected, actual, path)
+    for key in ("class", "text"):
+        _same_type(expected[key], actual[key], _member(path, key))
+    counterpart = errors.get(expected["class"])
+    if counterpart is None:
+        raise Difference(f"{path}.class", f"the rc6 class {expected['class']} has no counterpart in "
+                                          f"src/protobase/errors.st (actual {actual['class']})")
+    if actual["class"] != counterpart:
+        raise Difference(f"{path}.class", f"expected {counterpart} (rc6 {expected['class']}), actual {actual['class']}")
+    wanted = texts.expected(expected["text"])
+    if actual["text"] != wanted:
+        mapped = "" if wanted == expected["text"] else f" (rc6 {json.dumps(expected['text'], ensure_ascii=False)})"
+        raise Difference(f"{path}.text", f"expected {json.dumps(wanted, ensure_ascii=False)}{mapped}, "
+                                         f"actual {json.dumps(actual['text'], ensure_ascii=False)}")
+
+
+def is_outcome(value) -> bool:
+    return isinstance(value, dict) and ("answer" in value or "refusal" in value)
+
+
+def compare_entry(expected, actual, keys, errors: dict, texts: RefusalTexts) -> None:
+    if not is_outcome(expected):
+        compare_answer(expected, actual, "$", keys)
+        return
+    _same_type(expected, actual, "$")
+    _same_keys(expected, actual, "$")
+    for key in expected:
+        if key == "answer":
+            compare_answer(expected[key], actual[key], "$.answer", keys)
+        elif key == "refusal":
+            compare_refusal(expected[key], actual[key], "$.refusal", errors, texts)
+        else:
+            compare(expected[key], actual[key], _member("$", key))
+
+
+# -- main ------------------------------------------------------------------------------------------------------------
+
+def main(argv: list) -> int:
+    parser = argparse.ArgumentParser(prog="compare_semantic.py", description="The strict semantic comparator.")
+    parser.add_argument("expected")
+    parser.add_argument("actual")
+    parser.add_argument("--strict", action="store_true", help="required: the only mode")
+    parser.add_argument("--keys", default=None, help="compare only these keys of the answer object (comma-separated)")
+    parser.add_argument("--refusal-texts", default=DEFAULT_TEXTS)
+    parser.add_argument("--labels", default=None)
+    args = parser.parse_args(argv)
+    if not args.strict:
+        parser.print_usage(sys.stderr)
+        print("compare_semantic.py: --strict is required (there is no loose mode)", file=sys.stderr)
+        return 2
+    keys = None
+    if args.keys is not None:
+        keys = args.keys.split(",")
+        if not all(keys) or len(set(keys)) != len(keys):
+            print(f"compare_semantic.py: --keys {args.keys!r} is not a list of distinct keys", file=sys.stderr)
+            return 2
+    try:
+        errors = error_map()
+        texts = RefusalTexts(args.refusal_texts)
+        if not texts.rows:
+            print("NOTE: no refusal-text mapping (" + ("file absent" if not os.path.exists(args.refusal_texts)
+                                                      else "no rows") + "): refusal texts compared exactly")
+        labels = None
+        if args.labels is not None:
+            with open(args.labels, encoding="utf-8") as f:
+                labels = f.read().split("\n")
+            if labels and labels[-1] == "":
+                labels.pop()
+        try:
+            expected = load_entries(args.expected, "EXPECTED")
+            actual = load_entries(args.actual, "ACTUAL")
+        except Difference as d:
+            print(f"DIFF {d}")
+            print("compare_semantic: a file holds a duplicate key")
+            return 1
+        if labels is not None and len(labels) != len(expected):
+            raise InputError(f"--labels holds {len(labels)} labels for {len(expected)} entries")
+        differ = 0
+        for number, (e, a) in enumerate(zip(expected, actual), 1):
+            try:
+                compare_entry(e, a, keys, errors, texts)
+            except Difference as d:
+                differ += 1
+                label = f" [{labels[number - 1]}]" if labels is not None else ""
+                print(f"DIFF entry {number}{label}: {d}")
+    except InputError as e:
+        print(f"compare_semantic.py: {e}", file=sys.stderr)
+        return 2
+    print(f"compare_semantic: {len(expected)} entries, {differ} differ")
+    if len(expected) != len(actual):
+        print(f"DIFF {len(expected)} entries expected, {len(actual)}")
+        return 1
+    return 0 if differ == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

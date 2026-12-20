@@ -60,6 +60,7 @@ PBSnapshot>>_publishRegistry:
 PBObjectSpace>>_setStorage:lockTimeout:coordinator:tier:permitTimeout:moduleDirectory:
 PBDatabase>>_setSpace:name:
 PBNotation class>>_setJSON:
+PBSemanticJson class>>_setJSON:
 PBTxState>>_setReads:writes:replaced:mreads:mwrites:mexpected:state:
 PBTransaction>>_setDatabase:record:spaceRoot:root:listed:key:origin:binding:
 PBTransaction>>_publishResolved:

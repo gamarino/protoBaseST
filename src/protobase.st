@@ -60,3 +60,4 @@ Import from: 'protobase/cluster/tier'.
 Import from: 'protobase/binding'.
 Import from: 'protobase/space'.
 Import from: 'protobase/transactions'.
+Import from: 'protobase/semjson'.

@@ -1924,6 +1924,49 @@ sums are plain `+` in data order. `rank:query:metric:k:threshold:`, the IVF prob
 `PBVectorIvfFlat listFor:vector:` and `probeOrder:query:` score through one `scorerFor:query:`
 per call, so the query is copied to an Array once per call, not once per scored vector.
 
+## The semantic layer (phase 3 of the rc6 parity programme)
+
+### PBSemanticJson
+
+The one writer of the semantic layer's answers (plan phase 3, Task 2b): every harness and step 6 write through
+it. Its forms are those of `proto_db` v2.0.0rc6's agent interface (`proto_db/agent/operations.py`, `to_json` and
+`_flat`) as the rc6 handoff lists them (`docs/kit/semantic/protoBaseST-handoff.md:52-60`), and those of the
+recorder `tests/interop/py_rc6_semantic_record.py`.
+
+- `PBSemanticJson toJson: aValue` answers JSON-ready data (`Dictionary` with `String` keys, `Array`, `String`,
+  `Integer`, `Float`, `true`, `false`, `nil`) at any depth (an explicit stack, never recursion).
+- `PBSemanticJson writeJson: data on: aStream` writes such data as compact JSON text; a `Float` is written as
+  Python's `repr`, so `1.0` stays `1.0` and `1` stays `1`. Anything that is not JSON-ready data (a `Decimal`
+  not converted, a key that is not a `String`, a non-finite `Float`) is `PBValidationError`.
+
+| Value | Form |
+|---|---|
+| `nil`, a Boolean, an `Integer`, a `String` | itself |
+| a `Float` | itself; a NaN or an infinity is `PBValidationError` |
+| a `Decimal` | its text, exponent kept: `'2.00'` (never `'2'`), `'1E+3'`; a NaN or an infinity is `PBValidationError` |
+| a `CalendarDate`, `TimeOfDay`, `DateTime` | ISO 8601 text (Python's `isoformat`): `'2026-01-02'`, `'13:05:09.000250+02:00'`, `'2026-06-30T23:59:01'`; a datetime in an IANA zone is `PBNotSupportedError` (design 4.3) |
+| a `ByteArray` | `{'bytes': base64}` |
+| a `PBMutableObject` | `{'cell': name}` |
+| `PBUnknown default`, `PBNoValue default` | `{'unknown': true}`, `{'no_value': true}` |
+| a `PBList`, a `PBSet` | `{'collection': 'list' \| 'set', 'count': n}` |
+| a record (`PBObject`, `PBOpaqueAtom`) | `{'record': stored type name}` |
+| a version-bound role: a map of exactly `entity` (a `PBMutableObject`) and `version` (an atom) | `{'entity': {'cell': name}, 'version': {'record': type name}}` |
+| an entity version | `{'entity': {'cell': name} or nil, 'type_name': its record's stored type, 'values': {each attribute of its record: its form}}`, plus `'bound': true` when it is the version a role binds |
+| a map (`PBFrozenDict`, `Dictionary`) | an object; a key as `operations._key` writes it: a `String` itself, `nil`, a Boolean, a number, a `Decimal`, a `UUID` or a `TimeSpan` as Python's `str`, a cell its name, any other key its form, or the `json.dumps(form, ensure_ascii=False, sort_keys=True)` text of it |
+| an `Array`, `OrderedCollection`, `PBFrozenList`, `PBTuple` | an array of the forms |
+
+Anything else (a `UUID` or a `TimeSpan` as a value, `PBMissing default`, a `Symbol`, a Smalltalk `Set`, an atom
+that is no record, `PBList` or `PBSet`) is `PBValidationError` `'<class> has no JSON form'`, as `to_json` refuses
+it. An entity version is any object that answers `isPBEntityVersion` true, `entity` (a `PBMutableObject`, or nil
+for a relationship atom), `record` (the record it reads) and `isBound`; the entity readers of Tasks 12a and 12b
+answer such objects.
+
+The harnesses compare these forms with `tests/interop/compare_semantic.py --strict` (no other mode; its
+docstring states the rules: `1` is not `1.0`, arrays keep their order, no key is dropped, `explain` and `terms`
+by presence only, refusal classes through the error map of `src/protobase/errors.st`, refusal texts through
+`tests/interop/rc6_refusal_texts.tsv` once it exists), and `tests/interop/rc6_semantic_replay.sh` replays the
+recorded calls of the rc6 corpus kind by kind.
+
 ## The module and its files
 
 `Import from: 'protobase'.` loads, in order, from `src/protobase.st`: `errors`, `floor`, `keys`, `values`,
@@ -1932,8 +1975,8 @@ per call, so the query is copied to an Array once per call, not once per scored 
 `cluster/core`, `cluster/acceptor`, `cluster/proposer`, `cluster/owner`, `cluster/holder`, `cluster/rejoin`,
 `cluster/coordinator`, `avl`, `keygroups`, `collections`, `records`, `resolution`, `modreg`, `unicodeclasses`,
 `exprtext`, `catalogitems`, `extensions`, `declarations`, `modules/base`, `indexes`, `vectors`, `terms`, `plans`,
-`planner`, `query`, `pager`, `roots`, `publisher`, `cluster/round`, `round`, `cluster/tier`, `binding`, `space`
-and `transactions` (each `src/protobase/<name>.st`). Three files are imported by another file rather than by
+`planner`, `query`, `pager`, `roots`, `publisher`, `cluster/round`, `round`, `cluster/tier`, `binding`, `space`,
+`transactions` and `semjson` (each `src/protobase/<name>.st`). Three files are imported by another file rather than by
 `src/protobase.st`: the codec imports `zonekeys`, `space` imports `cluster/persister`, and `indexes` and `terms`
 import `vectors` before `src/protobase.st` reaches it. `floor` checks the protoST floor when it loads, before any
 module after it: on a protoST below 0.17.0 the import signals `PBNotSupportedError` naming the floor and each
@@ -1955,6 +1998,12 @@ The files of the runtime registry (phase 2 of the rc6 parity programme), by what
 | `declarations.st` | the declarations of S1-D: descriptors, intents, invariants and type declarations |
 | `binding.st` | the space binding of each database's module list, read side (`PBBinding`, `PBBindingTable`, `PBSpaceRegistries`) |
 | `modules/base.st` | the registry module `base` (`PBBaseModule`, `PBDataFile`), loaded by `Import from: 'protobase'.` |
+
+The files of the semantic layer (phase 3), in import order after `transactions`:
+
+| File | Holds |
+|---|---|
+| `semjson.st` | `PBSemanticJson`: the JSON forms of the semantic layer's answers |
 
 `src/protobase/modules/` also holds the Smalltalk versions of the registry modules of `proto_db`'s tutorial and
 kit, which `Import from: 'protobase'.` does not load: a program loads the ones it needs, and loading a module's

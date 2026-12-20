@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# The strict comparator's own test (plan phase 3, Task 2b; Review Focus 4, "a silent answer difference"):
+# compare_semantic.py --strict must fail on one changed field, a reordered row, 1 against 1.0, a missing key and a
+# different refusal text, each with the path of the differing element, and must pass equal data. Beside those five,
+# it checks the rest of the comparator's contract: an extra key, true against 1, -0.0 against 0.0, a duplicate key,
+# a different number of entries, explain and terms compared for presence only (Not-confirmed item 4), the refusal
+# class through the error map of src/protobase/errors.st, the refusal text exactly without a mapping file and
+# through rc6_refusal_texts.tsv's rows when one is given (Not-confirmed item 5), --keys (strict on the keys it
+# names) and the refusal to run without --strict. Needs the rc6 venv's interpreter (env_rc6.sh): exit 77 without it.
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=env_rc6.sh
+source "$HERE/env_rc6.sh"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+CMP=("$PY_RC6" -I "$HERE/compare_semantic.py")
+NONE="$TMP/no_such_refusal_texts.tsv"
+failures=0
+checks=0
+
+write() { printf '%s\n' "$2" > "$TMP/$1"; }
+
+# expect_pass LABEL EXPECTED_JSON ACTUAL_JSON [ARG...]
+expect_pass() {
+    local label="$1" out status
+    write e.json "$2"; write a.json "$3"; shift 3
+    checks=$((checks + 1))
+    out="$("${CMP[@]}" "$TMP/e.json" "$TMP/a.json" --strict --refusal-texts "$NONE" "$@" 2>&1)"; status=$?
+    if [[ $status -ne 0 ]]; then
+        echo "FAIL: $label: expected a pass, got exit $status: $out"; failures=$((failures + 1))
+    fi
+}
+
+# expect_fail LABEL EXPECTED_JSON ACTUAL_JSON TEXT [ARG...]: exit 1 and TEXT (the path, or the reason) in the output.
+expect_fail() {
+    local label="$1" text="$4" out status
+    write e.json "$2"; write a.json "$3"; shift 4
+    checks=$((checks + 1))
+    out="$("${CMP[@]}" "$TMP/e.json" "$TMP/a.json" --strict --refusal-texts "$NONE" "$@" 2>&1)"; status=$?
+    if [[ $status -ne 1 ]]; then
+        echo "FAIL: $label: expected exit 1, got exit $status: $out"; failures=$((failures + 1))
+    elif [[ "$out" != *"$text"* ]]; then
+        echo "FAIL: $label: the output does not name [$text]: $out"; failures=$((failures + 1))
+    fi
+}
+
+# expect_error LABEL TEXT TSV: a malformed refusal-text file stops the comparison (exit 2), naming TEXT.
+expect_error() {
+    local label="$1" text="$2" out status
+    write e.json "$REFUSAL"; write a.json "$ST_REFUSAL"
+    checks=$((checks + 1))
+    out="$("${CMP[@]}" "$TMP/e.json" "$TMP/a.json" --strict --refusal-texts "$3" 2>&1)"; status=$?
+    if [[ $status -ne 2 || "$out" != *"$text"* ]]; then
+        echo "FAIL: $label: expected exit 2 naming [$text], got exit $status: $out"; failures=$((failures + 1))
+    fi
+}
+
+ROW1='{"entity": {"cell": "acme.Product#01"}, "type_name": "acme.Product", "values": {"name": "widget", "price": "2.00", "stock": 1}}'
+ROW2='{"entity": {"cell": "acme.Product#02"}, "type_name": "acme.Product", "values": {"name": "gadget", "price": "3.50", "stock": 4}}'
+ANSWER="{\"answer\": {\"query\": {\"from\": \"acme.Product\"}, \"rows\": [$ROW1, $ROW2], \"version\": {\"number\": 7}, \"explain\": [\"scan\"], \"terms\": {\"a\": 1}, \"ref\": \"AAAA\"}, \"members\": null}"
+REFUSAL='{"refusal": {"class": "ProtoValidationError", "text": "Unknown type '"'"'acme.Nope'"'"'"}, "members": null}'
+ST_REFUSAL='{"refusal": {"class": "PBValidationError", "text": "Unknown type '"'"'acme.Nope'"'"'"}, "members": null}'
+
+# --- equal data passes ---
+expect_pass "equal answers" "$ANSWER" "$ANSWER"
+expect_pass "equal refusals, the class through the error map" "$REFUSAL" "$ST_REFUSAL"
+expect_pass "several entries, one per line" "$ANSWER
+$REFUSAL" "$ANSWER
+$ST_REFUSAL"
+expect_pass "explain and terms by presence only" "$ANSWER" "${ANSWER/\[\"scan\"\]/{\"plan\": \"other\"\}}"
+expect_pass "bare values compare too" '{"a": [1, 2.5, "x", null, true]}' '{"a": [1, 2.5, "x", null, true]}'
+
+# --- the five failures of Review Focus 4 ---
+expect_fail "one changed field" "$ANSWER" "${ANSWER/\"2.00\"/\"2.0\"}" 'answer.rows[0].values.price'
+expect_fail "a reordered row" "$ANSWER" "${ANSWER/\[$ROW1, $ROW2\]/[$ROW2, $ROW1]}" 'answer.rows[0]'
+expect_fail "1 against 1.0" "$ANSWER" "${ANSWER/\"stock\": 1\}/\"stock\": 1.0\}}" 'answer.rows[0].values.stock'
+expect_fail "a missing key" "$ANSWER" "${ANSWER/\"name\": \"widget\", /}" 'answer.rows[0].values: missing key "name"'
+expect_fail "a different refusal text" "$REFUSAL" "${ST_REFUSAL/acme.Nope/acme.Other}" 'refusal.text'
+
+# --- the rest of the contract ---
+expect_fail "an extra key" "$ANSWER" "${ANSWER/\"stock\": 1\}/\"stock\": 1, \"more\": 2\}}" 'answer.rows[0].values: unexpected key "more"'
+expect_fail "null is not an absent key" '{"a": 1}' '{"a": 1, "b": null}' 'unexpected key "b"'
+expect_fail "true against 1" '{"a": true}' '{"a": 1}' '$.a'
+expect_fail "-0.0 against 0.0" '{"a": -0.0}' '{"a": 0.0}' '$.a'
+expect_fail "1.5 against 1.50 is equal data, 1.5 against 1.25 is not" '[1.5]' '[1.25]' '$[0]'
+expect_pass "1.5 against 1.50 (the same float decoded)" '[1.5]' '[1.50]'
+expect_fail "a longer array" '[1, 2]' '[1, 2, 3]' '$: 2 items expected, 3'
+expect_fail "a duplicate key is refused, never dropped" '{"a": 1}' '{"a": 1, "a": 1}' 'duplicate key "a"'
+expect_fail "a missing entry" "$ANSWER
+$ANSWER" "$ANSWER" '2 entries expected, 1'
+expect_fail "explain absent" "$ANSWER" "${ANSWER/\"explain\": \[\"scan\"\], /}" 'answer: missing key "explain"'
+expect_fail "terms extra" '{"answer": {"rows": []}, "members": null}' '{"answer": {"rows": [], "terms": {}}, "members": null}' 'unexpected key "terms"'
+expect_fail "an answer against a refusal" "$ANSWER" "$ST_REFUSAL" 'missing key "answer"'
+expect_fail "another refusal class" "$REFUSAL" "${ST_REFUSAL/PBValidationError/PBCorruptionError}" 'refusal.class'
+expect_fail "a Python class the error map lacks" '{"refusal": {"class": "ProtoConstraintError", "text": "x"}, "members": null}' \
+    '{"refusal": {"class": "PBValidationError", "text": "x"}, "members": null}' 'no counterpart'
+expect_fail "a refusal with an extra key" "$REFUSAL" "${ST_REFUSAL/\"text\"/\"code\": 1, \"text\"}" 'refusal: unexpected key "code"'
+expect_fail "members differ" '{"answer": 1, "members": null}' '{"answer": 1, "members": []}' 'members'
+expect_pass "--keys limits the comparison" '{"answer": {"a": 1, "b": 2}, "members": null}' '{"answer": {"a": 1, "b": 3}, "members": null}' --keys a
+expect_fail "--keys is strict on its keys" '{"answer": {"a": 1, "b": 2}, "members": null}' '{"answer": {"b": 2}, "members": null}' 'answer: missing key "a"' --keys a,b
+expect_fail "--keys on a bare value" '{"a": 1, "b": 2}' '{"a": 2, "b": 2}' '$.a' --keys a
+
+# --- the refusal-text mapping (rc6_refusal_texts.tsv, Task 11) ---
+printf 'rc6_text\tprotobasest_text\truling\n' > "$TMP/texts.tsv"
+printf 'Unknown type ${1}\tNo such type ${1}\tP3-99\n' >> "$TMP/texts.tsv"
+printf 'Database.snapshot_at(<ref>) names no version\tPBDatabase snapshotAt: names no version\tP0-1\n' >> "$TMP/texts.tsv"
+MAPPED=(--refusal-texts "$TMP/texts.tsv")
+expect_pass "a mapped text, with a placeholder" "$REFUSAL" "${ST_REFUSAL/Unknown type/No such type}" "${MAPPED[@]}"
+expect_fail "a mapped text, the placeholder's value differing" "$REFUSAL" "${ST_REFUSAL/Unknown type \'acme.Nope\'/No such type \'acme.X\'}" 'refusal.text' "${MAPPED[@]}"
+expect_fail "a mapped text answered unmapped" "$REFUSAL" "$ST_REFUSAL" 'refusal.text' "${MAPPED[@]}"
+expect_pass "a fixed mapped text" '{"refusal": {"class": "ProtoReferenceError", "text": "Database.snapshot_at(<ref>) names no version"}, "members": null}' \
+    '{"refusal": {"class": "PBReferenceError", "text": "PBDatabase snapshotAt: names no version"}, "members": null}' "${MAPPED[@]}"
+expect_fail "an unlisted difference still fails" '{"refusal": {"class": "ProtoValidationError", "text": "Bad value"}, "members": null}' \
+    '{"refusal": {"class": "PBValidationError", "text": "Wrong value"}, "members": null}' 'refusal.text' "${MAPPED[@]}"
+printf 'rc6_text\tprotobasest_text\truling\nSame\tSame\tP0-1\n' > "$TMP/bad.tsv"
+expect_error "a mapping row whose texts are equal is refused" 'texts are equal' "$TMP/bad.tsv"
+printf 'rc6_text\tprotobasest_text\truling\nA\tB\t\n' > "$TMP/bad.tsv"
+expect_error "a mapping row without a ruling is refused" 'ruling' "$TMP/bad.tsv"
+
+# --- no loose mode ---
+checks=$((checks + 1))
+write e.json '1'; write a.json '1'
+"${CMP[@]}" "$TMP/e.json" "$TMP/a.json" > "$TMP/out" 2>&1; status=$?
+if [[ $status -ne 2 ]]; then
+    echo "FAIL: a run without --strict: expected exit 2, got $status: $(cat "$TMP/out")"; failures=$((failures + 1))
+fi
+
+if [[ $failures -ne 0 ]]; then
+    echo "FAIL: compare_semantic_selftest: $failures of $checks checks failed"; exit 1
+fi
+echo "compare_semantic_selftest ok ($checks checks)"
