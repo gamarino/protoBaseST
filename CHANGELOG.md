@@ -39,6 +39,16 @@ gives over its own corpus, recorded and replayed in one run.
   now reads the model track's chapters (keyword selectors checked; a unary span must be defined, pending or a
   name of the model's programs and modules) and accepts the phase-3 plan's task numbers, lettered ones
   included, in `tests/docs/pending_selectors.tsv`, which lists the read API the chapters cite.
+- **Model track, chapters M5 and M6 drafted**: asking well (where, isIn:, order and limit, a count, figures per
+  group with the group values nil, no value and unknown told apart, a group with no figure, refusals before
+  reading, the `undeclared_value` warning, the caveats `skipped_unknown` and `valid_time_unrestricted`,
+  `orderBy: #aggregate` against a path) and history (versions, as-of reads, a version reference read again,
+  definitions as of a version, a rename read through at read time, a series with `since:` and its
+  `definition_changed` caveat, `validAt:` on a query and on a view, `lineageOf:`). Their eight programs skip until
+  the read layer exists; every figure they check was computed by rc6 on the database they read. The ERP builder
+  adds the gadget's two price agreements, one succeeding the other, and the rename of a product's `sku` to `code`,
+  with no new commit (decision P3-8). The glossary teaches caveat in M5 and migration, valid time and lineage in
+  M6; `tests/docs/pending_selectors.tsv` lists ten more selectors the chapters cite.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

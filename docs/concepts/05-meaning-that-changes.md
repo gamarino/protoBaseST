@@ -3,9 +3,9 @@
 [Concept guide](README.md) · previous: [Rules and how strongly they hold](04-rules-and-how-strongly.md) ·
 next: [One truth, many consumers](06-one-truth-many-consumers.md)
 
-> **Status:** this page has no code. Reading earlier versions (chapter M6) waits for protoBaseST to read the
-> model (planned for 0.5.0); recording changes of meaning (chapter M10) waits for it to write the model (planned
-> for 0.7.0). Neither chapter is written yet.
+> **Status:** this page has no code. Reading earlier versions (chapter M6, drafted) waits for protoBaseST to read
+> the model (planned for 0.5.0); recording changes of meaning (chapter M10, not written yet) waits for it to write
+> the model (planned for 0.7.0).
 
 ## A situation in the ERP
 
@@ -87,7 +87,8 @@ the same answer.
 
 ## Where it runs
 
-The model tutorial reads versions and as-of definitions in chapter M6 (History), and makes statements,
-proposals, migrations, perennial names and caveats run in chapter M10 (Meaning that changes); neither is
+The model tutorial reads versions and as-of definitions, a migration as a reader sees it, and the caveat of a
+series across a change of meaning in chapter [M6 (History)](../tutorial/model/06-history.md), a draft; it makes
+statements, proposals, migrations and perennial names run in chapter M10 (Meaning that changes), which is not
 written yet. See
 [From idea to chapter](README.md#from-idea-to-chapter).

@@ -13,7 +13,7 @@ mark the paragraph with
 alphabetical order; to read the terms in the order the track teaches them, follow the `Taught in` column. The code of
 the chapters is explained in [Reading the Smalltalk of the model track](reading-smalltalk.md).
 
-> **Status:** the terms of chapters M0 to M4 and M8 are taught in drafts; only three of M8's four programs run today, and the
+> **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts; only three of M8's four programs run today, and the
 > other chapters' programs wait for protoBaseST to read or write the model. A term of a chapter not written yet is
 > defined here ahead of it.
 
@@ -31,7 +31,7 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 | cardinality | How many entities one end of a relation holds: one, optional, many, or bounds such as 1 to 20. | M3 | no analogue |
 | catalog | The database's own record of the model, the stored answers a program reads: what each term means, where it comes from and for which part of the business each meaning holds. | M0 | no analogue |
 | catalog object | The stored record a database keeps for each registry name its modules introduced; its parent is that registry name, so a name read through it reaches every module's definition. | M8 | a class object that answers class-side messages, but a stored record whose answers come from the modules the database lists |
-| caveat | The note that travels with an answer when the meaning it used has changed since the question was first asked. | M10 | no analogue |
+| caveat | A note that travels with an answer and says how far it can be trusted: that it read every period of a fact that holds for periods, left out a value nobody knows, or used a meaning that changed since a series of answers started. | M5 | no analogue |
 | cell | The place where the database keeps one entity, named by its entity type and a random number (`erp.Opportunity#3be5...`); the name stays while the facts kept in it are replaced, so it is the entity's identity. A link that the model gives an identity of its own is kept in a cell too (chapter M3). | M2 | an object's identity in the image (its pointer), but a stored name, the same for every program and every language |
 | computed value | A fact that is derived from other facts when asked, not stored; its derivation is described in the model. | M4 | a method that answers a derived value, but its definition is readable data, not only code |
 | constraint | A rule about the entities of one kind; one that must always hold of every entity is an invariant. | M9 | an assertion in a setter or in SUnit, but declared once for every way of writing |
@@ -51,11 +51,11 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 | inherited | Inside a module's method, `this inherited` answers a lookup that starts just after the running extension; a name sent to it (`this inherited label`) is searched from there, with the same receiver, so it reaches the definition the method replaces. Past the last definition it answers nil, a miss: reading matches Python's `self._super().label` (None), but where Python's call `self._super().label()` raises TypeError, the Smalltalk send answers nil, so ask first with `this inherited at: 'label'`. | M8 | super, but it reaches the next definition in the record's linearization, not the superclass of the class that defines the method |
 | invariant | A constraint that must hold of every entity of a kind, at every moment. | M9 | a class invariant checked in assertions, but declared once and enforced for every writer |
 | inverse | The other end of a relation: reading it from the opposite side. | M3 | no analogue |
-| lineage | The chain of earlier definitions and entities a current one comes from. | M12 | a class history, but part of the stored data |
+| lineage | The chain of facts that succeeded one another in the world, each holding for its own period (the gadget's price until July, then its successor): kept in the data, so a reader can follow it. | M6 | a class history, but of facts in the business and part of the stored data |
 | linearization / linearizations | The single order in which a record, its parents and the registry names they reach are searched for a name, each once, computed with C3 so that every reader gets the same one. | M8 | method lookup along the superclass chain, but computed from the record's parents and the modules the database lists, not fixed by one class hierarchy |
 | load order | The order in which a database's modules are loaded: base first, then each module after the modules it depends on, and between modules that do not depend on each other the one whose name sorts first (by code point) first. The database stores only the names; the order is derived from them by every reader, so it is the same for every reader of the same set of modules, whatever order they were installed in. | M8 | the order a Monticello/Metacello load applies packages, but stored and deterministic |
 | maintained aggregate | A sum, count or other summary over a relation, kept up to date as the facts it summarises change. | M4 | an instance variable updated by hand in every writer, but declared once and kept right by the database |
-| migration | A declared change of shape: a rename, a new type, the retirement of an attribute. | M10 | a class-side migration script, but recorded as a statement and readable afterwards |
+| migration | A declared change of shape: a rename, a new type, the retirement of an attribute; recorded in the model and applied each time data is read, so nothing stored is rewritten. | M6 | a class-side migration script, but recorded as a statement and readable afterwards |
 | model | The description of the business kept in the database: its kinds, facts, links and rules. | M0 | a domain model in the image, but one stored in the database and shared by every language |
 | module | A named unit of a model, such as sales or accounting, written as code and installed into the database, that declares its own types and can be extended by other modules. | M1 | a Monticello package, but with a stored identity and declared dependencies |
 | no value | An entity that has no fact recorded for an attribute; it differs from the fact being unknown. | M5 | nil in an instance variable, but the two meanings of nil are told apart |
@@ -82,6 +82,6 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 | transaction / transactions | A unit of work on a database: it reads the database as it is when it starts, and is the only way a program writes; it ends by committing what it wrote, or by being abandoned. | M0 | no analogue: an image changes its objects in place |
 | type as data | A kind of entity kept as stored facts, so that a program or an agent can read and ask about it. | M12 | reflection on a class, but the description is stored and versioned, not only in an image |
 | unknown | A fact that exists but is not known; it differs from there being no value. | M5 | nil, which collapses unknown and no value into one |
-| valid time | The period during which a fact holds in the business, apart from when it was recorded. | M12 | no analogue |
+| valid time | The period during which a fact holds in the business, apart from when it was recorded. | M6 | no analogue |
 | verbalization | The plain sentences derived from the model that state what it says. | M11 | no analogue |
 | version | One moment of the database; a later version holds what was written after it. | M6 | a Monticello version of a package, but of the data and the model together |

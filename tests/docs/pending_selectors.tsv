@@ -12,7 +12,7 @@
 # Vectors phase (Addendum V, docs/superpowers/specs/2026-11-19-vectors-addendum.md), drafted by V0.
 # V6: vector search plans
 # V7: the front end
-# Phase 3 (docs/superpowers/plans/2026-12-20-phase3-semantic-read.md), drafted by Task 4: the read API
+# Phase 3 (docs/superpowers/plans/2026-12-20-phase3-semantic-read.md), drafted by Tasks 4 and 5: the read API
 # the model track's chapters cite; task 19 builds the front end (the model view, entity versions, the
 # query spelling, the description object).
 model	19
@@ -34,3 +34,13 @@ notes	19
 roles	19
 aggregate:	19
 sum:	19
+groupBy:	19
+isIn:	19
+isMissing	19
+isUnknown	19
+hasNoValue	19
+caveats	19
+validAt:	19
+lineageOf:	19
+versionRef	19
+migrations	19

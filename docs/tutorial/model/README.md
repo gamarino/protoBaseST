@@ -50,7 +50,7 @@ status note above its programs run: reading the model, writing it, or serving as
 
 ## The chapters
 
-Chapters M0 to M4 and M8 are drafted and linked; the others come later. M8 was drafted early, because the
+Chapters M0 to M6 and M8 are drafted and linked; the others come later. M8 was drafted early, because the
 part of protoBaseST it needs was built first, and three of its four programs run today.
 
 | # | Chapter | What you learn | Runs from |
@@ -60,8 +60,8 @@ part of protoBaseST it needs was built first, and three of its four programs run
 | M2 | [Things and kinds](02-things-and-kinds.md) | Things that stay themselves while their facts change, the kinds they belong to, and numbers and words that are only what they are; why a kind in the database is not a Smalltalk class | Reading the model |
 | M3 | [Relations and roles](03-relations-and-roles.md) | Links read from both ends, the part each end plays, how many on each side, links that carry facts | Reading the model |
 | M4 | [What is computed](04-what-is-computed.md) | Facts derived from other facts and summaries kept up to date; why Python's lambdas are described and not run | Reading the model |
-| M5 | Asking well | The language for questions, checking that a question can be answered, a fact nobody knows against no fact at all | Reading the model |
-| M6 | History | Earlier moments of the database, reading it as it was, how a change of meaning is recorded | Reading the model |
+| M5 | [Asking well](05-asking-well.md) | The language for questions, checking that a question can be answered, a fact nobody knows against no fact at all | Reading the model |
+| M6 | [History](06-history.md) | Earlier moments of the database, reading it as it was, a renamed fact read through, a series across a change of meaning, and when a fact held in the world | Reading the model |
 | M7 | Declaring a model in Smalltalk | Writing the model down in Smalltalk, installing it, the catalog it produces, the same model read from Python | Writing the model |
 | M8 | [Modules and extension](08-modules-and-extension.md) | Named units of a model, extending another unit's kinds, the order everyone reads them in, compared with Smalltalk inheritance | Today, except example 2 (reading the model); installing from Smalltalk with writing the model |
 | M9 | Rules and how strongly | What must be true, and whether a break is refused, reported, reviewed later or only stated | Writing the model |
@@ -112,7 +112,7 @@ no outside reader has reviewed the drafts yet.
 
 ## Where to start
 
-M0 to M4 are drafts today, and their programs skip; M8's run, except its second example.
+M0 to M6 are drafts today, and their programs skip; M8's run, except its second example.
 
 1. Read the [concept guide](../../concepts/README.md): seven short pages of ideas without code, ending with a
    map from each idea to the chapter that makes it run. Read it before this track or alongside it.

@@ -5,7 +5,7 @@
 > Every answer the chapter states was computed by `proto_db`, in Python, on the database the programs read.
 
 [Model track](README.md) · [Glossary](glossary.md) · previous:
-[M3, Relations and roles](03-relations-and-roles.md) · next: chapter M5.
+[M3, Relations and roles](03-relations-and-roles.md) · next: [M5, Asking well](05-asking-well.md).
 
 Programs: [examples/model/](../../../examples/model/README.md), the four files `04_what_is_computed_*.st`.
 New to Smalltalk? Read [Reading the Smalltalk of the model track](reading-smalltalk.md) first.

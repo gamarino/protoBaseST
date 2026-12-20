@@ -39,10 +39,11 @@ The programs read one ERP database, written by Python with `proto_db` 2.0.0rc6:
 installs the tutorial ERP's registry modules `erp_model`, `erp_sales`, `erp_unknown` and `erp_pricing`,
 writes deterministic data (Ann with a won, a lost and two open deals, deal 1 moved on by a later commit, her
 review; Bob with one; three customer companies with sales orders in both business units; an unknown and a
-no-value `expected_close`; two quotes of deal 4 sent to a contact before and after she changed company; one
-price agreement) and accepts the
+no-value `expected_close`; two quotes of deal 4 sent to a contact before and after she changed company; the
+widget's price agreement, and the gadget's two, the second succeeding the first from a date) and accepts the
 statements of `proto_db`'s `docs/kit/semantic/erp_experiment.py` (including what "sales" means in each
-business unit, the defined concept `erp.BusinessUnit.booked_sales`, and what each order state code means). Its docstring lists the data and which chapter needs it. It
+business unit, the defined concept `erp.BusinessUnit.booked_sales`, and what each order state code means),
+with one migration, the rename of a product's `sku` to `code`. Its docstring lists the data and which chapter needs it. It
 imports the modules and the statements from the `proto_db` checkout; it copies nothing.
 
 `PROTOBASE_REPO` names that checkout: a clone or an export of `proto_db` at the tag `v2.0.0rc6`
@@ -118,6 +119,14 @@ chapters must not depend on a module that only Python can compute. Phase 1's cor
 | [`04_what_is_computed_2_realistic.st`](04_what_is_computed_2_realistic.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 2 | Phase 3 (0.5.0) |
 | [`04_what_is_computed_3_edge.st`](04_what_is_computed_3_edge.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 3 | Phase 3 (0.5.0) |
 | [`04_what_is_computed_exercises.st`](04_what_is_computed_exercises.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), exercises | Phase 3 (0.5.0) |
+| [`05_asking_well_1_simple.st`](05_asking_well_1_simple.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), example 1 | Phase 3 (0.5.0) |
+| [`05_asking_well_2_realistic.st`](05_asking_well_2_realistic.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), example 2 | Phase 3 (0.5.0) |
+| [`05_asking_well_3_edge.st`](05_asking_well_3_edge.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), example 3 | Phase 3 (0.5.0) |
+| [`05_asking_well_exercises.st`](05_asking_well_exercises.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), exercises | Phase 3 (0.5.0) |
+| [`06_history_1_simple.st`](06_history_1_simple.st) | [M6 History](../../docs/tutorial/model/06-history.md), example 1 | Phase 3 (0.5.0) |
+| [`06_history_2_realistic.st`](06_history_2_realistic.st) | [M6 History](../../docs/tutorial/model/06-history.md), example 2 | Phase 3 (0.5.0) |
+| [`06_history_3_edge.st`](06_history_3_edge.st) | [M6 History](../../docs/tutorial/model/06-history.md), example 3 | Phase 3 (0.5.0) |
+| [`06_history_exercises.st`](06_history_exercises.st) | [M6 History](../../docs/tutorial/model/06-history.md), exercises | Phase 3 (0.5.0) |
 | [`08_modules_and_extension_1_simple.st`](08_modules_and_extension_1_simple.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 1 | Phase 2 (runs today) |
 | [`08_modules_and_extension_2_realistic.st`](08_modules_and_extension_2_realistic.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 2 | Phase 3 (0.5.0) |
 | [`08_modules_and_extension_3_edge.st`](08_modules_and_extension_3_edge.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 3 | Phase 2 (runs today) |
@@ -126,4 +135,4 @@ chapters must not depend on a module that only Python can compute. Phase 1's cor
 `build_erp.py`, `build_modules.py` and `build_python_rule.py` are not programs of a chapter, nor are the module
 files `erp_python_rule.py` and `_erp_python_rule.st`: the test runner does not run them;
 `run_with_modules_database.sh` is a test, not a chapter program. The
-programs of M5 and M6 wait for phase 3 as well; those of M7 and M9 to M13 for the phase of their chapter.
+programs of M7 and M9 to M13 will wait for the phase of their chapter.
