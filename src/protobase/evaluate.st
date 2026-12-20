@@ -594,8 +594,8 @@ PBExpressionEvaluator class >> _aggregate: anOperator args: anArgs element: anEl
     term: [:member |
       (where notNil and: [(self _truth: anOperator
           value: (self _eval: where element: member reader: aReader depth: below) what: 'its where') not])
-        ifTrue: [#skip]
-        ifFalse: [term isNil ifTrue: [1] ifFalse: [self _eval: term element: member reader: aReader depth: below]]]
+        ifTrue: [#()]
+        ifFalse: [{ term isNil ifTrue: [1] ifFalse: [self _eval: term element: member reader: aReader depth: below] }]]
     reader: aReader skipped: nil.
 
 PBExpressionEvaluator class >> foldTerms: anOperator values: aCollection
@@ -605,17 +605,20 @@ PBExpressionEvaluator class >> foldTerms: anOperator values: aCollection
  count counts every value; a PBUnknown or PBNoValue term is skipped, and aBlockOrNil is called with the number
  of PBUnknown terms skipped, when there are some."
 PBExpressionEvaluator class >> foldTerms: anOperator values: aCollection skipped: aBlockOrNil
-  ^ self _fold: anOperator over: aCollection term: [:value | value] reader: PBExpressionReader new skipped: aBlockOrNil.
+  ^ self _fold: anOperator over: aCollection term: [:value | { value }] reader: PBExpressionReader new skipped: aBlockOrNil.
 
-"The fold of anOperator over the items of aCollection, aTermBlock giving each item's term (#skip for an item
- its where excludes)."
+"The fold of anOperator over the items of aCollection, aTermBlock answering each item's terms: an Array of
+ one term, or an empty Array for an item its where excludes. The wrapper, not a marker value, tells the two
+ apart, so no term (a String 'skip' included: protoST makes a short String identical to the Symbol of the same
+ characters) is ever taken for an exclusion."
 PBExpressionEvaluator class >> _fold: anOperator over: aCollection term: aTermBlock reader: aReader skipped: aBlockOrNil
   | total count best skipped |
   total := 0. count := 0. best := PBMissing default. skipped := 0.
   aCollection do: [:item |
-    | value |
-    value := aTermBlock value: item.
-    value == #skip ifFalse: [
+    | terms value |
+    terms := aTermBlock value: item.
+    terms isEmpty ifFalse: [
+      value := terms first.
       anOperator = 'count'
         ifTrue: [count := count + 1]
         ifFalse: [

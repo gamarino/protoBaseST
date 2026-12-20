@@ -1,4 +1,4 @@
-"EXPECT: expression evaluate ok 242"
+"EXPECT: expression evaluate ok 251"
 "PBExpressionEvaluator and PBKinds (evaluate.st; plan phase 3, Task 7): the rc6 test functions of
  tests/unit/test_semantic_expressions.py and tests/unit/test_semantic_unknown.py (proto_db v2.0.0rc6) that
  evaluate, one check label per function ('rc6 <function>'), each the row ported here in
@@ -437,6 +437,39 @@ c that: 'rc6 test_under_the_agent_rules_an_unknown_operand_is_not_a_kind_mismatc
       #('is_missing' 'is_unknown' 'has_no_value') collect: [:op | evOn value: { op. attr value: { name } } value: record]].
     c that: 'rc6 test_the_predicates_tell_the_three_absences_apart'
       is: table equals: #(#(false true false) #(false false true) #(false false false) #(true false false))] value] value.
+
+"--- terms that are the String 'skip' (review of Task 7, I1): rc6's answers, the fold and aggregate cases of the
+ computed vectors (../conformance/vectors-computed/cases.json, pinned; tests/interop/py_rc6_computed_vectors.py).
+ protoST makes a short String identical to the Symbol of the same characters, so no fold may mark an excluded
+ member with a Symbol. ---"
+[| pinned bytes listed cases valueOf answerOf |
+  pinned := 'bd6d37cd6c96fa8cf4be87887213310e74f738ce10345fbd6daf2ee327e833cc'.
+  bytes := '../conformance/vectors-computed/cases.json' asFileReference binaryContents.
+  listed := '../conformance/vectors-computed/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
+  (bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [
+    Error signal: 'vectors-computed/cases.json does not match cases.sha256 and the pinned digest ' , pinned].
+  cases := ((Import from: 'json') JSON parse: '../conformance/vectors-computed/cases.json' asFileReference contents)
+    reject: [:case | (case at: 'kind') = 'read'].
+  valueOf := [:v |
+    (v includesKey: 'int') ifTrue: [(v at: 'int') asInteger] ifFalse: [
+    (v includesKey: 'str') ifTrue: [v at: 'str'] ifFalse: [Error signal: 'no value form: ' , v printString]]].
+  answerOf := [:aBlock |
+    [| v | v := aBlock value. (v isString and: [v isSymbol not]) ifTrue: [{ 'str'. v }] ifFalse: [{ 'int'. v }]]
+      on: PBValidationError do: [:e | e return: { 'error'. e messageText }]].
+  c that: 'the computed vectors hold 8 folds over skip' is: cases size equals: 8.
+  cases do: [:case |
+    | actual wanted |
+    actual := (case at: 'kind') = 'fold'
+      ifTrue: [answerOf value: [PBExpressionEvaluator foldTerms: (case at: 'op')
+        values: ((case at: 'values') collect: [:v | valueOf value: v]) asArray]]
+      ifFalse: [answerOf value: [evOn value: (case at: 'tree')
+        value: (PBObject withAll: { 'items' -> (lines value: ((case at: 'names') collect: [:v |
+          PBObject withAll: { 'name' -> (valueOf value: v) }]) asArray) })]].
+    wanted := ((case at: 'answer') includesKey: 'error')
+      ifTrue: [{ 'error'. (case at: 'answer') at: 'text' }]
+      ifFalse: [((case at: 'answer') includesKey: 'str')
+        ifTrue: [{ 'str'. (case at: 'answer') at: 'str' }] ifFalse: [{ 'int'. ((case at: 'answer') at: 'int') asInteger }]].
+    c that: 'a term that is the String skip is a term' is: { case at: 'id'. actual } equals: { case at: 'id'. wanted }]] value.
 
 "=== the checks of this port ============================================================================="
 

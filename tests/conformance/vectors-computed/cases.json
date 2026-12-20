@@ -1,0 +1,626 @@
+[
+ {
+  "answer": {
+   "none": null
+  },
+  "attr": "double",
+  "attrs": [],
+  "id": "read-empty-double",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "none": null
+  },
+  "attr": "twice",
+  "attrs": [],
+  "id": "read-empty-twice",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "bool": true
+  },
+  "attr": "is_open",
+  "attrs": [],
+  "id": "read-empty-is_open",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "The computed attribute 'loop1' reads itself, directly or through other computed attributes"
+  },
+  "attr": "loop1",
+  "attrs": [],
+  "id": "read-empty-loop1",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "none": null
+  },
+  "attr": "cust_name",
+  "attrs": [],
+  "id": "read-empty-cust_name",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "int": "1"
+  },
+  "attr": "with_total",
+  "attrs": [],
+  "id": "read-empty-with_total",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "int": "14"
+  },
+  "attr": "double",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "state",
+    {
+     "str": "confirmed"
+    }
+   ]
+  ],
+  "id": "read-stored-double",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "int": "15"
+  },
+  "attr": "twice",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "state",
+    {
+     "str": "confirmed"
+    }
+   ]
+  ],
+  "id": "read-stored-twice",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "bool": false
+  },
+  "attr": "is_open",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "state",
+    {
+     "str": "confirmed"
+    }
+   ]
+  ],
+  "id": "read-stored-is_open",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "The computed attribute 'loop1' reads itself, directly or through other computed attributes"
+  },
+  "attr": "loop1",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "state",
+    {
+     "str": "confirmed"
+    }
+   ]
+  ],
+  "id": "read-stored-loop1",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "none": null
+  },
+  "attr": "cust_name",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "state",
+    {
+     "str": "confirmed"
+    }
+   ]
+  ],
+  "id": "read-stored-cust_name",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "int": "1"
+  },
+  "attr": "with_total",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "state",
+    {
+     "str": "confirmed"
+    }
+   ]
+  ],
+  "id": "read-stored-with_total",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "int": "14"
+  },
+  "attr": "double",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "total",
+    {
+     "int": "5"
+    }
+   ]
+  ],
+  "id": "read-stored-total-double",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "int": "15"
+  },
+  "attr": "twice",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "total",
+    {
+     "int": "5"
+    }
+   ]
+  ],
+  "id": "read-stored-total-twice",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "bool": true
+  },
+  "attr": "is_open",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "total",
+    {
+     "int": "5"
+    }
+   ]
+  ],
+  "id": "read-stored-total-is_open",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "The computed attribute 'loop1' reads itself, directly or through other computed attributes"
+  },
+  "attr": "loop1",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "total",
+    {
+     "int": "5"
+    }
+   ]
+  ],
+  "id": "read-stored-total-loop1",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "none": null
+  },
+  "attr": "cust_name",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "total",
+    {
+     "int": "5"
+    }
+   ]
+  ],
+  "id": "read-stored-total-cust_name",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "int": "6"
+  },
+  "attr": "with_total",
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "total",
+    {
+     "int": "5"
+    }
+   ]
+  ],
+  "id": "read-stored-total-with_total",
+  "kind": "read",
+  "list": [
+   "base",
+   "res_model",
+   "res_label"
+  ],
+  "parents": [
+   "res.Order"
+  ]
+ },
+ {
+  "answer": {
+   "str": "skip"
+  },
+  "id": "fold-max-skip",
+  "kind": "fold",
+  "op": "max",
+  "values": [
+   {
+    "str": "apple"
+   },
+   {
+    "str": "skip"
+   }
+  ]
+ },
+ {
+  "answer": {
+   "str": "skip"
+  },
+  "id": "fold-min-skip",
+  "kind": "fold",
+  "op": "min",
+  "values": [
+   {
+    "str": "skip"
+   },
+   {
+    "str": "zebra"
+   }
+  ]
+ },
+ {
+  "answer": {
+   "int": "2"
+  },
+  "id": "fold-count-skip",
+  "kind": "fold",
+  "op": "count",
+  "values": [
+   {
+    "str": "skip"
+   },
+   {
+    "str": "zebra"
+   }
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Operator 'sum' takes int and decimal operands only, not a str"
+  },
+  "id": "fold-sum-skip",
+  "kind": "fold",
+  "op": "sum",
+  "values": [
+   {
+    "str": "skip"
+   }
+  ]
+ },
+ {
+  "answer": {
+   "str": "skip"
+  },
+  "id": "aggregate-max-names",
+  "kind": "aggregate",
+  "names": [
+   {
+    "str": "apple"
+   },
+   {
+    "str": "skip"
+   }
+  ],
+  "tree": [
+   "max",
+   "items",
+   [
+    "attr",
+    "name"
+   ]
+  ]
+ },
+ {
+  "answer": {
+   "str": "apple"
+  },
+  "id": "aggregate-min-names",
+  "kind": "aggregate",
+  "names": [
+   {
+    "str": "apple"
+   },
+   {
+    "str": "skip"
+   }
+  ],
+  "tree": [
+   "min",
+   "items",
+   [
+    "attr",
+    "name"
+   ]
+  ]
+ },
+ {
+  "answer": {
+   "int": "1"
+  },
+  "id": "aggregate-count-where-skip",
+  "kind": "aggregate",
+  "names": [
+   {
+    "str": "apple"
+   },
+   {
+    "str": "skip"
+   }
+  ],
+  "tree": [
+   "count",
+   "items",
+   [
+    "==",
+    [
+     "attr",
+     "name"
+    ],
+    [
+     "const",
+     "skip"
+    ]
+   ]
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoValidationError",
+   "text": "Operator 'sum' takes int and decimal operands only, not a str"
+  },
+  "id": "aggregate-sum-names",
+  "kind": "aggregate",
+  "names": [
+   {
+    "str": "skip"
+   }
+  ],
+  "tree": [
+   "sum",
+   "items",
+   [
+    "attr",
+    "name"
+   ]
+  ]
+ }
+]

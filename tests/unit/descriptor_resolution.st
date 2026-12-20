@@ -1,4 +1,4 @@
-"EXPECT: ok 26"
+"EXPECT: ok 42"
 "Descriptor resolution (plan phase 2, Task 9d; decision P2-15; resolution.py _walk and _bound, descriptors.py
  value; rc6 tests test_semantic_classes.py, whose rows in declarations_checklist.tsv name the checks below). A
  descriptor of S1-D is a definition of kind #descriptor: a Field answers its default, at its position {k. j}; a
@@ -6,11 +6,13 @@
  nothing after it answers, the hit is the first Field passed over, its value nil; an end answers nil; a computed
  attribute or an aggregate is a hit at its exact position. A computed attribute that reads only its record's own
  fields is evaluated (phase 3, Task 7), an absent result read as nil; one that navigates a role, and an aggregate,
- is refused until Task 12b (PBNotSupportedError, P2-15). The computed values expected are rc6's, read through
- Registry.build on a Python module declaring the same res.Order (number, state default 'open', customer, and the
- computed double, twice, is_open, loop1, loop2 and cust_name with these texts): on a record holding nothing,
- double None, twice None, is_open True; on number 7 and state 'confirmed', double 14, twice 15, is_open False;
- loop1 'The computed attribute 'loop1' reads itself, directly or through other computed attributes' on both. An own attribute is found before any descriptor. An intent is a method; through a view, and through
+ is refused until Task 12b (PBNotSupportedError, P2-15). The computed values expected are rc6's: the computed
+ vectors (../conformance/vectors-computed/cases.json, pinned; recorded by tests/interop/py_rc6_computed_vectors.py
+ from tests/interop/rc6_computed_modules/res_model.py and res_label.py, the Python version of the two modules
+ below) read double, twice, is_open, loop1, cust_name and with_total on three records. Two answers differ until
+ Task 12b, and the checks name them: cust_name (a path through a role), and with_total ('total + 1') on a record
+ that does not hold the aggregate total, refused with the aggregate's name where rc6 sums no members. On a record
+ that holds total, with_total reads the stored value, as rc6's does. An own attribute is found before any descriptor. An intent is a method; through a view, and through
  inherited, it is refused as proto_db refuses a call off a semantic session.
 
  Two modules over base: res_model declares the type res.Order; res_label, which depends on it, extends it with a
@@ -35,6 +37,7 @@ ResModelOrder class >> descriptors
       PBComputedDescriptor named: 'loop1' expression: 'loop2 + 1'.
       PBComputedDescriptor named: 'loop2' expression: 'loop1 + 1'.
       PBComputedDescriptor named: 'cust_name' expression: 'customer.name'.
+      PBComputedDescriptor named: 'with_total' expression: 'total + 1'.
       PBAggregateDescriptor named: 'total' with: { 'over' -> 'lines'. 'sum' -> 'amount' }.
       PBIntent named: 'confirm' with: { 'meaning' -> 'Confirm the order' } do: [:this | nil] }.
 
@@ -49,7 +52,7 @@ ResLabelOrder class >> descriptors
 ResLabelOrder class >> confirmInherited ^ [:this | this inherited confirm].
 ResLabelOrder class >> olderHas ^ [:this :name | this inherited includes: name].
 
-| c errorOf t modules roots tmp space db snap registry rec stored view hit refusal |
+| c errorOf t modules roots tmp space db snap registry rec stored view hit refusal pinned bytes listed cases json valueOf answerOf |
 c := Check new.
 errorOf := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e class name asString , ': ' , e messageText]].
 t := [:items | PBTuple withAll: items].
@@ -113,16 +116,46 @@ c that: 'a view reads nil for an end' is: view customer equals: nil.
 hit := PBResolution resolve: 'double' in: rec registry: registry.
 c that: 'a computed hit''s position is exact' is: { hit kind. hit position. hit module. hit descriptor pythonName } equals: { #descriptor. #(1 1). 'res_model'. 'Computed' }.
 c that: 'a computed hit''s value is evaluated for its record' is: { hit value. (PBResolution resolve: 'double' in: stored registry: registry) value } equals: #(nil 14).
-c that: 'a view evaluates element-local computed values'
-  is: { view double. view twice. view is_open. (snap view: stored) double. (snap view: stored) twice. (snap view: stored) is_open }
-  equals: #(nil nil true 14 15 false).
-c that: 'a computed attribute that reads itself is refused'
-  is: { errorOf value: [view loop1]. errorOf value: [(snap view: stored) loop1] }
-  equals: #('PBValidationError: The computed attribute ''loop1'' reads itself, directly or through other computed attributes'
-    'PBValidationError: The computed attribute ''loop1'' reads itself, directly or through other computed attributes').
-c that: 'a view refuses a computed value that navigates a role'
-  is: (errorOf value: [view cust_name])
-  equals: 'PBNotSupportedError: The computed attribute ''cust_name'' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'.
+
+"The computed vectors: rc6's answer of each read, compared as a value form or a refusal (class and text)."
+pinned := 'bd6d37cd6c96fa8cf4be87887213310e74f738ce10345fbd6daf2ee327e833cc'.
+bytes := '../conformance/vectors-computed/cases.json' asFileReference binaryContents.
+listed := '../conformance/vectors-computed/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
+(bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [
+  Error signal: 'vectors-computed/cases.json does not match cases.sha256 and the pinned digest ' , pinned].
+json := (Import from: 'json') JSON.
+cases := (json parse: '../conformance/vectors-computed/cases.json' asFileReference contents)
+  select: [:case | (case at: 'kind') = 'read'].
+valueOf := [:v |
+  (v includesKey: 'none') ifTrue: [nil] ifFalse: [
+  (v includesKey: 'bool') ifTrue: [v at: 'bool'] ifFalse: [
+  (v includesKey: 'int') ifTrue: [(v at: 'int') asInteger] ifFalse: [
+  (v includesKey: 'str') ifTrue: [v at: 'str'] ifFalse: [Error signal: 'no value form: ' , v printString]]]]].
+answerOf := [:v |
+  (v includesKey: 'error')
+    ifTrue: [(((v at: 'error') copyReplaceAll: 'Proto' with: 'PB') copyReplaceAll: 'Error' with: 'Error') , ': ' , (v at: 'text')]
+    ifFalse: [valueOf value: v]].
+c that: 'the computed vectors hold 18 reads of res.Order' is: cases size equals: 18.
+cases do: [:case |
+  | record actual wanted deferred |
+  record := PBObject withAll: ((case at: 'attrs') collect: [:pair | (pair at: 1) -> (valueOf value: (pair at: 2))]) asArray
+    parents: #('res.Order').
+  actual := errorOf value: [(snap view: record) perform: (case at: 'attr') asSymbol].
+  actual = 'no error' ifTrue: [actual := (snap view: record) perform: (case at: 'attr') asSymbol].
+  wanted := answerOf value: (case at: 'answer').
+  deferred := (case at: 'attr') = 'cust_name'
+    ifTrue: ['cust_name']
+    ifFalse: [((case at: 'attr') = 'with_total' and: [((case at: 'attrs') anySatisfy: [:pair | (pair at: 1) = 'total']) not])
+      ifTrue: ['total'] ifFalse: [nil]].
+  deferred isNil
+    ifTrue: [c that: 'a view reads a computed value as rc6 does' is: { case at: 'id'. actual } equals: { case at: 'id'. wanted }]
+    ifFalse: [
+      "rc6 answers a value (None for cust_name, 1 for with_total: a sum over no lines, plus one); protoBaseST
+       refuses the computed attribute that follows a role, or the aggregate one reads, until Task 12b (P2-15)."
+      c that: 'a computed value that follows a role or reads an absent aggregate is refused until Task 12b'
+        is: { case at: 'id'. actual. (case at: 'answer') includesKey: 'error' }
+        equals: { case at: 'id'. 'PBNotSupportedError: The computed attribute ''' , deferred
+          , ''' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'. false }]].
 c that: 'a view refuses an aggregate''s value'
   is: (errorOf value: [view total])
   equals: 'PBNotSupportedError: The computed attribute ''total'' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'.
