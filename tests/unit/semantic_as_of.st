@@ -1,4 +1,4 @@
-"EXPECT: ok 7"
+"EXPECT: ok 8"
 "Reading a version with that version's statements, migrations and definitions (plan phase 3, Review Focus 3:
  'reading with the wrong version's definitions'). One case per owner task: the statement case (Task 9) is here;
  the migration case (Task 10) and the one-cell-at-two-versions case (Task 12a) join it.
@@ -17,19 +17,24 @@
  definitions of erp.SalesOrder.total differ between versions 5 and 9. The items of each version and the
  definitions in force about erp.SalesOrder.total are compared whole with what rc6 reads at the same versions.
 
- SKIP without the rc6 interop venv."
+ Every describe record of the corpus is counted by what became of it (selected, of a type whose notes and
+ conflicts do not change, held out, read after writes, refused, and those of the selected types left out), and the
+ counts are pinned.
+
+ SKIP without the rc6 interop venv (checked before the temporary directory is made)."
 Import from: 'protobase'.
 Import from: '_check'.
 
 | c json tree made sh lines requests spaces outcome writeLines actual erpRequests erpActual compared itemsAt totalAt
   snapshotOf |
 json := (Import from: 'json') JSON.
+"The venv is checked before the temporary directory exists, so a skip leaves nothing behind."
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
+  Smalltalk exit: 0].
 tree := (OSProcess command: 'mktemp -d') trimSeparators.
 spaces := Dictionary new.
 [made := OSProcess run: 'bash' arguments: { '../interop/_rc6_statements_as_of.sh'. 'record'. tree }.
-made exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
-  Smalltalk exit: 0].
 c := Check new.
 c that: 'rc6 recorded the corpus and the statement case' is: made exitCode equals: 0.
 made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
@@ -61,8 +66,16 @@ outcome := [:aBlock |
 "--- the describes at both refs, with each version's notes and conflicts ----------------------------------------"
 requests := lines value: 'requests.jsonl'.
 ('describes selected: ' , requests size printString) displayNl.
-c that: 'the corpus holds a database whose statements change a type''s notes or conflicts between versions'
-  is: (requests size >= 2 and: [(requests collect: [:each | each at: 'ref']) asSet size >= 2]) equals: true.
+"Every describe record of the corpus, counted by what became of it (_rc6_statements_as_of.sh): the selection and
+ everything left out of it are pinned, so a selection that shrinks or a record held out anew fails here."
+c that: 'the describe records of the corpus, selected and left out, are the pinned counts'
+  is: (json parse: (FileReference path: tree , '/counts.json') contents)
+  equals: (Dictionary new
+    at: 'corpus_describes' put: 1634; at: 'selected' put: 89; at: 'types' put: 7; at: 'spaces' put: 7;
+    at: 'databases' put: 7; at: 'unchanged' put: 1515; at: 'held_out_q4' put: 30;
+    yourself).
+c that: 'the selected describes are the requests, at two refs or more'
+  is: { requests size. (requests collect: [:each | each at: 'ref']) asSet size >= 2 } equals: { 89. true }.
 actual := requests collect: [:request |
   outcome value: [
     | snapshot view |

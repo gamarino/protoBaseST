@@ -16,6 +16,8 @@ version reads that version's statements, and no state outlives a call (no cache:
   PBStatements itemsOf: aRoot       the same over a __semanticStatements value (a PBDictionary, or nil: none)
   PBStatements statementProblem: aFieldMap
       what is wrong with a Statement's fields as a stored statement, or nil (atoms.py statement_problem)
+  PBStatements checkStatement: aFieldMap
+      the checks rc6 makes when a Statement record is built, with its refusals (for phase 5's writes)
   PBStatements checkSupersessions: items
       refuses a statement that supersedes one not among items or not written before it (check_supersessions)
   PBStatements inForce: items        the statements in force, as copies, in commit order (in_force, :1173)
@@ -150,7 +152,8 @@ PBStatements class >> plain: aValue
   (self _isSequence: aValue) ifTrue: [
     | items |
     items := aValue asArray.
-    (items notEmpty and: [items first = 'const' and: [self _isText: items first]]) ifTrue: [^ items copy].
+    (items notEmpty and: [items first = 'const' and: [self _isText: items first]]) ifTrue: [
+      ^ PBCatalogItems copy: items].
     ^ items collect: [:each | self plain: each]].
   (self _isMap: aValue) ifTrue: [
     | out |
@@ -306,6 +309,19 @@ PBStatements class >> statementProblem: aFieldMap
       problem := self attributionProblem: attribution.
       problem isNil ifFalse: [^ 'attribution is malformed: ' , problem]]].
   ^ nil.
+
+"The checks rc6 makes when a Statement record is built (Statement.__init__ over _CatalogRecord): a field map that
+ lacks a required field is PBValidationError '<type name> lacks the required fields [...]', one statementProblem:
+ refuses is PBValidationError 'Invalid statement: <problem>'. Answers aFieldMap. protoBaseST builds no Statement
+ before phase 5 writes them; this is the check those writes make, and what rc6's constructor refuses."
+PBStatements class >> checkStatement: aFieldMap
+  | missing problem |
+  missing := PBStatement requiredFields reject: [:name | aFieldMap includesKey: name].
+  missing isEmpty ifFalse: [
+    ^ PBValidationError signal: PBStatement typeName , ' lacks the required fields ' , (self repr: missing asArray)].
+  problem := self statementProblem: aFieldMap.
+  problem isNil ifFalse: [^ self _invalid: problem].
+  ^ aFieldMap.
 
 "What is wrong with aValue as the fields of an Attribution, or nil (atoms.py attribution_problem, :518-532)."
 PBStatements class >> attributionProblem: aValue

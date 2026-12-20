@@ -1,4 +1,4 @@
-"EXPECT: ok 69"
+"EXPECT: ok 90"
 "The statements of a version against proto_db v2.0.0rc6 (plan phase 3, Task 9; proto_db/semantic/statements.py
  statement_items, check_supersessions, in_force, qualified_concepts, applicable, view, compose_statements,
  same_value; compose.py describe with notes and conflicts; session.py verified_queries).
@@ -23,9 +23,12 @@
  at every depth (decision P3-12), the expected keys read from the recorded pairs themselves. Each rc6 test is one
  check, labelled 'rc6 <function>': it passes when it made at least one recorded call and every call it made is
  answered as rc6 answered. Three rc6 tests make no call into these functions; they are ported as their own checks
- below (the catalog without statements, alias 36, the malformed record), and so are the two properties of rc6's
- statement cache that do not depend on a cache (decision P3-13: no item is shared between calls, and a new root
- is read as itself)."
+ below (the catalog without statements, alias 36, the malformed record), and so is the property of rc6's
+ statement cache that does not depend on a cache (decision P3-13: no item is shared between calls). The cases
+ 'interop/rc6_statement_cases.py::...' are protoBaseST's own, recorded from rc6 the same way (labelled 'own: ...'):
+ hidden labels in a view, every migration operation and every branch of tighten, the migration composer's
+ refusals, and a conflict among statements of several subjects and kinds, over which applicable:subject:kind:
+ is checked."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_rc6refusal'.
@@ -37,8 +40,8 @@ c := Check new.
 json := (Import from: 'json') JSON.
 
 "--- the vectors -----------------------------------------------------------------------------------------------"
-pinnedCalls := 781.
-pinnedSha := 'dee333ce1ae833b761c0bba2c41de47df5f7561be28aa68a5e0102a1552e7402'.
+pinnedCalls := 804.
+pinnedSha := '46ad7245f14baee2d86138d48633bca7f02dfbacc047db84b3dc15d5fffca374'.
 c that: 'the statement vectors have the pinned digest'
   is: '../conformance/vectors-statements/cases.json' asFileReference binaryContents sha256 hex asLowercase
   equals: pinnedSha.
@@ -323,47 +326,87 @@ c that: 'rc6 test_statement_is_alias_36_of_the_feature_semantic_evolution'
   is: { PBStatement typeName. PBTypeRegistry aliasOf: PBStatement typeName. PBFormat featureOfTypeAlias: 36 }
   equals: { 'proto_db.catalog.Statement'. 36. 'semantic_evolution' }.
 
-"test_a_malformed_statement_record_is_refused: rc6 refuses the record when it is built; protoBaseST builds none
- (phase 5 writes statements) and reads one through the same check (statement_problem), whose text rc6's
- refusal carries after 'Invalid statement: '. The second refusal is the record's constructor's, for the
- required fields; the check names the same fields."
+"test_a_malformed_statement_record_is_refused: rc6 refuses the record when it is built. protoBaseST builds no
+ Statement before phase 5 writes them; PBStatements checkStatement: makes the checks rc6's constructor makes, and
+ each of the two refusals is compared whole with rc6's recorded one (decision P3-5): the statement check's
+ 'Invalid statement: status is ...', then the record's '<type> lacks the required fields [...]'."
 malformed := (testOf value: 'unit/test_semantic_statements.py::test_a_malformed_statement_record_is_refused') at: 'raises'.
 c that: 'rc6 test_a_malformed_statement_record_is_refused'
-  is: { 'Invalid statement: ' , (PBStatements statementProblem: (PBItemMap new
+  is: { Rc6Refusal differenceDuring: [PBStatements checkStatement: (PBItemMap new
         at: 'id' put: 'stmt#' , (String new: 32 withAll: $0); at: 'kind' put: 'definition';
         at: 'subject' put: 'acme.sales.Customer'; at: 'status' put: 'maybe'; at: 'transaction' put: 1;
-        at: 'sequence' put: 0; yourself)).
-      (PBStatements statementProblem: (PBItemMap new
+        at: 'sequence' put: 0; yourself)] from: malformed first.
+      Rc6Refusal differenceDuring: [PBStatements checkStatement: (PBItemMap new
         at: 'id' put: 'stmt#' , (String new: 32 withAll: $0); at: 'kind' put: 'definition';
-        at: 'subject' put: 'acme.sales.Customer'; at: 'status' put: 'proposed'; yourself))
-        endsWith: 'lacks the required fields [''transaction'', ''sequence'']' }
-  equals: { (malformed first) at: 'text'. ((malformed at: 2) at: 'text') endsWith: 'lacks the required fields [''transaction'', ''sequence'']' }.
+        at: 'subject' put: 'acme.sales.Customer'; at: 'status' put: 'proposed'; yourself)] from: (malformed at: 2).
+      malformed size }
+  equals: { nil. nil. 2 }.
 
 "--- the statement cache's properties that do not need a cache (decision P3-13) ------------------------------------
  rc6 keeps the decoded items of a statements root in a process-wide cache (D104) and hands each consumer copies;
  protoBaseST keeps no state between calls, so each read decodes the root again. What the cache's tests protect
- still holds: a consumer that changes an item changes no later reader's, and a new root is read as itself."
+ still holds: a consumer that changes an item changes no later reader's, and a new root is read as itself (the
+ rc6 test of that name is replayed above)."
 root := decoded value: ((calls detect: [:each | (each at: 'fn') = 'statement_items' and: [(values at: (each at: 'args') first + 1) notNil]]) at: 'args') first.
 items := PBStatements itemsOf: root.
 items first at: 'status' put: 'retracted'.
 (items first at: 'value') isNil ifFalse: [items first removeKey: 'value'].
 again := PBStatements itemsOf: root.
-c that: 'rc6 test_a_consumer_never_changes_a_cached_item'
+c that: 'no item is shared between two reads of one root: changing one changes no later reader''s'
   is: { (again first at: 'status') = 'retracted'. again first includesKey: 'value' }
   equals: { false. true }.
+again := PBStatements itemsOf: (decoded value: ((calls detect: [:each | (each at: 'fn') = 'statement_items'
+  and: [(values at: (each at: 'args') first + 1) notNil
+  and: [(PBStatements inForce: (PBStatements itemsOf: (decoded value: (each at: 'args') first))) notEmpty]]]) at: 'args') first).
 found := PBStatements inForce: again.
-found isEmpty ifFalse: [found first at: 'kind' put: 'changed'].
 c that: 'in force answers copies: changing one changes no item it was given'
-  is: (again anySatisfy: [:each | (each at: 'kind') = 'changed']) equals: false.
+  is: { found notEmpty. found notEmpty and: [found first at: 'kind' put: 'changed'. (again anySatisfy: [:each | (each at: 'kind') = 'changed'])] }
+  equals: { true. false }.
 
-"--- applicable restricted to a subject and a kind (the brief's interface) ---------------------------------------"
-items := decoded value: ((calls detect: [:each | (each at: 'fn') = 'applicable' and: [((decoded value: (each at: 'args') first) size) > 1]]) at: 'args') first.
-found := PBStatements applicable: items subject: (items first at: 'subject') kind: (items first at: 'kind') qualifiers: nil.
-c that: 'applicable:subject:kind:qualifiers: answers the statements and conflicts about that subject and kind'
-  is: { found first allSatisfy: [:each | (each at: 'subject') = (items first at: 'subject') and: [(each at: 'kind') = (items first at: 'kind')]].
-    found last allSatisfy: [:each | (each at: 'subject') = (items first at: 'subject') and: [(each at: 'kind') = (items first at: 'kind')]].
-    found first size = ((PBStatements applicable: items qualifiers: nil) first select: [:each |
-      (each at: 'subject') = (items first at: 'subject') and: [(each at: 'kind') = (items first at: 'kind')]]) size }
-  equals: { true. true. true }.
+"--- applicable restricted to a subject and a kind (the brief's interface) ---------------------------------------
+ Over the recorded case of protoBaseST's own with a conflict among statements of several subjects and kinds
+ (rc6_statement_cases.py): for each conflict's subject and kind, the restricted answer is rc6's answer restricted
+ to them, strictly smaller than the whole, and holds that conflict."
+found := calls at: (((testOf value: 'interop/rc6_statement_cases.py::test_a_conflict_among_statements_of_several_subjects_and_kinds')
+  at: 'calls') detect: [:i | ((calls at: i + 1) at: 'fn') = 'applicable']) + 1.
+items := decoded value: (found at: 'args') first.
+model := (decode value: (found at: 'answer')) asArray.
+c that: 'the conflict case holds two conflicts over statements of several subjects and kinds'
+  is: { model last size. (items collect: [:each | (each at: 'subject') , ' ' , (each at: 'kind')]) asSet size > 2 }
+  equals: { 2. true }.
+model last do: [:conflict |
+  | restricted about expected |
+  about := [:each | (each at: 'subject') = (conflict at: 'subject') and: [(each at: 'kind') = (conflict at: 'kind')]].
+  restricted := PBStatements applicable: items subject: (conflict at: 'subject') kind: (conflict at: 'kind') qualifiers: nil.
+  expected := { (model first select: about) asArray. (model last select: about) asArray }.
+  c that: 'applicable:subject:kind:qualifiers: of ' , (conflict at: 'subject') , ' ' , (conflict at: 'kind')
+      , ' is rc6''s answer restricted to them, strictly smaller, with that conflict'
+    is: { strict value: expected first value: restricted first value: '$'.
+      strict value: expected last value: restricted last value: '$'.
+      restricted first size + restricted last size < (model first size + model last size).
+      restricted last size }
+    equals: { nil. nil. true. 1 }].
+
+"--- protoBaseST's own cases, recorded from rc6 (tests/interop/rc6_statement_cases.py): hidden labels and the
+ migration operations no rc6 statement test composes -------------------------------------------------------------"
+check value: 'own: hidden labels are gathered once each per subject' value: 'interop/rc6_statement_cases.py::test_hidden_labels_are_gathered_once_each_per_subject'.
+check value: 'own: a qualified hidden label shows only in its view' value: 'interop/rc6_statement_cases.py::test_a_qualified_hidden_label_shows_only_in_its_view'.
+check value: 'own: a retracted hidden label is not shown' value: 'interop/rc6_statement_cases.py::test_a_retracted_hidden_label_is_not_shown'.
+check value: 'own: a rename keeps the old name as an alias and renames the inverses' value: 'interop/rc6_statement_cases.py::test_a_rename_keeps_the_old_name_as_an_alias_and_renames_the_inverses'.
+check value: 'own: a rename through an alias and to the same name' value: 'interop/rc6_statement_cases.py::test_a_rename_through_an_alias_and_to_the_same_name'.
+check value: 'own: a change type sets the value type and the storage key' value: 'interop/rc6_statement_cases.py::test_a_change_type_sets_the_value_type_and_the_storage_key'.
+check value: 'own: a relax takes the looser fields of its to' value: 'interop/rc6_statement_cases.py::test_a_relax_takes_the_looser_fields_of_its_to'.
+check value: 'own: a retire of an element and of a type' value: 'interop/rc6_statement_cases.py::test_a_retire_of_an_element_and_of_a_type'.
+check value: 'own: a promote note changes only the provenance' value: 'interop/rc6_statement_cases.py::test_a_promote_note_changes_only_the_provenance'.
+check value: 'own: an attribute to role retires the attribute and adds the role to the subtypes' value: 'interop/rc6_statement_cases.py::test_an_attribute_to_role_retires_the_attribute_and_adds_the_role_to_the_subtypes'.
+check value: 'own: a relation to relationship makes the end the relationships' value: 'interop/rc6_statement_cases.py::test_a_relation_to_relationship_makes_the_end_the_relationships'.
+check value: 'own: a tighten of a bound narrows the end and its inverse' value: 'interop/rc6_statement_cases.py::test_a_tighten_of_a_bound_narrows_the_end_and_its_inverse'.
+check value: 'own: a tighten of a value type and of a required field' value: 'interop/rc6_statement_cases.py::test_a_tighten_of_a_value_type_and_of_a_required_field'.
+check value: 'own: a tighten of a rule makes it structural' value: 'interop/rc6_statement_cases.py::test_a_tighten_of_a_rule_makes_it_structural'.
+check value: 'own: a tighten of an enumeration enforces it' value: 'interop/rc6_statement_cases.py::test_a_tighten_of_an_enumeration_enforces_it'.
+check value: 'own: a tighten of an undeclared enumeration is refused' value: 'interop/rc6_statement_cases.py::test_a_tighten_of_an_undeclared_enumeration_is_refused'.
+check value: 'own: a tighten of a type makes it abstract complete and its key enforced' value: 'interop/rc6_statement_cases.py::test_a_tighten_of_a_type_makes_it_abstract_complete_and_its_key_enforced'.
+check value: 'own: the migration composer refuses what it cannot compose' value: 'interop/rc6_statement_cases.py::test_the_migration_composer_refuses_what_it_cannot_compose'.
+check value: 'own: a conflict among statements of several subjects and kinds' value: 'interop/rc6_statement_cases.py::test_a_conflict_among_statements_of_several_subjects_and_kinds'.
 
 c report displayNl.

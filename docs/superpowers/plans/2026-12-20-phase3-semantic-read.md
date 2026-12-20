@@ -842,7 +842,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - [ ] **Step 1: Write the failing tests.**
   - `rc6_migrations_read.st` covers the `migrations` vector space.
   - `migrations_read.st` ports the Task 10 rows.
-  - `semantic_as_of.st`'s migration case reads a chapter-11 database at the versions before and after a migration, through `rc6_semantic_replay.sh --space 'tutorial/semantic/11_*' --kind describe`, for the `migrations` key.
+  - `semantic_as_of.st`'s migration case reads a chapter-11 database at the versions before and after a migration, through `rc6_semantic_replay.sh --space 'tutorial/semantic/11_*' --kind describe`, for the `migrations` key. The case joins Task 9's in the one `semantic_as_of.st` run and shares its corpus recording (Task 9 fix round 1: one recording per run, never one per case, so the file stays within the 600 s cap).
   - Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
@@ -937,7 +937,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - [ ] **Step 2: Write the failing tests.**
   - `entity_read_fields.st` ports the Task 12a rows.
   - `rc6_corpus_implicit_parents.sh` compares, with Python, the resolution of every corpus entity record with implicit parents.
-  - `semantic_as_of.st` reads one cell at two versions whose definitions differ. That is the cross-version reading failure the Review Focus names: if the atom cache returned a value tied to one version, the second read would carry the first version's definitions, and this case fails.
+  - `semantic_as_of.st` reads one cell at two versions whose definitions differ. That is the cross-version reading failure the Review Focus names: if the atom cache returned a value tied to one version, the second read would carry the first version's definitions, and this case fails. The case joins Task 9's in the one `semantic_as_of.st` run and shares its corpus recording (Task 9 fix round 1: one recording per run, never one per case, so the file stays within the 600 s cap).
   - `tests/interop/rc6_python_computed.sh` (Task 7 fix round 1, I4) gains the full-database read of S3-P: deal 1 of the database `examples/model/build_python_rule.py` builds, read from its cell through `versionAt:` and `attribute: 'python_expected' of:`, is `PBNotSupportedError` with P3-4's text naming `python_expected` and `erp.Opportunity`, where rc6 answers `6000.0` (already recorded by `py_rc6_python_computed_space.py --python-rule`). Until this task, the cell holds an opaque atom and Task 7 reads a record built in memory under the snapshot's registry.
   - Expected: FAIL.
 - [ ] **Step 3: Implement.**

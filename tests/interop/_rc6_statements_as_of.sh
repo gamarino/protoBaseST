@@ -20,7 +20,11 @@
 # ({space, database, ref, version}) and OUT/erp_expected.jsonl, one outcome per version whose answer is
 # {"items": statement_items of the version's statements root, "total_definitions": the definition statements in
 # force about erp.SalesOrder.total}, written in the recorder's answer form (py_rc6_semantic_record.py answer_form).
-# Prints 'selected N describes of T types in S spaces (D databases)' and 'erp versions 5, 8, 9'.
+# Every describe record of the corpus is counted, in OUT/counts.json, by what became of it: corpus_describes in all,
+# selected, unchanged (an answer of a type whose notes and conflicts do not change), held_out_<kind>, pending_writes
+# and refusals; and in_selected_types_<reason>, the records of the selected types left out (held out, read after
+# writes, refused). The counts must add up to corpus_describes; semantic_as_of.st pins them all.
+# Prints 'selected N describes of T types in S spaces (D databases)', the counts, and 'erp versions 5, 8, 9'.
 #
 # compare exits 0 when both comparisons are equal, 1 otherwise. Both modes need the rc6 venv (env_rc6.sh): exit 77
 # without it. record takes about three minutes (the corpus).
@@ -96,6 +100,11 @@ out = sys.argv[1]
 corpus = os.path.join(out, "corpus")
 requests, expected, labels = [], [], []
 spaces, databases, types = set(), set(), 0
+# Every describe record of the corpus is counted by what became of it: selected, or left out of the selection
+# (held out, by kind; read after writes; a refusal; an answer of a type whose notes and conflicts do not change),
+# and the records left out of the selected types are counted apart, so that no hold-out goes unnoticed.
+counts = collections.Counter()
+held_in_selected = collections.Counter()
 for root, _, names in sorted(os.walk(corpus)):
     if "answers.jsonl" not in names:
         continue
@@ -103,16 +112,30 @@ for root, _, names in sorted(os.walk(corpus)):
     with open(os.path.join(root, "answers.jsonl"), encoding="utf-8") as f:
         records = [(n, json.loads(line)) for n, line in enumerate(f, 1)]
     groups = collections.OrderedDict()
+    left_out = collections.defaultdict(collections.Counter)
     for n, record in records:
-        if (record["call"] != "describe" or "answer" not in record or record.get("held_out") is not None
-                or record["pending_writes"]):
+        if record["call"] != "describe":
             continue
-        groups.setdefault((record["database"], record["args"]["type_name"]), []).append((n, record))
+        counts["corpus_describes"] += 1
+        key = (record["database"], record["args"]["type_name"])
+        if record.get("held_out") is not None:
+            reason = "held_out_" + record["held_out"]
+        elif record["pending_writes"]:
+            reason = "pending_writes"
+        elif "answer" not in record:
+            reason = "refusals"
+        else:
+            groups.setdefault(key, []).append((n, record))
+            continue
+        counts[reason] += 1
+        left_out[key][reason] += 1
     for (database, type_name), group in groups.items():
         views = {json.dumps([r["answer"].get("notes"), r["answer"].get("conflicts")], sort_keys=True)
                  for _, r in group}
         if len({r["ref"] for _, r in group}) < 2 or len(views) < 2:
+            counts["unchanged"] += len(group)
             continue
+        held_in_selected.update(left_out[(database, type_name)])
         types += 1
         spaces.add(space)
         databases.add((space, database))
@@ -128,7 +151,15 @@ for name, rows in (("requests.jsonl", requests), ("expected.jsonl", expected)):
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 with open(os.path.join(out, "labels.txt"), "w", encoding="utf-8") as f:
     f.write("".join(label + "\n" for label in labels))
+counts.update({"selected": len(requests), "types": types, "spaces": len(spaces), "databases": len(databases)})
+counts.update({"in_selected_types_" + reason: n for reason, n in held_in_selected.items()})
+with open(os.path.join(out, "counts.json"), "w", encoding="utf-8") as f:
+    json.dump(dict(sorted(counts.items())), f)
+if counts["corpus_describes"] != sum(n for k, n in counts.items() if k in ("selected", "unchanged", "pending_writes",
+                                                                         "refusals") or k.startswith("held_out_")):
+    sys.exit(f"the describe records do not add up: {dict(counts)}")
 print(f"selected {len(requests)} describes of {types} types in {len(spaces)} spaces ({len(databases)} databases)")
+print("counts " + json.dumps(dict(sorted(counts.items()))))
 
 erp = os.path.join(corpus, "model", "erp", "space")
 space = ObjectSpace(FileStorage(erp))

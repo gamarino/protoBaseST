@@ -2137,15 +2137,18 @@ replace, retract, withdraw, the acceptance policy) is phase 5's.
 | `PBStatements class >> compose: items into: aCodeModel` [`qualifiers: aQualifiersOrNil`] | compose_statements: aCodeModel (unchanged) with the statements that apply folded in. Layer 2, the `'data_extension'` and `'data_type'` statements, composes first as data modules after the code modules (a refusal is `PBDataLayerRefusal`); then definitions, labels, defined concepts, rule levels and migrations (rename, change_type, relax, tighten, attribute_to_role, relation_to_relationship, promote_note, retire), each reaching an inherited copy only where no more specific type redefines it. `'code_entities'` (`'code_enumerations'`) holds the code layer when the composition differs from it. Byte for byte rc6's canonical vectors (`tests/conformance/rc6_canonical.st`). |
 | `PBStatements class >> qualifiedConcepts: items` | The defined concepts in force that state qualifiers, statement id to subject. |
 | `PBStatements class >> verifiedQueriesOf: aTypeName in: items` | The verified_query statements in force about the type, `{id, question, tree, parameters}` (parameters only when declared). |
+| `PBStatements class >> checkStatement: aFieldMap` | The checks rc6 makes when a Statement record is built: a missing required field is `PBValidationError` "proto_db.catalog.Statement lacks the required fields [...]", a field `statementProblem:` refuses is `PBValidationError` "Invalid statement: ...". For phase 5's writes; answers aFieldMap. |
 | `PBStatements class >> sameValue: a with: b`, `plain: aValue`, `statementProblem: aFieldMap`, `checkSupersessions: items`, `resolveSubject: aSubject in: anEntities`, `isDefinedConcept:`, `isDataDeclared:`, `isCatalogComputed:`, `isStatementId:` | rc6's same_value (a bool equals only a bool; numbers by D28 equality; maps whatever their key order), plain, statement_problem, check_supersessions, resolve_subject and the element predicates. |
 
 Tests: `tests/unit/statements_read.st` (every call rc6's own tests make into these functions while they run,
-781 calls replayed from `tests/conformance/vectors-statements/`, recorded by `tests/interop/py_rc6_compose_vectors.py`'s
-statements set, `tests/conformance/fetch_statement_vectors.sh`); `tests/conformance/rc6_canonical.st` (the
+804 calls replayed from `tests/conformance/vectors-statements/`, recorded by `tests/interop/py_rc6_compose_vectors.py`'s
+statements set, `tests/conformance/fetch_statement_vectors.sh`, with protoBaseST's own cases in rc6's test style,
+`tests/interop/rc6_statement_cases.py`: hidden labels and every migration operation); `tests/conformance/rc6_canonical.st` (the
 `'statements'`, `'promote_note'` and `'data_extensions'` canonical vectors); `tests/unit/semantic_as_of.st` (the
 statement case: every corpus database whose statements change a type's notes or conflicts between versions,
 described at each ref with that version's view, and the items of the model track's ERP database at versions 5,
-8 and 9, compared with rc6's).
+8 and 9, compared with rc6's; every describe record of the corpus is counted by what became of it, and the counts
+are pinned).
 
 ## The module and its files
 
