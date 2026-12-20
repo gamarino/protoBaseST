@@ -1261,6 +1261,14 @@ Purity is a documented contract ([queries.md](queries.md#extractors-and-their-pu
   `repr:` leaves non-printable code points at or above U+0100 unescaped, where Python escapes
   them. It affects error text only.
 - `PBTimeoutError` is not protoST's `TimeoutError`.
+- The expression text form (`PBExpressionText`, phase 2 Task 9b) keeps `proto_db`'s texts and columns, compared
+  whole by the expression text vectors. Three texts name a Smalltalk class where `proto_db` names a Python
+  type: "An expression text is a str, not <class>" (`parse:` of a non-String), "an expression holds no atoms,
+  not a <class>" (`PBInvariant nameOf:`; `PBObject` where Python says `DBObject`), and a `'const'` node whose
+  value is not canonical, refused with `PBCodec canonical:`'s text where `proto_db` says "Unsupported value
+  type: <type>". A tree's other values are quoted with `PBCodec`'s Python repr (the imperfection above applies
+  to a String inside a refused tree; the parser's own texts escape as Python does, through
+  `PBUnicodeClasses isPrintable:`).
 - Key specs and the extractor registry (`PBKeySpec`) speak protoST's nouns where `proto_db`'s
   messages speak Python's: "String" for str, "nil" for None, "a block" for a function, "PBKeySpec
   element takes no argument" for "KeySpec.element() takes no argument". The text for an

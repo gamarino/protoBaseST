@@ -1,6 +1,6 @@
 # Spec 12.6: the only methods of src/protobase/*.st that assign an instance or class
 # variable. Each is a private initialiser called once by a class-side constructor
-# (or, for PBMissing, PBUnknown, PBNoValue, PBZoneKeys and _PBOidPool, once when the module loads). One entry per line:
+# (or, for PBMissing, PBUnknown, PBNoValue, PBZoneKeys, PBUnicodeClasses and _PBOidPool, once when the module loads). One entry per line:
 # Class>>selector or Class class>>selector.
 # PBAtom>>_slots and the _publish... methods are not initialisers: each publishes a runtime-only
 # field (slots, oid, saved, memo, a keyed node's order key, an index's key spec object, a snapshot's
@@ -202,3 +202,6 @@ PBObjectView>>_setRecord:reader:registry:running:
 PBInheritedView>>_setView:
 PBBoundMethod>>_setView:resolved:name:
 PBModuleClassDirectory>>_setClasses:
+_PBTextGroup>>_setTree:
+_PBTextParse>>_setCodes:text:token:operands:operators:
+PBUnicodeClasses class>>_initializeTables

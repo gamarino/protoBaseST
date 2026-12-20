@@ -39,6 +39,8 @@ Import from: 'protobase/collections'.
 Import from: 'protobase/records'.
 Import from: 'protobase/resolution'.
 Import from: 'protobase/modreg'.
+Import from: 'protobase/unicodeclasses'.
+Import from: 'protobase/exprtext'.
 Import from: 'protobase/extensions'.
 Import from: 'protobase/indexes'.
 Import from: 'protobase/vectors'.
