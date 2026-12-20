@@ -91,7 +91,7 @@ test_registry_load_order.py::test_a_dependency_wins_over_the_name_order	ported	t
 test_registry_load_order.py::test_the_name_order_is_code_point_order	ported	tests/unit/registry_load_order.st	the name order is code-point order, Regtb_upper before regtb_alpha
 test_registry_load_order.py::test_base_is_first_even_when_a_name_sorts_before_it	ported	tests/unit/registry_load_order.st	base loads first though aaa_regtb sorts before it
 test_registry_load_order.py::test_the_process_cache_shares_one_registry_per_set	ported	tests/unit/registry_load_order.st	the list is checked on every build: base first, each name once
-test_registry_load_order.py::test_two_databases_installing_in_opposite_orders_compose_the_same_registry	deferred	13	the corpus holds lists of one set in two orders; installing them is phase 5
+test_registry_load_order.py::test_two_databases_installing_in_opposite_orders_compose_the_same_registry	ported	tests/interop/rc6_corpus_resolution.sh	two databases listing one module set in two orders compose the same registry
 test_registry_load_order.py::test_the_space_fallback_treats_two_orders_of_one_set_as_one_list	ported	tests/unit/registry_binding.st	test_the_space_fallback_treats_two_orders_of_one_set_as_one_list
 test_registry_modules.py::test_topological_order_with_name_order_ties	ported	tests/unit/registry_load_order.st	dependencies first and name order among ready modules
 test_registry_modules.py::test_cycle_is_refused	ported	tests/unit/registry_build.st	a module dependency cycle is refused with Python's text naming the cycle

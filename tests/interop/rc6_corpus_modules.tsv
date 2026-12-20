@@ -6,6 +6,8 @@
 # lists and this file does not name fails the harness. The catalog fixture's two modules (Task 9d) are listed by no
 # version (the catalog vector's space lists none): their code items are built from that space's stored catalog
 # (rc6_corpus_module_items.sh, which checks that every 'smalltalk' module here has a code item compared).
+# Final since plan Task 13: every module the corpus lists has a Smalltalk version but the two that chapter
+# scripts declare inside the script, library_model and erp_priced, which have none for good (docs/not-done.md).
 base	smalltalk src/protobase/modules/base.st
 conformance.base	smalltalk tests/conformance/_rc6_registry_fixture.st
 conformance.sales	smalltalk tests/conformance/_rc6_registry_fixture.st

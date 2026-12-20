@@ -121,7 +121,8 @@ Not tested, or not proven:
   (Task 11, `src/protobase/modules/erp_*.st`): their declarations, data defaults and methods, with their intents
   refused through a view until phase 5 and their Computed and Aggregate values refused until phase 3. Of the
   method answers, only those the method-answer vectors cover are verified against rc6
-  (`tests/conformance/rc6_method_answers.st`: `erp_labels`' `label` on 13 records, `move_to`'s refusal); the
+  (`tests/conformance/rc6_method_answers.st`: `erp_labels`' `label` on 13 records, `move_to`'s refusal and two bind
+  errors); the
   others are not verified and carried to phase 3: `erp_crm`'s `label`, which reads the Computed `expected` (it
   refuses until then), and to phase 5 what `move_to` answers when an intent runs. The intent refusal names the record's
   type, `proto_db.core.dbobject.DBObject` for a plain record as in rc6; that a record of a declared type names its type
@@ -135,6 +136,13 @@ Not tested, or not proven:
   registry and definition names (`registry.py` `_check_name`): protoST Strings can hold a lone surrogate
   (`String with: (Character value: 16rD800)` has size 1), so such a name is accepted where `proto_db`
   refuses it. Nothing writes these names before phase 5, where the codec refuses lone surrogates.
+  Two modules of the corpus have no Smalltalk version, for good: `library_model`
+  (`examples/tutorial/semantic/01a_your_first_model.py`) and `erp_priced`
+  (`examples/tutorial/semantic/08_one_question_one_tree.py`) are declared inside a chapter script, not in a
+  module file, so no module of `src/protobase/modules/` ports them. A database that lists either is refused with
+  `PBNotSupportedError` naming the module (R-P4; `tests/interop/rc6_missing_module.sh`), as `proto_db` refuses a
+  database listing a module its process cannot import; its objects answer only their own attributes. Every other
+  module the corpus lists has a Smalltalk version (`tests/interop/rc6_corpus_modules.tsv`, final since Task 13).
 - **The rc6 read corpus** (`tests/interop/rc6_corpus_dumps.sh`, design spec 6) is what `proto_db` v2.0.0rc6's
   own examples write: its conformance spaces, the kit's databases, `examples/model/build_erp.py`'s and the chapter
   scripts of `examples/tutorial` (its `queries/` and `semantic/` chapters included). It does not cover:
@@ -156,7 +164,7 @@ Not tested, or not proven:
   value of a Field or an end; a Computed's or an Aggregate's value is not, since neither side evaluates it
   (decision P2-15). It does not compare: the implicit parent of a semantic class's instance (entity records carry no persisted
   parents; phase 3); older versions. A database that lists a module with no Smalltalk version (`rc6_corpus_modules.tsv`:
-  `library_model` and `erp_priced`, for good; the `acme_*` modules until Task 12) is refused by both sides (rule
+  `library_model` and `erp_priced`, for good, see below) is refused by both sides (rule
   `MISSING_MODULE`), so its objects answer only their own attributes, and their answers are refusal texts matched by the
   rule, never answers compared: the NOTE lines count names compared and names refused apart. `proto_db`'s refusal text
   must end with the import cause, optionally followed by R202's remembered suffix, which protoBaseST never writes
@@ -171,7 +179,9 @@ Not tested, or not proven:
   `resolution._walk` does, a Field without a default passed over, and checks each non-computed hit against
   `resolution.resolve`. `_st_rc6_resolution.st` reads every answer through the object view
   (`aSnapshot view:`, `linearization`, `resolve:`) over the snapshot's own registry, so the point where the
-  registry is needed, and refused, is the library's (P2-2). The whole run takes about 3 minutes, so it needs no `PBST_RC6_CORPUS_FULL` gate.
+  registry is needed, and refused, is the library's (P2-2). Since Task 13 it also checks, on both sides, that the two
+  databases listing one module set in two orders (`semantic/05_modules_and_composition` and `07_history`) build the
+  same registry and that their objects answer alike; installing in two orders is phase 5. The whole run takes about 3 minutes, so it needs no `PBST_RC6_CORPUS_FULL` gate.
 - **Phase D of the cluster (peer fetch):** the fetch service, `commit_query`, their read capping
   after a lease expires (R212) and the `unknown` answers of a member that cannot tell (R240L,
   R234L-R245L) are not ported; the port ignores `fetched` and `commit_info` at DEPTH = 0. Nor

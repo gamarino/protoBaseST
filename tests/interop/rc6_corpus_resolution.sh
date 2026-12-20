@@ -17,6 +17,8 @@
 # Task 9d's review names, M6).
 # compare_resolution.py's rule COMPUTED is also checked on a synthetic pair (it was the only check of the rule
 # until Task 11 gave the erp_* modules, whose databases declare descriptors, their Smalltalk versions).
+# Since Task 13 it also ports rc6's test_two_databases_installing_in_opposite_orders_compose_the_same_registry over
+# the corpus (check_orders below; one NOTE line counts the database pairs and objects compared).
 # The spaces are resolved PBST_RC6_JOBS at a time (default 4). Prints one NOTE line per group, 'NOTE: <group>:
 # N objects (L linearizations compared), M names compared, K names refused (MISSING_MODULE), D computed names
 # (COMPUTED), R refused databases, S refusals with R202's remembered suffix' (compare_resolution.py's counts: a
@@ -37,6 +39,7 @@ TSV="$HERE/rc6_corpus_modules.tsv"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
+registry_check() { :; }   # names a ported check of tests/unit/registry_checklist.tsv
 
 "$PY" "$HERE/py_rc6_corpus.py" "$TMP/corpus" > "$TMP/corpus.log" 2>&1 \
     || { cat "$TMP/corpus.log"; fail "py_rc6_corpus.py could not write the corpus"; }
@@ -201,6 +204,81 @@ for label in position value field; do
     fi
     grep -q '^DIFFERENCE: ' "$TMP/computed/log" || { cat "$TMP/computed/log"; fail "a tampered COMPUTED pair ($label) failed without naming a difference"; }
 done
+
+# Two databases listing one module set in two orders compose the same registry (R253, R256, R257; rc6's
+# test_registry_load_order.py::test_two_databases_installing_in_opposite_orders_compose_the_same_registry, plan
+# Task 13): the corpus holds such a pair (semantic/05_modules_and_composition and 07_history list the same five
+# modules in two orders). On each side, every database whose set another database lists in another order builds
+# a registry, all of them with the same key (the load order), and their objects answer alike: the same
+# linearizations (an object node masked, as the rc6 test masks it) and the same answer for every name. A tampered
+# copy (one answer of one database of a pair changed) must fail the check.
+check_orders() {
+    python3 -I - "$1" <<'ORDERS'
+import json, os, sys
+out = sys.argv[1]
+def masked(o):
+    lin = o["linearization"]
+    if isinstance(lin, list):
+        lin = [n if "name" in n else "<object>" for n in lin]
+    return json.dumps({"linearization": lin, "names": o["names"]}, sort_keys=True)
+pairs = objects = 0
+for side in ("py.json", "st.json"):
+    sets = {}
+    for root, _, files in os.walk(out):
+        if side in files:
+            with open(os.path.join(root, side), encoding="utf-8") as f:
+                for name, db in json.load(f)["databases"].items():
+                    sets.setdefault(frozenset(db["list"]), []).append((os.path.relpath(root, out), name, db))
+    found = 0
+    for members in sets.values():
+        if len({tuple(db["list"]) for _, _, db in members}) < 2:
+            continue
+        found += 1
+        first_space, first_name, first = members[0]
+        if not (isinstance(first["registry"], dict) and "key" in first["registry"]):
+            print(f"DIFFERENCE: {side}: {first_space} {first_name!r} lists {first['list']} and builds no registry: {first['registry']}")
+            sys.exit(1)
+        answers = sorted(masked(o) for o in first["objects"].values())
+        for space, name, db in members[1:]:
+            if db["registry"] != first["registry"]:
+                print(f"DIFFERENCE: {side}: {space} {name!r} lists {db['list']}, registry {db['registry']}; "
+                      f"{first_space} {first_name!r} lists {first['list']}, registry {first['registry']}")
+                sys.exit(1)
+            if sorted(masked(o) for o in db["objects"].values()) != answers:
+                print(f"DIFFERENCE: {side}: the objects of {space} {name!r} (list {db['list']}) do not answer as "
+                      f"those of {first_space} {first_name!r} (list {first['list']})")
+                sys.exit(1)
+            if side == "py.json":
+                pairs += 1
+                objects += len(answers)
+    if found == 0:
+        print(f"FAIL: {side}: no module set of the corpus is listed in two orders")
+        sys.exit(1)
+print(f"NOTE: {pairs} database pairs list one module set in two orders ({objects} objects answer alike on both sides)")
+ORDERS
+}
+check_orders "$TMP/out" || fail "two databases listing one module set in two orders do not compose the same registry"
+registry_check 'two databases listing one module set in two orders compose the same registry'
+mkdir -p "$TMP/orders"
+cp -r "$TMP/out/tutorial" "$TMP/orders/"
+python3 -I - "$TMP/orders" <<'TAMPER' || fail "could not write the tampered order pair"
+import json, os, sys
+for root, _, files in os.walk(sys.argv[1]):
+    if root.endswith("05_modules_and_composition/mem-0") and "st.json" in files:
+        path = os.path.join(root, "st.json")
+        st = json.load(open(path, encoding="utf-8"))
+        db = next(iter(st["databases"].values()))
+        obj = next(iter(db["objects"].values()))
+        name = next(n for n, a in obj["names"].items() if a.get("kind") == "miss")
+        obj["names"][name] = {"error": "ProtoUserError", "text": "tampered"}
+        json.dump(st, open(path, "w", encoding="utf-8"))
+        sys.exit(0)
+sys.exit(1)
+TAMPER
+if check_orders "$TMP/orders" > "$TMP/orders/log" 2>&1; then
+    fail "the order check let a tampered pair compare equal"
+fi
+grep -q '^DIFFERENCE: st.json: ' "$TMP/orders/log" || { cat "$TMP/orders/log"; fail "the order check failed a tampered pair without naming it"; }
 
 python3 -I - "$TMP/counts.tsv" <<'PY'
 import sys

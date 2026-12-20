@@ -23,8 +23,8 @@ Running an intent is phase 5, and what either block answers when it runs is not 
 approved S1-D sample's, a placeholder: proto_db's body reaches its effect through intent_context() (R278), which
 has no Smalltalk counterpart before phase 5. Phase 5 decides the effect API (on the view or on an intent context)
 and rewrites this block; the sample also passes the view as order: where proto_db passes self, the version, which
-phase 5 must examine too. Neither method builds a text answer. Computed and Aggregate descriptors keep their expression texts;
-computing them is phase 3 (P2-15)."
+phase 5 must examine too. Neither method builds a text answer. Computed and Aggregate descriptors keep their
+expression texts; computing them is phase 3 (P2-15)."
 
 Import from: 'protobase'.
 

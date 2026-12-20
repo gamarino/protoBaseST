@@ -285,6 +285,16 @@
   `add_line` well-formed (the session refusal) and with a missing argument, too many positional arguments, an
   unexpected keyword and a repeated argument, and `move_to` with a missing argument and an unexpected keyword;
   `rc6_method_answers.st` sends the keyword calls. The shapes no message can express are in `deviations.md`.
+- Acceptance over the whole rc6 corpus for phase 2 (Task 13): every parented object of the corpus resolves as in
+  `proto_db` (`rc6_corpus_resolution.sh`: 330 objects, 315 linearizations and 12,214 names compared, 71 computed
+  names whose values are not compared, 15 names refused under `MISSING_MODULE` in 3 refused databases).
+  `rc6_corpus_resolution.sh` now also ports `test_registry_load_order.py::
+  test_two_databases_installing_in_opposite_orders_compose_the_same_registry`, the registry checklist's last row
+  deferred to a task of this plan: the corpus's two databases listing one module set in two orders
+  (`semantic/05_modules_and_composition` and `07_history`) build the same registry and their objects answer alike,
+  on both sides, and a tampered copy fails the check. `rc6_corpus_modules.tsv` is final: `library_model` and
+  `erp_priced`, declared inside chapter scripts, have no Smalltalk version, and databases listing them stay
+  refused (R-P4; `docs/not-done.md`).
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 
