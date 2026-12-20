@@ -311,7 +311,7 @@ It needs no code.
     `is_missing`), `extent` queries (D79) and history.
 - **The rc6 read rules:**
   - statements and definitions as of a version;
-  - read-time migration conversion (D106);
+  - read-time migration conversion (D78; D106 is the audit when a migration is accepted);
   - notes, unknown and no value;
   - relationship identity, valid time `valid_at`;
   - lineage `~predecessors` / `~successors`;

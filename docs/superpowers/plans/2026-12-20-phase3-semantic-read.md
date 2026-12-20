@@ -65,7 +65,7 @@ Every path below is in the ProtoBase checkout at the tag. Read it with `git -C .
   - The atom readers are in `proto_db/catalog/atoms.py`.
   - The statement record is alias 36, `proto_db.catalog.Statement`. Its protoBaseST class is `PBStatement` (`catalog.st`).
 - **Statements** (`proto_db/semantic/statements.py`): `compose_statements` :1643, `statement_items` :1685, `applicable`, `in_force`, `view`, `qualified_concepts` and `stored_migrations`. `coverage` is a report and belongs to phase 6.
-- **Migrations** (`proto_db/semantic/migrations.py`): `convert` :335 (read-time conversion, D106), `applies`, `subject_type` and `is_retired`.
+- **Migrations** (`proto_db/semantic/migrations.py`): `convert` :335 (read-time conversion, D78; rc6's D106 is the audit of a fallible conversion when a migration is accepted, a write), `applies`, `subject_type` and `is_retired`.
 - **Entities** (`proto_db/semantic/entities.py`):
   - `Schema` :437 and `Version` :663.
   - `Members` :807 and `resolve_lineage` :1118.
@@ -154,6 +154,9 @@ The read API sketch binds. This section answers its open points 3, 4, 6, 7, 9 an
 - No class is generated per type. The platform is late-binding, and the stored catalog is the single source of truth. Generated classes would be a second copy of the model, one that could disagree with a stored catalog.
 - Names are verbatim, underscores included: `order credit_limit` (P0-1 flag a3, confirmed here).
 - `respondsTo:` answers true for the catalog's names.
+- **Refined by decision P3-9 (follows rc6; listed for the Task 17 gate, item 8).** S3-A as approved names only "an attribute or role of that exact name"; rc6 answers more, and protoBaseST follows it:
+  - **An alias answers.** A name a rename left (`aliases` in the description) answers the element's current name's value, as rc6's `attribute` does: `self.schema.current_name(type_name, name)` (`proto_db/semantic/entities.py:1297` at `v2.0.0rc6`), the alias map built from each element's `aliases` (:451-455, documented :436-443, `current_name` :494-496). `respondsTo:` answers true for an alias too. A retired name is refused as rc6 refuses it (`check_not_retired`, :1296).
+  - **`record` is the record as read.** rc6's `Version` keeps the conversion in `_record` and the stored record in `_stored` ("`record` is its conversion when a migration applies, a new record", :675-679); `record` answers `_record` (:681-683, whose docstring says "The stored record", a slip worth a line to `proto_db`), and versions are built from `self._convert(record, raw)` (:1245, `_convert` :1187-1194, D78). So `aEntityVersion record` answers the converted record; the stored record is `aSnapshot getMutable: aCell`. This amends the sketch's `get(handle)` row and its review c2.
 
 ```smalltalk
 | model order |
@@ -207,6 +210,13 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - Its selectors are `rows`, `query`, `version` (an Integer), `versionRef`, `diagnostics`, `caveats`, `explain` and `terms`.
 - A key that is absent answers an empty Array.
 - `asDictionary` answers Python's dictionary.
+
+**S3-L: lineage members are objects (decision P3-9; listed for the Task 17 gate, item 9).** `aModelView lineageOf: anEntityVersion` answers an Array of `PBLineageMember`, in rc6's order (period order, then cell name; `proto_db/semantic/entities.py:1847-1876` at `v2.0.0rc6`).
+- Its selectors are rc6's fields in Smalltalk: `entity` (a `PBEntityVersion`, read in the receiving view), `start`, `end` (nil when the period is open), `predecessors` and `successors` (Arrays of `PBEntityVersion`).
+- `asDictionary` answers rc6's data form: keys `entity`, `start`, `end`, `predecessors`, `successors`, each handle `{"cell": name}`, as `PBSemanticJson` writes a handle; the replay compares that form mechanically.
+- Why not Python's dictionary: P3-3 rejected Python's shape spelled in Smalltalk for `describe:`, and a handle as a bare String would make the reader go back through `entityAt:` to send `price` to it.
+- A type with no period raises `PBValidationError`, rc6's text ("has no period", :1854).
+- `aModelView validAt: aDate` answers a new `PBModelView` whose navigation keeps the members whose period holds at that date (rc6's session `valid_at`); `aModelQuery validAt: aDate` is S3-Q's `valid_at`.
 
 **S3-D: the description object (sketch point 10).** The maintainer accepted it on 2026-12-18 (`.superpowers/sdd/2026-12-18-rc6-parity/progress.md:46`), so it is not gated.
 - `model describe: 'erp.Opportunity'` answers a `PBDescription` with:
@@ -290,7 +300,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 2. **A canonical form equal as data but not as bytes.** Owner: Task 8. Test: `tests/conformance/rc6_canonical.st` compares bytes and never decodes to compare.
 3. **Reading with the wrong version's definitions.** The failure:
    - an entity is read with another version's catalog, statements or migrations;
-   - a stored value is shown unconverted where rc6 converts it (D106);
+   - a stored value is shown unconverted where rc6 converts it (D78, read-time conversion; D106 is the audit at a migration's acceptance, not read here);
    - an atom cached under one version carries another version's definitions.
 
    Owners: Tasks 9, 10 and 12a. The cases are in `tests/unit/semantic_as_of.st`, one per task: a statement change (9), a migration change (10), and one cell read at two versions (12a). Each is checked against describe and read records taken at both refs.
@@ -620,7 +630,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - **M6:**
   - `snapshotAt:`;
   - definitions as of a version;
-  - read-time migration (D106);
+  - read-time migration (D78; D106 is the audit at a migration's acceptance, a write);
   - `since:` and `definition_changed` (D105);
   - `validAt:` and `lineageOf:`.
   - "History" here is the versioned read history. The agent `history` operation is phase 6, and the chapter's "what this does not do" section says so.
@@ -821,7 +831,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - Produces `PBMigrations class >>`:
   - `storedIn: aSnapshot` (rc6's `stored_migrations`, over `PBStatements itemsIn:`);
   - `applies: m to: typeName in: aModel`;
-  - `convert: aValue field: f type: t migrations: ms` (:335, D106);
+  - `convert: aValue field: f type: t migrations: ms` (:335, D78);
   - `isRetired: anEntityModel`;
   - `subjectType: subject in: entities`;
   - `describedMigrationsOf: typeName in: aModel`.
@@ -838,7 +848,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 
 **Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
 - **Definitions as of a version.** At version 9, `describe: 'erp.Product'` has the attribute `code` (`aliases` `["sku"]`) and no `sku`, and its `migrations` hold one item: `op` `rename`, `state` `declared`, `from` `name` `sku`, `to` `name` `code`. At version 8 it has `sku`, no `code`, and no `migrations` key. The glossary review's statements are absent from version 5's and version 8's items.
-- **Conversion at read.** At version 9 the widget reads `code` and `sku` (the alias) as `'WID-01'`; rc6's `Version.record` is the converted record (`has_defined_attr("code")` true, `"sku"` false), while the stored record (`PBSnapshot getMutable:`) still holds `sku` and no `code`. M6 example 2 checks both: `record` answers the converted record, `getMutable:` the stored one.
+- **Conversion at read.** At version 9 the widget's stored record (`PBSnapshot getMutable:`) holds `sku` and no `code`, and its conversion holds `code` (`'WID-01'`) and no `sku`. This task converts; what an entity version answers for `record` and for the alias `sku` is Task 19's, under S3-A as decision P3-9 refines it (see Task 19's Task-5 block).
 - **As of version 8**, the widget is read through version 8's catalog: `sku` answers, `code` is a miss (S3-A raises `doesNotUnderstand:`; rc6 reads `None`).
 
 ### Task 11: The loading rule and the data-form session
@@ -995,7 +1005,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 
 **Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
 - **Valid time (D109, D111).** The gadget's agreements (`via` the product's `agreements`) at `valid_at` 2026-03-15 and 2026-06-30 select one row, price `38.00`; at 2026-07-01 and 2026-09-01 one row, `39.50` (a period holds from its start up to, not at, its end). A session opened at 2026-09-01 (`view validAt:`) navigates the gadget's `agreements` to the one member that holds then. Without a date the `via` reads both rows (order not part of the answer).
-- **Lineage.** `lineage` of the 38.00 agreement answers two members in period order: start 2026-01-01, end 2026-07-01, no predecessor, one successor (the 39.50 cell); then start 2026-07-01, end `None`, one predecessor. The widget's agreement is a lineage of one (no predecessors, no successors). `lineage` of an `erp.Product` raises `ProtoValidationError` containing "has no period". M6 reads each member as a Dictionary with keys `entity`, `start`, `end`, `predecessors`, `successors`, the handles as cell names (Strings), `end` nil when open, the dates `CalendarDate`s (Task 19 decides the Smalltalk form of a handle; if it is not a cell name, Task 20 updates M6's edge program and exercise 3).
+- **Lineage.** `lineage` of the 38.00 agreement answers two members in period order: start 2026-01-01, end 2026-07-01, no predecessor, one successor (the 39.50 cell); then start 2026-07-01, end `None`, one predecessor. The widget's agreement is a lineage of one (no predecessors, no successors). `lineage` of an `erp.Product` raises `ProtoValidationError` containing "has no period". This task answers rc6's members (`entity`, `start`, `end`, `predecessors`, `successors`, handles as cells, `end` nil when open, the dates `CalendarDate`s); M6 reads them through S3-L (decision P3-9), the `PBLineageMember` objects Task 19 builds over them, and the replay compares their data form, with handles as `{"cell": name}`.
 
 ### Task 14a: The query engine: origins, where, select, order, limit, of_type, to_planner
 
@@ -1031,7 +1041,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - [ ] **Step 4: Commit** `Semantic query engine: origins, filters, projection, order, limit`.
 
 **Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
-- **Origins, where, order, limit, select (M5 examples 1 and 3, exercises).** Ann's deals where `stage` is `in` the three open stages, ordered by `amount` descending, select `title`, `amount`: Northgate supply 12000, Northgate spares 5000. Every deal ordered by `amount` descending with limit 2, select `number`: 1, 3. `is_unknown`, `has_no_value`, `is_missing` of `expected_close` on Ann's deals select deals 4, 3 and 2. Orders whose `date` is `>` 2026-02-01 (a date constant): count 6. A row of a `select` is a Dictionary keyed by the selected names.
+- **Origins, where, order, limit, select (M5 examples 1 and 3, exercises).** Ann's deals where `stage` is `in` the three open stages, ordered by `amount` descending, select `title`, `amount`: Northgate supply 12000, Northgate spares 5000. Every deal ordered by `amount` descending with limit 2, select `number`: 1, 3. `is_unknown`, `has_no_value`, `is_missing` of `expected_close` on Ann's deals select deals 4, 3 and 2. A `where` comparing `date` with a date constant (`>` 2026-02-01) is accepted (its count is in Task 14b's block). A row of a `select` is a Dictionary keyed by the selected names.
 
 ### Task 14b: The query engine: aggregates and grouping
 
@@ -1066,6 +1076,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 
 
 **Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
+- **Counts (M5 example 1, example 3, exercises).** Ann's deals: count 4; the open ones (`in` the three open stages): 2. Orders whose `date` is `>` 2026-02-01 (a date constant): 6. Deals whose `stage` is `in` won and lost: 2.
 - **Grouping (M5 example 2, example 3).** Orders grouped by `["attr", "business_unit", "name"]`, `sum` of `total`, ordered by the aggregate descending: `[{"group": ["Wholesale"], "sum": 13560.00}, {"group": ["Retail"], "sum": 1391.50}]`. Deals grouped by `expected_close`, `count`: four groups, `[None]` 2, `["2027-03-31"]` 1, `[NO_VALUE]` 1, `[UNKNOWN]` 1. **A missing group value is `None`** (nil in Smalltalk), distinct from `NO_VALUE` and `UNKNOWN`. Deals grouped by `owner.login`, `min` of `expected_close`: Ann's row has `min` `'2027-03-31'`; **Bob's row is `{"group": ["bob"]}`, with no operation key, because no member contributes a value** (rc6 drops the key, it does not answer `None`); the answer carries the caveat `{"kind": "skipped_unknown", "skipped": 1, "path": "/aggregate/1"}` for deal 4's UNKNOWN. Deals grouped by `owner.login`, `count`, ordered by the aggregate descending: ann 4, bob 1. Group order without `order_by` follows traversal (cell names are random): the programs never rely on it.
 - **`order_by` on the aggregate** needs `group_by` (rc6 refuses `"An 'order_by' term 'aggregate' needs a 'group_by'"`); `[["attr", "aggregate"], ...]`, which a path String `'aggregate'` gives, is refused in a grouped query ("A grouped query's 'order_by' terms are its group terms or 'aggregate', not ['attr', 'aggregate']"), and in an ungrouped one as an attribute the type does not declare.
 
@@ -1160,9 +1171,13 @@ The questions are asked in one message, each with its recommendation:
    - Why: the spec asks for a refusal that names the language, and it matches P2-15's form.
 7. **Q7 (confirm or redirect): Decimal arithmetic in protoBaseST (P3-1, built in Task 6).** Recommended: keep it for 0.5.0, and offer protoST a proposal afterwards.
    - Why: otherwise the milestone waits on a protoST release, and the vectors make a later swap mechanical.
+8. **Q8 (confirm): the S3-A refinement of decision P3-9.** An alias answers through `doesNotUnderstand:` and `respondsTo:`, and `record` answers the converted record, the stored one being `getMutable:`. Recommended: yes; it follows rc6 (`entities.py:1297`, :675-683, :1245) and is not a new choice.
+   - Cost if wrong: Task 19's `PBEntityVersion` and two checks of M6 example 2.
+9. **Q9 (confirm or redirect): S3-L, lineage members as `PBLineageMember` objects with `asDictionary` for rc6's data form (decision P3-9).** Recommended: yes, as P3-3 chose for `describe:`.
+   - Cost if wrong: Task 19's `lineageOf:`, M6's edge program and exercise 3.
 
 **Steps:**
-- [ ] **Step 1: Ask** the seven questions in one message, each with its recommendation, reason and cost if wrong. Record the maintainer's words verbatim.
+- [ ] **Step 1: Ask** the nine questions in one message, each with its recommendation, reason and cost if wrong. Record the maintainer's words verbatim.
 - [ ] **Step 2: Record the answers.**
   - Write one row per answer at the next free numbers. Q1's row names the P2-18 departure.
   - Update P3-1 and P3-4.
@@ -1278,7 +1293,8 @@ The questions are asked in one message, each with its recommendation:
 **Assumed by the M5/M6 drafts (Task 5).** The chapters' programs run in Task 20 and rely on these, on `examples/model/build_erp.py`'s database (P3-8); this task's tests cover them. Every value was computed by rc6 on that database (Task 5's report).
 - **The query spelling.** `PBAttr`: `isIn:` (`["in", term, ["const", [...]]]`), `isMissing`, `isUnknown`, `hasNoValue`, `gt:` with a `CalendarDate`. `PBModelQuery`: `groupBy:` with path Strings (`{'business_unit.name'}`, `{'expected_close'}`, `{'owner.login'}`), `take:`, `project:`, `since:` with an Integer, `validAt:` with a `CalendarDate`. **`orderBy: #aggregate descending:` is told from `orderBy: 'aggregate' descending:` by `isSymbol`**, never by `=`: in protoST `#aggregate = 'aggregate'` and `'aggregate' = #aggregate` both answer true; the String is a path (`["attr", "aggregate"]`), which rc6's check refuses in a grouped query as neither a group term nor the aggregate. `PBAggregate count` and `min:`.
 - **The answer.** `rows` of a grouped query: each a Dictionary with `'group'` (an Array; a missing group value is nil, `NO_VALUE` and `UNKNOWN` are `PBNoValue default` and `PBUnknown default`) and the operation's key, **absent when no member contributes** (`includesKey: 'min'` false for Bob). `diagnostics` and `caveats` answer Arrays of Dictionaries (empty when the key is absent, S3-R).
-- **The view.** `versionRef` (a reference text `db snapshotAt:` takes back, reading an equal entity version), `validAt:` (a new view whose navigation keeps the members whose period holds), `lineageOf:` (an entity version; Python's data, the handles as cell names, see Task 13's list). `PBDescription migrations` answers an empty Array when rc6's description has no `migrations` key; `PBDescribedElement at:` reads `aliases` and `values_enforced`. `PBMembers detect:` (M6 edge). An alias of the catalog (`widget sku` after the rename) answers through `doesNotUnderstand:`, and a name that the version's catalog does not give (`code` at version 8) raises it.
+- **The view.** `versionRef` (a reference text `db snapshotAt:` takes back, reading an equal entity version), `validAt:` (a new view whose navigation keeps the members whose period holds), `lineageOf:` (an entity version) answers an Array of `PBLineageMember`, S3-L (decision P3-9): `entity`, `predecessors` and `successors` answer `PBEntityVersion`s read in the receiving view, `start` and `end` the dates (`end` nil when open), and `asDictionary` rc6's data form with `{"cell": name}` handles; M6 checks `lineage first entity = old`, `lineage first successors first price`, and `(lineage first asDictionary at: 'entity') at: 'cell'`. `PBDescription migrations` answers an empty Array when rc6's description has no `migrations` key; `PBDescribedElement at:` reads `aliases` and `values_enforced`. `PBMembers detect:` (M6 edge). An alias of the catalog (`widget sku` after the rename) answers through `doesNotUnderstand:`, and a name that the version's catalog does not give (`code` at version 8) raises it.
+- **`record` (decision P3-9, refining S3-A).** `aEntityVersion record` answers the record as read, converted by the version's migrations, as rc6's `Version.record` does: at version 9 the widget's `record hasDefinedAttr: 'code'` is true and `'sku'` false (M6 example 2). The stored record is `aSnapshot getMutable: aCell`, which holds `sku`. `=` and `hash` stay by entity and stored record (rc6 keeps the stored record in `_stored`).
 
 ### Task 20: The model track runs: M0-M6 and M8 example 2
 
@@ -1370,7 +1386,7 @@ The questions are asked in one message, each with its recommendation:
   - `describe`: Tasks 8, 11 and 18.
   - Semantic queries: Tasks 14a and 14b. `extent`: Task 14a. History: Task 15 and M6.
   - Statements and definitions as of a version: Task 9 and `semantic_as_of.st`.
-  - Migrations (D106): Task 10.
+  - Migrations, read-time conversion (D78): Task 10.
   - Notes, unknown and no value: Task 12a.
   - Identity, `valid_at` and lineage: Task 13.
   - D105: Task 15.
