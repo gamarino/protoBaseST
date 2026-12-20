@@ -3,6 +3,7 @@
 Usage (internal; rc6_semantic_corpus.sh runs ``py_rc6_corpus.py --record-semantic OUTDIR``, which uses this module):
     python py_rc6_semantic_record.py --sweep-space OUTDIR SPACE MAPPING_JSON OUT [--queries demo|erp]
     python py_rc6_semantic_record.py --check-refs OUTDIR
+    python py_rc6_semantic_record.py --check-pending OUTDIR
 
 Run with the rc6 venv's Python and without -I, PYTHONPATH holding the archive root (PYTHONPATH_RC6 of env_rc6.sh)
 and its examples/tutorial directory, as the corpus generator runs its scripts.
@@ -38,16 +39,25 @@ makes). Beside the scripts' own calls, the sweeps (below) call the same methods.
   The JSON form is the agent interface's ``_flat``/``to_json`` (``proto_db/agent/operations.py``): a ``Decimal`` as
   its text, dates and times in ISO 8601, a handle ``{"cell"}``, bytes ``{"bytes"}``, ``{"unknown": true}``,
   ``{"no_value": true}``, a record ``{"record": type}``, a collection ``{"collection": "list" | "set", "count"}``,
-  a version-bound role ``{"entity": {"cell"}, "version": {"record": type}}``; and, which neither of those writes, a
-  ``Version`` of the session (a row of a query without ``select`` or ``aggregate``, a member) as
-  ``{"entity": {"cell"} or null, "type_name", "values": {each stored attribute of its record, as read (after the
-  migrations that apply): its _flat form}}``. A query answer's ``members`` is moved to the record's ``members``;
+  a version-bound role ``{"entity": {"cell"}, "version": {"record": type}}``. A ``Version`` of the session (a row of
+  a query without ``select`` or ``aggregate``, a member), which ``to_json`` refuses, takes the agent interface's row
+  form (``operations.py``, module docstring "Rows", and ``_answer``) with its raw-mode values (``_answer``'s
+  ``default and raw`` branch): ``{"entity": {"cell"} or null, "type_name", "values": {each stored attribute of its
+  record, as read (after the migrations that apply; entities.Version.record): its _flat form}}``, plus
+  ``"bound": true`` when the version is the one a role binds (``Version._bound``; absent otherwise). A
+  version-bound role inside ``values`` keeps its ``_flat`` form ``{"entity", "version": {"record": type}}``, not
+  the agent's ``_value`` expansion, which applies the withholding policy. A query answer's ``members`` is moved to
+  the record's ``members``;
 - ``source``: the archive path of the script or kit builder whose process made the call, or the sweep:
   ``sweep:head``, ``sweep:history``, ``sweep:queries.<TABLE>.<name>`` (``TABLE`` one of ``QUESTIONS``, ``STEP6``,
-  ``ERP_QUESTIONS`` of ``docs/kit/semantic/queries.py``);
+  ``ERP_QUESTIONS`` of ``docs/kit/semantic/queries.py``), and ``sweep:queries.<TABLE>.<name>@head`` for a tree with
+  ``as_of`` asked at the newest version;
 - ``pending_writes``: true when the session reads writes that are not in the version ``ref`` names (below);
 - ``held_out``: ``"q4"`` when the database lists ``library_model`` or ``erp_priced`` at its newest version (gate
-  Q4: those modules are declared inside a chapter script and have no Smalltalk version); absent otherwise.
+  Q4: those modules are declared inside a chapter script and have no Smalltalk version); absent otherwise;
+- ``after_writes``: ``true`` when the call ran on a transaction that had written cells through semantic operations
+  (``semantic_touched()``) or installed modules (``installs_pending()``) before it; absent otherwise. Informational
+  (gate Q5): such a call is replayable unless it is also ``pending_writes``; counts.json counts it.
 
 **Pending writes (Not-confirmed item 3, settled).** ``session.py`` and ``transactions.py`` have no public test that
 says whether a transaction's session sees writes of its own: ``Transaction.semantic_touched()`` lists the cells its
@@ -60,12 +70,15 @@ pending writes; a call on a session over a ``Transaction`` is repeated on a fres
 marked ``pending_writes`` when the two outcomes differ: a different answer, an answer against a refusal, or a
 different refusal class or text. The answers are compared in their JSON form, ``explain`` and ``terms`` by
 presence only (Not-confirmed item 4: Python's planner output). A transaction whose writes do not change the answer
-is not marked: the replay opens ``ref`` with ``snapshotAt:`` and gets that answer.
+is not marked: the replay opens ``ref`` with ``snapshotAt:`` and gets that answer. ``--check-pending`` is the
+rule's standing control, run by every recording: over a copy of the demo space it records a count query on a
+transaction before and after a staged ``create`` and fails unless only the second is marked ``pending_writes`` and
+``after_writes``.
 
 **Determinism (pre-flight F2, Step 3).** Two runs of the generator give different records: every entity cell is
 ``<type>#uuid4().hex`` (R260), every database a new ``origin``, so refs and cell names differ, and a ref of one run
-names another incarnation in the other (``ProtoReferenceError``). Measured over two runs (1952 records each, in the
-same order): 11 identical; after masking cell names and refs, 1940 identical, the other 12 differing in rows (a Set
+names another incarnation in the other (``ProtoReferenceError``). Measured over two runs of the
+first recording (1952 records each, in the same order): 11 identical; after masking cell names and refs, 1940 identical, the other 12 differing in rows (a Set
 end is walked by ``hash_key``, which depends on the cell names), in the data the kit's demo writes (its order totals
 and committed amounts) and in one version number of chapter 7's durability spaces. Records are therefore never vendored: every semantic harness records and
 replays in one run over one generated corpus (``rc6_semantic_corpus.sh``), as ``rc6_corpus_dumps.sh`` dumps it, and
@@ -76,18 +89,24 @@ and checks its version number (Not-confirmed item 2); any ref that does not open
 
 **The sweeps.** Beside the calls the scripts make:
 
-- at the newest version of every database of every corpus space: ``describe`` of every type of its catalog
-  (``catalog()["entities"]``, retired types included, in name order) and ``list_entities()`` (``sweep:head``);
-- at every older version where the database's ``__semanticCatalog`` or ``__semanticStatements`` root changes (its
-  stored pointer differs from the previous version's): ``describe`` of every type of that version's catalog
-  (``sweep:history``; pre-flight F9);
+- at the newest version of every database of every corpus space: ``catalog()``, ``version()``, ``describe`` of every
+  type of its catalog (``catalog()["entities"]``, retired types included, in name order) and ``list_entities()``
+  (``sweep:head``);
+- at every older version where a root ``describe`` reads changes (its stored pointer differs from the previous
+  version's): ``__semanticCatalog``, ``__semanticStatements``, ``__semanticReports`` or ``__semanticWriteReports``:
+  ``describe`` of every type of that version's catalog, or, when that version's catalog refuses, the refusal as a
+  ``catalog`` call (``sweep:history``; pre-flight F9, fix round 1);
 - every tree of ``docs/kit/semantic/queries.py`` at its database's newest version, from the starting cells the kit
   finds as the agent experiment does: ``QUESTIONS`` and ``STEP6`` on the demo database (``acme``; the company through
   ``list_entities``, each product through ``product_named``, as rc6's ``benchmarks/semantic/agent_experiment.py``
   ``starting_cells``) and ``ERP_QUESTIONS`` on the ERP database (``erp_experiment.question_cells``). A tree is
   ``from_json`` of the kit's JSON form, run with ``session.query`` (the session's data form, not the agent's). A
-  tree with ``as_of`` is asked at the newest version as the others are, and rc6 refuses it there (a session reads
-  one version); that refusal is what is recorded;
+  tree with ``as_of`` is run as rc6's agent runs it (``operations._screened``): on
+  ``semantic(db.snapshot_at(b64decode(as_of)))``, so its record's ``ref`` and ``number`` are that version's. It is
+  also asked at the newest version, where rc6 refuses it (a session reads one version), recorded under the
+  ``@head`` source (fix round 1, the controller's ruling over the brief's "at its database's head"). The demo's
+  starting cells are computed by a copy of ``starting_cells``: the archive holds no ``benchmarks/``, and importing it
+  would make the corpus depend on the ProtoBase checkout;
 - the step-6 output, ``python -m proto_db.agent.step6`` on the demo space, into ``OUTDIR/step6/expected.json`` and
   its canonical form into ``OUTDIR/step6/canonical.msgpack`` (run by :func:`finish`; it reads the space only).
 
@@ -121,7 +140,8 @@ CALLS = ("describe", "describe_qualified", "list_entities", "catalog", "version"
 HELD_OUT_MODULES = frozenset({"library_model", "erp_priced"})
 #: The kit spaces whose trees the queries sweep runs: corpus space -> (database, which tables).
 KIT_QUERIES = {"kit/semantic_demo/space": ("acme", "demo"), "kit/erp/space": ("erp", "erp")}
-CATALOG_ROOT, STATEMENTS_ROOT = "__semanticCatalog", "__semanticStatements"
+#: The roots whose change makes a history version swept: what ``describe`` reads (session.py ``describe``).
+DESCRIBED_ROOTS = ("__semanticCatalog", "__semanticStatements", "__semanticReports", "__semanticWriteReports")
 
 
 class RecorderError(Exception):
@@ -141,9 +161,12 @@ def answer_form(value):
     from proto_db.semantic.entities import Version
     if isinstance(value, Version):
         record = value.record
-        return {"entity": None if value.entity is None else {"cell": value.entity.name},
+        form = {"entity": None if value.entity is None else {"cell": value.entity.name},
                 "type_name": ops._stored_type(record),
                 "values": {ops._key(name, ops._flat): answer_form(item) for name, item in ops._own(record).items()}}
+        if value._bound:
+            form["bound"] = True
+        return form
     if ops._bound(value):
         return ops._flat(value)
     if isinstance(value, dict):
@@ -328,8 +351,9 @@ class Recorder:
         if session.valid_at is not None:
             arguments["session_valid_at"] = arg_form(session.valid_at)
         outcome = _outcome(kind, result, error)
-        pending = False
+        pending = after_writes = False
         if not isinstance(origin, Snapshot):
+            after_writes = bool(origin.semantic_touched()) or origin.installs_pending()
             fresh = semantic(db.snapshot_at(origin.snapshot_ref), valid_at=session.valid_at)
             method = _method(kind)
             try:
@@ -340,6 +364,8 @@ class Recorder:
         record = {"space": space, "database": db.name, "ref": base64.b64encode(ref).decode("ascii"),
                   "number": number, "call": call, "args": arguments, **outcome, "source": source,
                   "pending_writes": pending}
+        if after_writes:
+            record["after_writes"] = True
         if space is None:
             raise RecorderError(f"a {call} call on a storage that is no space of the corpus ({db.name!r})")
         with self._lock:
@@ -388,29 +414,34 @@ class Recorder:
             modules = head.get_root_object("__currentModules")
             found[name] = list(modules.names()) if modules is not None else []
             session = semantic(head)
-            for type_name in self._types(session):
+            self.call("catalog", session, "sweep:head")
+            self.call("version", session, "sweep:head")
+            for type_name in self._types(session) or ():
                 self.call("describe", session, "sweep:head", type_name)
             self.call("list_entities", session, "sweep:head")
-            previous = (None, None)
+            previous = (None,) * len(DESCRIBED_ROOTS)
             for entry in reversed(history):                         # oldest first
                 snapshot = db.snapshot_at(entry)
-                key = tuple(_pointer(snapshot, root) for root in (CATALOG_ROOT, STATEMENTS_ROOT))
+                key = tuple(_pointer(snapshot, root) for root in DESCRIBED_ROOTS)
                 if key != previous and entry is not history[0]:
                     older = semantic(snapshot)
-                    for type_name in self._types(older):
+                    types = self._types(older)
+                    if types is None:                               # the version's catalog refuses: record it
+                        self.call("catalog", older, "sweep:history")
+                    for type_name in types or ():
                         self.call("describe", older, "sweep:history", type_name)
                 previous = key
             if queries is not None:
                 self._queries(db, session, queries)
 
     def _types(self, session) -> list:
-        """The type names of the session's catalog (none when its catalog refuses: ``list_entities`` records that)."""
+        """The type names of the session's catalog, or ``None`` when its catalog refuses (the caller records it)."""
         from proto_db.errors import ProtoDBError
         catalog = _method("catalog")
         try:
             return sorted(self.quiet(catalog, session)["entities"])
-        except ProtoDBError:                                # the refusal is list_entities' record
-            return []
+        except ProtoDBError:
+            return None
 
     def _queries(self, db, session, which: str) -> None:
         """Every tree of the kit's queries.py for this database (see the module docstring)."""
@@ -431,9 +462,16 @@ class Recorder:
                 return erp_experiment.question_cells(db)
             tables = (("ERP_QUESTIONS", queries.ERP_QUESTIONS),)
         cells = self.quiet(cells_of)
+        from proto_db.semantic import semantic
         for table, trees in tables:
             for name, tree in trees.items():
-                self.call("query", session, f"sweep:queries.{table}.{name}", ops.from_json(tree(cells)))
+                tree = ops.from_json(tree(cells))
+                source = f"sweep:queries.{table}.{name}"
+                if "as_of" in tree:                 # as rc6's agent runs it (operations._screened)
+                    at = semantic(db.snapshot_at(base64.b64decode(tree["as_of"])))
+                    self.call("query", at, source, tree)
+                    source += "@head"
+                self.call("query", session, source, tree)
 
     def write(self, target: str) -> None:
         """Write the records and the swept databases' module lists into the run's target."""
@@ -599,11 +637,12 @@ def finish(outdir: str, corpus: list) -> int:
     if done.returncode != 0:
         errors.append(f"python -m proto_db.agent.step6 failed:\n{done.stderr[-4000:]}")
     if not errors:
-        done = _subprocess([sys.executable, os.path.abspath(__file__), "--check-refs", outdir],
-                           tempfile.mkdtemp(prefix="refs-", dir=work))
-        print(done.stdout, end="")
-        if done.returncode != 0:
-            errors.append(f"--check-refs failed:\n{done.stderr[-4000:]}")
+        for check in ("--check-refs", "--check-pending"):
+            done = _subprocess([sys.executable, os.path.abspath(__file__), check, outdir],
+                               tempfile.mkdtemp(prefix="check-", dir=work))
+            print(done.stdout, end="")
+            if done.returncode != 0:
+                errors.append(f"{check} failed:\n{done.stderr[-4000:]}")
     if errors:
         for error in errors:
             print(f"py_rc6_semantic_record: FAILED {error}")
@@ -614,7 +653,7 @@ def finish(outdir: str, corpus: list) -> int:
         f.write("\n")
     print(f"py_rc6_semantic_record: {counts['total']} calls in {len(counts['calls'])} spaces "
           f"({', '.join(f'{kind} {n}' for kind, n in counts['kinds'].items())}); {counts['refusals']} refusals, "
-          f"{counts['pending_writes']} pending_writes, {counts['held_out_q4']} held out (q4); step 6: "
+          f"{counts['pending_writes']} pending_writes ({counts['after_writes']} after writes), {counts['held_out_q4']} held out (q4); step 6: "
           f"{counts['step6']['describe']} types, {counts['step6']['queries']} queries")
     return 0
 
@@ -632,8 +671,46 @@ def count(records: list, step6: str) -> dict:
             "total": len(records),
             "refusals": sum(1 for r in records if "refusal" in r),
             "pending_writes": sum(1 for r in records if r["pending_writes"]),
+            "after_writes": sum(1 for r in records if r.get("after_writes")),
             "held_out_q4": sum(1 for r in records if r.get("held_out") == "q4"),
             "step6": {"describe": len(expected["describe"]), "queries": len(expected["queries"])}}
+
+
+def check_pending_main(outdir: str) -> int:
+    """--check-pending: the standing control of the pending-writes rule (see the module docstring). Over a copy of
+    the demo space, a count query on a transaction is recorded before and after a staged ``create``: only the
+    second must be ``pending_writes`` and ``after_writes``, and its answer must count one more company."""
+    import shutil
+    from proto_db import FileStorage, ObjectSpace
+    from proto_db.semantic import semantic
+    if ARCHIVE not in sys.path:
+        sys.path.insert(0, ARCHIVE)
+    from docs.kit.semantic import queries
+    copy = tempfile.mkdtemp(prefix="pending-", dir=os.path.join(outdir, "_cwd"))
+    shutil.copytree(os.path.join(outdir, "kit", "semantic_demo", "space"), copy, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns(ANSWERS))
+    recorder = Recorder(lambda storage: "pending-check", "check-pending")
+    recorder.install()
+    space = ObjectSpace(FileStorage(copy), modules_mapping=queries.MAPPING)
+    tree = {"from": ["extent", queries.COMPANY], "aggregate": ["count"]}
+    try:
+        tr = space.open_database(queries.DATABASE).new_transaction()
+        try:
+            session = semantic(tr)
+            session.query(tree)
+            session.create(queries.COMPANY, name="Pending check")
+            session.query(tree)
+        finally:
+            tr.abort()
+    finally:
+        space.close()
+    found = [(r["pending_writes"], r.get("after_writes", False), r["answer"]["rows"]) for r in recorder.records]
+    before, after = found if len(found) == 2 else (None, None)
+    ok = (not recorder.failures and before is not None and before[:2] == (False, False)
+          and after[:2] == (True, True) and len(before[2]) == 1 and len(after[2]) == 1
+          and after[2][0]["count"] == before[2][0]["count"] + 1)
+    print(f"py_rc6_semantic_record: pending-writes control {'fires' if ok else 'FAILED'}: {found} {recorder.failures}")
+    return 0 if ok else 1
 
 
 def check_refs_main(outdir: str) -> int:
@@ -681,5 +758,7 @@ if __name__ == "__main__":
         sys.exit(sweep_space_main(args[1], args[2], args[3], args[4], queries))
     if len(args) == 2 and args[0] == "--check-refs":
         sys.exit(check_refs_main(args[1]))
+    if len(args) == 2 and args[0] == "--check-pending":
+        sys.exit(check_pending_main(args[1]))
     print(__doc__.split("\n\n")[1])
     sys.exit(2)
