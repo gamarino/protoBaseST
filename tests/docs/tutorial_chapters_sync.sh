@@ -26,8 +26,9 @@
 # with no checkout at the default path the check is skipped, visibly; a checkout named through
 # PROTOBASE_REPO (or PROTOBASE_REPO_EXPLICIT=1) that is missing, or lacks the tag, fails. A ```smalltalk
 # block that follows a "<!-- module: src/protobase/modules/<name>.st -->" line quotes a shipped registry
-# module (phase 2, decision P2-22: the chapter quotes the shipped code exactly) and is checked, in order,
-# against that file instead of the chapter's programs; the file must exist. A chapter
+# module (phase 2, decision P2-22: the chapter quotes the shipped code exactly) and is checked against that
+# file instead of the chapter's programs: the file must exist, and the block's lines, blank ones included,
+# must be a run of consecutive lines of the file, each equal up to trailing spaces. A chapter
 # carrying the phase-3 Pending line starts every program it names with the four phase-3 guard lines
 # (EXPECT text aside). A chapter whose programs wait for different steps (chapter M8: phase 2 Task 14
 # and phase 3) carries another line starting "> **Pending:** the code of this chapter runs from phase";
@@ -118,10 +119,10 @@ for chapter in chapters:
         if mixed and sources and not guarded:
             bad.append("%s carries a Pending line, but none of its programs carries a guard" % rel)
         model_pending += guarded
-    blocks, cur, prev, pyfile, start = [], None, "", None, 0
+    blocks, cur, raw, prev, pyfile, start = [], None, [], "", None, 0
     for n, line in enumerate(text.split("\n"), 1):
         if cur is None and (line.startswith("```smalltalk") or line.startswith("```python")):
-            cur, start = [], n
+            cur, raw, start = [], [], n
             m = re.fullmatch(r"<!-- python: (\S+) -->", prev.strip())
             pyfile = (m.group(1) if m else "") if line.startswith("```python") else None
             mm = re.fullmatch(r"<!-- module: (src/protobase/modules/[A-Za-z0-9_]+\.st) -->", prev.strip())
@@ -137,13 +138,18 @@ for chapter in chapters:
                     bad.append("%s:%d: %s does not exist" % (rel, start, modfile))
                 else:
                     mlines = [l.rstrip() for l in open(mpath, encoding="utf-8").read().split("\n")]
-                    pos = 0
-                    for ln, l in cur:
-                        try:
-                            pos = mlines.index(l, pos) + 1
-                        except ValueError:
-                            bad.append("%s:%d: not in %s, in order: %s" % (rel, ln, modfile, l.strip()))
-                            break
+                    k = len(raw)
+                    if not raw or not any(mlines[i:i + k] == raw for i in range(len(mlines) - k + 1)):
+                        # name the first line that breaks the longest run starting at a match of the block's first line
+                        best = 0
+                        for i in range(len(mlines)):
+                            j = 0
+                            while j < k and i + j < len(mlines) and mlines[i + j] == raw[j]:
+                                j += 1
+                            best = max(best, j)
+                        where = start + 1 + min(best, max(k - 1, 0))
+                        bad.append("%s:%d: the block is not a run of consecutive lines of %s (first line that differs: %s)"
+                                   % (rel, where, modfile, raw[best].strip() if best < k else ""))
                 model_modules += 1
             elif is_model and pyfile is not None:
                 if not pyfile:
@@ -163,8 +169,10 @@ for chapter in chapters:
             else:
                 blocks.append(cur)
             cur = None
-        elif cur is not None and line.strip():
-            cur.append((n, line.rstrip()))
+        elif cur is not None:
+            raw.append(line.rstrip())
+            if line.strip():
+                cur.append((n, line.rstrip()))
         prev = line
     for block in blocks:
         def found_in(lines):

@@ -7,7 +7,7 @@ change made in one place. protoST is a Smalltalk; protoBaseST is its object data
 Python object database that protoBaseST shares its files with up to rc4; protoBaseST is being extended
 to read the model that `proto_db` keeps (from phase 3).
 
-> **Pending:** the code of these chapters runs from phase 3 (protoBaseST 0.5.0); most of M8's runs from phase 2, today. Until then the other programs skip.
+> **Pending:** the code of these chapters runs from phase 3 (protoBaseST 0.5.0) and skips until then; three of M8's four programs run today (phase 2).
 
 ## What the track teaches
 

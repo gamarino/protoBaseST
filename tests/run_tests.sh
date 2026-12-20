@@ -41,7 +41,11 @@
 # tests/interop/env.sh, tests/interop/env_rc6.sh, tests/interop/setup_venv.sh, tests/interop/setup_venv_rc6.sh, tests/interop/setup_venv_numpy.sh and tests/conformance/fetch_vectors.sh, tests/conformance/fetch_query_vectors.sh, tests/conformance/fetch_vector_math_vectors.sh, tests/conformance/fetch_resolution_vectors.sh, tests/conformance/fetch_expression_text_vectors.sh, tests/conformance/fetch_method_answer_vectors.sh, tests/lib/checklist_rows.sh (exact
 # paths) and the directories .venv, .venv-rc6, .venv-rc6.stale, .venv-numpy, out and fixtures are never run as tests. So are the step
 # scripts of the ERP demo, examples/erp/{2_payments,3_tag,4_report}.st: they take the database
-# directory as an argument and run, in order, under examples/erp/run_demo.sh (which is the test).
+# directory as an argument and run, in order, under examples/erp/run_demo.sh (which is the test). So are
+# the programs of model chapter M8 that read the database examples/model/build_modules.py writes with
+# proto_db, examples/model/08_modules_and_extension_{1_simple,3_edge,exercises}.st: they run under
+# examples/model/run_with_modules_database.sh (which is the test, and builds the database); phase 3 adds
+# 08_modules_and_extension_2_realistic.st here when it removes that program's guard.
 # The lessons of examples/tutorial are ordinary tests (each .st ends with '<lesson> ok (N checks)',
 # its EXPECT line); their helpers start with "_", and lesson 11 is a .sh test.
 set -u
@@ -93,7 +97,7 @@ for p in "$@"; do
         files+=("$p")
     fi
 done
-TOOLING=" tests/run_tests.sh tests/interop/env.sh tests/interop/env_rc6.sh tests/interop/setup_venv.sh tests/interop/setup_venv_rc6.sh tests/interop/setup_venv_numpy.sh tests/conformance/fetch_vectors.sh tests/conformance/fetch_query_vectors.sh tests/conformance/fetch_vector_math_vectors.sh tests/conformance/fetch_resolution_vectors.sh tests/conformance/fetch_catalog_resolution_vectors.sh tests/conformance/fetch_method_answer_vectors.sh tests/conformance/fetch_expression_text_vectors.sh tests/lib/checklist_rows.sh examples/erp/2_payments.st examples/erp/3_tag.st examples/erp/4_report.st "
+TOOLING=" tests/run_tests.sh tests/interop/env.sh tests/interop/env_rc6.sh tests/interop/setup_venv.sh tests/interop/setup_venv_rc6.sh tests/interop/setup_venv_numpy.sh tests/conformance/fetch_vectors.sh tests/conformance/fetch_query_vectors.sh tests/conformance/fetch_vector_math_vectors.sh tests/conformance/fetch_resolution_vectors.sh tests/conformance/fetch_catalog_resolution_vectors.sh tests/conformance/fetch_method_answer_vectors.sh tests/conformance/fetch_expression_text_vectors.sh tests/lib/checklist_rows.sh examples/erp/2_payments.st examples/erp/3_tag.st examples/erp/4_report.st examples/model/08_modules_and_extension_1_simple.st examples/model/08_modules_and_extension_3_edge.st examples/model/08_modules_and_extension_exercises.st "
 kept=()
 for f in "${files[@]}"; do
     [[ "$TOOLING" == *" ${f#"$REPO"/} "* ]] || kept+=("$f")

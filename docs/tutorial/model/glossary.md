@@ -13,14 +13,14 @@ mark the paragraph with
 
 | Term | Plain definition | Taught in | Smalltalk analogue |
 | --- | --- | --- | --- |
-| adopted list / adopted lists | A module list a space has bound a database to; a transaction whose version lists one of them reads with that list's registry, and a list the space never adopted is refused until reloadRegistry: adopts it. | M8 | no analogue: an image has one set of loaded packages, not a record of which sets it has agreed to read with |
+| adopted list / adopted lists | A module list a space has bound a database to; a transaction that reads a version whose module list is one of them reads with that list's registry, and a list the space never adopted is refused until reloadRegistry: adopts it. | M8 | no analogue: an image has one set of loaded packages, not a record of which sets it has agreed to read with |
 | agent operation | One of the few things the database offers an assistant: look up a term, check that a question can be answered, ask it, propose a definition. | M11 | no analogue |
 | as-of read | Reading the database as it was at an earlier version, with the definitions that held then. | M6 | no analogue |
 | attribute | A kind of fact an entity type carries; a fact is the attribute's plain value for one entity. | M2 | an instance variable, but declared in the database and readable by any language |
 | attribution | Who stated a change of meaning, when, and why. | M10 | a Monticello version's author, date and message, but kept with the statement itself |
 | audit | A review of everything stored against a rule, to find what already breaks it. | M9 | no analogue |
 | base | The module every database with modules lists first; it extends the registry name of the same name, base, which every search reaches last. | M8 | Object, where every method lookup ends, but a module, which other modules may extend |
-| binding / bindings | The tie, in one running space, between a database and the module list its transactions read with; the first transaction makes it, and it changes only forward or by an explicit reloadRegistry:, never silently. | M8 | the packages an image has loaded, but per database, and a newer list in the database is refused rather than half applied |
+| binding / bindings | The tie, in one running space, between a database and the module list its transactions read with; the first transaction makes it, and it changes only by an explicit reloadRegistry: (and, from phase 5, by an install the space makes itself), never silently. | M8 | the packages an image has loaded, but per database, and a newer list in the database is refused rather than half applied |
 | C3 | The rule that merges the orders each parent states into one order that respects all of them, and refuses when none exists; Python orders a class's superclasses by it. | M8 | no analogue: a Smalltalk class has one superclass, so its lookup order needs no merging |
 | cardinality | How many entities one end of a relation holds: one, optional, many, or bounds such as 1 to 20. | M3 | no analogue |
 | catalog | The database's own record of the model, the stored answers a program reads: what each term means, where it comes from and for which part of the business each meaning holds. | M0 | no analogue |

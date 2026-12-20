@@ -66,6 +66,43 @@ calling the one it overrides, a package adding methods to another package's clas
 the order is made of, who fixes it, and where it is recorded; the section
 [Modules are not subclasses](#modules-are-not-subclasses) below goes through it.
 
+### When another program installs a module
+
+This part has no example program: it needs two writers, and a module installed by one of them between two
+transactions of the other, which a single program cannot stage. The examples below read through a
+snapshot: one version, read with the modules it lists, whatever happens to the database afterwards. A
+program that works with the database as it is now uses a transaction instead: a transaction reads the
+newest version when it starts, and is also how a program writes. While your program runs, another program,
+in Python or in Smalltalk, may install a module and change the list. A process that answered with the list
+it loaded at the start would mix today's data with yesterday's modules; one that rebuilt its registry
+silently, in the middle of its work, would change answers under its own feet.
+
+protoBaseST does what `proto_db` does. The first transaction of a database in a space ties the database to
+the module list it read; that tie is the database's [**binding**](glossary.md), and the registry built for
+that list is shared by every later transaction on it. The lists a space has bound are its
+[**adopted lists**](glossary.md): a transaction that reads a version whose module list the space has
+adopted reads with that list's registry. Suppose another program installs `erp_crm` after this space bound
+the list `'base' 'erp_model' 'erp_labels'`. A transaction that starts afterwards reads a version whose
+module list the space never adopted. It still starts and reads stored values, but its first lookup that
+needs the registry is refused, naming both lists and the way out:
+
+```text
+Database 'erp': registry built for modules ['base', 'erp_model', 'erp_labels'] but the database lists ['base', 'erp_model', 'erp_labels', 'erp_crm']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: 'erp' to rebuild it
+```
+
+The lists are written as Python writes them, and the sentence is `proto_db`'s, with the Smalltalk name of
+the recovery. `space reloadRegistry: 'erp'` reads the list the database holds now, builds the registry for
+it and binds the database to it; the next transaction reads `currency` as `'USD'`. The reload is a
+decision your program makes, at a moment it chooses, never something that happens to it.
+`examples/model/run_with_modules_database.sh` stages exactly this, with `proto_db` as the other program,
+and checks the text above and the `'USD'` after the reload.
+
+**What to try.** With the database of the examples, start a transaction, `tr := db newTransaction`, and
+ask `tr registry key`: the four modules, the list the space has just bound. Then send
+`space reloadRegistry: 'erp'`, where `space` is the `PBObjectSpace` the database was opened from: it answers
+a registry with the same key, since nobody installed anything, and the next transaction reads with that new
+registry (`db newTransaction registry` is the registry the reload answered).
+
 ## Examples
 
 The programs read a small database written by
@@ -128,7 +165,8 @@ ErpCrmOpportunity class >> label
     , (PBCodec pyStr: this currency)].
 ```
 
-Both blocks are the shipped files, line for line (the documentation guard checks it). A program loads the
+Both blocks are the shipped files, line for line: the documentation guard checks that each block is a
+run of consecutive lines of its file. A program loads the
 three modules with `Import from: 'protobase/modules/erp_crm'.`; the M8 programs name all three, so that
 each one shows what it reads. Loading a module's file is what makes it known: from then on, every space in
 the process can build a registry that lists it. Note the class names: `ErpLabelsOpportunity`,
@@ -272,34 +310,6 @@ the same database in the same words up to the cause ("cannot be imported from â€
 version here). As in Python, reading the stored records themselves needs no registry, and the database
 opens: the refusal comes at the first lookup that needs the modules, here the `registry` the program asks
 for.
-
-### When another program installs a module
-
-The examples read through a snapshot: one version, read with the modules it lists, whatever happens to the
-database afterwards. A transaction is different. It reads the newest version, and while your program runs,
-another program, in Python or in Smalltalk, may install a module and change the list. A process that
-answered with the list it loaded at the start would mix today's data with yesterday's modules; one that
-rebuilt its registry silently, in the middle of its work, would change answers under its own feet.
-
-protoBaseST does what `proto_db` does. The first transaction of a database in a space ties the database to
-the module list it read; that tie is the database's [**binding**](glossary.md), and the registry built for
-that list is shared by every later transaction on it. The lists a space has bound are its
-[**adopted lists**](glossary.md): a transaction whose version lists one of them reads with that list's
-registry. A transaction whose version lists a list the space never adopted (another program installed
-`erp_crm` after this space bound `'base' 'erp_model' 'erp_labels'`) still starts and reads stored values,
-but its first lookup that needs the registry is refused, naming both lists and the way out:
-
-```text
-Database 'erp': registry built for modules ['base', 'erp_model', 'erp_labels'] but the database lists ['base', 'erp_model', 'erp_labels', 'erp_crm']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: 'erp' to rebuild it
-```
-
-The lists are written as Python writes them, and the sentence is `proto_db`'s, with the Smalltalk name of
-the recovery. `space reloadRegistry: 'erp'` reads the list the database holds now, builds the registry for
-it and binds the database to it; the next transaction reads `currency` as `'USD'`. The reload is a
-decision your program makes, at a moment it chooses, never something that happens to it. This needs two
-writers and a module installed between two transactions, which a program of this chapter cannot stage on
-its own: `tests/interop/rc6_binding_mismatch.sh` does it, with `proto_db` as the other writer, and checks
-the text and the reads before and after the reload.
 
 ## Ask the model
 
@@ -507,4 +517,5 @@ lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
 - **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, so the programs
   skip when `PROTOBASEST_MODEL_MODULES` is not set. `examples/model/run_with_modules_database.sh` builds the
   database with the pinned `proto_db` (`tests/interop/setup_venv_rc6.sh`) and runs every program of this
-  chapter that is not pending; the test runner runs it, and skips it without that environment.
+  chapter that is not pending, and checks the section on a second writer against a real one; the test runner
+  runs that script (and not the programs themselves), and skips it without that environment.

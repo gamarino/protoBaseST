@@ -73,11 +73,16 @@ PROTOBASE_REPO=<proto_db at v2.0.0rc6> python3 examples/model/build_modules.py /
 PROTOBASEST_MODEL_MODULES=/tmp/modules-space STPATH=src protost examples/model/08_modules_and_extension_1_simple.st
 ```
 
-Without `PROTOBASEST_MODEL_MODULES` an M8 program prints a `SKIP:` line and stops, so a plain run of
-`tests/run_tests.sh` skips it. [`run_with_modules_database.sh`](run_with_modules_database.sh) is the test that
-runs them: it builds the database with the pinned rc6 venv (`tests/interop/setup_venv_rc6.sh`; it skips,
-exit 77, without it), sets the variable and runs every M8 program that carries no pending guard with
-`tests/run_tests.sh`, showing each result as a `NOTE:` line.
+Without `PROTOBASEST_MODEL_MODULES` an M8 program prints a `SKIP:` line and stops, which helps when you run
+one by hand. `tests/run_tests.sh` does not run the M8 programs that carry no pending guard itself: they are on
+its exclusion list, as the ERP demo's step scripts are, and
+[`run_with_modules_database.sh`](run_with_modules_database.sh) is their test. It builds the database with the
+pinned rc6 venv (`tests/interop/setup_venv_rc6.sh`; it skips, exit 77, without it), sets the variable, runs
+every M8 program that carries no pending guard and checks its `EXPECT` line, showing each result as a `NOTE:`
+line; it fails when such a program is missing from the exclusion list, or a guarded one is on it. It also
+stages the chapter's second writer (`proto_db` installs `erp_crm` over a space protoBaseST has open) and checks
+the section "When another program installs a module": the mismatch text it quotes and `'USD'` after
+`reloadRegistry:`. Phase 3 adds example 2 to the exclusion list when it removes that program's guard.
 
 ## The programs
 
