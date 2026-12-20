@@ -119,9 +119,14 @@ Not tested, or not proven:
   phase 5) and the module `base` (Task 10, `PBBaseModule`) are supported, except that `base`'s
   `read_data_file` reads nothing yet (see "The cuts" below). The tutorial's twelve `erp_*` modules ship
   (Task 11, `src/protobase/modules/erp_*.st`): their declarations, data defaults and methods, with their intents
-  refused through a view until phase 5 and their Computed and Aggregate values refused until phase 3 (so
-  `erp_crm`'s `label`, which reads `expected`, refuses too); the kit's `acme_*` modules (Task 12) are not
-  supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
+  refused through a view until phase 5 and their Computed and Aggregate values refused until phase 3. Of the
+  method answers, only those the method-answer vectors cover are verified against rc6
+  (`tests/conformance/rc6_method_answers.st`: `erp_labels`' `label` on 13 records, `move_to`'s refusal); the
+  others are not verified and carried to phase 3: `erp_crm`'s `label`, which reads the Computed `expected` (it
+  refuses until then), and to phase 5 what `move_to` answers when an intent runs. The intent refusal names the record's type,
+  `proto_db.core.dbobject.DBObject` for a plain record as in rc6; that a record of a declared type names its
+  type is phase 3's (entity records carry no persisted parents yet). The kit's `acme_*` modules
+  (Task 12) are not supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
   registry and definition names (`registry.py` `_check_name`): protoST Strings can hold a lone surrogate
   (`String with: (Character value: 16rD800)` has size 1), so such a name is accepted where `proto_db`
   refuses it. Nothing writes these names before phase 5, where the codec refuses lone surrogates.

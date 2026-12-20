@@ -561,6 +561,10 @@ The catalog resolution vectors (Task 9d, decision P2-15) are recorded the same w
 and writes `tests/conformance/vectors-catalog-resolution/` (7 cases, digest `29fe398a…`): rc6's answers for 17 names
 on objects parented by the catalog fixture's types (`catalog_fixture.py` at the tag, whose vendored copy the
 script compares with the tag) and one more module, whose Field states no default.
+The method-answer vectors (Task 11, decision P2-22) are recorded the same way:
+`tests/conformance/fetch_method_answer_vectors.sh` runs `tests/interop/py_rc6_method_answer_vectors.py` and writes
+`tests/conformance/vectors-method-answers/` (14 cases, digest `cd3c9449…`): rc6's answers of `erp_labels`' `label`
+and of `erp_model`'s intent `move_to` on records parented by `erp.Opportunity`.
 
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs

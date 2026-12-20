@@ -306,11 +306,12 @@ PBExtension subclass: #ErpCrmOpportunity.
 ErpCrmOpportunity class >> extends  ^ 'erp.Opportunity'.
 ErpCrmOpportunity class >> currency ^ 'USD'.
 ErpCrmOpportunity class >> label
-  ^ [:this | this inherited label , ', expected ' , this expected printString , ' ' , this currency].
+  ^ [:this | (PBCodec pyStr: this inherited label) , ', expected ' , (PBCodec pyStr: this expected) , ' ' , (PBCodec pyStr: this currency)].
 ```
 
 A record is read through a reader: `(aSnapshot view: aRecord) label`. Python's self is the block's first
-argument (written this), a `PBObjectView`. Which modules exist is the set of loaded `PBModule` subclasses
+argument (written this), a `PBObjectView`. A method formats a value with `PBCodec pyStr:` where Python formats it
+with an f-string or `str()`, so that its answer is proto_db's (decision P2-22). Which modules exist is the set of loaded `PBModule` subclasses
 (`PBModuleDirectory image`); loading a module's file with `Import from:` installs its code. No class takes an
 entity's name: by convention a module class is the module name in CamelCase followed by `Module`, an
 extension class the module's CamelCase followed by the last segment of the registry name.
@@ -347,8 +348,15 @@ ships with the library (below), and the kit's `acme_*` modules land in Task 12.
 The shipped modules. `src/protobase.st` imports `'base'` only; a program loads any other with
 `Import from: 'protobase/modules/<module name>'`, which also loads the modules it depends on. Each file is the
 Smalltalk version of the `proto_db` v2.0.0rc6 module of that name in `examples/tutorial/` (every class comment
-cites the Python lines it ports). Installing each over an empty database plans, lists and catalogs what `proto_db`
-does, and its catalog Module item equals `proto_db`'s `compose.module_contributions` (`tests/interop/rc6_module_records.sh`).
+cites the Python lines it ports). For each, `tests/interop/rc6_module_records.sh` checks that installing it over an
+empty database plans what `proto_db` plans (`PBRegistry installPlanFor:over:from:`), that the module list and
+catalog an install would write (computed by the test; phase 5 writes them) equal `proto_db`'s, that the registry
+of that list holds the same extensions and definition kinds, and that its catalog Module item equals `proto_db`'s
+`compose.module_contributions`. Method answers: the `'label'` of `'erp_labels'` and the refusal of
+`'move_to'` (`'erp_model'`) through a view equal `proto_db`'s for the records the method-answer vectors cover
+(`tests/conformance/rc6_method_answers.st`, decision P2-22); every other method answer is not verified, among
+them the `'label'` of `'erp_crm'` (it reads the Computed `'expected'`) and what `'move_to'` answers when it runs:
+phase 3 and phase 5 carry those comparisons.
 
 | File (`src/protobase/modules/`) | Module | Depends on | Declares |
 |---|---|---|---|
@@ -790,7 +798,9 @@ For tests, tools and readers of the format. An application does not need them.
   `Root 'x'`), `valueDepth:`, `check:wrapping:holder:wrapper:`, `maxValueDepth` (1022 msgpack
   containers), `toWire:atomRef:`, `toWire:atomRef:for:`, `fromWire:resolver:`, `encode:`,
   `decode:` (`PBCorruptionError` for malformed bytes), `repr:` (Python's `repr` of a string, used
-  in messages), `tokenRef`, `pointerRef`, `tooDeepData:`.
+  in messages), `pyStr:` (Python's `str()` of a value: a String as itself, `nil` as `None`, `true` as `True`, an
+  Integer, a Decimal and a Float as Python prints them, any other value its repr; the module methods that format
+  values use it, decision P2-22), `tokenRef`, `pointerRef`, `tooDeepData:`.
 - **`PBKeys`**: `orderKey:`, `compare:with:`, `isOrderable:`, `hashKey:`, `exactToken:`,
   `checkMapKeys:`, `checkMapKeys:reading:`, `checkDecidableKeys:`, `modulus`, `residue:`,
   `bitLength:`, `signedBytes:`, `feed:`, `offsetWindow`. `PBOrderKey`, `PBIdentityKey`,

@@ -14,8 +14,9 @@ Each extension class is one Python class of the module, in its order; its commen
   ErpModelQuote         erp.Quote, a relationship type (:89-94)
 
 The intent move_to follows S1's argument rule (one parameter: [:this :stage | ...]); through a view it is refused
-as proto_db refuses a call off a semantic session (running an intent is phase 5). Computed and Aggregate
-descriptors keep their expression texts; computing them is phase 3 (P2-15)."
+as proto_db refuses a call off a semantic session (running an intent is phase 5); that refusal's text equals
+proto_db's (tests/conformance/rc6_method_answers.st), and what the block answers when it runs is not verified (phase
+5). Computed and Aggregate descriptors keep their expression texts; computing them is phase 3 (P2-15)."
 
 Import from: 'protobase'.
 

@@ -1,0 +1,395 @@
+[
+ {
+  "answer": {
+   "str": "#None None (lead)"
+  },
+  "attrs": [],
+  "call": [
+   "label"
+  ],
+  "id": "catalog-entry",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 Ten desks (won)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "Ten desks"
+    }
+   ],
+   [
+    "stage",
+    {
+     "str": "won"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "full",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 None (lead)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "missing-title",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 None (lead)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "none": null
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "none-title",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (None)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "stage",
+    {
+     "none": null
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "none-stage",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (lead)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "str": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "string-number",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 T (3)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ],
+   [
+    "stage",
+    {
+     "int": "3"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "int-stage",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#7 42 (lead)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "int": "42"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "int-title",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#1500.00 T (lead)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "dec": "1500.00"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "decimal-number",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#1E+3 T (lead)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "dec": "1E+3"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "decimal-scientific",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#1E-7 T (lead)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "dec": "1E-7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "decimal-small",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#1.5 T (lead)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "float": "1.5"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "float-number",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "str": "#True False (lead)"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "bool": true
+    }
+   ],
+   [
+    "title",
+    {
+     "bool": false
+    }
+   ]
+  ],
+  "call": [
+   "label"
+  ],
+  "id": "bool-values",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ },
+ {
+  "answer": {
+   "error": "ProtoUserError",
+   "text": "The intent 'move_to' of 'proto_db.core.dbobject.DBObject' is invoked on a version obtained from a SemanticSession; this version was not"
+  },
+  "attrs": [
+   [
+    "number",
+    {
+     "int": "7"
+    }
+   ],
+   [
+    "title",
+    {
+     "str": "T"
+    }
+   ]
+  ],
+  "call": [
+   "move_to",
+   "won"
+  ],
+  "id": "move-to",
+  "list": [
+   "base",
+   "erp_model",
+   "erp_labels"
+  ]
+ }
+]

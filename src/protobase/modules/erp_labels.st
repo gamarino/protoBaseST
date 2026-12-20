@@ -9,8 +9,10 @@ a data default and a method; the database stores only the module's name, the cod
   ErpLabelsOpportunity   its extension of erp.Opportunity (:12-17): currency 'ARS' (a data default) and label (a
                          method, [:this | ...])
 
-The label joins the number's printString, the title and the stage, as Python's f-string formats the int and the
-two strings."
+The label renders each value as Python's f-string does, with PBCodec pyStr: (Python's str(); decision P2-22): a
+missing number or title reads None, a String number its text. Its answers equal proto_db's for the records the
+method-answer vectors cover (tests/conformance/rc6_method_answers.st: the catalog entry, nil, String, Integer,
+Decimal, Float and Boolean values); on other values they are not verified (phase 3 carries the comparison)."
 
 Import from: 'protobase/modules/erp_model'.
 
@@ -24,4 +26,5 @@ PBExtension subclass: #ErpLabelsOpportunity.
 ErpLabelsOpportunity class >> extends  ^ 'erp.Opportunity'.
 ErpLabelsOpportunity class >> currency ^ 'ARS'.                       "a data default"
 ErpLabelsOpportunity class >> label                                      "a method"
-  ^ [:this | '#' , this number printString , ' ' , this title , ' (' , this stage , ')'].
+  ^ [:this | '#' , (PBCodec pyStr: this number) , ' ' , (PBCodec pyStr: this title) , ' ('
+    , (PBCodec pyStr: this stage) , ')'].

@@ -8,8 +8,10 @@ this inherited (Python's self._super()), and its currency default replaces the e
   ErpCrmModule        the module erp_crm (erp_crm.py:8), depends on erp_labels
   ErpCrmOpportunity   its extension of erp.Opportunity (:11-16): currency 'USD' and label
 
-The label reads expected, erp_model's Computed: computing it is phase 3 (P2-15), so until then running label
-through a view refuses with PBNotSupportedError where proto_db answers the text."
+The label renders each value as Python's f-string does, with PBCodec pyStr: (decision P2-22). It reads
+expected, erp_model's Computed: computing it is phase 3 (P2-15), so until then running label through a view
+refuses with PBNotSupportedError where proto_db answers the text (or raises, when amount is missing). Its answers
+are not verified against proto_db: phase 3 carries the comparison, once expected is computed."
 
 Import from: 'protobase/modules/erp_labels'.
 
@@ -23,4 +25,5 @@ PBExtension subclass: #ErpCrmOpportunity.
 ErpCrmOpportunity class >> extends  ^ 'erp.Opportunity'.
 ErpCrmOpportunity class >> currency ^ 'USD'.
 ErpCrmOpportunity class >> label
-  ^ [:this | this inherited label , ', expected ' , this expected printString , ' ' , this currency].
+  ^ [:this | (PBCodec pyStr: this inherited label) , ', expected ' , (PBCodec pyStr: this expected) , ' '
+    , (PBCodec pyStr: this currency)].

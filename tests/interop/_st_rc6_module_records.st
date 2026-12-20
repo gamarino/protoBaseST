@@ -13,7 +13,9 @@
      each definition's kind (data, method, descriptor, or intent for a PBDefinition that isIntent), and parentsOf:
      of each registry name an extension extends, in the order of first extension;
    - catalog_module: PBCatalogItems describe: (PBCatalogItems moduleItem: NAME in: the registry).
- Nothing is written to a database (installing is phase 5). Prints 'st rc6 module records ok'."
+ Nothing is written to a database (installing is phase 5). The helper keeps one private selector, PBRegistry
+ _sortByCodePoint: (Python's sorted of str, the catalog's key order); everything else is public. Prints
+ 'st rc6 module records ok'."
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.

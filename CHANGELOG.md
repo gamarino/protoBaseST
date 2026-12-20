@@ -253,6 +253,13 @@
   databases in full (`proto_db`'s side imports them from `examples/tutorial`): 95 stored module items match their
   code, and `MISSING_MODULE` refusals remain only for `acme_*`, `library_model` and `erp_priced`.
   `rc6_missing_module.sh` names `erp_priced` as `proto_db` does; its `erp_model` tolerance is removed.
+- Module methods answer as `proto_db`'s (decision P2-22): `PBCodec pyStr:` (Python's `str()`, formerly the private
+  `_pyStr:`; `tests/unit/py_str.st`) renders the values `erp_labels`' and `erp_crm`'s `label` format, where the
+  S1 samples used `printString` and `,` (on the catalog entry of `erp.Opportunity` the label raised a protoST
+  `Error` where `proto_db` answers `'#None None (lead)'`). The method-answer vectors
+  (`tests/interop/py_rc6_method_answer_vectors.py`, `tests/conformance/fetch_method_answer_vectors.sh`, 14 cases
+  pinned by SHA-256) record rc6's answers of `label` and `move_to`; `tests/conformance/rc6_method_answers.st`
+  compares protoBaseST's exactly. Other method answers (`erp_crm`'s `label`) are not verified until phase 3.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

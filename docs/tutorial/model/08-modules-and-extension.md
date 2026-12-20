@@ -96,14 +96,16 @@ PBExtension subclass: #ErpLabelsOpportunity.
 ErpLabelsOpportunity class >> extends  ^ 'erp.Opportunity'.
 ErpLabelsOpportunity class >> currency ^ 'ARS'.                       "a data default"
 ErpLabelsOpportunity class >> label                                      "a method"
-  ^ [:this | '#' , this number printString , ' ' , this title , ' (' , this stage , ')'].
+  ^ [:this | '#' , (PBCodec pyStr: this number) , ' ' , (PBCodec pyStr: this title) , ' (' , (PBCodec pyStr: this stage) , ')'].
 ```
 
 A module is a class whose class side answers its name, the modules it depends on and its extensions. An
 extension is a class whose class side says which registry name it extends; every other class-side method
 it defines is one definition, named by its selector. A definition that answers a block is a method; any
 other answer is a data default. The block takes the receiver first, `this` (Python's `self`), because the
-method does not belong to the deal's class: no class of the deal exists. And `erp_crm`, which replaces
+method does not belong to the deal's class: no class of the deal exists. Each value goes through
+`PBCodec pyStr:`, which writes it as Python's f-string does (`str()`: a deal with no title reads `None`, a
+number written as text shows without quotes), so the label answers what Python's answers. And `erp_crm`, which replaces
 both definitions and calls the label it replaces:
 
 ```text
@@ -116,7 +118,7 @@ PBExtension subclass: #ErpCrmOpportunity.
 ErpCrmOpportunity class >> extends  ^ 'erp.Opportunity'.
 ErpCrmOpportunity class >> currency ^ 'USD'.
 ErpCrmOpportunity class >> label
-  ^ [:this | this inherited label , ', expected ' , this expected printString , ' ' , this currency].
+  ^ [:this | (PBCodec pyStr: this inherited label) , ', expected ' , (PBCodec pyStr: this expected) , ' ' , (PBCodec pyStr: this currency)].
 ```
 
 These files, `src/protobase/modules/erp_labels.st` and `erp_crm.st`, are written by a later step of

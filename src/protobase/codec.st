@@ -1063,12 +1063,14 @@ PBCodec class >> _hexDigit: aCharacter
 
 proto_db's texts quote values with Python's repr (f'{value!r}') or str. The vector port's
 messages (PBNearQuery, PBVectorBackend, PBVectorIndex) and display_value (PBTerm displayValue:)
-render such a value with _pyRepr: or _pyStr:, so that the text is proto_db's: one helper for every
-value they quote (the vectors phase's ruling). Not public API."
+render such a value with _pyRepr: or pyStr:, so that the text is proto_db's: one helper for every
+value they quote (the vectors phase's ruling). _pyRepr: is not public API; pyStr: is (decision P2-22)."
 
-"Python's str(aValue): a String is itself, a Decimal its scientific string (Decimal.__str__);
- every other value its repr (_pyRepr:)."
-PBCodec class >> _pyStr: aValue
+"Python's str(aValue), public (decision P2-22): what an f-string or str() makes of a value, so that a module
+ method that formats values answers proto_db's text. A String is itself; a Decimal its scientific string
+ (Decimal.__str__: 1500.00, 1E+3, 1E-7, NaN); every other value its repr (_pyRepr:): None, True, False, an int,
+ a float in Python's shortest form (1.5, 1e+16), a list or tuple as Python prints it ([1, 2], (1,))."
+PBCodec class >> pyStr: aValue
   (aValue isClassObject not and: [aValue isString and: [aValue isSymbol not]]) ifTrue: [^ aValue].
   (aValue isClassObject not and: [aValue isKindOf: Decimal]) ifTrue: [^ aValue printString].
   ^ self _pyRepr: aValue.

@@ -33,7 +33,7 @@ PBExtension subclass: #SpellLabelsOpportunity.
 SpellLabelsOpportunity class >> extends  ^ 'erp.Opportunity'.
 SpellLabelsOpportunity class >> currency ^ 'ARS'.
 SpellLabelsOpportunity class >> label
-  ^ [:this | '#' , this number printString , ' ' , this title , ' (' , this stage , ')'].
+  ^ [:this | '#' , (PBCodec pyStr: this number) , ' ' , (PBCodec pyStr: this title) , ' (' , (PBCodec pyStr: this stage) , ')'].
 
 PBModule subclass: #SpellCrmModule.
 SpellCrmModule class >> moduleName  ^ 'erp_crm'.
@@ -44,7 +44,7 @@ PBExtension subclass: #SpellCrmOpportunity.
 SpellCrmOpportunity class >> extends  ^ 'erp.Opportunity'.
 SpellCrmOpportunity class >> currency ^ 'USD'.
 SpellCrmOpportunity class >> label
-  ^ [:this | this inherited label , ', expected ' , this expected printString , ' ' , this currency].
+  ^ [:this | (PBCodec pyStr: this inherited label) , ', expected ' , (PBCodec pyStr: this expected) , ' ' , (PBCodec pyStr: this currency)].
 
 "--- the reserved selectors of S1-D are not definitions; parents are registry names (what the reserved
  selectors declare is checked by declarations.st and its test, tests/unit/declarations.st: here each answers
