@@ -289,7 +289,8 @@ PBTerm class >> path: aStringOrNil op: anOperator value: aValue
 "The PBNearQuery anObject names (terms.py _near_query, terms.py:128-137): itself, or a Dictionary
  or PBFrozenDict holding 'vector' and only 'vector', 'k', 'threshold' and 'metric' (String keys),
  converted; PBValidationError otherwise. The text of an unknown key lists the keys as Python's
- sorted(map(str, keys)) prints them (PBCodec pyStr:)."
+ sorted(map(str, keys)) prints them (PBCodec pyStr:; a datetime key in an IANA zone, whose str() pyStr: refuses,
+ shows its repr, so that the refusal stays this PBValidationError)."
 PBTerm class >> _nearQuery: anObject
   | keys texts at |
   (anObject isClassObject not and: [anObject isKindOf: PBNearQuery]) ifTrue: [^ anObject].
@@ -299,7 +300,7 @@ PBTerm class >> _nearQuery: anObject
   anObject keysAndValuesDo: [:k :v | keys add: k].
   ((keys allSatisfy: [:k | (PBExpression _isText: k) and: [#('vector' 'k' 'threshold' 'metric') includes: k]])
       and: [keys anySatisfy: [:k | (PBExpression _isText: k) and: [k = 'vector']]]) ifFalse: [
-    texts := (keys collect: [:k | PBCodec pyStr: k]) asArray asSortedCollection: [:a :b | a <= b].
+    texts := (keys collect: [:k | [PBCodec pyStr: k] on: PBNotSupportedError do: [:e | e return: (PBCodec _pyRepr: k)]]) asArray asSortedCollection: [:a :b | a <= b].
     ^ PBValidationError signal: 'A near[] mapping needs ''vector'' and only vector/k/threshold/metric, got ['
       , (', ' join: (texts asArray collect: [:each | PBCodec repr: each])) , ']'].
   at := [:name | | found | found := nil. anObject keysAndValuesDo: [:k :v | k = name ifTrue: [found := v]]. found].

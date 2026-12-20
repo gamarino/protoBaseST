@@ -12,7 +12,8 @@ a data default and a method; the database stores only the module's name, the cod
 The label renders each value as Python's f-string does, with PBCodec pyStr: (Python's str(); decision P2-22): a
 missing number or title reads None, a String number its text. Its answers equal proto_db's for the records the
 method-answer vectors cover (tests/conformance/rc6_method_answers.st: the catalog entry, nil, String, Integer,
-Decimal, Float and Boolean values); on other values they are not verified (phase 3 carries the comparison)."
+Decimal, Float and Boolean values). PBCodec pyStr: itself is compared with rc6's str() for every leaf kind the
+codec decodes (the vectors' pyStr cases); the label's own answer on other values is not compared."
 
 Import from: 'protobase/modules/erp_model'.
 

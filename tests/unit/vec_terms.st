@@ -140,10 +140,15 @@ c that: 'near queries are frozen values with Python''s float equality' is: fails
  (a Dictionary or a PBFrozenDict) of its fields, converted"
 fails := OrderedCollection new.
 { PBTuple withAll: { #(1.0 0.0). 3 }. #(1.0). 5. dict value: { 'vector' -> #(1.0) }.
-  dict value: { 'vector' -> #(1.0). 'k' -> 1. 'x' -> 2 }. dict value: { 'k' -> 1 }. nil } do: [:each |
+  dict value: { 'vector' -> #(1.0). 'k' -> 1. 'x' -> 2 }. dict value: { 'k' -> 1 }. nil.
+  dict value: { 'vector' -> #(1.0). (PBLegacyZoneDateTime wallClockFields: #(2026 1 1 1 2 0 0) fold: 0
+    zoneName: (ZoneName key: 'Europe/Rome')) -> 2 } } do: [:each |
     expect value: each printString value: (refused value: [t value: 'v' value: 'near[]' value: each]) value: PBValidationError].
 expect value: 'the mapping message' value: (msg value: [t value: 'v' value: 'near[]' value: (dict value: { 'vector' -> #(1.0). 'k' -> 1. 'x' -> 2 })])
   value: 'PBValidationError: A near[] mapping needs ''vector'' and only vector/k/threshold/metric, got [''k'', ''vector'', ''x'']'.
+expect value: 'a date key reads as Python''s str() of it' value: (msg value: [t value: 'v' value: 'near[]'
+    value: (dict value: { 'vector' -> #(1.0). (CalendarDate year: 2026 month: 1 day: 2) -> 2 })])
+  value: 'PBValidationError: A near[] mapping needs ''vector'' and only vector/k/threshold/metric, got [''2026-01-02'', ''vector'']'.
 expect value: 'the other message' value: (msg value: [t value: 'v' value: 'near[]' value: 5])
   value: 'PBValidationError: near[] needs a NearQuery (or a mapping of its fields), not 5'.
 n := Dictionary new. n at: 'vector' put: #(1 2); at: 'k' put: 2; at: 'threshold' put: 0.5; at: 'metric' put: 'l2'.

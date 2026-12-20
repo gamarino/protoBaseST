@@ -260,6 +260,11 @@
   (`tests/interop/py_rc6_method_answer_vectors.py`, `tests/conformance/fetch_method_answer_vectors.sh`, 14 cases
   pinned by SHA-256) record rc6's answers of `label` and `move_to`; `tests/conformance/rc6_method_answers.st`
   compares protoBaseST's exactly. Other method answers (`erp_crm`'s `label`) are not verified until phase 3.
+- `PBCodec pyStr:` answers Python's `str()` for every leaf kind the codec decodes (fix round 2): a date, time,
+  naive or fixed-offset datetime and timedelta in their `str()` forms and a UUID as its bare hex form, where it
+  answered their repr; a datetime in an IANA zone is refused (`PBNotSupportedError`, no time-zone database).
+  60 `pyStr` cases in the method-answer vectors (74 cases now) record rc6's `str()` of each kind, containers
+  included, and `tests/unit/py_str.st` adds hand-checked edge cases (`-0.0`, `1e-05`, `1E+2`, `0E+2`).
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

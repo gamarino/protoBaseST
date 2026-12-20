@@ -105,7 +105,8 @@ it defines is one definition, named by its selector. A definition that answers a
 other answer is a data default. The block takes the receiver first, `this` (Python's `self`), because the
 method does not belong to the deal's class: no class of the deal exists. Each value goes through
 `PBCodec pyStr:`, which writes it as Python's f-string does (`str()`: a deal with no title reads `None`, a
-number written as text shows without quotes), so the label answers what Python's answers. And `erp_crm`, which replaces
+number written as text shows without quotes, a date reads `2026-12-19`; each kind of value is checked against
+Python's own `str()`), so the label answers what Python's answers. And `erp_crm`, which replaces
 both definitions and calls the label it replaces:
 
 ```text

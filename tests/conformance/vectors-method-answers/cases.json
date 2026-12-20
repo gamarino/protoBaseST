@@ -391,5 +391,948 @@
    "erp_model",
    "erp_labels"
   ]
+ },
+ {
+  "answer": {
+   "str": "None"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-none",
+  "value": {
+   "nil": null
+  }
+ },
+ {
+  "answer": {
+   "str": "True"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-true",
+  "value": {
+   "bool": true
+  }
+ },
+ {
+  "answer": {
+   "str": "False"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-false",
+  "value": {
+   "bool": false
+  }
+ },
+ {
+  "answer": {
+   "str": "0"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-int-zero",
+  "value": {
+   "int": "0"
+  }
+ },
+ {
+  "answer": {
+   "str": "-7"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-int-negative",
+  "value": {
+   "int": "-7"
+  }
+ },
+ {
+  "answer": {
+   "str": "1180591620717411303424"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-int-large",
+  "value": {
+   "int": "1180591620717411303424"
+  }
+ },
+ {
+  "answer": {
+   "str": "Ten desks"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-str",
+  "value": {
+   "str": "Ten desks"
+  }
+ },
+ {
+  "answer": {
+   "str": ""
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-str-empty",
+  "value": {
+   "str": ""
+  }
+ },
+ {
+  "answer": {
+   "str": "it's"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-str-quote",
+  "value": {
+   "str": "it's"
+  }
+ },
+ {
+  "answer": {
+   "str": "1500.00"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-plain",
+  "value": {
+   "decimal": "1500.00"
+  }
+ },
+ {
+  "answer": {
+   "str": "1E+3"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-scientific",
+  "value": {
+   "decimal": "1E+3"
+  }
+ },
+ {
+  "answer": {
+   "str": "1E+2"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-1e2",
+  "value": {
+   "decimal": "1E+2"
+  }
+ },
+ {
+  "answer": {
+   "str": "-0"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-minus-zero",
+  "value": {
+   "decimal": "-0"
+  }
+ },
+ {
+  "answer": {
+   "str": "0E+2"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-zero-exp",
+  "value": {
+   "decimal": "0E+2"
+  }
+ },
+ {
+  "answer": {
+   "str": "1E-7"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-small",
+  "value": {
+   "decimal": "1E-7"
+  }
+ },
+ {
+  "answer": {
+   "str": "-1.25E-9"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-normalised",
+  "value": {
+   "decimal": "-1.25E-9"
+  }
+ },
+ {
+  "answer": {
+   "str": "NaN"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-nan",
+  "value": {
+   "decimal": "NaN"
+  }
+ },
+ {
+  "answer": {
+   "str": "-Infinity"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-minus-inf",
+  "value": {
+   "decimal": "-Infinity"
+  }
+ },
+ {
+  "answer": {
+   "str": "sNaN"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-dec-snan",
+  "value": {
+   "decimal": "sNaN"
+  }
+ },
+ {
+  "answer": {
+   "str": "1.5"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-float",
+  "value": {
+   "float": "0x1.8000000000000p+0"
+  }
+ },
+ {
+  "answer": {
+   "str": "-0.0"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-float-minus-zero",
+  "value": {
+   "float": "-0x0.0p+0"
+  }
+ },
+ {
+  "answer": {
+   "str": "1e-05"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-float-1e-05",
+  "value": {
+   "float": "0x1.4f8b588e368f1p-17"
+  }
+ },
+ {
+  "answer": {
+   "str": "1e+16"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-float-1e16",
+  "value": {
+   "float": "0x1.1c37937e08000p+53"
+  }
+ },
+ {
+  "answer": {
+   "str": "0.1"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-float-tenth",
+  "value": {
+   "float": "0x1.999999999999ap-4"
+  }
+ },
+ {
+  "answer": {
+   "str": "nan"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-float-nan",
+  "value": {
+   "float": "nan"
+  }
+ },
+ {
+  "answer": {
+   "str": "-inf"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-float-minus-inf",
+  "value": {
+   "float": "-inf"
+  }
+ },
+ {
+  "answer": {
+   "str": "2026-12-19"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-date",
+  "value": {
+   "date": [
+    2026,
+    12,
+    19
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "0005-01-02"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-date-year-5",
+  "value": {
+   "date": [
+    5,
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "10:20:30"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-time",
+  "value": {
+   "time": [
+    10,
+    20,
+    30,
+    0,
+    0,
+    null
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "10:20:30.000005"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-time-micro",
+  "value": {
+   "time": [
+    10,
+    20,
+    30,
+    5,
+    0,
+    null
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "00:00:00"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-time-midnight",
+  "value": {
+   "time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    null
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "01:02:03.000004+00:00"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-time-utc",
+  "value": {
+   "time": [
+    1,
+    2,
+    3,
+    4,
+    0,
+    [
+     "fixed",
+     0,
+     "UTC"
+    ]
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "10:20:30.000005-03:00:07"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-time-west",
+  "value": {
+   "time": [
+    10,
+    20,
+    30,
+    5,
+    0,
+    [
+     "fixed",
+     -10807000000,
+     "UTC-03:00:07"
+    ]
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "01:02:00"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-time-fold",
+  "value": {
+   "time": [
+    1,
+    2,
+    0,
+    0,
+    1,
+    null
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "12:30:00.000007"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-time-rome",
+  "value": {
+   "time": [
+    12,
+    30,
+    0,
+    7,
+    0,
+    [
+     "zone",
+     "Europe/Rome"
+    ]
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "09:00:00+01:00:00.000250"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-time-odd-offset",
+  "value": {
+   "time": [
+    9,
+    0,
+    0,
+    0,
+    0,
+    [
+     "fixed",
+     3600000250,
+     "UTC+01:00:00.000250"
+    ]
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "2026-12-19 10:20:30"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-datetime",
+  "value": {
+   "datetime": [
+    2026,
+    12,
+    19,
+    10,
+    20,
+    30,
+    0,
+    0,
+    null
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "2026-12-19 10:20:30.000123"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-datetime-micro",
+  "value": {
+   "datetime": [
+    2026,
+    12,
+    19,
+    10,
+    20,
+    30,
+    123,
+    0,
+    null
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "0005-01-02 03:04:05"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-datetime-year-5",
+  "value": {
+   "datetime": [
+    5,
+    1,
+    2,
+    3,
+    4,
+    5,
+    0,
+    0,
+    null
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "2026-01-01 09:00:05+00:00"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-datetime-utc",
+  "value": {
+   "datetime": [
+    2026,
+    1,
+    1,
+    9,
+    0,
+    5,
+    0,
+    0,
+    [
+     "fixed",
+     0,
+     "UTC"
+    ]
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "2026-01-01 09:00:00-03:00:07"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-datetime-west",
+  "value": {
+   "datetime": [
+    2026,
+    1,
+    1,
+    9,
+    0,
+    0,
+    0,
+    0,
+    [
+     "fixed",
+     -10807000000,
+     "UTC-03:00:07"
+    ]
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "2026-01-01 09:00:00+05:30"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-datetime-named",
+  "value": {
+   "datetime": [
+    2026,
+    1,
+    1,
+    9,
+    0,
+    0,
+    0,
+    0,
+    [
+     "fixed",
+     19800000000,
+     "IST"
+    ]
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "2026-01-01 01:02:00+00:00"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-datetime-fold",
+  "value": {
+   "datetime": [
+    2026,
+    1,
+    1,
+    1,
+    2,
+    0,
+    0,
+    1,
+    [
+     "fixed",
+     0,
+     "UTC"
+    ]
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "0:00:00"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-timedelta-zero",
+  "value": {
+   "timedelta": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "1 day, 0:00:00"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-timedelta-day",
+  "value": {
+   "timedelta": [
+    1,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "-1 day, 0:00:05"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-timedelta-negative",
+  "value": {
+   "timedelta": [
+    -1,
+    5,
+    0
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "2 days, 0:00:00.000007"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-timedelta-micro",
+  "value": {
+   "timedelta": [
+    2,
+    0,
+    7
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "1:01:01"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-timedelta-hour",
+  "value": {
+   "timedelta": [
+    0,
+    3661,
+    0
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "-3 days, 0:00:00"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-timedelta-minus-days",
+  "value": {
+   "timedelta": [
+    -3,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "-1 day, 23:59:59.999999"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-timedelta-minus-micro",
+  "value": {
+   "timedelta": [
+    -1,
+    86399,
+    999999
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "12345678-1234-5678-1234-56781234abcd"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-uuid",
+  "value": {
+   "uuid": "1234567812345678123456781234abcd"
+  }
+ },
+ {
+  "answer": {
+   "str": "b'ab'"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-bytes",
+  "value": {
+   "bytes": "6162"
+  }
+ },
+ {
+  "answer": {
+   "str": "b\"a'b\""
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-bytes-quote",
+  "value": {
+   "bytes": "612762"
+  }
+ },
+ {
+  "answer": {
+   "str": "b'\\x00\\t\\\\A\\xff'"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-bytes-escapes",
+  "value": {
+   "bytes": "00095c41ff"
+  }
+ },
+ {
+  "answer": {
+   "str": "MutableObject('cell')"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-mutable",
+  "value": {
+   "mutable": "cell"
+  }
+ },
+ {
+  "answer": {
+   "str": "UNKNOWN"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-unknown",
+  "value": {
+   "unknown": true
+  }
+ },
+ {
+  "answer": {
+   "str": "NO_VALUE"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-no-value",
+  "value": {
+   "no_value": true
+  }
+ },
+ {
+  "answer": {
+   "str": "[None, True, 'a', Decimal('2')]"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-list",
+  "value": {
+   "list": [
+    {
+     "nil": null
+    },
+    {
+     "bool": true
+    },
+    {
+     "str": "a"
+    },
+    {
+     "decimal": "2"
+    }
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "(1,)"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-tuple-one",
+  "value": {
+   "tuple": [
+    {
+     "int": "1"
+    }
+   ]
+  }
+ },
+ {
+  "answer": {
+   "str": "{'k': datetime.date(2026, 1, 2)}"
+  },
+  "call": [
+   "pyStr"
+  ],
+  "id": "pyStr-map",
+  "value": {
+   "map": [
+    [
+     {
+      "str": "k"
+     },
+     {
+      "date": [
+       2026,
+       1,
+       2
+      ]
+     }
+    ]
+   ]
+  }
  }
 ]

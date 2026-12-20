@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Records the method-answer vectors of phase 2 (Task 11, fix round 1; decision P2-22): runs
+# Records the method-answer vectors of phase 2 (Task 11, fix rounds 1 and 2; decision P2-22): runs
 # tests/interop/py_rc6_method_answer_vectors.py with proto_db v2.0.0rc6 (the rc6 interop venv,
 # tests/interop/env_rc6.sh; the archive's examples/tutorial importable, where the erp_* modules are) into a new
 # directory under tests/conformance/out/method-answer-vectors (ignored by git), writes cases.sha256 beside
 # cases.json, and copies both to tests/conformance/vectors-method-answers/. The answers are rc6's: erp_labels'
-# label and erp_model's intent move_to called on records parented by erp.Opportunity; see the recorder's docstring.
+# label and erp_model's intent move_to called on records parented by erp.Opportunity, and Python's str() of one
+# value per pyStr case (fix round 2); see the recorder's docstring.
 # tests/conformance/rc6_method_answers.st compares protoBaseST's.
 #
 # The recording is deterministic. When vectors-method-answers/ exists, the script records again and compares: the
 # same bytes pass, different bytes fail and leave both copies; to replace the vectors, move the directory aside by
 # hand and update the pins below. Nothing is removed.
 #
-# Pinned: 14 cases, cases.json SHA-256 cd3c9449c39631e4a4b4aa67e731ea58cada262bf4f7c0da2a4daeb14ab539ca.
+# Pinned: 74 cases, cases.json SHA-256 6556547e0725ccf71c20aec88ec078efcdf4a2fc2b71adfb8b2bfc12629edf83.
 # Exit 77 without the rc6 venv. Not a test: the runner never runs it (TOOLING in tests/run_tests.sh).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,8 +20,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_method_answer_vectors: $*" >&2; exit 1; }
-PINNED_CASES=14
-PINNED_SHA256=cd3c9449c39631e4a4b4aa67e731ea58cada262bf4f7c0da2a4daeb14ab539ca
+PINNED_CASES=74
+PINNED_SHA256=6556547e0725ccf71c20aec88ec078efcdf4a2fc2b71adfb8b2bfc12629edf83
 RECORDER="$REPO/tests/interop/py_rc6_method_answer_vectors.py"
 ARCHIVE="$REPO/tests/interop/.venv-rc6/protobase"
 

@@ -1,5 +1,5 @@
-"EXPECT: rc6 method answers ok (14 cases)"
-"The method-answer vectors of phase 2 (Task 11, fix round 1; decision P2-22): proto_db v2.0.0rc6's answers of the
+"EXPECT: rc6 method answers ok (74 cases)"
+"The method-answer vectors of phase 2 (Task 11, fix rounds 1 and 2; decision P2-22): proto_db v2.0.0rc6's answers of the
  tutorial's module methods, recorded from Python by tests/interop/py_rc6_method_answer_vectors.py (whose docstring
  states the case format) and vendored by tests/conformance/fetch_method_answer_vectors.sh with its pinned SHA-256:
  vectors-method-answers/cases.json is checked against cases.sha256 and the pinned digest first.
@@ -11,13 +11,17 @@
  src/protobase/modules/erp_model.st and erp_labels.st (the image's directory). Nothing in phase 2 writes
  __currentModules, so the snapshot is built by its private initialiser over an in-memory PBDatabaseRoot, as
  tests/unit/object_view.st does; view: is the public method under test. Covered: erp_labels' label, erp_model's
- intent move_to refused off a semantic session. Not covered: erp_crm's label (it reads a Computed, phase 3)."
+ intent move_to refused off a semantic session. Not covered: erp_crm's label (it reads a Computed, phase 3).
+
+ A pyStr case (call pyStr) holds one value in proto_db's notation (PBNotation build: turns it back into the value
+ protoBaseST decodes) and Python's str() of it: PBCodec pyStr: must answer the same text, for every leaf kind the
+ codec decodes and for a list, a tuple and a map."
 Import from: 'protobase'.
 Import from: '_vectors'.
 Import from: 'protobase/modules/erp_labels'.
 
 | pinned bytes listed cases t modules roots snapshots tmp space db failures valueOf errorOf answerOf |
-pinned := 'cd3c9449c39631e4a4b4aa67e731ea58cada262bf4f7c0da2a4daeb14ab539ca'.
+pinned := '6556547e0725ccf71c20aec88ec078efcdf4a2fc2b71adfb8b2bfc12629edf83'.
 bytes := 'vectors-method-answers/cases.json' asFileReference binaryContents.
 listed := 'vectors-method-answers/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
 (bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [
@@ -75,7 +79,9 @@ tmp ensureCreateDirectory.
       on: Error do: [:e | e return: (errorOf value: e)]].
   cases do: [:case |
     | actual wanted |
-    actual := answerOf value: case.
+    actual := ((case at: 'call') asArray = #('pyStr'))
+      ifTrue: [Dictionary new at: 'str' put: (PBCodec pyStr: (PBNotation build: (case at: 'value'))); yourself]
+      ifFalse: [answerOf value: case].
     wanted := case at: 'answer'.
     actual = wanted ifFalse: [
       failures add: (case at: 'id') , ': ' , actual printString , ', the vector says ' , wanted printString]]]

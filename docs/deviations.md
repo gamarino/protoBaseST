@@ -563,8 +563,9 @@ on objects parented by the catalog fixture's types (`catalog_fixture.py` at the 
 script compares with the tag) and one more module, whose Field states no default.
 The method-answer vectors (Task 11, decision P2-22) are recorded the same way:
 `tests/conformance/fetch_method_answer_vectors.sh` runs `tests/interop/py_rc6_method_answer_vectors.py` and writes
-`tests/conformance/vectors-method-answers/` (14 cases, digest `cd3c9449…`): rc6's answers of `erp_labels`' `label`
-and of `erp_model`'s intent `move_to` on records parented by `erp.Opportunity`.
+`tests/conformance/vectors-method-answers/` (74 cases, digest `6556547e…`): rc6's answers of `erp_labels`' `label`
+and of `erp_model`'s intent `move_to` on records parented by `erp.Opportunity`, and rc6's `str()` of one value per
+leaf kind the codec decodes, which `PBCodec pyStr:` must equal.
 
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs

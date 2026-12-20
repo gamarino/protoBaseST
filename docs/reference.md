@@ -354,7 +354,8 @@ catalog an install would write (computed by the test; phase 5 writes them) equal
 of that list holds the same extensions and definition kinds, and that its catalog Module item equals `proto_db`'s
 `compose.module_contributions`. Method answers: the `'label'` of `'erp_labels'` and the refusal of
 `'move_to'` (`'erp_model'`) through a view equal `proto_db`'s for the records the method-answer vectors cover
-(`tests/conformance/rc6_method_answers.st`, decision P2-22); every other method answer is not verified, among
+(`tests/conformance/rc6_method_answers.st`, decision P2-22), as does `PBCodec pyStr:` for rc6's `str()` of each
+leaf kind the codec decodes; every other method answer is not verified, among
 them the `'label'` of `'erp_crm'` (it reads the Computed `'expected'`) and what `'move_to'` answers when it runs:
 phase 3 and phase 5 carry those comparisons.
 
@@ -799,8 +800,11 @@ For tests, tools and readers of the format. An application does not need them.
   containers), `toWire:atomRef:`, `toWire:atomRef:for:`, `fromWire:resolver:`, `encode:`,
   `decode:` (`PBCorruptionError` for malformed bytes), `repr:` (Python's `repr` of a string, used
   in messages), `pyStr:` (Python's `str()` of a value: a String as itself, `nil` as `None`, `true` as `True`, an
-  Integer, a Decimal and a Float as Python prints them, any other value its repr; the module methods that format
-  values use it, decision P2-22), `tokenRef`, `pointerRef`, `tooDeepData:`.
+  Integer, a Decimal and a Float as Python prints them, a date, time, naive or fixed-offset datetime and timedelta
+  in their `str()` forms (`2026-12-19`, `2026-12-19 10:20:30+00:00`, `-1 day, 23:59:59`), a UUID as its bare hex
+  form, bytes, a mutable cell, the markers, an atom and every container as their repr (Python's `str()` of them);
+  a datetime in an IANA zone is `PBNotSupportedError`, its offset needing a time-zone database; compared with
+  rc6's `str()` by the method-answer vectors; the module methods that format values use it, decision P2-22), `tokenRef`, `pointerRef`, `tooDeepData:`.
 - **`PBKeys`**: `orderKey:`, `compare:with:`, `isOrderable:`, `hashKey:`, `exactToken:`,
   `checkMapKeys:`, `checkMapKeys:reading:`, `checkDecidableKeys:`, `modulus`, `residue:`,
   `bitLength:`, `signedBytes:`, `feed:`, `offsetWindow`. `PBOrderKey`, `PBIdentityKey`,

@@ -1067,13 +1067,91 @@ render such a value with _pyRepr: or pyStr:, so that the text is proto_db's: one
 value they quote (the vectors phase's ruling). _pyRepr: is not public API; pyStr: is (decision P2-22)."
 
 "Python's str(aValue), public (decision P2-22): what an f-string or str() makes of a value, so that a module
- method that formats values answers proto_db's text. A String is itself; a Decimal its scientific string
- (Decimal.__str__: 1500.00, 1E+3, 1E-7, NaN); every other value its repr (_pyRepr:): None, True, False, an int,
- a float in Python's shortest form (1.5, 1e+16), a list or tuple as Python prints it ([1, 2], (1,))."
+ method that formats values answers proto_db's text. A leaf whose str differs from its repr is rendered as
+ Python's __str__ renders it:
+   a String               itself
+   a Decimal              Decimal.__str__ (1500.00, 1E+3, 1E-7, 0E+2, -0, NaN, -Infinity)
+   a date                 its ISO form, 2026-12-19 (the year in four digits)
+   a time                 HH:MM:SS, .ffffff when it has microseconds, then the UTC offset of a fixed-offset
+                          zone (+HH:MM, :SS and .ffffff when they are not zero); a time in an IANA zone shows no
+                          offset, as zoneinfo answers none for a time; fold is not shown
+   a datetime             the date, a space, the time, and the offset of a fixed-offset zone; a datetime in an
+                          IANA zone is PBNotSupportedError: its offset there needs a time-zone database (design
+                          4.3), and answering another text would break parity
+   a timedelta            [D day(s), ]H:MM:SS[.ffffff], days negative for a negative span
+   a UUID                 its 8-4-4-4-12 hex form
+ Every other value answers its repr (_pyRepr:), which is Python's str for it too: None, True, False, an int, a
+ float (1.5, 1e-05, -0.0, nan), bytes (b'..'), a mutable cell, UNKNOWN, NO_VALUE, MISSING, an atom, and every
+ container (a list, tuple or map: Python's str of a container is its repr, its items shown by repr). Each kind is
+ compared with rc6's str() by tests/conformance/rc6_method_answers.st (the vector's pyStr cases)."
 PBCodec class >> pyStr: aValue
-  (aValue isClassObject not and: [aValue isString and: [aValue isSymbol not]]) ifTrue: [^ aValue].
-  (aValue isClassObject not and: [aValue isKindOf: Decimal]) ifTrue: [^ aValue printString].
+  aValue isClassObject ifTrue: [^ self _pyRepr: aValue].
+  (aValue isString and: [aValue isSymbol not]) ifTrue: [^ aValue].
+  (aValue isKindOf: Decimal) ifTrue: [^ aValue printString].
+  (aValue isKindOf: DateTime) ifTrue: [^ self _pyDateTimeStr: aValue].
+  (aValue isKindOf: CalendarDate) ifTrue: [^ self _pyDateStr: aValue year month: aValue month day: aValue day].
+  (aValue isKindOf: TimeOfDay) ifTrue: [
+    ^ (self _pyClockStr: aValue hour minute: aValue minute second: aValue second microsecond: aValue microsecond)
+      , (self _pyOffsetStr: aValue zone)].
+  (aValue isKindOf: TimeSpan) ifTrue: [^ self _pyTimedeltaStr: aValue totalMicroseconds].
+  (aValue isKindOf: UUID) ifTrue: [^ aValue printString asLowercase].
   ^ self _pyRepr: aValue.
+
+"date.isoformat(): YYYY-MM-DD, the year padded to four digits."
+PBCodec class >> _pyDateStr: aYear month: aMonth day: aDay
+  ^ (self _pyDigits: aYear width: 4) , '-' , (self _pyDigits: aMonth width: 2) , '-' , (self _pyDigits: aDay width: 2).
+
+"HH:MM:SS, and .ffffff when aMicrosecond is not zero (isoformat's timespec 'auto')."
+PBCodec class >> _pyClockStr: anHour minute: aMinute second: aSecond microsecond: aMicrosecond
+  ^ (self _pyDigits: anHour width: 2) , ':' , (self _pyDigits: aMinute width: 2) , ':'
+    , (self _pyDigits: aSecond width: 2)
+    , (aMicrosecond = 0 ifTrue: [''] ifFalse: ['.' , (self _pyDigits: aMicrosecond width: 6)]).
+
+"The UTC offset isoformat appends (datetime._format_offset): '' for no zone or an IANA zone on a time, else a
+ sign, HH:MM, :SS when the seconds are not zero and .ffffff when the microseconds are not."
+PBCodec class >> _pyOffsetStr: aZone
+  | micros sign hours minutes seconds rest |
+  (aZone isNil or: [aZone isKindOf: ZoneName]) ifTrue: [^ ''].
+  micros := aZone microseconds.
+  sign := micros < 0 ifTrue: ['-'] ifFalse: ['+'].
+  micros := micros abs.
+  hours := micros // 3600000000.
+  minutes := micros \\ 3600000000 // 60000000.
+  seconds := micros \\ 60000000 // 1000000.
+  rest := micros \\ 1000000.
+  ^ sign , (self _pyDigits: hours width: 2) , ':' , (self _pyDigits: minutes width: 2)
+    , ((seconds = 0 and: [rest = 0]) ifTrue: [''] ifFalse: [':' , (self _pyDigits: seconds width: 2)])
+    , (rest = 0 ifTrue: [''] ifFalse: ['.' , (self _pyDigits: rest width: 6)]).
+
+"str(datetime): isoformat(sep=' '). A datetime in an IANA zone (instant form, or a format-3 PBLegacyZoneDateTime)
+ is refused: its offset in the zone needs a time-zone database (design 4.3)."
+PBCodec class >> _pyDateTimeStr: aDateTime
+  (aDateTime zone isKindOf: ZoneName) ifTrue: [
+    ^ PBNotSupportedError signal: 'Python''s str() of a datetime in the IANA zone ' , (self repr: aDateTime zone key)
+      , ' shows its UTC offset there, which needs a time-zone database (design 4.3)'].
+  ^ (self _pyDateStr: aDateTime year month: aDateTime month day: aDateTime day) , ' '
+    , (self _pyClockStr: aDateTime hour minute: aDateTime minute second: aDateTime second
+      microsecond: aDateTime microsecond)
+    , (self _pyOffsetStr: aDateTime zone).
+
+"str(timedelta): H:MM:SS, .ffffff when there are microseconds, preceded by 'D day, ' or 'D days, ' when the days
+ (negative for a negative span, the rest positive) are not zero."
+PBCodec class >> _pyTimedeltaStr: aMicroseconds
+  | days seconds micros text |
+  days := aMicroseconds // 86400000000.
+  seconds := aMicroseconds \\ 86400000000 // 1000000.
+  micros := aMicroseconds \\ 1000000.
+  text := (seconds // 3600) printString , ':' , (self _pyDigits: seconds \\ 3600 // 60 width: 2) , ':'
+    , (self _pyDigits: seconds \\ 60 width: 2)
+    , (micros = 0 ifTrue: [''] ifFalse: ['.' , (self _pyDigits: micros width: 6)]).
+  days = 0 ifTrue: [^ text].
+  ^ days printString , (days abs = 1 ifTrue: [' day, '] ifFalse: [' days, ']) , text.
+
+"aNumber's decimal digits, padded with zeros on the left to aWidth."
+PBCodec class >> _pyDigits: aNumber width: aWidth
+  | text |
+  text := aNumber printString.
+  ^ (String new: (aWidth - text size max: 0) withAll: $0) , text.
 
 "Python's repr(aValue), for the values proto_db's messages and display_value render with repr:
  None, True, False, a str quoted as Python quotes it (repr:), an int, a float (_pyFloatRepr:), a
