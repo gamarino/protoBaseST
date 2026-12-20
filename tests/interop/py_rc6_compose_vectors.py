@@ -1,6 +1,9 @@
-"""Records what proto_db v2.0.0rc6's composition answers while rc6's own tests run (plan phase 3, Task 8).
+"""Records what proto_db v2.0.0rc6's composition answers while rc6's own tests run (plan phase 3, Tasks 8 and 9).
 
-    py_rc6_compose_vectors.py ROOT TESTS OUTDIR
+    py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements]
+
+The last argument names the set of functions recorded: compose (the default; Task 8, described first below) or
+statements (Task 9, described at the end, "The statements set").
 
 ROOT is a directory holding rc6's tests/, docs/ and examples/, extracted with the extraction recipe (git archive of
 the pinned rc6 commit); TESTS a file of one 'file::function' per line (the rows of the semantic and declarations
@@ -40,6 +43,28 @@ refuses before anything is composed (catalog_declarations.st compares its own re
 'interop/<file>::<function>' of TESTS names a case of protoBaseST's own in rc6's test style beside this recorder
 (rc6_compose_cases.py), recorded the same way.
 
+The statements set (Task 9, fetch_statement_vectors.sh) records, the same way, the outermost calls into the
+functions of proto_db/semantic/statements.py the composition of statements and its views read through:
+
+    statement_items(root)           the items, or the refusal; root (a __semanticStatements value) is written by
+                                    typed_root: {"@dictionary": [[key, value], ...]} the Dictionary in its items'
+                                    order, {"@record": type name, "fields": [[name, value], ...]} a catalog record by
+                                    its stored state, so the replay builds the same root of records
+    check_supersessions(items)      null, or the refusal
+    in_force(items), qualified_concepts(items), applicable(items, qualifiers), view(items, qualifiers, code_model),
+    compose_statements(code_model, items, qualifiers), same_value(one, other)
+                                    the answer, or the refusal
+    describe(model, type_name, notes, conflicts)
+                                    as above (the session describes with the notes and conflicts view answers)
+    verified_queries(items, type_name)
+                                    SemanticSession.verified_queries, recorded with the statement items it reads
+                                    (stored and its transaction's own) in place of the session
+
+An iterator of items (rc6's tests pass reversed(chain)) is read into a list, which the call is then made with.
+Each answer is {"@value": the index of its typed form in "values"}, so a composed model many calls answer is written
+once. An entity's cell name ('<type>#' and a random UUID's hexadecimal digits) is numbered per test as the
+statement ids are, since a rule_exception's value names one.
+
 OUTDIR/cases.json is a JSON object: "tests", one entry per test function in the order of TESTS ({id, calls:
 [index...], skipped: counts by reason, raises: [refusal...], outcome: "passed" or the failure}); "calls", the
 recorded calls ({fn, args, answer or refusal}); "values", the arguments. It is written one test, call or value per
@@ -62,6 +87,10 @@ import types
 import msgpack
 
 ROOT, TESTS, OUTDIR = sys.argv[1:4]
+# The set of functions recorded: "compose" (Task 8, the default) or "statements" (Task 9; see STATEMENT_SPECS).
+RECORDED_SET = sys.argv[4] if len(sys.argv) > 4 else "compose"
+if RECORDED_SET not in ("compose", "statements") or len(sys.argv) > 5:
+    sys.exit(f"usage: py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements], not {sys.argv[1:]}")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -256,21 +285,68 @@ class Modules:
         self.modules = modules
 
 
+class Root:
+    """statement_items' argument, a ``__semanticStatements`` value (a proto_db Dictionary) or None: written by
+    typed_root, so the replay builds the same Dictionary of records."""
+
+    def __init__(self, root):
+        self.root = root
+
+
+def typed_root(value):
+    """The typed form of a value read from a statements root, records included: {"@dictionary": [[key, value],
+    ...]} a proto_db Dictionary in its items' order, {"@record": type name, "fields": [[name, value], ...]} a catalog
+    record by its stored state in its order, {"@tup": [...]} a tuple that holds a record; any other value its typed
+    form (a value without records, a frozen map or list included, as {"@codec": ...}, so its stored type is kept)."""
+    from proto_db.collections.dictionaries import Dictionary
+    from proto_db.core.atom import Atom
+    if value is None:
+        return None
+    if type(value) is Dictionary:
+        return {"@dictionary": [[typed_root(k), typed_root(v)] for k, v in value.items()]}
+    if isinstance(value, Atom):
+        name = getattr(type(value), "__type_name__", "")
+        if not name.startswith("proto_db.catalog."):
+            raise _Untransportable(type(value).__name__)
+        return {"@record": name, "fields": [[k, typed_root(v)] for k, v in value._state().items()]}
+    if isinstance(value, tuple) and any(isinstance(v, Atom) for v in value):
+        return {"@tup": [typed_root(v) for v in value]}
+    if isinstance(value, (bool, str, int)) and not isinstance(value, Atom):
+        return typed(value)
+    try:
+        return {"@codec": msgpack.packb(codec.encode_value(value, _no_atoms), use_bin_type=True).hex()}
+    except Exception as e:  # noqa: BLE001
+        raise _Untransportable(type(value).__name__) from e
+
+
 def shared(value):
     """The index of value's typed form in the table of argument values (each distinct form written once)."""
     if isinstance(value, Modules):
         form = {"@modules": [[name, shared(item)] for name, item in value.modules.items()]}
+    elif isinstance(value, Root):
+        form = typed_root(value.root)
     elif isinstance(value, Opaque):
         form = typed(value.value, opaque=True)
     else:
         form = typed(value)
         if isinstance(value, dict) and typed_text(value) in COMPOSED:
             form = {"@composed": COMPOSED[typed_text(value)]}
+    return intern(form)
+
+
+def intern(form):
+    """The index of the typed form form in the table of values (each distinct form written once)."""
     text = json.dumps(form, ensure_ascii=False, sort_keys=True)
     if text not in VALUE_INDEX:
         VALUE_INDEX[text] = len(VALUES)
         VALUES.append(form)
     return VALUE_INDEX[text]
+
+
+def interned_answer(result):
+    """The statements set's answer: {"@value": the index of its typed form in the table of values}, so an answer
+    many calls give (a composed model) is written once."""
+    return {"@value": intern(typed(result))}
 
 
 def refusal(e):
@@ -305,11 +381,15 @@ def add(test, call):
         test["calls"].append(CALL_INDEX[key])
 
 
-def recorder(name, fn, answer_of, args_of):
+def recorder(name, fn, answer_of, args_of, normalize=None):
+    """The recording wrapper of fn. normalize, when given, turns the arguments of a recorded call into the ones the
+    call is recorded with and made with (an iterator of items read once into a list)."""
     def wrapper(*args, **kwargs):
         if CURRENT["depth"] or CURRENT["test"] is None:
             return fn(*args, **kwargs)
         test = CURRENT["test"]
+        if normalize is not None:
+            args, kwargs = normalize(*args, **kwargs)
         try:
             arguments = args_of(*args, **kwargs)
             recorded = [shared(a) for a in arguments] if arguments is not None else None
@@ -380,8 +460,53 @@ SPECS = [
     (compose_module, "is_a", typed, lambda model, type_name, supertype: [model, type_name, supertype]),
     (compose_module, "index_paths", typed, lambda model, type_name, role: [model, type_name, role]),
 ]
-for module, name, answer_of, args_of in SPECS:
-    ORIGINAL[name] = (getattr(module, name), recorder(name, getattr(module, name), answer_of, args_of))
+
+
+def _items_first(items, *args, **kwargs):
+    """The arguments with the statement items read into a list (rc6's tests pass an iterator: reversed(chain))."""
+    return (list(items), *args), kwargs
+
+
+def _items_second(code_model, items, *args, **kwargs):
+    return (code_model, list(items), *args), kwargs
+
+
+def _session_items(session):
+    """stored + own: the statement items a session's verified_queries reads (its _verified_items), read outside
+    the recording (the reads it makes are part of this call, not calls of their own)."""
+    CURRENT["depth"] += 1
+    try:
+        stored, own = session._statement_items()
+    finally:
+        CURRENT["depth"] -= 1
+    return stored + own
+
+
+# The statements set (Task 9): the functions of proto_db/semantic/statements.py the composition of statements and
+# the views read through, describe with the statements' notes and conflicts, and the session's verified_queries
+# over the items it reads (PBStatements verifiedQueriesOf:in:). Each entry: module, name, answer, arguments, and
+# the normalization of the arguments.
+STATEMENT_SPECS = [
+    (statements_module, "statement_items", interned_answer, lambda root: [Root(root)], None),
+    (statements_module, "check_supersessions", lambda r: None, lambda items: [items], _items_first),
+    (statements_module, "in_force", interned_answer, lambda items: [items], _items_first),
+    (statements_module, "qualified_concepts", interned_answer, lambda items: [items], _items_first),
+    (statements_module, "applicable", interned_answer, lambda items, qualifiers=None: [items, qualifiers],
+     _items_first),
+    (statements_module, "view", interned_answer,
+     lambda items, qualifiers=None, *, code_model=None: [items, qualifiers, code_model], _items_first),
+    (statements_module, "compose_statements", interned_answer,
+     lambda code_model, items, *, qualifiers=None: [code_model, items, qualifiers], _items_second),
+    (statements_module, "same_value", interned_answer, lambda one, other: [one, other], None),
+    (compose_module, "describe", interned_answer, _describe_args, None),
+]
+if RECORDED_SET == "compose":
+    for module, name, answer_of, args_of in SPECS:
+        ORIGINAL[name] = (getattr(module, name), recorder(name, getattr(module, name), answer_of, args_of))
+else:
+    for module, name, answer_of, args_of, normalize in STATEMENT_SPECS:
+        ORIGINAL[name] = (getattr(module, name),
+                          recorder(name, getattr(module, name), answer_of, args_of, normalize))
 
 
 def patch_all():
@@ -399,6 +524,20 @@ def patch_all():
 import proto_db.semantic.store  # noqa: E402,F401  (the modules that bind the functions at import)
 import proto_db.semantic.session  # noqa: E402,F401
 patch_all()
+if RECORDED_SET == "statements":
+    from proto_db.semantic.session import SemanticSession  # noqa: E402
+
+    # An entity's cell name is '<type>#' and a random UUID's 32 hexadecimal digits (session.py _new_cell, R260); a
+    # rule_exception's value names one. The recording numbers them per test function as it numbers the statement
+    # ids, in the same form, so the same calls are recorded in every run.
+    def _new_cell(self, type_name):
+        STATEMENT_IDS["cells"] = STATEMENT_IDS.get("cells", 0) + 1
+        return "%s#%032x" % (type_name, STATEMENT_IDS["cells"])
+
+    SemanticSession._new_cell = _new_cell
+    SemanticSession.verified_queries = recorder(
+        "verified_queries", SemanticSession.verified_queries, interned_answer,
+        lambda session, type_name: [_session_items(session), type_name])
 
 
 # --- running the tests ----------------------------------------------------------------------------------------
@@ -469,6 +608,7 @@ for line in open(TESTS, encoding="utf-8"):
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
     patch_all()
     STATEMENT_IDS["next"] = 0
+    STATEMENT_IDS["cells"] = 0
     test = {"id": line, "calls": [], "skipped": {}, "raises": []}
     try:
         run(getattr(module, function), module, test)
