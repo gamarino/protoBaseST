@@ -24,10 +24,10 @@ db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASE
 view := (db snapshotAt: db history first) model.
 
 "What the pipeline means, read from the database."
-pipeline := ((view describe: 'erp.User') at: 'attributes') detect: [:each | (each at: 'name') = 'pipeline'].
-(pipeline at: 'meaning') displayNl.
-lesson check: 'the meaning is stored' is: (pipeline at: 'meaning') equals: 'The total amount of the user''s opportunities that are not lost'.
-lesson check: 'the rule is stored with it' is: ((pipeline at: 'expression') at: 'ast')
+pipeline := (view describe: 'erp.User') attributeNamed: 'pipeline'.
+pipeline meaning displayNl.
+lesson check: 'the meaning is stored' is: pipeline meaning equals: 'The total amount of the user''s opportunities that are not lost'.
+lesson check: 'the rule is stored with it' is: pipeline ast
     equals: #('sum' 'opportunities' #('attr' 'amount') #('!=' #('attr' 'stage') #('const' 'lost'))).
 
 "The figure for Ann is the one the stored rule gives."

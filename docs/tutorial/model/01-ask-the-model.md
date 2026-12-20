@@ -81,10 +81,16 @@ db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASE
 view := (db snapshotAt: db history first) model.
 ```
 
-`db history first` is the database as it stands now, and `model` asks it for its model. The answers of
-`describe:` and of the other questions to the model are plain Smalltalk data, Dictionaries, Arrays and
-Strings, read with `at:`; they hold what Python's `proto_db` answers to the same question, under the same
-keys. `lesson check: 'what' is: actual equals: expected` is the tutorial's assertion, as in M0.
+`db history first` is the database as it stands now, and `model` asks it for its model. `describe:`
+answers a description, an object that says what a kind of thing is: `meaning` answers it in words,
+`provenance` says where it comes from, and `notes` holds the meanings of the codes its data uses.
+`attributeNamed: 'total'` answers the same for one of its fields, as an object of its own with its
+`meaning` and its `provenance`, or nil when the kind has no field of that name (M0 read the rule of a
+field with `ast` in the same way). What has no message of its own, such as the values a field may take,
+is read with `at:` under the key Python's `proto_db` uses. `asDictionary` answers the whole description
+as data, Dictionaries, Arrays and Strings, with the same keys and content as `proto_db`'s answer to the
+same question. The other questions to the model answer such data directly, read with `at:`.
+`lesson check: 'what' is: actual equals: expected` is the tutorial's assertion, as in M0.
 
 ### 1. Simple: what a word names, and what it means
 
@@ -96,9 +102,9 @@ lesson check: 'one kind answers to the word' is: (found collect: [:each | each a
 
 "What it means, and where it comes from."
 order := view describe: 'erp.SalesOrder'.
-(order at: 'meaning') displayNl.
-lesson check: 'its meaning is stored' is: (order at: 'meaning') equals: 'An order of a customer company, for one business unit'.
-lesson check: 'it comes from the sales module' is: (order at: 'provenance') equals: #('erp_sales').
+order meaning displayNl.
+lesson check: 'its meaning is stored' is: order meaning equals: 'An order of a customer company, for one business unit'.
+lesson check: 'it comes from the sales module' is: order provenance equals: #('erp_sales').
 ```
 
 `entitiesMatching:` looks the word up among the kinds of thing the database describes, in their names,
@@ -110,7 +116,7 @@ uses:
 <!-- example: examples/model/01_ask_the_model_1_simple.st -->
 ```smalltalk
 "What the code H of an order's state means."
-codes := order at: 'notes'.
+codes := order notes.
 held := ((codes at: 'erp.SalesOrder.state=H') at: 'value_meaning') at: 'en'.
 held displayNl.
 lesson check: 'the code H is explained' is: held equals: 'On hold for credit'.
@@ -128,21 +134,21 @@ asking, then once for each unit:
 <!-- example: examples/model/01_ask_the_model_2_realistic.st -->
 ```smalltalk
 "Asked without saying whose sales, an order's total has no single meaning."
-plain := ((view describe: 'erp.SalesOrder') at: 'attributes') detect: [:each | (each at: 'name') = 'total'].
-lesson check: 'no meaning without a business unit' is: (plain includesKey: 'meaning') equals: false.
+plain := (view describe: 'erp.SalesOrder') attributeNamed: 'total'.
+lesson check: 'no meaning without a business unit' isTrue: plain meaning isNil.
 
 "Asked for one business unit, it has that unit's."
-totalFor := [:unit | ((view describe: 'erp.SalesOrder' qualifiers: {'business_unit' -> unit} asDictionary) at: 'attributes') detect: [:each | (each at: 'name') = 'total']].
+totalFor := [:unit | (view describe: 'erp.SalesOrder' qualifiers: {'business_unit' -> unit} asDictionary) attributeNamed: 'total'].
 retail := totalFor value: 'Retail'.
 wholesale := totalFor value: 'Wholesale'.
-(retail at: 'meaning') displayNl.
-(wholesale at: 'meaning') displayNl.
-lesson check: 'Retail counts its invoices' is: (retail at: 'meaning') equals: 'The amount of the order. Not the Retail unit''s revenue: Retail counts as its sales the amount of the invoices it issues (erp.Invoice.amount)'.
-lesson check: 'Wholesale counts the orders it books' isTrue: ((wholesale at: 'meaning') includesSubstring: 'the total of the orders it books').
+retail meaning displayNl.
+wholesale meaning displayNl.
+lesson check: 'Retail counts its invoices' is: retail meaning equals: 'The amount of the order. Not the Retail unit''s revenue: Retail counts as its sales the amount of the invoices it issues (erp.Invoice.amount)'.
+lesson check: 'Wholesale counts the orders it books' isTrue: (wholesale meaning includesSubstring: 'the total of the orders it books').
 ```
 
-Asked plainly, the database gives `total` no meaning in words: it holds two, and it will not pick one for
-you. `describe: ... qualifiers:` says whose question it is, here the business unit: the qualifier
+Asked plainly, the database gives `total` no meaning in words (`meaning` answers nil): it holds two, and
+it will not pick one for you. `describe: ... qualifiers:` says whose question it is, here the business unit: the qualifier
 `{'business_unit' -> unit} asDictionary` is a dictionary from `business_unit` to the unit's name, and the
 answer then carries that unit's definition. For Retail: "The amount of the order. Not the Retail unit's
 revenue: Retail counts as its sales the amount of the invoices it issues". For Wholesale: "the Wholesale
@@ -154,7 +160,7 @@ Where Retail's definition comes from, and who stated it:
 <!-- example: examples/model/01_ask_the_model_2_realistic.st -->
 ```smalltalk
 "Where Retail's definition comes from, and who stated it."
-origin := retail at: 'provenance'.
+origin := retail provenance.
 origin printNl.
 lesson check: 'the field comes from the sales module' is: origin first equals: 'erp_sales'.
 stated := (view statementsAbout: 'erp.SalesOrder.total' kind: 'definition') detect: [:each | (each at: 'id') = origin last].
@@ -219,8 +225,8 @@ refusal displayNl.
 
 "A word inside a definition is not a kind: 'revenue' is in Retail's definition of an order's total."
 lesson check: 'no kind answers to revenue' isTrue: (view entitiesMatching: 'revenue') isEmpty.
-retail := ((view describe: 'erp.SalesOrder' qualifiers: {'business_unit' -> 'Retail'} asDictionary) at: 'attributes') detect: [:each | (each at: 'name') = 'total'].
-lesson check: 'the word is in a definition' isTrue: ((retail at: 'meaning') includesSubstring: 'revenue').
+retail := (view describe: 'erp.SalesOrder' qualifiers: {'business_unit' -> 'Retail'} asDictionary) attributeNamed: 'total'.
+lesson check: 'the word is in a definition' isTrue: (retail meaning includesSubstring: 'revenue').
 ```
 
 Somebody asks for "advertising spend". The ERP keeps no such thing, and the database says so: no kind
@@ -325,7 +331,7 @@ which checks them.
 <!-- example: examples/model/01_ask_the_model_exercises.st -->
 ```smalltalk
 "Exercise 1: what the code C of an order's state means."
-closed := (((view describe: 'erp.SalesOrder') at: 'notes') at: 'erp.SalesOrder.state=C') at: 'value_meaning'.
+closed := ((view describe: 'erp.SalesOrder') notes at: 'erp.SalesOrder.state=C') at: 'value_meaning'.
 lesson check: 'exercise 1' is: (closed at: 'en') equals: 'Closed: fulfilled and invoiced'.
 ```
 
@@ -350,9 +356,9 @@ lesson check: 'exercise 2' is: (units collect: [:each | each name]) equals: #('R
 ```smalltalk
 "Exercise 3: Wholesale's sales as Wholesale defines them, the orders it books."
 unit := view describe: 'erp.BusinessUnit'.
-booked := (unit at: 'attributes') detect: [:each | (each at: 'name') = 'booked_sales'].
+booked := unit attributeNamed: 'booked_sales'.
 (booked at: 'expression') printNl.
-lesson check: 'exercise 3, it comes from no module' isTrue: ((booked at: 'provenance') first beginsWith: 'stmt#').
+lesson check: 'exercise 3, it comes from no module' isTrue: (booked provenance first beginsWith: 'stmt#').
 wholesale := ((view extentOf: 'erp.BusinessUnit') where: ((PBAttr named: 'name') eq: 'Wholesale')) members first.
 allOrders := (view from: wholesale via: 'orders') members.
 kept := allOrders reject: [:each | each state = 'X'].

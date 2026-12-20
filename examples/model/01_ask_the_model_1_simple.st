@@ -30,12 +30,12 @@ lesson check: 'one kind answers to the word' is: (found collect: [:each | each a
 
 "What it means, and where it comes from."
 order := view describe: 'erp.SalesOrder'.
-(order at: 'meaning') displayNl.
-lesson check: 'its meaning is stored' is: (order at: 'meaning') equals: 'An order of a customer company, for one business unit'.
-lesson check: 'it comes from the sales module' is: (order at: 'provenance') equals: #('erp_sales').
+order meaning displayNl.
+lesson check: 'its meaning is stored' is: order meaning equals: 'An order of a customer company, for one business unit'.
+lesson check: 'it comes from the sales module' is: order provenance equals: #('erp_sales').
 
 "What the code H of an order's state means."
-codes := order at: 'notes'.
+codes := order notes.
 held := ((codes at: 'erp.SalesOrder.state=H') at: 'value_meaning') at: 'en'.
 held displayNl.
 lesson check: 'the code H is explained' is: held equals: 'On hold for credit'.

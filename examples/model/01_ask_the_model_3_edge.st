@@ -30,6 +30,6 @@ refusal displayNl.
 
 "A word inside a definition is not a kind: 'revenue' is in Retail's definition of an order's total."
 lesson check: 'no kind answers to revenue' isTrue: (view entitiesMatching: 'revenue') isEmpty.
-retail := ((view describe: 'erp.SalesOrder' qualifiers: {'business_unit' -> 'Retail'} asDictionary) at: 'attributes') detect: [:each | (each at: 'name') = 'total'].
-lesson check: 'the word is in a definition' isTrue: ((retail at: 'meaning') includesSubstring: 'revenue').
+retail := (view describe: 'erp.SalesOrder' qualifiers: {'business_unit' -> 'Retail'} asDictionary) attributeNamed: 'total'.
+lesson check: 'the word is in a definition' isTrue: (retail meaning includesSubstring: 'revenue').
 lesson finish.

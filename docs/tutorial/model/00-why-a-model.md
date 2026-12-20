@@ -126,18 +126,19 @@ db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASE
 view := (db snapshotAt: db history first) model.
 
 "What the pipeline means, read from the database."
-pipeline := ((view describe: 'erp.User') at: 'attributes') detect: [:each | (each at: 'name') = 'pipeline'].
-(pipeline at: 'meaning') displayNl.
-lesson check: 'the meaning is stored' is: (pipeline at: 'meaning') equals: 'The total amount of the user''s opportunities that are not lost'.
-lesson check: 'the rule is stored with it' is: ((pipeline at: 'expression') at: 'ast')
+pipeline := (view describe: 'erp.User') attributeNamed: 'pipeline'.
+pipeline meaning displayNl.
+lesson check: 'the meaning is stored' is: pipeline meaning equals: 'The total amount of the user''s opportunities that are not lost'.
+lesson check: 'the rule is stored with it' is: pipeline ast
     equals: #('sum' 'opportunities' #('attr' 'amount') #('!=' #('attr' 'stage') #('const' 'lost'))).
 ```
 
-`view describe: 'erp.User'` asks what a user is, and the program picks the pipeline out of the facts a
-user carries. The answer is twofold: the meaning in words, which a person reads, and the rule as data,
-which a program reads: sum the `amount` of the user's `opportunities` whose `stage` is not `lost`. Nothing
-in the program says what a pipeline is; it asks. The program then reads Ann and checks that the figure the
-database answers for her is the one that stored rule gives:
+`view describe: 'erp.User'` asks what a user is, and `attributeNamed: 'pipeline'` picks the pipeline out
+of the facts a user carries. The answer is twofold: the meaning in words (`meaning`), which a person
+reads, and the rule as data (`ast`), which a program reads: sum the `amount` of the user's
+`opportunities` whose `stage` is not `lost`. Nothing in the program says what a pipeline is; it asks.
+The program then reads Ann and checks that the figure the database answers for her is the one that
+stored rule gives:
 
 <!-- example: examples/model/00_why_a_model_1_simple.st -->
 ```smalltalk
@@ -199,10 +200,10 @@ annReport := (deals select: [:each | open includes: each stage]) inject: 0 into:
 lesson check: 'for Ann it does not' is: (annReport = ann pipeline) equals: false.
 
 "The database knows the stage the copy forgot, and its rule counts it."
-stage := ((view describe: 'erp.Opportunity') at: 'attributes') detect: [:each | (each at: 'name') = 'stage'].
+stage := (view describe: 'erp.Opportunity') attributeNamed: 'stage'.
 lesson check: 'a deal can be won' isTrue: ((stage at: 'values') includes: 'won').
-pipeline := ((view describe: 'erp.User') at: 'attributes') detect: [:each | (each at: 'name') = 'pipeline'].
-condition := ((pipeline at: 'expression') at: 'ast') at: 4.
+pipeline := (view describe: 'erp.User') attributeNamed: 'pipeline'.
+condition := pipeline ast at: 4.
 lesson check: 'the database leaves out only a lost deal' is: condition equals: #('!=' #('attr' 'stage') #('const' 'lost')).
 ```
 
@@ -298,7 +299,7 @@ checks them.
 ```smalltalk
 "Exercise 1: what an opportunity is, asked of the database."
 opportunity := view describe: 'erp.Opportunity'.
-lesson check: 'exercise 1' is: (opportunity at: 'meaning') equals: 'A possible sale to a customer, owned by a user, moving through stages'.
+lesson check: 'exercise 1' is: opportunity meaning equals: 'A possible sale to a customer, owned by a user, moving through stages'.
 ```
 
 1. The database answers "A possible sale to a customer, owned by a user, moving through stages". The

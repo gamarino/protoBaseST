@@ -38,10 +38,10 @@ annReport := (deals select: [:each | open includes: each stage]) inject: 0 into:
 lesson check: 'for Ann it does not' is: (annReport = ann pipeline) equals: false.
 
 "The database knows the stage the copy forgot, and its rule counts it."
-stage := ((view describe: 'erp.Opportunity') at: 'attributes') detect: [:each | (each at: 'name') = 'stage'].
+stage := (view describe: 'erp.Opportunity') attributeNamed: 'stage'.
 (stage at: 'values') printNl.
 lesson check: 'a deal can be won' isTrue: ((stage at: 'values') includes: 'won').
-pipeline := ((view describe: 'erp.User') at: 'attributes') detect: [:each | (each at: 'name') = 'pipeline'].
-condition := ((pipeline at: 'expression') at: 'ast') at: 4.
+pipeline := (view describe: 'erp.User') attributeNamed: 'pipeline'.
+condition := pipeline ast at: 4.
 lesson check: 'the database leaves out only a lost deal' is: condition equals: #('!=' #('attr' 'stage') #('const' 'lost')).
 lesson finish.

@@ -31,18 +31,22 @@
 # must be a run of consecutive lines of the file, each equal up to trailing spaces. The step a chapter
 # waits for is a Pending marker, an HTML comment the reader of the rendered page does not see (the
 # page's visible status note says the same thing without plan steps, decision P2-23). A chapter
-# carrying the phase-3 Pending marker starts every program it names with the four phase-3 guard lines
-# (EXPECT text aside). A chapter whose programs wait for different steps (chapter M8: some run, example 2
+# carrying the phase-3 Pending marker starts every .st program it names with the four phase-3 guard lines
+# (EXPECT text aside); the guard rules apply to .st programs only, so a .sh or .py program a model chapter
+# names carries no Smalltalk guard lines (tests/docs/guard_selftests.sh checks both). A chapter whose programs wait for different steps (chapter M8: some run, example 2
 # waits for phase 3) carries another marker starting "<!-- pending: phase";
 # each program it names then carries a well-formed guard (line 2 '"PENDING: phase N[ Task M] ...',
 # line 3 "'SKIP: pending phase N[ Task M]' displayNl." with the same step, line 4 "Smalltalk exit: 0.")
 # or none, and at least one carries one. A chapter without a Pending marker has no guarded program.
+# An optional argument names another repository root to check (used by tests/docs/guard_selftests.sh); the
+# default path of the ProtoBase checkout stays relative to this repository.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
+ROOT="$(cd "${1:-$REPO}" && pwd)" || exit 1
 command -v python3 >/dev/null 2>&1 || { echo "FAIL: python3 not found, the documentation guard cannot run"; exit 1; }
 EXPLICIT="${PROTOBASE_REPO_EXPLICIT-${PROTOBASE_REPO:+1}}"
-python3 -I - "$REPO" "${PROTOBASE_REPO:-$REPO/../ProtoBase}" "$EXPLICIT" <<'PY'
+python3 -I - "$ROOT" "${PROTOBASE_REPO:-$REPO/../ProtoBase}" "$EXPLICIT" <<'PY'
 import glob, os, re, subprocess, sys
 repo, pbrepo, explicit = sys.argv[1], sys.argv[2], sys.argv[3]
 TAG = "v2.0.0rc6"
@@ -106,6 +110,8 @@ for chapter in chapters:
         model_chapters += 1
         guarded = 0
         for p in sources:
+            if not p.endswith(".st"):
+                continue                            # guard lines are Smalltalk: .sh and .py programs carry none
             head = sources[p][1:4]
             step = guard_of(head)
             if step == "":

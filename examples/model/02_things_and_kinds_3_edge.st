@@ -45,14 +45,14 @@ lesson check: 'the image has one now' is: (Smalltalk includesKey: #Opportunity) 
 "Ask again: nothing the database says has changed."
 fresh := (db snapshotAt: db history first) model.
 kind := fresh describe: 'erp.Opportunity'.
-(kind at: 'meaning') displayNl.
-lesson check: 'the stored meaning is not the class''s' is: (kind at: 'meaning') equals: 'A possible sale to a customer, owned by a user, moving through stages'.
+kind meaning displayNl.
+lesson check: 'the stored meaning is not the class''s' is: kind meaning equals: 'A possible sale to a customer, owned by a user, moving through stages'.
 lesson check: 'the deal is no instance of the class' is: (deal isKindOf: Opportunity) equals: false.
 lesson check: 'its stage is still the stored one' is: (fresh entityAt: deal cell) stage equals: 'proposal'.
-stage := (kind at: 'attributes') detect: [:each | (each at: 'name') = 'stage'].
+stage := kind attributeNamed: 'stage'.
 lesson check: 'the kind''s default stage is lead' is: (stage at: 'default') equals: 'lead'.
 
 "The kind carries an attribute no class declared: the module erp_unknown added it, in the database."
-close := (kind at: 'attributes') detect: [:each | (each at: 'name') = 'expected_close'].
-lesson check: 'expected_close comes from erp_unknown' is: (close at: 'provenance') equals: #('erp_unknown').
+close := kind attributeNamed: 'expected_close'.
+lesson check: 'expected_close comes from erp_unknown' is: close provenance equals: #('erp_unknown').
 lesson finish.

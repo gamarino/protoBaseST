@@ -294,7 +294,7 @@ one.
 ## 6. Open points left to phases 1 to 3
 
 Each is named here and decided in its phase's plan, reviewed before code (spec section 11). None is
-decided by this note.
+decided by this note; a point marked **Answered** names the plan, gate and decision that settled it.
 
 1. **The registry module spelling** (phase 2): how a Smalltalk program declares a registry module,
    its `extends` and its super sends, the file names the `Import from:` lines of section 4 use,
@@ -303,16 +303,31 @@ decided by this note.
    Smalltalk class per declared type).
 3. **The JSON writer**: how `describe:` and `answer` are written as JSON for the step-6 comparison,
    and whether that comparison is textual or decoded (spec section 11, phase 6).
+   **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-J):
+   one writer, `PBSemanticJson`, writes the forms Python's `to_json` writes (Task 2b) and
+   reads them back (`fromJson:kind:`, Task 18); every harness compares through the one strict comparator,
+   `tests/interop/compare_semantic.py --strict` (decision P3-5).
 4. **How accessors are provided**: generated methods from the catalog, or a `doesNotUnderstand:`
    that consults it; the reader sees the same names either way.
+   **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-A, gate question Q1):
+   `PBEntityVersion`'s `doesNotUnderstand:` answers the catalog's names verbatim, a name
+   starting with `_` is no accessor, and any other selector raises the normal `doesNotUnderstand:` error,
+   an explicit departure from P2-18 for entity versions.
 5. **Read-only access to v7 and v8 spaces** (phase 1): an explicit open mode or a refusal at
    commit, with its text (spec section 11). The programs of section 4 read through `snapshotAt:`
    and need no commit either way.
 6. **The query answer beyond `query`, `rows`, `version`**: whether `answer` carries `caveats` and
    `diagnostics` as Python does, and `explain`, `terms` and the version's `ref`, which the handoff
    calls "Python's own output, not defined by the format".
+   **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-R, gate question Q2):
+   `answer` answers a `PBModelAnswer` with `rows`, `query`, `version`, `versionRef`,
+   `diagnostics`, `caveats`, `explain` and `terms` (an absent key answers an empty Array), and
+   `asDictionary` for Python's dictionary.
 7. **The other query parts**: `of_type`, `aggregate`, `group_by`, `as_of`, `since`, `valid_at` in
    a tree (chapters M5 and M6, phase 3).
+   **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-Q, gate question Q2):
+   each is an operator of `PBModelQuery` that answers a new immutable query, chained with
+   parentheses, never with a cascade.
 8. **The handoff's declaration spelling** uses `PBField named: 'credit_limit'`, while `PBField`
    already exists in `query.st` as the key-term builder (`PBField class >> path:`). Whether the
    declaration reuses that class or takes another name is the phase-5 declaration design (chapter
@@ -321,8 +336,18 @@ decided by this note.
 9. **The operations that show the model's limits**: `coverage`, `commit_report`, `verbalization`
    (session.py:518, :570, :548), and the agent's `check_answerable`, spelled by the phases of the
    chapters that use them (M5, M9, M11).
+   **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, "Sketch point 9", gate question Q3):
+   `verbalization` is ported in phase 3 (Task 18), because the agent `describe` contains
+   it; `coverage`, `commit_report` and `check_answerable` stay in phase 6; `reports` and `write_reports`
+   are read in phase 3 (Task 11), because `describe` contains them.
 10. **Descriptions as objects**: whether phase 3 adds a description object over `describe:`'s
     data (section 7, a1).
+    **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-D, gate question Q2):
+    yes, accepted by the maintainer on 2026-12-18 (decision P3-3): `describe:` answers a
+    `PBDescription`, with `attributeNamed:`, `roleNamed:` and `intentNamed:` answering a
+    `PBDescribedElement` or nil, `at:` for every other key and `asDictionary` for Python's dictionary;
+    chapters M0 to M2 use it. `describe:` of a name the catalog does not describe raises
+    `PBValidationError` (decision P3-2).
 11. **The model track's database in the corpus** (phase 1): phase 1's corpus generator must write
     the database of `examples/model/build_erp.py` (P0-8), so that phase 3 points the model programs
     at it through `PROTOBASEST_MODEL_ERP`.

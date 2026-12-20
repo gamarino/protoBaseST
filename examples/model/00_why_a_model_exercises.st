@@ -25,8 +25,8 @@ open := #('lead' 'qualified' 'proposal').
 
 "Exercise 1: what an opportunity is, asked of the database."
 opportunity := view describe: 'erp.Opportunity'.
-(opportunity at: 'meaning') displayNl.
-lesson check: 'exercise 1' is: (opportunity at: 'meaning') equals: 'A possible sale to a customer, owned by a user, moving through stages'.
+opportunity meaning displayNl.
+lesson check: 'exercise 1' is: opportunity meaning equals: 'A possible sale to a customer, owned by a user, moving through stages'.
 
 "Exercise 2: the three copies agree on a lost deal; leaving it out changes none of them."
 report := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount]].

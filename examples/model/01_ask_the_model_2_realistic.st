@@ -26,20 +26,20 @@ db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASE
 view := (db snapshotAt: db history first) model.
 
 "Asked without saying whose sales, an order's total has no single meaning."
-plain := ((view describe: 'erp.SalesOrder') at: 'attributes') detect: [:each | (each at: 'name') = 'total'].
-lesson check: 'no meaning without a business unit' is: (plain includesKey: 'meaning') equals: false.
+plain := (view describe: 'erp.SalesOrder') attributeNamed: 'total'.
+lesson check: 'no meaning without a business unit' isTrue: plain meaning isNil.
 
 "Asked for one business unit, it has that unit's."
-totalFor := [:unit | ((view describe: 'erp.SalesOrder' qualifiers: {'business_unit' -> unit} asDictionary) at: 'attributes') detect: [:each | (each at: 'name') = 'total']].
+totalFor := [:unit | (view describe: 'erp.SalesOrder' qualifiers: {'business_unit' -> unit} asDictionary) attributeNamed: 'total'].
 retail := totalFor value: 'Retail'.
 wholesale := totalFor value: 'Wholesale'.
-(retail at: 'meaning') displayNl.
-(wholesale at: 'meaning') displayNl.
-lesson check: 'Retail counts its invoices' is: (retail at: 'meaning') equals: 'The amount of the order. Not the Retail unit''s revenue: Retail counts as its sales the amount of the invoices it issues (erp.Invoice.amount)'.
-lesson check: 'Wholesale counts the orders it books' isTrue: ((wholesale at: 'meaning') includesSubstring: 'the total of the orders it books').
+retail meaning displayNl.
+wholesale meaning displayNl.
+lesson check: 'Retail counts its invoices' is: retail meaning equals: 'The amount of the order. Not the Retail unit''s revenue: Retail counts as its sales the amount of the invoices it issues (erp.Invoice.amount)'.
+lesson check: 'Wholesale counts the orders it books' isTrue: (wholesale meaning includesSubstring: 'the total of the orders it books').
 
 "Where Retail's definition comes from, and who stated it."
-origin := retail at: 'provenance'.
+origin := retail provenance.
 origin printNl.
 lesson check: 'the field comes from the sales module' is: origin first equals: 'erp_sales'.
 stated := (view statementsAbout: 'erp.SalesOrder.total' kind: 'definition') detect: [:each | (each at: 'id') = origin last].

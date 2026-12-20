@@ -18,6 +18,15 @@ gives over its own corpus, recorded and replayed in one run.
 - **The replay driver** (`tests/interop/rc6_semantic_replay.sh`): records the corpus, replays the selected call
   kinds (`--kind`, `--space`, `--no-aggregate`, `--keys`), counts the Q4 and pending-writes hold-outs, and fails
   on a kind protoBaseST does not answer yet.
+- **The model track asks for a description object** (decision P3-3): chapters M0 to M2 and their programs read
+  `(view describe: X) attributeNamed: 'name'` instead of walking Python's dictionary, and M1 introduces the
+  object and its data form, `asDictionary`. The programs still skip until the read layer exists. Decisions
+  P3-1 to P3-4 record Decimal arithmetic in protoBaseST, the refusal of `describe:` for an unknown name, the
+  description object and the refusal of computed values defined in Python.
+- **Documentation guards**: `tests/docs/model_glossary_order.sh` reads prose inside blockquotes and list items
+  (a term wrapped there is found) and leaves code alone wherever it is fenced or inlined;
+  `tests/docs/tutorial_chapters_sync.sh` asks Smalltalk guard lines of `.st` programs only. Both take a
+  repository root, and `tests/docs/guard_selftests.sh` proves each case.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

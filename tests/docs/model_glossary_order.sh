@@ -6,11 +6,17 @@
 #      is not empty, rows are sorted case-insensitively by term, no term is listed twice.
 #   2. A chapter docs/tutorial/model/NN-*.md (NN = 00 to 13, taken as Mk) must not use, in its prose,
 #      a term taught in a later chapter Mj (j > k). Prose is the text outside fenced blocks, inline
-#      code spans and HTML comments; a match is case-insensitive, whole words, the term or a variant
-#      listed after a slash, with the plural forms (-s, -es, -ies). README.md of the track counts as M0.
+#      code spans and HTML comments, without blockquote ("> ") and list item ("- ", "1. ") markers. A
+#      fence opens after those markers too (inside a quote, under an item) and closes on a line of the
+#      same character at least as long; an inline code span (a run of backticks closed by a run of the
+#      same length) may wrap within its paragraph; an escape or comment written inside code is code. A
+#      match is case-insensitive, whole words, the term or a variant listed after a slash, with the
+#      plural forms (-s, -es, -ies). README.md of the track counts as M0.
 #   3. A term taught in Mk, whose chapter file exists, must occur in the prose of that chapter.
 # Inflection: only the plain forms of a term and its -s, -es and -ies plurals are recognised; irregular
-# forms and verb endings are not, so list them as variants. A term wrapped across a line break matches.
+# forms and verb endings are not, so list them as variants. A term wrapped across a line break matches,
+# inside a blockquote or a list item too; a blank line, a blank quoted line and the start of a list item
+# are barriers. tests/docs/guard_selftests.sh holds the guard's own cases.
 # Escape, for the ordinary English word that happens to be a term:
 #   <!-- glossary-ok: term[, term...] -->
 # exempts those terms (and plurals) in the paragraph that holds the comment or, when the comment
@@ -72,22 +78,67 @@ def forms(v):
     if v.endswith("y"): plural.append(re.escape(v[:-1]) + "ies")
     return r"(?<![\w-])(?:" + "|".join([base] + plural) + r")(?![\w-])"
 ESC = re.compile(r"<!--\s*glossary-ok:(.*?)-->", re.S)
+QUOTE = re.compile(r"^(?:[ \t]{0,3}>[ \t]?)+")     # one or more blockquote markers
+ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)")
+FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+def unquote(line):
+    """The line without its blockquote markers, and whether it had any."""
+    m = QUOTE.match(line)
+    return (line[m.end():], True) if m else (line, False)
+def blank(line):
+    return not unquote(line)[0].strip()
+def mask_code(raw):
+    """raw with every fenced block and inline code span blanked out (newlines kept, so line numbers hold).
+    A fence opens after any blockquote markers and list marker, closes on a line of the same character at
+    least as long; an inline code span is a run of backticks closed by the next run of the same length in
+    the same paragraph (it may wrap across lines)."""
+    out, fence = [], None                           # fence: (character, length) of the open fence
+    for line in raw.split("\n"):
+        body, _ = unquote(line)
+        m = ITEM.match(body)
+        if m and fence is None: body = body[m.end():]
+        f = FENCE.match(body)
+        if fence is None and f:
+            fence = (f.group(1)[0], len(f.group(1))); out.append(""); continue
+        if fence is not None:
+            if f and f.group(1)[0] == fence[0] and len(f.group(1)) >= fence[1] and not body[f.end():].strip():
+                fence = None
+            out.append(""); continue
+        out.append(line)
+    text, i, lines = [], 0, out
+    while i < len(lines):                           # paragraphs: inline spans never cross a blank line
+        if blank(lines[i]): text.append(lines[i]); i += 1; continue
+        j = i
+        while j + 1 < len(lines) and not blank(lines[j + 1]): j += 1
+        para = "\n".join(lines[i:j + 1])
+        res, k = [], 0
+        while k < len(para):
+            if para[k] != "`": res.append(para[k]); k += 1; continue
+            run = len(re.match(r"`+", para[k:]).group(0))
+            close = re.compile(r"(?<!`)`{%d}(?!`)" % run).search(para, k + run)
+            if close is None: res.append(para[k:k + run]); k += run; continue
+            res.append(re.sub(r"[^\n]", " ", para[k:close.end()])); k = close.end()
+        text.extend("".join(res).split("\n")); i = j + 1
+    return "\n".join(text)
 def load(path):
-    """Returns (joined prose, offset->line map, escapes). Prose has no code, fences or comments; its
-    line breaks are single spaces (a blank line is a barrier), so a wrapped term still matches."""
+    """Returns (joined prose, offset->line map, escapes). Prose has no code, fences or comments, and no
+    blockquote or list markers; its line breaks are single spaces (a blank line, a blank quoted line and the
+    start of a list item are barriers), so a wrapped term still matches, inside a quote or an item too."""
     raw = open(path, encoding="utf-8").read()
+    masked = mask_code(raw)                         # an escape or a comment inside code is code, not markup
     escapes = []                                    # (first line, last line, [term names])
-    for m in ESC.finditer(raw):
-        first = raw.count("\n", 0, m.start()) + 1
+    for m in ESC.finditer(masked):
+        first = masked.count("\n", 0, m.start()) + 1
         escapes.append((first, first + m.group(0).count("\n"),
                         [t.strip().lower() for t in m.group(1).split(",") if t.strip()]))
-    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), raw, flags=re.S)
-    lines, fence, toc = [], False, None             # toc: index of the Chapter column of a table of contents
+    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), masked, flags=re.S)
+    lines, starts, toc = [], [], None               # toc: index of the Chapter column of a table of contents
     def split(line): return re.split(r"(?<!\\)\|", line.strip())[1:-1]
     for line in text.split("\n"):
-        if re.match(r"^\s*(```|~~~)", line): fence = not fence; lines.append(""); continue
-        if fence: lines.append(""); continue
-        line = re.sub(r"`[^`]*`", "", line)
+        line, _ = unquote(line)
+        m = ITEM.match(line)
+        starts.append(bool(m))
+        if m: line = line[m.end():]
         if line.strip().startswith("|"):
             c = [x.strip() for x in split(line)]
             if toc is None and "Chapter" in c and "Runs from" in c: toc = c.index("Chapter")
@@ -95,14 +146,14 @@ def load(path):
                 c2 = split(line); c2[toc] = ""; line = "|" + "|".join(c2) + "|"
         else: toc = None
         lines.append(line)
-    # paragraphs of the raw text: runs of non-blank lines; an escape covers its own paragraph and,
-    # when it stands alone in one, the next
+    # paragraphs of the raw text: runs of non-blank lines (a quoted line with nothing after its markers is
+    # blank); an escape covers its own paragraph and, when it stands alone in one, the next
     rawlines = raw.split("\n")
     paras, i = [], 0
     while i < len(rawlines):
-        if rawlines[i].strip():
+        if not blank(rawlines[i]):
             j = i
-            while j + 1 < len(rawlines) and rawlines[j + 1].strip(): j += 1
+            while j + 1 < len(rawlines) and not blank(rawlines[j + 1]): j += 1
             paras.append((i + 1, j + 1)); i = j + 1
         else: i += 1
     regions = []
@@ -111,11 +162,12 @@ def load(path):
         for idx, (f, l) in enumerate(paras):
             if f <= last and first <= l:
                 reg.append((f, l))
-                alone = not "".join(re.sub(r"<!--.*?-->", "", "\n".join(rawlines[f - 1:l]), flags=re.S)).strip()
-                if alone and idx + 1 < len(paras): reg.append(paras[idx + 1])
+                rest = re.sub(r"<!--.*?-->", "", "\n".join(unquote(x)[0] for x in rawlines[f - 1:l]), flags=re.S)
+                if not rest.strip() and idx + 1 < len(paras): reg.append(paras[idx + 1])
         regions.append((first, names, reg))
     buf, where = [], []
     for n, line in enumerate(lines, 1):
+        if starts[n - 1]: buf.append("\x00"); where.append(n)
         if line.strip():
             for ch in re.sub(r"\s+", " ", line.strip()) + " ": buf.append(ch); where.append(n)
         else: buf.append("\x00"); where.append(n)

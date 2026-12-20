@@ -46,7 +46,7 @@ lesson check: 'its cell is named for its kind' isTrue: (deal cell beginsWith: 'e
 
 "Its kind, as the database describes it."
 kind := view describe: 'erp.Opportunity'.
-(kind at: 'meaning') displayNl.
-lesson check: 'the kind has a meaning in words' is: (kind at: 'meaning') equals: 'A possible sale to a customer, owned by a user, moving through stages'.
-lesson check: 'the kind lists what was read' isTrue: (#('title' 'stage' 'owner') allSatisfy: [:name | (kind at: 'attributes') anySatisfy: [:each | (each at: 'name') = name]]).
+kind meaning displayNl.
+lesson check: 'the kind has a meaning in words' is: kind meaning equals: 'A possible sale to a customer, owned by a user, moving through stages'.
+lesson check: 'the kind lists what was read' isTrue: (#('title' 'stage' 'owner') allSatisfy: [:name | (kind attributeNamed: name) notNil]).
 lesson finish.

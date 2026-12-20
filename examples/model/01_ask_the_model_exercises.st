@@ -21,7 +21,7 @@ db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASE
 view := (db snapshotAt: db history first) model.
 
 "Exercise 1: what the code C of an order's state means."
-closed := (((view describe: 'erp.SalesOrder') at: 'notes') at: 'erp.SalesOrder.state=C') at: 'value_meaning'.
+closed := ((view describe: 'erp.SalesOrder') notes at: 'erp.SalesOrder.state=C') at: 'value_meaning'.
 (closed at: 'en') displayNl.
 lesson check: 'exercise 1' is: (closed at: 'en') equals: 'Closed: fulfilled and invoiced'.
 
@@ -31,9 +31,9 @@ lesson check: 'exercise 2' is: (units collect: [:each | each name]) equals: #('R
 
 "Exercise 3: Wholesale's sales as Wholesale defines them, the orders it books."
 unit := view describe: 'erp.BusinessUnit'.
-booked := (unit at: 'attributes') detect: [:each | (each at: 'name') = 'booked_sales'].
+booked := unit attributeNamed: 'booked_sales'.
 (booked at: 'expression') printNl.
-lesson check: 'exercise 3, it comes from no module' isTrue: ((booked at: 'provenance') first beginsWith: 'stmt#').
+lesson check: 'exercise 3, it comes from no module' isTrue: (booked provenance first beginsWith: 'stmt#').
 wholesale := ((view extentOf: 'erp.BusinessUnit') where: ((PBAttr named: 'name') eq: 'Wholesale')) members first.
 allOrders := (view from: wholesale via: 'orders') members.
 kept := allOrders reject: [:each | each state = 'X'].

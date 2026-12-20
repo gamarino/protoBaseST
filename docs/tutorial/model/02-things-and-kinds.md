@@ -118,14 +118,15 @@ the programs never write it down.
 ```smalltalk
 "Its kind, as the database describes it."
 kind := view describe: 'erp.Opportunity'.
-(kind at: 'meaning') displayNl.
-lesson check: 'the kind has a meaning in words' is: (kind at: 'meaning') equals: 'A possible sale to a customer, owned by a user, moving through stages'.
-lesson check: 'the kind lists what was read' isTrue: (#('title' 'stage' 'owner') allSatisfy: [:name | (kind at: 'attributes') anySatisfy: [:each | (each at: 'name') = name]]).
+kind meaning displayNl.
+lesson check: 'the kind has a meaning in words' is: kind meaning equals: 'A possible sale to a customer, owned by a user, moving through stages'.
+lesson check: 'the kind lists what was read' isTrue: (#('title' 'stage' 'owner') allSatisfy: [:name | (kind attributeNamed: name) notNil]).
 ```
 
 The entity type answers M1's question, `describe:`: what an opportunity is, "A possible sale to a customer,
 owned by a user, moving through stages", and the attributes every opportunity carries, among them the
-three the program read. That list is where the accessors come from.
+three the program read: `attributeNamed:` answers each of them, and nil for a name the entity type does
+not carry. That list is where the accessors come from.
 
 ### 2. Realistic: the same deal, before and after Ann's review
 
@@ -251,16 +252,16 @@ again:
 "Ask again: nothing the database says has changed."
 fresh := (db snapshotAt: db history first) model.
 kind := fresh describe: 'erp.Opportunity'.
-(kind at: 'meaning') displayNl.
-lesson check: 'the stored meaning is not the class''s' is: (kind at: 'meaning') equals: 'A possible sale to a customer, owned by a user, moving through stages'.
+kind meaning displayNl.
+lesson check: 'the stored meaning is not the class''s' is: kind meaning equals: 'A possible sale to a customer, owned by a user, moving through stages'.
 lesson check: 'the deal is no instance of the class' is: (deal isKindOf: Opportunity) equals: false.
 lesson check: 'its stage is still the stored one' is: (fresh entityAt: deal cell) stage equals: 'proposal'.
-stage := (kind at: 'attributes') detect: [:each | (each at: 'name') = 'stage'].
+stage := kind attributeNamed: 'stage'.
 lesson check: 'the kind''s default stage is lead' is: (stage at: 'default') equals: 'lead'.
 
 "The kind carries an attribute no class declared: the module erp_unknown added it, in the database."
-close := (kind at: 'attributes') detect: [:each | (each at: 'name') = 'expected_close'].
-lesson check: 'expected_close comes from erp_unknown' is: (close at: 'provenance') equals: #('erp_unknown').
+close := kind attributeNamed: 'expected_close'.
+lesson check: 'expected_close comes from erp_unknown' is: close provenance equals: #('erp_unknown').
 ```
 
 Nothing changed. The stored meaning is the database's, not the class's `meaning`. The deal is not an
@@ -396,7 +397,7 @@ numbered 1 and 4, found by their number (the program file holds those lines).
 <!-- example: examples/model/02_things_and_kinds_exercises.st -->
 ```smalltalk
 "Exercise 1: deal 4's probability, never written, reads its kind's default."
-probability := ((view describe: 'erp.Opportunity') at: 'attributes') detect: [:each | (each at: 'name') = 'probability'].
+probability := (view describe: 'erp.Opportunity') attributeNamed: 'probability'.
 deal4 probability printNl.
 lesson check: 'exercise 1' is: deal4 probability equals: (probability at: 'default').
 ```
@@ -418,7 +419,7 @@ lesson check: 'exercise 2' is: deal1 contact cell equals: deal4 contact cell.
 <!-- example: examples/model/02_things_and_kinds_exercises.st -->
 ```smalltalk
 "Exercise 3: a person's company is a plain value, not the company entity of that name."
-company := ((view describe: 'erp.Person') at: 'attributes') detect: [:each | (each at: 'name') = 'company'].
+company := (view describe: 'erp.Person') attributeNamed: 'company'.
 lesson check: 'exercise 3, a String, not a link' is: (company at: 'value_type') equals: 'str'.
 companyName := deal1 contact company.
 northgate := ((view extentOf: 'erp.Company') where: ((PBAttr named: 'name') eq: companyName)) members first.
