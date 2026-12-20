@@ -3,6 +3,9 @@
 [Concept guide](README.md) · previous: [Copies and drift](01-copies-and-drift.md) · next:
 [Relations and roles](03-relations-and-roles.md)
 
+> **Status:** this page has no code. Its chapter, M2, is a draft whose programs wait for protoBaseST to read
+> the model (planned for 0.5.0); declaring a kind from Smalltalk waits for it to write the model (planned for 0.7.0).
+
 ## A situation in the ERP
 
 Pat Doe works at Globex and is the contact on two of Ann's deals. In March Pat moves to Initech. The
@@ -33,10 +36,12 @@ A **fact** is one such piece of knowledge about one thing: deal 1's amount is 12
 
 ## Their names
 
-- A thing with identity is an **entity**; being the same one over time is its **identity**.
+- A thing that stays itself while its facts change is an **entity**; what makes it the same one over time,
+  whatever its facts become, is its **identity**. The database gives each entity a name of its own when it is
+  made, and keeps that name while the facts change (chapter M2 calls the place that holds it a cell).
 - A value without identity is a **plain value**.
 - A kind of thing is an **entity type**, with a **meaning** in words.
-- A kind of fact an entity type carries is an **attribute**; a fact is an attribute's value for one
+- A sort of fact an entity type carries is an **attribute**; a fact is an attribute's value for one
   entity.
 
 ```text
@@ -58,18 +63,19 @@ A **fact** is one such piece of knowledge about one thing: deal 1's amount is 12
 A Smalltalker hears "entity type" and thinks "class". They are related, and they are not the same thing.
 
 - An entity type is **data in the database**. It is described in words, it has versions, a change to
-  it can carry who made it and why (declared by the writer, optional), and a Python program or an agent reads it without any of your code.
+  it can carry who made it and why (declared by the writer, optional), and a Python program or an agent reads it without any of your Smalltalk code.
 - A Smalltalk class is **code in one image**. Its comment, its instance variables and its methods are
   invisible to the Python service and to the finance report.
 
-protoBaseST will link the two. From phase 3 a Smalltalk program will read entity types and their
-attributes from the database; from phase 5 a class will be able to declare an entity type. Neither is
-built yet. Even then, the definition that counts is the one stored in the database. Confuse
+protoBaseST will link the two: a Smalltalk program will read entity types and their attributes from the
+database, and later a class will be able to declare an entity type. Neither is built yet (see the status
+note). Even then, the definition that counts is the one stored in the database. Confuse
 them and you build a copy that drifts: edit the class comment, or add an instance variable, and the
 model has not changed; every other reader still sees the old definition, and is right to.
 
 The model tutorial's chapter [M2](../tutorial/model/02-things-and-kinds.md) shows where the confusion
-goes wrong, on the same ERP.
+goes wrong, on the same ERP. How several teams add to one kind without subclassing it is the last page,
+[Modules and extension](07-modules-and-extension.md).
 
 ## Why it matters
 
@@ -80,5 +86,5 @@ not have gets the honest answer "the model does not define that", not a guess.
 ## Where it runs
 
 The model tutorial makes this idea run in chapter
-[M2 (Things and kinds)](../tutorial/model/02-things-and-kinds.md), from phase 3 (protoBaseST 0.5.0).
+[M2 (Things and kinds)](../tutorial/model/02-things-and-kinds.md); the status note above says what runs.
 See [From idea to chapter](README.md#from-idea-to-chapter).

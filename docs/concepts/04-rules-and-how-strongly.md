@@ -3,6 +3,9 @@
 [Concept guide](README.md) · previous: [Relations and roles](03-relations-and-roles.md) · next:
 [Meaning that changes](05-meaning-that-changes.md)
 
+> **Status:** this page has no code. Its chapter, M9, is not written yet; it waits for protoBaseST to write the
+> model (planned for 0.7.0).
+
 ## A situation in the ERP
 
 A salesperson types the probability of deal 1 as 2 instead of 0.2. The forecast now counts deal 1 at
@@ -44,8 +47,11 @@ database holds it:
   write is refused when it is committed, that is, when the database is asked to store it. Levels 2 to 4
   are grouped under one name, **operational**, because none of them refuses: **warned** (level 2),
   **audited** (level 3), **described** (level 4).
-- The list of breaks recorded for a write is its **report**; a review of everything stored is an
-  **audit**.
+- The list of breaks recorded for one write, handed back to the writer, is its **report**; a review, run
+  later, of every entity already stored is an **audit**. A report is about one write; an audit is about all
+  the data.
+
+That is seven names; the table below puts them side by side, and only the four levels matter to start.
 
 ```text
   how strongly                 on a write that breaks it       over stored entities
@@ -77,6 +83,5 @@ class. A rule in the model holds on every path, because the path is the database
 
 ## Where it runs
 
-The model tutorial makes this idea run in chapter M9 (Rules and how strongly), from phase 5 (protoBaseST
-0.7.0): until protoBaseST can write to the model with every rule `proto_db` enforces, it will refuse
+The model tutorial makes this idea run in chapter M9 (Rules and how strongly), not written yet: until protoBaseST can write to the model with every rule `proto_db` enforces, it will refuse
 such writes rather than enforce less. See [From idea to chapter](README.md#from-idea-to-chapter).

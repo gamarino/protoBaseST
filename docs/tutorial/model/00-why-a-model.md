@@ -86,7 +86,8 @@ and the data is the same at every build. Ann (`login` `'ann'`) has the four deal
 environment variable `PROTOBASEST_MODEL_ERP`; [examples/model/README.md](../../../examples/model/README.md)
 says how to build it. They read only, and commit nothing.
 
-**Reading the code.** The programs are Smalltalk. A key, for a reader who knows Python:
+**Reading the code.** The programs are Smalltalk. A key, for a reader who knows Python (the page
+[Reading the Smalltalk of the model track](reading-smalltalk.md) says more):
 
 - `x := 3.` assigns, and each instruction ends with a period. `"..."` is a comment, `'...'` a string,
   `#('a' 'b')` an array written out, `{a. b}` an array built from expressions.
@@ -270,7 +271,8 @@ It prints `finance report: 17000`, `assistant: 6500.0` and `the model: 20000`, t
 because the deals and the rule are the same. `semantic(tr)` gives the model's view of the transaction
 `tr`, as `model` does in Smalltalk; `s.get(ann)` reads Ann, and `.pipeline` reads the figure the database
 keeps for her, under the rule `proto_db`'s tutorial ERP declares; `tr.abort()` ends the transaction
-without writing. `s.get(ann).pipeline` is Python asking its database's model, as `ann pipeline` is
+without writing. A [**transaction**](glossary.md) is a unit of work on a database: it reads the database as
+it is when it starts, and it is the only way a program writes. `s.get(ann).pipeline` is Python asking its database's model, as `ann pipeline` is
 Smalltalk asking the database `build_erp.py` wrote.
 
 These two programs do not share a database: this one writes its own, in memory. What they share is the

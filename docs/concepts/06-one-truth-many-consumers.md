@@ -1,6 +1,10 @@
 # One truth, many consumers
 
-[Concept guide](README.md) · previous: [Meaning that changes](05-meaning-that-changes.md)
+[Concept guide](README.md) · previous: [Meaning that changes](05-meaning-that-changes.md) · next:
+[Modules and extension](07-modules-and-extension.md)
+
+> **Status:** this page has no code. Its chapters, M11 and M13, are not written yet; they wait for protoBaseST
+> to read and write the model and to serve an assistant and reports (planned for 0.8.0).
 
 ## A situation in the ERP
 
@@ -11,7 +15,7 @@ everyone who answers the question:
 - the finance report;
 - the managers' assistant;
 - a Smalltalk program that computes commissions and will read the same database through protoBaseST
-  (from phase 3; not built yet).
+  (not built yet).
 
 In the world of [Copies and drift](01-copies-and-drift.md), that is four changes, by four people, in
 four places, and the decision is only as good as the one that was forgotten. There is a fifth question
@@ -62,8 +66,8 @@ cannot drift either.
 ## One database, two languages
 
 This is the reason protoBaseST is planned to read `proto_db`'s model rather than keep a Smalltalk version
-of it. None of this is built yet: from phase 3 a model written from Python will be read by Smalltalk, and
-from phase 5 the other way round, once protoBaseST writes models. A Smalltalk program and a Python
+of it. None of this is built yet: first a model written from Python will be read by Smalltalk, then the other
+way round, once protoBaseST writes models. A Smalltalk program and a Python
 program asking "what is the pipeline?" will then read the same stored definition, so they cannot
 disagree about it.
 
@@ -76,7 +80,6 @@ disagree about it.
 
 ## Where it runs
 
-The model tutorial makes this idea run in chapter M11 (One truth, many consumers), from phase 6
-(protoBaseST 0.8.0), and puts it all together in chapter M13 (Capstone): one definition changes, and
+The model tutorial makes this idea run in chapter M11 (One truth, many consumers), and puts it all together in chapter M13 (Capstone): one definition changes, and
 Python, Smalltalk, the agent operations and a report all follow it. See
 [From idea to chapter](README.md#from-idea-to-chapter).

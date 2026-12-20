@@ -3,6 +3,9 @@
 [Concept guide](README.md) · previous: [Things, kinds and facts](02-things-kinds-and-facts.md) · next:
 [Rules and how strongly they hold](04-rules-and-how-strongly.md)
 
+> **Status:** this page has no code. Its chapter, M3, is not written yet; it waits for protoBaseST to read the
+> model (planned for 0.5.0).
+
 ## A situation in the ERP
 
 Ann goes on leave, and her deal 4 is handed to Bob. Someone edits deal 4 and sets its owner to Bob.
@@ -66,8 +69,8 @@ manager-or-member level of a membership a "role" too; the tutorial keeps the two
 
 In an image you would hold a collection on one side and a back pointer on the other, and write the code
 that keeps them consistent (or forget to, once). Here the pair is one declaration in the database, read
-the same way from Python, by an agent, and from Smalltalk once protoBaseST reads the model (phase 3,
-not built yet). Nothing to keep in sync, because nothing is
+the same way from Python, by an agent, and from Smalltalk once protoBaseST reads the model (not built
+yet). Nothing to keep in sync, because nothing is
 kept twice.
 
 ## Why it matters
@@ -78,5 +81,4 @@ connected to a user, and how many of each?" and get a sentence back, instead of 
 
 ## Where it runs
 
-The model tutorial makes this idea run in chapter M3 (Relations and roles), from phase 3 (protoBaseST
-0.5.0). See [From idea to chapter](README.md#from-idea-to-chapter).
+The model tutorial makes this idea run in chapter M3 (Relations and roles), not written yet. See [From idea to chapter](README.md#from-idea-to-chapter).

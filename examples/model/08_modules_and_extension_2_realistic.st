@@ -12,8 +12,8 @@ Import from: '../tutorial/_lesson'.
  Chapter: docs/tutorial/model/08-modules-and-extension.md
 
  What it shows: a deal's label, a method two modules define. erp_crm's definition answers and calls
- erp_labels' through inherited, with the same deal; currency, sent from inside the method, finds the newest
- default. Read as the database was before erp_crm was installed, the same deal answers with the modules of
+ erp_labels' through inherited, with the same deal; currency, sent from inside the method, finds the default
+ of the module last in load order. Read as the database was before erp_crm was installed, the same deal answers with the modules of
  then. No record was rewritten: the deal was written before either module existed.
 
  It reads the database examples/model/build_modules.py writes (see examples/model/README.md), from the

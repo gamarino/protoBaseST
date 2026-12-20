@@ -1,4 +1,4 @@
-"EXPECT: ok 55"
+"EXPECT: ok 57"
 "The object view (plan phase 2, Task 9; the spelling section S1, decision P2-1; rc6 tests
  tests/unit/test_registry_resolution.py and test_resolution.py, whose rows in registry_checklist.tsv name
  the checks below). A record is read through a reader: aSnapshot view: aRecord answers a PBObjectView, the
@@ -41,6 +41,8 @@ ViewCrmThing class >> extends ^ 'view.Thing'.
 ViewCrmThing class >> currency ^ 'USD'.
 ViewCrmThing class >> label ^ [:this | this inherited label , ' (crm)'].
 ViewCrmThing class >> deep ^ [:this | this inherited deep].
+ViewCrmThing class >> deepWith ^ [:this :x | this inherited deep: x].
+ViewCrmThing class >> deepItem ^ [:this | this inherited at: 'deep'].
 ViewCrmThing class >> greet ^ [:this | this inherited read_data_file: 'data/greeting.txt'].
 ViewCrmThing class >> olderCurrency ^ [:this | this inherited currency].
 ViewCrmThing class >> scaledTwice ^ [:this :factor | (this inherited at: 'scaled') value: factor * 2].
@@ -102,6 +104,10 @@ c that: 'inherited crosses into the parent registry name base'
   is: (errorOf value: [view greet])
   equals: 'PBNotSupportedError: read_data_file(): module ''view_crm'' has no directory (its module class declares no dataDirectory)'.
 c that: 'inherited past the end is nil' is: view deep equals: nil.
+c that: 'inherited at: past the end is nil' is: view deepItem equals: nil.
+c that: 'inherited past the end with an argument is refused'
+  is: ((errorOf value: [view deepWith: 1]) beginsWith: 'PBValidationError: ''deep:'' cannot be called with arguments: nothing defines it')
+  equals: true.
 c that: 'inherited at: answers a bound method' is: (view scaledTwice: 3) equals: 42.
 c that: 'inherited outside a method frame is PBUserError'
   is: (errorOf value: [view inherited])

@@ -1,12 +1,15 @@
 # M2. Things and kinds
 
 > **Pending:** the code of this chapter runs from phase 3 (protoBaseST 0.5.0). Until then its programs skip.
+> Today none of them runs: they wait for protoBaseST to read the model. Every answer the chapter states was
+> computed by `proto_db`, in Python, on the database the programs read.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Things, kinds and facts](../../concepts/02-things-kinds-and-facts.md) · previous:
 [M1, Ask the model](01-ask-the-model.md) · next: chapter M3.
 
 Programs: [examples/model/](../../../examples/model/README.md), the four files `02_things_and_kinds_*.st`.
+New to Smalltalk? Read [Reading the Smalltalk of the model track](reading-smalltalk.md) first.
 
 M1 asked the database what a word means. This chapter looks at what the answers are made of: things the
 business talks about, which stay themselves while what is known about them changes; numbers and words,
@@ -18,7 +21,8 @@ most likely to go wrong: a kind kept in the database looks like a class, and it 
 Ann's deal number 1, "Northgate supply", came into the ERP with a CRM import (a load of data from
 customer-relationship software) at the stage `qualified`, with a chance of winning of 0.3. Later Ann reviewed it and moved it to
 `proposal`, 0.5. A Smalltalk
-team had read the deal into its image before the review, as an instance of its own class `Opportunity`,
+team had read the deal into its [image](glossary.md) (the Smalltalk system's saved memory of classes and
+objects) before the review, as an instance of its own class `Opportunity`,
 and kept the object. Today the image says `qualified` and the database says `proposal`. Is the object in
 the image still deal 1? It has the same title and the same amount. So does any copy. The image cannot tell
 whether its object and the database's deal are the same deal, a stale copy of it, or a different deal that
@@ -43,7 +47,7 @@ program reads a deal through the names its kind gives, whatever language the pro
 **Its name.** A thing that stays itself while its facts change is an [**entity**](glossary.md); being the
 same one over time is its [**identity**](glossary.md). A number, a word or a date, which has no identity of
 its own, is a [**plain value**](glossary.md). A kind of entity, with its meaning in words and the facts it
-carries, is an [**entity type**](glossary.md), and each kind of fact it carries is an
+carries, is an [**entity type**](glossary.md), and each sort of fact it carries is an
 [**attribute**](glossary.md): `title`, `stage`, `amount`, `probability` are attributes of the entity type
 `erp.Opportunity`, and deal 1's stage, `proposal`, is a plain value. The place where the database keeps one
 entity is its [**cell**](glossary.md); its name, such as `erp.Opportunity#3be507f9ca7844b08f54407825ec840e`,
@@ -64,7 +68,12 @@ holds and where it stops.
 The programs read the database of M0 and M1, written by
 [`examples/model/build_erp.py`](../../../examples/model/README.md) with `proto_db` 2.0.0rc6, from the
 directory in `PROTOBASEST_MODEL_ERP`. They start as M1's do, open the database and ask it for its model,
-and they read only.
+and they read only. The first lines are M0's: the database is opened from a [space](glossary.md), the files
+on disk; `db snapshotAt: db history first` is a [snapshot](glossary.md), the database as its newest state left
+it; and `model` answers the object the programs call `view`, through which they ask about the model and the
+data. M0's key explains `extentOf:`, `where:`, `PBAttr`, `members` and `lesson check:`; in one line,
+`(view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')` is "every user whose `login` is
+`'ann'`", and `members first` takes the one found.
 
 ### 1. Simple: a deal, read through its attributes
 
@@ -85,7 +94,8 @@ lesson check: 'its owner''s login is a plain value' is: deal owner login equals:
 
 The program finds Ann as M1 found a business unit: every user, kept to the one whose `login` is `ann`.
 Her deals come in order of their number, and the first is deal 1. Then it reads the deal as any Smalltalk
-object is read, with unary messages: `title`, `stage`, `owner`. Nobody wrote those methods; their names are
+object is read, with unary messages, messages without arguments (Python's `deal.title`): `title`,
+`stage`, `owner`. Nobody wrote those methods; their names are
 the names of the attributes in the database, spelled exactly as the database spells them, and they answer
 what the database holds: "Northgate supply", `proposal`, and Ann, whose `login` is `ann`.
 
@@ -121,7 +131,9 @@ three the program read. That list is where the accessors come from.
 ### 2. Realistic: the same deal, before and after Ann's review
 
 The database keeps its past. `db history` lists its states, newest first: the glossary review M1 read,
-then Ann's review of deal 1, then the CRM import. The program reads the newest and the third:
+then Ann's review of deal 1, then the CRM import. The program reads the newest and the third, each through
+its own snapshot and `model`: `now` and `before` are two readings of two states of one database, not copies
+of it.
 
 <!-- example: examples/model/02_things_and_kinds_2_realistic.st -->
 ```smalltalk
@@ -163,18 +175,23 @@ lesson check: 'Ann read twice is equal' is: annBefore equals: ann.
 ```
 
 Two things are worth slowing down for. First, `dealBefore = dealNow` is false, though both are deal 1.
-Three things are at play. The entity is deal 1 itself, kept in its cell. A stored record is what one
-commit wrote into that cell: deal 1's facts as that commit left them. Ann's review wrote a new record, so
-the cell has held two, and each state of the database reads the record that was current in it. A reading
-is what a program holds after asking: `dealBefore` reads the import's record, `dealNow` the review's.
+To see why, tell three things apart, one at a time:
 
-`=` on two readings answers whether they are of the same entity and read the same stored record, as
-`proto_db`'s `==` does in Python. It is not Smalltalk's `==` (the two readings are two objects in the
-image), and it is not equality of facts: a commit that rewrote deal 1's record with the very same facts
-would still write a new record, and a reading of it would not be `=` to a reading of the old one. Ann's
-two readings are equal because no commit wrote a new record for her between the two states. So `=` tells
-you whether two readings read the same record; to ask whether they are of the same entity, compare their
-cells, never their facts.
+- **The entity** is deal 1 itself, kept in its cell, whatever its facts are.
+- **A [stored record](glossary.md)** is what one commit wrote into that cell: deal 1's facts as that commit
+  left them. The import wrote one; Ann's review wrote a second. The cell has held two, and each state of the
+  database reads the one that was current in it.
+- **A reading** is what a program holds after asking: `dealBefore` reads the import's record, `dealNow` the
+  review's.
+
+`=` on two readings answers whether they are of the same entity *and* read the same stored record, as
+`proto_db`'s `==` does in Python. A Smalltalker should take care here, because it is neither of the two
+equalities you know: it is not Smalltalk's `==` (the two readings are two objects in the image), and it is not
+equality of facts (a commit that rewrote deal 1's record with the very same facts would still write a new
+record, and a reading of it would not be `=` to a reading of the old one). Ann's two readings are equal because
+no commit wrote a new record for her between the two states. The rule to keep: `=` tells you whether two
+readings read the same record; to ask whether they are of the same entity, compare their cells, never their
+facts.
 
 Second, the program found deal 1 again without the cell name: in the earlier state it asked for Ann by her
 login and for her first deal by number, and landed in the same cell. What the business uses to find a
@@ -210,9 +227,11 @@ The class is written in protoST's script syntax: `Object subclass: #Opportunity 
 creates the class; `Opportunity class >> meaning` followed by an indented body adds a method on the class
 side, a method of the class itself (as a Python `classmethod`); `Opportunity >> stage` adds an instance
 method, here an accessor with a fallback. Other dialects write the same through a browser or a file-in.
-`Smalltalk includesKey: #Opportunity` asks whether the image holds a global of that name.
+`Smalltalk includesKey: #Opportunity` asks whether the image holds a global of that name; `#Opportunity` is a
+symbol, a name written as a value (see [Reading the Smalltalk](reading-smalltalk.md)).
 
-The second check is the other half of the lesson. The program imported the Smalltalk code of `erp_model`,
+The second check is the other half of the lesson. In short: a class named after the module is code that
+belongs to the module; a class named after the kind would pose as the kind. The program imported the Smalltalk code of `erp_model`,
 the module the database lists (its first lines, `Import from: 'protobase/modules/erp_model'.`), and the image
 now holds that module's code: among it a class `ErpModelOpportunity`, which writes down in Smalltalk what
 `erp_model` says about opportunities. It is still not a class `Opportunity`, and its name says why: it is the
@@ -294,6 +313,8 @@ A Smalltalker hears "entity type" and thinks "class". Much is familiar:
 
 What differs is where each lives and who can read it:
 
+- **Python and an assistant read it** without your image: the meaning, the attributes, the defaults. A
+  class is invisible outside the image that holds it. This is what is at stake in the other differences.
 - **An entity type is stored in the database**, next to the data. A class is code in one image.
 - **It keeps its past.** Every change to an entity type is recorded, and the database can be read as it
   was before the change (chapter M6). A class has its current definition, and whatever your source control
@@ -302,19 +323,17 @@ What differs is where each lives and who can read it:
   that brought it (example 3 read `erp_unknown` for `expected_close`), and a change can carry who made it
   and why, as the glossary review of M1 does; that is declared by the writer, not checked. A class's
   change is recorded, if at all, in your tools, not with the class.
-- **Python and an assistant read it** without your image: the meaning, the attributes, the defaults. A
-  class is invisible outside the image that holds it.
 - **It is assembled from modules in the database**, as `expected_close` showed; a class is whatever the
   image loaded.
 
-protoBaseST links the two, and the link is what makes the confusion easy. From phase 3 the accessors are
-the database's attribute names, read through one generic object, with no class of yours involved. The
-plan has phase 5 let a Smalltalk program write an entity type down as a class-like definition and install
-it (chapter M7), as `erp_model` was written down in Python and installed. Installing is a step, not a
+protoBaseST links the two, and the link is what makes the confusion easy. Once protoBaseST reads the model,
+the accessors are the database's attribute names, read through one generic object, with no class of yours
+involved. Later, a Smalltalk program will be able to write an entity type down as a class-like definition and
+install it (chapter M7), as `erp_model` was written down in Python and installed. Installing is a step, not a
 mirror: it stores in the database what the definition says, once, and after that the class is the source
 you install from, not the model. Edit the class, add an instance variable, change a comment, and the model
 has not changed: every other reader still sees the stored entity type, and is right to. A change of the
-model is a new step, recorded in the database (chapters M7 and M10). Whether phase 5 also gives each
+model is a new step, recorded in the database (chapters M7 and M10). Whether protoBaseST will also give each
 stored entity type a class of its own in the image is still open ([What this does not
 do](#what-this-does-not-do)).
 
@@ -341,7 +360,7 @@ class Opportunity(DBObject):
     contact = Relation("erp.Person", cardinality="many-to-one", inverse="opportunities")
 ```
 
-`Field` declares a fact with the kind of value it holds; `Computed` a figure worked out from other facts
+`Field` declares a fact with the type of value it holds; `Computed` a figure worked out from other facts
 (chapter M4); `Relation` a link to another kind, with how many sit on each side and the name it is read by
 from the other end (chapter M3); `unit` says that the amount is in the company's currency. Every answer of
 the examples is here: the meaning example 1 read, the default stage `lead` and the default probability 0.1
@@ -352,10 +371,10 @@ then on Python reads it from there, as Smalltalk does:
 Python `Version` of deal 1 has `entity.name`, the same cell name as `deal cell`. Python compares two
 readings as example 2 does: `==` holds when the entity and the stored record read are the same. And
 `expected_close` is not in this class at all: it comes from the module `erp_unknown`, as example 3 found.
-`proto_db` goes further (decision D110 in its own design log): an entity type can be stated as data alone,
-with no class written in any language: `proto_db` builds its record class from the catalog, and programs
-read it through the catalog. In protoBaseST's plan, phase 3 reads every entity through one generic object,
-and writing such kinds belongs to phase 5 (chapter M12).
+`proto_db` goes further: an entity type can be stated as data alone, with no class written in any language:
+`proto_db` builds its record class from the catalog, and programs read it through the catalog. protoBaseST
+will read every entity through one generic object; writing such kinds comes with writing the model (chapter
+M12).
 
 ## Exercises
 
@@ -418,20 +437,22 @@ lesson check: 'exercise 3, an entity carries the same words' is: northgate name 
 
 ## What this does not do
 
-- **Nothing runs yet.** The programs are written against the read API that phase 3 brings
-  (protoBaseST 0.5.0); today they print `SKIP: pending phase 3`. protoBaseST does not yet open a space
-  that `proto_db` 2.0.0rc5 or later wrote ([`not-done.md`](../../not-done.md)).
+- **Nothing runs yet.** The programs are written against the read calls protoBaseST does not have yet; today
+  they print a `SKIP:` line. protoBaseST does not yet open a database that `proto_db` 2.0.0rc5 or later wrote
+  ([`not-done.md`](../../not-done.md)).
 - **It only reads.** No program here changes an entity or an entity type; Ann's review was made by
-  `build_erp.py`, in Python. An entity read from the database refuses to be changed in place; changes are
-  written through the database, from phase 5.
-- **No class per entity type yet.** From phase 3 every entity reads through one generic object,
-  `PBEntityVersion`, whose accessors are the attribute names. Whether phase 5 adds a Smalltalk class per
-  entity type, and how kinds stated as data alone (`proto_db`'s D110) are written from Smalltalk, is
-  decided in those phases (open point 2 of the read API design note,
-  `docs/superpowers/specs/2026-12-18-read-api-sketch.md`).
-- **Example 3's first check assumes the image has no class `Opportunity`.** If the Smalltalk spelling of the
-  module `erp_model` (phase 2) brings a class of that name into the image, that check changes; what the
-  example shows does not.
+  `build_erp.py`, in Python. An entity read from the database refuses to be changed in place; changes will be
+  written through the database once protoBaseST writes the model.
+- **No class per entity type yet.** Once protoBaseST reads the model, every entity reads through one generic
+  object, `PBEntityVersion`, whose accessors are the attribute names. Whether a Smalltalk class per entity
+  type comes later, and how kinds stated as data alone are written from Smalltalk, is not decided yet.
+- **Example 3's first check assumes the image has no class `Opportunity`.** The Smalltalk code of the module
+  `erp_model` names its classes after the module (`ErpModelOpportunity`), so it brings none; if that ever
+  changed, the check would change, and what the example shows would not.
 - **The cell name is not a business key.** It is drawn at random when the entity is made and differs from
   one build to the next; find an entity by what the business knows (a login, a number) and compare cells
   to tell whether two readings are of the same one.
+
+*For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5 (0.7.0) of
+the rc6 parity programme; the read calls are those of `docs/superpowers/specs/2026-12-18-read-api-sketch.md`,
+whose open point 2 is the class-per-type question; kinds stated as data alone are `proto_db`'s decision D110.

@@ -316,6 +316,20 @@
   `src/protobase/modules/`; `docs/deviations.md` says which registry each reader's view uses and that the
   fallback is reached only through `PBObjectSpace >> view:`; `docs/not-done.md` and the README state that the
   runtime registry is read, not installed.
+- Learner review of chapter M8 (`docs/tutorial/model/reviews/2026-12-phase2.md`, decision P2-23): two fresh readers,
+  a Smalltalker and a Python programmer, read the concept guide, M2, M8 and the glossary; every finding is fixed or
+  answered in the text. A new concept page, `docs/concepts/07-modules-and-extension.md`, says first that the database
+  stores module names and each language supplies the code; a new page, `docs/tutorial/model/reading-smalltalk.md`,
+  teaches Python readers the Smalltalk the chapters use. Every learner page has one status note at the top, and its
+  prose no phase, release or decision numbers (they move to "For maintainers" lines). M8 is re-paced: its terms come
+  one at a time, "record" is settled against M2's stored record, a registry name is told apart from the entity type of
+  the same name, `resolve:`'s `kind` is called the sort of definition, and "newest first" is now "last in load order
+  first"; the second-writer section moves after the examples and defines transaction, binding and adopted list in
+  turn. Example 1 (11 checks) declares two modules that do not depend on each other and shows that two lists of the
+  same names build one load order, broken by name, and one answer. Example 2 explains `this inherited label` as two
+  messages and what it answers past the last definition; `tests/unit/object_view.st` (57 checks) adds two checks for
+  it. The glossary adds image, object view, registry, snapshot, space, stored record and transaction; M0 defines a
+  transaction.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

@@ -3,6 +3,10 @@
 [Concept guide](README.md) · previous: [Rules and how strongly they hold](04-rules-and-how-strongly.md) ·
 next: [One truth, many consumers](06-one-truth-many-consumers.md)
 
+> **Status:** this page has no code. Reading earlier versions (chapter M6) waits for protoBaseST to read the
+> model (planned for 0.5.0); recording changes of meaning (chapter M10) waits for it to write the model (planned
+> for 0.7.0). Neither chapter is written yet.
+
 ## A situation in the ERP
 
 In March the board saw a pipeline of 17000 for Ann. Today the same deals give 20000, because last
@@ -65,7 +69,8 @@ a given moment gets its answer together with a note saying so.
 
 **Attribution is declared, not proven.** The database records the name the writer gives; it does not
 check it. A program that says it is the director is recorded as the director. Who may accept a proposal
-is decided by a rule the program gives the database when it opens it; the database applies the rule to
+is decided by a rule the program hands to the database when it starts working with it (when it opens the
+database, before reading or writing anything); the database applies the rule to
 the name declared and does not check the name. By default an acceptance made in an assistant's name
 (attribution "on behalf of" a person) is refused, so an assistant can propose but not accept. A program
 may give another rule; as an illustration only, one that lets just the sales director's tool accept
@@ -76,13 +81,13 @@ name.
 
 An image keeps a change log of source, and Monticello or Tonel keeps versions of code. Here the thing
 versioned is the meaning of the business, and it is versioned in the database every program reads, so a
-Python report from June and a Smalltalk program (from phase 3) can
+Python report from June and a Smalltalk program (once protoBaseST reads the model) can
 both ask what "pipeline" meant in March and get
 the same answer.
 
 ## Where it runs
 
-The model tutorial reads versions and as-of definitions in chapter M6 (History), from phase 3
-(protoBaseST 0.5.0), and makes statements, proposals, migrations, perennial names and caveats run in
-chapter M10 (Meaning that changes), from phase 5 (protoBaseST 0.7.0). See
+The model tutorial reads versions and as-of definitions in chapter M6 (History), and makes statements,
+proposals, migrations, perennial names and caveats run in chapter M10 (Meaning that changes); neither is
+written yet. See
 [From idea to chapter](README.md#from-idea-to-chapter).

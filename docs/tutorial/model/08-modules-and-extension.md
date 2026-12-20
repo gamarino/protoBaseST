@@ -1,20 +1,22 @@
 # M8. Modules and extension
 
 > **Pending:** the code of this chapter runs from phase 2, except example 2, which runs from phase 3 (protoBaseST 0.5.0) and skips until then.
+> Today examples 1 and 3 and the exercises run, against a database Python wrote. Example 2 waits for
+> protoBaseST to read a deal as one of its kind. Installing a module from Smalltalk is not built yet.
 
-[Model track](README.md) · [Glossary](glossary.md) · concept page:
-[Things, kinds and facts](../../concepts/02-things-kinds-and-facts.md) · previous: chapter M7 · next:
+[Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
+page: [Modules and extension](../../concepts/07-modules-and-extension.md) · previous: chapter M7 · next:
 chapter M9.
 
 Programs: [examples/model/](../../../examples/model/README.md), the four files
 `08_modules_and_extension_*.st`.
 
-M2's third example met a module, `erp_unknown`, that added a fact, `expected_close`, to a kind another
-module had declared. This chapter shows how modules add to a kind, here with methods and defaults rather
-than facts, on a smaller database; facts added this way are read from phase 3, with the rest of the entity
-reads. It shows how several teams add to one kind of thing without editing each other's code, how every
-reader agrees on whose addition answers, and where a Smalltalker's knowledge of inheritance helps and where
-it misleads.
+M1 called a module a named unit of a model, written as code and installed into the database. M2's third
+example met one, `erp_unknown`, that added a fact, `expected_close`, to a kind another module had declared.
+This chapter shows how modules add to a kind, here with methods and fixed values rather than facts, on a
+smaller database. It shows how several teams add to one kind of thing without editing each other's code, how
+every reader agrees on whose addition answers, and where a Smalltalker's knowledge of inheritance helps and
+where it misleads.
 
 ## The problem
 
@@ -30,78 +32,67 @@ two images disagree. One loaded the CRM code and labels deals in dollars; anothe
 in pesos; a Python program reading the same database knows neither subclass. Which label is the deal's?
 Each image answers with confidence, and nothing in the database says which teams' additions apply to it.
 
-**The idea, in plain words.** Each team writes its additions as a named unit of code. A unit does not
-replace the kind or subclass it; it adds definitions to the kind under the kind's name: a method, such as
-the label, or a plain value to answer when nothing more specific does, such as the currency. The database
-lists, by name, the units it was built with. From that list alone, every reader computes one order: a unit
-comes after the units it depends on, and ties are broken by name, so the order does not depend on who
-installed what first. When a deal is asked for its label, the definitions are searched in that order, the
-newest first, and the first one found answers. A newer definition can call the one it replaces, with the
-same deal, so the CRM team's label is the reporting team's label plus a few words. A reader that lacks the
-code of a unit the database lists refuses to answer rather than answer without it.
+**The idea, in plain words.** Start with what the database keeps: the names of units of code, not the code.
+Each team writes its additions as a named unit of code, and the database lists, by name, the units that
+apply to it. Python and Smalltalk each supply their own code for each name; a program that has no code for a
+name the database lists refuses to answer, rather than answer without it.
 
-**Its name.** A named unit of code that adds definitions is a [**registry module**](glossary.md) (M1
-called it a module; "registry" says that its definitions are found through the database's list). The
-dotted name the modules add to, `erp.Opportunity`, is a [**registry name**](glossary.md): it is not a
-class in any language. What one module adds to a registry name is its [**extension**](glossary.md); a
-method or a plain value it defines is a definition, and a definition that is a value, not a method, is a
-[**data default**](glossary.md). The order every reader computes from the list is the
-[**load order**](glossary.md). The module that every list starts with, and whose registry name every search
-ends at, is [**base**](glossary.md). A record names what it falls back on, other records or registry
-names, as its [**parents**](glossary.md), in order; the order in which the record, its parents and the
-registry names they reach are searched, each once, is its [**linearization**](glossary.md), computed by a
-rule called [**C3**](glossary.md) (below). A newer definition reaches the one it replaces with the message
-`inherited`, the last term of this chapter: [**inherited**](glossary.md). And for each registry
-name the modules introduced, the database keeps a stored record whose one parent is that name: its
-[**catalog object**](glossary.md), a record you can ask what the modules define for the kind.
+A unit adds to a kind under the kind's name. It does not replace the kind and does not make a new one: a deal
+stays an opportunity. What it adds are definitions: a method, such as the label, or a plain value to answer
+when nothing more specific does, such as the currency.
 
-**C3, in plain words.** A record may name several parents, and each parent states an order of its own:
-the registry name `erp.Opportunity` comes before base, because base is every name's last parent. C3 merges
-all those orders into one that keeps each of them; Python orders the superclasses of a class with the same
-rule. When no single order can keep them all, C3 has no answer, and `proto_db` refuses: a name is never
-looked up in some arbitrary order. Example 3 meets that refusal.
+From the list of names, every reader computes one order: a unit comes after the units it depends on, and two
+units that do not depend on each other come in the order of their names. The order in which the units were
+installed plays no part; example 1 shows two lists of the same names giving one order.
 
-**For a Smalltalker.** Much of this is familiar: a method found by looking along an order, a newer method
+When a deal is asked for its label, the definitions are searched from the unit last in that order back to
+the first, and the first one found answers. A definition can call the one it replaces, with the same deal, so
+the CRM team's label is the reporting team's label plus a few words.
+
+**Its name.** One term at a time, each with the example's instance:
+
+- The named unit of code, `erp_labels` or `erp_crm`, is a [**registry module**](glossary.md). M1 called it
+  a module; "registry" says that its definitions are found through the database's list.
+- The dotted name the modules add to, `erp.Opportunity`, is a [**registry name**](glossary.md). It is
+  spelled like M2's entity type `erp.Opportunity` because it is the same name, seen from the modules' side:
+  the entity type says what an opportunity is and which facts it carries, and the registry name is where
+  modules put definitions for it. That is how a deal reaches them: when `proto_db` reads a deal as an
+  opportunity, it gives the deal the name of its kind as its last parent (below), never stored, so a name
+  sent to the deal reaches the definitions under `erp.Opportunity`. protoBaseST will read deals the same way;
+  that part is not built yet, which is why example 2 waits. The registry name is bound to no class in any
+  language.
+- What one module adds under one registry name is its [**extension**](glossary.md): `erp_labels`' extension
+  of `erp.Opportunity` holds a `label` and a `currency`. Each thing it adds is a definition; a definition
+  that is a value, not a method, is a [**data default**](glossary.md), as `currency` is. (It is not the
+  default of a fact, such as M2's default stage `lead`, which the kind declares for every deal.)
+- The order every reader computes from the list is the [**load order**](glossary.md), and the modules of one
+  list, loaded in that order, are a [**registry**](glossary.md). The module every list starts with is
+  [**base**](glossary.md); installing the first module adds it.
+- The message by which a definition reaches the one it replaces is [**inherited**](glossary.md), as in
+  `this inherited label`; example 2 shows it at work.
+
+**How a name is searched.** In this chapter a record is one object in the database's form: named fields
+and, if it names them, its parents. A deal's [stored record](glossary.md) (M2) is one; a program may also
+build one in memory, which this chapter never saves. A record names what it falls back on, in order, as its
+[**parents**](glossary.md): other records, or registry names. When a name is asked of a record, the record
+itself is searched first, then its parents, then what they fall back on in turn, each once; that order is
+the record's [**linearization**](glossary.md). Every registry name falls back on base last, so the
+linearization of a record whose one parent is `erp.Opportunity` is: the record, `erp.Opportunity`, base.
+
+**C3, in plain words.** A record can have several parents, and a registry name can have parents of its own.
+In the ERP this happens when one kind is a special case of another: the module `erp_forecast` declares a key
+contact as a special case of a person, so the registry name `erp.KeyContact` has `erp.Person` as a parent,
+and a key contact's own definitions are searched before a person's. Each parent then states an order of its
+own ("`erp.KeyContact`, then `erp.Person`, then base"; "`erp.Person`, then base"), and the linearization must
+keep all of them. The rule that merges them is [**C3**](glossary.md); Python orders the superclasses of a
+class with the same rule. When no single order keeps them all, C3 has no answer, and `proto_db` refuses: a
+name is never looked up in some arbitrary order. Example 3 builds such a record on purpose to meet that
+refusal.
+
+**For a Smalltalker.** Much of this is familiar: a method found by looking along an order, a method
 calling the one it overrides, a package adding methods to another package's class. What differs is what
 the order is made of, who fixes it, and where it is recorded; the section
 [Modules are not subclasses](#modules-are-not-subclasses) below goes through it.
-
-### When another program installs a module
-
-This part has no example program: it needs two writers, and a module installed by one of them between two
-transactions of the other, which a single program cannot stage. The examples below read through a
-snapshot: one version, read with the modules it lists, whatever happens to the database afterwards. A
-program that works with the database as it is now uses a transaction instead: a transaction reads the
-newest version when it starts, and is also how a program writes. While your program runs, another program,
-in Python or in Smalltalk, may install a module and change the list. A process that answered with the list
-it loaded at the start would mix today's data with yesterday's modules; one that rebuilt its registry
-silently, in the middle of its work, would change answers under its own feet.
-
-protoBaseST does what `proto_db` does. The first transaction of a database in a space ties the database to
-the module list it read; that tie is the database's [**binding**](glossary.md), and the registry built for
-that list is shared by every later transaction on it. The lists a space has bound are its
-[**adopted lists**](glossary.md): a transaction that reads a version whose module list the space has
-adopted reads with that list's registry. Suppose another program installs `erp_crm` after this space bound
-the list `'base' 'erp_model' 'erp_labels'`. A transaction that starts afterwards reads a version whose
-module list the space never adopted. It still starts and reads stored values, but its first lookup that
-needs the registry is refused, naming both lists and the way out:
-
-```text
-Database 'erp': registry built for modules ['base', 'erp_model', 'erp_labels'] but the database lists ['base', 'erp_model', 'erp_labels', 'erp_crm']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: 'erp' to rebuild it
-```
-
-The lists are written as Python writes them, and the sentence is `proto_db`'s, with the Smalltalk name of
-the recovery. `space reloadRegistry: 'erp'` reads the list the database holds now, builds the registry for
-it and binds the database to it; the next transaction reads `currency` as `'USD'`. The reload is a
-decision your program makes, at a moment it chooses, never something that happens to it.
-`examples/model/run_with_modules_database.sh` stages exactly this, with `proto_db` as the other program,
-and checks the text above and the `'USD'` after the reload.
-
-**What to try.** With the database of the examples, start a transaction, `tr := db newTransaction`, and
-ask `tr registry key`: the four modules, the list the space has just bound. Then send
-`space reloadRegistry: 'erp'`, where `space` is the `PBObjectSpace` the database was opened from: it answers
-a registry with the same key, since nobody installed anything, and the next transaction reads with that new
-registry (`db newTransaction registry` is the registry the reload answered).
 
 ## Examples
 
@@ -111,7 +102,8 @@ directory in `PROTOBASEST_MODEL_MODULES`. It is the database of chapter 8 of `pr
 `erp_model` was installed, then Ann, her contact Pat and two deals were written, then `erp_labels`, then
 `erp_crm`. The deals were written before the last two modules existed, and no record was rewritten when
 they were installed. Every figure the chapter states was computed by `proto_db`, in Python, on that
-database.
+database. The code is Smalltalk; [Reading the Smalltalk of the model track](reading-smalltalk.md) explains
+each form it uses.
 
 The modules are Python's `erp_labels` and `erp_crm` (shown in
 [Where Python sees the same thing](#where-python-sees-the-same-thing)) and their Smalltalk versions,
@@ -139,13 +131,20 @@ ErpLabelsOpportunity class >> label                                      "a meth
 A module is a class whose class side answers its name, the modules it depends on and its extensions. An
 extension is a class whose class side says which registry name it extends; every other class-side method
 it defines is one definition, named by its selector. A definition that answers a block is a method; any
-other answer is a data default. The block takes the receiver first, `this` (Python's `self`), because the
-method does not belong to the deal's class: no class of the deal exists. Each value goes through
-`PBCodec pyStr:`, which writes it as Python's f-string does (`str()`: a deal with no title reads `None`, a
-number written as text shows without quotes, a date reads `2026-12-19`; each kind of value is checked against
-Python's own `str()`), so the label answers what Python's answers. The first line loads the module
-`erp_labels` depends on, so that a program loads a module and everything it needs with one line. And
-`erp_crm.st`, which replaces both definitions and calls the label it replaces:
+other answer is a data default. The block takes the receiver first, `this` (Python's `self`): the deal the
+label is asked of. It is a parameter, not `self`, because the method does not belong to a class of the
+deal; no such class exists. `PBCodec pyStr:` turns each value into text as Python's `str()` does, so the
+label reads the same in both languages. The first line loads the module `erp_labels` depends on, so that a
+program loads a module and everything it needs with one line. The name the class side answers, `moduleName`,
+is how a reader finds the code: for each name the database lists, it takes the loaded module class that
+answers that name, and refuses when none does (example 3).
+
+A data default cannot be a block: a class-side method that answers a block always defines a method, and a
+block that takes no receiver is refused as soon as a registry that lists the module is built. Python has the same rule from the other
+side: a function in the class is a method, and a lambda or any other callable is refused as a data default.
+A data default is a plain value, the same for every deal that reaches it.
+
+And `erp_crm.st`, which replaces both definitions and calls the label it replaces:
 
 <!-- module: src/protobase/modules/erp_crm.st -->
 ```smalltalk
@@ -183,11 +182,12 @@ registry key printNl.
 lesson check: 'the load order' is: registry key equals: #('base' 'erp_model' 'erp_labels' 'erp_crm').
 ```
 
-`snap` is the newest version of the database, as M2's programs read it. `registry` answers the modules
-that version lists, loaded: the runtime registry, from which every definition is found. Its `key` is the
-load order. base comes first, though nobody installed it by hand: installing the first module put it
-there. Then each module after the ones it depends on: `erp_labels` needs `erp_model`, `erp_crm` needs
-`erp_labels`. A database that installed the same three modules in another order would read the same key.
+`snap` is a [snapshot](glossary.md) of the newest version of the database, as M2's programs read it.
+`registry` answers the registry of the modules that version lists: the modules loaded, from which every
+definition is found. Its `key` is the load order. base comes first, though nobody installed it by hand:
+installing the first module put it there. Then each module after the ones it depends on: `erp_labels` needs
+`erp_model`, `erp_crm` needs `erp_labels`. These three form a single line of dependencies, so only one order
+is possible; the end of this example shows two modules that do not depend on each other.
 
 <!-- example: examples/model/08_modules_and_extension_1_simple.st -->
 ```smalltalk
@@ -197,9 +197,9 @@ chain printNl.
 lesson check: 'the chain of erp.Opportunity' is: chain equals: #('erp_crm' 'erp_labels' 'erp_model').
 ```
 
-`chainOf:` lists the extensions of one registry name, newest first: `erp_crm`'s, then `erp_labels`', then
-`erp_model`'s, the declaration of the kind itself. A name is searched along that list, and the first
-extension that defines it answers.
+`chainOf:` lists the extensions of one registry name, last in load order first: `erp_crm`'s, then
+`erp_labels`', then `erp_model`'s, the declaration of the kind itself. A name is searched along that list,
+and the first extension that defines it answers.
 
 <!-- example: examples/model/08_modules_and_extension_1_simple.st -->
 ```smalltalk
@@ -210,24 +210,98 @@ lesson check: 'the record itself first' is: order first equals: entry record.
 lesson check: 'then the kind, then base' is: (order copyFrom: 2 to: order size) equals: #('erp.Opportunity' 'base').
 ```
 
-The catalog object of `erp.Opportunity` is kept in the database root `__catalog`; its one parent is the
-registry name. A stored record does not know which modules to read it with, so the program asks the
-version for a view of it, `snap view:`: the record as this version's modules see it. `linearization`
-answers the order in which a name is searched: the record itself first (anything it holds wins), then
-`erp.Opportunity`, then base, which every registry name reaches last.
+The program needs a record to ask, and it has no deal yet: reading deals as opportunities is example 2's.
+For each registry name its modules introduced, the database keeps a stored record whose one parent is that
+name: its [**catalog object**](glossary.md), kept under the name in the database root `__catalog` (a root is
+a named entry point of the database). A record, stored or not, does not know which modules to read it with:
+the list of modules belongs to a version of the database. So the program asks the snapshot for an
+[**object view**](glossary.md) of it, `snap view:`: the record as this version's modules see it, which
+answers messages by searching. The deals of example 2 need no `view:`: they are read through a snapshot's
+`model`, which reads every deal with that snapshot's modules. `linearization` answers the order a name is
+searched in: the record itself first (anything it holds wins), then `erp.Opportunity`, then base, which every
+registry name reaches last.
 
 <!-- example: examples/model/08_modules_and_extension_1_simple.st -->
 ```smalltalk
 "Which currency, and which module's definition answered."
 entry currency displayNl.
-lesson check: 'the newest definition answers' is: entry currency equals: 'USD'.
+lesson check: 'the definition last in load order answers' is: entry currency equals: 'USD'.
 lesson check: 'it is erp_crm''s' is: (entry resolve: 'currency') module equals: 'erp_crm'.
+lesson check: 'it is a data default' is: (entry resolve: 'currency') kind equals: #data.
 ```
 
 `entry currency` reads like an accessor, and nobody wrote one: the view searches the linearization for
-`currency`. The record holds none; `erp.Opportunity`'s chain has two, and the newest, `erp_crm`'s `'USD'`,
-answers. `resolve:` answers the same search as a description of what was found: the value, its kind (a
-data default here), where in the linearization it was found, and the module whose definition it is.
+`currency`. The record holds none; `erp.Opportunity`'s chain has two, and the first in the chain, `erp_crm`'s
+`'USD'`, answers. `resolve:` answers the same search as a description of what was found: the value, the sort
+of definition it is (the API calls it `kind`: `#data` for a data default, `#method` for a method, `#own`
+for a value the record holds itself), where in the linearization it was found, and the module whose
+definition it is.
+
+Now the claim that matters most in this chapter: the order depends on the set of names, not on the order
+they were installed in. The database's own three modules cannot show it, since their dependencies allow one
+order only. So the program declares two more modules, for two teams that do not know each other: finance
+wants figures in euros, export in Brazilian reais. Neither module depends on the other, and both define
+`currency`:
+
+<!-- example: examples/model/08_modules_and_extension_1_simple.st -->
+```smalltalk
+"Two teams that do not know each other: two modules, neither depending on the other, both defining currency."
+PBModule subclass: #ErpFinanceModule.
+ErpFinanceModule class >> moduleName  ^ 'erp_finance'.
+ErpFinanceModule class >> depends     ^ #('erp_model').
+ErpFinanceModule class >> extensions  ^ { ErpFinanceOpportunity }.
+PBExtension subclass: #ErpFinanceOpportunity.
+ErpFinanceOpportunity class >> extends  ^ 'erp.Opportunity'.
+ErpFinanceOpportunity class >> currency ^ 'EUR'.
+
+PBModule subclass: #ErpExportModule.
+ErpExportModule class >> moduleName  ^ 'erp_export'.
+ErpExportModule class >> depends     ^ #('erp_model').
+ErpExportModule class >> extensions  ^ { ErpExportOpportunity }.
+PBExtension subclass: #ErpExportOpportunity.
+ErpExportOpportunity class >> extends  ^ 'erp.Opportunity'.
+ErpExportOpportunity class >> currency ^ 'BRL'.
+```
+
+These two modules live only in this program: no database lists them and Python has no code for them, since
+nothing in protoBaseST installs a module yet. What the program can do is what a reader does with the list a
+version holds: build a registry from a list of names. It builds two, from the same four names in the two
+orders in which two databases could have installed them:
+
+<!-- example: examples/model/08_modules_and_extension_1_simple.st -->
+```smalltalk
+"The same four names in the two orders two databases could have installed them in: each list builds a registry."
+one := PBRegistry build: #('base' 'erp_model' 'erp_finance' 'erp_export') from: PBModuleDirectory image.
+two := PBRegistry build: #('base' 'erp_model' 'erp_export' 'erp_finance') from: PBModuleDirectory image.
+one key printNl.
+lesson check: 'one load order from either list' is: two key equals: one key.
+lesson check: 'the tie is broken by name' is: one key equals: #('base' 'erp_model' 'erp_export' 'erp_finance').
+lesson check: 'erp_finance, last in load order, is searched first'
+  is: ((two chainOf: 'erp.Opportunity') collect: [:link | link module]) equals: #('erp_finance' 'erp_export' 'erp_model').
+
+"A record in memory whose one parent is the kind's name, searched through each registry."
+record := PBObject withAll: #() parents: #('erp.Opportunity').
+found := { PBResolution resolve: 'currency' in: record registry: one. PBResolution resolve: 'currency' in: record registry: two }.
+lesson check: 'both registries answer EUR, erp_finance''s'
+  is: (found collect: [:each | { each value. each module }]) equals: #(#('EUR' 'erp_finance') #('EUR' 'erp_finance')).
+```
+
+`PBRegistry build:from:` builds the registry of a list of names, taking each module's code from the image
+(`PBModuleDirectory image`). Both lists give one load order: base, `erp_model`, then the two modules that
+were waiting for nothing but `erp_model`, in the order of their names, `erp_export` before `erp_finance`.
+That is the tie, and it is broken by name alone: by code point, so an upper-case letter sorts before a
+lower-case one, and no team chooses it. `erp_finance`, last in load order, is first in the chain, so a
+record whose parent is the kind's name answers `'EUR'` through either registry.
+`PBResolution resolve:in:registry:` is the search a view makes, with the registry given by hand.
+
+Two consequences for a team. A tie is decided by the module names, not by merit or by who installed last, so
+two teams that both define `currency` and do not depend on each other have not agreed on anything: the one
+whose name sorts last wins, silently. If one definition must come after the other, its module must depend on
+the other, as `erp_crm` depends on `erp_labels`. And the database stores only the names: its list keeps them
+in the order they happened to be installed, with each one's dependencies, but no reader uses that order;
+every reader derives the load order from the names, every time. `proto_db` breaks ties the same way: its own
+tests install two such modules in both orders in two databases, and both read the value of the module whose
+name sorts last.
 
 ### 2. Realistic: a label two modules write
 
@@ -245,14 +319,33 @@ lesson check: 'the label is erp_crm''s' is: (deal resolve: 'label') module equal
 ```
 
 The label is "#1 ERP licences (lead), expected 6000.0 USD", as Python prints it. Follow it from the
-outside in. `deal label` found `erp_crm`'s definition first, and ran its block with `this` the deal.
-`this inherited label` continued the search after `erp_crm`'s extension, with the same deal, and found
-`erp_labels`' definition, which answered "#1 ERP licences (lead)": the deal's number, title and stage
-(`lead`, the kind's default, since the deal was written without a stage). Back in `erp_crm`'s block,
-`this expected` read the expected value the kind computes (12000 at a chance of 0.5), and `this currency`
-searched from the start again, so it found `erp_crm`'s own `'USD'`, not `erp_labels`' `'ARS'`. That last
-point matters: a name sent to `this` is always searched from the start, so a later module's definition
-wins even inside an earlier module's method.
+outside in, keeping track of where each search starts.
+
+- `deal label` searches from the start of the deal's linearization. It finds `erp_crm`'s definition first,
+  and runs its block with `this` the deal.
+- `this inherited label` is two messages. `this inherited` answers a lookup that starts just after the
+  extension whose method is running, here `erp_crm`'s; `label` is then sent to that lookup. It reads as
+  it looks: `this inherited` answers an object, and `label` is sent to it. The lookup searches
+  with the same deal as receiver and finds `erp_labels`' definition, which answers "#1 ERP licences (lead)":
+  the deal's number, title and stage (`lead`, the kind's default, since the deal was written without a
+  stage). The lookup is not a value: it cannot be stored, and it is meant to be used at once, inside the
+  method. Python's `self._super()` answers the same sort of lookup.
+- Back in `erp_crm`'s block, `this expected` read the expected value the kind computes (12000 at a chance of
+  0.5), and `this currency` searched from the start again, so it found `erp_crm`'s own `'USD'`, not
+  `erp_labels`' `'ARS'`.
+
+That last point matters: a name sent to `this` is always searched from the start, so the definition of the
+module last in load order wins even inside the method of a module earlier in it. Only `this inherited`
+starts further down.
+
+What if nothing further down defines the name? Had `erp_labels`' label called `this inherited label`, the
+lookup would have gone on to `erp_model`'s extension and then to base, and neither defines `label`: past the
+last definition, `this inherited label` answers nil, a miss, as a name nobody defines does (exercise 3). It
+is not an error. `proto_db` does the same: `self._super().label` answers `None` there. With an argument,
+`this inherited label: x` past the last definition is refused, since there is nothing to call; in Python
+calling `None` fails too. A method that may be the last definition can ask first: `this inherited at: 'label'`
+answers nil there, and otherwise the method, ready to run with `value`; Python's idiom is
+`if self._super().label:`.
 
 <!-- example: examples/model/08_modules_and_extension_2_realistic.st -->
 ```smalltalk
@@ -268,8 +361,8 @@ lesson check: 'one deal, one cell' is: dealBefore cell equals: deal cell.
 The second newest version is the one before `erp_crm` was installed; its list ends with `erp_labels`.
 Read there, the same deal, in the same cell, labels itself "#1 ERP licences (lead)" and answers `'ARS'`.
 Each version of the database is read with the modules it lists, so an old version is never mixed with
-today's definitions. The deal's record is the same in both versions: nothing about the deal changed, only
-the list of modules.
+today's definitions. The deal's stored record is the same in both versions: nothing about the deal changed,
+only the list of modules.
 
 ### 3. At an edge: two refusals, each named
 
@@ -289,11 +382,12 @@ odd := snap view: (PBObject withAll: #() parents: #('base' 'erp.Opportunity')).
 lesson check: 'no order can satisfy it' signals: PBValidationError containing: 'Inconsistent parent hierarchy: no C3 linearization can order' during: [odd currency].
 ```
 
-The record is built in memory and never saved. Its parents say "base, then `erp.Opportunity`"; the name
-`erp.Opportunity` says "me, then base". No order keeps both, so C3 has no answer, and the first lookup is
-refused with `proto_db`'s own words: "Inconsistent parent hierarchy: no C3 linearization can order
-registry name 'base', registry name 'erp.Opportunity'". The fix is the order the name already states:
-`#('erp.Opportunity' 'base')`, or simply `#('erp.Opportunity')`, since base comes last anyway.
+The record is built in memory and never saved; nobody would build it on purpose, and the example does so
+only to meet the refusal. Its parents say "base, then `erp.Opportunity`"; the name `erp.Opportunity` says
+"me, then base". No order keeps both, so C3 has no answer, and the first lookup is refused with `proto_db`'s
+own words: "Inconsistent parent hierarchy: no C3 linearization can order registry name 'base', registry
+name 'erp.Opportunity'". The fix is the order the name already states: `#('erp.Opportunity' 'base')`, or
+simply `#('erp.Opportunity')`, since base comes last anyway.
 
 <!-- example: examples/model/08_modules_and_extension_3_edge.st -->
 ```smalltalk
@@ -302,14 +396,57 @@ partial := (PBObjectSpace storage: (PBFileStorage path: path) modules: { PBBaseM
 lesson check: 'the refusal names erp_crm' signals: PBNotSupportedError containing: 'Database ''erp'' lists modules this process cannot load: Module ''erp_crm''' during: [(partial snapshotAt: partial history first) registry].
 ```
 
-`storage:modules:` opens the space with only the module classes given, as a process would that was
-deployed without the CRM team's code. The database lists `erp_crm`; this process has no Smalltalk version
-of it, so it cannot build the registry, and says which module is missing. It does not answer with the
-modules it has: a label without `erp_crm` would be the reporting team's, confidently wrong. Python refuses
-the same database in the same words up to the cause ("cannot be imported from …" there, no Smalltalk
-version here). As in Python, reading the stored records themselves needs no registry, and the database
-opens: the refusal comes at the first lookup that needs the modules, here the `registry` the program asks
-for.
+The first line opens the database as every program does, from a [space](glossary.md) (the files on disk,
+`PBObjectSpace`), but `storage:modules:` gives the space only the module classes listed, as a process
+would that was deployed without the CRM team's code. The database lists `erp_crm`; this process has no
+Smalltalk version of it, so it cannot build the registry, and says which module is missing. It does not
+answer with the modules it has: a label without `erp_crm` would be the reporting team's, confidently wrong.
+Python refuses the same database in the same words up to the cause ("cannot be imported from …" there, no
+Smalltalk version here). As in Python, reading the stored records themselves needs no registry, and the
+database opens: the refusal comes at the first lookup that needs the modules, here the `registry` the
+program asks for.
+
+### When another program installs a module
+
+The examples read through a snapshot, which never changes. This section is about a program that keeps
+working while the database changes under it. It has no example program: it needs two writers, and a module
+installed by one of them while the other runs, which a single program cannot stage. Take the terms one at a
+time.
+
+- A program that works with the database as it is now, not as one version left it, uses a
+  [transaction](glossary.md) (M0): a unit of work that reads the newest version when it starts, and is also
+  how a program writes. `tr := db newTransaction` starts one.
+- The database was opened from a space, and one space can serve many transactions, one after another. The
+  first transaction of a database in a space ties the database to the module list that transaction read.
+  That tie is the database's [**binding**](glossary.md), and the registry built for that list is shared by
+  every later transaction on the database.
+- Each list a space has bound a database to is one of its [**adopted lists**](glossary.md). A transaction that
+  reads a version whose module list the space has adopted reads with that list's registry.
+
+Now the event. Suppose this space bound `erp` to the list `'base' 'erp_model' 'erp_labels'`, and then another
+program, in Python or in Smalltalk, installs `erp_crm`. A transaction that starts afterwards reads a version
+whose module list the space never adopted. A process that silently kept the old list would mix today's data
+with yesterday's modules; one that rebuilt its registry silently, in the middle of its work, would change its
+answers under its own feet. So the transaction still starts and reads stored values, but its first lookup that
+needs the registry is refused, naming both lists and the way out:
+
+```text
+Database 'erp': registry built for modules ['base', 'erp_model', 'erp_labels'] but the database lists ['base', 'erp_model', 'erp_labels', 'erp_crm']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: 'erp' to rebuild it
+```
+
+The lists are written as Python writes them, and the sentence is `proto_db`'s, with the Smalltalk name of
+the recovery. `space reloadRegistry: 'erp'` reads the list the database holds now, builds the registry for
+it and binds the database to it; the next transaction reads `currency` as `'USD'`. The reload is a
+decision your program makes, at a moment it chooses, never something that happens to it.
+`examples/model/run_with_modules_database.sh` stages exactly this, with `proto_db` as the other program,
+and checks the text above and the `'USD'` after the reload.
+
+**If you want to try it.** This needs the database of the examples, which only
+`examples/model/run_with_modules_database.sh` builds (it needs Python and `proto_db`); with it, start a
+transaction, `tr := db newTransaction`, and ask `tr registry key`: the four modules, the list the space has
+just bound. Then send `space reloadRegistry: 'erp'`, where `space` is the `PBObjectSpace` the database was
+opened from: it answers a registry with the same key, since nobody installed anything, and the next
+transaction reads with that new registry (`db newTransaction registry` is the registry the reload answered).
 
 ## Ask the model
 
@@ -317,8 +454,8 @@ The question: **"Which modules shape an opportunity in this database, in what or
 of the currency do I get?"**
 
 The database answers. Its module list, loaded, gives the load order: base, `erp_model`, `erp_labels`,
-`erp_crm` (example 1). The chain of `erp.Opportunity` gives the modules that extend the kind, newest
-first: `erp_crm`, `erp_labels`, `erp_model`. `resolve: 'currency'` on the kind's catalog object answers
+`erp_crm` (example 1). The chain of `erp.Opportunity` gives the modules that extend the kind, last in load
+order first: `erp_crm`, `erp_labels`, `erp_model`. `resolve: 'currency'` on the kind's catalog object answers
 `'USD'`, a data default, from `erp_crm`. Asked of an earlier version, the same questions answer with the
 modules of then: three modules, `'ARS'` from `erp_labels` (exercise 1). And a process that lacks one of the
 listed modules learns which one, instead of an answer that silently leaves it out (example 3).
@@ -346,12 +483,12 @@ super send". Much is familiar:
 
 - **Lookup along an order.** A name is searched along a list, and the first definition answers, as a
   message is looked up along the superclass chain.
-- **A newer definition calling the older one.** `this inherited label` reaches the definition it
+- **A definition calling the one it replaces.** `this inherited label` reaches the definition it
   replaces, as `super label` does.
 - **Extending someone else's code.** A module adds definitions to a kind another module declared, as a
   package adds extension methods to another package's class.
-- **Open recursion.** A name sent to `this` is searched from the start, so a later definition wins even
-  inside an earlier one's method, as a self send reaches a subclass's override.
+- **Open recursion.** A name sent to `this` is searched from the start, so the definition last in load order
+  wins even inside an earlier one's method, as a self send reaches a subclass's override.
 
 What differs:
 
@@ -360,13 +497,14 @@ What differs:
   answers.
 - **The order comes from the set of modules.** In an image, the superclass chain is fixed by who wrote
   which subclass, and an extension method is replaced by whichever package loaded last. Here the load order
-  is computed from the list of modules alone: dependencies first, ties by name. Install the same modules in
-  another order and every reader still gets the same order.
+  is computed from the names alone: dependencies first, ties by name. Example 1 builds the registries of two
+  lists of the same names and gets one order and one answer.
 - **Nothing is lost.** A Smalltalk extension method that redefines a selector replaces the old method; the
   old one is gone. Here every module's definition stays in the chain, and `inherited` reaches it.
 - **`inherited` is not `super`.** `super` starts from the superclass of the class where the method is
   written, fixed when it is compiled. `inherited` continues from the running extension's place in this
-  record's linearization, which depends on the modules the version lists.
+  record's linearization, which depends on the modules the version lists. And `this inherited` is itself a
+  message, answering a lookup, where `super` is a keyword of the language.
 - **The record can hold its own.** An attribute stored in the record answers before any module's
   definition (exercise 2). An instance variable never overrides a method in Smalltalk.
 - **The list is in the database.** Which modules apply is stored with the data, versioned with it, and read
@@ -410,8 +548,8 @@ class Opportunity:
 `module(name, depends=...)` declares the module; `@labels.extends("erp.Opportunity")` makes the class
 below it an extension of the registry name. The class is a container for definitions and is never
 instantiated: a class attribute is a data default, a function a method. `self._super()` is Python's
-`inherited`. Python can call each container class `Opportunity` because a Python class name belongs to its
-file; a Smalltalk class name belongs to the whole image, which is why the Smalltalk versions are named
+`this inherited`. Python can call each container class `Opportunity` because a Python class name belongs to
+its file; a Smalltalk class name belongs to the whole image, which is why the Smalltalk versions are named
 `ErpLabelsOpportunity` and `ErpCrmOpportunity`. Python's chapter installs `erp_crm` and asks for the chain,
 as example 1 does:
 
@@ -428,13 +566,14 @@ It prints the label of example 2, "#1 ERP licences (lead), expected 6000.0 USD",
 'erp_crm')` as its module list; Python maps each name to a Python module (its `modules_mapping`), protoBaseST
 to a Smalltalk module class. One list, two languages, the same order.
 
-One difference is deliberate. A Python record read from an old version outside `with snapshot:` resolves
-with the modules the process has bound, today's: Python's chapter 8 prints "old data, today's modules" for
-it, and only inside `with snapshot:` (or a semantic session over the snapshot) does it use the modules of
-its own version. protoBaseST has no implicit reader: a record is always read through a reader the program
-names. Through a version, `snap view:`, it is read with the modules that version lists, as example 2 and
-exercise 1 do; through a transaction, `tr view:`, with the transaction's binding; and through the space
-itself, `space view:`, with the one list the space has bound, the closest to Python's "today's modules".
+One difference is deliberate. In Python, a record read from an old version is resolved, by default, with
+the modules the process has bound now, not with the modules its own version listed; Python's chapter shows
+it by printing a label made with today's modules for a deal read from the past. Only inside
+`with snapshot:` (or a semantic session over the snapshot) does it use the modules of its own version.
+protoBaseST has no such default: a record is always read through a reader the program names. Through a
+version, `snap view:`, it is read with the modules that version lists, as example 2 and exercise 1 do;
+through a transaction, `tr view:`, with the transaction's binding; and through the space itself,
+`space view:`, with the one list the space has bound, the closest to Python's default.
 
 ## Exercises
 
@@ -445,7 +584,8 @@ which checks them. They start, as example 1 does, with `db` and `snap`, the newe
 1. Read the database as it was just before `erp_crm` was installed. Which modules does it list, and what
    does the kind's catalog object answer for `currency`?
 2. Build, in memory, a record whose one parent is `erp.Opportunity` and which holds its own `currency`,
-   `'EUR'`. What does it answer for `currency`, and where was it found?
+   `'EUR'`. What does it answer for `currency`, and where was it found? (A stored deal holding its own
+   currency would show the same; a record in memory is used because nothing here writes to the database.)
 3. Which module's definition answers `label` on the kind's catalog object, and is it a method or a data
    default? What does a name that no module defines answer?
 
@@ -474,9 +614,10 @@ lesson check: 'exercise 2, found in the record' is: (local resolve: 'currency') 
 lesson check: 'exercise 2, at position 0' is: (local resolve: 'currency') position equals: 0.
 ```
 
-2. `'EUR'`, found in the record itself, before any module: its kind is `#own`, at position 0, the first
-   place of the linearization. What a record holds shadows every module's definition. That is also why a module's data
-   default is a default: the record, or a later module, may replace it.
+2. `'EUR'`, found in the record itself, before any module: the sort of definition `resolve:` reports
+   (`kind`) is `#own`, at position 0, the first place of the linearization. What a record holds shadows
+   every module's definition. That is also why a module's data default is a default: the record, or a
+   module later in load order, may replace it.
 
 <!-- example: examples/model/08_modules_and_extension_exercises.st -->
 ```smalltalk
@@ -487,35 +628,44 @@ lesson check: 'exercise 3, a method of erp_crm' is: { found kind. found module }
 lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
 ```
 
-3. `erp_crm`'s, a method. A name no module defines is a miss: `resolve:` says so (`isMiss`), as Python
-   answers `None` for it. A miss is not an error; a missing module is (example 3).
+3. `erp_crm`'s, a method (`kind` is `#method`). A name no module defines is a miss: `resolve:` says so
+   (`isMiss`), and the name sent to the view answers nil, as Python answers `None` for it. A miss is not an
+   error; a missing module is (example 3).
 
 ## What this does not do
 
-- **Example 2 waits for phase 3.** In phase 2, descriptors are declared and their catalog records compared;
-  computing values and reading entities wait for phase 3; installing waits for phase 5. Example 2 reads a
-  deal as an entity (`extentOf:`, the stage default) and its label reads the computed `expected`, so it
-  skips until phase 3 (protoBaseST 0.5.0). Its first check also needs the Smalltalk `erp_crm` to print the
-  expected value as Python does, "6000.0": that is not verified until it runs.
+- **Example 2 waits.** It reads a deal as an opportunity (`extentOf:`, the stage default), and its label
+  reads the computed `expected`; protoBaseST reads neither yet, so the program skips. Its first check also
+  needs the Smalltalk `erp_crm` to print the expected value as Python does, "6000.0": that is not verified
+  until it runs.
 - **Kinds declared through modules.** The facts a kind carries (`number`, `stage`, `amount`) are declared in
   `erp_model`, each by a [**descriptor**](glossary.md): a declaration of one attribute, a stored fact with
   its default or a value computed from others. The Smalltalk `erp_model` declares them on the class side
   (`descriptors`), and protoBaseST compares what it declares with the catalog record `proto_db` stored for
-  the module. Reading a deal's facts through the kind, and computing `expected`, come with phase 3; reading
+  the module. Reading a deal's facts through the kind, and computing `expected`, are not built yet; reading
   the computed value through a view is refused until then (`PBNotSupportedError`). Declaring a whole model in
   Smalltalk and installing it is chapter M7.
-- **It only reads.** Installing a module, writing a module list or a catalog object belongs to phase 5
-  (protoBaseST 0.7.0, chapter M7); the database here was written by `build_modules.py`, in Python. A record
-  with parents is built in memory; saving one is refused until then
-  ([`not-done.md`](../../not-done.md)). For the same reason a space adopts a new list only through
-  `reloadRegistry:`: adopting the list of an install the space itself made is phase 5's.
+- **It only reads.** Installing a module, writing a module list or a catalog object is not built yet
+  (chapter M7 will show it); the database here was written by `build_modules.py`, in Python. A record with
+  parents is built in memory; saving one is refused ([`not-done.md`](../../not-done.md)). For the same
+  reason a space adopts a new list only through `reloadRegistry:`.
 - **The code is per language.** The database stores module names, not code. The Smalltalk `erp_crm` and
   the Python `erp_crm` are two programs kept in step by people. protoBaseST compares what they declare
   (names, dependencies, registry names, definitions and descriptors) with Python's, and, for `erp_labels`'
   label, what the method answers on the records `proto_db`'s recorded answers cover; what `erp_crm`'s label
-  answers is not verified until phase 3 computes `expected`.
+  answers is not verified until example 2 runs. So "one list, two languages, the same order" holds for the
+  list and the order; that the two languages' code for one name says the same is up to the people who keep it.
 - **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, so the programs
   skip when `PROTOBASEST_MODEL_MODULES` is not set. `examples/model/run_with_modules_database.sh` builds the
   database with the pinned `proto_db` (`tests/interop/setup_venv_rc6.sh`) and runs every program of this
   chapter that is not pending, and checks the section on a second writer against a real one; the test runner
   runs that script (and not the programs themselves), and skips it without that environment.
+
+*For maintainers:* the status note's "reading a deal as one of its kind" is phase 3 (protoBaseST 0.5.0) and
+installing is phase 5 (0.7.0) of the rc6 parity programme; the module spelling is decision P2-1,
+`PBCodec pyStr:` decision P2-22, a miss answering nil decision P2-18, and this chapter's learner review
+decision P2-23 ([reviews/2026-12-phase2.md](reviews/2026-12-phase2.md)). The tie and `inherited` statements rest on `proto_db`'s
+`tests/unit/test_registry_load_order.py` (`test_two_databases_installing_in_opposite_orders_compose_the_same_registry`:
+`tag` is `"omega"` and `who()` is `"omega>alpha>end"` in both orders) and `test_registry_resolution.py`
+(`super_items`: a miss through `_super()` is `None`), and on protoBaseST's `tests/unit/registry_load_order.st`
+and `tests/unit/object_view.st` ("inherited past the end is nil").

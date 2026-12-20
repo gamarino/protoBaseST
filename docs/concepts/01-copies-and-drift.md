@@ -2,6 +2,9 @@
 
 [Concept guide](README.md) · next: [Things, kinds and facts](02-things-kinds-and-facts.md)
 
+> **Status:** this page has no code. The chapters that make it run, M0 and M1, are drafts whose programs
+> wait for protoBaseST to read the model (planned for 0.5.0); every figure they state was computed by `proto_db`.
+
 ## A situation in the ERP
 
 The ERP of this guide is small: users (the salespeople), groups, persons (the people they sell to),
@@ -95,4 +98,5 @@ Said plainly, because a guide that hid it would teach a false sense of safety:
 ## Where it runs
 
 The model tutorial makes this idea run in chapters [M0 (Why a model)](../tutorial/model/00-why-a-model.md)
-and [M1 (Ask the model)](../tutorial/model/01-ask-the-model.md), from phase 3 (protoBaseST 0.5.0). See [From idea to chapter](README.md#from-idea-to-chapter).
+and [M1 (Ask the model)](../tutorial/model/01-ask-the-model.md); the status note above says what runs. See
+[From idea to chapter](README.md#from-idea-to-chapter).
