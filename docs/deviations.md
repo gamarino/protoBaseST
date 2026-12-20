@@ -672,9 +672,10 @@ and `add_line` on records parented by `acme.sales.Order` (well-formed calls and 
 and rc6's `str()` of one value per
 leaf kind the codec decodes, which `PBCodec pyStr:` must equal. The computed vectors (phase 3, Task 7 fix round 1)
 too: `tests/conformance/fetch_computed_vectors.sh` runs `tests/interop/py_rc6_computed_vectors.py` over the mirror
-modules `tests/interop/rc6_computed_modules/` and writes `tests/conformance/vectors-computed/` (26 cases, digest
-`bd6d37cd…`): rc6's reads of the computed attributes of `tests/unit/descriptor_resolution.st`'s `res.Order` on three
-records, and aggregate folds whose terms include the String `'skip'`.
+modules `tests/interop/rc6_computed_modules/` and writes `tests/conformance/vectors-computed/` (28 cases, digest
+`4e121141…`): rc6's reads of the computed attributes of `tests/unit/descriptor_resolution.st`'s `res.Order` on three
+records, aggregate folds whose terms include the String `'skip'`, and the catalog Module items of the two mirror
+modules, which the Smalltalk declarations' items equal.
 
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs

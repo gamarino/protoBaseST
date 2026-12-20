@@ -199,12 +199,34 @@ PBResolved >> printOn: aStream
 
 "=== PBResolution ==============================================================="
 
+"resolution.py UNDECLARED: what a descriptor answers when it states no value for the receiver. One instance,
+ PBUndeclared default, made when this module loads. It is an object of its own, never a Symbol: protoST makes a
+ short String identical to the Symbol of the same characters, so a Symbol here would take a declaration's default
+ 'undeclared' for no default (Task 7 fix round 2)."
+Object subclass: #PBUndeclared classVariableNames: 'Default'.
+
+PBUndeclared class >> _initializeDefault
+  Default isNil ifTrue: [Default := self basicNew].
+  ^ Default.
+
+PBUndeclared class >> default
+  ^ Default.
+
+"The singleton: there is never a second instance."
+PBUndeclared class >> new
+  ^ Default.
+
+PBUndeclared >> printOn: aStream
+  aStream nextPutAll: 'PBResolution undeclared'.
+
+PBUndeclared _initializeDefault.
+
 Object subclass: #PBResolution.
 
 "What a descriptor answers when it states no value for the receiver (a Field without a default): the lookup
- passes it over (resolution.py UNDECLARED)."
+ passes it over (resolution.py UNDECLARED). PBUndeclared default, which no declaration can spell."
 PBResolution class >> undeclared
-  ^ #undeclared.
+  ^ PBUndeclared default.
 
 "What an expression evaluated for a computed attribute reads for the attribute aName that aRecord does not hold
  (descriptors.py RegistryReader.default, preflight F15): the first definition along aRecord's linearization under

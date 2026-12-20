@@ -20,6 +20,10 @@ writes the SHA-256 beside it). Two kinds of case:
   element)`` where element is ``{"items": List of DBObject(name=value)}``. Each holds a String ``'skip'`` among
   its terms (review finding I1: protoST makes a short String identical to the Symbol of the same characters).
 
+- ``{"id", "kind": "item", "module": name, "item": item}``: the catalog Module item from code of res_model and
+  res_label (``compose.module_contributions`` over the registry above), as plain JSON (lists and objects), which
+  the Smalltalk declarations' items must equal (Task 7 fix round 2).
+
 A value is ``{"none": null}``, ``{"bool": b}``, ``{"int": "digits"}``, ``{"str": s}`` or ``{"dec": "text"}``; an
 answer is a value or ``{"error": class, "text": str}``, the class the first of ProtoValidationError,
 ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError it derives from, else its own name. The output is
@@ -39,6 +43,7 @@ from proto_db import registry as _registry  # noqa: E402
 from proto_db.core.dbobject import DBObject  # noqa: E402
 from proto_db.errors import (ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError,  # noqa: E402
                              ProtoValidationError)
+from proto_db.semantic.compose import module_contributions  # noqa: E402
 from proto_db.semantic.expressions import evaluate, fold_terms  # noqa: E402
 
 RES = ["base", "res_model", "res_label"]
@@ -103,6 +108,9 @@ def main(outdir: str) -> int:
         element = {"items": List.from_iterable([DBObject(name=n) for n in names])}
         cases.append({"id": "aggregate-" + case_id, "kind": "aggregate", "tree": tree,
                       "names": [value(n) for n in names], "answer": answer(lambda: evaluate(tree, element))})
+    for module in RES[1:]:
+        cases.append({"id": "item-" + module, "kind": "item", "module": module,
+                      "item": json.loads(json.dumps(module_contributions(registry, module)))})
     with open(os.path.join(outdir, "cases.json"), "w", encoding="utf-8") as out:
         json.dump(cases, out, indent=1, sort_keys=True, ensure_ascii=True)
         out.write("\n")

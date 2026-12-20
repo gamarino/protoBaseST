@@ -40,6 +40,10 @@ gives over its own corpus, recorded and replayed in one run.
   folds and the computed reads `tests/unit/descriptor_resolution.st` compares. `rc6_python_computed.sh` also
   compares the fixtures' catalog items with rc6's and reads `python_expected` under the registry of the
   database `examples/model/build_python_rule.py` builds, whose stored catalog item matches the Smalltalk version.
+- **`PBResolution undeclared` is an object of its own** (`PBUndeclared default`, fix round 2), no longer the
+  Symbol `#undeclared`, which protoST makes identical to the String `'undeclared'`: a Field declared with that
+  text as its default was taken for a Field without one. The computed vectors gain the catalog items of the
+  mirror modules, which `tests/unit/descriptor_resolution.st`'s declarations equal (28 cases).
 - **A computed value defined in Python has a Smalltalk spelling** (S3-P, decision P3-11):
   `PBComputedDescriptor named: aName languages: #('python') with: options` states rc6's catalog item (`languages
   ['python']`, no expression); reading it is `PBNotSupportedError` "The computed attribute '<name>' of '<type>' is

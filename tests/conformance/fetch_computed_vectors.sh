@@ -12,7 +12,7 @@
 # bytes pass, different bytes fail and leave both copies; to replace the vectors, move the directory aside by hand
 # and update the pins below. Nothing is removed.
 #
-# Pinned: 26 cases, cases.json SHA-256 bd6d37cd6c96fa8cf4be87887213310e74f738ce10345fbd6daf2ee327e833cc.
+# Pinned: 28 cases, cases.json SHA-256 4e121141dfa04ae02231944f8eece9641e35716c313f215a60378afe86e1b0ad.
 # Exit 77 without the rc6 venv. Not a test: the runner never runs it (TOOLING in tests/run_tests.sh).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,8 +20,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_computed_vectors: $*" >&2; exit 1; }
-PINNED_CASES=26
-PINNED_SHA256=bd6d37cd6c96fa8cf4be87887213310e74f738ce10345fbd6daf2ee327e833cc
+PINNED_CASES=28
+PINNED_SHA256=4e121141dfa04ae02231944f8eece9641e35716c313f215a60378afe86e1b0ad
 RECORDER="$REPO/tests/interop/py_rc6_computed_vectors.py"
 MODULES="$REPO/tests/interop/rc6_computed_modules"
 

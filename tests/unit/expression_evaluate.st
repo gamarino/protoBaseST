@@ -443,13 +443,13 @@ c that: 'rc6 test_under_the_agent_rules_an_unknown_operand_is_not_a_kind_mismatc
  protoST makes a short String identical to the Symbol of the same characters, so no fold may mark an excluded
  member with a Symbol. ---"
 [| pinned bytes listed cases valueOf answerOf |
-  pinned := 'bd6d37cd6c96fa8cf4be87887213310e74f738ce10345fbd6daf2ee327e833cc'.
+  pinned := '4e121141dfa04ae02231944f8eece9641e35716c313f215a60378afe86e1b0ad'.
   bytes := '../conformance/vectors-computed/cases.json' asFileReference binaryContents.
   listed := '../conformance/vectors-computed/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
   (bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [
     Error signal: 'vectors-computed/cases.json does not match cases.sha256 and the pinned digest ' , pinned].
   cases := ((Import from: 'json') JSON parse: '../conformance/vectors-computed/cases.json' asFileReference contents)
-    reject: [:case | (case at: 'kind') = 'read'].
+    select: [:case | #('fold' 'aggregate') includes: (case at: 'kind')].
   valueOf := [:v |
     (v includesKey: 'int') ifTrue: [(v at: 'int') asInteger] ifFalse: [
     (v includesKey: 'str') ifTrue: [v at: 'str'] ifFalse: [Error signal: 'no value form: ' , v printString]]].

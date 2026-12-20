@@ -622,5 +622,219 @@
     "name"
    ]
   ]
+ },
+ {
+  "id": "item-res_model",
+  "item": {
+   "extensions": [
+    {
+     "elements": [
+      {
+       "kind": "field",
+       "name": "number",
+       "value_type": "int"
+      },
+      {
+       "default": "open",
+       "kind": "field",
+       "name": "state",
+       "value_type": "str",
+       "values": [
+        "open",
+        "confirmed"
+       ]
+      },
+      {
+       "default": null,
+       "kind": "field",
+       "name": "note",
+       "value_type": "str"
+      },
+      {
+       "default": "undeclared",
+       "kind": "field",
+       "name": "marker",
+       "value_type": "str"
+      },
+      {
+       "cardinality": "one",
+       "inverse": "orders",
+       "inverse_cardinality": "many",
+       "name": "customer",
+       "target": "res.Customer"
+      },
+      {
+       "expression": {
+        "ast": [
+         "*",
+         [
+          "attr",
+          "number"
+         ],
+         [
+          "const",
+          2
+         ]
+        ]
+       },
+       "kind": "computed",
+       "name": "double"
+      },
+      {
+       "expression": {
+        "ast": [
+         "+",
+         [
+          "attr",
+          "double"
+         ],
+         [
+          "const",
+          1
+         ]
+        ]
+       },
+       "kind": "computed",
+       "name": "twice"
+      },
+      {
+       "expression": {
+        "ast": [
+         "==",
+         [
+          "attr",
+          "state"
+         ],
+         [
+          "const",
+          "open"
+         ]
+        ]
+       },
+       "kind": "computed",
+       "name": "is_open"
+      },
+      {
+       "expression": {
+        "ast": [
+         "+",
+         [
+          "attr",
+          "loop2"
+         ],
+         [
+          "const",
+          1
+         ]
+        ]
+       },
+       "kind": "computed",
+       "name": "loop1"
+      },
+      {
+       "expression": {
+        "ast": [
+         "+",
+         [
+          "attr",
+          "loop1"
+         ],
+         [
+          "const",
+          1
+         ]
+        ]
+       },
+       "kind": "computed",
+       "name": "loop2"
+      },
+      {
+       "expression": {
+        "ast": [
+         "attr",
+         "customer",
+         "name"
+        ]
+       },
+       "kind": "computed",
+       "name": "cust_name"
+      },
+      {
+       "expression": {
+        "ast": [
+         "sum",
+         "lines",
+         [
+          "attr",
+          "amount"
+         ]
+        ]
+       },
+       "kind": "computed",
+       "name": "total"
+      },
+      {
+       "expression": {
+        "ast": [
+         "+",
+         [
+          "attr",
+          "total"
+         ],
+         [
+          "const",
+          1
+         ]
+        ]
+       },
+       "kind": "computed",
+       "name": "with_total"
+      },
+      {
+       "meaning": "Confirm the order",
+       "name": "confirm"
+      }
+     ],
+     "extends": "res.Order",
+     "module": "res_model"
+    }
+   ],
+   "name": "res_model",
+   "version": "1"
+  },
+  "kind": "item",
+  "module": "res_model"
+ },
+ {
+  "id": "item-res_label",
+  "item": {
+   "depends": [
+    "res_model"
+   ],
+   "extensions": [
+    {
+     "elements": [
+      {
+       "kind": "field",
+       "label": {
+        "und": "State"
+       },
+       "name": "state",
+       "value_type": "str",
+       "values": [
+        "open",
+        "confirmed"
+       ]
+      }
+     ],
+     "extends": "res.Order",
+     "module": "res_label"
+    }
+   ],
+   "name": "res_label",
+   "version": "1"
+  },
+  "kind": "item",
+  "module": "res_label"
  }
 ]

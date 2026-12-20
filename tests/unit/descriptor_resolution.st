@@ -1,4 +1,4 @@
-"EXPECT: ok 42"
+"EXPECT: ok 45"
 "Descriptor resolution (plan phase 2, Task 9d; decision P2-15; resolution.py _walk and _bound, descriptors.py
  value; rc6 tests test_semantic_classes.py, whose rows in declarations_checklist.tsv name the checks below). A
  descriptor of S1-D is a definition of kind #descriptor: a Field answers its default, at its position {k. j}; a
@@ -30,6 +30,7 @@ ResModelOrder class >> descriptors
   ^ { PBFieldDescriptor named: 'number' type: 'int'.
       PBFieldDescriptor named: 'state' type: (PBEnum values: #('open' 'confirmed')) with: { 'default' -> 'open' }.
       PBFieldDescriptor named: 'note' type: 'str' with: { 'default' -> nil }.
+      PBFieldDescriptor named: 'marker' type: 'str' with: { 'default' -> 'undeclared' }.
       PBRelationDescriptor named: 'customer' target: 'res.Customer' with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'orders' }.
       PBComputedDescriptor named: 'double' expression: 'number * 2'.
       PBComputedDescriptor named: 'twice' expression: 'double + 1'.
@@ -37,8 +38,8 @@ ResModelOrder class >> descriptors
       PBComputedDescriptor named: 'loop1' expression: 'loop2 + 1'.
       PBComputedDescriptor named: 'loop2' expression: 'loop1 + 1'.
       PBComputedDescriptor named: 'cust_name' expression: 'customer.name'.
-      PBComputedDescriptor named: 'with_total' expression: 'total + 1'.
       PBAggregateDescriptor named: 'total' with: { 'over' -> 'lines'. 'sum' -> 'amount' }.
+      PBComputedDescriptor named: 'with_total' expression: 'total + 1'.
       PBIntent named: 'confirm' with: { 'meaning' -> 'Confirm the order' } do: [:this | nil] }.
 
 PBModule subclass: #ResLabelModule.
@@ -118,14 +119,21 @@ c that: 'a computed hit''s position is exact' is: { hit kind. hit position. hit 
 c that: 'a computed hit''s value is evaluated for its record' is: { hit value. (PBResolution resolve: 'double' in: stored registry: registry) value } equals: #(nil 14).
 
 "The computed vectors: rc6's answer of each read, compared as a value form or a refusal (class and text)."
-pinned := 'bd6d37cd6c96fa8cf4be87887213310e74f738ce10345fbd6daf2ee327e833cc'.
+pinned := '4e121141dfa04ae02231944f8eece9641e35716c313f215a60378afe86e1b0ad'.
 bytes := '../conformance/vectors-computed/cases.json' asFileReference binaryContents.
 listed := '../conformance/vectors-computed/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
 (bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [
   Error signal: 'vectors-computed/cases.json does not match cases.sha256 and the pinned digest ' , pinned].
 json := (Import from: 'json') JSON.
-cases := (json parse: '../conformance/vectors-computed/cases.json' asFileReference contents)
-  select: [:case | (case at: 'kind') = 'read'].
+cases := json parse: '../conformance/vectors-computed/cases.json' asFileReference contents.
+"The catalog Module items of the two modules equal rc6's of the mirror modules (fix round 2): the vectors' item
+ cases, recorded as plain JSON from compose.module_contributions."
+(cases select: [:case | (case at: 'kind') = 'item']) do: [:case |
+  c that: 'a module''s catalog item equals rc6''s of the mirror module'
+    is: { case at: 'module'. (json parse: (PBNotation jsonText: (PBCatalogItems plain:
+      (PBCatalogItems moduleItem: (case at: 'module') in: registry)))) = (case at: 'item') }
+    equals: { case at: 'module'. true }].
+cases := cases select: [:case | (case at: 'kind') = 'read'].
 valueOf := [:v |
   (v includesKey: 'none') ifTrue: [nil] ifFalse: [
   (v includesKey: 'bool') ifTrue: [v at: 'bool'] ifFalse: [
@@ -133,7 +141,7 @@ valueOf := [:v |
   (v includesKey: 'str') ifTrue: [v at: 'str'] ifFalse: [Error signal: 'no value form: ' , v printString]]]]].
 answerOf := [:v |
   (v includesKey: 'error')
-    ifTrue: [(((v at: 'error') copyReplaceAll: 'Proto' with: 'PB') copyReplaceAll: 'Error' with: 'Error') , ': ' , (v at: 'text')]
+    ifTrue: [((v at: 'error') copyReplaceAll: 'Proto' with: 'PB') , ': ' , (v at: 'text')]
     ifFalse: [valueOf value: v]].
 c that: 'the computed vectors hold 18 reads of res.Order' is: cases size equals: 18.
 cases do: [:case |
@@ -153,9 +161,17 @@ cases do: [:case |
       "rc6 answers a value (None for cust_name, 1 for with_total: a sum over no lines, plus one); protoBaseST
        refuses the computed attribute that follows a role, or the aggregate one reads, until Task 12b (P2-15)."
       c that: 'a computed value that follows a role or reads an absent aggregate is refused until Task 12b'
-        is: { case at: 'id'. actual. (case at: 'answer') includesKey: 'error' }
+        is: { case at: 'id'. actual. (case at: 'answer') includesKey: 'error'. wanted }
         equals: { case at: 'id'. 'PBNotSupportedError: The computed attribute ''' , deferred
-          , ''' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'. false }]].
+          , ''' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'. false.
+          deferred = 'cust_name' ifTrue: [nil] ifFalse: [1] }]].
+
+"A default that is the text of the no-default marker is a default (fix round 2): PBResolution undeclared is an
+ object no declaration can spell, and protoST makes a short String identical to the Symbol of its characters."
+hit := PBResolution resolve: 'marker' in: rec registry: registry.
+c that: 'a default ''undeclared'' (the characters of the marker''s Symbol) is a default, not the absence of one'
+  is: { hit kind. hit value. hit position. view marker. PBResolution undeclared == #undeclared }
+  equals: { #descriptor. 'undeclared'. #(1 1). 'undeclared'. false }.
 c that: 'a view refuses an aggregate''s value'
   is: (errorOf value: [view total])
   equals: 'PBNotSupportedError: The computed attribute ''total'' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'.
