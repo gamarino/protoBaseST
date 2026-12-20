@@ -10,17 +10,26 @@ and no other allowance:
 
 - DESCRIPTOR: a name proto_db answers with a semantic descriptor hit (kind "descriptor") is not compared, only
   counted: phase 3 compares descriptors (Task 9d narrows this rule). protoBaseST must still answer the name.
-- MISSING_MODULE: proto_db's refusal of a module this process cannot import,
+- MISSING_MODULE: proto_db's refusal of a module this process cannot import matches protoBaseST's refusal of
+  the same database and module, and only when 'm' is 'none' in the TSV. It applies wherever the refusal is the
+  answer: the registry, a linearization, a name. proto_db's text must be exactly
   ProtoNotSupportedError "Database 'd' lists modules this process cannot load: Module 'm' cannot be imported
-  from ...", matches protoBaseST's refusal of the same database and module, ProtoNotSupportedError
-  "Database 'd' lists modules this process cannot load: Module 'm' has no Smalltalk version in this image: no
-  PBModule subclass declares it (load its file with Import from:)" (decision P2-3), and only when 'm' is
-  'none' in the TSV. It applies wherever the refusal is the answer: the registry, a linearization, a name.
+  from 'p': No module named 'p' (registry module 'm' has no Smalltalk version: rc6_corpus_modules.tsv)"
+  (transactions.py:1261-1263, registry.py:740; the cause is py_rc6_resolution.py's import finder, Refuse),
+  optionally followed by R202's suffix " (this failure is remembered for this module list in this process);
+  ObjectSpace.reload_registry('d') retries it" (registry.py:964, transactions.py:1261), which protoBaseST never
+  writes (deviation P2-17 (c)); any other ending is a difference. protoBaseST's text must be exactly
+  ProtoNotSupportedError "Database 'd' lists modules this process cannot load: Module 'm' has no Smalltalk
+  version in this image: no PBModule subclass declares it (load its file with Import from:)" (decision P2-3;
+  docs/decisions.md lists this script among the places that hard-code it).
 
 protoBaseST's 'directory' (the modules its side declares) must be exactly the TSV's 'smalltalk' modules.
 
-Prints 'counts: N M D R' (N objects, M names compared or counted, D descriptor names, R databases refused by
-the rule MISSING_MODULE) and exits 0, or prints the first difference, naming the space, the database, the oid
+Prints 'counts: N L M K D R S' and exits 0: N objects, L of them whose linearizations compare equal (the
+others are refusals matched by MISSING_MODULE), M names whose answers compare equal, K names whose answers are
+refusals matched by MISSING_MODULE, D descriptor names (counted, not compared), R databases whose registry is
+refused under MISSING_MODULE, S refusals matched by MISSING_MODULE (registry, linearization or name) whose
+proto_db text carries R202's remembered suffix. Otherwise it or prints the first difference, naming the space, the database, the oid
 and the name, and exits 1.
 """
 from __future__ import annotations
@@ -32,8 +41,9 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PY_REFUSAL = re.compile(r"^Database (?P<d>'(?:[^'\\]|\\.)*') lists modules this process cannot load: "
-                        r"Module (?P<m>'(?:[^'\\]|\\.)*') cannot be imported from ")
+QUOTED = r"'(?:[^'\\]|\\.)*'"
+PY_REFUSAL = re.compile(rf"^Database (?P<d>{QUOTED}) lists modules this process cannot load: "
+                        rf"Module (?P<m>{QUOTED}) cannot be imported from (?P<p>{QUOTED}): ")
 ST_TAIL = (" has no Smalltalk version in this image: no PBModule subclass declares it "
            "(load its file with Import from:)")
 
@@ -56,19 +66,29 @@ def read_modules(path: str) -> dict:
     return modules
 
 
-def missing_module(db: str, py, st, modules: dict) -> bool:
-    """Whether the rule MISSING_MODULE matches proto_db's answer ``py`` with protoBaseST's ``st``."""
+def missing_module(db: str, py, st, modules: dict):
+    """Whether the rule MISSING_MODULE matches proto_db's answer ``py`` with protoBaseST's ``st``: None when it
+    does not, else whether proto_db's text carries R202's remembered suffix."""
     if not (isinstance(py, dict) and isinstance(st, dict)):
-        return False
+        return None
     if py.get("error") != "ProtoNotSupportedError" or st.get("error") != "ProtoNotSupportedError":
-        return False
-    found = PY_REFUSAL.match(py.get("text", ""))
+        return None
+    text = py.get("text", "")
+    found = PY_REFUSAL.match(text)
     if found is None:
-        return False
-    d, m = ast.literal_eval(found.group("d")), ast.literal_eval(found.group("m"))
+        return None
+    d, m, p = (ast.literal_eval(found.group(g)) for g in ("d", "m", "p"))
     if d != db or modules.get(m) != "none":
-        return False
-    return st.get("text") == f"Database {d!r} lists modules this process cannot load: Module {m!r}{ST_TAIL}"
+        return None
+    exact = (f"Database {d!r} lists modules this process cannot load: Module {m!r} cannot be imported from {p!r}: "
+             f"No module named {p!r} (registry module {m!r} has no Smalltalk version: rc6_corpus_modules.tsv)")
+    remembered = (f"{exact} (this failure is remembered for this module list in this process); "
+                  f"ObjectSpace.reload_registry({d!r}) retries it")
+    if text not in (exact, remembered):
+        return None
+    if st.get("text") != f"Database {d!r} lists modules this process cannot load: Module {m!r}{ST_TAIL}":
+        return None
+    return text == remembered
 
 
 def compare(py: dict, st: dict, modules: dict, space: str) -> tuple:
@@ -79,16 +99,18 @@ def compare(py: dict, st: dict, modules: dict, space: str) -> tuple:
     pdbs, sdbs = py["databases"], st["databases"]
     if sorted(pdbs) != sorted(sdbs):
         raise Difference(f"{space}: the databases are {sorted(pdbs)} in proto_db, {sorted(sdbs)} in protoBaseST")
-    objects = names = descriptors = refused = 0
+    objects = linearizations = names = refusals = descriptors = refused = remembered = 0
     for db in sorted(pdbs):
         p, s = pdbs[db], sdbs[db]
         where = f"{space} database {db!r}"
         if p["list"] != s["list"]:
             raise Difference(f"{where}: the module list is {p['list']} in proto_db, {s['list']} in protoBaseST")
         if p["registry"] != s["registry"]:
-            if not missing_module(db, p["registry"], s["registry"], modules):
+            rule = missing_module(db, p["registry"], s["registry"], modules)
+            if rule is None:
                 raise Difference(f"{where}: the registry is {p['registry']} in proto_db, {s['registry']} in protoBaseST")
             refused += 1
+            remembered += rule
         if sorted(p["objects"]) != sorted(s["objects"]):
             only_py = sorted(set(p["objects"]) - set(s["objects"]))
             only_st = sorted(set(s["objects"]) - set(p["objects"]))
@@ -97,23 +119,32 @@ def compare(py: dict, st: dict, modules: dict, space: str) -> tuple:
         for oid in sorted(p["objects"]):
             po, so = p["objects"][oid], s["objects"][oid]
             objects += 1
-            if po["linearization"] != so["linearization"] and not missing_module(
-                    db, po["linearization"], so["linearization"], modules):
-                raise Difference(f"{where} oid {oid}: the linearization is {po['linearization']} in proto_db, "
-                                 f"{so['linearization']} in protoBaseST")
+            if po["linearization"] == so["linearization"]:
+                linearizations += 1
+            else:
+                rule = missing_module(db, po["linearization"], so["linearization"], modules)
+                if rule is None:
+                    raise Difference(f"{where} oid {oid}: the linearization is {po['linearization']} in proto_db, "
+                                     f"{so['linearization']} in protoBaseST")
+                remembered += rule
             if sorted(po["names"]) != sorted(so["names"]):
                 raise Difference(f"{where} oid {oid}: names only in proto_db "
                                  f"{sorted(set(po['names']) - set(so['names']))}, only in protoBaseST "
                                  f"{sorted(set(so['names']) - set(po['names']))}")
             for name in sorted(po["names"]):
                 pa, sa = po["names"][name], so["names"][name]
-                names += 1
                 if pa.get("kind") == "descriptor":
                     descriptors += 1                # rule DESCRIPTOR: phase 3 compares it
                     continue
-                if pa != sa and not missing_module(db, pa, sa, modules):
+                if pa == sa:
+                    names += 1
+                    continue
+                rule = missing_module(db, pa, sa, modules)
+                if rule is None:
                     raise Difference(f"{where} oid {oid} name {name!r}: proto_db answers {pa}, protoBaseST {sa}")
-    return objects, names, descriptors, refused
+                refusals += 1
+                remembered += rule
+    return objects, linearizations, names, refusals, descriptors, refused, remembered
 
 
 def main(argv: list) -> int:
@@ -141,7 +172,7 @@ def main(argv: list) -> int:
     except Difference as e:
         print(f"DIFFERENCE: {e}")
         return 1
-    print("counts: %d %d %d %d" % counts)
+    print("counts: " + " ".join(str(n) for n in counts))
     return 0
 
 

@@ -135,7 +135,15 @@ Not tested, or not proven:
   parents; phase 3); older versions. A database that lists a module with no Smalltalk version
   (`rc6_corpus_modules.tsv`: the `erp_*` and `acme_*` modules until Tasks 11 and 12, `library_model` and
   `erp_priced` for good) is refused by both sides (rule `MISSING_MODULE`), so its objects answer only their own
-  attributes. The whole run takes about 3 minutes, so it needs no `PBST_RC6_CORPUS_FULL` gate.
+  attributes, and their answers are refusal texts matched by the rule, never answers compared: the NOTE lines
+  count names compared and names refused apart. `proto_db`'s refusal text must end with the import cause,
+  optionally followed by R202's remembered suffix, which protoBaseST never writes (decision P2-17 (c)); the
+  NOTE lines count the refusals that carry it. The descriptor branch of `py_rc6_resolution.py` has not run
+  yet (no compared database declares a descriptor before Tasks 11 and 12), and the value it records for a
+  `Field` is the declaration's own default, not the resolved value (a declaration without a default resolves
+  to the previous declaration's). Until Task 9, `_st_rc6_resolution.st` decides itself where the registry is
+  needed (P2-2, its `registryFor` block, with private `PBResolution` selectors); Task 9 replaces that with the
+  snapshot's own registry. The whole run takes about 3 minutes, so it needs no `PBST_RC6_CORPUS_FULL` gate.
 - **Phase D of the cluster (peer fetch):** the fetch service, `commit_query`, their read capping
   after a lease expires (R212) and the `unknown` answers of a member that cannot tell (R240L,
   R234L-R245L) are not ported; the port ignores `fetched` and `commit_info` at DEPTH = 0. Nor

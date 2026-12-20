@@ -11,8 +11,10 @@
 # Both sides hold the same modules: proto_db cannot import a 'none' module, protoBaseST declares exactly the
 # 'smalltalk' ones. The TSV must name exactly the modules the corpus lists.
 # The spaces are resolved PBST_RC6_JOBS at a time (default 4). Prints one NOTE line per group, 'NOTE: <group>:
-# N objects, M names, D descriptor names (phase 3), R refused databases', and exits 1 on the first difference
-# in corpus order, naming the space, the database, the oid and the name. Needs the rc6 venv (env_rc6.sh): exit
+# N objects (L linearizations compared), M names compared, K names refused (MISSING_MODULE), D descriptor names
+# (phase 3), R refused databases, S refusals with R202's remembered suffix' (compare_resolution.py's counts: a
+# name or linearization matched by MISSING_MODULE is counted as refused, never as compared), and exits 1 on the
+# first difference in corpus order, naming the space, the database, the oid and the name. Needs the rc6 venv (env_rc6.sh): exit
 # 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -95,16 +97,18 @@ if listed != named:
     sys.exit(1)
 rows = {space: [int(n) for n in rest.split()] for _, space, rest in (l.rstrip("\n").split("\t") for l in open(counts))}
 for space in ("vectors/parents", "vectors/registry"):
-    objects, names, descriptors, refused = rows[space]
-    if objects == 0 or names == 0 or refused != 0:
-        print(f"FAIL: {space} was not compared in full: {objects} objects, {names} names, {refused} refused databases")
+    objects, linearizations, names, refusals, descriptors, refused, remembered = rows[space]
+    if objects == 0 or linearizations != objects or names == 0 or refusals != 0 or refused != 0:
+        print(f"FAIL: {space} was not compared in full: {objects} objects, {linearizations} linearizations "
+              f"compared, {names} names compared, {refusals} names refused, {refused} refused databases")
         sys.exit(1)
 PY
 
 # The rules let nothing else through: each tampered copy of a compared pair must fail the comparison (a value
-# of the registry vector, a refused module that has a Smalltalk version, the refusal of another database).
+# of the registry vector, the refusal of another database, a refused module that has a Smalltalk version, a
+# proto_db refusal with another ending than the import cause and R202's suffix).
 reg="$TMP/out/vectors/registry"
-refused_space="$(awk -F'\t' '$3 ~ / [1-9][0-9]*$/ {print $2; exit}' "$TMP/counts.tsv")"
+refused_space="$(awk -F'\t' '{split($3, c, " ")} c[6] > 0 {print $2; exit}' "$TMP/counts.tsv")"
 [[ -n "$refused_space" ]] || fail "no space of the corpus has a refused database"
 "$PY" - "$reg" "$TMP/out/$refused_space" "$TSV" "$TMP/tamper" <<'TAMPER' || fail "could not write the tampered answers"
 import json, os, sys
@@ -134,10 +138,15 @@ save(st, "st-module.json")
 with open(os.path.join(tamper, "modules.tsv"), "w", encoding="utf-8") as f:
     for line in open(tsv, encoding="utf-8"):
         f.write(f"{module}\tsmalltalk tampered\n" if line.startswith(module + "\t") else line)
+py = load(os.path.join(refused, "py.json"))
+db = next(d for d in py["databases"].values() if isinstance(d["registry"], dict) and "error" in d["registry"])
+db["registry"]["text"] += " and something else"
+save(py, "py-ending.json")
 TAMPER
 for case in "$reg/py.json $TMP/tamper/st-value.json $TSV" \
             "$TMP/out/$refused_space/py.json $TMP/tamper/st-other-db.json $TSV" \
-            "$TMP/out/$refused_space/py.json $TMP/tamper/st-module.json $TMP/tamper/modules.tsv"; do
+            "$TMP/out/$refused_space/py.json $TMP/tamper/st-module.json $TMP/tamper/modules.tsv" \
+            "$TMP/tamper/py-ending.json $TMP/out/$refused_space/st.json $TSV"; do
     set -- $case
     if python3 -I "$HERE/compare_resolution.py" "$1" "$2" --modules "$3" > "$TMP/tamper/log" 2>&1; then
         fail "compare_resolution.py let a tampered pair compare equal ($1 against $2, modules $3)"
@@ -150,11 +159,12 @@ import sys
 totals = {}
 for line in open(sys.argv[1], encoding="utf-8"):
     group, _, rest = line.rstrip("\n").split("\t")
-    t = totals.setdefault(group, [0, 0, 0, 0])
+    t = totals.setdefault(group, [0] * 7)
     for i, n in enumerate(rest.split()):
         t[i] += int(n)
-for group, (objects, names, descriptors, refused) in totals.items():
-    print(f"NOTE: {group}: {objects} objects, {names} names, {descriptors} descriptor names (phase 3), "
-          f"{refused} refused databases")
+for group, (objects, lins, names, refusals, descriptors, refused, remembered) in totals.items():
+    print(f"NOTE: {group}: {objects} objects ({lins} linearizations compared), {names} names compared, "
+          f"{refusals} names refused (MISSING_MODULE), {descriptors} descriptor names (phase 3), "
+          f"{refused} refused databases, {remembered} refusals with R202's remembered suffix")
 PY
 echo "rc6 corpus resolution compared ($(wc -l < "$TMP/spaces.tsv") spaces)"

@@ -47,7 +47,11 @@ of the linearization) or ``[k, j]`` (extension ``j`` of the chain of the registr
 evaluated: ``{"kind": "descriptor", "descriptor": its class name, "position", "module", "registry_name"}``, plus
 ``"value"``: a Field's default (``{"missing": true}`` when it states none) and null for the three ends (Relation,
 Role, RelationTo); a Computed's or an Aggregate's value is not recorded (its evaluation may raise; phase 3
-compares it). Errors are ``{"error": class, "text": str}``, ``class`` the first of ProtoValidationError,
+compares it). A Field's recorded value is its declaration's own ``default`` attribute, not what the Field resolves
+to: a declaration that states no default resolves to the previous declaration's (semantic/descriptors.py:413), so
+neither Task 9d nor phase 3 may read it as the resolved value. This branch has not run yet: no corpus database
+whose modules this process holds declares a descriptor before Tasks 11 and 12 (the counts show 0 descriptor
+names), so its records are unverified until then. Errors are ``{"error": class, "text": str}``, ``class`` the first of ProtoValidationError,
 ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError the raised class derives from.
 """
 from __future__ import annotations
@@ -245,17 +249,19 @@ def database(snapshot, out: dict) -> None:
 def main(space_dir: str, mapping_text: str, tsv: str, out: str) -> int:
     modules = read_modules(tsv)
     mapping = dict(json.loads(mapping_text))
-    fixture = tempfile.mkdtemp(prefix="rc6res-")
-    with open(os.path.join(fixture, CONFORMANCE_MODULE + ".py"), "w", encoding="utf-8") as f:
-        f.write(CONFORMANCE_FIXTURE)
-    sys.path.insert(0, fixture)
     for name in CONFORMANCE:
         mapping.setdefault(name, CONFORMANCE_MODULE)
     refused = {mapping.get(name, name): name for name, (kind, _) in modules.items() if kind == "none"}
     sys.meta_path.insert(0, Refuse(refused))
-    space = ObjectSpace(FileStorage(space_dir), modules_mapping=mapping)
     found = {}
+    space = None
+    # The fixture's directory is removed in every case: everything that may fail runs inside the try.
+    fixture = tempfile.mkdtemp(prefix="rc6res-")
     try:
+        with open(os.path.join(fixture, CONFORMANCE_MODULE + ".py"), "w", encoding="utf-8") as f:
+            f.write(CONFORMANCE_FIXTURE)
+        sys.path.insert(0, fixture)
+        space = ObjectSpace(FileStorage(space_dir), modules_mapping=mapping)
         for name in space.list_databases():
             db = space.open_database(name)
             snapshot = db.snapshot_at(db.history()[0])
@@ -265,7 +271,8 @@ def main(space_dir: str, mapping_text: str, tsv: str, out: str) -> int:
                 return 1
             database(snapshot, found.setdefault(name, {}))
     finally:
-        space.close()
+        if space is not None:
+            space.close()
         for leftover in os.listdir(fixture):
             os.unlink(os.path.join(fixture, leftover))
         os.rmdir(fixture)

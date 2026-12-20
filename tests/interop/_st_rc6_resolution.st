@@ -24,7 +24,11 @@
  registry name. Its refusal is then the answer (PBNotSupportedError 'Database <db> lists modules this
  process cannot load: ...'). The error classes are written in proto_db's names: PBValidationError ->
  ProtoValidationError, PBCorruptionError -> ProtoCorruptionError, PBNotSupportedError ->
- ProtoNotSupportedError, PBUserError -> ProtoUserError. Prints 'st rc6 resolution ok'."
+ ProtoNotSupportedError, PBUserError -> ProtoUserError. Prints 'st rc6 resolution ok'.
+
+ Private selectors this helper uses, to be replaced when Task 9 brings the snapshot's own registry (the
+ registryFor block then goes): PBResolution _probe:name:, _absent, _parentsOf:, _isName:; PBAtom
+ _persistedParents; PBNotation _contentItemsOf:; _PBVersionView _root."
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
 
