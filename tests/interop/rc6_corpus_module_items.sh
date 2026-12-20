@@ -5,9 +5,10 @@
 # py_rc6_module_items.py (proto_db: catalog.model.from_atoms(...)["modules"]) and _st_rc6_module_items.st
 # (protoBaseST: PBCatalogItems moduleItemsIn:) read the newest version of every database whose roots hold
 # __semanticCatalog, each item in PBNotation's JSON form, and the two are compared exactly, a map's pairs in key
-# order (an item is a dict in Python and a Dictionary here: neither order is part of the value). A refusal is
-# compared by its class and whole text. No rule lets anything through: proto_db also runs check_model, which
-# protoBaseST does not (P2-16), so a corpus catalog check_model refused would fail here.
+# order (an item is a dict in Python and a Dictionary here: neither order is part of the value). A database's
+# answer is {"modules": ...} or {"refused": {error, text}}, the refusal compared by its class and whole text. No
+# rule lets anything through: proto_db also runs check_model, which protoBaseST does not (P2-16), so a corpus
+# catalog check_model refused would fail here.
 # The spaces are read PBST_RC6_JOBS at a time (default 4). Prints 'NOTE: N databases, M module items' and
 # 'NOTE: R refused catalogs', checks that the catalog vector space (vectors/catalog/space) was compared with its
 # three modules and that the comparison fails a tampered item, and exits 1 on the first difference in corpus
@@ -63,12 +64,16 @@ if sorted(py) != sorted(st):
 items = refused = 0
 for db in sorted(py):
     p, s = py[db]["stored"], st[db]["stored"]
-    if "error" in p or "error" in s:
+    if sorted(p) not in (["modules"], ["refused"]) or sorted(s) not in (["modules"], ["refused"]):
+        print(f"DIFFERENCE: {space}: database {db!r}: a stored answer is neither modules nor refused")
+        sys.exit(1)
+    if "refused" in p or "refused" in s:
         if p != s:
             print(f"DIFFERENCE: {space}: database {db!r}: proto_db {p}, protoBaseST {s}")
             sys.exit(1)
         refused += 1
         continue
+    p, s = p["modules"], s["modules"]
     if sorted(p) != sorted(s):
         print(f"DIFFERENCE: {space}: database {db!r}: the modules: proto_db {sorted(p)}, protoBaseST {sorted(s)}")
         sys.exit(1)
@@ -128,7 +133,7 @@ python3 -I - "$vec/st.json" "$TMP/st-tampered.json" <<'TAMPER' || fail "could no
 import json, sys
 with open(sys.argv[1], encoding="utf-8") as f:
     st = json.load(f)
-item = st["databases"]["db"]["stored"]["base"]
+item = st["databases"]["db"]["stored"]["modules"]["base"]
 item["map"] = [pair for pair in item["map"] if pair[0] != {"str": "version"}] + [[{"str": "version"}, {"str": "2"}]]
 with open(sys.argv[2], "w", encoding="utf-8") as f:
     json.dump(st, f)

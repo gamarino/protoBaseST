@@ -10,8 +10,9 @@ of that model, the Module items, with the same checks and the same omissions:
       'Semantic root ''__semanticCatalog'': its value is a <type>, not a proto_db.catalog.SemanticCatalog'
       (catalog/atoms.py:755-768); otherwise a Dictionary from module name to its item
   PBCatalogItems moduleItemsOf: aSemanticCatalog
-      the same for a PBSemanticCatalog (from_atoms, model.py:542-547: anything else is PBCorruptionError
-      'A semantic catalog is a proto_db.catalog.SemanticCatalog, not a <type>')
+      the same for a PBSemanticCatalog, every part of it read (from_atoms, model.py:542-560: anything but a
+      PBSemanticCatalog is PBCorruptionError 'A semantic catalog is a proto_db.catalog.SemanticCatalog, not a
+      <type>')
   PBCatalogItems catalogValue: aValue
       aValue when it is nil or a PBSemanticCatalog, else the refusal of moduleItemsIn:
   PBCatalogItems withoutInstallMarkers: anItem
@@ -34,10 +35,11 @@ bool, int, a canonical value, a tree) is the stored value as it is. A malformed 
 'Malformed semantic catalog record at <path>: <detail>' (model.py:615-616) with proto_db's details and paths
 (modules['erp_model'].extensions[0].elements[2].expression).
 
-What this class does not do (P2-16): from_atoms then reads module_set, entities, code_entities, enumerations
-and ext, and runs check_model on the whole model; a catalog that fails one of those is refused by proto_db,
-and its modules are still answered here. check_model, the other parts of the model and the loading rule are
-phase 3, whose session trusts a catalog."
+moduleItemsOf: reads every part from_atoms reads, in its order and with the same checks (module_set, modules,
+entities, code_entities, the enumerations, ext; model.py:545-560), so a malformed part is refused with
+proto_db's text, and answers the modules. What it does not do (P2-16): from_atoms then runs check_model on the
+whole model (:561-564, ProtoCorruptionError 'The stored semantic catalog is malformed: ...'); that check and the
+loading rule are phase 3, whose session trusts a catalog."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -73,7 +75,33 @@ PBCatalogItems class >> moduleItemsOf: aCatalog
   (self _is: aCatalog kindOf: PBSemanticCatalog) ifFalse: [
     ^ PBCorruptionError signal: 'A semantic catalog is a ' , PBSemanticCatalog typeName , ', not a '
       , (PBRegistryRoots _pyTypeName: aCatalog)].
-  ^ self _readDictionary: (aCatalog at: 'modules') types: { PBCatalogModule } path: 'modules'.
+  ^ (self _readParts: aCatalog) at: 'modules'.
+
+"The parts of aCatalog from_atoms reads, in its order (model.py:545-560), with _read's checks: module_set,
+ modules, entities, then code_entities, enumerations, code_enumerations and ext when the record holds them; a
+ Dictionary from part name to what was read (the empty enumerations and ext dropped, as from_atoms drops them).
+ check_model, which from_atoms runs next (:561-564), is phase 3 (P2-16)."
+PBCatalogItems class >> _readParts: aCatalog
+  | entityTypes model |
+  entityTypes := { PBCatalogEntity. PBCatalogRelationship }.
+  model := Dictionary new.
+  model at: 'module_set' put: (self _readValue: (aCatalog at: 'module_set') class: PBSemanticCatalog
+    name: 'module_set' kind: 'names' path: 'module_set').
+  model at: 'modules' put: (self _readDictionary: (aCatalog at: 'modules') types: { PBCatalogModule } path: 'modules').
+  model at: 'entities' put: (self _readDictionary: (aCatalog at: 'entities') types: entityTypes path: 'entities').
+  (aCatalog hasField: 'code_entities') ifTrue: [
+    model at: 'code_entities'
+      put: (self _readDictionary: (aCatalog at: 'code_entities') types: entityTypes path: 'code_entities')].
+  #('enumerations' 'code_enumerations') do: [:top |
+    (aCatalog hasField: top) ifTrue: [
+      | enumerations |
+      enumerations := self _readDictionary: (aCatalog at: top) types: { PBEnumeration } path: top.
+      enumerations isEmpty ifFalse: [model at: top put: enumerations]]].
+  (aCatalog hasField: 'ext') ifTrue: [
+    | ext |
+    ext := self _readValue: (aCatalog at: 'ext') class: PBSemanticCatalog name: 'ext' kind: 'ext' path: 'ext'.
+    ext isEmpty ifFalse: [model at: 'ext' put: ext]].
+  ^ model.
 
 PBCatalogItems class >> withoutInstallMarkers: anItem
   | out |
@@ -101,10 +129,33 @@ PBCatalogItems class >> _canonical: aValue
 
 "=== the field kinds (catalog/atoms.py) ========================================="
 
-"The value kinds of the fields of aClass, in its field order (atoms.py _fields): name, kind, name, kind, ...
- The kinds are proto_db's (atoms.py:145-190). Only the record types a Module item reaches are listed: Module,
- Extension, Enumeration, Attribute, Role, Constraint, Intent and Expression."
+"The value kinds of the fields of aClass, in its field order: name, kind, name, kind, ... The names and their
+ order are aClass fieldOrder (catalog.st, atoms.py _fields), the kinds _kindTableOf:'s (atoms.py:145-190); a
+ field without a kind, or a class without a table, is PBValidationError. Only the record types the model of a
+ catalog reaches have one: Module, Extension, Enumeration, Attribute, Role, Constraint, Intent, Expression,
+ Entity and Relationship."
 PBCatalogItems class >> fieldKindsOf: aClass
+  | table out |
+  table := self _kindTableOf: aClass.
+  table isNil ifTrue: [^ PBValidationError signal: 'PBCatalogItems: no field kinds for ' , aClass printString].
+  out := OrderedCollection new.
+  aClass fieldOrder do: [:name |
+    out add: name; add: (table at: name ifAbsent: [
+      ^ PBValidationError signal: 'PBCatalogItems: no kind for the field ' , name , ' of ' , aClass typeName])].
+  ^ out asArray.
+
+"A Dictionary from field name to value kind of aClass, or nil for a class without a table. The order of the
+ pairs below is not used (fieldKindsOf: takes catalog.st's fieldOrder); catalog_module_items.st checks that
+ each table names exactly the fields of its class's fieldOrder."
+PBCatalogItems class >> _kindTableOf: aClass
+  | flat out |
+  flat := self _kindPairsOf: aClass.
+  flat isNil ifTrue: [^ nil].
+  out := Dictionary new.
+  1 to: flat size by: 2 do: [:i | out at: (flat at: i) put: (flat at: i + 1)].
+  ^ out.
+
+PBCatalogItems class >> _kindPairsOf: aClass
   aClass == PBCatalogModule ifTrue: [^ #('name' 'text' 'version' 'text' 'depends' 'names' 'extensions' 'elements'
     'enumerations' 'elements' 'keys_enforced' 'bool' 'invariants_enforced' 'bool' 'value_types_enforced' 'bool'
     'ext' 'ext')].
@@ -133,7 +184,17 @@ PBCatalogItems class >> fieldKindsOf: aClass
     'examples_conforming' 'maps' 'examples_violating' 'maps' 'atoms_enforced' 'bool' 'provenance' 'names'
     'ext' 'ext')].
   aClass == PBCatalogExpression ifTrue: [^ #('ast' 'ast' 'ext' 'ext')].
-  ^ PBValidationError signal: 'PBCatalogItems: no field kinds for ' , aClass printString.
+  aClass == PBCatalogEntity ifTrue: [^ #('type_name' 'text' 'supertypes' 'names' 'meaning' 'text'
+    'label' 'language_map' 'help' 'language_map' 'synonyms' 'names' 'key' 'names' 'attributes' 'elements'
+    'intents' 'elements' 'constraints' 'elements' 'certification' 'text' 'provenance' 'names' 'retired' 'bool'
+    'abstract' 'bool' 'disjoint_with' 'names' 'complete' 'bool' 'key_enforced' 'bool' 'validity' 'map'
+    'ext' 'ext')].
+  aClass == PBCatalogRelationship ifTrue: [^ #('type_name' 'text' 'supertypes' 'names' 'meaning' 'text'
+    'label' 'language_map' 'help' 'language_map' 'synonyms' 'names' 'key' 'names' 'attributes' 'elements'
+    'roles' 'elements' 'intents' 'elements' 'constraints' 'elements' 'certification' 'text'
+    'provenance' 'names' 'retired' 'bool' 'abstract' 'bool' 'disjoint_with' 'names' 'complete' 'bool'
+    'key_enforced' 'bool' 'identified' 'bool' 'validity' 'map' 'ext' 'ext')].
+  ^ nil.
 
 "The fields an Extension's entity map may state, with their kinds (model.py _ENTITY_MAP_FIELDS: kind, then
  the Entity fields, identified as a Relationship's, validity)."

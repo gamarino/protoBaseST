@@ -448,18 +448,19 @@ the tree, the refusal's class and text, both checks, the dependencies and the in
 
 `src/protobase/catalogitems.st`: the stored `Module` records of a version's semantic catalog, read into items as
 `proto_db` rc6 reads them (`catalog/model.py` `from_atoms(catalog)`: `_read_dictionary`, `_read` and `_read_value`,
-`model.py:615-684`). Phase 2 of the rc6 parity programme, Task 9c (decisions P2-9, P2-16). The items are read for
-comparison: `check_model(model)`, the rest of the model (`'module_set'`, `'entities'`, `'code_entities'`, enumerations,
-`'ext'`) and the loading rule are phase 3 ([not done](not-done.md)).
+`model.py:615-684`). Phase 2 of the rc6 parity programme, Task 9c (decisions P2-9, P2-16). Every part `from_atoms(catalog)` reads is read, in its
+order and with its checks (`'module_set'`, `'modules'`, `'entities'`, `'code_entities'`, the enumerations, `'ext'`;
+`model.py:542-560`), and the modules are answered. Only `check_model(model)`, which `from_atoms(catalog)` runs next, and the
+loading rule are phase 3 ([not done](not-done.md)).
 
 | Message | Meaning |
 |---|---|
 | `PBCatalogItems class >> moduleItemsIn: aSnapshotOrTransaction` | A Dictionary from module name to its item, read from the version's `__semanticCatalog`; nil when the version has none. A value of another type is `PBCorruptionError` "Semantic root '__semanticCatalog': its value is a <type>, not a proto_db.catalog.SemanticCatalog" (`catalog/atoms.py:755-768`, <type> Python's name of the value's type). |
-| `PBCatalogItems class >> moduleItemsOf: aSemanticCatalog` | The same for a `PBSemanticCatalog`; anything else is `PBCorruptionError` "A semantic catalog is a proto_db.catalog.SemanticCatalog, not a <type>". |
+| `PBCatalogItems class >> moduleItemsOf: aSemanticCatalog` | The same for a `PBSemanticCatalog`, every part of it read (a malformed `'module_set'`, `'entities'`, `'code_entities'`, enumerations or `'ext'` is refused as a malformed Module is); anything else is `PBCorruptionError` "A semantic catalog is a proto_db.catalog.SemanticCatalog, not a <type>". |
 | `PBCatalogItems class >> catalogValue: aValue` | aValue when it is nil or a `PBSemanticCatalog`; otherwise the refusal of `moduleItemsIn:`. |
 | `PBCatalogItems class >> withoutInstallMarkers: anItem` | A copy of a Module item without `'keys_enforced'`, `'invariants_enforced'` and `'value_types_enforced'`, the markers an install writes (`semantic/store.py:569-570`). |
 | `PBCatalogItems class >> describe: anItem` | The `PBNotation` description of an item or of one of its values: a Dictionary is a `'map'` (keys sorted when they are all Strings), an Array a `'list'`, every other value as `PBNotation describe:` describes it. |
-| `PBCatalogItems class >> fieldKindsOf: aCatalogRecordClass`, `entityMapKinds`, `collectionKinds`, `fieldDefaults`, `installMarkers`, `catalogRoot` | The tables of `catalog/atoms.py` the reading follows: each field's value kind in field order (Module, Extension, Enumeration, Attribute, Role, Constraint, Intent, Expression), the fields an Extension's `'entity'` map may state, the kinds whose empty value is the default, `FIELD_DEFAULTS`. |
+| `PBCatalogItems class >> fieldKindsOf: aCatalogRecordClass`, `entityMapKinds`, `collectionKinds`, `fieldDefaults`, `installMarkers`, `catalogRoot` | The tables of `catalog/atoms.py` the reading follows: each field's value kind, in the class's `fieldOrder` (the names and their order come from `catalog.st`; Module, Extension, Enumeration, Attribute, Role, Constraint, Intent, Expression, Entity, Relationship), the fields an Extension's `'entity'` map may state, the kinds whose empty value is the default, `FIELD_DEFAULTS`. |
 
 **Items.** An item is a Dictionary of the fields the record holds, by catalog name; a field the record type does
 not list (a later revision's) is skipped. A field that is not required is omitted at its default: an empty
@@ -474,7 +475,9 @@ Dictionary; text, flags, integers, canonical values and trees are the stored val
 (`modules['m'].extensions[0].elements[2].expression`) and detail ("a tuple, not a FrozenList", "a
 proto_db.catalog.Extension, not a str", "'colour' is not an entity-level field", "a tuple of maps", ...).
 
-Tests: `tests/unit/catalog_module_items.st` (a hand-built catalog and each malformed kind, the texts read from rc6);
+Tests: `tests/unit/catalog_module_items.st` (a hand-built catalog, each malformed record and part, the kind tables against
+`fieldOrder`); `tests/interop/rc6_catalog_items.sh` (37 hand-built catalogs answered by rc6 and by protoBaseST, compared, and
+rc6's texts found in the unit test);
 `tests/conformance/rc6_catalog_modules.st` (the catalog vector's items equal `catalog_model.json`'s `'modules'`);
 `tests/interop/rc6_corpus_module_items.sh` (every database of the rc6 corpus that holds a catalog, compared exactly
 with rc6's `from_atoms(...)["modules"]`).

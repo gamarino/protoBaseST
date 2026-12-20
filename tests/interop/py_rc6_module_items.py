@@ -9,13 +9,15 @@ the catalog needs no module: the space is opened without a modules_mapping and n
 
 It writes OUT, a JSON object::
 
-    {"databases": {db: {"stored": {module name: item description} or {"error", "text"}}}}
+    {"databases": {db: {"stored": {"modules": {module name: item description}}
+                             or {"refused": {"error": class, "text": str}}}}}
 
 for the newest version of each database whose roots hold ``__semanticCatalog`` (a database without it is not
-listed), read through a snapshot. ``stored`` is ``catalog.model.from_atoms(catalog)["modules"]`` (model.py:537-565),
+listed), read through a snapshot. ``stored["modules"]`` is ``catalog.model.from_atoms(catalog)["modules"]`` (model.py:537-565),
 the catalog read by ``catalog.atoms.semantic_catalog_root`` (atoms.py:755-768); each item is described by
 ``proto_db.tools.notation.describe``, so a dict is a ``map`` and a list a ``list`` (the item's own fields, in
-insertion order: the comparison sorts every map's pairs). A refusal is ``{"error": class, "text": str}``, ``class``
+insertion order: the comparison sorts every map's pairs). A refusal is ``stored["refused"]``, ``{"error": class,
+"text": str}`` (nested under its own key, so no module name can be read as one), ``class``
 the first of ProtoValidationError, ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError the raised class
 derives from. Task 9d adds ``"code"`` and ``"matches"``.
 """
@@ -55,9 +57,9 @@ def main(space_dir: str, out: str) -> int:
                 continue
             try:
                 modules = from_atoms(semantic_catalog_root(objects))["modules"]
-                stored = {module: notation.describe(item) for module, item in modules.items()}
+                stored = {"modules": {module: notation.describe(item) for module, item in modules.items()}}
             except ProtoDBError as e:
-                stored = error_of(e)
+                stored = {"refused": error_of(e)}
             found[name] = {"stored": stored}
     finally:
         space.close()

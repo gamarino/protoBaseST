@@ -1,4 +1,4 @@
-"EXPECT: ok 46"
+"EXPECT: ok 81"
 "The stored Module items of a semantic catalog, read as proto_db reads them (plan phase 2, Task 9c; decision
  P2-16; proto_db v2.0.0rc6 catalog/model.py from_atoms's _read_dictionary, _read and _read_value, :615-684,
  the defaults of :151-170, and catalog/atoms.py semantic_catalog_value, :755-768; semantic/store.py:569-570 for
@@ -8,15 +8,17 @@
  protoBaseST writer encodes them) holds three databases: 'db' with a catalog whose records carry fields at
  their defaults, nested records, @tup fields and maps; 'none' without __semanticCatalog; 'bad' whose
  __semanticCatalog is a str. PBCatalogItems moduleItemsIn: reads them through a snapshot and a transaction.
- Each malformed kind is then read from a catalog built in memory, its PBCorruptionError compared whole: every
- text was read from rc6 in its venv (tests/interop/env_rc6.sh) on the same records built in Python
- (model._read_dictionary over a Dictionary of one Module), as were the three items of 'required 0', 'entity
- at its defaults' and 'enforced'."
+ Each malformed kind is then read from a catalog built in memory, its PBCorruptionError compared whole, first
+ in a Module record, then in each other part of the catalog that from_atoms reads (module_set, entities,
+ code_entities, the enumerations, ext), in its order. The texts and the default items are rc6's: the interop
+ test tests/interop/rc6_catalog_items.sh builds the same catalogs in rc6 (py_rc6_catalog_items.py), compares
+ its answers with PBCatalogItems's, and checks that each of its refusal texts appears in this file. Last, the
+ field-kind tables of PBCatalogItems name exactly the fields of catalog.st's fieldOrder, for every class."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_spaces'.
 
-| c t l fd bytes b counter next rec dict expr tree catalogRef dbRef noneRef badRef root tmp space db snap tr
+| c t l fd bytes b counter parts partsText next rec dict expr tree catalogRef dbRef noneRef badRef root tmp space db snap tr
   items m ext attr computed role constraint intent dictOf textOf memCatalog memModule memExt memAttr expected
   marked plain |
 c := Check new.
@@ -199,6 +201,71 @@ expected := [:aRecord | textOf value: [PBCatalogItems moduleItemsOf: (memCatalog
     -> 'at modules[''m''].ext: a map, not a str' } do: [:each |
   c that: each key key is: each key value value
     equals: 'PBCorruptionError: Malformed semantic catalog record ' , each value].
+
+"--- the other parts of the catalog, read in from_atoms's order (model.py:545-560) ---"
+"A catalog whose module 'm' is well formed, with the parts of anArray (Associations) replacing or adding to
+ module_set, modules and entities; the text of reading its module items."
+parts := [:anArray |
+  | d |
+  d := Dictionary new.
+  d at: 'modules' put: (PBDictionary new setAt: 'm' value: (memModule value: #()));
+    at: 'module_set' put: (t value: #('m')); at: 'entities' put: PBDictionary new.
+  anArray do: [:each | d at: each key put: each value].
+  PBSemanticCatalog _unsavedWithState: (fd value: (d associations asArray))].
+partsText := [:anArray | textOf value: [PBCatalogItems moduleItemsOf: (parts value: anArray)]].
+{ 'module_set a list' -> { 'module_set' -> (l value: #('m')) }
+    -> 'at module_set: a tuple, not a FrozenList'.
+  'module_set read before modules' -> { 'module_set' -> nil. 'modules' -> (PBDictionary new setAt: 'm' value: (memExt value: #())) }
+    -> 'at module_set: a tuple, not a NoneType'.
+  'entities a str' -> { 'entities' -> 'x' }
+    -> 'at entities: a Dictionary, not a str'.
+  'an entity that is a Module' -> { 'entities' -> (PBDictionary new setAt: 't' value: (memModule value: #())) }
+    -> 'at entities[''t'']: a proto_db.catalog.Entity or proto_db.catalog.Relationship, not a Module'.
+  'an entity attribute that is an Intent' -> { 'entities' -> (PBDictionary new setAt: 't' value: (PBCatalogEntity
+      _unsavedWithState: (fd value: { 'type_name' -> 't'. 'attributes' -> (t value: { PBCatalogIntent _unsavedWithState: (fd value: { 'name' -> 'i' }) }) }))) }
+    -> 'at entities[''t''].attributes[0]: a proto_db.catalog.Attribute or proto_db.catalog.Role, not a Intent'.
+  'a relationship role that is an Attribute' -> { 'entities' -> (PBDictionary new setAt: 't' value: (PBCatalogRelationship
+      _unsavedWithState: (fd value: { 'type_name' -> 't'. 'roles' -> (t value: { memAttr value: #() }) }))) }
+    -> 'at entities[''t''].roles[0]: a proto_db.catalog.Role, not a Attribute'.
+  'entities read after modules' -> { 'modules' -> (PBDictionary new setAt: 'm' value: (memExt value: #())). 'entities' -> 'x' }
+    -> 'at modules[''m'']: a proto_db.catalog.Module, not a Extension'.
+  'code_entities a str' -> { 'code_entities' -> 'x' }
+    -> 'at code_entities: a Dictionary, not a str'.
+  'code_entities validity a tuple' -> { 'code_entities' -> (PBDictionary new setAt: 't' value: (PBCatalogEntity
+      _unsavedWithState: (fd value: { 'type_name' -> 't'. 'validity' -> (t value: #('a')) }))) }
+    -> 'at code_entities[''t''].validity: a map, not a tuple'.
+  'enumerations a str' -> { 'enumerations' -> 'x' }
+    -> 'at enumerations: a Dictionary, not a str'.
+  'an enumeration of the catalog that is a Module' -> { 'enumerations' -> (PBDictionary new setAt: 'E' value: (memModule value: #())) }
+    -> 'at enumerations[''E'']: a proto_db.catalog.Enumeration, not a Module'.
+  'code_enumerations a str' -> { 'code_enumerations' -> 'x' }
+    -> 'at code_enumerations: a Dictionary, not a str'.
+  'ext of the catalog a str' -> { 'ext' -> 'x' }
+    -> 'at ext: a map, not a str'.
+  'ext read last' -> { 'ext' -> 'x'. 'code_entities' -> 'y' }
+    -> 'at code_entities: a Dictionary, not a str' } do: [:each |
+  c that: each key key is: (partsText value: each key value)
+    equals: 'PBCorruptionError: Malformed semantic catalog record ' , each value].
+c that: 'every other part well formed: the modules are answered'
+  is: ((PBCatalogItems moduleItemsOf: (parts value: {
+      'entities' -> ((PBDictionary new setAt: 't' value: (PBCatalogEntity _unsavedWithState: (fd value: {
+          'type_name' -> 't'. 'attributes' -> (t value: { memAttr value: #() }). 'validity' -> (fd value: { 'start' -> 'a' }) })))
+        setAt: 'r' value: (PBCatalogRelationship _unsavedWithState: (fd value: { 'type_name' -> 'r'.
+          'roles' -> (t value: { PBCatalogRole _unsavedWithState: (fd value: { 'name' -> 'x'. 'target' -> 't'. 'cardinality' -> 'one' }) }) }))).
+      'code_entities' -> PBDictionary new.
+      'enumerations' -> (PBDictionary new setAt: 'E' value: (PBEnumeration _unsavedWithState: (fd value: { 'name' -> 'E'. 'values' -> (t value: #('a')) }))).
+      'code_enumerations' -> PBDictionary new. 'ext' -> (fd value: { 'k' -> 1 }) })) at: 'm')
+  equals: (dictOf value: { 'name' -> 'm'. 'version' -> '1' }).
+
+"--- the field kinds follow catalog.st's field order (no second list of names to drift) ---"
+{ PBCatalogModule. PBCatalogExtension. PBEnumeration. PBCatalogAttribute. PBCatalogRole. PBCatalogIntent.
+  PBCatalogConstraint. PBCatalogExpression. PBCatalogEntity. PBCatalogRelationship } do: [:cls |
+  | kinds names |
+  kinds := PBCatalogItems fieldKindsOf: cls.
+  names := (1 to: kinds size by: 2) asArray collect: [:i | kinds at: i].
+  c that: cls name , ': fieldKindsOf: names fieldOrder, in order' is: names equals: cls fieldOrder.
+  c that: cls name , ': its kind table names no other field'
+    is: (_PBNames sorted: (PBCatalogItems _kindTableOf: cls) keys) equals: (_PBNames sorted: cls fieldOrder)].
 
 "--- defaults, as rc6 answers them on the same records ---"
 items := [:aRecord | (PBCatalogItems moduleItemsOf: (memCatalog value: (PBDictionary new setAt: 'm' value: aRecord))) at: 'm'].

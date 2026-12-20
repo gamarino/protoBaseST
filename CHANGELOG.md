@@ -173,8 +173,12 @@
   required omitted at its default, each field kind checked as `catalog/model.py` `_read_value` checks it (a
   malformed record is `PBCorruptionError` "Malformed semantic catalog record at <path>: <detail>", path and
   detail `proto_db`'s). `withoutInstallMarkers:` drops the three install markers (`store.py:569-570`);
-  `describe:` gives an item's `PBNotation` description. `check_model`, the rest of `from_atoms`'s model and the
-  loading rule are phase 3 (not-done.md). Tests: `tests/unit/catalog_module_items.st`,
+  `describe:` gives an item's `PBNotation` description. Every part `from_atoms` reads (`module_set`, `modules`,
+  `entities`, `code_entities`, the enumerations, `ext`) is read in its order with its checks, so a malformed part
+  is refused with rc6's text; only `check_model` and the loading rule are phase 3 (not-done.md). The field-kind
+  tables take their names and order from `catalog.st`'s `fieldOrder`. Tests: `tests/unit/catalog_module_items.st`,
+  `tests/interop/rc6_catalog_items.sh` (37 hand-built catalogs, rc6's answers recorded by
+  `py_rc6_catalog_items.py` and compared),
   `tests/conformance/rc6_catalog_modules.st` (the catalog vector's items equal `catalog_model.json`'s
   `modules`), `tests/interop/rc6_corpus_module_items.sh` (every corpus database with a catalog: 34 databases,
   105 module items, equal to rc6's `from_atoms(...)["modules"]`).
