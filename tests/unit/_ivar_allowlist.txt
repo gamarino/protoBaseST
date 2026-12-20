@@ -8,6 +8,8 @@
 # transaction's resolved registry, Task 9a; PBSpaceRegistries>>_committedOrigin:, a test hook) once, by
 # compare-and-swap from nil on the instance variable (compareAndSet:from:to:); the loser of a race
 # answers the winner's value (Task 16b; Task 11, spec 4.1 decision 3 as amended 2026-11-19).
+# PBObjectView>>_publishReturned marks a method frame returned, once, by a compare-and-swap from #active
+# (rc6 parity phase 2, Task 10 fix round 1).
 # PBAtom>>_publishOid:slots:memo: and PBAtom>>_publishEnvelope: publish what a load fills (oid,
 # slots, memo) the same way, one field at a time (Task 12).
 # PBAtom>>_installSlots:memo: and PBKeyNode>>_installSlots:memo:orderKey: are initialisers of a
@@ -199,6 +201,7 @@ PBChainLink>>_setRegistryName:module:position:definitions:qualname:
 PBRegistry>>_setKey:extensions:names:chains:parents:modules:
 PBExtensionMethod>>_setExtension:selector:block:where:
 PBObjectView>>_setRecord:reader:registry:running:invoked:caller:
+PBObjectView>>_publishReturned
 PBInheritedView>>_setView:
 PBBoundMethod>>_setView:resolved:name:
 PBModuleClassDirectory>>_setClasses:

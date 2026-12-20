@@ -193,9 +193,15 @@
   identity (decision P2-4). The request is `docs/proposals/2026-12-19-protost-open-file-identity.md`; no
   timing-dependent check is shipped. A view a method runs on now knows the view the message was sent to
   and the definition it runs (`PBObjectView >> _caller`, `_invoked`), the calling frames the asking module
-  is found through. `tests/unit/base_module.st` builds `proto_db`'s fixture tree under `mktemp -d` (symbolic
-  links and a FIFO through `ln -s` and `mkfifo`); eight rows of `registry_checklist.tsv` are ported, six stay
-  `deferred protost-fd`. The test-only `base` of `_rc6_registry_fixture.st` and `object_view.st`, and the
+  is found through, and answers its running extension only while its method is active (a once-only mark set
+  in an `ensure:` when the method returns or unwinds): a receiver that escapes its method (a method that
+  answers `this`, a bound method's `receiver`) is no longer a registry method, as in `proto_db`, and its
+  `inherited` is `PBUserError`. A bound method runs each call on a fresh frame. A symbolic-link loop on a data
+  path is kept unresolved, as CPython's non-strict `realpath` does, instead of escaping as `FileSystemError`;
+  a view whose reader has no registry is `PBUserError` "read_data_file() called with no registry current".
+  `tests/unit/base_module.st` builds `proto_db`'s fixture tree under `mktemp -d` (symbolic links, loops and a
+  FIFO through `ln -s` and `mkfifo`) and removes it in an `ensure:`; nine rows of `registry_checklist.tsv`
+  are ported, five stay `deferred protost-fd`. The test-only `base` of `_rc6_registry_fixture.st` and `object_view.st`, and the
   hand-built `base` declarations of `registry_build.st`, `registry_load_order.st` and
   `resolution_registry.st`, are replaced by `PBBaseModule`.
 

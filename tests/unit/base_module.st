@@ -1,4 +1,4 @@
-"EXPECT: ok 26"
+"EXPECT: ok 31"
 "The registry module base and its definition read_data_file (plan phase 2, Task 10; proto_db v2.0.0rc6
  proto_db/modules/base.py, rulings R204-R209; rc6 tests/unit/test_base_module.py, whose rows in
  registry_checklist.tsv name the checks below; decision P2-4).
@@ -35,7 +35,8 @@ lf := String with: Character lf.
 
 "--- the tree, under mktemp -d ---"
 tree := OSProcess command: 'mktemp -d'.
-pkg := tree , '/pkg'.
+"The whole body runs inside ensure:, so the tree is removed however the run ends (the role of trap ... EXIT)."
+[pkg := tree , '/pkg'.
 theme := tree , '/theme'.
 outside := tree , '/outside'.
 { pkg , '/data/sub'. theme , '/data'. outside } do: [:each | (FileReference path: each) ensureCreateDirectory].
@@ -47,8 +48,11 @@ c that: 'the links and the FIFO of the tree are made'
   is: { sh value: 'ln' value: { '-s'. outside , '/secret.txt'. pkg , '/data/escape.txt' }.
         sh value: 'ln' value: { '-s'. outside. pkg , '/data/escape_dir' }.
         sh value: 'ln' value: { '-s'. pkg , '/data/hello.txt'. pkg , '/data/inner.txt' }.
-        sh value: 'mkfifo' value: { pkg , '/data/fifo' } }
-  equals: #(true true true true).
+        sh value: 'mkfifo' value: { pkg , '/data/fifo' }.
+        sh value: 'ln' value: { '-s'. 'loopb'. pkg , '/data/loopa' }.
+        sh value: 'ln' value: { '-s'. 'loopa'. pkg , '/data/loopb' }.
+        sh value: 'ln' value: { '-s'. 'self'. pkg , '/data/self' } }
+  equals: #(true true true true true true true).
 realPkg := (FileReference path: pkg) realPath pathString.
 
 "The modules, written into the tree (proto_db's test writes reg9_files.py and reg9_theme.py there).
@@ -64,6 +68,7 @@ Reg9FilesThing class >> hello ^ [:this | this read_data_file: ''data/hello.txt''
 Reg9FilesThing class >> fetch ^ [:this :path | this read_data_file: path].
 Reg9FilesThing class >> via_helper ^ [:this | Reg9Helper helloOf: this].
 Reg9FilesThing class >> super_reads ^ [:this | this inherited read_data_file: ''data/hello.txt''].
+Reg9FilesThing class >> me ^ [:this | this].
 PBExtension subclass: #Reg9FilesNamed.
 Reg9FilesNamed class >> extends ^ ''reg9.Named''.
 Reg9FilesNamed class >> label ^ ''named''.
@@ -161,7 +166,7 @@ c that: 'a module overrides read_data_file and supers; base reads for the module
 c that: 'super from a module method reaches base'
   is: { (view resolve: 'read_data_file') module. errorOf value: [view super_reads] }
   equals: { 'base'. notSupported value: 'data/hello.txt' value: 'reg9_files' }.
-c that: 'read_data_file needs a registry method or an explicit module'
+c that: 'read_data_file needs a registry method or an explicit module (except via_helper: deviations.md, the module base)'
   is: { errorOf value: [view read_data_file: 'data/hello.txt'].
         errorOf value: [view read_data_file: 'data/hello.txt' module: nil].
         errorOf value: [PBDataFile read: 'data/hello.txt' for: view keywords: Dictionary new].
@@ -176,7 +181,7 @@ c that: 'read_data_file needs a registry method or an explicit module'
             'PBValidationError: read_data_file(): module '''' is not in the registry (''base'', ''reg9_files'', ''reg9_nodir'')'.
             'PBValidationError: read_data_file(): module 7 is not in the registry (''base'', ''reg9_files'', ''reg9_nodir'')'.
             notSupported value: 'data/sub/deep.txt' value: 'reg9_files' }.
-c that: 'a helper a registry method calls with its receiver asks as that method (deviation: the receiver names the frame)'
+c that: 'a helper a registry method calls during the method asks as that method (deviation: no thisContext)'
   is: (errorOf value: [view via_helper]) equals: (notSupported value: 'data/hello.txt' value: 'reg9_files').
 c that: 'a keyword read_data_file does not take is refused'
   is: (errorOf value: [view read_data_file: 'data/hello.txt' mode: 'r'])
@@ -248,7 +253,42 @@ c that: 'a method''s receiver is a frame whose caller is the view the message wa
 c that: 'a frame does not change view equality'
   is: (view at: 'hello') receiver = (view at: 'hello') receiver equals: true.
 
-space close.
-c that: 'the tree is removed' is: [(FileReference path: tree) deleteAll. (FileReference path: tree) exists] value equals: false.
+"=== a receiver that has left its method (fix round 1, I2) ========================="
+
+c that: 'an escaped receiver asks as no method once its method has returned'
+  is: { errorOf value: [view me read_data_file: 'data/hello.txt'].
+        errorOf value: [(view at: 'hello') receiver read_data_file: 'data/hello.txt'].
+        errorOf value: [view me read_data_file: 'data/hello.txt' module: 'reg9_files'].
+        ((errorOf value: [view me inherited]) includesSubstring: 'ran a method that has returned') }
+  equals: { 'PBUserError: read_data_file called outside a registry method: pass module: to name the registry module whose data file it reads'.
+            'PBUserError: read_data_file called outside a registry method: pass module: to name the registry module whose data file it reads'.
+            notSupported value: 'data/hello.txt' value: 'reg9_files'.
+            true }.
+c that: 'an escaped bound method runs its method afresh each time it is called'
+  is: { errorOf value: [(view at: 'hello') value].
+        errorOf value: [(view at: 'read_data_file') value: 'data/hello.txt'].
+        errorOf value: [(view at: 'hello') receiver fetch: 'data/sub/deep.txt'] }
+  equals: { notSupported value: 'data/hello.txt' value: 'reg9_files'.
+            'PBUserError: read_data_file called outside a registry method: pass module: to name the registry module whose data file it reads'.
+            notSupported value: 'data/sub/deep.txt' value: 'reg9_files' }.
+c that: 'a containment check that cannot compare refuses'
+  is: (errorOf value: [PBDataFile check: 'relative/x.txt' inside: '/some/module/dir' path: 'x.txt' module: 'm'])
+  equals: 'PBValidationError: read_data_file(): the path ''x.txt'' leaves the directory of module ''m'' (/some/module/dir)'.
+c that: 'a view of a version that lists no module has no registry current'
+  is: (errorOf value: [PBDataFile read: 'data/hello.txt' for: ((db snapshotAt: db history first) view: thing)
+    keywords: (Dictionary new at: 'module' put: 'reg9_files'; yourself)])
+  equals: 'PBUserError: read_data_file() called with no registry current'.
+"Python's non-strict realpath keeps a link of a loop unresolved and goes on (recorded from rc6's venv):
+ data/loopa -> pkg/data/loopa, data/loopa/../../../outside/secret.txt -> <tree>/outside/secret.txt."
+c that: 'a symbolic link loop is kept unresolved, as non-strict realpath does'
+  is: (#('data/loopa' 'data/loopa/x' 'data/self/x' 'data/loopa/../hello.txt' 'data/loopa/../../../outside/secret.txt')
+    collect: [:path | errorOf value: [view fetch: path]])
+  equals: { notSupported value: 'data/loopa' value: 'reg9_files'. notSupported value: 'data/loopa/x' value: 'reg9_files'.
+            notSupported value: 'data/self/x' value: 'reg9_files'. notSupported value: 'data/loopa/../hello.txt' value: 'reg9_files'.
+            leaves value: 'data/loopa/../../../outside/secret.txt' }.
+
+space close]
+  ensure: [(FileReference path: tree) deleteAll].
+c that: 'the tree is removed' is: (FileReference path: tree) exists equals: false.
 
 c report displayNl.

@@ -238,10 +238,10 @@ test_base_module.py::test_a_module_overrides_read_data_file_and_supers	ported	te
 test_base_module.py::test_read_data_file_refuses_a_path_that_leaves_the_module_directory	ported	tests/unit/base_module.st	read_data_file refuses a path that leaves the module directory
 test_base_module.py::test_read_data_file_refuses_an_absolute_path	ported	tests/unit/base_module.st	read_data_file refuses an absolute path
 test_base_module.py::test_read_data_file_refuses_a_path_that_is_not_a_relative_text_path	ported	tests/unit/base_module.st	read_data_file refuses a path that is not a relative text path
-test_base_module.py::test_read_data_file_needs_a_registry_method_or_an_explicit_module	ported	tests/unit/base_module.st	read_data_file needs a registry method or an explicit module
+test_base_module.py::test_read_data_file_needs_a_registry_method_or_an_explicit_module	ported	tests/unit/base_module.st	read_data_file needs a registry method or an explicit module (except via_helper: deviations.md, the module base)
 test_base_module.py::test_read_data_file_refuses_what_is_not_a_regular_file	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
 test_base_module.py::test_root_relative_and_drive_paths_are_absolute	ported	tests/unit/base_module.st	root-relative and drive paths are absolute
-test_base_module.py::test_a_containment_check_that_cannot_compare_refuses	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
+test_base_module.py::test_a_containment_check_that_cannot_compare_refuses	ported	tests/unit/base_module.st	a containment check that cannot compare refuses
 test_base_module.py::test_a_missing_data_file_raises	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
 test_base_module.py::test_super_from_a_module_method_reaches_base	ported	tests/unit/base_module.st	super from a module method reaches base
 test_base_module.py::test_a_swap_between_the_check_and_the_open_is_refused	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then

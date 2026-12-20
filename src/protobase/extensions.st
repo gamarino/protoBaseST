@@ -50,7 +50,11 @@ any name, the view's own selectors included. A view knows its running extension 
 passes it one: protoST has no thisContext, so a view made by a reader (aSnapshot view:) has none, and its
 inherited is PBUserError. The view a method runs on (a frame) also knows the definition it runs and the view
 the message was sent to (_invoked, _caller): the calling frames, which base's read_data_file walks to find
-the module that asked (R208, src/protobase/modules/base.st). Neither takes part in =.
+the module that asked (R208, src/protobase/modules/base.st). Neither takes part in =. A frame answers its
+running extension (_running) only while its method is active: it is marked returned, once, in an ensure:
+when the method returns or unwinds, so a receiver that escapes its method is no longer a registry method
+(its inherited is PBUserError). A bound method (at:) holds a frame that never runs; each call runs on a fresh
+copy (_activeCopy).
 
   aView record          the record (a PBAtom)
   aView registry        the reader's PBRegistry, or nil when the version lists no module (built at the
@@ -354,7 +358,7 @@ PBRegistry >> shadowedNames
 
 "=== PBObjectView ================================================================"
 
-Object subclass: #PBObjectView instanceVariableNames: 'record reader registry running invoked caller'.
+Object subclass: #PBObjectView instanceVariableNames: 'record reader registry running invoked caller state'.
 
 PBObjectView class >> new
   ^ PBUserError signal: 'A PBObjectView is made by a reader: aSnapshot view: aRecord'.
@@ -376,6 +380,7 @@ PBObjectView >> _setRecord: aRecord reader: aReader registry: aRegistryOrNil run
   running := aChainLinkOrNil.
   invoked := aNameOrNil.
   caller := aViewOrNil.
+  state := aChainLinkOrNil isNil ifTrue: [nil] ifFalse: [#active].
   ^ self.
 
 PBObjectView >> record
@@ -390,7 +395,29 @@ PBObjectView >> _reader
   ^ reader.
 
 PBObjectView >> _running
+  "The running extension while the method this view runs is active; nil for a view made by a reader and
+   for a frame whose method has returned (or unwound): a receiver that escapes its method (a method that
+   answers this, a bound method's receiver) is no longer a registry method, as in proto_db, whose frame walk
+   (base.py _asking_module) and _super() see only live frames."
+  ^ state == #active ifTrue: [running] ifFalse: [nil].
+
+"The chain link the view's method was found at, whether or not the method is still active (nil for a view
+ made by a reader): what = compares and what an inherited lookup made during the method continues from."
+PBObjectView >> _link
   ^ running.
+
+"Marks the method this frame runs as returned, once, by a compare-and-swap from #active (a runtime-only
+ field: _invoke:registry:name:call: and PBBoundMethod call it in an ensure: when the method returns or
+ unwinds)."
+PBObjectView >> _publishReturned
+  self compareAndSet: #state from: #active to: #returned.
+  ^ self.
+
+"A fresh, active frame with this frame's record, reader, registry, running extension, definition and caller:
+ a bound method runs each call on one."
+PBObjectView >> _activeCopy
+  ^ PBObjectView basicNew _setRecord: record reader: reader registry: registry running: running
+    invoked: invoked caller: caller.
 
 "The name of the definition the view's method runs (nil for a view made by a reader)."
 PBObjectView >> _invoked
@@ -416,7 +443,7 @@ PBObjectView >> at: aName
   PBResolution _checkItemName: aName.
   found := self _lookup: aName.
   found first kind == #method ifTrue: [
-    ^ PBBoundMethod view: (self _frameFor: found first registry: found last name: aName) resolved: found first name: aName].
+    ^ PBBoundMethod view: (self _boundFrameFor: found first registry: found last name: aName) resolved: found first name: aName].
   ^ found first value.
 
 "name in o: whether aName is defined; false for anything that is not an attribute name."
@@ -426,6 +453,9 @@ PBObjectView >> includes: aName
 
 "The lookup from the position after the running extension; PBUserError for a view made by a reader."
 PBObjectView >> inherited
+  state == #returned ifTrue: [
+    ^ PBUserError signal: 'inherited outside a registry method: ' , self printString
+      , ' ran a method that has returned, so it has no running extension'].
   running isNil ifTrue: [
     ^ PBUserError signal: 'inherited outside a registry method: ' , self printString
       , ' was made by a reader (aSnapshot view:), not passed to a method by its registry, so it has no running extension'].
@@ -453,7 +483,16 @@ PBObjectView >> _lookup: aName
  is the link found."
 PBObjectView >> _invoke: aResolved registry: aRegistry name: aName call: aPBCall
   aResolved kind == #method ifFalse: [^ PBResolution invoke: aResolved on: self call: aPBCall].
-  ^ PBResolution invoke: aResolved on: (self _frameFor: aResolved registry: aRegistry name: aName) call: aPBCall.
+  ^ (self _frameFor: aResolved registry: aRegistry name: aName) _run: aResolved call: aPBCall.
+
+"Runs the method aResolved with aPBCall on this frame, then marks the frame returned, also on an unwind."
+PBObjectView >> _run: aResolved call: aPBCall
+  ^ [PBResolution invoke: aResolved on: self call: aPBCall] ensure: [self _publishReturned].
+
+"A frame for a bound method (at:): it records where the method was found, and is never active itself; each
+ call runs on an _activeCopy."
+PBObjectView >> _boundFrameFor: aResolved registry: aRegistry name: aName
+  ^ (self _frameFor: aResolved registry: aRegistry name: aName) _publishReturned.
 
 "The view of the record for running the method aResolved, the definition aName found under aRegistry: its
  running extension is the chain link at aResolved's position, and its caller this view (the frame the
@@ -485,7 +524,7 @@ PBObjectView class >> _notUnderstood: aSelector by: aReceiver
 PBObjectView >> = other
   (other isClassObject not and: [other isKindOf: PBObjectView]) ifFalse: [^ false].
   self == other ifTrue: [^ true].
-  (record = other record and: [running = other _running]) ifFalse: [^ false].
+  (record = other record and: [running = other _link]) ifFalse: [^ false].
   (registry notNil and: [other _heldRegistry notNil]) ifTrue: [^ registry = other _heldRegistry].
   reader == other _reader ifTrue: [^ true].
   ^ reader _registryKey = other _reader _registryKey.
@@ -523,7 +562,7 @@ PBInheritedView >> at: aName
   | found |
   found := self _resolve: aName.
   found kind == #method ifTrue: [
-    ^ PBBoundMethod view: (view _frameFor: found registry: view registry name: aName) resolved: found name: aName].
+    ^ PBBoundMethod view: (view _boundFrameFor: found registry: view registry name: aName) resolved: found name: aName].
   ^ found value.
 
 PBInheritedView >> doesNotUnderstand: aMessage
@@ -535,7 +574,7 @@ PBInheritedView >> doesNotUnderstand: aMessage
     call: (PBCall selector: selector asSymbol arguments: aMessage arguments).
 
 PBInheritedView >> _resolve: aName
-  ^ PBResolution resolve: aName in: view record registry: view registry after: view _running.
+  ^ PBResolution resolve: aName in: view record registry: view registry after: view _link.
 
 PBInheritedView >> printOn: aStream
   aStream nextPutAll: 'PBInheritedView('; print: view; nextPut: $).
@@ -582,7 +621,7 @@ PBBoundMethod >> value: anArgument keywords: aDictionary
   ^ self _call: selector asSymbol arguments: { anArgument } , (keys collect: [:each | aDictionary at: each]).
 
 PBBoundMethod >> _call: aSelector arguments: anArray
-  ^ PBResolution invoke: resolved on: view call: (PBCall selector: aSelector arguments: anArray).
+  ^ view _activeCopy _run: resolved call: (PBCall selector: aSelector arguments: anArray).
 
 PBBoundMethod >> printOn: aStream
   aStream nextPutAll: 'PBBoundMethod('; nextPutAll: (PBCodec _pyRepr: name); nextPutAll: ' of '; print: view; nextPut: $).

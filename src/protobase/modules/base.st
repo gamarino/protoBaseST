@@ -19,7 +19,8 @@ Definitions
     override it and reach the next definition with this inherited read_data_file: path module: m binary: b.
 
 PBDataFile class >> read: aPath for: aView keywords: aDictionary runs base.py's Base.read_data_file in its
-order: the keywords (module, binary; another is PBValidationError, Python's TypeError); the asking module
+order: the keywords (module, binary; another is PBValidationError, Python's TypeError); a registry (none is
+PBUserError 'read_data_file() called with no registry current', base.py:213-214); the asking module
 when module is nil (_asking_module, base.py:85-101); the module's directory (_module_directory, :104-120);
 the path checks (_checked_path, :123-150, proto_db's texts); and then, where proto_db opens the file and
 verifies the open descriptor (_read_inside, :175-200), PBNotSupportedError: protoST cannot open a file
@@ -32,11 +33,13 @@ The asking module. protoST has no thisContext, so the calling frames are the vie
 methods: a view a method runs on knows its running extension, the definition it runs and the view the message
 was sent to (PBObjectView >> _running, _invoked, _caller). The walk starts at the view read_data_file runs on
 and goes to the caller while the frame runs a definition named read_data_file (an override passing the
-request on); the first other frame's module asks. A view made by a reader (aSnapshot view:) is not a registry
-method: PBUserError 'read_data_file called outside a registry method: pass module: to name the registry module
-whose data file it reads' (proto_db names the calling code, base.py:97-101). A helper that a method calls with
-its receiver asks as that method, since the receiver is the method's frame, where proto_db's frame walk stops
-at the helper and refuses (deviations.md).
+request on); the first other frame's module asks. A frame answers its running extension only while its method
+is active, so neither a view made by a reader (aSnapshot view:) nor a receiver that escaped its method after the
+method returned is a registry method: PBUserError 'read_data_file called outside a registry method: pass
+module: to name the registry module whose data file it reads' (proto_db names the calling code,
+base.py:97-101). A helper that a method calls with its receiver during the method asks as that method, where
+proto_db's frame walk stops at the helper and refuses: only the immediate sender, which needs thisContext,
+tells them apart (deviations.md).
 
 The module's directory. The module must be in the registry the view reads through (PBValidationError
 'read_data_file(): module <m> is not in the registry <key>', the key as Python's tuple); its declaration's
@@ -50,8 +53,8 @@ The path checks (base.py:123-150). PBValidationError, proto_db's texts, values q
 not a non-empty String ('the path must be a non-empty str, not <repr>'; a Symbol is not a str either); a NUL
 character; absolute in POSIX or Windows form on every platform (a first character / or \, or : as the second
 character, which is a drive for ntpath.splitdrive: C:x, C:\x; a UNC path starts with \); and a path whose
-real path (FileReference >> realPath of the directory joined with aPath, CPython's non-strict
-os.path.realpath: symbolic links resolved, the missing tail folded) is not the directory or inside it ('the
+real path (realPathOf:in:, CPython's non-strict os.path.realpath: symbolic links resolved, the missing tail
+folded, a link of a loop kept unresolved) is not the directory or inside it ('the
 path <repr> leaves the directory of module <m> (<directory>)'). A symbolic link that stays inside passes."
 
 Import from: 'protobase/errors'.
@@ -102,6 +105,7 @@ PBDataFile class >> read: aPath for: aView keywords: aDictionary
   | module directory |
   (aDictionary keys asArray reject: [:each | self keywords includes: each]) do: [:each |
     ^ PBValidationError signal: self definitionName , '() got an unexpected keyword argument ' , (PBCodec _pyRepr: each)].
+  aView registry isNil ifTrue: [^ PBUserError signal: 'read_data_file() called with no registry current'].
   module := aDictionary at: 'module' ifAbsent: [nil].
   module isNil ifTrue: [module := self askingModuleOf: aView].
   directory := self directoryOf: module in: aView registry.
@@ -155,8 +159,35 @@ PBDataFile class >> checkPath: aPath directory: aDirectory module: aName
     ^ PBValidationError signal: 'read_data_file(): the path ' , (PBCodec _pyRepr: aPath)
       , ' is absolute; a data file is named relative to its module''s directory'].
   joined := (aDirectory last = $/ ifTrue: [aDirectory] ifFalse: [aDirectory , '/']) , aPath.
-  self check: (FileReference path: joined) realPath pathString inside: aDirectory path: aPath module: aName.
+  self check: (self realPathOf: aPath in: aDirectory) inside: aDirectory path: aPath module: aName.
   ^ joined.
+
+"The real path of aPath (relative, checked) joined to aDirectory (a real path), as CPython's non-strict
+ os.path.realpath answers it: FileReference >> realPath of the whole path, or, when that signals
+ FileSystemError (a symbolic-link loop on the way, a component that cannot be examined), the components one by
+ one: '.' and empty skipped, '..' folded lexically, any other the real path of the path so far joined with it,
+ or that joined path kept unresolved when it cannot be resolved (posixpath.realpath keeps a link of a loop
+ unresolved and goes on)."
+PBDataFile class >> realPathOf: aPath in: aDirectory
+  | resolved |
+  ^ [(FileReference path: aDirectory , '/' , aPath) realPath pathString] on: FileSystemError do: [:e |
+    resolved := aDirectory.
+    (aPath subStrings: '/') do: [:part |
+      (part isEmpty or: [part = '.']) ifFalse: [
+        part = '..'
+          ifTrue: [resolved := self _parentOf: resolved]
+          ifFalse: [
+            | candidate |
+            candidate := (resolved = '/' ifTrue: [''] ifFalse: [resolved]) , '/' , part.
+            resolved := [(FileReference path: candidate) realPath pathString] on: FileSystemError do: [:f | f return: candidate]]]].
+    e return: resolved].
+
+"The lexical parent of the absolute path aPath ('/' for '/')."
+PBDataFile class >> _parentOf: aPath
+  | i |
+  i := aPath size.
+  [i > 1 and: [(aPath at: i) ~= $/]] whileTrue: [i := i - 1].
+  ^ i <= 1 ifTrue: ['/'] ifFalse: [aPath copyFrom: 1 to: i - 1].
 
 "Whether aPath is absolute on some platform: a POSIX or Windows root (/x, \x, a UNC path \\host\share) or a
  drive (C:x, C:\x: ntpath.splitdrive takes any first character before a colon)."

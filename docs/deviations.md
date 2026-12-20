@@ -405,22 +405,40 @@ collections with writes, and `PBCountedSet` since Task 22.
   answered, a missing file is not `OSError`, and a FIFO or a directory is not "not a regular file", since the
   type is checked on the open descriptor (not-done.md; the request is
   [proposals/2026-12-19-protost-open-file-identity.md](proposals/2026-12-19-protost-open-file-identity.md)).
-  Five more differences, each because the Smalltalk cause differs. (1) The asking module is found through
+  Six more differences, each because the Smalltalk cause differs. (1) The asking module is found through
   the views the registry passes to methods, since protoST has no `thisContext`: a view a method runs on
   knows the view the message was sent to (`PBObjectView >> _caller`), and the walk skips frames running a
-  definition named `read_data_file`, as `_asking_module` skips frames whose code is one. A helper that a
-  method calls with its receiver therefore asks as that method, where `proto_db` stops at the helper's frame
-  and raises `ProtoUserError` (`test_read_data_file_needs_a_registry_method_or_an_explicit_module`,
-  `o.via_helper()`). (2) A call outside a registry method is `PBUserError` "read_data_file called outside a
+  definition named `read_data_file`, as `_asking_module` skips frames whose code is one. Such a view answers
+  its running extension only while its method is active (it is marked returned in an `ensure:`), so a
+  receiver that escapes its method (a method that answers `this`, a bound method's `receiver`) asks as no
+  method once the method has returned, and `read_data_file` sent to it is `PBUserError`, as in `proto_db`.
+  What remains: a helper that a method calls with its receiver *during* the method asks as that method,
+  where `proto_db` stops at the helper's frame and raises `ProtoUserError`
+  (`test_read_data_file_needs_a_registry_method_or_an_explicit_module`, `o.via_helper()`; only the immediate
+  sender, which needs `thisContext`, tells the two apart); and a view a method makes of another record through
+  a reader and sends `read_data_file` is `PBUserError`, where `proto_db`'s walk follows the call stack and
+  asks as the running method (not reachable through the public API today: it needs the private `_reader`).
+  (2) A call outside a registry method is `PBUserError` "read_data_file called outside a
   registry method: pass module: to name the registry module whose data file it reads", where `proto_db`
   names the calling code, "read_data_file() called from <qualname> (<file>:<line>), which is not a registry
-  method: pass module= …". (3) A module's directory is its class's `dataDirectory`, not the directory of a
+  method: pass module= …". A reader with no registry is `PBUserError` "read_data_file() called with no
+  registry current", `proto_db`'s text, checked first as `proto_db` does; it is reached only through
+  `PBDataFile read:for:keywords:`, since a send to a view of a registry name needs a registry before base is
+  found. (3) A module's directory is its class's `dataDirectory`, not the directory of a
   Python module file: none is `PBNotSupportedError` "read_data_file(): module '<m>' has no directory (its
   module class declares no dataDirectory)", where `proto_db` says "(its Python module '<p>' was not imported
   from a file)"; `base` declares none, where `proto_db`'s `base` reads from its package directory, which
   holds no data files. (4) A keyword `read_data_file` does not take is `PBValidationError`
-  "read_data_file() got an unexpected keyword argument 'x'", Python's `TypeError`. (5) A Symbol path is not a
-  str and is refused as one.
+  "read_data_file() got an unexpected keyword argument 'x'", where Python raises `TypeError`
+  "Base.read_data_file() got an unexpected keyword argument 'x'" (the text differs: no qualname). (5) A
+  Symbol path is not a str and is refused as one. (6) The real path follows CPython's non-strict
+  `os.path.realpath` through `FileReference >> realPath`; where that signals `FileSystemError` (a
+  symbolic-link loop, a component that cannot be examined), `PBDataFile realPathOf:in:` resolves component by
+  component and keeps a component it cannot resolve unresolved, as `posixpath.realpath` keeps a link of a loop
+  (`data/loopa`, `data/loopa/../../../outside/secret.txt` compared with rc6 in `base_module.st`). Not
+  verified: a symbolic link whose own target passes through a loop is kept unresolved as a whole, where
+  CPython resolves its target up to the loop; the containment answer can then differ (the not-supported
+  refusal where `proto_db` says "leaves the directory"), and either way nothing is read.
 - **The space binding: the mismatch and the fallback name Smalltalk entry points** (phase 2, Task 9a;
   decision P2-12). The mismatch keeps `proto_db`'s text and structure (`transactions.py:1098-1102`) with its
   one recovery spelled for Smalltalk: "Database 'db': registry built for modules ['base', 'm1'] but the
