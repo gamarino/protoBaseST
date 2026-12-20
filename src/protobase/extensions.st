@@ -185,7 +185,13 @@ PBExtension class >> declarationFor: aModuleName
   (self superclass == PBExtension or: [self superclass == PBRelationship]) ifFalse: [
     ^ PBValidationError signal: 'Module ' , (PBCodec _pyRepr: aModuleName) , ', extension class ' , self name
       , ': an extension class is a direct subclass of PBExtension or PBRelationship, not of ' , self superclass name
-      , '; a subclass would inherit its superclass''s declarations'].
+      , '; a subclass would inherit its superclass''s declarations'
+      , (self typeName isNil
+        ifTrue: ['']
+        ifFalse: ['; a type declaration names its supertypes with supertypes'
+          , (self superclass typeName isNil
+            ifTrue: ['']
+            ifFalse: [' (here ' , self name , ' class >> supertypes ^ #(' , (PBCodec _pyRepr: self superclass typeName) , '))'])])].
   typeName := self typeName.
   isType := typeName notNil.
   (isType and: [self extends notNil]) ifTrue: [

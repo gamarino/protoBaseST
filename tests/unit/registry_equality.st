@@ -1,4 +1,4 @@
-"EXPECT: ok 11"
+"EXPECT: ok 12"
 "Registry equality across builds (phase 2, decision P2-24). PBRegistry build:from: compiles the listed modules'
  classes again on every build, so an intent declared in an extension class's descriptors is a fresh PBIntent
  over a fresh closure each time. Two builds of one module list from PBModuleDirectory image must still give
@@ -95,5 +95,19 @@ EqSubB class >> extends ^ 'eq.SubB'.
 c that: 'an extension class that subclasses another extension class is refused'
   is: (textOf value: [build value: #('base' 'eq_sub')])
   equals: 'PBValidationError: Module ''eq_sub'', extension class EqSubB: an extension class is a direct subclass of PBExtension or PBRelationship, not of EqTwinA; a subclass would inherit its superclass''s declarations'.
+
+"A type declaration that subclasses another type declaration: rc6 takes a semantic class's bases for its
+ supertypes; protoBaseST spells them with supertypes, and the refusal says so."
+PBModule subclass: #EqSubTypeModule.
+EqSubTypeModule class >> moduleName ^ 'eq_subtype'.
+EqSubTypeModule class >> extensions ^ { EqBaseType. EqSubType }.
+PBExtension subclass: #EqBaseType.
+EqBaseType class >> typeName ^ 'eq.Base'.
+EqBaseType class >> entity ^ { 'meaning' -> 'A base type' }.
+EqBaseType subclass: #EqSubType.
+EqSubType class >> typeName ^ 'eq.Sub'.
+c that: 'a type declaration that subclasses another type declaration is refused, pointing to supertypes'
+  is: (textOf value: [build value: #('base' 'eq_subtype')])
+  equals: 'PBValidationError: Module ''eq_subtype'', extension class EqSubType: an extension class is a direct subclass of PBExtension or PBRelationship, not of EqBaseType; a subclass would inherit its superclass''s declarations; a type declaration names its supertypes with supertypes (here EqSubType class >> supertypes ^ #(''eq.Base''))'.
 
 c report displayNl.

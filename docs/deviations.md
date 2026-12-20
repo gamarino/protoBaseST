@@ -486,7 +486,8 @@ collections with writes, and `PBCountedSet` since Task 22.
   superclass's `descriptors` and re-declare them, so an extension class or type declaration that is not a direct
   subclass of `PBExtension` or `PBRelationship` is refused when a registry is built ("Module '<m>', extension class
   <C>: an extension class is a direct subclass of PBExtension or PBRelationship, not of <S>; a subclass would
-  inherit its superclass's declarations"). For an extension this is rc6's rule with a Smalltalk text; a Python
+  inherit its superclass's declarations", and for a type declaration "; a type declaration names its supertypes
+  with supertypes (here <C> class >> supertypes ^ #('<type name>'))"). For an extension this is rc6's rule with a Smalltalk text; a Python
   semantic class may subclass another semantic class (its bases become supertypes), which protoBaseST spells with
   `supertypes` instead (P2-21 (a)). *Tests:* `tests/unit/registry_equality.st`, `tests/unit/declarations.st`.
 - **The module `base`: `read_data_file` checks the path, then refuses** (phase 2, Task 10; decision P2-4;
