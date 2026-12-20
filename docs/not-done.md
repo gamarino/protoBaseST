@@ -110,8 +110,9 @@ Not tested, or not proven:
   over object parents (`PBResolution`, phase 2 Task 3), the module declarations and the registry built
   from them (Task 4), and resolution through registry names, positions `{k. j}` and super-send starts
   (Task 5), the registry roots and a snapshot's registry (Task 6), and the module spelling with the object
-  view (Task 9: module and extension classes, `aSnapshot view:`, `inherited`) are supported; a transaction's
-  registry and views, the space binding (Task 9a), the module `base` (Task 10) and the shipped `erp_*` and
+  view (Task 9: module and extension classes, `aSnapshot view:`, `inherited`), and a transaction's registry
+  and views through the space binding with `reloadRegistry:` and the fallback (Task 9a; installs' adoption is
+  phase 5) are supported; the module `base` (Task 10) and the shipped `erp_*` and
   `acme_*` modules (Tasks 11 and 12) are not supported yet. The module declarations do not port `proto_db`'s `check_text` on module,
   registry and definition names (`registry.py` `_check_name`): protoST Strings can hold a lone surrogate
   (`String with: (Character value: 16rD800)` has size 1), so such a name is accepted where `proto_db`

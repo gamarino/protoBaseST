@@ -119,6 +119,29 @@
   until Task 10); `_st_rc6_resolution.st` reads every answer through the object view over the snapshot's own
   registry, and `rc6_missing_module.sh` through the image's directory. Seven rows of `registry_checklist.tsv` are
   ported and two read `n/a deviation: P2-19`.
+- The space binding, read side (phase 2 Task 9a, `src/protobase/binding.st`; decisions P2-10, P2-12 to
+  P2-14). `PBObjectSpace >> registries` (a `PBSpaceRegistries`, per space) binds each database, at its first
+  transaction, to the module list of its snapshot, building nothing (P2-2); the registry of a binding is built
+  at the first lookup that needs it and published once. `PBTransaction >> registry` and `view:` resolve
+  through the binding the transaction kept at its start; a list the space never adopted (another process
+  installed a module) is the mismatch `PBValidationError` "Database 'db': registry built for modules [...]
+  but the database lists [...]; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: 'db' to
+  rebuild it", never an automatic rebuild. `PBObjectSpace >> reloadRegistry:` rebuilds and rebinds (no cache
+  to invalidate, P2-13). Adopted lists of older versions get a binding of their own and never move the
+  database's binding; as-of reads never bind. `PBObjectSpace >> view:` and `fallbackRegistry` use the one
+  bound module set (two orders of one set are one; several sets are `PBUserError`). The cluster rule
+  (`committedOrigin`, a binding above the coordinator's committed root replaced or marked stale) is ported.
+  Every table change is a compare-and-set loop on an `Atom`. `PBDBError >> listedModules` answers the module
+  list of the mismatch and of a failed build (a snapshot's too). Transactions answer `_registryKey`, so
+  their views compare with `=` as a snapshot's do. Records name no transaction and there are no reader
+  blocks: `_check_block` is not ported (P2-14).
+- `tests/unit/registry_binding.st`, `registry_binding_concurrency.st` (actors: concurrent first builds share
+  one registry; resolutions racing with reloads never fail) and `tests/interop/rc6_binding_mismatch.sh` (a
+  space bound on `proto_db`'s stage-1 list sees another writer's install: the mismatch text equals rc6's, the
+  remedy spelled for Smalltalk, and the reads before and after `reloadRegistry:` equal rc6's).
+  `tests/unit/_spaces.st` writes several databases and versions (`databaseRoot:mutables:version:previous:oids:`,
+  `spaceRoot:oids:`). The 22 rows of `registry_checklist.tsv` deferred to Task 9a are ported; the
+  cache-invalidation row reads `n/a deviation: P2-13`, and the no-revalidation row stays phase 5.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

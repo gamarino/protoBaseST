@@ -63,6 +63,16 @@ ProtoBase's ObjectSpace, Database, Snapshot and HistoryEntry
                                             PBModule subclass), or the classes
                                             storage:modules: was given; nothing is
                                             compiled until a build needs a module
+  aSpace registries                         the space binding of each database's
+                                            module list (a PBSpaceRegistries,
+                                            binding.st; rc6 parity phase 2, Task 9a)
+  aSpace reloadRegistry: aName              rebuilds the registry of the list the
+                                            database lists now and binds it: the
+                                            recovery from the mismatch
+  aSpace fallbackRegistry                   the registry of a view that names no
+                                            database: the space's one bound module
+                                            set, nil for none
+  aSpace view: aRecord                      a PBObjectView on the fallback registry
 
 Every read goes to the storage's current root: there is no cache of roots. A
 space without a coordinator whose SpaceRoot carries cluster_term was committed
@@ -91,6 +101,7 @@ Import from: 'protobase/cluster/tier'.
 Import from: 'protobase/cluster/persister'.
 Import from: 'protobase/modreg'.
 Import from: 'protobase/extensions'.
+Import from: 'protobase/binding'.
 
 Object subclass: #_PBNameCheck.
 
@@ -101,7 +112,7 @@ _PBNameCheck class >> check: aName what: aWhat
 
 "=== PBObjectSpace ============================================================"
 
-Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory'.
+Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory registries'.
 
 PBObjectSpace class >> registerAtomClass: aClass
   ^ PBTypeRegistry register: aClass.
@@ -169,6 +180,7 @@ PBObjectSpace >> _setStorage: aStorage lockTimeout: milliseconds coordinator: aC
   storage isNil ifFalse: [^ PBUserError signal: 'PBObjectSpace is initialised once'].
   storage := aStorage.
   moduleDirectory := aModuleDirectory.
+  registries := PBSpaceRegistries space: self.
   lockTimeout := milliseconds.
   permitTimeout := aBound.
   coordinator := aCoordinator.
@@ -227,6 +239,50 @@ PBObjectSpace >> _dropKept: aCaller
  image's directory finds a class loaded later (rc6 parity phase 2, Task 9)."
 PBObjectSpace >> moduleDirectory
   ^ moduleDirectory.
+
+"The space binding of each database's module list (a PBSpaceRegistries, binding.st), made once by the
+ initialiser: per space, never per process (decision P2-17). Opening the space binds and builds nothing; the
+ first transaction of a database binds it (decision P2-2)."
+PBObjectSpace >> registries
+  ^ registries.
+
+"Rebuilds the registry of the module list the database aName lists now, from the space's module directory,
+ and binds the database to it in this space (proto_db ObjectSpace.reload_registry): the explicit rebuild the
+ mismatch names, since a mismatch is never rebuilt automatically. The build is fresh; there is no process
+ cache to invalidate (decision P2-13), so a later transaction on that list resolves with the registry
+ answered here. Transactions that started before keep the registry they had. The list is adopted, and the
+ database is rebound to it even when its version orders below the bound one, unless a binding of a newer
+ version appeared meanwhile (PBSpaceRegistries >> reload:). Answers the registry, or nil when the database
+ lists no modules. A name that is not a non-empty String, or a database that does not exist, is
+ PBValidationError; a listed module this image has no Smalltalk version of is PBNotSupportedError 'Database
+ <db> lists modules this process cannot load: ...' (nothing is rebound)."
+PBObjectSpace >> reloadRegistry: aName
+  _PBNameCheck check: aName what: 'database'.
+  self _checkOpen.
+  ^ registries reload: aName.
+
+"The registry of a view that names no database (view:; proto_db _SpaceRegistries.fallback): the one distinct
+ non-empty module set the space's databases are bound to (a database listing no modules is ignored; two
+ orders of one set are one), the most recent binding's registry; nil when none is bound. A database whose
+ transaction saw another list than its binding's is the mismatch (PBValidationError); several sets are
+ PBUserError (PBSpaceRegistries >> fallback)."
+PBObjectSpace >> fallbackRegistry
+  ^ registries fallback.
+
+"aRecord seen through the fallback registry (a PBObjectView): Python's loaded object resolved outside any
+ reader block. The registry is asked for at the first lookup that needs it, never here."
+PBObjectSpace >> view: aRecord
+  ^ PBObjectView record: aRecord reader: self.
+
+"The registry a view made by the space reads through (the reader protocol of PBObjectView)."
+PBObjectSpace >> _readerRegistry
+  ^ self fallbackRegistry.
+
+"What decides the registry of a view made by the space, compared by PBObjectView >> = without building it:
+ the space itself, since its fallback changes with the bindings (two views of one space are equal when their
+ records are)."
+PBObjectSpace >> _registryKey
+  ^ { self }.
 
 "The cluster coordinator of the space, nil for a space opened without one (proto_db coordinator)."
 PBObjectSpace >> coordinator
@@ -786,25 +842,16 @@ PBSnapshot >> getRootObject: aName
  prefix and its own class (PBValidationError): the directory compiles a module class only when a build
  needs its name, so a broken class refuses only the databases that list its module, as proto_db imports a
  listed module only when it builds a registry (registry.py:664-745). A failure is not kept (deviation
- R202): the next call builds again. PBSnapshot >> registry is registryFrom: the space's own directory."
+ R202): the next call builds again. Both refusals answer listedModules, the version's list (PBSpaceRegistries
+ build:database:from:). A snapshot never binds, rebinds or takes part in the space's fallback (R196): an
+ as-of read is never a mismatch. PBSnapshot >> registry is registryFrom: the space's own directory."
 PBSnapshot >> registryFrom: aModuleDirectory
-  | held names failure found built |
+  | held names built |
   held := kept.
   (held notNil and: [held first == aModuleDirectory]) ifTrue: [^ held last].
   names := PBRegistryRoots listedModulesIn: root objects.
   names isEmpty ifTrue: [^ nil].
-  names := PBRegistry _checkList: names.
-  failure := nil.
-  "The listed modules' declarations: a module the directory lacks (PBNotSupportedError) or whose class
-   compiles to a refusal (PBValidationError) is a module this process cannot load."
-  found := [PBRegistry declarationsOf: names in: aModuleDirectory]
-    on: PBNotSupportedError, PBValidationError do: [:e | failure := e. e return: nil].
-  failure isNil ifTrue: [
-    built := [PBRegistry _build: names declarations: found]
-      on: PBNotSupportedError do: [:e | failure := e. e return: nil]].
-  failure isNil ifFalse: [
-    ^ failure class signal: 'Database ' , (PBCodec _pyRepr: database name)
-      , ' lists modules this process cannot load: ' , failure messageText].
+  built := PBSpaceRegistries build: names database: database name from: aModuleDirectory.
   held := self _publishRegistry: { aModuleDirectory. built }.
   ^ held first == aModuleDirectory ifTrue: [held last] ifFalse: [built].
 
@@ -832,6 +879,10 @@ PBSnapshot >> _registryKey
  with snapshot:. The registry is built at the first lookup that needs it, never here (decision P2-2)."
 PBSnapshot >> view: aRecord
   ^ PBObjectView record: aRecord reader: self.
+
+"The registry a view made by this snapshot reads through (the reader protocol of PBObjectView)."
+PBSnapshot >> _readerRegistry
+  ^ self registry.
 
 PBSnapshot >> printOn: aStream
   aStream nextPutAll: 'PBSnapshot('; print: database name; nextPutAll: ', version '; print: root version; nextPut: $).

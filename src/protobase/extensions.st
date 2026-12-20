@@ -22,7 +22,8 @@ the spelling section S1, decision P2-1):
                    a directory of module classes (a PBModuleClassDirectory); image: every
                    PBModule subclass loaded when a build looks a name up. A class is compiled,
                    and refused, only when a build needs its module name (decision P2-2)
-  PBObjectView     a record seen through a reader's registry (aSnapshot view: aRecord)
+  PBObjectView     a record seen through a reader's registry (aSnapshot view: aRecord, aTransaction
+                   view: aRecord, aSpace view: aRecord)
   PBInheritedView  what inherited answers: the lookup from the position after the running extension
   PBBoundMethod    a method definition bound to a view (view at: aMethodName)
 
@@ -355,7 +356,8 @@ Object subclass: #PBObjectView instanceVariableNames: 'record reader registry ru
 PBObjectView class >> new
   ^ PBUserError signal: 'A PBObjectView is made by a reader: aSnapshot view: aRecord'.
 
-"The view of aRecord read by aReader (a PBSnapshot: anything that answers registry). Readers call it."
+"The view of aRecord read by aReader (a PBSnapshot, a PBTransaction or a PBObjectSpace: anything that
+ answers _readerRegistry and _registryKey, Python's reader protocol). Readers call it."
 PBObjectView class >> record: aRecord reader: aReader
   (aRecord isClassObject not and: [aRecord isKindOf: PBAtom]) ifFalse: [
     ^ PBValidationError signal: 'aSnapshot view: reads a record (a PBAtom), not ' , aRecord printString].
@@ -373,9 +375,10 @@ PBObjectView >> _setRecord: aRecord reader: aReader registry: aRegistryOrNil run
 PBObjectView >> record
   ^ record.
 
-"The registry the view reads through: the reader's (nil when the version lists no module)."
+"The registry the view reads through: the reader's (nil when the version lists no module; a transaction's
+ is its binding's, a space's its fallback, binding.st)."
 PBObjectView >> registry
-  ^ registry isNil ifTrue: [reader registry] ifFalse: [registry].
+  ^ registry isNil ifTrue: [reader _readerRegistry] ifFalse: [registry].
 
 PBObjectView >> _reader
   ^ reader.

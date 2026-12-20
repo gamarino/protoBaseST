@@ -5,8 +5,22 @@ so that on: PBLockingError do: means the same in Smalltalk and in Python. ProtoB
 that are outside this prototype (pager tokens, authorization, backlog and refused writes) have no counterpart here, and the errors carry no code or message API yet:
 they are added, additively, when a task needs them."
 
-Error subclass: #PBDBError.
+Error subclass: #PBDBError instanceVariableNames: 'listedModules'.
 PBDBError comment: 'Root of every error protoBaseST signals. Counterpart of ProtoBase ProtoDBError.'.
+
+"Marks the error with anArray, the module list it is about (proto_db _listing: listed_modules): the list a
+ database lists that the space's binding does not match, or a list this process cannot load
+ (binding.st). Set once, before the error is signalled; answers the error."
+PBDBError >> _setListedModules: anArray
+  listedModules isNil ifFalse: [^ PBUserError signal: 'PBDBError: listedModules is set once'].
+  listedModules := anArray.
+  ^ self.
+
+"The module list the error is about (an Array of module names, base first), nil for an error about no
+ module list (proto_db listed_modules). PBObjectSpace >> reloadRegistry: is what recovers from either error
+ that carries one, once the module classes are loaded."
+PBDBError >> listedModules
+  ^ listedModules.
 
 PBDBError subclass: #PBValidationError.
 PBValidationError comment: 'An invalid argument, schema or data shape. Counterpart of ProtoBase ProtoValidationError.'.

@@ -362,8 +362,8 @@ collections with writes, and `PBCountedSet` since Task 22.
   state (`PBRegistryRoots`, `PBModuleList >> entries` and `names`, `PBRegistryCatalog >> at:` and `names`,
   Task 6) and a snapshot builds its registry from a directory it is given (`PBSnapshot >> registryFrom:`,
   below; `PBSnapshot >> registry` builds it from the space's own directory, Task 9), records are read
-  through the object view in the Smalltalk module spelling (Task 9); a transaction's registry is not
-  supported yet (Task 9a); the registry of
+  through the object view in the Smalltalk module spelling (Task 9), and a transaction resolves through
+  its space's binding (Task 9a, below); the registry of
   record classes is process-wide, as `proto_db`'s. The cluster wire
   still refuses a root of format above 4 (protocol 14, unchanged). Tests:
   `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
@@ -387,11 +387,49 @@ collections with writes, and `PBCountedSet` since Task 22.
   text never carries the remembered suffix. The refusal itself reads "Database '<db>' lists modules this
   process cannot load: Module '<m>' has no Smalltalk version in this image: …" where `proto_db` says "…
   Module '<m>' cannot be imported from '<path>': No module named '<m>'" (decision P2-3: the cause differs,
-  the structure and the module named are the same; `tests/interop/rc6_missing_module.sh`), and the error
-  carries no `listed_modules` attribute yet (Task 9a adds `listedModules`). The rc6 tests that observe the
+  the structure and the module named are the same; `tests/interop/rc6_missing_module.sh`); the error
+  answers `listedModules` where `proto_db` sets `listed_modules` (Task 9a). The rc6 tests that observe the
   cache or the remembered failure are `n/a deviation: P2-17` in `registry_checklist.tsv`. *Cost:* each
   snapshot that needs a registry builds one (a load order and the chains of its modules), where `proto_db`
   builds one per list per process; a failing build is retried, and fails again, on every call.
+- **The space binding: the mismatch and the fallback name Smalltalk entry points** (phase 2, Task 9a;
+  decision P2-12). The mismatch keeps `proto_db`'s text and structure (`transactions.py:1098-1102`) with its
+  one recovery spelled for Smalltalk: "Database 'db': registry built for modules ['base', 'm1'] but the
+  database lists ['base', 'm1', 'm2']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry:
+  'db' to rebuild it", where `proto_db` ends "call ObjectSpace.reload_registry('db') to rebuild it"
+  (`tests/interop/rc6_binding_mismatch.sh` compares the rest whole). The fallback's refusal names the
+  Smalltalk readers: "A record viewed through the space (PBObjectSpace >> view:, which names no database)
+  needs a registry, and the databases of this space list different modules ('a', 'b'): view it through a
+  transaction or a snapshot of the intended database (PBTransaction >> view:, PBSnapshot >> view:)", where
+  `proto_db` says "A loaded object (read through this space's shared atom cache, which records no database)
+  needs a registry outside any block, … resolve it inside a transaction or a block (with tr:, Database.run,
+  with snapshot:) of the intended database" (`transactions.py:1465-1469`): protoBaseST has neither a shared
+  atom cache that records no database nor reader blocks, so the cause and the remedy are those of its own
+  API. Both answer `listedModules` where `proto_db` sets `listed_modules` (the fallback's `PBUserError`
+  sets none, as `proto_db`'s). *Cost:* a program that matches `proto_db`'s remedy text does not match.
+- **Resolution names its reader: no reader blocks, no registry kept by an object** (phase 2, Task 9a;
+  decision P2-14). `proto_db` decides the registry of an object by the code doing the resolving (R201): an
+  object created, derived or loaded in a transaction resolves with that transaction's registry for life
+  (its `context`), a loaded object with the current reader block (`with tr:`, `Database.run`, `with
+  snapshot:`, `contextvars`), else with the space's fallback; `_check_block` refuses an object of one
+  database resolved inside a block of another whose list differs (`ProtoUserError` "An object of database
+  … resolved inside a block of database …"). protoBaseST records name no transaction and there is no
+  current reader: every lookup goes through a view that names its reader (`aTransaction view:`,
+  `aSnapshot view:`, `aSpace view:`; decision P2-1), so the registry is always the named reader's, whatever
+  transaction loaded or made the record. `_check_block` has nothing to check and is not ported; one record
+  viewed through readers of two databases resolves with each reader's registry
+  (`test_a_shared_record_resolves_by_the_reader_whatever_the_load_order`). The rc6 tests of reader blocks
+  are `n/a` (Python-only API) in `registry_checklist.tsv`. *Cost:* a record of a transaction resolved
+  through another database's reader uses that reader's registry, where `proto_db` refuses it inside a block
+  or uses the record's transaction outside one.
+- **reloadRegistry: invalidates nothing** (phase 2, Task 9a; decision P2-13). `proto_db`'s
+  `reload_registry` drops every registry of the database its process cache held, so that later snapshots,
+  installing transactions and later bindings build fresh for that database (`_reloaded`, R243). protoBaseST
+  has no process cache (P2-17): every snapshot already builds its own registry, and the reload's fresh build
+  is the new binding's registry, so there is nothing to invalidate; no failed build is remembered either, so
+  the reload has no failure to forget. `test_reload_registry_invalidates_every_cached_registry_of_the_database`
+  is `n/a deviation: P2-13` (its installing half is phase 5's). *Cost:* none in answers: a snapshot after a
+  reload resolves with an equal registry, not the identical one.
 - **The root record refusal** is `proto_db`'s `decode_root` sentence ("Undecodable root record"),
   without protoST's MessagePack detail. `proto_db` keeps that detail only as `__cause__`, and
   protoST has no exception chaining. *Cost:* a corrupt root is harder to diagnose.

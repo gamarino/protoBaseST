@@ -145,3 +145,34 @@ SpaceBuilder >> _tree: sorted from: i to: j oids: aBlock
       'key' -> (sorted at: mid) key. 'value' -> (sorted at: mid) value.
       'left' -> left first. 'right' -> right first. 'height' -> height. 'count' -> (j - i + 1) }.
     height }.
+
+"=== several databases and versions (rc6 parity phase 2, Task 9a) ==============
+
+  dbRef := b databaseRoot: { 'name' -> value. ... } mutables: { 'cell' -> value. ... }
+           version: v previous: aRefOrNil oids: aBlock
+                                 writes an IndexSet, the two Dictionaries and a
+                                 DatabaseRoot of version v whose previous is
+                                 aRefOrNil (a reference to a DatabaseRoot of an
+                                 earlier segment of the space, as another writer
+                                 appends one), and answers the ref to it
+  ref := b spaceRoot: { 'db' -> dbRef. ... } oids: aBlock
+                                 writes the SpaceRoot of those databases, for
+                                 writeTo:root:
+ aBlock answers the next oid number at each call (each record's oid is 16 bytes
+ of one number, below 256)."
+
+SpaceBuilder >> databaseRoot: aRoots mutables: aMutables version: aVersion previous: aRefOrNil oids: aBlock
+  | idx objects mutables |
+  idx := self add: 3 oid: aBlock value state: { 'root' -> nil }.
+  objects := self _dictionary: aRoots indexes: idx oids: aBlock.
+  mutables := self _dictionary: aMutables indexes: idx oids: aBlock.
+  ^ self add: 18 oid: aBlock value state: {
+    'objects' -> objects. 'mutables' -> mutables. 'version' -> aVersion.
+    'committed_at' -> (DateTime year: 2026 month: 1 day: 1 hour: 0 minute: 0 second: aVersion microsecond: 0 fold: 0
+      zone: (ZoneOffset microseconds: 0 name: 'UTC')).
+    'previous' -> aRefOrNil }.
+
+SpaceBuilder >> spaceRoot: aDatabases oids: aBlock
+  | idx |
+  idx := self add: 3 oid: aBlock value state: { 'root' -> nil }.
+  ^ self add: 17 oid: aBlock value state: { 'databases' -> (self _dictionary: aDatabases indexes: idx oids: aBlock) }.

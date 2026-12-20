@@ -52,5 +52,6 @@ Import from: 'protobase/publisher'.
 Import from: 'protobase/cluster/round'.
 Import from: 'protobase/round'.
 Import from: 'protobase/cluster/tier'.
+Import from: 'protobase/binding'.
 Import from: 'protobase/space'.
 Import from: 'protobase/transactions'.

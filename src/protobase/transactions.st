@@ -20,6 +20,12 @@ ProtoBase's Transaction (proto_db/transactions.py at v2.0.0rc2; design spec
   aTransaction database           the PBDatabase
   aTransaction readSet            root name -> token, a PBFrozenDict
   aTransaction mutableReadSet     cell name -> token, a PBFrozenDict
+  aTransaction registry           the registry it resolves through: its
+                                  binding's, taken at the start (the space
+                                  binding, binding.st), nil when the version
+                                  lists no module; the mismatch when the space
+                                  never adopted its list
+  aTransaction view: aRecord      a PBObjectView on that registry
   aMutableObject get: aTransaction
                                   aTransaction getMutable: its name
 
@@ -74,8 +80,8 @@ Ending:
                                   enclosing handler does not end it); no
                                   retry; answers the block's value
 
-After the end, every message but isActive, database, readSet and
-mutableReadSet signals PBUserError (ProtoBase's properties is_active and
+After the end, every message but isActive, database, readSet,
+mutableReadSet, registry and view: signals PBUserError (ProtoBase's properties is_active and
 database answer in any state; the two read sets are test-visible
 diagnostics). A name is checked before the state, as in ProtoBase: an
 invalid name is PBValidationError in any state.
@@ -123,6 +129,7 @@ Import from: 'protobase/collections'.
 Import from: 'protobase/roots'.
 Import from: 'protobase/space'.
 Import from: 'protobase/round'.
+Import from: 'protobase/binding'.
 
 "=== _PBNameMap, _PBReadMap, _PBWriteMap ======================================="
 
@@ -332,11 +339,11 @@ PBTxState _initializeMarks.
 "=== PBTransaction ============================================================="
 
 Object subclass: #PBTransaction
-  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry'.
+  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved'.
 
 "A transaction on aDatabase's current version (PBDatabase >> newTransaction)."
 PBTransaction class >> _on: aDatabase
-  | space record spaceRoot dbRoot |
+  | space record spaceRoot dbRoot listed order key binding |
   (aDatabase isKindOf: PBDatabase) ifFalse: [
     ^ PBValidationError signal: 'PBTransaction: a PBDatabase was expected, not ' , aDatabase printString].
   space := aDatabase space.
@@ -345,12 +352,26 @@ PBTransaction class >> _on: aDatabase
   dbRoot := space _databaseRootNamed: aDatabase name in: spaceRoot.
   dbRoot isNil ifTrue: [
     ^ PBValidationError signal: 'Database ' , (PBCodec repr: aDatabase name) , ' does not exist'].
-  ^ self basicNew _setDatabase: aDatabase record: record spaceRoot: spaceRoot root: dbRoot.
+  "The space binding (binding.st; proto_db transactions.py:3136-3146): the list the version lists (nil when
+   __currentModules is not registry state: its refusal comes at the first resolution), the version's key
+   { label. version } and the space root's origin (cluster mode); the space binds the database, building
+   nothing, and answers the binding this transaction keeps, or nil (a mismatch)."
+  listed := PBRegistryRoots listedModulesOrNilIn: dbRoot objects.
+  order := space registries orderOf: spaceRoot record: record.
+  key := { order first. dbRoot version }.
+  binding := listed isNil ifTrue: [nil]
+    ifFalse: [space registries started: aDatabase name names: listed key: key origin: order last].
+  ^ self basicNew _setDatabase: aDatabase record: record spaceRoot: spaceRoot root: dbRoot
+    listed: listed key: key origin: order last binding: binding.
 
-PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRoot root: aDatabaseRoot
+PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRoot root: aDatabaseRoot listed: aList key: aKey origin: anOrigin binding: aBinding
   "Runs once, on a fresh instance. objects and mutables are read here, as
-   ProtoBase's constructor reads them."
+   ProtoBase's constructor reads them; the binding was taken just before (_on:)."
   bookkeeping isNil ifFalse: [^ PBUserError signal: 'PBTransaction is initialised once'].
+  listed := aList.
+  key := aKey.
+  origin := anOrigin.
+  binding := aBinding.
   database := aDatabase.
   snapshotPointer := aRootRecord isNil ifTrue: [nil] ifFalse: [aRootRecord pointer].
   spaceRoot := aSpaceRoot.
@@ -386,6 +407,51 @@ PBTransaction >> _spaceRoot
 "The PBDatabaseRoot of the version the transaction reads."
 PBTransaction >> _root
   ^ dbRoot.
+
+"=== the registry ============================================================="
+
+"The registry this transaction resolves through (proto_db Transaction.registry, transactions.py:3820-3858):
+ nil when its version lists no module; the registry of the binding it kept at the start when that binding is
+ for the version's list (built at the first call, shared by every transaction on that binding); otherwise
+ the space's answer for the list (PBSpaceRegistries >> boundFor:names:key:origin:), which is the mismatch
+ PBValidationError when the space never adopted the list (another process installed a module: call
+ PBObjectSpace >> reloadRegistry:). A __currentModules that is not registry state is PBCorruptionError here,
+ at the first resolution, never at the start; a listed module this image has no Smalltalk version of is
+ PBNotSupportedError 'Database <db> lists modules this process cannot load: ...'. The registry found is kept
+ for the transaction's life (a reload afterwards changes it for later transactions only); a refusal is not
+ kept. Usable after the transaction ended."
+PBTransaction >> registry
+  | names found |
+  found := resolved.
+  found isNil ifFalse: [^ found].
+  names := PBRegistryRoots listedModulesIn: objects.
+  names isEmpty ifTrue: [^ nil].
+  found := (binding notNil and: [binding names = names])
+    ifTrue: [database space registries registryOf: binding database: database name]
+    ifFalse: [database space registries boundFor: database name names: names key: key origin: origin].
+  ^ self _publishResolved: found.
+
+"Keeps aRegistry as the registry this transaction resolves through unless one is kept, by a compare-and-swap
+ from nil; answers the one kept."
+PBTransaction >> _publishResolved: aRegistry
+  self compareAndSet: #resolved from: nil to: aRegistry.
+  ^ resolved.
+
+"aRecord seen through this transaction's registry (a PBObjectView, extensions.st): Python's o.name of an
+ object of the transaction, or inside with tr:. The registry is asked for at the first lookup that needs
+ it, never here (decision P2-2)."
+PBTransaction >> view: aRecord
+  ^ PBObjectView record: aRecord reader: self.
+
+"The registry a view made by this transaction reads through (the reader protocol of PBObjectView)."
+PBTransaction >> _readerRegistry
+  ^ self registry.
+
+"What decides this transaction's registry, compared by PBObjectView >> = without building it, as PBSnapshot >>
+ _registryKey: { the space's module directory. the module names the version lists, sorted by code point, or
+ nil when the list is not registry state }; two readers of one key resolve with equal registries (R257)."
+PBTransaction >> _registryKey
+  ^ { database space moduleDirectory. listed isNil ifTrue: [nil] ifFalse: [PBRegistry _sortByCodePoint: listed] }.
 
 "True until the transaction is committed or aborted."
 PBTransaction >> isActive

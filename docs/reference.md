@@ -77,6 +77,10 @@ no other lock exists in the protoST layer.
 | `sync: ms` | Waits until every commit the node knows is persisted (`proto_db`'s sync): `nil` once the persisted root orders at or above the node's committed root, so `persistedEpoch >= committedEpoch`; `PBTimeoutError` after ms milliseconds (a SmallInteger >= 0, or `nil` for no deadline); `PBUnexpectedError` at once when the persister failed. `nil` at once without a coordinator, or when the node knows no committed root. A durability barrier, not a visibility barrier: a commit on this node that writes something is the barrier for reads. `PBDatabase >> sync:` is the space's. |
 | `persisterStats` | The persister's counters, a fresh Dictionary (`proto_db`'s `persister.stats()`): `'cycles'`, `'roots_written'`, `'roots_behind'`, `'roots_busy'`, `'errors'`, `'refreshes'`, `'persisted_epoch'`, `'last_error'`; `nil` without a coordinator. |
 | `isClosed`, `storage`, `lockTimeout`, `coordinator` | State (`coordinator` is `nil` without a cluster). |
+| `registries` | The space binding of each database's module list, a `PBSpaceRegistries` made with the space (see [The space binding](#the-space-binding)). Per space, never per process (decision P2-17). |
+| `reloadRegistry: aName` | Rebuilds the registry of the list the database lists now and binds the database to it (`proto_db`'s `ObjectSpace.reload_registry`): the one recovery from the mismatch. Answers the registry, `nil` when the database lists no modules. `PBValidationError` "Database 'nope' does not exist", or for a name that is not a non-empty String; `PBNotSupportedError` "Database '<db>' lists modules this process cannot load: …" when a listed module has no Smalltalk version (nothing is rebound). |
+| `fallbackRegistry` | The registry of a view that names no database: the one distinct non-empty module set the space's databases are bound to, `nil` for none (see below). |
+| `view: aRecord` | A `PBObjectView` of aRecord read through `fallbackRegistry`: `proto_db`'s loaded object resolved outside any reader block. |
 
 ### PBDatabase
 
@@ -146,7 +150,7 @@ only writes segments it created (`#create #exclusive`), and appended bytes are n
 Created by `PBDatabase >> newTransaction`, `newTransactionDo:` and `run:`. It reads the version
 current when it started, records what it reads, and commits through the space's round runner.
 States: active, committing, committed, aborted. After `commit` or `abort`, every message but
-`isActive`, `database` and `printOn:` is `PBUserError`.
+`isActive`, `database`, `registry`, `view:` and `printOn:` is `PBUserError`.
 
 | Message | Meaning |
 |---|---|
@@ -165,6 +169,8 @@ States: active, committing, committed, aborted. After `commit` or `abort`, every
 | `snapshotRef` | A reference (bytes) to the version this transaction reads: `PBDatabase >> snapshotAt:` opens it. |
 | `abort` | Ends the transaction without publishing. |
 | `readSet`, `mutableReadSet` | A `PBFrozenDict` of name to token. For tests and diagnosis. |
+| `registry` | The registry the transaction resolves through (`proto_db`'s `Transaction.registry`): `nil` when its version lists no module; the registry of the binding it kept at the start when that binding is for its list (built at the first call, shared by every transaction on the binding); otherwise the mismatch `PBValidationError` when the space never adopted its list (see [The space binding](#the-space-binding)). A `__currentModules` that is not registry state is `PBCorruptionError` here, at the first resolution, never at the start. The registry found is kept for the transaction's life; a refusal is not. Usable after the end. |
+| `view: aRecord` | A `PBObjectView` of aRecord read through `registry`: `proto_db`'s `o.name` of an object of the transaction. The registry is asked for at the first lookup that needs it. Usable after the end. |
 
 **Commit.** `commit` queues a `PBCommitEntry` on the space's round runner and waits for its
 `Future`. A round takes every commit queued (group commit, `proto_db` D52): the publisher saves
@@ -317,7 +323,7 @@ extension class the module's CamelCase followed by the last segment of the regis
 | `PBModuleDirectory class >> image` | A `PBModuleClassDirectory` of every `PBModule` subclass loaded at the time of each lookup: a class loaded later with `Import from:` is found by the next build. |
 | `PBModuleClassDirectory >> declarationNamed: aName` | The declaration of the module aName, compiled now from the one class that declares it (`PBModule class >> declaration`), or `nil` when none does. Two classes declaring aName are `PBValidationError` "Module '<m>' is already declared at <class>; it cannot be declared again at <class> (one registry module name has one declaration in a process)" (`registry.py:309-313`, decision P2-8); an extension class another module class lists too is `PBValidationError`; a refusal of the compilation is signalled as it is. So a broken module class refuses only the builds whose list names its module, as `proto_db`'s `Registry.build` imports only the listed modules (`registry.py:664-745`). |
 | `PBModuleClassDirectory >> names` | The module names the classes declare, sorted, each once; nothing is compiled (a class answering no module name, an abstract module class, is left out). |
-| `PBObjectView >> record`, `registry` | The record; the reader's registry (`nil` when the version lists no module). |
+| `PBObjectView >> record`, `registry` | The record; the reader's registry (`nil` when the version lists no module): a snapshot's, a transaction's (its binding's), or the space's fallback for `aSpace view:`. |
 | the view's own selectors | Answer before resolution, as Python members do: `record`, `registry`, `at:`, …, and Object's (value, copy, …). A definition or an own attribute of such a name is read through `at:` (decision P2-19). |
 | unary send of a name the view does not understand | The definition's answer: a data default or an attribute as it is, a method's answer, `nil` on a miss (`o.name`, R150; decision P2-18). Resolved from the start of the linearization at every send, so a module loaded later overrides a definition even when an earlier module's method sends it (open recursion). A selector starting with `_` or a DBObject API name (`oid`, …) is not an attribute name: `MessageNotUnderstood`. |
 | keyword send `name: x …` | The method `name` called by the argument rule; a data default, an attribute or a miss called with arguments is `PBValidationError` (`PBResolution invoke:on:call:`). |
@@ -326,7 +332,7 @@ extension class the module's CamelCase followed by the last segment of the regis
 | `PBObjectView >> resolve: aName`, `linearization` | The `PBResolved` of aName (`resolve:in:registry:` semantics) and the record's linearization, through the reader's registry, asked for only when needed. |
 | `PBObjectView >> inherited` | Inside a method: a `PBInheritedView`, the lookup from the position after the running extension (Python's self._super()): `this inherited label`, `this inherited at: 'label'`; `nil` past the end (R150, R170). Its refusals are `PBResolution resolve:in:registry:after:`'s. A view made by a reader has no running extension: `PBUserError` "inherited outside a registry method: <view> was made by a reader (aSnapshot view:), not passed to a method by its registry, so it has no running extension". The `PBInheritedView` is not a value: a record refuses it as any unsupported value. |
 | `PBObjectView >> =`, `hash`, `printOn:` | Equal when the records are equal, the running extensions are equal, and the registries are: a view in a method compares the registry it holds; a view made by a reader compares the reader's module directory and the set of modules its version lists, which decide the registry (R257), so equality never builds a registry and never signals. `PBObjectView(<record>)`. |
-| `PBObjectView class >> new` | `PBUserError`: views are made by readers (`aSnapshot view:`; transactions in Task 9a). |
+| `PBObjectView class >> new` | `PBUserError`: views are made by readers (`aSnapshot view:`, `aTransaction view:`, `aSpace view:`). |
 | `PBBoundMethod >> value`, `value:`, `value: anArgument keywords: aDictionary`, `receiver` | A method bound to a view (`view at: 'label'`): called as a unary message, with one keyword, or with the first argument and the other keywords (non-empty Strings without a colon, `PBValidationError` otherwise); the receiver is the view the method runs on. |
 
 The registry is asked for only when a lookup needs it, as `proto_db`'s resolution does (decision P2-2): an
@@ -334,6 +340,64 @@ own attribute never needs it, nor a record whose linearization holds no registry
 lists a module this image has no Smalltalk version of still reads those. The test-only modules are in
 `tests/conformance/_rc6_registry_fixture.st`; the module `base` ships in Task 10, the tutorial's `erp_*` and
 the kit's `acme_*` modules in Tasks 11 and 12.
+
+### The space binding
+
+`src/protobase/binding.st`: `proto_db`'s `_SpaceRegistries` on the read side (rc6 parity phase 2, Task 9a;
+decisions P2-10, P2-12 to P2-14). Installs' adoption is phase 5.
+
+- **Binding.** The first transaction of a database binds it, in its space, to the module list of its snapshot
+  (`__currentModules`, `base` first), building nothing (decision P2-2): a database that lists a module this
+  image has no Smalltalk version of still starts transactions and reads plain roots. The registry of a binding
+  is built from the space's module directory at the first lookup that needs it, and published once in the
+  binding: transactions on one binding share one registry. A transaction keeps the binding it started with
+  for its life.
+- **The mismatch.** A transaction whose snapshot lists a list the space never adopted (another process
+  installed a module) starts and reads plain data; its first resolution through the registry is
+  `PBValidationError` "Database 'db': registry built for modules ['base', 'm1'] but the database lists ['base',
+  'm1', 'm2']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: 'db' to rebuild it" (the
+  lists in Python's list form; decision P2-12). There is no automatic rebuild.
+- **Adopted lists.** The space adopts the list of the first start and every list `reloadRegistry:` binds; they
+  are never pruned. A transaction on an adopted list never mismatches: when its version orders after the bound
+  one (`{ label. version }`, label 0 outside cluster mode) the database is bound to it, otherwise the
+  transaction gets a binding of its own and the database's binding does not move.
+- **reloadRegistry:** reads the list the database lists now, builds a fresh registry and binds the database to
+  it, also to a version that orders below the bound one, unless a newer binding appeared meanwhile. There is no
+  per-process registry cache, so there is nothing to invalidate (decision P2-13).
+- **As-of reads** (snapshots, history entries, pagers) never bind, rebind or take part in the fallback: a
+  snapshot builds its own version's registry (`PBSnapshot >> registry`).
+- **The fallback** (`aSpace view:`, `fallbackRegistry`): the one distinct non-empty module set the space's
+  databases are bound to (a database listing no modules is ignored; two orders of one set are one list, R257),
+  the most recent binding's registry; `nil` when none is bound, so a lookup that reaches a registry name is
+  `PBNotSupportedError` "… needs a registry …". A database a transaction found stale (another list than its
+  binding's) is the mismatch, first. Several sets are `PBUserError` "A record viewed through the space
+  (PBObjectSpace >> view:, which names no database) needs a registry, and the databases of this space list
+  different modules ('a', 'b'): view it through a transaction or a snapshot of the intended database
+  (PBTransaction >> view:, PBSnapshot >> view:)".
+- **Cluster mode.** A binding whose origin (`{ label. epoch }` of its space root) orders above the coordinator's
+  committed root (after `forceRejoin` on a survivor) is replaced by the next transaction whose origin is the
+  committed one, and marked stale (the fallback's mismatch) by any other transaction on an earlier version.
+
+Both refusals answer `listedModules` (`PBDBError`), the module list they are about, where `proto_db` sets
+its `ProtoDBError.listed_modules`: the list the database lists (the mismatch) or the list this process cannot load (a failed
+build, also a snapshot's).
+
+| Message | Meaning |
+|---|---|
+| `PBSpaceRegistries class >> space: aSpace` | Made by the space's constructor; nothing bound. |
+| `started: aName names: anArray key: aKey origin: anOrigin` | A transaction starts (`proto_db`'s `_SpaceRegistries.started`, every branch): binds the database when unbound; answers the binding the transaction keeps, or `nil` (a mismatch, marked stale). Builds nothing. |
+| `registryOf: aBinding database: aName` | The binding's registry, `nil` for an empty list, built on first need outside every table change and published once. |
+| `boundFor: aName names: anArray key: aKey origin: anOrigin` | The registry for a transaction that kept no binding, or the mismatch. |
+| `fallback` | `PBObjectSpace >> fallbackRegistry`. |
+| `reload: aName` | `PBObjectSpace >> reloadRegistry:`. |
+| `committedOrigin` | `{ label. epoch }` of the coordinator's committed root, `nil` without a coordinator or root. `_committedOrigin: aBlock` replaces it, once, for tests. |
+| `table`, `bindingOf: aName` | The current `PBBindingTable` (immutable: `bound`, `adopted`, `stale`, `seq`, `boundFor:`, `adoptedFor:`, `staleFor:`; `withBinding:for:`, `withStale:for:`, `withoutStale:` answer new tables) and a database's `PBBinding` (`names`, `seq`, `key`, `origin`, `registry`). |
+
+Every change of the table is a compare-and-set loop on a protoST Atom whose attempt computes the new table and
+the answer from the table it read and does nothing else; nothing holds a lock, and a registry is built outside
+the loop. Tests: `tests/unit/registry_binding.st`, `registry_binding_concurrency.st` (actors),
+`tests/interop/rc6_binding_mismatch.sh` (the mismatch text and the reads before and after `reloadRegistry:`
+against `proto_db` rc6).
 
 ### PBAtom, PBTypeRegistry, PBOpaqueAtom
 
@@ -507,6 +571,11 @@ means the same in both languages. `PBTimeoutError` is not protoST's `TimeoutErro
 | `PBLockingError` | |
 | `PBConflictError` (under `PBLockingError`) | A read root, cell or the root itself changed meanwhile |
 | `PBTimeoutError` (under `PBLockingError`) | The root lock was not obtained within `lockTimeout` |
+
+`PBDBError >> listedModules` answers the module list an error is about (an Array, `base` first), `nil` for
+most errors: the space binding's mismatch and a registry build that cannot load a listed module set it
+(`proto_db`'s `ProtoDBError.listed_modules`); `PBObjectSpace >> reloadRegistry:` recovers from either once the module
+classes are loaded.
 
 ## Lower layers
 
