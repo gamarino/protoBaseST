@@ -883,6 +883,7 @@ means the same in both languages. `PBTimeoutError` is not protoST's `TimeoutErro
 | `PBValidationError` | An argument or value is refused when written or used |
 | `PBReferenceError` (under `PBValidationError`) | A snapshot or version does not belong to this database |
 | `PBClosedError` (under `PBValidationError`) | The space or storage is closed |
+| `PBDataLayerRefusal` (under `PBValidationError`) | The data extensions and data types in force do not compose over the code layer (`PBStatements compose:into:`; rc6's `DataLayerRefusal`) |
 | `PBUserError` | Misuse: a transaction used after its end, a lock not held |
 | `PBCorruptionError` | Stored data is damaged or malformed |
 | `PBClusterProtocolError` (under `PBCorruptionError`) | Bytes received on a cluster connection are not a valid protocol-14 frame or message, or fail frame authentication |
@@ -2113,6 +2114,38 @@ and a restated Field composed from their Smalltalk declarations); `tests/unit/it
 through every enumerating selector); `tests/unit/catalog_declarations.st` (the declarations' checks those rc6 tests make before anything is composed, each refusal compared whole with rc6's recorded one through decision P3-5's mappings, `tests/unit/_rc6refusal.st` and `tests/interop/rc6_refusal_texts.tsv`);
 `tests/interop/rc6_compose_describe.sh` (every describe the semantic corpus records, answered by
 `PBComposition describe:in:` over `PBCatalogModel fromAtoms:`).
+
+### The statements of a version: PBStatements
+
+`src/protobase/statements.st` (phase 3, Task 9): `proto_db` v2.0.0rc6's statements about the model
+(`semantic/statements.py`; spec section 4, decisions D74, D76, D77, D78), read as of a version. A version's
+statements are those its `__semanticStatements` root holds, a Dictionary from statement id to a `PBStatement`
+record (alias 36). Every answer is a function of the items it is given, and nothing outlives a call (decision
+P3-13: no statement cache). Items are `PBItemMap`s of a statement's fields in the record's order (`'id'`, `'kind'`,
+`'subject'`, `'value'`, `'qualifiers'`, `'status'`, `'supersedes'`, `'reason'`, `'evidence'`, `'transaction'`, `'sequence'`,
+`'attribution'`), as rc6's are dicts; a value that refers to an Extension or a Migration record is that record's
+item. Every map answered holds rc6's keys in rc6's order (decision P3-12). Writing statements (propose, accept,
+replace, retract, withdraw, the acceptance policy) is phase 5's.
+
+| Message | Meaning |
+|---|---|
+| `PBStatements class >> itemsIn: aSnapshotOrTransaction` | The statements of the version (statement_items over the checked root), in the root's order; `#()` without the root. A root that is not a Dictionary, an entry that is not a Statement, a malformed record, an entry whose key is not its statement's id, and a supersession of a statement not written before it are `PBCorruptionError` with rc6's texts. `itemsOf: aRoot` is the same over a root's value. |
+| `PBStatements class >> inForce: items` | The statements in force, as copies, in commit order (transaction, then sequence; a pending statement, transaction nil, last): accepted, and not superseded by a statement that retires it (a retraction or a withdrawal always does; an acceptance or a replacement unless it was itself retracted). |
+| `PBStatements class >> applicable: items qualifiers: aQualifiersOrNil` | `{ statements. conflicts }`: the statements in force that apply in the view (unqualified, or qualified by a scope the qualifiers hold), in composition order (fewer qualifiers first, then the commit order of the first acceptance of a migration's or defined concept's chain), without those of single-valued kinds whose values disagree at one level; each such disagreement not settled by a more specific level is a conflict `{subject, kind, statements}`. |
+| `PBStatements class >> applicable: items subject: aSubject kind: aKind qualifiers: aQualifiersOrNil` | The same, both lists restricted to aSubject and aKind (nil: any). |
+| `PBStatements class >> view: items qualifiers: aQualifiersOrNil codeModel: aModelOrNil` | The view: `'notes'` (subject to kind to value; a list for the multi-valued kinds), `'conflicts'`, `'hidden_labels'` and, given a code model, `'model'`, the catalog composed for the view. |
+| `PBStatements class >> compose: items into: aCodeModel` [`qualifiers: aQualifiersOrNil`] | compose_statements: aCodeModel (unchanged) with the statements that apply folded in. Layer 2, the `'data_extension'` and `'data_type'` statements, composes first as data modules after the code modules (a refusal is `PBDataLayerRefusal`); then definitions, labels, defined concepts, rule levels and migrations (rename, change_type, relax, tighten, attribute_to_role, relation_to_relationship, promote_note, retire), each reaching an inherited copy only where no more specific type redefines it. `'code_entities'` (`'code_enumerations'`) holds the code layer when the composition differs from it. Byte for byte rc6's canonical vectors (`tests/conformance/rc6_canonical.st`). |
+| `PBStatements class >> qualifiedConcepts: items` | The defined concepts in force that state qualifiers, statement id to subject. |
+| `PBStatements class >> verifiedQueriesOf: aTypeName in: items` | The verified_query statements in force about the type, `{id, question, tree, parameters}` (parameters only when declared). |
+| `PBStatements class >> sameValue: a with: b`, `plain: aValue`, `statementProblem: aFieldMap`, `checkSupersessions: items`, `resolveSubject: aSubject in: anEntities`, `isDefinedConcept:`, `isDataDeclared:`, `isCatalogComputed:`, `isStatementId:` | rc6's same_value (a bool equals only a bool; numbers by D28 equality; maps whatever their key order), plain, statement_problem, check_supersessions, resolve_subject and the element predicates. |
+
+Tests: `tests/unit/statements_read.st` (every call rc6's own tests make into these functions while they run,
+781 calls replayed from `tests/conformance/vectors-statements/`, recorded by `tests/interop/py_rc6_compose_vectors.py`'s
+statements set, `tests/conformance/fetch_statement_vectors.sh`); `tests/conformance/rc6_canonical.st` (the
+`'statements'`, `'promote_note'` and `'data_extensions'` canonical vectors); `tests/unit/semantic_as_of.st` (the
+statement case: every corpus database whose statements change a type's notes or conflicts between versions,
+described at each ref with that version's view, and the items of the model track's ERP database at versions 5,
+8 and 9, compared with rc6's).
 
 ## The module and its files
 

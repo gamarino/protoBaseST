@@ -118,6 +118,18 @@ gives over its own corpus, recorded and replayed in one run.
   refines S3-A (an entity version's `record` is the record as read, and a name a rename left answers) and adds
   S3-L (`lineageOf:` answers `PBLineageMember` objects, whose `asDictionary` is rc6's data form); both are listed
   for the spelling gate.
+- **Statements as of a version** (`PBStatements`, `src/protobase/statements.st`): a version's statements read from
+  its `__semanticStatements` root (`itemsIn:`, with rc6's corruption checks), the statements in force, the
+  qualified views (`applicable:qualifiers:`, `view:qualifiers:codeModel:`: notes, conflicts, hidden labels) and the
+  composition of statements over a code model (`compose:into:`): data extensions and data types as data modules
+  (refused with the new `PBDataLayerRefusal`), then definitions, labels, defined concepts, rule levels and every
+  migration rc6 composes. A statement value that refers to a Migration record is read as its item
+  (`PBCatalogItems recordItem:path:`, `PBCatalogModel checkMigrationItem:`). `tests/unit/statements_read.st`
+  replays the 781 calls rc6's own tests make into these functions (`tests/conformance/vectors-statements/`,
+  recorded by the statements set of `tests/interop/py_rc6_compose_vectors.py`), `tests/conformance/rc6_canonical.st`
+  reaches the `statements`, `promote_note` and `data_extensions` canonical vectors byte for byte, and
+  `tests/unit/semantic_as_of.st` reads notes and conflicts at two versions of every corpus database whose
+  statements change them. No statement cache: each read decodes the version's root again (decision P3-13).
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

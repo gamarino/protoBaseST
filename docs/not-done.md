@@ -36,6 +36,9 @@ design (spec section 2) or a cut made while building, with its reason.
   into its tree, a tree is checked and its dependencies and invariant name computed, as `proto_db` does
   (`PBExpressionText`, `PBInvariant nameOf:`); no tree is evaluated, and `to_planner(tree)` and composition
   are not ported: that is phase 3.
+  Phase 3 under way: the statements of a version are read, put in force, viewed and composed over a code model
+  (`PBStatements`, Task 9); writing them (propose, accept, replace, retract, withdraw, the acceptance policy) is
+  phase 5, and the loading rule that checks a stored composition against its statements is Task 11.
 - No writes to `RepeatedKeysDictionary`.
 - No IANA time zones: no wall-clock conversion; a fixed pinned list of zone keys.
 - The runtime registry is read, not installed: a database's module list, its registry and the resolution
