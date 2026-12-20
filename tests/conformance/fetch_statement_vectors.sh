@@ -3,7 +3,9 @@
 # extraction recipe (git archive of the pinned rc6 commit into a mktemp -d directory), and runs
 # tests/interop/py_rc6_compose_vectors.py's statements set with proto_db v2.0.0rc6 (the rc6 interop venv,
 # tests/interop/env_rc6.sh) over the rc6 test functions the statements and semantic checklists assign to Task 9,
-# listed in statement_tests.txt beside this script, one 'file::function' per line. The recorder runs each test and
+# listed in statement_tests.txt beside this script, one 'file::function' per line, and protoBaseST's own cases in rc6's
+# test style (tests/interop/rc6_statement_cases.py, lines 'interop/rc6_statement_cases.py::...': hidden labels and the
+# migration operations no rc6 statement test composes). The recorder runs each test and
 # records every call it makes into proto_db/semantic/statements.py's statement_items, check_supersessions,
 # in_force, qualified_concepts, applicable, view, compose_statements and same_value, into compose.describe, and into
 # the session's verified_queries, with what rc6 answered, and every refusal its pytest.raises catches; see its
@@ -25,8 +27,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_statement_vectors: $*" >&2; exit 1; }
-PINNED_CALLS=781
-PINNED_SHA256=dee333ce1ae833b761c0bba2c41de47df5f7561be28aa68a5e0102a1552e7402
+PINNED_CALLS=804
+PINNED_SHA256=46ad7245f14baee2d86138d48633bca7f02dfbacc047db84b3dc15d5fffca374
 RECORDER="$REPO/tests/interop/py_rc6_compose_vectors.py"
 SRC="${PROTOBASE_REPO:-$REPO/../ProtoBase}"
 TAG_COMMIT="$(sed -n 's/^TAG_COMMIT="\(.*\)"$/\1/p' "$REPO/tests/interop/setup_venv_rc6.sh")"
