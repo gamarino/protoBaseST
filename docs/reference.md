@@ -1929,8 +1929,8 @@ per call, so the query is copied to an Array once per call, not once per scored 
 ### PBSemanticJson
 
 The one writer of the semantic layer's answers (plan phase 3, Task 2b): every harness and step 6 write through
-it. Its forms are those of `proto_db` v2.0.0rc6's agent interface (`proto_db/agent/operations.py`, `to_json` and
-`_flat`) as the rc6 handoff lists them (`docs/kit/semantic/protoBaseST-handoff.md:52-60`), and those of the
+it. Its forms are those of `proto_db` v2.0.0rc6's agent interface (`proto_db/agent/operations.py`, `operations.to_json` and
+`operations._flat`) as the rc6 handoff lists them (`docs/kit/semantic/protoBaseST-handoff.md:52-60`), and those of the
 recorder `tests/interop/py_rc6_semantic_record.py`.
 
 - `PBSemanticJson toJson: aValue` answers JSON-ready data (`Dictionary` with `String` keys, `Array`, `String`,
@@ -1944,7 +1944,7 @@ recorder `tests/interop/py_rc6_semantic_record.py`.
 | `nil`, a Boolean, an `Integer`, a `String` | itself |
 | a `Float` | itself; a NaN or an infinity is `PBValidationError` |
 | a `Decimal` | its text, exponent kept: `'2.00'` (never `'2'`), `'1E+3'`; a NaN or an infinity is `PBValidationError` |
-| a `CalendarDate`, `TimeOfDay`, `DateTime` | ISO 8601 text (Python's `isoformat`): `'2026-01-02'`, `'13:05:09.000250+02:00'`, `'2026-06-30T23:59:01'`; a datetime in an IANA zone is `PBNotSupportedError` (design 4.3) |
+| a `CalendarDate`, `TimeOfDay`, `DateTime` | ISO 8601 text (Python's `datetime.isoformat()`): `'2026-01-02'`, `'13:05:09.000250+02:00'`, `'2026-06-30T23:59:01'`; a datetime in an IANA zone is `PBNotSupportedError` (design 4.3) |
 | a `ByteArray` | `{'bytes': base64}` |
 | a `PBMutableObject` | `{'cell': name}` |
 | `PBUnknown default`, `PBNoValue default` | `{'unknown': true}`, `{'no_value': true}` |
@@ -1952,18 +1952,23 @@ recorder `tests/interop/py_rc6_semantic_record.py`.
 | a record (`PBObject`, `PBOpaqueAtom`) | `{'record': stored type name}` |
 | a version-bound role: a map of exactly `entity` (a `PBMutableObject`) and `version` (an atom) | `{'entity': {'cell': name}, 'version': {'record': type name}}` |
 | an entity version | `{'entity': {'cell': name} or nil, 'type_name': its record's stored type, 'values': {each attribute of its record: its form}}`, plus `'bound': true` when it is the version a role binds |
-| a map (`PBFrozenDict`, `Dictionary`) | an object; a key as `operations._key` writes it: a `String` itself, `nil`, a Boolean, a number, a `Decimal`, a `UUID` or a `TimeSpan` as Python's `str`, a cell its name, any other key its form, or the `json.dumps(form, ensure_ascii=False, sort_keys=True)` text of it |
+| a map (`PBFrozenDict`, `Dictionary`) | an object; a key as `operations._key` writes it: a `String` itself, `nil`, a Boolean, a number, a `Decimal`, a `UUID` or a `TimeSpan` as Python's `str()`, a cell its name, any other key its form, or the `json.dumps(form, ensure_ascii=False, sort_keys=True)` text of it |
 | an `Array`, `OrderedCollection`, `PBFrozenList`, `PBTuple` | an array of the forms |
 
 Anything else (a `UUID` or a `TimeSpan` as a value, `PBMissing default`, a `Symbol`, a Smalltalk `Set`, an atom
-that is no record, `PBList` or `PBSet`) is `PBValidationError` `'<class> has no JSON form'`, as `to_json` refuses
-it. An entity version is any object that answers `isPBEntityVersion` true, `entity` (a `PBMutableObject`, or nil
-for a relationship atom), `record` (the record it reads) and `isBound`; the entity readers of Tasks 12a and 12b
-answer such objects.
+that is no record, `PBList` or `PBSet`) is `PBValidationError` `'<class> has no JSON form'`, as `operations.to_json` refuses
+it.
+
+An entity version is read through a **planned interface** that no class in `src/protobase` implements yet: the
+entity readers of Tasks 12a and 12b will answer it, and this reference lists its selectors as defined selectors
+when they land. `toJson:` takes a value `v` as an entity version when `v isPBEntityVersion` answers true; it then
+reads `v entity` (a `PBMutableObject`, or nil for a relationship atom), `v record` (the record the version reads,
+after the migrations that apply) and `v isBound` (whether it is the version a role binds). `tests/unit/semantic_json.st`
+checks the form with a test class that answers this interface.
 
 The harnesses compare these forms with `tests/interop/compare_semantic.py --strict` (no other mode; its
-docstring states the rules: `1` is not `1.0`, arrays keep their order, no key is dropped, `explain` and `terms`
-of a query answer by presence only, refusal classes one to one through the class comments of
+docstring states the rules: `1` is not `1.0`, arrays keep their order, no key is dropped, the `"explain"` and `"terms"`
+keys of a query answer by presence only, refusal classes one to one through the class comments of
 `src/protobase/errors.st`, refusal texts exactly or through the narrow rows of `tests/interop/rc6_refusal_texts.tsv`
 once it exists; decision P3-5), and `tests/interop/rc6_semantic_replay.sh` (`--kind`, `--space`, `--no-aggregate`,
 `--keys`) replays the recorded calls of the rc6 corpus kind by kind.
