@@ -1,0 +1,320 @@
+"EXPECT: ok 76"
+"The catalog model, the composition and the canonical form against proto_db v2.0.0rc6 (plan phase 3, Task 8;
+ model.py check_model, canonical_form; compose.py compose_modules, describe, describe_enumeration, linearization,
+ subtypes, is_a, index_paths; constraints.py check_enforceable).
+
+ The compose vectors (../conformance/vectors-compose/cases.json, pinned below and in fetch_compose_vectors.sh;
+ recorded by tests/interop/py_rc6_compose_vectors.py) hold every call rc6's own tests made into the composition
+ while they ran, the rc6 test functions the semantic and declarations checklists assign to Task 8, with what rc6
+ answered. Each call is replayed here:
+   compose_modules       PBComposition composeModules:, its canonical form's SHA-256 and size equal to rc6's
+   check_enforceable     PBComposition checkEnforceable:names:, the entities in rc6's order
+   check_model           PBCatalogModel check:
+   canonical_form        PBCatalogModel canonicalBytes:, its SHA-256 and size
+   describe              PBComposition describe:in:
+   describe_enumeration, linearization, subtypes, is_a, index_paths
+                         PBComposition describeEnumeration:in:, linearizationOf:in:, subtypesOf:in:, is:a:in:,
+                         indexPathsOf:of:in:
+ A refusal must be rc6's: its class (Proto<X>Error is PB<X>Error) and its text, whole. An answer is compared as
+ data: a tuple and a list are one sequence, a frozenset a Set, a dict a Dictionary (describe answers neutral
+ data, the comparator of the semantic corpus reads it so). Each rc6 test is one check, labelled 'rc6 <function>':
+ it passes when it made at least one recorded call and every call it made is answered as rc6 answered. The
+ tests that make no call into the composition (a declaration refused or checked in Python before anything is
+ composed) are the declarations' and are not listed here.
+
+ The _super walk carry: a descriptor that signals during inherited includes: (a computed attribute whose
+ expression is a cycle) answers false, as rc6's _super answers False (resolution.py)."
+Import from: 'protobase'.
+Import from: '_check'.
+
+PBModule subclass: #CmModelModule.
+CmModelModule class >> moduleName ^ 'res_model'.
+CmModelModule class >> extensions ^ { CmModelOrder }.
+PBExtension subclass: #CmModelOrder.
+CmModelOrder class >> typeName ^ 'res.Order'.
+CmModelOrder class >> descriptors
+  ^ { PBFieldDescriptor named: 'number' type: 'int'.
+      PBComputedDescriptor named: 'loop1' expression: 'loop2 + 1'.
+      PBComputedDescriptor named: 'loop2' expression: 'loop1 + 1' }.
+
+PBModule subclass: #CmLabelModule.
+CmLabelModule class >> moduleName ^ 'res_label'.
+CmLabelModule class >> depends ^ #('res_model').
+CmLabelModule class >> extensions ^ { CmLabelOrder }.
+PBExtension subclass: #CmLabelOrder.
+CmLabelOrder class >> extends ^ 'res.Order'.
+CmLabelOrder class >> descriptors ^ { PBFieldDescriptor named: 'number' type: 'int' with: { 'label' -> 'Number' } }.
+CmLabelOrder class >> olderHas ^ [:this :name | this inherited includes: name].
+
+| composeOutcome decodedValues composedModels c json cases calls values decoded decode composedOf outcomeOf answerOf norm replay results check failures
+  digestOf pinnedCalls pinnedSha t modules roots tmp space db snap view |
+c := Check new.
+json := (Import from: 'json') JSON.
+
+"--- the vectors -----------------------------------------------------------------------------------------------"
+pinnedCalls := 1196.
+pinnedSha := '472e74e3d830a69a7045f1247d9e3e685eb17074f6120a7af33bb3b3b9b1e228'.
+c that: 'the compose vectors have the pinned digest'
+  is: '../conformance/vectors-compose/cases.json' asFileReference binaryContents sha256 hex asLowercase
+  equals: pinnedSha.
+cases := json parse: '../conformance/vectors-compose/cases.json' asFileReference contents.
+calls := cases at: 'calls'.
+values := cases at: 'values'.
+c that: 'the compose vectors hold the pinned number of calls' is: calls size equals: pinnedCalls.
+
+"The value of a typed form (py_rc6_compose_vectors.py): @map a Dictionary, @tup a PBTuple, @set a Set, @codec the
+ codec's value, @modules the Module items by name, @composed the model PBComposition composes from that call's
+ modules; a list an Array."
+decode := nil.
+decode := [:form |
+  (form isKindOf: Dictionary)
+    ifTrue: [
+      (form includesKey: '@map') ifTrue: [
+        | d |
+        d := Dictionary new.
+        (form at: '@map') do: [:pair | d at: (decode value: pair first) put: (decode value: pair last)].
+        d]
+      ifFalse: [
+        (form includesKey: '@tup') ifTrue: [PBTuple withAll: ((form at: '@tup') collect: [:v | decode value: v])]
+        ifFalse: [
+          (form includesKey: '@set') ifTrue: [((form at: '@set') collect: [:v | decode value: v]) asSet]
+          ifFalse: [
+            (form includesKey: '@codec') ifTrue: [PBCodec decode: (Check bytes: (form at: '@codec'))]
+            ifFalse: [
+              (form includesKey: '@modules') ifTrue: [
+                | d |
+                d := Dictionary new.
+                (form at: '@modules') do: [:pair |
+                  d at: pair first put: (decode value: (values at: pair last + 1))].
+                d]
+              ifFalse: [
+                (form includesKey: '@composed') ifTrue: [composedOf value: (form at: '@composed')]
+                ifFalse: [PBUnexpectedError signal: 'catalog_model.st: an unknown typed form ' , form keys printString]]]]]]]
+    ifFalse: [
+      (form isKindOf: Array) ifTrue: [form collect: [:v | decode value: v]] ifFalse: [form]]].
+"An argument, decoded once: no call changes what it is given (a change would show in the later calls that read
+ the same value). A composed model is composed once per call index."
+decodedValues := Dictionary new.
+decoded := [:index | decodedValues at: index ifAbsent: [decodedValues at: index put: (decode value: (values at: index + 1))]].
+"The outcome of composing the Module items of a compose_modules argument: {#answer. model. the outcome of its
+ canonical form, filled when first asked} or {#refusal. class. text}, computed once per input. A Dictionary holds no order, so two recorded calls whose items differ only in
+ their order (rc6's tests compose permutations to show that order does not matter) are one input here; every
+ recorded call is still compared with its own recorded answer."
+composedModels := Dictionary new.
+composeOutcome := [:valueIndex |
+  | key |
+  key := (((values at: valueIndex + 1) at: '@modules') collect: [:pair | pair first , ' ' , pair last printString])
+    asSortedCollection asArray printString.
+  composedModels at: key ifAbsent: [
+    composedModels at: key put: ([Array with: #answer with: (PBComposition composeModules: (decoded value: valueIndex)) with: nil]
+      on: Error do: [:e | e return: (Array with: #refusal with: e class name asString with: e messageText asString)])]].
+composedOf := [:index |
+  | outcome |
+  outcome := composeOutcome value: ((calls at: index + 1) at: 'args') first.
+  outcome first = #refusal ifTrue: [PBUnexpectedError signal: 'catalog_model.st: a @composed model rc6 composed is refused: '
+    , (outcome at: 3)].
+  outcome at: 2].
+
+digestOf := [:bytes | Dictionary new at: 'sha256' put: bytes sha256 hex asLowercase; at: 'size' put: bytes size; yourself].
+"Neutral data: a sequence an Array, a Set a sorted Array of its normal forms' printStrings, a Dictionary's values
+ normal; symbols stay as they are (none reaches an answer)."
+norm := nil.
+norm := [:v |
+  (v isKindOf: Dictionary)
+    ifTrue: [| d | d := Dictionary new. v keysAndValuesDo: [:k :x | d at: k put: (norm value: x)]. d]
+    ifFalse: [
+      (v isKindOf: Set)
+        ifTrue: [((v asArray collect: [:x | norm value: x]) asSortedCollection: [:a :b | a printString <= b printString]) asArray]
+        ifFalse: [
+          ((v isKindOf: Array) or: [(v isKindOf: OrderedCollection) or: [v isKindOf: PBTuple]])
+            ifTrue: [v asArray collect: [:x | norm value: x]]
+            ifFalse: [v]]]].
+
+"The answer protoBaseST gives to a call, as rc6's recorder writes it."
+answerOf := [:call |
+  | fn args |
+  fn := call at: 'fn'.
+  args := (call at: 'args') collect: [:i | decoded value: i].
+  fn = 'compose_modules' ifTrue: [PBUnexpectedError signal: 'catalog_model.st: compose_modules is answered by outcomeOf']
+  ifFalse: [fn = 'check_enforceable' ifTrue: [
+      PBComposition checkEnforceable: args first
+        names: (((values at: (call at: 'args') first + 1) at: '@map') collect: [:pair | pair first]).
+      nil]
+  ifFalse: [fn = 'check_model' ifTrue: [PBCatalogModel check: args first. nil]
+  ifFalse: [fn = 'canonical_form' ifTrue: [digestOf value: (PBCatalogModel canonicalBytes: args first)]
+  ifFalse: [fn = 'describe' ifTrue: [norm value: (PBComposition describe: args last in: args first)]
+  ifFalse: [fn = 'describe_enumeration' ifTrue: [norm value: (PBComposition describeEnumeration: args last in: args first)]
+  ifFalse: [fn = 'linearization' ifTrue: [norm value: (PBComposition linearizationOf: args last in: args first)]
+  ifFalse: [fn = 'subtypes' ifTrue: [norm value: (PBComposition subtypesOf: args last in: args first)]
+  ifFalse: [fn = 'is_a' ifTrue: [PBComposition is: (args at: 2) a: (args at: 3) in: args first]
+  ifFalse: [fn = 'index_paths' ifTrue: [norm value: (PBComposition indexPathsOf: (args at: 3) of: (args at: 2) in: args first)]
+  ifFalse: [PBUnexpectedError signal: 'catalog_model.st: an unknown call ' , fn]]]]]]]]]]].
+
+"nil when protoBaseST answers the call as rc6 did, else what differs."
+outcomeOf := [:call |
+  | got |
+  got := (call at: 'fn') = 'compose_modules'
+    ifTrue: [
+      | composed |
+      composed := composeOutcome value: (call at: 'args') first.
+      composed first = #refusal
+        ifTrue: [composed]
+        ifFalse: [
+          "The digest of the composed model's canonical form, computed once per input."
+          (composed at: 3) isNil ifTrue: [
+            composed at: 3 put: ([Array with: #answer
+                with: (digestOf value: (PBCatalogModel canonicalBytes: (composed at: 2)))]
+              on: Error do: [:e |
+                e return: (Array with: #refusal with: e class name asString with: e messageText asString)])].
+          composed at: 3]]
+    ifFalse: [
+      [Array with: #answer with: (answerOf value: call)] on: Error do: [:e |
+        e return: (Array with: #refusal with: e class name asString with: e messageText asString)]].
+  (call includesKey: 'refusal')
+    ifTrue: [
+      | expected |
+      expected := call at: 'refusal'.
+      (got first = #refusal
+          and: [(got at: 2) = ('PB' , ((expected at: 'class') copyFrom: 6 to: (expected at: 'class') size))
+          and: [(got at: 3) = (expected at: 'text')]])
+        ifTrue: [nil]
+        ifFalse: [
+          'rc6 refuses ' , (expected at: 'class') , ': ' , (expected at: 'text') , '; protoBaseST '
+            , (got first = #refusal
+              ifTrue: ['refuses ' , (got at: 2) , ': ' , (got at: 3)]
+              ifFalse: ['answers ' , (got at: 2) printString])]]
+    ifFalse: [
+      | expected |
+      expected := (#('compose_modules' 'canonical_form') includes: (call at: 'fn'))
+        ifTrue: [call at: 'answer']
+        ifFalse: [norm value: (decode value: (call at: 'answer'))].
+      (got first = #answer and: [(got at: 2) = expected])
+        ifTrue: [nil]
+        ifFalse: [
+          'rc6 answers ' , expected printString , '; protoBaseST '
+            , (got first = #refusal
+              ifTrue: ['refuses ' , (got at: 2) , ': ' , (got at: 3)]
+              ifFalse: ['answers ' , (got at: 2) printString])]]].
+
+"--- every recorded call, then one check per rc6 test -------------------------------------------------------------"
+results := Dictionary new.
+failures := 0.
+calls doWithIndex: [:call :i |
+  | outcome |
+  outcome := outcomeOf value: call.
+  results at: i - 1 put: outcome.
+  outcome isNil ifFalse: [
+    failures := failures + 1.
+    failures <= 20 ifTrue: [
+      ('DIFF call ' , (i - 1) printString , ' ' , (call at: 'fn') , ': ' , (outcome copyFrom: 1 to: (outcome size min: 600)))
+        displayNl]]].
+c that: 'every recorded call into the composition is answered as rc6 answered' is: failures equals: 0.
+
+check := [:aLabel :anId |
+  | test |
+  test := (cases at: 'tests') detect: [:each | (each at: 'id') = anId] ifNone: [nil].
+  c that: aLabel
+    is: (test isNil
+      ifTrue: ['no recorded test ' , anId]
+      ifFalse: [
+        (test at: 'calls') isEmpty
+          ifTrue: ['no call into the composition']
+          ifFalse: [
+            ((test at: 'calls') collect: [:i | results at: i]) detect: [:o | o notNil] ifNone: [
+              (test at: 'outcome') = 'passed' ifTrue: [nil] ifFalse: [test at: 'outcome']]]])
+    equals: nil].
+
+check value: 'rc6 test_class_describe_reads_the_snapshots_composition' value: 'unit/test_semantic_catalog_store.py::test_class_describe_reads_the_snapshots_composition'.
+check value: 'rc6 test_describe_shows_the_opt_in' value: 'unit/test_semantic_unknown.py::test_describe_shows_the_opt_in'.
+check value: 'rc6 test_a_period_is_inherited_and_never_redefined' value: 'unit/test_semantic_valid_time.py::test_a_period_is_inherited_and_never_redefined'.
+check value: 'rc6 test_a_lineage_binding_needs_a_target_with_identity_and_a_period' value: 'unit/test_semantic_lineage.py::test_a_lineage_binding_needs_a_target_with_identity_and_a_period'.
+check value: 'rc6 test_describe_states_the_binding' value: 'unit/test_semantic_lineage.py::test_describe_states_the_binding'.
+check value: 'rc6 test_describe_states_identity' value: 'unit/test_semantic_relationship_identity.py::test_describe_states_identity'.
+check value: 'rc6 test_a_subtype_inherits_identity' value: 'unit/test_semantic_relationship_identity.py::test_a_subtype_inherits_identity'.
+check value: 'rc6 test_a_subtype_agrees_with_its_supertype_on_identity' value: 'unit/test_semantic_relationship_identity.py::test_a_subtype_agrees_with_its_supertype_on_identity'.
+check value: 'rc6 test_a_new_relationship_may_be_identified_on_a_database_without_it' value: 'unit/test_semantic_relationship_identity.py::test_a_new_relationship_may_be_identified_on_a_database_without_it'.
+check value: 'rc6 test_a_relationship_invariant_through_a_role_into_another_entity_is_refused_at_composition' value: 'unit/test_semantic_relationship_rules.py::test_a_relationship_invariant_through_a_role_into_another_entity_is_refused_at_composition'.
+check value: 'rc6 test_describe_shows_the_level_not_the_enforcement_markers' value: 'unit/test_semantic_relationship_rules.py::test_describe_shows_the_level_not_the_enforcement_markers'.
+check value: 'rc6 test_a_module_cannot_change_enforced' value: 'unit/test_semantic_rules.py::test_a_module_cannot_change_enforced'.
+check value: 'rc6 test_a_module_cannot_make_an_enforced_rule_operational' value: 'unit/test_semantic_rules.py::test_a_module_cannot_make_an_enforced_rule_operational'.
+check value: 'rc6 test_a_later_module_changes_the_level_freely' value: 'unit/test_semantic_rules.py::test_a_later_module_changes_the_level_freely'.
+check value: 'rc6 test_a_later_module_changes_the_examples_freely' value: 'unit/test_semantic_rules.py::test_a_later_module_changes_the_examples_freely'.
+check value: 'rc6 test_a_warned_rule_over_another_entity_is_refused_at_composition' value: 'unit/test_semantic_rules.py::test_a_warned_rule_over_another_entity_is_refused_at_composition'.
+check value: 'rc6 test_a_redefinition_that_omits_enforced_of_an_operational_rule_is_refused' value: 'unit/test_semantic_rules.py::test_a_redefinition_that_omits_enforced_of_an_operational_rule_is_refused'.
+check value: 'rc6 test_an_enforced_invariant_over_another_entity_is_refused' value: 'unit/test_semantic_constraints.py::test_an_enforced_invariant_over_another_entity_is_refused'.
+check value: 'rc6 test_the_four_cardinalities_stay_valid' value: 'unit/test_semantic_uml.py::test_the_four_cardinalities_stay_valid'.
+check value: 'rc6 test_a_bound_is_stored_as_both_ends' value: 'unit/test_semantic_uml.py::test_a_bound_is_stored_as_both_ends'.
+check value: 'rc6 test_an_enumeration_is_a_named_record_the_fields_name' value: 'unit/test_semantic_uml.py::test_an_enumeration_is_a_named_record_the_fields_name'.
+check value: 'rc6 test_describe_enumeration' value: 'unit/test_semantic_uml.py::test_describe_enumeration'.
+check value: 'rc6 test_an_unnamed_enum_is_written_as_before' value: 'unit/test_semantic_uml.py::test_an_unnamed_enum_is_written_as_before'.
+check value: 'rc6 test_two_modules_declare_one_enumeration_alike' value: 'unit/test_semantic_uml.py::test_two_modules_declare_one_enumeration_alike'.
+check value: 'rc6 test_an_enumeration_declared_with_other_values_is_refused' value: 'unit/test_semantic_uml.py::test_an_enumeration_declared_with_other_values_is_refused'.
+check value: 'rc6 test_an_enumeration_named_like_a_type_is_refused' value: 'unit/test_semantic_uml.py::test_an_enumeration_named_like_a_type_is_refused'.
+check value: 'rc6 test_a_value_meaning_states_what_an_enumeration_value_means' value: 'unit/test_semantic_uml.py::test_a_value_meaning_states_what_an_enumeration_value_means'.
+check value: 'rc6 test_disjointness_is_symmetric_after_composition' value: 'unit/test_semantic_uml.py::test_disjointness_is_symmetric_after_composition'.
+check value: 'rc6 test_a_type_under_two_disjoint_types_is_refused' value: 'unit/test_semantic_uml.py::test_a_type_under_two_disjoint_types_is_refused'.
+check value: 'rc6 test_a_later_module_cannot_make_a_stored_type_abstract' value: 'unit/test_semantic_uml.py::test_a_later_module_cannot_make_a_stored_type_abstract'.
+check value: 'rc6 test_a_later_module_cannot_close_a_stored_field' value: 'unit/test_semantic_uml.py::test_a_later_module_cannot_close_a_stored_field'.
+check value: 'rc6 test_a_malformed_relationship_key_is_refused_by_the_composition' value: 'unit/test_semantic_uml.py::test_a_malformed_relationship_key_is_refused_by_the_composition'.
+check value: 'rc6 test_a_relationship_key_composes' value: 'unit/test_semantic_uml.py::test_a_relationship_key_composes'.
+check value: 'rc6 test_a_lifecycle_is_stored_with_the_field_and_described' value: 'unit/test_semantic_uml.py::test_a_lifecycle_is_stored_with_the_field_and_described'.
+check value: 'rc6 test_describe_states_whether_each_value_list_is_enforced' value: 'unit/test_semantic_uml.py::test_describe_states_whether_each_value_list_is_enforced'.
+check value: 'rc6 test_describe_states_per_field_whether_its_value_type_is_enforced' value: 'unit/test_semantic_value_types.py::test_describe_states_per_field_whether_its_value_type_is_enforced'.
+check value: 'rc6 test_every_tutorial_module_installs_into_one_database' value: 'unit/test_semantic_tutorial_modules.py::test_every_tutorial_module_installs_into_one_database'.
+check value: 'rc6 test_the_alternatives_of_one_element_do_not_compose' value: 'unit/test_semantic_tutorial_modules.py::test_the_alternatives_of_one_element_do_not_compose'.
+check value: 'rc6 test_two_role_paths_connect_orders_and_persons' value: 'unit/test_semantic_erp_experiment.py::test_two_role_paths_connect_orders_and_persons'.
+check value: 'rc6 test_the_erp_states_what_sales_and_the_state_codes_mean' value: 'unit/test_semantic_erp_experiment.py::test_the_erp_states_what_sales_and_the_state_codes_mean'.
+check value: 'rc6 test_model_round_trips_through_atoms' value: 'unit/test_catalog_atoms.py::test_model_round_trips_through_atoms'.
+check value: 'rc6 test_defaults_are_not_written' value: 'unit/test_catalog_atoms.py::test_defaults_are_not_written'.
+check value: 'rc6 test_ext_is_kept_byte_for_byte' value: 'unit/test_catalog_atoms.py::test_ext_is_kept_byte_for_byte'.
+check value: 'rc6 test_canonical_form_ignores_oids_and_placement' value: 'unit/test_catalog_atoms.py::test_canonical_form_ignores_oids_and_placement'.
+check value: 'rc6 test_a_malformed_stored_catalog_is_corrupt' value: 'unit/test_catalog_atoms.py::test_a_malformed_stored_catalog_is_corrupt'.
+check value: 'rc6 test_an_invalid_model_is_refused_naming_where' value: 'unit/test_catalog_atoms.py::test_an_invalid_model_is_refused_naming_where'.
+check value: 'rc6 test_an_entity_contribution_holding_only_defaults_is_omitted' value: 'unit/test_catalog_atoms.py::test_an_entity_contribution_holding_only_defaults_is_omitted'.
+check value: 'rc6 test_defaults_inside_an_entity_contribution_are_dropped_and_the_rest_kept' value: 'unit/test_catalog_atoms.py::test_defaults_inside_an_entity_contribution_are_dropped_and_the_rest_kept'.
+check value: 'rc6 test_inherited_intents_and_constraints_carry_inherited_from' value: 'unit/test_catalog_atoms.py::test_inherited_intents_and_constraints_carry_inherited_from'.
+check value: 'rc6 test_composition_from_contributions_reproduces_the_stored_records' value: 'unit/test_catalog_atoms.py::test_composition_from_contributions_reproduces_the_stored_records'.
+check value: 'rc6 test_relationship_markers_are_checked' value: 'unit/test_catalog_atoms.py::test_relationship_markers_are_checked'.
+check value: 'rc6 test_describe_reads_the_registry_of_the_snapshot' value: 'unit/test_semantic_classes.py::test_describe_reads_the_registry_of_the_snapshot'.
+check value: 'rc6 test_delivery_redefines_the_number_label' value: 'unit/test_semantic_compose.py::test_delivery_redefines_the_number_label'.
+check value: 'rc6 test_restated_structural_field_must_be_equal' value: 'unit/test_semantic_compose.py::test_restated_structural_field_must_be_equal'.
+check value: 'rc6 test_cardinality_spellings_give_both_ends' value: 'unit/test_semantic_compose.py::test_cardinality_spellings_give_both_ends'.
+check value: 'rc6 test_relation_to_agrees_with_the_role' value: 'unit/test_semantic_compose.py::test_relation_to_agrees_with_the_role'.
+check value: 'rc6 test_index_by_through_a_role_is_catalogued_as_a_maintained_key' value: 'unit/test_semantic_compose.py::test_index_by_through_a_role_is_catalogued_as_a_maintained_key'.
+check value: 'rc6 test_text_and_neutral_aggregates_are_catalogued_as_trees' value: 'unit/test_semantic_compose.py::test_text_and_neutral_aggregates_are_catalogued_as_trees'.
+check value: 'rc6 test_subclass_composes_over_its_superclass' value: 'unit/test_semantic_compose.py::test_subclass_composes_over_its_superclass'.
+check value: 'rc6 test_supertype_extension_reaches_the_subtype' value: 'unit/test_semantic_compose.py::test_supertype_extension_reaches_the_subtype'.
+check value: 'rc6 test_subclass_redefines_presentation_and_wins_over_supertype_extensions' value: 'unit/test_semantic_compose.py::test_subclass_redefines_presentation_and_wins_over_supertype_extensions'.
+check value: 'rc6 test_multiple_semantic_bases_follow_c3' value: 'unit/test_semantic_compose.py::test_multiple_semantic_bases_follow_c3'.
+check value: 'rc6 test_subclass_changing_an_inherited_element_is_refused' value: 'unit/test_semantic_compose.py::test_subclass_changing_an_inherited_element_is_refused'.
+check value: 'rc6 test_subtypes_and_is_a' value: 'unit/test_semantic_compose.py::test_subtypes_and_is_a'.
+check value: 'rc6 test_composition_is_independent_of_install_order' value: 'unit/test_semantic_compose.py::test_composition_is_independent_of_install_order'.
+check value: 'rc6 test_composition_is_independent_of_the_order_of_the_contributions' value: 'unit/test_semantic_compose.py::test_composition_is_independent_of_the_order_of_the_contributions'.
+check value: 'rc6 test_provenance_follows_the_load_order_not_the_fold_order' value: 'unit/test_semantic_compose.py::test_provenance_follows_the_load_order_not_the_fold_order'.
+check value: 'rc6 test_provenance_lists_the_definer_first' value: 'unit/test_semantic_compose.py::test_provenance_lists_the_definer_first'.
+check value: 'rc6 test_on_delete_restrict_is_the_omitted_default' value: 'unit/test_semantic_compose.py::test_on_delete_restrict_is_the_omitted_default'.
+check value: 'rc6 test_describe_returns_only_neutral_data' value: 'unit/test_semantic_compose.py::test_describe_returns_only_neutral_data'.
+check value: 'rc6 test_the_composed_model_round_trips_through_the_records' value: 'unit/test_semantic_compose.py::test_the_composed_model_round_trips_through_the_records'.
+
+"--- the _super walk carry ---------------------------------------------------------------------------------------"
+t := [:items | PBTuple withAll: items].
+modules := [:pairs | PBModuleList _unsavedWithState: (PBFrozenDict withAssociations: { 'modules' -> (t value: pairs) })].
+roots := [:list | PBDictionary new setAt: '__currentModules' value: (modules value: list)].
+tmp := FileSystem temp / ('pbst-catalog-model-' , Smalltalk pid printString).
+tmp deleteAll.
+tmp ensureCreateDirectory.
+[space := PBObjectSpace storage: (PBFileStorage path: tmp pathString)
+  modules: { PBBaseModule. CmModelModule. CmLabelModule }.
+db := space newDatabase: 'db'.
+snap := PBSnapshot basicNew
+  _setRoot: (PBDatabaseRoot objects: (roots value: { t value: { 'base'. t value: #() }.
+      t value: { 'res_model'. t value: #() }. t value: { 'res_label'. t value: #('res_model') } })
+    mutables: PBDictionary new version: 1 committedAt: db history first committedAt origin: nil previous: nil)
+  database: db.
+view := snap view: (PBObject withAll: #() parents: { 'res.Order' }).
+c that: 'reading loop1 is refused (its expression is a cycle)' signals: PBValidationError during: [view loop1].
+c that: 'includes false when a descriptor fails during the super walk'
+  is: { view olderHas: 'loop1'. view olderHas: 'number' } equals: { false. true }]
+  ensure: [space isNil ifFalse: [space close]. tmp deleteAll].
+
+c report displayNl.

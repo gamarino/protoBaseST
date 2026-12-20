@@ -713,12 +713,9 @@ when it is never used:
 A record of a data type (D110) is described as `proto_db`'s verifier describes it, an object, from the stored
 catalog (`PBNotation dataTypesOf:`). `proto_db` builds nothing for a catalog that `catalog/model.py` `from_atoms`
 refuses (a field of the wrong kind, or `check_model`), catching the error and still describing the database.
-protoBaseST makes the field-kind checks of the fields it reads (`module_set`, `modules`, `entities`,
-`code_entities`, and each entity's `supertypes` and `provenance`: `PBNotation _isReadableCatalog:`), so such a
-catalog gives no data type and the database is described, as in `proto_db` (`tests/conformance/rc6_contents.st`).
-It does not make the other checks of `from_atoms`, nor `check_model`, before phase 3, so for a catalog refused
-only by one of those it would describe such a record as an object where `proto_db` describes it as opaque. No
-space of the corpus has one. A catalog built in memory without one of the required parts `module_set`, `modules`
+protoBaseST reads the catalog the same way, `PBCatalogModel fromCatalog:` (phase 3, Task 8: every field's kind,
+then `check_model`), so such a catalog gives no data type and the database is described, as in `proto_db`
+(`tests/conformance/rc6_contents.st`). A catalog built in memory without one of the required parts `module_set`, `modules`
 and `entities` is read by `PBCatalogItems` as if the part held nil, so the refusal is the type text
 (`PBCorruptionError` "Malformed semantic catalog record at module_set: a tuple, not a NoneType"), where
 `from_atoms` raises `KeyError` indexing the record's state (`catalog/model.py:546-548` at `v2.0.0rc6`). A
@@ -1505,6 +1502,14 @@ Purity is a documented contract ([queries.md](queries.md#extractors-and-their-pu
   `amount + 1` on it, is refused here while rc6 answers in about 2 ms. Aligning builds 10^gap, and protoCore
   multiplies large Integers schoolbook-style, so the cost grows with the square of the gap (5.0 s at
   2,000,000 digits); the bound is where a sum stops finishing within a few seconds.
+- The composition (`PBComposition`, phase 3 Task 8) answers rc6's keys and values, not its key order. A
+  composed item and `describe:in:`'s answer are Dictionaries, which protoST keeps unordered; rc6's are Python
+  dicts in insertion order. Nothing compares a key order: the canonical form sorts every map by code point
+  (byte for byte rc6's), and the semantic comparator reads JSON as data. The order of every sequence (a type's
+  elements, provenance, linearization) is rc6's, and so is the first failure a check names, but for one case:
+  the fields of one definition are folded in the order of their record type's fields (`catalog.st fieldOrder`),
+  where rc6 folds them in the order the item states them, so when one redefinition changes two structural
+  fields at once the refusal may name the other one. No recorded call reaches it (`tests/unit/catalog_model.st`).
 - Key specs and the extractor registry (`PBKeySpec`) speak protoST's nouns where `proto_db`'s
   messages speak Python's: "String" for str, "nil" for None, "a block" for a function, "PBKeySpec
   element takes no argument" for "KeySpec.element() takes no argument". The text for an

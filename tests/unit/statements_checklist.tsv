@@ -154,7 +154,7 @@ test_semantic_concept_audit.py::test_a_change_no_structural_rule_reads_runs_no_a
 test_semantic_concept_audit.py::test_a_promotion_and_a_concept_change_in_one_transaction_are_audited_together	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
 test_semantic_concept_audit.py::test_a_promotion_and_a_concept_change_that_together_hold_are_accepted	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
 test_semantic_concept_audit.py::test_a_replacement_that_fixes_the_concept_lets_a_promotion_through_in_one_transaction	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_describe_states_every_rule_level_structural_included	deferred	8	describe of the composed model states every rule level, structural included
+test_semantic_concept_audit.py::test_describe_states_every_rule_level_structural_included	deferred	9	describe of a model whose rule a data module's statement declares, a statement's element
 test_semantic_concept_audit.py::test_retracting_a_concept_any_rule_reads_is_refused_naming_the_rule	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
 test_semantic_concept_audit.py::test_a_concept_change_is_audited_over_the_atoms_of_a_relationship	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
 test_semantic_concept_audit.py::test_a_violating_entity_reclassified_into_the_type_and_a_promotion_in_one_transaction_are_refused	deferred	phase-5	a statement change audited over the stored data against structural rules, a write

@@ -59,9 +59,9 @@ bool, int, a canonical value, a tree) is the stored value as it is. A malformed 
 
 moduleItemsOf: reads every part from_atoms reads, in its order and with the same checks (module_set, modules,
 entities, code_entities, the enumerations, ext; model.py:545-560), so a malformed part is refused with
-proto_db's text, and answers the modules. What it does not do (P2-16): from_atoms then runs check_model on the
-whole model (:561-564, ProtoCorruptionError 'The stored semantic catalog is malformed: ...'); that check and the
-loading rule are phase 3, whose session trusts a catalog."
+proto_db's text, and answers the modules. from_atoms then runs check_model on the whole model (:561-564,
+ProtoCorruptionError 'The stored semantic catalog is malformed: ...'): PBCatalogModel fromCatalog: (catalogmodel.st,
+phase 3 Task 8) reads the parts here and makes that check; the loading rule is the session's (phase 3)."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -110,7 +110,7 @@ PBCatalogItems class >> moduleItemsOf: aCatalog
 "The parts of aCatalog from_atoms reads, in its order (model.py:545-560), with _read's checks: module_set,
  modules, entities, then code_entities, enumerations, code_enumerations and ext when the record holds them; a
  Dictionary from part name to what was read (the empty enumerations and ext dropped, as from_atoms drops them).
- check_model, which from_atoms runs next (:561-564), is phase 3 (P2-16)."
+ check_model, which from_atoms runs next (:561-564), is PBCatalogModel's (fromCatalog:)."
 PBCatalogItems class >> _readParts: aCatalog
   | entityTypes model |
   entityTypes := { PBCatalogEntity. PBCatalogRelationship }.
@@ -512,7 +512,7 @@ PBCatalogItems class >> _readValue: aValue class: aClass name: aName kind: aKind
     aValue keysAndValuesDo: [:state :successors | out at: state put: successors asArray].
     ^ out].
   aKind = 'expression' ifTrue: [^ self _read: aValue types: { PBCatalogExpression } path: aPath].
-  "text, bool, int, value, ast: as stored (checked by check_model, phase 3)."
+  "text, bool, int, value, ast: as stored (checked by check_model: PBCatalogModel check:)."
   ^ aValue.
 
 "An Extension's entity map: each field read with the kind of the Entity field, kept when it is not at its

@@ -374,7 +374,3 @@ phase-2 working notes):
 - **The `6000.0` in chapter M8's example 2.** The example expects `Decimal` `printString` to keep Python's
   exponent for the product `12000 * 0.5`. It is marked not verified in the chapter and is checked when
   example 2 runs (phase 3).
-- **One reader of the stored catalog.** `PBNotation _isReadableCatalog:` (`notation.st`, the dump's data
-  types) checks some of `from_atoms`'s field kinds, and `PBCatalogItems` (`catalogitems.st`) reads every part
-  with all of them. Phase 3, which reads the catalog for the session, merges the first into the second, so one
-  reader decides what a readable catalog is.

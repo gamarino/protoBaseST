@@ -51,6 +51,23 @@ gives over its own corpus, recorded and replayed in one run.
   and the corpus harnesses compare the module `erp_python_rule` with rc6's (`rc6_corpus_modules.tsv`).
   `tests/interop/rc6_python_computed.sh` reads rc6's three fixtures of such values from a space rc6 builds and
   checks the refusal, directly and through an expression that reaches the value.
+- **The catalog model, the composition and the canonical form** (`PBCatalogModel`, `src/protobase/catalogmodel.st`;
+  `PBComposition`, `src/protobase/compose.st`; plan Task 8): `fromAtoms:` reads a version's stored catalog as rc6's
+  `from_atoms` does and then makes `check_model` (`check:`), refusing a malformed catalog as `PBCorruptionError`
+  "The stored semantic catalog is malformed: ..."; `canonicalBytes:` writes rc6's canonical form byte for byte
+  (`tests/conformance/rc6_canonical.st`: the canonical vectors of `catalog_database`, `uml` and `keys_lifecycles`,
+  from a model, from the stored catalog and from a composition); `composeModules:` and `compose:` compose Module
+  items as `compose_modules` and `compose` do, with rc6's refusal texts; `describe:in:` and its peers read a
+  composed model. `tests/unit/catalog_model.st` replays every call rc6's own tests make into the composition
+  while they run (`tests/conformance/vectors-compose/`, recorded by `tests/interop/py_rc6_compose_vectors.py`
+  with `fetch_compose_vectors.sh`); `tests/interop/rc6_compose_describe.sh` answers every `describe` of the
+  semantic corpus with `PBComposition describe:in:` over `PBCatalogModel fromAtoms:`, the session's own keys
+  (notes, conflicts, migrations, reports and the key level) left out and counted. `PBNotation dataTypesOfCatalog:`
+  now reads the catalog through `PBCatalogModel fromCatalog:`, so a catalog `check_model` refuses gives no data
+  type, as in `proto_db` (`_isReadableCatalog:` is removed). A composed item is a Dictionary: `describe:in:`
+  answers rc6's keys and values, not its key order. `PBResolution includes:in:registry:after:` (a view's
+  `inherited includes:`) now computes the value it finds, as rc6's `_super` walk does, so a computed attribute
+  whose evaluation is refused (a cycle) answers false.
 - **`PBSemanticJson`** (`src/protobase/semjson.st`): `toJson:` answers the JSON forms of rc6's agent interface
   and of the recorder (a Decimal's text with its exponent, ISO 8601 dates and times, `{cell}`, `{bytes}`,
   `{unknown}`, `{no_value}`, `{record}`, `{collection, count}`, a version-bound role, an entity version's row),

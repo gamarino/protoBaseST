@@ -313,14 +313,20 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aCha
  from the position after the running extension aChainLink (a descriptor passed over counts, as its position
  is answered). The refusals of the running extension and of the linearization are signalled, as Python's
  _super() raises them before the proxy exists; a name that is not an attribute name, and a
- PBValidationError of the walk (a descriptor's refusal), answer false, as Python catches TypeError and
- ProtoValidationError around _find."
+ PBValidationError of the walk or of the value it finds (a descriptor's refusal: a computed attribute whose
+ evaluation is refused, as a cycle is), answer false, as Python catches TypeError and ProtoValidationError around
+ _find, whose walk computes the value."
 PBResolution class >> includes: aName in: aRecord registry: aRegistry after: aChainLink
   | start |
   start := self _superStart: aRecord registry: aRegistry after: aChainLink.
-  ^ [self _checkAttributeName: aName.
-    (self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry start: (start at: 2)
-      extension: (start at: 3)) isMiss not]
+  ^ [| hit |
+    self _checkAttributeName: aName.
+    hit := self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry start: (start at: 2)
+      extension: (start at: 3).
+    "Python's _walk computes the value it finds (a computed attribute is evaluated there), so a refusal of
+     the evaluation answers false; PBResolved computes it when asked, so it is asked here (phase 3, Task 8)."
+    hit isMiss ifFalse: [hit value].
+    hit isMiss not]
     on: PBValidationError do: [:e | e return: false].
 
 "{ the linearization of aRecord without the record. the index of the running extension's registry name in

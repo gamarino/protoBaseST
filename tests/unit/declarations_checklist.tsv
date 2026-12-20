@@ -78,8 +78,8 @@ test_semantic_classes.py::test_subclass_intent_super_reaches_the_supertype_imple
 test_semantic_classes.py::test_supertype_extension_reaches_the_subtype	deferred	12a	it resolves through the implicit parents of semantic subclasses
 test_semantic_classes.py::test_subclass_presentation_wins_over_supertype_extensions_in_resolution	deferred	12a	it resolves through the implicit parents of semantic subclasses
 test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution	deferred	12a	it resolves through the implicit parents of semantic subclasses
-test_semantic_classes.py::test_describe_class_method_needs_a_snapshot	deferred	8	describe of a semantic type reads the composed model (compose.describe)
-test_semantic_classes.py::test_describe_reads_the_registry_of_the_snapshot	deferred	8	describe of a semantic type reads the composed model of a snapshot (compose.describe)
+test_semantic_classes.py::test_describe_class_method_needs_a_snapshot	deferred	19	the class-side describe of a semantic type is the front end spelling of the model view
+test_semantic_classes.py::test_describe_reads_the_registry_of_the_snapshot	ported	tests/unit/catalog_model.st	rc6 test_describe_reads_the_registry_of_the_snapshot
 test_semantic_classes.py::test_a_semantic_class_needs_a_registry_module	n/a	Python-only API	a Python class finds its registry module in its Python module's namespace; an S1-D type is listed by its PBModule
 test_semantic_classes.py::test_a_semantic_class_chooses_among_several_registry_modules	n/a	Python-only API	__registry_module__ picks among module handles in a Python namespace; an S1-D type is listed by its PBModule
 test_semantic_classes.py::test_semantic_elements_need_a_declared_type_name	ported	tests/unit/declarations.st	semantic elements need a typeName or extends
@@ -94,25 +94,25 @@ test_semantic_classes.py::test_one_intent_function_under_two_names_is_refused	n/
 test_semantic_compose.py::test_module_contributions_of_the_demo	ported	tests/unit/acme_modules.st	the acme_delivery module item
 test_semantic_compose.py::test_extension_subclass_equals_the_decorator	n/a	Python-only API	it compares the two Python spellings of an extension (subclass and decorator); S1-D has one spelling
 test_semantic_compose.py::test_an_extension_of_a_relationship_states_its_kind	ported	tests/unit/declarations.st	the extension of a relationship states its kind
-test_semantic_compose.py::test_delivery_redefines_the_number_label	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_restated_structural_field_must_be_equal	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_cardinality_spellings_give_both_ends	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_relation_to_agrees_with_the_role	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_index_by_through_a_role_is_catalogued_as_a_maintained_key	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_text_and_neutral_aggregates_are_catalogued_as_trees	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_subclass_composes_over_its_superclass	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_supertype_extension_reaches_the_subtype	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_subclass_redefines_presentation_and_wins_over_supertype_extensions	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_multiple_semantic_bases_follow_c3	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_subclass_changing_an_inherited_element_is_refused	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_subtypes_and_is_a	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_composition_is_independent_of_install_order	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_composition_is_independent_of_the_order_of_the_contributions	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_provenance_follows_the_load_order_not_the_fold_order	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_provenance_lists_the_definer_first	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_on_delete_restrict_is_the_omitted_default	deferred	8	it composes the semantic catalog with provenance (compose)
-test_semantic_compose.py::test_describe_returns_only_neutral_data	deferred	8	describe of the composed model, and the composition itself (compose)
-test_semantic_compose.py::test_the_composed_model_round_trips_through_the_records	deferred	8	it composes a model and checks its canonical form and records
+test_semantic_compose.py::test_delivery_redefines_the_number_label	ported	tests/unit/catalog_model.st	rc6 test_delivery_redefines_the_number_label
+test_semantic_compose.py::test_restated_structural_field_must_be_equal	ported	tests/unit/catalog_model.st	rc6 test_restated_structural_field_must_be_equal
+test_semantic_compose.py::test_cardinality_spellings_give_both_ends	ported	tests/unit/catalog_model.st	rc6 test_cardinality_spellings_give_both_ends
+test_semantic_compose.py::test_relation_to_agrees_with_the_role	ported	tests/unit/catalog_model.st	rc6 test_relation_to_agrees_with_the_role
+test_semantic_compose.py::test_index_by_through_a_role_is_catalogued_as_a_maintained_key	ported	tests/unit/catalog_model.st	rc6 test_index_by_through_a_role_is_catalogued_as_a_maintained_key
+test_semantic_compose.py::test_text_and_neutral_aggregates_are_catalogued_as_trees	ported	tests/unit/catalog_model.st	rc6 test_text_and_neutral_aggregates_are_catalogued_as_trees
+test_semantic_compose.py::test_subclass_composes_over_its_superclass	ported	tests/unit/catalog_model.st	rc6 test_subclass_composes_over_its_superclass
+test_semantic_compose.py::test_supertype_extension_reaches_the_subtype	ported	tests/unit/catalog_model.st	rc6 test_supertype_extension_reaches_the_subtype
+test_semantic_compose.py::test_subclass_redefines_presentation_and_wins_over_supertype_extensions	ported	tests/unit/catalog_model.st	rc6 test_subclass_redefines_presentation_and_wins_over_supertype_extensions
+test_semantic_compose.py::test_multiple_semantic_bases_follow_c3	ported	tests/unit/catalog_model.st	rc6 test_multiple_semantic_bases_follow_c3
+test_semantic_compose.py::test_subclass_changing_an_inherited_element_is_refused	ported	tests/unit/catalog_model.st	rc6 test_subclass_changing_an_inherited_element_is_refused
+test_semantic_compose.py::test_subtypes_and_is_a	ported	tests/unit/catalog_model.st	rc6 test_subtypes_and_is_a
+test_semantic_compose.py::test_composition_is_independent_of_install_order	ported	tests/unit/catalog_model.st	rc6 test_composition_is_independent_of_install_order
+test_semantic_compose.py::test_composition_is_independent_of_the_order_of_the_contributions	ported	tests/unit/catalog_model.st	rc6 test_composition_is_independent_of_the_order_of_the_contributions
+test_semantic_compose.py::test_provenance_follows_the_load_order_not_the_fold_order	ported	tests/unit/catalog_model.st	rc6 test_provenance_follows_the_load_order_not_the_fold_order
+test_semantic_compose.py::test_provenance_lists_the_definer_first	ported	tests/unit/catalog_model.st	rc6 test_provenance_lists_the_definer_first
+test_semantic_compose.py::test_on_delete_restrict_is_the_omitted_default	ported	tests/unit/catalog_model.st	rc6 test_on_delete_restrict_is_the_omitted_default
+test_semantic_compose.py::test_describe_returns_only_neutral_data	ported	tests/unit/catalog_model.st	rc6 test_describe_returns_only_neutral_data
+test_semantic_compose.py::test_the_composed_model_round_trips_through_the_records	ported	tests/unit/catalog_model.st	rc6 test_the_composed_model_round_trips_through_the_records
 test_semantic_compose.py::test_a_maintained_aggregate_over_a_python_only_computed_is_refused	n/a	Python-only API	a Python-only computed is a Python callable; S1-D refuses a block as a computed's expression
 test_semantic_compose.py::test_a_maintained_aggregate_over_a_transitively_python_only_computed_is_refused	n/a	Python-only API	a Python-only computed is a Python callable; S1-D refuses a block as a computed's expression
 test_semantic_compose.py::test_a_maintained_aggregate_through_a_via_to_a_python_only_term_is_refused	n/a	Python-only API	a Python-only computed is a Python callable; S1-D refuses a block as a computed's expression

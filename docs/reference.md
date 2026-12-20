@@ -638,7 +638,7 @@ with cells, 3 with defaults), each result compared as its notation description, 
 `model.py:615-684`). Phase 2 of the rc6 parity programme, Task 9c (decisions P2-9, P2-16). Every part `from_atoms(catalog)` reads is read, in its
 order and with its checks (`'module_set'`, `'modules'`, `'entities'`, `'code_entities'`, the enumerations, `'ext'`;
 `model.py:542-560`), and the modules are answered. Only `check_model(model)`, which `from_atoms(catalog)` runs next, and the
-loading rule are phase 3 ([not done](not-done.md)).
+loading rule are phase 3: `PBCatalogModel fromCatalog:` adds check_model (Task 8), the loading rule is the session's ([not done](not-done.md)).
 
 | Message | Meaning |
 |---|---|
@@ -2073,6 +2073,33 @@ keys of a query answer by presence only, refusal classes one to one through the 
 once it exists; decision P3-5), and `tests/interop/rc6_semantic_replay.sh` (`--kind`, `--space`, `--no-aggregate`,
 `--keys`) replays the recorded calls of the rc6 corpus kind by kind.
 
+### The catalog model and the composition: PBCatalogModel, PBComposition
+
+`src/protobase/catalogmodel.st` and `src/protobase/compose.st` (phase 3, Task 8): `proto_db` v2.0.0rc6's neutral
+catalog model (`catalog/model.py`) and its composition (`semantic/compose.py`). A model is a Dictionary with
+`'module_set'` (an Array of module names), `'modules'` (name to Module item), `'entities'` (type name to composed
+entity) and, when present, `'code_entities'`, `'enumerations'`, `'code_enumerations'` and `'ext'`; items are the
+Dictionaries and Arrays `PBCatalogItems` reads. Refusals carry rc6's texts.
+
+| Message | Meaning |
+|---|---|
+| `PBCatalogModel class >> fromAtoms: aSnapshotOrTransaction` | The model of the version's stored catalog (from_atoms), or nil without one: every part read with `PBCatalogItems`'s checks, then `check:`; a model `check:` refuses is `PBCorruptionError` "The stored semantic catalog is malformed: <detail>". `fromCatalog: aSemanticCatalog` is the same for a `PBSemanticCatalog`. |
+| `PBCatalogModel class >> check: aModel` | check_model: every part, item, field kind, name, value and record rule of the model; `PBValidationError` naming where ("Invalid catalog model at entities['t'].attributes[0]: ..."). Answers aModel. |
+| `PBCatalogModel class >> canonicalBytes: aModel` | The canonical form (canonical_form): the model checked, expanded (defaults dropped, maps sorted by code point, names, values and parameters as tuples) and encoded as `PBCodec` encodes a value. Byte for byte rc6's (`tests/conformance/rc6_canonical.st`). |
+| `PBComposition class >> composeModules: aDictionary` | The model of the Module items aDictionary (name to item), composed as compose_modules composes them: the load order of the depends, each type's own fold, C3 over the supertypes, the inverse ends, the subtype fold with its provenance, validity periods, lineage bindings, maintained aggregates, relationship keys, disjointness and the named enumerations, then `check:`. A refusal is `PBValidationError` "Semantic composition: <detail>". |
+| `PBComposition class >> compose: aRegistry` | compose: the Module items of the registry's modules composed, then `checkEnforceable:names:`, the writer's refusal (`PBNotSupportedError`) of an enforced invariant this revision cannot enforce and of a rule at a checked level a commit cannot check. |
+| `PBComposition class >> describe: aTypeName in: aModel` [`notes: aNotes conflicts: aConflicts`] | describe: the composed entity as neutral data with `'kind'`, `'value_type_enforced'`, `'values_enforced'`, each rule's `'level'` (and `'not_enforced'` or `'not_checked'`), the rules of the required fields and, when given, the notes and conflicts about the type. A type the model does not describe, or a retired one, is `PBValidationError`. The answer is a Dictionary: rc6's keys and values, not its key order. |
+| `PBComposition class >> describeEnumeration: aName in: aModel`, `linearizationOf: aTypeName in: aModel`, `subtypesOf: aTypeName in: aModel`, `is: aTypeName a: aSupertype in: aModel`, `indexPathsOf: aRole of: aTypeName in: aModel` | rc6's describe_enumeration, linearization (an Array, C3 order), subtypes (a Set), is_a and index_paths. |
+| `PBComposition class >> effectiveLevel:`, `reportedLevel:of:`, `uncheckedReason:of:`, `unenforcedReason:of:`, `requiredConstraint:of:`, `valueTypeEnforced:element:`, `valuesEnforced:element:` | The rules describe reads (`rules.py`, `constraints.py`, `compose.py`). |
+
+Tests: `tests/conformance/rc6_canonical.st` (the canonical vectors of `'catalog_database'`, `'uml'` and
+`'keys_lifecycles'`, byte for byte, from a model, from the stored catalog and from a composition);
+`tests/unit/catalog_model.st` (every call rc6's own tests make into the composition while they run, replayed
+from `tests/conformance/vectors-compose/`, recorded by `tests/interop/py_rc6_compose_vectors.py`);
+`tests/unit/catalog_declarations.st` (the declarations' checks those rc6 tests make before anything is composed);
+`tests/interop/rc6_compose_describe.sh` (every describe the semantic corpus records, answered by
+`PBComposition describe:in:` over `PBCatalogModel fromAtoms:`).
+
 ## The module and its files
 
 `Import from: 'protobase'.` loads, in order, from `src/protobase.st`: `errors`, `floor`, `keys`, `values`,
@@ -2112,6 +2139,8 @@ The files of the semantic layer (phase 3), in import order after `transactions`:
 | `semjson.st` | `PBSemanticJson`: the JSON forms of the semantic layer's answers |
 | `decimalmath.st` | `PBDecimalMath`, `PBDecimalTrap`: exact Decimal arithmetic in rc6's contexts |
 | `evaluate.st` | `PBExpressionEvaluator`, `PBExpressionReader`, `PBKinds`: the evaluation of an expression tree |
+| `catalogmodel.st` | `PBCatalogModel`: the neutral catalog model, its check (rc6's check_model) and its canonical form |
+| `compose.st` | `PBComposition`: the composition of Module items into a model, and the reading of a composed model (`describe`) |
 
 `src/protobase/modules/` also holds the Smalltalk versions of the registry modules of `proto_db`'s tutorial and
 kit, which `Import from: 'protobase'.` does not load: a program loads the ones it needs, and loading a module's
