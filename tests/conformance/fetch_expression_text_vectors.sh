@@ -13,7 +13,7 @@
 # copies; to replace the vectors, move vectors-expression-text/ aside by hand and update the pins below. Nothing
 # is removed.
 #
-# Pinned: 237 cases, cases.json SHA-256 810b8be76212bbcca5f8259efb51644da04dab8d2d26acd0cf92e918c38ee936.
+# Pinned: 251 cases, cases.json SHA-256 522155b604e3449e6652610c9cd01c81a6b6e63aae24e7387548d4dd5a95ce1a.
 # Exit 77 without the rc6 venv. Not a test: the runner never runs it (TOOLING in tests/run_tests.sh).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,8 +21,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_expression_text_vectors: $*" >&2; exit 1; }
-PINNED_CASES=237
-PINNED_SHA256=810b8be76212bbcca5f8259efb51644da04dab8d2d26acd0cf92e918c38ee936
+PINNED_CASES=251
+PINNED_SHA256=522155b604e3449e6652610c9cd01c81a6b6e63aae24e7387548d4dd5a95ce1a
 RECORDER="$REPO/tests/interop/py_rc6_expression_text_vectors.py"
 
 export PROTOBASE_REPO="${PROTOBASE_REPO:-$REPO/../ProtoBase}"

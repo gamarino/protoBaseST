@@ -1268,7 +1268,10 @@ Purity is a documented contract ([queries.md](queries.md#extractors-and-their-pu
   value is not canonical, refused with `PBCodec canonical:`'s text where `proto_db` says "Unsupported value
   type: <type>". A tree's other values are quoted with `PBCodec`'s Python repr (the imperfection above applies
   to a String inside a refused tree; the parser's own texts escape as Python does, through
-  `PBUnicodeClasses isPrintable:`).
+  `PBUnicodeClasses isPrintable:`). `proto_db`'s own answers on non-ASCII text depend on the Unicode version of the Python running
+  it (rc6 requires Python >= 3.12 and lists 3.12, 3.13 and 3.14: Unicode 15.0, 15.1 and
+  16.0); protoBaseST pins Unicode 16.0.0, the
+  version of the Python 3.14.6 the vectors were recorded with (decision P2-20).
 - Key specs and the extractor registry (`PBKeySpec`) speak protoST's nouns where `proto_db`'s
   messages speak Python's: "String" for str, "nil" for None, "a block" for a function, "PBKeySpec
   element takes no argument" for "KeySpec.element() takes no argument". The text for an

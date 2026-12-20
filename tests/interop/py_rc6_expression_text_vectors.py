@@ -17,10 +17,12 @@ evaluation is phase 3. The cases are:
   to be a str constant of its test function at the tag (a text the test builds, such as ``"(" * n + ...``, is
   built here the same way). The source is ``<rc6 test file>::<function>``;
 - **the static checks** of that file that need no evaluation: the trees ``check_ast`` and ``dependencies`` are
-  called with (copied below), the source as above;
+  called with (copied below; every str a copied tree holds must be one its function, an assignment it names or a
+  helper writes at the tag, so a drifted copy fails the recording), the source as above;
 - **protoBaseST's own cases** (source ``protobasest:<topic>``, no ``::``): texts that pin what protoBaseST had
   to reproduce beyond the tests, a ``-`` before a decimal (Python's unary minus rounds to the default
-  context's 28 digits and makes a zero positive) and the Unicode classes of the tokenizer (``str.isalpha``,
+  context's 28 digits, half even, exact ties included, and makes a zero positive), refusals that quote a
+  number or string literal with ``repr``, and the Unicode classes of the tokenizer (``str.isalpha``,
   ``isalnum``, ``isspace``, ``isidentifier``, ``repr``'s escapes; src/protobase/unicodeclasses.st).
 
 A case is::
@@ -221,7 +223,10 @@ OWN = (
         "-0.00000001", "1.2345678901234567890123456789012", "- 2", "-(2)", "--2", "a--2", "x == -0.000",
         "-123456789012345678901234567890", "-0.000000000000000000000000000000000000000000000005",
         "-9999999999999999999999999999.95", "-1.00000000000000000000000000005", "-2.50000000000000000000000000005",
-        "-1.000000000000000000000000000050", "0.000001", "0.0000001", "100000000000000000000.0"]),
+        "-1.000000000000000000000000000050", "0.000001", "0.0000001", "100000000000000000000.0",
+        # exact ties at the 28th digit: half even rounds down to an even digit, up from an odd one
+        "-1.0000000000000000000000000005", "-1.0000000000000000000000000015", "-2.0000000000000000000000000025",
+        "-9.9999999999999999999999999995", "-1.00000000000000000000000000050", "-3.00000000000000000000000000350"]),
     ("unicode", [
         "caf\u00e9 == 1", "\u03c0 * r", "a\u00b2", "\u00b2a", "x\u3000== 1", "x\u00a0== 1", "\u0663", "a\u0663 > 1",
         "\u2160 + 1", "\u00aa == 1", "a == '\u200b'", "a \u200b", "a == '\u00e9\U0001F600'", "\U0001F600",
@@ -233,8 +238,37 @@ OWN = (
         "a.not", "a.1", "1.", "1.a", "1.5.6", "0012", "007.50", "'a\\\\b'", "\"a\\\"b\"", "'a\\x'", "'a\\",
         "a ! b", "a = b", "a % b", "a @ b", "None", "True", "a if b else c", "a +", "(a", "a)", "()",
         "(a + b", "a + (b * (c - d)", "-", "- a", "2 - -2", "2 * -0.5", "\"\"", "''", "a < 'b' + 'c'",
-        "x and", "and x", "a.b(", "f()", "a.b.c(1)", "not", "a not b", "a <> b", "a\tor\nb", "class", "a.class"]),
+        "x and", "and x", "a.b(", "f()", "a.b.c(1)", "not", "a not b", "a <> b", "a\tor\nb", "class", "a.class",
+        # "found <literal>": the token quoted with Python's repr (an int, a Decimal, a str in either quote)
+        "a 2", "a 1.50", "a 0.0000001", "a 123456789012345678901234567890", "a 'x'", "a \"it's\"",
+        "(a 2.5", "a 'tab\there'"]),
 )
+
+
+#: The strings a CHECK_TESTS tree may hold that the test function does not write itself: the helpers'
+#: (attr, const, and _nested's "flag").
+HELPER_STRS = {"attr", "const", "flag"}
+
+
+def scope_strs(source: str, function: str) -> set:
+    """The str constants of the test function and of the module-level assignments it names (test_each_operator
+    reads OPERATORS), decorators included."""
+    tree = ast.parse(source)
+    found = literal_strs(source, function)
+    node = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == function)
+    named = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
+    for top in tree.body:
+        if isinstance(top, ast.Assign) and any(isinstance(t, ast.Name) and t.id in named for t in top.targets):
+            found |= {n.value for n in ast.walk(top) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    return found
+
+
+def tree_strs(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from tree_strs(item)
 
 
 def literal_strs(source: str, function: str) -> set:
@@ -260,7 +294,13 @@ def main(outdir: str) -> int:
         for n, text in enumerate(texts):
             cases.append(answers("%s#%d" % (function, n), "%s::%s" % (TESTS, function), text=text))
     for function, trees in CHECK_TESTS:
-        literal_strs(tests_source, function)            # the function exists at the tag
+        # The trees are copied by hand: every str they hold must be one the function (or an assignment it
+        # names, or a helper) writes, or extend one it writes ("acme.Customer#" + "0" * 32), so a copy that
+        # drifts from the tag fails the recording.
+        known = scope_strs(tests_source, function) | HELPER_STRS
+        strays = sorted({t for tree in trees for t in tree_strs(tree)
+                         if t not in known and not any(len(k) >= 4 and t.startswith(k) for k in known)})
+        assert not strays, "%s::%s writes no str %r" % (TESTS, function, strays)
         for n, tree in enumerate(trees):
             cases.append(answers("%s#check%d" % (function, n), "%s::%s" % (TESTS, function), tree=tree))
     for topic, texts in OWN:

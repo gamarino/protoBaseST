@@ -429,16 +429,19 @@ are tables of code-point ranges, `PBUnicodeClasses` (`src/protobase/unicodeclass
 **Unary minus.** A `-` before a number is Python's unary minus on the literal: an Integer is negated, and a Decimal
 is negated in Python's default decimal context, as `proto_db`'s parser leaves it: 28 significant digits, rounded
 half even, and a zero made positive. `-1.2345678901234567890123456789012` is the constant
-`-1.234567890123456789012345679` and `-0.0` the constant `0.0`; a literal without a `-` keeps every digit. The
-context's exponent limits are applied to a zero and to the rounding; a literal long enough (about a million
-digits) for its negation to overflow them is not verified against Python.
+`-1.234567890123456789012345679`, the exact ties `-1.0000000000000000000000000005` and
+`-1.0000000000000000000000000015` are `-1.000000000000000000000000000` and `-1.000000000000000000000000002`, and
+`-0.0` is the constant `0.0`; a literal without a `-` keeps every digit (all recorded vectors). The code also
+applies the context's exponent clamps (Etiny -1000026 and Emax 999999) to a zero and to the rounding, as
+`Decimal._fix` does; no text short of about a million digits reaches them, no vector does, and that behaviour,
+like Python's overflow beyond Emax, is not verified against Python.
 
 The parser is `proto_db`'s operator-precedence parser, step for step (an operand stack and an operator stack,
 no recursion), and the check and the dependencies walk with explicit stacks, so no text or tree exhausts the
-stack. Tests: `tests/unit/expression_text.st`; `tests/conformance/rc6_expression_text.st` runs the 237
+stack. Tests: `tests/unit/expression_text.st`; `tests/conformance/rc6_expression_text.st` runs the 251
 expression text vectors (`tests/conformance/vectors-expression-text/`, recorded from rc6 by
 `tests/interop/py_rc6_expression_text_vectors.py`: every expression text of the corpus modules, the texts and
-trees of rc6's parse and static-check tests, and protoBaseST's own negation, Unicode and token cases), comparing
+trees of rc6's parse and static-check tests, and protoBaseST's own negation (exact ties included), Unicode and token cases), comparing
 the tree, the refusal's class and text, both checks, the dependencies and the invariant name.
 
 ### PBAtom, PBTypeRegistry, PBOpaqueAtom

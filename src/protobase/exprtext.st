@@ -49,13 +49,19 @@ Python); a number is written with the ASCII digits 0 to 9 only.
 A '-' before a number is Python's unary minus: an Integer is negated; a Decimal is negated in
 Python's default decimal context (28 digits, rounded half even, a zero made positive), as proto_db's
 parser leaves it: '-1.2345678901234567890123456789012' is the constant -1.234567890123456789012345679
-and '-0.0' the constant 0.0, while a literal without a '-' keeps every digit. The default context's
-exponent limits (Emin -999999, Emax 999999) are applied to a zero and to the rounding; a literal so
-long that its negation would overflow them (about a million digits) is not verified against Python.
+and '-0.0' the constant 0.0, while a literal without a '-' keeps every digit; exact ties round to the
+even digit (vectors protobasest:negation). The default context's exponent clamps (Etiny -1000026,
+Emax 999999) are applied to a zero and to the rounding as Decimal._fix applies them, but only a text of
+about a million digits reaches them, and no vector does: they, and Python's overflow beyond Emax, are
+not verified against Python.
 
 The private class _PBTextParse holds one parse's stacks and current token; _PBTextGroup marks a
 parenthesized operand on the operand stack, so that (a and b) and c is not flattened into one 'and'.
-PBInvariant is declared here for nameOf:; the declarations of S1-D (Task 9d) give it its instances."
+PBInvariant is declared here for nameOf:; the declarations of S1-D (Task 9d) give it its instances.
+A redeclaration keeps the class-side methods (protoST keeps them when a class is declared again with
+instance variables), but Task 9d must check that nameOf: still answers invariant_9d9f212a for the
+tree of tests/unit/expression_text.st after declarations.st redeclares the class, under its final
+superclass."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -66,7 +72,7 @@ Import from: 'decimal'.
 Object subclass: #PBExpressionText.
 Object subclass: #PBInvariant.
 Object subclass: #_PBTextGroup instanceVariableNames: 'tree'.
-Object subclass: #_PBTextParse instanceVariableNames: 'codes text token operands operators'.
+Object subclass: #_PBTextParse instanceVariableNames: 'codes text token nesting operands operators'.
 
 "=== the language's constants (expressions.py :64-83) ========================================"
 
@@ -414,7 +420,7 @@ PBExpressionText class >> _precedenceOf: anOperator
 
 "Python's -aNumber for a constant of the text: an Integer negated; a Decimal negated in the default
  decimal context (Decimal.__neg__ then _fix: 28 digits rounded half even, a zero made positive, the
- exponent kept within Etiny = -1000026 and Emax = 999999)."
+ exponent kept within Etiny = -1000026 and Emax = 999999; the clamps are not verified against Python)."
 PBExpressionText class >> _negated: aNumber
   | coefficient exponent digits expMin etiny drop |
   aNumber isInteger ifTrue: [^ aNumber negated].
@@ -453,21 +459,29 @@ _PBTextGroup >> tree
   ^ tree.
 
 "One parse of aString: its code points, the current token (an Array: kind, value, column, the index
- after it, and the open parentheses and pending nots on the operator stack), the operand stack and
- the operator stack ('(' for an open parenthesis). Its containers change as the parse goes; the
- instance variables are set once."
+ after it), the nesting counter (a one-slot Array: the open parentheses and pending nots on the operator
+ stack, proto_db's _nesting), the operand stack and the operator stack ('(' for an open parenthesis).
+ Its containers change as the parse goes; the instance variables are set once."
 _PBTextParse class >> text: aString
   ^ self basicNew _setCodes: (aString asArray collect: [:ch | ch asInteger]) text: aString
-    token: (Array new: 5) operands: OrderedCollection new operators: OrderedCollection new.
+    token: (Array new: 4) nesting: (Array with: 0) operands: OrderedCollection new operators: OrderedCollection new.
 
-_PBTextParse >> _setCodes: anArray text: aString token: aToken operands: anOperands operators: anOperators
+_PBTextParse >> _setCodes: anArray text: aString token: aToken nesting: aCounter operands: anOperands operators: anOperators
   codes := anArray.
   text := aString.
   token := aToken.
+  nesting := aCounter.
   operands := anOperands.
   operators := anOperators.
-  token at: 4 put: 1; at: 5 put: 0.
+  token at: 4 put: 1.
   self _advance.
+
+"The open parentheses and pending nots on the operator stack."
+_PBTextParse >> _nesting
+  ^ nesting at: 1.
+
+_PBTextParse >> _nesting: anInteger
+  nesting at: 1 put: anInteger.
 
 _PBTextParse >> _advance
   | next |
@@ -506,10 +520,10 @@ _PBTextParse >> _binary
 
 _PBTextParse >> _push: anOperator
   (anOperator = '(' or: [anOperator = 'not']) ifTrue: [
-    (token at: 5) >= PBExpressionText maxExpressionDepth ifTrue: [
+    self _nesting >= PBExpressionText maxExpressionDepth ifTrue: [
       PBExpressionText _refuse: self _column message: 'the text nests deeper than MAX_EXPRESSION_DEPTH ('
         , PBExpressionText maxExpressionDepth printString , ') parentheses and ''not''s'].
-    token at: 5 put: (token at: 5) + 1].
+    self _nesting: self _nesting + 1].
   operators addLast: anOperator.
 
 "Applies the operator on top of the stack to its operands; answers it. An and (or) whose left operand
@@ -518,7 +532,7 @@ _PBTextParse >> _reduce
   | op right left |
   op := operators removeLast.
   op = 'not' ifTrue: [
-    token at: 5 put: (token at: 5) - 1.
+    self _nesting: self _nesting - 1.
     operands addLast: { 'not'. self _tree: operands removeLast }.
     ^ op].
   right := self _tree: operands removeLast.
@@ -541,7 +555,7 @@ _PBTextParse >> parse
     [(self _is: #op value: ')') and: [operators includes: '(']] whileTrue: [
       [operators last = '('] whileFalse: [self _reduce].
       operators removeLast.
-      token at: 5 put: (token at: 5) - 1.
+      self _nesting: self _nesting - 1.
       operands addLast: (_PBTextGroup tree: (self _tree: operands removeLast)).
       self _advance].
     op := self _binary.

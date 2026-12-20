@@ -1,4 +1,4 @@
-"EXPECT: rc6 expression text ok (237 cases)"
+"EXPECT: rc6 expression text ok (251 cases)"
 "The expression text vectors of phase 2 (plan Task 9b; proto_db v2.0.0rc6's answers, recorded from Python by
  tests/interop/py_rc6_expression_text_vectors.py, whose docstring states the case format, and vendored by
  tests/conformance/fetch_expression_text_vectors.sh with its pinned SHA-256): vectors-expression-text/cases.json
@@ -21,7 +21,7 @@ Import from: 'protobase'.
 Import from: '_vectors'.
 
 | pinned bytes listed cases failures checked passed check errorName outcome refusalOf sourcePassed |
-pinned := '810b8be76212bbcca5f8259efb51644da04dab8d2d26acd0cf92e918c38ee936'.
+pinned := '522155b604e3449e6652610c9cd01c81a6b6e63aae24e7387548d4dd5a95ce1a'.
 bytes := 'vectors-expression-text/cases.json' asFileReference binaryContents.
 listed := 'vectors-expression-text/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
 (bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [

@@ -87,7 +87,7 @@ test_semantic_classes.py::test_validity_is_a_semantic_declaration_in_every_spell
 test_semantic_classes.py::test_a_role_outside_a_relationship_is_refused	deferred	9d	S1-D: a role descriptor outside a relationship type is refused
 test_semantic_classes.py::test_malformed_semantic_dunders_are_refused	deferred	9d	S1-D: malformed entity fields (label, key, invariants, meaning) are refused with Python's texts
 test_semantic_classes.py::test_an_extension_has_extension_as_its_only_base_and_names_its_type	deferred	9d	S1-D: an extension names its type, and a definition named with '_' is refused
-test_semantic_classes.py::test_the_decorator_keeps_its_refusals	n/a	Python-only API	it tests the Python decorator spelling module.extends(...) of an extension; S1-D has one spelling
+test_semantic_classes.py::test_the_decorator_keeps_its_refusals	deferred	9d	the refusal of a definition name starting with an underscore and the acceptance of a semantic dunder beside a Field are S1/S1-D rules of the declarations Task 9d ports
 test_semantic_classes.py::test_a_refused_semantic_class_changes_nothing_and_is_never_registered	n/a	Python-only API	it watches Python class creation register an atom class; an S1-D declaration registers no record class
 test_semantic_classes.py::test_a_refused_declaration_does_not_name_its_intents	n/a	Python-only API	it checks the name Python stores on a shared intent function object; a PBIntent carries its own name
 test_semantic_classes.py::test_one_intent_function_under_two_names_is_refused	n/a	Python-only API	one Python function assigned to two class attributes; a PBIntent is built with its one name

@@ -203,5 +203,5 @@ PBInheritedView>>_setView:
 PBBoundMethod>>_setView:resolved:name:
 PBModuleClassDirectory>>_setClasses:
 _PBTextGroup>>_setTree:
-_PBTextParse>>_setCodes:text:token:operands:operators:
+_PBTextParse>>_setCodes:text:token:nesting:operands:operators:
 PBUnicodeClasses class>>_initializeTables
