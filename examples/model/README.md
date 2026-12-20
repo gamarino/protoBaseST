@@ -36,10 +36,11 @@ brings, and they run today. Example 2 keeps the phase-3 guard.
 
 The programs read one ERP database, written by Python with `proto_db` 2.0.0rc6:
 [`build_erp.py`](build_erp.py) builds it (call P0-8 of [`docs/decisions.md`](../../docs/decisions.md)). It
-installs the tutorial ERP's registry modules `erp_model`, `erp_sales` and `erp_unknown`, writes
-deterministic data (Ann with a won, a lost and two open deals, deal 1 moved on by a later commit, her
+installs the tutorial ERP's registry modules `erp_model`, `erp_sales`, `erp_unknown` and `erp_pricing`,
+writes deterministic data (Ann with a won, a lost and two open deals, deal 1 moved on by a later commit, her
 review; Bob with one; three customer companies with sales orders in both business units; an unknown and a
-no-value `expected_close`) and accepts the
+no-value `expected_close`; two quotes of deal 4 sent to a contact before and after she changed company; one
+price agreement) and accepts the
 statements of `proto_db`'s `docs/kit/semantic/erp_experiment.py` (including what "sales" means in each
 business unit, the defined concept `erp.BusinessUnit.booked_sales`, and what each order state code means). Its docstring lists the data and which chapter needs it. It
 imports the modules and the statements from the `proto_db` checkout; it copies nothing.
@@ -55,8 +56,8 @@ PROTOBASE_REPO=<proto_db at v2.0.0rc6> python3 examples/model/build_erp.py /tmp/
 PROTOBASEST_MODEL_ERP=/tmp/erp-space STPATH=src protost examples/model/00_why_a_model_1_simple.st
 ```
 
-The `Import from: 'protobase/modules/erp_model'.`, `'protobase/modules/erp_sales'` and
-`'protobase/modules/erp_unknown'` lines load the Smalltalk versions of the registry modules the database
+The `Import from: 'protobase/modules/erp_model'.`, `'protobase/modules/erp_sales'`,
+`'protobase/modules/erp_unknown'` and `'protobase/modules/erp_pricing'` lines load the Smalltalk versions of the registry modules the database
 lists, which protoBaseST ships in `src/protobase/modules/` (phase 2, decision P2-1). The path is resolved on
 `STPATH`, like `'protobase'`, so it does not depend on the directory a program runs from.
 
@@ -83,6 +84,15 @@ line; it fails when such a program is missing from the exclusion list, or a guar
 stages the chapter's second writer (`proto_db` installs `erp_crm` over a space protoBaseST has open) and checks
 the section "When another program installs a module": the mismatch text it quotes and `'USD'` after
 `reloadRegistry:`. Phase 3 adds example 2 to the exclusion list when it removes that program's guard.
+
+Chapter M4's edge example reads a third database, written by
+[`build_python_rule.py`](build_python_rule.py): `erp_model` and the module `erp_python_rule`
+([`erp_python_rule.py`](erp_python_rule.py)), whose computed value `python_expected` is a Python function, with
+Ann and her deal 1. Its Smalltalk version is [`_erp_python_rule.st`](_erp_python_rule.st); the edge program
+takes the space directory from `PROTOBASEST_MODEL_PYTHON_RULE`. The database is kept apart from the ERP one on
+purpose: a reader without a module's Smalltalk version is refused that database (decision P2-2), and the other
+chapters must not depend on a module that only Python can compute. Phase 1's corpus writes it too
+(`model/python_rule`).
 
 ## The programs
 
@@ -113,6 +123,7 @@ the section "When another program installs a module": the mismatch text it quote
 | [`08_modules_and_extension_3_edge.st`](08_modules_and_extension_3_edge.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 3 | Phase 2 (runs today) |
 | [`08_modules_and_extension_exercises.st`](08_modules_and_extension_exercises.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), exercises | Phase 2 (runs today) |
 
-`build_erp.py` and `build_modules.py` are not programs of a chapter: the test runner does not run them;
+`build_erp.py`, `build_modules.py` and `build_python_rule.py` are not programs of a chapter, nor are the module
+files `erp_python_rule.py` and `_erp_python_rule.st`: the test runner does not run them;
 `run_with_modules_database.sh` is a test, not a chapter program. The
 programs of M5 and M6 wait for phase 3 as well; those of M7 and M9 to M13 for the phase of their chapter.

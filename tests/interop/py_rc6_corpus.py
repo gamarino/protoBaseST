@@ -17,8 +17,9 @@ no space.root after its writer ran (never committed) has "empty": true and is no
   directory> (vectors/catalog/space, vectors/frozen/v6-catalog, ...);
 - kit: docs/kit/semantic/semantic_demo.build_database (kit/semantic_demo/space, no MCP) and
   docs/kit/semantic/erp_experiment.build (kit/erp/space);
-- model: protoBaseST's builders examples/model/build_<name>.py (build_erp.py, build_modules.py), PROTOBASE_REPO
-  the archive (model/<name>/space: model/erp/space, model/modules/space);
+- model: protoBaseST's builders examples/model/build_<name>.py (build_erp.py, build_modules.py,
+  build_python_rule.py), PROTOBASE_REPO the archive (model/<name>/space: model/erp/space, model/modules/space,
+  model/python_rule/space);
 - tutorial, tutorial/queries, tutorial/semantic: every chapter script (NN_*.py, NNa_*.py) of
   examples/tutorial, examples/tutorial/queries and examples/tutorial/semantic at the tag.
 

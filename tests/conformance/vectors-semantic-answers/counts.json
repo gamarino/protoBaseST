@@ -17,13 +17,19 @@
   },
   "model/erp/space": {
    "catalog": 1,
-   "describe": 84,
+   "describe": 114,
    "list_entities": 1,
    "version": 1
   },
   "model/modules/space": {
    "catalog": 1,
    "describe": 18,
+   "list_entities": 1,
+   "version": 1
+  },
+  "model/python_rule/space": {
+   "catalog": 2,
+   "describe": 6,
    "list_entities": 1,
    "version": 1
   },
@@ -371,20 +377,20 @@
  },
  "held_out_q4": 62,
  "kinds": {
-  "catalog": 183,
-  "describe": 1598,
+  "catalog": 185,
+  "describe": 1634,
   "describe_qualified": 7,
   "lineage": 1,
-  "list_entities": 80,
+  "list_entities": 81,
   "query": 229,
   "verified_queries": 19,
-  "version": 111
+  "version": 112
  },
  "pending_writes": 0,
- "refusals": 82,
+ "refusals": 85,
  "step6": {
   "describe": 5,
   "queries": 3
  },
- "total": 2228
+ "total": 2268
 }

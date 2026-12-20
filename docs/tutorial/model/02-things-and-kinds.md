@@ -131,16 +131,17 @@ entity type does not carry. That list is where the accessors come from.
 ### 2. Realistic: the same deal, before and after Ann's review
 
 The database keeps its past. `db history` lists its states, newest first: the glossary review M1 read,
-then Ann's review of deal 1, then the CRM import. The program reads the newest and the third, each through
-its own snapshot and `model`: `now` and `before` are two readings of two states of one database, not copies
+then Ann's review of deal 1, then two commits of the sales team (a quote, and before it a contact's move to
+another company, which chapter M3 reads), then the CRM import. The program reads the newest and the fifth,
+each through its own snapshot and `model`: `now` and `before` are two readings of two states of one database, not copies
 of it.
 
 <!-- example: examples/model/02_things_and_kinds_2_realistic.st -->
 ```smalltalk
 history := db history.
 now := (db snapshotAt: history first) model.
-"Newest first: the glossary review, Ann's review of deal 1, then the CRM import."
-before := (db snapshotAt: (history at: 3)) model.
+"Newest first: the glossary review, Ann's review of deal 1, a quote, a contact's move, then the CRM import."
+before := (db snapshotAt: (history at: 5)) model.
 
 "Deal 1 today, and the same deal as the CRM import wrote it, found by its cell."
 ann := ((now extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.

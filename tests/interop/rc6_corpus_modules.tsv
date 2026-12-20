@@ -7,7 +7,8 @@
 # version (the catalog vector's space lists none): their code items are built from that space's stored catalog
 # (rc6_corpus_module_items.sh, which checks that every 'smalltalk' module here has a code item compared).
 # Final since plan Task 13: every module the corpus lists has a Smalltalk version but the two that chapter
-# scripts declare inside the script, library_model and erp_priced, which have none for good (docs/not-done.md).
+# scripts declare inside the script, library_model and erp_priced, which have none for good (docs/not-done.md),
+# and, since phase 3 Task 4 (decision P3-7), erp_python_rule, whose Smalltalk version waits for phase 3 Task 7.
 base	smalltalk src/protobase/modules/base.st
 conformance.base	smalltalk tests/conformance/_rc6_registry_fixture.st
 conformance.sales	smalltalk tests/conformance/_rc6_registry_fixture.st
@@ -27,3 +28,4 @@ erp_sales	smalltalk src/protobase/modules/erp_sales.st
 erp_unknown	smalltalk src/protobase/modules/erp_unknown.st
 erp_priced	none declared inside the chapter script semantic/08_one_question_one_tree.py, not in a module file: no Smalltalk version (R-P4; plan Task 13)
 library_model	none declared inside the chapter script semantic/01a_your_first_model.py, not in a module file: no Smalltalk version (R-P4; plan Task 13)
+erp_python_rule	none its Smalltalk version, examples/model/_erp_python_rule.st, needs the spelling of a computed value defined in Python, which plan phase 3 Task 7 decides (decision P3-7); until then a database listing it is refused (R-P4)

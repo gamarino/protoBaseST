@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The rc6 read corpus (design spec 6, phase 1 task 11): every space proto_db v2.0.0rc6's own examples write
 # dumps identically from proto_db and from protoBaseST. py_rc6_corpus.py writes the corpus (the rc6 conformance
-# spaces, the kit databases, the databases of examples/model/build_erp.py and build_modules.py and the spaces of
+# spaces, the kit databases, the databases of examples/model/build_erp.py, build_modules.py and build_python_rule.py and the spaces of
 # every chapter script of examples/tutorial, its queries/ and its semantic/ chapters, as rc6_corpus_scripts.tsv
 # lists them). For each space, py_rc6_dump.py (proto_db's verifier: any FAILED line fails) and _st_rc6_dump.st
 # (PBNotation dumpSpace:to:, read only: the SHA-256 of every file of the space is the same before and after)

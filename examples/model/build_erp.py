@@ -5,12 +5,13 @@ Usage: PROTOBASE_REPO=<proto_db checkout at v2.0.0rc6> python3 examples/model/bu
 
 PROTOBASE_REPO names a checkout (or an export) of proto_db at the tag v2.0.0rc6; it defaults to ../ProtoBase
 beside this repository, as for tests/run_tests.sh. The builder runs proto_db from that checkout and imports the
-ERP's registry modules from its examples/tutorial (erp_model, erp_sales, erp_unknown) and the statements of
+ERP's registry modules from its examples/tutorial (erp_model, erp_sales, erp_unknown, erp_pricing) and the statements of
 its docs/kit/semantic/erp_experiment.py; nothing of proto_db is copied here. It refuses another proto_db
 release and a space directory that already holds files.
 
-The space holds one database, "erp", in six commits after the empty one: the three modules installed
-(one commit each), the data (one commit, attributed to a CRM import), Ann's review of deal 1 (one commit,
+The space holds one database, "erp", in nine commits after the empty one: the four modules installed
+(one commit each), the data (one commit, attributed to a CRM import), a contact's move to another company and
+the second quote sent to her (two commits, attributed to the sales team), Ann's review of deal 1 (one commit,
 attributed to her), and the accepted statements of
 erp_experiment.STATEMENTS (one commit, attributed to a glossary review), including what "sales" means in each
 business unit (qualified definitions of erp.SalesOrder.total), the defined concept
@@ -29,6 +30,11 @@ The data, by what the chapters need:
   to 'proposal' (0.5), so the same entity, in the same cell, reads two ways in two versions. The field
   expected_close of erp_unknown holds a date's text (a str) for deal 1, UNKNOWN for deal 4 (the customer has
   not said), NO_VALUE for the lost deal 3, and nothing for deal 2 (it reads None).
+- M3: Pat Doe, a buyer at Northgate Trading, received the first quote for deal 4 (5000, in the CRM import);
+  she then moved to Meridian Holdings, and the second quote for deal 4 (4800) was sent to her there. The
+  recipient of erp.Quote is bound to a version, so the first quote still reads Pat at Northgate Trading. The
+  quotes go to deal 4, never to deal 1, whose cell holds exactly two stored records (M2). One price agreement,
+  an identified relationship (erp_pricing): the widget at 29.00 in the price list "2026 USD" from 2026-01-01.
 """
 import os
 import sys
@@ -55,10 +61,12 @@ from proto_db.semantic import semantic  # noqa: E402
 from erp_experiment import STATEMENTS  # noqa: E402
 
 DATABASE = "erp"
-MAPPING = {"erp_model": "erp_model", "erp_sales": "erp_sales", "erp_unknown": "erp_unknown"}
+MAPPING = {"erp_model": "erp_model", "erp_sales": "erp_sales", "erp_unknown": "erp_unknown",
+           "erp_pricing": "erp_pricing"}
 LOADER = {"agent": "loader", "source": "crm-import"}
 REVIEW = {"agent": "ann", "activity": "deal review"}
 GLOSSARY = {"agent": "sales-glossary", "activity": "glossary review"}
+SALES = {"agent": "sales-team", "activity": "quotes"}
 
 #: Ann's deals: (number, title, customer, amount, stage, probability or None for the default, expected_close or
 #: None for no field).
@@ -88,6 +96,10 @@ ORDERS = (
     (7, date(2026, 4, 6), "Polar Distribution", "Wholesale", "C", (("gizmo", "200", "20.00"), ("widget", "80", "26.00"))),
     (8, date(2026, 4, 20), "Polar Distribution", "Retail", "H", (("gadget", "6", "42.00"),)),
 )
+#: The quotes of deal 4, both sent to Pat Doe: (amount, Pat's company when it was sent).
+QUOTES = (("5000", "Northgate Trading"), ("4800", "Meridian Holdings"))
+#: The price agreement: (price list, currency code, currency name, product, price, valid from).
+AGREEMENT = ("2026 USD", "USD", "US dollar", "widget", "29.00", date(2026, 1, 1))
 #: The orders that were invoiced: the ones active or closed, neither on hold nor cancelled.
 INVOICED_STATES = ("A", "C")
 
@@ -127,6 +139,33 @@ def _populate(tr) -> None:
         if state in INVOICED_STATES:
             s.create("erp.Invoice", number=1000 + number, date=day, amount=s.get(order).total, order=order,
                      business_unit=units[unit])
+    list_name, code, currency_name, product, price, valid_from = AGREEMENT
+    currency = s.create("erp.Currency", code=code, name=currency_name)
+    s.relate("erp.PriceAgreement", price_list=s.create("erp.PriceList", name=list_name, currency=currency),
+             product=products[product], price=Decimal(price), valid_from=valid_from)
+    pat = s.create("erp.Person", name="Pat Doe", company=QUOTES[0][1])
+    s.relate("erp.Quote", opportunity=deals[3], recipient=pat, amount=Decimal(QUOTES[0][0]))
+
+
+def _deal_4_and_pat(s):
+    deal = s.query({"from": ["extent", "erp.Opportunity"], "where": ["==", ["attr", "number"], ["const", 4]]},
+                   members=True)["members"]
+    pat = s.query({"from": ["extent", "erp.Person"], "where": ["==", ["attr", "name"], ["const", "Pat Doe"]]},
+                  members=True)["members"]
+    assert len(deal) == 1 and len(pat) == 1
+    return deal[0], pat[0]
+
+
+def _pat_moves(tr) -> None:
+    s = semantic(tr)
+    _, pat = _deal_4_and_pat(s)
+    s.update(pat.entity, company=QUOTES[1][1])
+
+
+def _second_quote(tr) -> None:
+    s = semantic(tr)
+    deal, pat = _deal_4_and_pat(s)
+    s.relate("erp.Quote", opportunity=deal.entity, recipient=pat.entity, amount=Decimal(QUOTES[1][0]))
 
 
 def _review_deal_1(tr) -> None:
@@ -154,6 +193,8 @@ def build(space_path: str) -> None:
         for name in MAPPING:
             db.run(lambda tr, name=name: tr.install_module(name))
         db.run(_populate, attribution=LOADER)
+        db.run(_pat_moves, attribution=SALES)
+        db.run(_second_quote, attribution=SALES)
         db.run(_review_deal_1, attribution=REVIEW)
         db.run(_accept_statements, attribution=GLOSSARY)
     finally:

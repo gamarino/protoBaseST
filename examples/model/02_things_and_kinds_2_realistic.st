@@ -6,6 +6,7 @@ Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_pricing'.
 Import from: '../tutorial/_lesson'.
 
 "Model chapter M2, Things and kinds: the second example, realistic.
@@ -25,8 +26,8 @@ lesson := Lesson named: 'm02_2'.
 db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASEST_MODEL_ERP'))) openDatabase: 'erp'.
 history := db history.
 now := (db snapshotAt: history first) model.
-"Newest first: the glossary review, Ann's review of deal 1, then the CRM import."
-before := (db snapshotAt: (history at: 3)) model.
+"Newest first: the glossary review, Ann's review of deal 1, a quote, a contact's move, then the CRM import."
+before := (db snapshotAt: (history at: 5)) model.
 
 "Deal 1 today, and the same deal as the CRM import wrote it, found by its cell."
 ann := ((now extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
