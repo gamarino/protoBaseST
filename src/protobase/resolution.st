@@ -324,8 +324,10 @@ PBResolution class >> includes: aName in: aRecord registry: aRegistry after: aCh
     hit := self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry start: (start at: 2)
       extension: (start at: 3).
     "Python's _walk computes the value it finds (a computed attribute is evaluated there), so a refusal of
-     the evaluation answers false; PBResolved computes it when asked, so it is asked here (phase 3, Task 8)."
-    hit isMiss ifFalse: [hit value].
+     the evaluation answers false; PBResolved computes it when asked, so it is asked here (phase 3, Task 8).
+     An evaluation this port cannot do (a Python-defined computed, or one whose evaluation is not implemented
+     yet) is PBNotSupportedError: rc6 evaluates it and finds the name, so the name is found."
+    hit isMiss ifFalse: [[hit value] on: PBNotSupportedError do: [:e | e return: nil]].
     hit isMiss not]
     on: PBValidationError do: [:e | e return: false].
 

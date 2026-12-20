@@ -32,12 +32,12 @@ or an OrderedCollection, a tuple a PBTuple, an expression tree a list or a PBFro
 a String that is not a Symbol, a bool true or false, an int an Integer. A type named in a text is Python's (dict,
 list, str, ...).
 
-Order. rc6's dicts keep their insertion order, so a check that finds two invalid items names the first it meets.
-A Smalltalk Dictionary has no order: the check walks a model's dictionaries (modules, entities, enumerations, an
-item's unknown fields) in code-point order of their keys, which is the order of a model read from records (a
-stored Dictionary's order) and of the canonical form. A map inside a canonical value is a PBFrozenDict and keeps
-its order; a Dictionary there (a model built in Smalltalk or parsed from JSON) is written in code-point order
-of its keys, where rc6 writes such a dict in its insertion order: docs/deviations.md."
+Order (decision P3-12). rc6's dicts keep their insertion order, so a check that finds two invalid items names
+the first it meets, and Python's repr of a dict shows its keys in that order. The check walks every map of a
+model (modules, entities, enumerations, an item's fields) in its order, and repr: and frozen: keep it: a
+PBItemMap's (itemmap.st, the map every item protoBaseST builds is) and a PBFrozenDict's insertion order. A plain
+Dictionary has no order and is read in code-point order of its keys (_keysOf:). The canonical form sorts the maps
+canonical_form sorts, as rc6 does."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -46,6 +46,7 @@ Import from: 'protobase/codec'.
 Import from: 'protobase/catalog'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/declarations'.
+Import from: 'protobase/itemmap'.
 Import from: 'protobase/catalogitems'.
 
 Object subclass: #PBCatalogModel.
@@ -138,7 +139,7 @@ PBCatalogModel class >> check: aModel
       self _checkDictionary: top value: (aModel at: top) class: PBEnumeration keyField: 'name']].
   (aModel includesKey: 'code_enumerations') ifTrue: [
     (_PBNames sorted: (aModel at: 'code_enumerations') keys asArray)
-        = (_PBNames sorted: (aModel at: 'enumerations' ifAbsent: [Dictionary new]) keys asArray) ifFalse: [
+        = (_PBNames sorted: (aModel at: 'enumerations' ifAbsent: [PBItemMap new]) keys asArray) ifFalse: [
       ^ self _invalid: 'code_enumerations' detail: 'the code layer names the enumerations of the full composition']].
   self _checkRelationshipExtensions: modules entities: (aModel at: 'entities').
   ^ nil.
@@ -146,7 +147,7 @@ PBCatalogModel class >> check: aModel
 PBCatalogModel class >> _checkEntities: aTop value: anEntities
   (self _isDict: anEntities) ifFalse: [
     ^ self _invalid: aTop detail: 'a dict from type name to entity, not a ' , (self pyTypeName: anEntities)].
-  (self _sortedKeys: anEntities) do: [:key |
+  (self _keysOf: anEntities) do: [:key |
     | path item cls |
     item := anEntities at: key.
     path := aTop , '[' , (self repr: key) , ']'.
@@ -169,7 +170,7 @@ PBCatalogModel class >> _checkRelationshipExtensions: aModules entities: anEntit
   aModules do: [:module |
     (module at: 'extensions' ifAbsent: [#()]) do: [:extension |
       (self _extensionKind: extension) = 'relationship' ifTrue: [relationships add: (extension at: 'extends')]]].
-  (self _sortedKeys: aModules) do: [:name |
+  (self _keysOf: aModules) do: [:name |
     | extensions |
     extensions := (aModules at: name) at: 'extensions' ifAbsent: [#()].
     1 to: extensions size do: [:i |
@@ -187,7 +188,7 @@ PBCatalogModel class >> _checkDictionary: aPath value: aValue class: aClass keyF
       , (self pyTypeName: aValue)].
   aValue keys do: [:key |
     (self _isText: key) ifFalse: [^ self _invalid: aPath detail: 'the key ' , (self repr: key) , ' is not a str']].
-  (self _sortedKeys: aValue) do: [:key |
+  (self _keysOf: aValue) do: [:key |
     | path item |
     item := aValue at: key.
     path := aPath , '[' , (self repr: key) , ']'.
@@ -202,8 +203,8 @@ PBCatalogModel class >> _checkRecord: aClass item: anItem path: aPath
       , (self pyTypeName: anItem)].
   kinds := PBCatalogItems fieldKindsOf: aClass.
   fields := (1 to: kinds size by: 2) collect: [:i | kinds at: i].
-  "The first unknown field in code-point order, looked for only when there is one."
-  (anItem keys allSatisfy: [:name | fields includes: name]) ifFalse: [(self _sortedKeys: anItem) do: [:name |
+  "The first unknown field in the item's order, looked for only when there is one."
+  (anItem keys allSatisfy: [:name | fields includes: name]) ifFalse: [(self _keysOf: anItem) do: [:name |
     (fields includes: name) ifFalse: [
       ^ self _invalid: ((self _isText: name) ifTrue: [aPath , '.' , name] ifFalse: [aPath])
         detail: (self repr: name) , ' is not a field of ' , aClass typeName]]].
@@ -251,7 +252,7 @@ PBCatalogModel class >> _checkRecordRules: aClass item: anItem path: aPath
   ((aClass == PBCatalogEntity or: [aClass == PBCatalogRelationship]) or: [aClass == PBCatalogExtension]) ifTrue: [
     | names |
     names := aClass == PBCatalogExtension
-      ifTrue: [((anItem at: 'entity' ifAbsent: [Dictionary new]) at: 'disjoint_with' ifAbsent: [#()]) asArray]
+      ifTrue: [((anItem at: 'entity' ifAbsent: [PBItemMap new]) at: 'disjoint_with' ifAbsent: [#()]) asArray]
       ifFalse: [(anItem at: 'disjoint_with' ifAbsent: [#()]) asArray].
     ((names anySatisfy: [:name | (PBTypeRegistry isValidName: name) not]) or: [names asSet size ~= names size]) ifTrue: [
       ^ self _invalid: aPath , '.disjoint_with' detail: 'a list of distinct type names']].
@@ -469,7 +470,7 @@ PBCatalogModel class >> canonicalBytes: aModel
 PBCatalogModel class >> expanded: aModel
   | out |
   self check: aModel.
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'entities' put: (self _expandedEntities: (aModel at: 'entities')).
   out at: 'module_set' put: (PBTuple withAll: (aModel at: 'module_set') asArray).
   out at: 'modules' put: (self _sortedMap: (aModel at: 'modules') collect: [:item | self _expand: PBCatalogModule item: item]).
@@ -529,7 +530,7 @@ PBCatalogModel class >> _expandedValue: aClass name: aName kind: aKind value: aV
 PBCatalogModel class >> _sortedMap: aMap collect: aBlock
   ^ PBFrozenDict withAssociations: ((self _sortedKeys: aMap) collect: [:k | k -> (aBlock value: (aMap at: k))]).
 
-"aValue with each Dictionary inside it a PBFrozenDict in code-point order of its keys (see the module comment)
+"aValue with each Dictionary inside it a PBFrozenDict in the order of its keys (_keysOf:, see the module comment)
  and each OrderedCollection an Array; every other value as it is (an Array is a list, a PBTuple a tuple). Any
  depth: an explicit stack."
 PBCatalogModel class >> frozen: aValue
@@ -544,7 +545,7 @@ PBCatalogModel class >> _frozenItems: aValue
   (self _isDict: aValue) ifTrue: [
     | out |
     out := OrderedCollection new.
-    (self _sortedKeys: aValue) do: [:k | out add: k; add: (aValue at: k)].
+    (self _keysOf: aValue) do: [:k | out add: k; add: (aValue at: k)].
     ^ out asArray].
   ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ aValue asArray].
   ^ nil.
@@ -570,7 +571,7 @@ PBCatalogModel class >> pyTypeName: aValue
   ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ 'list'].
   ^ PBRegistryRoots _pyTypeName: aValue.
 
-"Python's repr of aValue, a Dictionary shown with its keys in code-point order."
+"Python's repr of aValue, a Dictionary shown with its keys in its order (_keysOf:)."
 PBCatalogModel class >> repr: aValue
   (self _isText: aValue) ifTrue: [^ PBCodec _pyRepr: aValue].
   ^ PBCodec _pyRepr: (self _reprForm: aValue).
@@ -593,10 +594,10 @@ PBCatalogModel class >> _sortedKeys: aMap
   (aMap isKindOf: PBFrozenDict) ifTrue: [^ _PBNames sorted: aMap keys].
   ^ _PBNames sorted: aMap keys asArray.
 
-"The keys of aMap in its order: a PBFrozenDict's insertion order, a Dictionary's code-point order."
+"The keys of aMap in its order: a PBFrozenDict's or a PBItemMap's insertion order; a plain Dictionary, which has
+ no order, in code-point order."
 PBCatalogModel class >> _keysOf: aMap
-  (aMap isKindOf: PBFrozenDict) ifTrue: [^ aMap keys].
-  ^ self _sortedKeys: aMap.
+  ^ PBItemMap keysOf: aMap.
 
 PBCatalogModel class >> _isDict: aValue
   ^ aValue isClassObject not and: [aValue isKindOf: Dictionary].

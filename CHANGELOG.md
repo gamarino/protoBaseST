@@ -64,10 +64,13 @@ gives over its own corpus, recorded and replayed in one run.
   semantic corpus with `PBComposition describe:in:` over `PBCatalogModel fromAtoms:`, the session's own keys
   (notes, conflicts, migrations, reports and the key level) left out and counted. `PBNotation dataTypesOfCatalog:`
   now reads the catalog through `PBCatalogModel fromCatalog:`, so a catalog `check_model` refuses gives no data
-  type, as in `proto_db` (`_isReadableCatalog:` is removed). A composed item is a Dictionary: `describe:in:`
-  answers rc6's keys and values, not its key order. `PBResolution includes:in:registry:after:` (a view's
+  type, as in `proto_db` (`_isReadableCatalog:` is removed). A composed item, the model and `describe:in:`'s
+  answer keep rc6's key order: they are `PBItemMap`s (`src/protobase/itemmap.st`, a Dictionary that keeps the
+  order its keys were first put in), a redefinition is folded in the order it states its fields, and `check:`
+  walks every map in its order (decision P3-12). `PBResolution includes:in:registry:after:` (a view's
   `inherited includes:`) now computes the value it finds, as rc6's `_super` walk does, so a computed attribute
-  whose evaluation is refused (a cycle) answers false.
+  whose evaluation is refused (a cycle) answers false, and one this port cannot evaluate (a Python-defined
+  computed, or an evaluation not implemented yet: `PBNotSupportedError`) answers true, as rc6 finds it.
 - **`PBSemanticJson`** (`src/protobase/semjson.st`): `toJson:` answers the JSON forms of rc6's agent interface
   and of the recorder (a Decimal's text with its exponent, ISO 8601 dates and times, `{cell}`, `{bytes}`,
   `{unknown}`, `{no_value}`, `{record}`, `{collection, count}`, a version-bound role, an entity version's row),

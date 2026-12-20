@@ -35,14 +35,16 @@ and the rules describe reads (rules.py effective_level, reported_level, unchecke
 constraints.py unenforced_reason, awaiting_audit, atoms_in_ends): PBComposition effectiveLevel:,
 reportedLevel:of:, uncheckedReason:of:, unenforcedReason:of:, requiredConstraint:of:.
 
-The fold keeps rc6's orders where they reach an answer: the order of a type's elements (the place an element is
-first defined, the fold of the linearization from the last node first), of the provenance (the definer, then the
-modifiers in load order), and of the types (by first contribution) when a check names the first failure. The
-fields of one definition are folded in the order of its record type's fields (catalog.st fieldOrder), where rc6
-folds them in the order the item states them: the two differ only in which of two differing structural fields a
-refusal names. A Smalltalk Dictionary has no order, so a composed item is a Dictionary whose keys are unordered:
-describe: answers rc6's keys and values, not its key order (nothing compares a key order: the canonical form
-sorts every map, and the comparator reads JSON as data)."
+Order (decision P3-12). rc6's items are Python dicts, which keep insertion order, and that order reaches what
+rc6 answers: the keys of a composed item and of describe's answer (an MCP client reads describe's JSON in rc6's
+order, mcp_server.py:188), and which failure a refusal names first. Every map the composition builds is a
+PBItemMap (itemmap.st), which keeps the order its keys were first put in, and the fold writes them in rc6's
+order, field by field: the fields of one definition folded in the order the item states them (new.items()), a
+type's elements in the place each is first defined (the fold of the linearization from the last node first), the
+provenance as the definer then the modifiers in load order, the types by first contribution, and describe's
+additions (kind, value_type_enforced, values_enforced, not_enforced, not_checked, level) where rc6 adds them. A
+map stated as a plain Dictionary, which has no order, is read in code-point order of its keys (PBCatalogModel
+_keysOf:)."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -50,6 +52,7 @@ Import from: 'protobase/registry'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/catalog'.
 Import from: 'protobase/modreg'.
+Import from: 'protobase/itemmap'.
 Import from: 'protobase/catalogitems'.
 Import from: 'protobase/catalogmodel'.
 
@@ -118,22 +121,6 @@ PBComposition class >> _truthy: aValue
 PBComposition class >> _copy: aValue
   ^ PBCatalogItems copy: aValue.
 
-"The keys of the definition anItem in the order of its record type's fields, then any other key in code-point
- order."
-PBComposition class >> _fieldsOf: anItem class: aClass
-  | kinds order |
-  kinds := PBCatalogItems fieldKindsOf: aClass.
-  order := OrderedCollection new.
-  1 to: kinds size by: 2 do: [:i | (anItem includesKey: (kinds at: i)) ifTrue: [order add: (kinds at: i)]].
-  (PBCatalogModel _sortedKeys: anItem) do: [:k | (order includes: k) ifFalse: [order add: k]].
-  ^ order asArray.
-
-PBComposition class >> _classOfType: aType
-  aType = 'attribute' ifTrue: [^ PBCatalogAttribute].
-  aType = 'role' ifTrue: [^ PBCatalogRole].
-  aType = 'constraint' ifTrue: [^ PBCatalogConstraint].
-  ^ PBCatalogIntent.
-
 PBComposition class >> _where: aModule type: aTypeName element: anElement field: aField
   | out |
   out := 'module ' , (self repr: aModule) , ', type ' , (self repr: aTypeName).
@@ -162,7 +149,9 @@ PBComposition class >> _merge: anExisting with: aNew module: aModule type: aType
   free := kind = 'constraint' ifTrue: [self freeConstraintFields] ifFalse: [self freeFields].
   new := aNew.
   (kind = 'constraint' and: [(aNew includesKey: 'enforced') not]) ifTrue: [
-    new := aNew copy.
+    "{**new, 'enforced': True}: a copy in new's order, enforced last."
+    new := PBItemMap new.
+    (PBCatalogModel _keysOf: aNew) do: [:k | new at: k put: (aNew at: k)].
     new at: 'enforced' put: true].
   kind = 'intent' ifTrue: [free := free , #('languages')].
   computed := kind = 'attribute' and: [(anExisting at: 'kind' ifAbsent: [nil]) = 'computed'].
@@ -170,7 +159,7 @@ PBComposition class >> _merge: anExisting with: aNew module: aModule type: aType
       and: [(new includesKey: 'expression') or: [new includesKey: 'languages']]) ifTrue: [
     anExisting removeKey: 'expression' ifAbsent: [nil].
     anExisting removeKey: 'languages' ifAbsent: [nil]].
-  (self _fieldsOf: new class: (self _classOfType: kind)) do: [:field |
+  (PBCatalogModel _keysOf: new) do: [:field |
     | value |
     value := new at: field.
     (#('name' 'provenance' 'inherited_from') includes: field) ifFalse: [
@@ -222,10 +211,10 @@ PBComposition class >> _mergedParameters: anExisting with: aNew module: aModule 
 "A new own fold of aTypeName (_Own): a Dictionary of type_name, entity, elements (by name) and their names in
  order, constraints likewise, provenance and first."
 PBComposition class >> _newOwn: aTypeName first: anInteger
-  ^ Dictionary new
-    at: 'type_name' put: aTypeName; at: 'entity' put: Dictionary new;
-    at: 'elements' put: Dictionary new; at: 'element_names' put: OrderedCollection new;
-    at: 'constraints' put: Dictionary new; at: 'constraint_names' put: OrderedCollection new;
+  ^ PBItemMap new
+    at: 'type_name' put: aTypeName; at: 'entity' put: PBItemMap new;
+    at: 'elements' put: PBItemMap new; at: 'element_names' put: OrderedCollection new;
+    at: 'constraints' put: PBItemMap new; at: 'constraint_names' put: OrderedCollection new;
     at: 'provenance' put: OrderedCollection new; at: 'first' put: anInteger;
     yourself.
 
@@ -239,19 +228,10 @@ PBComposition class >> _add: anItem named: aName to: anOwn at: aKey
   (anOwn at: aKey) at: aName put: anItem.
   (anOwn at: (aKey = 'elements' ifTrue: ['element_names'] ifFalse: ['constraint_names'])) add: aName.
 
-"The entity-level fields an Extension's entity map states, in the order of the catalog (kind first)."
-PBComposition class >> _entityFieldsOf: anEntity
-  | kinds order |
-  kinds := PBCatalogItems entityMapKinds.
-  order := OrderedCollection new.
-  1 to: kinds size by: 2 do: [:i | (anEntity includesKey: (kinds at: i)) ifTrue: [order add: (kinds at: i)]].
-  (PBCatalogModel _sortedKeys: anEntity) do: [:k | (order includes: k) ifFalse: [order add: k]].
-  ^ order asArray.
-
 PBComposition class >> _foldEntityFields: anOwn entity: anEntity module: aModule
   | entity |
   entity := anOwn at: 'entity'.
-  (self _entityFieldsOf: anEntity) do: [:field |
+  (PBCatalogModel _keysOf: anEntity) do: [:field |
     | value |
     value := anEntity at: field.
     (self freeEntityFields includes: field)
@@ -267,7 +247,7 @@ PBComposition class >> _foldEntityFields: anOwn entity: anEntity module: aModule
 "The own fold of every type (_own_folds): a Dictionary type name -> own, and their names by first contribution."
 PBComposition class >> _ownFolds: aModules order: anOrder
   | owns names |
-  owns := Dictionary new.
+  owns := PBItemMap new.
   names := OrderedCollection new.
   anOrder do: [:module |
     | moduleItem |
@@ -281,7 +261,7 @@ PBComposition class >> _ownFolds: aModules order: anOrder
         owns at: typeName put: own.
         names add: typeName].
       ((own at: 'provenance') includes: module) ifFalse: [(own at: 'provenance') add: module].
-      entity := extension at: 'entity' ifAbsent: [Dictionary new].
+      entity := extension at: 'entity' ifAbsent: [PBItemMap new].
       self _foldEntityFields: own entity: entity module: module.
       (((self _truthy: (moduleItem at: 'keys_enforced' ifAbsent: [nil]))
           and: [(entity at: 'kind' ifAbsent: [nil]) = 'relationship'])
@@ -372,7 +352,7 @@ PBComposition class >> _createInverses: anOwns names: aNames lins: aLins
               ^ self _invalid: 'type ' , (self repr: typeName) , ', role ' , (self repr: (element at: 'name'))
                 , ': it names the inverse ' , (self repr: inverse) , ' without its cardinality, and '
                 , (self repr: (target at: 'type_name')) , ' does not declare it'].
-            created := Dictionary new.
+            created := PBItemMap new.
             created at: 'name' put: inverse; at: 'target' put: typeName; at: 'inverse' put: (element at: 'name');
               at: 'cardinality' put: (element at: 'inverse_cardinality');
               at: 'inverse_cardinality' put: (element at: 'cardinality');
@@ -383,7 +363,7 @@ PBComposition class >> _createInverses: anOwns names: aNames lins: aLins
 "anItem without the fields at their default (_clean)."
 PBComposition class >> clean: anItem
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   anItem keysAndValuesDo: [:field :value |
     ((self _isAtDefault: value field: field)
         or: [field ~= 'default' and: [((PBCatalogModel _isDict: value) or: [(PBCatalogModel _isList: value)
@@ -395,8 +375,8 @@ PBComposition class >> clean: anItem
 PBComposition class >> _composeType: aTypeName owns: anOwns lins: aLins rank: aRank
   | elements elementNames constraints constraintNames key keyFrom keyEnforced lin own ownEntity kind identified
     period entity attributes roles intents |
-  elements := Dictionary new. elementNames := OrderedCollection new.
-  constraints := Dictionary new. constraintNames := OrderedCollection new.
+  elements := PBItemMap new. elementNames := OrderedCollection new.
+  constraints := PBItemMap new. constraintNames := OrderedCollection new.
   key := nil. keyFrom := nil. keyEnforced := false.
   lin := aLins at: aTypeName.
   own := anOwns at: aTypeName.
@@ -449,7 +429,7 @@ PBComposition class >> _composeType: aTypeName owns: anOwns lins: aLins rank: aR
       modifiers := (provenance allButFirst) asArray sorted: [:a :b |
         (aRank at: a) < (aRank at: b) or: [(aRank at: a) = (aRank at: b) and: [(PBKeys compare: a with: b) <= 0]]].
       item at: 'provenance' put: { provenance first } , modifiers].
-  entity := Dictionary new.
+  entity := PBItemMap new.
   entity at: 'type_name' put: aTypeName.
   (self _truthy: (ownEntity at: 'supertypes' ifAbsent: [nil])) ifTrue: [
     entity at: 'supertypes' put: (ownEntity at: 'supertypes') asArray copy].
@@ -543,7 +523,7 @@ PBComposition class >> _checkPeriodFields: aTypeName period: aPeriod attributes:
 "Set each type's disjoint_with, symmetric, and refuse what cannot be (_compose_disjointness)."
 PBComposition class >> _composeDisjointness: anEntities owns: anOwns names: aNames lins: aLins
   | pairs |
-  pairs := Dictionary new.
+  pairs := PBItemMap new.
   aNames do: [:typeName |
     ((((anOwns at: typeName) at: 'entity') at: 'disjoint_with' ifAbsent: [#()]) asArray) do: [:other |
       | where |
@@ -569,7 +549,7 @@ PBComposition class >> _composeDisjointness: anEntities owns: anOwns names: aNam
  (_compose_enumerations)."
 PBComposition class >> _composeEnumerations: aModules order: anOrder entities: anEntities names: aNames
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   anOrder do: [:module |
     ((aModules at: module) at: 'enumerations' ifAbsent: [#()]) asArray do: [:item |
       | name where found |
@@ -656,7 +636,7 @@ PBComposition class >> _checkLineage: anEntities names: aNames
         | where targetName target |
         where := 'type ' , (self repr: typeName) , ', role ' , (self repr: (element at: 'name')) , ', binding ''lineage'''.
         targetName := element at: 'target'.
-        target := anEntities at: targetName ifAbsent: [Dictionary new].
+        target := anEntities at: targetName ifAbsent: [PBItemMap new].
         (#('one' '0..1') includes: (element at: 'cardinality' ifAbsent: [nil])) ifFalse: [
           ^ self _invalid: where , ': a role bound by lineage follows one member of its target''s lineage, so it is a '
             , 'one end (''one'' or ''0..1''), not ' , (self repr: (element at: 'cardinality' ifAbsent: [nil]))
@@ -731,7 +711,7 @@ PBComposition class >> _memberType: anEntities owner: anOwner over: anOver
     over := over copyFrom: 3 to: over size].
   over do: [:roleName |
     | role |
-    role := self _declared: (anEntities at: owner ifAbsent: [Dictionary new]) name: roleName.
+    role := self _declared: (anEntities at: owner ifAbsent: [PBItemMap new]) name: roleName.
     (role isNil or: [(role includesKey: 'target') not]) ifTrue: [^ nil].
     owner := role at: 'target'].
   ^ owner.
@@ -741,7 +721,7 @@ PBComposition class >> _pythonOnlyPath: anEntities owner: anOwner path: aPath se
   owner := anOwner.
   aPath do: [:step |
     | element here |
-    element := self _declared: (anEntities at: owner ifAbsent: [Dictionary new]) name: step.
+    element := self _declared: (anEntities at: owner ifAbsent: [PBItemMap new]) name: step.
     element isNil ifTrue: [^ nil].
     here := (self repr: owner) , '.' , step.
     (#('computed' 'computed_stored') includes: (element at: 'kind' ifAbsent: [nil])) ifTrue: [
@@ -804,19 +784,19 @@ PBComposition class >> _composeModules: aModules
       (aModules includesKey: dependency) ifFalse: [
         ^ self _invalid: 'module ' , (self repr: name) , ' depends on ' , (self repr: dependency)
           , ', which is not in the module set']]].
-  depends := Dictionary new.
+  depends := PBItemMap new.
   names do: [:name | depends at: name put: ((aModules at: name) at: 'depends' ifAbsent: [#()]) asArray].
   order := PBRegistry _loadOrder: names depends: depends.
   folds := self _ownFolds: aModules order: order.
   owns := folds first.
   typeNames := folds last.
-  cache := Dictionary new.
-  lins := Dictionary new.
+  cache := PBItemMap new.
+  lins := PBItemMap new.
   typeNames do: [:name | lins at: name put: (self _c3: name owns: owns cache: cache path: #())].
   self _createInverses: owns names: typeNames lins: lins.
-  rank := Dictionary new.
+  rank := PBItemMap new.
   order doWithIndex: [:module :i | rank at: module put: i].
-  entities := Dictionary new.
+  entities := PBItemMap new.
   typeNames do: [:name | entities at: name put: (self _composeType: name owns: owns lins: lins rank: rank)].
   self _checkAgreement: entities owns: owns names: typeNames.
   self _checkLineage: entities names: typeNames.
@@ -824,9 +804,9 @@ PBComposition class >> _composeModules: aModules
   self _checkRelationshipKeys: entities names: typeNames.
   self _composeDisjointness: entities owns: owns names: typeNames lins: lins.
   enumerations := self _composeEnumerations: aModules order: order entities: entities names: typeNames.
-  modules := Dictionary new.
+  modules := PBItemMap new.
   names do: [:name | modules at: name put: (self _copy: (aModules at: name))].
-  model := Dictionary new.
+  model := PBItemMap new.
   model at: 'module_set' put: names; at: 'modules' put: modules; at: 'entities' put: entities.
   enumerations isEmpty ifFalse: [model at: 'enumerations' put: enumerations].
   PBCatalogModel check: model.
@@ -835,7 +815,7 @@ PBComposition class >> _composeModules: aModules
 "The model of the code of aRegistry (compose): its modules' items composed, then the writer's refusals."
 PBComposition class >> compose: aRegistry
   | items composed |
-  items := Dictionary new.
+  items := PBItemMap new.
   aRegistry key do: [:name | items at: name put: (PBCatalogItems moduleItem: name in: aRegistry)].
   composed := self _composeModules: items.
   self checkEnforceable: (composed first at: 'entities') names: composed last.
@@ -944,9 +924,9 @@ PBComposition class >> _unsupported: anEntity tree: aTree
 PBComposition class >> requiredConstraint: aTypeName of: anElement
   | name rule |
   name := anElement at: 'name'.
-  rule := Dictionary new.
+  rule := PBItemMap new.
   rule at: 'name' put: name , '.required'; at: 'kind' put: 'required'; at: 'field' put: name;
-    at: 'expression' put: (Dictionary new at: 'ast' put: { '!='. { 'attr'. name }. { 'const'. nil } }; yourself);
+    at: 'expression' put: (PBItemMap new at: 'ast' put: { '!='. { 'attr'. name }. { 'const'. nil } }; yourself);
     at: 'meaning' put: 'Every ' , (anElement at: 'inherited_from' ifAbsent: [aTypeName]) , ' has a value for ' , name;
     at: 'level' put: 'structural'.
   (anElement includesKey: 'inherited_from') ifTrue: [rule at: 'inherited_from' put: (anElement at: 'inherited_from')].
@@ -962,16 +942,16 @@ PBComposition class >> valueTypeEnforced: aModel element: anElement
   | modules |
   (self _isTypedField: anElement) ifFalse: [^ false].
   (self _truthy: (anElement at: 'value_type_enforced' ifAbsent: [nil])) ifTrue: [^ true].
-  modules := aModel at: 'modules' ifAbsent: [Dictionary new].
+  modules := aModel at: 'modules' ifAbsent: [PBItemMap new].
   ^ (anElement at: 'provenance' ifAbsent: [#()]) asArray anySatisfy: [:name |
-    self _truthy: ((modules at: name ifAbsent: [Dictionary new]) at: 'value_types_enforced' ifAbsent: [nil])].
+    self _truthy: ((modules at: name ifAbsent: [PBItemMap new]) at: 'value_types_enforced' ifAbsent: [nil])].
 
 "Whether the values of the composed field anElement are enforced (values_enforced)."
 PBComposition class >> valuesEnforced: aModel element: anElement
   | name |
   name := anElement at: 'enumeration' ifAbsent: [nil].
   name isNil ifTrue: [^ false].
-  ^ (((aModel at: 'enumerations' ifAbsent: [Dictionary new]) at: name ifAbsent: [Dictionary new])
+  ^ (((aModel at: 'enumerations' ifAbsent: [PBItemMap new]) at: name ifAbsent: [PBItemMap new])
     at: 'enforced' ifAbsent: [false]) == true.
 
 "=== reading a composed model ======================================================"
@@ -1024,11 +1004,11 @@ PBComposition class >> describe: aTypeName in: aModel notes: aNotes conflicts: a
     path := (subject indexOf: $=) = 0 ifTrue: [subject] ifFalse: [subject copyFrom: 1 to: (subject indexOf: $=) - 1].
     path = aTypeName
       or: [
-        dot := path lastIndexOf: $..
+        dot := (path size to: 1 by: -1) detect: [:i | (path at: i) = $.] ifNone: [0].
         (dot > 0 and: [lin includes: (path copyFrom: 1 to: dot - 1)])
           and: [((aModel at: 'entities') includesKey: path) not]]].
-  foundNotes := Dictionary new.
-  (aNotes isNil ifTrue: [Dictionary new] ifFalse: [aNotes]) keysAndValuesDo: [:subject :kinds |
+  foundNotes := PBItemMap new.
+  (aNotes isNil ifTrue: [PBItemMap new] ifFalse: [aNotes]) keysAndValuesDo: [:subject :kinds |
     (about value: subject) ifTrue: [foundNotes at: subject put: (PBCatalogItems plain: kinds)]].
   foundNotes isEmpty ifFalse: [entity at: 'notes' put: foundNotes].
   found := ((aConflicts isNil ifTrue: [#()] ifFalse: [aConflicts]) asArray select: [:conflict | about value: (conflict at: 'subject')])
@@ -1038,12 +1018,12 @@ PBComposition class >> describe: aTypeName in: aModel notes: aNotes conflicts: a
 
 PBComposition class >> describeEnumeration: aName in: aModel
   | enumerations found enforced out fields |
-  enumerations := aModel at: 'enumerations' ifAbsent: [Dictionary new].
+  enumerations := aModel at: 'enumerations' ifAbsent: [PBItemMap new].
   found := enumerations at: aName ifAbsent: [
     ^ PBValidationError signal: 'The semantic catalog has no enumeration ' , (self repr: aName) , '; it has '
       , (self repr: (_PBNames sorted: enumerations keys asArray))].
   enforced := (found at: 'enforced' ifAbsent: [false]) == true.
-  out := Dictionary new.
+  out := PBItemMap new.
   out at: 'name' put: aName; at: 'values' put: (found at: 'values') asArray copy; at: 'enforced' put: enforced.
   (found includesKey: 'meaning') ifTrue: [out at: 'meaning' put: (found at: 'meaning')].
   out at: 'level' put: (enforced ifTrue: ['structural'] ifFalse: ['described']).
@@ -1060,19 +1040,19 @@ PBComposition class >> describeEnumeration: aName in: aModel
 PBComposition class >> linearizationOf: aTypeName in: aModel
   | owns |
   self _entity: aModel type: aTypeName.
-  owns := Dictionary new.
+  owns := PBItemMap new.
   (aModel at: 'entities') keysAndValuesDo: [:name :entity |
     | own |
     own := self _newOwn: name first: 0.
     (self _truthy: (entity at: 'supertypes' ifAbsent: [nil])) ifTrue: [
       (own at: 'entity') at: 'supertypes' put: (entity at: 'supertypes') asArray].
     owns at: name put: own].
-  ^ self _c3: aTypeName owns: owns cache: Dictionary new path: #().
+  ^ self _c3: aTypeName owns: owns cache: PBItemMap new path: #().
 
 PBComposition class >> subtypesOf: aTypeName in: aModel
   | children seen stack |
   self _entity: aModel type: aTypeName.
-  children := Dictionary new.
+  children := PBItemMap new.
   (aModel at: 'entities') keysAndValuesDo: [:name :entity |
     (entity at: 'supertypes' ifAbsent: [#()]) do: [:supertype | (children at: supertype ifAbsentPut: [OrderedCollection new]) add: name]].
   seen := Set new.
@@ -1094,12 +1074,12 @@ PBComposition class >> indexPathsOf: aRole of: aTypeName in: aModel
   found := self _declared: entity name: aRole.
   (found isNil or: [(self elementType: found) ~= 'role']) ifTrue: [
     ^ PBValidationError signal: (self repr: aTypeName) , ' has no role ' , (self repr: aRole)].
-  own := Dictionary new.
+  own := PBItemMap new.
   (self _endsOf: entity) do: [:e | own at: (e at: 'name') put: e].
   ^ (found at: 'index_by' ifAbsent: [#()]) asArray collect: [:path |
     | first throughRole |
     first := own at: (path subStrings: '.') first ifAbsent: [nil].
     throughRole := ((first notNil and: [(self elementType: first) = 'role']) and: [path includes: $.])
       and: [(first at: 'binding' ifAbsent: ['identity']) = 'identity'].
-    Dictionary new at: 'path' put: path; at: 'index' put: 'by_' , (path copyReplaceAll: '.' with: '_');
+    PBItemMap new at: 'path' put: path; at: 'index' put: 'by_' , (path copyReplaceAll: '.' with: '_');
       at: 'maintained_key' put: throughRole; yourself].

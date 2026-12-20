@@ -2076,10 +2076,19 @@ once it exists; decision P3-5), and `tests/interop/rc6_semantic_replay.sh` (`--k
 ### The catalog model and the composition: PBCatalogModel, PBComposition
 
 `src/protobase/catalogmodel.st` and `src/protobase/compose.st` (phase 3, Task 8): `proto_db` v2.0.0rc6's neutral
-catalog model (`catalog/model.py`) and its composition (`semantic/compose.py`). A model is a Dictionary with
+catalog model (`catalog/model.py`) and its composition (`semantic/compose.py`). A model is a map with
 `'module_set'` (an Array of module names), `'modules'` (name to Module item), `'entities'` (type name to composed
 entity) and, when present, `'code_entities'`, `'enumerations'`, `'code_enumerations'` and `'ext'`; items are the
-Dictionaries and Arrays `PBCatalogItems` reads. Refusals carry rc6's texts.
+maps and Arrays `PBCatalogItems` reads. Refusals carry rc6's texts.
+
+Every map the composition and the catalog items build is a `PBItemMap` (`src/protobase/itemmap.st`): a Dictionary
+that keeps the order its keys were first put in (`at:put:` of a new key appends it, of a present key keeps its
+place; `removeKey:` drops it; `keys`, `keysAndValuesDo:`, `do:`, `values`, `associations`, `copy`, `collect:` and
+`select:` follow the order; `=` compares contents only). They are written in rc6's order, field by field, so a
+composed item, the model and `describe:`'s answer hold rc6's key order, the fold of a redefinition takes its
+fields in the order it states them, and `check:` names the first failure rc6 names (decision P3-12).
+`PBItemMap keysOf: aMap` answers a map's keys in its order: a `PBItemMap`'s or a `PBFrozenDict`'s insertion
+order, a plain Dictionary's (which has none) code-point order.
 
 | Message | Meaning |
 |---|---|
@@ -2088,7 +2097,7 @@ Dictionaries and Arrays `PBCatalogItems` reads. Refusals carry rc6's texts.
 | `PBCatalogModel class >> canonicalBytes: aModel` | The canonical form (canonical_form): the model checked, expanded (defaults dropped, maps sorted by code point, names, values and parameters as tuples) and encoded as `PBCodec` encodes a value. Byte for byte rc6's (`tests/conformance/rc6_canonical.st`). |
 | `PBComposition class >> composeModules: aDictionary` | The model of the Module items aDictionary (name to item), composed as compose_modules composes them: the load order of the depends, each type's own fold, C3 over the supertypes, the inverse ends, the subtype fold with its provenance, validity periods, lineage bindings, maintained aggregates, relationship keys, disjointness and the named enumerations, then `check:`. A refusal is `PBValidationError` "Semantic composition: <detail>". |
 | `PBComposition class >> compose: aRegistry` | compose: the Module items of the registry's modules composed, then `checkEnforceable:names:`, the writer's refusal (`PBNotSupportedError`) of an enforced invariant this revision cannot enforce and of a rule at a checked level a commit cannot check. |
-| `PBComposition class >> describe: aTypeName in: aModel` [`notes: aNotes conflicts: aConflicts`] | describe: the composed entity as neutral data with `'kind'`, `'value_type_enforced'`, `'values_enforced'`, each rule's `'level'` (and `'not_enforced'` or `'not_checked'`), the rules of the required fields and, when given, the notes and conflicts about the type. A type the model does not describe, or a retired one, is `PBValidationError`. The answer is a Dictionary: rc6's keys and values, not its key order. |
+| `PBComposition class >> describe: aTypeName in: aModel` [`notes: aNotes conflicts: aConflicts`] | describe: the composed entity as neutral data with `'kind'`, `'value_type_enforced'`, `'values_enforced'`, each rule's `'level'` (and `'not_enforced'` or `'not_checked'`), the rules of the required fields and, when given, the notes and conflicts about the type. A type the model does not describe, or a retired one, is `PBValidationError`. The answer is a `PBItemMap` with rc6's keys, values and key order. |
 | `PBComposition class >> describeEnumeration: aName in: aModel`, `linearizationOf: aTypeName in: aModel`, `subtypesOf: aTypeName in: aModel`, `is: aTypeName a: aSupertype in: aModel`, `indexPathsOf: aRole of: aTypeName in: aModel` | rc6's describe_enumeration, linearization (an Array, C3 order), subtypes (a Set), is_a and index_paths. |
 | `PBComposition class >> effectiveLevel:`, `reportedLevel:of:`, `uncheckedReason:of:`, `unenforcedReason:of:`, `requiredConstraint:of:`, `valueTypeEnforced:element:`, `valuesEnforced:element:` | The rules describe reads (`rules.py`, `constraints.py`, `compose.py`). |
 
@@ -2096,7 +2105,7 @@ Tests: `tests/conformance/rc6_canonical.st` (the canonical vectors of `'catalog_
 `'keys_lifecycles'`, byte for byte, from a model, from the stored catalog and from a composition);
 `tests/unit/catalog_model.st` (every call rc6's own tests make into the composition while they run, replayed
 from `tests/conformance/vectors-compose/`, recorded by `tests/interop/py_rc6_compose_vectors.py`);
-`tests/unit/catalog_declarations.st` (the declarations' checks those rc6 tests make before anything is composed);
+`tests/unit/catalog_declarations.st` (the declarations' checks those rc6 tests make before anything is composed, each refusal compared whole with rc6's recorded one through decision P3-5's mappings, `tests/unit/_rc6refusal.st` and `tests/interop/rc6_refusal_texts.tsv`);
 `tests/interop/rc6_compose_describe.sh` (every describe the semantic corpus records, answered by
 `PBComposition describe:in:` over `PBCatalogModel fromAtoms:`).
 
@@ -2126,6 +2135,7 @@ The files of the runtime registry (phase 2 of the rc6 parity programme), by what
 | `modreg.st` | module declarations and the registry built from them (`PBDefinition`, `PBExtensionDeclaration`, `PBModuleDeclaration`, `PBModuleDirectory`, `PBRegistry`, `PBChainLink`, `PBCall`) |
 | `unicodeclasses.st` | `PBUnicodeClasses`: Python's character classes of Unicode 16.0.0, generated by `tools/gen_unicode_classes.py` (decision P2-20); do not edit |
 | `exprtext.st` | `PBExpressionText`: the text form of `proto_db`'s expression language, and invariant names |
+| `itemmap.st` | `PBItemMap`: a Dictionary that keeps the order its keys were first put in, the map of every catalog item (P3-12) |
 | `catalogitems.st` | `PBCatalogItems`: the stored `Module` items of a semantic catalog, read as `proto_db` reads them (P2-16) |
 | `extensions.st` | the module spelling (`PBModule`, `PBExtension`, `PBModuleDirectory image`) and the object view (`PBObjectView`, `PBBoundMethod`) |
 | `declarations.st` | the declarations of S1-D: descriptors, intents, invariants and type declarations |

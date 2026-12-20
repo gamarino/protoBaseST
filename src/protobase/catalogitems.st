@@ -70,6 +70,7 @@ Import from: 'protobase/codec'.
 Import from: 'protobase/catalog'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/notation'.
+Import from: 'protobase/itemmap'.
 
 Object subclass: #PBCatalogItems.
 
@@ -114,7 +115,7 @@ PBCatalogItems class >> moduleItemsOf: aCatalog
 PBCatalogItems class >> _readParts: aCatalog
   | entityTypes model |
   entityTypes := { PBCatalogEntity. PBCatalogRelationship }.
-  model := Dictionary new.
+  model := PBItemMap new.
   model at: 'module_set' put: (self _readValue: (aCatalog at: 'module_set') class: PBSemanticCatalog
     name: 'module_set' kind: 'names' path: 'module_set').
   model at: 'modules' put: (self _readDictionary: (aCatalog at: 'modules') types: { PBCatalogModule } path: 'modules').
@@ -135,7 +136,7 @@ PBCatalogItems class >> _readParts: aCatalog
 
 PBCatalogItems class >> withoutInstallMarkers: anItem
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   anItem keysAndValuesDo: [:name :value |
     (self installMarkers includes: name) ifFalse: [out at: name put: value]].
   ^ out.
@@ -156,7 +157,7 @@ PBCatalogItems class >> moduleItem: aName in: aRegistry
   own := aRegistry extensions select: [:link | link module = aName and: [self _isSemantic: link]].
   extensions := own collect: [:link | self _extensionItem: link registry: aRegistry relationships: relationships].
   enumerations := self _enumerationsOf: aName extensions: own.
-  item := Dictionary new.
+  item := PBItemMap new.
   item at: 'name' put: aName; at: 'version' put: self moduleVersion.
   depends := aRegistry dependsOf: aName.
   depends isEmpty ifFalse: [item at: 'depends' put: depends].
@@ -173,7 +174,7 @@ PBCatalogItems class >> _isSemantic: aChainLink
 PBCatalogItems class >> _extensionItem: aChainLink registry: aRegistry relationships: aNames
   | semantic entity elements constraints item |
   semantic := aChainLink semantic.
-  entity := Dictionary new.
+  entity := PBItemMap new.
   (aNames includes: aChainLink registryName) ifTrue: [entity at: 'kind' put: 'relationship'].
   PBDeclarationChecks entityKeys do: [:field |
     (semantic includesKey: field) ifTrue: [
@@ -194,7 +195,7 @@ PBCatalogItems class >> _extensionItem: aChainLink registry: aRegistry relations
     constraints do: [:invariant |
       elements addLast: (invariant element:
         ((invariant reads anySatisfy: [:name | aggregates includes: name]) ifTrue: ['aggregate'] ifFalse: ['entity']))]].
-  item := Dictionary new.
+  item := PBItemMap new.
   item at: 'module' put: aChainLink module; at: 'extends' put: aChainLink registryName.
   entity isEmpty ifFalse: [item at: 'entity' put: entity].
   elements isEmpty ifFalse: [item at: 'elements' put: elements asArray].
@@ -230,7 +231,7 @@ PBCatalogItems class >> _closureOf: aStart by: aBlock
  (code point order); one name declared twice must agree."
 PBCatalogItems class >> _enumerationsOf: aModuleName extensions: anArray
   | found |
-  found := Dictionary new.
+  found := PBItemMap new.
   anArray do: [:link |
     link definitions do: [:each |
       | item |
@@ -286,32 +287,45 @@ PBCatalogItems class >> _plainShell: aValue
   aValue isClassObject ifTrue: [^ aValue].
   (aValue isString or: [aValue isSymbol]) ifTrue: [^ aValue].
   ((aValue isKindOf: Dictionary) or: [aValue isKindOf: PBFrozenDict]) ifTrue: [
-    out := Dictionary new.
-    aValue keysAndValuesDo: [:k :v | out at: k put: v].
+    out := PBItemMap new.
+    (PBItemMap keysOf: aValue) do: [:k | out at: k put: (aValue at: k)].
     ^ out].
   (((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) or: [aValue isKindOf: _PBSequence]) ifTrue: [
     ^ Array withAll: aValue asArray].
   ^ aValue.
 
-"A copy of anItem's Dictionaries and Arrays, at any depth; every other value (a canonical value included) is
- shared: what an item's reader gets, so that changing it changes no declaration."
+"A copy of anItem's Dictionaries and Arrays, at any depth, each Dictionary a PBItemMap in the order of its keys
+ (Python's copy.deepcopy keeps a dict's order); every other value (a canonical value included) is shared: what
+ an item's reader gets, so that changing it changes no declaration."
 PBCatalogItems class >> copy: anItem
   | root stack |
-  ((anItem isClassObject not) and: [(anItem isKindOf: Dictionary) or: [anItem isKindOf: Array]]) ifFalse: [^ anItem].
-  root := anItem copy.
+  root := self _copyShell: anItem.
+  root == anItem ifTrue: [^ anItem].
   stack := OrderedCollection with: root.
   [stack isEmpty] whileFalse: [
     | node keys |
     node := stack removeLast.
     keys := (node isKindOf: Dictionary) ifTrue: [node keys asArray] ifFalse: [(1 to: node size) asArray].
     keys do: [:k |
-      | child |
+      | child copied |
       child := node at: k.
-      (child isClassObject not and: [(child isKindOf: Dictionary) or: [child isKindOf: Array]]) ifTrue: [
-        child := child copy.
-        node at: k put: child.
-        stack addLast: child]]].
+      copied := self _copyShell: child.
+      copied == child ifFalse: [
+        node at: k put: copied.
+        stack addLast: copied]]].
   ^ root.
+
+"A fresh PBItemMap of the pairs of the Dictionary aValue in its order (PBItemMap keysOf:), a copy of the
+ Array aValue, or aValue itself for anything else."
+PBCatalogItems class >> _copyShell: aValue
+  | out |
+  aValue isClassObject ifTrue: [^ aValue].
+  (aValue isKindOf: Dictionary) ifTrue: [
+    out := PBItemMap new.
+    (PBItemMap keysOf: aValue) do: [:k | out at: k put: (aValue at: k)].
+    ^ out].
+  (aValue isKindOf: Array) ifTrue: [^ aValue copy].
+  ^ aValue.
 
 PBCatalogItems class >> stored: aStoredItem matches: aCodeItem
   ^ (self plain: (self withoutInstallMarkers: aStoredItem)) = (self plain: aCodeItem).
@@ -452,7 +466,7 @@ PBCatalogItems class >> _readDictionary: aValue types: aClassArray path: aPath
   | out |
   (self _is: aValue kindOf: PBDictionary) ifFalse: [
     ^ self _malformed: aPath detail: 'a Dictionary, not a ' , (PBRegistryRoots _pyTypeName: aValue)].
-  out := Dictionary new.
+  out := PBItemMap new.
   aValue items do: [:assoc |
     out at: assoc key
       put: (self _read: assoc value types: aClassArray path: aPath , '[' , (PBCodec _pyRepr: assoc key) , ']')].
@@ -466,7 +480,7 @@ PBCatalogItems class >> _read: aRecord types: aClassArray path: aPath
     ^ self _malformed: aPath detail: 'a ' , (self _typeNames: aClassArray) , ', not a '
       , (PBRegistryRoots _pyTypeName: aRecord)].
   kinds := self fieldKindsOf: cls.
-  out := Dictionary new.
+  out := PBItemMap new.
   1 to: kinds size by: 2 do: [:i |
     | name kind |
     name := kinds at: i.
@@ -508,7 +522,7 @@ PBCatalogItems class >> _readValue: aValue class: aClass name: aName kind: aKind
     ((self _is: aValue kindOf: PBFrozenDict)
         and: [aValue associations allSatisfy: [:assoc | self _is: assoc value kindOf: PBTuple]]) ifFalse: [
       ^ self _malformed: aPath detail: 'a map from a state to a tuple of states'].
-    out := Dictionary new.
+    out := PBItemMap new.
     aValue keysAndValuesDo: [:state :successors | out at: state put: successors asArray].
     ^ out].
   aKind = 'expression' ifTrue: [^ self _read: aValue types: { PBCatalogExpression } path: aPath].
@@ -519,7 +533,7 @@ PBCatalogItems class >> _readValue: aValue class: aClass name: aName kind: aKind
  default (model.py:663-672)."
 PBCatalogItems class >> _readEntityMap: aFrozenDict path: aPath
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   aFrozenDict keysAndValuesDo: [:key :value |
     | kind read |
     kind := (key isString and: [key isSymbol not]) ifTrue: [self _kindOf: key in: self entityMapKinds] ifFalse: [nil].
@@ -558,7 +572,7 @@ PBCatalogItems class >> _is: aValue kindOf: aClass
 "A Dictionary of the pairs of aFrozenDict (Python's dict(value))."
 PBCatalogItems class >> _dictionaryOf: aFrozenDict
   | out |
-  out := Dictionary new.
+  out := PBItemMap new.
   aFrozenDict keysAndValuesDo: [:k :v | out at: k put: v].
   ^ out.
 
