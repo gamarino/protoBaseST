@@ -24,7 +24,10 @@
 # follows a "<!-- python: <path> -->" line and is checked, in order, against that file at the tag
 # v2.0.0rc6 of the ProtoBase checkout ($PROTOBASE_REPO, default ../ProtoBase, read with git show);
 # with no checkout at the default path the check is skipped, visibly; a checkout named through
-# PROTOBASE_REPO (or PROTOBASE_REPO_EXPLICIT=1) that is missing, or lacks the tag, fails. A chapter
+# PROTOBASE_REPO (or PROTOBASE_REPO_EXPLICIT=1) that is missing, or lacks the tag, fails. A ```smalltalk
+# block that follows a "<!-- module: src/protobase/modules/<name>.st -->" line quotes a shipped registry
+# module (phase 2, decision P2-22: the chapter quotes the shipped code exactly) and is checked, in order,
+# against that file instead of the chapter's programs; the file must exist. A chapter
 # carrying the phase-3 Pending line starts every program it names with the four phase-3 guard lines
 # (EXPECT text aside). A chapter whose programs wait for different steps (chapter M8: phase 2 Task 14
 # and phase 3) carries another line starting "> **Pending:** the code of this chapter runs from phase";
@@ -59,7 +62,7 @@ def tag_file(path):
     return [l.rstrip() for l in r.stdout.split("\n")] if r.returncode == 0 else None
 have_checkout = os.path.isdir(pbrepo)
 skip_python = (not have_checkout) and not explicit
-model_blocks = model_chapters = model_pending = 0
+model_blocks = model_chapters = model_pending = model_modules = 0
 bad, named, blocks_checked = [], set(), 0
 chapters = sorted(glob.glob(os.path.join(repo, "docs/tutorial/[0-9][0-9]-*.md")))
 if not chapters:
@@ -121,10 +124,28 @@ for chapter in chapters:
             cur, start = [], n
             m = re.fullmatch(r"<!-- python: (\S+) -->", prev.strip())
             pyfile = (m.group(1) if m else "") if line.startswith("```python") else None
+            mm = re.fullmatch(r"<!-- module: (src/protobase/modules/[A-Za-z0-9_]+\.st) -->", prev.strip())
+            modfile = mm.group(1) if (mm and is_model and line.startswith("```smalltalk")) else None
+            if is_model and prev.strip().startswith("<!-- module:") and not modfile:
+                bad.append("%s:%d: malformed module line before a smalltalk block: %s" % (rel, n, prev.strip()))
         elif cur is not None and line.startswith("```"):
             if is_model:
                 model_blocks += 1
-            if is_model and pyfile is not None:
+            if modfile is not None:
+                mpath = os.path.join(repo, modfile)
+                if not os.path.isfile(mpath):
+                    bad.append("%s:%d: %s does not exist" % (rel, start, modfile))
+                else:
+                    mlines = [l.rstrip() for l in open(mpath, encoding="utf-8").read().split("\n")]
+                    pos = 0
+                    for ln, l in cur:
+                        try:
+                            pos = mlines.index(l, pos) + 1
+                        except ValueError:
+                            bad.append("%s:%d: not in %s, in order: %s" % (rel, ln, modfile, l.strip()))
+                            break
+                model_modules += 1
+            elif is_model and pyfile is not None:
                 if not pyfile:
                     bad.append("%s:%d: a python block without a <!-- python: <path> --> line before it" % (rel, start))
                 elif not skip_python:
@@ -175,8 +196,8 @@ for lesson in lessons:
         bad.append("%s is not named by any chapter or by docs/queries.md" % lesson)
 if bad:
     print("\n".join(bad)); sys.exit(1)
-print("docs/tutorial and docs/queries.md: %d blocks in %d documents are in their programs; model track: %d blocks in %d chapters, %d programs pending"
-      % (blocks_checked, n_main, model_blocks, model_chapters, model_pending))
+print("docs/tutorial and docs/queries.md: %d blocks in %d documents are in their programs; model track: %d blocks in %d chapters (%d quoting shipped modules), %d programs pending"
+      % (blocks_checked, n_main, model_blocks, model_chapters, model_modules, model_pending))
 if skip_python:
     print("SKIP: Python samples not checked (no ProtoBase checkout)")
 PY

@@ -1,7 +1,4 @@
 "EXPECT: m08_x ok (7 checks)"
-"PENDING: phase 2 Task 14 (the module spelling, under the maintainer's review). Remove these two lines when Task 14 of docs/superpowers/plans/2026-12-19-phase2-registry-read.md lands."
-'SKIP: pending phase 2 Task 14' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_labels'.
@@ -13,11 +10,15 @@ Import from: '../tutorial/_lesson'.
 
  It reads the database examples/model/build_modules.py writes (see examples/model/README.md), from the
  directory named by PROTOBASEST_MODEL_MODULES. It commits nothing: the record of exercise 2 is built in memory.
+ Without PROTOBASEST_MODEL_MODULES it skips; run_with_modules_database.sh, beside it, builds the database with
+ proto_db 2.0.0rc6 and runs it (tests/run_tests.sh runs that script).
  Run it: PROTOBASEST_MODEL_MODULES=<space directory> STPATH=<repository>/src protost 08_modules_and_extension_exercises.st"
 
-| lesson db snap before entry local found |
+| lesson path db snap before entry local found |
 lesson := Lesson named: 'm08_x'.
-db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASEST_MODEL_MODULES'))) openDatabase: 'erp'.
+path := Smalltalk getenv: 'PROTOBASEST_MODEL_MODULES'.
+path isNil ifTrue: ['SKIP: PROTOBASEST_MODEL_MODULES is not set (run_with_modules_database.sh builds the database and sets it)' displayNl. Smalltalk exit: 0].
+db := (PBObjectSpace storage: (PBFileStorage path: path)) openDatabase: 'erp'.
 snap := db snapshotAt: db history first.
 
 "Exercise 1: the version before erp_crm was installed, with the modules it lists."

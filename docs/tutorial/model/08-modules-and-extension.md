@@ -1,12 +1,6 @@
 # M8. Modules and extension
 
-> **Pending:** the code of this chapter runs from phase 2 (examples 1 and 3 and the exercises, once the module spelling is approved) and from phase 3 (example 2, protoBaseST 0.5.0). Until then its programs skip.
-
-> **Draft under review.** The Smalltalk spelling of modules this chapter shows (a module is a class, each
-> extension a class whose class-side methods are its definitions, `inherited` for the next definition) is
-> proposed, spelling S1 of the phase-2 plan, and the maintainer has not approved it yet. The ideas, the
-> database and every figure stay; the Smalltalk names may change, and the chapter will be revised to the
-> approved spelling before its programs run.
+> **Pending:** the code of this chapter runs from phase 2, except example 2, which runs from phase 3 (protoBaseST 0.5.0) and skips until then.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Things, kinds and facts](../../concepts/02-things-kinds-and-facts.md) · previous: chapter M7 · next:
@@ -84,19 +78,25 @@ database.
 
 The modules are Python's `erp_labels` and `erp_crm` (shown in
 [Where Python sees the same thing](#where-python-sees-the-same-thing)) and their Smalltalk versions,
-which the programs import. In the proposed spelling, `erp_labels` is written so:
+which the programs import. protoBaseST ships them in `src/protobase/modules/`; `erp_labels.st` reads, after
+its class comment:
 
-```text
+<!-- module: src/protobase/modules/erp_labels.st -->
+```smalltalk
+Import from: 'protobase/modules/erp_model'.
+
 PBModule subclass: #ErpLabelsModule.
 ErpLabelsModule class >> moduleName  ^ 'erp_labels'.
 ErpLabelsModule class >> depends     ^ #('erp_model').
 ErpLabelsModule class >> extensions  ^ { ErpLabelsOpportunity }.
 
+"erp_labels.py:12-17 (@labels.extends('erp.Opportunity') class Opportunity)."
 PBExtension subclass: #ErpLabelsOpportunity.
 ErpLabelsOpportunity class >> extends  ^ 'erp.Opportunity'.
 ErpLabelsOpportunity class >> currency ^ 'ARS'.                       "a data default"
 ErpLabelsOpportunity class >> label                                      "a method"
-  ^ [:this | '#' , (PBCodec pyStr: this number) , ' ' , (PBCodec pyStr: this title) , ' (' , (PBCodec pyStr: this stage) , ')'].
+  ^ [:this | '#' , (PBCodec pyStr: this number) , ' ' , (PBCodec pyStr: this title) , ' ('
+    , (PBCodec pyStr: this stage) , ')'].
 ```
 
 A module is a class whose class side answers its name, the modules it depends on and its extensions. An
@@ -106,26 +106,34 @@ other answer is a data default. The block takes the receiver first, `this` (Pyth
 method does not belong to the deal's class: no class of the deal exists. Each value goes through
 `PBCodec pyStr:`, which writes it as Python's f-string does (`str()`: a deal with no title reads `None`, a
 number written as text shows without quotes, a date reads `2026-12-19`; each kind of value is checked against
-Python's own `str()`), so the label answers what Python's answers. And `erp_crm`, which replaces
-both definitions and calls the label it replaces:
+Python's own `str()`), so the label answers what Python's answers. The first line loads the module
+`erp_labels` depends on, so that a program loads a module and everything it needs with one line. And
+`erp_crm.st`, which replaces both definitions and calls the label it replaces:
 
-```text
+<!-- module: src/protobase/modules/erp_crm.st -->
+```smalltalk
+Import from: 'protobase/modules/erp_labels'.
+
 PBModule subclass: #ErpCrmModule.
 ErpCrmModule class >> moduleName  ^ 'erp_crm'.
 ErpCrmModule class >> depends     ^ #('erp_labels').
 ErpCrmModule class >> extensions  ^ { ErpCrmOpportunity }.
 
+"erp_crm.py:11-16 (@crm.extends('erp.Opportunity') class Opportunity)."
 PBExtension subclass: #ErpCrmOpportunity.
 ErpCrmOpportunity class >> extends  ^ 'erp.Opportunity'.
 ErpCrmOpportunity class >> currency ^ 'USD'.
 ErpCrmOpportunity class >> label
-  ^ [:this | (PBCodec pyStr: this inherited label) , ', expected ' , (PBCodec pyStr: this expected) , ' ' , (PBCodec pyStr: this currency)].
+  ^ [:this | (PBCodec pyStr: this inherited label) , ', expected ' , (PBCodec pyStr: this expected) , ' '
+    , (PBCodec pyStr: this currency)].
 ```
 
-These files, `src/protobase/modules/erp_labels.st` and `erp_crm.st`, are written by a later step of
-phase 2 if the spelling is approved; the blocks above are shown as text, not checked against a program.
-Note the class names: `ErpLabelsOpportunity`, `ErpCrmOpportunity`, never `Opportunity`. A Smalltalk class
-name is global in the image, and M2 showed why the name of a kind must not become a class of its own.
+Both blocks are the shipped files, line for line (the documentation guard checks it). A program loads the
+three modules with `Import from: 'protobase/modules/erp_crm'.`; the M8 programs name all three, so that
+each one shows what it reads. Loading a module's file is what makes it known: from then on, every space in
+the process can build a registry that lists it. Note the class names: `ErpLabelsOpportunity`,
+`ErpCrmOpportunity`, never `Opportunity`. A Smalltalk class name is global in the image, and M2 showed why
+the name of a kind must not become a class of its own.
 
 ### 1. Simple: the modules, their order, and who answers
 
@@ -261,7 +269,37 @@ deployed without the CRM team's code. The database lists `erp_crm`; this process
 of it, so it cannot build the registry, and says which module is missing. It does not answer with the
 modules it has: a label without `erp_crm` would be the reporting team's, confidently wrong. Python refuses
 the same database in the same words up to the cause ("cannot be imported from …" there, no Smalltalk
-version here). As in Python, reading the stored records themselves needs no registry.
+version here). As in Python, reading the stored records themselves needs no registry, and the database
+opens: the refusal comes at the first lookup that needs the modules, here the `registry` the program asks
+for.
+
+### When another program installs a module
+
+The examples read through a snapshot: one version, read with the modules it lists, whatever happens to the
+database afterwards. A transaction is different. It reads the newest version, and while your program runs,
+another program, in Python or in Smalltalk, may install a module and change the list. A process that
+answered with the list it loaded at the start would mix today's data with yesterday's modules; one that
+rebuilt its registry silently, in the middle of its work, would change answers under its own feet.
+
+protoBaseST does what `proto_db` does. The first transaction of a database in a space ties the database to
+the module list it read; that tie is the database's [**binding**](glossary.md), and the registry built for
+that list is shared by every later transaction on it. The lists a space has bound are its
+[**adopted lists**](glossary.md): a transaction whose version lists one of them reads with that list's
+registry. A transaction whose version lists a list the space never adopted (another program installed
+`erp_crm` after this space bound `'base' 'erp_model' 'erp_labels'`) still starts and reads stored values,
+but its first lookup that needs the registry is refused, naming both lists and the way out:
+
+```text
+Database 'erp': registry built for modules ['base', 'erp_model', 'erp_labels'] but the database lists ['base', 'erp_model', 'erp_labels', 'erp_crm']; there is no automatic rebuild: call PBObjectSpace >> reloadRegistry: 'erp' to rebuild it
+```
+
+The lists are written as Python writes them, and the sentence is `proto_db`'s, with the Smalltalk name of
+the recovery. `space reloadRegistry: 'erp'` reads the list the database holds now, builds the registry for
+it and binds the database to it; the next transaction reads `currency` as `'USD'`. The reload is a
+decision your program makes, at a moment it chooses, never something that happens to it. This needs two
+writers and a module installed between two transactions, which a program of this chapter cannot stage on
+its own: `tests/interop/rc6_binding_mismatch.sh` does it, with `proto_db` as the other writer, and checks
+the text and the reads before and after the reload.
 
 ## Ask the model
 
@@ -383,8 +421,10 @@ to a Smalltalk module class. One list, two languages, the same order.
 One difference is deliberate. A Python record read from an old version outside `with snapshot:` resolves
 with the modules the process has bound, today's: Python's chapter 8 prints "old data, today's modules" for
 it, and only inside `with snapshot:` (or a semantic session over the snapshot) does it use the modules of
-its own version. protoBaseST has no implicit reader: a record is always read through a version, with
-`snap view:`, so it is always read with the modules that version lists, as example 2 and exercise 1 do.
+its own version. protoBaseST has no implicit reader: a record is always read through a reader the program
+names. Through a version, `snap view:`, it is read with the modules that version lists, as example 2 and
+exercise 1 do; through a transaction, `tr view:`, with the transaction's binding; and through the space
+itself, `space view:`, with the one list the space has bound, the closest to Python's "today's modules".
 
 ## Exercises
 
@@ -442,24 +482,29 @@ lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
 
 ## What this does not do
 
-- **The spelling is not approved yet.** The module classes, `this`, `inherited`, `view:` and `resolve:` are
-  spelling S1 of the phase-2 plan, under the maintainer's review. The chapter is revised to the approved
-  spelling before its programs run.
-- **Nothing runs yet.** Examples 1 and 3 and the exercises run in phase 2, once the approved spelling and
-  the Smalltalk versions of `erp_model`, `erp_labels` and `erp_crm` exist; today they print
-  `SKIP: pending phase 2 Task 14`. Example 2 needs the entity reads of phase 3 (`extentOf:`, the stage
-  default, the computed `expected`; protoBaseST 0.5.0). Its first check also needs the Smalltalk `erp_crm`
-  to print the expected value as Python does, "6000.0": that is not verified until it runs.
+- **Example 2 waits for phase 3.** In phase 2, descriptors are declared and their catalog records compared;
+  computing values and reading entities wait for phase 3; installing waits for phase 5. Example 2 reads a
+  deal as an entity (`extentOf:`, the stage default) and its label reads the computed `expected`, so it
+  skips until phase 3 (protoBaseST 0.5.0). Its first check also needs the Smalltalk `erp_crm` to print the
+  expected value as Python does, "6000.0": that is not verified until it runs.
+- **Kinds declared through modules.** The facts a kind carries (`number`, `stage`, `amount`) are declared in
+  `erp_model`, each by a [**descriptor**](glossary.md): a declaration of one attribute, a stored fact with
+  its default or a value computed from others. The Smalltalk `erp_model` declares them on the class side
+  (`descriptors`), and protoBaseST compares what it declares with the catalog record `proto_db` stored for
+  the module. Reading a deal's facts through the kind, and computing `expected`, come with phase 3; reading
+  the computed value through a view is refused until then (`PBNotSupportedError`). Declaring a whole model in
+  Smalltalk and installing it is chapter M7.
 - **It only reads.** Installing a module, writing a module list or a catalog object belongs to phase 5
   (protoBaseST 0.7.0, chapter M7); the database here was written by `build_modules.py`, in Python. A record
   with parents is built in memory; saving one is refused until then
-  ([`not-done.md`](../../not-done.md)).
-- **No space-wide registry.** Each version is read with the modules it lists. Python's chapter 8 also
-  shows a process bound to one list, refusing a newer list until `reload_registry`; protoBaseST has no such
-  binding before phase 5, so it never meets that refusal.
+  ([`not-done.md`](../../not-done.md)). For the same reason a space adopts a new list only through
+  `reloadRegistry:`: adopting the list of an install the space itself made is phase 5's.
 - **The code is per language.** The database stores module names, not code. The Smalltalk `erp_crm` and
-  the Python `erp_crm` are two programs kept in step by people; the phase compares what they declare (their
-  names, dependencies, registry names and definition names) with Python's, not what their methods compute.
-- **Kinds declared through modules.** The facts a kind carries (`number`, `stage`, `amount`) are declared
-  in `erp_model` with descriptors; reading them through a module, and the class-side `descriptors` of the
-  Smalltalk spelling, come with phase 3. Declaring a whole model in Smalltalk is chapter M7.
+  the Python `erp_crm` are two programs kept in step by people. protoBaseST compares what they declare
+  (names, dependencies, registry names, definitions and descriptors) with Python's, and, for `erp_labels`'
+  label, what the method answers on the records `proto_db`'s recorded answers cover; what `erp_crm`'s label
+  answers is not verified until phase 3 computes `expected`.
+- **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, so the programs
+  skip when `PROTOBASEST_MODEL_MODULES` is not set. `examples/model/run_with_modules_database.sh` builds the
+  database with the pinned `proto_db` (`tests/interop/setup_venv_rc6.sh`) and runs every program of this
+  chapter that is not pending; the test runner runs it, and skips it without that environment.

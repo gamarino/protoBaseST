@@ -1,18 +1,19 @@
-"EXPECT: m02_3 ok (8 checks)"
+"EXPECT: m02_3 ok (9 checks)"
 "PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
 'SKIP: pending phase 3' displayNl.
 Smalltalk exit: 0.
 Import from: 'protobase'.
-Import from: 'erp_model'.
-Import from: 'erp_sales'.
-Import from: 'erp_unknown'.
+Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_sales'.
+Import from: 'protobase/modules/erp_unknown'.
 Import from: '../tutorial/_lesson'.
 
 "Model chapter M2, Things and kinds: the third example, at an edge.
  Chapter: docs/tutorial/model/02-things-and-kinds.md
 
  What it shows: an entity type is not a Smalltalk class. This image has no class Opportunity, yet the deal
- reads, because its kind is kept in the database. A class of that name, added to the image with a meaning
+ reads, because its kind is kept in the database. The image does hold the code of the module erp_model, imported
+ above, under a name of its own (ErpModelOpportunity): code that declares the kind, not the kind. A class of that name, added to the image with a meaning
  and a default stage of its own, changes nothing the database says: the stored meaning, the deal's stage,
  the kind's default, and an attribute that a module added and no class declared.
 
@@ -27,6 +28,7 @@ view := (db snapshotAt: db history first) model.
 
 "No class named Opportunity in this image, and yet the deal reads."
 lesson check: 'the image has no class Opportunity' is: (Smalltalk includesKey: #Opportunity) equals: false.
+lesson check: 'the module''s code is here, under its own name' is: (Smalltalk includesKey: #ErpModelOpportunity) equals: true.
 ann := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
 deal := ((view from: ann via: 'opportunities') orderBy: 'number') members first.
 lesson check: 'the deal reads without a class' is: deal stage equals: 'proposal'.

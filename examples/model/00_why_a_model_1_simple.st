@@ -3,9 +3,9 @@
 'SKIP: pending phase 3' displayNl.
 Smalltalk exit: 0.
 Import from: 'protobase'.
-Import from: 'erp_model'.
-Import from: 'erp_sales'.
-Import from: 'erp_unknown'.
+Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_sales'.
+Import from: 'protobase/modules/erp_unknown'.
 Import from: '../tutorial/_lesson'.
 
 "Model chapter M0, Why a model: the first example, simple.

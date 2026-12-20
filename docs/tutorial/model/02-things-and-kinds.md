@@ -184,13 +184,14 @@ the same cell.
 
 ### 3. At an edge: an entity type is not a class
 
-This image has no class `Opportunity`. The program checks that, reads deal 1 anyway, then adds a class of
-that name with ideas of its own:
+This image has no class `Opportunity`. The program checks that, checks what the image does hold, reads deal 1
+anyway, then adds a class of that name with ideas of its own:
 
 <!-- example: examples/model/02_things_and_kinds_3_edge.st -->
 ```smalltalk
 "No class named Opportunity in this image, and yet the deal reads."
 lesson check: 'the image has no class Opportunity' is: (Smalltalk includesKey: #Opportunity) equals: false.
+lesson check: 'the module''s code is here, under its own name' is: (Smalltalk includesKey: #ErpModelOpportunity) equals: true.
 ann := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
 deal := ((view from: ann via: 'opportunities') orderBy: 'number') members first.
 lesson check: 'the deal reads without a class' is: deal stage equals: 'proposal'.
@@ -210,6 +211,17 @@ creates the class; `Opportunity class >> meaning` followed by an indented body a
 side, a method of the class itself (as a Python `classmethod`); `Opportunity >> stage` adds an instance
 method, here an accessor with a fallback. Other dialects write the same through a browser or a file-in.
 `Smalltalk includesKey: #Opportunity` asks whether the image holds a global of that name.
+
+The second check is the other half of the lesson. The program imported the Smalltalk code of `erp_model`,
+the module the database lists (its first lines, `Import from: 'protobase/modules/erp_model'.`), and the image
+now holds that module's code: among it a class `ErpModelOpportunity`, which writes down in Smalltalk what
+`erp_model` says about opportunities. It is still not a class `Opportunity`, and its name says why: it is the
+module's code about the kind, named after the module, while the kind itself, `erp.Opportunity`, stays in the
+database. This is the lesson, not an accident of naming. If the module's class took the kind's name, every
+program that loaded the module would hold a class `Opportunity`, and the image would offer the very copy this
+example warns against: a class that looks like the kind and answers for it without asking the database. A
+program loads a module's code so that it can read what the database's modules add (chapter M8); what an
+opportunity is, and what each deal holds, is still read from the database.
 
 The deal reads with no class `Opportunity` in the image, because nothing about it is kept in the image:
 its kind, its attributes and its facts are in the database. The class added afterwards is the problem's

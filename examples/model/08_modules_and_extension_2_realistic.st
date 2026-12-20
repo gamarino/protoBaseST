@@ -19,11 +19,15 @@ Import from: '../tutorial/_lesson'.
  It reads the database examples/model/build_modules.py writes (see examples/model/README.md), from the
  directory named by PROTOBASEST_MODEL_MODULES. It commits nothing. Phase 3 brings the entity reads
  (extentOf:, where:) and the stage default the label shows.
+ Without PROTOBASEST_MODEL_MODULES it skips; run_with_modules_database.sh, beside it, builds the database with
+ proto_db 2.0.0rc6 and runs it (tests/run_tests.sh runs that script).
  Run it: PROTOBASEST_MODEL_MODULES=<space directory> STPATH=<repository>/src protost 08_modules_and_extension_2_realistic.st"
 
-| lesson db now before deal dealBefore |
+| lesson path db now before deal dealBefore |
 lesson := Lesson named: 'm08_2'.
-db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASEST_MODEL_MODULES'))) openDatabase: 'erp'.
+path := Smalltalk getenv: 'PROTOBASEST_MODEL_MODULES'.
+path isNil ifTrue: ['SKIP: PROTOBASEST_MODEL_MODULES is not set (run_with_modules_database.sh builds the database and sets it)' displayNl. Smalltalk exit: 0].
+db := (PBObjectSpace storage: (PBFileStorage path: path)) openDatabase: 'erp'.
 
 "Deal 1 today, with erp_model, erp_labels and erp_crm."
 now := (db snapshotAt: db history first) model.

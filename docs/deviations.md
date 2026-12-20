@@ -530,7 +530,12 @@ collections with writes, and `PBCountedSet` since Task 22.
   … resolved inside a block of database …"). protoBaseST records name no transaction and there is no
   current reader: every lookup goes through a view that names its reader (`aTransaction view:`,
   `aSnapshot view:`, `aSpace view:`; decision P2-1), so the registry is always the named reader's, whatever
-  transaction loaded or made the record. `_check_block` has nothing to check and is not ported; one record
+  transaction loaded or made the record: a transaction's view resolves with its binding's registry (the
+  mismatch when its list was never adopted), a snapshot's with the registry of the version it reads (an as-of
+  read, which never binds), and the space's own view with the fallback. The fallback, `proto_db`'s registry for
+  an object resolved outside every reader block, is reached only through `PBObjectSpace >> view:`, the one
+  reader that names no database; its refusal when the databases of the space list different modules is the
+  bullet above. `_check_block` has nothing to check and is not ported; one record
   viewed through readers of two databases resolves with each reader's registry
   (`test_a_shared_record_resolves_by_the_reader_whatever_the_load_order`). The rc6 tests of reader blocks
   are `n/a` (Python-only API) in `registry_checklist.tsv`. *Cost:* a record of a transaction resolved

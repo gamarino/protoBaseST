@@ -7,7 +7,10 @@ protoBaseST is a Smalltalk implementation, on protoST, of the Python object data
 writes the **same on-disk format** (format 4, frozen at `v2.0.0rc1`, with the value nesting limit
 of `v2.0.0rc2`; the reference is now `proto_db` `v2.0.0rc4` at format 4), so one database directory
 can be shared by Python and Smalltalk programs, with `proto_db` up to `v2.0.0rc4`. It also reads the
-spaces `proto_db` `v2.0.0rc6` writes (formats 5 to 8), and refuses to write them until 0.6.0. It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
+spaces `proto_db` `v2.0.0rc6` writes (formats 5 to 8), and refuses to write them until 0.6.0; in them it
+reads the runtime registry, resolving records through the registry modules a database lists, whose
+Smalltalk versions ship in `src/protobase/modules/` (installing a module waits for 0.7.0, phase 5 of the
+rc6 parity programme). It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
 transaction semantics: snapshot isolation, read sets checked at commit, merges of blind writes,
 mutable cells, retries.
 
@@ -213,7 +216,8 @@ space close.
 
 Start here. Every chapter is short, explains why the design is what it is, and quotes a small
 program that checks its own results. The tests run the storage tutorial's programs today; they run the
-model track's too, but those skip until phase 3 (planned 0.5.0).
+model track's too, but those skip until phase 3 (planned 0.5.0), except three of chapter M8's, which run
+now against a database `proto_db` 2.0.0rc6 writes (with the rc6 venv).
 
 Read the model track first: it teaches the habit this tutorial builds on, to answer a question about
 the business by asking the model before reading code. For storage, concurrency, the cluster and
@@ -221,7 +225,7 @@ queries, go to the storage tutorial: the rows from "The tutorial, chapters 1-12"
 
 | Read | What you learn |
 |---|---|
-| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M2 are drafted: why a model, asking it, things and kinds. Their programs run from phase 3 (planned protoBaseST 0.5.0); until then they skip. Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
+| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M2 and M8 are drafted: why a model, asking it, things and kinds, and modules that extend a kind. Their programs run from phase 3 (planned protoBaseST 0.5.0); until then they skip, but for three of M8's, which run now. Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
 | [The concept guide](docs/concepts/README.md) **(draft)** | Six ideas without code (copies and drift, things and kinds, relations, rules, meaning that changes, one truth for many consumers), in plain words, before any term. |
 | [The tutorial, chapters 1-12](docs/tutorial/README.md) | A single process: first commit, values and versions, records, collections and queries, transactions and conflicts, blind writes, mutables and history, bytes, actors, crash recovery, Python interop, refusals. |
 | [Cluster mode, chapters 13-16](docs/tutorial/13-cluster-concepts.md) | Several processes sharing one database: [the ideas](docs/tutorial/13-cluster-concepts.md), [a three-node cluster](docs/tutorial/14-a-three-node-cluster.md), [failures and recovery](docs/tutorial/15-failures-and-recovery.md), [operating a cluster](docs/tutorial/16-operating-a-cluster.md). |
@@ -313,7 +317,7 @@ the file. [docs/deviations.md](docs/deviations.md) lists all of them and the cos
 | | |
 |---|---|
 | [docs/concepts/](docs/concepts/README.md) | The concept guide: six ideas without code behind the model tutorial. Drafted. |
-| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M2 drafted, their programs run from phase 3 (planned 0.5.0); with a [glossary](docs/tutorial/model/glossary.md). |
+| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M2 and M8 drafted, their programs run from phase 3 (planned 0.5.0), three of M8's already; with a [glossary](docs/tutorial/model/glossary.md). |
 | [docs/tutorial/erp.md](docs/tutorial/erp.md) | A guided build of a small ERP, with the reasoning at each step. Every snippet is run by the tests. |
 | [docs/tutorial/](docs/tutorial/README.md) | The chaptered tutorial: chapters 1-12 on a single process, chapters 13-16 on cluster mode, chapters 17-19 on indexed queries, chapter 20 on vector search (0.4.0), each quoting a program of `examples/tutorial/` or `examples/cluster/`; and two orientation chapters, coming from GemStone/S and coming from Soil, with their sources. |
 | [examples/cluster/](examples/cluster/README.md) | The cluster chapters' programs, run by the tests; `pending/` is for those that need API still being built (none today). |

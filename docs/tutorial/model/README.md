@@ -7,7 +7,7 @@ change made in one place. protoST is a Smalltalk; protoBaseST is its object data
 Python object database that protoBaseST shares its files with up to rc4; protoBaseST is being extended
 to read the model that `proto_db` keeps (from phase 3).
 
-> **Pending:** the code of these chapters runs from phase 3 (protoBaseST 0.5.0), and part of M8's from phase 2. Until then its programs skip.
+> **Pending:** the code of these chapters runs from phase 3 (protoBaseST 0.5.0); most of M8's runs from phase 2, today. Until then the other programs skip.
 
 ## What the track teaches
 
@@ -37,8 +37,8 @@ it and its nearest Smalltalk idea.
 
 ## Status
 
-Drafts, and nothing in them runs today. protoBaseST's current plan, the rc6 parity programme, brings its
-code up to `proto_db` 2.0.0rc6 in phases; the chapters are written ahead of that code, against the API the
+Drafts. Of their programs, only three of chapter M8's run today; the rest skip. protoBaseST's current
+plan, the rc6 parity programme, brings its code up to `proto_db` 2.0.0rc6 in phases; the chapters are written ahead of that code, against the API the
 programme approves, and every chapter is marked *pending* until the code makes its programs run. They run
 from the phase shown in the table below (phase 3 is the planned protoBaseST 0.5.0); until then the programs
 skip, and every figure a chapter states was computed by `proto_db` 2.0.0rc6, in Python, on the database
@@ -49,7 +49,8 @@ drafts of M0 to M2.
 ## The chapters
 
 Chapters M0 to M2 and M8 are drafted and linked; the others come with their phase. M8 is drafted early, in
-phase 2, against a proposed Smalltalk spelling that the maintainer is still reviewing.
+phase 2, in the Smalltalk spelling the maintainer approved (decision P2-1 of
+[`docs/decisions.md`](../../decisions.md)), and three of its four programs run today.
 
 | # | Chapter | What you learn | Runs from |
 | --- | --- | --- | --- |
@@ -61,7 +62,7 @@ phase 2, against a proposed Smalltalk spelling that the maintainer is still revi
 | M5 | Asking well | The language for questions, checking that a question can be answered, a fact nobody knows against no fact at all | Phase 3 (0.5.0) |
 | M6 | History | Earlier moments of the database, reading it as it was, how a change of meaning is recorded | Phase 3 (0.5.0) |
 | M7 | Declaring a model in Smalltalk | Writing the model down in Smalltalk, installing it, the catalog it produces, the same model read from Python | Phase 5 (0.7.0) |
-| M8 | [Modules and extension](08-modules-and-extension.md) | Named units of a model, extending another unit's kinds, the order everyone reads them in, compared with Smalltalk inheritance | Draft; reading parts run from phase 2, installing from phase 5 (0.7.0) |
+| M8 | [Modules and extension](08-modules-and-extension.md) | Named units of a model, extending another unit's kinds, the order everyone reads them in, compared with Smalltalk inheritance | Draft; examples 1 and 3 and the exercises run from phase 2 (today), example 2 from phase 3 (0.5.0), installing from phase 5 (0.7.0) |
 | M9 | Rules and how strongly | What must be true, and whether a break is refused, reported, reviewed later or only stated | Phase 5 (0.7.0) |
 | M10 | Meaning that changes | Suggestions that wait for acceptance, who changed what and why, names that are never reused, notes that travel with answers | Phase 5 (0.7.0) |
 | M11 | One truth, many consumers | An assistant, reports and programs reading the same model | Phase 6 (0.8.0) |
@@ -86,7 +87,9 @@ Every chapter has the same seven parts, in this order, under these headings.
 How the examples are checked:
 
 - Each example is a program under `examples/model/`, self-checking: it asserts what it prints. The test
-  runner `tests/run_tests.sh` runs them, and until the code exists they skip.
+  runner `tests/run_tests.sh` runs them, and until the code exists they skip. The programs that read a
+  database `proto_db` wrote need it built first: M8's run under `examples/model/run_with_modules_database.sh`,
+  which builds it with the pinned `proto_db` 2.0.0rc6 (see [`examples/model/`](../../../examples/model/README.md)).
 - The code quoted in a chapter is checked against those programs by `tests/docs/tutorial_chapters_sync.sh`,
   so a program edited without its chapter, or the reverse, fails.
 - The Python samples are `proto_db`'s own files at the tag `v2.0.0rc6`, not copies written for this track.
@@ -107,7 +110,7 @@ readers' reports and what was done about each finding, is
 
 ## Where to start
 
-M0 to M2 are drafts today, and their programs skip until phase 3.
+M0 to M2 are drafts today, and their programs skip until phase 3; M8's run, except its second example.
 
 1. Read the [concept guide](../../concepts/README.md): six short pages of ideas without code, ending with a
    map from each idea to the chapter that makes it run. Read it before this track or alongside it.

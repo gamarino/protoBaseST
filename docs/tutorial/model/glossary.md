@@ -13,12 +13,14 @@ mark the paragraph with
 
 | Term | Plain definition | Taught in | Smalltalk analogue |
 | --- | --- | --- | --- |
+| adopted list / adopted lists | A module list a space has bound a database to; a transaction whose version lists one of them reads with that list's registry, and a list the space never adopted is refused until reloadRegistry: adopts it. | M8 | no analogue: an image has one set of loaded packages, not a record of which sets it has agreed to read with |
 | agent operation | One of the few things the database offers an assistant: look up a term, check that a question can be answered, ask it, propose a definition. | M11 | no analogue |
 | as-of read | Reading the database as it was at an earlier version, with the definitions that held then. | M6 | no analogue |
 | attribute | A kind of fact an entity type carries; a fact is the attribute's plain value for one entity. | M2 | an instance variable, but declared in the database and readable by any language |
 | attribution | Who stated a change of meaning, when, and why. | M10 | a Monticello version's author, date and message, but kept with the statement itself |
 | audit | A review of everything stored against a rule, to find what already breaks it. | M9 | no analogue |
 | base | The module every database with modules lists first; it extends the registry name of the same name, base, which every search reaches last. | M8 | Object, where every method lookup ends, but a module, which other modules may extend |
+| binding / bindings | The tie, in one running space, between a database and the module list its transactions read with; the first transaction makes it, and it changes only forward or by an explicit reloadRegistry:, never silently. | M8 | the packages an image has loaded, but per database, and a newer list in the database is refused rather than half applied |
 | C3 | The rule that merges the orders each parent states into one order that respects all of them, and refuses when none exists; Python orders a class's superclasses by it. | M8 | no analogue: a Smalltalk class has one superclass, so its lookup order needs no merging |
 | cardinality | How many entities one end of a relation holds: one, optional, many, or bounds such as 1 to 20. | M3 | no analogue |
 | catalog | The database's own record of the model, the stored answers a program reads: what each term means, where it comes from and for which part of the business each meaning holds. | M0 | no analogue |
@@ -32,6 +34,7 @@ mark the paragraph with
 | declaration | The way a model is written down so that it is installed in the database: the types, attributes and relations. | M7 | a class definition message, but its result is stored in the database, not in an image |
 | definition | What a business term means, written in words and kept in the database, not in code or in a wiki. | M1 | a class comment, but kept in the database and read by every language |
 | describe | To ask the database what a term means, where it comes from and for which part of the business each meaning holds. | M1 | inspecting a class or reading its comment, but answered by the database for any language |
+| descriptor / descriptors | The declaration of one attribute of a kind inside a module: a stored fact with its default, a value computed from other facts, a relation end; the catalog records each one. | M8 | an instance variable declaration with its accessor, but readable data that every language and the catalog share |
 | drift | The silent process by which copies of the same knowledge stop agreeing. | M0 | no analogue |
 | entity / entities | A thing the business talks about that stays itself while its facts change: deal 1, the user Ann. | M2 | an object with identity, but its facts and kind are stored data, not only an image's state |
 | entity type / entity types | A kind of entity, with a meaning in words and the attributes it carries; the chapters also say "kind", the code says "type". | M2 | a class, but stored and versioned in the database, readable from Python |

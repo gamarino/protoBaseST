@@ -26,17 +26,11 @@ of the `EXPECT` line is `mNN_<1|2|3|x>`: the chapter number, then the simple, re
 examples and the exercises' solutions. Phase 3's plan removes the two lines `'SKIP: ...' displayNl.` and
 `Smalltalk exit: 0.` from every program whose API it delivers, and the `PENDING` comment with them.
 
-A program that waits for an earlier step names that step instead. Chapter M8's programs 1, 3 and the
-exercises read only the registry, which phase 2 brings once the maintainer approves the module spelling
-and Task 14 of `docs/superpowers/plans/2026-12-19-phase2-registry-read.md` lands; their lines 2 and 3 read
-
-```smalltalk
-"PENDING: phase 2 Task 14 (the module spelling, under the maintainer's review). Remove these two lines when Task 14 of docs/superpowers/plans/2026-12-19-phase2-registry-read.md lands."
-'SKIP: pending phase 2 Task 14' displayNl.
-```
-
-`tests/docs/tutorial_chapters_sync.sh` checks the form: the `PENDING` comment and the `SKIP` line name the
-same step.
+A program that waits for an earlier step names that step instead (`"PENDING: phase 2 Task 14 ..."` and
+`'SKIP: pending phase 2 Task 14' displayNl.`); `tests/docs/tutorial_chapters_sync.sh` checks the form: the
+`PENDING` comment and the `SKIP` line name the same step. Chapter M8's programs 1, 3 and the exercises
+carried that guard until phase 2's Task 14 removed it: they read only the runtime registry, which phase 2
+brings, and they run today. Example 2 keeps the phase-3 guard.
 
 ## The database they read
 
@@ -61,21 +55,29 @@ PROTOBASE_REPO=<proto_db at v2.0.0rc6> python3 examples/model/build_erp.py /tmp/
 PROTOBASEST_MODEL_ERP=/tmp/erp-space STPATH=src protost examples/model/00_why_a_model_1_simple.st
 ```
 
-The `Import from: 'erp_model'.`, `'erp_sales'` and `'erp_unknown'` lines name the Smalltalk versions of the
-registry modules the database lists; their spelling is phase 2's.
+The `Import from: 'protobase/modules/erp_model'.`, `'protobase/modules/erp_sales'` and
+`'protobase/modules/erp_unknown'` lines load the Smalltalk versions of the registry modules the database
+lists, which protoBaseST ships in `src/protobase/modules/` (phase 2, decision P2-1). The path is resolved on
+`STPATH`, like `'protobase'`, so it does not depend on the directory a program runs from.
 
 Chapter M8 reads a second database, written the same way by [`build_modules.py`](build_modules.py): the
 database of chapter 8 of `proto_db`'s storage tutorial, with the registry modules `erp_model`, `erp_labels`
 and `erp_crm` installed (in that order, the data written after `erp_model`, so that no record was rewritten
 when the later two were installed) and two of Ann's deals. Its docstring lists the data and the versions
 the chapter reads. The M8 programs take its space directory from `PROTOBASEST_MODEL_MODULES`, and import
-the Smalltalk versions of the three modules as phase 2 proposes to place them
-(`Import from: 'protobase/modules/erp_crm'.`). Phase 1's corpus writes this database too (`model/modules`):
+the Smalltalk versions of the three modules (`Import from: 'protobase/modules/erp_crm'.` and its two
+dependencies). Phase 1's corpus writes this database too (`model/modules`):
 
 ```sh
 PROTOBASE_REPO=<proto_db at v2.0.0rc6> python3 examples/model/build_modules.py /tmp/modules-space
 PROTOBASEST_MODEL_MODULES=/tmp/modules-space STPATH=src protost examples/model/08_modules_and_extension_1_simple.st
 ```
+
+Without `PROTOBASEST_MODEL_MODULES` an M8 program prints a `SKIP:` line and stops, so a plain run of
+`tests/run_tests.sh` skips it. [`run_with_modules_database.sh`](run_with_modules_database.sh) is the test that
+runs them: it builds the database with the pinned rc6 venv (`tests/interop/setup_venv_rc6.sh`; it skips,
+exit 77, without it), sets the variable and runs every M8 program that carries no pending guard with
+`tests/run_tests.sh`, showing each result as a `NOTE:` line.
 
 ## The programs
 
@@ -93,10 +95,11 @@ PROTOBASEST_MODEL_MODULES=/tmp/modules-space STPATH=src protost examples/model/0
 | [`02_things_and_kinds_2_realistic.st`](02_things_and_kinds_2_realistic.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 2 | Phase 3 (0.5.0) |
 | [`02_things_and_kinds_3_edge.st`](02_things_and_kinds_3_edge.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 3 | Phase 3 (0.5.0) |
 | [`02_things_and_kinds_exercises.st`](02_things_and_kinds_exercises.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), exercises | Phase 3 (0.5.0) |
-| [`08_modules_and_extension_1_simple.st`](08_modules_and_extension_1_simple.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 1 | Phase 2, Task 14 |
+| [`08_modules_and_extension_1_simple.st`](08_modules_and_extension_1_simple.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 1 | Phase 2 (runs today) |
 | [`08_modules_and_extension_2_realistic.st`](08_modules_and_extension_2_realistic.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 2 | Phase 3 (0.5.0) |
-| [`08_modules_and_extension_3_edge.st`](08_modules_and_extension_3_edge.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 3 | Phase 2, Task 14 |
-| [`08_modules_and_extension_exercises.st`](08_modules_and_extension_exercises.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), exercises | Phase 2, Task 14 |
+| [`08_modules_and_extension_3_edge.st`](08_modules_and_extension_3_edge.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 3 | Phase 2 (runs today) |
+| [`08_modules_and_extension_exercises.st`](08_modules_and_extension_exercises.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), exercises | Phase 2 (runs today) |
 
-`build_erp.py` and `build_modules.py` are not programs of a chapter: the test runner does not run them. The
+`build_erp.py` and `build_modules.py` are not programs of a chapter: the test runner does not run them;
+`run_with_modules_database.sh` is a test, not a chapter program. The
 programs of M3 to M6 wait for phase 3 as well; those of M7 and M9 to M13 for the phase of their chapter.

@@ -132,7 +132,7 @@ already have in protoBaseST (section 5).
 
 | Python (`proto_db` rc6) | Smalltalk spelling (phases 2/3) | Example in ERP terms |
 |---|---|---|
-| `ObjectSpace(FileStorage(dir), modules_mapping=m)`, `open_database("erp")` | `PBObjectSpace storage: (PBFileStorage path: dir)`, `space openDatabase: 'erp'`, unchanged; the program imports the Smalltalk versions of the registry modules the database lists (R-P4: without them the open is refused, as Python's is without a mapping). How an imported module becomes known to the space is phase 2's (section 6, point 1). Whether a v7 or v8 space opens read-only or refuses at commit is phase 1's (point 5); the programs here read through `snapshotAt:` and commit nothing. | `db := (PBObjectSpace storage: (PBFileStorage path: dir)) openDatabase: 'erp'.` |
+| `ObjectSpace(FileStorage(dir), modules_mapping=m)`, `open_database("erp")` | `PBObjectSpace storage: (PBFileStorage path: dir)`, `space openDatabase: 'erp'`, unchanged; the program imports the Smalltalk versions of the registry modules the database lists (R-P4, read as decision P2-2: without them the first resolution that needs the registry is refused, never the open, as Python's is without a mapping). An imported module is known to the space because its `PBModule` subclass is loaded (phase 2, decision P2-1). Whether a v7 or v8 space opens read-only or refuses at commit is phase 1's (point 5); the programs here read through `snapshotAt:` and commit nothing. | `db := (PBObjectSpace storage: (PBFileStorage path: dir)) openDatabase: 'erp'.` |
 | `semantic(tr)`, `semantic(snapshot)` | `aTransaction model`, `aSnapshot model`: a `PBModelView` over that version. Over a transaction it reads only until phase 5. | `view := (db snapshotAt: db history first) model.` |
 | `list_entities(filter)` | `aModelView entities`, `aModelView entitiesMatching: 'erp.'`: an Array of Dictionaries, one per type in type-name order, with Python's keys `type_name`, `label`, `meaning` (session.py:632) and `cells`, the cell names of entities of exactly that type in name order, as the agent's `list_entities` gives them (operations.py:704). The match is Python's: case-folded, against the type name, label, synonyms and meaning. | `(view entitiesMatching: 'deal') first at: 'type_name'` answers `'erp.Opportunity'` (`deal` is its synonym). |
 | `describe(t)`, `describe(t, qualifiers=q)` | `aModelView describe: 'erp.Opportunity'`, `aModelView describe: t qualifiers: aDictionary`: the Dictionary Python's session answers, same keys and values; `provenance` in it says where each element comes from (its modules and statements). | `(view describe: 'erp.Opportunity') at: 'meaning'` answers `'A possible sale to a customer, owned by a user, moving through stages'`. |
@@ -169,8 +169,10 @@ convention of `examples/erp/4_report.st`). Each checks what it
 prints with the `Lesson` idiom of `examples/tutorial/_lesson.st` (`check:is:equals:`, then
 `finish`). The expected texts below are the tutorial ERP's; the drafts check them against the
 database `examples/model/build_erp.py` writes. All are *pending* until phase 3 makes them run (spec 7.6).
-The `Import from:` lines of the registry modules are named by phase 2 (section 6, point 1); they
-are shown here as `'erp_model'`, `'erp_sales'` and `'erp_unknown'`.
+The `Import from:` lines of the registry modules were named by phase 2 (section 6, point 1; decision
+P2-1): a module's Smalltalk version is the file `src/protobase/modules/<module name>.st`, imported as
+`'protobase/modules/erp_model'`, `'protobase/modules/erp_sales'` and `'protobase/modules/erp_unknown'`
+(phase 2, Task 14, updated this note and the programs of `examples/model/`).
 
 **M0, Why a model.** The meaning of "pipeline" lives in the database, and the figure is maintained
 there. M0 states
@@ -178,7 +180,8 @@ what the model is not in prose; the operations that show it (`coverage`, `commit
 `verbalization`) belong to later chapters (section 6, point 9).
 
 ```smalltalk
-Import from: 'protobase'. Import from: 'erp_model'. Import from: 'erp_sales'. Import from: 'erp_unknown'. Import from: '../tutorial/_lesson'.
+Import from: 'protobase'. Import from: 'protobase/modules/erp_model'. Import from: 'protobase/modules/erp_sales'.
+Import from: 'protobase/modules/erp_unknown'. Import from: '../tutorial/_lesson'.
 | lesson db view pipeline |
 lesson := Lesson named: 'm00_1'.
 db := (PBObjectSpace storage: (PBFileStorage path: (Smalltalk getenv: 'PROTOBASEST_MODEL_ERP'))) openDatabase: 'erp'.

@@ -295,6 +295,24 @@
   on both sides, and a tampered copy fails the check. `rc6_corpus_modules.tsv` is final: `library_model` and
   `erp_priced`, declared inside chapter scripts, have no Smalltalk version, and databases listing them stay
   refused (R-P4; `docs/not-done.md`).
+- The documentation on the approved module spelling (Task 14). Chapter M8 of the model track
+  (`docs/tutorial/model/08-modules-and-extension.md`) drops its review banner and quotes the shipped
+  `src/protobase/modules/erp_labels.st` and `erp_crm.st` line for line; a new section, "When another program
+  installs a module", teaches the space binding, adopted lists, the mismatch and `reloadRegistry:` (its text
+  produced by a run, its check `tests/interop/rc6_binding_mismatch.sh`); "What this does not do" says what
+  phases 3 and 5 bring. Its examples 1 and 3 and its exercises lose their pending guard and run: they skip
+  when `PROTOBASEST_MODEL_MODULES` is not set, and `examples/model/run_with_modules_database.sh` (a test,
+  exit 77 without the rc6 venv) builds `build_modules.py`'s database and runs them. Example 2 waits for
+  phase 3. Every `Import from: 'erp_*'` of `examples/model/` is now `'protobase/modules/erp_*'`, resolved on
+  `STPATH` (the read API sketch's section 4 follows). Chapter M2's edge example checks that the image holds
+  `ErpModelOpportunity`, the module's code, and still no class `Opportunity` (9 checks; it runs from phase 3),
+  and the chapter says why that is the lesson. The glossary adds `adopted list`, `binding` and `descriptor`.
+  `tests/docs/tutorial_chapters_sync.sh` checks a model chapter's `smalltalk` block that follows
+  `<!-- module: src/protobase/modules/<name>.st -->` against that file (decision P2-22: quotes of the shipped
+  modules are exact). `docs/reference.md`'s "The module and its files" lists the phase-2 files and
+  `src/protobase/modules/`; `docs/deviations.md` says which registry each reader's view uses and that the
+  fallback is reached only through `PBObjectSpace >> view:`; `docs/not-done.md` and the README state that the
+  runtime registry is read, not installed.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 
