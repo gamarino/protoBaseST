@@ -1,4 +1,4 @@
-"EXPECT: ok 168"
+"EXPECT: ok 171"
 "The declarations of S1-D (plan phase 2, Task 9d; decision P2-11; declarations.st): each descriptor's element
  against the items of proto_db v2.0.0rc6 tests/unit/test_semantic_descriptors.py (value kinds, defaults omitted,
  label maps, the cardinality spellings as two ends, the unnamed invariant's name, the intent's parameters), every
@@ -155,6 +155,18 @@ c that: 'a computed expression that is neither a text nor a tree'
   is: (errorOf value: [PBComputedDescriptor named: 'x' expression: 42])
   equals: 'PBValidationError: Computed ''x'', expression: an expression text or tree, not 42'.
 c that: 'a computed descriptor evaluates' is: (PBComputedDescriptor named: 'x' expression: 'a') evaluates equals: true.
+
+"A computed value defined in Python (S3-P, decision P3-11): the items are rc6's for Computed(lambda self: 1) and
+ Computed(lambda self: 1, unit='currency:company', meaning='m') named py (_Descriptor.element in the rc6 venv)."
+c that: 'a Python-defined computed is catalogued as Python-only'
+  is: (PBComputedDescriptor named: 'py' languages: #('python') with: #()) element
+  equals: (dict value: { 'name' -> 'py'. 'kind' -> 'computed'. 'languages' -> #('python') }).
+c that: 'a Python-defined computed keeps its unit and semantic keywords'
+  is: (PBComputedDescriptor named: 'py' languages: #('python') with: { 'unit' -> 'currency:company'. 'meaning' -> 'm' }) element
+  equals: (dict value: { 'name' -> 'py'. 'kind' -> 'computed'. 'languages' -> #('python'). 'unit' -> 'currency:company'. 'meaning' -> 'm' }).
+c that: 'a computed value defined in a language other than Python is refused'
+  is: (errorOf value: [PBComputedDescriptor named: 'py' languages: #('sql') with: #()])
+  equals: 'PBValidationError: Computed ''py'', languages: a computed value defined in another language is catalogued with the languages [''python''], not [''sql'']'.
 
 "=== test_aggregate_trees ==="
 c that: 'a maintained sum aggregate'

@@ -16,8 +16,10 @@
 # doubled of acme.lambdas.Item, py of acme.via.Part, py of acme.deep.Thing for py, via_py ('py + 1') and
 # via_via ('via_py * 2'), the last two refused when their expression reaches py. Where rc6 answers a value
 # (6, 5, 5, 6, 12) protoBaseST refuses, by design (P3-4); the script checks that rc6 answers a value for every
-# read and refuses every install, so a change of rc6's behaviour shows. The aggregate case is Task 14b's and the
-# query-part case Task 14a's.
+# read and refuses every install, so a change of rc6's behaviour shows. The Smalltalk fixture modules' catalog
+# Module items must equal rc6's (compose.module_contributions, fix round 1, M2). Then the module the model track
+# installs, erp_python_rule, in the database examples/model/build_python_rule.py builds (see below; fix round 1,
+# I4). The aggregate case is Task 14b's and the query-part case Task 14a's.
 # Needs the rc6 venv (env_rc6.sh): exit 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -99,8 +101,9 @@ FxDeepBox class >> descriptors
       PBAggregateDescriptor named: 'total' with: { 'over' -> 'things'. 'sum' -> 'via_via'. 'maintained' -> true } }.
 
 "One line per read: root, attribute, way (resolve or evaluate), the error class and its text, or ok and the value."
-| space db snap tab line |
+| space db snap tab line items |
 tab := String with: Character tab.
+items := Dictionary new.
 space := PBObjectSpace storage: (PBFileStorage path: (Smalltalk arguments at: 1))
   modules: { PBBaseModule. FxLambdaModule. FxViaModule. FxDeepModule }.
 db := space openDatabase: 'fixtures'.
@@ -117,18 +120,41 @@ snap := db snapshotAt: db history first.
           PBResolution expressionValueOf: anAttribute in: aRecord registry: registry running: #()]] } do: [:way |
       line := [| v | v := way value value. 'ok' , tab , v printString]
         on: PBDBError do: [:e | e class name asString , tab , e messageText].
-      ((each at: 1) , tab , name , tab , way key , tab , line) displayNl]]].
+      ((each at: 1) , tab , name , tab , way key , tab , line) displayNl]].
+  items at: (each at: 2) put: (PBCatalogItems describe: (PBCatalogItems moduleItem: (each at: 2) in: registry))].
+(Smalltalk arguments at: 2) asFileReference contents: (PBNotation jsonText: items) , (String with: Character lf).
 space close.
 ST
 
-"$PROTOST" "$TMP/st_read.st" "$TMP/out/space" > "$TMP/st.tsv" 2> "$TMP/st.log" \
+"$PROTOST" "$TMP/st_read.st" "$TMP/out/space" "$TMP/st_items.json" > "$TMP/st.tsv" 2> "$TMP/st.log" \
     || { cat "$TMP/st.log" "$TMP/st.tsv"; fail "protoBaseST could not read the fixture space"; }
 
-python3 -I - "$TMP/out/expected.json" "$TMP/st.tsv" <<'PY' || fail "the reads differ (above)"
+python3 -I - "$TMP/out/expected.json" "$TMP/st.tsv" "$TMP/st_items.json" <<'PY' || fail "the reads differ (above)"
 import json, sys
 expected = json.load(open(sys.argv[1], encoding="utf-8"))
 rows = [line.rstrip("\n").split("\t") for line in open(sys.argv[2], encoding="utf-8") if line.strip()]
+items = json.load(open(sys.argv[3], encoding="utf-8"))
 bad = []
+
+
+def norm(value):
+    """A map's pairs in key order (the order of a map is not compared, as rc6_corpus_module_items.sh does)."""
+    if isinstance(value, dict):
+        if list(value) == ["map"] and isinstance(value["map"], list):
+            pairs = [[norm(k), norm(v)] for k, v in value["map"]]
+            return {"map": sorted(pairs, key=lambda pair: json.dumps(pair[0], sort_keys=True))}
+        return {k: norm(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [norm(v) for v in value]
+    return value
+
+
+if sorted(items) != sorted(expected["items"]):
+    bad.append(f"protoBaseST described the modules {sorted(items)}, rc6 {sorted(expected['items'])}")
+for module in sorted(expected["items"]):
+    if norm(items.get(module)) != norm(expected["items"][module]):
+        bad.append(f"the catalog item of {module} differs:\n  rc6         {json.dumps(norm(expected['items'][module]), sort_keys=True)}\n"
+                   f"  protoBaseST {json.dumps(norm(items.get(module)), sort_keys=True)}")
 for module in ("acme_lambda_total", "acme_via_python", "acme_deep_python"):
     got = expected["install"].get(module, {})
     if got.get("error") != "ProtoValidationError" or "a Python-only computed attribute" not in got.get("text", ""):
@@ -161,5 +187,75 @@ for line in bad:
     print("FAIL " + line)
 if bad:
     sys.exit(1)
-print(f"rc6 python computed ok ({checked} reads refused, 3 installs refused by rc6)")
+print(f"fixtures: {checked} reads refused, 3 installs refused by rc6")
 PY
+
+# The module the model track installs: examples/model/build_python_rule.py builds, with rc6, the database erp
+# listing erp_model and erp_python_rule (rc6 installs both: no aggregate reads python_expected), and rc6 reads deal
+# 1's python_expected (py_rc6_python_computed_space.py --python-rule). protoBaseST opens that space with the
+# shipped Smalltalk version (examples/model/_erp_python_rule.st) and checks, through the phase-2 read APIs:
+#   - the snapshot's registry is built from the stored module list (base, erp_model, erp_python_rule);
+#   - the stored catalog Module item of erp_python_rule, as installed by rc6, matches the code item of the
+#     Smalltalk version (PBCatalogItems stored:matches:), and its python_expected element is Python-only
+#     (kind computed, languages ['python'], no expression);
+#   - reading python_expected through a view of a record parented by erp.Opportunity, under that snapshot's
+#     registry, is PBNotSupportedError with P3-4's text naming python_expected and erp.Opportunity, where rc6
+#     answers deal 1's value.
+# Deal 1 itself is an entity version (an opaque atom in its cell until plan phase 3 Task 12a reads entity
+# versions), so the record read is built in memory with deal 1's amount and probability; reading deal 1 from
+# the database is Task 12a's check.
+A="$HERE/.venv-rc6/protobase"
+PROTOBASE_REPO="$A" PYTHONPATH= PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" "$REPO/examples/model/build_python_rule.py" \
+    "$TMP/rule-space" > "$TMP/rule-build.log" 2>&1 || { cat "$TMP/rule-build.log"; fail "build_python_rule.py failed"; }
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$A:$A/examples/tutorial:$REPO/examples/model" "$PY_RC6" \
+    "$HERE/py_rc6_python_computed_space.py" --python-rule "$TMP/rule-space" "$TMP/rule.json" > "$TMP/rule-py.log" 2>&1 \
+    || { cat "$TMP/rule-py.log"; fail "py_rc6_python_computed_space.py --python-rule failed"; }
+
+cat > "$TMP/st_rule.st" <<'ST'
+Import from: 'protobase'.
+Import from: '_erp_python_rule'.
+| space db snap stored element tab view line |
+tab := String with: Character tab.
+space := PBObjectSpace storage: (PBFileStorage path: (Smalltalk arguments at: 1)).
+db := space openDatabase: 'erp'.
+snap := db snapshotAt: db history first.
+('modules' , tab , (' ' join: snap registry key)) displayNl.
+stored := (PBCatalogItems moduleItemsIn: snap) at: 'erp_python_rule'.
+('matches' , tab , (PBCatalogItems stored: stored matches: (PBCatalogItems moduleItem: 'erp_python_rule' in: snap registry)) printString) displayNl.
+element := (((PBCatalogItems plain: stored) at: 'extensions') first at: 'elements')
+  detect: [:each | (each at: 'name') = 'python_expected'].
+('element' , tab , ((element keys asSortedCollection: [:a :b | a <= b]) asArray inject: '' into: [:acc :k | acc , k , ' '])
+  , tab , (element at: 'kind') , tab , ((element at: 'languages') inject: '' into: [:acc :k | acc , k])) displayNl.
+view := snap view: (PBObject withAll: { 'number' -> 1. 'amount' -> (Decimal fromString: '12000').
+  'probability' -> (Decimal fromString: '0.5') } parents: #('erp.Opportunity')).
+line := [view python_expected. 'ok'] on: PBDBError do: [:e | e class name asString , tab , e messageText].
+('read' , tab , line) displayNl.
+space close.
+ST
+STPATH="$STPATH:$REPO/examples/model" "$PROTOST" "$TMP/st_rule.st" "$TMP/rule-space" > "$TMP/st_rule.tsv" 2> "$TMP/st_rule.log" \
+    || { cat "$TMP/st_rule.log" "$TMP/st_rule.tsv"; fail "protoBaseST could not read the python-rule space"; }
+
+python3 -I - "$TMP/rule.json" "$TMP/st_rule.tsv" <<'PY' || fail "the python-rule read differs (above)"
+import json, sys
+rc6 = json.load(open(sys.argv[1], encoding="utf-8"))
+rows = {r[0]: r[1:] for r in (line.rstrip("\n").split("\t") for line in open(sys.argv[2], encoding="utf-8") if line.strip())}
+want = {
+    "modules": ["base erp_model erp_python_rule"],
+    "matches": ["true"],
+    "element": ["kind languages meaning name unit ", "computed", "python"],
+    "read": ["PBNotSupportedError", "The computed attribute 'python_expected' of 'erp.Opportunity' is defined in "
+                                    "Python; protoBaseST does not evaluate Python"],
+}
+bad = []
+if rc6["modules"] != ["base", "erp_model", "erp_python_rule"]:
+    bad.append(f"rc6 lists {rc6['modules']!r} in the python-rule database")
+if rc6["python_expected"] != {"dec": "6000.0"}:
+    bad.append(f"rc6 reads deal 1's python_expected as {rc6['python_expected']!r}, not 6000.0")
+for key, value in want.items():
+    if rows.get(key) != value:
+        bad.append(f"{key}: protoBaseST printed {rows.get(key)!r}, expected {value!r}")
+for line in bad:
+    print("FAIL " + line)
+sys.exit(1 if bad else 0)
+PY
+echo "rc6 python computed ok (fixtures: 10 reads refused; erp_python_rule: catalog item matches, read refused where rc6 answers 6000.0)"

@@ -33,6 +33,13 @@ gives over its own corpus, recorded and replayed in one run.
   definitions as rc6's `RegistryReader.default` reads it, a cycle refused with rc6's text. One that navigates a
   role, and an Aggregate, keep P2-15's refusal until Task 12b. `erp_crm`'s `label`, which reads `expected`, now
   answers rc6's text: the method-answer vectors gain 13 `erp_crm` cases (101 cases, re-pinned).
+- **Expression evaluation, fix round 1**: an aggregate fold no longer marks a member its `where` excludes with
+  the Symbol `#skip`, which protoST makes identical to the String `'skip'`: a term `'skip'` was dropped from
+  `min`, `max`, `count` and `sum`. The computed vectors (`tests/conformance/vectors-computed/`, 26 cases recorded
+  from rc6 by `tests/interop/py_rc6_computed_vectors.py` and pinned by `fetch_computed_vectors.sh`) hold those
+  folds and the computed reads `tests/unit/descriptor_resolution.st` compares. `rc6_python_computed.sh` also
+  compares the fixtures' catalog items with rc6's and reads `python_expected` under the registry of the
+  database `examples/model/build_python_rule.py` builds, whose stored catalog item matches the Smalltalk version.
 - **A computed value defined in Python has a Smalltalk spelling** (S3-P, decision P3-11):
   `PBComputedDescriptor named: aName languages: #('python') with: options` states rc6's catalog item (`languages
   ['python']`, no expression); reading it is `PBNotSupportedError` "The computed attribute '<name>' of '<type>' is

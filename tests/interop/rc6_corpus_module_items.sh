@@ -209,6 +209,16 @@ grep -q '"code_from": "catalog"' "$vec/py.json" || fail "vectors/catalog/space's
 # against a stale row; rc6_corpus_resolution.sh relies on it and does not repeat it).
 uncoded="$(awk -F'\t' '$2 ~ /^smalltalk / {print $1}' "$TSV" | sort | comm -23 - <(sort -u "$TMP/coded.txt"))"
 [[ -z "$uncoded" ]] || fail "modules with a Smalltalk version whose code item no space compares: $(echo $uncoded)"
+echo "NOTE: code items compared, by module: $(sort -u "$TMP/coded.txt" | tr '\n' ' ')"
+# The model track's python-rule database (phase 3, Task 7; decision P3-11): erp_python_rule's stored item, as rc6
+# installed it, and its code item from the Smalltalk version are both compared (counts as above).
+rule="$TMP/out/model/python_rule/space/compare.log"
+[[ -f "$rule" ]] || fail "model/python_rule/space was not compared"
+grep -qE '^code: (.* )?erp_python_rule( |$)' "$rule" || fail "model/python_rule/space compared no code item of erp_python_rule"
+read -r _ rule_stored _ _ _ rule_match rule_nomatch <<< "$(sed -n 's/^counts: //p' "$rule")"
+[[ "$rule_stored" -gt 0 && "$rule_nomatch" == 0 && "$rule_match" == "$rule_stored" ]] \
+    || fail "model/python_rule/space: not every stored item matches its code ($(sed -n 's/^counts: //p' "$rule"))"
+echo "NOTE: model/python_rule/space: $(sed -n 's/^counts: /counts /p; s/^code: /code /p' "$rule" | tr '\n' ' ')"
 
 # The comparison lets nothing else through: a tampered item of the vector space must fail it.
 python3 -I - "$vec/st.json" "$TMP/st-tampered.json" <<'TAMPER' || fail "could not write the tampered answer"

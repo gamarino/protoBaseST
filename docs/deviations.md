@@ -453,7 +453,16 @@ collections with writes, and `PBCountedSet` since Task 22.
   '_' is not a definition"); a selector with one leading underscore is refused as Python refuses it. *No
   callable Computed*: a block is refused where `proto_db` accepts a lambda and catalogues it as Python-only
   (`languages: ['python']`, R276): a callable cannot be catalogued for another language, so S1-D takes a text or a
-  tree only. *Intents*: the parameters are declared (`parameters`), never read from a signature, so Python's
+  tree, and, for a value defined in Python, `PBComputedDescriptor named: aName languages: #('python') with:
+  options`, whose catalog item is rc6's Python-only item (spelling S3-P, decision P3-11; phase 3, Task 7).
+  *Python-defined values* (decision P3-4): reading a computed value that `proto_db` defines with a Python callable
+  answers the callable's result in rc6 (deal 1's `python_expected` in the model track's python-rule database reads
+  `6000.0`; the three rc6 fixtures `acme_lambda_total`, `acme_via_python` and `acme_deep_python` read 6, 5, 5, and 6
+  and 12 through expressions that reach one); protoBaseST runs no Python, so the read is `PBNotSupportedError`
+  "The computed attribute '<name>' of '<type>' is defined in Python; protoBaseST does not evaluate Python", raised
+  at evaluation only (never at install, describe or resolve), also when an expression reaches the value through
+  another computed attribute, whose read then names the Python-defined one
+  (`tests/interop/rc6_python_computed.sh`). *Intents*: the parameters are declared (`parameters`), never read from a signature, so Python's
   refusals of positional-only, `*args` and `**kwargs` parameters have no counterpart; the block's arity follows
   S1's argument rule. Every parameter is required and may be given positionally or by keyword, so a Python
   intent's defaults and keyword-only parameters (`missing a required keyword-only argument`) have no counterpart.
@@ -472,7 +481,12 @@ collections with writes, and `PBCountedSet` since Task 22.
   text (both checked against rc6 in `tests/unit/declarations.st`). A supertype is a relationship type when some
   loaded extension class declares it as one; a supertype no loaded class declares is not one, the conservative
   reading (Python cannot name a base it has no class for, so no rc6 case pins it: not verified). *Values*: a
-  computed or aggregate value is refused until phase 3 (P2-15); an intent reached through a view is refused, as
+  computed value is evaluated when read (phase 3, Task 7) when its expression reads only its record's own fields,
+  a stored attribute of the record included (a maintained aggregate's stored value too, as rc6 reads it); a
+  computed value that navigates a role (an attribute path, a `via`, a root or `valid_at`), and an aggregate's value,
+  including one a computed attribute reads from a record that does not hold it, are refused until Task 12b
+  (P2-15), where rc6 answers them (`tests/unit/descriptor_resolution.st` names each against the computed vectors);
+  an intent reached through a view is refused, as
   `proto_db` refuses one called off a semantic session, the type name being the record class's (a parented
   `PBObject`'s is `proto_db.core.dbobject.DBObject`), and running it is phase 5. *Order*: the elements of an
   extension are the `descriptors` Array's order, the selector definitions follow in code-point order; Python's
@@ -656,7 +670,11 @@ The method-answer vectors (Task 11, decision P2-22) are recorded the same way:
 `move_to` on records parented by `erp.Opportunity`, of `acme_sales`' intents `confirm`
 and `add_line` on records parented by `acme.sales.Order` (well-formed calls and bind errors; Task 12, fix round 1),
 and rc6's `str()` of one value per
-leaf kind the codec decodes, which `PBCodec pyStr:` must equal.
+leaf kind the codec decodes, which `PBCodec pyStr:` must equal. The computed vectors (phase 3, Task 7 fix round 1)
+too: `tests/conformance/fetch_computed_vectors.sh` runs `tests/interop/py_rc6_computed_vectors.py` over the mirror
+modules `tests/interop/rc6_computed_modules/` and writes `tests/conformance/vectors-computed/` (26 cases, digest
+`bd6d37cd…`): rc6's reads of the computed attributes of `tests/unit/descriptor_resolution.st`'s `res.Order` on three
+records, and aggregate folds whose terms include the String `'skip'`.
 
 The vectors are those of `proto_db` at `v2.0.0rc4` (digest `37b286fd…`, recorded in
 `tests/conformance/vectors.sha256`; `v2.0.0rc2` before cluster Task 22a). Where protoBaseST differs

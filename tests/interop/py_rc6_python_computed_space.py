@@ -3,6 +3,13 @@
 Usage: python py_rc6_python_computed_space.py OUTDIR
        (the rc6 venv: PY_RC6; PYTHONPATH the archive root and the tests/unit directory of rc6's tests, taken with the
        extraction recipe, where the package semantic_modules is)
+       python py_rc6_python_computed_space.py --python-rule SPACE OUTJSON
+       (PYTHONPATH the archive root, its examples/tutorial and protoBaseST's examples/model)
+
+The second form reads the space examples/model/build_python_rule.py wrote, which installs erp_model and
+erp_python_rule (rc6 accepts them: no aggregate reads the Python-only python_expected), and writes OUTJSON:
+``{"modules": [installed module names], "cell": the cell name of deal 1, "python_expected": {"dec": text},
+"expected": {"dec": text}}``, deal 1 read through a semantic session (``semantic(tr).get(handle).record``).
 
 rc6's tests/unit/semantic_modules fixtures acme_lambda_total, acme_via_python and acme_deep_python each declare a
 Computed whose expression is a Python callable (catalogued with languages ["python"] and no expression, R276):
@@ -13,8 +20,10 @@ acme.deep.Thing.via_py (``py + 1``) and via_via (``via_py * 2``) read the last o
   parented by its registry name: ``item`` (acme.lambdas.Item, price 3), ``part`` (acme.via.Part) and ``thing``
   (acme.deep.Thing, a 1). The database lists no module: rc6 refuses to install each fixture (below), so a record
   is read under a registry built from the fixture's module list, as the reader of the space builds it.
-- OUTDIR/expected.json: ``{"install": {module: {"error": class, "text": str}}, "reads": [{"root", "list",
-  "attr", "answer"}]}``. ``install`` is rc6's refusal of ``install_module`` for each fixture, in a space of its
+- OUTDIR/expected.json: ``{"install": {module: {"error": class, "text": str}}, "items": {module: item}, "reads":
+  [{"root", "list", "attr", "answer"}]}``. ``items`` is each fixture's catalog Module item from code,
+  ``compose.module_contributions`` over ``Registry.build(("base", module))``, described by
+  ``proto_db.tools.notation.describe``, which the Smalltalk versions' items must equal. ``install`` is rc6's refusal of ``install_module`` for each fixture, in a space of its
   own (each declares a maintained aggregate over a Python-only computed, which composition refuses). ``reads`` is
   what rc6 answers reading each computed attribute of the stored record, with the registry
   ``Registry.build(list, mapping=MAPPING)`` current (``registry.using``): an answer is ``{"int": "digits"}`` or
@@ -33,7 +42,8 @@ from proto_db import FileStorage, ObjectSpace  # noqa: E402
 from proto_db import registry as _registry  # noqa: E402
 from proto_db.errors import (ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError,  # noqa: E402
                              ProtoValidationError)
-from semantic_modules import MAPPING  # noqa: E402
+from proto_db.semantic.compose import module_contributions  # noqa: E402
+from proto_db.tools import notation  # noqa: E402
 
 DATABASE = "fixtures"
 #: (root, module, registry name, stored attributes, computed attributes read)
@@ -57,7 +67,40 @@ def answer_of(value) -> dict:
     raise SystemExit(f"no answer form for {value!r}")
 
 
+def python_rule(space_dir: str, out: str) -> int:
+    from proto_db import MutableObject
+    from proto_db.semantic import semantic
+    mapping = {"erp_model": "erp_model", "erp_python_rule": "erp_python_rule"}
+    # The cell names come from a space opened for that alone: in rc6, a transaction that lists the cells before a
+    # semantic session reads an entity leaves the entity's record without its type's class, in any later
+    # transaction of the same space.
+    space = ObjectSpace(FileStorage(space_dir), modules_mapping=mapping)
+    try:
+        lister = space.open_database("erp").new_transaction()
+        cells = sorted(n for n in lister.mutable_names() if n.startswith("erp.Opportunity#"))
+        modules = list(lister.get_root_object("__currentModules").names())
+        lister.abort()
+    finally:
+        space.close()
+    if len(cells) != 1:
+        raise SystemExit(f"the python-rule database holds {cells!r}, not one opportunity")
+    space = ObjectSpace(FileStorage(space_dir), modules_mapping=mapping)
+    try:
+        tr = space.open_database("erp").new_transaction()
+        record = semantic(tr).get(MutableObject(cells[0])).record
+        found = {"modules": modules, "cell": cells[0],
+                 "python_expected": {"dec": str(record.python_expected)}, "expected": {"dec": str(record.expected)}}
+        tr.abort()
+    finally:
+        space.close()
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(found, f, indent=1, sort_keys=True)
+        f.write("\n")
+    return 0
+
+
 def main(outdir: str) -> int:
+    from semantic_modules import MAPPING
     install = {}
     for _root, module, _type, _attrs, _names in RECORDS:
         space = ObjectSpace(FileStorage(os.path.join(outdir, "install-" + module)), modules_mapping=MAPPING)
@@ -94,13 +137,18 @@ def main(outdir: str) -> int:
         reader.abort()
     finally:
         space.close()
+    items = {module: notation.describe(module_contributions(_registry.Registry.build(("base", module), mapping=MAPPING),
+                                                            module))
+             for _root, module, _type, _attrs, _names in RECORDS}
     with open(os.path.join(outdir, "expected.json"), "w", encoding="utf-8") as out:
-        json.dump({"install": install, "reads": reads}, out, indent=1, sort_keys=True)
+        json.dump({"install": install, "items": items, "reads": reads}, out, indent=1, sort_keys=True)
         out.write("\n")
     return 0
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--python-rule":
+        sys.exit(python_rule(sys.argv[2], sys.argv[3]))
     if len(sys.argv) != 2:
         print(__doc__, file=sys.stderr)
         sys.exit(2)
