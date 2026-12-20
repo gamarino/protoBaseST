@@ -12,8 +12,11 @@ gives over its own corpus, recorded and replayed in one run.
   into Python's default context (`fixed:`, `negated:`), with Integer coefficients only. A trapped condition
   signals `PBDecimalTrap` with Python's exception class (`kind`) and text. `PBExpressionText _negated:` now
   rounds through `PBDecimalMath negated:`, the one copy of that rounding, so a negated literal above Emax
-  traps as in Python. `tests/unit/decimal_math.st` checks 2612 cases recorded from Python
-  (`tests/conformance/vectors-decimal/`): 112 hand-picked and 500 per operation from the seed 20261220.
+  traps as in Python. `tests/unit/decimal_math.st` checks 2617 cases recorded from Python
+  (`tests/conformance/vectors-decimal/`): 117 hand-picked, sums of a million digits among them, and 500 per
+  operation from the seed 20261220. Two limits (decision P3-10): an infinite, NaN or Float
+  operand is `PBValidationError` (rc6's evaluator refuses them first; `docs/deviations.md`), and an exact sum whose aligned
+  coefficient would exceed 2,000,000 digits is `PBNotSupportedError`, where rc6 answers up to its memory.
 - **`PBSemanticJson`** (`src/protobase/semjson.st`): `toJson:` answers the JSON forms of rc6's agent interface
   and of the recorder (a Decimal's text with its exponent, ISO 8601 dates and times, `{cell}`, `{bytes}`,
   `{unknown}`, `{no_value}`, `{record}`, `{collection, count}`, a version-bound role, an entity version's row),

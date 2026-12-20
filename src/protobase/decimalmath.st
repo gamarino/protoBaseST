@@ -27,14 +27,20 @@ and its messageText is str() of that exception, the trapped conditions listed in
 the context does not trap is not reported, as in Python: _DIVIDE does not trap DivisionByZero, so a
 non-zero dividend over a zero divisor answers an infinity, and 0/0 traps (DivisionUndefined).
 
-One rounding exists: _fix:coefficient:exponent:context: (the specification's finalisation), which
-fixed: (and so negated: and PBExpressionText _negated:), divide:by: and the exact operations call with
-their context. tests/unit/decimal_math.st checks every operation against Python's answers
-(tests/conformance/vectors-decimal/cases.json).
+One rounding exists: _fix:coefficient:digits:exponent:context:conditions: (the specification's
+finalisation), which fixed: (and so negated: and PBExpressionText _negated:), divide:by: and the exact
+operations call with their context. tests/unit/decimal_math.st checks every operation against Python's
+answers (tests/conformance/vectors-decimal/cases.json).
 
-Bound: an exact sum or difference whose operands' exponents are more than 1000000 apart is
-PBNotSupportedError, never attempted: aligning them would build a coefficient of over a million digits
-(Python's decimal tries, and fails with MemoryError for exponents far apart; docs/deviations.md)."
+Large coefficients. protoST prints an Integer, and divides two large ones, in time quadratic in their
+digits, so a digit count never prints a large one (_digits: estimates from the bit length and settles with
+comparisons against powers of ten) and a small quotient is estimated from the leading bits and corrected
+(_quotientOf:by:). An exact sum of operands whose exponents are far apart aligns one coefficient to the other's exponent,
+as Python does; the cost is building that power of ten, quadratic in protoST (measured on protoST 0.17.6:
+1E+1000001 + 1 in 1.0 s, 1E+1500000 + 1 in 2.5 s, 1E+2000000 + 1 in 5.0 s, 1E+3000000 + 1 in 9.8 s;
+rc6 answers each in under 5 ms). An aligned coefficient of more than exactDigitsBound (2000000) digits is
+PBNotSupportedError, never attempted (decision P3-10): without a bound, 1E+999999999999999999 + 1 would
+run until memory runs out, where Python fails with MemoryError."
 
 Object subclass: #PBDecimalMath.
 PBDecimalMath comment: 'Decimal arithmetic in the decimal contexts of proto_db''s semantic layer (decision P3-1). Class side only.'.
@@ -62,8 +68,8 @@ PBDecimalTrap >> kind
 
 "=== the contexts ==============================================================================="
 
-"A context is an Array: precision, Emax, Emin, the trapped signals. MAX_PREC, MAX_EMAX and MIN_EMIN are
- those of CPython's 64-bit decimal module."
+"A context is an Array: precision, Emax, Emin, the trapped signals (read with _precisionOf:, _emaxOf:,
+ _eminOf: and _trapsOf:). MAX_PREC, MAX_EMAX and MIN_EMIN are those of CPython's 64-bit decimal module."
 PBDecimalMath class >> _exactContext
   ^ { 999999999999999999. 999999999999999999. -999999999999999999. #(#invalidOperation #overflow #inexact #rounded) }.
 
@@ -73,9 +79,17 @@ PBDecimalMath class >> _divisionContext
 PBDecimalMath class >> _defaultContext
   ^ { 28. 999999. -999999. #(#invalidOperation #divisionByZero #overflow) }.
 
-"The largest gap between the exponents of an exact sum's operands (see the module comment)."
-PBDecimalMath class >> alignmentBound
-  ^ 1000000.
+PBDecimalMath class >> _precisionOf: aContext
+  ^ aContext at: 1.
+
+PBDecimalMath class >> _emaxOf: aContext
+  ^ aContext at: 2.
+
+PBDecimalMath class >> _eminOf: aContext
+  ^ aContext at: 3.
+
+PBDecimalMath class >> _trapsOf: aContext
+  ^ aContext at: 4.
 
 "=== operations ================================================================================"
 
@@ -90,7 +104,9 @@ PBDecimalMath class >> exactMultiply: a by: b
   x := self _operand: a.
   y := self _operand: b.
   ^ self _finish: [:conditions |
-      self _fix: (x sign bitXor: y sign) coefficient: x coefficient * y coefficient
+      | product |
+      product := x coefficient * y coefficient.
+      self _fix: (x sign bitXor: y sign) coefficient: product digits: (self _digits: product)
         exponent: x exponent + y exponent context: self _exactContext conditions: conditions]
     context: self _exactContext.
 
@@ -102,7 +118,7 @@ PBDecimalMath class >> divide: a by: b
   x := self _operand: a.
   y := self _operand: b.
   context := self _divisionContext.
-  precision := context at: 1.
+  precision := self _precisionOf: context.
   sign := x sign bitXor: y sign.
   ^ self _finish: [:conditions |
       y coefficient = 0
@@ -112,18 +128,18 @@ PBDecimalMath class >> divide: a by: b
             ifFalse: [conditions add: #divisionByZero. Decimal infinity: sign]]
         ifFalse: [
           x coefficient = 0
-            ifTrue: [self _fix: sign coefficient: 0 exponent: x exponent - y exponent context: context conditions: conditions]
+            ifTrue: [self _fix: sign coefficient: 0 digits: 1 exponent: x exponent - y exponent context: context conditions: conditions]
             ifFalse: [
-              | shift exponent quotient remainder ideal |
+              | shift exponent dividend divisor quotient remainder ideal |
               shift := (self _digits: y coefficient) - (self _digits: x coefficient) + precision + 1.
               exponent := x exponent - y exponent - shift.
+              dividend := x coefficient.
+              divisor := y coefficient.
               shift >= 0
-                ifTrue: [
-                  quotient := x coefficient * (10 raisedTo: shift) // y coefficient.
-                  remainder := x coefficient * (10 raisedTo: shift) \\ y coefficient]
-                ifFalse: [
-                  quotient := x coefficient // (y coefficient * (10 raisedTo: shift negated)).
-                  remainder := x coefficient \\ (y coefficient * (10 raisedTo: shift negated))].
+                ifTrue: [dividend := dividend * (self _pow10: shift)]
+                ifFalse: [divisor := divisor * (self _pow10: shift negated)].
+              quotient := self _quotientOf: dividend by: divisor.
+              remainder := dividend - (quotient * divisor).
               remainder = 0
                 ifTrue: [
                   ideal := x exponent - y exponent.
@@ -131,7 +147,8 @@ PBDecimalMath class >> divide: a by: b
                     quotient := quotient // 10.
                     exponent := exponent + 1]]
                 ifFalse: [quotient \\ 5 = 0 ifTrue: [quotient := quotient + 1]].
-              self _fix: sign coefficient: quotient exponent: exponent context: context conditions: conditions]]]
+              self _fix: sign coefficient: quotient digits: (self _digits: quotient) exponent: exponent
+                context: context conditions: conditions]]]
     context: context.
 
 "aDecimal (or an Integer) rounded into Python's default context, its sign kept (F10)."
@@ -139,8 +156,13 @@ PBDecimalMath class >> fixed: aDecimal
   | x |
   x := self _operand: aDecimal.
   ^ self _finish: [:conditions |
-      self _fix: x sign coefficient: x coefficient exponent: x exponent context: self _defaultContext conditions: conditions]
+      self _fix: x sign coefficient: x coefficient digits: (self _digits: x coefficient) exponent: x exponent
+        context: self _defaultContext conditions: conditions]
     context: self _defaultContext.
+
+"The most digits an exact sum or difference builds when it aligns a coefficient (decision P3-10)."
+PBDecimalMath class >> exactDigitsBound
+  ^ 2000000.
 
 "Python's -aDecimal in the default context (Decimal.__neg__): a zero is made positive (the rounding is
  not ROUND_FLOOR), any other value changes sign, then the value is fixed:."
@@ -163,34 +185,112 @@ PBDecimalMath class >> _operand: anObject
   ^ PBValidationError signal: 'PBDecimalMath computes with finite Decimals and Integers, not '
     , (anObject isNil ifTrue: ['nil'] ifFalse: [anObject class name , ' ' , anObject printString]).
 
-"x + y, or x - y when aBoolean (Decimal.__add__ in the exact context): both coefficients aligned on the
- smaller exponent; a zero sum is positive unless both operands are negative zeros."
+"x + y, or x - y when aBoolean (Decimal.__add__ in the exact context): the coefficient of the operand with
+ the larger exponent is aligned on the smaller one (multiplied by 10^gap, the power kept to count the sum's
+ digits cheaply); a zero sum is positive unless both operands are negative zeros. An aligned coefficient
+ of more than exactDigitsBound digits is PBNotSupportedError (decision P3-10)."
 PBDecimalMath class >> _add: x to: y negating: aBoolean
-  | ySign exponent sum sign |
+  | ySign high low highSign lowSign gap power exponent sum sign |
   ySign := aBoolean ifTrue: [1 - y sign] ifFalse: [y sign].
-  ((x exponent - y exponent) abs > self alignmentBound
-      and: [x coefficient ~= 0 and: [y coefficient ~= 0]]) ifTrue: [
-    ^ PBNotSupportedError signal: 'PBDecimalMath: an exact sum of decimals whose exponents are more than '
-      , self alignmentBound printString , ' apart would need more digits than it computes'].
-  exponent := x exponent min: y exponent.
-  sum := (self _signed: x coefficient sign: x sign shift: x exponent - exponent)
-    + (self _signed: y coefficient sign: ySign shift: y exponent - exponent).
+  x exponent >= y exponent
+    ifTrue: [high := x. highSign := x sign. low := y. lowSign := ySign]
+    ifFalse: [high := y. highSign := ySign. low := x. lowSign := x sign].
+  exponent := low exponent.
+  gap := high exponent - exponent.
+  (gap > 0 and: [high coefficient ~= 0 and: [gap + (self _digits: high coefficient) > self exactDigitsBound]]) ifTrue: [
+    ^ PBNotSupportedError signal: 'PBDecimalMath: this exact sum would build a coefficient of more than '
+      , self exactDigitsBound printString , ' digits (its operands'' exponents are ' , gap printString , ' apart)'].
+  power := high coefficient = 0 ifTrue: [1] ifFalse: [self _pow10: gap].
+  sum := (self _signed: high coefficient * power sign: highSign) + (self _signed: low coefficient sign: lowSign).
   sign := sum < 0
     ifTrue: [1]
     ifFalse: [(sum = 0 and: [x coefficient = 0 and: [y coefficient = 0]]) ifTrue: [x sign min: ySign] ifFalse: [0]].
   ^ self _finish: [:conditions |
-      self _fix: sign coefficient: sum abs exponent: exponent context: self _exactContext conditions: conditions]
+      self _fix: sign coefficient: sum abs
+        digits: (sum = 0 ifTrue: [1] ifFalse: [self _digits: sum abs power: power exponent: (high coefficient = 0 ifTrue: [0] ifFalse: [gap])])
+        exponent: exponent context: self _exactContext conditions: conditions]
     context: self _exactContext.
 
-"The signed Integer aCoefficient * 10^aShift, negative for aSign 1 (a zero needs no power)."
-PBDecimalMath class >> _signed: aCoefficient sign: aSign shift: aShift
-  | magnitude |
-  magnitude := aCoefficient = 0 ifTrue: [0] ifFalse: [aCoefficient * (10 raisedTo: aShift)].
-  ^ aSign = 1 ifTrue: [magnitude negated] ifFalse: [magnitude].
+"anInteger, negated for aSign 1."
+PBDecimalMath class >> _signed: anInteger sign: aSign
+  ^ aSign = 1 ifTrue: [anInteger negated] ifFalse: [anInteger].
 
 "The number of decimal digits of the positive Integer anInteger."
 PBDecimalMath class >> _digits: anInteger
-  ^ anInteger printString size.
+  ^ self _digits: anInteger power: 1 exponent: 0.
+
+"The number of decimal digits of the positive Integer anInteger, given aPower = 10^anExponent to build
+ powers of ten from. Below 10^38 its printString is cheap. Above, protoST prints in quadratic time, so the
+ count starts from a lower bound taken from the bit length (log10 2 truncated to 19 digits) and is settled
+ by comparing anInteger with 10^d, d counting up; 10^d is aPower times a small power when d is at least
+ anExponent (an exact sum passes the power it aligned with), else _pow10: d."
+PBDecimalMath class >> _digits: anInteger power: aPower exponent: anExponent
+  | digits threshold |
+  anInteger < 100000000000000000000000000000000000000 ifTrue: [^ anInteger printString size].
+  digits := (self _bitLength: anInteger) - 1 * 3010299956639811952 // 10000000000000000000 + 1.
+  threshold := digits >= anExponent
+    ifTrue: [aPower * (self _pow10: digits - anExponent)]
+    ifFalse: [self _pow10: digits].
+  [anInteger >= threshold] whileTrue: [
+    digits := digits + 1.
+    threshold := threshold * 10].
+  ^ digits.
+
+"anInteger // aDivisor for positive Integers. protoST divides two large Integers slowly, and runs out of
+ memory beyond about 10^5 digits, so when the quotient is small (at most 2^128) and the divisor large, the
+ quotient is estimated from the leading 192 bits of both (off by at most one) and corrected with a product
+ and a comparison; any other division is protoST's."
+PBDecimalMath class >> _quotientOf: anInteger by: aDivisor
+  | divisorBits drop estimate rest |
+  anInteger < aDivisor ifTrue: [^ 0].
+  divisorBits := self _bitLength: aDivisor.
+  (divisorBits < 256 or: [(self _bitLength: anInteger) - divisorBits > 128]) ifTrue: [^ anInteger // aDivisor].
+  drop := divisorBits - 192.
+  estimate := (self _shift: anInteger right: drop) // (self _shift: aDivisor right: drop).
+  rest := anInteger - (estimate * aDivisor).
+  [rest < 0] whileTrue: [estimate := estimate - 1. rest := rest + aDivisor].
+  [rest >= aDivisor] whileTrue: [estimate := estimate + 1. rest := rest - aDivisor].
+  ^ estimate.
+
+"anInteger shifted right by aCount places, at most 2^19 at a time (protoST's bitShift: limit)."
+PBDecimalMath class >> _shift: anInteger right: aCount
+  | value rest |
+  value := anInteger.
+  rest := aCount.
+  [rest > 524288] whileTrue: [
+    value := value bitShift: -524288.
+    rest := rest - 524288].
+  ^ value bitShift: rest negated.
+
+"10^anInteger for anInteger >= 0, built as 5^anInteger shifted left by anInteger places: the power of five
+ has under three quarters of the digits, which halves protoST's cost (multiplication is quadratic there).
+ The shift goes by at most 2^19 places at a time (protoST's bitShift: limit)."
+PBDecimalMath class >> _pow10: anInteger
+  | power rest |
+  anInteger < 64 ifTrue: [^ 10 raisedTo: anInteger].
+  power := 5 raisedTo: anInteger.
+  rest := anInteger.
+  [rest > 524288] whileTrue: [
+    power := power bitShift: 524288.
+    rest := rest - 524288].
+  ^ power bitShift: rest.
+
+"The number of bits of the positive Integer anInteger, by right shifts (protoST's highBit is slow on
+ large Integers, and bitShift: takes at most about a million places at once, so the shifts go by 2^19)."
+PBDecimalMath class >> _bitLength: anInteger
+  | rest bits low high |
+  rest := anInteger.
+  bits := 0.
+  [(rest bitShift: -524288) > 0] whileTrue: [
+    rest := rest bitShift: -524288.
+    bits := bits + 524288].
+  low := 0.
+  high := 524288.
+  [high - low > 1] whileTrue: [
+    | middle |
+    middle := low + high // 2.
+    (rest bitShift: middle negated) > 0 ifTrue: [low := middle] ifFalse: [high := middle]].
+  ^ bits + high.
 
 "The value aBlock answers (it is given the collection to add the raised conditions to); signals the
  PBDecimalTrap of the conditions aContext traps, if any."
@@ -199,7 +299,7 @@ PBDecimalMath class >> _finish: aBlock context: aContext
   conditions := Set new.
   result := aBlock value: conditions.
   trapped := self _conditionOrder select: [:each |
-    (conditions includes: each) and: [(aContext at: 4) includes: (self _signalOf: each)]].
+    (conditions includes: each) and: [(self _trapsOf: aContext) includes: (self _signalOf: each)]].
   trapped isEmpty ifTrue: [^ result].
   ^ (PBDecimalTrap
       kind: (self _signalOf: trapped first)
@@ -224,19 +324,20 @@ PBDecimalMath class >> _classNameOf: aCondition
  into [Etiny, Emax]; an adjusted exponent above Emax overflows; a value with more digits than the
  precision, or below Etiny, is rounded half even to the precision or to Etiny, and a carry that makes
  one digit too many drops a zero and raises the exponent. The conditions raised are added to
- aCollection; the answer is a Decimal (an infinity on overflow, which every context here traps)."
-PBDecimalMath class >> _fix: aSign coefficient: aCoefficient exponent: anExponent context: aContext conditions: aCollection
+ aCollection; the answer is a Decimal (an infinity on overflow, which every context here traps). aCount
+ is the number of digits of aCoefficient (any value when it is zero)."
+PBDecimalMath class >> _fix: aSign coefficient: aCoefficient digits: aCount exponent: anExponent context: aContext conditions: aCollection
   | precision emax etiny etop digits expMin subnormal |
-  precision := aContext at: 1.
-  emax := aContext at: 2.
-  etiny := (aContext at: 3) - precision + 1.
+  precision := self _precisionOf: aContext.
+  emax := self _emaxOf: aContext.
+  etiny := (self _eminOf: aContext) - precision + 1.
   etop := emax - precision + 1.
   aCoefficient = 0 ifTrue: [
     | clamped |
     clamped := (anExponent max: etiny) min: emax.
     clamped = anExponent ifFalse: [aCollection add: #clamped].
     ^ Decimal sign: aSign coefficient: 0 exponent: clamped].
-  digits := self _digits: aCoefficient.
+  digits := aCount.
   expMin := digits + anExponent - precision.
   expMin > etop ifTrue: [
     aCollection add: #overflow; add: #inexact; add: #rounded.
@@ -253,13 +354,14 @@ PBDecimalMath class >> _fix: aSign coefficient: aCoefficient exponent: anExponen
         changed := true]
       ifFalse: [
         | power remainder |
-        power := 10 raisedTo: expMin - anExponent.
-        quotient := aCoefficient // power.
-        remainder := aCoefficient \\ power.
+        power := self _pow10: expMin - anExponent.
+        quotient := self _quotientOf: aCoefficient by: power.
+        remainder := aCoefficient - (quotient * power).
         changed := remainder ~= 0.
         (remainder * 2 > power or: [remainder * 2 = power and: [quotient \\ 2 = 1]]) ifTrue: [
           quotient := quotient + 1.
-          (self _digits: quotient) > precision ifTrue: [
+          "A carry makes one digit more only when every kept digit was a 9: the quotient is then 10^kept."
+          (kept = precision and: [quotient = (self _pow10: kept)]) ifTrue: [
             quotient := quotient // 10.
             expMin := expMin + 1]]].
     (changed and: [subnormal]) ifTrue: [aCollection add: #underflow].

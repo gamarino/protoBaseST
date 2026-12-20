@@ -661,8 +661,8 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
     - A trap has a `kind` (`#inexact`, `#rounded` or `#overflow`) and Python's message text.
   - `PBDecimalMath class >> divide: a by: b`.
     - It works at 28 digits, `ROUND_HALF_EVEN`, with the Emax and Emin traps.
-    - It signals `#divisionByZero` and `#invalidOperation` as Python's context does.
-  - `PBDecimalMath class >> fixed: aDecimal` (F10): rounds into the 28-digit default context, Etiny included. `divide:by:` and `PBExpressionText _negated:` both use it, so one copy of that rounding exists.
+    - It answers as rc6's `_DIVIDE` context does: that context does not trap DivisionByZero, so a non-zero dividend over a zero divisor answers an Infinity (amended in Task 6, review departure 1), and `0/0` traps as `#invalidOperation` (DivisionUndefined).
+  - `PBDecimalMath class >> fixed: aDecimal` (F10): rounds into the 28-digit default context, Etiny included. `PBExpressionText _negated:` uses it through `negated:`; `divide:by:` shares the same private rounding with `_DIVIDE`'s limits (its Emax and traps differ from the default context's), so one copy of that rounding exists.
   - `PBDecimalMath class >> negated: aDecimal`.
 
 **Steps:**
@@ -731,7 +731,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - [ ] **Step 7: Commit** `Expression evaluation and kinds; 119 rc6 expression vectors pass`.
 
 **Assumed by the M3/M4 drafts (Task 4 fix round 1).** The chapters' programs run in Task 20 and rely on these; this task's tests cover them.
-- **Division by zero** is `PBValidationError` with rc6's text, "division by zero in '/'", checked before dividing, as rc6's evaluator does (`proto_db/semantic/expressions.py:616-617` at the tag). It is never Task 6's `#divisionByZero` trap leaking out. M4's edge program checks `PBValidationError` containing 'division by zero' for a sum of `(PBAttr named: 'amount') / 0`.
+- **Division by zero** is `PBValidationError` with rc6's text, "division by zero in '/'", checked before dividing, as rc6's evaluator does (`proto_db/semantic/expressions.py:616-617` at the tag). Any numeric zero is a zero divisor: the Integer `0` and a Decimal of coefficient 0 of either sign and any exponent (`0`, `0.00`, `-0`), as rc6's `right == 0` is true for each; an Infinity never leaks out (`PBDecimalMath divide:by:` answers one for x/0, as rc6's `_DIVIDE` does). The port of `test_division_by_zero_is_an_error_never_infinity` covers `0`, `Decimal("0")`, `0.00`, `-0` and `0/0` with rc6's text. M4's edge program checks `PBValidationError` containing 'division by zero' for a sum of `(PBAttr named: 'amount') / 0`.
 - **One whole number over another is a Decimal** at 28 digits (D79): M4's edge checks `1 / 3` as `0.3333333333333333333333333333` by `printString`.
 - **The Smalltalk spelling of a computed value defined in Python (S3-P, P3-7).** S1-D refuses a block (P2-21 (e)) and has no spelling for a computed value that `proto_db` catalogues with `languages: ["python"]` and no expression (R276). This task decides it and records it as a decision at the next free P3 number; the M4 draft's module `examples/model/_erp_python_rule.st` assumes `PBComputedDescriptor class >> named: aName languages: anArray with: options`, whose catalog item is `{"kind": "computed", "languages": ["python"], ...}` without `expression`. Then flip `erp_python_rule` in `tests/interop/rc6_corpus_modules.tsv` from `none` to `smalltalk examples/model/_erp_python_rule.st`, and the read refusal of P3-4 names `python_expected` and `erp.Opportunity` in that database (`examples/model/build_python_rule.py`).
 

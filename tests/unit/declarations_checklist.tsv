@@ -1,7 +1,7 @@
 # proto_db semantic declaration and expression tests (tag v2.0.0rc6) and where each is ported; see declarations_checklist.sh for the row rules.
 # columns: proto_db file::function, status, task or reason class, reason (or check label for ported rows)
 test_semantic_expressions.py::test_each_operator	deferred	7	it evaluates each operator on an element; the check_ast of each tree is recorded in the expression text vectors and passes
-test_semantic_expressions.py::test_int_and_decimal_arithmetic_is_exact	ported	tests/unit/decimal_math.st	rc6 test_int_and_decimal_arithmetic_is_exact
+test_semantic_expressions.py::test_int_and_decimal_arithmetic_is_exact	deferred	7	it also asserts that an int times an int stays an int, the evaluator's branch; its Decimal assertions pass in tests/unit/decimal_math.st (check 'rc6 test_int_and_decimal_arithmetic_is_exact')
 test_semantic_expressions.py::test_missing_propagates_and_comparisons_are_false	deferred	7	it evaluates trees on an element (the normative evaluation), the evaluator's subject
 test_semantic_expressions.py::test_float_is_refused_and_unknown_division_like_operators_are_invalid	deferred	7	it evaluates arithmetic on floats and bools; its check_ast refusals of '//' and '%' are recorded in the expression text vectors and pass
 test_semantic_expressions.py::test_root_and_cell_only_in_queries	ported	tests/conformance/rc6_expression_text.st	vector test_root_and_cell_only_in_queries

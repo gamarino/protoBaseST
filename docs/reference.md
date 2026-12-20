@@ -796,21 +796,26 @@ A condition the context traps signals `PBDecimalTrap` (an `Error`, not a `PBDBEr
 `'[<class ''decimal.Overflow''>, <class ''decimal.Inexact''>, <class ''decimal.Rounded''>]'` for an exact
 result above `MAX_EMAX`, `'[<class ''decimal.DivisionUndefined''>]'` (kind `#invalidOperation`) for `0 / 0`.
 In the exact context, a result whose exponent falls below Etiny drops digits: `#inexact` when a dropped digit is
-not zero, `#rounded` when only zeros are dropped. An exact sum or difference of non-zero operands whose exponents
-are more than `PBDecimalMath alignmentBound` (1000000) apart is `PBNotSupportedError`, never attempted
-(docs/deviations.md).
+not zero, `#rounded` when only zeros are dropped. An exact sum or difference aligns the coefficient of the operand
+with the larger exponent on the other's, as Python does, so `1E+1000001 + 1` is a coefficient of 1,000,002 digits
+(about 1 s); an aligned coefficient of more than `PBDecimalMath exactDigitsBound` (2,000,000) digits is
+`PBNotSupportedError`, never attempted (decision P3-10, with the measurements). No digit count prints a large
+Integer and no rounding divides two large ones (protoST does both in quadratic time), so `fixed:` of a
+100,000-digit coefficient takes milliseconds.
 
 To add up decimals, fold with `exactAdd:to:` from the Integer 0, as rc6's `sum` does (a left fold from the int
 0, so `0 + 1E+1` is `10`): `lines inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each total]`.
 The answer is a `Decimal` even when every operand is an Integer; a program that needs an Integer for whole
 numbers keeps them apart, as rc6's evaluator does.
 
-Tests: `tests/unit/decimal_math.st` runs the 2612 Decimal vectors (`tests/conformance/vectors-decimal/`,
+Tests: `tests/unit/decimal_math.st` runs the 2617 Decimal vectors (`tests/conformance/vectors-decimal/`,
 recorded from Python by `tests/interop/py_rc6_decimal_vectors.py` through rc6's own context objects and vendored
-by `tests/conformance/fetch_decimal_vectors.sh` with its pinned SHA-256): 112 hand-picked cases (mixed exponents,
-60-digit coefficients, each trap, terminating and non-terminating quotients, ties, Emax and Emin, Etiny, division
+by `tests/conformance/fetch_decimal_vectors.sh` with its pinned SHA-256): 117 hand-picked cases (mixed exponents,
+60-digit coefficients, sums of a million digits, each trap, terminating and non-terminating quotients, ties, Emax and Emin, Etiny, division
 by zero, `0 / 0`, negative zeros) and 500 cases per operation drawn with the seed 20261220. A result's
-`printString` equals Python's `str()`; a trap's kind and text are compared whole.
+`printString` equals Python's `str()` (a result of more than 4096 characters is recorded as runs of one
+character and compared as the sign, coefficient and exponent its text denotes); a trap's kind and text are
+compared whole.
 
 ## Errors
 

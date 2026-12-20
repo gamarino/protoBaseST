@@ -1,4 +1,4 @@
-"EXPECT: decimal math ok (2612 cases, 28 checks)"
+"EXPECT: decimal math ok (2617 cases, 32 checks)"
 "PBDecimalMath (plan phase 3, Task 6; decision P3-1): Decimal arithmetic in the two contexts of proto_db
  v2.0.0rc6's semantic layer (proto_db/semantic/expressions.py :90-95 at the tag): +, - and * exact (_EXACT:
  precision MAX_PREC, traps InvalidOperation, Overflow, Inexact and Rounded), / at 28 digits rounded half even
@@ -16,11 +16,11 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c pinned bytes listed cases json run outcome failures byOp dec text trapOf report |
+| c pinned bytes listed cases json run outcome failures byOp dec text trapOf report longText long |
 c := Check new.
 dec := [:aString | Decimal fromString: aString].
 text := [:aDecimal | aDecimal printString].
-pinned := '471c8d70c03b6ab5a4a3739cb0807222eaca5171e9a90cb3d1d0ba85001acc9f'.
+pinned := 'dd38e0f13dcfb48f0bfa32c25019fe5f84fbcaf4da25e52a51e7264acff10b89'.
 bytes := '../conformance/vectors-decimal/cases.json' asFileReference binaryContents.
 listed := '../conformance/vectors-decimal/cases.sha256' asFileReference contents copyFrom: 1 to: 64.
 (bytes sha256 hex asLowercase = listed and: [listed = pinned]) ifFalse: [
@@ -37,8 +37,29 @@ run := [:op :a :b |
   op = 'negate' ifTrue: [PBDecimalMath negated: a] ifFalse: [
   op = 'fixed' ifTrue: [PBDecimalMath fixed: a] ifFalse: [
   Error signal: 'unknown operation ' , op printString]]]]]]].
+"The answer of aBlock: {#value. the Decimal} or {#trap. 'kind: text'}."
 outcome := [:aBlock |
-  [aBlock value printString] on: PBDecimalTrap do: [:e | e kind , ': ' , e messageText]].
+  [{ #value. aBlock value }] on: PBDecimalTrap do: [:e | { #trap. e kind , ': ' , e messageText }]].
+"A result whose str() is longer than 4096 characters (an exact sum whose operands' exponents are far apart)
+ is recorded as runs of one character (result_runs) and compared as the sign, coefficient and exponent that
+ text denotes, which str() determines one to one (protoST prints an Integer in quadratic time): the text is
+ plain (no exponent part), and its coefficient is built run by run with powers of ten. Answers
+ {sign. coefficient. exponent}."
+longText := [:runs |
+  | sign value point length |
+  sign := 0. value := 0. point := nil. length := 0.
+  runs do: [:run |
+    | ch n power |
+    ch := run first first.
+    n := run last.
+    length := length + n.
+    ch = $- ifTrue: [sign := 1] ifFalse: [
+    ch = $. ifTrue: [point := length] ifFalse: [
+    ('0123456789' includes: ch) ifFalse: [Error signal: 'a long result text holds ' , ch printString].
+    power := 10 raisedTo: n.
+    value := value * power + (ch digitValue * (power - 1) // 9)]]].
+  { sign. value. point isNil ifTrue: [0] ifFalse: [point - length] }].
+long := 0.
 trapOf := [:aBlock | [aBlock value. nil] on: PBDecimalTrap do: [:e | e]].
 
 failures := OrderedCollection new.
@@ -49,16 +70,27 @@ cases do: [:case |
   a := dec value: (case at: 'a').
   b := (case at: 'b') isNil ifTrue: [nil] ifFalse: [dec value: (case at: 'b')].
   got := [outcome value: [run value: op value: a value: b]] on: Error do: [:e |
-    'unexpected ' , e class name , ': ' , e messageText].
+    { #error. 'unexpected ' , e class name , ': ' , e messageText }].
   expected := (case includesKey: 'trap')
     ifTrue: [((case at: 'trap') at: 'kind') , ': ' , ((case at: 'trap') at: 'text')]
-    ifFalse: [case at: 'result'].
+    ifFalse: [(case includesKey: 'result_runs') ifTrue: ['the runs ' , (case at: 'result_runs') printString] ifFalse: [case at: 'result']].
+  got := got first = #value
+    ifTrue: [
+      ((case includesKey: 'result_runs') and: [got last isFinite])
+        ifTrue: [
+          long := long + 1.
+          { got last sign. got last coefficient. got last exponent } = (longText value: (case at: 'result_runs'))
+            ifTrue: [expected]
+            ifFalse: ['a Decimal of exponent ' , got last exponent printString , ' and another coefficient']]
+        ifFalse: [got last printString]]
+    ifFalse: [got last].
   byOp at: op put: (byOp at: op ifAbsent: [0]) + 1.
   got = expected ifFalse: [
     failures add: (case at: 'id') , ' ' , (case at: 'a') , ' ' , op , ' ' , (case at: 'b') printString , ': '
       , got , ', Python says ' , expected]].
 (failures first: (failures size min: 20)) do: [:each | ('FAIL ' , each) displayNl].
 c that: 'every recorded case answers as Python does' is: failures size equals: 0.
+c that: 'the long results are compared by value' is: long equals: 3.
 c that: 'the vectors hold every operation' is: (byOp keys asArray sort: [:x :y | x <= y]) asArray
   equals: #('add' 'divide' 'fixed' 'multiply' 'negate' 'subtract').
 c that: 'the seeded batch is 500 cases per operation' is: ((#('add' 'subtract' 'multiply' 'divide' 'negate')
@@ -87,7 +119,18 @@ c that: 'a non-zero dividend over zero is an infinity: _DIVIDE does not trap Div
 c that: 'an infinite operand is refused' signals: PBValidationError containing: 'finite' during: [PBDecimalMath exactAdd: (dec value: 'Infinity') to: 1].
 c that: 'a NaN operand is refused' signals: PBValidationError containing: 'finite' during: [PBDecimalMath divide: (dec value: 'NaN') by: 1].
 c that: 'a Float operand is refused' signals: PBValidationError containing: 'Float' during: [PBDecimalMath exactMultiply: 1.5 by: 2].
-c that: 'an exact sum needing more digits than the bound is refused, never attempted' signals: PBNotSupportedError containing: 'digits' during: [PBDecimalMath exactAdd: (dec value: '1E+999999999999999999') to: 1].
+c that: 'the bound on an aligned coefficient is 2000000 digits (P3-10)' is: PBDecimalMath exactDigitsBound equals: 2000000.
+c that: 'an exact sum building 2000001 digits is refused, never attempted' signals: PBNotSupportedError containing: '2000000 digits' during: [PBDecimalMath exactAdd: (dec value: '1E+2000000') to: 1].
+c that: 'an exact sum Python cannot hold in memory is refused, never attempted' signals: PBNotSupportedError containing: 'digits' during: [PBDecimalMath exactSubtract: 1 from: (dec value: '1E+999999999999999999')].
+
+"=== the division of large Integers (an estimate from the leading bits, then corrected) ==="
+c that: 'a small quotient of large Integers equals protoST''s, the estimate corrected both ways' is: ([
+    | b q |
+    b := ((2 raisedTo: 192) - 1) * (2 raisedTo: 300) + ((2 raisedTo: 300) - 1).
+    q := 2 raisedTo: 100.
+    { q * b - 1. q * b. q * b + b - 1. (7 raisedTo: 400) + 12345. (10 raisedTo: 700) - 1 } allSatisfy: [:a |
+      { b. (3 raisedTo: 350). (10 raisedTo: 650) + 1 } allSatisfy: [:d |
+        (PBDecimalMath _quotientOf: a by: d) = (a // d)]]] value) equals: true.
 
 "=== PBExpressionText _negated: is negated: (one rounding, F10) ==="
 c that: '_negated: of a decimal is negated:' is: (#('1.0000000000000000000000000015' '-0' '0E-2000000' '15E-1000027' '987654321098765432109876543210987654321098765432109876543210')
@@ -96,15 +139,20 @@ c that: '_negated: of an Integer stays an Integer' is: (PBExpressionText _negate
 c that: '_negated: above Emax traps as Python''s -x does' is: (trapOf value: [PBExpressionText _negated: (dec value: '1E+1000000')]) kind equals: #overflow.
 c that: 'fixed: keeps the sign of a zero' is: (text value: (PBDecimalMath fixed: (dec value: '-0E-2000000'))) equals: '-0E-1000026'.
 
-"=== the arithmetic of the rc6 test functions (tests/unit/test_semantic_expressions.py at v2.0.0rc6) ==="
+"=== the arithmetic of the rc6 test functions (tests/unit/test_semantic_expressions.py at v2.0.0rc6) ===
+ test_int_and_decimal_arithmetic_is_exact also asserts that an int times an int stays an int
+ (10**30 * 10**30 == 10**60): that is the evaluator's branch (Task 7), so its row stays deferred there; its
+ Decimal assertions are checked here."
 c that: 'rc6 test_int_and_decimal_arithmetic_is_exact' is: {
     text value: (PBDecimalMath exactAdd: (dec value: '12345678901234567890.123456789012345678901') to: 1).
     text value: (PBDecimalMath exactMultiply: (dec value: '0.1') by: 3).
     text value: (PBDecimalMath exactMultiply: (dec value: '12345678901234567890.123456789012345678901')
       by: (dec value: '12345678901234567890.123456789012345678901')).
-    (PBDecimalMath exactSubtract: (dec value: '2') from: (dec value: '2')) isKindOf: Decimal }
+    (PBDecimalMath exactSubtract: (dec value: '2') from: (dec value: '2')) isKindOf: Decimal.
+    (PBDecimalMath exactAdd: (dec value: '12345678901234567890.123456789012345678901') to: 1) isKindOf: Decimal.
+    (PBDecimalMath exactMultiply: (dec value: '0.1') by: 3) isKindOf: Decimal }
   equals: { '12345678901234567891.123456789012345678901'. '0.3'.
-    '152415787532388367504953515625666819450.078036934056089014530437433565526596567801'. true }.
+    '152415787532388367504953515625666819450.078036934056089014530437433565526596567801'. true. true. true }.
 "The last two are the aggregate's left fold from the int 0 (0 + 1E+1 + 2E+1, and 0 + 1E+1)."
 c that: 'rc6 test_decimal_exponents_follow_the_general_decimal_arithmetic' is: {
     text value: (PBDecimalMath exactAdd: 1 to: (dec value: '1.50')).
@@ -132,6 +180,6 @@ c that: 'rc6 test_division_rounds_half_even' is: {
     dec value: '1.000000000000000000000000000' }.
 
 report := c report.
-(failures isEmpty and: [report = 'ok 28'])
-  ifTrue: [('decimal math ok (' , cases size printString , ' cases, 28 checks)') displayNl]
+(failures isEmpty and: [report = 'ok 32'])
+  ifTrue: [('decimal math ok (' , cases size printString , ' cases, 32 checks)') displayNl]
   ifFalse: [('decimal math failed: ' , report) displayNl].

@@ -17,14 +17,19 @@ evaluates with (plan phase 3, Task 6; decision P3-1):
 - ``fixed``: ``Context.create_decimal`` in the default context: the value rounded into it as it is, its sign
   kept (the General Decimal Arithmetic's finalisation, CPython's ``_fix``), Etiny = -1000026 included.
 
-The cases are the hand-picked ones below (ids ``hand-<op>-<n>``), then a random batch drawn with
+A few hand-picked results have about a million digits (exact sums whose operands' exponents are far apart);
+their str() is recorded as runs of equal characters (``result_runs``), which keeps cases.json small and lets the
+reader rebuild the value without scanning a million characters. The cases are the hand-picked ones below (ids ``hand-<op>-<n>``), then a random batch drawn with
 ``random.Random(20261220)``: 500 cases for each of add, subtract, multiply, divide and negate (ids
 ``seed-<op>-<n>``), coefficients of 1 to 60 digits, mixed exponents, a few zeros and a few exponents near the
 limits of each context. A case is::
 
     {"id": str, "op": "add" | "subtract" | "multiply" | "divide" | "negate" | "fixed",
      "a": str, "b": str or null,              the operands as Python's str(); b is null for negate and fixed
-     "result": str}                           str() of the answer, or
+     "result": str}                           str() of the answer, or, for a text of more than
+                                              LONG characters,
+     "result_runs": [[str, int], ...]}        str() of the answer as runs of one character: the text
+                                              is the characters repeated, in order, or
      "trap": {"kind": str, "text": str}       the exception raised: kind is its class name with a lower-case
                                               first letter (inexact, rounded, overflow, underflow,
                                               invalidOperation, divisionByZero), text is str() of it
@@ -33,6 +38,7 @@ The recording is deterministic: the same interpreter and seed give the same byte
 """
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import random
@@ -43,6 +49,8 @@ from decimal import ROUND_HALF_EVEN, Context, Decimal, DecimalException, Divisio
 from proto_db.semantic.expressions import _DIVIDE, _EXACT
 
 SEED = 20261220
+#: The longest str() recorded as such; a longer one is recorded as runs.
+LONG = 4096
 PER_OPERATION = 500
 
 #: Python's default decimal context, spelled out so that no thread's current context leaks in.
@@ -69,11 +77,14 @@ HAND = {
         ("0", "1E+1"), ("0.000", "-7"), ("1E+30", "1E-30"), ("-1.1", "-2.22"),
         ("9E+" + MAXE, "1E+" + MAXE),                                  # overflow
         ("0E+" + MAXE, "0E+" + MAXE),
+        ("1E+1000001", "1"),                                           # a wide gap: 1000002 digits
+        ("-1E+1000001", "1E-5"),                                       # a wide gap, negative, 1000007 digits
     ],
     "subtract": [
         ("0.10", "0.10"), ("2", "2"), ("-0", "0"), ("0", "0"), ("-0", "-0"), ("1", "0.001"),
         (BIG, BIG + "0"), ("1E+5", "1E-5"), (SIXTY, "-" + SIXTY),
         ("-9E+" + MAXE, "1E+" + MAXE),                                 # overflow, negative
+        ("1E+1000001", "1"),                                           # a wide gap: 1000001 nines
     ],
     "multiply": [
         ("771.00", "0.5"), ("1.50", "7"), ("1E+1", "1E+1"), ("0.1", "3"), (BIG, BIG), (SIXTY, SIXTY),
@@ -83,6 +94,8 @@ HAND = {
         ("1E-" + MAXE, "1E-" + MAXE),                                  # inexact (below Etiny)
         ("10E-" + MAXE, "1E-" + MAXE),                                 # rounded only (a zero dropped)
         ("1E-" + MAXE, "1E-999999999999999998"),                       # subnormal and exact
+        ("1E+1000001", "3E-1000001"),                                  # large exponents that cancel
+        ("12345E+499999999999999990", "6E+499999999999999990"),        # large exponents, just below Emax
     ],
     "divide": [
         ("29", "3"), ("6", "3"), ("1", "8"), ("5", "2"), ("1", "3"), ("2", "3"), ("100", "4"), ("1.20", "2"),
@@ -134,7 +147,13 @@ def answer(op: str, a: str, b: str | None) -> dict:
         name = type(e).__name__
         case["trap"] = {"kind": name[:1].lower() + name[1:], "text": str(e)}
     else:
-        case["result"] = str(result)
+        text = str(result)
+        if len(text) <= LONG:
+            case["result"] = text
+        else:
+            runs = [[ch, len(list(group))] for ch, group in itertools.groupby(text)]
+            assert "".join(ch * n for ch, n in runs) == text
+            case["result_runs"] = runs
     return case
 
 
