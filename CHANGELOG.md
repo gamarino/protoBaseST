@@ -81,6 +81,18 @@
   declares `base` and the conformance modules as data. Three rows of `registry_checklist.tsv` are ported, three
   read `n/a deviation: P2-17` (no registry shared across spaces, no remembered failure), and the rows that need a
   transaction's registry move to Task 9a.
+- The rc6 corpus resolved by both sides (phase 2 Task 7, `tests/interop/rc6_corpus_resolution.sh`): for every
+  space of the rc6 corpus, `py_rc6_resolution.py` (`proto_db`, inside `with snapshot:`) and
+  `_st_rc6_resolution.st` (`PBResolution` under `registryFrom:`) resolve every object with persisted parents
+  reachable from the roots and mutables: its linearization, and its answer for its own and its parents'
+  attributes, every definition name of the registry and `zz_missing`. `compare_resolution.py` requires
+  equality but for two named rules: `DESCRIPTOR` (a descriptor hit is counted, phase 3 compares it) and
+  `MISSING_MODULE` (both sides refuse a database listing a module that `rc6_corpus_modules.tsv` marks `none`,
+  naming the same database and module). The two sides hold the same modules: the `proto_db` process cannot
+  import a `none` module, and protoBaseST declares exactly the `smalltalk` ones (`base` and the conformance
+  modules, as data). Today the two vector spaces with parented records are compared in full, and the 32
+  databases that list an `erp_*`, `acme_*`, `library_model` or `erp_priced` module are refused by both. The run
+  takes about 3 minutes, within the runner's limit.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

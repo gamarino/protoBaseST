@@ -126,6 +126,16 @@ Not tested, or not proven:
   verifier validates the collections of the current versions only: validating every version of the 200-version
   space of `queries/07_performance_pitfalls.py` takes it about 18 minutes, past the runner's 600-second limit.
   `PBST_RC6_CORPUS_FULL=1` validates every version (`py_rc6_dump.py --validate-history`).
+- **The rc6 corpus resolution** (`tests/interop/rc6_corpus_resolution.sh`, phase 2 Task 7) compares
+  `proto_db`'s and protoBaseST's resolution over the same corpus, for the newest version of each database
+  and through snapshots only. It resolves the objects with persisted parents (the `__catalog` entries and
+  the records of the `parents` and `registry` vector spaces) and the names `py_rc6_resolution.py`'s docstring lists. It
+  does not compare: a descriptor hit (rule `DESCRIPTOR`, counted only, phase 3), so no Computed or Aggregate
+  value is evaluated; the implicit parent of a semantic class's instance (entity records carry no persisted
+  parents; phase 3); older versions. A database that lists a module with no Smalltalk version
+  (`rc6_corpus_modules.tsv`: the `erp_*` and `acme_*` modules until Tasks 11 and 12, `library_model` and
+  `erp_priced` for good) is refused by both sides (rule `MISSING_MODULE`), so its objects answer only their own
+  attributes. The whole run takes about 3 minutes, so it needs no `PBST_RC6_CORPUS_FULL` gate.
 - **Phase D of the cluster (peer fetch):** the fetch service, `commit_query`, their read capping
   after a lease expires (R212) and the `unknown` answers of a member that cannot tell (R240L,
   R234L-R245L) are not ported; the port ignores `fetched` and `commit_info` at DEPTH = 0. Nor
