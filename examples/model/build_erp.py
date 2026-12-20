@@ -15,7 +15,8 @@ the second quote sent to her (two commits, attributed to the sales team), Ann's 
 attributed to her), and the accepted statements of
 erp_experiment.STATEMENTS (one commit, attributed to a glossary review), including what "sales" means in each
 business unit (qualified definitions of erp.SalesOrder.total), the defined concept
-erp.BusinessUnit.booked_sales, and what each code of erp.SalesOrder.state means.
+erp.BusinessUnit.booked_sales, and what each code of erp.SalesOrder.state means; the same commit accepts one
+migration, the rename of erp.Product.sku to code.
 Every value is fixed in this file, so two builds hold the same data (cell names carry a random identity; the
 programs find cells through the model, never by name).
 
@@ -33,8 +34,14 @@ The data, by what the chapters need:
 - M3: Pat Doe, a buyer at Northgate Trading, received the first quote for deal 4 (5000, in the CRM import);
   she then moved to Meridian Holdings, and the second quote for deal 4 (4800) was sent to her there. The
   recipient of erp.Quote is bound to a version, so the first quote still reads Pat at Northgate Trading. The
-  quotes go to deal 4, never to deal 1, whose cell holds exactly two stored records (M2). One price agreement,
+  quotes go to deal 4, never to deal 1, whose cell holds exactly two stored records (M2). Price agreements,
   an identified relationship (erp_pricing): the widget at 29.00 in the price list "2026 USD" from 2026-01-01.
+- M5 and M6: the gadget's price in the same list changed in the world: 38.00 from 2026-01-01, superseded from
+  2026-07-01 by 39.50 (both written by the CRM import, the second through supersede, so the two agreements
+  form one lineage); a query that reads them with no date carries the valid_time_unrestricted caveat. The
+  glossary review's commit also accepts the rename of erp.Product.sku to code: every product's stored record
+  still holds sku, and a read converts it. Its qualified definitions of erp.SalesOrder.total are the change a
+  query asked with since (a version before that commit) reports as definition_changed.
 """
 import os
 import sys
@@ -100,6 +107,12 @@ ORDERS = (
 QUOTES = (("5000", "Northgate Trading"), ("4800", "Meridian Holdings"))
 #: The price agreement: (price list, currency code, currency name, product, price, valid from).
 AGREEMENT = ("2026 USD", "USD", "US dollar", "widget", "29.00", date(2026, 1, 1))
+#: The gadget's price in the same list, which changed in the world: (price, valid from), then the price that
+#: succeeds it and the date from which it holds.
+GADGET_AGREEMENT = ("38.00", date(2026, 1, 1))
+GADGET_SUCCESSOR = ("39.50", date(2026, 7, 1))
+#: The migration the glossary review accepts: the product's field sku is renamed (op, subject, new name, reason).
+RENAME_SKU = ("rename", "erp.Product.sku", "code", "a product code is not a stock-keeping unit in every warehouse")
 #: The orders that were invoiced: the ones active or closed, neither on hold nor cancelled.
 INVOICED_STATES = ("A", "C")
 
@@ -141,8 +154,12 @@ def _populate(tr) -> None:
                      business_unit=units[unit])
     list_name, code, currency_name, product, price, valid_from = AGREEMENT
     currency = s.create("erp.Currency", code=code, name=currency_name)
-    s.relate("erp.PriceAgreement", price_list=s.create("erp.PriceList", name=list_name, currency=currency),
-             product=products[product], price=Decimal(price), valid_from=valid_from)
+    price_list = s.create("erp.PriceList", name=list_name, currency=currency)
+    s.relate("erp.PriceAgreement", price_list=price_list, product=products[product], price=Decimal(price),
+             valid_from=valid_from)
+    gadget = s.relate("erp.PriceAgreement", price_list=price_list, product=products["gadget"],
+                      price=Decimal(GADGET_AGREEMENT[0]), valid_from=GADGET_AGREEMENT[1])
+    s.supersede(gadget.entity, GADGET_SUCCESSOR[1], price=Decimal(GADGET_SUCCESSOR[0]))
     pat = s.create("erp.Person", name="Pat Doe", company=QUOTES[0][1])
     s.relate("erp.Quote", opportunity=deals[3], recipient=pat, amount=Decimal(QUOTES[0][0]))
 
@@ -181,6 +198,8 @@ def _accept_statements(tr) -> None:
     s = semantic(tr)
     for kind, subject, value, qualifiers in STATEMENTS:
         s.accept(s.propose(kind, subject, value, qualifiers=qualifiers))
+    op, subject, name, reason = RENAME_SKU
+    s.accept(s.declare_migration(op, subject, to={"name": name}), reason=reason)
 
 
 def build(space_path: str) -> None:

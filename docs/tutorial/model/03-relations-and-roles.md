@@ -185,8 +185,8 @@ place, only removed and added again. The description says so by what it leaves o
 relationship whose links have cells of their own carries `identified`, and `erp.OrderLine`'s does not.
 
 A relationship can have cells of its own when the model says so; it is then an [identified
-relationship](glossary.md). The database has one: a price agreement, the price of a product in a price list
-during a period, which another link, a price quote, can point at.
+relationship](glossary.md). The database has some: price agreements, each the price of a product in a price
+list during a period, which another link, a price quote, can point at. The widget has one.
 
 <!-- example: examples/model/03_relations_and_roles_3_edge.st -->
 ```smalltalk
@@ -195,7 +195,7 @@ widget := ((view extentOf: 'erp.Product') where: ((PBAttr named: 'name') eq: 'wi
 agreement := widget agreements first.
 agreement price printString displayNl.
 lesson check: 'the agreement has a cell' isTrue: agreement cell notNil.
-lesson check: 'so asking for every agreement finds it' is: ((view extentOf: 'erp.PriceAgreement') members collect: [:each | each cell]) asArray equals: {agreement cell}.
+lesson check: 'so asking for every agreement finds it' isTrue: (((view extentOf: 'erp.PriceAgreement') members collect: [:each | each cell]) asArray includes: agreement cell).
 lesson check: 'the description calls it identified' is: ((view describe: 'erp.PriceAgreement') at: 'identified') equals: true.
 lesson check: 'the price agreed for widgets' is: agreement price printString equals: '29.00'.
 ```
@@ -399,8 +399,8 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   they print a `SKIP:` line ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program links, unlinks or adds a line; the links were written by `build_erp.py`, in
   Python. Changing a link from Smalltalk comes with writing the model ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
-- **The agreement's period is not read.** The price agreement is valid from 2026-01-01 with no end; reading
-  what holds at a given date is a later chapter's subject ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+- **The agreement's period is not read.** The widget's agreement is valid from 2026-01-01 with no end; reading
+  what holds at a given date is chapter M6's subject ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **Two links that state the same fact are not kept in step.** Exercise 2's two routes to a contact are two
   relations; the model shows them, and does not check that they agree. This is `proto_db`'s design
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
@@ -413,4 +413,5 @@ Identified relationships are `proto_db`'s decision D108 and version-bound roles 
 (`proto_db/semantic/entities.py`, its docstring section `Versions and navigation`, at `v2.0.0rc6`). A miss on
 an entity raising `doesNotUnderstand:` is gate answer Q1 (spelling S3-A of
 `docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`), an explicit departure from P2-18. The module
-`erp_pricing`, deal 4's two quotes and the price agreement in `build_erp.py`'s data are decision P3-7.
+`erp_pricing`, deal 4's two quotes and the price agreements in `build_erp.py`'s data are decision P3-7 (the
+gadget's two, added for M5 and M6, decision P3-8).

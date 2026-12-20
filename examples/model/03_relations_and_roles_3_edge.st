@@ -40,7 +40,7 @@ widget := ((view extentOf: 'erp.Product') where: ((PBAttr named: 'name') eq: 'wi
 agreement := widget agreements first.
 agreement price printString displayNl.
 lesson check: 'the agreement has a cell' isTrue: agreement cell notNil.
-lesson check: 'so asking for every agreement finds it' is: ((view extentOf: 'erp.PriceAgreement') members collect: [:each | each cell]) asArray equals: {agreement cell}.
+lesson check: 'so asking for every agreement finds it' isTrue: (((view extentOf: 'erp.PriceAgreement') members collect: [:each | each cell]) asArray includes: agreement cell).
 lesson check: 'the description calls it identified' is: ((view describe: 'erp.PriceAgreement') at: 'identified') equals: true.
 lesson check: 'the price agreed for widgets' is: agreement price printString equals: '29.00'.
 
