@@ -213,4 +213,4 @@ PBDescriptor>>_setName:semantic:fields:extra:
 PBEnum>>_setValues:name:enforced:meaning:
 PBValidity>>_setStart:end:kind:
 PBInvariant>>_setName:tree:spec:
-PBIntent>>_setName:spec:block:
+PBIntent>>_setName:spec:block:origin:

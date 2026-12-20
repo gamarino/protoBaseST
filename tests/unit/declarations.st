@@ -1,4 +1,4 @@
-"EXPECT: ok 165"
+"EXPECT: ok 167"
 "The declarations of S1-D (plan phase 2, Task 9d; decision P2-11; declarations.st): each descriptor's element
  against the items of proto_db v2.0.0rc6 tests/unit/test_semantic_descriptors.py (value kinds, defaults omitted,
  label maps, the cardinality spellings as two ends, the unnamed invariant's name, the intent's parameters), every
@@ -298,6 +298,22 @@ named := [:this | nil].
 c that: 'two intents with different blocks differ'
   is: { (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named) = (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named).
         (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named) = (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: [:this | 1]) }
+  equals: #(true false).
+"Decision P2-24: an intent an extension class declares is told by the class, since each registry build evaluates the
+ class's descriptors again and gets a fresh closure; its hash (the name's) agrees."
+c that: 'one extension class, two closures: one intent; two classes: two intents'
+  is: [| one two other |
+    one := (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: [:this | nil]) _declaredBy: PBExtension.
+    two := (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: [:this | nil]) _declaredBy: PBExtension.
+    other := (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: [:this | nil]) _declaredBy: PBRelationship.
+    { one = two. one hash = two hash. one = other. one origin == PBExtension.
+      one = ((PBIntent named: 'i' with: { 'meaning' -> 'n' } do: [:this | nil]) _declaredBy: PBExtension) }] value
+  equals: #(true true false true false).
+c that: 'an intent an extension class declared and one no class declared: told by the block'
+  is: { ((PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named) _declaredBy: PBExtension)
+      = (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named).
+    ((PBIntent named: 'i' with: { 'meaning' -> 'm' } do: named) _declaredBy: PBExtension)
+      = (PBIntent named: 'i' with: { 'meaning' -> 'm' } do: [:this | nil]) }
   equals: #(true false).
 c that: 'an intent keeps its meaning, parameters and commutes_with'
   is: (PBIntent named: 'add_line' with: { 'meaning' -> 'Add a product to the order'. 'commutes_with' -> #('add_line' 'remove_line').

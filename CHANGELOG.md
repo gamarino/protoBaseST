@@ -330,6 +330,14 @@
   messages and what it answers past the last definition; `tests/unit/object_view.st` (57 checks) adds two checks for
   it. The glossary adds image, object view, registry, snapshot, space, stored record and transaction; M0 defines a
   transaction.
+- Fixed: two builds of one module list from `PBModuleDirectory image` built unequal registries once a listed
+  module declared an intent (`erp_model`'s `move_to`, `acme_sales`' `add_line` and `confirm`). Each build
+  evaluates an extension class's `descriptors` again, and `PBIntent >> =` compared blocks by identity, so the
+  fresh closure made the intent, its `PBDefinition`, its `PBChainLink` and the registry unequal; two in-method
+  views of one record under two such builds compared unequal, and `inherited` refused the other build's running
+  link. An intent now records the extension class that declared it (`PBIntent >> origin`), and two intents are
+  equal when they have the same name and element and the same block or declaring class (decision P2-24);
+  `hash` is unchanged. `tests/unit/registry_equality.st` (new) and two checks in `tests/unit/declarations.st`.
 
 ### Reading formats 5 to 8 (rc6 parity, phase 1)
 

@@ -88,7 +88,7 @@ PBEndDescriptor subclass: #PBRelationToDescriptor.
 Object subclass: #PBEnum instanceVariableNames: 'values name enforced meaning'.
 Object subclass: #PBValidity instanceVariableNames: 'start end kind'.
 Object subclass: #PBInvariant instanceVariableNames: 'name tree spec'.
-Object subclass: #PBIntent instanceVariableNames: 'name spec block'.
+Object subclass: #PBIntent instanceVariableNames: 'name spec block origin'.
 PBExtension subclass: #PBRelationship.
 
 "The name of an unnamed invariant (exprtext.st PBExpressionText invariantNameOf:), defined again after the
@@ -1188,7 +1188,7 @@ PBIntent class >> named: aName with: anOptions do: aBlock
   parameters isEmpty ifFalse: [spec at: 'parameters' put: parameters].
   requires isNil ifFalse: [spec at: 'requires' put: (Dictionary new at: 'ast' put: requires; yourself)].
   commutes isEmpty ifFalse: [spec at: 'commutes_with' put: commutes].
-  ^ self basicNew _setName: aName spec: spec block: aBlock.
+  ^ self basicNew _setName: aName spec: spec block: aBlock origin: nil.
 
 "The parameters aPairs (name -> type), checked (_parameter_type, descriptors.py:879-891): an Array of
  { name. type or nil }."
@@ -1214,13 +1214,23 @@ PBIntent class >> _parameters: aWhere pairs: aPairs
                 , ', a type declaration class nor an entity type name'].
             type]] }].
 
-PBIntent >> _setName: aName spec: aSpec block: aBlock
+PBIntent >> _setName: aName spec: aSpec block: aBlock origin: anExtensionClassOrNil
   "Runs once, on a fresh instance."
   name isNil ifFalse: [^ PBUserError signal: 'PBIntent is immutable'].
   name := aName.
   spec := aSpec.
   block := aBlock.
+  origin := anExtensionClassOrNil.
   ^ self.
+
+"This intent as declared by the extension class anExtensionClass (in its descriptors): a new PBIntent with the
+ same name, spec and block whose origin is anExtensionClass. PBExtension class >> declarationFor: calls it."
+PBIntent >> _declaredBy: anExtensionClass
+  ^ self class basicNew _setName: name spec: spec block: block origin: anExtensionClass.
+
+"The extension class whose descriptors declared it, or nil for an intent no extension class declared."
+PBIntent >> origin
+  ^ origin.
 
 PBIntent >> name
   ^ name.
@@ -1299,9 +1309,17 @@ PBIntent >> _typeNameOf: aReceiver
   (record isClassObject not and: [record isKindOf: PBOpaqueAtom]) ifTrue: [^ record typeName].
   ^ record class typeName.
 
+"Two intents are equal when they are one declaration: the same name and element (its spec), and the same block
+ or the same declaring extension class (decision P2-24). An extension class's descriptors are evaluated again on
+ every registry build, so each build holds a fresh closure over the same block literal; protoST tells two closures
+ apart only by identity, and the class pins the literal, as PBExtensionMethod's class and selector do. proto_db
+ compares an intent by identity (it is the decorated function), and one process imports a module once, so the same
+ declaration is always one function and two declarations are never equal: both hold here. An intent no extension
+ class declared is told by its block."
 PBIntent >> = other
-  ^ (other isClassObject not and: [other isKindOf: PBIntent])
-    and: [block == other block and: [self element = other element]].
+  (other isClassObject not and: [other isKindOf: PBIntent]) ifFalse: [^ false].
+  (block == other block or: [origin notNil and: [origin == other origin]]) ifFalse: [^ false].
+  ^ name = other name and: [self element = other element].
 
 PBIntent >> hash
   ^ name hash.

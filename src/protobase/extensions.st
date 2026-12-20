@@ -234,7 +234,7 @@ PBExtension class >> declarationFor: aModuleName
         ((descriptorDefinitions anySatisfy: [:d | d key = each name]) or: [selectors includes: each name]) ifTrue: [
           ^ PBValidationError signal: here , ': the name is defined more than once'].
         descriptorDefinitions addLast: each name -> ((each isKindOf: PBIntent)
-          ifTrue: [PBDefinition intent: each]
+          ifTrue: [PBDefinition intent: (each _declaredBy: self)]
           ifFalse: [PBDefinition descriptor: each])]].
   definitions := OrderedCollection withAll: descriptorDefinitions.
   selectors do: [:selector |

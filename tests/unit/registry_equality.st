@@ -1,0 +1,82 @@
+"EXPECT: ok 10"
+"Registry equality across builds (phase 2, decision P2-24). PBRegistry build:from: compiles the listed modules'
+ classes again on every build, so an intent declared in an extension class's descriptors is a fresh PBIntent
+ over a fresh closure each time. Two builds of one module list from PBModuleDirectory image must still give
+ equal registries with equal hashes, equal chain links, and views and inherited lookups that accept the other
+ build's links: in proto_db v2.0.0rc6 a module is imported once per process and registries are cached per
+ module set (registry.py:925-976, R257), so the same intent is the same function and compares equal.
+ Two different declarations of an intent stay two intents, as two Python functions are never equal."
+Import from: 'protobase'.
+Import from: '_check'.
+Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_labels'.
+Import from: 'protobase/modules/erp_crm'.
+Import from: 'protobase/modules/acme_sales'.
+Import from: 'protobase/modules/acme_delivery'.
+
+"Two extension classes that declare the same intent, spec and block text alike: two declarations."
+PBModule subclass: #EqTwinModule.
+EqTwinModule class >> moduleName ^ 'eq_twin'.
+EqTwinModule class >> extensions ^ { EqTwinA. EqTwinB }.
+PBExtension subclass: #EqTwinA.
+EqTwinA class >> extends ^ 'eq.A'.
+EqTwinA class >> descriptors
+  ^ { PBIntent named: 'close' with: { 'meaning' -> 'Close it' } do: [:this | this] }.
+PBExtension subclass: #EqTwinB.
+EqTwinB class >> extends ^ 'eq.B'.
+EqTwinB class >> descriptors
+  ^ { PBIntent named: 'close' with: { 'meaning' -> 'Close it' } do: [:this | this] }.
+
+| c textOf build one two link1 link2 record view1 view2 twins |
+c := Check new.
+"'<error class>: <text>' of what aBlock signals, or its answer's printString."
+textOf := [:aBlock | [aBlock value printString] on: PBDBError do: [:e | e class name asString , ': ' , e messageText]].
+build := [:list | PBRegistry build: list from: PBModuleDirectory image].
+
+"--- two builds of one list are equal registries with equal hashes ---"
+one := build value: #('base' 'erp_model').
+two := build value: #('base' 'erp_model').
+c that: 'base and erp_model: equal registries, equal hashes' is: { one = two. one hash = two hash } equals: #(true true).
+c that: 'the intent move_to of the two builds: two PBIntents, equal, equal hashes'
+  is: [| a b |
+    a := ((one chainOf: 'erp.Opportunity') first definitionNamed: 'move_to') value.
+    b := ((two chainOf: 'erp.Opportunity') first definitionNamed: 'move_to') value.
+    { a == b. a block == b block. a = b. a hash = b hash }] value
+  equals: #(false false true true).
+c that: 'the four ERP modules of chapter M8: equal registries'
+  is: (build value: #('base' 'erp_model' 'erp_labels' 'erp_crm')) = (build value: #('base' 'erp_crm' 'erp_labels' 'erp_model'))
+  equals: true.
+c that: 'acme_sales and acme_delivery (intents add_line and confirm): equal registries, equal hashes'
+  is: [| a b | a := build value: #('base' 'acme_sales' 'acme_delivery'). b := build value: #('base' 'acme_sales' 'acme_delivery').
+    { a = b. a hash = b hash }] value
+  equals: #(true true).
+
+"--- the chain links that hold an intent are equal across builds ---"
+link1 := (one chainOf: 'erp.Opportunity') first.
+link2 := (two chainOf: 'erp.Opportunity') first.
+c that: 'the erp_model link of erp.Opportunity: equal across builds, equal hashes'
+  is: { link1 = link2. link1 hash = link2 hash } equals: #(true true).
+
+"--- an inherited lookup accepts the running link of another build of the same list ---"
+record := PBObject withAll: #() parents: #('erp.Opportunity').
+c that: 'inherited from erp_model''s link of one build, under the other build: past the last definition, a miss'
+  is: (textOf value: [(PBResolution resolve: 'stage' in: record registry: two after: link1) isMiss]) equals: 'true'.
+
+"--- two views of one record in a method, under two builds, are equal ---"
+view1 := PBObjectView basicNew _setRecord: record reader: nil registry: one running: link1 invoked: 'move_to' caller: nil.
+view2 := PBObjectView basicNew _setRecord: record reader: nil registry: two running: link2 invoked: 'move_to' caller: nil.
+c that: 'two in-method views of one record under two builds of one list: equal, equal hashes'
+  is: { view1 = view2. view1 hash = view2 hash } equals: #(true true).
+
+"--- two declarations stay two intents ---"
+twins := build value: #('base' 'eq_twin').
+c that: 'two extension classes declaring alike intents: unequal definitions'
+  is: ((twins chainOf: 'eq.A') first definitionNamed: 'close') = ((twins chainOf: 'eq.B') first definitionNamed: 'close')
+  equals: false.
+c that: 'one extension class, two builds: equal definitions'
+  is: ((twins chainOf: 'eq.A') first definitionNamed: 'close')
+    = (((build value: #('base' 'eq_twin')) chainOf: 'eq.A') first definitionNamed: 'close')
+  equals: true.
+c that: 'registries of different module lists stay unequal' is: one = twins equals: false.
+
+c report displayNl.
