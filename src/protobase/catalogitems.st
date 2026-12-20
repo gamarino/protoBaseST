@@ -404,6 +404,8 @@ PBCatalogItems class >> _kindPairsOf: aClass
     'examples_conforming' 'maps' 'examples_violating' 'maps' 'atoms_enforced' 'bool' 'provenance' 'names'
     'ext' 'ext')].
   aClass == PBCatalogExpression ifTrue: [^ #('ast' 'ast' 'ext' 'ext')].
+  aClass == PBMigration ifTrue: [^ #('op' 'text' 'from' 'record' 'to' 'record' 'conversion' 'record' 'state' 'text'
+    'ext' 'ext')].
   aClass == PBCatalogEntity ifTrue: [^ #('type_name' 'text' 'supertypes' 'names' 'meaning' 'text'
     'label' 'language_map' 'help' 'language_map' 'synonyms' 'names' 'key' 'names' 'attributes' 'elements'
     'intents' 'elements' 'constraints' 'elements' 'certification' 'text' 'provenance' 'names' 'retired' 'bool'
@@ -448,6 +450,24 @@ PBCatalogItems class >> _defaultOf: aName class: aClass
 PBCatalogItems class >> _kindOf: aName in: aKinds
   1 to: aKinds size by: 2 do: [:i | (aKinds at: i) = aName ifTrue: [^ aKinds at: i + 1]].
   ^ nil.
+
+"The record types the field aName of kind record refers to (atoms.py RECORD_TYPES, a Migration's from, to and
+ conversion)."
+PBCatalogItems class >> recordTypesOf: aName
+  aName = 'conversion' ifTrue: [^ { PBCatalogExpression }].
+  ^ { PBCatalogAttribute. PBCatalogRole. PBCatalogEntity. PBCatalogRelationship. PBCatalogConstraint }.
+
+"The model item of aRecord, the record a statement's value refers to: an Extension or a Migration, read as
+ moduleItemsOf: reads its records (model.py record_item, :568-579). Another type, or a malformed record, is
+ PBCorruptionError 'Malformed semantic catalog record at <aPath>: ...'; a Migration item is also checked by
+ PBCatalogModel checkMigrationItem:, its refusal given with that prefix."
+PBCatalogItems class >> recordItem: aRecord path: aPath
+  | item |
+  item := self _read: aRecord types: { PBCatalogExtension. PBMigration } path: aPath.
+  (self _is: aRecord kindOf: PBMigration) ifTrue: [
+    [PBCatalogModel checkMigrationItem: item]
+      on: PBValidationError do: [:e | ^ self _malformed: aPath detail: e messageText]].
+  ^ item.
 
 "The record types an element of the field aName of aClass may be (model.py _element_types, :99-107)."
 PBCatalogItems class >> _elementTypesOf: aClass name: aName
@@ -526,6 +546,7 @@ PBCatalogItems class >> _readValue: aValue class: aClass name: aName kind: aKind
     aValue keysAndValuesDo: [:state :successors | out at: state put: successors asArray].
     ^ out].
   aKind = 'expression' ifTrue: [^ self _read: aValue types: { PBCatalogExpression } path: aPath].
+  aKind = 'record' ifTrue: [^ self _read: aValue types: (self recordTypesOf: aName) path: aPath].
   "text, bool, int, value, ast: as stored (checked by check_model: PBCatalogModel check:)."
   ^ aValue.
 

@@ -1,0 +1,1212 @@
+"-- statements.st: PBStatements, the statements about the model of a version: read, in force, composed, viewed --
+
+Phase 3 of the rc6 parity programme, Task 9. proto_db v2.0.0rc6 keeps the statements about the model (spec section
+4; decisions D74, D76, D77, D78, D110) in the root __semanticStatements, a Dictionary from statement id to a
+Statement record (alias 36, PBStatement in catalog.st), and reads them in proto_db/semantic/statements.py. A version's
+statements are those its root holds: every answer below is a function of the items it is given, so a reader of a
+version reads that version's statements, and no state outlives a call (no cache: decision P3-13).
+
+  PBStatements itemsIn: aSnapshotOrTransaction
+      the statements of the version as items (statement_items, :1685, over the checked root, store.py
+      statements_root_value): an Array of PBItemMaps, the fields each record holds in the record's field order
+      (evidence an Array, qualifiers and attribution PBItemMaps, a value that refers to a record the item of that
+      Extension or Migration, any other value as stored; ext left out), in the root's order. A root of another
+      type, an entry that is not a Statement, a key that is not its statement's id, a malformed record and a
+      supersession of a statement not written before it are PBCorruptionError with rc6's texts
+  PBStatements itemsOf: aRoot       the same over a __semanticStatements value (a PBDictionary, or nil: none)
+  PBStatements statementProblem: aFieldMap
+      what is wrong with a Statement's fields as a stored statement, or nil (atoms.py statement_problem)
+  PBStatements checkSupersessions: items
+      refuses a statement that supersedes one not among items or not written before it (check_supersessions)
+  PBStatements inForce: items        the statements in force, as copies, in commit order (in_force, :1173)
+  PBStatements qualifiedConcepts: items
+      the defined concepts in force that state qualifiers, id -> subject (qualified_concepts, :1188)
+  PBStatements applicable: items qualifiers: aQualifiersOrNil
+      { the statements that apply in that view, in composition order. the conflicts } (applicable, :1233)
+  PBStatements applicable: items subject: aSubject kind: aKind qualifiers: aQualifiersOrNil
+      the same, both lists restricted to aSubject and aKind (nil: any)
+  PBStatements view: items qualifiers: aQualifiersOrNil codeModel: aModelOrNil
+      notes, conflicts and hidden_labels of the view, and model, the catalog composed for it, when aModelOrNil is a
+      code model (view, :1296); a PBItemMap in rc6's key order
+  PBStatements compose: items into: aCodeModel
+  PBStatements compose: items into: aCodeModel qualifiers: aQualifiersOrNil
+      the catalog model of aCodeModel with the statements that apply folded in (compose_statements, :1643):
+      layer 1 the code modules, layer 2 the data_extension and data_type statements in force (data modules,
+      composed as modules of their own after the code: _data_layer), layer 3 the other statements in force, each
+      layer in commit order; code_entities (code_enumerations) holds the code layer when the composition differs
+      from it. aCodeModel is not changed. A refusal is rc6's: PBValidationError, or PBDataLayerRefusal for the data
+      layer
+  PBStatements verifiedQueriesOf: aTypeName in: items
+      the verified_query statements in force about aTypeName, in commit order, each {id, question, tree,
+      parameters when it declares some} (session.py verified_queries, :555, and _verified_form)
+  PBStatements sameValue: a with: b, plain: aValue, resolveSubject: aSubject in: anEntities,
+  isDefinedConcept:, isDataDeclared:, isCatalogComputed:, isStatementId:
+      the helpers of the same names (same_value, plain, resolve_subject, ...), which later tasks read through
+
+Items are maps of the fields of a statement, as rc6's items are dicts: id, kind, subject, value, qualifiers,
+status, supersedes, reason, evidence, transaction, sequence, attribution. A pending statement of a transaction has
+transaction nil and orders after every stored one. Every map built here is a PBItemMap written in rc6's order
+(decision P3-12), and a stable sort keeps rc6's order among statements of one commit order.
+
+The writes (propose, accept, replace, retract, withdraw, the checks of a statement before it is written, the
+acceptance policy) are phase 5's; coverage and attributions read the history and are Task 15's and 18's."
+
+Import from: 'protobase/errors'.
+Import from: 'protobase/values'.
+Import from: 'protobase/registry'.
+Import from: 'protobase/codec'.
+Import from: 'protobase/catalog'.
+Import from: 'protobase/keys'.
+Import from: 'protobase/itemmap'.
+Import from: 'protobase/catalogitems'.
+Import from: 'protobase/catalogmodel'.
+Import from: 'protobase/compose'.
+
+Object subclass: #PBStatements.
+
+"=== constants (statements.py :101-146, atoms.py :491, :536-538) ================================="
+
+PBStatements class >> statementsRoot
+  ^ '__semanticStatements'.
+
+PBStatements class >> statuses
+  ^ #('proposed' 'accepted' 'superseded' 'retracted').
+
+"The fields of a statement, in the order of the record (ext is kept in the record, never answered)."
+PBStatements class >> statementFields
+  ^ PBStatement fieldOrder reject: [:name | name = 'ext'].
+
+PBStatements class >> composedKinds
+  ^ #('definition' 'pref_label' 'alt_label' 'defined_concept' 'rule_level' 'migration' 'data_extension' 'data_type').
+
+PBStatements class >> dataKinds
+  ^ #('data_extension' 'data_type').
+
+"The kinds describe shows as notes: every kind that does not compose, but hidden_label (NOTE_KINDS)."
+PBStatements class >> noteKinds
+  ^ #('scope_note' 'example' 'history_note' 'editorial_note' 'value_meaning' 'not_to_confuse_with' 'mapping'
+      'origin' 'verified_query' 'rule_exception').
+
+PBStatements class >> multiValuedKinds
+  ^ #('alt_label' 'hidden_label' 'example' 'not_to_confuse_with' 'mapping' 'verified_query' 'rule_exception'
+      'migration' 'data_extension').
+
+PBStatements class >> elementFields
+  ^ #('attributes' 'roles' 'intents' 'constraints').
+
+PBStatements class >> dataModulePrefix
+  ^ 'data:'.
+
+PBStatements class >> attributionFields
+  ^ #('agent' 'on_behalf_of' 'activity' 'source').
+
+"The kinds whose replacement composes at the place of the first acceptance of its chain (_COMPOSED_IN_PLACE)."
+PBStatements class >> composedInPlace
+  ^ #('migration' 'defined_concept').
+
+"The catalog field each kind that sets one composes into (_SET_FIELDS)."
+PBStatements class >> setFieldOf: aKind
+  aKind = 'definition' ifTrue: [^ 'meaning'].
+  aKind = 'pref_label' ifTrue: [^ 'label'].
+  aKind = 'rule_level' ifTrue: [^ 'level'].
+  ^ nil.
+
+"=== Python's values, as the items hold them ======================================================="
+
+PBStatements class >> _isText: aValue
+  ^ PBCatalogModel _isText: aValue.
+
+"A Python Mapping: a Dictionary (a PBItemMap included) or a PBFrozenDict."
+PBStatements class >> _isMap: aValue
+  ^ aValue isClassObject not and: [(aValue isKindOf: Dictionary) or: [aValue isKindOf: PBFrozenDict]].
+
+"A Python list or tuple: an Array, an OrderedCollection, a PBTuple or a PBFrozenList (never a String)."
+PBStatements class >> _isSequence: aValue
+  aValue isClassObject ifTrue: [^ false].
+  aValue isString ifTrue: [^ false].
+  ^ (aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: _PBSequence]].
+
+PBStatements class >> _isBool: aValue
+  ^ aValue == true or: [aValue == false].
+
+PBStatements class >> _isFalsy: aValue
+  ^ PBCatalogModel _isFalsy: aValue.
+
+PBStatements class >> _keysOf: aMap
+  ^ PBItemMap keysOf: aMap.
+
+PBStatements class >> repr: aValue
+  ^ PBCatalogModel repr: aValue.
+
+PBStatements class >> _invalid: aDetail
+  ^ PBValidationError signal: 'Invalid statement: ' , aDetail.
+
+PBStatements class >> _corrupt: aDetail
+  ^ PBCorruptionError signal: 'Semantic root ' , (PBCodec _pyRepr: self statementsRoot) , ': ' , aDetail.
+
+"aValue with every tuple a list, recursively (a map's values too, a map a PBItemMap in its order), but the operand
+ of a const node, which is kept as it is (plain, :1136)."
+PBStatements class >> plain: aValue
+  (self _isSequence: aValue) ifTrue: [
+    | items |
+    items := aValue asArray.
+    (items notEmpty and: [items first = 'const' and: [self _isText: items first]]) ifTrue: [^ items copy].
+    ^ items collect: [:each | self plain: each]].
+  (self _isMap: aValue) ifTrue: [
+    | out |
+    out := PBItemMap new.
+    (self _keysOf: aValue) do: [:k | out at: k put: (self plain: (aValue at: k))].
+    ^ out].
+  ^ aValue.
+
+"Python's a == b for the values of items: maps by their keys and values whatever the order; a list (an Array, an
+ OrderedCollection or a PBFrozenList) and a tuple (a PBTuple) never equal; numbers by value (a bool as 0 or 1)."
+PBStatements class >> _pyEqual: a to: b
+  ((self _isMap: a) or: [self _isMap: b]) ifTrue: [
+    | keys |
+    ((self _isMap: a) and: [self _isMap: b]) ifFalse: [^ false].
+    keys := (self _keysOf: a) asArray.
+    keys size = (self _keysOf: b) asArray size ifFalse: [^ false].
+    ^ keys allSatisfy: [:k | (b includesKey: k) and: [self _pyEqual: (a at: k) to: (b at: k)]]].
+  ((self _isSequence: a) or: [self _isSequence: b]) ifTrue: [
+    ((self _isSequence: a) and: [self _isSequence: b]) ifFalse: [^ false].
+    ((a isKindOf: PBTuple) = (b isKindOf: PBTuple)) ifFalse: [^ false].
+    a asArray size = b asArray size ifFalse: [^ false].
+    ^ (1 to: a asArray size) allSatisfy: [:i | self _pyEqual: (a asArray at: i) to: (b asArray at: i)]].
+  ((self _isNumeric: a) and: [self _isNumeric: b]) ifTrue: [
+    ^ (self _numeric: a) = (self _numeric: b)].
+  ^ a = b.
+
+PBStatements class >> _isNumeric: aValue
+  ^ (self _isBool: aValue) or: [aValue isClassObject not and: [aValue isNumber]].
+
+PBStatements class >> _numeric: aValue
+  aValue == true ifTrue: [^ 1].
+  aValue == false ifTrue: [^ 0].
+  ^ aValue.
+
+"Whether two statement values are the same value (same_value, :1276): maps by their keys and the values under them,
+ whatever the key order; sequences element by element (a tuple and a list alike); a bool only equals a bool; other
+ scalars by the engine's value equality (D28, PBKeys), so 1 and the Decimal 1 are the same value."
+PBStatements class >> sameValue: one with: other
+  ((self _isMap: one) or: [self _isMap: other]) ifTrue: [
+    | keys |
+    ((self _isMap: one) and: [self _isMap: other]) ifFalse: [^ false].
+    keys := (self _keysOf: one) asArray.
+    (keys size = (self _keysOf: other) asArray size and: [keys allSatisfy: [:k | other includesKey: k]])
+      ifFalse: [^ false].
+    ^ keys allSatisfy: [:k | self sameValue: (one at: k) with: (other at: k)]].
+  ((self _isSequence: one) or: [self _isSequence: other]) ifTrue: [
+    ((self _isSequence: one) and: [self _isSequence: other]) ifFalse: [^ false].
+    one asArray size = other asArray size ifFalse: [^ false].
+    ^ (1 to: one asArray size) allSatisfy: [:i | self sameValue: (one asArray at: i) with: (other asArray at: i)]].
+  ((self _isBool: one) or: [self _isBool: other]) ifTrue: [^ one == other].
+  ^ [(PBKeys compare: one with: other) = 0] on: PBValidationError do: [:e | e return: one = other].
+
+"Whether aValue has the form of a statement id: 'stmt#' and 32 lowercase hexadecimal digits (STATEMENT_ID)."
+PBStatements class >> isStatementId: aValue
+  (self _isText: aValue) ifFalse: [^ false].
+  (aValue size = 37 and: [(aValue copyFrom: 1 to: 5) = 'stmt#']) ifFalse: [^ false].
+  ^ (aValue copyFrom: 6 to: 37) allSatisfy: [:c | c isDigit or: [c >= $a and: [c <= $f]]].
+
+"=== reading the root (statement_items, _decoded_items, :1685-1767; atoms.py :575-610, :796-808) ===="
+
+PBStatements class >> itemsIn: aSnapshotOrTransaction
+  ^ self itemsOf: (self statementsValue: (aSnapshotOrTransaction getRootObject: self statementsRoot)).
+
+"aValue, the value of the root read from a version (nil: absent), checked: anything but a Dictionary is
+ PBCorruptionError (atoms.py statements_value)."
+PBStatements class >> statementsValue: aValue
+  (aValue isNil or: [PBCatalogItems _is: aValue kindOf: PBDictionary]) ifTrue: [^ aValue].
+  ^ self _corrupt: 'its value is a ' , (PBRegistryRoots _pyTypeName: aValue) , ', not a Dictionary'.
+
+PBStatements class >> itemsOf: aRoot
+  | out |
+  aRoot isNil ifTrue: [^ #()].
+  out := OrderedCollection new.
+  aRoot items do: [:assoc |
+    | key record fields problem item |
+    key := assoc key.
+    record := assoc value.
+    (PBCatalogItems _is: record kindOf: PBStatement) ifFalse: [
+      ^ self _corrupt: 'the entry ' , (self repr: key) , ' is a ' , (PBRegistryRoots _pyTypeName: record) , ', not a '
+        , PBStatement typeName].
+    fields := PBItemMap new.
+    PBStatement fieldOrder do: [:name | (record hasField: name) ifTrue: [fields at: name put: (record at: name)]].
+    problem := self statementProblem: fields.
+    problem isNil ifFalse: [^ self _corrupt: 'the entry ' , (self repr: key) , ': ' , problem].
+    key = (fields at: 'id') ifFalse: [
+      ^ self _corrupt: 'the entry ' , (self repr: key) , ' holds the statement ' , (self repr: (fields at: 'id'))].
+    item := PBItemMap new.
+    self statementFields do: [:name |
+      (fields includesKey: name) ifTrue: [
+        | value |
+        value := fields at: name.
+        name = 'evidence'
+          ifTrue: [value := value asArray]
+          ifFalse: [
+            (name = 'qualifiers' or: [name = 'attribution'])
+              ifTrue: [value := self _dictOf: value]
+              ifFalse: [
+                (name = 'value' and: [value isClassObject not and: [value isKindOf: PBAtom]]) ifTrue: [
+                  value := PBCatalogItems recordItem: value
+                    path: self statementsRoot , '[' , (self repr: key) , '].value']]].
+        item at: name put: value]].
+    out add: item].
+  self checkSupersessions: out.
+  ^ out asArray.
+
+"dict(aMap): a PBItemMap of aMap's entries in its order."
+PBStatements class >> _dictOf: aMap
+  | out |
+  out := PBItemMap new.
+  (self _keysOf: aMap) do: [:k | out at: k put: (aMap at: k)].
+  ^ out.
+
+"What is wrong with aFieldMap (a Statement's fields by name) as a stored statement, or nil: the structure only
+ (atoms.py statement_problem, :575-610)."
+PBStatements class >> statementProblem: aFieldMap
+  | missing id supersedes reason evidence attribution |
+  missing := PBStatement requiredFields reject: [:name | aFieldMap includesKey: name].
+  missing isEmpty ifFalse: [^ 'it lacks the required fields ' , (self repr: missing asArray)].
+  id := aFieldMap at: 'id'.
+  (self isStatementId: id) ifFalse: [^ 'id is ' , (self repr: id) , ', not ''stmt#'' and 32 hexadecimal digits'].
+  #('kind' 'subject') do: [:name |
+    | value |
+    value := aFieldMap at: name.
+    ((self _isText: value) and: [value notEmpty]) ifFalse: [
+      ^ name , ' is ' , (self repr: value) , ', not a non-empty str']].
+  ((self _isText: (aFieldMap at: 'status')) and: [self statuses includes: (aFieldMap at: 'status')]) ifFalse: [
+    ^ 'status is ' , (self repr: (aFieldMap at: 'status')) , ', not one of ' , (self repr: self statuses)].
+  supersedes := aFieldMap at: 'supersedes' ifAbsent: [nil].
+  (supersedes notNil and: [(self isStatementId: supersedes) not]) ifTrue: [
+    ^ 'supersedes is ' , (self repr: supersedes) , ', not a statement id'].
+  reason := aFieldMap at: 'reason' ifAbsent: [nil].
+  (reason notNil and: [(self _isText: reason) not]) ifTrue: [
+    ^ 'reason is a ' , (PBRegistryRoots _pyTypeName: reason) , ', not a str'].
+  evidence := aFieldMap at: 'evidence' ifAbsent: [PBTuple withAll: #()].
+  ((evidence isClassObject not and: [evidence isKindOf: PBTuple])
+      and: [evidence asArray allSatisfy: [:ref | self _isText: ref]]) ifFalse: [
+    ^ 'evidence is not a tuple of str'].
+  #('qualifiers' 'ext') do: [:name |
+    | value |
+    value := aFieldMap at: name ifAbsent: [PBItemMap new].
+    ((self _isMap: value) and: [(self _keysOf: value) allSatisfy: [:k | self _isText: k]]) ifFalse: [
+      ^ name , ' is not a map from str to a value']].
+  #('transaction' 'sequence') do: [:name |
+    | value |
+    value := aFieldMap at: name.
+    ((self _isBool: value) not and: [value isClassObject not and: [value isInteger and: [value >= 0]]]) ifFalse: [
+      ^ name , ' is ' , (self repr: value) , ', not a non-negative int']].
+  attribution := aFieldMap at: 'attribution' ifAbsent: [nil].
+  attribution notNil ifTrue: [
+    (self _isMap: attribution) ifFalse: [^ 'attribution is malformed: not a map'].
+    attribution isEmpty ifFalse: [
+      | problem |
+      problem := self attributionProblem: attribution.
+      problem isNil ifFalse: [^ 'attribution is malformed: ' , problem]]].
+  ^ nil.
+
+"What is wrong with aValue as the fields of an Attribution, or nil (atoms.py attribution_problem, :518-532)."
+PBStatements class >> attributionProblem: aValue
+  | unknown bad |
+  (self _isMap: aValue) ifFalse: [
+    ^ 'an attribution is a mapping of ' , (self repr: self attributionFields) , ', not a '
+      , (PBRegistryRoots _pyTypeName: aValue)].
+  unknown := _PBNames sorted: (((self _keysOf: aValue) reject: [:name | self attributionFields includes: name])
+    collect: [:name | self repr: name]) asArray.
+  unknown isEmpty ifFalse: [
+    ^ 'an attribution has no fields ' , (', ' join: unknown) , '; its fields are ' , (self repr: self attributionFields)].
+  (aValue includesKey: 'agent') ifFalse: [^ 'an attribution names its agent'].
+  bad := self attributionFields select: [:name |
+    (aValue includesKey: name) and: [
+      | value |
+      value := aValue at: name.
+      ((self _isText: value) and: [value notEmpty]) not]].
+  bad isEmpty ifFalse: [^ 'the attribution fields ' , (self repr: bad asArray) , ' are not non-empty text'].
+  ^ nil.
+
+"Refuse a statement of items that supersedes a statement which is not among items or was not written before it
+ (check_supersessions, :1770)."
+PBStatements class >> checkSupersessions: items
+  | order |
+  order := Dictionary new.
+  items do: [:item | order at: (item at: 'id') put: (self _order: item)].
+  items do: [:item |
+    | target |
+    target := item at: 'supersedes' ifAbsent: [nil].
+    (target notNil and: [(order includesKey: target) not
+        or: [(self _compare: (order at: target) with: (order at: (item at: 'id'))) >= 0]]) ifTrue: [
+      ^ self _corrupt: 'the statement ' , (self repr: (item at: 'id')) , ' supersedes ' , (self repr: target)
+        , ', which is not a statement written before it']].
+  ^ nil.
+
+"=== commit order and the in-force set (:1151-1231) ================================================"
+
+"The commit order of anItem: { pending. transaction or 0. sequence } (_order: a pending statement, transaction
+ nil, orders after every stored one, by its position)."
+PBStatements class >> _order: anItem
+  | transaction |
+  transaction := anItem at: 'transaction' ifAbsent: [nil].
+  ^ { transaction isNil. transaction isNil ifTrue: [0] ifFalse: [transaction]. anItem at: 'sequence' }.
+
+"-1, 0 or 1: Python's comparison of two sort keys (Arrays compared item by item, false before true)."
+PBStatements class >> _compare: a with: b
+  ((a isKindOf: Array) and: [b isKindOf: Array]) ifTrue: [
+    1 to: (a size min: b size) do: [:i |
+      | c |
+      c := self _compare: (a at: i) with: (b at: i).
+      c = 0 ifFalse: [^ c]].
+    ^ (a size - b size) sign].
+  (a == b or: [a = b]) ifTrue: [^ 0].
+  ^ (self _numeric: a) < (self _numeric: b) ifTrue: [-1] ifFalse: [1].
+
+"aCollection sorted by the keys aBlock gives, stably (Python's sorted: equal keys keep their order)."
+PBStatements class >> _sorted: aCollection by: aBlock
+  | decorated |
+  decorated := (1 to: aCollection size) asArray collect: [:i |
+    { aBlock value: (aCollection at: i). i. aCollection at: i }].
+  ^ ((decorated asSortedCollection: [:x :y |
+      | c |
+      c := self _compare: x first with: y first.
+      c < 0 or: [c = 0 and: [(x at: 2) <= (y at: 2)]]]) asArray) collect: [:each | each at: 3].
+
+"Whether aCloser retires the statement it supersedes: a retraction or a withdrawal always does; an acceptance or
+ a replacement unless it was itself retracted (_retires, :1161)."
+PBStatements class >> _retires: aCloser closers: aClosers
+  (#('retracted' 'superseded') includes: (aCloser at: 'status')) ifTrue: [^ true].
+  ^ (aCloser at: 'status') = 'accepted' and: [
+    ((aClosers at: (aCloser at: 'id') ifAbsent: [#()]) anySatisfy: [:later |
+      #('retracted' 'superseded') includes: (later at: 'status')]) not].
+
+PBStatements class >> inForce: items
+  | ordered closers |
+  ordered := self _sorted: items asArray by: [:item | self _order: item].
+  closers := Dictionary new.
+  ordered do: [:item |
+    | target |
+    target := item at: 'supersedes' ifAbsent: [nil].
+    target notNil ifTrue: [(closers at: target ifAbsentPut: [OrderedCollection new]) add: item]].
+  ^ (ordered select: [:item |
+      (item at: 'status') = 'accepted' and: [
+        ((closers at: (item at: 'id') ifAbsent: [#()]) anySatisfy: [:closer | self _retires: closer closers: closers]) not]])
+    collect: [:item | item copy].
+
+PBStatements class >> qualifiedConcepts: items
+  | out |
+  out := PBItemMap new.
+  (self inForce: items) do: [:item |
+    ((item at: 'kind') = 'defined_concept' and: [(self _isFalsy: (item at: 'qualifiers' ifAbsent: [nil])) not]) ifTrue: [
+      out at: (item at: 'id') put: (item at: 'subject')]].
+  ^ out.
+
+"=== qualified views (:1198-1324) ================================================================="
+
+"Whether a statement qualified by aScope holds in a view qualified by aGiven (_scope_applies)."
+PBStatements class >> _scope: aScope appliesTo: aGiven
+  ^ (self _keysOf: aScope) allSatisfy: [:key |
+    (aGiven includesKey: key) and: [self _pyEqual: (self plain: (aGiven at: key)) to: (self plain: (aScope at: key))]].
+
+"For each accepted statement of items of a kind composed in place, the commit order of the first acceptance of
+ its chain (_first_acceptances, :1211)."
+PBStatements class >> _firstAcceptances: items
+  | byId out |
+  byId := Dictionary new.
+  items do: [:item | byId at: (item at: 'id') put: item].
+  out := Dictionary new.
+  items do: [:item |
+    ((self composedInPlace includes: (item at: 'kind')) and: [(item at: 'status') = 'accepted']) ifTrue: [
+      | first |
+      first := item.
+      [| previous |
+        previous := (first at: 'supersedes' ifAbsent: [nil]) isNil
+          ifTrue: [nil]
+          ifFalse: [byId at: (first at: 'supersedes') ifAbsent: [nil]].
+        (previous notNil and: [(previous at: 'status') = 'accepted'])
+          ifTrue: [first := previous. true]
+          ifFalse: [false]] whileTrue.
+      out at: (item at: 'id') put: (self _order: first)]].
+  ^ out.
+
+PBStatements class >> applicable: items qualifiers: aQualifiers
+  | all forced given origins scoped groups pairs dropped conflicts |
+  all := items asArray.
+  forced := self inForce: all.
+  given := aQualifiers isNil ifTrue: [PBItemMap new] ifFalse: [aQualifiers].
+  origins := self _firstAcceptances: all.
+  scoped := forced select: [:item |
+    | scope |
+    scope := item at: 'qualifiers' ifAbsent: [nil].
+    (self _isFalsy: scope) or: [given isEmpty not and: [self _scope: scope appliesTo: given]]].
+  scoped := self _sorted: scoped by: [:item |
+    | scope |
+    scope := item at: 'qualifiers' ifAbsent: [nil].
+    { scope isNil ifTrue: [0] ifFalse: [(self _keysOf: scope) size].
+      origins at: (item at: 'id') ifAbsent: [self _order: item] }].
+  groups := Dictionary new.
+  pairs := OrderedCollection new.
+  scoped do: [:item |
+    (self multiValuedKinds includes: (item at: 'kind')) ifFalse: [
+      | key levels level scope |
+      key := { item at: 'subject'. item at: 'kind' }.
+      levels := groups at: key ifAbsent: [
+        pairs add: key.
+        groups at: key put: PBItemMap new].
+      scope := item at: 'qualifiers' ifAbsent: [nil].
+      level := scope isNil ifTrue: [0] ifFalse: [(self _keysOf: scope) size].
+      (levels at: level ifAbsentPut: [OrderedCollection new]) add: item]].
+  dropped := Set new.
+  conflicts := OrderedCollection new.
+  pairs do: [:key |
+    | levels settled |
+    levels := groups at: key.
+    settled := false.
+    ((levels keys asSortedCollection: [:a :b | a >= b]) asArray) do: [:level |
+      | members agree |
+      members := (levels at: level) asArray.
+      agree := (members allButFirst anySatisfy: [:item |
+        (self sameValue: (members first at: 'value' ifAbsent: [nil]) with: (item at: 'value' ifAbsent: [nil])) not]) not.
+      agree
+        ifTrue: [settled := true]
+        ifFalse: [
+          members do: [:item | dropped add: (item at: 'id')].
+          settled ifFalse: [
+            conflicts add: (PBItemMap new
+              at: 'subject' put: key first; at: 'kind' put: key last;
+              at: 'statements' put: (members collect: [:item | item at: 'id']);
+              yourself)]]]].
+  ^ { (scoped reject: [:item | dropped includes: (item at: 'id')]) asArray. conflicts asArray }.
+
+"applicable:qualifiers:, both its statements and its conflicts restricted to aSubject and aKind (nil: any)."
+PBStatements class >> applicable: items subject: aSubject kind: aKind qualifiers: aQualifiers
+  | found about |
+  found := self applicable: items qualifiers: aQualifiers.
+  about := [:each | (aSubject isNil or: [(each at: 'subject') = aSubject]) and: [aKind isNil or: [(each at: 'kind') = aKind]]].
+  ^ { found first select: about. found last select: about }.
+
+PBStatements class >> view: items qualifiers: aQualifiers codeModel: aCodeModel
+  | found notes hidden out |
+  found := self applicable: items qualifiers: aQualifiers.
+  notes := PBItemMap new.
+  hidden := PBItemMap new.
+  found first do: [:statement |
+    | kind value subject |
+    kind := statement at: 'kind'.
+    subject := statement at: 'subject'.
+    value := self plain: (statement at: 'value' ifAbsent: [nil]).
+    kind = 'hidden_label'
+      ifTrue: [
+        | texts |
+        texts := hidden at: subject ifAbsent: [#()].
+        value do: [:text | (texts includes: text) ifFalse: [texts := texts copyWith: text]].
+        hidden at: subject put: texts]
+      ifFalse: [
+        (self noteKinds includes: kind) ifTrue: [
+          | kinds |
+          kinds := notes at: subject ifAbsentPut: [PBItemMap new].
+          (self multiValuedKinds includes: kind)
+            ifTrue: [
+              | values |
+              values := kinds at: kind ifAbsent: [#()].
+              (values anySatisfy: [:kept | self sameValue: value with: kept]) ifFalse: [values := values copyWith: value].
+              kinds at: kind put: values]
+            ifFalse: [kinds at: kind put: value]]]].
+  out := PBItemMap new.
+  out at: 'notes' put: notes; at: 'conflicts' put: found last; at: 'hidden_labels' put: hidden.
+  aCodeModel isNil ifFalse: [out at: 'model' put: (self _composed: aCodeModel statements: found first)].
+  ^ out.
+
+"The verified_query statements in force about aTypeName, in commit order: {id, question, tree, parameters when
+ it declares some} (session.py verified_queries and _verified_form, :1247)."
+PBStatements class >> verifiedQueriesOf: aTypeName in: items
+  ^ ((self inForce: items) select: [:item |
+      (item at: 'kind') = 'verified_query' and: [(item at: 'subject') = aTypeName]])
+    collect: [:item |
+      | value out |
+      value := self plain: (item at: 'value').
+      out := PBItemMap new.
+      out at: 'id' put: (item at: 'id'); at: 'question' put: (value at: 'question'); at: 'tree' put: (value at: 'tree').
+      (self _isFalsy: (value at: 'parameters' ifAbsent: [nil])) ifFalse: [
+        out at: 'parameters' put: (self _dictOf: (value at: 'parameters'))].
+      out].
+
+"=== subjects (:156-208) ========================================================================="
+
+"{ type name. element field or nil. element name or nil } of aSubject in anEntities (resolve_subject, :156): a
+ type, or an element of one looked up in its attributes, roles, intents and constraints, then by the aliases a
+ rename left (the element's current name answered); nil when the model has no such element."
+PBStatements class >> resolveSubject: aSubject in: anEntities
+  | dot typeName name entity |
+  (anEntities includesKey: aSubject) ifTrue: [^ { aSubject. nil. nil }].
+  dot := (aSubject size to: 1 by: -1) detect: [:i | (aSubject at: i) = $.] ifNone: [0].
+  dot = 0 ifTrue: [^ nil].
+  typeName := aSubject copyFrom: 1 to: dot - 1.
+  name := aSubject copyFrom: dot + 1 to: aSubject size.
+  entity := anEntities at: typeName ifAbsent: [nil].
+  (entity isNil or: [name isEmpty]) ifTrue: [^ nil].
+  self elementFields do: [:field |
+    ((entity at: field ifAbsent: [#()]) anySatisfy: [:element | (element at: 'name') = name]) ifTrue: [
+      ^ { typeName. field. name }]].
+  self elementFields do: [:field |
+    (entity at: field ifAbsent: [#()]) do: [:element |
+      ((element at: 'aliases' ifAbsent: [#()]) includes: name) ifTrue: [^ { typeName. field. element at: 'name' }]]].
+  ^ nil.
+
+PBStatements class >> _elementOf: anEntities resolved: aResolved
+  (aResolved at: 2) isNil ifTrue: [^ anEntities at: aResolved first].
+  ^ ((anEntities at: aResolved first) at: (aResolved at: 2)) detect: [:element | (element at: 'name') = aResolved last].
+
+"Whether the composed element is a defined concept: a computed attribute whose provenance holds statement ids only."
+PBStatements class >> isDefinedConcept: anElement
+  | provenance |
+  provenance := anElement at: 'provenance' ifAbsent: [nil].
+  ^ ((anElement at: 'kind' ifAbsent: [nil]) = 'computed' and: [(self _isFalsy: provenance) not])
+    and: [provenance asArray allSatisfy: [:origin | self isStatementId: origin]].
+
+"Whether the composed element was declared by a data module: its provenance starts with data:<module>."
+PBStatements class >> isDataDeclared: anElement
+  | provenance |
+  provenance := anElement at: 'provenance' ifAbsent: [nil].
+  ^ (self _isFalsy: provenance) not
+    and: [(self _isText: provenance asArray first) and: [provenance asArray first beginsWith: self dataModulePrefix]].
+
+PBStatements class >> isCatalogComputed: anElement
+  ^ (anElement at: 'kind' ifAbsent: [nil]) = 'computed'
+    and: [(self isDefinedConcept: anElement) or: [self isDataDeclared: anElement]].
+
+"=== the composition (:1326-1652) =================================================================="
+
+PBStatements class >> compose: items into: aCodeModel
+  ^ self compose: items into: aCodeModel qualifiers: nil.
+
+PBStatements class >> compose: items into: aCodeModel qualifiers: aQualifiers
+  ^ self _composed: aCodeModel statements: (self applicable: items qualifiers: aQualifiers) first.
+
+"The catalog model of aCodeModel with aStatements (applicable, in composition order) folded in (_composed, :1620)."
+PBStatements class >> _composed: aCodeModel statements: aStatements
+  | model codeEntities codeEnumerations extensions entities precedence |
+  model := PBItemMap new.
+  (self _keysOf: aCodeModel) do: [:key |
+    (#('code_entities' 'code_enumerations') includes: key) ifFalse: [
+      model at: key put: (PBCatalogItems copy: (aCodeModel at: key))]].
+  codeEntities := model at: 'entities'.
+  codeEnumerations := model at: 'enumerations' ifAbsent: [nil].
+  extensions := aStatements select: [:statement | self dataKinds includes: (statement at: 'kind')].
+  entities := extensions isEmpty
+    ifTrue: [PBCatalogItems copy: codeEntities]
+    ifFalse: [self _dataLayer: model extensions: extensions].
+  precedence := _PBStatementPrecedence model: model entities: entities statements: aStatements
+    enumerations: ((self _isFalsy: codeEnumerations)
+      ifTrue: [PBItemMap new]
+      ifFalse: [PBCatalogItems copy: codeEnumerations]).
+  aStatements do: [:statement |
+    | kind |
+    kind := statement at: 'kind'.
+    kind = 'definition' ifTrue: [self _composeDefinition: entities statement: statement precedence: precedence].
+    kind = 'pref_label' ifTrue: [self _composePrefLabel: entities statement: statement precedence: precedence].
+    kind = 'alt_label' ifTrue: [self _composeAltLabel: entities statement: statement precedence: precedence].
+    kind = 'defined_concept' ifTrue: [self _composeDefinedConcept: entities statement: statement precedence: precedence].
+    kind = 'rule_level' ifTrue: [self _composeRuleLevel: entities statement: statement precedence: precedence].
+    kind = 'migration' ifTrue: [self _composeMigration: entities statement: statement precedence: precedence]].
+  (self _pyEqual: entities to: codeEntities) ifFalse: [
+    model at: 'entities' put: entities.
+    model at: 'code_entities' put: codeEntities].
+  ((self _isFalsy: codeEnumerations) not and: [(self _pyEqual: precedence enumerations to: codeEnumerations) not])
+    ifTrue: [
+      model at: 'enumerations' put: precedence enumerations.
+      model at: 'code_enumerations' put: codeEnumerations].
+  ^ model.
+
+"The text a definition composes: its und text, else the text of the smallest language tag (_text)."
+PBStatements class >> _text: aValue
+  (aValue includesKey: 'und') ifTrue: [^ aValue at: 'und'].
+  ^ aValue at: (_PBNames sorted: (self _keysOf: aValue) asArray) first.
+
+PBStatements class >> _joined: anItem id: aStatementId
+  | provenance |
+  provenance := anItem at: 'provenance' ifAbsent: [nil].
+  provenance isNil ifTrue: [^ anItem at: 'provenance' put: { aStatementId }].
+  (provenance asArray includes: aStatementId) ifFalse: [
+    anItem at: 'provenance' put: (provenance asArray copyWith: aStatementId)].
+
+PBStatements class >> namespaceOf: aField
+  ^ aField = 'constraints' ifTrue: ['constraint'] ifFalse: ['element'].
+
+PBStatements class >> _checkLanguageMap: aKind value: aValue
+  ((self _isMap: aValue) and: [aValue isEmpty not]) ifFalse: [
+    ^ self _invalid: 'the value of a ' , (self repr: aKind)
+      , ' statement is a non-empty map from language tag to text, not ' , (self repr: aValue)].
+  (self _keysOf: aValue) do: [:tag |
+    | text |
+    text := aValue at: tag.
+    (((self _isText: tag) and: [tag notEmpty]) and: [(self _isText: text) and: [text notEmpty]]) ifFalse: [
+      ^ self _invalid: 'the value of a ' , (self repr: aKind) , ' statement maps a language tag to its text; '
+        , (self repr: tag) , ': ' , (self repr: text) , ' is not one']].
+
+PBStatements class >> _notAnElement: aStatement
+  ^ PBValidationError signal: 'The statement ' , (aStatement at: 'id') , ' is about '
+    , (self repr: (aStatement at: 'subject')) , ', which is not an element of the model'.
+
+"The composed items aStatement composes into: the type's entity, or the element and the copies of it in the
+ subject type's subtypes it reaches (_targets, :1395)."
+PBStatements class >> _targets: anEntities statement: aStatement precedence: aPrecedence field: aField
+  | resolved typeName collection name namespace out |
+  resolved := self resolveSubject: (aStatement at: 'subject') in: anEntities.
+  resolved isNil ifTrue: [^ self _notAnElement: aStatement].
+  typeName := resolved first.
+  collection := resolved at: 2.
+  name := resolved last.
+  collection isNil ifTrue: [^ { anEntities at: typeName }].
+  namespace := self namespaceOf: collection.
+  out := OrderedCollection new.
+  anEntities keysAndValuesDo: [:owner :entity |
+    (entity at: collection ifAbsent: [#()]) do: [:element |
+      ((element at: 'name') = name
+          and: [aPrecedence reaches: aField type: typeName namespace: namespace name: name owner: owner]) ifTrue: [
+        out add: element]]].
+  ^ out asArray.
+
+PBStatements class >> _composeDefinition: anEntities statement: aStatement precedence: aPrecedence
+  | targets text |
+  targets := self _targets: anEntities statement: aStatement precedence: aPrecedence field: 'meaning'.
+  self _checkLanguageMap: 'definition' value: (aStatement at: 'value' ifAbsent: [nil]).
+  text := self _text: (aStatement at: 'value').
+  targets do: [:target |
+    target at: 'meaning' put: text.
+    self _joined: target id: (aStatement at: 'id')].
+
+PBStatements class >> _labelled: anEntities statement: aStatement precedence: aPrecedence field: aField
+  | resolved |
+  resolved := self resolveSubject: (aStatement at: 'subject') in: anEntities.
+  (resolved notNil and: [#('intents' 'constraints') includes: (resolved at: 2)]) ifTrue: [
+    ^ PBValidationError signal: 'The statement ' , (aStatement at: 'id') , ' labels '
+      , (self repr: (aStatement at: 'subject')) , ', which has no label'].
+  ^ self _targets: anEntities statement: aStatement precedence: aPrecedence field: aField.
+
+PBStatements class >> _composePrefLabel: anEntities statement: aStatement precedence: aPrecedence
+  | value |
+  self _checkLanguageMap: 'pref_label' value: (aStatement at: 'value' ifAbsent: [nil]).
+  value := aStatement at: 'value'.
+  (self _labelled: anEntities statement: aStatement precedence: aPrecedence field: 'label') do: [:target |
+    | label |
+    label := PBItemMap new.
+    (target at: 'label' ifAbsent: [nil]) isNil ifFalse: [
+      (self _keysOf: (target at: 'label')) do: [:tag | label at: tag put: ((target at: 'label') at: tag)]].
+    (self _keysOf: value) do: [:tag | label at: tag put: (value at: tag)].
+    target at: 'label' put: label.
+    self _joined: target id: (aStatement at: 'id')].
+
+PBStatements class >> _composeAltLabel: anEntities statement: aStatement precedence: aPrecedence
+  | value texts |
+  self _checkLanguageMap: 'alt_label' value: (aStatement at: 'value' ifAbsent: [nil]).
+  value := aStatement at: 'value'.
+  texts := (_PBNames sorted: (self _keysOf: value) asArray) collect: [:tag | value at: tag].
+  (self _labelled: anEntities statement: aStatement precedence: aPrecedence field: nil) do: [:target |
+    | synonyms |
+    synonyms := (target at: 'synonyms' ifAbsent: [#()]) asArray.
+    texts do: [:text | (synonyms includes: text) ifFalse: [synonyms := synonyms copyWith: text]].
+    target at: 'synonyms' put: synonyms.
+    self _joined: target id: (aStatement at: 'id')].
+
+"A defined_concept of Type.name adds the computed attribute name to Type and its subtypes, replacing a defined
+ concept of that name; a type where a module declares the name keeps the module's element (:1451)."
+PBStatements class >> _composeDefinedConcept: anEntities statement: aStatement precedence: aPrecedence
+  | subject dot typeName name ast |
+  subject := aStatement at: 'subject'.
+  dot := (subject size to: 1 by: -1) detect: [:i | (subject at: i) = $.] ifNone: [0].
+  typeName := dot = 0 ifTrue: [''] ifFalse: [subject copyFrom: 1 to: dot - 1].
+  name := subject copyFrom: dot + 1 to: subject size.
+  (anEntities includesKey: typeName) ifFalse: [
+    ^ PBValidationError signal: 'The statement ' , (aStatement at: 'id') , ' is about ' , (self repr: subject)
+      , ', whose type is not in the model'].
+  ast := self plain: (aStatement at: 'value' ifAbsent: [nil]).
+  (self _subtypes: typeName in: anEntities) do: [:owner |
+    | entity held |
+    entity := anEntities at: owner.
+    held := self elementFields inject: OrderedCollection new into: [:all :field |
+      all addAll: ((entity at: field ifAbsent: [#()]) select: [:e | (e at: 'name') = name]); yourself].
+    (held anySatisfy: [:e | (self isDefinedConcept: e) not]) ifFalse: [
+      | element |
+      element := PBItemMap new.
+      element at: 'name' put: name; at: 'kind' put: 'computed';
+        at: 'expression' put: (PBItemMap new at: 'ast' put: (PBCatalogItems copy: ast); yourself);
+        at: 'provenance' put: { aStatement at: 'id' }.
+      owner = typeName ifFalse: [element at: 'inherited_from' put: typeName].
+      entity at: 'attributes'
+        put: (((entity at: 'attributes' ifAbsent: [#()]) asArray reject: [:e | (e at: 'name') = name]) copyWith: element)]].
+
+PBStatements class >> _composeRuleLevel: anEntities statement: aStatement precedence: aPrecedence
+  | value |
+  value := aStatement at: 'value' ifAbsent: [nil].
+  ((self _isText: value) and: [PBCatalogModel ruleLevels includes: value]) ifFalse: [
+    ^ self _invalid: 'the value of a ''rule_level'' statement is one of ' , (self repr: PBCatalogModel ruleLevels)
+      , ', not ' , (self repr: value)].
+  (self _targets: anEntities statement: aStatement precedence: aPrecedence field: 'level') do: [:target |
+    (target includesKey: 'scope') ifFalse: [
+      ^ PBValidationError signal: 'The statement ' , (aStatement at: 'id') , ' sets the level of '
+        , (self repr: (aStatement at: 'subject')) , ', which is not a rule'].
+    (target at: 'enforced' ifAbsent: [true]) == false ifTrue: [
+      target at: 'level' put: value.
+      self _joined: target id: (aStatement at: 'id')]].
+
+"The type and its subtypes in anEntities, sorted (sorted(subtypes(...)))."
+PBStatements class >> _subtypes: aTypeName in: anEntities
+  ^ _PBNames sorted: (PBComposition subtypesOf: aTypeName in: (PBItemMap new at: 'entities' put: anEntities; yourself))
+    asArray.
+
+PBStatements class >> _linearization: aTypeName in: anEntities
+  ^ PBComposition linearizationOf: aTypeName in: (PBItemMap new at: 'entities' put: anEntities; yourself).
+
+"A migration composes the change it states into its subject and the copies of it its subtypes inherit
+ (_compose_migration, :1493; D78, D82, D84)."
+PBStatements class >> _composeMigration: anEntities statement: aStatement precedence: aPrecedence
+  | value resolved typeName collection name op to id |
+  value := aStatement at: 'value' ifAbsent: [nil].
+  id := aStatement at: 'id'.
+  (((value isKindOf: Dictionary) and: [value isClassObject not]) and: [
+      #('rename' 'change_type' 'retire' 'relax' 'tighten' 'attribute_to_role' 'relation_to_relationship'
+        'promote_note') includes: (value at: 'op' ifAbsent: [nil])]) ifFalse: [
+    ^ PBValidationError signal: 'The statement ' , id , ' states a migration this revision does not compose: '
+      , (self repr: value)].
+  resolved := self resolveSubject: (aStatement at: 'subject') in: anEntities.
+  resolved isNil ifTrue: [^ self _notAnElement: aStatement].
+  typeName := resolved first.
+  collection := resolved at: 2.
+  name := resolved last.
+  op := value at: 'op'.
+  collection isNil ifTrue: [
+    op = 'tighten' ifTrue: [
+      #('abstract' 'complete') do: [:key |
+        ((value at: 'to') at: key ifAbsent: [nil]) == true ifTrue: [(anEntities at: typeName) at: key put: true]].
+      ((value at: 'to') at: 'key_enforced' ifAbsent: [nil]) == true ifTrue: [
+        (self _subtypesSet: typeName in: anEntities) do: [:each |
+          (self _isFalsy: ((anEntities at: each) at: 'key' ifAbsent: [nil])) ifFalse: [
+            (anEntities at: each) at: 'key_enforced' put: true]]].
+      ^ nil].
+    op = 'retire' ifFalse: [
+      ^ PBValidationError signal: 'The statement ' , id , ' states a ' , (self repr: op) , ' of the type '
+        , (self repr: typeName)].
+    (anEntities at: typeName) at: 'retired' put: true.
+    ^ nil].
+  to := value at: 'to' ifAbsent: [nil].
+  (self _targets: anEntities
+      statement: ((PBCatalogItems copy: aStatement) at: 'subject' put: typeName , '.' , name; yourself)
+      precedence: aPrecedence field: nil) do: [:target |
+    op = 'rename' ifTrue: [
+      | new |
+      new := to at: 'name'.
+      (target at: 'name') = new ifFalse: [
+        target at: 'aliases' put: ((target at: 'aliases' ifAbsent: [#()]) asArray copyWith: (target at: 'name')).
+        target at: 'name' put: new.
+        self _renamedInverses: anEntities type: typeName old: name new: new]].
+    op = 'change_type' ifTrue: [target at: 'value_type' put: (to at: 'value_type')].
+    op = 'relax' ifTrue: [
+      #('required' 'cardinality' 'enforced' 'level') do: [:key |
+        (to includesKey: key)
+          ifTrue: [target at: key put: (PBCatalogItems copy: (to at: key))]
+          ifFalse: [target removeKey: key ifAbsent: [nil]]]].
+    op = 'tighten' ifTrue: [
+      | from |
+      from := value at: 'from' ifAbsent: [PBItemMap new].
+      (to includesKey: 'target')
+        ifTrue: [target at: 'cardinality' put: (to at: 'cardinality')]
+        ifFalse: [
+          ((self _truthy: (to at: 'value_type_enforced' ifAbsent: [nil]))
+              and: [(self _truthy: (from at: 'value_type_enforced' ifAbsent: [nil])) not])
+            ifTrue: [target at: 'value_type_enforced' put: true]
+            ifFalse: [
+              ((self _truthy: (to at: 'required' ifAbsent: [nil])) and: [(self _truthy: (from at: 'required' ifAbsent: [nil])) not])
+                ifTrue: [target at: 'required' put: true]
+                ifFalse: [
+                  (collection = 'attributes' and: [target includesKey: 'enumeration'])
+                    ifTrue: [
+                      | found |
+                      found := aPrecedence enumerations at: (target at: 'enumeration') ifAbsent: [nil].
+                      found isNil ifTrue: [
+                        ^ PBValidationError signal: 'The statement ' , id , ' enforces the enumeration '
+                          , (self repr: (target at: 'enumeration')) , ', which the model does not declare'].
+                      found at: 'enforced' put: true]
+                    ifFalse: [
+                      target removeKey: 'enforced' ifAbsent: [nil].
+                      target removeKey: 'level' ifAbsent: [nil].
+                      (self _truthy: (to at: 'atoms_enforced' ifAbsent: [nil])) ifTrue: [
+                        target at: 'atoms_enforced' put: true]]]]]].
+    op = 'relation_to_relationship' ifTrue: [
+      #('target' 'inverse' 'inverse_cardinality') do: [:key | target at: key put: (to at: key)]].
+    (#('rename' 'change_type' 'relax' 'tighten' 'relation_to_relationship' 'promote_note') includes: op) ifFalse: [
+      target at: 'retired' put: true].
+    ((to isKindOf: Dictionary) and: [(to includesKey: 'storage') and: [op ~= 'attribute_to_role']]) ifTrue: [
+      target at: 'storage' put: (to at: 'storage')].
+    self _joined: target id: id].
+  ((op = 'tighten' and: [to includesKey: 'target']) and: [self _truthy: (to at: 'inverse' ifAbsent: [nil])]) ifTrue: [
+    anEntities do: [:entity |
+      ((entity at: 'attributes' ifAbsent: [#()]) asArray , (entity at: 'roles' ifAbsent: [#()]) asArray) do: [:end |
+        (((end at: 'name') = (to at: 'inverse') and: [(end at: 'target' ifAbsent: [nil]) = typeName])
+            and: [(end at: 'inverse' ifAbsent: [nil]) = name]) ifTrue: [
+          end at: 'inverse_cardinality' put: (to at: 'cardinality')]]]].
+  op = 'attribute_to_role' ifTrue: [^ self _addedRole: anEntities type: typeName role: to id: id].
+  op = 'relation_to_relationship' ifTrue: [
+    ((anEntities at: (to at: 'target')) at: 'roles') do: [:role |
+      (role at: 'name') = (to at: 'inverse') ifTrue: [
+        role at: 'inverse' put: name; at: 'inverse_cardinality' put: 'many'.
+        self _joined: role id: id]]].
+  ^ nil.
+
+PBStatements class >> _truthy: aValue
+  ^ (self _isFalsy: aValue) not.
+
+PBStatements class >> _subtypesSet: aTypeName in: anEntities
+  ^ PBComposition subtypesOf: aTypeName in: (PBItemMap new at: 'entities' put: anEntities; yourself).
+
+"Add the role aRole (an attribute_to_role's to) to aTypeName's ends and an inherited copy of it to each subtype."
+PBStatements class >> _addedRole: anEntities type: aTypeName role: aRole id: aStatementId
+  (self _subtypes: aTypeName in: anEntities) do: [:owner |
+    | element entity |
+    element := PBCatalogItems copy: aRole.
+    element at: 'provenance' put: { aStatementId }.
+    owner = aTypeName ifFalse: [element at: 'inherited_from' put: aTypeName].
+    entity := anEntities at: owner.
+    entity at: 'attributes' put: ((entity at: 'attributes' ifAbsent: [#()]) asArray copyWith: element)].
+  ^ nil.
+
+"After a rename of the element anOld of aTypeName to aNew: a role whose target is the type, a supertype or a subtype
+ of it and whose inverse names anOld names aNew (_renamed_inverses)."
+PBStatements class >> _renamedInverses: anEntities type: aTypeName old: anOld new: aNew
+  | related |
+  related := (self _linearization: aTypeName in: anEntities) asSet.
+  related addAll: (self _subtypesSet: aTypeName in: anEntities).
+  anEntities do: [:entity |
+    (entity at: 'roles' ifAbsent: [#()]) do: [:role |
+      ((role at: 'inverse' ifAbsent: [nil]) = anOld and: [related includes: (role at: 'target' ifAbsent: [nil])]) ifTrue: [
+        role at: 'inverse' put: aNew]]].
+
+"=== the data layer (layer 2: data_extension and data_type statements; :562-990) ==================="
+
+"The fields a data module changes of an element that exists already (_DESCRIPTIVE_FIELDS, D76)."
+PBStatements class >> descriptiveFields
+  ^ #('caveats' 'examples' 'group' 'help' 'label' 'meaning' 'order' 'synonyms').
+
+PBStatements class >> descriptiveConstraintFields
+  ^ #('meaning' 'message').
+
+PBStatements class >> dataEntityFields
+  ^ #('help' 'label' 'meaning' 'synonyms').
+
+PBStatements class >> composedOnlyFields
+  ^ #('aliases' 'inherited_from' 'provenance' 'retired' 'storage').
+
+PBStatements class >> legacyCardinalities
+  ^ #('one' 'many' '0..1' '1..*').
+
+PBStatements class >> _dataRefusal: aStatementId value: aValue detail: aDetail newType: aBoolean
+  | what |
+  what := aBoolean
+    ifTrue: ['the data type ' , aStatementId , ' (' , (self repr: (aValue at: 'module')) , ') '
+      , (self repr: (aValue at: 'extends'))]
+    ifFalse: ['the data extension ' , aStatementId , ' (' , (self repr: (aValue at: 'module')) , ') of '
+      , (self repr: (aValue at: 'extends'))].
+  ^ PBDataLayerRefusal signal: 'Invalid statement: ' , what , ': ' , aDetail.
+
+"The element of aCodeEntity that anElement (an item) redefines, or nil (_declared_by_code)."
+PBStatements class >> _declaredByCode: aCodeEntity element: anElement
+  | fields |
+  fields := (PBComposition elementType: anElement) = 'constraint'
+    ifTrue: [#('constraints')]
+    ifFalse: [#('attributes' 'roles' 'intents')].
+  fields do: [:field |
+    (aCodeEntity at: field ifAbsent: [#()]) do: [:e | (e at: 'name') = (anElement at: 'name') ifTrue: [^ e]]].
+  ^ nil.
+
+"{ element. owner } that the data item anElement of aTypeName redefines, or { nil. nil } when it is new (_existing)."
+PBStatements class >> _existing: aCodeEntities known: aKnown earlier: anEarlier type: aTypeName element: anElement
+  | lin namespace |
+  lin := self _linearization: aTypeName in: aKnown.
+  lin do: [:node |
+    (aCodeEntities includesKey: node) ifTrue: [
+      | code |
+      code := self _declaredByCode: (aCodeEntities at: node) element: anElement.
+      code isNil ifFalse: [^ { code. 'the code' }]]].
+  namespace := (anElement includesKey: 'scope') ifTrue: ['constraint'] ifFalse: ['element'].
+  lin do: [:node |
+    | found |
+    found := anEarlier at: { node. namespace. anElement at: 'name' } ifAbsent: [nil].
+    found isNil ifFalse: [^ { found. 'an earlier data extension' }]].
+  ^ { nil. nil }.
+
+"What a data type may declare at the type level, against the types of layers 1 and 2 composed before it
+ (_check_new_type, :774)."
+PBStatements class >> _checkNewType: aCodeEntities known: aKnown id: aStatementId value: aValue
+  | typeName entity code where own declared |
+  typeName := aValue at: 'extends'.
+  entity := aValue at: 'entity' ifAbsent: [PBItemMap new].
+  (entity includesKey: 'validity') ifTrue: [
+    ^ self _dataRefusal: aStatementId value: aValue
+      detail: 'a data type declares no record period (validity) in this revision: a period is declared by code '
+        , '(Validity), or the type is declared without one' newType: true].
+  (self _keysOf: entity) do: [:field |
+    ((self dataEntityFields includes: field) or: [#('kind' 'supertypes') includes: field]) ifFalse: [
+      ^ self _dataRefusal: aStatementId value: aValue
+        detail: 'the entity-level field ' , (self repr: field) , ' is not declared as data; a data type states its '
+          , 'supertypes and the descriptive fields ' , (self repr: self dataEntityFields) newType: true]].
+  (entity at: 'supertypes' ifAbsent: [#()]) do: [:supertype |
+    | found |
+    found := aKnown at: supertype ifAbsent: [nil].
+    found isNil ifTrue: [
+      ^ self _dataRefusal: aStatementId value: aValue
+        detail: 'its supertype ' , (self repr: supertype) , ' is no such type of the model; a supertype is a type the '
+          , 'code declares or a data type accepted before it' newType: true].
+    ((found at: 'kind' ifAbsent: [nil]) = 'relationship' or: [found includesKey: 'roles']) ifTrue: [
+      ^ self _dataRefusal: aStatementId value: aValue
+        detail: 'its supertype ' , (self repr: supertype) , ' is a relationship; a data type is an entity type and '
+          , 'specializes entity types only' newType: true]].
+  code := aCodeEntities at: typeName ifAbsent: [nil].
+  code isNil ifTrue: [^ nil].
+  where := 'the code declares the type ' , (self repr: typeName) , ', which the stored catalog declares as data; code '
+    , 'that declares a type of a data type''s name states the same type, and '.
+  (code at: 'supertypes' ifAbsent: [#()]) asArray = (entity at: 'supertypes' ifAbsent: [#()]) asArray ifFalse: [
+    ^ self _dataRefusal: aStatementId value: aValue
+      detail: where , 'the code states the supertypes ' , (self repr: (code at: 'supertypes' ifAbsent: [#()]) asArray)
+        , ', the data type ' , (self repr: (entity at: 'supertypes' ifAbsent: [#()]) asArray) newType: true].
+  own := Set new.
+  self elementFields do: [:field |
+    (code at: field ifAbsent: [#()]) do: [:e | (e includesKey: 'inherited_from') ifFalse: [own add: (e at: 'name')]]].
+  declared := ((aValue at: 'elements' ifAbsent: [#()]) collect: [:e | e at: 'name']) asSet.
+  own = declared ifFalse: [
+    ^ self _dataRefusal: aStatementId value: aValue
+      detail: where , 'the code declares the elements ' , (self repr: (_PBNames sorted: own asArray)) , ', the data type '
+        , (self repr: (_PBNames sorted: declared asArray)) newType: true].
+  ^ nil.
+
+"What a data module may declare, by the item aValue of a data extension or, aNewType, of a data type
+ (_check_data_value, :816). anEarlier is updated with this one's elements."
+PBStatements class >> _checkDataValue: aCodeEntities id: aStatementId value: aValue earlier: anEarlier
+    known: aKnown newType: aNewType
+  | typeName refused |
+  typeName := aValue at: 'extends'.
+  refused := [:detail |
+    self _dataRefusal: aStatementId value: aValue
+      detail: ((aNewType and: [aCodeEntities includesKey: typeName])
+        ifTrue: ['the code declares the type ' , (self repr: typeName) , ', which the stored catalog declares as '
+          , 'data, and states it otherwise (the stored catalog wins: install code that states the same type, or code '
+          , 'that does not declare it): ' , detail]
+        ifFalse: [detail])
+      newType: aNewType].
+  aNewType
+    ifTrue: [self _checkNewType: aCodeEntities known: aKnown id: aStatementId value: aValue]
+    ifFalse: [
+      (aKnown includesKey: typeName) ifFalse: [
+        ^ refused value: 'a data module extends a type of the model (a type the code declares, or a data type '
+          , 'accepted before it); a new type is declared with declare_type'].
+      (self _keysOf: (aValue at: 'entity' ifAbsent: [PBItemMap new])) do: [:field |
+        (self dataEntityFields includes: field) ifFalse: [
+          ^ refused value: 'the entity-level field ' , (self repr: field) , ' is not descriptive; a data module states '
+            , (self repr: self dataEntityFields) , ' of a type']]].
+  (aValue at: 'elements' ifAbsent: [#()]) do: [:element |
+    | name what composed bounded found existing owner key |
+    name := element at: 'name'.
+    what := PBComposition elementType: element.
+    composed := _PBNames sorted: (self composedOnlyFields select: [:field | element includesKey: field]).
+    composed isEmpty ifFalse: [
+      ^ refused value: (self repr: name) , ' states ' , (self repr: composed) , ', which only the composition writes (a '
+        , 'migration''s aliases, retirement and storage key; the provenance)'].
+    what = 'intent' ifTrue: [
+      ^ refused value: (self repr: name) , ' is an intent: a data module declares no behaviour (an intent''s '
+        , 'implementation is code)'].
+    (element at: 'kind' ifAbsent: [nil]) = 'computed_stored' ifTrue: [
+      ^ refused value: (self repr: name) , ' is a maintained aggregate, which code maintains at every write; a data '
+        , 'module declares fields, computed attributes, roles and rules'].
+    (element includesKey: 'default') ifTrue: [
+      ^ refused value: (self repr: name) , ' states a default, which code resolves; a data-declared field reads None '
+        , 'when absent'].
+    (element includesKey: 'enumeration') ifTrue: [
+      ^ refused value: (self repr: name) , ' names an enumeration: a named enumeration is declared by code, and one '
+        , 'that is enforced makes the model stricter on stored data, which only an audited tighten does'].
+    (element includesKey: 'transitions') ifTrue: [
+      ^ refused value: (self repr: name) , ' states a lifecycle (transitions): a lifecycle is a structural rule on '
+        , 'writes, declared by code'].
+    bounded := #('cardinality' 'inverse_cardinality') select: [:k |
+      (element includesKey: k) and: [(self legacyCardinalities includes: (element at: k)) not]].
+    bounded isEmpty ifFalse: [
+      ^ refused value: (self repr: name) , ' states a bound as its ' , bounded first , ' ('
+        , (self repr: (element at: bounded first)) , '): a bound is declared by code, and a data-declared role is '
+        , 'optional (''0..1'' or ''many'', at both ends)'].
+    found := self _existing: aCodeEntities known: aKnown earlier: anEarlier type: typeName element: element.
+    existing := found first.
+    owner := found last.
+    existing isNil
+      ifTrue: [
+        ((element at: 'kind' ifAbsent: [nil]) = 'computed'
+            and: [(element includesKey: 'languages') or: [(element includesKey: 'expression') not]]) ifTrue: [
+          ^ refused value: 'the computed attribute ' , (self repr: name) , ' states its expression, in the model''s '
+            , 'language and nothing else (no code computes it)']]
+      ifFalse: [
+        | allowed |
+        allowed := what = 'constraint' ifTrue: [self descriptiveConstraintFields] ifFalse: [self descriptiveFields].
+        (self _keysOf: element) do: [:field |
+          (field = 'name' or: [allowed includes: field]) ifFalse: [
+            | stated default current |
+            stated := element at: field.
+            default := PBComposition _defaultOf: field.
+            current := existing at: field ifAbsent: [default isNil ifTrue: [nil] ifFalse: [default first]].
+            (((existing includesKey: field) or: [default notNil]) not
+                or: [PBComposition _differs: current from: stated]) ifTrue: [
+              ^ refused value: (self repr: name) , ' is declared by ' , owner , ', and a data module changes only its '
+                , 'descriptive fields ' , (self repr: allowed) , ': its field ' , (self repr: field) , ' is '
+                , ((((existing includesKey: field) or: [default notNil]) not)
+                  ifTrue: ['not stated'] ifFalse: [self repr: current])
+                , ', and the ' , (aNewType ifTrue: ['data type'] ifFalse: ['extension']) , ' states '
+                , (self repr: stated)]]]].
+    key := { typeName. what = 'constraint' ifTrue: ['constraint'] ifFalse: ['element']. name }.
+    owner = 'the code' ifFalse: [
+      | merged |
+      merged := (anEarlier at: key ifAbsent: [PBItemMap new]) copy.
+      (self _keysOf: element) do: [:field | merged at: field put: (element at: field)].
+      anEarlier at: key put: merged]].
+  ^ nil.
+
+"_check_data_value over the data statements anExtensions, in commit order: a data type joins the types the later
+ ones may extend or specialize (_checked_extensions, :899)."
+PBStatements class >> _checkedExtensions: aCodeEntities statements: anExtensions
+  | earlier known |
+  earlier := Dictionary new.
+  known := PBItemMap new.
+  (self _keysOf: aCodeEntities) do: [:k | known at: k put: (aCodeEntities at: k)].
+  anExtensions do: [:statement |
+    | value newType |
+    value := statement at: 'value'.
+    newType := (statement at: 'kind') = 'data_type'.
+    (newType and: [(aCodeEntities includesKey: (value at: 'extends')) not]) ifTrue: [
+      | entity type |
+      entity := value at: 'entity' ifAbsent: [PBItemMap new].
+      type := PBItemMap new.
+      type at: 'kind' put: 'entity'.
+      (self _isFalsy: (entity at: 'supertypes' ifAbsent: [nil])) ifFalse: [
+        type at: 'supertypes' put: (entity at: 'supertypes') asArray].
+      known at: (value at: 'extends') put: type].
+    self _checkDataValue: aCodeEntities id: (statement at: 'id') value: value earlier: earlier known: known
+      newType: newType].
+  ^ nil.
+
+"The entities of layers 1 and 2: the code modules of aModel and the data statements anExtensions folded after
+ them by the composition of modules, each as a module of its own that depends on every code module and on the
+ previous one (_data_layer, :914)."
+PBStatements class >> _dataLayer: aModel extensions: anExtensions
+  | codeEntities modules codeNames owners previous enforcing declaring entities named |
+  codeEntities := aModel at: 'entities'.
+  modules := PBItemMap new.
+  (self _keysOf: (aModel at: 'modules')) do: [:k | modules at: k put: ((aModel at: 'modules') at: k)].
+  codeNames := _PBNames sorted: modules keys asArray.
+  owners := Dictionary new.
+  previous := nil.
+  self _checkedExtensions: codeEntities statements: anExtensions.
+  enforcing := Set new.
+  declaring := Dictionary new.
+  anExtensions do: [:statement |
+    | value key extension module |
+    value := statement at: 'value'.
+    key := statement at: 'id'.
+    extension := PBItemMap new.
+    (self _keysOf: value) do: [:k |
+      k = 'value_types_enforced' ifFalse: [extension at: k put: (PBCatalogItems copy: (value at: k))]].
+    module := PBItemMap new.
+    module at: 'name' put: key; at: 'version' put: '1';
+      at: 'depends' put: (previous isNil ifTrue: [codeNames] ifFalse: [codeNames copyWith: previous]);
+      at: 'extensions' put: { extension }.
+    modules at: key put: module.
+    owners at: key put: (value at: 'module').
+    previous := key.
+    (self _truthy: (value at: 'value_types_enforced' ifAbsent: [nil])) ifTrue: [enforcing add: key].
+    (statement at: 'kind') = 'data_type' ifTrue: [declaring at: key put: (value at: 'extends')]].
+  entities := [(PBComposition composeModules: modules) at: 'entities']
+    on: PBValidationError do: [:e |
+      ^ PBDataLayerRefusal signal: 'The data extensions in force do not compose over the code layer: ' , e messageText].
+  named := [:provenance |
+    | out |
+    out := OrderedCollection new.
+    provenance asArray do: [:origin |
+      ((owners includesKey: origin) and: [(out includes: (owners at: origin)) not]) ifTrue: [out add: (owners at: origin)].
+      out add: origin].
+    out asArray].
+  entities keysAndValuesDo: [:typeName :entity |
+    entity at: 'provenance' put: (named value: (entity at: 'provenance' ifAbsent: [#()])).
+    self elementFields do: [:field |
+      (entity at: field ifAbsent: [#()]) do: [:element |
+        | declaredBy |
+        ((((element at: 'provenance') asArray anySatisfy: [:origin | enforcing includes: origin]) and: [field = 'attributes'])
+            and: [(element at: 'kind' ifAbsent: ['field']) = 'field' and: [element includesKey: 'value_type']]) ifTrue: [
+          element at: 'value_type_enforced' put: true].
+        declaredBy := (element at: 'provenance') asArray first.
+        element at: 'provenance' put: (named value: (element at: 'provenance')).
+        ((self isDataDeclared: element) and: [(element includesKey: 'inherited_from') not]) ifTrue: [
+          (declaring at: declaredBy ifAbsent: [nil]) = typeName ifFalse: [
+            ((element includesKey: 'target') and: [#('one' '1..*') includes: (element at: 'cardinality' ifAbsent: [nil])])
+              ifTrue: [
+                ^ PBDataLayerRefusal signal: 'Invalid statement: the role ' , typeName , '.' , (element at: 'name')
+                  , ' is declared by a data module with the cardinality ' , (self repr: (element at: 'cardinality'))
+                  , ', which every stored entity of the type would break: a data-declared role is optional (''0..1'' or '
+                  , '''many'', at both ends)'].
+            (field = 'attributes' and: [self _truthy: (element at: 'required' ifAbsent: [nil])]) ifTrue: [
+              ^ PBDataLayerRefusal signal: 'Invalid statement: ' , typeName , '.' , (element at: 'name')
+                , ' is declared by a data module and required: a new field is required only through a tighten '
+                , 'migration, audited over the stored data'].
+            (field = 'constraints' and: [(element at: 'enforced' ifAbsent: [true]) ~~ false]) ifTrue: [
+              ^ PBDataLayerRefusal signal: 'Invalid statement: the rule ' , typeName , '.' , (element at: 'name')
+                , ' is declared by a data module and enforced: a rule a data module declares is operational '
+                , '(enforced false); it becomes structural through a tighten migration, audited over the stored '
+                , 'data']]]]]].
+  ^ entities.
+
+"=== the precedence of inherited elements (_Precedence, :1346) ======================================"
+
+Object subclass: #_PBStatementPrecedence instanceVariableNames: 'entities linearizations specific enumerations'.
+
+"The most specific element wins: a definition (pref_label, rule_level) of T.n reaches the copy of n in a type E
+ whose linearization holds T only when no type before T in it (E included) redefines that field of n in the code
+ or a data module, or is the subject of a statement of the same kind about n that composes."
+_PBStatementPrecedence class >> model: aModel entities: anEntities statements: aStatements enumerations: aMap
+  ^ self new _setModel: aModel entities: anEntities statements: aStatements enumerations: aMap.
+
+"Runs once, on a fresh instance: the precedence of one composition (aMap the enumerations it composes into)."
+_PBStatementPrecedence >> _setModel: aModel entities: anEntities statements: aStatements enumerations: aMap
+  | extensions |
+  entities := anEntities.
+  enumerations := aMap.
+  linearizations := Dictionary new.
+  specific := Dictionary new.
+  #('meaning' 'label' 'level') do: [:field | specific at: field put: Set new].
+  extensions := OrderedCollection new.
+  (aModel at: 'modules' ifAbsent: [PBItemMap new]) do: [:module |
+    extensions addAll: (module at: 'extensions' ifAbsent: [#()])].
+  aStatements do: [:statement |
+    (PBStatements dataKinds includes: (statement at: 'kind')) ifTrue: [extensions add: (statement at: 'value')]].
+  extensions do: [:extension |
+    (extension at: 'elements' ifAbsent: [#()]) do: [:element |
+      | namespace |
+      namespace := (element includesKey: 'scope') ifTrue: ['constraint'] ifFalse: ['element'].
+      specific keysAndValuesDo: [:field :found |
+        (element includesKey: field) ifTrue: [found add: { extension at: 'extends'. namespace. element at: 'name' }]]]].
+  aStatements do: [:statement |
+    | field resolved |
+    field := PBStatements setFieldOf: (statement at: 'kind').
+    field isNil ifFalse: [
+      resolved := PBStatements resolveSubject: (statement at: 'subject') in: entities.
+      (resolved notNil and: [(resolved at: 2) notNil]) ifTrue: [
+        (specific at: field) add: { resolved first. PBStatements namespaceOf: (resolved at: 2). resolved last }]]].
+
+_PBStatementPrecedence >> enumerations
+  ^ enumerations.
+
+_PBStatementPrecedence >> linearization: aTypeName
+  ^ linearizations at: aTypeName ifAbsent: [
+    linearizations at: aTypeName put: (PBStatements _linearization: aTypeName in: entities)].
+
+"Whether a statement setting aField (nil: one that adds) of aTypeName's element aName reaches its copy in anOwner."
+_PBStatementPrecedence >> reaches: aField type: aTypeName namespace: aNamespace name: aName owner: anOwner
+  | lin index |
+  anOwner = aTypeName ifTrue: [^ true].
+  lin := self linearization: anOwner.
+  index := lin indexOf: aTypeName.
+  index = 0 ifTrue: [^ false].
+  aField isNil ifTrue: [^ true].
+  ^ ((lin copyFrom: 1 to: index - 1) anySatisfy: [:node |
+    (specific at: aField) includes: { node. aNamespace. aName }]) not.

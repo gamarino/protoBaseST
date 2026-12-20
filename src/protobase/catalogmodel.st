@@ -373,6 +373,13 @@ PBCatalogModel class >> _checkField: aClass name: aName kind: aKind value: aValu
       ^ self _invalid: aPath detail: 'a dict from a state to a list of states (str)'].
     ^ nil].
   aKind = 'expression' ifTrue: [^ self _checkRecord: PBCatalogExpression item: aValue path: aPath].
+  aKind = 'record' ifTrue: [
+    | found |
+    found := self _recordType: aName item: aValue.
+    found isNil ifTrue: [
+      ^ self _invalid: aPath detail: 'a ' , (' or ' join: ((PBCatalogItems recordTypesOf: aName) collect: [:c |
+        self shortName: c])) , ' item, not ' , (self repr: aValue)].
+    ^ self _checkRecord: found item: aValue path: aPath].
   aKind = 'ast' ifTrue: [
     (((self _isList: aValue) or: [PBCatalogItems _is: aValue kindOf: PBFrozenList])
         and: [aValue notEmpty and: [self _isText: aValue asArray first]]) ifFalse: [
@@ -393,6 +400,45 @@ PBCatalogModel class >> _checkField: aClass name: aName kind: aKind value: aValu
   aKind = 'entity_map' ifTrue: [^ self _checkEntityMap: aValue path: aPath].
   aKind = 'elements' ifTrue: [^ self _checkElements: aClass name: aName value: aValue path: aPath].
   ^ self _invalid: aPath detail: 'the field kind ' , (self repr: aKind) , ' has no model form'.
+
+"The record type of anItem that the field aName of kind record refers to, by its required fields, or nil when it
+ is none the field takes (model.py _record_type, :123-141)."
+PBCatalogModel class >> _recordType: aName item: anItem
+  | found |
+  (self _isDict: anItem) ifFalse: [^ nil].
+  found := (anItem includesKey: 'ast') ifTrue: [PBCatalogExpression] ifFalse: [
+    (anItem includesKey: 'type_name') ifTrue: [
+      (anItem includesKey: 'roles') ifTrue: [PBCatalogRelationship] ifFalse: [PBCatalogEntity]] ifFalse: [
+    (anItem includesKey: 'scope') ifTrue: [PBCatalogConstraint] ifFalse: [
+    (anItem includesKey: 'kind') ifTrue: [PBCatalogAttribute] ifFalse: [
+    (anItem includesKey: 'target') ifTrue: [PBCatalogRole] ifFalse: [nil]]]]].
+  found isNil ifTrue: [^ nil].
+  ^ ((PBCatalogItems recordTypesOf: aName) includes: found) ifTrue: [found] ifFalse: [nil].
+
+"The operations and states of a Migration (atoms.py MIGRATION_OPS, MIGRATION_STATES)."
+PBCatalogModel class >> migrationOps
+  ^ #('rename' 'change_type' 'relax' 'tighten' 'attribute_to_role' 'relation_to_relationship' 'reclassify' 'retire'
+      'promote_note').
+
+PBCatalogModel class >> migrationStates
+  ^ #('declared' 'backfilling' 'complete').
+
+"Check anItem, the model item of a Migration: the structure of its record, then its op and state (model.py
+ check_migration_item, :582-590; atoms.py migration_problem, :693-706). PBValidationError 'Invalid catalog model
+ at migration...: ...' names the first problem."
+PBCatalogModel class >> checkMigrationItem: anItem
+  | ext |
+  self _checkRecord: PBMigration item: anItem path: 'migration'.
+  (self migrationOps includes: (anItem at: 'op')) ifFalse: [
+    ^ self _invalid: 'migration' detail: 'op is ' , (self repr: (anItem at: 'op')) , ', not one of '
+      , (self repr: self migrationOps)].
+  (self migrationStates includes: (anItem at: 'state')) ifFalse: [
+    ^ self _invalid: 'migration' detail: 'state is ' , (self repr: (anItem at: 'state')) , ', not one of '
+      , (self repr: self migrationStates)].
+  ext := anItem at: 'ext' ifAbsent: [PBItemMap new].
+  ((self _isDict: ext) and: [ext keys allSatisfy: [:k | self _isText: k]]) ifFalse: [
+    ^ self _invalid: 'migration' detail: 'ext is not a map from str to a value'].
+  ^ nil.
 
 PBCatalogModel class >> _checkEntityMap: aValue path: aPath
   (self _isDict: aValue) ifFalse: [

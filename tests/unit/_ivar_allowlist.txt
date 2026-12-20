@@ -219,3 +219,4 @@ PBIntent>>_setName:spec:block:origin:
 PBDecimalTrap>>_setKind:text:
 PBExpressionReader>>_setCells:defaults:element:fallback:agentRules:
 PBItemMap>>_initOrder
+_PBStatementPrecedence>>_setModel:entities:statements:enumerations:

@@ -13,9 +13,8 @@ naming a different rc6 class; otherwise every semantic comparison stops (exit 2)
 many-to-one entry needs its own decision row when it arises. The rc6 v2.0.0rc6 classes with no
 counterpart yet, which a semantic replay refuses to match until a class with that phrase is
 added: ProtoConstraintError, ProtoAttributeNameError, ProtoStalePagerError,
-ProtoNotAuthorizedError, ProtoBacklogFullError, ProtoWriteRefusedError (proto_db/errors.py),
-DataLayerRefusal (proto_db/semantic/statements.py) and ModulesBeingImported
-(proto_db/registry.py)."
+ProtoNotAuthorizedError, ProtoBacklogFullError, ProtoWriteRefusedError (proto_db/errors.py)
+and ModulesBeingImported (proto_db/registry.py)."
 
 Error subclass: #PBDBError instanceVariableNames: 'listedModules'.
 PBDBError comment: 'Root of every error protoBaseST signals. Counterpart of ProtoBase ProtoDBError.'.
@@ -37,6 +36,9 @@ PBDBError >> listedModules
 
 PBDBError subclass: #PBValidationError.
 PBValidationError comment: 'An invalid argument, schema or data shape. Counterpart of ProtoBase ProtoValidationError.'.
+
+PBValidationError subclass: #PBDataLayerRefusal.
+PBDataLayerRefusal comment: 'The data extensions and data types in force do not compose over the code layer (layer 2 of the composition of statements): an element a data module declares disagrees with the code, or declares what a data module may not (statements.st). Counterpart of proto_db DataLayerRefusal.'.
 
 PBValidationError subclass: #PBReferenceError.
 PBReferenceError comment: 'A reference to a database version that is malformed, names no version, or names a version of another database (a client error). Counterpart of ProtoBase ProtoReferenceError.'.
