@@ -94,7 +94,7 @@ c that: 'the describe records of the corpus, selected and left out, are the pinn
   is: (json parse: (FileReference path: tree , '/counts.json') contents)
   equals: (Dictionary new
     at: 'corpus_describes' put: 1646; at: 'selected' put: 89; at: 'types' put: 7; at: 'spaces' put: 7;
-    at: 'databases' put: 7; at: 'unchanged' put: 1527; at: 'held_out_q4' put: 30;
+    at: 'databases' put: 7; at: 'unchanged' put: 1557;
     at: 'migration_describes' put: 183; at: 'migration_selected' put: 183; at: 'migration_with_key' put: 18;
     at: 'migration_refs' put: 17;
     yourself).

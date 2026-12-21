@@ -36,8 +36,9 @@
  image): every PBModule subclass this program loaded, the modules rc6_corpus_modules.tsv gives a Smalltalk version,
  as _st_rc6_resolution.st loads them: src/protobase/modules/base.st, the registry and catalog fixtures of
  tests/conformance, the module files src/protobase/modules/erp_*.st and acme_*.st the corpus lists, and
- examples/model/_erp_python_rule.st. The two modules the corpus declares inside chapter scripts, library_model and
- erp_priced, have none: their databases are held out (q4) by the driver."
+ examples/model/_erp_python_rule.st, and the two modules the corpus declares inside chapter scripts, library_model and
+ erp_priced, from their test fixtures tests/fixtures/modules/library_model.st and erp_priced.st (gate answer Q4,
+ decision P3-30; not shipped: no file of src/ imports them)."
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
 Import from: '_rc6_catalog_fixture'.
@@ -54,6 +55,8 @@ Import from: 'protobase/modules/erp_pricing'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
 Import from: '_erp_python_rule'.
+Import from: 'library_model'.
+Import from: 'erp_priced'.
 Import from: '_rc6_typed_args'.
 
 | json args handlers kinds space databases sessions requests out |

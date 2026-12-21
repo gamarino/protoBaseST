@@ -774,8 +774,11 @@ snapshot answer, checked by the store vectors (`tests/unit/semantic_loading.st`)
   sessions, takes 72.4 s (+-0.9 %) with the memo against 99.0 s (+-2.0 %) without it.
 - **A module with no Smalltalk version.** A database that lists one gives a session whose first read refuses with
   the registry's text, "Database '<name>' lists modules this process cannot load: ..." (decision P2-2, pre-flight
-  F27), where rc6, which imports the module, answers. The corpus databases of this kind are held out for gate Q4,
-  listed and counted in [not-done.md](not-done.md#held-out-for-gate-q4).
+  F27), where rc6, which imports the module, answers. The rc6 corpus has two such modules, `library_model` and
+  `erp_priced`, declared inside chapter scripts; since gate answer Q4 (decision P3-30) they have Smalltalk test
+  fixtures, not shipped, which only the semantic replay loads, so their databases are replayed and compared
+  ([not-done.md](not-done.md#held-out-for-gate-q4)). A program on protoBaseST that opens such a database is still
+  refused.
 - **A session over a snapshot only.** `PBSemanticSession on:` takes a `PBSnapshot`; rc6's session over a
   transaction, which sees its own installs and statements, is phase 5's: a `PBTransaction` is refused with
   `PBNotSupportedError`. Anything else is refused as rc6 refuses it, with its text ("A semantic session reads a read

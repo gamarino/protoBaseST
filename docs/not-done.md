@@ -56,10 +56,11 @@ design (spec section 2) or a cut made while building, with its reason.
   diagnose calls rc6's tests of them make, all are compared but 3 over a computed attribute defined in Python
   (P3-4), whose definition caveats are compared instead, counted in `tests/unit/semantic_query_checks.st`; the
   tests that call `operations.query` or `check_query` through the agent surface are Task 18's. Of the corpus's
-  229 queries, every one but the 9 held out for gate Q4 is replayed and compared whole
+  229 queries, every one is replayed and compared whole
   (`rc6_semantic_replay.sh --kind query`). The full corpus replay (Task 16, P3-26) compares every recorded call of
-  every kind over the 63 spaces: 2217 of 2279 replayed and equal, the 62 Q4 records and the 0 `pending_writes`
-  records held out on their pinned lists ([gate Q4](#held-out-for-gate-q4), [phase 5](#deferred-to-phase-5-calls-over-uncommitted-writes)).
+  every kind over the 63 spaces: 2279 of 2279 replayed and equal since gate answer Q4 (Task 17, P3-30: the 62
+  records over the databases that list `library_model` or `erp_priced` are replayed through Smalltalk test
+  fixtures), and the 0 `pending_writes` records held out on their pinned list; the Q4 list is empty ([gate Q4](#held-out-for-gate-q4), [phase 5](#deferred-to-phase-5-calls-over-uncommitted-writes)).
 - No writes to `RepeatedKeysDictionary`.
 - No IANA time zones: no wall-clock conversion; a fixed pinned list of zone keys.
 - The runtime registry is read, not installed: a database's module list, its registry and the resolution
@@ -161,10 +162,12 @@ Not tested, or not proven:
   declarations do not port `proto_db`'s `check_text` on module, registry and definition names (`registry.py`
   `_check_name`): protoST Strings can hold a lone surrogate (`String with: (Character value: 16rD800)` has size 1), so
   such a name is accepted where `proto_db` refuses it. Nothing writes these names before phase 5, where the codec
-  refuses lone surrogates. Two modules of the corpus have no Smalltalk version, for good: `library_model`
+  refuses lone surrogates. Two modules of the corpus are not shipped; test fixtures only: `library_model`
   (`examples/tutorial/semantic/01a_your_first_model.py`) and `erp_priced`
   (`examples/tutorial/semantic/08_one_question_one_tree.py`) are declared inside a chapter script, not in a module
-  file, so no module of `src/protobase/modules/` ports them. A database that lists either is refused with
+  file, so no module of `src/protobase/modules/` ports them. Their Smalltalk versions are test fixtures,
+  `tests/fixtures/modules/library_model.st` and `erp_priced.st` (gate answer Q4, decision P3-30), which only the
+  semantic replay loads. A program on protoBaseST that opens a database listing either is refused with
   `PBNotSupportedError` naming the module (R-P4; `tests/interop/rc6_missing_module.sh`), as `proto_db` refuses a
   database listing a module its process cannot import; its objects answer only their own attributes. Every other
   module the corpus lists has a Smalltalk version (`tests/interop/rc6_corpus_modules.tsv`, final since Task 13),
@@ -194,7 +197,7 @@ Not tested, or not proven:
   mutable cell rc6 decodes as an instance of a semantic class, resolved with its implicit parents
   (`tests/interop/rc6_corpus_implicit_parents.sh` runs the same comparison and counts them). It does not compare
   older versions. A database that lists a module with no Smalltalk version (`rc6_corpus_modules.tsv`:
-  `library_model` and `erp_priced`, for good, see below) is refused by both sides (rule
+  `library_model` and `erp_priced`, not shipped, test fixtures only, see below) is refused by both sides (rule
   `MISSING_MODULE`), so its objects answer only their own attributes, and their answers are refusal texts matched by the
   rule, never answers compared: the NOTE lines count names compared and names refused apart. `proto_db`'s refusal text
   must end with the import cause, optionally followed by R202's remembered suffix, which protoBaseST never writes
@@ -303,36 +306,23 @@ Not tested, or not proven:
 
 ## Held out for gate Q4
 
-Deferred to gate Q4 (plan phase 3, Task 17 Step 5). Two chapter scripts declare their module inside the script:
-`library_model` (`examples/tutorial/semantic/01a_your_first_model.py`) and `erp_priced`
-(`examples/tutorial/semantic/08_one_question_one_tree.py`). Neither has a Smalltalk version, so protoBaseST
-refuses every semantic read of a database that lists one, at the session's first use, with "Database '<name>'
-lists modules this process cannot load: ..." (decision P2-2, F27). The rc6 corpus records what `proto_db` answers
-over those databases with `held_out` `q4`, and `tests/interop/rc6_semantic_replay.sh` replays none of them. The
-harness reads the list below and fails when its total differs from `held_out_q4` in
+Empty since gate answer Q4 (decision P3-30; plan phase 3, Task 17 Step 5). Two chapter scripts declare their module
+inside the script: `library_model` (`examples/tutorial/semantic/01a_your_first_model.py`) and `erp_priced`
+(`examples/tutorial/semantic/08_one_question_one_tree.py`). They are not shipped; test fixtures only: their Smalltalk
+versions are `tests/fixtures/modules/library_model.st` and `erp_priced.st`, which no file of `src/` imports and which
+`tests/interop/rc6_semantic_replay.sh` loads. A program on protoBaseST that opens a database listing either is still
+refused at the session's first use, with "Database '<name>' lists modules this process cannot load: ..." (decision
+P2-2, F27). Until the gate's answer the replay held out the 62 records the rc6 corpus has over those databases
+(11 in `01a_your_first_model/file-1`, 26 in `01a_your_first_model/mem-0`, 25 in `08_one_question_one_tree/mem-1`);
+now each is replayed and compared, and the loading rule checks each fixture's Module item against the one `proto_db`
+stored, so a fixture that differs from the chapter refuses the read. The list below stays, with its total pinned at
+0: the harness fails when its total differs from `held_out_q4` in
 `tests/conformance/vectors-semantic-answers/counts.json`, or when the records it holds out differ from the rows.
-Gate Q4 decides whether Smalltalk versions of the two modules become test fixtures, which would empty this list.
 
 <!-- q4-holdouts begin -->
 | Space | Database | Call kind | Records |
 |---|---|---|---|
-| `tutorial/semantic/01a_your_first_model/file-1` | `library` | `catalog` | 1 |
-| `tutorial/semantic/01a_your_first_model/file-1` | `library` | `describe` | 6 |
-| `tutorial/semantic/01a_your_first_model/file-1` | `library` | `list_entities` | 1 |
-| `tutorial/semantic/01a_your_first_model/file-1` | `library` | `query` | 2 |
-| `tutorial/semantic/01a_your_first_model/file-1` | `library` | `version` | 1 |
-| `tutorial/semantic/01a_your_first_model/mem-0` | `library` | `catalog` | 6 |
-| `tutorial/semantic/01a_your_first_model/mem-0` | `library` | `describe` | 12 |
-| `tutorial/semantic/01a_your_first_model/mem-0` | `library` | `list_entities` | 1 |
-| `tutorial/semantic/01a_your_first_model/mem-0` | `library` | `query` | 3 |
-| `tutorial/semantic/01a_your_first_model/mem-0` | `library` | `verified_queries` | 1 |
-| `tutorial/semantic/01a_your_first_model/mem-0` | `library` | `version` | 3 |
-| `tutorial/semantic/08_one_question_one_tree/mem-1` | `erp` | `catalog` | 4 |
-| `tutorial/semantic/08_one_question_one_tree/mem-1` | `erp` | `describe` | 12 |
-| `tutorial/semantic/08_one_question_one_tree/mem-1` | `erp` | `list_entities` | 1 |
-| `tutorial/semantic/08_one_question_one_tree/mem-1` | `erp` | `query` | 4 |
-| `tutorial/semantic/08_one_question_one_tree/mem-1` | `erp` | `version` | 4 |
-| Total | | | 62 |
+| Total | | | 0 |
 <!-- q4-holdouts end -->
 
 ## Deferred to phase 5: calls over uncommitted writes

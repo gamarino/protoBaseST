@@ -304,6 +304,12 @@ gives over its own corpus, recorded and replayed in one run.
   become test fixtures (P3-30); calls over uncommitted writes are deferred to phase 5, pinned by count, 0 today
   (P3-31; `not-done.md`'s list moves to a phase-5 section). Gate items Q8 and Q9 (aliases and `record`; lineage
   members as objects) are accepted by controller ruling, pending the maintainer's confirmation (P3-32, P3-33).
+- **The rc6 semantic corpus replays whole** (plan Task 17 Step 5; decision P3-30, gate answer Q4): `library_model`
+  and `erp_priced`, which rc6's chapter scripts 01a and 08 declare inside the script, have Smalltalk versions as test
+  fixtures, `tests/fixtures/modules/library_model.st` and `erp_priced.st`, loaded only by the semantic replay and not
+  shipped. The 62 records the corpus held out for gate Q4 are replayed: 2279 of 2279 calls equal to rc6's answers,
+  the Q4 list of `docs/not-done.md` is empty and `counts.json` pins `held_out_q4` 0. `rc6_compose_describe.sh` now
+  compares 1646 describes (30 more), and `semantic_as_of.st` counts them as unchanged.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

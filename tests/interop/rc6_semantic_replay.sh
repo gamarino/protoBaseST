@@ -33,7 +33,8 @@
 # Every selected kind must be one _st_rc6_semantic_replay.st answers (its --kinds list); since Task 16 it answers
 # every kind of the recorder, and a kind it does not answer fails the run before the corpus is recorded.
 # Of the selected records, two lists are held out, each counted, printed and pinned, never failed and never silent:
-# - "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5), 'held out (q4): N';
+# - "q4" (gate Q4: none since its answer, decision P3-30, whose test fixtures let the databases listing
+#   library_model or erp_priced be replayed; the list and its count stay, pinned at 0), 'held out (q4): N';
 # - pending_writes (a session that read writes no ref names; deferred to phase 5 by gate answer Q5, P3-31), 'held out (pending_writes): N'.
 # Every other record is replayed and compared whole: there is no other bucket. Each list is pinned in
 # docs/not-done.md, per space, database and call kind with a total, between the lines '<!-- <list> begin -->' and
@@ -107,7 +108,9 @@ if [[ -n "$KEYS" ]]; then
     KEYS_ARGS=(--keys "$KEYS")
     echo "NOTE: answers compared on the keys $KEYS only (compare_semantic.py --keys)"
 fi
-export STPATH="$REPO/src:$REPO/tests/conformance:$REPO/examples/model${STPATH:+:$STPATH}"
+# tests/fixtures/modules holds the Smalltalk test fixtures of library_model and erp_priced (gate answer Q4, decision
+# P3-30), which _st_rc6_semantic_replay.st imports; no file of src/ imports them.
+export STPATH="$REPO/src:$REPO/tests/conformance:$REPO/examples/model:$REPO/tests/fixtures/modules${STPATH:+:$STPATH}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }

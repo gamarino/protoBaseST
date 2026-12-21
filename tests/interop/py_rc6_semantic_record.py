@@ -53,8 +53,10 @@ makes). Beside the scripts' own calls, the sweeps (below) call the same methods.
   ``ERP_QUESTIONS`` of ``docs/kit/semantic/queries.py``), and ``sweep:queries.<TABLE>.<name>@head`` for a tree with
   ``as_of`` asked at the newest version;
 - ``pending_writes``: true when the session reads writes that are not in the version ``ref`` names (below);
-- ``held_out``: ``"q4"`` when the database lists ``library_model`` or ``erp_priced`` at its newest version (gate
-  Q4: those modules are declared inside a chapter script and have no Smalltalk version); absent otherwise;
+- ``held_out``: ``"q4"`` when the database lists a module of ``HELD_OUT_MODULES`` at its newest version; absent
+  otherwise. The set is empty since gate answer Q4 (decision P3-30): ``library_model`` and ``erp_priced``, which
+  chapter scripts declare inside the script, have Smalltalk versions as test fixtures (``tests/fixtures/modules/``),
+  so their databases are replayed like any other;
 - ``after_writes``: ``true`` when the call ran on a transaction that had written cells through semantic operations
   (``semantic_touched()``) or installed modules (``installs_pending()``) before it; absent otherwise. Informational
   (gate Q5): such a call is replayable unless it is also ``pending_writes``; counts.json counts it.
@@ -139,7 +141,8 @@ SWEPT = "_semantic_databases.json"
 COUNTS = "semantic_counts.json"
 KINDS = ("describe", "list_entities", "catalog", "version", "verified_queries", "lineage", "query")
 CALLS = ("describe", "describe_qualified", "list_entities", "catalog", "version", "verified_queries", "lineage", "query")
-HELD_OUT_MODULES = frozenset({"library_model", "erp_priced"})
+#: The modules whose databases are held out for gate Q4: none since its answer (decision P3-30), the count stays pinned.
+HELD_OUT_MODULES: frozenset = frozenset()
 #: The kit spaces whose trees the queries sweep runs: corpus space -> (database, which tables).
 KIT_QUERIES = {"kit/semantic_demo/space": ("acme", "demo"), "kit/erp/space": ("erp", "erp")}
 #: The roots whose change makes a history version swept: what ``describe`` reads (session.py ``describe``).

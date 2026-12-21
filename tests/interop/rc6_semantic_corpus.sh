@@ -7,6 +7,11 @@
 # - OUTDIR/step6/expected.json and OUTDIR/step6/canonical.msgpack: python -m proto_db.agent.step6 on the demo space;
 # - OUTDIR/semantic_counts.json: the calls per space and kind, the refusals, the pending_writes and the Q4 hold-out
 #   counts, which tests/conformance/vectors-semantic-answers/counts.json pins (fetch_semantic_counts.sh).
+# The databases that list library_model or erp_priced, the two modules chapter scripts declare inside the script,
+# are recorded in the chapter's own process, where the module is importable, and are no longer held out (Q4 count
+# 0): gate answer Q4 (decision P3-30) gave them Smalltalk test fixtures, tests/fixtures/modules/library_model.st and
+# erp_priced.st, which the Smalltalk half of every replay loads (rc6_semantic_replay.sh puts that directory on
+# STPATH). This script runs only proto_db, so it loads no Smalltalk module itself.
 # Records are never vendored: two runs give different cells and refs (uuid4 cells, a new origin per database;
 # pre-flight F2), so a harness records and replays in one run, over the OUTDIR this script fills. Every recorded ref
 # is opened with Database.snapshot_at before the script succeeds.

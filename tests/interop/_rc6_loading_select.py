@@ -6,7 +6,7 @@ parses three short lines, not whole answers.jsonl files (protoST splits and pars
 CORPUS is a corpus rc6_semantic_corpus.sh recorded in the same run. OUT gets three lines, each a JSON object
 {database, ref, number, type_name, held_out, answered, attributes: [names] or null}:
 1. library: the describe record of the library database (tutorial/semantic/01a_your_first_model/mem-0) at the newest
-   version rc6 described, the database gate Q4 holds out (it lists library_model);
+   version rc6 described (it lists library_model; held out for gate Q4 until its answer, decision P3-30);
 2. retired: the describe record of erp.Opportunity in tutorial/semantic/11_migrations/mem-0 at the newest version;
 3. kept: the same at the newest version whose answer still lists the attribute title.
 A missing record is the line null. Not a test: semantic_loading.st runs it.

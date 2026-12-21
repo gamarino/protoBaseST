@@ -2074,7 +2074,8 @@ keys of a query answer by presence only, refusal classes one to one through the 
 once it exists; decision P3-5), and `tests/interop/rc6_semantic_replay.sh` replays the recorded calls of the rc6
 corpus. Its default, `--full`, replays every call kind over every space and checks the counts: the corpus's spaces,
 kinds and records per space and kind are `counts.json`'s, and each selected space and kind's records are all
-replayed but those of the two pinned hold-out lists of `docs/not-done.md` (gate Q4, and the calls with pending writes
+replayed but those of the two pinned hold-out lists of `docs/not-done.md` (gate Q4's, empty since its answer gave the modules library_model and erp_priced Smalltalk test
+fixtures in `tests/fixtures/modules/`, decision P3-30; and the calls with pending writes
 deferred to phase 5 by gate answer Q5, decision P3-31), which no other bucket joins (decision P3-26). `--kind`, `--space` and `--keys` make a partial replay for a
 task's own kinds; `--part i/n` takes part i of either. The runner runs the full replay as five parts
 (`rc6_semantic_replay_part1.sh` to `part5.sh`, a partition of the spaces by construction, decision P3-18). Its
@@ -2249,7 +2250,8 @@ database that lists a module with no Smalltalk version; the retire row over the 
 database and `statementView:` against rc6 over `examples/model/build_erp.py`'s database);
 `tests/unit/case_folding.st` and `case_folding_generated.sh` (Python's `str.casefold`);
 `tests/interop/rc6_semantic_replay.sh --kind describe,describe_qualified,list_entities,catalog,version,verified_queries`
-(every such call of the rc6 corpus but the gate Q4 hold-outs listed in `docs/not-done.md`, compared whole; the runner
+(every such call of the rc6 corpus, compared whole, the databases listing the modules library_model or erp_priced through their
+Smalltalk test fixtures in `tests/fixtures/modules/`, decision P3-30; the runner
 runs it as `rc6_semantic_replay_part1.sh` to `part5.sh`, `--part i/5`, each under its 600 s).
 
 ### Entity versions: PBEntityReader, PBEntityVersion, PBSchema, PBEntityRecord

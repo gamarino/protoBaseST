@@ -15,15 +15,17 @@
 # record held out for another reason (a kind this script does not know) fails the run.
 #
 # The pinned counts: DESCRIBES describe records in the corpus, COMPARED of them compared, HELD_OUT_Q4 held out as
-# q4. A recorder that answers more or fewer, or a corpus that compares or holds out another number, fails the run.
+# q4 (0 since gate answer Q4, decision P3-30; 30 before, the describes of the databases that list library_model or
+# erp_priced, which the composition reads from the stored catalog and now compares). A recorder that answers more
+# or fewer, or a corpus that compares or holds out another number, fails the run.
 # Prints 'compared N describes' and 'rc6 compose describe ok'. Exits 0 when every compared record is equal, 1
 # otherwise. Needs the rc6 venv (env_rc6.sh): exit 77 without it. The corpus takes about two minutes.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 DESCRIBES=1646
-COMPARED=1616
-HELD_OUT_Q4=30
+COMPARED=1646
+HELD_OUT_Q4=0
 HELD_OUT_KINDS="q4"
 SESSION_KEYS="notes,conflicts,migrations,key_level,reports,write_reports,not_computed"
 # shellcheck source=env_rc6.sh

@@ -35,7 +35,8 @@
  The corpus checks. rc6_semantic_corpus.sh records the rc6 corpus once in this run (in a mktemp -d directory this
  test removes), and ../interop/_rc6_loading_select.py selects the three records these checks read:
    F27: a session over a database listing a module with no Smalltalk version (the library database of
-     tutorial/semantic/01a, which lists library_model, held out for gate Q4) is made without a refusal, and its first
+     tutorial/semantic/01a, which lists library_model; this test loads no test fixture, gate answer Q4, decision
+     P3-30, so the module has no Smalltalk version here) is made without a refusal, and its first
      describe: refuses with the registry's text (decision P2-2); so do its second describe: and a second session's
      catalog, with the same text (nothing is remembered, P2-17), where rc6, which has the module, answers.
    The retire row (test_semantic_migrations.py::test_retire_hides_from_current_reads_and_history_still_sees, whose
@@ -413,10 +414,11 @@ snapshotOf := [:aSpace :aRecord |
 "What aBlock answers, or the error it signals."
 refusalOf := [:aBlock | [aBlock value] on: Error do: [:e | e return: e]].
 
-"F27 over the library database (tutorial/semantic/01a, held out for gate Q4): the newest version rc6 described."
+"F27 over the library database (tutorial/semantic/01a; its library_model fixture, P3-30, is not loaded here): the
+ newest version rc6 described, a record the corpus no longer holds out (gate answer Q4)."
 library := lines first.
 c that: 'rc6 described the library database, which lists library_model, and answered'
-  is: { library notNil. library notNil and: [library at: 'answered']. library notNil and: [(library at: 'held_out') = 'q4'] }
+  is: { library notNil. library notNil and: [library at: 'answered']. library notNil and: [(library at: 'held_out') isNil] }
   equals: { true. true. true }.
 session := refusalOf value: [(snapshotOf value: 'tutorial/semantic/01a_your_first_model/mem-0' value: library) semanticSession].
 c that: 'F27: a session over a database listing a module with no Smalltalk version is made without a refusal'

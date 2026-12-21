@@ -13,7 +13,8 @@
 # the difference; to replace the pins, move counts.json aside by hand and update the pins below. Nothing vendored is
 # removed.
 #
-# Pinned: 2279 calls, 82 refusals, 0 pending_writes (4 after writes), 62 held out (q4).
+# Pinned: 2279 calls, 82 refusals, 0 pending_writes (4 after writes), 0 held out (q4; 62 until gate answer Q4,
+# decision P3-30, gave library_model and erp_priced Smalltalk test fixtures).
 # Exit 77 without the rc6 venv. Not a test: the runner never runs it (TOOLING in tests/run_tests.sh).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,7 +22,7 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_semantic_counts: $*" >&2; exit 1; }
-PINNED="2279 82 0 62"
+PINNED="2279 82 0 0"
 
 DEST="$HERE/vectors-semantic-answers"
 TMP="$(mktemp -d)"
