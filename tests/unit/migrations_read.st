@@ -1,4 +1,4 @@
-"EXPECT: ok 31"
+"EXPECT: ok 38"
 "Declared migrations read at read time, against proto_db v2.0.0rc6 (plan phase 3, Task 10; decision D78;
  proto_db/semantic/migrations.py convert, applies, type_migrations, subject_type, is_retired; statements.py
  stored_migrations; session.py _migrations and the migrations key of describe).
@@ -42,8 +42,8 @@ c := Check new.
 json := (Import from: 'json') JSON.
 
 "--- the vectors -----------------------------------------------------------------------------------------------"
-pinnedCalls := 432.
-pinnedSha := 'f76b38521a8ab6b4a55175da72683387ca8f6eccf0989ba7905194324aa48cae'.
+pinnedCalls := 455.
+pinnedSha := '402ee6ecdfe0f945ab026a9fd1d3aefbf3c345eac29d666966f7f8f0910169b6'.
 c that: 'the migration vectors have the pinned digest'
   is: '../conformance/vectors-migrations/cases.json' asFileReference binaryContents sha256 hex asLowercase
   equals: pinnedSha.
@@ -52,11 +52,12 @@ calls := cases at: 'calls'.
 values := cases at: 'values'.
 c that: 'the migration vectors hold the pinned number of calls' is: calls size equals: pinnedCalls.
 
-"The catalog record classes by rc6's type name (a statements root holds Statements, their values Extensions and
- Migrations, and these their elements); a record of any other type is a data record: a MigrationTestRecord."
+"The record classes by rc6's type name: the catalog's (a statements root holds Statements, their values Extensions
+ and Migrations, and these their elements) and PBObject, rc6's DBObject (the records protoBaseST's own cases build in
+ memory); a record of any other type is a data record: a MigrationTestRecord."
 recordClasses := Dictionary new.
 { PBStatement. PBCatalogExtension. PBMigration. PBCatalogAttribute. PBCatalogRole. PBCatalogConstraint.
-  PBCatalogIntent. PBCatalogExpression. PBCatalogEntity. PBCatalogRelationship. PBAttribution }
+  PBCatalogIntent. PBCatalogExpression. PBCatalogEntity. PBCatalogRelationship. PBAttribution. PBObject }
   do: [:each | recordClasses at: each typeName put: each].
 
 "The value of a typed form: catalog_model.st's forms, @dictionary a PBDictionary of its pairs in order, @record an
@@ -83,12 +84,14 @@ decode := [:form |
                   d setAt: (decode value: pair first) value: (decode value: pair last)]]
               ifFalse: [
                 (form includesKey: '@record') ifTrue: [
-                  | state |
+                  | state parents |
                   state := PBFrozenDict withAssociations:
                     ((form at: 'fields') collect: [:pair | pair first -> (decode value: pair last)]) asArray.
+                  parents := (form includesKey: 'parents') ifTrue: [
+                    PBTuple withAll: ((form at: 'parents') collect: [:v | decode value: v])].
                   (recordClasses includesKey: (form at: '@record'))
-                    ifTrue: [(recordClasses at: (form at: '@record')) _unsavedWithState: state]
-                    ifFalse: [MigrationTestRecord named: (form at: '@record') state: state]]
+                    ifTrue: [(recordClasses at: (form at: '@record')) _unsavedWithState: state parents: parents]
+                    ifFalse: [MigrationTestRecord named: (form at: '@record') state: state parents: parents]]
                 ifFalse: [
                   (form includesKey: '@list') ifTrue: [PBList new extend: ((form at: '@list') collect: [:v | decode value: v])]
                   ifFalse: [
@@ -179,7 +182,8 @@ rawKeyOrder := [:aForm :path :out |
   out].
 
 "nil when the record anActual is the recorded record aForm (its typed form): the same type name, the same attributes
- in the same order, each value strictly; a List member by member in order, a Set member by member in any order."
+ in the same order, each value strictly, and the same persisted parents in the same order (none when the form has
+ none); a List member by member in order, a Set member by member in any order."
 recordDiff := nil.
 recordDiff := [:aForm :anActual :path |
   (aForm isKindOf: Dictionary)
@@ -196,9 +200,18 @@ recordDiff := [:aForm :anActual :path |
                 ifTrue: [anActual _pbRecordTypeName printString , ' ' , anActual state keys asArray printString]
                 ifFalse: [anActual printString])]
             ifTrue: [
-              ((aForm at: 'fields') collect: [:pair |
-                  recordDiff value: pair last value: (anActual at: pair first) value: path , '.' , pair first])
-                detect: [:d | d notNil] ifNone: [nil]]]
+              | expectedParents actualParents |
+              expectedParents := (aForm at: 'parents' ifAbsent: [#()]) asArray.
+              actualParents := (anActual _persistedParents ifNil: [#()]) asArray.
+              (expectedParents size = actualParents size
+                  and: [(1 to: expectedParents size) allSatisfy: [:i |
+                    (recordDiff value: (expectedParents at: i) value: (actualParents at: i) value: path) isNil]])
+                ifFalse: [path , ': rc6''s parents ' , expectedParents printString , ', protoBaseST''s '
+                  , actualParents printString]
+                ifTrue: [
+                  ((aForm at: 'fields') collect: [:pair |
+                      recordDiff value: pair last value: (anActual state at: pair first) value: path , '.' , pair first])
+                    detect: [:d | d notNil] ifNone: [nil]]]]
         ifFalse: [
           (aForm includesKey: '@list')
             ifTrue: [
@@ -253,7 +266,12 @@ readerOf := [:aForm :aLog |
     model: ((aForm at: 'model') isNil ifTrue: [nil] ifFalse: [decoded value: (aForm at: 'model')])
     exists: exists
     notes: notes
-    records: [:typeName :state | MigrationTestRecord named: typeName state: state]].
+    records: [:typeName |
+      | pair |
+      pair := (aForm at: 'classes') detect: [:each | each first = typeName] ifNone: [nil].
+      pair isNil ifTrue: [PBUnexpectedError signal: 'the conversion asks for the class of ' , typeName
+        , ', which rc6''s never looked up'].
+      pair last ifTrue: [[:state | MigrationTestRecord named: typeName state: state]] ifFalse: [nil]]].
 
 "What the conversion asked its reader, against what rc6's asked: nil when the same."
 answerOf := [:call |
@@ -406,6 +424,34 @@ check value: 'rc6 test_attribute_to_role_links_the_target' value: 'unit/test_sem
 check value: 'rc6 test_relation_to_relationship_reads_transient_atoms' value: 'unit/test_semantic_backfill.py::test_relation_to_relationship_reads_transient_atoms'.
 check value: 'rc6 test_a_field_turned_into_a_role_is_refused_naming_its_migration' value: 'unit/test_semantic_backfill.py::test_a_field_turned_into_a_role_is_refused_naming_its_migration'.
 check value: 'own: read time conversion equals backfill over fixed examples' value: 'interop/rc6_migration_cases.py::test_read_time_conversion_equals_backfill_over_fixed_examples'.
+check value: 'own: an operation no conversion is built for is refused' value: 'interop/rc6_migration_cases.py::test_an_operation_no_conversion_is_built_for_is_refused'.
+check value: 'own: an attribute_to_role conversion to a cell of another type or no cell is refused' value: 'interop/rc6_migration_cases.py::test_an_attribute_to_role_conversion_to_a_cell_of_another_type_or_no_cell_is_refused'.
+check value: 'own: a change of type whose conversion gives no value is refused' value: 'interop/rc6_migration_cases.py::test_a_change_of_type_whose_conversion_gives_no_value_is_refused'.
+check value: 'own: a relation_to_relationship without its class or over an embedded record is refused' value: 'interop/rc6_migration_cases.py::test_a_relation_to_relationship_without_its_class_or_over_an_embedded_record_is_refused'.
+check value: 'own: a conversion keeps the parents and the legacy fields of the record' value: 'interop/rc6_migration_cases.py::test_a_conversion_keeps_the_parents_and_the_legacy_fields_of_the_record'.
+
+"Every refusal a conversion makes is reached by a recorded call, and answered as rc6 refused it (outcomeOf compares
+ each whole, through Rc6Refusal): the operation not built, the two of attribute_to_role, the two of
+ relation_to_relationship and the three of a converted value's kind."
+c that: 'the recorded refusals reach every refusal of a conversion'
+  is: ((calls select: [:each | each includesKey: 'refusal']) collect: [:each |
+      | text |
+      text := (each at: 'refusal') at: 'text'.
+      (#('built by a later phase' 'which is not a cell of' 'which does not exist in this version'
+          'has no Python class in this process' 'reads a member that is neither' 'gives no value'
+          'gives a value of the kind')
+        detect: [:part | text includesSubstring: part] ifNone: [text])]) asSet size
+  equals: 7.
+
+"A record of a type with no class in this image (an opaque atom) is not rebuilt by a conversion until the semantic
+ record class of plan Task 12a answers _pbMigratedWithState: for it; until then it is refused, naming the type
+ (protoBaseST's own refusal: rc6 always has the class)."
+c that: 'a conversion does not rebuild an opaque atom yet'
+  is: ([(PBOpaqueAtom named: 'tests.migrations.Elsewhere'
+        unloadedAt: (PBAtomPointer segment: (ByteArray new: 16) offset: 1) storage: Object new)
+      _pbMigratedWithState: PBFrozenDict new. 'rebuilt']
+    on: PBNotSupportedError do: [:e | e return: e messageText])
+  equals: 'this tests.migrations.Elsewhere atom has no class registered in this process: a migration cannot build its converted record here'.
 
 "--- applies:to:in: over the recorded calls ---------------------------------------------------------------------
  applies:to:in: is the test the session's _migrations makes of each migration statement it read: over every

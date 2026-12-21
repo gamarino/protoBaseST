@@ -136,9 +136,11 @@ gives over its own corpus, recorded and replayed in one run.
   relation_to_relationship, promote_note; relax, tighten and reclassify convert nothing), answering the same record
   when none applies; the migration statements of a version (`storedIn:`), those about a type and describe's
   `migrations` list (`describedMigrationsOf:in:migrationItems:`), retired elements and the subject's type. The
-  selectors convert whole records, not fields (decision P3-14). `tests/unit/migrations_read.st` replays the 432
-  calls rc6's own tests make into these functions (`tests/conformance/vectors-migrations/`, recorded by the
-  migrations set of `tests/interop/py_rc6_compose_vectors.py`, with deterministic UUIDs),
+  selectors convert whole records, not fields (decision P3-14). `tests/unit/migrations_read.st` replays the 455
+  calls rc6's own tests and protoBaseST's own cases (every refusal of a conversion, records with parents and a legacy
+  field) make into these functions (`tests/conformance/vectors-migrations/`, recorded by the migrations set of
+  `tests/interop/py_rc6_compose_vectors.py`, with deterministic UUIDs); the rc6 tests whose assertions are session
+  reads, queries or writes are routed to the tasks that own them,
   `tests/conformance/rc6_migrations_read.st` reaches the `migrations` canonical vector and its conversion cases,
   and `tests/unit/semantic_as_of.st` compares describe's migrations across the chapter-11 database's versions.
 

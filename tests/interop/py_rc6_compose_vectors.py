@@ -547,8 +547,8 @@ def typed_record(value):
     """The typed form of a stored record and of what it holds: {"@record": its type name, "fields": [[name, value],
     ...]} a record (an Atom of a class with a type name, never one of proto_db's catalog or collection classes) by
     its state in its order, {"@list": [...]} and {"@set": [...]} a proto_db List or Set by its members in iteration
-    order (a relation_to_relationship end), any other value its typed form. A record with persisted parents is
-    untransportable (none of the recorded tests writes one)."""
+    order (a relation_to_relationship end), any other value its typed form. A record with persisted parents carries
+    them too, "parents": [...] (each a record's or a registry name's typed form), in their order."""
     from proto_db.collections.lists import List
     from proto_db.collections.sets import Set
     from proto_db.core.atom import Atom
@@ -560,9 +560,11 @@ def typed_record(value):
         name = getattr(type(value), "__type_name__", None)
         if not name or (name.startswith("proto_db.") and name != "proto_db.core.dbobject.DBObject"):
             raise _Untransportable(type(value).__name__)
-        if value._persisted_parents():
-            raise _Untransportable(f"{name} with parents")
-        return {"@record": name, "fields": [[k, typed_record(v)] for k, v in value._state().items()]}
+        form = {"@record": name, "fields": [[k, typed_record(v)] for k, v in value._state().items()]}
+        parents = value._persisted_parents()
+        if parents:
+            form["parents"] = [typed_record(parent) for parent in parents]
+        return form
     return typed(value)
 
 
@@ -590,12 +592,30 @@ def _logged_reader(reader):
     return logged, log
 
 
-def _reader_form(reader, log):
+def _has_class(type_name):
+    """Whether this process has the semantic class of the relationship type_name (_relationship_class answers)."""
+    try:
+        migrations_module._relationship_class(type_name)
+    except Exception:
+        return False
+    return True
+
+
+def _reader_form(reader, log, migrations):
     """The typed form of a conversion's reader: {"entity": the handle or None, "model": the index of the composed
-    catalog or None, "moved": [name, key] or None, "exists": ..., "notes": ...} (see _logged_reader)."""
+    catalog or None, "moved": [name, key] or None, "exists": ..., "notes": ... (see _logged_reader), "classes":
+    [[relationship type name, whether the process has its class], ...]} for the relationship each
+    relation_to_relationship migration of the call reads, in order (what rc6 finds in its class registry, which a
+    replay's reader answers as its record builder)."""
+    targets = []
+    for item in migrations:
+        if item.get("op") == "relation_to_relationship":
+            target = item["to"]["target"]
+            if target not in [pair[0] for pair in targets]:
+                targets.append([target, _has_class(target)])
     return {"entity": typed(reader.entity), "model": None if reader.model is None else shared(reader.model),
             "moved": None if reader._moved is None else list(reader._moved), "exists": log["exists"],
-            "notes": log["notes"]}
+            "notes": log["notes"], "classes": targets}
 
 
 def _skip(test, reason):
@@ -630,12 +650,12 @@ def _reading_recorder(name, fn, answer_of):
                 _skip(test, f"{name}: an exception not of proto_db, {type(e).__name__}")
                 FOREIGN.append(f"{test['id']}: {name}: {type(e).__name__}: {e}")
             else:
-                add(test, {"fn": name, "args": [intern(form), shared(given), intern(_reader_form(reader, log))],
+                add(test, {"fn": name, "args": [intern(form), shared(given), intern(_reader_form(reader, log, given if name == "convert" else [given]))],
                            "refusal": refusal(e)})
             raise
         try:
             answer = answer_of(result, record)
-            args = [intern(form), shared(given), intern(_reader_form(reader, log))]
+            args = [intern(form), shared(given), intern(_reader_form(reader, log, given if name == "convert" else [given]))]
         except _Untransportable as e:
             _skip(test, f"{name}: untransportable {e}")
             return result

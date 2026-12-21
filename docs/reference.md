@@ -2166,22 +2166,23 @@ complete, is phase 5's. The record-level selectors depart from the brief's field
 | `PBMigrations class >> applies: aStatementItem to: aTypeName in: aModel` | Whether the migration statement is about aTypeName: its subject's type (`subjectType:in:`) is aTypeName or a type aTypeName inherits from (the session's _migrations, over the linearization of aModel). |
 | `PBMigrations class >> migrationsOf: aTypeName in: aModel migrationItems: items` | The migration items about the type, in order (the session's _migrations). `typeMigrations: aTypeName in: aModel items: items` is rc6's type_migrations over the applicable statements of all items. |
 | `PBMigrations class >> describedMigrationsOf: aTypeName in: aModel migrationItems: items` | describe's `'migrations'` list: one `PBItemMap` of `'id'`, `'op'`, `'state'`, `'from'`, `'to'` per migration about the type (copies); empty when there are none, where describe leaves the key out. |
-| `PBMigrations class >> subjectType: aSubject in: aModel` | The type a subject names (`'type.attribute'`, or a type), or nil when it names none of aModel's types. |
+| `PBMigrations class >> subjectType: aSubject in: anEntities` | The type a migration's subject is about: the type itself, or the type of `'Type.name'` by its current name, an alias or a retired name; nil when anEntities (a composed catalog's `'entities'` map) has neither. |
 | `PBMigrations class >> isRetired: anElement` | Whether a composed element (an attribute or role map) is retired; list_entities skips a retired type. |
 | `PBMigrations class >> convert: aRecord migrations: migrationItems reader: aReader` | The record as the migrations make it, applied in order: a rename moves the value to the new name, change_type, attribute_to_role and relation_to_relationship convert the value to the new kind (checked: a value of another kind is `PBValidationError` with rc6's text), promote_note reads the note into the field. relax, tighten and reclassify convert nothing. The same record when none applies. An operation this revision does not convert is `PBNotSupportedError` "The conversion of a '...' migration is built by a later phase". |
 | `PBMigrations class >> applies: aMigrationItem toRecord: aRecord reader: aReader` | Whether the migration changes the record (rc6's record-level applies). |
-| `PBConversionReader class >> entity: anId model: aModel exists: aBlockOrNil notes: aBlockOrNil records: aBlockOrNil` | What a conversion reads beyond the record (rc6's `ConversionReader`): the entity, the composed catalog, whether a cell exists (a role's target), the entity's notes at the record's version (promote_note), and how to build a transient record of a type name and a state (a relationship atom). `new` reads nothing: no entity, no notes. A `PBExpressionReader`: a default or absent value reads the moved name. |
+| `PBConversionReader class >> entity: aHandle model: aModel exists: aBlockOrNil notes: aBlockOrNil records: aBlockOrNil` | What a conversion reads beyond the record (rc6's `ConversionReader`): the entity's handle, the composed catalog, whether a cell exists (the exists block called with a cell name; a role's target), the entity's notes at the record's version (the notes block called with no argument; promote_note), and the record builder of a relationship type (the records block called with the type name answers a block from a `PBFrozenDict` state to a new unsaved record, or nil when the image has no class for the type: then a relation_to_relationship read is `PBNotSupportedError`, as rc6 refuses a type with no Python class). `new` reads nothing. Accessors: `entity`, `catalogModel`, `existsBlock`, `notesBlock`, `recordsBlock`. A `PBExpressionReader`: a default or absent value reads the moved name. Any other `PBExpressionReader` may be given to a conversion: it reads none of these, as rc6 reads its reader with `getattr(reader, name, None)`. |
 
 A record type the conversion rebuilds answers `_pbRecordTypeName` and `_pbMigratedWithState:`; `PBAtom` answers its
 class's type name and a new unsaved instance of its class with the state, and the semantic record class of Task 12a
 will answer its own. Session-level reads through a migration (an alias read by `at:`, queries, the refusal of a
-retired name) are Tasks 11, 12a, 14 and 19's.
+retired name) are Tasks 11, 12a, 14a and 19's, where the plan routes the rc6 tests that assert them.
 
-Tests: `tests/unit/migrations_read.st` (the 432 calls rc6's own tests make into these functions while they run,
+Tests: `tests/unit/migrations_read.st` (the 455 calls rc6's own tests make into these functions while they run,
 replayed from `tests/conformance/vectors-migrations/`, recorded by `tests/interop/py_rc6_compose_vectors.py`'s
-migrations set, `tests/conformance/fetch_migration_vectors.sh`, with rc6's property test over fixed examples,
-`tests/interop/rc6_migration_cases.py`; converted records compared strictly, with what each conversion asked its
-reader); `tests/conformance/rc6_migrations_read.st` (the `'migrations'` canonical vector in every order of its
+migrations set, `tests/conformance/fetch_migration_vectors.sh`, with protoBaseST's own cases in rc6's test style,
+`tests/interop/rc6_migration_cases.py`: rc6's property test over fixed examples, every refusal of a conversion, and
+records with persisted parents and a legacy field; converted records compared strictly, parents included, with what
+each conversion asked its reader, and refusals compared whole); `tests/conformance/rc6_migrations_read.st` (the `'migrations'` canonical vector in every order of its
 statements, and the conversion cases of `migrations_model.json` and `promote_note_model.json`);
 `tests/unit/semantic_as_of.st` (the migration case: every describe of the chapter-11 database, at the versions before
 and after each migration, compared on its `'migrations'` key with rc6's).

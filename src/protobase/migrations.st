@@ -57,10 +57,15 @@ composition into the catalog is PBStatements' (Task 9); this module reads stored
       exists, called with a cell name, answers whether the cell exists in the version read (an attribute_to_role
       never links a cell that does not); notes, called with no argument, answers the entity's notes at the version
       read, name -> value (a promote_note reads them; without it no note is read and a promote_note never
-      applies); records, called with a type name and a PBFrozenDict state, answers a new unsaved record of that
-      type (the transient atoms a relation_to_relationship reads; without it such a read is PBNotSupportedError,
-      as rc6 refuses a relationship that has no class in the process). PBConversionReader new gives none of them.
-      Its accessors are entity, catalogModel, existsBlock, notesBlock and recordsBlock (nil for one not given).
+      applies); records, called with a relationship's type name, answers the type's record builder, a block that
+      answers a new unsaved record of that type for a PBFrozenDict state (the transient atoms a
+      relation_to_relationship reads), or nil when the process has no class for the type; without records, or with
+      nil from it, such a read is PBNotSupportedError, as rc6 refuses a relationship that has no class in the
+      process. PBConversionReader new gives none of them. Its accessors are entity, catalogModel, existsBlock,
+      notesBlock and recordsBlock (nil for one not given).
+  The reader of convert:migrations:reader: and applies:toRecord:reader: is a PBConversionReader, or any
+  PBExpressionReader: as rc6 reads its reader with getattr(reader, name, None), another reader converts reading no
+  entity, catalog, cell, note or record class, and moves no key while a conversion runs.
 
 A record is read through two messages every record answers: _pbRecordTypeName, its type's name (its class's
 typeName; an opaque atom's referenced name), and _pbMigratedWithState: aPBFrozenDict, a new unsaved record of the
@@ -186,6 +191,12 @@ PBMigrations class >> migrationItemsOf: items
   ^ ((PBStatements applicable: items qualifiers: nil) first select: [:item | (item at: 'kind') = 'migration']) asArray.
 
 "=== the model (is_retired, subject_type, type_migrations) ==========================================="
+
+"What aReader gives through aSelector (one of PBConversionReader's accessors), or nil when aReader is not a
+ PBConversionReader: rc6 reads these with getattr(reader, name, None), so any expression reader converts, reading no
+ entity, catalog, cell, note or record class (and moving no key: rc6's isinstance check before moving)."
+PBMigrations class >> _reader: aReader at: aSelector
+  ^ (aReader isKindOf: PBConversionReader) ifTrue: [aReader perform: aSelector] ifFalse: [nil].
 
 "The index of the last aCharacter in aString, 0 when there is none (str.rpartition's split point)."
 PBMigrations class >> _last: aCharacter in: aString
@@ -321,7 +332,7 @@ PBMigrations class >> applies: aMigration toRecord: aRecord reader: aReader
   op = 'promote_note' ifTrue: [
     | notes |
     (aRecord hasDefinedAttr: (self storageKey: (aMigration at: 'to'))) ifTrue: [^ false].
-    notes := aReader notesBlock.
+    notes := self _reader: aReader at: #notesBlock.
     notes isNil ifTrue: [^ false].
     ^ notes value includesKey: ((aMigration at: 'from') at: 'name')].
   old := self storageKey: (aMigration at: 'from').
@@ -357,7 +368,8 @@ PBMigrations class >> _converted: aMigration record: aRecord reader: aReader
     ifFalse: [
       conversion isNil ifFalse: [
         | reader |
-        reader := old = name ifTrue: [aReader] ifFalse: [aReader moving: name key: old].
+        reader := (old = name or: [(aReader isKindOf: PBConversionReader) not])
+          ifTrue: [aReader] ifFalse: [aReader moving: name key: old].
         value := PBExpressionEvaluator evaluate: (conversion at: 'ast') element: aRecord reader: reader.
         value := op = 'attribute_to_role'
           ifTrue: [self _roleTarget: aMigration value: value record: aRecord reader: aReader]
@@ -403,12 +415,13 @@ PBMigrations class >> _promoted: aMigration record: aRecord reader: aReader
   | name key value conversion |
   name := (aMigration at: 'to') at: 'name'.
   key := self storageKey: (aMigration at: 'to').
-  value := aReader notesBlock value at: ((aMigration at: 'from') at: 'name').
+  value := (self _reader: aReader at: #notesBlock) value at: ((aMigration at: 'from') at: 'name').
   conversion := aMigration at: 'conversion' ifAbsent: [nil].
   conversion isNil ifFalse: [
     | view reader |
     view := self _withState: aRecord old: nil new: key value: value.
-    reader := key = name ifTrue: [aReader] ifFalse: [aReader moving: name key: key].
+    reader := (key = name or: [(aReader isKindOf: PBConversionReader) not])
+      ifTrue: [aReader] ifFalse: [aReader moving: name key: key].
     value := PBExpressionEvaluator evaluate: (conversion at: 'ast') element: view reader: reader].
   value := self _checkKind: aMigration value: value record: aRecord.
   ^ self _withState: aRecord old: nil new: key value: value.
@@ -425,7 +438,7 @@ PBMigrations class >> _roleTarget: aMigration value: aValue record: aRecord read
       hash = 0 ifTrue: [''] ifFalse: [cell copyFrom: 1 to: hash - 1]]
     ifFalse: [nil].
   allowed := Set with: target.
-  model := aReader catalogModel.
+  model := self _reader: aReader at: #catalogModel.
   (model notNil and: [(model at: 'entities') includesKey: target]) ifTrue: [
     allowed addAll: (PBComposition subtypesOf: target in: model)].
   (prefix notNil and: [allowed includes: prefix]) ifFalse: [
@@ -434,7 +447,7 @@ PBMigrations class >> _roleTarget: aMigration value: aValue record: aRecord read
       , ' for a ' , (PBStatements repr: aRecord _pbRecordTypeName) , ' record, which is not a cell of ' , target
       , ' or one of its subtypes: the role ' , (PBStatements repr: ((aMigration at: 'to') at: 'name'))
       , ' links an entity of that type'].
-  exists := aReader existsBlock.
+  exists := self _reader: aReader at: #existsBlock.
   (exists notNil and: [(exists value: cell) not]) ifTrue: [
     ^ PBValidationError signal: 'The conversion of the ''attribute_to_role'' migration of '
       , (PBStatements repr: ((aMigration at: 'from') at: 'name')) , ' gives the cell ' , (PBStatements repr: cell)
@@ -445,13 +458,14 @@ PBMigrations class >> _roleTarget: aMigration value: aValue record: aRecord read
 PBMigrations class >> _asAtoms: aMigration end: aCollection record: aRecord reader: aReader
   | relationship holder parts entity build out |
   relationship := (aMigration at: 'to') at: 'target'.
-  build := aReader recordsBlock.
+  build := self _reader: aReader at: #recordsBlock.
+  build isNil ifFalse: [build := build value: relationship].
   build isNil ifTrue: [
-    ^ PBNotSupportedError signal: (PBStatements repr: relationship) , ' has no class in this process; the atoms a '
+    ^ PBNotSupportedError signal: (PBStatements repr: relationship) , ' has no Python class in this process; the atoms a '
       , '''relation_to_relationship'' migration reads are records of its semantic class'].
   holder := (aMigration at: 'to') at: 'inverse'.
   parts := ((aMigration at: 'conversion') at: 'ast') asArray allButFirst.
-  entity := aReader entity.
+  entity := self _reader: aReader at: #entity.
   out := aCollection class new.
   aCollection do: [:each |
     | member |
@@ -470,7 +484,7 @@ PBMigrations class >> _asAtoms: aMigration end: aCollection record: aRecord read
           values at: i put: (tree asArray = #('self')
             ifTrue: [each]
             ifFalse: [PBCodec canonical: (tree asArray at: 2)])].
-        member := build value: relationship value: (PBFrozenDict withAssociations:
+        member := build value: (PBFrozenDict withAssociations:
           ((1 to: names size) asArray collect: [:i | (names at: i) -> (values at: i)]))]
       ifFalse: [
         (self typeNameOf: member) = relationship ifFalse: [

@@ -27,8 +27,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_migration_vectors: $*" >&2; exit 1; }
-PINNED_CALLS=432
-PINNED_SHA256=f76b38521a8ab6b4a55175da72683387ca8f6eccf0989ba7905194324aa48cae
+PINNED_CALLS=455
+PINNED_SHA256=402ee6ecdfe0f945ab026a9fd1d3aefbf3c345eac29d666966f7f8f0910169b6
 RECORDER="$REPO/tests/interop/py_rc6_compose_vectors.py"
 SRC="${PROTOBASE_REPO:-$REPO/../ProtoBase}"
 TAG_COMMIT="$(sed -n 's/^TAG_COMMIT="\(.*\)"$/\1/p' "$REPO/tests/interop/setup_venv_rc6.sh")"

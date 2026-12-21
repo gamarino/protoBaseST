@@ -866,6 +866,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - `tests/interop/_st_rc6_semantic_replay.st`: the kinds `describe`, `describe_qualified`, `list_entities`, `catalog`, `version` and `verified_queries`;
   - `tests/unit/semantic_checklist.tsv`;
   - `docs/not-done.md` (:256-260; the Q4 hold-out list, pinned), `docs/deviations.md`, `docs/reference.md`.
+  - `tests/unit/migrations_checklist.tsv` (the row Task 10 routed here).
 
 **Interfaces:**
 - Consumes: the phase-2 registry (`aSnapshot registry`, `PBSpaceRegistries`, P2-2), `PBCatalogModel`, `PBStatements` and `PBMigrations`.
@@ -892,6 +893,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - Run `rc6_semantic_replay.sh --kind describe,describe_qualified,list_entities,catalog,version,verified_queries`.
     - The Q4 databases (`held_out: "q4"`) are held out by a pinned list with a count. It is worded as a deferral to gate Q4 and written in `not-done.md`. The harness fails if the held-out count differs from `counts.json`.
     - Refusals are compared through `rc6_refusal_texts.tsv`, created here. Its rows follow Not-confirmed item 5.
+  - Routed here by Task 10 (its fix round 1): the `migrations_checklist.tsv` row `test_semantic_migrations.py::test_retire_hides_from_current_reads_and_history_still_sees` (describe omits a retired attribute at the current version and lists it at an earlier one) (Task 10 fix round 1: its calls into the migration functions are replayed in `tests/unit/migrations_read.st`; the assertions are this task's). Port it in `semantic_loading.st` over the recorded corpus.
   - Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS, with 0 differences outside the pinned Q4 list.
@@ -910,6 +912,8 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - `tests/interop/rc6_refusal_texts.tsv`;
   - `tests/unit/semantic_checklist.tsv`, `tests/unit/statements_checklist.tsv`, `tests/unit/declarations_checklist.tsv`;
   - `tests/interop/rc6_python_computed.sh` (the full-database read of S3-P, Step 2);
+  - `tests/unit/migrations_checklist.tsv` (the rows Task 10 routed here);
+  - `src/protobase/migrations.st` (the `PBOpaqueAtom` refusal removed, Task 10's carry below);
   - `docs/not-done.md`, `docs/deviations.md`, `docs/reference.md`.
 - **Decoding stays catalog-independent** (F3). `catalog.st`, `values.st` and the atom cache are changed only for the choice Step 1 makes, and never to consult a catalog.
 
@@ -932,6 +936,13 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 
     A default is answered for an absent field, and nil when there is none. `PBUnknown` and `PBNoValue` are kept. Notes come from `PBStatements`. Values are converted at read time.
 
+**Carry from Task 10 (its fix round 1, I2): the stored record is converted here.** Task 10's brief says "This task converts" the ERP widget's stored record; Task 10 could not, and this task completes it.
+- The record class Step 1 chooses (`PBEntityRecord` under (a), or the wrapper of `PBOpaqueAtom` under (b)) answers the two messages `PBMigrations convert:migrations:reader:` rebuilds a record through: `_pbRecordTypeName` (the stored type name) and `_pbMigratedWithState: aPBFrozenDict` (a new unsaved record of the same type name, with the same persisted parents, holding that state; `PBAtom`'s implementations in `migrations.st` are the model).
+- Remove the `PBNotSupportedError` of `PBOpaqueAtom >> _pbMigratedWithState:` (`src/protobase/migrations.st`, "has no class registered in this process"), or make it unreachable from a stored record, and replace the check `'a conversion does not rebuild an opaque atom yet'` of `tests/unit/migrations_read.st` with one that a stored record of a classless type converts.
+- `tests/unit/semantic_as_of.st`, the ERP product check: convert the record `snapshot getMutable:` answers itself, not the `MigrationTestRecord` built from its type name and state (the line commented "Plan Task 12a converts the stored record itself"), and compare as before (`'same'` included).
+- Close the `docs/not-done.md` entry "A stored record of a type with no class in the image (an opaque atom) is not converted yet".
+- Pass the entity's notes, the composed catalog, `exists` and the record builder of relationship types (`records:`, a block from a type name to a builder or nil) to the `PBConversionReader` of an entity read, as rc6's `_conversion_reader` does.
+
 **Steps:**
 - [ ] **Step 1: Choose (a) or (b).** Read how rc6 decodes such atoms. Record the choice as the next free P3 row. Then write a failing check that a phase-1 dump, and an open, of a space listing `library_model` does not refuse (P2-2).
 - [ ] **Step 2: Write the failing tests.**
@@ -939,6 +950,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - `rc6_corpus_implicit_parents.sh` compares, with Python, the resolution of every corpus entity record with implicit parents.
   - `semantic_as_of.st` reads one cell at two versions whose definitions differ. That is the cross-version reading failure the Review Focus names: if the atom cache returned a value tied to one version, the second read would carry the first version's definitions, and this case fails. The case joins Task 9's in the one `semantic_as_of.st` run and shares its corpus recording (Task 9 fix round 1: one recording per run, never one per case, so the file stays within the 600 s cap).
   - `tests/interop/rc6_python_computed.sh` (Task 7 fix round 1, I4) gains the full-database read of S3-P: deal 1 of the database `examples/model/build_python_rule.py` builds, read from its cell through `versionAt:` and `attribute: 'python_expected' of:`, is `PBNotSupportedError` with P3-4's text naming `python_expected` and `erp.Opportunity`, where rc6 answers `6000.0` (already recorded by `py_rc6_python_computed_space.py --python-rule`). Until this task, the cell holds an opaque atom and Task 7 reads a record built in memory under the snapshot's registry.
+  - Routed here by Task 10 (its fix round 1): the `migrations_checklist.tsv` rows `test_semantic_migrations.py::test_a_record_written_in_the_old_shape_after_the_migration_converts_on_read` (a record a raw write left in the old shape converts when read) and `test_semantic_backfill.py::test_a_field_turned_into_a_role_is_refused_naming_its_migration` (reading the field a migration turned into a role is refused, naming the migration; the text compared whole through `tests/unit/_rc6refusal.st`) (Task 10 fix round 1: its calls into the migration functions are replayed in `tests/unit/migrations_read.st`; the assertions are this task's). Port them in `entity_read_fields.st` over spaces Python built.
   - Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** the tests, `tests/interop/rc6_corpus_resolution.sh` and `tests/interop/rc6_corpus_dumps.sh` (the phase-1 and phase-2 regressions). Expected: PASS.
@@ -1021,6 +1033,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - `_st_rc6_semantic_replay.st` (the `query` kind, without aggregates);
   - `tests/interop/rc6_python_computed.sh` (the query-part case);
   - `tests/unit/semantic_checklist.tsv`, `tests/unit/declarations_checklist.tsv`.
+  - `tests/unit/migrations_checklist.tsv` (the rows Task 10 routed here).
 
 **Interfaces:**
 - Consumes: `PBEntityReader`, `PBSchema`, the `PBQuery` planner (`query.st`, `planner.st`, `plans.st`) and `PBPeriods`.
@@ -1039,6 +1052,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - Port the Task 14a rows.
   - Run `rc6_semantic_replay.sh --kind query --no-aggregate`, which covers the `STEP6` trees, `QUESTIONS` without aggregates and the chapter queries.
   - The S3-P query-part check in `rc6_python_computed.sh` (F5).
+  - Routed here by Task 10 (its fix round 1): the `migrations_checklist.tsv` rows `test_semantic_migrations.py::test_a_query_reads_converted_records_by_the_new_name_and_the_alias` (a where and a select on the new name and on the alias read converted records) and `test_semantic_migrations.py::test_an_index_declared_after_a_rename_reads_every_record` (a where on either name over indexed ends finds every record: the planner never answers for a migrated element) (Task 10 fix round 1: its calls into the migration functions are replayed in `tests/unit/migrations_read.st`; the assertions are this task's).
   - Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
@@ -1284,6 +1298,7 @@ The questions are asked in one message, each with its recommendation:
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
   - Routed here by Task 8 (its fix round 1): the `declarations_checklist.tsv` row `test_semantic_classes.py::test_describe_class_method_needs_a_snapshot` (the class-side describe of a semantic type takes a read snapshot; rc6's `ProtoUserError` text is recorded in the compose vectors' `raises` of that test). Port it in `model_view.st` with the S3-D spelling, its refusal compared whole through `tests/unit/_rc6refusal.st`.
+  - Routed here by Task 10 (its fix round 1): the `migrations_checklist.tsv` rows `test_semantic_migrations.py::test_rename_reads_old_records_under_the_new_name` (an entity version of a record stored before a rename reads the new name and the alias) and `test_semantic_migrations.py::test_a_snapshot_before_a_migration_reads_the_old_values` (the old values at the snapshot before a rename and a change of type; the new name, the alias and the converted value at the current one) (Task 10 fix round 1: its calls into the migration functions are replayed in `tests/unit/migrations_read.st`; the assertions are this task's). Port them in `model_view.st` with the alias read of decision P3-9.
 - [ ] **Step 4: Commit** `The model view: entity versions, the query spelling, the description object`.
 
 **Assumed by the M3/M4 drafts (Task 4 fix round 1).** The chapters' programs run in Task 20 and rely on these; this task's tests cover them.

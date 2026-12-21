@@ -35,7 +35,7 @@ Import from: '_check'.
 Import from: '_migrationrecord'.
 
 | c json tree made sh lines requests spaces outcome writeLines actual erpRequests erpActual compared itemsAt totalAt
-  snapshotOf migrationRequests migrationActual productRequests productActual productMigrations formOf |
+  snapshotOf migrationRequests migrationActual productRequests productActual formOf |
 json := (Import from: 'json') JSON.
 "The venv is checked before the temporary directory exists, so a skip leaves nothing behind."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
@@ -156,36 +156,34 @@ formOf := [:aRecord |
   aRecord state associations do: [:each | (each value isKindOf: String) ifTrue: [strings at: each key put: each value]].
   PBItemMap new at: 'keys' put: (aRecord state associations collect: [:each | each key]) asArray;
     at: 'strings' put: strings; yourself].
-productMigrations := OrderedCollection new.
 productActual := productRequests collect: [:request |
-  | snapshot model stored record converted migrations |
-  snapshot := snapshotOf value: request.
-  model := PBStatements compose: (PBStatements itemsIn: snapshot) into: (PBCatalogModel fromAtoms: snapshot).
-  migrations := PBMigrations storedIn: snapshot.
-  productMigrations add: (outcome value: [PBItemMap new
-    at: 'migrations' put: (PBMigrations describedMigrationsOf: 'erp.Product' in: model migrationItems: migrations);
-    yourself]).
-  stored := snapshot getMutable: (request at: 'cell').
-  record := MigrationTestRecord named: stored _pbRecordTypeName state: stored state.
-  converted := PBMigrations convert: record
-    migrations: (PBMigrations migrationsOf: 'erp.Product' in: model migrationItems: migrations)
-    reader: (PBConversionReader entity: (PBMutableObject name: (request at: 'cell')) model: model exists: nil
-      notes: nil records: nil).
-  PBItemMap new
-    at: 'elements' put: (((((model at: 'entities') at: 'erp.Product') at: 'attributes')
-      select: [:each | #('sku' 'code') includes: (each at: 'name')]) asArray
-      collect: [:each | PBItemMap new at: 'name' put: (each at: 'name');
-        at: 'aliases' put: (each at: 'aliases' ifAbsent: [nil]); yourself]);
-    at: 'stored' put: (formOf value: record);
-    at: 'converted' put: (formOf value: converted);
-    at: 'same' put: converted == record;
-    yourself].
-writeLines value: 'erp_product_migrations.jsonl' value: productMigrations.
+  outcome value: [
+    | snapshot model stored record converted migrations |
+    snapshot := snapshotOf value: request.
+    model := PBStatements compose: (PBStatements itemsIn: snapshot) into: (PBCatalogModel fromAtoms: snapshot).
+    migrations := PBMigrations storedIn: snapshot.
+    stored := snapshot getMutable: (request at: 'cell').
+    "Plan Task 12a converts the stored record itself (its record class answers _pbMigratedWithState:)."
+    record := MigrationTestRecord named: stored _pbRecordTypeName state: stored state.
+    converted := PBMigrations convert: record
+      migrations: (PBMigrations migrationsOf: 'erp.Product' in: model migrationItems: migrations)
+      reader: (PBConversionReader entity: (PBMutableObject name: (request at: 'cell')) model: model exists: nil
+        notes: nil records: nil).
+    PBItemMap new
+      at: 'migrations' put: (PBMigrations describedMigrationsOf: 'erp.Product' in: model migrationItems: migrations);
+      at: 'elements' put: (((((model at: 'entities') at: 'erp.Product') at: 'attributes')
+        select: [:each | #('sku' 'code') includes: (each at: 'name')]) asArray
+        collect: [:each | PBItemMap new at: 'name' put: (each at: 'name');
+          at: 'aliases' put: (each at: 'aliases' ifAbsent: [nil]); yourself]);
+      at: 'stored' put: (formOf value: record);
+      at: 'converted' put: (formOf value: converted);
+      at: 'same' put: converted == record;
+      yourself]].
 writeLines value: 'erp_product_actual.jsonl' value: productActual.
-c that: 'erp.Product is read at versions 8 and 9, the widget stored with sku at both'
+c that: 'erp.Product is read at versions 8 and 9, and answered at both'
   is: { (productRequests collect: [:each | each at: 'version']) asArray.
-    productActual collect: [:each | ((each at: 'stored') at: 'strings') at: 'sku' ifAbsent: [nil]] }
-  equals: { #(8 9). { 'WID-01'. 'WID-01' } }.
+    productActual collect: [:each | each includesKey: 'answer'] }
+  equals: { #(8 9). { true. true } }.
 
 "--- rc6's answers, compared strictly --------------------------------------------------------------------------"
 compared := OSProcess run: 'bash' arguments: { '../interop/_rc6_statements_as_of.sh'. 'compare'. tree }.

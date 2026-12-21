@@ -24,10 +24,11 @@
 # selected, unchanged (an answer of a type whose notes and conflicts do not change), held_out_<kind>, pending_writes
 # and refusals; and in_selected_types_<reason>, the records of the selected types left out (held out, read after
 # writes, refused). The counts must add up to corpus_describes; semantic_as_of.st pins them all.
-# For the migration case it writes OUT/erp_product.jsonl too: erp.Product described at versions 8 and 9 (the
-# elements named sku and code with their aliases), the widget's cell, its stored record and the record rc6's session
-# reads (its conversion: attribute names in order and string values), with whether they are one record; and
-# OUT/erp_product_expected.jsonl, describe's migrations at each version (an empty list where the key is left out).
+# For the migration case it writes OUT/erp_product.jsonl too, the requests (erp.Product at versions 8 and 9: space,
+# database, version, ref and the widget's cell), and OUT/erp_product_expected.jsonl, rc6's answer at each: migrations
+# (describe's, an empty list where the key is left out), elements (those named sku and code, with their aliases),
+# stored and converted (the widget's stored record and the record rc6's session reads: attribute names in order and
+# the string values) and same (whether they are one record). compare compares them through compare_semantic.py.
 # The M5/M6 assumptions (sku at 8; code aliased sku and one rename at 9; the widget stored with sku, read with
 # code 'WID-01') are checked on rc6's answers before they are written.
 # Prints 'selected N describes of T types in S spaces (D databases)', the counts, and 'erp versions 5, 8, 9'.
@@ -130,26 +131,10 @@ for name, column in (("expected.jsonl", 0), ("actual.jsonl", 1), ("labels.txt", 
 print(f"migration case: {len(held)} describes with migrations, {len(expected) - len(held)} without")
 sys.exit(1 if bad or not held else 0)
 PY
-    # The ERP product (versions 8 and 9): describe's migrations strictly, and the widget's elements, stored and
-    # converted records as protoBaseST reads them (OUT/erp_product_actual.jsonl, the fields of erp_product.jsonl).
-    "$PY_RC6" -I "$HERE/compare_semantic.py" "$OUT/erp_product_expected.jsonl" "$OUT/erp_product_migrations.jsonl" \
-        --strict --call describe --keys migrations || status=1
-    "$PY_RC6" -I - "$OUT" <<'PY' || status=1
-import json, os, sys
-out = sys.argv[1]
-def read(name):
-    with open(os.path.join(out, name), encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
-keys = ("elements", "stored", "converted", "same")
-bad = 0
-for e, a in zip(read("erp_product.jsonl"), read("erp_product_actual.jsonl"), strict=True):
-    for key in keys:
-        if e[key] != a.get(key) or (isinstance(e[key], dict) and list(e[key]) != list(a.get(key) or {})):
-            print(f"erp.Product version {e['version']}: {key}: rc6 {json.dumps(e[key])}, protoBaseST {json.dumps(a.get(key))}")
-            bad += 1
-print(f"erp product: versions 8 and 9, {bad} differ")
-sys.exit(1 if bad else 0)
-PY
+    # The ERP product (versions 8 and 9): describe's migrations, the sku and code elements, and the widget's stored
+    # and converted records, as protoBaseST reads them (OUT/erp_product_actual.jsonl), compared strictly.
+    "$PY_RC6" -I "$HERE/compare_semantic.py" "$OUT/erp_product_expected.jsonl" "$OUT/erp_product_actual.jsonl" \
+        --strict || status=1
     if [[ -d "$OUT/group-migrations" ]]; then
         "$PY_RC6" -I "$HERE/compare_semantic.py" "$OUT/group-migrations/expected.jsonl" \
             "$OUT/group-migrations/actual.jsonl" --strict --labels "$OUT/group-migrations/labels.txt" \
@@ -320,27 +305,29 @@ try:
         widget = widget[0]
         stored = widget.entity.get(snapshot)           # the cell's record as stored, before any conversion
         product.append({"space": os.path.abspath(erp), "database": "erp", "version": version,
-                        "ref": base64.b64encode(snapshot.ref).decode("ascii"), "cell": widget.entity.name,
-                        "elements": [{"name": a["name"], "aliases": a.get("aliases")}
-                                     for a in described["attributes"] if a["name"] in ("sku", "code")],
-                        "stored": form_of(stored), "converted": form_of(widget.record),
-                        "same": widget.record is stored})
-        product_expected.append({"answer": {"migrations": answer_form(described.get("migrations", []))},
-                                 "members": None})
+                        "ref": base64.b64encode(snapshot.ref).decode("ascii"), "cell": widget.entity.name})
+        product_expected.append({
+            "migrations": described.get("migrations", []),
+            "elements": [{"name": a["name"], "aliases": a.get("aliases")}
+                         for a in described["attributes"] if a["name"] in ("sku", "code")],
+            "stored": form_of(stored), "converted": form_of(widget.record), "same": widget.record is stored})
     # The assumptions themselves, on rc6's answers: a change of the archive or of build_erp.py that breaks them
     # stops the recording here rather than passing unnoticed.
-    v8, v9 = product
-    rename = product_expected[1]["answer"]["migrations"]
-    if not (v8["elements"] == [{"name": "sku", "aliases": None}] and product_expected[0]["answer"]["migrations"] == []
-            and v9["elements"] == [{"name": "code", "aliases": ["sku"]}] and len(rename) == 1
+    v8, v9 = product_expected
+    if not (v8["elements"] == [{"name": "sku", "aliases": None}] and v8["migrations"] == []
+            and v9["elements"] == [{"name": "code", "aliases": ["sku"]}] and len(v9["migrations"]) == 1
+            and v9["migrations"][0]["op"] == "rename" and v9["migrations"][0]["state"] == "declared"
+            and v9["migrations"][0]["from"]["name"] == "sku" and v9["migrations"][0]["to"]["name"] == "code"
             and v9["stored"]["strings"].get("sku") == "WID-01" and "code" not in v9["stored"]["keys"]
             and v9["converted"]["strings"].get("code") == "WID-01" and "sku" not in v9["converted"]["keys"]
             and v8["same"] and not v9["same"]):
         sys.exit(f"the ERP database breaks the migration case's assumptions: {product} {product_expected}")
-    for name, rows in (("erp_product.jsonl", product), ("erp_product_expected.jsonl", product_expected)):
-        with open(os.path.join(out, name), "w", encoding="utf-8") as f:
-            for row in rows:
-                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    with open(os.path.join(out, "erp_product.jsonl"), "w", encoding="utf-8") as f:
+        for row in product:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    with open(os.path.join(out, "erp_product_expected.jsonl"), "w", encoding="utf-8") as f:
+        for answer in product_expected:
+            f.write(json.dumps({"answer": answer_form(answer), "members": None}, ensure_ascii=False) + "\n")
 finally:
     space.close()
 print("erp versions 5, 8, 9")
