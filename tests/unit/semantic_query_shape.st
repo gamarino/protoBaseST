@@ -5,8 +5,8 @@
  Over spaces rc6's own tests built (the Task 14a rows of semantic_checklist.tsv, declarations_checklist.tsv,
  migrations_checklist.tsv, statements_checklist.tsv and agent_checklist.tsv): ../interop/_rc6_entity_reads.sh record
  OUT query runs those rc6 test functions with the rc6 venv and records every SemanticSession.query, check_query and
- to_planner call they make themselves (py_rc6_entity_reads.py, pinned by count and SHA-256). A query with an
- aggregate or a group_by is Task 14b's: counted, not replayed. Each call is replayed here (_entityreplay.st: the
+ to_planner call they make themselves (py_rc6_entity_reads.py, pinned by count and SHA-256), the queries with an
+ aggregate among them (plan Task 14b, which ended their hold-out). Each call is replayed here (_entityreplay.st: the
  query at its ref, in a session opened at the record's valid_at; check_query through PBSemanticQueryEngine check:;
  to_planner through PBExpressionEvaluator toPlanner:defaults:, answered as its describe) and compared whole with
  rc6's through compare_semantic.py --strict, a query's explain and terms for presence only. Then those two are
@@ -166,9 +166,9 @@ sys.exit(1 if bad else 0)'.
 made output displayNl.
 made exitCode = 0 ifFalse: [made errorOutput displayNl].
 c that: 'rc6 recorded the queries, check_query and to_planner calls of its tests, as pinned' is: made exitCode equals: 0.
-c that: 'the recording: calls, tests, pending, unrecorded, held out for Task 14b'
+c that: 'the recording: calls, tests, pending, unrecorded'
   is: (made output lines detect: [:l | l beginsWith: 'recorded'] ifNone: [''])
-  equals: 'recorded 84 reads of 41 tests (1 pending, 0 unrecorded, 5 held out for Task 14b)'.
+  equals: 'recorded 89 reads of 41 tests (1 pending, 0 unrecorded)'.
 c that: 'every recorded call is answered here' is: replay writeActual equals: replay requests size.
 compared := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'compare'. tree }.
 compared output displayNl.

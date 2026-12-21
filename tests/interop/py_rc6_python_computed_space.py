@@ -9,9 +9,10 @@ Usage: python py_rc6_python_computed_space.py OUTDIR
 The second form reads the space examples/model/build_python_rule.py wrote, which installs erp_model and
 erp_python_rule (rc6 accepts them: no aggregate reads the Python-only python_expected), and writes OUTJSON:
 ``{"modules": [installed module names], "cell": the cell name of deal 1, "python_expected": {"dec": text},
-"expected": {"dec": text}, "query_rows": [{"python_expected": {"dec": text}}]}``, deal 1 read through a semantic
-session (``semantic(tr).get(handle).record``), and the rows of the query QUERY_PART (plan Task 14a: a select of
-python_expected over the opportunities' extent).
+"expected": {"dec": text}, "query_rows": [{"python_expected": {"dec": text}}], "aggregate_rows": [{"sum": {"dec":
+text}}]}``, deal 1 read through a semantic session (``semantic(tr).get(handle).record``), the rows of the query
+QUERY_PART (plan Task 14a: a select of python_expected over the opportunities' extent) and those of the query
+AGGREGATE_PART (plan Task 14b: the sum of python_expected over that extent).
 
 rc6's tests/unit/semantic_modules fixtures acme_lambda_total, acme_via_python and acme_deep_python each declare a
 Computed whose expression is a Python callable (catalogued with languages ["python"] and no expression, R276):
@@ -71,6 +72,7 @@ def answer_of(value) -> dict:
 
 #: The query-part case of S3-P (plan Task 14a): a query selects the computed attribute defined in Python.
 QUERY_PART = {"from": ["extent", "erp.Opportunity"], "select": ["python_expected"]}
+AGGREGATE_PART = {"from": ["extent", "erp.Opportunity"], "aggregate": ["sum", ["attr", "python_expected"]]}
 
 
 def python_rule(space_dir: str, out: str) -> int:
@@ -98,6 +100,8 @@ def python_rule(space_dir: str, out: str) -> int:
                  "python_expected": {"dec": str(record.python_expected)}, "expected": {"dec": str(record.expected)}}
         found["query_rows"] = [{name: {"dec": str(value)} for name, value in row.items()}
                                for row in semantic(tr).query(QUERY_PART)["rows"]]
+        found["aggregate_rows"] = [{name: {"dec": str(value)} for name, value in row.items()}
+                                   for row in semantic(tr).query(AGGREGATE_PART)["rows"]]
         tr.abort()
     finally:
         space.close()

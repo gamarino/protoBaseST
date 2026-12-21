@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The replay driver of the semantic layer (plan phase 3, Task 2b; extended per call kind by Tasks 11-16):
-#   rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--no-aggregate] [--keys k1,k2]
+#   rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2]
 # The default (no option) replays every kind over every space and is far over the runner's per-test cap; the runner
 # runs the parts instead (TOOLING lists this file).
 # rc6_semantic_corpus.sh generates the rc6 corpus into a mktemp -d directory and records what proto_db v2.0.0rc6's
@@ -23,18 +23,15 @@
 #   not move as later tasks make kinds replayable; ties by path) and each goes to the part with the fewest records so
 #   far (ties to the lowest part). The corpus is pinned (counts.json), so the parts are the same at every run. A part
 #   that is given no space fails.
-# - --no-aggregate: a query record whose tree has an 'aggregate' or 'group_by' key is left out, counted as
-#   filtered (Task 14a replays the rest; Task 14b drops the flag).
 # - --keys k1,k2: handed to compare_semantic.py: only these keys of each answer are compared, strictly (a layer task
 #   that owns only part of an answer, such as Task 10's 'migrations' key of describe). Printed as a NOTE line.
-# Of the selected records, four kinds are held out, each counted and printed, never failed and never silent:
+# Of the selected records, three kinds are held out, each counted and printed, never failed and never silent:
 # held_out "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5) as 'held out (q4): N',
 # pending_writes (a session that read writes no ref names) as 'held out (pending_writes): N', and the query records
 # whose outcome Task 15 makes (a refusal of refuse_before_reading, whose text names the tree's slash path; an answer
 # with diagnostics or with a caveat other than valid_time_unrestricted and skipped_unknown; a tree with since) as
-# 'held out (task 15): N' (Task 15 drops this hold-out), and the other query answers that carry a skipped_unknown
-# caveat (rc6's counting_skipped and _skipped_caveats, D83: the UNKNOWN terms an aggregate skips, which Task 14b
-# implements) as 'held out (task 14b, skipped_unknown): N' (Task 14b drops this hold-out).
+# 'held out (task 15): N' (Task 15 drops this hold-out). Every query, aggregates and groups included (Task 14b), is
+# replayed otherwise, skipped_unknown caveats compared whole.
 # The Q4 hold-outs are pinned (Task 11): docs/not-done.md, section "Held out for gate Q4", lists them per space,
 # database and call kind with a total, between the lines '<!-- q4-holdouts begin -->' and '<!-- q4-holdouts end -->'.
 # The run fails when that total differs from the held_out_q4 of tests/conformance/vectors-semantic-answers/
@@ -46,18 +43,17 @@
 # the kinds it makes possible and runs this driver filtered to them.
 #
 # Prints one 'replayed N of M: <space> <kind>' line per selected space and kind that has records (M the selected
-# records, N those replayed; the others are held out, filtered or not yet), then 'replayed N of M' in total.
+# records, N those replayed; the others are held out or not yet), then 'replayed N of M' in total.
 # Exits 0 when every replayed record compares equal and no selected kind is 'not yet', 1 otherwise, 2 on a usage
 # error. Needs the rc6 venv (env_rc6.sh): exit 77 without it. The corpus takes about two minutes.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-usage() { echo "usage: rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--no-aggregate] [--keys k1,k2]"; exit 2; }
+usage() { echo "usage: rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2]"; exit 2; }
 KINDS=""
 KEYS=""
 SPACE_GLOB="*"
 SPACE_GIVEN=0
-NO_AGGREGATE=0
 PART=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -65,7 +61,6 @@ while [[ $# -gt 0 ]]; do
         --space) [[ $# -ge 2 ]] || usage; SPACE_GLOB="$2"; SPACE_GIVEN=1; shift 2 ;;
         --part) [[ $# -ge 2 ]] || usage; PART="$2"; [[ "$PART" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || usage
             (( ${PART%/*} <= ${PART#*/} )) || usage; shift 2 ;;
-        --no-aggregate) NO_AGGREGATE=1; shift ;;
         --keys) [[ $# -ge 2 ]] || usage; KEYS="$2"; [[ -n "$KEYS" ]] || usage; shift 2 ;;
         *) usage ;;
     esac
@@ -131,11 +126,11 @@ fi
 # and a line 'n<TAB>space' of replay/spaces.tsv; replay/counts.json holds the counts the report prints.
 mkdir -p "$TMP/replay"
 PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$TMP/corpus" "$TMP/replay" "$KINDS" "$SPACE_GLOB" "$SPACE_GIVEN" \
-        "$NO_AGGREGATE" "$SUPPORTED" "$CALLS" "$REPO/docs/not-done.md" "$PART" \
+        "$SUPPORTED" "$CALLS" "$REPO/docs/not-done.md" "$PART" \
         "$REPO/tests/conformance/vectors-semantic-answers/counts.json" <<'PY' || fail "the records could not be selected"
 import collections, fnmatch, json, os, sys
 
-corpus, replay, kinds_arg, glob, glob_given, no_aggregate, supported, calls, not_done, part, pinned_counts = sys.argv[1:]
+corpus, replay, kinds_arg, glob, glob_given, supported, calls, not_done, part, pinned_counts = sys.argv[1:]
 CALLS = tuple(calls.split(","))
 if kinds_arg:
     kinds = kinds_arg.split(",")
@@ -174,7 +169,7 @@ if part:
         sys.exit(f"--part {part}: no space falls in this part")
     print(f"part {part}: {len(chosen)} space(s), {loads[index - 1]} records of {sum(loads)}")
 
-counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending, filtered, task15, task14b, not_yet}
+counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending, task15, not_yet}
 
 
 def task15(record, tree):
@@ -195,12 +190,6 @@ def task15(record, tree):
         return True
     return any(c.get("kind") not in ("valid_time_unrestricted", "skipped_unknown") for c in answer.get("caveats", ()))
 
-
-def task14b(record):
-    """Whether a query record's answer carries a skipped_unknown caveat (rc6's counting_skipped and _skipped_caveats,
-    D83), which Task 14b implements with the aggregates."""
-    answer = record.get("answer")
-    return isinstance(answer, dict) and any(c.get("kind") == "skipped_unknown" for c in answer.get("caveats", ()))
 held_q4 = collections.Counter()        # (space, database, kind) -> the records held out for gate Q4
 spaces_out = []
 for n, space in enumerate(chosen, 1):
@@ -227,14 +216,8 @@ for n, space in enumerate(chosen, 1):
                 c["pending"] += 1
                 continue
             tree = record["args"].get("tree") if call == "query" else None
-            if no_aggregate == "1" and isinstance(tree, dict) and ("aggregate" in tree or "group_by" in tree):
-                c["filtered"] += 1
-                continue
             if call == "query" and task15(record, tree):
                 c["task15"] += 1
-                continue
-            if call == "query" and task14b(record):
-                c["task14b"] += 1
                 continue
             if call not in supported:
                 c["not_yet"] += 1
@@ -316,12 +299,8 @@ for space, kind, c in rows:
 print(f"replayed {total['replay']} of {total['selected']}")
 print(f"held out (q4): {total['q4']}")
 print(f"held out (pending_writes): {total['pending']}")
-if total["filtered"]:
-    print(f"filtered (--no-aggregate): {total['filtered']}")
 if total["task15"]:
     print(f"held out (task 15): {total['task15']}")
-if total["task14b"]:
-    print(f"held out (task 14b, skipped_unknown): {total['task14b']}")
 for kind in sorted(not_yet):
     print(f"not yet: {kind} ({not_yet[kind]} calls)")
 sys.exit(1 if not_yet else 0)

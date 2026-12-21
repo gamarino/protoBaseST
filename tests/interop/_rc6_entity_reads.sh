@@ -7,10 +7,13 @@
 #                                      recipe: git archive into OUT/rc6), runs py_rc6_entity_reads.py with the rc6
 #                                      venv, which runs rc6's own test functions of the Task 12a rows (SET fields, the
 #                                      default), of the Task 12b rows (SET roles), of the Task 13 rows (SET lineage:
-#                                      valid time, lineage and relationship identity) or of the Task 14a rows (SET
-#                                      query: the queries, check_query and to_planner calls they make; a query with
-#                                      an aggregate or a group_by is Task 14b's, counted and left out of the
-#                                      requests) and records every entity read they make (OUT/out/run.json, OUT/out/calls.json, and the spaces under
+#                                      valid time, lineage and relationship identity), of the Task 14a rows (SET
+#                                      query: the queries, check_query and to_planner calls they make), of the Task
+#                                      14b rows (SET aggregate: the same calls, queries with an aggregate or a
+#                                      group_by among them) or of the two tests whose reads no other set holds (SET
+#                                      starting, Task 14b: get, attribute, navigate and query reads, and a second rc6
+#                                      process's output, OUT/outputs.json) and records every entity read they make
+#                                      (OUT/out/run.json, OUT/out/calls.json, and the spaces under
 #                                      OUT/out/spaces), and checks the recording against the set's pin: the count of
 #                                      calls.json's lines and its SHA-256. It then writes OUT/requests.jsonl (one
 #                                      read per line: fn, space, database, ref, valid_at (the session's date, when it
@@ -27,8 +30,9 @@
 # The recording is deterministic: calls.json numbers the random part of every cell and statement name per test
 # (py_rc6_entity_reads.py). A change of rc6, of the venv or of the recorder changes the count or the digest, and the
 # recording stops here; update PINNED_CALLS and PINNED_SHA256 only after reading why it changed. Prints
-# 'recorded N reads of T tests (P pending, U unrecorded)', and ', A held out for Task 14b' inside the parentheses when
-# the set query recorded A queries with an aggregate.
+# 'recorded N reads of T tests (P pending, U unrecorded)'. Every recorded call is replayed (Task 14b replays the
+# queries with an aggregate that Task 14a held out). OUT/outputs.json maps each test that kept a second process's
+# output (the set starting) to its stdout lines, {} when none did.
 #
 # Both modes exit 0 when everything holds, 1 otherwise, and 77 without the rc6 venv (env_rc6.sh). record takes a few
 # seconds.
@@ -48,13 +52,18 @@ PINNED_CALLS_lineage=92
 PINNED_SHA256_lineage=8dcc9968a236fc54cc118658d65372f6c700950b83f7332184b49e8de1d3f4bf
 PINNED_CALLS_query=130
 PINNED_SHA256_query=e4af9e93834ab25e66e85270733be969ae8e056593674b1b20afb93d33cd17b3
+PINNED_CALLS_aggregate=83
+PINNED_SHA256_aggregate=303a7a799d38a64e3ca565acb32926d4a75eebf164a4c12bdaf5573796de8aea
+PINNED_CALLS_starting=23
+PINNED_SHA256_starting=f03532f6452567e5ef05f060686d2667d3444a7ab58f0a54b72b56f5425b8377
 fail() { echo "FAIL: $*"; exit 1; }
 
 MODE="${1:-}"
 OUT="${2:-}"
 SET="${3:-fields}"
-[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage|query] (OUT an existing directory)"
-case "$SET" in fields|roles|lineage|query) ;; *) fail "unknown set '$SET' (fields, roles, lineage or query)" ;; esac
+[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage|query|aggregate|starting] (OUT an existing directory)"
+case "$SET" in fields|roles|lineage|query|aggregate|starting) ;;
+    *) fail "unknown set '$SET' (fields, roles, lineage, query, aggregate or starting)" ;; esac
 PINNED_CALLS="PINNED_CALLS_$SET"; PINNED_CALLS="${!PINNED_CALLS}"
 PINNED_SHA256="PINNED_SHA256_$SET"; PINNED_SHA256="${!PINNED_SHA256}"
 
@@ -77,12 +86,8 @@ import json, os, sys
 out = sys.argv[1]
 with open(os.path.join(out, "out", "run.json"), encoding="utf-8") as f:
     run = json.load(f)
-requests, expected, labels, kinds, aggregates = [], [], [], [], 0
+requests, expected, labels, kinds = [], [], [], []
 for call in run["calls"]:
-    tree = call.get("tree")
-    if call["fn"] == "query" and isinstance(tree, dict) and ("aggregate" in tree or "group_by" in tree):
-        aggregates += 1         # a query with an aggregate is Task 14b's: counted, never replayed here
-        continue
     request = {k: call[k] for k in ("fn", "space", "database", "ref", "number") if k in call}
     for key in ("valid_at", "cell", "steps", "name", "role", "type_name", "version", "item", "tree", "members", "ast",
                 "defaults"):
@@ -109,8 +114,9 @@ if any(t["outcome"] != "passed" for t in tests):
     sys.exit("an rc6 test did not pass: " + str([t for t in tests if t["outcome"] != "passed"]))
 pending = sum(t["pending"] for t in tests)
 unrecorded = sum(sum(t["unrecorded"].values()) for t in tests)
-held = f", {aggregates} held out for Task 14b" if aggregates else ""
-print(f"recorded {len(requests)} reads of {len(tests)} tests ({pending} pending, {unrecorded} unrecorded{held})")
+with open(os.path.join(out, "outputs.json"), "w", encoding="utf-8") as f:
+    json.dump({t["id"]: t["output"] for t in tests if "output" in t}, f, ensure_ascii=False)
+print(f"recorded {len(requests)} reads of {len(tests)} tests ({pending} pending, {unrecorded} unrecorded)")
 PY
     ;;
 compare)

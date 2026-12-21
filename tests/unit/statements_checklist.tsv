@@ -204,7 +204,7 @@ test_semantic_data_types.py::test_a_data_types_name_is_taken_once	deferred	phase
 test_semantic_data_types.py::test_a_retired_type_name_is_perennial_and_no_supertype	deferred	phase-5	a data_type statement or a record of a data type checked when written
 test_semantic_data_types.py::test_a_data_type_states_no_validity_yet	deferred	phase-5	a data_type statement or a record of a data type checked when written
 test_semantic_data_types.py::test_code_installed_over_a_data_type_must_state_the_same_type	deferred	phase-5	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code	deferred	14b	a second rc6 process reads the records through extent queries; the missing assertion is that process's output, which no recorder captures yet: Task 14b extends py_rc6_entity_reads.py
+test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code	ported	tests/unit/semantic_query_aggregate.st	rc6 test_a_fresh_process_reads_records_of_a_data_type_without_its_code: the second process's output
 test_semantic_notes.py::test_a_plain_write_of_an_undeclared_name_is_still_refused	deferred	phase-5	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_note_is_read_through_notes_and_its_name_reads_none	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_notes_never_touch_the_record_or_ext	deferred	phase-5	a note written, removed or refused through the session, a write

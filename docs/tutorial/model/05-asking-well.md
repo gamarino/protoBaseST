@@ -371,7 +371,7 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
 Pending marker under the title is the step the sync guard checks. The query spelling is S3-Q of
 `docs/superpowers/plans/2026-12-20-phase3-semantic-read.md` as decision P3-6 amended it (one `PBAggregate` per
 query, `groupBy:` terms, `orderBy: #aggregate`, told apart from a path String by `isSymbol`, since protoST's
-`#aggregate = 'aggregate'` is true), and the answer S3-R. Refusals before reading, `undeclared_value`,
-`valid_time_unrestricted` and `skipped_unknown` are `proto_db`'s refuse_before_reading and query_caveats
-(Task 15), grouping and its rows Task 14b; a grouped row whose members contribute nothing has no operation key,
+`#aggregate = 'aggregate'` is true), and the answer S3-R. Refusals before reading and `undeclared_value`
+are `proto_db`'s refuse_before_reading and query_caveats (Task 15), `valid_time_unrestricted` Task 14a's,
+grouping, its rows and `skipped_unknown` Task 14b's; a grouped row whose members contribute nothing has no operation key,
 and a missing group value is nil (rc6's `None`). The gadget's two agreements in `build_erp.py` are decision P3-8.

@@ -4,8 +4,11 @@ Tasks 12a and 12b; tests/interop/_rc6_entity_reads.sh, tests/unit/entity_read_fi
     py_rc6_entity_reads.py ROOT OUTDIR [SET]
 
 SET is "fields" (the default: the test functions of Task 12a, TESTS), "roles" (those of Task 12b, ROLE_TESTS),
-"lineage" (those of Task 13, LINEAGE_TESTS: valid time, lineage and relationship identity) or "query" (those of Task
-14a, QUERY_TESTS: the queries, shape checks and planner translations the test functions make).
+"lineage" (those of Task 13, LINEAGE_TESTS: valid time, lineage and relationship identity), "query" (those of Task
+14a, QUERY_TESTS: the queries, shape checks and planner translations the test functions make), "aggregate" (those
+of Task 14b, AGGREGATE_TESTS: the same calls, the queries with an aggregate or a group_by among them) or "starting"
+(STARTING_TESTS, Task 14b: the get, attribute, navigate and query reads of two tests whose reads no other set
+holds, see below).
 
 ROOT is a directory holding rc6's tests/ and docs/, extracted with the extraction recipe (git archive of the pinned rc6
 commit). Each test function of TESTS (below) is run by a minimal stand-in for pytest (fixtures with yield, of the test
@@ -44,6 +47,20 @@ In the set query (Task 14a), only these calls are recorded, each when a test fun
 A parametrized test function (pytest.mark.parametrize, combined as pytest combines its marks) runs once per parameter
 set, its id suffixed [i]. The sets lineage and query name cells by numbered_cells (below).
 
+The sets aggregate and starting record the calls of the set query the same way. The set starting also records
+
+    get(cell)                 SemanticSession.get, called by a test function itself: the version's row form; and a
+                              raw Transaction.get_mutable(cell) a test function makes itself, recorded as the get
+                              of that cell through a semantic session over the same transaction (its type_name is
+                              the stored record's type, which the test reads as type(record).__name__)
+    attribute, navigate       as in the set fields
+
+and, for rc6's test_a_fresh_process_reads_records_of_a_data_type_without_its_code, what its second rc6 process
+(run_python of OPEN_AND_READ_VISITS) prints, as the test's "output" (its stdout lines), with the reads that process
+makes, repeated by this recorder on the space that process left (at its last version, through a session of this
+process, which loads the code modules only, as that process does): the get of the first visit, its attribute
+'long' and the extent query that process prints.
+
 The calls of Task 13 (lineage, size, includes, collection_count and valid_at) are recorded in the set lineage only,
 and only when a test function makes them itself, never when proto_db makes them while it answers another call. A call of a session opened with a
 valid_at (D111) records it as "valid_at": {"date": ISO 8601 text} or {"datetime": ISO 8601 text}; the replay opens
@@ -66,10 +83,10 @@ in ISO 8601, UNKNOWN as {"unknown": true}, NO_VALUE as {"no_value": true}, a han
 {"class": rc6's class name, "text": str(e)}. A refusal a test's pytest.raises catches is recorded too.
 
 Two files are written:
-- OUTDIR/run.json: {"tests": [{"id", "outcome", "unrecorded": {kind: count}, "pending": count}], "calls": [{"test",
-  "fn", "space", "database", "ref", "number", "cell", "steps" (when not empty), "name", "role" or "type_name",
-  "answer" or "refusal"}]}: what the replay reads (space a directory under OUTDIR/spaces, ref the version's reference
-  in base64);
+- OUTDIR/run.json: {"tests": [{"id", "outcome", "unrecorded": {kind: count}, "pending": count, and in the set
+  starting "output" when a second process printed some}], "calls": [{"test", "fn", "space", "database", "ref",
+  "number", "cell", "steps" (when not empty), "name", "role" or "type_name", "answer" or "refusal"}]}: what the
+  replay reads (space a directory under OUTDIR/spaces, ref the version's reference in base64);
 - OUTDIR/calls.json: the same calls without what differs between two runs (the space directory, the ref (and the
   ref of a query answer's version, written "<ref>"), the
   random part of a cell name: every cell name '<type>#<32 hex digits>' is numbered per test, '<type>#<n>', in the
@@ -193,6 +210,44 @@ QUERY_TESTS = [
     "unit/test_semantic_data_types.py::test_records_of_a_data_type_are_created_read_updated_and_queried",
     "unit/test_semantic_data_types.py::test_a_data_type_may_specialize_a_code_type",
 ]
+
+#: The rc6 test functions of the rows plan Task 14b owns that run a query with an aggregate or a group_by, called by
+#: the test function itself (test_a_verified_query_whose_parameter_matches_nothing_answers_a_decimal runs its query
+#: through operations.query only, plan Task 18).
+AGGREGATE_TESTS = [
+    "unit/test_semantic_relations.py::test_query_select_aggregate_and_residual",
+    "unit/test_semantic_extent.py::test_an_extent_with_aggregates_and_groups",
+    "unit/test_semantic_query_keys.py::test_group_by_sums_the_orders_of_each_customer",
+    "unit/test_semantic_query_keys.py::test_max_of_an_expression",
+    "unit/test_semantic_query_keys.py::test_avg_of_the_widget_prices",
+    "unit/test_semantic_query_keys.py::test_limit_cuts_grouped_rows_after_the_order",
+    "unit/test_semantic_query_keys.py::test_an_aggregate_with_no_contributing_term_is_a_row_without_the_key",
+    "unit/test_semantic_query_keys.py::test_members_without_the_group_term_form_one_group_read_as_none",
+    "unit/test_semantic_empty_aggregates.py::test_a_decimal_sum_over_no_member_is_the_decimal_zero",
+    "unit/test_semantic_empty_aggregates.py::test_an_int_sum_over_no_member_stays_the_int_zero",
+    "unit/test_semantic_empty_aggregates.py::test_a_sum_of_a_decimal_expression_over_no_member_is_decimal",
+    "unit/test_semantic_empty_aggregates.py::test_a_computed_aggregate_over_no_member_is_decimal",
+    "unit/test_semantic_empty_aggregates.py::test_a_grouped_decimal_sum_answers_decimal",
+    "unit/test_semantic_unknown.py::test_a_sum_skips_unknown_and_says_how_many",
+    "unit/test_semantic_unknown.py::test_aggregates_skip_both_and_count_counts_members",
+    "unit/test_semantic_unknown.py::test_no_caveat_when_nothing_unknown_was_skipped",
+    "unit/test_semantic_unknown.py::test_a_nested_aggregate_reports_the_path_of_its_term",
+    "unit/test_semantic_unknown.py::test_group_by_keeps_each_kind_apart_and_order_by_puts_them_last",
+    "unit/test_semantic_valid_time.py::test_valid_at_keeps_the_records_whose_period_holds_the_date",
+    "unit/test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where",
+    "unit/test_semantic_lineage.py::test_a_query_step_through_a_lineage_role_resolves_at_the_query_date",
+    "unit/test_semantic_relationship_identity.py::test_an_identified_relationship_is_a_role_target",
+]
+
+#: The rc6 test functions whose reads no other set records (plan Task 14b, routed by Task 14a's fix round 1): the
+#: ERP experiment's starting cells (get and navigate reads) and a second rc6 process reading a data type's records.
+STARTING_TESTS = [
+    "unit/test_semantic_erp_experiment.py::test_the_starting_cells_are_what_the_fixtures_promise",
+    "unit/test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code",
+]
+
+#: The sets that record queries (and keep the spaces a fixture builds under tmp_path).
+QUERY_SETS = ("query", "aggregate", "starting")
 
 CURRENT = {"test": None, "depth": 0, "tmp": None}
 CALLS = []
@@ -657,14 +712,125 @@ def patch_module(module):
             setattr(module, name, wrapped)
 
 
-def patch_all():
-    if SET == "query":
-        patch_query()
+def _get_args(self, handle):
+    return self, {"cell": handle.name}
+
+
+def _get_replay(fresh, self, handle):
+    return fresh.get(MutableObject(handle.name))
+
+
+def _stored_get(session, name):
+    return session.get(MutableObject(name))
+
+
+def _stored_get_args(session, name):
+    return session, {"cell": name}
+
+
+def _stored_get_replay(fresh, session, name):
+    return fresh.get(MutableObject(name))
+
+
+def patch_starting():
+    """The set starting: SemanticSession.get and a raw Transaction.get_mutable, each called by a test function
+    itself (the second recorded as a get, see the module docstring)."""
+    from proto_db.transactions import Transaction
+    cls = session_module.SemanticSession
+    cls.get = recorder("get", cls.get, _get_args, _get_replay, direct=True)
+    stored = recorder("get", _stored_get, _stored_get_args, _stored_get_replay)
+    original = Transaction.get_mutable
+
+    def get_mutable(self, name):
+        result = original(self, name)
+        if CURRENT["test"] is not None and not CURRENT["depth"] and _from_a_test():
+            stored(semantic(self), name)
+        return result
+    Transaction.get_mutable = get_mutable
+
+
+#: The second process of test_a_fresh_process_reads_records_of_a_data_type_without_its_code prints this query's rows
+#: (the test module's OPEN_AND_READ_VISITS).
+VISITS_QUERY = {"from": ["extent", "acme.service.Visit"], "order_by": [[["attr", "minutes"], "asc"]],
+                "select": ["minutes"]}
+
+
+def record_now(fn_name, session, fields, produce, form_of=None):
+    """Record a read this recorder makes itself on a test's behalf (the reads of a second rc6 process)."""
+    test = CURRENT["test"]
+    db, space, number, ref, _ = source_of(session)
+    CURRENT["depth"] += 1
+    try:
+        form = outcome(produce, form_of)
+    finally:
+        CURRENT["depth"] -= 1
+    CALLS.append({"test": test["id"], "fn": fn_name, "space": space, "database": db.name,
+                  "ref": base64.b64encode(ref).decode("ascii"), "number": number, **fields, **form})
+
+
+def patch_fresh_process(module):
+    """The set starting: the test module's run_python, so that the output of the second process that reads the
+    visits is kept and the reads it prints are recorded (module docstring)."""
+    original = getattr(module, "run_python", None)
+    if original is None or getattr(original, "_wrapped", False) or not hasattr(module, "OPEN_AND_READ_VISITS"):
         return
+
+    def run_python(args, *rest, **kwargs):
+        # rc6's run_python, but the fresh interpreter's PYTHONPATH keeps the venv's proto_db after the extracted
+        # tests (rc6's sets it to the repository root, which holds proto_db there; the extraction holds none).
+        import subprocess
+        root = sys.modules[original.__module__].ROOT
+        flag = ["-X", f"gil={int(sys._is_gil_enabled())}"] if hasattr(sys, "_is_gil_enabled") else []
+        out = subprocess.run([sys.executable, *flag, *args], cwd=root, capture_output=True, text=True, timeout=60,
+                             env={**os.environ, "PYTHONPATH": os.pathsep.join(
+                                 [str(root)] + [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p])})
+        if CURRENT["test"] is not None and len(args) == 4 and args[:2] == ["-c", module.OPEN_AND_READ_VISITS]:
+            record_second_process(args[2], args[3], out)
+        return out
+    run_python._wrapped = True
+    module.run_python = run_python
+
+
+def record_second_process(path, cell, out):
+    import py_rc6_semantic_record
+    from proto_db.transactions import ObjectSpace
+    from tests.unit.semantic_modules import MAPPING
+    CURRENT["test"]["output"] = out.stdout.splitlines()
+    storage = FileStorage(path)
+    SPACES[id(storage)] = os.path.abspath(path)
+    space = ObjectSpace(storage, modules_mapping=MAPPING)
+    try:
+        db = space.open_database("db")
+        tr = db.new_transaction()
+        ref = tr.snapshot_ref
+        tr.abort()
+        s = semantic(db.snapshot_at(ref))
+        record_now("get", s, {"cell": cell}, lambda: s.get(MutableObject(cell)))
+        record_now("attribute", s, {"cell": cell, "name": "long"},
+                   lambda: s._operations().attribute(s.get(MutableObject(cell)), "long"))
+        record_now("query", s, {"tree": py_rc6_semantic_record.arg_form(VISITS_QUERY), "members": False},
+                   lambda: s.query(VISITS_QUERY), query_form)
+    finally:
+        space.close()
+
+
+def patch_reads():
     ops = entities_module.Operations
     ops.attribute = recorder("attribute", tagging(ops.attribute), _attribute_args, _attribute_replay)
     ops.navigate = recorder("navigate", tagging(ops.navigate), _navigate_args, _navigate_replay)
     members_tagging(entities_module.Members)
+
+
+def patch_all():
+    if SET in ("query", "aggregate"):
+        patch_query()
+        return
+    if SET == "starting":
+        patch_query()
+        patch_reads()
+        patch_starting()
+        return
+    patch_reads()
     cls = session_module.SemanticSession
     cls.notes = recorder("notes", cls.notes, _notes_args, _notes_replay)
     cls.notes_usage = recorder("notes_usage", cls.notes_usage, _usage_args, _usage_replay)
@@ -731,7 +897,7 @@ def run(fn, module, test, given=None):
     autouse = [f for f in vars(module).values() if getattr(f, "_fixture", False) and f._autouse]
     with contextlib.ExitStack() as stack:
         cache = {}
-        if SET == "query":
+        if SET in QUERY_SETS:
             # A fixture may build its space under tmp_path with a FileStorage of its own (conftest's erp_db): the
             # directory is kept under OUTDIR for the replay (registered_file_storage), never removed here.
             tmp = os.path.join(OUTDIR, "tmp", str(len(os.listdir(os.path.join(OUTDIR, "tmp"))) + 1))
@@ -842,13 +1008,14 @@ def main():
     os.makedirs(spaces_dir)
     os.makedirs(os.path.join(OUTDIR, "tmp"))
     patch_all()
-    if SET in ("lineage", "query"):
+    if SET in ("lineage",) + QUERY_SETS:
         numbered_cells()
     factory = file_storage_factory(spaces_dir)
     tests = []
-    if SET == "query":
+    if SET in QUERY_SETS:
         importlib.import_module("tests.unit.conftest")      # its fixtures' FileStorage registered with the modules
-    for line in {"fields": TESTS, "roles": ROLE_TESTS, "lineage": LINEAGE_TESTS, "query": QUERY_TESTS}[SET]:
+    for line in {"fields": TESTS, "roles": ROLE_TESTS, "lineage": LINEAGE_TESTS, "query": QUERY_TESTS,
+                 "aggregate": AGGREGATE_TESTS, "starting": STARTING_TESTS}[SET]:
         path, function = line.split("::")
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
         # Every test module loaded so far: a fixture may come from another one (test_agent_operations' db).
@@ -857,8 +1024,10 @@ def main():
                 loaded.MemoryStorage = factory
             if getattr(loaded, "__name__", "").startswith("tests."):
                 patch_module(loaded)
-                if SET == "query":
+                if SET in QUERY_SETS:
                     registered_file_storage(loaded)
+                if SET == "starting":
+                    patch_fresh_process(loaded)
         fn = getattr(module, function)
         parametrized = bool(getattr(fn, "_params", None))
         for index, given in enumerate(parameter_sets(fn)):
@@ -873,8 +1042,8 @@ def main():
         json.dump({"tests": tests, "calls": CALLS}, f, ensure_ascii=False, indent=1)
     with open(os.path.join(OUTDIR, "calls.json"), "w", encoding="utf-8") as f:
         f.write("".join(text + "\n" for text in normalized(CALLS)))
-        f.write("".join(json.dumps({k: t[k] for k in ("id", "outcome", "unrecorded", "pending")}) + "\n"
-                        for t in tests))
+        f.write("".join(json.dumps({k: t[k] for k in ("id", "outcome", "unrecorded", "pending", "output") if k in t})
+                        + "\n" for t in tests))
     failed = [t["id"] + " " + t["outcome"] for t in tests if t["outcome"] != "passed"]
     print(f"{len(tests)} tests, {len(CALLS)} calls, {len(failed)} not passed, {len(FOREIGN)} exceptions not of proto_db")
     for text in failed + FOREIGN:

@@ -1,8 +1,9 @@
-"-- _entityreplay.st: the replay of the entity reads rc6's own tests made (plan phase 3, Tasks 12a, 12b and 13) --
+"-- _entityreplay.st: the replay of the entity reads rc6's own tests made (plan phase 3, Tasks 12a to 14b) --
 
 The protoBaseST half of ../interop/_rc6_entity_reads.sh, shared by entity_read_fields.st (the set fields),
-entity_read_roles.st (the sets roles and lineage) and semantic_query_shape.st (the set query, plan Task 14a); never
-run as a test on its own (the runner skips files starting with '_').
+entity_read_roles.st (the sets roles and lineage), semantic_query_shape.st (the set query, plan Task 14a) and
+semantic_query_aggregate.st (the sets aggregate and starting, plan Task 14b); never run as a test on its own (the
+runner skips files starting with '_').
 
   EntityReadReplay in: aDirectory
       a replay of the recording ../interop/_rc6_entity_reads.sh record wrote into aDirectory (requests.jsonl)
@@ -33,7 +34,7 @@ run as a test on its own (the runner skips files starting with '_').
       and, plan Task 14a, query (the session's query:members: of the request's tree, in the corpus recorder's typed
       forms, Rc6TypedArgs), check_query (PBSemanticQueryEngine check: of the tree, answering nil) and to_planner
       (PBExpressionEvaluator toPlanner:defaults: of the ast, answered as its describe, nil for none), the last two
-      with no space
+      with no space; and, plan Task 14b, get (the version of the cell, versionAt:)
   aReplay writeActual
       writes actual.jsonl, one answer per request, through PBSemanticJson writeJson:on:; answers the count
   aReplay close
@@ -121,7 +122,9 @@ EntityReadReplay >> answerOf: aRequest
       fn := aRequest at: 'fn'.
       reader := (#('check_query' 'to_planner') includes: fn) ifTrue: [nil] ifFalse: [self readerOf: aRequest].
       Dictionary new at: 'answer' put: (PBSemanticJson toJson: (
-        fn = 'attribute'
+        fn = 'get'
+          ifTrue: [self versionOf: aRequest reader: reader]
+          ifFalse: [fn = 'attribute'
           ifTrue: [reader attribute: (aRequest at: 'name') of: (self versionOf: aRequest reader: reader)]
           ifFalse: [fn = 'navigate'
             ifTrue: [reader navigate: (aRequest at: 'role') from: (self versionOf: aRequest reader: reader)]
@@ -129,7 +132,7 @@ EntityReadReplay >> answerOf: aRequest
               ifTrue: [reader notes: (PBMutableObject name: (aRequest at: 'cell'))]
               ifFalse: [fn = 'notes_usage'
                 ifTrue: [reader notesUsage: (aRequest at: 'type_name')]
-                ifFalse: [self _task13: fn request: aRequest reader: reader]]]])); yourself]
+                ifFalse: [self _task13: fn request: aRequest reader: reader]]]]])); yourself]
     on: Error do: [:e |
       e return: (Dictionary new
         at: 'refusal' put: (Dictionary new

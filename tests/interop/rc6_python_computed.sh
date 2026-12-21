@@ -20,8 +20,8 @@
 # Module items must equal rc6's (compose.module_contributions, fix round 1, M2). Then the module the model track
 # installs, erp_python_rule, in the database examples/model/build_python_rule.py builds (see below; fix round 1,
 # I4). The query-part case (plan Task 14a): a query that selects python_expected over the opportunities' extent is
-# PBNotSupportedError with P3-4's text, where rc6 answers the rows (deal 1's 6000.0). The aggregate case is Task
-# 14b's.
+# PBNotSupportedError with P3-4's text, where rc6 answers the rows (deal 1's 6000.0); the aggregate case (plan Task
+# 14b): the sum of python_expected over that extent is refused the same way, where rc6 answers 6000.0.
 # Needs the rc6 venv (env_rc6.sh): exit 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -207,7 +207,10 @@ PY
 #     version of the snapshot's semantic session (PBEntityReader versionAt:, attribute: 'python_expected' of:),
 #     is PBNotSupportedError with the same P3-4 text, where rc6's session answers 6000.0;
 #   - the query-part case (plan Task 14a): the session's query {"from": ["extent", "erp.Opportunity"], "select":
-#     ["python_expected"]} is PBNotSupportedError with the same text, where rc6 answers one row, 6000.0.
+#     ["python_expected"]} is PBNotSupportedError with the same text, where rc6 answers one row, 6000.0;
+#   - the aggregate case (plan Task 14b): the session's query {"from": ["extent", "erp.Opportunity"], "aggregate":
+#     ["sum", ["attr", "python_expected"]]} is PBNotSupportedError with the same text, where rc6 answers one row,
+#     {"sum": 6000.0}.
 # The view's read is of a record built in memory with deal 1's amount and probability.
 A="$HERE/.venv-rc6/protobase"
 PROTOBASE_REPO="$A" PYTHONPATH= PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" "$REPO/examples/model/build_python_rule.py" \
@@ -244,6 +247,10 @@ line := [(snap semanticSession query: (PBItemMap new at: 'from' put: #('extent' 
       at: 'select' put: #('python_expected'); yourself)) printString]
   on: PBDBError do: [:e | e class name asString , tab , e messageText].
 ('query' , tab , line) displayNl.
+line := [(snap semanticSession query: (PBItemMap new at: 'from' put: #('extent' 'erp.Opportunity');
+      at: 'aggregate' put: #('sum' #('attr' 'python_expected')); yourself)) printString]
+  on: PBDBError do: [:e | e class name asString , tab , e messageText].
+('aggregate' , tab , line) displayNl.
 space close.
 ST
 DEAL="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["cell"])' "$TMP/rule.json")" \
@@ -265,12 +272,16 @@ want = {
                                       "Python; protoBaseST does not evaluate Python"],
     "query": ["PBNotSupportedError", "The computed attribute 'python_expected' of 'erp.Opportunity' is defined in "
                                      "Python; protoBaseST does not evaluate Python"],
+    "aggregate": ["PBNotSupportedError", "The computed attribute 'python_expected' of 'erp.Opportunity' is defined "
+                                         "in Python; protoBaseST does not evaluate Python"],
 }
 bad = []
 if rc6["modules"] != ["base", "erp_model", "erp_python_rule"]:
     bad.append(f"rc6 lists {rc6['modules']!r} in the python-rule database")
 if rc6["query_rows"] != [{"python_expected": {"dec": "6000.0"}}]:
     bad.append(f"rc6's query selects {rc6['query_rows']!r}, not one row of 6000.0")
+if rc6["aggregate_rows"] != [{"sum": {"dec": "6000.0"}}]:
+    bad.append(f"rc6's aggregate query answers {rc6['aggregate_rows']!r}, not one row of the sum 6000.0")
 if rc6["python_expected"] != {"dec": "6000.0"}:
     bad.append(f"rc6 reads deal 1's python_expected as {rc6['python_expected']!r}, not 6000.0")
 for key, value in want.items():
@@ -280,4 +291,4 @@ for line in bad:
     print("FAIL " + line)
 sys.exit(1 if bad else 0)
 PY
-echo "rc6 python computed ok (fixtures: 10 reads refused; erp_python_rule: catalog item matches, view, entity and query reads refused where rc6 answers 6000.0)"
+echo "rc6 python computed ok (fixtures: 10 reads refused; erp_python_rule: catalog item matches, view, entity, query and aggregate reads refused where rc6 answers 6000.0)"

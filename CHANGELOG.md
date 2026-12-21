@@ -245,6 +245,22 @@ gives over its own corpus, recorded and replayed in one run.
   rc6's `family_cells` (recorded by `tests/interop/py_rc6_extent_prefix.py`); a computed attribute or aggregate
   the code registry resolves reads under the query's periods (`PBReadContext implicit:source:periods:`, rc6's
   `reading_periods`); the replay holds out answers with a `skipped_unknown` caveat for Task 14b.
+- **Semantic queries: aggregates and grouping, exact** (plan Task 14b; decision P3-24): a query's `aggregate`
+  (`['count']`, or `sum`, `min`, `max` or `avg` of a term) answers one row holding the figure under the
+  operation's name, exact through `PBDecimalMath` (`avg` divides at 28 digits) and in the kind the catalog
+  declares for the term (D89: a sum of decimals over no member is the `Decimal` 0); `group_by` answers one row per
+  group in the order the groups first appear, a missing group value `nil` (apart from `PBNoValue` and
+  `PBUnknown`), a group with no contributing term without the operation's key, ordered by group terms or by
+  `'aggregate'` and cut by `limit` after the order; the `skipped_unknown` caveat counts the `PBUnknown` terms each
+  aggregate skipped by the slash path of its term (D83); at a `valid_at`, a maintained aggregate over members with
+  a period is computed at that date. `tests/unit/semantic_query_aggregate.st` replays the 61 queries of 22 rc6 test
+  runs (a fifth pinned set of `py_rc6_entity_reads.py`, set `aggregate`), the reads of the ERP experiment's
+  starting cells and of a fresh rc6 process reading a data type's records (a sixth set, `starting`, which also
+  records `get`), and 18 aggregate queries chapters M4 and M5 rely on over `build_erp.py`'s database (recorded by
+  `tests/interop/py_rc6_query_aggregate.py`); `semantic_query_shape.st` now replays the 5 aggregate queries Task
+  14a held out; `rc6_semantic_replay.sh --kind query` replays every corpus query but those of Task 15 and gate Q4
+  (its `--no-aggregate` flag and the `skipped_unknown` hold-out are gone); a sum of a computed attribute defined
+  in Python is refused (P3-4) where rc6 answers 6000.0 (`rc6_python_computed.sh`).
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

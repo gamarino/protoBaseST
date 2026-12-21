@@ -950,11 +950,17 @@ PBEntityConceptReader >> default: aRecord name: aName
   declared := schema element: typeName name: aName.
   found := (declared notNil and: [PBStatements isCatalogComputed: declared])
     ifTrue: [entityReader evaluateConcept: declared record: aRecord name: aName reader: self]
-    ifFalse: [PBResolution expressionValueOf: aName in: aRecord registry: schema registry
-      implicit: (entityReader implicitBlock: schema) running: #()].
+    ifFalse: [self _registryDefault: aRecord name: aName].
   (declared notNil and: [declared includesKey: 'expression']) ifTrue: [
     found := PBKinds inKind: (schema computedKind: typeName name: aName) value: found].
   ^ found.
+
+"What the code registry resolves for aRecord's aName (a computed attribute or aggregate a module declares), under
+ the session's read context; a query's reader reads it under the query's periods (PBQueryReader, plan Task 14b:
+ a maintained aggregate over members with a period, read at a query's valid_at, is computed at that date)."
+PBEntityConceptReader >> _registryDefault: aRecord name: aName
+  ^ PBResolution expressionValueOf: aName in: aRecord registry: schema registry
+    implicit: (entityReader implicitBlock: schema) running: #().
 
 "=== PBEntityVersion (entities.py Version) =========================================================="
 

@@ -68,7 +68,12 @@ def queries(ann: str, gadget: str) -> list:
     return out
 
 
-def main(space_dir: str, out: str) -> int:
+def main(space_dir: str, out: str, make=None) -> int:
+    """Record the queries make(one) gives (QUERIES by default), one(type name, attribute, value) answering the cell
+    of the one entity of the type whose attribute is value (py_rc6_query_aggregate.py gives its own)."""
+    if make is None:
+        def make(one):
+            return queries(one("erp.User", "login", "ann"), one("erp.Product", "name", "gadget"))
     space = ObjectSpace(FileStorage(space_dir), modules_mapping=build_erp.MAPPING)
     try:
         db = space.open_database(build_erp.DATABASE)
@@ -84,9 +89,8 @@ def main(space_dir: str, out: str) -> int:
             if len(found) != 1:
                 raise SystemExit(f"build_erp's database holds {len(found)} {type_name} whose {name} is {value!r}")
             return found[0].entity.name
-        ann, gadget = one("erp.User", "login", "ann"), one("erp.Product", "name", "gadget")
         lines = []
-        for label, day, tree, members in queries(ann, gadget):
+        for label, day, tree, members in make(one):
             session = semantic(db.snapshot_at(ref), valid_at=day) if day is not None else semantic(db.snapshot_at(ref))
             line = {"label": label, "ref": base64.b64encode(ref).decode("ascii")}
             if day is not None:

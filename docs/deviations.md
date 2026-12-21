@@ -464,12 +464,13 @@ collections with writes, and `PBCountedSet` since Task 22.
   another computed attribute, whose read then names the Python-defined one
   (`tests/interop/rc6_python_computed.sh`; deal 1 itself, read as an entity version of the database's semantic
   session, refuses with the same text, plan Task 12a, and so does a semantic query that selects it, where rc6
-  answers one row of `6000.0`, plan Task 14a). *Semantic queries* (plan Task 14a, decision P3-23): a query with an
-  `aggregate` or a `group_by` is `PBNotSupportedError` "A query's 'aggregate' and 'group_by' are not implemented
-  in this version (plan phase 3, Task 14b; docs/not-done.md)" for now, and one with `since`
-  likewise (Task 15), where rc6 answers them; the `diagnostics` key and every caveat but `valid_time_unrestricted`
-  are not answered yet (Task 15), and an answer's `explain` and `terms` are protoBaseST's own (the plans and terms
-  rc6's tests read are compared equal in `tests/unit/semantic_query_shape.st`). *Entity versions* (plan Task 12a, decision P3-19):
+  answers one row of `6000.0`, plan Task 14a, and an aggregate over it, where rc6 answers the sum `6000.0`, plan Task
+  14b). *Semantic queries* (plan Tasks 14a and 14b, decisions P3-23 and P3-24): a query with `since` is
+  `PBNotSupportedError` (Task 15), where rc6 answers it; the `diagnostics` key and every caveat but
+  `valid_time_unrestricted` and `skipped_unknown` are not answered yet (Task 15), and an answer's `explain` and
+  `terms` are protoBaseST's own (the plans and terms rc6's tests read are compared equal in
+  `tests/unit/semantic_query_shape.st` and `semantic_query_aggregate.st`). Aggregates and `group_by` answer as
+  rc6's. *Entity versions* (plan Task 12a, decision P3-19):
   `PBEntityReader attribute:of:` reads as rc6's `Operations.attribute`, except that an intent read off a version is
   `PBNotSupportedError` "The intent '<name>' of '<type>' is read from a version; binding an intent to a version is
   not implemented in this version (not-done.md)" where rc6 answers a bound intent (Task 19 decides what a version

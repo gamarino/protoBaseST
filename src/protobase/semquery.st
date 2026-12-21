@@ -1,13 +1,14 @@
 "-- semquery.st: PBSemanticQueryEngine, the query engine of a semantic session --
 
-Phase 3 of the rc6 parity programme, Task 14a (proto_db v2.0.0rc6 semantic/entities.py: Operations.query :2299,
-_periods :2328, period_types :2349, _check_valid_at :2372, _query :2397, check_declared :2460, _check_declared
+Phase 3 of the rc6 parity programme, Tasks 14a and 14b (proto_db v2.0.0rc6 semantic/entities.py: _in_term_kind
+:2238, _aggregated :2246, _grouped :2251, _row_keys :2276, _ordered :2281, _skipped_caveats :2844, Operations.query
+:2299, _periods :2328, period_types :2349, _check_valid_at :2372, _query :2397, check_declared :2460, _check_declared
 :2472, _check_path :2504, _traverse :2526, _extent :2547, _reached :2569, _static_types :2588, _members :2606,
 _row_version :2636, _satisfying :2639, _indexed :2646, _terms :2708, _rewrite :2810, _sort_key :2835,
 _checked_order :2973, check_query :2980, _reads_only :3069, _EndIndex :371, Schema.plannable :645, _QueryReader
 :1005, many_step_refusal :303; semantic/session.py query :771, _dated :811, _query :817; semantic/rules.py _Reads
 :558 and _query_terms :656; semantic/kinds.py period_refusal :218; semantic/expressions.py Periods :233 and
-reading_instant :279).
+reading_instant :279, fold_terms :760 and counting_skipped :795).
 
   PBSemanticQueryEngine check: aTree
       rc6's check_query: the shape of a query tree, before anything is read. A tree is a Dictionary (a PBItemMap
@@ -35,11 +36,20 @@ reading_instant :279).
         - of_type keeps the members of the type and its subtypes; order_by sorts by each term in turn, stably,
           UNKNOWN, NO_VALUE and MISSING last in either direction, a value no order ranks refused; limit keeps the
           first members; select gives each row as a PBItemMap of the selected paths, a path that reads nothing
-          left out, a computed value in its expression's kind; without select each row is a PBEntityVersion.
+          left out, a computed value in its expression's kind; without select each row is a PBEntityVersion;
+        - with an aggregate (Task 14b, decision P3-24), ['count'] or [op, term] (op sum, min, max or avg): without
+          group_by one row, a PBItemMap holding the figure under op's name (none when min, max or avg has no
+          contributing term), count the number of members, the others folded exactly (PBDecimalMath; avg's
+          quotient at 28 digits) and given in the kind the catalog declares for the term (D89); with group_by,
+          one row per group in the order the groups first appear, {group: the values, op: the figure}, a group of
+          no contributing term without op, order_by over the group terms or 'aggregate', limit after the order,
+          and a missing group value nil (distinct from NO_VALUE and UNKNOWN). A term UNKNOWN or NO_VALUE
+          contributes nothing; the UNKNOWN ones are counted per term node by the query's reader.
       The answer is a PBItemMap {rows, explain, version, query, terms}, then caveats (valid_time_unrestricted, once
-      per type with a period the query read, when it reads at no date) and, with aBoolean, members (the version
-      each row reads). aggregate and group_by are Task 14b's (PBNotSupportedError); since, the kind check before
-      reading, the diagnostics and the rule caveats are Task 15's (since is PBNotSupportedError)
+      per type with a period the query read, when it reads at no date; skipped_unknown, once per aggregate term of
+      the tree that skipped UNKNOWN values, by its slash path) and, with aBoolean and no aggregate, members (the
+      version each row reads). since, the kind check before reading, the diagnostics and the rule caveats are
+      Task 15's (since is PBNotSupportedError)
   aSession query: aTree, aSession query: aTree members: aBoolean
       rc6's SemanticSession.query: the tree checked, given the session's valid_at when it has none (_dated), run
       by the engine
@@ -49,7 +59,9 @@ reading_instant :279).
       step a record does not hold is read as missing only when the record's type, or a subtype, declares it; an
       undeclared one is PBValidationError (rc6's text); on a record of a type the catalog does not describe, what
       it stores is read, at the last step what it inherits, anything else is refused. It reads at the query's
-      periods (a PBPeriods: inPeriod:, recomputed:name:, readingInstant)
+      periods (a PBPeriods: inPeriod:, recomputed:name:, readingInstant; a maintained aggregate it recomputes at the
+      query's date is its catalog expression evaluated through this reader), and counts the UNKNOWN terms each
+      aggregate skips (noteSkipped:term:, skipped)
 
 Nothing is cached: each query reads the session's verified model (PBSemanticStore's memo, P3-18) and the snapshot."
 
@@ -73,7 +85,7 @@ Import from: 'protobase/entities'.
 Import from: 'protobase/validtime'.
 
 Object subclass: #PBSemanticQueryEngine instanceVariableNames: 'session entityReader schema reader'.
-PBEntityConceptReader subclass: #PBQueryReader instanceVariableNames: 'periods'.
+PBEntityConceptReader subclass: #PBQueryReader instanceVariableNames: 'periods skipped'.
 
 "=== constants ======================================================================================"
 
@@ -404,7 +416,7 @@ PBSemanticQueryEngine >> _checkValidAt: aTree
 
 PBSemanticQueryEngine >> query: aTree members: withMembers
   | version origin where select ofType periods queryReader found members explain memberType used scanned
-    orderBy limit rows answer types caveats |
+    orderBy limit rows answer types caveats aggregate groupBy |
   self class check: aTree.
   version := session version.
   ((aTree includesKey: 'as_of') and: [(aTree at: 'as_of') ~= (version at: 'ref')]) ifTrue: [
@@ -413,9 +425,6 @@ PBSemanticQueryEngine >> query: aTree members: withMembers
   (aTree includesKey: 'since') ifTrue: [
     ^ PBNotSupportedError signal: 'A query''s ''since'' (the definitions that changed since a version, D105) is not '
       , 'implemented in this version (plan phase 3, Task 15; docs/not-done.md)'].
-  ((aTree includesKey: 'aggregate') or: [aTree includesKey: 'group_by']) ifTrue: [
-    ^ PBNotSupportedError signal: 'A query''s ''aggregate'' and ''group_by'' are not implemented in this version '
-      , '(plan phase 3, Task 14b; docs/not-done.md)'].
   origin := aTree at: 'from'.
   where := aTree at: 'where' ifAbsent: [nil].
   select := aTree at: 'select' ifAbsent: [nil].
@@ -438,11 +447,41 @@ PBSemanticQueryEngine >> query: aTree members: withMembers
   scanned := members.
   orderBy := aTree at: 'order_by' ifAbsent: [nil].
   limit := aTree at: 'limit' ifAbsent: [nil].
-  orderBy isNil ifFalse: [members := self _ordered: members by: orderBy reader: queryReader].
-  limit isNil ifFalse: [members := members copyFrom: 1 to: (limit min: members size)].
-  rows := select isNil
-    ifTrue: [members collect: [:pair | self _rowVersion: pair first member: pair last]]
-    ifFalse: [members collect: [:pair | self _selected: pair last paths: select reader: queryReader]].
+  aggregate := aTree at: 'aggregate' ifAbsent: [nil].
+  groupBy := aTree at: 'group_by' ifAbsent: [nil].
+  groupBy notNil
+    ifTrue: [
+      rows := self _grouped: members by: groupBy aggregate: aggregate reader: queryReader.
+      aggregate size > 1 ifTrue: [
+        rows := rows collect: [:row |
+          (row includesKey: aggregate first) ifTrue: [
+            row at: aggregate first
+              put: (self _inTermKind: (row at: aggregate first) type: memberType term: (aggregate at: 2))].
+          row]].
+      orderBy isNil ifFalse: [
+        rows := self _ordered: rows keys: [:row | self class _rowKeys: row orderBy: orderBy groupBy: groupBy]
+          by: orderBy].
+      limit isNil ifFalse: [rows := rows copyFrom: 1 to: (limit min: rows size)].
+      rows := rows collect: [:row |
+        row at: 'group' put: ((row at: 'group') collect: [:value | value == PBMissing default ifTrue: [nil] ifFalse: [value]]).
+        row]]
+    ifFalse: [aggregate notNil
+      ifTrue: [
+        | value row |
+        value := aggregate first = 'count'
+          ifTrue: [members size]
+          ifFalse: [self _inTermKind: (self _aggregated: aggregate first over: members term: (aggregate at: 2)
+              reader: queryReader)
+            type: memberType term: (aggregate at: 2)].
+        row := PBItemMap new.
+        value == PBMissing default ifFalse: [row at: aggregate first put: value].
+        rows := { row }]
+      ifFalse: [
+        orderBy isNil ifFalse: [members := self _ordered: members by: orderBy reader: queryReader].
+        limit isNil ifFalse: [members := members copyFrom: 1 to: (limit min: members size)].
+        rows := select isNil
+          ifTrue: [members collect: [:pair | self _rowVersion: pair first member: pair last]]
+          ifFalse: [members collect: [:pair | self _selected: pair last paths: select reader: queryReader]]]].
   types := memberType notNil
     ifTrue: [{ memberType }]
     ifFalse: [((scanned collect: [:pair | (PBMigrations typeNameOf: pair last) ifNil: [pair last class name asString]])
@@ -461,8 +500,9 @@ PBSemanticQueryEngine >> query: aTree members: withMembers
       caveat := PBItemMap new.
       caveat at: 'kind' put: 'valid_time_unrestricted'; at: 'type_name' put: typeName.
       caveats add: caveat]].
+  caveats addAll: (self class skippedCaveats: aTree counts: queryReader skipped).
   caveats isEmpty ifFalse: [answer at: 'caveats' put: caveats asArray].
-  withMembers == true ifTrue: [
+  (withMembers == true and: [aggregate isNil]) ifTrue: [
     answer at: 'members' put: (members collect: [:pair | self _rowVersion: pair first member: pair last]) asArray].
   ^ answer.
 
@@ -683,9 +723,15 @@ PBSemanticQueryEngine class >> _readsOnly: aNode names: aNames
  _ordered: UNKNOWN, NO_VALUE and MISSING sort last in either direction, in that order; a value no order ranks is
  refused."
 PBSemanticQueryEngine >> _ordered: aPairs by: anOrderBy reader: aReader
+  ^ self _ordered: aPairs
+    keys: [:pair | anOrderBy collect: [:item | PBExpressionEvaluator evaluate: (item at: 1) element: pair last reader: aReader]]
+    by: anOrderBy.
+
+"anItems sorted by anOrderBy as _ordered:by:reader: sorts members, aKeysBlock answering an item's values, one per
+ item of anOrderBy (rc6's _ordered over keys_of: a member's evaluated terms, or a grouped row's keys)."
+PBSemanticQueryEngine >> _ordered: anItems keys: aKeysBlock by: anOrderBy
   | keyed |
-  keyed := aPairs collect: [:pair |
-    { pair. anOrderBy collect: [:item | PBExpressionEvaluator evaluate: (item at: 1) element: pair last reader: aReader] }].
+  keyed := anItems collect: [:item | { item. aKeysBlock value: item }].
   anOrderBy size to: 1 by: -1 do: [:index |
     | descending |
     keyed do: [:entry | self class _checkedOrder: 'order_by' value: ((entry at: 2) at: index)].
@@ -774,6 +820,122 @@ PBSemanticQueryEngine >> _rowVersion: aRaw member: aMember
     ifFalse: [bound ifTrue: [aRaw at: 'entity'] ifFalse: [nil]].
   ^ PBEntityVersion reader: entityReader record: aMember entity: handle
     stored: ((handle isNil and: [PBExpressionEvaluator _isAtom: aRaw]) ifTrue: [aRaw] ifFalse: [nil]) bound: bound.
+
+"=== aggregates and groups (_aggregated :2246, _grouped :2251, _row_keys :2276, _in_term_kind :2238) ====="
+
+"The aggregate anOperator (sum, min, max or avg) of the term aTermNode over the members aPairs, folded as rc6
+ folds a generator: each member's term is evaluated as the fold reaches it; PBMissing default where min, max or
+ avg has no contributing term. The UNKNOWN terms skipped are counted under aTermNode by the reader."
+PBSemanticQueryEngine >> _aggregated: anOperator over: aPairs term: aTermNode reader: aReader
+  ^ PBExpressionEvaluator _fold: anOperator over: aPairs
+    term: [:pair | { PBExpressionEvaluator evaluate: aTermNode element: pair last reader: aReader }]
+    reader: aReader skipped: [:count | aReader noteSkipped: count term: aTermNode].
+
+"The fold of anOperator over terms already evaluated (a group's), the UNKNOWN ones skipped counted under
+ aTermNode (nil for count, which skips nothing)."
+PBSemanticQueryEngine >> _folded: anOperator terms: aTerms node: aTermNode reader: aReader
+  ^ PBExpressionEvaluator _fold: anOperator over: aTerms term: [:value | { value }]
+    reader: aReader skipped: [:count | aReader noteSkipped: count term: aTermNode].
+
+"The rows {group: values, op: value} of aPairs grouped by the terms aGroupBy, in the order the groups first appear
+ (rc6's _grouped). A group value that is absent or nil is PBMissing default here (both form one group, given as
+ nil once the rows are ordered and cut); a group none of whose terms contributes has no op key. Two values are in
+ one group when their order keys are equal."
+PBSemanticQueryEngine >> _grouped: aPairs by: aGroupBy aggregate: anAggregate reader: aReader
+  | op node groups order |
+  op := anAggregate first.
+  node := anAggregate size > 1 ifTrue: [anAggregate at: 2] ifFalse: [nil].
+  groups := Dictionary new.
+  order := OrderedCollection new.
+  aPairs do: [:pair |
+    | values key entry |
+    values := aGroupBy asArray collect: [:term |
+      | value |
+      value := PBExpressionEvaluator evaluate: term element: pair last reader: aReader.
+      value isNil ifTrue: [PBMissing default] ifFalse: [value]].
+    values do: [:value | self class _checkedOrder: 'group_by' value: value].
+    key := values collect: [:value | PBKeys orderKey: value].
+    entry := groups at: key ifAbsent: [
+      | made |
+      made := { values. OrderedCollection new }.
+      groups at: key put: made.
+      order addLast: made.
+      made].
+    (entry at: 2) addLast: (node isNil
+      ifTrue: [1]
+      ifFalse: [PBExpressionEvaluator evaluate: node element: pair last reader: aReader])].
+  ^ (order collect: [:entry |
+    | row result |
+    row := PBItemMap new.
+    row at: 'group' put: (entry at: 1).
+    result := self _folded: op terms: (entry at: 2) node: node reader: aReader.
+    result == PBMissing default ifFalse: [row at: op put: result].
+    row]) asArray.
+
+"The values the grouped row aRow is ordered by, one per item of anOrderBy (rc6's _row_keys): its aggregate for the
+ item 'aggregate' (PBMissing default when the row has none), else the value of that group term."
+PBSemanticQueryEngine class >> _rowKeys: aRow orderBy: anOrderBy groupBy: aGroupBy
+  ^ anOrderBy collect: [:item |
+    (self _isAggregateMarker: (item at: 1))
+      ifTrue: [
+        | key |
+        key := aRow keys asArray detect: [:each | each ~= 'group'] ifNone: [nil].
+        key isNil ifTrue: [PBMissing default] ifFalse: [aRow at: key]]
+      ifFalse: [(aRow at: 'group') at: (aGroupBy asArray indexOf: (item at: 1))]].
+
+"The aggregate aValue of the term aTermNode over members of aTypeName in the kind the catalog declares for the
+ term (D89): a sum of a decimal term over no member, or over Integers, is a Decimal (rc6's _in_term_kind)."
+PBSemanticQueryEngine >> _inTermKind: aValue type: aTypeName term: aTermNode
+  (aTypeName isNil or: [aValue == PBMissing default]) ifTrue: [^ aValue].
+  ^ PBKinds inKind: (schema termKind: aTermNode type: aTypeName) value: aValue.
+
+"rc6's _skipped_caveats (D83): one caveat {kind: 'skipped_unknown', skipped: n, path} per aggregate term of aTree that
+ skipped n > 0 UNKNOWN values, aCounts holding { term node. n } pairs by node identity (PBQueryReader skipped). The
+ path is the term's slash path: '/aggregate/1' for the query's aggregate, '<path of the aggregate node>/2' for an
+ aggregate inside a where, group_by or order_by term; in tree order (where, aggregate, group_by, order_by, each
+ depth first). A node counted that is not in the tree (a catalog expression's) is not reported; a node object
+ used twice in one tree is reported once, at its first place."
+PBSemanticQueryEngine class >> skippedCaveats: aTree counts: aCounts
+  | parts remaining found aggregate note |
+  aCounts isEmpty ifTrue: [^ #()].
+  parts := OrderedCollection new.
+  parts add: { '/where'. aTree at: 'where' ifAbsent: [nil] }.
+  aggregate := aTree at: 'aggregate' ifAbsent: [nil].
+  (aggregate notNil and: [aggregate size > 1]) ifTrue: [parts add: { '/aggregate/1'. aggregate at: 2 }].
+  ((aTree at: 'group_by' ifAbsent: [nil]) ifNil: [#()]) asArray doWithIndex: [:term :i |
+    parts add: { '/group_by/' , (i - 1) printString. term }].
+  ((aTree at: 'order_by' ifAbsent: [nil]) ifNil: [#()]) asArray doWithIndex: [:item :i |
+    (self _isAggregateMarker: (item at: 1)) ifFalse: [parts add: { '/order_by/' , (i - 1) printString , '/0'. item at: 1 }]].
+  remaining := aCounts asOrderedCollection.
+  found := OrderedCollection new.
+  note := [:aNode :aPath |
+    | hit |
+    hit := remaining detect: [:pair | pair first == aNode] ifNone: [nil].
+    hit isNil ifFalse: [
+      | caveat |
+      remaining remove: hit.
+      caveat := PBItemMap new.
+      caveat at: 'kind' put: 'skipped_unknown'; at: 'skipped' put: hit last; at: 'path' put: aPath.
+      found add: caveat]].
+  parts do: [:part |
+    | stack |
+    (part at: 2) isNil ifFalse: [
+      (part at: 1) = '/aggregate/1' ifTrue: [note value: (part at: 2) value: (part at: 1)].
+      stack := OrderedCollection with: { part at: 2. part at: 1 }.
+      [stack isEmpty] whileFalse: [
+        | entry node here |
+        entry := stack removeLast.
+        node := entry at: 1.
+        here := entry at: 2.
+        ((self _isList: (PBSchema _plainNode: node)) and: [(PBSchema _plainNode: node) notEmpty
+            and: [(self _isText: (PBSchema _plainNode: node) first) and: [(PBSchema _plainNode: node) first ~= 'const']]])
+          ifTrue: [
+            | items |
+            items := PBSchema _plainNode: node.
+            ((self aggregates includes: items first) and: [items first ~= 'count' and: [items size > 2]]) ifTrue: [
+              note value: (items at: 3) value: here , '/2'].
+            items size to: 2 by: -1 do: [:i | stack addLast: { items at: i. here , '/' , (i - 1) printString }]]]]].
+  ^ found asArray.
 
 "=== terms (_terms :2708) ==========================================================================="
 
@@ -954,12 +1116,28 @@ PBQueryReads >> _via: aNode on: aTypeName do: aBlock
 
 PBQueryReader >> _setPeriods: aPeriodsOrNil
   "Runs once, on a fresh instance, after _setEntityReader:schema:."
-  periods isNil ifFalse: [^ PBUserError signal: 'PBQueryReader is initialised once'].
+  skipped isNil ifFalse: [^ PBUserError signal: 'PBQueryReader is initialised once'].
   periods := aPeriodsOrNil.
+  "The counts of rc6's counting_skipped: one query's, held by this query's reader (made per query), never shared."
+  skipped := OrderedCollection new.
   ^ self.
 
 PBQueryReader >> periods
   ^ periods.
+
+"rc6's counting_skipped while the query runs: aCount UNKNOWN terms skipped by an aggregate, added to the count of
+ the term node aTermNode (by identity)."
+PBQueryReader >> noteSkipped: aCount term: aTermNode
+  | hit |
+  hit := skipped detect: [:pair | pair first == aTermNode] ifNone: [nil].
+  hit isNil
+    ifTrue: [skipped addLast: { aTermNode. aCount }]
+    ifFalse: [hit at: 2 put: hit last + aCount].
+  ^ self.
+
+"The { term node. count } pairs of the UNKNOWN terms the query's aggregates skipped, in the order first noted."
+PBQueryReader >> skipped
+  ^ skipped asArray.
 
 PBQueryReader >> inPeriod: aRecord
   ^ periods isNil or: [periods holds: aRecord].
@@ -988,8 +1166,20 @@ PBQueryReader >> _declared: aRecord name: aName
 "A value the code registry resolves (a computed attribute or aggregate a module declares), evaluated under the
  query's periods, as rc6's reading_periods carries them into every read of the query (plan Task 14a fix round 1)."
 PBQueryReader >> _registryDefault: aRecord name: aName
+  (self recomputed: aRecord name: aName) ifTrue: [^ self _recomputed: aRecord name: aName].
   ^ PBResolution expressionValueOf: aName in: aRecord registry: schema registry
     implicit: (entityReader implicitBlock: schema periods: periods) running: #().
+
+"A maintained aggregate aName of aRecord over members with a period, computed at the query's valid_at instead of
+ read from what aRecord stores (expressions.py _recomputed, D109: the registry's Aggregate is evaluated under the
+ query's reading_periods, past the record's own stored value): the catalog expression of the aggregate (its
+ 'computed_stored' item, ['sum' | 'count' ..., over, term]) evaluated on aRecord through this reader, which keeps
+ the members whose period holds then (plan Task 14b). The element and its ast exist: recomputed:name: holds only
+ for the catalog's computed_stored items PBSemanticQueryEngine >> _periods: listed."
+PBQueryReader >> _recomputed: aRecord name: aName
+  | declared |
+  declared := schema element: (PBMigrations typeNameOf: aRecord) name: aName.
+  ^ PBExpressionEvaluator evaluate: ((declared at: 'expression') at: 'ast') element: aRecord reader: self.
 
 PBQueryReader >> _notStored: aRecord name: aName
   ^ PBValidationError signal: 'The attribute ' , (PBStatements repr: aName) , ' is not stored in '

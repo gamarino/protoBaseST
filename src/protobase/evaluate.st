@@ -185,6 +185,11 @@ PBExpressionReader >> recomputed: aRecord name: aName
 PBExpressionReader >> reached: aHolder step: aStep member: aMember
   ^ self.
 
+"aCount UNKNOWN terms an aggregate skipped, counted under its term node aTermNode (rc6's _note_skipped, D83): a
+ query's reader counts them (PBQueryReader, plan Task 14b); this one does not."
+PBExpressionReader >> noteSkipped: aCount term: aTermNode
+  ^ self.
+
 "The members a role's stored value holds, not yet followed: a PBList's or a PBSet's elements in their order,
  the single target of a one end, none for an absent or nil value."
 PBExpressionReader >> members: aValue
@@ -616,7 +621,7 @@ PBExpressionEvaluator class >> _aggregate: anOperator args: anArgs element: anEl
           value: (self _eval: where element: member reader: aReader depth: below) what: 'its where') not])
         ifTrue: [#()]
         ifFalse: [{ term isNil ifTrue: [1] ifFalse: [self _eval: term element: member reader: aReader depth: below] }]]
-    reader: aReader skipped: nil.
+    reader: aReader skipped: [:count | aReader noteSkipped: count term: term].
 
 PBExpressionEvaluator class >> foldTerms: anOperator values: aCollection
   ^ self foldTerms: anOperator values: aCollection skipped: nil.
