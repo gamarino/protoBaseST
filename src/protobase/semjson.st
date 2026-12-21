@@ -188,7 +188,7 @@ PBSemanticJson class >> _isBound: v
 
 "operations._is_record: a DBObject or an OpaqueAtom."
 PBSemanticJson class >> _isRecord: v
-  ^ (v isKindOf: PBObject) or: [v isKindOf: PBOpaqueAtom].
+  ^ (v isKindOf: PBObject) or: [(v isKindOf: PBOpaqueAtom) or: [v isKindOf: PBEntityRecord]].
 
 "operations._own: the names of a record's own attributes; a stored collection has none."
 PBSemanticJson class >> _ownNamesOf: aRecord

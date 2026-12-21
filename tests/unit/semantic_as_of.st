@@ -32,7 +32,11 @@
  SKIP without the rc6 interop venv (checked before the temporary directory is made)."
 Import from: 'protobase'.
 Import from: '_check'.
-Import from: '_migrationrecord'.
+"The modules of the ERP database (examples/model/build_erp.py), which its semantic session's catalog needs."
+Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_sales'.
+Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_pricing'.
 
 | c json tree made sh lines requests spaces outcome writeLines actual erpRequests erpActual compared itemsAt totalAt
   snapshotOf migrationRequests migrationActual productRequests productActual formOf read storedAt composedAt |
@@ -158,8 +162,14 @@ c that: 'the migration case reads the chapter-11 describes at several refs, with
 "The M5/M6 assumptions of the migration case, on the ERP database: erp.Product at versions 8 and 9 (its sku and code
  elements with their aliases, and describe's migrations) and the widget's record, stored and as read, each compared
  with rc6's (_rc6_statements_as_of.sh checks the assumptions on rc6's answers when it records them). The widget's
- stored record is of a type with no class here (an opaque atom); it is converted as a MigrationTestRecord of its
- type name and state, as the semantic record class of Task 12a will convert it."
+ stored record is of a type with no class here (an opaque atom); it is converted itself (its conversion a
+ PBEntityRecord, decision P3-19).
+
+ The one-cell-at-two-versions case (Task 12a). The widget's cell is read at versions 8 and 9, whose definitions of
+ erp.Product differ (sku at 8; code, aliased sku, at 9), through the entity reader of each version's semantic
+ session (PBEntityReader versionAt:, attribute:of:): sku, code and name, compared with what rc6's session reads
+ (Operations.attribute). At 8 code is no element and reads nil; at 9 the stored sku is read as code, and the alias
+ sku reads the same value."
 productRequests := lines value: 'erp_product.jsonl'.
 formOf := [:aRecord |
   | strings |
@@ -174,8 +184,7 @@ productActual := productRequests collect: [:request |
     model := PBStatements compose: (PBStatements itemsIn: snapshot) into: (PBCatalogModel fromAtoms: snapshot).
     migrations := PBMigrations storedIn: snapshot.
     stored := snapshot getMutable: (request at: 'cell').
-    "Plan Task 12a converts the stored record itself (its record class answers _pbMigratedWithState:)."
-    record := MigrationTestRecord named: stored _pbRecordTypeName state: stored state.
+    record := stored.
     converted := PBMigrations convert: record
       migrations: (PBMigrations migrationsOf: 'erp.Product' in: model migrationItems: migrations)
       reader: (PBConversionReader entity: (PBMutableObject name: (request at: 'cell')) model: model exists: nil
@@ -189,6 +198,13 @@ productActual := productRequests collect: [:request |
       at: 'stored' put: (formOf value: record);
       at: 'converted' put: (formOf value: converted);
       at: 'same' put: converted == record;
+      at: 'reads' put: ([| reads reader version |
+        reads := PBItemMap new.
+        reader := PBEntityReader on: snapshot semanticSession.
+        version := reader versionAt: (request at: 'cell').
+        #('sku' 'code' 'name') do: [:name |
+          reads at: name put: (PBItemMap new at: 'answer' put: (reader attribute: name of: version); yourself)].
+        reads] value);
       yourself]].
 writeLines value: 'erp_product_actual.jsonl' value: productActual.
 c that: 'erp.Product is read at versions 8 and 9, and answered at both'

@@ -443,15 +443,20 @@ c that: 'the recorded refusals reach every refusal of a conversion'
         detect: [:part | text includesSubstring: part] ifNone: [text])]) asSet size
   equals: 7.
 
-"A record of a type with no class in this image (an opaque atom) is not rebuilt by a conversion until the semantic
- record class of plan Task 12a answers _pbMigratedWithState: for it; until then it is refused, naming the type
- (protoBaseST's own refusal: rc6 always has the class)."
-c that: 'a conversion does not rebuild an opaque atom yet'
-  is: ([(PBOpaqueAtom named: 'tests.migrations.Elsewhere'
-        unloadedAt: (PBAtomPointer segment: (ByteArray new: 16) offset: 1) storage: Object new)
-      _pbMigratedWithState: PBFrozenDict new. 'rebuilt']
-    on: PBNotSupportedError do: [:e | e return: e messageText])
-  equals: 'this tests.migrations.Elsewhere atom has no class registered in this process: a migration cannot build its converted record here'.
+"A stored record of a type with no class in this image (an opaque atom, as every record proto_db wrote decodes here)
+ converts: _pbMigratedWithState: answers a new unsaved record of the generic record class (PBEntityRecord, plan
+ Task 12a, decision P3-19) of the same type name, with the stored record's persisted parents, holding the state."
+c that: 'a stored record of a classless type converts'
+  is: ([| stored converted |
+      stored := PBOpaqueAtom named: 'tests.migrations.Elsewhere'
+        unloadedAt: (PBAtomPointer segment: (ByteArray new: 16) offset: 1) storage: Object new.
+      converted := PBMigrations _withState: (PBEntityRecord typeName: 'tests.migrations.Elsewhere'
+          state: (PBFrozenDict withAssociations: { 'old' -> 3 }) parents: (PBTuple withAll: #('x.Parent')))
+        old: 'old' new: 'new' value: 4.
+      { stored _pbRecordTypeName. converted class name. converted _pbRecordTypeName. converted state associations asArray.
+        converted _persistedParents asArray. converted isSaved }]
+    on: PBDBError do: [:e | e return: e messageText])
+  equals: { 'tests.migrations.Elsewhere'. #PBEntityRecord. 'tests.migrations.Elsewhere'. { 'new' -> 4 }. #('x.Parent'). false }.
 
 "--- applies:to:in: over the recorded calls ---------------------------------------------------------------------
  applies:to:in: is the test the session's _migrations makes of each migration statement it read: over every

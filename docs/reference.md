@@ -2176,9 +2176,10 @@ complete, is phase 5's. The record-level selectors depart from the brief's field
 | `PBConversionReader class >> entity: aHandle model: aModel exists: aBlockOrNil notes: aBlockOrNil records: aBlockOrNil` | What a conversion reads beyond the record (rc6's `ConversionReader`): the entity's handle, the composed catalog, whether a cell exists (the exists block called with a cell name; a role's target), the entity's notes at the record's version (the notes block called with no argument; promote_note), and the record builder of a relationship type (the records block called with the type name answers a block from a `PBFrozenDict` state to a new unsaved record, or nil when the image has no class for the type: then a relation_to_relationship read is `PBNotSupportedError` "... has no class registered in this process; ...", where rc6 refuses a type with no Python class, decision P3-15). `new` reads nothing. Accessors: `entity`, `catalogModel`, `existsBlock`, `notesBlock`, `recordsBlock`. A `PBExpressionReader`: a default or absent value reads the moved name. Any other `PBExpressionReader` may be given to a conversion: it reads none of these, as rc6 reads its reader with `getattr(reader, name, None)`. |
 
 A record type the conversion rebuilds answers `_pbRecordTypeName` and `_pbMigratedWithState:`; `PBAtom` answers its
-class's type name and a new unsaved instance of its class with the state, and the semantic record class of Task 12a
-will answer its own. Session-level reads through a migration (an alias read by `at:`, queries, the refusal of a
-retired name) are Tasks 11, 12a, 14a and 19's, where the plan routes the rc6 tests that assert them.
+class's type name and a new unsaved instance of its class with the state; a stored record of a type with no class
+here (`PBOpaqueAtom`) answers a new `PBEntityRecord` of its type name and persisted parents (Task 12a, decision
+P3-19). The entity reader converts the record it reads and reads an alias and the refusal of a retired name
+(`PBEntityReader`, below); queries through a migration are Task 14a's and the front end's reads Task 19's.
 
 Tests: `tests/unit/migrations_read.st` (the 455 calls rc6's own tests make into these functions while they run,
 replayed from `tests/conformance/vectors-migrations/`, recorded by `tests/interop/py_rc6_compose_vectors.py`'s
@@ -2246,6 +2247,32 @@ database and `statementView:` against rc6 over `examples/model/build_erp.py`'s d
 (every such call of the rc6 corpus but the gate Q4 hold-outs listed in `docs/not-done.md`, compared whole; the runner
 runs it as `rc6_semantic_replay_part1.sh` to `part5.sh`, `--part i/5`, each under its 600 s).
 
+### Entity versions: PBEntityReader, PBEntityVersion, PBSchema, PBEntityRecord
+
+`src/protobase/entities.st` (plan phase 3, Task 12a; decision P3-19): the semantic session's read of an entity, as
+rc6's `Operations` reads it. A stored record of a type of the catalog decodes as an opaque atom; the reader gives it
+its implicit parents when it resolves it.
+
+| Message | Answer |
+|---|---|
+| `PBEntityReader on: aSemanticSession` | The entity operations of the session's version. Never refused when made: the first read verifies the catalog (P2-2). |
+| `aReader versionAt: aCellName` | A `PBEntityVersion` of the cell's record, converted by the migrations in force (`PBMigrations convert:migrations:reader:`, with rc6's conversion reader: the entity, the composed catalog, the exists test, the entity's notes, and a `PBEntityRecord` builder for a type of the catalog). A cell that does not exist, or holds no record of a current type of the catalog, is `PBValidationError` with rc6's `get:` texts. |
+| `aReader attribute: aName of: aVersion` | rc6's `Operations.attribute`: a retired name is `PBValidationError` naming its migration; an alias reads its element; an intent is `PBNotSupportedError` (Task 19) once the registry resolves it to a `PBIntent` (rc6's text otherwise); a role is `PBNotSupportedError` until Task 12b; a computed attribute only the catalog declares (a defined concept, a data-declared one) is evaluated from its expression through the session's reader, in its expression's kind, a concept that reads itself refused with rc6's text; any other name is read through the registry with the record's implicit parents: the stored value (under its storage key when a migration moved it), the element's default, `nil` for a field without one and for a name nothing defines, a computed value evaluated (one defined in Python refused, P3-4). UNKNOWN and NO_VALUE are answered as themselves. |
+| `aReader notes: aHandleOrVersion` | The entity's notes, name to value (a `PBItemMap`, empty for none), from the root `__semanticNotes` (a value or an entry that is not a Dictionary is `PBCorruptionError`, rc6's text); the cell is checked as `versionAt:` checks it. |
+| `aReader notesUsage: aTypeNameOrNil` | Type to note name to the number of entities that carry it, in code-point order; with a type, that type and its subtypes (`PBValidationError` for a type the catalog does not describe); a cell that no longer exists is not counted. |
+| `aReader implicitParentsOf: aRecord`, `implicitBlock: aSchema`, `PBEntityReader class >> codeImplicitBlock`, `read: aName of: aRecord registry: aRegistry` | The implicit parents of a record (its type name, or a data type's name and supertypes; `nil` for a value of no type of the catalog), as a block for `PBResolution resolve:in:registry:implicit:`; the block of a record read with no catalog (its type name) and the read with it. |
+| `aVersion record`, `entity`, `isBound`, `notes`, `attribute: aName`, `=` | The record read (converted), the cell's handle (`nil` for a relationship atom without identity), whether a role bound it, its notes (refused without an entity, rc6's text), a read, and equality by entity and record oid. A version adds no public message named stored (rc6 test_a_field_named_stored_reads_on_an_atom_version). |
+| `PBSchema on: aVerifiedModel registry: aRegistry [retiredBy: aDictionary]` | rc6's `Schema`: `element:name:`, `currentName:name:`, `lookup:name:`, `checkNotRetired:name:where:`, `moved:name:`, `intent:name:`, `computedKind:name:` and `termKind:type:` (rc6's term_kind, never refusing). |
+| `PBEntityRecord typeName: aName state: aPBFrozenDict parents: aTupleOrNil` | An unsaved record of a type with no class here: `typeName`, `at:`, `attributeNames`, `_pbMigratedWithState:`. Saving one is `PBNotSupportedError` (phase 5). |
+| `PBResolution resolve: aName in: aRecord registry: aRegistry implicit: aBlockOrNil`, `linearize:registry:implicit:`, `expressionValueOf:in:registry:implicit:running:` | The resolution with implicit parents: aBlockOrNil, given each object node of the walk, answers the registry names added after its persisted parents (those already listed are not repeated). |
+
+Tests: `tests/unit/entity_read_fields.st` (the 34 entity reads rc6's own tests make, recorded by
+`tests/interop/py_rc6_entity_reads.py` through `_rc6_entity_reads.sh` and pinned by count and SHA-256, compared
+strictly; the in-memory rows of `test_semantic_classes.py`); `tests/interop/rc6_corpus_implicit_parents.sh` (every
+entity record of the corpus resolved with its implicit parents, compared with rc6's; the P2-2 guard over the
+databases that list the module library_model); `tests/unit/semantic_as_of.st` (one cell read at two versions whose
+definitions differ); `tests/interop/rc6_python_computed.sh` (deal 1 of the Python-rule database).
+
 ## The module and its files
 
 `Import from: 'protobase'.` loads, in order, from `src/protobase.st`: `errors`, `floor`, `keys`, `values`,
@@ -2256,7 +2283,7 @@ runs it as `rc6_semantic_replay_part1.sh` to `part5.sh`, `--part i/5`, each unde
 `casefolding`, `exprtext`, `catalogitems`, `extensions`, `declarations`, `modules/base`, `indexes`, `vectors`, `terms`, `plans`,
 `planner`, `query`, `pager`, `roots`, `publisher`, `cluster/round`, `round`, `cluster/tier`, `binding`, `space`,
 `transactions`, `semjson`, `decimalmath`, `evaluate`, `catalogmodel`, `compose`, `statements`, `migrations`,
-`semstore` and `semsession` (each `src/protobase/<name>.st`). Three files are imported by another file rather than by
+`semstore`, `semsession` and `entities` (each `src/protobase/<name>.st`). Three files are imported by another file rather than by
 `src/protobase.st`: the codec imports `zonekeys`, `space` imports `cluster/persister`, and `indexes` and `terms`
 import `vectors` before `src/protobase.st` reaches it. `floor` checks the protoST floor when it loads, before any
 module after it: on a protoST below 0.17.0 the import signals `PBNotSupportedError` naming the floor and each

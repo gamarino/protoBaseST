@@ -571,6 +571,11 @@ PBDescriptor >> valueFor: aRecord
 PBDescriptor >> valueFor: aRecord registryName: aRegistryName registry: aRegistry running: aRunning
   ^ self valueFor: aRecord.
 
+"As valueFor:registryName:registry:running:, the attributes the expression reads resolved with the implicit
+ parents aBlockOrNil (PBResolution resolve:in:registry:implicit:)."
+PBDescriptor >> valueFor: aRecord registryName: aRegistryName registry: aRegistry implicit: aBlockOrNil running: aRunning
+  ^ self valueFor: aRecord registryName: aRegistryName registry: aRegistry running: aRunning.
+
 "Whether reading its value evaluates an expression (a computed attribute or an aggregate: phase 3, P2-15)."
 PBDescriptor >> evaluates
   ^ false.
@@ -793,6 +798,11 @@ PBComputedDescriptor >> valueFor: aRecord
  other expression is refused until phase 3 Task 12b (P2-15). A computed attribute that reads itself, directly
  or through others, is PBValidationError, as rc6 has it."
 PBComputedDescriptor >> valueFor: aRecord registryName: aRegistryName registry: aRegistry running: aRunning
+  ^ self valueFor: aRecord registryName: aRegistryName registry: aRegistry implicit: nil running: aRunning.
+
+"As valueFor:registryName:registry:running:, an attribute aRecord does not hold read with the implicit parents
+ aBlockOrNil (PBResolution expressionValueOf:in:registry:implicit:running:)."
+PBComputedDescriptor >> valueFor: aRecord registryName: aRegistryName registry: aRegistry implicit: aBlockOrNil running: aRunning
   | running |
   self isPython ifTrue: [
     ^ PBNotSupportedError signal: 'The computed attribute ' , (PBDeclarationChecks repr: name) , ' of '
@@ -805,7 +815,8 @@ PBComputedDescriptor >> valueFor: aRecord registryName: aRegistryName registry: 
   ^ PBExpressionEvaluator evaluate: (extra at: 'tree') element: aRecord
     reader: (PBExpressionReader cells: nil defaults: nil element: aRecord
       fallback: [:aHolder :anAttribute |
-        PBResolution expressionValueOf: anAttribute in: aHolder registry: aRegistry running: running]).
+        PBResolution expressionValueOf: anAttribute in: aHolder registry: aRegistry implicit: aBlockOrNil
+          running: running]).
 
 "PBNotSupportedError naming the attribute and aRegistryName (the type it was found for; nil, read off a resolution
  by valueFor:, names none)."
@@ -1392,7 +1403,8 @@ PBIntent >> bind: aPBCall
 PBIntent >> _typeNameOf: aReceiver
   | record |
   record := (aReceiver isClassObject not and: [aReceiver isKindOf: PBObjectView]) ifTrue: [aReceiver record] ifFalse: [aReceiver].
-  (record isClassObject not and: [record isKindOf: PBOpaqueAtom]) ifTrue: [^ record typeName].
+  (record isClassObject not and: [(record isKindOf: PBOpaqueAtom) or: [record isKindOf: PBEntityRecord]]) ifTrue: [
+    ^ record typeName].
   ^ record class typeName.
 
 "Two intents are equal when they are one declaration (decision P2-24): the same name and element (its spec), and

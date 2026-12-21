@@ -28,9 +28,12 @@
 # database, version, ref and the widget's cell), and OUT/erp_product_expected.jsonl, rc6's answer at each: migrations
 # (describe's, an empty list where the key is left out), elements (those named sku and code, with their aliases),
 # stored and converted (the widget's stored record and the record rc6's session reads: attribute names in order and
-# the string values) and same (whether they are one record). compare compares them through compare_semantic.py.
+# the string values), same (whether they are one record) and reads (what reading sku, code and name of the widget's
+# version answers, through the session's Operations.attribute: one cell read at two versions whose definitions
+# differ, plan Task 12a). compare compares them through compare_semantic.py.
 # The M5/M6 assumptions (sku at 8; code aliased sku and one rename at 9; the widget stored with sku, read with
-# code 'WID-01') are checked on rc6's answers before they are written.
+# code 'WID-01'; at 8, sku reads 'WID-01' and code nil; at 9, code and its alias sku read 'WID-01') are checked on
+# rc6's answers before they are written.
 # Prints 'selected N describes of T types in S spaces (D databases)', the counts, and 'erp versions 5, 8, 9'.
 #
 # The migration case (Task 10) shares the recording: every describe record of the chapter-11 spaces
@@ -293,6 +296,13 @@ try:
         # compared by name only: a conversion moves them, unchanged).
         state = record._state()
         return {"keys": list(state.keys()), "strings": {k: v for k, v in state.items() if isinstance(v, str)}}
+    def read_of(s, version, name):
+        # What reading the attribute name of the widget's version answers (Operations.attribute, as version[name]
+        # reads it): the one-cell-at-two-versions case of plan Task 12a.
+        try:
+            return {"answer": s._operations().attribute(version, name)}
+        except proto_db.errors.ProtoDBError as e:
+            return {"refusal": {"class": type(e).__name__, "text": str(e)}}
     product, product_expected = [], []
     for version in (8, 9):
         snapshot = db.snapshot_at(entries[version])
@@ -310,7 +320,8 @@ try:
             "migrations": described.get("migrations", []),
             "elements": [{"name": a["name"], "aliases": a.get("aliases")}
                          for a in described["attributes"] if a["name"] in ("sku", "code")],
-            "stored": form_of(stored), "converted": form_of(widget.record), "same": widget.record is stored})
+            "stored": form_of(stored), "converted": form_of(widget.record), "same": widget.record is stored,
+            "reads": {name: read_of(s, widget, name) for name in ("sku", "code", "name")}})
     # The assumptions themselves, on rc6's answers: a change of the archive or of build_erp.py that breaks them
     # stops the recording here rather than passing unnoticed.
     v8, v9 = product_expected
@@ -320,7 +331,9 @@ try:
             and v9["migrations"][0]["from"]["name"] == "sku" and v9["migrations"][0]["to"]["name"] == "code"
             and v9["stored"]["strings"].get("sku") == "WID-01" and "code" not in v9["stored"]["keys"]
             and v9["converted"]["strings"].get("code") == "WID-01" and "sku" not in v9["converted"]["keys"]
-            and v8["same"] and not v9["same"]):
+            and v8["same"] and not v9["same"]
+            and v8["reads"]["sku"] == {"answer": "WID-01"} and v8["reads"]["code"] == {"answer": None}
+            and v9["reads"]["code"] == {"answer": "WID-01"} and v9["reads"]["sku"] == {"answer": "WID-01"}):
         sys.exit(f"the ERP database breaks the migration case's assumptions: {product} {product_expected}")
     with open(os.path.join(out, "erp_product.jsonl"), "w", encoding="utf-8") as f:
         for row in product:

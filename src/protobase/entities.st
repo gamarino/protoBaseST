@@ -1,0 +1,727 @@
+"-- entities.st: entity versions, the semantic session's read of a record --
+
+Phase 3 of the rc6 parity programme, Task 12a (proto_db v2.0.0rc6 semantic/entities.py: Schema :437, Version, the
+session reader _ConceptReader :915, evaluate_concept :896, Operations.get :1286, attribute :1293, record :1223,
+handle :1211, _computed_in_kind :2216; semantic/session.py _conversion_reader :286, _converted :300, _notes_of :390,
+notes :415, notes_usage :425; catalog/atoms.py notes_value :929, entity_notes :937; semantic/notes.py usage :92;
+semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :585).
+
+  PBEntityRecord typeName: aName state: aPBFrozenDict parents: aTupleOrNil
+      the generic record class of a type this process has no class for (decision P3-19): an unsaved record of the
+      type aName (checked as an opaque atom's name), holding aPBFrozenDict, with the persisted parents aTupleOrNil.
+      It is what a conversion of a stored record of such a type answers (PBOpaqueAtom >> _pbMigratedWithState:,
+      migrations.st) and the record a test builds in memory. It answers typeName, _pbRecordTypeName, at: (nil for a
+      field it does not hold), attributeNames and _pbMigratedWithState: (a new record of the same type and persisted
+      parents). Saving one is PBNotSupportedError: writing a semantic record is phase 5's. A stored record is never
+      one: it decodes as a PBOpaqueAtom (F3, catalog-free decoding), and the session gives both the implicit
+      parents of their type (below)
+  PBSchema on: aVerifiedModel registry: aRegistry [retiredBy: aDictionary]
+      rc6's Schema: the composed catalog of a session, read for its operations. Nothing is indexed ahead: each
+      question reads the model. A retired element is not an element; an alias reads its element's current name;
+      moved: answers { current name. storage key } when a record stores the element under another key than the
+      name it is read by. retiredBy maps { owner. element name } to the op that retired it (a retire or an
+      attribute_to_role migration: rc6's session _retirements)
+  PBEntityReader on: aSession
+      the entity operations of a semantic session (PBSemanticSession, a snapshot's): never refused when it is
+      made; its first read verifies the session's catalog (PBSemanticStore's loading rule, decision P2-2)
+    versionAt: aCellName
+        the version of the entity aCellName names (rc6's Operations.get): a PBEntityVersion of the cell's record
+        converted by the migrations in force (PBMigrations convert:migrations:reader:, the reader rc6's
+        _conversion_reader gives: the entity, the composed catalog, whether a cell exists, the entity's notes,
+        and the record builder of a catalog type). A cell that does not exist, or that holds no record of a type
+        of the catalog, is PBValidationError with rc6's text ('get: ...')
+    attribute: aName of: aVersion
+        what reading aName of the version answers, in rc6's order: a retired name is refused naming its migration;
+        an alias reads its element; an intent resolved through the registry must be one (else rc6's text) and is
+        then refused, PBNotSupportedError naming the intent and the entity's type (a bound intent is Task 19's,
+        invoking it phase 5's); a role is navigated (navigate:from:, Task 12b; refused until then); a computed
+        attribute only the catalog declares (a defined concept or a data-declared one) is evaluated from its
+        expression through the session's reader, in its expression's kind (a defined concept that reads itself is
+        PBValidationError, rc6's text); anything else is read through the registry with the record's implicit
+        parents (PBResolution resolve:in:registry:implicit:): the stored value, the element's default, nil for a
+        field with none and for a name nothing defines (a note's name included), a computed attribute evaluated
+        (one defined in Python is refused, P3-4). UNKNOWN and NO_VALUE are answered as themselves (D83). A value an
+        element's expression declares is given in its kind (a decimal sum over no member is the decimal 0)
+    notes: aHandleOrVersion
+        the notes of the entity, name -> value (a PBItemMap, empty for none), read from the root
+        __semanticNotes of the version (rc6's catalog/atoms.py entity_notes: a value or an entry that is not a
+        Dictionary is PBCorruptionError); a version with no identity is refused (rc6's text)
+    notesUsage: aTypeNameOrNil
+        { type -> { note name -> number of entities that carry it } }, types and names in code-point order; with a
+        type, that type and its subtypes only (a type the catalog does not describe is PBValidationError); the
+        notes of a cell that no longer exists, or that holds no record, are not counted
+    implicitParentsOf: aRecord
+        the registry names the session gives the record after its persisted parents (rc6 resolution.py
+        _parents_of): for a record of a type of the catalog, its type name; for a data type's record (D110), its
+        type name and then its supertypes; nil for any other value
+  PBEntityVersion
+      what versionAt: answers: reader, record (the record converted), entity (its cell's handle; nil for a
+      relationship atom without identity), _storedAtom and isBound (a bound version, Task 12b), notes, and = (the same
+      entity and the same record oid). It answers isPBEntityVersion, as PBSemanticJson reads it.
+
+Nothing is cached (decision P3-13): every answer reads the session's verified model (PBSemanticStore's memo, P3-18)
+and the snapshot. The implicit parents of a record that is itself reached as a parent of another record are given
+too: the session's block is asked for every object node of the walk.
+
+What protoBaseST answers differently (docs/deviations.md): reading an intent is PBNotSupportedError where rc6 answers
+a bound intent (Task 19 decides what a version's message send is; invoking is phase 5's); a role is
+PBNotSupportedError until Task 12b."
+
+Import from: 'protobase/errors'.
+Import from: 'protobase/values'.
+Import from: 'protobase/registry'.
+Import from: 'protobase/codec'.
+Import from: 'protobase/catalog'.
+Import from: 'protobase/collections'.
+Import from: 'protobase/records'.
+Import from: 'protobase/itemmap'.
+Import from: 'protobase/resolution'.
+Import from: 'protobase/declarations'.
+Import from: 'protobase/evaluate'.
+Import from: 'protobase/compose'.
+Import from: 'protobase/statements'.
+Import from: 'protobase/migrations'.
+Import from: 'protobase/semsession'.
+
+PBAtom subclass: #PBEntityRecord instanceVariableNames: 'recordTypeName'.
+Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy'.
+Object subclass: #PBEntityReader instanceVariableNames: 'session'.
+Object subclass: #PBEntityVersion instanceVariableNames: 'reader record entity stored bound'.
+PBExpressionReader subclass: #PBEntityConceptReader instanceVariableNames: 'entityReader schema active'.
+
+"=== PBEntityRecord =================================================================================="
+
+"A record of a type with no class may carry parents, and may be named as a parent."
+PBEntityRecord class >> isParented
+  ^ true.
+
+PBEntityRecord class >> typeName: aName state: aPBFrozenDict parents: aTupleOrNil
+  | name |
+  name := PBTypeRegistry checkOpaqueName: aName.
+  ^ (self _unsavedWithState: aPBFrozenDict parents: aTupleOrNil) _setRecordTypeName: name.
+
+PBEntityRecord >> _setRecordTypeName: aString
+  "Runs once, on a fresh instance."
+  recordTypeName isNil ifFalse: [^ PBUserError signal: 'PBEntityRecord is initialised once'].
+  recordTypeName := aString.
+  ^ self.
+
+"The record's type name (its class's __type_name__ in rc6)."
+PBEntityRecord >> typeName
+  ^ recordTypeName.
+
+PBEntityRecord >> tag
+  ^ recordTypeName.
+
+PBEntityRecord >> _pbRecordTypeName
+  ^ recordTypeName.
+
+"A new unsaved record of the same type, with the receiver's persisted parents, holding aPBFrozenDict (rc6's
+ _from_state and _carry)."
+PBEntityRecord >> _pbMigratedWithState: aPBFrozenDict
+  ^ PBEntityRecord typeName: recordTypeName state: aPBFrozenDict parents: self _persistedParents.
+
+"The value of the field aName, nil for a field the record does not hold."
+PBEntityRecord >> at: aName
+  ^ self stateAt: aName.
+
+"The names of the fields the record holds, sorted."
+PBEntityRecord >> attributeNames
+  ^ _PBNames sorted: self state keys.
+
+PBEntityRecord >> printOn: aStream
+  aStream nextPutAll: 'PBEntityRecord('; nextPutAll: recordTypeName; nextPut: $).
+
+"Writing a semantic record is phase 5's."
+PBEntityRecord >> _saveInto: aStorage
+  ^ PBNotSupportedError signal: 'this ' , recordTypeName
+    , ' record is read through a semantic session; writing a semantic record waits for phase 5 of the rc6 parity programme'.
+
+PBEntityRecord >> _pbAddUnsavedAtomsTo: anOrderedCollection in: aStorage
+  ^ self _saveInto: aStorage.
+
+"=== PBSchema (entities.py Schema, :437) ============================================================="
+
+PBSchema class >> on: aVerifiedModel registry: aRegistry
+  ^ self on: aVerifiedModel registry: aRegistry retiredBy: Dictionary new.
+
+PBSchema class >> on: aVerifiedModel registry: aRegistry retiredBy: aDictionary
+  ^ self basicNew _setModel: aVerifiedModel registry: aRegistry retiredBy: aDictionary.
+
+PBSchema >> _setModel: aModel registry: aRegistry retiredBy: aDictionary
+  "Runs once, on a fresh instance."
+  model isNil ifFalse: [^ PBUserError signal: 'PBSchema is immutable'].
+  model := aModel.
+  registry := aRegistry.
+  retiredBy := aDictionary.
+  ^ self.
+
+PBSchema >> model
+  ^ model.
+
+PBSchema >> registry
+  ^ registry.
+
+PBSchema >> entities
+  ^ model at: 'entities'.
+
+"The composed entity aTypeName, nil when the catalog does not describe it."
+PBSchema >> _entity: aTypeName
+  (aTypeName isString and: [aTypeName isSymbol not]) ifFalse: [^ nil].
+  ^ self entities at: aTypeName ifAbsent: [nil].
+
+"Whether aTypeName is a current type of the catalog (described, and not retired)."
+PBSchema >> has: aTypeName
+  | entity |
+  entity := self _entity: aTypeName.
+  ^ entity notNil and: [(PBSchema _isTrue: (entity at: 'retired' ifAbsent: [false])) not].
+
+PBSchema class >> _isTrue: aValue
+  ^ aValue == true.
+
+"The attributes and roles of aTypeName, retired ones included, in the catalog's order."
+PBSchema >> _members: aTypeName
+  | entity |
+  entity := self _entity: aTypeName.
+  entity isNil ifTrue: [^ #()].
+  ^ (entity at: 'attributes' ifAbsent: [#()]) asArray , (entity at: 'roles' ifAbsent: [#()]) asArray.
+
+PBSchema >> _isRetired: anElement
+  ^ PBSchema _isTrue: (anElement at: 'retired' ifAbsent: [false]).
+
+PBSchema >> _aliasesOf: anElement
+  ^ (anElement at: 'aliases' ifAbsent: [nil]) ifNil: [#()].
+
+"The current element aName of aTypeName, nil when there is none (a retired one included)."
+PBSchema >> element: aTypeName name: aName
+  ^ (self _members: aTypeName) detect: [:each | (self _isRetired: each) not and: [(each at: 'name') = aName]]
+    ifNone: [nil].
+
+"The current name of the element aName of aTypeName: aName itself unless it is an alias."
+PBSchema >> currentName: aTypeName name: aName
+  (self _members: aTypeName) do: [:each |
+    ((self _isRetired: each) not and: [(self _aliasesOf: each) includes: aName]) ifTrue: [^ each at: 'name']].
+  ^ aName.
+
+"The element aName of aTypeName by its current name or an alias, nil when there is none."
+PBSchema >> lookup: aTypeName name: aName
+  ^ self element: aTypeName name: (self currentName: aTypeName name: aName).
+
+"PBValidationError when aName names a retired element of aTypeName (by its name or an alias), naming the migration
+ that retired it (rc6's text, where aWhere is the operation)."
+PBSchema >> checkNotRetired: aTypeName name: aName where: aWhere
+  | element owner op |
+  element := (self _members: aTypeName) detect: [:each |
+      (self _isRetired: each) and: [(each at: 'name') = aName or: [(self _aliasesOf: each) includes: aName]]]
+    ifNone: [nil].
+  element isNil ifTrue: [^ self].
+  owner := element at: 'inherited_from' ifAbsent: [aTypeName].
+  op := retiredBy at: { owner. element at: 'name' } ifAbsent: ['retire'].
+  ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: aName) , ' of ' , (PBStatements repr: aTypeName)
+    , ' is retired (the ' , (PBStatements repr: op) , ' migration of ' , owner , '.' , (element at: 'name')
+    , '); a current read or write refuses it, it is not an absent attribute (a snapshot of an earlier version still reads it)'.
+
+"{ current name. storage key } when a record of aTypeName stores the element aName (current name or alias) under
+ another key than aName; nil otherwise. A retired name is refused (checkNotRetired:name:where:)."
+PBSchema >> moved: aTypeName name: aName
+  self checkNotRetired: aTypeName name: aName where: 'read'.
+  (self _members: aTypeName) do: [:each |
+    (self _isRetired: each) ifFalse: [
+      | key |
+      key := each at: 'storage' ifAbsent: [each at: 'name'].
+      (((each at: 'name') = aName or: [(self _aliasesOf: each) includes: aName]) and: [aName ~= key]) ifTrue: [
+        ^ { each at: 'name'. key }]]].
+  ^ nil.
+
+"The composed intent aName of aTypeName, or nil."
+PBSchema >> intent: aTypeName name: aName
+  | entity |
+  entity := self _entity: aTypeName.
+  entity isNil ifTrue: [^ nil].
+  ^ (entity at: 'intents' ifAbsent: [#()]) detect: [:each | (each at: 'name') = aName] ifNone: [nil].
+
+"The kind of the value of the computed attribute (or aggregate, or defined concept) aName of aTypeName: the kind of
+ its expression, or nil (computed_kind, :581)."
+PBSchema >> computedKind: aTypeName name: aName
+  | element |
+  element := self element: aTypeName name: aName.
+  (element isNil or: [(element includesKey: 'expression') not]) ifTrue: [^ nil].
+  ^ self termKind: ((element at: 'expression') at: 'ast') type: aTypeName.
+
+"=== the kind of a term (kinds.py term_kind :228, _Kinds :74 without strictness) ===================="
+
+"The kind of the term aNode evaluated on an entity of aTypeName ('int', 'decimal', 'bool' or another value kind
+ of the catalog), nil when the catalog does not say. Never refuses."
+PBSchema >> termKind: aNode type: aTypeName
+  ^ [self _kindOf: aNode type: aTypeName active: OrderedCollection new]
+    on: Error do: [:e | e return: nil].
+
+PBSchema >> _stepElement: aTypeName step: aStep
+  | entity |
+  entity := aTypeName isNil ifTrue: [nil] ifFalse: [self _entity: aTypeName].
+  (entity isNil or: [(aStep isString and: [aStep isSymbol not]) not]) ifTrue: [^ nil].
+  ^ ((entity at: 'attributes' ifAbsent: [#()]) asArray , (entity at: 'roles' ifAbsent: [#()]) asArray)
+    detect: [:each | (each at: 'name' ifAbsent: [nil]) = aStep] ifNone: [nil].
+
+PBSchema >> _elementKind: aTypeName element: anElement active: anActive
+  | key |
+  (anElement includesKey: 'expression') ifTrue: [
+    key := { aTypeName. anElement at: 'name' }.
+    (anActive includes: key) ifTrue: [^ nil].
+    anActive addLast: key.
+    ^ [self _kindOf: ((anElement at: 'expression') at: 'ast') type: aTypeName active: anActive]
+      ensure: [anActive remove: key]].
+  (anElement includesKey: 'target') ifTrue: [^ nil].
+  ^ anElement at: 'value_type' ifAbsent: [nil].
+
+PBSchema >> _membersType: anOver type: aTypeName
+  | steps typeName |
+  steps := (anOver isString and: [anOver isSymbol not])
+    ifTrue: [{ anOver }]
+    ifFalse: [((anOver isKindOf: Array) and: [anOver size >= 2 and: [(anOver at: 1) = 'via' and: [(anOver at: 2) = #('self')]]])
+      ifTrue: [anOver copyFrom: 3 to: anOver size]
+      ifFalse: [nil]].
+  steps isNil ifTrue: [^ nil].
+  typeName := aTypeName.
+  steps do: [:step |
+    | element |
+    element := self _stepElement: typeName step: step.
+    (element isNil or: [(self _entity: (element at: 'target' ifAbsent: [nil])) isNil]) ifTrue: [^ nil].
+    typeName := element at: 'target'].
+  ^ typeName.
+
+PBSchema >> _kindOf: aNode type: aTypeName active: anActive
+  | op args |
+  ((aNode isKindOf: Array) and: [aNode notEmpty and: [(aNode at: 1) isString]]) ifFalse: [^ nil].
+  op := aNode at: 1.
+  args := aNode allButFirst.
+  op = 'const' ifTrue: [^ args isEmpty ifTrue: [nil] ifFalse: [PBKinds kindOf: args first]].
+  op = 'attr' ifTrue: [
+    | typeName element |
+    args isEmpty ifTrue: [^ nil].
+    typeName := aTypeName.
+    1 to: args size - 1 do: [:i |
+      element := self _stepElement: typeName step: (args at: i).
+      (element isNil or: [(self _entity: (element at: 'target' ifAbsent: [nil])) isNil]) ifTrue: [^ nil].
+      typeName := element at: 'target'].
+    element := self _stepElement: typeName step: args last.
+    ^ element isNil ifTrue: [nil] ifFalse: [self _elementKind: typeName element: element active: anActive]].
+  (#('+' '-' '*' '/') includes: op) ifTrue: [
+    | kinds |
+    kinds := args collect: [:arg |
+      | kind |
+      kind := self _kindOf: arg type: aTypeName active: anActive.
+      (kind notNil and: [(#('int' 'decimal') includes: kind) not]) ifTrue: [nil] ifFalse: [kind]].
+    op = '/' ifTrue: [^ 'decimal'].
+    (kinds includes: nil) ifTrue: [^ nil].
+    ^ (kinds allSatisfy: [:kind | kind = 'int']) ifTrue: ['int'] ifFalse: ['decimal']].
+  (#('==' '!=' '<' '<=' '>' '>=' 'and' 'or' 'not' 'is_missing' 'is_unknown' 'has_no_value' 'in' 'valid_at') includes: op)
+    ifTrue: [^ 'bool'].
+  ((#('sum' 'count' 'min' 'max' 'avg') includes: op) and: [args notEmpty]) ifTrue: [
+    | members term |
+    op = 'count' ifTrue: [^ 'int'].
+    members := self _membersType: args first type: aTypeName.
+    term := args size > 1 ifTrue: [self _kindOf: (args at: 2) type: members active: anActive] ifFalse: [nil].
+    (op = 'sum' or: [op = 'avg']) ifTrue: [
+      (term notNil and: [(#('int' 'decimal') includes: term) not]) ifTrue: [term := nil].
+      ^ op = 'avg' ifTrue: ['decimal'] ifFalse: [term]].
+    ^ term].
+  ^ nil.
+
+"=== PBEntityReader ================================================================================="
+
+PBEntityReader class >> new
+  ^ PBUserError signal: 'An entity reader is made with PBEntityReader on: aSemanticSession'.
+
+PBEntityReader class >> on: aSession
+  (aSession isClassObject not and: [aSession isKindOf: PBSemanticSession]) ifFalse: [
+    ^ PBValidationError signal: 'PBEntityReader on: needs a PBSemanticSession, not ' , aSession printString].
+  ^ self basicNew _setSession: aSession.
+
+PBEntityReader >> _setSession: aSession
+  "Runs once, on a fresh instance."
+  session isNil ifFalse: [^ PBUserError signal: 'PBEntityReader is immutable'].
+  session := aSession.
+  ^ self.
+
+PBEntityReader >> session
+  ^ session.
+
+PBEntityReader >> snapshot
+  ^ session snapshot.
+
+PBEntityReader >> printOn: aStream
+  aStream nextPutAll: 'PBEntityReader('; print: session snapshot; nextPut: $).
+
+"The session's schema: its verified model, the snapshot's registry and the elements its migrations retired (rc6's
+ _retirements: a retire, or the field an attribute_to_role replaced, by the element's name where it was declared)."
+PBEntityReader >> schema
+  | model retired |
+  model := session _verified.
+  retired := Dictionary new.
+  session _migrationItems do: [:item |
+    | value op from |
+    value := item at: 'value'.
+    op := value at: 'op'.
+    from := value at: 'from' ifAbsent: [nil].
+    ((#('retire' 'attribute_to_role') includes: op) and: [from notNil and: [from includesKey: 'name']]) ifTrue: [
+      retired at: { PBMigrations subjectType: (item at: 'subject') in: (model at: 'entities'). from at: 'name' } put: op]].
+  ^ PBSchema on: model registry: session snapshot registry retiredBy: retired.
+
+"The registry names the session gives aRecord after its persisted parents, or nil (see the class comment)."
+PBEntityReader >> implicitParentsOf: aRecord
+  ^ self implicitParentsOf: aRecord in: self schema.
+
+PBEntityReader >> implicitParentsOf: aRecord in: aSchema
+  | typeName entity |
+  typeName := PBMigrations typeNameOf: aRecord.
+  typeName isNil ifTrue: [^ nil].
+  entity := aSchema _entity: typeName.
+  entity isNil ifTrue: [^ nil].
+  (PBStatements isDataDeclared: entity) ifTrue: [
+    ^ { typeName } , (entity at: 'supertypes' ifAbsent: [#()]) asArray].
+  ^ { typeName }.
+
+"The implicit-parents block of PBResolution resolve:in:registry:implicit: over aSchema."
+PBEntityReader >> implicitBlock: aSchema
+  ^ [:aNode | self implicitParentsOf: aNode in: aSchema].
+
+"The implicit-parents block of a record read with no catalog (a record built in memory under a registry): its type
+ name, rc6's implicit parent of a semantic class's instance."
+PBEntityReader class >> codeImplicitBlock
+  ^ [:aNode | | typeName | typeName := PBMigrations typeNameOf: aNode. typeName isNil ifTrue: [nil] ifFalse: [{ typeName }]].
+
+"What reading aName of aRecord answers under aRegistry with no session (rc6's record.name under using(registry)):
+ the registry resolution with the record's type name as its implicit parent; nil for a miss."
+PBEntityReader class >> read: aName of: aRecord registry: aRegistry
+  ^ (PBResolution resolve: aName in: aRecord registry: aRegistry implicit: self codeImplicitBlock) value.
+
+"--- get (:1286), record (:1223), conversion (session.py _converted :300) ---"
+
+PBEntityReader >> versionAt: aCellName
+  | schema handle record |
+  schema := self schema.
+  handle := PBMutableObject name: aCellName.
+  record := self _record: handle where: 'get' schema: schema.
+  ^ PBEntityVersion reader: self record: (self convert: record entity: handle schema: schema) entity: handle
+    stored: nil bound: false.
+
+"The stored record of the entity aHandle, checked to be a record of a type of the catalog."
+PBEntityReader >> _record: aHandle where: aWhere schema: aSchema
+  | record typeName |
+  record := session snapshot getMutable: aHandle name.
+  record isNil ifTrue: [
+    ^ PBValidationError signal: aWhere , ': the cell ' , (PBStatements repr: aHandle name) , ' does not exist'].
+  typeName := PBMigrations typeNameOf: record.
+  (aSchema has: typeName) ifFalse: [
+    ^ PBValidationError signal: aWhere , ': the cell ' , (PBStatements repr: aHandle name)
+      , ' holds no entity of the semantic catalog (' , (self _pyTypeName: record) , ')'].
+  ^ record.
+
+PBEntityReader >> _pyTypeName: aValue
+  (aValue isClassObject not and: [aValue isKindOf: PBEntityRecord]) ifTrue: [^ aValue typeName copyAfterLast: $.].
+  (aValue isClassObject not and: [aValue isKindOf: PBOpaqueAtom]) ifTrue: [^ aValue typeName copyAfterLast: $.].
+  ^ PBRegistryRoots _pyTypeName: aValue.
+
+"aRecord as the migrations of its type describe it (session.py _converted): aRecord itself when none applies.
+ aHandle is its identity (nil: not known); with a handle the conversion reads the entity's notes."
+PBEntityReader >> convert: aRecord entity: aHandleOrNil schema: aSchema
+  | typeName migrations |
+  typeName := PBMigrations typeNameOf: aRecord.
+  typeName isNil ifTrue: [^ aRecord].
+  migrations := PBMigrations migrationsOf: typeName in: aSchema model migrationItems: session _migrationItems.
+  migrations isEmpty ifTrue: [^ aRecord].
+  ^ PBMigrations convert: aRecord migrations: migrations reader: (self conversionReader: aHandleOrNil schema: aSchema).
+
+"rc6's _conversion_reader: the entity, the composed catalog, whether a cell exists in the version, the entity's
+ notes (with a handle), and the record builder of a type of the catalog (PBEntityRecord)."
+PBEntityReader >> conversionReader: aHandleOrNil schema: aSchema
+  | snapshot |
+  snapshot := session snapshot.
+  ^ PBConversionReader entity: aHandleOrNil model: aSchema model
+    exists: [:aName | (snapshot getMutable: aName) notNil]
+    notes: (aHandleOrNil isNil ifTrue: [nil] ifFalse: [[self _notesOf: aHandleOrNil name]])
+    records: [:aTypeName |
+      (aSchema has: aTypeName)
+        ifTrue: [[:aState | PBEntityRecord typeName: aTypeName state: aState parents: nil]]
+        ifFalse: [nil]].
+
+"--- attribute (:1293) ---"
+
+PBEntityReader >> attribute: aName of: aVersion
+  | schema record typeName name element found |
+  (aVersion isClassObject not and: [aVersion isKindOf: PBEntityVersion]) ifFalse: [
+    ^ PBValidationError signal: 'read: a version obtained from the session is read, not ' , aVersion printString].
+  schema := self schema.
+  record := aVersion record.
+  typeName := PBMigrations typeNameOf: record.
+  schema checkNotRetired: typeName name: aName where: 'read'.
+  name := schema currentName: typeName name: aName.
+  (schema intent: typeName name: name) notNil ifTrue: [^ self _intent: name of: record type: typeName schema: schema].
+  element := schema element: typeName name: name.
+  (element notNil and: [element includesKey: 'target']) ifTrue: [^ self navigate: name from: aVersion].
+  (element notNil and: [PBStatements isCatalogComputed: element]) ifTrue: [
+    found := self evaluateConcept: element record: record name: name reader: (self conceptReader: schema).
+    found == PBMissing default ifTrue: [^ nil].
+    ^ PBKinds inKind: (schema computedKind: typeName name: name) value: found].
+  found := self _read: name of: record type: typeName schema: schema.
+  (element isNil or: [found isNil]) ifTrue: [^ found].
+  (element includesKey: 'expression') ifFalse: [^ found].
+  ^ PBKinds inKind: (schema computedKind: typeName name: name) value: found.
+
+"record[name] under the session (resolution.py reading_migrated with Schema.python_read): a name the record stores
+ under another key is read there, else through the registry with the record's implicit parents."
+PBEntityReader >> _read: aName of: aRecord type: aTypeName schema: aSchema
+  | moved |
+  (PBResolution _probe: aRecord name: aName) == PBResolution _absent ifTrue: [
+    moved := aSchema moved: aTypeName name: aName.
+    moved isNil ifFalse: [
+      | stored |
+      stored := aRecord _stateAt: moved last ifAbsent: [PBResolution _absent].
+      stored == PBResolution _absent ifFalse: [^ stored]]].
+  ^ (PBResolution resolve: aName in: aRecord registry: aSchema registry implicit: (self implicitBlock: aSchema)) value.
+
+"An intent read off a version: the registry must resolve the name to an intent (rc6's text otherwise); binding it
+ to the version is Task 19's, invoking it phase 5's."
+PBEntityReader >> _intent: aName of: aRecord type: aTypeName schema: aSchema
+  | found |
+  found := (PBResolution resolve: aName in: aRecord registry: aSchema registry implicit: (self implicitBlock: aSchema)) value.
+  (found isClassObject not and: [found isKindOf: PBIntent]) ifFalse: [
+    ^ PBValidationError signal: 'The catalog describes the intent ' , (PBStatements repr: aName) , ' of '
+      , (PBStatements repr: aTypeName) , ', and the registry resolves ' , (PBStatements repr: aName) , ' to '
+      , (PBExpressionEvaluator _pyTypeName: found) , ', not an intent'].
+  ^ PBNotSupportedError signal: 'The intent ' , (PBStatements repr: aName) , ' of ' , (PBStatements repr: aTypeName)
+    , ' is read from a version; binding an intent to a version is not implemented in this version (not-done.md)'.
+
+"Navigating the role aRole from aVersionOrHandle: plan Task 12b."
+PBEntityReader >> navigate: aRole from: aVersionOrHandle
+  ^ PBNotSupportedError signal: 'navigate: the role ' , (PBStatements repr: aRole)
+    , ' is navigated by a later task of phase 3; navigating a role is not implemented in this version (not-done.md)'.
+
+"--- the session's reader (_ConceptReader :915) and defined concepts (evaluate_concept :896) ---"
+
+PBEntityReader >> conceptReader: aSchema
+  ^ PBEntityConceptReader basicNew
+    _setCells: nil defaults: nil element: nil fallback: nil agentRules: false;
+    _setEntityReader: self schema: aSchema.
+
+"The value of the computed attribute anElement that only the catalog declares, named aName, on aRecord: its
+ expression evaluated with aRecord as the current element, through aReader. One that reads itself, directly or
+ through another, is PBValidationError (rc6's text)."
+PBEntityReader >> evaluateConcept: anElement record: aRecord name: aName reader: aReader
+  ^ aReader concept: aName of: aRecord during: [
+    PBExpressionEvaluator evaluate: ((anElement at: 'expression') at: 'ast') element: aRecord reader: aReader].
+
+"--- notes (session.py notes :415, _notes_of :390, notes_usage :425) ---"
+
+PBEntityReader >> notes: aHandleOrVersion
+  | handle |
+  handle := self _handle: aHandleOrVersion where: 'notes'.
+  self _record: handle where: 'notes(' , (PBStatements repr: handle name) , ')' schema: self schema.
+  ^ self _notesOf: handle name.
+
+"The identity handle of aValue: a handle, or a version of an entity (entities.py handle :1211)."
+PBEntityReader >> _handle: aValue where: aWhere
+  (aValue isClassObject not and: [aValue isKindOf: PBMutableObject]) ifTrue: [^ aValue].
+  (aValue isClassObject not and: [aValue isKindOf: PBEntityVersion]) ifTrue: [
+    aValue entity notNil ifTrue: [^ aValue entity].
+    ^ PBValidationError signal: aWhere , ': a relationship atom has no identity; name an entity, or declare the '
+      , 'relationship __identified__ = True so that its atoms live in cells of their own'].
+  ^ PBValidationError signal: aWhere , ': an entity is given by its handle (MutableObject) or a version obtained from '
+    , 'the session, not ' , (PBRegistryRoots _pyTypeName: aValue).
+
+"The root __semanticNotes of the version: a PBDictionary, or nil when it is absent (notes_value)."
+PBEntityReader >> _notesTable
+  | table |
+  table := session snapshot getRootObject: self class notesRoot.
+  (table isNil or: [table isClassObject not and: [table isKindOf: PBDictionary]]) ifTrue: [^ table].
+  ^ PBSemanticSession _corrupt: self class notesRoot
+    detail: 'its value is a ' , (PBRegistryRoots _pyTypeName: table) , ', not a Dictionary'.
+
+PBEntityReader class >> notesRoot
+  ^ '__semanticNotes'.
+
+PBEntityReader >> _notesOf: aCellName
+  ^ self _notesIn: self _notesTable cell: aCellName.
+
+"The notes of the entity of the cell aCellName in aTable (entity_notes), name -> value."
+PBEntityReader >> _notesIn: aTable cell: aCellName
+  | entry out |
+  out := PBItemMap new.
+  aTable isNil ifTrue: [^ out].
+  entry := aTable getAt: aCellName.
+  entry isNil ifTrue: [^ out].
+  (entry isClassObject not and: [entry isKindOf: PBDictionary]) ifFalse: [
+    ^ PBSemanticSession _corrupt: self class notesRoot
+      detail: 'entry ' , (PBStatements repr: aCellName) , ' is a ' , (PBRegistryRoots _pyTypeName: entry)
+        , ', not a Dictionary'].
+  entry keysAndValuesDo: [:name :value |
+    ((name isString and: [name isSymbol not and: [name notEmpty]]) and: [value notNil]) ifFalse: [
+      ^ PBSemanticSession _corrupt: self class notesRoot
+        detail: 'entry ' , (PBStatements repr: aCellName) , ' holds ' , (PBCodec _pyRepr: name) , ': '
+          , (PBCodec _pyRepr: value) , ', not a note name and a value'].
+    out at: name put: value].
+  ^ out.
+
+PBEntityReader >> notesUsage: aTypeNameOrNil
+  | model table wanted counts out snapshot |
+  model := session _verified.
+  (aTypeNameOrNil notNil and: [((model at: 'entities') includesKey: aTypeNameOrNil) not]) ifTrue: [
+    ^ PBValidationError signal: 'The semantic catalog describes no type ' , (PBStatements repr: aTypeNameOrNil)].
+  wanted := aTypeNameOrNil isNil ifTrue: [nil] ifFalse: [PBComposition subtypesOf: aTypeNameOrNil in: model].
+  snapshot := session snapshot.
+  table := self _notesTable.
+  counts := Dictionary new.
+  table isNil ifFalse: [
+    table keysAndValuesDo: [:cell :entry |
+      | notes found |
+      notes := self _notesIn: table cell: cell.
+      notes isEmpty ifFalse: [
+        found := snapshot getMutable: cell.
+        found := found isNil ifTrue: [nil] ifFalse: [PBMigrations typeNameOf: found].
+        (found isNil or: [wanted notNil and: [(wanted includes: found) not]]) ifFalse: [
+          | names |
+          names := counts at: found ifAbsentPut: [Dictionary new].
+          notes keysDo: [:name | names at: name put: (names at: name ifAbsent: [0]) + 1]]]]].
+  out := PBItemMap new.
+  (counts keys asSortedCollection: [:a :b | a <= b]) do: [:typeName |
+    | names sorted |
+    names := counts at: typeName.
+    sorted := PBItemMap new.
+    (names keys asSortedCollection: [:a :b | a <= b]) do: [:name | sorted at: name put: (names at: name)].
+    out at: typeName put: sorted].
+  ^ out.
+
+"=== PBEntityConceptReader (entities.py _ConceptReader :915) ======================================="
+
+PBEntityConceptReader >> _setEntityReader: anEntityReader schema: aSchema
+  "Runs once, on a fresh instance."
+  entityReader isNil ifFalse: [^ PBUserError signal: 'PBEntityConceptReader is initialised once'].
+  entityReader := anEntityReader.
+  schema := aSchema.
+  active := OrderedCollection new.
+  ^ self.
+
+"aBlock's value while the defined concept aName of aRecord is evaluated; PBValidationError when it is already being
+ evaluated (rc6's _EVALUATING)."
+PBEntityConceptReader >> concept: aName of: aRecord during: aBlock
+  (active anySatisfy: [:each | (each at: 1) == aRecord and: [(each at: 2) = aName]]) ifTrue: [
+    ^ PBValidationError signal: 'The defined concept ' , (PBStatements repr: aName) , ' of '
+      , (PBStatements repr: (PBMigrations typeNameOf: aRecord)) , ' reads itself'].
+  active addLast: { aRecord. aName }.
+  ^ aBlock ensure: [active removeLast].
+
+"The record of the cell aName, converted; nil when there is no such cell."
+PBEntityConceptReader >> cell: aName
+  | found |
+  found := entityReader snapshot getMutable: aName.
+  found isNil ifTrue: [^ nil].
+  ^ entityReader convert: found entity: (PBMutableObject name: aName) schema: schema.
+
+PBEntityConceptReader >> root: aName
+  ^ entityReader snapshot getRootObject: aName.
+
+"A handle's cell (converted by cell:); an atom or a bound version converted, without the notes of a version a role
+ binds."
+PBEntityConceptReader >> follow: aValue
+  | found |
+  found := super follow: aValue.
+  ((aValue isClassObject not and: [aValue isKindOf: PBMutableObject]) not
+      and: [found isClassObject not and: [found isKindOf: PBAtom]]) ifTrue: [
+    ^ entityReader convert: found entity: nil schema: schema].
+  ^ found.
+
+PBEntityConceptReader >> period: aRecord
+  | typeName |
+  typeName := PBMigrations typeNameOf: aRecord.
+  (schema has: typeName) ifFalse: [^ nil].
+  ^ (schema _entity: typeName) at: 'validity' ifAbsent: [nil].
+
+"{ value. current name }: what aRecord stores for aName under its storage key, or { missing. aName }."
+PBEntityConceptReader >> _moved: aRecord name: aName
+  | found |
+  found := schema moved: (PBMigrations typeNameOf: aRecord) name: aName.
+  found isNil ifTrue: [^ { PBMissing default. aName }].
+  ^ { PBExpressionEvaluator storedStep: aRecord name: found last. found first }.
+
+PBEntityConceptReader >> absent: aRecord name: aName
+  | moved |
+  moved := self _moved: aRecord name: aName.
+  moved first == PBMissing default ifFalse: [^ moved first].
+  ^ super absent: aRecord name: aName.
+
+PBEntityConceptReader >> default: aRecord name: aName
+  | moved typeName declared found |
+  moved := self _moved: aRecord name: aName.
+  moved first == PBMissing default ifFalse: [^ moved first].
+  typeName := PBMigrations typeNameOf: aRecord.
+  declared := schema element: typeName name: aName.
+  found := (declared notNil and: [PBStatements isCatalogComputed: declared])
+    ifTrue: [entityReader evaluateConcept: declared record: aRecord name: aName reader: self]
+    ifFalse: [PBResolution expressionValueOf: aName in: aRecord registry: schema registry
+      implicit: (entityReader implicitBlock: schema) running: #()].
+  (declared notNil and: [declared includesKey: 'expression']) ifTrue: [
+    found := PBKinds inKind: (schema computedKind: typeName name: aName) value: found].
+  ^ found.
+
+"=== PBEntityVersion (entities.py Version) =========================================================="
+
+PBEntityVersion class >> reader: aReader record: aRecord entity: aHandleOrNil stored: aStoredOrNil bound: aBoolean
+  ^ self basicNew _setReader: aReader record: aRecord entity: aHandleOrNil stored: aStoredOrNil bound: aBoolean.
+
+PBEntityVersion >> _setReader: aReader record: aRecord entity: aHandleOrNil stored: aStoredOrNil bound: aBoolean
+  "Runs once, on a fresh instance."
+  reader isNil ifFalse: [^ PBUserError signal: 'PBEntityVersion is immutable'].
+  reader := aReader.
+  record := aRecord.
+  entity := aHandleOrNil.
+  stored := aStoredOrNil.
+  bound := aBoolean.
+  ^ self.
+
+PBEntityVersion >> isPBEntityVersion
+  ^ true.
+
+PBEntityVersion >> reader
+  ^ reader.
+
+"The record read: the stored record as the migrations in force convert it."
+PBEntityVersion >> record
+  ^ record.
+
+"The entity's identity handle; nil for a relationship atom without identity."
+PBEntityVersion >> entity
+  ^ entity.
+
+"The atom a role stored, for a version of a relationship atom (Task 12b); nil otherwise. Private: a version adds
+ no public message a field could be named (rc6 test_a_field_named_stored_reads_on_an_atom_version)."
+PBEntityVersion >> _storedAtom
+  ^ stored.
+
+PBEntityVersion >> isBound
+  ^ bound == true.
+
+PBEntityVersion >> typeName
+  ^ PBMigrations typeNameOf: record.
+
+PBEntityVersion >> attribute: aName
+  ^ reader attribute: aName of: self.
+
+"The entity's notes in the session's version; a relationship atom without identity has none (rc6's text)."
+PBEntityVersion >> notes
+  entity isNil ifTrue: [
+    ^ PBValidationError signal: 'notes: a relationship atom has no identity, so it carries no notes; name an '
+      , 'entity, or declare the relationship __identified__ = True so that its atoms live in cells of their own'].
+  ^ reader notes: entity.
+
+PBEntityVersion >> = anObject
+  self == anObject ifTrue: [^ true].
+  (anObject isClassObject not and: [anObject isKindOf: PBEntityVersion]) ifFalse: [^ false].
+  ^ entity = anObject entity and: [record oid = anObject record oid].
+
+PBEntityVersion >> hash
+  ^ record oid hash.
+
+PBEntityVersion >> printOn: aStream
+  aStream nextPutAll: 'PBEntityVersion('; print: (entity isNil ifTrue: [nil] ifFalse: [entity name]);
+    nextPutAll: ', '; nextPutAll: (self typeName ifNil: ['?']); nextPut: $).

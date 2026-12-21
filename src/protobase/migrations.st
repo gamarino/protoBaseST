@@ -70,8 +70,8 @@ composition into the catalog is PBStatements' (Task 9); this module reads stored
 A record is read through two messages every record answers: _pbRecordTypeName, its type's name (its class's
 typeName; an opaque atom's referenced name), and _pbMigratedWithState: aPBFrozenDict, a new unsaved record of the
 same class with the same persisted parents holding that state (rc6's _from_state and _carry). An opaque atom (a type
-with no class in this process) refuses the second: the semantic layer's generic record class (phase 3, Task 12a)
-answers it. A conversion keeps the record's attribute order: the from key leaves, the to key keeps its place or is
+with no class in this process, as every record proto_db wrote is here) answers a record of the semantic layer's
+generic record class, PBEntityRecord (entities.st, plan Task 12a, decision P3-19), of the same type name. A conversion keeps the record's attribute order: the from key leaves, the to key keeps its place or is
 appended, and a stored field parents or with_parents (R157) stays last, as rc6's _with_state writes the state.
 
 Nothing is cached (decision P3-13): every answer is a function of the arguments. What an entity version answers
@@ -108,9 +108,10 @@ PBAtom >> _pbMigratedWithState: aPBFrozenDict
 PBOpaqueAtom >> _pbRecordTypeName
   ^ self typeName.
 
+"A new unsaved record of the generic record class of a type with no class here (PBEntityRecord, entities.st;
+ decision P3-19): the same type name and persisted parents, holding aPBFrozenDict."
 PBOpaqueAtom >> _pbMigratedWithState: aPBFrozenDict
-  ^ PBNotSupportedError signal: 'this ' , self typeName
-    , ' atom has no class registered in this process: a migration cannot build its converted record here'.
+  ^ PBEntityRecord typeName: self typeName state: aPBFrozenDict parents: self _persistedParents.
 
 "=== PBConversionReader (ConversionReader, :159) =========================================================="
 
@@ -311,8 +312,13 @@ PBMigrations class >> _storedForm: aValue in: anElement
 
 "The own stored value of aName in aRecord, or what aBlock answers when the record does not hold it (_own)."
 PBMigrations class >> _own: aRecord name: aName ifAbsent: aBlock
-  (aRecord hasDefinedAttr: aName) ifFalse: [^ aBlock value].
-  ^ aRecord at: aName.
+  ^ aRecord _stateAt: aName ifAbsent: aBlock.
+
+"Whether aRecord stores the attribute aName (rc6's has_defined_attr), read through the protocol every atom answers,
+ an opaque atom's included."
+PBMigrations class >> _holds: aRecord name: aName
+  self _own: aRecord name: aName ifAbsent: [^ false].
+  ^ true.
 
 "The type name of a record, nil for a value that is no record."
 PBMigrations class >> typeNameOf: aValue
@@ -331,7 +337,7 @@ PBMigrations class >> applies: aMigration toRecord: aRecord reader: aReader
       , ' migration is built by a later phase'].
   op = 'promote_note' ifTrue: [
     | notes |
-    (aRecord hasDefinedAttr: (self storageKey: (aMigration at: 'to'))) ifTrue: [^ false].
+    (self _holds: aRecord name: (self storageKey: (aMigration at: 'to'))) ifTrue: [^ false].
     notes := self _reader: aReader at: #notesBlock.
     notes isNil ifTrue: [^ false].
     ^ notes value includesKey: ((aMigration at: 'from') at: 'name')].
@@ -344,7 +350,7 @@ PBMigrations class >> applies: aMigration toRecord: aRecord reader: aReader
     relationship := (aMigration at: 'to') at: 'target'.
     held do: [:member | (self typeNameOf: member) = relationship ifFalse: [^ true]].
     ^ false].
-  ^ old notNil and: [old ~= new and: [aRecord hasDefinedAttr: old]].
+  ^ old notNil and: [old ~= new and: [self _holds: aRecord name: old]].
 
 PBMigrations class >> convert: aRecord migrations: aMigrations reader: aReader
   | current |

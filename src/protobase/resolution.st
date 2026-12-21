@@ -128,7 +128,7 @@ Import from: 'protobase/codec'.
 Import from: 'protobase/records'.
 Import from: 'uuid'.
 
-Object subclass: #PBResolved instanceVariableNames: 'value position kind module registryName descriptor record registry'.
+Object subclass: #PBResolved instanceVariableNames: 'value position kind module registryName descriptor record registry implicit'.
 
 "A definition found: aValue at aPosition, of the kind aSymbol, from the extension of aModule for
  aRegistryName (both nil for an own attribute)."
@@ -138,8 +138,14 @@ PBResolved class >> value: aValue position: aPosition kind: aSymbol module: aMod
 "A hit of the descriptor aDescriptor (kind #descriptor) whose resolved value is aValue (ignored for a descriptor
  that evaluates: its value is computed for aRecord under aRegistry when read, or refused)."
 PBResolved class >> descriptor: aDescriptor value: aValue position: aPosition module: aModule registryName: aRegistryName record: aRecord registry: aRegistry
+  ^ self descriptor: aDescriptor value: aValue position: aPosition module: aModule registryName: aRegistryName
+    record: aRecord registry: aRegistry implicit: nil.
+
+"As descriptor:value:position:module:registryName:record:registry:, the lookup made with the implicit parents
+ aBlockOrNil (resolve:in:registry:implicit:): a computed value is evaluated with them."
+PBResolved class >> descriptor: aDescriptor value: aValue position: aPosition module: aModule registryName: aRegistryName record: aRecord registry: aRegistry implicit: aBlockOrNil
   ^ (self basicNew _setValue: aValue position: aPosition kind: #descriptor module: aModule registryName: aRegistryName)
-    _setDescriptor: aDescriptor record: aRecord registry: aRegistry.
+    _setDescriptor: aDescriptor record: aRecord registry: aRegistry implicit: aBlockOrNil.
 
 "A miss: nothing along the linearization defines the name."
 PBResolved class >> miss
@@ -155,12 +161,13 @@ PBResolved >> _setValue: aValue position: aPosition kind: aSymbol module: aModul
   registryName := aRegistryName.
   ^ self.
 
-PBResolved >> _setDescriptor: aDescriptor record: aRecord registry: aRegistry
-  "Runs once, on the fresh instance descriptor:value:position:module:registryName:record:registry: built."
+PBResolved >> _setDescriptor: aDescriptor record: aRecord registry: aRegistry implicit: aBlockOrNil
+  "Runs once, on the fresh instance descriptor:value:position:module:registryName:record:registry:implicit: built."
   descriptor isNil ifFalse: [^ PBUserError signal: 'PBResolved is immutable'].
   descriptor := aDescriptor.
   record := aRecord.
   registry := aRegistry.
+  implicit := aBlockOrNil.
   ^ self.
 
 "The definition found. A computed descriptor's value is computed for the record the lookup started from, as the
@@ -169,7 +176,7 @@ PBResolved >> _setDescriptor: aDescriptor record: aRecord registry: aRegistry
 PBResolved >> value
   (descriptor notNil and: [descriptor evaluates]) ifTrue: [
     | found |
-    found := descriptor valueFor: record registryName: registryName registry: registry running: #().
+    found := descriptor valueFor: record registryName: registryName registry: registry implicit: implicit running: #().
     ^ found == PBMissing default ifTrue: [nil] ifFalse: [found]].
   ^ value.
 
@@ -234,13 +241,18 @@ PBResolution class >> undeclared
  Field without one is passed over), an end's nil, a computed attribute's value (computed, aRunning holding the
  computed attributes being evaluated, so a cycle is refused); a method or a miss is absent (PBMissing default)."
 PBResolution class >> expressionValueOf: aName in: aRecord registry: aRegistryOrNil running: aRunning
+  ^ self expressionValueOf: aName in: aRecord registry: aRegistryOrNil implicit: nil running: aRunning.
+
+"As expressionValueOf:in:registry:running:, the linearization taken with the implicit parents aBlockOrNil
+ (resolve:in:registry:implicit:)."
+PBResolution class >> expressionValueOf: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil running: aRunning
   | resolved |
-  resolved := self resolve: aName in: aRecord registry: aRegistryOrNil.
+  resolved := self resolve: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil.
   (resolved kind == #own or: [resolved kind == #data]) ifTrue: [^ resolved value].
   resolved kind == #descriptor ifFalse: [^ PBMissing default].
   resolved descriptor evaluates ifTrue: [
     ^ resolved descriptor valueFor: aRecord registryName: resolved registryName registry: aRegistryOrNil
-      running: aRunning].
+      implicit: aBlockOrNil running: aRunning].
   ^ (resolved descriptor valueFor: aRecord) == self undeclared
     ifTrue: [PBMissing default]
     ifFalse: [resolved value].
@@ -254,21 +266,34 @@ PBResolution class >> apiNames
 "aRecord, then the C3 order of the nodes of its parents (records, opaque atoms, registry names),
  each node once."
 PBResolution class >> linearize: aRecord registry: aRegistryOrNil
+  ^ self linearize: aRecord registry: aRegistryOrNil implicit: nil.
+
+"As linearize:registry:, each object node's parents followed by its implicit parents (resolve:in:registry:implicit:)."
+PBResolution class >> linearize: aRecord registry: aRegistryOrNil implicit: aBlockOrNil
   | parents |
-  parents := self _parentsOf: aRecord.
+  parents := self _parentsOf: aRecord implicit: aBlockOrNil.
   parents isEmpty ifTrue: [^ { aRecord }].
-  ^ { aRecord } , (self _compute: parents registry: aRegistryOrNil).
+  ^ { aRecord } , (self _compute: parents registry: aRegistryOrNil implicit: aBlockOrNil).
 
 "The first definition of aName along the linearization of aRecord (a PBResolved)."
 PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil
+  ^ self resolve: aName in: aRecord registry: aRegistryOrNil implicit: nil.
+
+"As resolve:in:registry:, with implicit parents (rc6 resolution.py _parents_of, :585-599; decision P3-19):
+ aBlockOrNil, given an object node of the walk (the record or a parent atom), answers the registry names the
+ node's type adds after its persisted parents (an Array), or nil for none; a name the persisted parents
+ already list is not added again. A semantic session gives the records of its catalog's types their type
+ name (a code type), or their type name and its supertypes (a data type, D110): PBEntityReader. nil is
+ resolve:in:registry:."
+PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil
   | found parents |
   found := self _probe: aRecord name: aName.
   found == self _absent ifFalse: [
     ^ PBResolved value: found position: 0 kind: #own module: nil registryName: nil].
-  parents := self _parentsOf: aRecord.
+  parents := self _parentsOf: aRecord implicit: aBlockOrNil.
   parents isEmpty ifTrue: [^ PBResolved miss].
-  ^ self _walk: (self _compute: parents registry: aRegistryOrNil) record: aRecord name: aName
-    registry: aRegistryOrNil start: 1 extension: 0.
+  ^ self _walk: (self _compute: parents registry: aRegistryOrNil implicit: aBlockOrNil) record: aRecord name: aName
+    registry: aRegistryOrNil implicit: aBlockOrNil start: 1 extension: 0.
 
 "As resolve:in:registry:, the registry asked for only when the lookup needs it (resolution.py resolve and
  _entry_and_registry): an own attribute needs none, and registryFor:from: decides for the rest."
@@ -306,7 +331,7 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aCha
   self _checkAttributeName: aName.
   "resolution.py:640 runs _check_python_members here; the view has no application members, and the
    definitions it understands are listed by PBRegistry >> shadowedNames (decision P2-19)."
-  ^ self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry start: (start at: 2)
+  ^ self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry implicit: nil start: (start at: 2)
     extension: (start at: 3).
 
 "name in proxy (SuperProxy.__contains__, resolution.py:677-681): whether a definition of aName is found
@@ -321,8 +346,8 @@ PBResolution class >> includes: aName in: aRecord registry: aRegistry after: aCh
   start := self _superStart: aRecord registry: aRegistry after: aChainLink.
   ^ [| hit |
     self _checkAttributeName: aName.
-    hit := self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry start: (start at: 2)
-      extension: (start at: 3).
+    hit := self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry implicit: nil
+      start: (start at: 2) extension: (start at: 3).
     "Python's _walk computes the value it finds (a computed attribute is evaluated there), so a refusal of
      the evaluation answers false; PBResolved computes it when asked, so it is asked here (phase 3, Task 8).
      An evaluation this port cannot do (a Python-defined computed, or one whose evaluation is not implemented
@@ -388,7 +413,7 @@ PBResolution class >> _positionText: aPosition
  the position (aStart, anExtension): anExtension applies to the node aStart only, and only when it is a
  registry name (resolution.py _walk). A descriptor that answers undeclared is passed over; when nothing after
  it answers, the hit is the first such descriptor, at its position, with the value nil."
-PBResolution class >> _walk: aNodes record: aRecord name: aName registry: aRegistryOrNil start: aStart extension: anExtension
+PBResolution class >> _walk: aNodes record: aRecord name: aName registry: aRegistryOrNil implicit: aBlockOrNil start: aStart extension: anExtension
   | passed |
   passed := nil.
   aStart to: aNodes size do: [:k |
@@ -412,10 +437,12 @@ PBResolution class >> _walk: aNodes record: aRecord name: aName registry: aRegis
                   ifTrue: [
                     passed isNil ifTrue: [
                       passed := PBResolved descriptor: descriptor value: nil position: { k. j }
-                        module: link module registryName: link registryName record: aRecord registry: aRegistryOrNil]]
+                        module: link module registryName: link registryName record: aRecord registry: aRegistryOrNil
+                        implicit: aBlockOrNil]]
                   ifFalse: [
                     ^ PBResolved descriptor: descriptor value: resolved position: { k. j }
-                      module: link module registryName: link registryName record: aRecord registry: aRegistryOrNil]]
+                      module: link module registryName: link registryName record: aRecord registry: aRegistryOrNil
+                      implicit: aBlockOrNil]]
               ifFalse: [
                 ^ PBResolved value: definition value position: { k. j } kind: definition kind
                   module: link module registryName: link registryName]]]]
@@ -479,10 +506,21 @@ PBResolution class >> _parentsOf: aNode
   parents isNil ifTrue: [^ #()].
   ^ parents asArray.
 
+"The parents of the object node aNode, then the registry names aBlockOrNil answers for it that they do not
+ already list (resolution.py _parents_of); its persisted parents alone when aBlockOrNil is nil or answers nil."
+PBResolution class >> _parentsOf: aNode implicit: aBlockOrNil
+  | parents added |
+  parents := self _parentsOf: aNode.
+  aBlockOrNil isNil ifTrue: [^ parents].
+  added := aBlockOrNil value: aNode.
+  added isNil ifTrue: [^ parents].
+  ^ parents , (added reject: [:each | parents anySatisfy: [:p | (self _isName: p) and: [p = each]]]) asArray.
+
 "The parents of the node aNode in a walk under aRegistryOrNil (resolution.py _children): a registry
- name's are the registry's (none without one), an object node's its persisted parents."
-PBResolution class >> _childrenOf: aNode registry: aRegistryOrNil
-  (self _isName: aNode) ifFalse: [^ self _parentsOf: aNode].
+ name's are the registry's (none without one), an object node's its persisted parents, then its implicit
+ parents (aBlockOrNil, nil for none; _parentsOf:implicit:)."
+PBResolution class >> _childrenOf: aNode registry: aRegistryOrNil implicit: aBlockOrNil
+  (self _isName: aNode) ifFalse: [^ self _parentsOf: aNode implicit: aBlockOrNil].
   aRegistryOrNil isNil ifTrue: [^ #()].
   ^ aRegistryOrNil parentsOf: aNode.
 
@@ -504,6 +542,10 @@ PBResolution class >> _keyOf: aNode
  { key. its children. the next child's index. the keys of the children met so far }; the key of the
  root frame is nil."
 PBResolution class >> _compute: aParents registry: aRegistryOrNil
+  ^ self _compute: aParents registry: aRegistryOrNil implicit: nil.
+
+"As _compute:registry:, each object node's implicit parents (aBlockOrNil) after its persisted ones."
+PBResolution class >> _compute: aParents registry: aRegistryOrNil implicit: aBlockOrNil
   | reps lin onPath stack |
   reps := Dictionary new.
   lin := Dictionary new.
@@ -530,7 +572,7 @@ PBResolution class >> _compute: aParents registry: aRegistryOrNil
               ^ self _cycle: ((stack copyFrom: (onPath at: key) to: stack size) collect: [:each | each at: 1]) reps: reps].
             reps at: key put: child.
             onPath at: key put: stack size + 1.
-            stack addLast: { key. self _childrenOf: child registry: aRegistryOrNil. 0. OrderedCollection new }]]]
+            stack addLast: { key. self _childrenOf: child registry: aRegistryOrNil implicit: aBlockOrNil. 0. OrderedCollection new }]]]
       ifFalse: [
         stack removeLast.
         merged := self _merge: ((kidKeys collect: [:each | lin at: each]) asArray , { kidKeys asArray }) reps: reps.

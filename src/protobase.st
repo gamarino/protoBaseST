@@ -71,3 +71,4 @@ Import from: 'protobase/statements'.
 Import from: 'protobase/migrations'.
 Import from: 'protobase/semstore'.
 Import from: 'protobase/semsession'.
+Import from: 'protobase/entities'.

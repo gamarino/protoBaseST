@@ -26,6 +26,13 @@ and no other allowance:
   version in this image: no PBModule subclass declares it (load its file with Import from:)" (decision P2-3;
   docs/decisions.md lists this script among the places that hard-code it).
 
+Since phase 3 Task 12a both sides list the entity records of each database (key "entities": the record of every
+mutable cell that is an instance of a semantic class, resolved with its implicit parents) and they are compared as
+the objects are, under the same two rules; "entity_reader", null or the refusal of the version's semantic catalog,
+must be the same on both sides (MISSING_MODULE applies to it as to any refusal); where it is null, no entity
+record's linearization or name may be a refusal. When entity records were compared, a second line 'entities: E M D K'
+counts them, their names compared equal, their computed names and their names refused under MISSING_MODULE.
+
 protoBaseST's 'directory' (the modules its side declares) must be exactly the TSV's 'smalltalk' modules.
 
 Prints 'counts: N L M K D R S' and exits 0: N objects, L of them whose linearizations compare equal (the others are
@@ -109,6 +116,46 @@ def missing_module(db: str, py, st, modules: dict):
     return text == remembered
 
 
+#: Entity records compared, names whose answers compare equal, computed names (COMPUTED), names refused under
+#: MISSING_MODULE (a database whose catalog cannot be read), over one run.
+ENTITY_COUNTS = [0, 0, 0, 0]
+
+
+def record(where: str, db: str, po: dict, so: dict, modules: dict) -> tuple:
+    """Compares one resolved object (an object with persisted parents or an entity record): (1 when the
+    linearizations compare equal, names equal, names refused under MISSING_MODULE, computed names, refusals with
+    R202's remembered suffix)."""
+    linearizations = names = refusals = descriptors = remembered = 0
+    if po["linearization"] == so["linearization"]:
+        linearizations += 1
+    else:
+        rule = missing_module(db, po["linearization"], so["linearization"], modules)
+        if rule is None:
+            raise Difference(f"{where}: the linearization is {po['linearization']} in proto_db, "
+                             f"{so['linearization']} in protoBaseST")
+        remembered += rule
+    if sorted(po["names"]) != sorted(so["names"]):
+        raise Difference(f"{where}: names only in proto_db "
+                         f"{sorted(set(po['names']) - set(so['names']))}, only in protoBaseST "
+                         f"{sorted(set(so['names']) - set(po['names']))}")
+    for name in sorted(po["names"]):
+        pa, sa = po["names"][name], so["names"][name]
+        if isinstance(pa, dict) and pa.get("kind") == "descriptor" and pa.get("descriptor") in EVALUATED:
+            if not computed(pa, sa):        # rule COMPUTED: the value is phase 3's
+                raise Difference(f"{where} name {name!r}: proto_db answers {pa}, protoBaseST {sa}")
+            descriptors += 1
+            continue
+        if pa == sa:
+            names += 1
+            continue
+        rule = missing_module(db, pa, sa, modules)
+        if rule is None:
+            raise Difference(f"{where} name {name!r}: proto_db answers {pa}, protoBaseST {sa}")
+        refusals += 1
+        remembered += rule
+    return linearizations, names, refusals, descriptors, remembered
+
+
 def compare(py: dict, st: dict, modules: dict, space: str) -> tuple:
     smalltalk = sorted(name for name, kind in modules.items() if kind == "smalltalk")
     if sorted(st.get("directory", [])) != smalltalk:
@@ -135,35 +182,35 @@ def compare(py: dict, st: dict, modules: dict, space: str) -> tuple:
             raise Difference(f"{where}: objects with persisted parents only in proto_db {only_py}, "
                              f"only in protoBaseST {only_st}")
         for oid in sorted(p["objects"]):
-            po, so = p["objects"][oid], s["objects"][oid]
+            got = record(f"{where} oid {oid}", db, p["objects"][oid], s["objects"][oid], modules)
             objects += 1
-            if po["linearization"] == so["linearization"]:
-                linearizations += 1
-            else:
-                rule = missing_module(db, po["linearization"], so["linearization"], modules)
-                if rule is None:
-                    raise Difference(f"{where} oid {oid}: the linearization is {po['linearization']} in proto_db, "
-                                     f"{so['linearization']} in protoBaseST")
-                remembered += rule
-            if sorted(po["names"]) != sorted(so["names"]):
-                raise Difference(f"{where} oid {oid}: names only in proto_db "
-                                 f"{sorted(set(po['names']) - set(so['names']))}, only in protoBaseST "
-                                 f"{sorted(set(so['names']) - set(po['names']))}")
-            for name in sorted(po["names"]):
-                pa, sa = po["names"][name], so["names"][name]
-                if isinstance(pa, dict) and pa.get("kind") == "descriptor" and pa.get("descriptor") in EVALUATED:
-                    if not computed(pa, sa):        # rule COMPUTED: the value is phase 3's
-                        raise Difference(f"{where} oid {oid} name {name!r}: proto_db answers {pa}, protoBaseST {sa}")
-                    descriptors += 1
-                    continue
-                if pa == sa:
-                    names += 1
-                    continue
-                rule = missing_module(db, pa, sa, modules)
-                if rule is None:
-                    raise Difference(f"{where} oid {oid} name {name!r}: proto_db answers {pa}, protoBaseST {sa}")
-                refusals += 1
-                remembered += rule
+            linearizations += got[0]
+            names += got[1]
+            refusals += got[2]
+            descriptors += got[3]
+            remembered += got[4]
+        # The entity records (phase 3, Task 12a): the same comparison, with their implicit parents. A database whose
+        # registry both sides refuse under MISSING_MODULE lists none in proto_db (its records decode without their
+        # class), and protoBaseST's entity reader holds the same refusal (its catalog cannot be read, decision P2-2).
+        if ("entities" in p) != ("entities" in s):
+            raise Difference(f"{where}: entity records are listed by one side only")
+        if "entities" in p:
+            if p.get("entity_reader") != s.get("entity_reader") and \
+                    missing_module(db, p.get("entity_reader"), s.get("entity_reader"), modules) is None:
+                raise Difference(f"{where}: the semantic catalog reads {p.get('entity_reader')} in proto_db, "
+                                 f"{s.get('entity_reader')} in protoBaseST")
+            if sorted(p["entities"]) != sorted(s["entities"]):
+                raise Difference(f"{where}: entity records only in proto_db "
+                                 f"{sorted(set(p['entities']) - set(s['entities']))}, only in protoBaseST "
+                                 f"{sorted(set(s['entities']) - set(p['entities']))}")
+            for cell in sorted(p["entities"]):
+                got = record(f"{where} entity {cell}", db, p["entities"][cell], s["entities"][cell], modules)
+                if s.get("entity_reader") is None and (got[0] != 1 or got[2]):
+                    raise Difference(f"{where} entity {cell}: a refusal where the semantic catalog is read")
+                ENTITY_COUNTS[0] += 1
+                ENTITY_COUNTS[1] += got[1]
+                ENTITY_COUNTS[2] += got[3]
+                ENTITY_COUNTS[3] += got[2]
     return objects, linearizations, names, refusals, descriptors, refused, remembered
 
 
@@ -193,6 +240,8 @@ def main(argv: list) -> int:
         print(f"DIFFERENCE: {e}")
         return 1
     print("counts: " + " ".join(str(n) for n in counts))
+    if ENTITY_COUNTS[0]:
+        print("entities: " + " ".join(str(n) for n in ENTITY_COUNTS))
     return 0
 
 

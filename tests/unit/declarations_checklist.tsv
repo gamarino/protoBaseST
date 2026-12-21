@@ -62,12 +62,12 @@ test_semantic_descriptors.py::test_an_invariant_refuses_examples_that_are_not_ma
 test_semantic_descriptors.py::test_unknown_allowed_is_stated_only_when_true	ported	tests/unit/declarations.st	unknown_allowed is stated when true
 test_semantic_classes.py::test_a_class_without_semantic_elements_is_untouched	n/a	Python-only API	it inspects a Python class namespace and its Python-built workload digest; an S1-D declaration never changes a record class
 test_semantic_classes.py::test_a_plain_subclass_of_relationship_is_untouched	n/a	Python-only API	it inspects the namespace of a Python subclass of Relationship; S1-D declares types in modules, not by subclassing
-test_semantic_classes.py::test_semantic_class_records_keep_their_type_name_and_no_p	deferred	12a	a record of a declared type carries its type name and reaches its chain through the implicit parent of a semantic type; phase 2 records reach a type only through persisted parents
+test_semantic_classes.py::test_semantic_class_records_keep_their_type_name_and_no_p	deferred	phase-5	it saves a record of a semantic type and reads its envelope, and writing a semantic record is phase 5's
 test_semantic_classes.py::test_semantic_elements_move_into_the_registry_chain	ported	tests/unit/declarations.st	a descriptor moves into the chain
 test_semantic_classes.py::test_stored_field_read_does_not_call_the_descriptor	ported	tests/unit/descriptor_resolution.st	a stored field is an own attribute
-test_semantic_classes.py::test_absent_field_resolves_to_its_default_or_none	deferred	12a	it reads absent fields as their defaults through entity versions, which needs evaluation
-test_semantic_classes.py::test_a_computed_reads_an_rc4_data_default	deferred	12a	a computed attribute reads an rc4 data default through the record's fields
-test_semantic_classes.py::test_a_computed_reading_another_computed_sees_missing	deferred	12a	it reads computed attributes through the RegistryReader, which needs evaluation of fields
+test_semantic_classes.py::test_absent_field_resolves_to_its_default_or_none	deferred	12b	order.total sums over a role, which Task 12b evaluates; its other assertions are checked in entity_read_fields.st
+test_semantic_classes.py::test_a_computed_reads_an_rc4_data_default	ported	tests/unit/entity_read_fields.st	rc6 test_a_computed_reads_an_rc4_data_default
+test_semantic_classes.py::test_a_computed_reading_another_computed_sees_missing	ported	tests/unit/entity_read_fields.st	rc6 test_a_computed_reading_another_computed_sees_missing: nil only at the read
 test_semantic_classes.py::test_a_sum_over_members_whose_computed_term_is_missing_skips_them	deferred	12b	a sum over members skips a missing computed term, the members subject
 test_semantic_classes.py::test_an_absent_field_needs_the_registry	ported	tests/unit/descriptor_resolution.st	an absent field without a registry
 test_semantic_classes.py::test_a_redefinition_without_a_default_keeps_the_earlier_default	ported	tests/unit/descriptor_resolution.st	a field without a default is passed over to the older default
@@ -75,9 +75,9 @@ test_semantic_classes.py::test_an_intent_off_a_session_is_refused	ported	tests/u
 test_semantic_classes.py::test_invoke_runs_the_intent_with_its_context	deferred	phase-5	it runs an intent with its context, and intents run in a session in phase 5
 test_semantic_classes.py::test_invoke_refuses_an_unknown_intent_and_bad_arguments	deferred	phase-5	it invokes intents with arguments, and intents run in a session in phase 5
 test_semantic_classes.py::test_subclass_intent_super_reaches_the_supertype_implementation	deferred	phase-5	it runs a subtype's intent and its super call, and intents run in phase 5
-test_semantic_classes.py::test_supertype_extension_reaches_the_subtype	deferred	12a	it resolves through the implicit parents of semantic subclasses
-test_semantic_classes.py::test_subclass_presentation_wins_over_supertype_extensions_in_resolution	deferred	12a	it resolves through the implicit parents of semantic subclasses
-test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution	deferred	12a	it resolves through the implicit parents of semantic subclasses
+test_semantic_classes.py::test_supertype_extension_reaches_the_subtype	ported	tests/unit/entity_read_fields.st	rc6 test_supertype_extension_reaches_the_subtype
+test_semantic_classes.py::test_subclass_presentation_wins_over_supertype_extensions_in_resolution	ported	tests/unit/entity_read_fields.st	rc6 test_subclass_presentation_wins_over_supertype_extensions_in_resolution
+test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution	ported	tests/unit/entity_read_fields.st	rc6 test_multiple_semantic_bases_follow_c3_in_resolution
 test_semantic_classes.py::test_describe_class_method_needs_a_snapshot	deferred	19	the class-side describe of a semantic type is the front end spelling of the model view
 test_semantic_classes.py::test_describe_reads_the_registry_of_the_snapshot	ported	tests/unit/catalog_model.st	rc6 test_describe_reads_the_registry_of_the_snapshot
 test_semantic_classes.py::test_a_semantic_class_needs_a_registry_module	n/a	Python-only API	a Python class finds its registry module in its Python module's namespace; an S1-D type is listed by its PBModule

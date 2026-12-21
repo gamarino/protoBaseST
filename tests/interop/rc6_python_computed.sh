@@ -201,9 +201,10 @@ PY
 #   - reading python_expected through a view of a record parented by erp.Opportunity, under that snapshot's
 #     registry, is PBNotSupportedError with P3-4's text naming python_expected and erp.Opportunity, where rc6
 #     answers deal 1's value.
-# Deal 1 itself is an entity version (an opaque atom in its cell until plan phase 3 Task 12a reads entity
-# versions), so the record read is built in memory with deal 1's amount and probability; reading deal 1 from
-# the database is Task 12a's check.
+#   - the full-database read (plan Task 12a): deal 1 itself, the cell rc6's recording names, read as an entity
+#     version of the snapshot's semantic session (PBEntityReader versionAt:, attribute: 'python_expected' of:),
+#     is PBNotSupportedError with the same P3-4 text, where rc6's session answers 6000.0.
+# The view's read is of a record built in memory with deal 1's amount and probability.
 A="$HERE/.venv-rc6/protobase"
 PROTOBASE_REPO="$A" PYTHONPATH= PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" "$REPO/examples/model/build_python_rule.py" \
     "$TMP/rule-space" > "$TMP/rule-build.log" 2>&1 || { cat "$TMP/rule-build.log"; fail "build_python_rule.py failed"; }
@@ -230,9 +231,16 @@ view := snap view: (PBObject withAll: { 'number' -> 1. 'amount' -> (Decimal from
   'probability' -> (Decimal fromString: '0.5') } parents: #('erp.Opportunity')).
 line := [view python_expected. 'ok'] on: PBDBError do: [:e | e class name asString , tab , e messageText].
 ('read' , tab , line) displayNl.
+line := [| reader |
+    reader := PBEntityReader on: snap semanticSession.
+    (reader attribute: 'python_expected' of: (reader versionAt: (Smalltalk arguments at: 2))) printString]
+  on: PBDBError do: [:e | e class name asString , tab , e messageText].
+('entity' , tab , line) displayNl.
 space close.
 ST
-STPATH="$STPATH:$REPO/examples/model" "$PROTOST" "$TMP/st_rule.st" "$TMP/rule-space" > "$TMP/st_rule.tsv" 2> "$TMP/st_rule.log" \
+DEAL="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["cell"])' "$TMP/rule.json")" \
+    || fail "rc6's recording names no cell for deal 1"
+STPATH="$STPATH:$REPO/examples/model" "$PROTOST" "$TMP/st_rule.st" "$TMP/rule-space" "$DEAL" > "$TMP/st_rule.tsv" 2> "$TMP/st_rule.log" \
     || { cat "$TMP/st_rule.log" "$TMP/st_rule.tsv"; fail "protoBaseST could not read the python-rule space"; }
 
 python3 -I - "$TMP/rule.json" "$TMP/st_rule.tsv" <<'PY' || fail "the python-rule read differs (above)"
@@ -245,6 +253,8 @@ want = {
     "element": ["kind languages meaning name unit ", "computed", "python"],
     "read": ["PBNotSupportedError", "The computed attribute 'python_expected' of 'erp.Opportunity' is defined in "
                                     "Python; protoBaseST does not evaluate Python"],
+    "entity": ["PBNotSupportedError", "The computed attribute 'python_expected' of 'erp.Opportunity' is defined in "
+                                      "Python; protoBaseST does not evaluate Python"],
 }
 bad = []
 if rc6["modules"] != ["base", "erp_model", "erp_python_rule"]:
@@ -258,4 +268,4 @@ for line in bad:
     print("FAIL " + line)
 sys.exit(1 if bad else 0)
 PY
-echo "rc6 python computed ok (fixtures: 10 reads refused; erp_python_rule: catalog item matches, read refused where rc6 answers 6000.0)"
+echo "rc6 python computed ok (fixtures: 10 reads refused; erp_python_rule: catalog item matches, view and entity reads refused where rc6 answers 6000.0)"

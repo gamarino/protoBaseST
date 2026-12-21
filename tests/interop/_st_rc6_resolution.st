@@ -31,6 +31,10 @@
      definition name of this side's registry and zz_missing (an object Python does not list adds its own
      attribute names and those of its persisted parents, so that it is reported).
 
+   - entities (phase 3, Task 12a): every mutable cell's record of a type of the version's verified catalog,
+     resolved with its implicit parents (PBEntityReader implicitParentsOf:, PBResolution
+     resolve:in:registry:implicit:), over its own names, every definition name and zz_missing; entity_reader is
+     null, or the refusal of the session's catalog (then no record is listed).
  The view asks the snapshot for its registry only when a lookup needs it (decision P2-2; resolution.py
  _entry_and_registry): this helper does not decide it, so the refusal's timing is the library's. A refusal
  is then the answer (PBNotSupportedError 'Database <db> lists modules this process cannot load: ...'). The
@@ -58,7 +62,7 @@ Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
 Import from: '_erp_python_rule'.
 
-| json args py space out errorOf isName nodeOf parented ownNames definitionNames answer hitOf result |
+| json args py space out errorOf isName nodeOf parented ownNames definitionNames answer hitOf result entityOf registryOf declaredTypes |
 json := (Import from: 'json') JSON.
 args := Smalltalk arguments.
 args size = 3 ifFalse: [
@@ -154,13 +158,45 @@ answer := [:snap :anAtom :aName |
   [hitOf value: ((snap view: anAtom) resolve: aName)]
     on: PBDBError do: [:e | e return: (errorOf value: e)]].
 
+"Lists in aDictionary, by cell name, every mutable cell's record of aSnapshot that anImplicitBlock gives implicit
+ parents: its linearization and its answers, resolved with them; aRegistryBlock is asked for the registry only by a
+ lookup past the record's own attributes."
+entityOf := [:aSnapshot :aDictionary :anImplicitBlock :aRegistryBlock |
+  aSnapshot mutableNames do: [:cell |
+    | record |
+    record := aSnapshot getMutable: cell.
+    (anImplicitBlock value: record) isNil ifFalse: [
+      | o names answers |
+      o := Dictionary new.
+      aDictionary at: cell put: o.
+      o at: 'linearization' put: ([((PBResolution linearize: record registry: aRegistryBlock value
+            implicit: anImplicitBlock) collect: [:node | nodeOf value: node]) asArray]
+        on: PBDBError do: [:e | e return: (errorOf value: e)]).
+      names := Set new.
+      names addAll: (ownNames value: record).
+      names addAll: (definitionNames value: registryOf).
+      names add: 'zz_missing'.
+      answers := Dictionary new.
+      names do: [:name |
+        answers at: name put: ([hitOf value: (PBResolution resolve: name in: record
+            registry: ((PBResolution _probe: record name: name) == PBResolution _absent
+              ifTrue: [aRegistryBlock value] ifFalse: [nil])
+            implicit: anImplicitBlock)]
+          on: PBDBError do: [:e | e return: (errorOf value: e)])].
+      o at: 'names' put: answers]]].
+"The type names the module classes of this image declare (an extension class's typeName)."
+declaredTypes := Set new.
+PBModule allSubclasses do: [:module |
+  (module respondsTo: #extensions) ifTrue: [
+    module extensions do: [:extension |
+      ((extension respondsTo: #typeName) and: [extension typeName notNil]) ifTrue: [declaredTypes add: extension typeName]]]].
 result := Dictionary new.
 out := Dictionary new.
 result at: 'databases' put: out.
 space := PBObjectSpace storage: (PBFileStorage path: (args at: 2)).
 result at: 'directory' put: space moduleDirectory names asArray.
 [space listDatabases do: [:dbName |
-  | db snap entry registry objects pyObjects listed |
+  | db snap entry registry objects pyObjects listed entities |
   db := space openDatabase: dbName.
   snap := db snapshotAt: db history first.
   entry := Dictionary new.
@@ -174,6 +210,7 @@ result at: 'directory' put: space moduleDirectory names asArray.
         registry := built.
         Dictionary new at: 'key' put: built key; yourself]]
     on: PBDBError do: [:e | e return: (errorOf value: e)]).
+  registryOf := registry.
   pyObjects := ((py at: dbName ifAbsent: [Dictionary new]) at: 'objects' ifAbsent: [nil]) ifNil: [Dictionary new].
   objects := Dictionary new.
   entry at: 'objects' put: objects.
@@ -191,7 +228,30 @@ result at: 'directory' put: space moduleDirectory names asArray.
     names add: 'zz_missing'.
     answers := Dictionary new.
     names do: [:name | answers at: name put: (answer value: snap value: anAtom value: name)].
-    o at: 'names' put: answers]]]
+    o at: 'names' put: answers].
+  "The entity records (phase 3, Task 12a): the record of every mutable cell that is a record of a type of the
+   version's verified catalog, resolved with the implicit parents the semantic session gives it (PBEntityReader
+   implicitParentsOf:); entity_reader is null. When the session's catalog cannot be read, entity_reader holds the
+   refusal, and every mutable cell's record of a type a module of this image declares (declaredTypes: the types
+   whose classes rc6's process imports, the TSV's 'smalltalk' modules) is listed with its type name as its
+   implicit parent
+   (rc6 decodes an instance of a code class whatever its catalog), each lookup past its own attributes asking the
+   snapshot for its registry, so that it is refused as the version's registry is (decision P2-2)."
+  entities := Dictionary new.
+  entry at: 'entities' put: entities.
+  entry at: 'entity_reader' put: ([| reader schema |
+      reader := PBEntityReader on: snap semanticSession.
+      schema := reader schema.
+      entityOf value: snap value: entities
+        value: [:record | reader implicitParentsOf: record in: schema] value: [schema registry].
+      nil]
+    on: PBDBError do: [:e |
+      entityOf value: snap value: entities
+        value: [:record | ((record isClassObject not and: [record isKindOf: PBOpaqueAtom])
+            and: [declaredTypes includes: record typeName])
+          ifTrue: [{ record typeName }] ifFalse: [nil]]
+        value: [snap registry].
+      e return: (errorOf value: e)])]]
   ensure: [space close].
 (args at: 3) asFileReference contents: (PBNotation jsonText: result) , (String with: Character lf).
 'st rc6 resolution ok' displayNl.

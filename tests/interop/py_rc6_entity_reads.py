@@ -1,0 +1,417 @@
+"""Records what proto_db v2.0.0rc6's semantic session answers when rc6's own tests read entity versions (plan phase 3,
+Task 12a; tests/interop/_rc6_entity_reads.sh, tests/unit/entity_read_fields.st).
+
+    py_rc6_entity_reads.py ROOT OUTDIR
+
+ROOT is a directory holding rc6's tests/ and docs/, extracted with the extraction recipe (git archive of the pinned rc6
+commit). Each test function of TESTS (below) is run by a minimal stand-in for pytest (fixtures with yield, of the test
+module or of tests/unit/conftest.py, raises, monkeypatch and tmp_path: the features these tests use), with the test
+module's MemoryStorage replaced by a FileStorage over a new directory OUTDIR/spaces/<n>, so that the spaces the test
+writes stay on disk for protoBaseST to read. Every outermost call the test makes into these reads is recorded with
+what rc6 answered:
+
+    attribute(cell, name)     Operations.attribute: what reading the attribute name of the version of the entity in
+                              cell answers (version.name, version[name])
+    notes(cell)               SemanticSession.notes: the notes of the entity in cell (session.notes(h), version.notes())
+    notes_usage(type_name)    SemanticSession.notes_usage(type_name) (type_name null: every type)
+
+A read whose answer has no JSON form (a version a role navigates to, the members of a many end, an intent bound to a
+version: Tasks 12b and 19) and a read of a relationship atom with no cell are not recorded; they are counted by kind
+in the test's "unrecorded". A read through a transaction that holds writes of its own is repeated on a fresh session
+over Database.snapshot_at(transaction.snapshot_ref): when the two outcomes differ the read is "pending" (it reads
+writes no version holds) and is counted, not recorded; otherwise it is recorded at the transaction's version, which
+protoBaseST opens with snapshotAt:.
+
+An answer is written as rc6's agent JSON writes it (proto_db.agent.operations.to_json: a Decimal as its text, a date
+in ISO 8601, UNKNOWN as {"unknown": true}, NO_VALUE as {"no_value": true}, a handle as {"cell": name}); a refusal is
+{"class": rc6's class name, "text": str(e)}. A refusal a test's pytest.raises catches is recorded too.
+
+Two files are written:
+- OUTDIR/run.json: {"tests": [{"id", "outcome", "unrecorded": {kind: count}, "pending": count}], "calls": [{"test",
+  "fn", "space", "database", "ref", "number", "cell", "name" or "type_name", "answer" or "refusal"}]}: what the
+  replay reads (space a directory under OUTDIR/spaces, ref the version's reference in base64);
+- OUTDIR/calls.json: the same calls without what differs between two runs (the space directory, the ref, the
+  random part of a cell name: every cell name '<type>#<32 hex digits>' is numbered per test, '<type>#<n>', in the
+  order the test's calls first name it; a statement id 'stmt#<32 hex digits>' likewise), one call per line: the form
+  whose count and SHA-256 the harness pins. The recording is deterministic in that form.
+
+A test that fails under rc6, or a call that raises an exception not of proto_db, fails the recording (exit 1).
+"""
+import contextlib
+import base64
+import importlib
+import inspect
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import types
+
+ROOT, OUTDIR = sys.argv[1:3]
+
+#: The rc6 test functions recorded: the rows of the semantic, statements and migrations checklists that plan Task 12a
+#: owns and that read a database a test writes (the in-memory rows of test_semantic_classes.py are checked by
+#: tests/unit/entity_read_fields.st on records built in memory, and recorded here only for their outcome).
+TESTS = [
+    "unit/test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in",
+    "unit/test_semantic_unknown.py::test_unknown_and_no_value_read_as_themselves",
+    "unit/test_semantic_statement_kinds.py::test_a_defined_concept_is_read_on_a_version",
+    "unit/test_semantic_statement_kinds.py::test_a_defined_concept_that_reads_itself_is_refused_on_read",
+    "unit/test_semantic_data_modules.py::test_a_data_module_adds_a_field_and_a_computed",
+    "unit/test_semantic_data_modules.py::test_a_data_field_reads_none_when_absent",
+    "unit/test_semantic_data_types.py::test_records_of_a_data_type_are_created_read_updated_and_queried",
+    "unit/test_semantic_data_types.py::test_notes_attach_to_a_record_of_a_data_type",
+    "unit/test_semantic_data_types.py::test_a_data_type_may_specialize_a_code_type",
+    "unit/test_semantic_data_types.py::test_a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role",
+    "unit/test_semantic_notes.py::test_a_note_is_read_through_notes_and_its_name_reads_none",
+    "unit/test_semantic_notes.py::test_notes_usage_counts_by_type_and_name",
+    "unit/test_semantic_notes.py::test_a_transaction_reads_its_own_notes_and_a_snapshot_reads_its_version",
+    "unit/test_semantic_notes.py::test_version_note_is_a_method_and_an_attribute_named_note_reads_by_item",
+    "unit/test_semantic_notes.py::test_notes_live_in_their_own_root",
+    "unit/test_semantic_notes.py::test_notes_usage_filters_by_type",
+    "unit/test_semantic_migrations.py::test_a_record_written_in_the_old_shape_after_the_migration_converts_on_read",
+    "unit/test_semantic_backfill.py::test_a_field_turned_into_a_role_is_refused_naming_its_migration",
+    "unit/test_semantic_classes.py::test_absent_field_resolves_to_its_default_or_none",
+    "unit/test_semantic_classes.py::test_a_computed_reads_an_rc4_data_default",
+    "unit/test_semantic_classes.py::test_a_computed_reading_another_computed_sees_missing",
+    "unit/test_semantic_classes.py::test_supertype_extension_reaches_the_subtype",
+    "unit/test_semantic_classes.py::test_subclass_presentation_wins_over_supertype_extensions_in_resolution",
+    "unit/test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution",
+]
+
+CURRENT = {"test": None, "depth": 0, "tmp": None}
+CALLS = []
+FOREIGN = []
+SPACES = {}             # id(storage) -> directory
+
+
+# --- a minimal pytest -----------------------------------------------------------------------------------------------
+
+class _Raises:
+    def __init__(self, expected, match=None):
+        self.expected, self.match = expected, match
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, kind, value, tb):
+        if kind is None:
+            raise AssertionError(f"DID NOT RAISE {self.expected}")
+        if not issubclass(kind, self.expected):
+            return False
+        if self.match is not None and not re.search(self.match, str(value)):
+            raise AssertionError(f"Regex pattern did not match: {self.match!r} in {str(value)!r}")
+        return True
+
+
+class _MonkeyPatch:
+    _absent = object()
+
+    def __init__(self):
+        self._undo = []
+
+    def setattr(self, target, name, value=_absent, raising=True):
+        if value is self._absent:
+            module, _, attr = target.rpartition(".")
+            target, name, value = importlib.import_module(module), attr, name
+        old = getattr(target, name, self._absent)
+        if old is self._absent and raising:
+            raise AttributeError(name)
+        self._undo.append(lambda: delattr(target, name) if old is self._absent else setattr(target, name, old))
+        setattr(target, name, value)
+
+    def undo(self):
+        while self._undo:
+            self._undo.pop()()
+
+
+class _Mark:
+    def parametrize(self, names, values, ids=None, **_):
+        def mark(fn):
+            fn.__dict__.setdefault("_params", []).insert(0, (names, list(values)))
+            return fn
+        return mark
+
+    def timeout(self, *_, **__):
+        return lambda fn: fn
+
+    def __getattr__(self, name):
+        raise AssertionError(f"the pytest stand-in has no mark {name!r}: support it before recording such a test")
+
+
+def _fixture(fn=None, *, autouse=False, scope="function", **_):
+    def mark(f):
+        f._fixture = True
+        f._autouse = autouse
+        return f
+    return mark(fn) if fn is not None else mark
+
+
+pytest = types.ModuleType("pytest")
+pytest.raises = lambda expected, match=None: _Raises(expected, match)
+pytest.fixture = _fixture
+pytest.mark = _Mark()
+pytest.fail = lambda reason="", **_: (_ for _ in ()).throw(AssertionError(reason))
+sys.modules["pytest"] = pytest
+sys.path.insert(0, ROOT)
+
+from proto_db.agent.operations import to_json  # noqa: E402
+from proto_db.errors import (ProtoDBError, ProtoCorruptionError, ProtoNotSupportedError,  # noqa: E402
+                             ProtoUserError, ProtoValidationError)
+from proto_db.semantic import entities as entities_module  # noqa: E402
+from proto_db.semantic import semantic  # noqa: E402
+from proto_db.semantic import session as session_module  # noqa: E402
+from proto_db.storage.file import FileStorage  # noqa: E402
+from proto_db.transactions import Snapshot  # noqa: E402
+from proto_db.values import MutableObject  # noqa: E402
+
+ERROR_CLASSES = (ProtoValidationError, ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError)
+
+
+def refusal(e):
+    for cls in ERROR_CLASSES:
+        if isinstance(e, cls):
+            return {"class": cls.__name__, "text": str(e)}
+    return {"class": type(e).__name__, "text": str(e)}
+
+
+class _Unrecordable(Exception):
+    pass
+
+
+def answer_form(value):
+    try:
+        return to_json(value)
+    except ProtoValidationError:
+        raise _Unrecordable(type(value).__name__) from None
+
+
+def outcome(fn, *args):
+    try:
+        return {"answer": answer_form(fn(*args))}
+    except _Unrecordable:
+        raise
+    except ProtoDBError as e:
+        return {"refusal": refusal(e)}
+
+
+def source_of(session):
+    origin = session._source
+    db = origin.database
+    storage = db.space.storage
+    if id(storage) not in SPACES:
+        raise AssertionError(f"a read of a storage this recorder did not make ({db.name!r})")
+    if isinstance(origin, Snapshot):
+        return db, SPACES[id(storage)], origin.version, origin.ref, False
+    return db, SPACES[id(storage)], origin._db_root.version, origin.snapshot_ref, True
+
+
+def recorder(fn_name, original, describe, replay):
+    """Wrap ``original``: an outermost call is recorded with its outcome; ``describe(args)`` gives the session and the
+    call's arguments in the record, ``replay(fresh_session, args)`` repeats it on a fresh snapshot session."""
+    def wrapped(*args, **kwargs):
+        if CURRENT["test"] is None or CURRENT["depth"]:
+            return original(*args, **kwargs)
+        CURRENT["depth"] += 1
+        try:
+            try:
+                result, error = original(*args, **kwargs), None
+            except BaseException as e:      # noqa: BLE001 - recorded, then raised again
+                result, error = None, e
+        finally:
+            CURRENT["depth"] -= 1
+        test = CURRENT["test"]
+        try:
+            session, fields = describe(*args, **kwargs)
+            if fields is None:
+                test["unrecorded"]["atom"] = test["unrecorded"].get("atom", 0) + 1
+            else:
+                db, space, number, ref, through_transaction = source_of(session)
+                if error is None:
+                    form = {"answer": answer_form(result)}
+                elif isinstance(error, ProtoDBError):
+                    form = {"refusal": refusal(error)}
+                else:
+                    FOREIGN.append(f"{test['id']}: {fn_name}: {type(error).__name__}: {error}")
+                    form = None
+                if form is not None:
+                    pending = False
+                    if through_transaction:
+                        CURRENT["depth"] += 1
+                        try:
+                            again = outcome(lambda: replay(semantic(db.snapshot_at(ref)), *args, **kwargs))
+                        except _Unrecordable:
+                            again = None
+                        finally:
+                            CURRENT["depth"] -= 1
+                        pending = again != form
+                    if pending:
+                        test["pending"] += 1
+                    else:
+                        CALLS.append({"test": test["id"], "fn": fn_name, "space": space, "database": db.name,
+                                      "ref": base64.b64encode(ref).decode("ascii"), "number": number,
+                                      **fields, **form})
+        except _Unrecordable as e:
+            kind = f"{fn_name}: {e}"
+            test["unrecorded"][kind] = test["unrecorded"].get(kind, 0) + 1
+        if error is not None:
+            raise error
+        return result
+    return wrapped
+
+
+def _attribute_args(self, version, name):
+    if version.entity is None:
+        return self.session, None
+    return self.session, {"cell": version.entity.name, "name": name}
+
+
+def _attribute_replay(fresh, self, version, name):
+    return fresh._operations().attribute(fresh.get(version.entity), name)
+
+
+def _notes_args(self, handle):
+    cell = handle.entity.name if isinstance(handle, entities_module.Version) else handle.name
+    return self, {"cell": cell}
+
+
+def _notes_replay(fresh, self, handle):
+    return fresh.notes(MutableObject(_notes_args(self, handle)[1]["cell"]))
+
+
+def _usage_args(self, type_name=None):
+    return self, {"type_name": type_name}
+
+
+def _usage_replay(fresh, self, type_name=None):
+    return fresh.notes_usage(type_name)
+
+
+def patch_all():
+    ops = entities_module.Operations
+    ops.attribute = recorder("attribute", ops.attribute, _attribute_args, _attribute_replay)
+    cls = session_module.SemanticSession
+    cls.notes = recorder("notes", cls.notes, _notes_args, _notes_replay)
+    cls.notes_usage = recorder("notes_usage", cls.notes_usage, _usage_args, _usage_replay)
+
+
+def file_storage_factory(spaces_dir):
+    """What a test module's MemoryStorage() makes while it is recorded: a FileStorage over a new directory."""
+    def make(*args, **kwargs):
+        if args or kwargs:
+            raise AssertionError(f"MemoryStorage called with {args} {kwargs}: support it before recording")
+        path = os.path.join(spaces_dir, str(len(SPACES) + 1))
+        storage = FileStorage(path)
+        SPACES[id(storage)] = path
+        return storage
+    return make
+
+
+def run(fn, module, test):
+    if getattr(fn, "_params", None):
+        raise AssertionError(f"{test['id']} is parametrized: support it before recording it")
+    autouse = [f for f in vars(module).values() if getattr(f, "_fixture", False) and f._autouse]
+    with contextlib.ExitStack() as stack:
+        cache = {}
+        tmp = tempfile.mkdtemp()
+        stack.callback(shutil.rmtree, tmp, True)
+        monkeypatch = _MonkeyPatch()
+        stack.callback(monkeypatch.undo)
+
+        def resolve(name):
+            if name in cache:
+                return cache[name]
+            if name == "tmp_path":
+                from pathlib import Path
+                value = Path(tmp)
+            elif name == "monkeypatch":
+                value = monkeypatch
+            else:
+                factory = getattr(module, name, None) or getattr(importlib.import_module("tests.unit.conftest"), name)
+                value = call(factory)
+            cache[name] = value
+            return value
+
+        def call(factory):
+            kwargs = {p: resolve(p) for p in inspect.signature(factory).parameters}
+            if inspect.isgeneratorfunction(factory):
+                gen = factory(**kwargs)
+                value = next(gen)
+                stack.callback(lambda: next(gen, None))
+                return value
+            return factory(**kwargs)
+
+        for f in autouse:
+            call(f)
+        arguments = {p: resolve(p) for p in inspect.signature(fn).parameters}
+        CURRENT["test"] = test
+        try:
+            fn(**arguments)
+        finally:
+            CURRENT["test"] = None
+
+
+CELL = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)#([0-9a-f]{32})\b")
+STATEMENT = re.compile(r"\bstmt#([0-9a-f]{32})\b")
+
+
+def normalized(calls):
+    """The calls without what differs between runs (see the module docstring): one JSON text per call."""
+    lines, numbers = [], {}
+    for call in calls:
+        table = numbers.setdefault(call["test"], {})
+
+        def cell(m, table=table):
+            key = m.group(0)
+            if key not in table:
+                table[key] = sum(1 for k in table if k.startswith(m.group(1) + "#")) + 1
+            return f"{m.group(1)}#{table[key]}"
+
+        def statement(m, table=table):
+            key = m.group(0)
+            if key not in table:
+                table[key] = sum(1 for k in table if k.startswith("stmt#")) + 1
+            return f"stmt#{table[key]}"
+        form = {k: v for k, v in call.items() if k not in ("space", "ref")}
+        text = json.dumps(form, ensure_ascii=False)
+        lines.append(STATEMENT.sub(statement, CELL.sub(cell, text)))
+    return lines
+
+
+def main():
+    spaces_dir = os.path.join(OUTDIR, "spaces")
+    os.makedirs(spaces_dir)
+    patch_all()
+    factory = file_storage_factory(spaces_dir)
+    tests = []
+    for line in TESTS:
+        path, function = line.split("::")
+        module = importlib.import_module("tests." + path[:-3].replace("/", "."))
+        # Every test module loaded so far: a fixture may come from another one (test_agent_operations' db).
+        for loaded in list(sys.modules.values()):
+            if getattr(loaded, "__name__", "").startswith("tests.") and hasattr(loaded, "MemoryStorage"):
+                loaded.MemoryStorage = factory
+        test = {"id": line, "unrecorded": {}, "pending": 0}
+        try:
+            run(getattr(module, function), module, test)
+            test["outcome"] = "passed"
+        except BaseException as e:  # noqa: BLE001 - the failure is recorded, and fails the run
+            test["outcome"] = f"failed: {type(e).__name__}: {e}"
+        tests.append(test)
+    with open(os.path.join(OUTDIR, "run.json"), "w", encoding="utf-8") as f:
+        json.dump({"tests": tests, "calls": CALLS}, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(OUTDIR, "calls.json"), "w", encoding="utf-8") as f:
+        f.write("".join(text + "\n" for text in normalized(CALLS)))
+        f.write("".join(json.dumps({k: t[k] for k in ("id", "outcome", "unrecorded", "pending")}) + "\n"
+                        for t in tests))
+    failed = [t["id"] + " " + t["outcome"] for t in tests if t["outcome"] != "passed"]
+    print(f"{len(tests)} tests, {len(CALLS)} calls, {len(failed)} not passed, {len(FOREIGN)} exceptions not of proto_db")
+    for text in failed + FOREIGN:
+        print(text)
+    return 1 if failed or FOREIGN else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

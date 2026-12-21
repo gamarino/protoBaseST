@@ -183,8 +183,8 @@ test_semantic_diagnostics.py::test_the_baseline_and_raw_answers_are_unchanged	de
 test_semantic_diagnostics.py::test_the_unit_findings_judge_the_transaction_s_own_writes_as_its_rows_do	deferred	phase-5	the unit findings over the transaction's own pending writes read pending writes
 test_semantic_diagnostics.py::test_a_pending_fix_to_one_currency_carries_no_unit_error	deferred	phase-5	the unit findings over a pending update of the transaction read pending writes
 test_semantic_diagnostics.py::test_checked_mode_and_the_baseline_probe_the_units_once	deferred	phase-6	the experiment's checked mode and baseline arm probing units are phase 6
-test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in	deferred	12a	the opt-in value kinds UNKNOWN and NO_VALUE read from an entity record
-test_semantic_unknown.py::test_unknown_and_no_value_read_as_themselves	deferred	12a	the opt-in value kinds UNKNOWN and NO_VALUE read from an entity record
+test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_unknown.py::test_unknown_and_no_value_read_as_themselves	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_unknown.py::test_unknown_without_the_opt_in_is_refused	deferred	phase-5	an update writing UNKNOWN without the opt-in is refused, a write
 test_semantic_unknown.py::test_a_record_without_unknown_stays_format_4	deferred	phase-5	the format version a write of a record without UNKNOWN uses
 test_semantic_unknown.py::test_a_record_holding_unknown_is_version_8	deferred	phase-5	the format version a write of a record holding UNKNOWN uses
@@ -263,7 +263,7 @@ test_semantic_relationship_identity.py::test_an_update_refuses_a_role	deferred	p
 test_semantic_relationship_identity.py::test_an_update_that_repeats_a_key_value_of_another_atom_is_refused	deferred	phase-5	update refused for a repeated key value, a write
 test_semantic_relationship_identity.py::test_an_update_checks_the_structural_invariants	deferred	phase-5	update of an identified atom checks the structural invariants, a write
 test_semantic_relationship_identity.py::test_a_warned_rule_of_an_identified_relationship_is_checked_at_commit_and_audited	deferred	phase-5	commit_report and audit of a warned rule on identified atoms, writes
-test_semantic_relationship_identity.py::test_an_identified_atom_carries_notes	deferred	12a	notes read from an identified relationship atom
+test_semantic_relationship_identity.py::test_an_identified_atom_carries_notes	deferred	13	an identified relationship atom lives in a cell of its own, and its notes are read with the identified relationships of Task 13
 test_semantic_relationship_identity.py::test_unrelate_removes_the_handle_from_every_end_and_the_cell	deferred	phase-5	unrelate removes an identified atom from every end, a write
 test_semantic_relationship_identity.py::test_unrelate_refuses_an_identified_atom_another_relationship_still_holds	deferred	phase-5	unrelate refused while another relationship holds the atom, a write
 test_semantic_relationship_identity.py::test_the_extent_of_an_identified_relationship_reads_its_cells	deferred	14a	the extent origin of an identified relationship reads its cells
@@ -303,7 +303,7 @@ test_semantic_relationship_rules.py::test_an_install_restating_a_stored_unmarked
 test_semantic_relationship_rules.py::test_a_restating_install_binds_the_atoms_its_transaction_relates	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_restating_install	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_describe_shows_the_level_not_the_enforcement_markers	ported	tests/unit/catalog_model.st	rc6 test_describe_shows_the_level_not_the_enforcement_markers
-test_semantic_relationship_rules.py::test_a_field_named_stored_reads_on_an_atom_version	deferred	12a	a relationship atom's field named stored reads its value on the version
+test_semantic_relationship_rules.py::test_a_field_named_stored_reads_on_an_atom_version	ported	tests/unit/entity_read_fields.st	rc6 test_a_field_named_stored_reads_on_an_atom_version: a version adds no public message stored
 test_semantic_rules.py::test_a_warned_rule_never_refuses_and_reports_the_violation	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
 test_semantic_rules.py::test_the_next_commit_drops_the_commit_report	deferred	phase-6	the commit report a later commit drops, a report of phase 6
 test_semantic_rules.py::test_a_described_rule_is_never_checked	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
@@ -378,7 +378,7 @@ test_semantic_constraints.py::test_informative_constraint_is_not_enforced	deferr
 test_semantic_constraints.py::test_direct_mode_checks_at_the_operation	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
 test_semantic_constraints.py::test_an_enforced_invariant_over_another_entity_is_refused	ported	tests/unit/catalog_model.st	rc6 test_an_enforced_invariant_over_another_entity_is_refused
 test_semantic_constraints.py::test_a_stored_cross_entity_invariant_opens_for_reading_and_is_not_enforced	ported	tests/unit/semantic_loading.st	rc6 test_a_stored_cross_entity_invariant_opens_for_reading_and_is_not_enforced
-test_semantic_constraints.py::test_a_session_read_allocates_no_undo_log	deferred	12a	a session read of entity versions allocates no undo log
+test_semantic_constraints.py::test_a_session_read_allocates_no_undo_log	deferred	phase-5	the undo log belongs to a transaction's semantic session, which phase 5 builds; a snapshot session writes nothing
 test_semantic_constraints.py::test_a_direct_write_conflicts_with_a_concurrent_install_that_adds_an_invariant	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
 test_semantic_constraints.py::test_a_direct_read_only_transaction_does_not_conflict_with_an_install	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
 test_semantic_uml.py::test_bounds_are_checked_at_commit	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write

@@ -195,7 +195,7 @@ PBQuery>>_setSource:ops:
 PBPager>>_setPlan:pageSize:rows:ranked:
 PBNearQuery>>_setVector:k:threshold:metric:
 PBResolved>>_setValue:position:kind:module:registryName:
-PBResolved>>_setDescriptor:record:registry:
+PBResolved>>_setDescriptor:record:registry:implicit:
 PBCall>>_setSelector:arguments:
 PBDefinition>>_setKind:value:
 PBExtensionDeclaration>>_setRegistryName:parents:definitions:qualname:semantic:
@@ -225,3 +225,8 @@ _PBStatementPrecedence>>_setModel:entities:statements:enumerations:
 PBConversionReader>>_setMoved:entity:model:exists:notes:records:
 PBSemanticSession>>_setSnapshot:
 PBSemanticSession>>_publishVerified:
+PBEntityRecord>>_setRecordTypeName:
+PBSchema>>_setModel:registry:retiredBy:
+PBEntityReader>>_setSession:
+PBEntityVersion>>_setReader:record:entity:stored:bound:
+PBEntityConceptReader>>_setEntityReader:schema:

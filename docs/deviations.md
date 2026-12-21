@@ -462,7 +462,16 @@ collections with writes, and `PBCountedSet` since Task 22.
   "The computed attribute '<name>' of '<type>' is defined in Python; protoBaseST does not evaluate Python", raised
   at evaluation only (never at install, describe or resolve), also when an expression reaches the value through
   another computed attribute, whose read then names the Python-defined one
-  (`tests/interop/rc6_python_computed.sh`). *Intents*: the parameters are declared (`parameters`), never read from a signature, so Python's
+  (`tests/interop/rc6_python_computed.sh`; deal 1 itself, read as an entity version of the database's semantic
+  session, refuses with the same text, plan Task 12a). *Entity versions* (plan Task 12a, decision P3-19):
+  `PBEntityReader attribute:of:` reads as rc6's `Operations.attribute`, except that an intent read off a version is
+  `PBNotSupportedError` "The intent '<name>' of '<type>' is read from a version; binding an intent to a version is
+  not implemented in this version (not-done.md)" where rc6 answers a bound intent (Task 19 decides what a version
+  answers to a message, phase 5 runs intents), and a role is `PBNotSupportedError` until Task 12b navigates it. A
+  record read outside a semantic session (an object view) gets no implicit parent, where rc6 gives one to every
+  instance of a semantic class. A record decodes as an opaque atom whatever the catalog says, so a cell's record
+  that is not of a type of the version's catalog is refused by `versionAt:` with rc6's text naming the opaque
+  atom's class as the last part of its type name (rc6 names the Python class, usually the same word). *Intents*: the parameters are declared (`parameters`), never read from a signature, so Python's
   refusals of positional-only, `*args` and `**kwargs` parameters have no counterpart; the block's arity follows
   S1's argument rule. Every parameter is required and may be given positionally or by keyword, so a Python
   intent's defaults and keyword-only parameters (`missing a required keyword-only argument`) have no counterpart.

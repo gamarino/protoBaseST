@@ -35,6 +35,12 @@ It writes OUT, a JSON object::
             "linearization": [{"oid": hex} or {"name": registry name}...] or {"error", "text"},
             "names": {name: {"position", "kind", "value", "module", "registry_name"} or {"error", "text"}}}}}}}
 
+and, since phase 3 Task 12a, ``"entity_reader"`` (null when the version's semantic session reads its catalog, else
+the refusal) and ``"entities": {cell name: {"linearization", "names"}}``: the record of every mutable
+cell that is an instance of a semantic class (a code type's class, or the record class rc6 builds from the catalog
+for a data type, D110), resolved with its implicit parents (resolution.py _parents_of: its type name after its
+persisted parents; a data type's, its type name and then its supertypes), over the same names as an object;
+
 for the newest version of each database, read through a snapshot only, every resolution inside ``with
 snapshot:`` (the snapshot is the reader: resolution.registry_of builds the registry from the version's list at the
 first lookup that needs it, decision P2-2's point of refusal). The objects are the atoms with persisted parents
@@ -75,6 +81,7 @@ from proto_db import registry as _registry  # noqa: E402
 from proto_db.core.atom import _ABSENT, Atom  # noqa: E402
 from proto_db.errors import (ProtoCorruptionError, ProtoDBError, ProtoNotSupportedError,  # noqa: E402
                              ProtoUserError, ProtoValidationError)
+from proto_db.semantic import semantic  # noqa: E402
 from proto_db.tools import notation  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -261,6 +268,24 @@ def database(snapshot, out: dict) -> None:
                 entry["linearization"] = error_of(e)
             names = own_names(obj) | definition_names(registry) | {MISSING}
             entry["names"] = {name: answer(obj, name) for name in sorted(names)}
+        # Whether the version's semantic session reads its catalog (session.py _verified): null, or the refusal.
+        try:
+            semantic(snapshot)._verified()
+            out["entity_reader"] = None
+        except ProtoDBError as e:
+            out["entity_reader"] = error_of(e)
+        entities = out["entities"] = {}
+        for cell in sorted(snapshot.mutable_names):
+            record = snapshot.get_mutable(cell)
+            if not isinstance(record, Atom) or getattr(type(record), "_implicit_parent", None) is None:
+                continue
+            entry = entities[cell] = {}
+            try:
+                entry["linearization"] = [node_of(node) for node in resolution.linearize(record)]
+            except ProtoDBError as e:
+                entry["linearization"] = error_of(e)
+            names = own_names(record) | definition_names(registry) | {MISSING}
+            entry["names"] = {name: answer(record, name) for name in sorted(names)}
 
 
 def main(space_dir: str, mapping_text: str, tsv: str, out: str) -> int:

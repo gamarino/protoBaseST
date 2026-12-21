@@ -174,6 +174,23 @@ gives over its own corpus, recorded and replayed in one run.
 - **The corpus recorder sweeps model spaces with their modules importable** (decision P3-16): the `python_rule`
   space was recorded as refused by rc6 for want of `erp_python_rule` in the sweeping process; the corpus counts are
   re-pinned (2279 calls, 82 refusals, 62 Q4 hold-outs).
+- **Entity versions** (`src/protobase/entities.st`, plan Task 12a, decision P3-19): `PBEntityReader on:
+  aSemanticSession` answers `versionAt:` (the cell's record converted by the migrations in force),
+  `attribute:of:` in rc6's order (a retired name refused naming its migration, an alias read as its element, a
+  defined or data-declared concept evaluated from its expression, a field read through the registry with its
+  default, `nil` for a field with none, UNKNOWN and NO_VALUE as themselves), `notes:` and `notesUsage:`;
+  `PBSchema` reads the composed catalog. A record of a type of the catalog is resolved with rc6's implicit
+  parents: its type name, or a data type's name and supertypes (D110), after its persisted parents
+  (`PBResolution resolve:in:registry:implicit:`, `linearize:registry:implicit:`). `PBEntityRecord` is the
+  generic record class of a type with no class here: a conversion of a stored record of such a type answers one
+  (`PBOpaqueAtom >> _pbMigratedWithState:` no longer refuses), and `PBMigrations` reads a stored record's
+  fields through the protocol every atom answers. Reading an intent off a version, and navigating a role, are
+  `PBNotSupportedError` until Tasks 19 and 12b (`docs/deviations.md`). `tests/unit/entity_read_fields.st`
+  replays the 34 entity reads rc6's own tests make (recorded by `tests/interop/py_rc6_entity_reads.py`, pinned)
+  and ports the in-memory rows of `test_semantic_classes.py`; `tests/interop/rc6_corpus_implicit_parents.sh`
+  compares the implicit parents of every entity record of the corpus with rc6's, and guards P2-2 on the
+  databases that list `library_model`; `semantic_as_of.st` reads one cell at two versions whose definitions
+  differ; `rc6_python_computed.sh` reads deal 1 of the Python-rule database as an entity version.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 
