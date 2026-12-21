@@ -49,7 +49,7 @@ test_semantic_relations.py::test_an_update_to_the_same_value_keeps_the_committed
 test_semantic_relations.py::test_a_raw_write_of_fields_binds_the_record_seen_at_the_first_binding	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_fields_back_to_a_kept_state_rebind_the_kept_record	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_writer_forms_of_ends	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
-test_semantic_relations.py::test_sales_by_order_date_use_the_index	deferred	14a	a query by order date is answered through the maintained index
+test_semantic_relations.py::test_sales_by_order_date_use_the_index	deferred	14b	its June query, rows and plan (by_order_date) are compared in semantic_query_shape.st; the missing assertion is the count aggregate over order_lines (24)
 test_semantic_relations.py::test_changing_an_order_date_rekeys_its_lines	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_order_total_and_customer_committed_are_maintained_by_deltas	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_direct_mode_concurrent_lines_on_one_order_conflict	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
@@ -66,48 +66,48 @@ test_semantic_relations.py::test_a_commit_or_abort_inside_a_semantic_operation_i
 test_semantic_relations.py::test_role_typed_by_supertype_accepts_a_subtype	ported	tests/unit/entity_read_roles.st	rc6 test_role_typed_by_supertype_accepts_a_subtype: the rush order's cell and record
 test_semantic_relations.py::test_query_select_aggregate_and_residual	deferred	14b	a query with a select, an aggregate and a residual condition
 test_semantic_relations.py::test_a_maintained_key_through_an_entity_role_is_rekeyed_by_link_and_update	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
-test_semantic_relations.py::test_a_member_attribute_index_and_a_refused_shape	deferred	14a	a query through a member attribute index and a refused query shape
+test_semantic_relations.py::test_a_member_attribute_index_and_a_refused_shape	deferred	phase-5	its query reads records the same uncommitted transaction wrote (a pending read, Q5) and its link refusal is a write
 test_semantic_relations.py::test_a_query_from_another_thread_sees_a_semantic_operation_entirely_before_or_after	deferred	phase-5	a query sees links and unlinks of the same transaction entirely before or after them
-test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained	deferred	14a	its counts read the orders through a query (via, of_type, select), Task 14a; its version reads and stored aggregates are compared in entity_read_roles.st
+test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_relations.py::test_a_missing_required_field_is_a_constraint_error_named_by_its_rule	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_a_required_field_is_required_on_every_write	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_a_required_field_judges_what_the_write_does_not_stored_data	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
-test_semantic_extent.py::test_the_shape_of_an_extent	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
-test_semantic_extent.py::test_an_extent_is_an_origin_of_the_from_only	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
-test_semantic_extent.py::test_an_extent_of_a_type_the_catalog_does_not_describe_is_refused	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
-test_semantic_extent.py::test_an_extent_is_every_entity_of_the_type_and_its_subtypes_in_cell_name_order	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
-test_semantic_extent.py::test_an_extent_with_where_select_order_and_limit	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_the_shape_of_an_extent	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
+test_semantic_extent.py::test_an_extent_is_an_origin_of_the_from_only	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
+test_semantic_extent.py::test_an_extent_of_a_type_the_catalog_does_not_describe_is_refused	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
+test_semantic_extent.py::test_an_extent_is_every_entity_of_the_type_and_its_subtypes_in_cell_name_order	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
+test_semantic_extent.py::test_an_extent_with_where_select_order_and_limit	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_an_extent_with_aggregates_and_groups	deferred	14b	aggregates and groups over the entities of an extent origin
-test_semantic_extent.py::test_an_extent_with_of_type	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_extent_with_of_type	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_a_term_the_type_does_not_declare_is_refused_before_reading	deferred	15	a term the type does not declare is refused before anything is read
 test_semantic_extent.py::test_an_extent_as_of_reads_the_entities_of_that_version	deferred	15	an extent read as of an earlier version answers that version's entities
-test_semantic_extent.py::test_an_extent_finds_an_entity_reclassified_into_a_subtype	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_extent_finds_an_entity_reclassified_into_a_subtype	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_an_extent_inside_a_transaction_sees_its_own_new_entities	deferred	phase-5	an extent that sees entities created by its own transaction reads pending writes
-test_semantic_extent.py::test_an_empty_extent	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
-test_semantic_extent.py::test_the_raw_engine_refuses_an_extent	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
-test_semantic_extent.py::test_check_query_knows_an_extent	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_an_empty_extent	deferred	14b	its extent rows are compared in semantic_query_shape.st; the missing assertion is the count aggregate over the empty extent (0)
+test_semantic_extent.py::test_the_raw_engine_refuses_an_extent	deferred	18	entities.query_stored, the raw engine over a snapshot without the catalog, is not ported yet; the agent subset owns it
+test_semantic_extent.py::test_check_query_knows_an_extent	deferred	15	operations.check_query answers ok and diagnostics (undeclared_value), which are Task 15's diagnostics
 test_semantic_extent.py::test_the_agent_reads_an_extent	deferred	18	the agent's catalog-mode query reads an extent origin
 test_semantic_extent.py::test_the_agent_never_reads_a_withheld_attribute_through_an_extent	deferred	18	the agent's catalog-mode query withholds a personal attribute read through an extent
 test_semantic_extent.py::test_the_agent_may_not_enumerate_a_type_the_catalog_does_not_describe	deferred	18	the agent's catalog-mode query refuses an extent of an undescribed type
 test_semantic_extent.py::test_raw_mode_refuses_an_extent	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
 test_semantic_extent.py::test_the_mcp_query_description_teaches_the_extent_and_the_baseline_is_unchanged	deferred	phase-6	the MCP server's tool description and the baseline arm are phase 6
-test_semantic_extent.py::test_a_cell_handle_is_the_entity_an_extent_row_reads	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
-test_semantic_extent.py::test_an_extent_finds_an_entity_in_a_cell_named_for_a_second_supertype	deferred	14a	the extent origin of a query, every entity of a type and its subtypes
+test_semantic_extent.py::test_a_cell_handle_is_the_entity_an_extent_row_reads	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
+test_semantic_extent.py::test_an_extent_finds_an_entity_in_a_cell_named_for_a_second_supertype	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_group_by_sums_the_orders_of_each_customer	deferred	14b	the aggregates min, max and avg and the group_by key of a query
-test_semantic_query_keys.py::test_order_by_and_limit_name_the_customer_closest_to_its_limit	deferred	14a	the query keys order_by and limit over the customers
+test_semantic_query_keys.py::test_order_by_and_limit_name_the_customer_closest_to_its_limit	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_max_of_an_expression	deferred	14b	the aggregates min, max and avg and the group_by key of a query
 test_semantic_query_keys.py::test_avg_of_the_widget_prices	deferred	14b	the aggregates min, max and avg and the group_by key of a query
-test_semantic_query_keys.py::test_a_limit_still_reads_every_member	deferred	14a	a limit still reads every member before it cuts the rows
-test_semantic_query_keys.py::test_a_member_lacking_the_ordered_term_sorts_last_and_never_wins_a_limit	deferred	14a	a member lacking the ordered term sorts last under order_by
-test_semantic_query_keys.py::test_ties_keep_the_scan_order_and_a_second_key_breaks_them	deferred	14a	ties keep the scan order and a second order key breaks them
-test_semantic_query_keys.py::test_limit_without_an_order_still_reads_every_member	deferred	14a	a limit without order_by still reads every member of the origin
+test_semantic_query_keys.py::test_a_limit_still_reads_every_member	deferred	phase-5	its assertion is the commit conflict a concurrent update raises, a transaction write of phase 5
+test_semantic_query_keys.py::test_a_member_lacking_the_ordered_term_sorts_last_and_never_wins_a_limit	deferred	14b	its order_by and limit queries are compared in semantic_query_shape.st; the missing assertions are the min and max aggregates of list_price
+test_semantic_query_keys.py::test_ties_keep_the_scan_order_and_a_second_key_breaks_them	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
+test_semantic_query_keys.py::test_limit_without_an_order_still_reads_every_member	deferred	phase-5	its assertion is the commit conflict a concurrent update raises, a transaction write of phase 5
 test_semantic_query_keys.py::test_limit_cuts_grouped_rows_after_the_order	deferred	14b	the aggregates min, max and avg and the group_by key of a query
 test_semantic_query_keys.py::test_an_aggregate_with_no_contributing_term_is_a_row_without_the_key	deferred	14b	the aggregates min, max and avg and the group_by key of a query
 test_semantic_query_keys.py::test_members_without_the_group_term_form_one_group_read_as_none	deferred	14b	the aggregates min, max and avg and the group_by key of a query
 test_semantic_query_keys.py::test_a_missing_group_value_is_null_through_the_agent_interface	deferred	18	the agent's JSON form writes a missing group value as null
 test_semantic_query_keys.py::test_group_by_on_a_withheld_attribute_is_refused_to_agents	deferred	18	the agent's catalog-mode query refuses a group_by over a withheld attribute
 test_semantic_query_keys.py::test_a_grouped_row_is_json_through_the_agent_interface	deferred	18	a grouped row in the agent's JSON form through catalog-mode query
-test_semantic_query_keys.py::test_check_query_refuses_malformed_keys	deferred	14a	check_query refuses malformed query keys before running the query
+test_semantic_query_keys.py::test_check_query_refuses_malformed_keys	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_empty_aggregates.py::test_a_decimal_sum_over_no_member_is_the_decimal_zero	deferred	14b	an aggregate over no member answers in the declared kind of its term
 test_semantic_empty_aggregates.py::test_an_int_sum_over_no_member_stays_the_int_zero	deferred	14b	an aggregate over no member answers in the declared kind of its term
 test_semantic_empty_aggregates.py::test_a_sum_of_a_decimal_expression_over_no_member_is_decimal	deferred	14b	an aggregate over no member answers in the declared kind of its term
@@ -206,7 +206,7 @@ test_semantic_unknown.py::test_aggregates_skip_both_and_count_counts_members	def
 test_semantic_unknown.py::test_no_caveat_when_nothing_unknown_was_skipped	deferred	14b	an aggregate that skipped nothing unknown carries no caveat
 test_semantic_unknown.py::test_a_nested_aggregate_reports_the_path_of_its_term	deferred	14b	an aggregate nested in a where names the path of its skipped term
 test_semantic_unknown.py::test_group_by_keeps_each_kind_apart_and_order_by_puts_them_last	deferred	14b	group_by keeps each value kind apart and order_by puts them last
-test_semantic_unknown.py::test_a_where_on_unknown_selects_with_is_unknown	deferred	14a	a where clause selects members with the is_unknown predicate
+test_semantic_unknown.py::test_a_where_on_unknown_selects_with_is_unknown	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_unknown.py::test_a_rule_never_presents_an_unknown_value_as_conforming	deferred	phase-6	a rule over an unknown value read through commit_report, a report of phase 6
 test_semantic_unknown.py::test_the_agent_reads_them_as_json_and_receives_the_skipped_caveat	deferred	18	the agent's JSON form of either value and the skipped caveat
 test_semantic_unknown.py::test_the_query_help_names_them_and_the_baseline_help_does_not	deferred	phase-6	the MCP query help text and the baseline arm are phase 6
@@ -226,12 +226,12 @@ test_semantic_valid_time.py::test_supersede_keeps_a_closed_end_and_checks_the_in
 test_semantic_valid_time.py::test_supersede_refuses_an_entity_and_a_type_without_a_period	deferred	phase-5	supersede refuses an entity or a type without a period, a write
 test_semantic_valid_time.py::test_valid_at_keeps_the_records_whose_period_holds_the_date	deferred	14b	every assertion is a query at a valid_at: extent selects, sum and count aggregates and a maintained aggregate at the date, Task 14b
 test_semantic_valid_time.py::test_valid_at_leaves_types_without_a_period_alone	deferred	15	its assertion is a query answer without the valid_time_unrestricted caveat, Task 15
-test_semantic_valid_time.py::test_valid_at_composes_with_as_of	deferred	14a	every assertion is a query at a valid_at read through a snapshot and the current version, Task 14a
+test_semantic_valid_time.py::test_valid_at_composes_with_as_of	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_a_query_over_a_type_with_a_period_and_no_date_carries_a_caveat	deferred	15	a query over a type with a period and no date carries a caveat
 test_semantic_valid_time.py::test_valid_at_of_the_wrong_kind_or_shape_is_refused	deferred	15	valid_at of the wrong kind or shape is refused before reading
-test_semantic_valid_time.py::test_a_period_of_datetimes	deferred	14a	its assertions are queries over a period of datetimes at two instants, Task 14a
+test_semantic_valid_time.py::test_a_period_of_datetimes	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where	deferred	14b	every assertion is a query whose where uses the valid_at operator, a sum aggregate among them, Task 14b
-test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	14a	its query of a defined concept that uses the valid_at operator is Task 14a; the final propose refusal is the write side of phase 5
+test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	phase-5	its query of the defined concept is compared in semantic_query_shape.st; the missing assertion is the final propose refusal, a statement write
 test_semantic_valid_time.py::test_an_agent_gives_valid_at_as_iso_text	deferred	18	the agent's catalog-mode query takes valid_at as ISO text
 test_semantic_valid_time.py::test_the_mcp_query_description_names_valid_at	deferred	phase-6	the MCP server's query tool description is phase 6
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_rule_reads_the_record_own_period	deferred	15	it checks a rule's enforceability and operands (constraints.py) and its static kind check (kinds.py check_expression), which need PBSchema (pre-flight F6); valid_at itself is evaluated in Task 7
@@ -244,7 +244,7 @@ test_semantic_lineage.py::test_describe_states_the_binding	ported	tests/unit/cat
 test_semantic_lineage.py::test_a_lineage_role_follows_the_member_that_holds_at_the_session_date	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_lineage.py::test_without_a_date_a_lineage_role_reads_now	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_lineage.py::test_an_entity_with_a_period_is_its_own_lineage	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_lineage.py::test_a_lineage_with_two_members_at_the_date_is_refused_naming_them	deferred	14a	its query refusal (a query select standing.price at valid_at 2026-07-01) is a query read, Task 14a; its attribute, lineage and refusal reads are compared with rc6 in entity_read_roles.st
+test_semantic_lineage.py::test_a_lineage_with_two_members_at_the_date_is_refused_naming_them	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_lineage.py::test_a_relationship_role_bound_by_lineage_and_one_bound_by_identity	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_lineage.py::test_a_period_of_datetimes_and_a_session_date_of_another_kind	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_lineage.py::test_a_session_date_is_a_date_or_a_datetime	ported	tests/unit/valid_time_read.st	rc6 test_a_session_date_is_a_date_or_a_datetime: validAt: of a String refuses as rc6 does, class and text
@@ -266,8 +266,8 @@ test_semantic_relationship_identity.py::test_a_warned_rule_of_an_identified_rela
 test_semantic_relationship_identity.py::test_an_identified_atom_carries_notes	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_relationship_identity.py::test_unrelate_removes_the_handle_from_every_end_and_the_cell	deferred	phase-5	unrelate removes an identified atom from every end, a write
 test_semantic_relationship_identity.py::test_unrelate_refuses_an_identified_atom_another_relationship_still_holds	deferred	phase-5	unrelate refused while another relationship holds the atom, a write
-test_semantic_relationship_identity.py::test_the_extent_of_an_identified_relationship_reads_its_cells	deferred	14a	the extent origin of an identified relationship reads its cells
-test_semantic_relationship_identity.py::test_a_via_row_of_an_identified_atom_carries_its_entity	deferred	14a	a via row of an identified atom carries its entity in a query
+test_semantic_relationship_identity.py::test_the_extent_of_an_identified_relationship_reads_its_cells	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
+test_semantic_relationship_identity.py::test_a_via_row_of_an_identified_atom_carries_its_entity	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_relationship_identity.py::test_an_identified_relationship_is_a_role_target	deferred	14b	its count aggregate over a via of lines and shipments is a query aggregate, Task 14b; its member and role reads are compared with rc6 in entity_read_roles.st
 test_semantic_relationship_identity.py::test_a_relationship_that_is_not_identified_is_unchanged	deferred	phase-5	relate, update and note of a relationship without identity, writes
 test_semantic_relationship_identity.py::test_describe_states_identity	ported	tests/unit/catalog_model.st	rc6 test_describe_states_identity
@@ -573,7 +573,7 @@ test_semantic_erp_experiment.py::test_every_erp_truth_is_non_zero_and_distinct	d
 test_semantic_erp_experiment.py::test_the_history_holds_two_redefinitions_with_an_order_between	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
 test_semantic_erp_experiment.py::test_the_evolution_questions_tell_the_definitions_and_versions_apart	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
 test_semantic_erp_experiment.py::test_the_loader_refuses_a_question_without_its_axes	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
-test_semantic_erp_experiment.py::test_the_starting_cells_are_what_the_fixtures_promise	deferred	14a	a query over the ERP fixtures reads the promised starting cells
+test_semantic_erp_experiment.py::test_the_starting_cells_are_what_the_fixtures_promise	deferred	16	its payments query is compared in semantic_query_shape.st; the missing assertions are its get and navigate reads (record classes, order state and lines), which no pinned set records
 test_semantic_erp_experiment.py::test_the_erp_states_what_sales_and_the_state_codes_mean	ported	tests/unit/catalog_model.st	rc6 test_the_erp_states_what_sales_and_the_state_codes_mean
 test_catalog_atoms.py::test_catalog_types_are_appended_aliases_24_to_34	ported	tests/unit/catalog_records.st	every alias 22 to 39 maps to its class and name
 test_catalog_atoms.py::test_role_fields_are_the_attribute_fields_minus_the_value_ones_plus_its_own	ported	tests/unit/catalog_declarations.st	rc6 test_role_fields_are_the_attribute_fields_minus_the_value_ones_plus_its_own

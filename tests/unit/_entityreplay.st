@@ -1,7 +1,8 @@
 "-- _entityreplay.st: the replay of the entity reads rc6's own tests made (plan phase 3, Tasks 12a, 12b and 13) --
 
-The protoBaseST half of ../interop/_rc6_entity_reads.sh, shared by entity_read_fields.st (the set fields) and
-entity_read_roles.st (the set roles); never run as a test on its own (the runner skips files starting with '_').
+The protoBaseST half of ../interop/_rc6_entity_reads.sh, shared by entity_read_fields.st (the set fields),
+entity_read_roles.st (the sets roles and lineage) and semantic_query_shape.st (the set query, plan Task 14a); never
+run as a test on its own (the runner skips files starting with '_').
 
   EntityReadReplay in: aDirectory
       a replay of the recording ../interop/_rc6_entity_reads.sh record wrote into aDirectory (requests.jsonl)
@@ -9,7 +10,8 @@ entity_read_roles.st (the set roles); never run as a test on its own (the runner
       the recorded reads, one Dictionary each (fn, space, database, ref, and cell, steps, name or role, or
       type_name)
   aReplay snapshotOf: aRequest
-      the snapshot of the request's database at its ref (each space opened once, closed by close)
+      the snapshot of the request's database at its ref (each space opened once, closed by close; one snapshot per
+      space, database and ref, shared by the requests at that version)
   aReplay sessionOf: aRequest
       that snapshot's semantic session, opened at the request's valid_at when it has one (validAt:, plan Task 13:
       {'date': ISO text} a CalendarDate, {'datetime': ISO text} a naive DateTime)
@@ -27,15 +29,20 @@ entity_read_roles.st (the set roles); never run as a test on its own (the runner
       its version when version is true), size, includes (of the version item's path designates), collection_count
       (the count of the members' stored collection, nil while there is none) and valid_at (the session's validAt)),
       answered as compare_semantic.py reads it: {answer: PBSemanticJson toJson: of the answer} or
-      {refusal: {class, text}} (a class that is not a PBDBError is written 'HARNESS: <class>', so that it differs)
+      {refusal: {class, text}} (a class that is not a PBDBError is written 'HARNESS: <class>', so that it differs);
+      and, plan Task 14a, query (the session's query:members: of the request's tree, in the corpus recorder's typed
+      forms, Rc6TypedArgs), check_query (PBSemanticQueryEngine check: of the tree, answering nil) and to_planner
+      (PBExpressionEvaluator toPlanner:defaults: of the ast, answered as its describe, nil for none), the last two
+      with no space
   aReplay writeActual
       writes actual.jsonl, one answer per request, through PBSemanticJson writeJson:on:; answers the count
   aReplay close
       closes the spaces it opened"
 
 Import from: 'protobase'.
+Import from: '../conformance/_rc6_typed_args'.
 
-Object subclass: #EntityReadReplay instanceVariableNames: 'tree spaces json'.
+Object subclass: #EntityReadReplay instanceVariableNames: 'tree spaces snapshots json'.
 
 EntityReadReplay class >> in: aDirectory
   ^ self basicNew _setTree: aDirectory.
@@ -43,6 +50,7 @@ EntityReadReplay class >> in: aDirectory
 EntityReadReplay >> _setTree: aDirectory
   tree := aDirectory.
   spaces := Dictionary new.
+  snapshots := Dictionary new.
   json := (Import from: 'json') JSON.
   ^ self.
 
@@ -52,11 +60,15 @@ EntityReadReplay >> lines: aName
 EntityReadReplay >> requests
   ^ self lines: 'requests.jsonl'.
 
+"One snapshot per space, database and ref: a snapshot is immutable, so the requests at one version share it (and
+ the registry it builds once, P2-17), while each read still opens a session of its own (sessionOf:)."
 EntityReadReplay >> snapshotOf: aRequest
-  | space |
-  space := spaces at: (aRequest at: 'space')
-    ifAbsent: [spaces at: (aRequest at: 'space') put: (PBObjectSpace storage: (PBFileStorage path: (aRequest at: 'space')))].
-  ^ (space openDatabase: (aRequest at: 'database')) snapshotAt: (aRequest at: 'ref').
+  | space key |
+  key := { aRequest at: 'space'. aRequest at: 'database'. aRequest at: 'ref' }.
+  ^ snapshots at: key ifAbsent: [
+    space := spaces at: (aRequest at: 'space')
+      ifAbsent: [spaces at: (aRequest at: 'space') put: (PBObjectSpace storage: (PBFileStorage path: (aRequest at: 'space')))].
+    snapshots at: key put: ((space openDatabase: (aRequest at: 'database')) snapshotAt: (aRequest at: 'ref'))].
 
 EntityReadReplay >> sessionOf: aRequest
   | session instant |
@@ -106,8 +118,8 @@ EntityReadReplay >> versionOf: aRequest reader: aReader
 
 EntityReadReplay >> answerOf: aRequest
   ^ [| reader fn |
-      reader := self readerOf: aRequest.
       fn := aRequest at: 'fn'.
+      reader := (#('check_query' 'to_planner') includes: fn) ifTrue: [nil] ifFalse: [self readerOf: aRequest].
       Dictionary new at: 'answer' put: (PBSemanticJson toJson: (
         fn = 'attribute'
           ifTrue: [reader attribute: (aRequest at: 'name') of: (self versionOf: aRequest reader: reader)]
@@ -126,9 +138,16 @@ EntityReadReplay >> answerOf: aRequest
           yourself);
         yourself)].
 
-"The reads of plan Task 13: lineage, size, includes, collection_count and valid_at."
+"The reads of plan Task 13: lineage, size, includes, collection_count and valid_at; and those of plan Task 14a."
 EntityReadReplay >> _task13: aFn request: aRequest reader: aReader
-  | members |
+  | members planned |
+  aFn = 'query' ifTrue: [
+    ^ aReader session query: (Rc6TypedArgs decode: (aRequest at: 'tree')) members: (aRequest at: 'members') == true].
+  aFn = 'check_query' ifTrue: [PBSemanticQueryEngine check: (Rc6TypedArgs decode: (aRequest at: 'tree')). ^ nil].
+  aFn = 'to_planner' ifTrue: [
+    planned := PBExpressionEvaluator toPlanner: (Rc6TypedArgs decode: (aRequest at: 'ast'))
+      defaults: (aRequest at: 'defaults').
+    ^ planned isNil ifTrue: [nil] ifFalse: [planned describe]].
   aFn = 'lineage' ifTrue: [
     ^ aReader session lineageOf: ((aRequest at: 'version' ifAbsent: [false]) == true
       ifTrue: [aReader versionAt: (aRequest at: 'cell')]
@@ -140,15 +159,18 @@ EntityReadReplay >> _task13: aFn request: aRequest reader: aReader
   aFn = 'collection_count' ifTrue: [^ members collection isNil ifTrue: [nil] ifFalse: [members collection count]].
   ^ PBUnexpectedError signal: '_entityreplay.st: no replay of the read ' , aFn printString.
 
+"Each answer is written to a stream of its own and the lines joined once: appending every answer to one stream
+ copies the text written so far at each append, which made a large replay take minutes."
 EntityReadReplay >> writeActual
-  | actual requests |
-  requests := self requests.
-  actual := WriteStream on: String new.
-  requests do: [:request |
-    PBSemanticJson writeJson: (self answerOf: request) on: actual.
-    actual nextPutAll: (String with: Character lf)].
-  (FileReference path: tree , '/actual.jsonl') contents: actual contents.
-  ^ actual contents lines size.
+  | lines |
+  lines := self requests collect: [:request |
+    | one |
+    one := WriteStream on: String new.
+    PBSemanticJson writeJson: (self answerOf: request) on: one.
+    one contents].
+  (FileReference path: tree , '/actual.jsonl') contents: ((String with: Character lf) join: lines)
+    , (lines isEmpty ifTrue: [''] ifFalse: [String with: Character lf]).
+  ^ lines size.
 
 EntityReadReplay >> close
   spaces do: [:each | each close].

@@ -225,6 +225,23 @@ gives over its own corpus, recorded and replayed in one run.
   members, positions and lineages at dates over `build_erp.py`'s database and an ordered end with periods, against
   rc6's answers recorded by `tests/interop/py_rc6_valid_time.py`; the semantic replay answers the corpus's
   `lineage` calls.
+- **Semantic queries: origins, filters, projection, order and limit** (plan Task 14a; decision P3-23):
+  `PBSemanticSession >> query:` and `query:members:` answer rc6's `SemanticSession.query` through
+  `PBSemanticQueryEngine` (`src/protobase/semquery.st`): `check:` is rc6's `check_query`; the origins `root`,
+  `cell`, `via` and `extent` (D79); `where` (over a stored end, the conjuncts rc6 plans go to `PBQuery` and its
+  indexes, so `explain` names the indexes read), `of_type`, `order_by` (stable, a member lacking the term last),
+  `limit` and `select`; the answer `{rows, explain, version, query, terms}`, the `valid_time_unrestricted` caveat
+  and `members`. A query's own `valid_at` reaches lineage steps (`PBEntityConceptReader >> readingInstant`).
+  `PBExpressionEvaluator toPlanner:defaults:` is rc6's `to_planner`; `PBSchema >> plannable:` and
+  `periodRefusal:type:` are rc6's `Schema.plannable` and `period_refusal`. Aggregates and `group_by` are refused
+  until Task 14b, `since` until Task 15. `tests/unit/semantic_query_shape.st` replays the 84 queries,
+  `check_query` and `to_planner` calls of 41 rc6 test runs (a fourth pinned set of `py_rc6_entity_reads.py`, set
+  `query`, which now runs parametrized tests once per parameter set), plans and terms compared too, and the
+  queries chapters M5 and M6 rely on over `build_erp.py`'s database (recorded by
+  `tests/interop/py_rc6_query_erp.py`); `rc6_semantic_replay.sh --kind query --no-aggregate` replays the corpus's
+  queries without aggregates (97 with one are Task 14b's, one is held out for Task 15, counted); a query selecting
+  a computed attribute defined in Python is refused (P3-4) where rc6 answers 6000.0
+  (`tests/interop/rc6_python_computed.sh`).
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

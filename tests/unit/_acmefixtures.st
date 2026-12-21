@@ -38,6 +38,15 @@ The modules the spaces of the lineage set list (plan Task 13):
   AcmeIdnFixture       acme_idn (acme_identified.py): the identified relationship acme.idn.Line, the relationship
                        acme.idn.Shipment that targets it, and acme.idn.Watch
 
+The modules the spaces of the query set list (plan Task 14a):
+
+  AcmeVtFixture        acme_vt (acme_valid_time.py): periods of dates on an entity (acme.vt.Contract) and on an
+                       identified relationship (acme.vt.Price, under a maintained aggregate of acme.vt.PriceList),
+                       and of datetimes (acme.vt.Shift)
+  AcmeIdxFixture       acme_idx (acme_idx.py): acme.idx.Board, acme.idx.Pin and the relationship acme.idx.Mark
+  AcmeIdxLateFixture   acme_idx_late (acme_idx.py; depends on acme_idx): ends of Mark indexed by pos and slot
+  AcmeReclassFixture   acme_reclass (acme_reclass.py): acme.rc.S, a subtype of T and U, and acme.rc.Key(Co)
+
 The module of the space tests/unit/valid_time_read.st reads (plan Task 13):
 
   AcmeT13Fixture       acme_t13 (tests/interop/py_rc6_valid_time.py ACME_T13): acme.t13.Holder, acme.t13.Kind and
@@ -414,3 +423,133 @@ AcmeT13Term class >> descriptors
   ^ { PBRoleDescriptor named: 'holder' target: 'acme.t13.Holder' with: { 'inverse' -> 'terms'. 'ordered' -> true }.
       PBRoleDescriptor named: 'kind' target: 'acme.t13.Kind'.
       PBFieldDescriptor named: 'n' type: 'int' }.
+
+"=== acme_vt (acme_valid_time.py, plan Task 14a) =================================================="
+
+PBModule subclass: #AcmeVtFixture.
+AcmeVtFixture class >> moduleName ^ 'acme_vt'.
+AcmeVtFixture class >> extensions
+  ^ { AcmeVtCustomer. AcmeVtContract. AcmeVtPriceList. AcmeVtProduct. AcmeVtPrice. AcmeVtShift }.
+
+"acme_valid_time.py class Customer(DBObject)."
+PBExtension subclass: #AcmeVtCustomer.
+AcmeVtCustomer class >> typeName ^ 'acme.vt.Customer'.
+AcmeVtCustomer class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_valid_time.py class Contract(DBObject): a period of dates (Validity(): valid_from, valid_to)."
+PBExtension subclass: #AcmeVtContract.
+AcmeVtContract class >> typeName ^ 'acme.vt.Contract'.
+AcmeVtContract class >> entity ^ { 'validity' -> PBValidity default }.
+AcmeVtContract class >> descriptors
+  ^ { PBFieldDescriptor named: 'number' type: 'int'.
+      PBFieldDescriptor named: 'fee' type: 'int'.
+      PBRelationDescriptor named: 'customer' target: 'acme.vt.Customer'
+        with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'contracts' } }.
+
+"acme_valid_time.py class PriceList(DBObject): the maintained aggregate price_total over prices."
+PBExtension subclass: #AcmeVtPriceList.
+AcmeVtPriceList class >> typeName ^ 'acme.vt.PriceList'.
+AcmeVtPriceList class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str'.
+      PBAggregateDescriptor named: 'price_total' with: { 'over' -> 'prices'. 'sum' -> 'price'. 'maintained' -> true } }.
+
+"acme_valid_time.py class Product(DBObject)."
+PBExtension subclass: #AcmeVtProduct.
+AcmeVtProduct class >> typeName ^ 'acme.vt.Product'.
+AcmeVtProduct class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_valid_time.py class Price(Relationship): identified, keyed by (pricelist, product), a period of dates on the
+ fields it declares itself (starts, ends)."
+PBRelationship subclass: #AcmeVtPrice.
+AcmeVtPrice class >> typeName ^ 'acme.vt.Price'.
+AcmeVtPrice class >> entity
+  ^ { 'identified' -> true. 'key' -> #('pricelist' 'product').
+      'validity' -> (PBValidity start: 'starts' end: 'ends' kind: 'date') }.
+AcmeVtPrice class >> descriptors
+  ^ { PBRoleDescriptor named: 'pricelist' target: 'acme.vt.PriceList' with: { 'inverse' -> 'prices' }.
+      PBRoleDescriptor named: 'product' target: 'acme.vt.Product' with: { 'inverse' -> 'prices' }.
+      PBFieldDescriptor named: 'price' type: 'int'.
+      PBFieldDescriptor named: 'starts' type: 'date' with: { 'required' -> true }.
+      PBFieldDescriptor named: 'ends' type: 'date' }.
+
+"acme_valid_time.py class Shift(DBObject): a period of datetimes (opens, closes)."
+PBExtension subclass: #AcmeVtShift.
+AcmeVtShift class >> typeName ^ 'acme.vt.Shift'.
+AcmeVtShift class >> entity ^ { 'validity' -> (PBValidity start: 'opens' end: 'closes' kind: 'datetime') }.
+AcmeVtShift class >> descriptors ^ { PBFieldDescriptor named: 'crew' type: 'str' }.
+
+"=== acme_idx, acme_idx_late (acme_idx.py, plan Task 14a) ========================================"
+
+PBModule subclass: #AcmeIdxFixture.
+AcmeIdxFixture class >> moduleName ^ 'acme_idx'.
+AcmeIdxFixture class >> extensions ^ { AcmeIdxBoard. AcmeIdxPin. AcmeIdxMark }.
+
+"acme_idx.py class Board(DBObject)."
+PBExtension subclass: #AcmeIdxBoard.
+AcmeIdxBoard class >> typeName ^ 'acme.idx.Board'.
+AcmeIdxBoard class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_idx.py class Pin(DBObject)."
+PBExtension subclass: #AcmeIdxPin.
+AcmeIdxPin class >> typeName ^ 'acme.idx.Pin'.
+AcmeIdxPin class >> descriptors ^ { PBFieldDescriptor named: 'colour' type: 'str' }.
+
+"acme_idx.py class Mark(Relationship)."
+PBRelationship subclass: #AcmeIdxMark.
+AcmeIdxMark class >> typeName ^ 'acme.idx.Mark'.
+AcmeIdxMark class >> descriptors
+  ^ { PBRoleDescriptor named: 'board' target: 'acme.idx.Board' with: { 'inverse' -> 'marks' }.
+      PBRoleDescriptor named: 'pin' target: 'acme.idx.Pin'.
+      PBFieldDescriptor named: 'slot' type: 'int' with: { 'meaning' -> 'Where the mark sits on its board' } }.
+
+PBModule subclass: #AcmeIdxLateFixture.
+AcmeIdxLateFixture class >> moduleName ^ 'acme_idx_late'.
+AcmeIdxLateFixture class >> depends ^ #('acme_idx').
+AcmeIdxLateFixture class >> extensions ^ { AcmeIdxMarkRanked }.
+
+"acme_idx.py class MarkRanked(Extension): ends indexed by the renamed name and by the alias."
+PBExtension subclass: #AcmeIdxMarkRanked.
+AcmeIdxMarkRanked class >> extends ^ 'acme.idx.Mark'.
+AcmeIdxMarkRanked class >> descriptors
+  ^ { PBRoleDescriptor named: 'ranked_on' target: 'acme.idx.Board' with: { 'inverse' -> 'ranked'. 'index_by' -> #('pos') }.
+      PBRoleDescriptor named: 'listed_on' target: 'acme.idx.Board' with: { 'inverse' -> 'listed'. 'index_by' -> #('slot') } }.
+
+"=== acme_reclass (acme_reclass.py, plan Task 14a) ================================================"
+
+PBModule subclass: #AcmeReclassFixture.
+AcmeReclassFixture class >> moduleName ^ 'acme_reclass'.
+AcmeReclassFixture class >> extensions
+  ^ { AcmeReclassT. AcmeReclassU. AcmeReclassS. AcmeReclassCo. AcmeReclassKey. AcmeReclassHolder }.
+
+"acme_reclass.py class T(DBObject)."
+PBExtension subclass: #AcmeReclassT.
+AcmeReclassT class >> typeName ^ 'acme.rc.T'.
+AcmeReclassT class >> descriptors ^ { PBFieldDescriptor named: 'label' type: 'str' }.
+
+"acme_reclass.py class U(DBObject)."
+PBExtension subclass: #AcmeReclassU.
+AcmeReclassU class >> typeName ^ 'acme.rc.U'.
+AcmeReclassU class >> descriptors ^ { PBFieldDescriptor named: 'x' type: 'int' }.
+
+"acme_reclass.py class S(T, U)."
+PBExtension subclass: #AcmeReclassS.
+AcmeReclassS class >> typeName ^ 'acme.rc.S'.
+AcmeReclassS class >> supertypes ^ #('acme.rc.T' 'acme.rc.U').
+AcmeReclassS class >> descriptors ^ #().
+
+"acme_reclass.py class Co(DBObject)."
+PBExtension subclass: #AcmeReclassCo.
+AcmeReclassCo class >> typeName ^ 'acme.rc.Co'.
+AcmeReclassCo class >> descriptors ^ { PBFieldDescriptor named: 'nm' type: 'str' }.
+
+"acme_reclass.py class Key(Co)."
+PBExtension subclass: #AcmeReclassKey.
+AcmeReclassKey class >> typeName ^ 'acme.rc.Key'.
+AcmeReclassKey class >> supertypes ^ #('acme.rc.Co').
+AcmeReclassKey class >> descriptors ^ #().
+
+"acme_reclass.py class Holder(DBObject)."
+PBExtension subclass: #AcmeReclassHolder.
+AcmeReclassHolder class >> typeName ^ 'acme.rc.Holder'.
+AcmeReclassHolder class >> descriptors
+  ^ { PBRelationDescriptor named: 'acct' target: 'acme.rc.Key' with: { 'cardinality' -> '0..1' } }.

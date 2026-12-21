@@ -539,8 +539,8 @@ against `proto_db` rc6).
 `src/protobase/exprtext.st`: the text form of `proto_db`'s expression language (R277), read side, as rc6 has it
 (`proto_db/semantic/expressions.py`: `parse(text)`, `check_ast(tree)`, `dependencies(tree)`; `descriptors.py`: `invariant_name(tree)`).
 Phase 2 of the rc6 parity programme, Task 9b, part of the declaration side brought forward from phase 3
-(decisions P2-9, P2-11). Evaluation is the next section's (phase 3, Task 7); `to_planner(tree)` and
-composition are later tasks of phase 3 ([not done](not-done.md)).
+(decisions P2-9, P2-11). Evaluation and `to_planner(tree)` are the next section's (phase 3, Tasks 7 and 14a);
+composition is the catalog model's (Task 8).
 
 An expression is a tree, a nested list `[operator, argument...]`. A tree given to these messages is an Array, an
 OrderedCollection or a `PBFrozenList` per node; a `PBTuple` is not a node, as a Python tuple is not.
@@ -594,6 +594,7 @@ Class side only.
 | `PBExpressionEvaluator class >> compare: aLeft op: anOperator with: aRight` | D28's comparison (rc6's compare of `proto_db/query/terms.py`), the one a planner term matches with. |
 | `PBExpressionEvaluator class >> describeOperand: aValue` | How a refusal names an operand, by its kind and never its value: `'an int'`, `'a Decimal'`, `'None'`, `'a missing value'`, `'an identity handle'`, `'a record of type proto_db.core.dbobject.DBObject'`, `'a collection (List)'`, ... (rc6's texts). |
 | `PBExpressionReader class >> cells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil`, `new` | rc6's `Reader`: `cell:`, `root:` (refused here), `default:name:`, `follow:`, `members:`, `period:` (none). `withAgentRules` answers the same reader under the agent-query rules (R283): a comparison, or a `'min'` or `'max'`, of two present orderable values of different kinds is `PBValidationError` instead of false. |
+| `PBExpressionEvaluator class >> toPlanner: anAst defaults: aCollection`, `toPlanner: anAst` | rc6's to_planner (plan Task 14a, decision P3-23): the planner condition equivalent to anAst, or `nil` when it must run as a residual. A comparison of a one-step `'attr'` (no dotted path, no `@` name) with a `'const'`, either way round (the operator mirrored), is `PBTerm path:op:value:`; `'and'`, `'or'` and `'not'` of such are `PBAnd`, `PBOr` and `PBNot` (one operand: that operand). Anything else is `nil`: two attributes, a path, arithmetic, an operand no index orders, a constant `PBMissing`, `PBUnknown` or `PBNoValue` (the term refuses them), and a comparison on a name of aCollection, the fields that declare a catalogued default (an index sees them missing where evaluation sees the default). The tree is checked first as in a query (`PBExpressionText check:inQuery:`). |
 | `PBKinds class >> kindOf: aValue` | The catalog's value kind of a constant: `'bool'`, `'int'`, `'decimal'`, `'float'`, `'str'`, `'bytes'`, `'datetime'`, `'date'`, `'time'`, `'timedelta'`, `'uuid'`, or nil. |
 | `PBKinds class >> inKind: aKind value: aValue` | aValue in the numeric kind it is declared to have: an Integer of a `'decimal'` term is the same number as a Decimal of exponent 0; anything else is aValue. |
 
@@ -2282,6 +2283,24 @@ entity record of the corpus resolved with its implicit parents, compared with rc
 databases that list the module library_model); `tests/unit/semantic_as_of.st` (one cell read at two versions whose
 definitions differ); `tests/unit/valid_time_read.st` (members, positions and lineages at dates over the ERP database
 and an ordered end with periods, against rc6's answers recorded by `tests/interop/py_rc6_valid_time.py`); `tests/interop/rc6_python_computed.sh` (deal 1 of the Python-rule database).
+
+### Semantic queries: PBSemanticQueryEngine
+
+`src/protobase/semquery.st` (plan phase 3, Task 14a; decision P3-23): rc6's SemanticSession.query over the
+entity reads above, aggregates and grouping excepted (Task 14b).
+
+| Message | Answer |
+|---|---|
+| `aSession query: aTree`, `aSession query: aTree members: aBoolean` | rc6's query: aTree (a Dictionary) checked (`PBSemanticQueryEngine check:`), then read at the session's version and date (a tree's own `'valid_at'` overrides the session's). `'from'` is `['root', name]`, `['cell', name]`, `['via', origin, role...]` (an origin `['root', name]` or `['cell', name]`; each role navigated from every member reached, a member reached twice kept once) or `['extent', typeName]` (D79: every entity of the type and its subtypes, in cell-name order, from the cells whose name starts with the type or one of its supertypes). `'where'` keeps the members it holds for (on a stored end, the conjuncts the planner answers go to `PBQuery`; the rest are evaluated); `'of_type'` keeps the members of that type or a subtype; `'order_by'` sorts them stably by each term, ascending or descending, a member lacking the term last; `'limit'` keeps the first n. The answer is a `PBItemMap` `{rows, explain, version, query, terms}`: `'rows'` the `PBEntityVersion`s, or with `'select'` one `PBItemMap` per member, keyed by the selected names in their order (a name that reads nothing is left out of its row); `'explain'` `{from, plan, indexed, residual}`; `'version'` the session's `{number, ref}`; `'query'` the tree; `'terms'` the elements the query read (`{type_name, name, kind, certification}` each); then `'caveats'` (`'valid_time_unrestricted'` for each type with a period read with no date) and, with aBoolean true, `'members'` (what each row was read from). A tree that names an attribute, a role or a type the catalog does not declare is `PBValidationError` with rc6's text; `'as_of'` other than the session's version is `PBUserError`; `'aggregate'` and `'group_by'` are `PBNotSupportedError` (Task 14b), `'since'` likewise (Task 15). |
+| `PBSemanticQueryEngine class >> check: aTree` | rc6's check_query: the shape of a query tree before anything is read (its keys, `'from'`, the trees through `PBExpressionText check:inQuery:`, `'select'` paths, `'of_type'`, `'order_by'` and `'limit'`, an `'aggregate'` with a `'group_by'`), `PBValidationError` with rc6's texts. Answers aTree. |
+| `PBSchema >> plannable: aTypeName`, `periodRefusal: anAst type: aTypeName` | rc6's Schema.plannable (the elements a planner may answer for: stored fields without a default, under every subtype, not aliased or moved by a migration) and period_refusal (the text refusing a `'valid_at'` on a type with no period, or at an instant of the wrong kind; nil when it holds). |
+
+Tests: `tests/unit/semantic_query_shape.st` (the 84 query, check_query and to_planner calls of 41 rc6 test runs,
+recorded by `tests/interop/py_rc6_entity_reads.py` set query and compared strictly, plans and terms included; the
+queries chapters M5 and M6 rely on, over `build_erp.py`'s database, against rc6's answers recorded by
+`tests/interop/py_rc6_query_erp.py`); `tests/interop/rc6_semantic_replay.sh --kind query --no-aggregate` (the
+corpus's queries without aggregates); `tests/interop/rc6_python_computed.sh` (a query that selects a computed
+attribute defined in Python).
 
 ## The module and its files
 

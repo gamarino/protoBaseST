@@ -24,7 +24,7 @@ test_semantic_migrations.py::test_an_update_after_a_migration_writes_the_convert
 test_semantic_migrations.py::test_conversion_is_idempotent	ported	tests/unit/migrations_read.st	rc6 test_conversion_is_idempotent
 test_semantic_migrations.py::test_migrations_compose_in_the_order_they_were_accepted	ported	tests/unit/migrations_read.st	rc6 test_migrations_compose_in_the_order_they_were_accepted
 test_semantic_migrations.py::test_a_conversion_never_runs_with_the_space_root_held	deferred	phase-5	a conversion reached while a commit holds the space root, the semantic write path of phase 5
-test_semantic_migrations.py::test_a_query_reads_converted_records_by_the_new_name_and_the_alias	deferred	14a	a query's where and select read converted records by the new name and by the alias (its calls into the migration functions are replayed in tests/unit/migrations_read.st)
+test_semantic_migrations.py::test_a_query_reads_converted_records_by_the_new_name_and_the_alias	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_migrations.py::test_retire_hides_from_current_reads_and_history_still_sees	ported	tests/unit/semantic_loading.st	rc6 test_retire_hides_from_current_reads_and_history_still_sees
 test_semantic_migrations.py::test_a_retired_element_is_refused_like_an_undeclared_name	deferred	phase-5	a retired name is refused by get and query, and by an update and a rename (writes), naming it retired (its calls into the migration functions are replayed in tests/unit/migrations_read.st)
 test_semantic_migrations.py::test_a_retired_type_leaves_the_current_listing	ported	tests/unit/semantic_loading.st	rc6 test_a_retired_type_leaves_the_current_listing
@@ -32,7 +32,7 @@ test_semantic_migrations.py::test_describe_lists_the_migrations_of_the_type	port
 test_semantic_migrations.py::test_an_alias_never_lets_an_agent_read_a_secret_attribute	deferred	18	the agent's withholding covers a secret attribute read through an alias
 test_semantic_migrations.py::test_a_write_racing_the_acceptance_conflicts_and_its_retry_writes_the_new_shape	deferred	phase-5	a write racing a migration's acceptance conflicts, writes
 test_semantic_migrations.py::test_a_record_written_in_the_old_shape_after_the_migration_converts_on_read	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_migrations.py::test_an_index_declared_after_a_rename_reads_every_record	deferred	14a	a where on the new name and the alias over indexed ends finds every record, the planner (its calls into the migration functions are replayed in tests/unit/migrations_read.st)
+test_semantic_migrations.py::test_an_index_declared_after_a_rename_reads_every_record	ported	tests/unit/semantic_query_shape.st	every query plan is rc6's: the indexes it reads (explain, key order aside)
 test_semantic_migrations.py::test_a_renamed_indexed_field_is_read_by_its_new_name	deferred	phase-5	a where on the renamed indexed field reads every record before and after the backfill (its calls into the migration functions are replayed in tests/unit/migrations_read.st)
 test_semantic_migrations.py::test_a_migration_and_an_aliased_attribute_use_the_feature_semantic_evolution	deferred	phase-5	the format feature written Migration and Attribute records use
 test_semantic_migrations.py::test_a_version_7_reader_refuses_a_space_with_a_migration	deferred	phase-5	a format-7 reader over a space a migration's acceptance wrote

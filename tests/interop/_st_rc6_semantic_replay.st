@@ -27,7 +27,9 @@
 
  The kinds of Task 11: describe (describe: type_name), describe_qualified (describe: type_name qualifiers:),
  list_entities (listEntities: filter), catalog, version and verified_queries (verifiedQueriesOf: type_name). The
- kind of Task 13: lineage (lineageOf: the handle, {cell: name}).
+ kind of Task 13: lineage (lineageOf: the handle, {cell: name}). The kind of Task 14a: query (query: the tree
+ members: the members flag, the tree's typed forms read back by Rc6TypedArgs, tests/conformance/_rc6_typed_args.st;
+ a record of a session opened with a valid_at, session_valid_at, is answered on aSession validAt: that instant).
 
  The modules: the space is opened with PBObjectSpace storage:, so its directory is the image's (PBModuleDirectory
  image): every PBModule subclass this program loaded, the modules rc6_corpus_modules.tsv gives a Smalltalk version,
@@ -51,6 +53,7 @@ Import from: 'protobase/modules/erp_pricing'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
 Import from: '_erp_python_rule'.
+Import from: '_rc6_typed_args'.
 
 | json args handlers kinds space databases sessions requests out |
 json := (Import from: 'json') JSON.
@@ -67,6 +70,12 @@ handlers at: 'version' put: [:session :callArgs | session version].
 handlers at: 'verified_queries' put: [:session :callArgs | session verifiedQueriesOf: (callArgs at: 'type_name')].
 handlers at: 'lineage' put: [:session :callArgs |
   session lineageOf: (PBMutableObject name: ((callArgs at: 'handle') at: 'cell'))].
+handlers at: 'query' put: [:session :callArgs |
+  | dated |
+  dated := (callArgs includesKey: 'session_valid_at')
+    ifTrue: [session validAt: (Rc6TypedArgs decode: (callArgs at: 'session_valid_at'))]
+    ifFalse: [session].
+  dated query: (Rc6TypedArgs decode: (callArgs at: 'tree')) members: (callArgs at: 'members' ifAbsent: [false]) == true].
 kinds := (handlers keys asSortedCollection: [:a :b | a <= b]) asArray.
 
 (args size = 1 and: [(args at: 1) = '--kinds'])

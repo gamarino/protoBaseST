@@ -27,9 +27,12 @@
 #   filtered (Task 14a replays the rest; Task 14b drops the flag).
 # - --keys k1,k2: handed to compare_semantic.py: only these keys of each answer are compared, strictly (a layer task
 #   that owns only part of an answer, such as Task 10's 'migrations' key of describe). Printed as a NOTE line.
-# Of the selected records, two kinds are held out, each counted and printed, never failed and never silent:
-# held_out "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5) as 'held out (q4): N', and
-# pending_writes (a session that read writes no ref names) as 'held out (pending_writes): N'.
+# Of the selected records, three kinds are held out, each counted and printed, never failed and never silent:
+# held_out "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5) as 'held out (q4): N',
+# pending_writes (a session that read writes no ref names) as 'held out (pending_writes): N', and the query records
+# whose outcome Task 15 makes (a refusal of refuse_before_reading, whose text names the tree's slash path; an answer
+# with diagnostics or with a caveat other than valid_time_unrestricted and skipped_unknown; a tree with since) as
+# 'held out (task 15): N' (Task 15 drops this hold-out).
 # The Q4 hold-outs are pinned (Task 11): docs/not-done.md, section "Held out for gate Q4", lists them per space,
 # database and call kind with a total, between the lines '<!-- q4-holdouts begin -->' and '<!-- q4-holdouts end -->'.
 # The run fails when that total differs from the held_out_q4 of tests/conformance/vectors-semantic-answers/
@@ -169,7 +172,26 @@ if part:
         sys.exit(f"--part {part}: no space falls in this part")
     print(f"part {part}: {len(chosen)} space(s), {loads[index - 1]} records of {sum(loads)}")
 
-counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending, filtered, not_yet}
+counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending, filtered, task15, not_yet}
+
+
+def task15(record, tree):
+    """Whether a query record's outcome needs Task 15 (the kind check before reading, the diagnostics, the rule and
+    definition caveats): a refusal of refuse_before_reading (its text names the tree's slash path, "... at /"), an
+    answer that carries diagnostics or a caveat other than valid_time_unrestricted and skipped_unknown, or a tree
+    with since."""
+    if isinstance(tree, dict) and "since" in tree:
+        return True
+    refusal = record.get("refusal")
+    if refusal is not None:
+        text = refusal.get("text", "")
+        return text.startswith("the query's '") and "' at /" in text
+    answer = record.get("answer")
+    if not isinstance(answer, dict):
+        return False
+    if "diagnostics" in answer:
+        return True
+    return any(c.get("kind") not in ("valid_time_unrestricted", "skipped_unknown") for c in answer.get("caveats", ()))
 held_q4 = collections.Counter()        # (space, database, kind) -> the records held out for gate Q4
 spaces_out = []
 for n, space in enumerate(chosen, 1):
@@ -198,6 +220,9 @@ for n, space in enumerate(chosen, 1):
             tree = record["args"].get("tree") if call == "query" else None
             if no_aggregate == "1" and isinstance(tree, dict) and ("aggregate" in tree or "group_by" in tree):
                 c["filtered"] += 1
+                continue
+            if call == "query" and task15(record, tree):
+                c["task15"] += 1
                 continue
             if call not in supported:
                 c["not_yet"] += 1
@@ -281,6 +306,8 @@ print(f"held out (q4): {total['q4']}")
 print(f"held out (pending_writes): {total['pending']}")
 if total["filtered"]:
     print(f"filtered (--no-aggregate): {total['filtered']}")
+if total["task15"]:
+    print(f"held out (task 15): {total['task15']}")
 for kind in sorted(not_yet):
     print(f"not yet: {kind} ({not_yet[kind]} calls)")
 sys.exit(1 if not_yet else 0)

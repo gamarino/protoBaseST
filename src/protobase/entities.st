@@ -116,6 +116,7 @@ PBAtom subclass: #PBEntityRecord instanceVariableNames: 'recordTypeName'.
 Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.
 Object subclass: #PBEntityVersion instanceVariableNames: 'reader record entity stored bound'.
+Error subclass: #PBPeriodRefusal.
 PBExpressionReader subclass: #PBEntityConceptReader instanceVariableNames: 'entityReader schema active'.
 
 "=== PBEntityRecord =================================================================================="
@@ -277,6 +278,24 @@ PBSchema >> computedKind: aTypeName name: aName
   (element isNil or: [(element includesKey: 'expression') not]) ifTrue: [^ nil].
   ^ self termKind: ((element at: 'expression') at: 'ast') type: aTypeName.
 
+"The attribute names of aTypeName whose evaluation is their stored value in every subtype (Schema.plannable, :645):
+ fields without a catalogued default and maintained aggregates, none a migration renamed or moved (an alias, or a
+ storage key that is not its name)."
+PBSchema >> plannable: aTypeName
+  | names |
+  names := nil.
+  (PBComposition subtypesOf: aTypeName in: model) do: [:sub |
+    | here |
+    here := Set new.
+    ((self _members: sub) reject: [:e | self _isRetired: e]) do: [:e |
+      | kind |
+      kind := (e includesKey: 'target') ifTrue: ['role'] ifFalse: [e at: 'kind' ifAbsent: ['field']].
+      (((e at: 'kind' ifAbsent: [nil]) = 'computed_stored' or: [kind = 'field' and: [(e includesKey: 'default') not]])
+          and: [(self _aliasesOf: e) isEmpty and: [(e at: 'storage' ifAbsent: [e at: 'name']) = (e at: 'name')]])
+        ifTrue: [here add: (e at: 'name')]].
+    names := names isNil ifTrue: [here] ifFalse: [names select: [:n | here includes: n]]].
+  ^ names ifNil: [Set new].
+
 "=== the kind of a term (kinds.py term_kind :228, _Kinds :74 without strictness) ===================="
 
 "The kind of the term aNode evaluated on an entity of aTypeName ('int', 'decimal', 'bool' or another value kind
@@ -284,6 +303,28 @@ PBSchema >> computedKind: aTypeName name: aName
 PBSchema >> termKind: aNode type: aTypeName
   ^ [self _kindOf: aNode type: aTypeName active: OrderedCollection new]
     on: Error do: [:e | e return: nil].
+
+"kinds.py period_refusal (:218): the refusal, a message with its repair, of the operator valid_at (D109) in the term
+ aNode over records of aTypeName: on records whose type declares no period, or at an instant of another kind than
+ the period's; nil when there is none or the catalog does not say. Static: nothing is read."
+PBSchema >> periodRefusal: aNode type: aTypeName
+  ^ [self _kindOf: aNode type: aTypeName active: OrderedCollection new periods: true. nil]
+    on: Error do: [:e |
+      e return: ((e isKindOf: PBPeriodRefusal) ifTrue: [e messageText] ifFalse: [nil])].
+
+"What to write instead of a valid_at on records without a period (kinds.py _PERIOD_REPAIR)."
+PBSchema class >> periodRepair
+  ^ 'apply ''valid_at'' to the records of a type that declares a period (__validity__ = Validity(...)), or leave it out'.
+
+"The name a refusal gives the kind aKind (kinds.py _shown): its rank's (a str is a text), a float by its own name."
+PBSchema class >> shownKind: aKind
+  | ranks |
+  aKind = 'float' ifTrue: [^ 'float'].
+  ranks := Dictionary new.
+  #(#('int' 'number') #('decimal' 'number') #('bool' 'boolean') #('str' 'text') #('bytes' 'bytes') #('date' 'date')
+    #('time' 'time') #('datetime' 'datetime') #('timedelta' 'duration') #('uuid' 'uuid'))
+    do: [:pair | ranks at: pair first put: pair last].
+  ^ ranks at: aKind ifAbsent: [aKind].
 
 PBSchema >> _stepElement: aTypeName step: aStep
   | entity |
@@ -293,12 +334,15 @@ PBSchema >> _stepElement: aTypeName step: aStep
     detect: [:each | (each at: 'name' ifAbsent: [nil]) = aStep] ifNone: [nil].
 
 PBSchema >> _elementKind: aTypeName element: anElement active: anActive
+  ^ self _elementKind: aTypeName element: anElement active: anActive periods: false.
+
+PBSchema >> _elementKind: aTypeName element: anElement active: anActive periods: isPeriods
   | key |
   (anElement includesKey: 'expression') ifTrue: [
     key := { aTypeName. anElement at: 'name' }.
     (anActive includes: key) ifTrue: [^ nil].
     anActive addLast: key.
-    ^ [self _kindOf: ((anElement at: 'expression') at: 'ast') type: aTypeName active: anActive]
+    ^ [self _kindOf: ((anElement at: 'expression') at: 'ast') type: aTypeName active: anActive periods: isPeriods]
       ensure: [anActive remove: key]].
   (anElement includesKey: 'target') ifTrue: [^ nil].
   ^ anElement at: 'value_type' ifAbsent: [nil].
@@ -327,7 +371,13 @@ PBSchema >> _membersType: anOverTerm type: aTypeName
   ^ typeName.
 
 PBSchema >> _kindOf: aTerm type: aTypeName active: anActive
-  | aNode op args |
+  ^ self _kindOf: aTerm type: aTypeName active: anActive periods: false.
+
+"_Kinds.of without strictness; with isPeriods, every operand is walked as rc6's _Kinds walks it, and a valid_at on
+ records whose type declares no period, or at an instant of another kind, signals PBPeriodRefusal (rc6's texts,
+ _IllKinded with its repair)."
+PBSchema >> _kindOf: aTerm type: aTypeName active: anActive periods: isPeriods
+  | aNode op args walk |
   aNode := PBSchema _plainNode: aTerm.
   ((aNode isKindOf: Array) and: [aNode notEmpty and: [(aNode at: 1) isString]]) ifFalse: [^ nil].
   op := aNode at: 1.
@@ -342,23 +392,38 @@ PBSchema >> _kindOf: aTerm type: aTypeName active: anActive
       (element isNil or: [(self _entity: (element at: 'target' ifAbsent: [nil])) isNil]) ifTrue: [^ nil].
       typeName := element at: 'target'].
     element := self _stepElement: typeName step: args last.
-    ^ element isNil ifTrue: [nil] ifFalse: [self _elementKind: typeName element: element active: anActive]].
+    ^ element isNil ifTrue: [nil] ifFalse: [self _elementKind: typeName element: element active: anActive periods: isPeriods]].
   (#('+' '-' '*' '/') includes: op) ifTrue: [
     | kinds |
     kinds := args collect: [:arg |
       | kind |
-      kind := self _kindOf: arg type: aTypeName active: anActive.
+      kind := self _kindOf: arg type: aTypeName active: anActive periods: isPeriods.
       (kind notNil and: [(#('int' 'decimal') includes: kind) not]) ifTrue: [nil] ifFalse: [kind]].
     op = '/' ifTrue: [^ 'decimal'].
     (kinds includes: nil) ifTrue: [^ nil].
     ^ (kinds allSatisfy: [:kind | kind = 'int']) ifTrue: ['int'] ifFalse: ['decimal']].
-  (#('==' '!=' '<' '<=' '>' '>=' 'and' 'or' 'not' 'is_missing' 'is_unknown' 'has_no_value' 'in' 'valid_at') includes: op)
-    ifTrue: [^ 'bool'].
+  walk := [:anArgs :aType | isPeriods ifTrue: [anArgs do: [:arg | self _kindOf: arg type: aType active: anActive periods: true]]].
+  op = 'valid_at' ifTrue: [
+    | instant period |
+    instant := (isPeriods and: [args notEmpty]) ifTrue: [self _kindOf: args first type: aTypeName active: anActive periods: true] ifFalse: [nil].
+    (isPeriods and: [aTypeName notNil and: [(self _entity: aTypeName) notNil]]) ifTrue: [
+      period := (self _entity: aTypeName) at: 'validity' ifAbsent: [nil].
+      (PBCatalogModel _isFalsy: period) ifTrue: [
+        ^ PBPeriodRefusal signal: 'operator ''valid_at'' reads the period of the record, and '
+          , (PBStatements repr: aTypeName) , ' has no period: ' , PBSchema periodRepair].
+      (instant notNil and: [instant ~= (period at: 'kind')]) ifTrue: [
+        ^ PBPeriodRefusal signal: 'operator ''valid_at'' reads the period of ' , (PBStatements repr: aTypeName)
+          , ', which is of ' , (period at: 'kind') , 's, at a ' , (PBSchema shownKind: instant) , ': give the instant as a '
+          , (period at: 'kind')]].
+    ^ 'bool'].
+  (#('==' '!=' '<' '<=' '>' '>=' 'and' 'or' 'not' 'is_missing' 'is_unknown' 'has_no_value' 'in') includes: op)
+    ifTrue: [walk value: args value: aTypeName. ^ 'bool'].
   ((#('sum' 'count' 'min' 'max' 'avg') includes: op) and: [args notEmpty]) ifTrue: [
     | members term |
-    op = 'count' ifTrue: [^ 'int'].
     members := self _membersType: args first type: aTypeName.
-    term := args size > 1 ifTrue: [self _kindOf: (args at: 2) type: members active: anActive] ifFalse: [nil].
+    op = 'count' ifTrue: [walk value: args allButFirst value: members. ^ 'int'].
+    term := args size > 1 ifTrue: [self _kindOf: (args at: 2) type: members active: anActive periods: isPeriods] ifFalse: [nil].
+    walk value: (args size > 2 ifTrue: [args copyFrom: 3 to: args size] ifFalse: [#()]) value: members.
     (op = 'sum' or: [op = 'avg']) ifTrue: [
       (term notNil and: [(#('int' 'decimal') includes: term) not]) ifTrue: [term := nil].
       ^ op = 'avg' ifTrue: ['decimal'] ifFalse: [term]].
@@ -834,9 +899,14 @@ PBEntityConceptReader >> follow: aValue
     ^ entityReader convert: found entity: nil schema: schema].
   ^ found.
 
+"The instant a role bound by lineage is read at (rc6's reading_instant): the session's validAt, nil for now. A
+ query's reader (PBQueryReader, semquery.st) answers the query's valid_at when it gives one."
+PBEntityConceptReader >> readingInstant
+  ^ entityReader session validAt.
+
 "What follow: gives, except through a role bound by lineage (D111): the record of the member of the lineage of the
- cell aValue names whose period holds at the session's validAt, or now (rc6's _ConceptReader.follow_role :937; the
- date of a query that gives one is Task 14a's), MISSING when none does."
+ cell aValue names whose period holds at readingInstant, or now when it is nil (rc6's _ConceptReader.follow_role
+ :937), MISSING when none does."
 PBEntityConceptReader >> followRole: aHolder step: aStep value: aValue
   | typeName declared found |
   ((aValue isClassObject not and: [aValue isKindOf: PBMutableObject]) and: [PBExpressionEvaluator _isAtom: aHolder])
@@ -844,7 +914,7 @@ PBEntityConceptReader >> followRole: aHolder step: aStep value: aValue
       typeName := PBMigrations typeNameOf: aHolder.
       declared := (schema has: typeName) ifTrue: [schema lookup: typeName name: aStep] ifFalse: [nil].
       (declared notNil and: [(declared at: 'binding' ifAbsent: [nil]) = 'lineage']) ifTrue: [
-        found := PBLineage resolve: aValue reader: self schema: schema at: entityReader session validAt.
+        found := PBLineage resolve: aValue reader: self schema: schema at: self readingInstant.
         ^ found isNil ifTrue: [PBMissing default] ifFalse: [found last]]].
   ^ self follow: aValue.
 

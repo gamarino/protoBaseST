@@ -23,11 +23,14 @@ written by supersede, a write of phase 5).
       rc6's _now, the instant 'now' a lineage is read at without a date: today in UTC for a period of dates; the
       current UTC instant for one of datetimes, naive when aRecord's start is naive (a naive and an aware datetime
       do not compare)
-  PBPeriods instant: anInstantOrNil periods: aDictionary
+  PBPeriods instant: anInstantOrNil periods: aDictionary [recomputed: aCollection]
       rc6's Periods: the record periods a read keeps records by, aDictionary type name -> validity, read at
       anInstantOrNil (nil: every period). holds: aRecord answers whether the record is read: always, unless its type
       has a period and the instant is outside it. A PBMembers read at a session date keeps its members by one
-      (PBEntityReader holding:schema:)
+      (PBEntityReader holding:schema:), and a query by another (semquery.st, plan Task 14a): aCollection holds the
+      { type name. attribute } of each maintained aggregate over members with a period, which a query at the
+      instant computes (recomputes:name:), and seen (a query's periods only) the types with a period holds: was asked about (the types
+      a query at no date says it read every period of)
   PBLineage class >> predecessorsKey, successorsKey
       '~predecessors' and '~successors'
   PBLineage class >> linksOf: aRecord key: aKey
@@ -53,7 +56,7 @@ Import from: 'protobase/migrations'.
 Import from: 'protobase/evaluate'.
 Import from: 'protobase/semjson'.
 
-Object subclass: #PBPeriods instanceVariableNames: 'instant periods'.
+Object subclass: #PBPeriods instanceVariableNames: 'instant periods recomputed seen'.
 Object subclass: #PBLineage.
 
 "=== PBPeriods ========================================================================================"
@@ -61,14 +64,22 @@ Object subclass: #PBLineage.
 PBPeriods class >> new
   ^ PBUserError signal: 'PBPeriods is made with PBPeriods instant: anInstantOrNil periods: aDictionary'.
 
+"The periods a session's reads keep records by: immutable, so a PBMembers holding them may be shared."
 PBPeriods class >> instant: anInstantOrNil periods: aDictionary
-  ^ self basicNew _setInstant: anInstantOrNil periods: aDictionary.
+  ^ self basicNew _setInstant: anInstantOrNil periods: aDictionary recomputed: #() seen: nil.
 
-PBPeriods >> _setInstant: anInstantOrNil periods: aDictionary
+"The periods of one query (rc6's Periods of _query): seen collects the types holds: was asked about, so the object
+ belongs to the one query that made it and is never shared."
+PBPeriods class >> instant: anInstantOrNil periods: aDictionary recomputed: aCollection
+  ^ self basicNew _setInstant: anInstantOrNil periods: aDictionary recomputed: aCollection seen: Set new.
+
+PBPeriods >> _setInstant: anInstantOrNil periods: aDictionary recomputed: aCollection seen: aSetOrNil
   "Runs once, on a fresh instance."
   periods isNil ifFalse: [^ PBUserError signal: 'PBPeriods is initialised once'].
   instant := anInstantOrNil.
   periods := aDictionary.
+  recomputed := aCollection asArray.
+  seen := aSetOrNil.
   ^ self.
 
 PBPeriods >> instant
@@ -77,12 +88,23 @@ PBPeriods >> instant
 PBPeriods >> periods
   ^ periods.
 
+"Whether a query at the instant computes the maintained aggregate aName of a record of aTypeName over the members
+ that hold then, instead of reading its stored value (rc6's _recomputed)."
+PBPeriods >> recomputes: aTypeName name: aName
+  ^ recomputed anySatisfy: [:pair | pair first = aTypeName and: [pair last = aName]].
+
+"The types with a period whose records holds: was asked about (rc6's Periods.seen): what a query read; empty for
+ a session's periods, which record nothing."
+PBPeriods >> seen
+  ^ seen isNil ifTrue: [Set new] ifFalse: [seen copy].
+
 "Whether aRecord is read (rc6's Periods.holds): always, unless its type has a period and the instant is outside it."
 PBPeriods >> holds: aRecord
   | owner period |
   owner := PBMigrations typeNameOf: aRecord.
   period := owner isNil ifTrue: [nil] ifFalse: [periods at: owner ifAbsent: [nil]].
   period isNil ifTrue: [^ true].
+  seen isNil ifFalse: [seen add: owner].
   ^ instant isNil or: [self class period: period holds: aRecord at: instant owner: owner].
 
 PBPeriods class >> _isAbsent: aValue

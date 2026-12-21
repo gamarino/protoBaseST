@@ -3,19 +3,23 @@
 # run as a test on its own (the runner skips files starting with '_').
 #
 #   _rc6_entity_reads.sh record OUT [SET]
-#                                      extracts rc6's tests/, docs/ and examples/ at the pinned commit (the extraction
+#                                      extracts rc6's tests/, docs/, examples/ and benchmarks/ at the pinned commit (the extraction
 #                                      recipe: git archive into OUT/rc6), runs py_rc6_entity_reads.py with the rc6
 #                                      venv, which runs rc6's own test functions of the Task 12a rows (SET fields, the
-#                                      default), of the Task 12b rows (SET roles) or of the Task 13 rows (SET lineage:
-#                                      valid time, lineage and relationship identity) and records every entity
-#                                      read they make (OUT/out/run.json, OUT/out/calls.json, and the spaces under
+#                                      default), of the Task 12b rows (SET roles), of the Task 13 rows (SET lineage:
+#                                      valid time, lineage and relationship identity) or of the Task 14a rows (SET
+#                                      query: the queries, check_query and to_planner calls they make; a query with
+#                                      an aggregate or a group_by is Task 14b's, counted and left out of the
+#                                      requests) and records every entity read they make (OUT/out/run.json, OUT/out/calls.json, and the spaces under
 #                                      OUT/out/spaces), and checks the recording against the set's pin: the count of
 #                                      calls.json's lines and its SHA-256. It then writes OUT/requests.jsonl (one
 #                                      read per line: fn, space, database, ref, valid_at (the session's date, when it
 #                                      has one), and cell, steps (a path, when not empty) and name, role, version or
-#                                      item, or type_name),
+#                                      item, or type_name; tree and members, or ast and defaults, for the set query),
 #                                      OUT/expected.jsonl (rc6's outcome of each, {answer} or {refusal}) and
-#                                      OUT/labels.txt (the test and the read, for the comparator's messages)
+#                                      OUT/labels.txt (the test and the read, for the comparator's messages) and
+#                                      OUT/calls.txt (each read's fn: a query's explain and terms are compared for
+#                                      presence only)
 #   _rc6_entity_reads.sh compare OUT   compares OUT/actual.jsonl, which entity_read_fields.st writes through
 #                                      PBSemanticJson, with OUT/expected.jsonl through compare_semantic.py --strict
 #                                      (refusal texts through rc6_refusal_texts.tsv)
@@ -23,7 +27,8 @@
 # The recording is deterministic: calls.json numbers the random part of every cell and statement name per test
 # (py_rc6_entity_reads.py). A change of rc6, of the venv or of the recorder changes the count or the digest, and the
 # recording stops here; update PINNED_CALLS and PINNED_SHA256 only after reading why it changed. Prints
-# 'recorded N reads of T tests (P pending, U unrecorded)'.
+# 'recorded N reads of T tests (P pending, U unrecorded)', and ', A held out for Task 14b' inside the parentheses when
+# the set query recorded A queries with an aggregate.
 #
 # Both modes exit 0 when everything holds, 1 otherwise, and 77 without the rc6 venv (env_rc6.sh). record takes a few
 # seconds.
@@ -41,13 +46,15 @@ PINNED_CALLS_roles=34
 PINNED_SHA256_roles=b7abf7257216682de320f729ef6cade496f6e5d37392c8e7053be1a8d2eef4aa
 PINNED_CALLS_lineage=92
 PINNED_SHA256_lineage=8dcc9968a236fc54cc118658d65372f6c700950b83f7332184b49e8de1d3f4bf
+PINNED_CALLS_query=130
+PINNED_SHA256_query=e4af9e93834ab25e66e85270733be969ae8e056593674b1b20afb93d33cd17b3
 fail() { echo "FAIL: $*"; exit 1; }
 
 MODE="${1:-}"
 OUT="${2:-}"
 SET="${3:-fields}"
-[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage] (OUT an existing directory)"
-case "$SET" in fields|roles|lineage) ;; *) fail "unknown set '$SET' (fields, roles or lineage)" ;; esac
+[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage|query] (OUT an existing directory)"
+case "$SET" in fields|roles|lineage|query) ;; *) fail "unknown set '$SET' (fields, roles, lineage or query)" ;; esac
 PINNED_CALLS="PINNED_CALLS_$SET"; PINNED_CALLS="${!PINNED_CALLS}"
 PINNED_SHA256="PINNED_SHA256_$SET"; PINNED_SHA256="${!PINNED_SHA256}"
 
@@ -56,8 +63,8 @@ record)
     [[ -d "$SRC" ]] || fail "proto_db repository not found: $SRC (set PROTOBASE_REPO)"
     [[ -n "$TAG_COMMIT" ]] || fail "no TAG_COMMIT in setup_venv_rc6.sh"
     mkdir -p "$OUT/rc6" "$OUT/out-parent"
-    git -C "$SRC" archive "$TAG_COMMIT" tests docs examples | tar -x -C "$OUT/rc6" \
-        || fail "cannot extract tests, docs and examples at $TAG_COMMIT"
+    git -C "$SRC" archive "$TAG_COMMIT" tests docs examples benchmarks | tar -x -C "$OUT/rc6" \
+        || fail "cannot extract tests, docs, examples and benchmarks at $TAG_COMMIT"
     (cd "$OUT/out-parent" && PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" \
         "$HERE/py_rc6_entity_reads.py" "$OUT/rc6" "$OUT/out" "$SET") > "$OUT/py.log" 2>&1 \
         || { cat "$OUT/py.log"; fail "py_rc6_entity_reads.py failed"; }
@@ -70,10 +77,15 @@ import json, os, sys
 out = sys.argv[1]
 with open(os.path.join(out, "out", "run.json"), encoding="utf-8") as f:
     run = json.load(f)
-requests, expected, labels = [], [], []
+requests, expected, labels, kinds, aggregates = [], [], [], [], 0
 for call in run["calls"]:
-    request = {k: call[k] for k in ("fn", "space", "database", "ref", "number")}
-    for key in ("valid_at", "cell", "steps", "name", "role", "type_name", "version", "item"):
+    tree = call.get("tree")
+    if call["fn"] == "query" and isinstance(tree, dict) and ("aggregate" in tree or "group_by" in tree):
+        aggregates += 1         # a query with an aggregate is Task 14b's: counted, never replayed here
+        continue
+    request = {k: call[k] for k in ("fn", "space", "database", "ref", "number") if k in call}
+    for key in ("valid_at", "cell", "steps", "name", "role", "type_name", "version", "item", "tree", "members", "ast",
+                "defaults"):
         if key in call:
             request[key] = call[key]
     requests.append(request)
@@ -81,6 +93,7 @@ for call in run["calls"]:
     steps = "".join(f".{role}" + ("" if index is None else f"[{index}]") for role, index in call.get("steps", []))
     dated = "" if "valid_at" not in call else " at " + next(iter(call["valid_at"].values()))
     item = "" if "item" not in call else ", " + call["item"]["cell"]
+    kinds.append(call["fn"])
     labels.append(f"{call['test']} {call['fn']}({call.get('cell', call.get('type_name', ''))}{steps}"
                   f"{', ' + call['name'] if 'name' in call else ''}{', ' + call['role'] if 'role' in call else ''}"
                   f"{item}){dated}")
@@ -89,17 +102,20 @@ for name, rows in (("requests.jsonl", requests), ("expected.jsonl", expected)):
         f.write("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows))
 with open(os.path.join(out, "labels.txt"), "w", encoding="utf-8") as f:
     f.write("".join(label + "\n" for label in labels))
+with open(os.path.join(out, "calls.txt"), "w", encoding="utf-8") as f:
+    f.write("".join(kind + "\n" for kind in kinds))
 tests = run["tests"]
 if any(t["outcome"] != "passed" for t in tests):
     sys.exit("an rc6 test did not pass: " + str([t for t in tests if t["outcome"] != "passed"]))
 pending = sum(t["pending"] for t in tests)
 unrecorded = sum(sum(t["unrecorded"].values()) for t in tests)
-print(f"recorded {len(requests)} reads of {len(tests)} tests ({pending} pending, {unrecorded} unrecorded)")
+held = f", {aggregates} held out for Task 14b" if aggregates else ""
+print(f"recorded {len(requests)} reads of {len(tests)} tests ({pending} pending, {unrecorded} unrecorded{held})")
 PY
     ;;
 compare)
     "$PY_RC6" -I "$HERE/compare_semantic.py" "$OUT/expected.jsonl" "$OUT/actual.jsonl" --strict \
-        --labels "$OUT/labels.txt" || exit 1
+        --labels "$OUT/labels.txt" --calls "$OUT/calls.txt" || exit 1
     ;;
 *)
     fail "usage: _rc6_entity_reads.sh record|compare OUT"

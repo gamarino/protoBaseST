@@ -3,8 +3,9 @@ Tasks 12a and 12b; tests/interop/_rc6_entity_reads.sh, tests/unit/entity_read_fi
 
     py_rc6_entity_reads.py ROOT OUTDIR [SET]
 
-SET is "fields" (the default: the test functions of Task 12a, TESTS), "roles" (those of Task 12b, ROLE_TESTS) or
-"lineage" (those of Task 13, LINEAGE_TESTS: valid time, lineage and relationship identity).
+SET is "fields" (the default: the test functions of Task 12a, TESTS), "roles" (those of Task 12b, ROLE_TESTS),
+"lineage" (those of Task 13, LINEAGE_TESTS: valid time, lineage and relationship identity) or "query" (those of Task
+14a, QUERY_TESTS: the queries, shape checks and planner translations the test functions make).
 
 ROOT is a directory holding rc6's tests/ and docs/, extracted with the extraction recipe (git archive of the pinned rc6
 commit). Each test function of TESTS (below) is run by a minimal stand-in for pytest (fixtures with yield, of the test
@@ -30,6 +31,18 @@ what rc6 answered:
                               the count of the stored collection of those members (Members.collection.count; null
                               while the end holds nothing) (Task 13)
     valid_at                  SemanticSession.valid_at: the session's valid-time date, or null (Task 13)
+
+In the set query (Task 14a), only these calls are recorded, each when a test function makes it itself:
+
+    query(tree, members)      SemanticSession.query: the tree and the members flag in the typed forms of the corpus
+                              recorder (py_rc6_semantic_record.py arg_form), the answer in its answer form (rows,
+                              explain, version, query, terms, caveats and members as the session gave them)
+    check_query(tree)         entities.check_query: null, or the refusal
+    to_planner(ast, defaults) expressions.to_planner: the planner expression's describe() (null for none), defaults
+                              the sorted names given
+
+A parametrized test function (pytest.mark.parametrize, combined as pytest combines its marks) runs once per parameter
+set, its id suffixed [i]. The sets lineage and query name cells by numbered_cells (below).
 
 The calls of Task 13 (lineage, size, includes, collection_count and valid_at) are recorded in the set lineage only,
 and only when a test function makes them itself, never when proto_db makes them while it answers another call. A call of a session opened with a
@@ -57,7 +70,8 @@ Two files are written:
   "fn", "space", "database", "ref", "number", "cell", "steps" (when not empty), "name", "role" or "type_name",
   "answer" or "refusal"}]}: what the replay reads (space a directory under OUTDIR/spaces, ref the version's reference
   in base64);
-- OUTDIR/calls.json: the same calls without what differs between two runs (the space directory, the ref, the
+- OUTDIR/calls.json: the same calls without what differs between two runs (the space directory, the ref (and the
+  ref of a query answer's version, written "<ref>"), the
   random part of a cell name: every cell name '<type>#<32 hex digits>' is numbered per test, '<type>#<n>', in the
   order the test's calls first name it; a statement id 'stmt#<32 hex digits>' likewise; the members of an unordered
   end sorted, since a Set's traversal order follows the hash of the random cell names), one call per line: the form
@@ -137,6 +151,47 @@ LINEAGE_TESTS = [
     "unit/test_semantic_lineage.py::test_lineage_through_a_snapshot_reads_the_version",
     "unit/test_semantic_relationship_identity.py::test_an_identified_atom_carries_notes",
     "unit/test_semantic_relationship_identity.py::test_an_identified_relationship_is_a_role_target",
+]
+
+#: The rc6 test functions of the rows plan Task 14a owns that run a query (SemanticSession.query), check a query's
+#: shape (entities.check_query) or translate a term for the planner (expressions.to_planner), called by the test
+#: function itself; a parametrized one is run once per parameter set, its id suffixed [i] (i from 0).
+QUERY_TESTS = [
+    "unit/test_semantic_agent_writes.py::test_a_parameter_is_valid_only_in_a_verified_query",
+    "unit/test_semantic_expressions.py::test_to_planner_translates_simple_predicates",
+    "unit/test_semantic_expressions.py::test_to_planner_returns_none_for_two_attributes",
+    "unit/test_semantic_expressions.py::test_a_query_refuses_an_over_deep_tree_before_evaluating_any_of_it",
+    "unit/test_semantic_expressions.py::test_a_comparison_with_an_unknown_constant_is_never_given_to_the_planner",
+    "unit/test_semantic_migrations.py::test_a_query_reads_converted_records_by_the_new_name_and_the_alias",
+    "unit/test_semantic_migrations.py::test_an_index_declared_after_a_rename_reads_every_record",
+    "unit/test_semantic_relations.py::test_sales_by_order_date_use_the_index",
+    "unit/test_semantic_relations.py::test_a_member_attribute_index_and_a_refused_shape",
+    "unit/test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained",
+    "unit/test_semantic_extent.py::test_the_shape_of_an_extent",
+    "unit/test_semantic_extent.py::test_an_extent_is_an_origin_of_the_from_only",
+    "unit/test_semantic_extent.py::test_an_extent_of_a_type_the_catalog_does_not_describe_is_refused",
+    "unit/test_semantic_extent.py::test_an_extent_is_every_entity_of_the_type_and_its_subtypes_in_cell_name_order",
+    "unit/test_semantic_extent.py::test_an_extent_with_where_select_order_and_limit",
+    "unit/test_semantic_extent.py::test_an_extent_with_of_type",
+    "unit/test_semantic_extent.py::test_an_extent_finds_an_entity_reclassified_into_a_subtype",
+    "unit/test_semantic_extent.py::test_an_empty_extent",
+    "unit/test_semantic_extent.py::test_a_cell_handle_is_the_entity_an_extent_row_reads",
+    "unit/test_semantic_extent.py::test_an_extent_finds_an_entity_in_a_cell_named_for_a_second_supertype",
+    "unit/test_semantic_query_keys.py::test_order_by_and_limit_name_the_customer_closest_to_its_limit",
+    "unit/test_semantic_query_keys.py::test_a_member_lacking_the_ordered_term_sorts_last_and_never_wins_a_limit",
+    "unit/test_semantic_query_keys.py::test_ties_keep_the_scan_order_and_a_second_key_breaks_them",
+    "unit/test_semantic_query_keys.py::test_check_query_refuses_malformed_keys",
+    "unit/test_semantic_unknown.py::test_a_where_on_unknown_selects_with_is_unknown",
+    "unit/test_semantic_valid_time.py::test_valid_at_composes_with_as_of",
+    "unit/test_semantic_valid_time.py::test_a_period_of_datetimes",
+    "unit/test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept",
+    "unit/test_semantic_lineage.py::test_a_lineage_with_two_members_at_the_date_is_refused_naming_them",
+    "unit/test_semantic_relationship_identity.py::test_the_extent_of_an_identified_relationship_reads_its_cells",
+    "unit/test_semantic_relationship_identity.py::test_a_via_row_of_an_identified_atom_carries_its_entity",
+    "unit/test_semantic_erp_experiment.py::test_the_starting_cells_are_what_the_fixtures_promise",
+    "unit/test_semantic_statement_kinds.py::test_a_defined_concept_is_queryable",
+    "unit/test_semantic_data_types.py::test_records_of_a_data_type_are_created_read_updated_and_queried",
+    "unit/test_semantic_data_types.py::test_a_data_type_may_specialize_a_code_type",
 ]
 
 CURRENT = {"test": None, "depth": 0, "tmp": None}
@@ -304,9 +359,9 @@ def walk(fresh, path):
     return current
 
 
-def outcome(fn, *args):
+def outcome(fn, form_of=None):
     try:
-        return {"answer": answer_form(fn(*args))}
+        return {"answer": (answer_form if form_of is None else form_of)(fn())}
     except _Unrecordable:
         raise
     except ProtoDBError as e:
@@ -336,11 +391,49 @@ def _from_a_test() -> bool:
     return os.sep + os.path.join("tests", "unit") + os.sep in caller
 
 
-def recorder(fn_name, original, describe, replay, direct=False, shape=None):
+def pure_recorder(fn_name, original, describe):
+    """Wrap a function that reads no database (check_query, to_planner): a call the test function makes itself is
+    recorded with its outcome, ``describe(args)`` giving the call's arguments in the record (no space, no ref)."""
+    def wrapped(*args, **kwargs):
+        if CURRENT["test"] is None or CURRENT["depth"] or not _from_a_test():
+            return original(*args, **kwargs)
+        CURRENT["depth"] += 1
+        try:
+            try:
+                result, error = original(*args, **kwargs), None
+            except BaseException as e:      # noqa: BLE001 - recorded, then raised again
+                result, error = None, e
+        finally:
+            CURRENT["depth"] -= 1
+        test = CURRENT["test"]
+        if error is None:
+            form = {"answer": None if result is None or fn_name != "to_planner" else to_json(result.describe())}
+        elif isinstance(error, ProtoDBError):
+            form = {"refusal": refusal(error)}
+        else:
+            FOREIGN.append(f"{test['id']}: {fn_name}: {type(error).__name__}: {error}")
+            form = None
+        if form is not None:
+            CALLS.append({"test": test["id"], "fn": fn_name, **describe(*args, **kwargs), **form})
+        if error is not None:
+            raise error
+        return result
+    return wrapped
+
+
+def query_form(answer):
+    """A query's answer in the corpus recorder's form (py_rc6_semantic_record.answer_form), its members kept."""
+    import py_rc6_semantic_record
+    return py_rc6_semantic_record.answer_form(answer)
+
+
+def recorder(fn_name, original, describe, replay, direct=False, shape=None, form_of=None):
     """Wrap ``original``: an outermost call is recorded with its outcome; ``describe(args)`` gives the session and the
     call's arguments in the record, ``replay(fresh_session, args)`` repeats it on a fresh snapshot session (at the
     session's valid_at). With ``direct``, only a call a test function makes itself is recorded; with ``shape``, the
-    answer recorded is ``shape(result)`` (the wrapper still returns the result)."""
+    answer recorded is ``shape(result)`` (the wrapper still returns the result); with ``form_of``, the answer is
+    written by it instead of answer_form."""
+    written = answer_form if form_of is None else form_of
     def wrapped(*args, **kwargs):
         if CURRENT["test"] is None or CURRENT["depth"] or (direct and not _from_a_test()):
             return original(*args, **kwargs)
@@ -360,7 +453,7 @@ def recorder(fn_name, original, describe, replay, direct=False, shape=None):
             else:
                 db, space, number, ref, through_transaction = source_of(session)
                 if error is None:
-                    form = {"answer": answer_form(result if shape is None else shape(result))}
+                    form = {"answer": written(result if shape is None else shape(result))}
                 elif isinstance(error, ProtoDBError):
                     form = {"refusal": refusal(error)}
                 else:
@@ -372,7 +465,7 @@ def recorder(fn_name, original, describe, replay, direct=False, shape=None):
                         CURRENT["depth"] += 1
                         try:
                             again = outcome(lambda: replay(semantic(db.snapshot_at(ref), valid_at=session.valid_at),
-                                                           *args, **kwargs))
+                                                           *args, **kwargs), written)
                         except _Unrecordable:
                             again = None
                         finally:
@@ -521,7 +614,53 @@ def _count_of(members):
     return None if found is None else found.count
 
 
+def _query_args(self, tree, *, members=False, selection=None):
+    if selection is not None:
+        raise AssertionError("a query given a selection callable: support it before recording it")
+    import py_rc6_semantic_record
+    return self, {"tree": py_rc6_semantic_record.arg_form(tree), "members": members}
+
+
+def _query_replay(fresh, self, tree, *, members=False, selection=None):
+    return fresh.query(tree, members=members)
+
+
+def _ast_fields(ast, defaults=()):
+    import py_rc6_semantic_record
+    return {"ast": py_rc6_semantic_record.arg_form(ast), "defaults": sorted(defaults)}
+
+
+def _tree_fields(tree):
+    import py_rc6_semantic_record
+    return {"tree": py_rc6_semantic_record.arg_form(tree)}
+
+
+QUERY_WRAPPERS = {}
+
+
+def patch_query():
+    """The set query: SemanticSession.query, entities.check_query and expressions.to_planner, each called by a test
+    function itself (the test modules' own names for them are patched when a module is loaded, patch_module)."""
+    from proto_db.semantic import expressions as expressions_module
+    cls = session_module.SemanticSession
+    cls.query = recorder("query", cls.query, _query_args, _query_replay, direct=True, form_of=query_form)
+    QUERY_WRAPPERS["check_query"] = pure_recorder("check_query", entities_module.check_query, _tree_fields)
+    QUERY_WRAPPERS["to_planner"] = pure_recorder("to_planner", expressions_module.to_planner, _ast_fields)
+    entities_module.check_query = QUERY_WRAPPERS["check_query"]
+    expressions_module.to_planner = QUERY_WRAPPERS["to_planner"]
+
+
+def patch_module(module):
+    """A test module's own imported names for the functions the set query records."""
+    for name, wrapped in QUERY_WRAPPERS.items():
+        if name in vars(module):
+            setattr(module, name, wrapped)
+
+
 def patch_all():
+    if SET == "query":
+        patch_query()
+        return
     ops = entities_module.Operations
     ops.attribute = recorder("attribute", tagging(ops.attribute), _attribute_args, _attribute_replay)
     ops.navigate = recorder("navigate", tagging(ops.navigate), _navigate_args, _navigate_replay)
@@ -547,6 +686,21 @@ def patch_all():
                                            shape=lambda found: None if found is None else found.count))
 
 
+def registered_file_storage(module):
+    """The set query: the FileStorage a test module (or conftest) builds a space with, registered as a space of the
+    recording (its directory is kept, under OUTDIR/tmp)."""
+    original = getattr(module, "FileStorage", None)
+    if original is None or getattr(original, "_registered", False):
+        return
+
+    def make(path, *args, **kwargs):
+        storage = original(path, *args, **kwargs)
+        SPACES[id(storage)] = os.path.abspath(str(path))
+        return storage
+    make._registered = True
+    module.FileStorage = make
+
+
 def file_storage_factory(spaces_dir):
     """What a test module's MemoryStorage() makes while it is recorded: a FileStorage over a new directory."""
     def make(*args, **kwargs):
@@ -559,14 +713,32 @@ def file_storage_factory(spaces_dir):
     return make
 
 
-def run(fn, module, test):
-    if getattr(fn, "_params", None):
+def parameter_sets(fn):
+    """The keyword arguments of each run of a parametrized test function (its parametrize marks, outermost first,
+    combined as pytest combines them), or [{}] for one that is not."""
+    sets = [{}]
+    for names, values in getattr(fn, "_params", ()):
+        names = [n.strip() for n in names.split(",")] if isinstance(names, str) else list(names)
+        rows = [dict(zip(names, v if len(names) > 1 else (v,))) for v in values]
+        sets = [{**done, **row} for done in sets for row in rows]
+    return sets
+
+
+def run(fn, module, test, given=None):
+    if getattr(fn, "_params", None) and given is None:
         raise AssertionError(f"{test['id']} is parametrized: support it before recording it")
+    given = given or {}
     autouse = [f for f in vars(module).values() if getattr(f, "_fixture", False) and f._autouse]
     with contextlib.ExitStack() as stack:
         cache = {}
-        tmp = tempfile.mkdtemp()
-        stack.callback(shutil.rmtree, tmp, True)
+        if SET == "query":
+            # A fixture may build its space under tmp_path with a FileStorage of its own (conftest's erp_db): the
+            # directory is kept under OUTDIR for the replay (registered_file_storage), never removed here.
+            tmp = os.path.join(OUTDIR, "tmp", str(len(os.listdir(os.path.join(OUTDIR, "tmp"))) + 1))
+            os.makedirs(tmp)
+        else:
+            tmp = tempfile.mkdtemp()
+            stack.callback(shutil.rmtree, tmp, True)
         monkeypatch = _MonkeyPatch()
         stack.callback(monkeypatch.undo)
 
@@ -595,7 +767,7 @@ def run(fn, module, test):
 
         for f in autouse:
             call(f)
-        arguments = {p: resolve(p) for p in inspect.signature(fn).parameters}
+        arguments = {p: given[p] if p in given else resolve(p) for p in inspect.signature(fn).parameters}
         CURRENT["test"] = test
         try:
             fn(**arguments)
@@ -625,6 +797,10 @@ def normalized(calls):
                 table[key] = sum(1 for k in table if k.startswith("stmt#")) + 1
             return f"stmt#{table[key]}"
         form = {k: v for k, v in call.items() if k not in ("space", "ref")}
+        answer = form.get("answer")
+        if isinstance(answer, dict) and isinstance(answer.get("version"), dict) and "ref" in answer["version"]:
+            # A query answer names its version's ref, which holds the space's random origin id.
+            form["answer"] = {**answer, "version": {**answer["version"], "ref": "<ref>"}}
         text = json.dumps(form, ensure_ascii=False)
         lines.append(json.dumps(unordered_sorted(json.loads(STATEMENT.sub(statement, CELL.sub(cell, text)))),
                                 ensure_ascii=False))
@@ -664,25 +840,35 @@ def numbered_cells():
 def main():
     spaces_dir = os.path.join(OUTDIR, "spaces")
     os.makedirs(spaces_dir)
+    os.makedirs(os.path.join(OUTDIR, "tmp"))
     patch_all()
-    if SET == "lineage":
+    if SET in ("lineage", "query"):
         numbered_cells()
     factory = file_storage_factory(spaces_dir)
     tests = []
-    for line in {"fields": TESTS, "roles": ROLE_TESTS, "lineage": LINEAGE_TESTS}[SET]:
+    if SET == "query":
+        importlib.import_module("tests.unit.conftest")      # its fixtures' FileStorage registered with the modules
+    for line in {"fields": TESTS, "roles": ROLE_TESTS, "lineage": LINEAGE_TESTS, "query": QUERY_TESTS}[SET]:
         path, function = line.split("::")
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
         # Every test module loaded so far: a fixture may come from another one (test_agent_operations' db).
         for loaded in list(sys.modules.values()):
             if getattr(loaded, "__name__", "").startswith("tests.") and hasattr(loaded, "MemoryStorage"):
                 loaded.MemoryStorage = factory
-        test = {"id": line, "unrecorded": {}, "pending": 0}
-        try:
-            run(getattr(module, function), module, test)
-            test["outcome"] = "passed"
-        except BaseException as e:  # noqa: BLE001 - the failure is recorded, and fails the run
-            test["outcome"] = f"failed: {type(e).__name__}: {e}"
-        tests.append(test)
+            if getattr(loaded, "__name__", "").startswith("tests."):
+                patch_module(loaded)
+                if SET == "query":
+                    registered_file_storage(loaded)
+        fn = getattr(module, function)
+        parametrized = bool(getattr(fn, "_params", None))
+        for index, given in enumerate(parameter_sets(fn)):
+            test = {"id": f"{line}[{index}]" if parametrized else line, "unrecorded": {}, "pending": 0}
+            try:
+                run(fn, module, test, given if parametrized else None)
+                test["outcome"] = "passed"
+            except BaseException as e:  # noqa: BLE001 - the failure is recorded, and fails the run
+                test["outcome"] = f"failed: {type(e).__name__}: {e}"
+            tests.append(test)
     with open(os.path.join(OUTDIR, "run.json"), "w", encoding="utf-8") as f:
         json.dump({"tests": tests, "calls": CALLS}, f, ensure_ascii=False, indent=1)
     with open(os.path.join(OUTDIR, "calls.json"), "w", encoding="utf-8") as f:

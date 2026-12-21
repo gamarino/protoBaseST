@@ -23,6 +23,9 @@ Decimal arithmetic is decimalmath.st's (PBDecimalMath, decision P3-1).
         aggregate folds them; aBlockOrNil is called with the number of PBUnknown terms skipped, when some are
   PBExpressionEvaluator describeOperand: aValue
         how a refusal names an operand: by its kind, never its value ('an int', 'a record of type T', ...)
+  PBExpressionEvaluator toPlanner: anAst [defaults: aCollection]
+        to_planner: the PBTerm, PBAnd, PBOr or PBNot condition the planner answers with indexes that is
+        equivalent to anAst, or nil when anAst must run as a residual (decision P3-23)
   PBKinds kindOf: aValue         the catalog's value kind of a constant ('bool', 'int', 'decimal', 'float',
                                  'str', 'bytes', 'datetime', 'date', 'time', 'timedelta', 'uuid'), or nil
   PBKinds inKind: aKind value: aValue
@@ -71,6 +74,7 @@ Import from: 'protobase/catalog'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/records'.
 Import from: 'protobase/exprtext'.
+Import from: 'protobase/terms'.
 Import from: 'protobase/decimalmath'.
 Import from: 'decimal'.
 Import from: 'calendar'.
@@ -656,6 +660,56 @@ PBExpressionEvaluator class >> _extreme: anOperator best: aBest value: aValue re
   low := PBKeys orderKey: aValue.
   high := PBKeys orderKey: aBest.
   ^ (anOperator = 'min' ifTrue: [low < high] ifFalse: [low > high]) ifTrue: [aValue] ifFalse: [aBest].
+
+"=== translation to the planner (to_planner :831, _single_attr :846, _translate :852) ==============="
+
+PBExpressionEvaluator class >> toPlanner: anAst
+  ^ self toPlanner: anAst defaults: #().
+
+"to_planner: the planner condition equivalent to anAst, or nil when it must run as a residual (decision P3-23).
+ [cmp, ['attr', name], ['const', v]] (or mirrored) becomes PBTerm path: name op: cmp value: v, and and/or/not of
+ such become PBAnd/PBOr/PBNot; anything else (two attributes, a path, arithmetic, an operand no index orders, a
+ constant MISSING, UNKNOWN or NO_VALUE) is nil. aDefaults names the fields that declare a catalogued default: a
+ predicate on one is nil, because an index sees MISSING where evaluation sees the default (preflight F16). The tree
+ is checked first, as in a query (PBExpressionText check:inQuery:)."
+PBExpressionEvaluator class >> toPlanner: anAst defaults: aDefaults
+  PBExpressionText check: anAst inQuery: true.
+  ^ self _translate: anAst defaults: aDefaults asArray.
+
+"The name of a one-step attr node that is no dotted path and no '@' name, or nil."
+PBExpressionEvaluator class >> _singleAttr: aNode
+  | node |
+  node := aNode asArray.
+  (node first = 'attr' and: [node size = 2 and: [((node at: 2) includes: $.) not and: [((node at: 2) beginsWith: '@') not]]])
+    ifTrue: [^ node at: 2].
+  ^ nil.
+
+PBExpressionEvaluator class >> _translate: aNode defaults: aDefaults
+  | node op |
+  node := aNode asArray.
+  op := node first.
+  (PBExpressionText comparisonOperators includes: op) ifTrue: [
+    | left right name value |
+    left := (node at: 2) asArray.
+    right := (node at: 3) asArray.
+    (right first = 'const' and: [(self _singleAttr: left) notNil])
+      ifTrue: [name := self _singleAttr: left. value := right at: 2]
+      ifFalse: [
+        (left first = 'const' and: [(self _singleAttr: right) notNil]) ifFalse: [^ nil].
+        name := self _singleAttr: right. value := left at: 2. op := self _mirrored: op].
+    (aDefaults includes: name) ifTrue: [^ nil].
+    ^ [PBTerm path: name op: op value: value] on: PBValidationError do: [:e | e return: nil]].
+  (op = 'and' or: [op = 'or']) ifTrue: [
+    | parts |
+    parts := node allButFirst collect: [:operand | self _translate: operand defaults: aDefaults].
+    (parts includes: nil) ifTrue: [^ nil].
+    parts size = 1 ifTrue: [^ parts first].
+    ^ (op = 'and' ifTrue: [PBAnd] ifFalse: [PBOr]) withAll: parts].
+  op = 'not' ifTrue: [
+    | inner |
+    inner := self _translate: (node at: 2) defaults: aDefaults.
+    ^ inner isNil ifTrue: [nil] ifFalse: [PBNot of: inner]].
+  ^ nil.
 
 "=== PBKinds (kinds.py _constant_kind :41, in_kind :238) =========================================="
 

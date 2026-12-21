@@ -227,7 +227,11 @@ PBConversionReader>>_setMoved:entity:model:exists:notes:records:
 PBSemanticSession>>_setSnapshot:
 PBSemanticSession>>_publishVerified:
 PBSemanticSession>>_setValidAt:verified:
-PBPeriods>>_setInstant:periods:
+PBPeriods>>_setInstant:periods:recomputed:seen:
+PBSemanticQueryEngine>>_setSession:
+PBQueryReader>>_setPeriods:
+PBQueryEnd>>_setSchema:owner:end:element:
+PBQueryReads>>_setEntities:
 PBEntityRecord>>_setRecordTypeName:
 PBSchema>>_setModel:registry:retiredBy:
 PBEntityReader>>_setSession:
