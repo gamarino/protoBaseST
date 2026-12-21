@@ -59,7 +59,7 @@ design (spec section 2) or a cut made while building, with its reason.
   229 queries, every one but the 9 held out for gate Q4 is replayed and compared whole
   (`rc6_semantic_replay.sh --kind query`). The full corpus replay (Task 16, P3-26) compares every recorded call of
   every kind over the 63 spaces: 2217 of 2279 replayed and equal, the 62 Q4 records and the 0 `pending_writes`
-  records held out on their pinned lists ([gate Q4](#held-out-for-gate-q4), [gate Q5](#held-out-for-gate-q5)).
+  records held out on their pinned lists ([gate Q4](#held-out-for-gate-q4), [phase 5](#deferred-to-phase-5-calls-over-uncommitted-writes)).
 - No writes to `RepeatedKeysDictionary`.
 - No IANA time zones: no wall-clock conversion; a fixed pinned list of zone keys.
 - The runtime registry is read, not installed: a database's module list, its registry and the resolution
@@ -335,16 +335,17 @@ Gate Q4 decides whether Smalltalk versions of the two modules become test fixtur
 | Total | | | 62 |
 <!-- q4-holdouts end -->
 
-## Held out for gate Q5
+## Deferred to phase 5: calls over uncommitted writes
 
-Deferred to gate Q5 (plan phase 3, Task 17). A semantic session of phase 3 reads one stored version
+Deferred to phase 5 by gate answer Q5 (decision P3-31; spec section 6, phases 3 and 5). A semantic session of phase 3 reads one stored version
 (`aSnapshot semanticSession`); rc6's session over a transaction also reads the writes the transaction has staged and
 not committed. The rc6 corpus records such a call with `pending_writes` true when its answer differs from the answer
 at the version its `ref` names (`tests/interop/py_rc6_semantic_record.py`), and
 `tests/interop/rc6_semantic_replay.sh` replays none of them. The harness reads the list below, as it reads the Q4
 list: it fails when its total differs from `pending_writes` in
 `tests/conformance/vectors-semantic-answers/counts.json`, or when the records it holds out differ from the rows
-(plan phase 3, Task 16; decision P3-26). The corpus holds no such call: the 4 calls that a session makes after
+(plan phase 3, Task 16; decision P3-26). Answering these calls needs the write path, so phase 5 answers them;
+answering one at the version its transaction started from would be a silent difference. The corpus holds no such call: the 4 calls that a session makes after
 writes (`after_writes`) answer as the version they name does, so they are replayed and compared.
 
 <!-- pending-writes-holdouts begin -->

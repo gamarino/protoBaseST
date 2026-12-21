@@ -327,12 +327,18 @@ It needs no code.
   settled by the designer.)*
 - **The Smalltalk front end:** the generated accessors the handoff asks for (`order customer name`),
   plus a query spelling in the style of `PBQuery`.
+- **Moved from phase 6** (moved by the gate answers of 2026-12-20, decision P3-29): the step-6 agent
+  subset, that is the JSON reader, the agent `describe` with screening, verbalization, redaction and
+  withholding, `list_entities` and catalog-mode `query`, as far as `proto_db/agent/step6.py` uses them.
+  Every other agent operation stays in phase 6.
 - **Acceptance:**
   - The handoff's step 6, extended to rc6: protoBaseST opens the database the Python demo wrote
     (`acme_sales`, `acme_delivery`, orders loaded) and the ERP semantic tutorial's databases.
   - It describes every entity, giving the same JSON as `describe`.
   - It answers every query of `docs/kit/semantic/queries.py` and every query the semantic tutorial
-    prints, with Python's results.
+    prints, with Python's results, except a query recorded over writes its transaction has not
+    committed: such a query is deferred to phase 5, listed call by call in `not-done.md` and pinned by
+    count (measured 0 in the rc6 corpus) (moved by the gate answers of 2026-12-20, decision P3-31).
   - The expression vectors pass.
   - Chapters M0 to M6 (section 7) run.
 
@@ -385,11 +391,16 @@ It needs no code.
     checklist like `queries_checklist.tsv` with 0 deferred.
   - Every database written by Smalltalk opens in Python with identical answers and passes its
     verifier.
+  - The queries over uncommitted writes deferred from phase 3 are answered with Python's results
+    (moved by the gate answers of 2026-12-20, decision P3-31).
   - The G6 demonstration runs end to end.
   - Chapters M7 to M12 run.
 
 ### Phase 6: the agent operations
 
+- **Moved to phase 3** (moved by the gate answers of 2026-12-20, decision P3-29): the step-6 subset,
+  that is the JSON reader, the agent `describe`, `list_entities` and catalog-mode `query`. The other
+  operations stay here.
 - The operations of A7 as a Smalltalk library returning JSON-ready values (`Dictionary`, `Array`,
   strings, numbers), with trust, caveats, withholding of personal and secret fields, raw and
   read-only modes, and `propose` writing statements.

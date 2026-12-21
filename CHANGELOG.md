@@ -297,6 +297,13 @@ gives over its own corpus, recorded and replayed in one run.
   checked as the Q4 list is). The "not yet" bucket of unanswered kinds is gone: a kind the Smalltalk side does not
   answer fails the run. The runner's five parts are slices of the full replay. Over the 63 spaces, 2217 of 2279
   calls are replayed and compared whole, every one equal to rc6's answer; no fix was needed.
+- **The phase-3 gate answers recorded** (plan Task 17; decisions P3-27 to P3-33): the maintainer accepted the
+  gate's recommendations on 2026-12-20. Entity versions answer the catalog's names through `doesNotUnderstand:` and
+  raise on a miss, departing from P2-18 (P3-27); the query, answer and description spellings stand, with P3-6's
+  single aggregate (P3-28); the step-6 agent subset is phase 3's Task 18 (P3-29); `library_model` and `erp_priced`
+  become test fixtures (P3-30); calls over uncommitted writes are deferred to phase 5, pinned by count, 0 today
+  (P3-31; `not-done.md`'s list moves to a phase-5 section). Gate items Q8 and Q9 (aliases and `record`; lineage
+  members as objects) are accepted by controller ruling, pending the maintainer's confirmation (P3-32, P3-33).
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

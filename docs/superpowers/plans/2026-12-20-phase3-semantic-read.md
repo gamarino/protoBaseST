@@ -232,7 +232,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - `describe:` shows such an attribute as rc6 shows it.
 - Evaluating it raises `PBNotSupportedError` with the text "The computed attribute '<name>' of '<type>' is defined in Python; protoBaseST does not evaluate Python".
   - This applies whether it is read, reached by a query part, or aggregated.
-  - Recorded as P3-4, pending gate Q6.
+  - Recorded as P3-4; gate Q6 answered as recommended on 2026-12-20 (Task 17).
 
 **S3-J: the JSON writer (sketch point 3; not gated).**
 - `PBSemanticJson` writes the forms of handoff :52-60 (Task 2b) and reads them (`fromJson:kind:`, Task 18), as `to_json` and `from_json` do.
@@ -243,7 +243,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - `coverage`, `commit_report` and `check_answerable` are phase 6.
 - `reports` and `write_reports` are read in Task 11, because `describe` contains them.
 
-**Decimal arithmetic lives in protoBaseST (P3-1, pending gate Q7).**
+**Decimal arithmetic lives in protoBaseST (P3-1; gate Q7 answered as recommended on 2026-12-20, Task 17).**
 - protoST's `Decimal` parses, compares and prints, but has no arithmetic.
 - `PBDecimalMath` implements the two Python contexts over the coefficient and the exponent, with exact integer arithmetic.
 - Asking protoST for it would block the FAST milestone on another release. The vectors pin the semantics, so a later swap is mechanical.

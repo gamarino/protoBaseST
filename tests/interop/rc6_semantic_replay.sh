@@ -34,11 +34,11 @@
 # every kind of the recorder, and a kind it does not answer fails the run before the corpus is recorded.
 # Of the selected records, two lists are held out, each counted, printed and pinned, never failed and never silent:
 # - "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5), 'held out (q4): N';
-# - pending_writes (a session that read writes no ref names; gate Q5), 'held out (pending_writes): N'.
+# - pending_writes (a session that read writes no ref names; deferred to phase 5 by gate answer Q5, P3-31), 'held out (pending_writes): N'.
 # Every other record is replayed and compared whole: there is no other bucket. Each list is pinned in
 # docs/not-done.md, per space, database and call kind with a total, between the lines '<!-- <list> begin -->' and
 # '<!-- <list> end -->': "q4-holdouts" (section "Held out for gate Q4", Task 11) and "pending-writes-holdouts"
-# (section "Held out for gate Q5", Task 16). The run fails when a list's total differs from counts.json's
+# (section "Deferred to phase 5: calls over uncommitted writes", Task 16; decision P3-31). The run fails when a list's total differs from counts.json's
 # (tests/conformance/vectors-semantic-answers/counts.json: held_out_q4, pending_writes), or when the selected records
 # a list holds out differ, per space, database and kind, from the rows the selection covers.
 #

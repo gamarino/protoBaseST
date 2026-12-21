@@ -312,7 +312,10 @@ decided by this note; a point marked **Answered** names the plan, gate and decis
    **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-A, gate question Q1):
    `PBEntityVersion`'s `doesNotUnderstand:` answers the catalog's names verbatim, a name
    starting with `_` is no accessor, and any other selector raises the normal `doesNotUnderstand:` error,
-   an explicit departure from P2-18 for entity versions.
+   an explicit departure from P2-18 for entity versions (decision P3-27). A name a rename left answers as
+   its element's current name, and `record` answers the record as read, converted by the version's
+   migrations (decisions P3-9 and P3-32, gate item Q8, accepted by controller ruling pending the
+   maintainer's confirmation).
 5. **Read-only access to v7 and v8 spaces** (phase 1): an explicit open mode or a refusal at
    commit, with its text (spec section 11). The programs of section 4 read through `snapshotAt:`
    and need no commit either way.
@@ -322,12 +325,12 @@ decided by this note; a point marked **Answered** names the plan, gate and decis
    **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-R, gate question Q2):
    `answer` answers a `PBModelAnswer` with `rows`, `query`, `version`, `versionRef`,
    `diagnostics`, `caveats`, `explain` and `terms` (an absent key answers an empty Array), and
-   `asDictionary` for Python's dictionary.
+   `asDictionary` for Python's dictionary (decision P3-28).
 7. **The other query parts**: `of_type`, `aggregate`, `group_by`, `as_of`, `since`, `valid_at` in
    a tree (chapters M5 and M6, phase 3).
    **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-Q, gate question Q2):
    each is an operator of `PBModelQuery` that answers a new immutable query, chained with
-   parentheses, never with a cascade.
+   parentheses, never with a cascade (decision P3-28).
    **Amended** by decision P3-6 (2026-12-20): one aggregate per query, as rc6's tree has it
    (`["count"]` or `[op, term]`): `aggregate: PBAggregate count` or `aggregate: (PBAggregate sum: aTerm)`
    (`min:`, `max:`, `avg:` alike), the term a `PBAttr` expression or a path String; `groupBy:` takes
@@ -345,7 +348,8 @@ decided by this note; a point marked **Answered** names the plan, gate and decis
    **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, "Sketch point 9", gate question Q3):
    `verbalization` is ported in phase 3 (Task 18), because the agent `describe` contains
    it; `coverage`, `commit_report` and `check_answerable` stay in phase 6; `reports` and `write_reports`
-   are read in phase 3 (Task 11), because `describe` contains them.
+   are read in phase 3 (Task 11), because `describe` contains them. The step-6 agent subset is brought
+   forward to phase 3 as Task 18 (decision P3-29).
 10. **Descriptions as objects**: whether phase 3 adds a description object over `describe:`'s
     data (section 7, a1).
     **Answered** by the phase-3 plan and the gate of 2026-12-20 (`docs/superpowers/plans/2026-12-20-phase3-semantic-read.md`, S3-D, gate question Q2):
@@ -353,7 +357,10 @@ decided by this note; a point marked **Answered** names the plan, gate and decis
     `PBDescription`, with `attributeNamed:`, `roleNamed:` and `intentNamed:` answering a
     `PBDescribedElement` or nil, `at:` for every other key and `asDictionary` for Python's dictionary;
     chapters M0 to M2 use it. `describe:` of a name the catalog does not describe raises
-    `PBValidationError` (decision P3-2).
+    `PBValidationError` (decision P3-2). Gate answer Q2 approved it with S3-Q and S3-R (decision P3-28).
+    A lineage answers `PBLineageMember` objects in the same way, with `asDictionary` for rc6's data form
+    (spelling S3-L; decisions P3-9 and P3-33, gate item Q9, accepted by controller ruling pending the
+    maintainer's confirmation).
 11. **The model track's database in the corpus** (phase 1): phase 1's corpus generator must write
     the database of `examples/model/build_erp.py` (P0-8), so that phase 3 points the model programs
     at it through `PROTOBASEST_MODEL_ERP`.
