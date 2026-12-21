@@ -1,4 +1,4 @@
-"EXPECT: ok 20"
+"EXPECT: ok 24"
 "Entity versions: roles, members, bound references, entry records and maintained aggregates (plan phase 3, Task 12b;
  decision P3-20, which ends P2-15). Three parts.
 
@@ -34,6 +34,7 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_acmefixtures'.
 Import from: '_entityreplay'.
+Import from: '_rc6refusal'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -41,7 +42,7 @@ Import from: 'protobase/modules/erp_unknown'.
 Import from: 'protobase/modules/erp_pricing'.
 
 | c registry thing holder tree made replay compared requests firstOf reader snap version members lines product
-  order erpTree erpSpace erp cellsOf deal quotes recipients pat line agreement items seen |
+  order erpTree erpSpace erp cellsOf deal quotes recipients pat line agreement items seen positions indexOf ends |
 c := Check new.
 
 "--- test_a_sum_over_members_whose_computed_term_is_missing_skips_them (acme_reads, in memory) -------------------"
@@ -146,6 +147,11 @@ made := OSProcess run: 'bash' arguments: { '-c'.
   'build'. erpTree , '/space' }.
 c that: 'rc6 built the ERP database' is: made exitCode equals: 0.
 made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
+positions := OSProcess run: 'bash' arguments: { '-c'.
+  'source ../interop/env_rc6.sh && PROTOBASE_REPO=../interop/.venv-rc6/protobase PYTHONPATH= PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" ../interop/py_rc6_members_position.py "$1" "$2"'.
+  'positions'. erpTree , '/space'. erpTree , '/positions.json' }.
+c that: 'rc6 recorded its refusals of a members position' is: positions exitCode equals: 0.
+positions exitCode = 0 ifFalse: [positions output displayNl. positions errorOutput displayNl].
 erpSpace := PBObjectSpace storage: (PBFileStorage path: erpTree , '/space').
 erp := erpSpace openDatabase: 'erp'.
 snap := erp snapshotAt: erp history first.
@@ -183,6 +189,36 @@ c that: 'an unordered end has no positions (rc6 Members.__getitem__)'
   is: ([(reader navigate: 'opportunities' from: ((cellsOf value: 'erp.User') collect: [:n | reader versionAt: n]) first) at: 1. 'no error']
     on: PBDBError do: [:e | e class name asString , ': ' , e messageText])
   equals: 'PBUserError: The members of an unordered end have no positions'.
+"Decision P3-21: at: is 1-based and refuses with rc6's class and texts, the index shown as passed; each position rc6
+ refuses on deal 4's two quotes is refused here with its whole text (Rc6Refusal). rc6 indexes an end that holds
+ nothing with a Python IndexError, which has no counterpart: there protoBaseST answers the refusal a list of 0 gives."
+positions := (Import from: 'json') JSON parse: (FileReference path: erpTree , '/positions.json') contents.
+indexOf := [:aForm | aForm isNil ifTrue: [nil] ifFalse: [
+  (aForm includesKey: 'int') ifTrue: [(aForm at: 'int') asNumber] ifFalse: [
+  (aForm includesKey: 'float') ifTrue: [(aForm at: 'float') asNumber] ifFalse: [aForm at: 'str']]]].
+ends := Dictionary new.
+ends at: 'deal' put: (reader navigate: 'quotes' from: (reader versionAt: (positions at: 'deal'))).
+ends at: 'empty' put: (reader navigate: 'quotes' from: (reader versionAt: (positions at: 'empty'))).
+c that: 'P3-21: every position rc6 refuses on deal 4''s quotes is refused here with rc6''s class and whole text'
+  is: (((positions at: 'refusals') select: [:r | (r at: 'end') = 'deal']) collect: [:r |
+      | index got |
+      index := indexOf value: (r at: 'index').
+      got := [(ends at: 'deal') at: index. nil] on: PBDBError do: [:e | e return: e].
+      { index printString. got isNil ifTrue: ['no refusal'] ifFalse: [Rc6Refusal differenceOf: got from: (Dictionary new
+        at: 'class' put: ((r at: 'answer') at: 'error'); at: 'text' put: ((r at: 'answer') at: 'text'); yourself)] }]) asArray
+  equals: { { '5'. nil }. { '-3'. nil }. { '''1'''. nil }. { '1.5'. nil }. { 'nil'. nil } }.
+c that: 'P3-21: an end that holds nothing, where rc6 raises IndexError, refuses as a list of 0'
+  is: (((positions at: 'refusals') select: [:r | (r at: 'end') = 'empty']) collect: [:r |
+      | index |
+      index := indexOf value: (r at: 'index').
+      { (r at: 'answer') at: 'error'. ([(ends at: 'empty') at: index. 'no error'] on: PBDBError do: [:e |
+          e class name asString , ': ' , e messageText]) }]) asArray
+  equals: #(#('IndexError' 'PBValidationError: List position 0 out of range for a list of 0')
+            #('IndexError' 'PBValidationError: A list position must be an int, not str')).
+c that: 'P3-21: positions are 1-based, the first and the last member of deal 4''s quotes'
+  is: { ((ends at: 'deal') at: 1) = (ends at: 'deal') first. ((ends at: 'deal') at: 2) = (ends at: 'deal') asArray last.
+    [(ends at: 'deal') at: 0. 'no error'] on: PBDBError do: [:e | e messageText] }
+  equals: { true. true. 'List position 0 out of range for a list of 2' }.
 c that: 'a name that is not a role of the type is refused, rc6''s text'
   is: ([reader navigate: 'number' from: deal. 'no error'] on: PBDBError do: [:e | e class name asString , ': ' , e messageText])
   equals: 'PBValidationError: ''erp.Opportunity'' has no role ''number'''.

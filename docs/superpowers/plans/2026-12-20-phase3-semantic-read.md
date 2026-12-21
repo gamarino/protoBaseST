@@ -1003,10 +1003,14 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 - Modify:
   - `src/protobase/entities.st`, `src/protobase/semsession.st`;
   - `_st_rc6_semantic_replay.st` (the `lineage` kind);
-  - `tests/unit/semantic_checklist.tsv`.
+  - `tests/unit/semantic_checklist.tsv`;
+  - `tests/unit/entity_read_roles.st`, `tests/interop/py_rc6_entity_reads.py` and `_rc6_entity_reads.sh` (the role reads at a date, below);
+  - `docs/deviations.md` and `docs/not-done.md`: remove the two deviations Task 12b left to this task (the lineage-bound one end refused by `navigate:from:`, and `PBMembers` without rc6's `holds` filter), and the `not-done.md` row "`to_planner(tree)`; following a lineage" keeps only `to_planner`; P3-20's cost column names this task.
 
 **Interfaces:**
 - Produces:
+  - `PBEntityReader >> navigate:from:` follows a one end bound by lineage (D111): rc6's `resolve_lineage(reader, schema, handle, valid_at)` in `Operations.navigate` (entities.py :1319), the member of the lineage that holds at the session's `valid_at` (now without a date), nil when none holds, and rc6's refusal when two hold. It replaces Task 12b's `PBNotSupportedError` "navigate: the role '<role>' of '<type>' is bound by lineage; ...".
+  - `PBMembers` keeps only the members whose period holds at the session's `valid_at` (rc6's `Members._holds`, from `Operations._holding`: a member's type with a `validity`, tested with `period_holds`), and with that filter `size` counts the members that hold (rc6 `sum(1 for _ in self)`), `at:` indexes them (rc6 `list(self)[index]`, which refuses a position out of range with Python's `IndexError`, no counterpart: protoBaseST keeps P3-21's texts with the count of the members that hold, a difference to record in P3-21's row) and `includes:` answers false for a member whose period does not hold. `collection` stays the stored collection, every period included.
   - `PBPeriods` and `PBPeriods class >> holds: aPeriod at: anInstant` (`start <= t < end`; an absent end is open).
   - Identified relationships (D108).
   - `PBSemanticSession >> lineageOf: aVersionOrCell` (:764, :1118).
@@ -1014,6 +1018,8 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 
 **Steps:**
 - [ ] **Step 1: Write the failing tests.** Port the Task 13 rows, and run `rc6_semantic_replay.sh --kind lineage`. Expected: FAIL.
+  - Routed here by Task 12b (its fix round 1). Navigating a lineage-bound one end: record and compare the role reads of rc6's `test_semantic_lineage.py::test_a_lineage_role_follows_the_member_that_holds_at_the_session_date`, `test_without_a_date_a_lineage_role_reads_now`, `test_a_lineage_with_two_members_at_the_date_is_refused_naming_them` (its refusal compared whole through `tests/unit/_rc6refusal.st`) and `test_a_relationship_role_bound_by_lineage_and_one_bound_by_identity`, as a set of `py_rc6_entity_reads.py` (pinned by count and SHA-256) replayed by `tests/unit/entity_read_roles.st`; and add a check that `navigate:from:` on a lineage-bound end no longer answers Task 12b's refusal.
+  - Members at a date: no rc6 test navigates a many end at a date, so `tests/unit/valid_time_read.st` adds checks over `examples/model/build_erp.py`'s database, every expected value computed by rc6 (recorded, not typed): a session at 2026-09-01 navigates the gadget's `agreements` to one member (the 39.50 agreement), whose `size` is 1, whose `at: 1` is that member and whose `at: 2` is `PBValidationError` "List position 2 out of range for a list of 1" (rc6's `IndexError` recorded beside it), and which `includes:` the 38.00 agreement no more; without a date both members, and `collection` holds both at every date.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
 - [ ] **Step 4: Commit** `Relationship identity, valid time and lineage`.

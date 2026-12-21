@@ -196,7 +196,7 @@ gives over its own corpus, recorded and replayed in one run.
   one end answers the version its stored value designates (`versionOf:`: a handle's current version, a
   version-bound reference's bound version, `isBound`, converted without notes, a relationship atom's version, or
   nil), a many end a `PBMembers` in the stored collection's traversal order (`size`, `do:`, `first`, `at:` on an
-  ordered end only, `includes:` by identity, `collect:`, `allSatisfy:`, `asArray`), the members of a
+  ordered end only, 1-based, refused with rc6's `PBValidationError` texts (decision P3-21), `includes:` by identity, `collect:`, `allSatisfy:`, `asArray`), the members of a
   maintained-key end's entry records; `attribute:of:` navigates a role; `PBEntityVersion >> cell`. A one end bound
   by lineage is `PBNotSupportedError` until Task 13. Every computed attribute and aggregate is now evaluated when
   read, its cells read through a `PBReadContext` (`src/protobase/resolution.st`): the session's snapshot for an

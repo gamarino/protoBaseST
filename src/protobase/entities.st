@@ -865,8 +865,8 @@ does. Members read at a date (D111, rc6's holds) are Task 13's.
   aMembers size, isEmpty     the stored collection's count
   aMembers do: aBlock        each member version, in traversal order
   aMembers first             the first member; PBUserError when there is none
-  aMembers at: anIndex       the member at the 1-based anIndex of an ordered end; an unordered end has no
-                             positions (PBUserError, rc6's text)
+  aMembers at: anIndex       the member at the 1-based anIndex of an ordered end, refused with rc6's
+                             texts (P3-21); an unordered end has no positions (PBUserError, rc6's text)
   aMembers includes: aValue  whether aValue (a version, or a stored value) is a member, by its identity: an
                              entity's cell, a bound reference's cell and version, a record's oid (rc6 _identity)
   aMembers collect: aBlock, select: aBlock, detect:ifNone:, allSatisfy:, anySatisfy:, asArray
@@ -919,10 +919,20 @@ PBMembers >> first
   self do: [:each | ^ each].
   ^ PBUserError signal: 'The end holds no members'.
 
+"The member at the 1-based anIndex of an ordered end (decision P3-21): rc6's refusals, with the index as passed. An
+ index that is not an Integer is PBValidationError 'A list position must be an int, not <Python type name>'; one
+ outside 1..size (0 and negative ones included: no position counts from the end) is PBValidationError 'List position
+ <anIndex> out of range for a list of <size>', also on an end that holds nothing (rc6 raises a Python IndexError
+ there, which has no counterpart)."
 PBMembers >> at: anIndex
+  | count |
   ordered ifFalse: [^ PBUserError signal: 'The members of an unordered end have no positions'].
-  (collection isNil or: [anIndex isInteger not or: [anIndex < 1 or: [anIndex > collection count]]]) ifTrue: [
-    ^ PBUserError signal: 'The ordered end has no member at ' , anIndex printString].
+  (anIndex isClassObject not and: [anIndex isInteger]) ifFalse: [
+    ^ PBValidationError signal: 'A list position must be an int, not ' , (PBExpressionEvaluator _pyTypeName: anIndex)].
+  count := self size.
+  (anIndex < 1 or: [anIndex > count]) ifTrue: [
+    ^ PBValidationError signal: 'List position ' , anIndex printString , ' out of range for a list of '
+      , count printString].
   ^ reader versionOf: (self _raw: (collection getAt: anIndex - 1)).
 
 PBMembers >> includes: aValue
