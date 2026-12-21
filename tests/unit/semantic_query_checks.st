@@ -1,9 +1,9 @@
-"EXPECT: ok 15"
+"EXPECT: ok 19"
 "What a semantic query is judged by before and beside its rows (plan phase 3, Task 15): the refusals before reading
  (a comparison or a computation across the kinds the catalog declares, a comparison with a value outside enforced
  values that can never hold), the diagnostics an answer carries (undeclared_value warnings, the mixed_units unit
  findings), rc6's diagnose, the rule caveats, the D101 reason of a refused step that only a qualified defined concept
- defines, and since with its definition_changed caveats (D105). Two parts.
+ defines, and since with its definition_changed caveats (D105). Three parts.
 
  In memory, the rc6 tests that call the rules and diagnostics modules on models they build: the seven diagnostic
  codes; the rule caveat of an unchecked rule (its level described); a dependency shared by a chain of computed
@@ -11,21 +11,24 @@
  compare (an index, an on_delete, presentation and a rename) and those it does (a field it does not know, fail
  closed); and the module entries of a computed attribute implemented in Python only.
 
- Over spaces rc6's own tests built (the Task 15 rows of semantic_checklist.tsv and statements_checklist.tsv):
- ../interop/_rc6_entity_reads.sh record OUT checks runs those rc6 test functions with the rc6 venv and records every
- SemanticSession.query and diagnostics.diagnose call they make themselves (py_rc6_entity_reads.py, the set checks,
- pinned by count and SHA-256; the agent's query and check_query calls they make are counted as unrecorded, the agent
- surface being plan Task 18's). Each call is replayed here (_entityreplay.st) and compared whole with rc6's through
- compare_semantic.py --strict (explain and terms for presence only, then as JSON values). Then rc6's
- test_rc1_an_empty_subtype_removed_gives_no_caveat, which compares two catalogs read the other way round: the two
- versions of the space of test_rc1_an_empty_subtype_added_gives_no_caveat (before and after the install of dcn_sub),
- their verified models compared by PBSemanticRules definitionChanges both ways. Three recorded queries sum a computed
- attribute defined in Python, which protoBaseST refuses (P3-4): they are held out of the whole comparison, counted
- and pinned (3), and their definition_changed caveats, computed by the session without evaluating the attribute,
- are compared with rc6's.
+ Over spaces rc6's own tests built (the Task 15 rows of semantic_checklist.tsv and statements_checklist.tsv, but
+ test_semantic_diagnostics.py's, which semantic_query_diagnostics.st and semantic_query_enforced.st replay so that
+ each test fits the runner's 600 s): ../interop/_rc6_entity_reads.sh record OUT checks runs those rc6 test functions
+ with the rc6 venv and records every SemanticSession.query and diagnostics.diagnose call they make themselves
+ (py_rc6_entity_reads.py, the set checks, pinned by count and SHA-256; the agent's query and check_query calls they
+ make are counted as unrecorded, the agent surface being plan Task 18's). Each call is replayed here
+ (_entityreplay.st, _querychecks.st) and compared whole with rc6's through compare_semantic.py --strict (explain and
+ terms for presence only, then as JSON values). Three recorded queries sum a computed attribute defined in Python,
+ which protoBaseST refuses (P3-4): they are held out of the whole comparison, counted and pinned (3), and their
+ definition_changed caveats, computed by the session without evaluating the attribute, are compared with rc6's.
 
- The ERP part (what chapters M5 and M6 assume) is semantic_query_checks_erp.st, a test of its own so that each
- fits the runner's 600 s.
+ Then the direct calls rc6's tests make into rules over the catalogs of the spaces they built (QueryChecks
+ catalogsOf:replay:, the version a test's since names and the version its query read): definition_changes in
+ test_rc1_an_empty_subtype_removed_gives_no_caveat (the added test's catalogs, read the other way round),
+ test_rc1_a_subtype_that_restates_amount_gives_a_caveat_on_the_subtype and both test_r2i1 tests (with the leaf's
+ inherited copy of score), and query_caveats in test_caveats_follow_aggregates_and_roles_to_the_type_they_read.
+
+ The ERP part (what chapters M5 and M6 assume) is semantic_query_checks_erp.st.
 
  SKIP of the parts over rc6 spaces without the rc6 interop venv."
 
@@ -33,6 +36,7 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: 'decimal'.
 Import from: '_entityreplay'.
+Import from: '_querychecks'.
 Import from: '_acmefixtures'.
 Import from: '../conformance/_rc6_typed_args'.
 Import from: 'protobase/modules/acme_sales'.
@@ -44,8 +48,7 @@ Import from: 'protobase/modules/erp_pricing'.
 Import from: 'protobase/modules/erp_rules'.
 
 | c json model far tree caveats diamond reads a0 stage owner before after unknown element renamed computed
-  checksTree replay made compared sameJson out labels request
-  session older models trees caveat statements diagnostics held heldOut |
+  checksTree replay made out request session models trees held changesOf r2i1 rule |
 c := Check new.
 json := (Import from: 'json') JSON.
 
@@ -130,84 +133,89 @@ c that: 'rc6 test_ri1_a_python_computed_still_compares_its_module_entries: a sta
   Smalltalk exit: 0].
 checksTree := (OSProcess command: 'mktemp -d') trimSeparators.
 replay := EntityReadReplay in: checksTree.
-"Whether the key of each query answer of OUT/expected.jsonl and OUT/actual.jsonl is the same JSON value, key order
- aside (semantic_query_shape.st's check)."
-sameJson := [:aDirectory :aKey |
-  (OSProcess run: 'bash' arguments: { '-c'.
-    'source ../interop/env_rc6.sh && "$PY_RC6" -I -c "$0" "$1" "$2"'.
-    'import json, os, sys
-d, key = sys.argv[1], sys.argv[2]
-kinds = open(os.path.join(d, "calls.txt")).read().split() if os.path.exists(os.path.join(d, "calls.txt")) else None
-pairs = zip(open(os.path.join(d, "expected.jsonl")), open(os.path.join(d, "actual.jsonl")))
-bad = [i for i, (e, a) in enumerate(pairs) if (kinds is None or kinds[i] == "query") and "answer" in json.loads(e)
-       and json.loads(e)["answer"][key] != json.loads(a)["answer"][key]]
-print(bad)
-sys.exit(1 if bad else 0)'.
-    aDirectory. aKey }) exitCode = 0].
-compared := [:aDirectory |
-  | run |
-  run := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'compare'. aDirectory }.
-  run output displayNl.
-  run exitCode = 0 ifFalse: [run errorOutput displayNl].
-  run exitCode].
+"rc6's rules.definition_changes(a, b, types, tree, {}, {}) over two verified models: { element. changed } each."
+changesOf := [:a :b :aTypes :aTree |
+  ((PBSemanticRules definitionChanges: a since: b types: aTypes tree: aTree qualified: Dictionary new
+    sinceQualified: Dictionary new) collect: [:change | { change element. change changed asArray }]) asArray].
 [
 "--- the queries and diagnoses rc6's tests make (the set checks) ----------------------------------------------------"
 
-made := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'record'. checksTree. 'checks' }.
-made output displayNl.
-made exitCode = 0 ifFalse: [made errorOutput displayNl].
+made := QueryChecks record: checksTree set: 'checks'.
 c that: 'rc6 recorded the queries and diagnoses of its tests, as pinned' is: made exitCode equals: 0.
 c that: 'the checks recording: calls, tests, pending, unrecorded (the agent''s calls, plan Task 18)'
-  is: (made output lines detect: [:l | l beginsWith: 'recorded'] ifNone: [''])
-  equals: 'recorded 131 reads of 123 tests (0 pending, 102 unrecorded)'.
+  is: (QueryChecks recordedLine: made) equals: 'recorded 78 reads of 73 tests (0 pending, 38 unrecorded)'.
 c that: 'every recorded query and diagnose call is answered here' is: replay writeActual equals: replay requests size.
 "Held out of the whole comparison, counted and pinned: the queries rc6 answers over a computed attribute defined in
  Python, which protoBaseST refuses (P3-4). Their definition_changed caveats, what the three rc6 tests assert of them
  beside the rows, are compared below, computed by the session without evaluating the attribute."
-heldOut := OSProcess run: 'bash' arguments: { '-c'.
-  'source ../interop/env_rc6.sh && "$PY_RC6" -I -c "$0" "$1"'.
-  'import json, os, sys
-d = sys.argv[1]
-names = ("requests.jsonl", "expected.jsonl", "actual.jsonl", "labels.txt", "calls.txt")
-rows = {n: open(os.path.join(d, n), encoding="utf-8").read().splitlines() for n in names}
-held = [i for i, line in enumerate(rows["actual.jsonl"]) if "defined in Python; protoBaseST does not evaluate Python"
-        in json.loads(line).get("refusal", {}).get("text", "") and "answer" in json.loads(rows["expected.jsonl"][i])]
-with open(os.path.join(d, "held.jsonl"), "w", encoding="utf-8") as f:
-    for i in held:
-        caveats = json.loads(rows["expected.jsonl"][i])["answer"].get("caveats", [])
-        f.write(json.dumps({"request": json.loads(rows["requests.jsonl"][i]), "label": rows["labels.txt"][i],
-                            "expected": {"answer": {"caveats": caveats}}}, ensure_ascii=False) + "\n")
-for n in names:
-    open(os.path.join(d, n), "w", encoding="utf-8").write(
-        "".join(line + "\n" for i, line in enumerate(rows[n]) if i not in held))
-print(len(held))'.
-  checksTree }.
 c that: 'held out (P3-4): the queries over a computed attribute defined in Python'
-  is: heldOut output trimSeparators equals: '3'.
+  is: (QueryChecks holdOutPython: checksTree) equals: 3.
 c that: 'every query and diagnose call answers as rc6''s, refusals, diagnostics and caveats included (compare_semantic.py --strict)'
-  is: (compared value: checksTree) equals: 0.
-c that: 'every checked query plan is rc6''s (explain, key order aside)' is: (sameJson value: checksTree value: 'explain')
-  equals: true.
-c that: 'every checked query reads rc6''s terms (key order aside)' is: (sameJson value: checksTree value: 'terms')
-  equals: true.
+  is: (QueryChecks compare: checksTree) equals: 0.
+c that: 'every checked query plan is rc6''s (explain, key order aside)'
+  is: (QueryChecks sameJson: checksTree key: 'explain') equals: true.
+c that: 'every checked query reads rc6''s terms (key order aside)'
+  is: (QueryChecks sameJson: checksTree key: 'terms') equals: true.
+
+"--- the direct rules calls of rc6's tests, over the catalogs of the spaces they built --------------------------------"
 
 "rc6 test_rc1_an_empty_subtype_removed_gives_no_caveat: the two catalogs of the added test's space."
-labels := (FileReference path: checksTree , '/labels.txt') contents lines.
-request := (replay lines: 'requests.jsonl') at: (((1 to: labels size) detect: [:i | ((labels at: i) 
-  beginsWith: 'unit/test_semantic_definition_changes.py::test_rc1_an_empty_subtype_added_gives_no_caveat')])).
-session := replay sessionOf: request.
-older := PBSemanticSession on: (session snapshot database snapshotAt: ((session snapshot database history)
-  detect: [:entry | entry version = ((Rc6TypedArgs decode: (request at: 'tree')) at: 'since')])).
-models := { older _verified. session _verified }.
+models := QueryChecks catalogsOf: (QueryChecks request:
+  'unit/test_semantic_definition_changes.py::test_rc1_an_empty_subtype_added_gives_no_caveat' in: replay) replay: replay.
 trees := { json parse: '{"from": ["extent", "dcn.Deal"], "aggregate": ["sum", ["attr", "amount"]]}'.
   json parse: '{"from": ["extent", "dcn.Deal"], "aggregate": ["sum", ["attr", "pyscore"]]}' }.
 c that: 'rc6 test_rc1_an_empty_subtype_removed_gives_no_caveat: no change either way, for amount and pyscore'
   is: (trees collect: [:aTree |
-    { (PBSemanticRules definitionChanges: models first since: models last types: #('dcn.Deal') tree: aTree
-        qualified: Dictionary new sinceQualified: Dictionary new) size.
-      (PBSemanticRules definitionChanges: models last since: models first types: #('dcn.Deal') tree: aTree
-        qualified: Dictionary new sinceQualified: Dictionary new) size }])
+    { (changesOf value: models first value: (models at: 2) value: #('dcn.Deal') value: aTree) size.
+      (changesOf value: (models at: 2) value: models first value: #('dcn.Deal') value: aTree) size }])
   equals: #(#(0 0) #(0 0)).
+
+"rc6 test_rc1_a_subtype_that_restates_amount_gives_a_caveat_on_the_subtype: [removed] = definition_changes(then, now)."
+models := QueryChecks catalogsOf: (QueryChecks request:
+  'unit/test_semantic_definition_changes.py::test_rc1_a_subtype_that_restates_amount_gives_a_caveat_on_the_subtype'
+  in: replay) replay: replay.
+c that: 'rc6 test_rc1_a_subtype_that_restates_amount_gives_a_caveat_on_the_subtype: definition_changes(then, now) is dcn.Rich.amount, unit'
+  is: (changesOf value: models first value: (models at: 2) value: #('dcn.Deal') value: trees first)
+  equals: #(#('dcn.Rich.amount' #('unit'))).
+
+"rc6 test_r2i1_an_empty_subtype_under_a_restating_parent_gives_no_caveat[0..2] (dcm_leaf, dcm_mi1, dcm_mi2): the
+ leaf's copy of score is B's (inherited from dcm.A, its expression B's * 10), and no change either way."
+tree := json parse: '{"from": ["extent", "dcm.A"], "aggregate": ["sum", ["attr", "score"]]}'.
+r2i1 := #(#('0' 'dcm.C') #('1' 'dcm.D') #('2' 'dcm.E')) collect: [:each | | copies |
+  models := QueryChecks catalogsOf: (QueryChecks request:
+    'unit/test_semantic_definition_changes.py::test_r2i1_an_empty_subtype_under_a_restating_parent_gives_no_caveat['
+      , each first , ']' in: replay) replay: replay.
+  copies := (((((models at: 2) at: 'entities') at: each last) at: 'attributes') select: [:e | (e at: 'name') = 'score'])
+    asArray.
+  { copies size. (copies first at: 'inherited_from').
+    (PBStatements repr: (copies first at: 'expression')) includesSubstring: '10'.
+    changesOf value: (models at: 2) value: models first value: #('dcm.A') value: tree.
+    changesOf value: models first value: (models at: 2) value: #('dcm.A') value: tree }].
+c that: 'rc6 test_r2i1_an_empty_subtype_under_a_restating_parent_gives_no_caveat[0, 1, 2]: B''s copy under A''s name, no change either way'
+  is: r2i1 asArray equals: #(#(1 'dcm.A' true #() #()) #(1 'dcm.A' true #() #()) #(1 'dcm.A' true #() #())).
+
+"rc6 test_r2i1_a_subtype_that_restates_again_under_a_restating_parent_gives_a_caveat (dcm_rich)."
+models := QueryChecks catalogsOf: (QueryChecks request:
+  'unit/test_semantic_definition_changes.py::test_r2i1_a_subtype_that_restates_again_under_a_restating_parent_gives_a_caveat'
+  in: replay) replay: replay.
+c that: 'rc6 test_r2i1_a_subtype_that_restates_again_under_a_restating_parent_gives_a_caveat: definition_changes(then, now) is dcm.F.score, expression'
+  is: (changesOf value: models first value: (models at: 2) value: #('dcm.A') value: tree)
+  equals: #(#('dcm.F.score' #('expression'))).
+
+"rc6 test_caveats_follow_aggregates_and_roles_to_the_type_they_read: three direct query_caveats calls over the
+ catalog of the space its query read (acme.core.Company)."
+session := replay sessionOf: (QueryChecks request:
+  'unit/test_semantic_audits.py::test_caveats_follow_aggregates_and_roles_to_the_type_they_read' in: replay).
+rule := 'acme.catalog.Product.positive_price'.
+caveats := #(
+  '{"from": ["root", "x"], "where": [">", ["sum", "products", ["attr", "list_price"]], ["const", 0]]}'
+  '{"from": ["root", "x"], "group_by": [["sum", ["via", ["self"], "products"], ["attr", "list_price"]]]}'
+  '{"from": ["root", "x"], "where": [">", ["attr", "name"], ["const", "a"]]}') collect: [:aText |
+    ((PBSemanticRules queryCaveats: session _verified types: #('acme.core.Company') tree: (json parse: aText)
+      reports: [Dictionary new] writeReports: [Dictionary new])
+      collect: [:each | { each at: 'rule'. (each at: 'paths') asArray }]) asArray].
+c that: 'rc6 test_caveats_follow_aggregates_and_roles_to_the_type_they_read: query_caveats of a sum in a where, through a via in a group_by, and of no rule'
+  is: caveats asArray equals: { { { rule. #('/where/1/2') } }. { { rule. #('/group_by/0/2') } }. #() }.
 
 "The caveats of the three held-out queries (rc6 test_c1_a_new_default_and_i1_a_new_python_implementation_are_caveats,
  test_rc1_an_empty_subtype_added_gives_no_caveat and test_ri1_a_label_on_a_python_computed_gives_no_caveat): the
@@ -216,13 +224,14 @@ c that: 'rc6 test_rc1_an_empty_subtype_removed_gives_no_caveat: no change either
 held := replay lines: 'held.jsonl'.
 out := WriteStream on: String new.
 held do: [:h |
-  | tree caveats line |
+  | heldTree line |
   session := replay sessionOf: (h at: 'request').
-  tree := Rc6TypedArgs decode: ((h at: 'request') at: 'tree').
-  caveats := session _definitionCaveats: tree types: { (tree at: 'from') last } model: session _verified
-    since: (session _sinceVersion: (tree at: 'since')).
+  heldTree := Rc6TypedArgs decode: ((h at: 'request') at: 'tree').
   line := Dictionary new.
-  line at: 'answer' put: (Dictionary new at: 'caveats' put: caveats; yourself).
+  line at: 'answer' put: (Dictionary new
+    at: 'caveats' put: (session _definitionCaveats: heldTree types: { (heldTree at: 'from') last } model: session _verified
+      since: (session _sinceVersion: (heldTree at: 'since')));
+    yourself).
   PBSemanticJson writeJson: (PBSemanticJson toJson: line) on: out.
   out nextPutAll: (String with: Character lf)].
 (FileReference path: checksTree , '/held-actual.jsonl') contents: out contents.

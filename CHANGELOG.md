@@ -276,15 +276,20 @@ gives over its own corpus, recorded and replayed in one run.
   roles, subtypes and supertypes), `valid_time_unrestricted`, `definition_changed` (with `since`, a version number
   or reference no later than the version read: each element read whose definition changed, with the statements,
   acts and attributions of the versions in between) and `skipped_unknown`. An undeclared step whose subject is a
-  qualified defined concept is refused saying why (D101). `tests/unit/semantic_query_checks.st` replays the 131
-  query and diagnose calls of 123 rc6 test runs (a seventh pinned set of `py_rc6_entity_reads.py`, set `checks`;
-  three over a computed attribute defined in Python held out, P3-4, their definition caveats compared), with the
-  fixture modules of rc6's rule and definition-change tests added to `tests/unit/_acmefixtures.st`;
+  qualified defined concept is refused saying why (D101). `tests/unit/semantic_query_checks.st`,
+  `semantic_query_diagnostics.st` and `semantic_query_enforced.st` replay the 131 query and diagnose calls of 123
+  rc6 test runs (three more pinned sets of `py_rc6_entity_reads.py`, `checks`, `diagnostics` and `enforced`, split
+  so that each test fits the runner's time; three over a computed attribute defined in Python held out, P3-4, their
+  definition caveats compared) and check rc6's direct `definition_changes` and `query_caveats` calls over the
+  catalogs its tests built, with the fixture modules of rc6's rule and definition-change tests added to `tests/unit/_acmefixtures.st`;
   `semantic_query_checks_erp.st` checks the refusals, warnings and caveats chapters M5 and M6 rely on against rc6's
   answers over `build_erp.py`'s database (`tests/interop/py_rc6_query_checks.py`); `semantic_query_aggregate.st`
   and `rc6_semantic_replay.sh --kind query` compare answers whole, diagnostics included: the Task 15 hold-out and
   `tests/interop/rc6_semantic_query_pins.tsv` are gone. The rc6 tests that call the agent surface
-  (`operations.query`, `check_query`) are routed to Task 18.
+  (`operations.query`, `check_query`) are routed to Task 18. History reads: `tests/unit/history_links.st` (a root's
+  stored form, an old root read after 593 commits, an as-of walk of 500 versions, atom cache 0 and 50) and
+  `history_readers.st` (three writer and four reader actors; with a cache of 16 the readers miss more than 50 times
+  its bound): `PBFileStorage >> atomCacheMisses` counts the atom cache's misses (rc6's `atom_cache_stats()`).
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

@@ -12,10 +12,11 @@
  - every fourth round, list the history and read the mutable cell of the ten newest versions.
 
  The writers acknowledge every commit; the final version holds n = 180 and a walk of 40 versions. With a cache of
- 16 entries the storage holds at most 16 (rc6 also asserts the misses exceed 50 times the bound: protoBaseST's
- atom cache counts no misses, so that half is not checked). A reader finishes when it reads n = 180 in a fresh
- transaction, which only the writers' last commit writes: rc6's 'done' event. The temporary directory is removed
- by the test's own ensure block."
+ 16 entries the storage holds at most 16 and its cache missed more than 50 times 16 lookups (PBFileStorage >>
+ atomCacheMisses, rc6's atom_cache_stats()['misses']): the loaded forms the readers followed were evicted again and
+ again; with no cache there are no statistics (nil, rc6's None). The sizes and misses are printed. A reader
+ finishes when it reads n = 180 in a fresh transaction, which only the writers' last commit writes: rc6's 'done'
+ event. The temporary directory is removed by the test's own ensure block."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -103,13 +104,18 @@ results := OrderedCollection new.
   db newTransactionDo: [:tr |
     walk := HistoryReaders walk: db history first _root base: first.
     final := { tr getRootObject: 'n'. walk first. walk last }].
-  results add: { { acked. reads allSatisfy: [:r | r first and: [(r at: 2) >= 2]] }. final. storage atomCacheSize <= cache }.
+  results add: { { acked. reads allSatisfy: [:r | r first and: [(r at: 2) >= 2]] }. final. { storage atomCacheSize. storage atomCacheMisses } }.
   space close].
 c that: 'rc6 test_readers_walk_history_while_writers_commit[0, 16]: every commit acknowledged; every reader''s checks held, each at least two rounds'
   is: (results collect: [:r | r first]) asArray equals: #(#(180 true) #(180 true)).
 c that: 'rc6 test_readers_walk_history_while_writers_commit[0, 16]: the final version holds n = 180, and a walk reads 40 versions'
   is: (results collect: [:r | r at: 2]) asArray equals: #(#(180 true 40) #(180 true 40)).
-c that: 'rc6 test_readers_walk_history_while_writers_commit[0, 16]: the atom cache holds at most its bound (no cache: none)'
-  is: (results collect: [:r | r last]) asArray equals: #(true true).
+('atom cache size and misses, cache 0 and 16: ' , (results collect: [:r | r last]) asArray printString) displayNl.
+c that: 'rc6 test_readers_walk_history_while_writers_commit[0, 16]: no cache has no statistics; the cache of 16 holds at most 16 and missed more than 50 times 16'
+  is: (results collect: [:r | | size misses |
+    size := r last first.
+    misses := r last last.
+    misses isNil ifTrue: [{ size. nil }] ifFalse: [{ size <= 16. misses > (50 * 16) }]]) asArray
+  equals: #(#(0 nil) #(true true)).
 c report displayNl]
   ensure: [(FileReference path: base) deleteAll].

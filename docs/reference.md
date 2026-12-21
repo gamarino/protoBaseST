@@ -128,7 +128,7 @@ use it only to open a space; the other messages are the publisher's and the test
 | `PBFileStorage class >> path: aPath segmentMaxBytes: n` | A segment rolls over before it exceeds `n` bytes (default 256 MiB). |
 | `PBFileStorage class >> clusterPath: aPath`, `clusterPath:segmentMaxBytes:` | Cluster mode (`isClusterMode`), the storage of a cluster node: the directory may hold `cluster/` and cluster roots; `replaceRoot:` publishes only a SpaceRoot that carries a `cluster_term` (`PBValidationError`). Every other check of `path:` stays. |
 | `PBFileStorage class >> path: aPath atomCacheEntries: n`, `path:atomCacheEntries:atomCacheBytes:`, `path:segmentMaxBytes:atomCacheEntries:`, `path:segmentMaxBytes:atomCacheEntries:atomCacheBytes:` | The atom cache holds at most `n` records (default 20,000, `defaultAtomCacheEntries`) and at most the given bytes of record payload, measured on disk (default 64 MiB, `defaultAtomCacheBytes`, `proto_db`'s storage cache default); `0` for either disables it. It keeps records already decoded or written, as decoded state, so a load does not read and decode them again; that state takes several times its payload size in memory. Records are immutable once written, so it is never stale, even with other processes writing. A load still answers new, unloaded stubs for the references and runs the class's checks, as a decode does; nothing a transaction loaded stays reachable from it. It is emptied on `close` and on a write failure; each storage instance has its own. |
-| `directory`, `segmentMaxBytes`, `atomCacheEntries`, `atomCacheBytes`, `atomCacheSize`, `atomCacheWeight`, `isClosed`, `isFailed`, `isCluster`, `isClusterMode` | State. A write failure of the file system is `PBUnexpectedError` and ends writing through that storage (`isFailed`); reads keep working. |
+| `directory`, `segmentMaxBytes`, `atomCacheEntries`, `atomCacheBytes`, `atomCacheSize`, `atomCacheWeight`, `atomCacheMisses`, `isClosed`, `isFailed`, `isCluster`, `isClusterMode` | State. `atomCacheMisses` counts the lookups the atom cache missed since the storage opened (nil without a cache; proto_db's `atom_cache_stats()['misses']`). A write failure of the file system is `PBUnexpectedError` and ends writing through that storage (`isFailed`); reads keep working. |
 | `readRoot` | The `PBRootRecord` of `space.root`, `nil` for a new space. |
 | `recordAt:`, `loadAt:expecting:`, `refTo:offset:tag:`, `recordsOfSegment:`, `openSegmentCount` | Reading by pointer. |
 | `save: anAtom` | Writes the atom and its dependents (dependents first) and answers its `PBAtomPointer`. |
@@ -2306,10 +2306,13 @@ queries chapters M5 and M6 rely on, over `build_erp.py`'s database, against rc6'
 recorded by `py_rc6_entity_reads.py` set aggregate, and the reads of set starting, compared strictly; the
 aggregates chapters M4 and M5 rely on, over `build_erp.py`'s database, against rc6's answers recorded by
 `tests/interop/py_rc6_query_aggregate.py`); `tests/interop/rc6_semantic_replay.sh --kind query` (the corpus's
-queries, compared whole, diagnostics included); `tests/unit/semantic_query_checks.st` (Task 15: the 131 query and
-diagnose calls of 123 rc6 test runs of diagnostics, audits, definition changes and caveats, recorded by
-`py_rc6_entity_reads.py` set checks, compared strictly; three over a computed attribute defined in Python held out
-and their definition caveats compared; the zero-call checks in memory) and `semantic_query_checks_erp.st` (the
+queries, compared whole, diagnostics included); `tests/unit/semantic_query_checks.st`,
+`semantic_query_diagnostics.st` and `semantic_query_enforced.st` (Task 15: the 131 query and diagnose calls of 123
+rc6 test runs of diagnostics, audits, definition changes and caveats, recorded by `py_rc6_entity_reads.py` in three
+pinned sets, checks, diagnostics and enforced, and compared strictly; three over a computed attribute defined in
+Python held out and their definition caveats compared; rc6's direct calls of definition_changes and
+query_caveats over the catalogs its tests built, the unit probe never reached, the refusal before the engine; the
+zero-call checks in memory) and `semantic_query_checks_erp.st` (the
 refusals, warnings and caveats chapters M5 and M6 rely on, over `build_erp.py`'s database, against rc6's answers
 recorded by `tests/interop/py_rc6_query_checks.py`); `tests/interop/rc6_python_computed.sh` (a query that selects,
 and one that sums, a computed attribute defined in Python).

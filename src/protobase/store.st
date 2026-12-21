@@ -508,6 +508,11 @@ PBFileStorage >> atomCacheSize
 PBFileStorage >> atomCacheWeight
   ^ atomCache weight.
 
+"The lookups the atom cache missed since this storage opened, nil when it has no cache (proto_db
+ ObjectSpace.atom_cache_stats()['misses'], None without a cache)."
+PBFileStorage >> atomCacheMisses
+  ^ atomCache isEnabled ifTrue: [atomCache misses] ifFalse: [nil].
+
 "Loads the record at aPointer into anAtom (PBAtom >> _loadedWithin:): the
  record as the atom cache holds it, or else decoded (loadAt:expecting:within:),
  then checked against anAtom's class, which fills anAtom (PBAtom class >>
@@ -1221,7 +1226,7 @@ lock. Invalidation: emptied when the storage closes and when a write fails,
 and an insertion that races either empties it again (PBFileStorage >>
 _pbCache:at:class:); it belongs to one storage instance, so a reopen, or
 another storage on the same directory, starts empty."
-Object subclass: #_PBAtomCache instanceVariableNames: 'capacity byteCapacity cell'.
+Object subclass: #_PBAtomCache instanceVariableNames: 'capacity byteCapacity cell misses'.
 
 _PBAtomCache class >> entries: anInteger bytes: bytes
   ^ self basicNew _setCapacity: anInteger bytes: bytes.
@@ -1232,6 +1237,7 @@ _PBAtomCache >> _setCapacity: anInteger bytes: bytes
   capacity := anInteger.
   byteCapacity := bytes.
   cell := Atom on: { Dictionary new. Dictionary new. 0. 0 }.
+  misses := Atom on: 0.
   ^ self.
 
 _PBAtomCache >> capacity
@@ -1242,6 +1248,17 @@ _PBAtomCache >> byteCapacity
 
 _PBAtomCache >> isEnabled
   ^ capacity > 0 and: [byteCapacity > 0].
+
+"The lookups of an enabled cache that found no entry for their record and class, since the storage opened (proto_db
+ atom_cache_stats()['misses']): a statistic only, counted by compare-and-swap, never cleared."
+_PBAtomCache >> misses
+  ^ misses value.
+
+_PBAtomCache >> _missed
+  | n |
+  [n := misses value.
+   misses value: n + 1 ifCurrent: n] whileFalse.
+  ^ nil.
 
 "The number of records cached."
 _PBAtomCache >> size
@@ -1273,9 +1290,9 @@ _PBAtomCache >> entryAt: aPointer class: aClass
   entry := self _entryIn: (g at: 1) at: aPointer.
   entry isNil ifTrue: [
     entry := self _entryIn: (g at: 2) at: aPointer.
-    (entry isNil or: [(entry at: 2) ~~ aClass]) ifTrue: [^ nil].
+    (entry isNil or: [(entry at: 2) ~~ aClass]) ifTrue: [^ self _missed].
     ^ self _put: entry at: aPointer].
-  (entry at: 2) == aClass ifFalse: [^ nil].
+  (entry at: 2) == aClass ifFalse: [^ self _missed].
   ^ entry.
 
 "Caches aRecord (the values Array of a record kept as slots, or an envelope),

@@ -6,9 +6,10 @@ Tasks 12a and 12b; tests/interop/_rc6_entity_reads.sh, tests/unit/entity_read_fi
 SET is "fields" (the default: the test functions of Task 12a, TESTS), "roles" (those of Task 12b, ROLE_TESTS),
 "lineage" (those of Task 13, LINEAGE_TESTS: valid time, lineage and relationship identity), "query" (those of Task
 14a, QUERY_TESTS: the queries, shape checks and planner translations the test functions make), "aggregate" (those
-of Task 14b, AGGREGATE_TESTS: the same calls, the queries with an aggregate or a group_by among them) or "starting"
+of Task 14b, AGGREGATE_TESTS: the same calls, the queries with an aggregate or a group_by among them), "starting"
 (STARTING_TESTS, Task 14b: the get, attribute, navigate and query reads of two tests whose reads no other set
-holds, see below).
+holds, see below), or one of the three sets of Task 15's rows (CHECK_SETS: "checks", "diagnostics" and "enforced",
+the session queries and diagnose calls of CHECK_TESTS, DIAGNOSTIC_TESTS and ENFORCED_TESTS).
 
 ROOT is a directory holding rc6's tests/ and docs/, extracted with the extraction recipe (git archive of the pinned rc6
 commit). Each test function of TESTS (below) is run by a minimal stand-in for pytest (fixtures with yield, of the test
@@ -247,8 +248,10 @@ STARTING_TESTS = [
 ]
 
 #: The rc6 test functions of the rows plan Task 15 owns (the refusals a query makes before reading, its caveats and
-#: diagnostics, since): the queries, check_query calls and diagnose calls they make themselves.
-CHECK_TESTS = [
+#: diagnostics, since): the queries, check_query calls and diagnose calls they make themselves. They are recorded in
+#: three sets, so that each replay fits the runner's time (Task 15 fix round 1): checks (every file but
+#: test_semantic_diagnostics.py), diagnostics (that file but its two enforced-list tests) and enforced (those two).
+TASK15_TESTS = [
     "unit/test_semantic_extent.py::test_a_term_the_type_does_not_declare_is_refused_before_reading",
     "unit/test_semantic_extent.py::test_an_extent_as_of_reads_the_entities_of_that_version",
     "unit/test_semantic_extent.py::test_check_query_knows_an_extent",
@@ -345,9 +348,18 @@ CHECK_TESTS = [
     "unit/test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_reads_no_unit_has_no_unit_warning",
     "unit/test_semantic_caveat_dependencies.py::test_a_shared_dependency_is_walked_once_per_query",
 ]
+ENFORCED_TESTS = [
+    "unit/test_semantic_diagnostics.py::test_an_enforced_list_answers_a_comparison_that_depends_on_the_data_with_a_warning",
+    "unit/test_semantic_diagnostics.py::test_an_enforced_list_refuses_a_comparison_that_can_never_hold",
+]
+DIAGNOSTIC_TESTS = [t for t in TASK15_TESTS if t.startswith("unit/test_semantic_diagnostics.py::")
+                    and t not in ENFORCED_TESTS]
+CHECK_TESTS = [t for t in TASK15_TESTS if not t.startswith("unit/test_semantic_diagnostics.py::")]
+#: The three sets of the Task 15 rows.
+CHECK_SETS = ("checks", "diagnostics", "enforced")
 
 #: The sets that record queries (and keep the spaces a fixture builds under tmp_path).
-QUERY_SETS = ("query", "aggregate", "starting", "checks")
+QUERY_SETS = ("query", "aggregate", "starting") + CHECK_SETS
 
 CURRENT = {"test": None, "depth": 0, "tmp": None, "run": None}
 CALLS = []
@@ -967,7 +979,7 @@ def patch_all():
     if SET in ("query", "aggregate"):
         patch_query()
         return
-    if SET == "checks":
+    if SET in CHECK_SETS:
         patch_query()
         patch_checks()
         return
@@ -1122,7 +1134,7 @@ def normalized(calls):
         if isinstance(answer, dict) and isinstance(answer.get("version"), dict) and "ref" in answer["version"]:
             # A query answer names its version's ref, which holds the space's random origin id.
             form["answer"] = {**answer, "version": {**answer["version"], "ref": "<ref>"}}
-        if SET == "checks":
+        if SET in CHECK_SETS:
             form = without_refs(form)
         text = json.dumps(form, ensure_ascii=False)
         lines.append(json.dumps(unordered_sorted(json.loads(STATEMENT.sub(statement, CELL.sub(cell, text)))),
@@ -1167,7 +1179,7 @@ def numbered_cells():
     def new_cell(self, type_name):
         # The set checks counts from the start of each run, its fixtures included: a test may build entities again
         # in a space a fixture built them in (test_agent_operations' _load twice).
-        current = CURRENT["run"] if SET == "checks" else CURRENT["test"]
+        current = CURRENT["run"] if SET in CHECK_SETS else CURRENT["test"]
         if counter["test"] is not current:
             counter["test"], counter["n"] = current, 0
         counter["n"] += 1
@@ -1187,7 +1199,8 @@ def main():
     if SET in QUERY_SETS:
         importlib.import_module("tests.unit.conftest")      # its fixtures' FileStorage registered with the modules
     for line in {"fields": TESTS, "roles": ROLE_TESTS, "lineage": LINEAGE_TESTS, "query": QUERY_TESTS,
-                 "aggregate": AGGREGATE_TESTS, "starting": STARTING_TESTS, "checks": CHECK_TESTS}[SET]:
+                 "aggregate": AGGREGATE_TESTS, "starting": STARTING_TESTS, "checks": CHECK_TESTS,
+                 "diagnostics": DIAGNOSTIC_TESTS, "enforced": ENFORCED_TESTS}[SET]:
         path, function = line.split("::")
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
         # Every test module loaded so far: a fixture may come from another one (test_agent_operations' db).

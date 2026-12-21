@@ -55,6 +55,10 @@ EntityReadReplay >> _setTree: aDirectory
   json := (Import from: 'json') JSON.
   ^ self.
 
+"The directory of the recording."
+EntityReadReplay >> tree
+  ^ tree.
+
 EntityReadReplay >> lines: aName
   ^ ((FileReference path: tree , '/' , aName) contents lines reject: [:l | l isEmpty]) collect: [:l | json parse: l].
 
