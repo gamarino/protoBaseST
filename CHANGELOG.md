@@ -290,6 +290,13 @@ gives over its own corpus, recorded and replayed in one run.
   stored form, an old root read after 593 commits, an as-of walk of 500 versions, atom cache 0 and 50) and
   `history_readers.st` (three writer and four reader actors; with a cache of 16 the readers miss more than 50 times
   its bound): `PBFileStorage >> atomCacheMisses` counts the atom cache's misses (rc6's `atom_cache_stats()`).
+- **The full rc6 semantic corpus replay** (plan Task 16; decision P3-26): `tests/interop/rc6_semantic_replay.sh`
+  with no filter (`--full`) replays every recorded call of every kind over every space and checks that the corpus's
+  spaces, kinds and records per space and kind are `counts.json`'s, and that each one is replayed or on one of the
+  two pinned hold-out lists of `docs/not-done.md`: gate Q4's (62) and gate Q5's `pending_writes` (0, a new list
+  checked as the Q4 list is). The "not yet" bucket of unanswered kinds is gone: a kind the Smalltalk side does not
+  answer fails the run. The runner's five parts are slices of the full replay. Over the 63 spaces, 2217 of 2279
+  calls are replayed and compared whole, every one equal to rc6's answer; no fix was needed.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

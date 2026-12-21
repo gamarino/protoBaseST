@@ -2,7 +2,8 @@
  v2.0.0rc6 answered over one space of the rc6 corpus (the Smalltalk half of rc6_semantic_replay.sh, never run as
  a test; plan phase 3, Task 2b).
 
- --kinds prints 'kinds: k1,k2,...', the call kinds this driver answers (none yet), and nothing else.
+ --kinds prints 'kinds: k1,k2,...', the call kinds this driver answers (every kind of the recorder since Task 14a),
+ and nothing else.
 
  SPACE is the space's directory, REQUESTS a file of one JSON object per line, {database, ref, call, args}, taken
  from the space's answers.jsonl (tests/interop/py_rc6_semantic_record.py states the record format; args are in

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# The replay driver of the semantic layer (plan phase 3, Task 2b; extended per call kind by Tasks 11-16):
+# The replay driver of the semantic layer (plan phase 3, Task 2b; extended per call kind by Tasks 11-15; the full
+# corpus replay of Task 16, decision P3-26):
+#   rc6_semantic_replay.sh [--full] [--part i/n]
 #   rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2]
-# The default (no option) replays every kind over every space and is far over the runner's per-test cap; the runner
-# runs the parts instead (TOOLING lists this file).
+# The full replay (--full, the default when no --kind, --space or --keys is given) replays every call kind over every
+# space and is far over the runner's per-test cap in one process; the runner runs it as five parts instead
+# (rc6_semantic_replay_part<i>.sh, each --part i/5 of the full replay; TOOLING lists this file).
 # rc6_semantic_corpus.sh generates the rc6 corpus into a mktemp -d directory and records what proto_db v2.0.0rc6's
 # semantic session answers over it (py_rc6_semantic_record.py states the record format). Each selected record is
 # then answered by protoBaseST: _st_rc6_semantic_replay.st, one process per space, answers each call on
@@ -12,6 +15,8 @@
 # (--calls: explain and terms are checked for presence only in a query's answer).
 #
 # Selection:
+# - --full: every kind over every space, and the counts are checked (below). It is the default when no filter is
+#   given; it takes --part, never --kind, --space or --keys.
 # - --kind k,...: only these call kinds, among the recorder's (CALLS of py_rc6_semantic_record.py, the one list:
 #   describe, describe_qualified, list_entities, catalog, version, verified_queries, lineage, query); 'none' selects
 #   no kind. Default: every kind.
@@ -20,34 +25,39 @@
 # - --part i/n: only part i of n of the (glob-selected) spaces, so that the whole replay runs as n tests that each
 #   fit the runner's 600 s per test (rc6_semantic_replay_part<i>.sh, decision P3-18). The parts are a partition by
 #   construction: the spaces are taken by descending number of records in the corpus (every kind, so a part does
-#   not move as later tasks make kinds replayable; ties by path) and each goes to the part with the fewest records so
-#   far (ties to the lowest part). The corpus is pinned (counts.json), so the parts are the same at every run. A part
-#   that is given no space fails.
+#   not move with the kinds selected; ties by path) and each goes to the part with the fewest records so far (ties to
+#   the lowest part). The corpus is pinned (counts.json), so the parts are the same at every run. A part that is
+#   given no space fails.
 # - --keys k1,k2: handed to compare_semantic.py: only these keys of each answer are compared, strictly (a layer task
 #   that owns only part of an answer, such as Task 10's 'migrations' key of describe). Printed as a NOTE line.
-# Of the selected records, two kinds are held out, each counted and printed, never failed and never silent:
-# held_out "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5) as 'held out (q4): N' and
-# pending_writes (a session that read writes no ref names) as 'held out (pending_writes): N'. Every query is replayed
-# otherwise and compared whole: aggregates and groups (Task 14b), refusals before reading, diagnostics, rule and
-# definition caveats and trees with since (Task 15, which ended the query hold-out of Task 14b and retired its pins).
-# The Q4 hold-outs are pinned (Task 11): docs/not-done.md, section "Held out for gate Q4", lists them per space,
-# database and call kind with a total, between the lines '<!-- q4-holdouts begin -->' and '<!-- q4-holdouts end -->'.
-# The run fails when that total differs from the held_out_q4 of tests/conformance/vectors-semantic-answers/
-# counts.json, or when the selected records held out for Q4 differ, per space, database and kind, from the rows the
-# selection covers.
+# Every selected kind must be one _st_rc6_semantic_replay.st answers (its --kinds list); since Task 16 it answers
+# every kind of the recorder, and a kind it does not answer fails the run before the corpus is recorded.
+# Of the selected records, two lists are held out, each counted, printed and pinned, never failed and never silent:
+# - "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5), 'held out (q4): N';
+# - pending_writes (a session that read writes no ref names; gate Q5), 'held out (pending_writes): N'.
+# Every other record is replayed and compared whole: there is no other bucket. Each list is pinned in
+# docs/not-done.md, per space, database and call kind with a total, between the lines '<!-- <list> begin -->' and
+# '<!-- <list> end -->': "q4-holdouts" (section "Held out for gate Q4", Task 11) and "pending-writes-holdouts"
+# (section "Held out for gate Q5", Task 16). The run fails when a list's total differs from counts.json's
+# (tests/conformance/vectors-semantic-answers/counts.json: held_out_q4, pending_writes), or when the selected records
+# a list holds out differ, per space, database and kind, from the rows the selection covers.
 #
-# The driver extension rule: a selected kind that _st_rc6_semantic_replay.st does not answer yet (its --kinds list)
-# is printed as 'not yet: <kind> (N calls)' and fails the run, unless --kind filters it out. Each later task adds
-# the kinds it makes possible and runs this driver filtered to them.
+# The counts of the full replay (Task 16): the corpus's spaces are exactly those of counts.json's 'calls', the
+# records of each space and kind number counts.json's, and their total is its 'total' (checked over every space,
+# whichever part runs); for each selected space and kind, the records replayed plus those of the two lists equal
+# counts.json's count. A difference fails the run. The first line after the selection says so:
+# 'full replay: <spaces> spaces, <calls> calls per space and kind as counts.json' (and the part's share).
 #
 # Prints one 'replayed N of M: <space> <kind>' line per selected space and kind that has records (M the selected
-# records, N those replayed; the others are held out or not yet), then 'replayed N of M' in total.
-# Exits 0 when every replayed record compares equal and no selected kind is 'not yet', 1 otherwise, 2 on a usage
-# error. Needs the rc6 venv (env_rc6.sh): exit 77 without it. The corpus takes about two minutes.
+# records, N those replayed; the others are held out), then 'replayed N of M' in total and the two held-out counts.
+# Exits 0 when every replayed record compares equal and the counts hold, 1 otherwise, 2 on a usage error. Needs the
+# rc6 venv (env_rc6.sh): exit 77 without it. The corpus takes about two minutes.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-usage() { echo "usage: rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2]"; exit 2; }
+usage() { echo "usage: rc6_semantic_replay.sh [--full] [--part i/n] | [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2]"; exit 2; }
+FULL=0
+FILTERED=0
 KINDS=""
 KEYS=""
 SPACE_GLOB="*"
@@ -55,14 +65,21 @@ SPACE_GIVEN=0
 PART=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --kind) [[ $# -ge 2 ]] || usage; KINDS="$2"; [[ -n "$KINDS" ]] || usage; shift 2 ;;
-        --space) [[ $# -ge 2 ]] || usage; SPACE_GLOB="$2"; SPACE_GIVEN=1; shift 2 ;;
+        --full) [[ $FULL -eq 0 ]] || usage; FULL=1; shift ;;
+        --kind) [[ $# -ge 2 ]] || usage; KINDS="$2"; [[ -n "$KINDS" ]] || usage; FILTERED=1; shift 2 ;;
+        --space) [[ $# -ge 2 ]] || usage; SPACE_GLOB="$2"; SPACE_GIVEN=1; FILTERED=1; shift 2 ;;
         --part) [[ $# -ge 2 ]] || usage; PART="$2"; [[ "$PART" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || usage
             (( ${PART%/*} <= ${PART#*/} )) || usage; shift 2 ;;
-        --keys) [[ $# -ge 2 ]] || usage; KEYS="$2"; [[ -n "$KEYS" ]] || usage; shift 2 ;;
+        --keys) [[ $# -ge 2 ]] || usage; KEYS="$2"; [[ -n "$KEYS" ]] || usage; FILTERED=1; shift 2 ;;
         *) usage ;;
     esac
 done
+# The full replay is the default selection; a filter makes a partial one, and --full takes none.
+if [[ $FILTERED -eq 0 ]]; then
+    FULL=1
+elif [[ $FULL -eq 1 ]]; then
+    echo "rc6_semantic_replay.sh: --full replays every kind over every space and takes no --kind, --space or --keys"; usage
+fi
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
 # The call kinds: the recorder's own list (one list; it imports only the standard library at module level).
@@ -101,6 +118,14 @@ fail() { echo "FAIL: $*"; exit 1; }
 SUPPORTED="$(sed -n 's/^kinds: //p' "$TMP/kinds.log")"
 [[ "$(wc -l < "$TMP/kinds.log")" -eq 1 && "$(head -1 "$TMP/kinds.log")" == "kinds: $SUPPORTED" ]] \
     || { cat "$TMP/kinds.log"; fail "_st_rc6_semantic_replay.st --kinds printed more than its kinds"; }
+# Every selected kind is answered (Task 16 retired the 'not yet' bucket): checked before the corpus is recorded.
+for kind in ${KINDS:+${KINDS//,/ }}; do
+    [[ "$kind" == none || ",$SUPPORTED," == *",$kind,"* ]] || fail "_st_rc6_semantic_replay.st does not answer the kind '$kind'"
+done
+if [[ -z "$KINDS" ]]; then
+    [[ "$(tr ',' '\n' <<< "$SUPPORTED" | sort | paste -sd,)" == "$(tr ',' '\n' <<< "$CALLS" | sort | paste -sd,)" ]] \
+        || fail "_st_rc6_semantic_replay.st answers the kinds $SUPPORTED, the recorder records $CALLS"
+fi
 
 if [[ -n "${RC6_CORPUS:-}" ]]; then
     # A developer shortcut, never set by the runner (tests/run_tests.sh records a corpus in every part): a corpus that
@@ -125,11 +150,14 @@ fi
 mkdir -p "$TMP/replay"
 PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$TMP/corpus" "$TMP/replay" "$KINDS" "$SPACE_GLOB" "$SPACE_GIVEN" \
         "$SUPPORTED" "$CALLS" "$REPO/docs/not-done.md" "$PART" \
-        "$REPO/tests/conformance/vectors-semantic-answers/counts.json" <<'PY' \
+        "$REPO/tests/conformance/vectors-semantic-answers/counts.json" "$FULL" <<'PY' \
         || fail "the records could not be selected"
 import collections, fnmatch, json, os, sys
 
-corpus, replay, kinds_arg, glob, glob_given, supported, calls, not_done, part, pinned_counts = sys.argv[1:]
+corpus, replay, kinds_arg, glob, glob_given, supported, calls, not_done, part, pinned_counts, full = sys.argv[1:]
+full = full == "1"
+with open(pinned_counts, encoding="utf-8") as f:
+    pinned_json = json.load(f)
 CALLS = tuple(calls.split(","))
 if kinds_arg:
     kinds = kinds_arg.split(",")
@@ -149,15 +177,30 @@ files.sort()
 if not files:
     sys.exit("the corpus holds no answers.jsonl")
 spaces = {os.path.relpath(os.path.dirname(f), corpus): f for f in files}
+recorded = {}                           # space -> Counter(kind): every record of the corpus, whatever is selected
+for space, path in spaces.items():
+    with open(path, encoding="utf-8") as f:
+        recorded[space] = collections.Counter(json.loads(line)["call"] for line in f if line.strip())
+if full:
+    # The full replay's counts: the corpus's spaces, kinds and records are counts.json's, over every space.
+    pinned_calls = pinned_json["calls"]
+    missing, extra = sorted(set(pinned_calls) - set(spaces)), sorted(set(spaces) - set(pinned_calls))
+    if missing or extra:
+        sys.exit(f"full replay: the corpus's spaces are not counts.json's: missing {missing}, not pinned {extra}")
+    for space in sorted(spaces):
+        if dict(recorded[space]) != pinned_calls[space]:
+            sys.exit(f"full replay: {space}: the corpus records {dict(sorted(recorded[space].items()))},"
+                     f" counts.json pins {dict(sorted(pinned_calls[space].items()))}")
+    total_recorded = sum(sum(c.values()) for c in recorded.values())
+    if total_recorded != pinned_json["total"]:
+        sys.exit(f"full replay: the corpus records {total_recorded} calls, counts.json pins {pinned_json['total']}")
+    print(f"full replay: {len(spaces)} spaces, {total_recorded} calls per space and kind as counts.json")
 chosen = [s for s in sorted(spaces) if fnmatch.fnmatchcase(s, glob)]
 if glob_given == "1" and not chosen:
     sys.exit(f"--space {glob!r} matches no space with records")
 if part:
     index, parts = (int(x) for x in part.split("/"))
-    weight = {}
-    for space in chosen:
-        with open(spaces[space], encoding="utf-8") as f:
-            weight[space] = sum(1 for line in f if line.strip())
+    weight = {space: sum(recorded[space].values()) for space in chosen}
     loads, owner = [0] * parts, {}
     for space in sorted(chosen, key=lambda s: (-weight[s], s)):
         target = min(range(parts), key=lambda p: (loads[p], p))
@@ -168,9 +211,10 @@ if part:
         sys.exit(f"--part {part}: no space falls in this part")
     print(f"part {part}: {len(chosen)} space(s), {loads[index - 1]} records of {sum(loads)}")
 
-counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending, not_yet}
+counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending}
 
 held_q4 = collections.Counter()        # (space, database, kind) -> the records held out for gate Q4
+held_pending = collections.Counter()   # (space, database, kind) -> the records held out as pending_writes (gate Q5)
 spaces_out = []
 for n, space in enumerate(chosen, 1):
     requests, expected, labels = [], [], []
@@ -194,10 +238,10 @@ for n, space in enumerate(chosen, 1):
                 sys.exit(f"{space}/answers.jsonl:{line_no}: unknown held_out {record['held_out']!r}")
             if record["pending_writes"]:
                 c["pending"] += 1
+                held_pending[(space, record["database"], call)] += 1
                 continue
             if call not in supported:
-                c["not_yet"] += 1
-                continue
+                sys.exit(f"{space}/answers.jsonl:{line_no}: _st_rc6_semantic_replay.st does not answer {call!r}")
             if ("answer" in record) == ("refusal" in record):
                 sys.exit(f"{space}/answers.jsonl:{line_no}: a record holds neither or both of answer and refusal")
             outcome = "answer" if "answer" in record else "refusal"
@@ -217,30 +261,48 @@ for n, space in enumerate(chosen, 1):
         with open(os.path.join(out, "calls.txt"), "w", encoding="utf-8") as f:
             f.write("".join(request["call"] + "\n" for request in requests))
         spaces_out.append(f"{n}\t{space}\n")
-# The pinned Q4 list (docs/not-done.md): rows '| `space` | `database` | `kind` | n |' and a total row '| Total | | | n |'.
-pinned, total_row, inside = collections.Counter(), None, False
-with open(not_done, encoding="utf-8") as f:
-    for line in f:
-        line = line.strip()
-        if line == "<!-- q4-holdouts begin -->":
-            inside = True
-        elif line == "<!-- q4-holdouts end -->":
-            inside = False
-        elif inside and line.startswith("| `"):
-            cells = [cell.strip().strip("`") for cell in line.strip("|").split("|")]
-            pinned[(cells[0], cells[1], cells[2])] += int(cells[3])
-        elif inside and line.startswith("| Total |"):
-            total_row = int(line.strip("|").split("|")[-1])
-if total_row is None or total_row != sum(pinned.values()):
-    sys.exit(f"docs/not-done.md: the Q4 hold-out list has no total row, or its rows do not add up to it ({total_row})")
-with open(pinned_counts, encoding="utf-8") as f:
-    expected_q4 = json.load(f)["held_out_q4"]
-if total_row != expected_q4:
-    sys.exit(f"docs/not-done.md lists {total_row} Q4 hold-outs; counts.json pins {expected_q4}")
-covered = {key: n for key, n in pinned.items() if key[2] in kinds and key[0] in chosen}
-if held_q4 != covered:
-    sys.exit(f"the records held out for Q4 differ from docs/not-done.md's list: held out {dict(sorted(held_q4.items()))},"
-             f" listed {dict(sorted(covered.items()))}")
+# The pinned hold-out lists (docs/not-done.md): between '<!-- <list> begin -->' and '<!-- <list> end -->', rows
+# '| `space` | `database` | `kind` | n |' and a total row '| Total | | | n |', which counts.json pins.
+def pinned_list(name, counts_key):
+    rows, total_row, inside, seen = collections.Counter(), None, False, False
+    with open(not_done, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line == f"<!-- {name} begin -->":
+                inside, seen = True, True
+            elif line == f"<!-- {name} end -->":
+                inside = False
+            elif inside and line.startswith("| `"):
+                cells = [cell.strip().strip("`") for cell in line.strip("|").split("|")]
+                rows[(cells[0], cells[1], cells[2])] += int(cells[3])
+            elif inside and line.startswith("| Total |"):
+                total_row = int(line.strip("|").split("|")[-1])
+    if not seen or total_row is None or total_row != sum(rows.values()):
+        sys.exit(f"docs/not-done.md: the list {name} is missing, has no total row, or its rows do not add up to it"
+                 f" ({total_row})")
+    if total_row != pinned_json[counts_key]:
+        sys.exit(f"docs/not-done.md lists {total_row} records in {name};"
+                 f" counts.json pins {counts_key} {pinned_json[counts_key]}")
+    return rows
+
+for name, counts_key, held in (("q4-holdouts", "held_out_q4", held_q4),
+                               ("pending-writes-holdouts", "pending_writes", held_pending)):
+    rows = pinned_list(name, counts_key)
+    covered = {key: n for key, n in rows.items() if key[2] in kinds and key[0] in chosen}
+    if held != covered:
+        sys.exit(f"the records held out ({name}) differ from docs/not-done.md's list: held out"
+                 f" {dict(sorted(held.items()))}, listed {dict(sorted(covered.items()))}")
+if full:
+    # Each selected space and kind: every record replayed or on a pinned list, as many as counts.json pins.
+    for space in chosen:
+        for kind, pinned in sorted(pinned_json["calls"][space].items()):
+            c = counts.get((space, kind), collections.Counter())
+            if c["selected"] != pinned or c["replay"] + c["q4"] + c["pending"] != pinned:
+                sys.exit(f"full replay: {space} {kind}: {c['replay']} replayed, {c['q4']} q4, {c['pending']}"
+                         f" pending_writes of {c['selected']} selected; counts.json pins {pinned}")
+    if part:
+        print(f"full replay, part {part}: {len(chosen)} of {len(spaces)} spaces, every kind;"
+              f" replayed plus held out equal counts.json per space and kind")
 with open(os.path.join(replay, "spaces.tsv"), "w", encoding="utf-8") as f:
     f.write("".join(spaces_out))
 with open(os.path.join(replay, "counts.json"), "w", encoding="utf-8") as f:
@@ -262,22 +324,16 @@ while IFS=$'\t' read -r n space; do
 done < "$TMP/replay/spaces.tsv"
 
 # The report.
-"$PY_RC6" -I - "$TMP/replay/counts.json" <<'PY' || fail "the selection holds kinds this driver does not answer yet"
+"$PY_RC6" -I - "$TMP/replay/counts.json" <<'PY' || fail "the report could not be printed"
 import collections, json, sys
 rows = json.load(open(sys.argv[1]))
 total = collections.Counter()
-not_yet = collections.Counter()
 for space, kind, c in rows:
     print(f"replayed {c.get('replay', 0)} of {c['selected']}: {space} {kind}")
     total.update(c)
-    if c.get("not_yet"):
-        not_yet[kind] += c["not_yet"]
 print(f"replayed {total['replay']} of {total['selected']}")
 print(f"held out (q4): {total['q4']}")
 print(f"held out (pending_writes): {total['pending']}")
-for kind in sorted(not_yet):
-    print(f"not yet: {kind} ({not_yet[kind]} calls)")
-sys.exit(1 if not_yet else 0)
 PY
 [[ $differ -eq 0 ]] || fail "$differ space(s) answered differently from proto_db v2.0.0rc6"
 echo "rc6 semantic replay ok"

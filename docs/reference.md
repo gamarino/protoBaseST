@@ -2071,8 +2071,12 @@ The harnesses compare these forms with `tests/interop/compare_semantic.py --stri
 docstring states the rules: `1` is not `1.0`, arrays keep their order, no key is dropped, the `"explain"` and `"terms"`
 keys of a query answer by presence only, refusal classes one to one through the class comments of
 `src/protobase/errors.st`, refusal texts exactly or through the narrow rows of `tests/interop/rc6_refusal_texts.tsv`
-once it exists; decision P3-5), and `tests/interop/rc6_semantic_replay.sh` (`--kind`, `--space`, `--part i/n`,
-`--keys`) replays the recorded calls of the rc6 corpus kind by kind; the runner runs it as five parts
+once it exists; decision P3-5), and `tests/interop/rc6_semantic_replay.sh` replays the recorded calls of the rc6
+corpus. Its default, `--full`, replays every call kind over every space and checks the counts: the corpus's spaces,
+kinds and records per space and kind are `counts.json`'s, and each selected space and kind's records are all
+replayed but those of the two pinned hold-out lists of `docs/not-done.md` (gate Q4, and gate Q5's calls with pending
+writes), which no other bucket joins (decision P3-26). `--kind`, `--space` and `--keys` make a partial replay for a
+task's own kinds; `--part i/n` takes part i of either. The runner runs the full replay as five parts
 (`rc6_semantic_replay_part1.sh` to `part5.sh`, a partition of the spaces by construction, decision P3-18). Its
 `RC6_CORPUS` variable, a developer shortcut the runner never sets, replays an earlier recording only when its
 `semantic_counts.json` is the pinned `counts.json` and no corpus recorder or builder is newer than it.
