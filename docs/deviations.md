@@ -724,6 +724,28 @@ stored catalog cannot lack a required field (its load refuses it), so only a cat
 `semantic/14a`) and holds the MCP SDK (`mcp==1.30.0`, chapters 15 and 15a). What the corpus does not cover is in
 [not-done.md](not-done.md).
 
+### The loading rule and the semantic session (phase 3, Task 11)
+
+`PBSemanticStore` and `PBSemanticSession` answer what `proto_db`'s `verified_model` and its session over a
+snapshot answer, checked by the store vectors (`tests/unit/semantic_loading.st`) and the corpus replay
+(`tests/interop/rc6_semantic_replay.sh`). The differences:
+
+- **No memo across sessions** (decision P3-13). rc6 memoizes a verified catalog per process (`_VERIFIED`,
+  `_CHECKED`, keyed by the stored records and the registry); a protoBaseST session keeps the model it verified, and
+  every new session verifies again. *Cost:* about 1.5 s per session over the corpus' ERP catalogs on DEV12 with
+  protoST 0.17.6 (indicative; most of it the canonical forms the rule compares), where rc6's second session of a
+  version answers from its memo.
+- **A module with no Smalltalk version.** A database that lists one gives a session whose first read refuses with
+  the registry's text, "Database '<name>' lists modules this process cannot load: ..." (decision P2-2, pre-flight
+  F27), where rc6, which imports the module, answers. The corpus databases of this kind are held out for gate Q4,
+  listed and counted in [not-done.md](not-done.md#held-out-for-gate-q4).
+- **A session over a snapshot only.** `PBSemanticSession on:` takes a `PBSnapshot`; rc6's session over a
+  transaction, which sees its own installs and statements, is phase 5's (`PBUserError` for anything else).
+- **Case folding in `listEntities:`.** rc6 compares `str.casefold()` texts; protoBaseST folds with protoST's
+  lowercase mapping and Python's folding of `ß` to `ss`. A filter or a catalog text holding another character whose
+  full Unicode case folding is not its lowercase form (a ligature such as `ﬁ`, the final sigma `ς`) can match where
+  rc6 does not, or not match where it does. No answer recorded in the rc6 corpus holds such a character.
+
 ## Cluster wire messages
 
 `PBClusterMessage` (`cluster/protocol.st`) decodes what `proto_db`'s `protocol.py` at

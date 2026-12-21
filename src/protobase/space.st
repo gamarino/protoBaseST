@@ -57,6 +57,9 @@ ProtoBase's ObjectSpace, Database, Snapshot and HistoryEntry
   aSnapshot registry                        registryFrom: the space's directory
   aSnapshot view: aRecord                   a PBObjectView: the record read
                                             through the registry (extensions.st)
+  aSnapshot semanticSession                 a PBSemanticSession over the version
+                                            (semsession.st), its catalog verified
+                                            at its first use
   PBObjectSpace storage: s modules: anArray a space whose module directory holds
                                             the module classes anArray only
   aSpace moduleDirectory                    PBModuleDirectory image (every loaded
@@ -874,6 +877,12 @@ PBSnapshot >> _registryKey
   | names |
   names := PBRegistryRoots listedModulesOrNilIn: root objects.
   ^ { database space moduleDirectory. names isNil ifTrue: [nil] ifFalse: [PBRegistry _sortByCodePoint: names] }.
+
+"The semantic session of this version (PBSemanticSession on: self, semsession.st; proto_db semantic(snapshot)): a new
+ session at each call. Making it reads nothing and never refuses (pre-flight F27): the catalog is verified at the
+ session's first use."
+PBSnapshot >> semanticSession
+  ^ PBSemanticSession on: self.
 
 "aRecord seen through this snapshot's registry (a PBObjectView, extensions.st): Python's o.name inside
  with snapshot:. The registry is built at the first lookup that needs it, never here (decision P2-2)."

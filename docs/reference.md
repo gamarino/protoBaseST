@@ -2187,6 +2187,55 @@ statements, and the conversion cases of `migrations_model.json` and `promote_not
 `tests/unit/semantic_as_of.st` (the migration case: every describe of the chapter-11 database, at the versions before
 and after each migration, compared on its `'migrations'` key with rc6's).
 
+### The loading rule and the semantic session: PBSemanticStore, PBSemanticSession
+
+`src/protobase/semstore.st` and `src/protobase/semsession.st` (phase 3, Task 11): `proto_db` v2.0.0rc6's loading
+rule (`semantic/store.py` verified_model, _checked_stored, the strength rules of D87 and the refusal of R263) and
+the data form of its semantic session over a snapshot (`semantic/session.py` catalog, describe,
+statement_view, verified_queries, list_entities, version, reports, write_reports; `rules.py`
+rule_name). A session's answers are neutral data in rc6's key order (`PBItemMap`s, Arrays, Strings and canonical
+values), what `PBSemanticJson` writes as rc6's JSON.
+
+The loading rule, in rc6's order: the version's catalog is read (`PBCatalogModel fromAtoms:`, its corruption
+refused first), then its statements (`PBStatements itemsIn:`), then the registry of its listed modules, built only
+when the version lists some, so a database listing a module this image cannot load is refused here with the
+registry's text, "Database '<name>' lists modules this process cannot load: ..." (decision P2-2). A version without
+a catalog is `PBNotSupportedError` ("The database lists no modules, so it has no semantic catalog", or "The
+database lists the modules [...] and has no semantic catalog; install a module to add it"). The stored catalog is
+then checked without the code: every expression tree, the composition of its modules, its code layer against that
+composition, and its entities against the code layer composed with the statements in force, each failure
+`PBCorruptionError` with rc6's text (an operator the format reserves is `PBNotSupportedError`). A catalog that lacks
+a listed module, or holds one the database does not list, is `PBNotSupportedError`. Last, each module's stored item
+(without its install markers) is compared with the code of the module in this image (`PBCatalogItems
+moduleItem:in:`): an item that differs only in how strongly it holds the data is accepted when it restates the
+stored level or the install's record, and refused naming the path that changes the level (promote, an audit, an
+accepted relax migration, a rule_level statement), as D87 states; any other difference is `PBValidationError`
+"The code of the installed modules differs from the stored semantic catalog: <difference>.  The code is never
+applied over a stored catalog silently; module evolution is designed, not built". The stored catalog is never
+rewritten.
+
+| Message | Meaning |
+|---|---|
+| `PBSemanticStore class >> verifiedModelOf: aSnapshot` | The version's catalog model verified by the loading rule above, or its refusal. Nothing is cached (decision P3-13). |
+| `PBSemanticStore class >> verified: aModel listed: aNames code: aBlock statements: items` | The rule over its inputs: the stored model (nil: none), the listed module names, a block answering a module's item from the code, and the statement items. Answers aModel itself. |
+| `aSnapshot semanticSession`, `PBSemanticSession class >> on: aSnapshot` | A new session over the version. Making it never refuses (pre-flight F27): the catalog is verified at the first call that reads it, kept by the session once verified, and never kept when refused (P2-17), so every call refuses again. Anything but a `PBSnapshot` is `PBUserError`; a transaction's session (its own installs and statements) is phase 5's. |
+| `aSession catalog` | A copy of the verified catalog model. |
+| `aSession describe: aTypeName`, `describe: aTypeName qualifiers: aMapOrNil` | The composed type (`PBComposition describe:in:notes:conflicts:` over the view of the qualifiers) with the session's keys: `'migrations'` (the migrations in force about the type, a supertype or an element of one), `'key_level'` (a relationship with a key: `'structural'` when enforced, else `'not_enforced'`), `'reports'` and `'write_reports'` (constraint name to the stored report of its rule, `Type.constraint`), and in a qualified view `'not_computed'` on each attribute a qualified defined concept composed (D101). Qualifiers are a map from a non-empty String (else `PBValidationError` "qualifiers is a map from a non-empty str to a value, not ..."). An unknown type is `PBValidationError`. |
+| `aSession statementView: aMapOrNil` | `'notes'`, `'conflicts'` and `'hidden_labels'` of the statements in force in that view. |
+| `aSession verifiedQueriesOf: aTypeName` | The verified queries in force about the type (`PBStatements verifiedQueriesOf:in:`); an unknown type is `PBValidationError` "The semantic catalog describes no type '<name>'". |
+| `aSession listEntities`, `listEntities: aFilter` | `'type_name'`, `'label'` and `'meaning'` of each type, by type name, retired types left out; with a filter, those whose name, meaning, labels or synonyms contain it, case-folded. A filter that is not a String is `PBUserError`. |
+| `aSession version` | `'number'` and `'ref'`, the version's reference in base64, which `aDatabase snapshotAt:` takes. |
+| `aSession reports`, `aSession writeReports` | The stored audit reports (`__semanticReports`) and write reports (`__semanticWriteReports`), rule to `'rule'`, `'kind'`, `'version'`, `'checked'`, `'conforming'`, `'exempted'`, `'violators'`. A root that is not a Dictionary, or an entry that is not a valid report of the root's kind stored under its own rule, is `PBCorruptionError` naming the root and the rule. |
+| `PBSemanticSession class >> ruleName: aTypeName constraint: aConstraint` | `Type.constraint`, the type being the one that declares the rule (its `'inherited_from'` on a subtype). |
+
+Tests: `tests/unit/semantic_loading.st` (the 130 calls rc6's own tests make into the loading rule, the session's
+describe, list_entities, verified_queries, reports and write_reports, effective_level and rule_name while they run,
+child processes included, replayed from `tests/conformance/vectors-store/`, recorded by
+`tests/interop/py_rc6_compose_vectors.py`'s store set, `tests/conformance/fetch_store_vectors.sh`; F27 over a corpus
+database that lists a module with no Smalltalk version; the retire row over the chapter-11 database);
+`tests/interop/rc6_semantic_replay.sh --kind describe,describe_qualified,list_entities,catalog,version,verified_queries`
+(every such call of the rc6 corpus but the gate Q4 hold-outs listed in `docs/not-done.md`, compared whole).
+
 ## The module and its files
 
 `Import from: 'protobase'.` loads, in order, from `src/protobase.st`: `errors`, `floor`, `keys`, `values`,
@@ -2196,7 +2245,8 @@ and after each migration, compared on its `'migrations'` key with rc6's).
 `cluster/coordinator`, `avl`, `keygroups`, `collections`, `records`, `resolution`, `modreg`, `unicodeclasses`,
 `exprtext`, `catalogitems`, `extensions`, `declarations`, `modules/base`, `indexes`, `vectors`, `terms`, `plans`,
 `planner`, `query`, `pager`, `roots`, `publisher`, `cluster/round`, `round`, `cluster/tier`, `binding`, `space`,
-`transactions` and `semjson` (each `src/protobase/<name>.st`). Three files are imported by another file rather than by
+`transactions`, `semjson`, `decimalmath`, `evaluate`, `catalogmodel`, `compose`, `statements`, `migrations`,
+`semstore` and `semsession` (each `src/protobase/<name>.st`). Three files are imported by another file rather than by
 `src/protobase.st`: the codec imports `zonekeys`, `space` imports `cluster/persister`, and `indexes` and `terms`
 import `vectors` before `src/protobase.st` reaches it. `floor` checks the protoST floor when it loads, before any
 module after it: on a protoST below 0.17.0 the import signals `PBNotSupportedError` naming the floor and each

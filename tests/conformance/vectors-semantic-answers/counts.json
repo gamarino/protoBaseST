@@ -28,8 +28,8 @@
    "version": 1
   },
   "model/python_rule/space": {
-   "catalog": 2,
-   "describe": 6,
+   "catalog": 1,
+   "describe": 18,
    "list_entities": 1,
    "version": 1
   },
@@ -377,8 +377,8 @@
  },
  "held_out_q4": 62,
  "kinds": {
-  "catalog": 185,
-  "describe": 1634,
+  "catalog": 184,
+  "describe": 1646,
   "describe_qualified": 7,
   "lineage": 1,
   "list_entities": 81,
@@ -387,10 +387,10 @@
   "version": 112
  },
  "pending_writes": 0,
- "refusals": 85,
+ "refusals": 82,
  "step6": {
   "describe": 5,
   "queries": 3
  },
- "total": 2268
+ "total": 2279
 }

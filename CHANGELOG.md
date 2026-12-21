@@ -143,6 +143,23 @@ gives over its own corpus, recorded and replayed in one run.
   reads, queries or writes are routed to the tasks that own them,
   `tests/conformance/rc6_migrations_read.st` reaches the `migrations` canonical vector and its conversion cases,
   and `tests/unit/semantic_as_of.st` compares describe's migrations across the chapter-11 database's versions.
+- **The loading rule and the semantic session's data form** (`PBSemanticStore`, `src/protobase/semstore.st`;
+  `PBSemanticSession`, `src/protobase/semsession.st`; `aSnapshot semanticSession`): a version's stored catalog is
+  verified as rc6's `verified_model` verifies it (its expressions, the composition of its modules, its code layer
+  and its statements in force, the listed modules against its module set, each module's stored item against the
+  code in this image with D87's strength rules and R263's refusal), at the session's first read, never when the
+  session is made (F27). The session answers `catalog`, `describe:` and `describe:qualifiers:` (with `migrations`,
+  `key_level`, `reports`, `write_reports` and `not_computed`), `statementView:`, `verifiedQueriesOf:`,
+  `listEntities` and `listEntities:`, `version`, `reports` and `writeReports`. `tests/unit/semantic_loading.st`
+  replays the 130 calls rc6's own tests make into them while they run, child processes included
+  (`tests/conformance/vectors-store/`, the store set of `tests/interop/py_rc6_compose_vectors.py`, decision P3-17),
+  and checks F27 and the retire row over the corpus; `rc6_semantic_replay.sh` answers the kinds describe,
+  describe_qualified, list_entities, catalog, version and verified_queries, and every one of the 1996 such corpus
+  calls outside the gate-Q4 hold-outs compares equal. The 53 hold-outs of these kinds (62 of all kinds) are listed in
+  `docs/not-done.md`, and the replay fails when they differ from the list or from `counts.json`.
+- **The corpus recorder sweeps model spaces with their modules importable** (decision P3-16): the `python_rule`
+  space was recorded as refused by rc6 for want of `erp_python_rule` in the sweeping process; the corpus counts are
+  re-pinned (2279 calls, 82 refusals, 62 Q4 hold-outs).
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

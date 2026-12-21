@@ -20,17 +20,50 @@
  kinds --kinds lists). Prints 'st rc6 semantic replay ok'.
 
  The driver extension rule (plan, Task 2b): handlers maps each call kind this driver answers to a block
- [:aSnapshot :anArgs | the answer]. Tasks 11 to 15 add the kinds they make possible, and the module imports
- those kinds need."
-Import from: 'protobase'.
+ [:aSession :anArgs | the answer], aSession the PBSemanticSession of the version the record read (aSnapshot
+ semanticSession, one per database and ref, as a session of rc6 reads one version: its verified catalog is kept
+ by the session, never a refusal). Tasks 11 to 15 add the kinds they make possible, and the module imports those
+ kinds need.
 
-| json args handlers kinds space databases requests out |
+ The kinds of Task 11: describe (describe: type_name), describe_qualified (describe: type_name qualifiers:),
+ list_entities (listEntities: filter), catalog, version and verified_queries (verifiedQueriesOf: type_name).
+
+ The modules: the space is opened with PBObjectSpace storage:, so its directory is the image's (PBModuleDirectory
+ image): every PBModule subclass this program loaded, the modules rc6_corpus_modules.tsv gives a Smalltalk version,
+ as _st_rc6_resolution.st loads them: src/protobase/modules/base.st, the registry and catalog fixtures of
+ tests/conformance, the module files src/protobase/modules/erp_*.st and acme_*.st the corpus lists, and
+ examples/model/_erp_python_rule.st. The two modules the corpus declares inside chapter scripts, library_model and
+ erp_priced, have none: their databases are held out (q4) by the driver."
+Import from: 'protobase'.
+Import from: '_rc6_registry_fixture'.
+Import from: '_rc6_catalog_fixture'.
+Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_sales'.
+Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_labels'.
+Import from: 'protobase/modules/erp_crm'.
+Import from: 'protobase/modules/erp_forecast'.
+Import from: 'protobase/modules/erp_rules'.
+Import from: 'protobase/modules/erp_regions'.
+Import from: 'protobase/modules/erp_positive_warned'.
+Import from: 'protobase/modules/erp_pricing'.
+Import from: 'protobase/modules/acme_sales'.
+Import from: 'protobase/modules/acme_delivery'.
+Import from: '_erp_python_rule'.
+
+| json args handlers kinds space databases sessions requests out |
 json := (Import from: 'json') JSON.
 args := Smalltalk arguments.
 
-"The call kinds answered here (none yet: Task 11 adds describe, describe_qualified, list_entities, catalog,
- version and verified_queries)."
+"The call kinds answered here."
 handlers := Dictionary new.
+handlers at: 'describe' put: [:session :callArgs | session describe: (callArgs at: 'type_name')].
+handlers at: 'describe_qualified' put: [:session :callArgs |
+  session describe: (callArgs at: 'type_name') qualifiers: (callArgs at: 'qualifiers')].
+handlers at: 'list_entities' put: [:session :callArgs | session listEntities: (callArgs at: 'filter' ifAbsent: [nil])].
+handlers at: 'catalog' put: [:session :callArgs | session catalog].
+handlers at: 'version' put: [:session :callArgs | session version].
+handlers at: 'verified_queries' put: [:session :callArgs | session verifiedQueriesOf: (callArgs at: 'type_name')].
 kinds := (handlers keys asSortedCollection: [:a :b | a <= b]) asArray.
 
 (args size = 1 and: [(args at: 1) = '--kinds'])
@@ -47,15 +80,18 @@ kinds := (handlers keys asSortedCollection: [:a :b | a <= b]) asArray.
           , (request at: 'call') printString , ' (it lists ' , (',' join: kinds) , ')']].
     out := WriteStream on: String new.
     databases := Dictionary new.
+    sessions := Dictionary new.
     space := PBObjectSpace storage: (PBFileStorage path: (args at: 1)).
     [requests do: [:request |
       | outcome |
       outcome := [
-          | db snapshot answer members result |
+          | db session answer members result |
           db := databases at: (request at: 'database')
             ifAbsent: [databases at: (request at: 'database') put: (space openDatabase: (request at: 'database'))].
-          snapshot := db snapshotAt: (request at: 'ref').
-          answer := (handlers at: (request at: 'call')) value: snapshot value: (request at: 'args').
+          session := sessions at: (request at: 'database') , ' ' , (request at: 'ref') ifAbsent: [
+            sessions at: (request at: 'database') , ' ' , (request at: 'ref')
+              put: (db snapshotAt: (request at: 'ref')) semanticSession].
+          answer := (handlers at: (request at: 'call')) value: session value: (request at: 'args').
           members := nil.
           ((request at: 'call') = 'query' and: [(answer isKindOf: Dictionary) and: [answer includesKey: 'members']])
             ifTrue: [

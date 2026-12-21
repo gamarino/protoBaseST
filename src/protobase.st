@@ -68,3 +68,5 @@ Import from: 'protobase/catalogmodel'.
 Import from: 'protobase/compose'.
 Import from: 'protobase/statements'.
 Import from: 'protobase/migrations'.
+Import from: 'protobase/semstore'.
+Import from: 'protobase/semsession'.

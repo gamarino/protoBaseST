@@ -21,8 +21,8 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-DESCRIBES=1634
-COMPARED=1604
+DESCRIBES=1646
+COMPARED=1616
 HELD_OUT_Q4=30
 HELD_OUT_KINDS="q4"
 SESSION_KEYS="notes,conflicts,migrations,key_level,reports,write_reports,not_computed"

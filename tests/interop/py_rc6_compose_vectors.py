@@ -1,9 +1,10 @@
 """Records what proto_db v2.0.0rc6's composition answers while rc6's own tests run (plan phase 3, Tasks 8 and 9).
 
-    py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements|migrations]
+    py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements|migrations|store]
 
 The last argument names the set of functions recorded: compose (the default; Task 8, described first below),
-statements (Task 9, "The statements set") or migrations (Task 10, "The migrations set", at the end).
+statements (Task 9, "The statements set"), migrations (Task 10, "The migrations set") or store (Task 11, "The store
+set"), the last two at the end.
 
 ROOT is a directory holding rc6's tests/, docs/ and examples/, extracted with the extraction recipe (git archive of
 the pinned rc6 commit); TESTS a file of one 'file::function' per line (the rows of the semantic and declarations
@@ -70,6 +71,29 @@ OUTDIR/cases.json is a JSON object: "tests", one entry per test function in the 
 recorded calls ({fn, args, answer or refusal}); "values", the arguments. It is written one test, call or value per
 line, each dict in the order it was built (no sorted keys). The recording is deterministic: no time, no
 randomness, no paths (a test's temporary directory is written <tmp> in a text).
+
+The store set (Task 11, fetch_store_vectors.sh) records the loading rule and the session's data form:
+
+    verified_model(stored, listed, statements, code)
+                                    null (it answers the stored model, or the equal one it memoized), or the
+                                    refusal; code is {"@code": [[module, {"item": index} or {"refusal": ...}], ...]},
+                                    module_contributions' answer for each module of the stored module_set, read as
+                                    the call reads it (a test may patch it)
+    session_describe(model, items, migration items, reports, write_reports, type_name, qualifiers)
+                                    SemanticSession.describe, with what the session read: its verified catalog,
+                                    its statement items (stored and own), its migration items, its reports
+    list_entities(model, filter), session_verified_queries(model, items, type_name)
+                                    the session's list_entities and verified_queries over what they read
+    reports(root), write_reports(root)
+                                    the session's report readers over the root (typed_root, a List as {"@list"})
+    effective_level(constraint), rule_name(type_name, constraint)
+    semantic_catalog_value(value)   a root of the wrong type only (typed_root, a DBObject as a record)
+
+A session call verifies the session's catalog first, as an outermost call, so verified_model is recorded with its
+answer or refusal; a call whose catalog is refused is not recorded itself (the verified_model call holds the
+refusal). A test that starts a child process ('python -c CODE ARGS') runs it with this recorder in its child mode
+(--child, decision P3-17): the child records CODE's calls, numbering ids on from the parent's counters, and the
+parent adds them to the test's calls.
 """
 import contextlib
 import hashlib
@@ -89,8 +113,10 @@ import msgpack
 ROOT, TESTS, OUTDIR = sys.argv[1:4]
 # The set of functions recorded: "compose" (Task 8, the default) or "statements" (Task 9; see STATEMENT_SPECS).
 RECORDED_SET = sys.argv[4] if len(sys.argv) > 4 else "compose"
-if RECORDED_SET not in ("compose", "statements", "migrations") or len(sys.argv) > 5:
-    sys.exit(f"usage: py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements|migrations], not {sys.argv[1:]}")
+# The store set's child process (see _run_in_child): 'OUT - - store --child CODE ARGS...'.
+CHILD = sys.argv[5:6] == ["--child"] and RECORDED_SET == "store"
+if RECORDED_SET not in ("compose", "statements", "migrations", "store") or (len(sys.argv) > 5 and not CHILD):
+    sys.exit(f"usage: py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements|migrations|store], not {sys.argv[1:]}")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -299,14 +325,19 @@ def typed_root(value):
     record by its stored state in its order, {"@tup": [...]} a tuple that holds a record; any other value its typed
     form (a value without records, a frozen map or list included, as {"@codec": ...}, so its stored type is kept)."""
     from proto_db.collections.dictionaries import Dictionary
+    from proto_db.collections.lists import List
     from proto_db.core.atom import Atom
     if value is None:
         return None
     if type(value) is Dictionary:
         return {"@dictionary": [[typed_root(k), typed_root(v)] for k, v in value.items()]}
+    if RECORDED_SET == "store" and isinstance(value, List):
+        # The store set's roots of the wrong type (a report root that is a List; Task 11).
+        return {"@list": [typed_root(member) for member in value.elements()]}
     if isinstance(value, Atom):
         name = getattr(type(value), "__type_name__", "")
-        if not name.startswith("proto_db.catalog."):
+        if not (name.startswith("proto_db.catalog.")
+                or (RECORDED_SET == "store" and name == "proto_db.core.dbobject.DBObject")):
             raise _Untransportable(type(value).__name__)
         return {"@record": name, "fields": [[k, typed_root(v)] for k, v in value._state().items()]}
     if isinstance(value, tuple) and any(isinstance(v, Atom) for v in value):
@@ -524,7 +555,7 @@ def patch_all():
 import proto_db.semantic.store  # noqa: E402,F401  (the modules that bind the functions at import)
 import proto_db.semantic.session  # noqa: E402,F401
 patch_all()
-if RECORDED_SET in ("statements", "migrations"):
+if RECORDED_SET in ("statements", "migrations", "store"):
     from proto_db.semantic.session import SemanticSession  # noqa: E402
 
     # An entity's cell name is '<type>#' and a random UUID's 32 hexadecimal digits (session.py _new_cell, R260); a
@@ -688,7 +719,7 @@ def _session_model(session, model=None, qualifiers=None):
         CURRENT["depth"] -= 1
 
 
-if RECORDED_SET == "migrations":
+if RECORDED_SET in ("migrations", "store"):
     import uuid  # noqa: E402
     from proto_db.semantic import migrations as migrations_module  # noqa: E402
 
@@ -705,6 +736,7 @@ if RECORDED_SET == "migrations":
 
     uuid.uuid4 = _uuid4
 
+if RECORDED_SET == "migrations":
     MIGRATION_SPECS = [
         (statements_module, "stored_migrations", interned_answer, lambda root: [Root(root)], None),
         (migrations_module, "type_migrations", interned_answer,
@@ -766,6 +798,243 @@ if RECORDED_SET == "migrations":
         return described
 
     SemanticSession.describe = _session_describe
+
+
+# --- the store set (Task 11) ------------------------------------------------------------------------------------
+
+if RECORDED_SET == "store":
+    from proto_db.semantic import store as store_module  # noqa: E402
+    from proto_db.semantic import rules as rules_module  # noqa: E402
+    from proto_db.semantic.session import REPORTS_ROOT, WRITE_REPORTS_ROOT  # noqa: E402
+
+    class Code:
+        """verified_model's code: {"@code": [[module name, {"item": the index of module_contributions' answer}
+        or {"refusal": {class, text}}], ...]} for each module of the stored catalog's module_set, in its order,
+        read through the store module's module_contributions as the call would read it (a test may patch it)."""
+
+        def __init__(self, registry, stored):
+            self.items = []
+            for name in ([] if stored is None else list(stored.get("module_set", ()))):
+                try:
+                    self.items.append([name, {"item": shared(store_module.module_contributions(registry, name))}])
+                except _Untransportable:
+                    raise
+                except Exception as e:  # noqa: BLE001  (the replay signals it only if the rule asks this module)
+                    self.items.append([name, {"refusal": refusal(e)}])
+
+    def _store_shared(value):
+        if isinstance(value, Code):
+            return intern({"@code": value.items})
+        return shared(value)
+
+    def _at_depth(fn):
+        CURRENT["depth"] += 1
+        try:
+            return fn()
+        finally:
+            CURRENT["depth"] -= 1
+
+    def _store_recorder(name, fn, args_of, answer_of, verifies=False):
+        """The recording wrapper of fn: args_of(*args, **kwargs) gives the arguments recorded (read outside the
+        recording, before the call; None: the call is not recorded, its inputs being refused, which another
+        recorded call holds), answer_of(result, *args) the answer. With verifies (a session call that reads the
+        verified catalog), the session's catalog is verified first as an outermost call, so verified_model is
+        recorded with its answer or refusal (the session keeps the model it answers, never a refusal)."""
+        def wrapper(*args, **kwargs):
+            if CURRENT["depth"] or CURRENT["test"] is None:
+                return fn(*args, **kwargs)
+            test = CURRENT["test"]
+            if verifies:
+                _verified_or_none(args[0])
+            try:
+                arguments = _at_depth(lambda: args_of(*args, **kwargs))
+                recorded = None if arguments is None else [_store_shared(a) for a in arguments]
+            except _Untransportable as e:
+                _skip(test, f"{name}: untransportable {e}")
+                recorded = None
+            CURRENT["depth"] += 1
+            try:
+                result = fn(*args, **kwargs)
+            except Exception as e:
+                CURRENT["depth"] -= 1
+                if not type(e).__module__.startswith("proto_db"):
+                    _skip(test, f"{name}: an exception not of proto_db, {type(e).__name__}")
+                    FOREIGN.append(f"{test['id']}: {name}: {type(e).__name__}: {e}")
+                elif recorded is not None:
+                    add(test, {"fn": name, "args": recorded, "refusal": refusal(e)})
+                raise
+            try:
+                if recorded is not None:
+                    add(test, {"fn": name, "args": recorded, "answer": answer_of(result, *args, **kwargs)})
+            except _Untransportable as e:
+                _skip(test, f"{name}: untransportable {e}")
+            finally:
+                CURRENT["depth"] -= 1
+            return result
+        wrapper.__wrapped_recorder__ = fn
+        return wrapper
+
+    def _verified_or_none(session, qualifiers=None):
+        """The model a session call reads (its verified catalog, or its view's with qualifiers), or None when the
+        session refuses it (the verified_model call that refuses is recorded)."""
+        try:
+            return session._view(qualifiers)[0] if qualifiers else session._verified()
+        except Exception as e:  # noqa: BLE001
+            if type(e).__module__.startswith("proto_db"):
+                return None
+            raise
+
+    def _session_inputs(session, qualifiers=None):
+        """What a session's describe reads besides its arguments: [verified catalog, statement items (stored and
+        its transaction's own), migration items in force, reports, write_reports], or None when the catalog is
+        refused. reports and write_reports are their answers: the session reads them on every describe."""
+        model = _verified_or_none(session)
+        if model is None:
+            return None
+        stored, own = session._statement_items()
+        try:
+            reports = session.reports(), session.write_reports()
+        except Exception as e:  # noqa: BLE001  (a corrupt report root: the reports call that refuses is recorded)
+            if type(e).__module__.startswith("proto_db"):
+                return None
+            raise
+        return [model, stored + own, session._migration_items(), *reports]
+
+    def _verified_answer(result, stored, registry, listed, **kwargs):
+        """null: verified_model answers the stored model (or the equal one it memoized for the same records)."""
+        if result is not stored and typed_text(result) != typed_text(stored):
+            raise _Untransportable("verified_model answered another model than the stored one")
+        return None
+
+    ORIGINAL["verified_model"] = (store_module.verified_model, _store_recorder(
+        "verified_model", store_module.verified_model,
+        lambda stored, registry, listed, *, key=None, statements=None: [
+            stored, tuple(listed), list(statements or ()), Code(registry, stored)],
+        _verified_answer))
+    ORIGINAL["effective_level"] = (rules_module.effective_level, _store_recorder(
+        "effective_level", rules_module.effective_level, lambda constraint: [constraint],
+        lambda result, *a: {"@value": intern(typed(result))}))
+    ORIGINAL["rule_name"] = (rules_module.rule_name, _store_recorder(
+        "rule_name", rules_module.rule_name, lambda type_name, constraint: [type_name, constraint],
+        lambda result, *a: {"@value": intern(typed(result))}))
+    for _name, _root in (("reports", REPORTS_ROOT), ("write_reports", WRITE_REPORTS_ROOT)):
+        setattr(SemanticSession, _name, _store_recorder(
+            _name, getattr(SemanticSession, _name),
+            lambda session, _root=_root: [Root(session._version_root(_root))],
+            lambda result, *a: {"@value": intern(typed(result))}))
+
+    def _describe_args(session, type_name, *, qualifiers=None):
+        inputs = _session_inputs(session)
+        return None if inputs is None else [*inputs, type_name, qualifiers]
+
+    SemanticSession.describe = _store_recorder(
+        "session_describe", SemanticSession.describe, _describe_args,
+        lambda result, *a, **k: {"@value": intern(typed(result))}, verifies=True)
+
+    def _list_args(session, filter=None):
+        if filter is not None and not isinstance(filter, str):
+            return [None, filter]            # refused before the catalog is read
+        model = _verified_or_none(session)
+        return None if model is None else [model, filter]
+
+    SemanticSession.list_entities = _store_recorder(
+        "list_entities", SemanticSession.list_entities, _list_args,
+        lambda result, *a, **k: {"@value": intern(typed(result))}, verifies=True)
+
+    def _queries_args(session, type_name):
+        model = _verified_or_none(session)
+        if model is None:
+            return None
+        stored, own = session._statement_items()
+        return [model, stored + own, type_name]
+
+    from proto_db.catalog import atoms as atoms_module  # noqa: E402
+
+    def _catalog_value_args(value):
+        """Only a value of the wrong type is recorded (a catalog record would be the whole catalog's records; every
+        stored catalog the tests read reaches verified_model, which is recorded)."""
+        from proto_db.catalog.atoms import SemanticCatalog
+        return None if value is None or isinstance(value, SemanticCatalog) else [Root(value)]
+
+    ORIGINAL["semantic_catalog_value"] = (atoms_module.semantic_catalog_value, _store_recorder(
+        "semantic_catalog_value", atoms_module.semantic_catalog_value, _catalog_value_args,
+        lambda result, *a: None))
+    SemanticSession.verified_queries = _store_recorder(
+        "session_verified_queries", SemanticSession.verified_queries, _queries_args,
+        lambda result, *a, **k: {"@value": intern(typed(result))}, verifies=True)
+    patch_all()
+
+    import subprocess  # noqa: E402
+
+    def _run_in_child(args, cwd=None, capture_output=False, text=False, timeout=None, env=None, check=False, **_):
+        """subprocess.run of 'python [-X ...] -c CODE ARGS...', the store set's stand-in for a test's child process
+        (a reopen with an edited module file, which only a new process can declare): the same child runs this
+        recorder in its child mode (--child), which records the calls CODE makes into the store set's functions,
+        as a test's, and writes them to a file; they are added to the running test's calls here. The child's
+        PYTHONPATH is the test's followed by this process's (where proto_db is)."""
+        at = args.index("-c")
+        out = os.path.join(CURRENT["tmp"], "child-%d.json" % len(os.listdir(CURRENT["tmp"])))
+        child = [args[0], *args[1:at], os.path.abspath(__file__), out, "-", "-", "store", "--child", *args[at + 1:]]
+        environment = dict(os.environ if env is None else env)
+        environment["PYTHONPATH"] = os.pathsep.join(
+            p for p in (environment.get("PYTHONPATH"), os.environ.get("PYTHONPATH")) if p)
+        environment["PBST_RECORD_TMP"] = CURRENT["tmp"]
+        environment["PBST_RECORD_IDS"] = json.dumps(STATEMENT_IDS)     # the child numbers on from here
+        done = subprocess.run(child, cwd=cwd, capture_output=capture_output, text=text, timeout=timeout,
+                              env=environment)
+        test = CURRENT["test"]
+        if os.path.exists(out):
+            with open(out, encoding="utf-8") as f:
+                recorded = json.load(f)
+            values = recorded["values"]
+
+            def index(i):
+                form = values[i]
+                if isinstance(form, dict) and "@code" in form:
+                    form = {"@code": [[name, {"item": index(entry["item"])} if "item" in entry else entry]
+                                      for name, entry in form["@code"]]}
+                return intern(form)
+            for call in recorded["calls"]:
+                moved = {"fn": call["fn"], "args": [index(i) for i in call["args"]]}
+                if "refusal" in call:
+                    moved["refusal"] = call["refusal"]
+                else:
+                    answer = call["answer"]
+                    moved["answer"] = {"@value": index(answer["@value"])} if isinstance(answer, dict) else answer
+                add(test, moved)
+            for reason, n in recorded["skipped"].items():
+                test["skipped"][reason] = test["skipped"].get(reason, 0) + n
+            FOREIGN.extend(recorded["foreign"])
+            STATEMENT_IDS.update(recorded["ids"])
+        else:
+            _skip(test, "a child process wrote no record")
+        if check and done.returncode:
+            raise subprocess.CalledProcessError(done.returncode, args, done.stdout, done.stderr)
+        return done
+
+    IN_CHILD = types.SimpleNamespace(**{k: v for k, v in vars(subprocess).items() if not k.startswith("__")})
+    IN_CHILD.run = _run_in_child
+
+    if CHILD:
+        # The child mode: run CODE with sys.argv ['-c', ARGS...] as a test's body, then write what it recorded to
+        # OUT (ROOT's place): its calls, the values they index, the skipped counts and the exceptions not of
+        # proto_db. Its exit status is CODE's.
+        child_test = {"id": "child", "calls": [], "skipped": {}, "raises": []}
+        CURRENT["test"], CURRENT["tmp"] = child_test, os.environ.get("PBST_RECORD_TMP")
+        STATEMENT_IDS.update(json.loads(os.environ.get("PBST_RECORD_IDS", "{}")))
+        code = sys.argv[6]
+        sys.argv = ["-c", *sys.argv[7:]]
+        status = 0
+        try:
+            exec(compile(code, "<child>", "exec"), {"__name__": "__main__"})
+        except SystemExit as e:
+            status = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+        finally:
+            CURRENT["test"] = None
+            with open(ROOT, "w", encoding="utf-8") as f:
+                json.dump({"calls": [CALLS[i] for i in child_test["calls"]], "values": VALUES,
+                           "skipped": child_test["skipped"], "foreign": FOREIGN, "ids": STATEMENT_IDS}, f)
+        sys.exit(status)
 
 
 # --- running the tests ----------------------------------------------------------------------------------------
@@ -835,6 +1104,8 @@ for line in open(TESTS, encoding="utf-8"):
     else:
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
     patch_all()
+    if RECORDED_SET == "store" and getattr(module, "subprocess", None) is not None:
+        module.subprocess = IN_CHILD
     STATEMENT_IDS["next"] = 0
     STATEMENT_IDS["cells"] = 0
     test = {"id": line, "calls": [], "skipped": {}, "raises": []}

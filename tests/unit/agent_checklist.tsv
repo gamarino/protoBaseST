@@ -96,7 +96,7 @@ test_semantic_agent_writes.py::test_a_parameter_value_is_judged_by_its_declared_
 test_semantic_agent_writes.py::test_check_query_diagnoses_a_bound_verified_query	deferred	phase-6	the agent's check_query operation, the checked mode's tool, is phase 6
 test_semantic_agent_writes.py::test_a_parameter_declaration_is_checked_when_proposed	deferred	phase-5	a verified query's parameter declaration is checked when proposed, a write
 test_semantic_agent_writes.py::test_a_parameter_is_valid_only_in_a_verified_query	deferred	14a	the session's query refuses a parameter outside a verified query
-test_semantic_agent_writes.py::test_verified_queries_lists_the_parameters	deferred	11	the session's verified_queries lists the parameters of each query
+test_semantic_agent_writes.py::test_verified_queries_lists_the_parameters	ported	tests/unit/semantic_loading.st	rc6 test_verified_queries_lists_the_parameters
 test_semantic_agent_writes.py::test_a_parameterised_query_that_reads_a_personal_attribute_is_neither_run_nor_listed	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
 test_semantic_agent_writes.py::test_the_mcp_query_tool_binds_parameters_from_json	deferred	phase-6	the MCP server's query tool is phase 6
 test_semantic_agent_writes.py::test_a_propose_refusal_names_the_unexpected_fields	deferred	phase-6	the agent's propose and its refusals are phase 6

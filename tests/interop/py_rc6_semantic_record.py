@@ -110,6 +110,8 @@ and checks its version number (Not-confirmed item 2); any ref that does not open
 - the step-6 output, ``python -m proto_db.agent.step6`` on the demo space, into ``OUTDIR/step6/expected.json`` and
   its canonical form into ``OUTDIR/step6/canonical.msgpack`` (run by :func:`finish`; it reads the space only).
 
+A space of the model group is swept with protoBaseST's ``examples/model`` on ``sys.path``, the builder's own directory,
+so the modules a builder declares there (``erp_python_rule``) are importable as they were when it ran.
 A space a chapter script wrote is swept in that script's process, after the script ends (a module the script
 declares in a temporary directory, ``library_model`` or ``erp_priced``, is importable only there), through the
 script's own ``ObjectSpace`` when it is still open, else by opening the corpus copy. A space of the vectors, kit or
@@ -551,6 +553,11 @@ def sweep_space_main(outdir: str, space: str, mapping_text: str, out: str, queri
     with open(os.path.join(fixture, CONFORMANCE_MODULE + ".py"), "w", encoding="utf-8") as f:
         f.write(CONFORMANCE_FIXTURE)
     sys.path.insert(0, fixture)
+    if space.startswith("model/"):
+        # A model builder's own modules (examples/model/erp_python_rule.py) are importable as its run imported them:
+        # from the builder's directory, its sys.path[0] (Task 11: without it the sweep recorded rc6's import
+        # refusal of erp_python_rule, an artefact of this process, not what rc6 answers over the space).
+        sys.path.insert(0, os.path.join(HERE, "..", "..", "examples", "model"))
     recorder = Recorder(lambda storage: space, f"sweep of {space}")
     opened = ObjectSpace(FileStorage(os.path.join(outdir, space)), modules_mapping=mapping)
     try:

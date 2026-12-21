@@ -1,0 +1,322 @@
+"-- semsession.st: PBSemanticSession, the semantic catalog of one database version in its data form --
+
+Phase 3 of the rc6 parity programme, Task 11 (proto_db/semantic/session.py at v2.0.0rc6: catalog :451, describe
+:457, _mark_not_computed :507, statement_view :533, _view :540, verified_queries :561, reports :596, write_reports
+:604, list_entities :617, version :640; rules.py rule_name :112; catalog/atoms.py _report_table). A session reads one
+version, a PBSnapshot; its answers are neutral data (PBItemMaps in rc6's key order, Arrays, Strings and canonical
+values), what PBSemanticJson writes as rc6's JSON. Making a session never refuses (pre-flight F27): the catalog is
+verified at the first call that needs it (PBSemanticStore verifiedModelOf:, the loading rule), so a database that
+lists a module this process cannot load gives a session whose first describe: refuses with the registry's text
+(decision P2-2). The verified model is kept by the session that verified it, never a refusal (P2-17), and never
+across sessions or processes (P3-13): two sessions of one version verify it each.
+
+  aSnapshot semanticSession            a new session over the version (space.st)
+  PBSemanticSession on: aSnapshot      the same; anything but a PBSnapshot is PBUserError 'A semantic session
+                                       reads a read snapshot (a Snapshot), not a <class>'. A transaction's session
+                                       (its own pending installs and statements) is phase 5's
+  aSession snapshot                    the version read
+  aSession catalog                     a copy of the verified catalog model (module_set, modules, entities, ...)
+  aSession describe: aTypeName
+  aSession describe: aTypeName qualifiers: aMapOrNil
+      the composed type (PBComposition describe:in:notes:conflicts:) with the session's keys, in rc6's order:
+      notes and conflicts of the statements in force (the view of the qualifiers given), migrations (the
+      migrations in force about the type, a supertype or an element of one, D78), key_level for a relationship
+      with a key (structural when it is enforced, else not_enforced), reports and write_reports (constraint name
+      -> the stored report of its rule, when there are any, D77 and D99) and, in a qualified view, not_computed
+      on each attribute a qualified defined concept composed (D101). A type the catalog does not describe is
+      PBValidationError. Qualifiers are a map from a non-empty String to a value (PBValidationError 'qualifiers
+      is a map from a non-empty str to a value, not ...' otherwise); nil or an empty map is the unqualified view
+  aSession statementView: aMapOrNil    {notes, conflicts, hidden_labels} of the statements in force in that view
+  aSession verifiedQueriesOf: aTypeName
+      the verified_query statements in force about the type, in commit order: {id, question, tree,
+      parameters when it declares some}; a type the catalog does not describe is PBValidationError 'The semantic
+      catalog describes no type <name>'
+  aSession listEntities                {type_name, label, meaning} of each type the catalog describes, by type
+                                       name, retired types left out (D78)
+  aSession listEntities: aFilter       those whose type name, meaning, labels or synonyms contain aFilter,
+                                       case-folded; a filter that is not a String is PBUserError
+  aSession version                     {number, ref}: the version number and its reference in base64, which
+                                       aDatabase snapshotAt: takes
+  aSession reports, writeReports       the stored audit reports of the version (__semanticReports) and the latest
+                                       write report of each rule since its audit (__semanticWriteReports), rule ->
+                                       {rule, kind, version, checked, conforming, exempted, violators}; a root that
+                                       is not a Dictionary, or a malformed entry, is PBCorruptionError naming the
+                                       root and the rule
+  aSession ruleName: aTypeName constraint: aConstraint
+                                       'Type.constraint', the type the one that declares the rule
+                                       (its inherited_from on a subtype): rules.rule_name"
+
+Import from: 'protobase/errors'.
+Import from: 'protobase/itemmap'.
+Import from: 'protobase/catalogitems'.
+Import from: 'protobase/catalogmodel'.
+Import from: 'protobase/compose'.
+Import from: 'protobase/statements'.
+Import from: 'protobase/migrations'.
+Import from: 'protobase/semstore'.
+
+Object subclass: #PBSemanticSession instanceVariableNames: 'snapshot verified'.
+
+"=== constants ======================================================================================="
+
+PBSemanticSession class >> reportsRoot
+  ^ '__semanticReports'.
+
+PBSemanticSession class >> writeReportsRoot
+  ^ '__semanticWriteReports'.
+
+"What a qualified description says of an attribute a qualified defined concept composed (_NOT_COMPUTED, D101)."
+PBSemanticSession class >> notComputed
+  ^ 'stated under qualifiers, so no query computes this definition: queries read the model without '
+    , 'qualifiers (describe without qualifiers shows what they compute); retract it and state it again '
+    , 'without qualifiers.'.
+
+"The kinds of a ValidationReport (atoms.py REPORT_KINDS)."
+PBSemanticSession class >> reportKinds
+  ^ #('audit' 'commit').
+
+"=== making a session ================================================================================"
+
+PBSemanticSession class >> new
+  ^ PBUserError signal: 'A semantic session is made with PBSemanticSession on: aSnapshot (or aSnapshot semanticSession)'.
+
+PBSemanticSession class >> on: aSnapshot
+  (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBSnapshot]) ifFalse: [
+    ^ PBUserError signal: 'A semantic session reads a read snapshot (a Snapshot), not a '
+      , (aSnapshot isClassObject ifTrue: ['class'] ifFalse: [aSnapshot class name asString])].
+  ^ self basicNew _setSnapshot: aSnapshot.
+
+PBSemanticSession >> _setSnapshot: aSnapshot
+  "Runs once, on a fresh instance."
+  snapshot isNil ifFalse: [^ PBUserError signal: 'PBSemanticSession is initialised once'].
+  snapshot := aSnapshot.
+  ^ self.
+
+PBSemanticSession >> snapshot
+  ^ snapshot.
+
+PBSemanticSession >> printOn: aStream
+  aStream nextPutAll: 'PBSemanticSession('; print: snapshot; nextPut: $).
+
+"=== the verified catalog ============================================================================="
+
+"The verified model of the version: verified at the first call, then kept by this session (session.py _verified:
+ the model is memoized per session). A refusal is signalled and never kept: the next call verifies again."
+PBSemanticSession >> _verified
+  verified notNil ifTrue: [^ verified].
+  ^ self _publishVerified: (PBSemanticStore verifiedModelOf: snapshot).
+
+"Publish aModel as the session's verified model, once, by compare-and-swap from nil; the loser of a race (two
+ threads reading one session) answers the winner's model."
+PBSemanticSession >> _publishVerified: aModel
+  self compareAndSet: #verified from: nil to: aModel.
+  ^ verified.
+
+"The items of the version's stored statements, read afresh (decision P3-13; a snapshot has no pending ones)."
+PBSemanticSession >> _statementItems
+  ^ PBStatements itemsIn: snapshot.
+
+"The migration items in force of the version, read afresh (_migration_items over a snapshot)."
+PBSemanticSession >> _migrationItems
+  ^ PBMigrations storedIn: snapshot.
+
+"=== reading ========================================================================================="
+
+PBSemanticSession >> catalog
+  ^ PBCatalogItems copy: self _verified.
+
+PBSemanticSession >> describe: aTypeName
+  ^ self describe: aTypeName qualifiers: nil.
+
+PBSemanticSession >> describe: aTypeName qualifiers: aQualifiers
+  | found model view described lin migrations |
+  found := self _view: aQualifiers.
+  model := found first.
+  view := found last.
+  described := PBComposition describe: aTypeName in: model notes: (view at: 'notes') conflicts: (view at: 'conflicts').
+  lin := (PBComposition linearizationOf: aTypeName in: model) asSet.
+  migrations := self _migrationItems select: [:item |
+    lin includes: (PBMigrations subjectType: (item at: 'subject') in: (model at: 'entities'))].
+  migrations isEmpty ifFalse: [
+    described at: 'migrations' put: (migrations collect: [:item |
+      | value out |
+      value := item at: 'value'.
+      out := PBItemMap new.
+      out at: 'id' put: (item at: 'id'); at: 'op' put: (value at: 'op'); at: 'state' put: (value at: 'state');
+        at: 'from' put: (PBCatalogItems copy: (value at: 'from' ifAbsent: [nil]));
+        at: 'to' put: (PBCatalogItems copy: (value at: 'to' ifAbsent: [nil])).
+      out]) asArray].
+  ((described includesKey: 'roles') and: [self _truthy: (described at: 'key' ifAbsent: [nil])]) ifTrue: [
+    described at: 'key_level' put: ((self _truthy: (described at: 'key_enforced' ifAbsent: [nil]))
+      ifTrue: ['structural'] ifFalse: ['not_enforced'])].
+  { 'reports' -> self reports. 'write_reports' -> self writeReports } do: [:pair |
+    | shown |
+    shown := PBItemMap new.
+    (described at: 'constraints' ifAbsent: [#()]) do: [:constraint |
+      | rule |
+      rule := self ruleName: aTypeName constraint: constraint.
+      (pair value includesKey: rule) ifTrue: [shown at: (constraint at: 'name') put: (pair value at: rule)]].
+    shown isEmpty ifFalse: [described at: pair key put: shown]].
+  (self _truthy: aQualifiers) ifTrue: [self _markNotComputed: described].
+  ^ described.
+
+"Mark, in the qualified description aDescribed, each attribute a qualified defined concept composed (one stored
+ before such statements were refused, D101) with not_computed (_mark_not_computed)."
+PBSemanticSession >> _markNotComputed: aDescribed
+  | qualified |
+  qualified := PBStatements qualifiedConcepts: self _statementItems.
+  qualified isEmpty ifTrue: [^ aDescribed].
+  (aDescribed at: 'attributes' ifAbsent: [#()]) do: [:element |
+    ((element at: 'provenance' ifAbsent: [#()]) anySatisfy: [:origin | qualified includesKey: origin]) ifTrue: [
+      element at: 'not_computed' put: self class notComputed]].
+  ^ aDescribed.
+
+PBSemanticSession >> statementView: aQualifiers
+  ^ (self _view: aQualifiers) last.
+
+"{ the catalog model of the view aQualifiers (the verified catalog when there are none). what the statements say in
+ it, notes, conflicts and hidden_labels } (_view)."
+PBSemanticSession >> _view: aQualifiers
+  | model items given found |
+  model := self _verified.
+  items := self _statementItems.
+  (aQualifiers isNil or: [(PBStatements _isMap: aQualifiers) and: [aQualifiers isEmpty]]) ifTrue: [
+    ^ { model. PBStatements view: items qualifiers: nil codeModel: nil }].
+  ((PBStatements _isMap: aQualifiers) and: [
+      (PBItemMap keysOf: aQualifiers) allSatisfy: [:key | (PBStatements _isText: key) and: [key notEmpty]]]) ifFalse: [
+    ^ PBValidationError signal: 'qualifiers is a map from a non-empty str to a value, not '
+      , (PBCatalogModel repr: aQualifiers)].
+  given := PBItemMap new.
+  (PBItemMap keysOf: aQualifiers) do: [:key | given at: key put: (PBCodec canonical: (aQualifiers at: key))].
+  found := PBStatements view: items qualifiers: given codeModel: (PBSemanticStore codeModel: model).
+  model := found at: 'model'.
+  found removeKey: 'model'.
+  ^ { model. found }.
+
+PBSemanticSession >> verifiedQueriesOf: aTypeName
+  ((self _verified at: 'entities') includesKey: aTypeName) ifFalse: [
+    ^ PBValidationError signal: 'The semantic catalog describes no type ' , (PBCatalogModel repr: aTypeName)].
+  ^ PBStatements verifiedQueriesOf: aTypeName in: self _statementItems.
+
+PBSemanticSession >> listEntities
+  ^ self listEntities: nil.
+
+PBSemanticSession >> listEntities: aFilter
+  | needle entities out |
+  (aFilter isNil or: [PBStatements _isText: aFilter]) ifFalse: [
+    ^ PBUserError signal: 'The filter of list_entities is a str or None, not ' , (PBCatalogModel pyTypeName: aFilter)].
+  needle := aFilter isNil ifTrue: [nil] ifFalse: [self class casefold: aFilter].
+  entities := self _verified at: 'entities'.
+  out := OrderedCollection new.
+  (_PBNames sorted: entities keys asArray) do: [:typeName |
+    | entity |
+    entity := entities at: typeName.
+    (PBMigrations isRetired: entity) ifFalse: [
+      | label texts |
+      texts := OrderedCollection with: typeName with: (entity at: 'meaning' ifAbsent: ['']).
+      label := entity at: 'label' ifAbsent: [nil].
+      label isNil ifFalse: [(PBItemMap keysOf: label) do: [:k | texts add: (label at: k)]].
+      texts addAll: (entity at: 'synonyms' ifAbsent: [#()]) asArray.
+      (needle isNil or: [texts anySatisfy: [:text | (self class casefold: text) includesSubstring: needle]])
+        ifTrue: [
+          | row |
+          row := PBItemMap new.
+          row at: 'type_name' put: typeName;
+            at: 'label' put: (label isNil ifTrue: [nil] ifFalse: [PBStatements _dictOf: label]);
+            at: 'meaning' put: (entity at: 'meaning' ifAbsent: [nil]).
+          out add: row]]].
+  ^ out asArray.
+
+"Python's str.casefold of aString. Every text this reads is a catalog's (names, labels, meanings): the full Unicode
+ case folding is the lowercase mapping for them but for the few characters whose folding is longer, which are
+ folded here as Python folds them (ß to ss)."
+PBSemanticSession class >> casefold: aString
+  ^ (aString asLowercase copyReplaceAll: 'ß' with: 'ss').
+
+PBSemanticSession >> version
+  | out |
+  out := PBItemMap new.
+  out at: 'number' put: snapshot version; at: 'ref' put: snapshot ref base64Encoded.
+  ^ out.
+
+"=== the report roots (atoms.py audit_reports, write_reports, _report_table) ========================="
+
+PBSemanticSession >> reports
+  ^ self class reportTable: (snapshot getRootObject: self class reportsRoot) root: self class reportsRoot kind: 'audit'.
+
+PBSemanticSession >> writeReports
+  ^ self class reportTable: (snapshot getRootObject: self class writeReportsRoot) root: self class writeReportsRoot
+    kind: 'commit'.
+
+"The reports of aTable, the value of the report root aRoot (nil: none), as rule -> report, each a PBItemMap of its
+ required fields and violators (an Array), ext left out (_report_table_value, _report_table). An entry that is not a
+ ValidationReport of kind aKind stored under its own rule name, or a malformed one, is PBCorruptionError naming the
+ root and the rule."
+PBSemanticSession class >> reportTable: aTable root: aRoot kind: aKind
+  | out |
+  aTable isNil ifTrue: [^ PBItemMap new].
+  (PBCatalogItems _is: aTable kindOf: PBDictionary) ifFalse: [
+    ^ self _corrupt: aRoot detail: 'its value is a ' , (PBRegistryRoots _pyTypeName: aTable) , ', not a Dictionary'].
+  out := PBItemMap new.
+  aTable items do: [:assoc |
+    | rule record state problem report |
+    rule := assoc key.
+    record := assoc value.
+    (PBCatalogItems _is: record kindOf: PBValidationReport) ifFalse: [
+      ^ self _corrupt: aRoot detail: 'entry ' , (PBCatalogModel repr: rule) , ' is a '
+        , (PBRegistryRoots _pyTypeName: record) , ', not a ' , PBValidationReport typeName].
+    state := PBItemMap new.
+    PBValidationReport fieldOrder do: [:name | (record hasField: name) ifTrue: [state at: name put: (record at: name)]].
+    problem := self reportProblem: state.
+    (problem isNil and: [(state at: 'kind') ~= aKind]) ifTrue: [
+      problem := 'kind is ' , (PBCatalogModel repr: (state at: 'kind')) , ', not ' , (PBCatalogModel repr: aKind)].
+    (problem isNil and: [(state at: 'rule') ~= rule]) ifTrue: [
+      problem := 'it is stored under ' , (PBCatalogModel repr: rule) , ' but reports ' , (PBCatalogModel repr: (state at: 'rule'))].
+    problem isNil ifFalse: [^ self _corrupt: aRoot detail: 'entry ' , (PBCatalogModel repr: rule) , ': ' , problem].
+    report := PBItemMap new.
+    PBValidationReport requiredFields do: [:name | report at: name put: (state at: name)].
+    report at: 'violators' put: ((state includesKey: 'violators') ifTrue: [(state at: 'violators') asArray] ifFalse: [#()]).
+    out at: rule put: report].
+  ^ out.
+
+"What is wrong with aState (a ValidationReport's fields by name), or nil (validation_report_problem)."
+PBSemanticSession class >> reportProblem: aState
+  | missing count violators ext |
+  missing := PBValidationReport requiredFields reject: [:name | aState includesKey: name].
+  missing isEmpty ifFalse: [^ 'it lacks the required fields ' , (PBCatalogModel repr: missing asArray)].
+  ((PBStatements _isText: (aState at: 'rule')) and: [(aState at: 'rule') notEmpty]) ifFalse: [
+    ^ 'rule is ' , (PBCatalogModel repr: (aState at: 'rule')) , ', not a non-empty str'].
+  (self reportKinds includes: (aState at: 'kind')) ifFalse: [
+    ^ 'kind is ' , (PBCatalogModel repr: (aState at: 'kind')) , ', not one of ' , (PBCatalogModel repr: self reportKinds)].
+  count := [:value | value isClassObject not and: [value isInteger and: [(PBStatements _isBool: value) not and: [value >= 0]]]].
+  #('version' 'checked' 'conforming' 'exempted') do: [:name |
+    (count value: (aState at: name)) ifFalse: [
+      ^ name , ' is ' , (PBCatalogModel repr: (aState at: name)) , ', not a non-negative int']].
+  (aState at: 'conforming') > (aState at: 'checked') ifTrue: [
+    ^ 'conforming (' , (aState at: 'conforming') printString , ') exceeds checked (' , (aState at: 'checked') printString , ')'].
+  (aState includesKey: 'violators') ifTrue: [
+    violators := aState at: 'violators'.
+    (violators isClassObject not and: [(violators isKindOf: PBTuple)
+        and: [violators asArray allSatisfy: [:name | (PBStatements _isText: name) and: [name notEmpty]]]]) ifFalse: [
+      ^ 'violators is not a tuple of cell names']].
+  (aState includesKey: 'ext') ifTrue: [
+    ext := aState at: 'ext'.
+    ((PBStatements _isMap: ext) and: [(PBItemMap keysOf: ext) allSatisfy: [:key | PBStatements _isText: key]]) ifFalse: [
+      ^ 'ext is not a map from str to a value']].
+  ^ nil.
+
+PBSemanticSession class >> _corrupt: aRoot detail: aDetail
+  ^ PBCorruptionError signal: 'Semantic root ' , (PBCodec _pyRepr: aRoot) , ': ' , aDetail.
+
+"=== rules ==========================================================================================="
+
+PBSemanticSession >> ruleName: aTypeName constraint: aConstraint
+  ^ self class ruleName: aTypeName constraint: aConstraint.
+
+PBSemanticSession class >> ruleName: aTypeName constraint: aConstraint
+  ^ (aConstraint at: 'inherited_from' ifAbsent: [aTypeName]) , '.' , (aConstraint at: 'name').
+
+"=== helpers ========================================================================================="
+
+PBSemanticSession >> _truthy: aValue
+  ^ (PBCatalogModel _isFalsy: aValue) not.

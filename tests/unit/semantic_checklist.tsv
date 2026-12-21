@@ -4,37 +4,37 @@ test_semantic_catalog_store.py::test_install_writes_the_semantic_catalog	deferre
 test_semantic_catalog_store.py::test_install_order_does_not_change_the_stored_composition	deferred	phase-5	the stored composition written by installs in two orders, a write
 test_semantic_catalog_store.py::test_reinstall_adds_nothing	deferred	phase-5	a second install of the same module writes nothing, an install write
 test_semantic_catalog_store.py::test_a_database_without_semantic_modules_writes_no_v6_segment	deferred	phase-5	which segment version a commit without semantic modules writes, a write
-test_semantic_catalog_store.py::test_rc4_database_without_semantic_catalog	deferred	11	a database stored without a semantic catalog read by describe, the loading rule
-test_semantic_catalog_store.py::test_code_that_differs_from_the_stored_catalog_raises	deferred	11	the loading rule refuses code that differs from the stored catalog
-test_semantic_catalog_store.py::test_a_catalog_whose_module_set_is_not_the_installed_list_is_not_supported_until_the_next_install	deferred	11	the loading rule refuses a catalog whose module set is not the installed list
-test_semantic_catalog_store.py::test_a_stored_catalog_is_checked_when_read	deferred	11	a stored catalog is checked when the session first reads it (loading rule)
+test_semantic_catalog_store.py::test_rc4_database_without_semantic_catalog	ported	tests/unit/semantic_loading.st	rc6 test_rc4_database_without_semantic_catalog
+test_semantic_catalog_store.py::test_code_that_differs_from_the_stored_catalog_raises	ported	tests/unit/semantic_loading.st	rc6 test_code_that_differs_from_the_stored_catalog_raises
+test_semantic_catalog_store.py::test_a_catalog_whose_module_set_is_not_the_installed_list_is_not_supported_until_the_next_install	ported	tests/unit/semantic_loading.st	rc6 test_a_catalog_whose_module_set_is_not_the_installed_list_is_not_supported_until_the_next_install
+test_semantic_catalog_store.py::test_a_stored_catalog_is_checked_when_read	ported	tests/unit/semantic_loading.st	rc6 test_a_stored_catalog_is_checked_when_read
 test_semantic_catalog_store.py::test_an_extending_module_with_a_forbidden_change_fails_the_install	deferred	phase-5	an install refused for a forbidden change of an extending module, a write
-test_semantic_catalog_store.py::test_reading_the_catalog_does_not_enter_the_read_set	deferred	11	reading the catalog through the session adds nothing to the transaction's read set
+test_semantic_catalog_store.py::test_reading_the_catalog_does_not_enter_the_read_set	ported	tests/unit/semantic_loading.st	rc6 test_reading_the_catalog_does_not_enter_the_read_set
 test_semantic_catalog_store.py::test_a_transaction_sees_its_own_pending_install	deferred	phase-5	describe over a pending install of the same transaction reads a pending write
-test_semantic_catalog_store.py::test_list_entities_gives_type_name_label_and_meaning	deferred	11	list_entities answers the type name, label and meaning of each entity
-test_semantic_catalog_store.py::test_semantic_takes_a_transaction_or_a_snapshot	deferred	11	the semantic session is built over a transaction or a snapshot
+test_semantic_catalog_store.py::test_list_entities_gives_type_name_label_and_meaning	ported	tests/unit/semantic_loading.st	rc6 test_list_entities_gives_type_name_label_and_meaning
+test_semantic_catalog_store.py::test_semantic_takes_a_transaction_or_a_snapshot	ported	tests/unit/semantic_loading.st	rc6 test_semantic_takes_a_transaction_or_a_snapshot
 test_semantic_catalog_store.py::test_class_describe_reads_the_snapshots_composition	ported	tests/unit/catalog_model.st	rc6 test_class_describe_reads_the_snapshots_composition
-test_semantic_catalog_store.py::test_as_of_describe_uses_that_versions_catalog	deferred	11	describe through a snapshot uses the catalog stored at that version
-test_semantic_catalog_store.py::test_the_binding_ends_on_the_newest_committed_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_as_of_describe_uses_that_versions_catalog	ported	tests/unit/semantic_loading.st	rc6 test_as_of_describe_uses_that_versions_catalog
+test_semantic_catalog_store.py::test_the_binding_ends_on_the_newest_committed_list	ported	tests/unit/semantic_loading.st	rc6 test_the_binding_ends_on_the_newest_committed_list
 test_semantic_catalog_store.py::test_a_transaction_started_between_publish_and_rebind_resolves	deferred	phase-5	a transaction racing an install's publish and the rebind, an install write
-test_semantic_catalog_store.py::test_a_reload_that_finds_a_newer_binding_reloads_the_newer_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
-test_semantic_catalog_store.py::test_reinstall_on_a_database_without_a_catalog_keeps_rc4_behaviour	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_reload_that_finds_a_newer_binding_reloads_the_newer_list	n/a	deviation: P2-13	there is no per-process registry cache, so a reload has no older registry to invalidate: every snapshot builds its own registry (registry_binding.st ports reloadRegistry:), and the test reads no semantic catalog
+test_semantic_catalog_store.py::test_reinstall_on_a_database_without_a_catalog_keeps_rc4_behaviour	deferred	phase-5	a reinstall of base on a database without a semantic catalog is an install, a write of phase 5; it reads no semantic catalog
 test_semantic_catalog_store.py::test_a_session_kept_across_an_install_sees_the_new_catalog	deferred	phase-5	a session kept across an install in its transaction sees the pending catalog
-test_semantic_catalog_store.py::test_a_catalog_holding_modules_the_database_does_not_list_names_them	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_catalog_holding_modules_the_database_does_not_list_names_them	ported	tests/unit/semantic_loading.st	rc6 test_a_catalog_holding_modules_the_database_does_not_list_names_them
 test_semantic_catalog_store.py::test_overlapping_install_commits_each_keep_their_publish_record	deferred	phase-5	overlapping install commits each keep their publish record, install writes
-test_semantic_catalog_store.py::test_a_registry_build_in_flight_across_a_losing_reload_is_not_stored	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
-test_semantic_catalog_store.py::test_a_transaction_that_read_its_snapshot_before_a_rebind_keeps_its_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
-test_semantic_catalog_store.py::test_a_transaction_on_a_bound_list_that_binds_after_an_install_keeps_its_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_registry_build_in_flight_across_a_losing_reload_is_not_stored	n/a	deviation: P2-13	there is no per-process registry cache, so no build in flight can be stored in a binding across a reload; the test reads no semantic catalog
+test_semantic_catalog_store.py::test_a_transaction_that_read_its_snapshot_before_a_rebind_keeps_its_list	ported	tests/unit/semantic_loading.st	rc6 test_a_transaction_that_read_its_snapshot_before_a_rebind_keeps_its_list
+test_semantic_catalog_store.py::test_a_transaction_on_a_bound_list_that_binds_after_an_install_keeps_its_list	ported	tests/unit/semantic_loading.st	rc6 test_a_transaction_on_a_bound_list_that_binds_after_an_install_keeps_its_list
 test_semantic_catalog_store.py::test_an_install_publish_of_unknown_outcome_that_landed_binds_the_next_transaction	deferred	phase-5	an install publish of unknown outcome binds the next transaction, an install write
-test_semantic_catalog_store.py::test_a_transaction_on_a_list_read_before_the_space_bound_it_keeps_it	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
-test_semantic_catalog_store.py::test_a_database_moved_to_a_later_lineage_on_a_list_never_adopted_mismatches_until_reloaded	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
-test_semantic_catalog_store.py::test_reload_rebinds_a_database_whose_current_root_orders_below_its_binding	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_transaction_on_a_list_read_before_the_space_bound_it_keeps_it	ported	tests/unit/semantic_loading.st	rc6 test_a_transaction_on_a_list_read_before_the_space_bound_it_keeps_it
+test_semantic_catalog_store.py::test_a_database_moved_to_a_later_lineage_on_a_list_never_adopted_mismatches_until_reloaded	ported	tests/unit/semantic_loading.st	rc6 test_a_database_moved_to_a_later_lineage_on_a_list_never_adopted_mismatches_until_reloaded
+test_semantic_catalog_store.py::test_reload_rebinds_a_database_whose_current_root_orders_below_its_binding	ported	tests/unit/semantic_loading.st	rc6 test_reload_rebinds_a_database_whose_current_root_orders_below_its_binding
 test_semantic_catalog_store.py::test_a_reload_that_read_before_an_own_install_published_ends_on_the_newest_list	deferred	phase-5	a reload racing the space's own install publish, an install write
 test_semantic_catalog_store.py::test_a_space_without_a_coordinator_over_a_cluster_labelled_root_follows_its_own_install	deferred	phase-5	the space follows its own install over a labelled root, an install write
-test_semantic_catalog_store.py::test_a_database_moved_to_a_later_lineage_binds_its_adopted_list	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
-test_semantic_catalog_store.py::test_a_force_rejoin_survivor_rebinds_to_the_root_it_now_follows	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
-test_semantic_catalog_store.py::test_a_survivor_transaction_on_another_root_marks_the_database_stale_until_reloaded	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
-test_semantic_catalog_store.py::test_inside_the_failure_model_an_older_snapshot_changes_nothing	deferred	11	the semantic catalog read through the space binding of a version, the loading rule
+test_semantic_catalog_store.py::test_a_database_moved_to_a_later_lineage_binds_its_adopted_list	ported	tests/unit/semantic_loading.st	rc6 test_a_database_moved_to_a_later_lineage_binds_its_adopted_list
+test_semantic_catalog_store.py::test_a_force_rejoin_survivor_rebinds_to_the_root_it_now_follows	ported	tests/unit/semantic_loading.st	rc6 test_a_force_rejoin_survivor_rebinds_to_the_root_it_now_follows
+test_semantic_catalog_store.py::test_a_survivor_transaction_on_another_root_marks_the_database_stale_until_reloaded	ported	tests/unit/semantic_loading.st	rc6 test_a_survivor_transaction_on_another_root_marks_the_database_stale_until_reloaded
+test_semantic_catalog_store.py::test_inside_the_failure_model_an_older_snapshot_changes_nothing	ported	tests/unit/semantic_loading.st	rc6 test_inside_the_failure_model_an_older_snapshot_changes_nothing
 test_semantic_relations.py::test_create_names_the_cell_by_type_and_uuid	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_required_field_missing_is_refused	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_a_type_without_a_python_class_is_not_supported	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
@@ -312,7 +312,7 @@ test_semantic_rules.py::test_a_structural_rule_admits_no_exception_and_no_level	
 test_semantic_rules.py::test_a_level_on_an_enforced_invariant_is_refused	ported	tests/unit/catalog_declarations.st	rc6 test_a_level_on_an_enforced_invariant_is_refused
 test_semantic_rules.py::test_warned_rules_run_outside_the_root_lock	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
 test_semantic_rules.py::test_a_module_cannot_change_enforced	ported	tests/unit/catalog_model.st	rc6 test_a_module_cannot_change_enforced
-test_semantic_rules.py::test_effective_level	deferred	11	rules.effective_level of a constraint, which describe's reports read
+test_semantic_rules.py::test_effective_level	ported	tests/unit/semantic_loading.st	rc6 test_effective_level
 test_semantic_rules.py::test_a_level_is_one_of_the_levels	ported	tests/unit/catalog_declarations.st	rc6 test_a_level_is_one_of_the_levels
 test_semantic_rules.py::test_an_audited_rule_is_checked_at_commit_too	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
 test_semantic_rules.py::test_a_module_cannot_make_an_enforced_rule_operational	ported	tests/unit/catalog_model.st	rc6 test_a_module_cannot_make_an_enforced_rule_operational
@@ -323,7 +323,7 @@ test_semantic_rules.py::test_a_warned_rule_over_another_entity_is_refused_at_com
 test_semantic_rules.py::test_a_redefinition_that_omits_enforced_of_an_operational_rule_is_refused	ported	tests/unit/catalog_model.st	rc6 test_a_redefinition_that_omits_enforced_of_an_operational_rule_is_refused
 test_semantic_rules.py::test_a_rule_level_statement_cannot_raise_an_uncheckable_rule_to_a_checked_level	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
 test_semantic_rules.py::test_a_rule_level_statement_on_a_checkable_rule_is_accepted	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
-test_semantic_rules.py::test_a_stored_uncheckable_rule_reads_as_described_and_not_checked	deferred	11	a stored uncheckable rule reads as described through the loading rule
+test_semantic_rules.py::test_a_stored_uncheckable_rule_reads_as_described_and_not_checked	ported	tests/unit/semantic_loading.st	rc6 test_a_stored_uncheckable_rule_reads_as_described_and_not_checked
 test_semantic_rules.py::test_exempted_reads_the_exceptions_in_force	ported	tests/unit/statements_read.st	rc6 test_exempted_reads_the_exceptions_in_force
 test_semantic_rules.py::test_rule_statements_are_checked	deferred	phase-5	rule levels checked at commit with commit reports and statements, writes
 test_semantic_rules.py::test_a_report_counts_checked_conforming_and_exempted	deferred	phase-6	the commit report's counts read through reports_of, a report of phase 6
@@ -345,7 +345,7 @@ test_semantic_audits.py::test_two_audits_of_one_rule_conflict_and_of_two_rules_d
 test_semantic_audits.py::test_an_audit_runs_outside_the_root_lock_and_records_no_precondition_through_its_evaluation	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_an_audit_of_a_structural_unknown_or_unauditable_rule_is_refused	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_an_audit_in_a_read_only_session_is_refused	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_describe_shows_the_latest_report_and_its_version	deferred	11	describe reads the stored reports root and names its version
+test_semantic_audits.py::test_describe_shows_the_latest_report_and_its_version	ported	tests/unit/semantic_loading.st	rc6 test_describe_shows_the_latest_report_and_its_version
 test_semantic_audits.py::test_query_caveats_name_the_rule_its_level_and_report	deferred	15	query caveats name the rule, its level and its stored report
 test_semantic_audits.py::test_a_query_that_reads_no_attribute_of_a_rule_has_no_caveat	deferred	15	a query reading no attribute of a rule carries no caveat
 test_semantic_audits.py::test_caveats_point_at_each_term_that_reads_the_attribute	deferred	15	the query caveats point at each term that reads the governed attribute
@@ -359,13 +359,13 @@ test_semantic_audits.py::test_a_concurrent_update_of_an_audited_cell_conflicts_t
 test_semantic_audits.py::test_caveats_never_present_an_unchecked_rule_as_checked	deferred	15	query_caveats never present an unchecked rule as checked
 test_semantic_audits.py::test_caveats_follow_aggregates_and_roles_to_the_type_they_read	deferred	15	query_caveats follow aggregates and roles to the type they read
 test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute	deferred	18	the agent's withholding drops the caveat of a rule over a withheld attribute
-test_semantic_audits.py::test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits	deferred	11	describe reads the stored write_reports root that later commits leave in place
+test_semantic_audits.py::test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits	ported	tests/unit/semantic_loading.st	rc6 test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits
 test_semantic_audits.py::test_an_audit_clears_the_write_report_and_a_later_violating_write_sets_it_again	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_a_transaction_that_audits_and_violates_keeps_both	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_two_concurrent_violating_writes_do_not_conflict_and_the_later_version_is_kept	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_an_agent_never_sees_the_write_report_of_a_rule_over_a_withheld_attribute	deferred	18	the agent's describe screens the write report of a withheld rule
-test_semantic_audits.py::test_a_corrupt_report_entry_is_corruption_naming_the_root_and_the_rule	deferred	11	describe refuses a corrupt report entry naming the root and the rule
-test_semantic_audits.py::test_a_report_root_that_is_not_a_dictionary_is_corruption	deferred	11	describe refuses a reports root that is not a dictionary as corruption
+test_semantic_audits.py::test_a_corrupt_report_entry_is_corruption_naming_the_root_and_the_rule	ported	tests/unit/semantic_loading.st	rc6 test_a_corrupt_report_entry_is_corruption_naming_the_root_and_the_rule
+test_semantic_audits.py::test_a_report_root_that_is_not_a_dictionary_is_corruption	ported	tests/unit/semantic_loading.st	rc6 test_a_report_root_that_is_not_a_dictionary_is_corruption
 test_semantic_constraints.py::test_concurrent_orders_within_the_limit_both_commit_through_run	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
 test_semantic_constraints.py::test_the_later_order_over_the_limit_fails_with_the_rule	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
 test_semantic_constraints.py::test_cancelled_orders_leave_the_aggregate	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
@@ -377,7 +377,7 @@ test_semantic_constraints.py::test_inherited_invariant_binds_subtype_instances	d
 test_semantic_constraints.py::test_informative_constraint_is_not_enforced	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
 test_semantic_constraints.py::test_direct_mode_checks_at_the_operation	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
 test_semantic_constraints.py::test_an_enforced_invariant_over_another_entity_is_refused	ported	tests/unit/catalog_model.st	rc6 test_an_enforced_invariant_over_another_entity_is_refused
-test_semantic_constraints.py::test_a_stored_cross_entity_invariant_opens_for_reading_and_is_not_enforced	deferred	11	a stored cross-entity invariant opens for reading under the loading rule
+test_semantic_constraints.py::test_a_stored_cross_entity_invariant_opens_for_reading_and_is_not_enforced	ported	tests/unit/semantic_loading.st	rc6 test_a_stored_cross_entity_invariant_opens_for_reading_and_is_not_enforced
 test_semantic_constraints.py::test_a_session_read_allocates_no_undo_log	deferred	12a	a session read of entity versions allocates no undo log
 test_semantic_constraints.py::test_a_direct_write_conflicts_with_a_concurrent_install_that_adds_an_invariant	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
 test_semantic_constraints.py::test_a_direct_read_only_transaction_does_not_conflict_with_an_install	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
@@ -565,7 +565,7 @@ test_semantic_history_verifier.py::test_the_command_line_reports_consistent_comm
 test_semantic_tutorial_modules.py::test_every_registry_module_file_is_listed	n/a	Python-only API	it lists the Python files of the rc6 tutorial directory, which protoBaseST does not ship
 test_semantic_tutorial_modules.py::test_every_tutorial_module_installs_into_one_database	ported	tests/unit/catalog_model.st	rc6 test_every_tutorial_module_installs_into_one_database
 test_semantic_tutorial_modules.py::test_the_alternatives_of_one_element_do_not_compose	ported	tests/unit/catalog_model.st	rc6 test_the_alternatives_of_one_element_do_not_compose
-test_semantic_erp_experiment.py::test_the_erp_schema_has_at_least_20_types	deferred	11	the session catalog of the ERP schema lists at least twenty types
+test_semantic_erp_experiment.py::test_the_erp_schema_has_at_least_20_types	ported	tests/unit/semantic_loading.st	rc6 test_the_erp_schema_has_at_least_20_types
 test_semantic_erp_experiment.py::test_two_role_paths_connect_orders_and_persons	ported	tests/unit/catalog_model.st	rc6 test_two_role_paths_connect_orders_and_persons
 test_semantic_erp_experiment.py::test_the_build_is_deterministic	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
 test_semantic_erp_experiment.py::test_every_erp_question_has_its_axes	deferred	phase-6	the agent experiment's ERP questions, ground truths and loader are phase 6
@@ -584,7 +584,7 @@ test_catalog_atoms.py::test_model_round_trips_through_atoms	ported	tests/unit/ca
 test_catalog_atoms.py::test_defaults_are_not_written	ported	tests/unit/catalog_model.st	rc6 test_defaults_are_not_written
 test_catalog_atoms.py::test_ext_is_kept_byte_for_byte	ported	tests/unit/catalog_model.st	rc6 test_ext_is_kept_byte_for_byte
 test_catalog_atoms.py::test_canonical_form_ignores_oids_and_placement	ported	tests/unit/catalog_model.st	rc6 test_canonical_form_ignores_oids_and_placement
-test_catalog_atoms.py::test_wrong_typed_semantic_root_is_corrupt	deferred	11	the loading rule refuses a semantic root of the wrong type as corrupt
+test_catalog_atoms.py::test_wrong_typed_semantic_root_is_corrupt	ported	tests/unit/semantic_loading.st	rc6 test_wrong_typed_semantic_root_is_corrupt
 test_catalog_atoms.py::test_a_malformed_stored_catalog_is_corrupt	ported	tests/unit/catalog_model.st	rc6 test_a_malformed_stored_catalog_is_corrupt
 test_catalog_atoms.py::test_applications_cannot_write_semantic_roots	deferred	phase-5	a write of a reserved semantic root is refused, a write
 test_catalog_atoms.py::test_an_invalid_model_is_refused_naming_where	ported	tests/unit/catalog_model.st	rc6 test_an_invalid_model_is_refused_naming_where

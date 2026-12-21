@@ -5,7 +5,8 @@
 # PBAtom>>_slots and the _publish... methods are not initialisers: each publishes a runtime-only
 # field (slots, oid, saved, memo, a keyed node's order key, an index's key spec object, a snapshot's
 # registry and its directory, rc6 parity phase 2 Task 6; a space binding's registry and a
-# transaction's resolved registry, Task 9a; PBSpaceRegistries>>_committedOrigin:, a test hook) once, by
+# transaction's resolved registry, Task 9a; PBSpaceRegistries>>_committedOrigin:, a test hook; a semantic
+# session's verified model, PBSemanticSession>>_publishVerified:, rc6 parity phase 3 Task 11) once, by
 # compare-and-swap from nil on the instance variable (compareAndSet:from:to:); the loser of a race
 # answers the winner's value (Task 16b; Task 11, spec 4.1 decision 3 as amended 2026-11-19).
 # PBObjectView>>_publishReturned marks a method frame returned, once, by a compare-and-swap from #active
@@ -221,3 +222,5 @@ PBExpressionReader>>_setCells:defaults:element:fallback:agentRules:
 PBItemMap>>_initOrder
 _PBStatementPrecedence>>_setModel:entities:statements:enumerations:
 PBConversionReader>>_setMoved:entity:model:exists:notes:records:
+PBSemanticSession>>_setSnapshot:
+PBSemanticSession>>_publishVerified:
