@@ -28,9 +28,17 @@ the statements in force. Before a reader trusts it, the loading rule checks it w
 
   PBSemanticStore verifiedModelOf: aSnapshot
       the verified catalog model of the version aSnapshot reads (store.verified_model over session._read). The
-      answer is the model PBCatalogModel fromAtoms: read: shared, the caller must not change it. Nothing is cached
-      here (decision P3-13): the session (semsession.st) keeps the model it verified, per session, and never a
-      refusal (P2-17)
+      answer is the model PBCatalogModel fromAtoms: read: shared, the caller must not change it. A verified model
+      is kept in the space, keyed by verifiedKeyOf: (decision P3-18, amending P3-13; proto_db's _VERIFIED), and
+      a version of the same key answers it without reading the catalog again; a refusal is never kept (P2-17)
+  PBSemanticStore freshVerifiedModelOf: aSnapshot
+      the same verification without the memo
+  PBSemanticStore verifiedKeyOf: aSnapshot
+      { catalog record pointer. statements root pointer or nil. module directory. sorted listed names }, or nil
+  PBSemanticStore key: aKey matches: anotherKey
+      true when both keys name one verification
+  PBSemanticStore memoIn: aSpaceRegistries key: aKey verify: aBlock
+      the kept model of aKey, else aBlock's, kept when it answers
   PBSemanticStore verified: aStoredModelOrNil listed: aNames code: aBlock statements: items
       steps 4 to 7 over data: aStoredModelOrNil the model a version stores (nil: none), aNames the installed list
       (an Array of module names, as the version lists them), aBlock answers the code's Module item of a module
@@ -73,6 +81,11 @@ PBSemanticStore class >> levelOrder
 "=== reading a version (session.py _read) ============================================================"
 
 PBSemanticStore class >> verifiedModelOf: aSnapshot
+  ^ self memoIn: aSnapshot database space registries key: (self verifiedKeyOf: aSnapshot)
+    verify: [self freshVerifiedModelOf: aSnapshot].
+
+"verifiedModelOf: without the memo: the version read and verified whole."
+PBSemanticStore class >> freshVerifiedModelOf: aSnapshot
   | listed stored items registry |
   listed := PBRegistryRoots listedModulesIn: aSnapshot _root objects.
   stored := PBCatalogModel fromAtoms: aSnapshot.
@@ -81,6 +94,54 @@ PBSemanticStore class >> verifiedModelOf: aSnapshot
   ^ self verified: stored listed: listed
     code: [:name | PBCatalogItems moduleItem: name in: registry]
     statements: items.
+
+"=== the memo of verified models (decision P3-18; store.py _VERIFIED) ================================="
+
+"The most verified models a space keeps (store.py _VERIFIED_SIZE)."
+PBSemanticStore class >> memoSize
+  ^ 64.
+
+"What a verification of the version aSnapshot depends on, all of it immutable: { the pointer of its
+ __semanticCatalog record. the pointer of its __semanticStatements root, or nil when it has none. the space's module
+ directory. the module names the version lists, sorted by code point }, or nil when the version has no key (no
+ catalog record, a record or a statements root without a pointer, a root of another type, or a module list that is
+ not registry state): it is then verified at every read, as proto_db verifies a model without a key. A stored record
+ never changes and its pointer is never reused (decision P2-25), and the module directory a registry is built from
+ is fixed for the space's life, so a key names one verification forever. The roots are read as they are, never
+ checked here: a malformed one has no key, and the verification refuses it with rc6's text, in rc6's order."
+PBSemanticStore class >> verifiedKeyOf: aSnapshot
+  | catalog statements names catalogPointer statementsPointer |
+  catalog := aSnapshot getRootObject: PBCatalogItems catalogRoot.
+  (catalog isNil or: [(PBCatalogItems _is: catalog kindOf: PBSemanticCatalog) not]) ifTrue: [^ nil].
+  catalogPointer := catalog pointer.
+  catalogPointer isNil ifTrue: [^ nil].
+  statements := aSnapshot getRootObject: PBStatements statementsRoot.
+  statements isNil
+    ifTrue: [statementsPointer := nil]
+    ifFalse: [
+      (PBCatalogItems _is: statements kindOf: PBDictionary) ifFalse: [^ nil].
+      statementsPointer := statements pointer.
+      statementsPointer isNil ifTrue: [^ nil]].
+  names := PBRegistryRoots listedModulesOrNilIn: aSnapshot _root objects.
+  names isNil ifTrue: [^ nil].
+  ^ { catalogPointer. statementsPointer. aSnapshot database space moduleDirectory. PBRegistry _sortByCodePoint: names }.
+
+"True when the keys aKey and anotherKey (verifiedKeyOf:) name one verification: equal pointers, the same module
+ directory, equal module lists."
+PBSemanticStore class >> key: aKey matches: anotherKey
+  ^ (aKey at: 1) = (anotherKey at: 1)
+    and: [(aKey at: 2) = (anotherKey at: 2)
+    and: [(aKey at: 3) == (anotherKey at: 3)
+    and: [(aKey at: 4) asArray = (anotherKey at: 4) asArray]]].
+
+"The model kept in aSpaceRegistries for aKey, else aBlock's verification, kept there when it answers (a refusal
+ propagates and keeps nothing, P2-17). A nil key keeps nothing: aBlock runs at every read."
+PBSemanticStore class >> memoIn: aSpaceRegistries key: aKey verify: aBlock
+  | found |
+  aKey isNil ifTrue: [^ aBlock value].
+  found := aSpaceRegistries verifiedAt: aKey.
+  found isNil ifFalse: [^ found].
+  ^ aSpaceRegistries keepVerified: aBlock value at: aKey.
 
 "=== the loading rule (verified_model) ==============================================================="
 

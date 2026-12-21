@@ -17,6 +17,8 @@ committed, rebind) is phase 5.
   PBSpaceRegistries
                    the bindings of one PBObjectSpace (made by its constructor: aSpace registries).
                    listedIn:database: (the list a version lists; a start reads it once per version),
+                   verifiedAt:, keepVerified:at:, verifiedEntries (the verified catalog models the space
+                   keeps, decision P3-18; semstore.st's PBSemanticStore memoIn:key:verify: uses them),
                    started:names:key:origin: (a transaction starts), registryOf:database: (a binding's
                    registry, built on first need), boundFor:names:key:origin: (the registry of a
                    transaction that kept no binding, or the mismatch), fallback (the registry of a view
@@ -197,7 +199,7 @@ PBBindingTable >> printOn: aStream
 
 "=== PBSpaceRegistries =========================================================="
 
-Object subclass: #PBSpaceRegistries instanceVariableNames: 'space table committedHook lists'.
+Object subclass: #PBSpaceRegistries instanceVariableNames: 'space table committedHook lists verified'.
 
 PBSpaceRegistries class >> new
   ^ PBUserError signal: 'PBSpaceRegistries is made by PBSpaceRegistries space:'.
@@ -212,6 +214,7 @@ PBSpaceRegistries >> _setSpace: aSpace
   space := aSpace.
   table := Atom on: PBBindingTable empty.
   lists := Atom on: Dictionary new.
+  verified := Atom on: #().
   ^ self.
 
 "The current PBBindingTable."
@@ -338,6 +341,30 @@ PBSpaceRegistries >> _listedIn: aDatabaseRoot database: aName
   updated at: aName put: { pointer. listed }.
   lists value: updated ifCurrent: current.
   ^ listed.
+
+"--- the verified catalog models (decision P3-18) ---"
+
+"The catalog model the space verified for the key aKey (PBSemanticStore verifiedKeyOf:), or nil. Keys are compared by
+ PBSemanticStore key:matches:."
+PBSpaceRegistries >> verifiedAt: aKey
+  ^ (verified value detect: [:entry | PBSemanticStore key: entry first matches: aKey] ifNone: [nil])
+    ifNotNil: [:entry | entry last].
+
+"Keeps aModel, verified for the key aKey, by one compare-and-swap whose loss keeps nothing (decision P3-18): the
+ newest first, at most PBSemanticStore memoSize entries, the oldest dropped (store.py _VERIFIED_SIZE). Only a
+ verified model is ever kept: a refusal is derived again at every read (P2-17)."
+PBSpaceRegistries >> keepVerified: aModel at: aKey
+  | current kept |
+  current := verified value.
+  kept := current reject: [:entry | PBSemanticStore key: entry first matches: aKey].
+  kept := { { aKey. aModel } } , kept.
+  kept size > PBSemanticStore memoSize ifTrue: [kept := kept copyFrom: 1 to: PBSemanticStore memoSize].
+  verified value: kept ifCurrent: current.
+  ^ aModel.
+
+"The memo's entries, newest first: an Array of { key. model }, a copy (for tests and inspection)."
+PBSpaceRegistries >> verifiedEntries
+  ^ verified value copy.
 
 "The read of a roots dictionary's list (PBRegistryRoots listedModulesOrNilIn:), the one place
  _listedIn:database: reads; a test subclass overrides it to make a failed read or a race deterministic."

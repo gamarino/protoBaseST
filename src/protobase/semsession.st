@@ -7,13 +7,15 @@ version, a PBSnapshot; its answers are neutral data (PBItemMaps in rc6's key ord
 values), what PBSemanticJson writes as rc6's JSON. Making a session never refuses (pre-flight F27): the catalog is
 verified at the first call that needs it (PBSemanticStore verifiedModelOf:, the loading rule), so a database that
 lists a module this process cannot load gives a session whose first describe: refuses with the registry's text
-(decision P2-2). The verified model is kept by the session that verified it, never a refusal (P2-17), and never
-across sessions or processes (P3-13): two sessions of one version verify it each.
+(decision P2-2). The verified model is kept by the session that verified it, and in the space under the immutable
+pointers it was verified from (PBSemanticStore, decision P3-18); never a refusal (P2-17).
 
   aSnapshot semanticSession            a new session over the version (space.st)
-  PBSemanticSession on: aSnapshot      the same; anything but a PBSnapshot is PBUserError 'A semantic session
-                                       reads a read snapshot (a Snapshot), not a <class>'. A transaction's session
-                                       (its own pending installs and statements) is phase 5's
+  PBSemanticSession on: aSnapshot      the same. A PBTransaction is PBNotSupportedError: a transaction's session
+                                       (its own pending installs and statements) is phase 5's; anything else is
+                                       PBUserError with rc6's text 'A semantic session reads a read snapshot (a
+                                       Transaction or a Snapshot), not a <Python type name>' (a PBDatabase is a
+                                       Database, a PBObjectSpace an ObjectSpace)
   aSession snapshot                    the version read
   aSession catalog                     a copy of the verified catalog model (module_set, modules, entities, ...)
   aSession describe: aTypeName
@@ -81,10 +83,20 @@ PBSemanticSession class >> new
   ^ PBUserError signal: 'A semantic session is made with PBSemanticSession on: aSnapshot (or aSnapshot semanticSession)'.
 
 PBSemanticSession class >> on: aSnapshot
-  (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBSnapshot]) ifFalse: [
-    ^ PBUserError signal: 'A semantic session reads a read snapshot (a Snapshot), not a '
-      , (aSnapshot isClassObject ifTrue: ['class'] ifFalse: [aSnapshot class name asString])].
-  ^ self basicNew _setSnapshot: aSnapshot.
+  (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBSnapshot]) ifTrue: [^ self basicNew _setSnapshot: aSnapshot].
+  (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBTransaction]) ifTrue: [
+    ^ PBNotSupportedError signal: 'A semantic session over a transaction is not built yet (phase 5); open it on a '
+      , 'snapshot of the version'].
+  ^ PBUserError signal: 'A semantic session reads a read snapshot (a Transaction or a Snapshot), not a '
+    , (self _sourceTypeName: aSnapshot).
+
+"Python's type(source).__name__ of what on: refuses: proto_db's class name for a database and a space, else as
+ PBCatalogModel pyTypeName: names a value."
+PBSemanticSession class >> _sourceTypeName: anObject
+  anObject isClassObject ifFalse: [
+    (anObject isKindOf: PBDatabase) ifTrue: [^ 'Database'].
+    (anObject isKindOf: PBObjectSpace) ifTrue: [^ 'ObjectSpace']].
+  ^ PBCatalogModel pyTypeName: anObject.
 
 PBSemanticSession >> _setSnapshot: aSnapshot
   "Runs once, on a fresh instance."
@@ -227,11 +239,11 @@ PBSemanticSession >> listEntities: aFilter
           out add: row]]].
   ^ out asArray.
 
-"Python's str.casefold of aString. Every text this reads is a catalog's (names, labels, meanings): the full Unicode
- case folding is the lowercase mapping for them but for the few characters whose folding is longer, which are
- folded here as Python folds them (ß to ss)."
+"Python's str.casefold of aString, the full Unicode case folding of every code point (PBCaseFolding, a table
+ generated from the rc6 venv's Python, casefolding.st): Greek, Cyrillic, Latin Extended and the foldings longer
+ than one code point ('ß' to 'ss') fold as proto_db folds them."
 PBSemanticSession class >> casefold: aString
-  ^ (aString asLowercase copyReplaceAll: 'ß' with: 'ss').
+  ^ PBCaseFolding casefold: aString.
 
 PBSemanticSession >> version
   | out |

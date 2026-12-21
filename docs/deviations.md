@@ -730,21 +730,22 @@ stored catalog cannot lack a required field (its load refuses it), so only a cat
 snapshot answer, checked by the store vectors (`tests/unit/semantic_loading.st`) and the corpus replay
 (`tests/interop/rc6_semantic_replay.sh`). The differences:
 
-- **No memo across sessions** (decision P3-13). rc6 memoizes a verified catalog per process (`_VERIFIED`,
-  `_CHECKED`, keyed by the stored records and the registry); a protoBaseST session keeps the model it verified, and
-  every new session verifies again. *Cost:* about 1.5 s per session over the corpus' ERP catalogs on DEV12 with
-  protoST 0.17.6 (indicative; most of it the canonical forms the rule compares), where rc6's second session of a
-  version answers from its memo.
+- **The memo of verified models is the space's, not the process's** (decision P3-18, amending P3-13). rc6
+  memoizes a verified catalog per process (`_VERIFIED`, keyed by the catalog record's and the statements root's
+  pointers and the registry; 64 entries). protoBaseST keeps the same memo, with the same bound, as an entry of the
+  space (`PBSpaceRegistries`), keyed by the two pointers, the space's module directory and the listed module names:
+  two spaces over one storage verify each once. rc6's `_CHECKED` (the checks without code, for a transaction's own
+  catalog) has no counterpart until a transaction's session exists (phase 5). A refusal is never kept, as in rc6.
+  Measured (`perf stat -r 3`, DEV12, protoST 0.17.6): the replay of the chapter-14 space, 200 calls over 18
+  sessions, takes 72.4 s (+-0.9 %) with the memo against 99.0 s (+-2.0 %) without it.
 - **A module with no Smalltalk version.** A database that lists one gives a session whose first read refuses with
   the registry's text, "Database '<name>' lists modules this process cannot load: ..." (decision P2-2, pre-flight
   F27), where rc6, which imports the module, answers. The corpus databases of this kind are held out for gate Q4,
   listed and counted in [not-done.md](not-done.md#held-out-for-gate-q4).
 - **A session over a snapshot only.** `PBSemanticSession on:` takes a `PBSnapshot`; rc6's session over a
-  transaction, which sees its own installs and statements, is phase 5's (`PBUserError` for anything else).
-- **Case folding in `listEntities:`.** rc6 compares `str.casefold()` texts; protoBaseST folds with protoST's
-  lowercase mapping and Python's folding of `ß` to `ss`. A filter or a catalog text holding another character whose
-  full Unicode case folding is not its lowercase form (a ligature such as `ﬁ`, the final sigma `ς`) can match where
-  rc6 does not, or not match where it does. No answer recorded in the rc6 corpus holds such a character.
+  transaction, which sees its own installs and statements, is phase 5's: a `PBTransaction` is refused with
+  `PBNotSupportedError`. Anything else is refused as rc6 refuses it, with its text ("A semantic session reads a read
+  snapshot (a Transaction or a Snapshot), not a Database").
 
 ## Cluster wire messages
 

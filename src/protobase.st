@@ -40,6 +40,7 @@ Import from: 'protobase/records'.
 Import from: 'protobase/resolution'.
 Import from: 'protobase/modreg'.
 Import from: 'protobase/unicodeclasses'.
+Import from: 'protobase/casefolding'.
 Import from: 'protobase/exprtext'.
 Import from: 'protobase/itemmap'.
 Import from: 'protobase/catalogitems'.

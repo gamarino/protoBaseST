@@ -27,7 +27,10 @@
  A refusal must be rc6's through decision P3-5's mappings (_rc6refusal.st); an answer is compared strictly, as Python
  tells values apart, with its key order at every depth (decision P3-12), as statements_read.st compares. Each rc6
  test is one check, labelled 'rc6 <function>': it passes when it made at least one recorded call, every call it
- made is answered as rc6 answered, and it passed under rc6.
+ made is answered as rc6 answered, and it passed under rc6. Such a check replays the calls a test makes; it ports the
+ test only when those calls are what the test asserts: the checklists (semantic_checklist.tsv and its siblings) mark
+ a test ported only then, and route the others (transaction and binding behaviour whose loading-rule calls are
+ incidental) to phase 5, their calls still replayed here.
 
  The corpus checks. rc6_semantic_corpus.sh records the rc6 corpus once in this run (in a mktemp -d directory this
  test removes), and ../interop/_rc6_loading_select.py selects the three records these checks read:
@@ -396,7 +399,9 @@ made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
 
 "The records read, selected by ../interop/_rc6_loading_select.py: the library database's newest describe, and
  erp.Opportunity's at the newest version and at the newest one that lists title."
-made := OSProcess run: 'python3' arguments: { '-I'. '../interop/_rc6_loading_select.py'. tree , '/corpus'. tree , '/selected.jsonl' }.
+made := OSProcess run: 'bash' arguments: { '-c'.
+  'source ../interop/env_rc6.sh && "$PY_RC6" -I ../interop/_rc6_loading_select.py "$1" "$2"'.
+  'select'. tree , '/corpus'. tree , '/selected.jsonl' }.
 c that: 'the corpus records read are selected' is: made exitCode equals: 0.
 lines := ((FileReference path: tree , '/selected.jsonl') contents subStrings: (String with: Character lf))
   collect: [:line | json parse: line].
@@ -418,10 +423,9 @@ c that: 'F27: a session over a database listing a module with no Smalltalk versi
   is: (session isKindOf: PBSemanticSession) equals: true.
 session := (snapshotOf value: 'tutorial/semantic/01a_your_first_model/mem-0' value: library) semanticSession.
 again := refusalOf value: [session describe: (library at: 'type_name')].
-c that: 'F27: its first describe: refuses with the registry''s text (P2-2)'
-  is: { again class. (again messageText beginsWith: 'Database ''library'' lists modules this process cannot load: ').
-    (again messageText includesSubstring: 'library_model') }
-  equals: { PBNotSupportedError. true. true }.
+c that: 'F27: its first describe: refuses with the registry''s text (P2-2), compared whole'
+  is: { again class. again messageText }
+  equals: { PBNotSupportedError. 'Database ''library'' lists modules this process cannot load: Module ''library_model'' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:)' }.
 other := refusalOf value: [session describe: (library at: 'type_name')].
 c that: 'F27: its second describe: refuses again, the same way (no remembered failure, P2-17)'
   is: { other class. other messageText } equals: { PBNotSupportedError. again messageText }.

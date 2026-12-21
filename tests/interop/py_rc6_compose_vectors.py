@@ -91,9 +91,10 @@ The store set (Task 11, fetch_store_vectors.sh) records the loading rule and the
 
 A session call verifies the session's catalog first, as an outermost call, so verified_model is recorded with its
 answer or refusal; a call whose catalog is refused is not recorded itself (the verified_model call holds the
-refusal). A test that starts a child process ('python -c CODE ARGS') runs it with this recorder in its child mode
-(--child, decision P3-17): the child records CODE's calls, numbering ids on from the parent's counters, and the
-parent adds them to the test's calls.
+refusal). A test that starts a child process ('python -c CODE ARGS' through its module's subprocess.run) runs it
+with this recorder in its child mode (--child, decision P3-17): the child records CODE's calls, numbering ids on from
+the parent's counters, and the parent adds them to the test's calls. Any other start of a process during the store
+set (a Popen however imported, os.system, os.fork, os.posix_spawn, multiprocessing) raises and fails the recording.
 """
 import contextlib
 import hashlib
@@ -980,8 +981,12 @@ if RECORDED_SET == "store":
             p for p in (environment.get("PYTHONPATH"), os.environ.get("PYTHONPATH")) if p)
         environment["PBST_RECORD_TMP"] = CURRENT["tmp"]
         environment["PBST_RECORD_IDS"] = json.dumps(STATEMENT_IDS)     # the child numbers on from here
-        done = subprocess.run(child, cwd=cwd, capture_output=capture_output, text=text, timeout=timeout,
-                              env=environment)
+        CHILD_ALLOWED[0] = True
+        try:
+            done = subprocess.run(child, cwd=cwd, capture_output=capture_output, text=text, timeout=timeout,
+                                  env=environment)
+        finally:
+            CHILD_ALLOWED[0] = False
         test = CURRENT["test"]
         if os.path.exists(out):
             with open(out, encoding="utf-8") as f:
@@ -1014,6 +1019,34 @@ if RECORDED_SET == "store":
 
     IN_CHILD = types.SimpleNamespace(**{k: v for k, v in vars(subprocess).items() if not k.startswith("__")})
     IN_CHILD.run = _run_in_child
+
+    # Every other way a test could start a process fails the recording (a child whose calls would go unrecorded):
+    # a Popen however it was imported ('from subprocess import run', Popen, os.popen), os.system, os.fork (the
+    # fork start method of multiprocessing), os.posix_spawn and _posixsubprocess.fork_exec (multiprocessing's
+    # spawn and forkserver). Only _run_in_child's own run is let through. UNRECORDED_CHILDREN fails the fetch even
+    # when a test swallows the error.
+    CHILD_ALLOWED = [False]
+    UNRECORDED_CHILDREN = []
+
+    class _UnrecordedChild(BaseException):
+        """A test started a process the store set cannot record (BaseException: an 'except Exception' in a test
+        does not swallow it)."""
+
+    def _guarded(name, fn):
+        def guard(*args, **kwargs):
+            if not CHILD_ALLOWED[0]:
+                where = CURRENT["test"]["id"] if CURRENT.get("test") else "?"
+                UNRECORDED_CHILDREN.append(f"{where}: {name}")
+                raise _UnrecordedChild(f"{name}: a child process the store set cannot record (decision P3-17)")
+            return fn(*args, **kwargs)
+        return guard
+
+    import _posixsubprocess  # noqa: E402
+    subprocess.Popen._execute_child = _guarded("subprocess.Popen", subprocess.Popen._execute_child)
+    for _name in ("system", "fork", "forkpty", "posix_spawn", "posix_spawnp"):
+        if hasattr(os, _name):
+            setattr(os, _name, _guarded("os." + _name, getattr(os, _name)))
+    _posixsubprocess.fork_exec = _guarded("_posixsubprocess.fork_exec", _posixsubprocess.fork_exec)
 
     if CHILD:
         # The child mode: run CODE with sys.argv ['-c', ARGS...] as a test's body, then write what it recorded to
@@ -1132,5 +1165,10 @@ failed = [t["id"] + " " + t["outcome"] for t in tests if t["outcome"] != "passed
 print(f"{len(tests)} tests, {len(CALLS)} calls, {len(failed)} not passed, {len(FOREIGN)} exceptions not of proto_db")
 for line in failed + FOREIGN:
     print(line)
+if RECORDED_SET == "store" and UNRECORDED_CHILDREN:
+    print("child processes the store set cannot record (decision P3-17):")
+    for line in UNRECORDED_CHILDREN:
+        print(line)
+    sys.exit(1)
 if FOREIGN:
     sys.exit(1)

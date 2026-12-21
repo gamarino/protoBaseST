@@ -2071,8 +2071,11 @@ The harnesses compare these forms with `tests/interop/compare_semantic.py --stri
 docstring states the rules: `1` is not `1.0`, arrays keep their order, no key is dropped, the `"explain"` and `"terms"`
 keys of a query answer by presence only, refusal classes one to one through the class comments of
 `src/protobase/errors.st`, refusal texts exactly or through the narrow rows of `tests/interop/rc6_refusal_texts.tsv`
-once it exists; decision P3-5), and `tests/interop/rc6_semantic_replay.sh` (`--kind`, `--space`, `--no-aggregate`,
-`--keys`) replays the recorded calls of the rc6 corpus kind by kind.
+once it exists; decision P3-5), and `tests/interop/rc6_semantic_replay.sh` (`--kind`, `--space`, `--part i/n`, `--no-aggregate`,
+`--keys`) replays the recorded calls of the rc6 corpus kind by kind; the runner runs it as five parts
+(`rc6_semantic_replay_part1.sh` to `part5.sh`, a partition of the spaces by construction, decision P3-18). Its
+`RC6_CORPUS` variable, a developer shortcut the runner never sets, replays an earlier recording only when its
+`semantic_counts.json` is the pinned `counts.json` and no corpus recorder or builder is newer than it.
 
 ### The catalog model and the composition: PBCatalogModel, PBComposition
 
@@ -2216,14 +2219,17 @@ rewritten.
 
 | Message | Meaning |
 |---|---|
-| `PBSemanticStore class >> verifiedModelOf: aSnapshot` | The version's catalog model verified by the loading rule above, or its refusal. Nothing is cached (decision P3-13). |
+| `PBSemanticStore class >> verifiedModelOf: aSnapshot` | The version's catalog model verified by the loading rule above, or its refusal. A verified model is kept in the space (`PBSpaceRegistries`, at most 64, the oldest dropped) under `verifiedKeyOf:`, and a version of the same key answers it without reading the catalog again; a refusal is never kept (decision P3-18, amending P3-13). |
+| `PBSemanticStore class >> freshVerifiedModelOf: aSnapshot` | The same verification without the memo. |
+| `PBSemanticStore class >> verifiedKeyOf: aSnapshot` | `{ the __semanticCatalog record's pointer. the __semanticStatements root's pointer, or nil. the space's module directory. the listed module names, sorted }`, or nil when the version has no key (no catalog record, a root without a pointer or of another type, a module list that is not registry state); compared by `key: aKey matches: anotherKey`. |
+| `PBSemanticStore class >> memoIn: aSpaceRegistries key: aKey verify: aBlock` | The model kept for aKey, else aBlock's, kept when it answers; a nil key keeps nothing. `aSpaceRegistries verifiedEntries` answers the kept `{ key. model }` pairs, newest first. |
 | `PBSemanticStore class >> verified: aModel listed: aNames code: aBlock statements: items` | The rule over its inputs: the stored model (nil: none), the listed module names, a block answering a module's item from the code, and the statement items. Answers aModel itself. |
-| `aSnapshot semanticSession`, `PBSemanticSession class >> on: aSnapshot` | A new session over the version. Making it never refuses (pre-flight F27): the catalog is verified at the first call that reads it, kept by the session once verified, and never kept when refused (P2-17), so every call refuses again. Anything but a `PBSnapshot` is `PBUserError`; a transaction's session (its own installs and statements) is phase 5's. |
+| `aSnapshot semanticSession`, `PBSemanticSession class >> on: aSnapshot` | A new session over the version. Making it never refuses (pre-flight F27): the catalog is verified at the first call that reads it, kept by the session once verified, and never kept when refused (P2-17), so every call refuses again. A `PBTransaction` is `PBNotSupportedError` (a transaction's session, its own installs and statements, is phase 5's); anything else is `PBUserError` with rc6's text, "A semantic session reads a read snapshot (a Transaction or a Snapshot), not a Database" for a `PBDatabase`. |
 | `aSession catalog` | A copy of the verified catalog model. |
 | `aSession describe: aTypeName`, `describe: aTypeName qualifiers: aMapOrNil` | The composed type (`PBComposition describe:in:notes:conflicts:` over the view of the qualifiers) with the session's keys: `'migrations'` (the migrations in force about the type, a supertype or an element of one), `'key_level'` (a relationship with a key: `'structural'` when enforced, else `'not_enforced'`), `'reports'` and `'write_reports'` (constraint name to the stored report of its rule, `Type.constraint`), and in a qualified view `'not_computed'` on each attribute a qualified defined concept composed (D101). Qualifiers are a map from a non-empty String (else `PBValidationError` "qualifiers is a map from a non-empty str to a value, not ..."). An unknown type is `PBValidationError`. |
 | `aSession statementView: aMapOrNil` | `'notes'`, `'conflicts'` and `'hidden_labels'` of the statements in force in that view. |
 | `aSession verifiedQueriesOf: aTypeName` | The verified queries in force about the type (`PBStatements verifiedQueriesOf:in:`); an unknown type is `PBValidationError` "The semantic catalog describes no type '<name>'". |
-| `aSession listEntities`, `listEntities: aFilter` | `'type_name'`, `'label'` and `'meaning'` of each type, by type name, retired types left out; with a filter, those whose name, meaning, labels or synonyms contain it, case-folded. A filter that is not a String is `PBUserError`. |
+| `aSession listEntities`, `listEntities: aFilter` | `'type_name'`, `'label'` and `'meaning'` of each type, by type name, retired types left out; with a filter, those whose name, meaning, labels or synonyms contain it, both folded as Python's `str.casefold` folds them (`PBSemanticSession class >> casefold:`, `PBCaseFolding casefold:`). A filter that is not a String is `PBUserError`. |
 | `aSession version` | `'number'` and `'ref'`, the version's reference in base64, which `aDatabase snapshotAt:` takes. |
 | `aSession reports`, `aSession writeReports` | The stored audit reports (`__semanticReports`) and write reports (`__semanticWriteReports`), rule to `'rule'`, `'kind'`, `'version'`, `'checked'`, `'conforming'`, `'exempted'`, `'violators'`. A root that is not a Dictionary, or an entry that is not a valid report of the root's kind stored under its own rule, is `PBCorruptionError` naming the root and the rule. |
 | `PBSemanticSession class >> ruleName: aTypeName constraint: aConstraint` | `Type.constraint`, the type being the one that declares the rule (its `'inherited_from'` on a subtype). |
@@ -2233,8 +2239,12 @@ describe, list_entities, verified_queries, reports and write_reports, effective_
 child processes included, replayed from `tests/conformance/vectors-store/`, recorded by
 `tests/interop/py_rc6_compose_vectors.py`'s store set, `tests/conformance/fetch_store_vectors.sh`; F27 over a corpus
 database that lists a module with no Smalltalk version; the retire row over the chapter-11 database);
+`tests/unit/semantic_verified_memo.st` (the memo against fresh verifications, its keys and its refusals; `on:` a
+database and `statementView:` against rc6 over `examples/model/build_erp.py`'s database);
+`tests/unit/case_folding.st` and `case_folding_generated.sh` (Python's `str.casefold`);
 `tests/interop/rc6_semantic_replay.sh --kind describe,describe_qualified,list_entities,catalog,version,verified_queries`
-(every such call of the rc6 corpus but the gate Q4 hold-outs listed in `docs/not-done.md`, compared whole).
+(every such call of the rc6 corpus but the gate Q4 hold-outs listed in `docs/not-done.md`, compared whole; the runner
+runs it as `rc6_semantic_replay_part1.sh` to `part5.sh`, `--part i/5`, each under its 600 s).
 
 ## The module and its files
 
@@ -2243,7 +2253,7 @@ database that lists a module with no Smalltalk version; the retire row over the 
 `cluster/members`, `cluster/rootlog`, `cluster/protocol`, `cluster/config`, `cluster/transport`, `cluster/lease`,
 `cluster/core`, `cluster/acceptor`, `cluster/proposer`, `cluster/owner`, `cluster/holder`, `cluster/rejoin`,
 `cluster/coordinator`, `avl`, `keygroups`, `collections`, `records`, `resolution`, `modreg`, `unicodeclasses`,
-`exprtext`, `catalogitems`, `extensions`, `declarations`, `modules/base`, `indexes`, `vectors`, `terms`, `plans`,
+`casefolding`, `exprtext`, `catalogitems`, `extensions`, `declarations`, `modules/base`, `indexes`, `vectors`, `terms`, `plans`,
 `planner`, `query`, `pager`, `roots`, `publisher`, `cluster/round`, `round`, `cluster/tier`, `binding`, `space`,
 `transactions`, `semjson`, `decimalmath`, `evaluate`, `catalogmodel`, `compose`, `statements`, `migrations`,
 `semstore` and `semsession` (each `src/protobase/<name>.st`). Three files are imported by another file rather than by
@@ -2262,6 +2272,7 @@ The files of the runtime registry (phase 2 of the rc6 parity programme), by what
 | `resolution.st` | `PBResolution`, `PBResolved`: C3 over a record's parents, the walk, positions |
 | `modreg.st` | module declarations and the registry built from them (`PBDefinition`, `PBExtensionDeclaration`, `PBModuleDeclaration`, `PBModuleDirectory`, `PBRegistry`, `PBChainLink`, `PBCall`) |
 | `unicodeclasses.st` | `PBUnicodeClasses`: Python's character classes of Unicode 16.0.0, generated by `tools/gen_unicode_classes.py` (decision P2-20); do not edit |
+| `casefolding.st` | `PBCaseFolding`: Python's `str.casefold` of Unicode 16.0.0 (1557 code points), generated by `tools/gen_case_folding.py`; do not edit |
 | `exprtext.st` | `PBExpressionText`: the text form of `proto_db`'s expression language, and invariant names |
 | `itemmap.st` | `PBItemMap`: a Dictionary that keeps the order its keys were first put in, the map of every catalog item (P3-12) |
 | `catalogitems.st` | `PBCatalogItems`: the stored `Module` items of a semantic catalog, read as `proto_db` reads them (P2-16) |

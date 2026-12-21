@@ -35,7 +35,7 @@ Import from: '_check'.
 Import from: '_migrationrecord'.
 
 | c json tree made sh lines requests spaces outcome writeLines actual erpRequests erpActual compared itemsAt totalAt
-  snapshotOf migrationRequests migrationActual productRequests productActual formOf |
+  snapshotOf migrationRequests migrationActual productRequests productActual formOf read storedAt composedAt |
 json := (Import from: 'json') JSON.
 "The venv is checked before the temporary directory exists, so a skip leaves nothing behind."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
@@ -61,6 +61,15 @@ snapshotOf := [:request |
   space := spaces at: (request at: 'space')
     ifAbsent: [spaces at: (request at: 'space') put: (PBObjectSpace storage: (PBFileStorage path: (request at: 'space')))].
   (space openDatabase: (request at: 'database')) snapshotAt: (request at: 'ref')].
+"What a version reads, read once per version: its stored catalog model (PBCatalogModel fromAtoms:), and that model
+ composed with its statements (PBStatements compose:into: over a model of its own). A version is immutable, so every
+ record at one ref is answered over the same reads; nothing is kept across versions or runs."
+read := [:aTable :request :aBlock |
+  | key |
+  key := (request at: 'space') , ' ' , (request at: 'database') , ' ' , (request at: 'ref').
+  aTable at: key ifAbsent: [aTable at: key put: (aBlock value: (snapshotOf value: request))]].
+storedAt := Dictionary new.
+composedAt := Dictionary new.
 outcome := [:aBlock |
   [Dictionary new at: 'answer' put: (PBSemanticJson toJson: aBlock value); at: 'members' put: nil; yourself]
     on: Error do: [:e |
@@ -92,7 +101,8 @@ actual := requests collect: [:request |
     | snapshot view |
     snapshot := snapshotOf value: request.
     view := PBStatements view: (PBStatements itemsIn: snapshot) qualifiers: nil codeModel: nil.
-    PBComposition describe: (request at: 'type_name') in: (PBCatalogModel fromAtoms: snapshot)
+    PBComposition describe: (request at: 'type_name')
+      in: (read value: storedAt value: request value: [:aSnapshot | PBCatalogModel fromAtoms: aSnapshot])
       notes: (view at: 'notes') conflicts: (view at: 'conflicts')]].
 writeLines value: 'actual.jsonl' value: actual.
 
@@ -132,7 +142,8 @@ migrationActual := migrationRequests collect: [:request |
   outcome value: [
     | snapshot model found answer |
     snapshot := snapshotOf value: request.
-    model := PBStatements compose: (PBStatements itemsIn: snapshot) into: (PBCatalogModel fromAtoms: snapshot).
+    model := read value: composedAt value: request value: [:aSnapshot |
+      PBStatements compose: (PBStatements itemsIn: aSnapshot) into: (PBCatalogModel fromAtoms: aSnapshot)].
     found := PBMigrations describedMigrationsOf: (request at: 'type_name') in: model
       migrationItems: (PBMigrations storedIn: snapshot).
     answer := PBItemMap new.

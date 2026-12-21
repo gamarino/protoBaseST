@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The replay driver of the semantic layer (plan phase 3, Task 2b; extended per call kind by Tasks 11-16):
-#   rc6_semantic_replay.sh [--kind k,...] [--space glob] [--no-aggregate] [--keys k1,k2]
+#   rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--no-aggregate] [--keys k1,k2]
+# The default (no option) replays every kind over every space and is far over the runner's per-test cap; the runner
+# runs the parts instead (TOOLING lists this file).
 # rc6_semantic_corpus.sh generates the rc6 corpus into a mktemp -d directory and records what proto_db v2.0.0rc6's
 # semantic session answers over it (py_rc6_semantic_record.py states the record format). Each selected record is
 # then answered by protoBaseST: _st_rc6_semantic_replay.st, one process per space, answers each call on
@@ -15,6 +17,12 @@
 #   no kind. Default: every kind.
 # - --space glob: only the spaces whose corpus path matches the glob (Python fnmatch); a glob that matches no
 #   space with records fails. Default: every space.
+# - --part i/n: only part i of n of the (glob-selected) spaces, so that the whole replay runs as n tests that each
+#   fit the runner's 600 s per test (rc6_semantic_replay_part<i>.sh, decision P3-18). The parts are a partition by
+#   construction: the spaces are taken by descending number of records in the corpus (every kind, so a part does
+#   not move as later tasks make kinds replayable; ties by path) and each goes to the part with the fewest records so
+#   far (ties to the lowest part). The corpus is pinned (counts.json), so the parts are the same at every run. A part
+#   that is given no space fails.
 # - --no-aggregate: a query record whose tree has an 'aggregate' or 'group_by' key is left out, counted as
 #   filtered (Task 14a replays the rest; Task 14b drops the flag).
 # - --keys k1,k2: handed to compare_semantic.py: only these keys of each answer are compared, strictly (a layer task
@@ -39,16 +47,19 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-usage() { echo "usage: rc6_semantic_replay.sh [--kind k,...] [--space glob] [--no-aggregate] [--keys k1,k2]"; exit 2; }
+usage() { echo "usage: rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--no-aggregate] [--keys k1,k2]"; exit 2; }
 KINDS=""
 KEYS=""
 SPACE_GLOB="*"
 SPACE_GIVEN=0
 NO_AGGREGATE=0
+PART=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --kind) [[ $# -ge 2 ]] || usage; KINDS="$2"; [[ -n "$KINDS" ]] || usage; shift 2 ;;
         --space) [[ $# -ge 2 ]] || usage; SPACE_GLOB="$2"; SPACE_GIVEN=1; shift 2 ;;
+        --part) [[ $# -ge 2 ]] || usage; PART="$2"; [[ "$PART" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || usage
+            (( ${PART%/*} <= ${PART#*/} )) || usage; shift 2 ;;
         --no-aggregate) NO_AGGREGATE=1; shift ;;
         --keys) [[ $# -ge 2 ]] || usage; KEYS="$2"; [[ -n "$KEYS" ]] || usage; shift 2 ;;
         *) usage ;;
@@ -94,7 +105,17 @@ SUPPORTED="$(sed -n 's/^kinds: //p' "$TMP/kinds.log")"
     || { cat "$TMP/kinds.log"; fail "_st_rc6_semantic_replay.st --kinds printed more than its kinds"; }
 
 if [[ -n "${RC6_CORPUS:-}" ]]; then
-    # A corpus recorded by rc6_semantic_corpus.sh in this run of a caller (never a remembered one: the caller made it).
+    # A developer shortcut, never set by the runner (tests/run_tests.sh records a corpus in every part): a corpus that
+    # rc6_semantic_corpus.sh recorded earlier, replayed again while a fix is worked on. It is refused unless it is a
+    # recording of today's recorder: its semantic_counts.json equals the pinned counts.json byte for byte (every
+    # space, call kind and count), and no recorder file nor builder is newer than it.
+    echo "NOTE: RC6_CORPUS=$RC6_CORPUS: replaying an earlier recording (a developer shortcut; the runner never sets it)"
+    [[ -f "$RC6_CORPUS/semantic_counts.json" ]] || fail "RC6_CORPUS $RC6_CORPUS holds no semantic_counts.json"
+    cmp -s "$RC6_CORPUS/semantic_counts.json" "$REPO/tests/conformance/vectors-semantic-answers/counts.json" \
+        || fail "RC6_CORPUS $RC6_CORPUS: its semantic_counts.json is not the pinned counts.json (a stale or foreign recording)"
+    newer="$(find "$HERE" "$REPO/examples" -maxdepth 3 \( -name 'py_rc6_corpus.py' -o -name 'py_rc6_semantic_record.py' -o -name 'rc6_semantic_corpus.sh' \
+        -o -name 'build_*.py' -o -name 'rc6_corpus_scripts.tsv' \) -newer "$RC6_CORPUS/semantic_counts.json" -print)"
+    [[ -z "$newer" ]] || fail "RC6_CORPUS $RC6_CORPUS is older than the recorder files $newer; record it again"
     ln -s "$RC6_CORPUS" "$TMP/corpus" || fail "cannot link the corpus $RC6_CORPUS"
 else
     "$HERE/rc6_semantic_corpus.sh" "$TMP/corpus" || fail "rc6_semantic_corpus.sh could not record the corpus"
@@ -105,11 +126,11 @@ fi
 # and a line 'n<TAB>space' of replay/spaces.tsv; replay/counts.json holds the counts the report prints.
 mkdir -p "$TMP/replay"
 PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$TMP/corpus" "$TMP/replay" "$KINDS" "$SPACE_GLOB" "$SPACE_GIVEN" \
-        "$NO_AGGREGATE" "$SUPPORTED" "$CALLS" "$REPO/docs/not-done.md" \
+        "$NO_AGGREGATE" "$SUPPORTED" "$CALLS" "$REPO/docs/not-done.md" "$PART" \
         "$REPO/tests/conformance/vectors-semantic-answers/counts.json" <<'PY' || fail "the records could not be selected"
 import collections, fnmatch, json, os, sys
 
-corpus, replay, kinds_arg, glob, glob_given, no_aggregate, supported, calls, not_done, pinned_counts = sys.argv[1:]
+corpus, replay, kinds_arg, glob, glob_given, no_aggregate, supported, calls, not_done, part, pinned_counts = sys.argv[1:]
 CALLS = tuple(calls.split(","))
 if kinds_arg:
     kinds = kinds_arg.split(",")
@@ -132,6 +153,21 @@ spaces = {os.path.relpath(os.path.dirname(f), corpus): f for f in files}
 chosen = [s for s in sorted(spaces) if fnmatch.fnmatchcase(s, glob)]
 if glob_given == "1" and not chosen:
     sys.exit(f"--space {glob!r} matches no space with records")
+if part:
+    index, parts = (int(x) for x in part.split("/"))
+    weight = {}
+    for space in chosen:
+        with open(spaces[space], encoding="utf-8") as f:
+            weight[space] = sum(1 for line in f if line.strip())
+    loads, owner = [0] * parts, {}
+    for space in sorted(chosen, key=lambda s: (-weight[s], s)):
+        target = min(range(parts), key=lambda p: (loads[p], p))
+        loads[target] += weight[space]
+        owner[space] = target + 1
+    chosen = [s for s in chosen if owner[s] == index]
+    if not chosen:
+        sys.exit(f"--part {part}: no space falls in this part")
+    print(f"part {part}: {len(chosen)} space(s), {loads[index - 1]} records of {sum(loads)}")
 
 counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending, filtered, not_yet}
 held_q4 = collections.Counter()        # (space, database, kind) -> the records held out for gate Q4
