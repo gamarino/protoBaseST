@@ -220,3 +220,4 @@ PBDecimalTrap>>_setKind:text:
 PBExpressionReader>>_setCells:defaults:element:fallback:agentRules:
 PBItemMap>>_initOrder
 _PBStatementPrecedence>>_setModel:entities:statements:enumerations:
+PBConversionReader>>_setMoved:entity:model:exists:notes:records:

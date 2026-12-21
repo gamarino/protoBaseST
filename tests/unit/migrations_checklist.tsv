@@ -1,39 +1,39 @@
 # proto_db semantic migration, backfill and promotion tests (tag v2.0.0rc6) and where each is ported; see migrations_checklist.sh for the row rules.
 # columns: proto_db file::function, status, task or reason class, reason (or check label for ported rows)
 test_semantic_migrations.py::test_the_writing_version_is_not_reachable_from_an_entity_version	deferred	12a	an entity version's envelope holds no writing version
-test_semantic_migrations.py::test_rename_reads_old_records_under_the_new_name	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
+test_semantic_migrations.py::test_rename_reads_old_records_under_the_new_name	ported	tests/unit/migrations_read.st	rc6 test_rename_reads_old_records_under_the_new_name
 test_semantic_migrations.py::test_an_alias_is_written_until_complete_then_refused	deferred	phase-5	a write through an alias until the migration completes, a write
 test_semantic_migrations.py::test_a_renamed_name_is_never_reused	deferred	phase-5	a statement reusing a renamed name is refused when accepted
 test_semantic_migrations.py::test_a_later_module_cannot_declare_a_renamed_or_retired_name	deferred	phase-5	an install declaring a renamed or retired name is refused
-test_semantic_migrations.py::test_an_element_the_catalog_reads_is_renamed_and_its_old_name_keeps_resolving	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
+test_semantic_migrations.py::test_an_element_the_catalog_reads_is_renamed_and_its_old_name_keeps_resolving	ported	tests/unit/migrations_read.st	rc6 test_an_element_the_catalog_reads_is_renamed_and_its_old_name_keeps_resolving
 test_semantic_migrations.py::test_retiring_an_element_the_catalog_reads_is_refused	deferred	phase-5	declare_migration retiring an element the catalog reads is refused
-test_semantic_migrations.py::test_python_code_reads_a_renamed_attribute_by_its_old_name	deferred	10	a Python computed attribute read through the session after a rename; S3-P refuses it, n/a deviation P3-4 once that row exists
-test_semantic_migrations.py::test_python_code_reading_a_retired_attribute_is_refused_naming_the_migration	deferred	10	a Python computed attribute read through the session after a retirement; S3-P refuses it, n/a deviation P3-4 once that row exists
+test_semantic_migrations.py::test_python_code_reads_a_renamed_attribute_by_its_old_name	n/a	deviation: P3-4	a computed attribute defined in Python is refused at evaluation (S3-P), so no Python code reads a migrated name
+test_semantic_migrations.py::test_python_code_reading_a_retired_attribute_is_refused_naming_the_migration	n/a	deviation: P3-4	a computed attribute defined in Python is refused at evaluation (S3-P), so no Python code reads a migrated name
 test_semantic_migrations.py::test_a_new_subtype_or_a_supertype_extension_cannot_reuse_a_perennial_name	deferred	phase-5	an install reusing a perennial name is refused, an install write
 test_semantic_migrations.py::test_a_reclassification_is_not_a_migration_statement	deferred	phase-5	declare_migration refuses a reclassification, a statement write
 test_semantic_migrations.py::test_a_migration_is_never_retracted	deferred	phase-5	a retract of a migration is refused, a statement write
-test_semantic_migrations.py::test_a_replacement_changes_the_state_only	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_change_type_converts_on_read	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
+test_semantic_migrations.py::test_a_replacement_changes_the_state_only	ported	tests/unit/migrations_read.st	rc6 test_a_replacement_changes_the_state_only
+test_semantic_migrations.py::test_change_type_converts_on_read	ported	tests/unit/migrations_read.st	rc6 test_change_type_converts_on_read
 test_semantic_migrations.py::test_a_conversion_reads_the_stored_record_only	deferred	phase-5	declare_migration refuses a conversion reading more than the record
-test_semantic_migrations.py::test_conversion_is_pure	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_a_change_of_type_back_to_an_earlier_kind_is_not_ambiguous	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_a_conversion_whose_result_no_write_would_accept_is_refused	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_a_conversion_whose_result_is_an_int_for_a_decimal_is_widened_like_a_write	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_a_snapshot_before_a_migration_reads_the_old_values	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
+test_semantic_migrations.py::test_conversion_is_pure	ported	tests/unit/migrations_read.st	rc6 test_conversion_is_pure
+test_semantic_migrations.py::test_a_change_of_type_back_to_an_earlier_kind_is_not_ambiguous	ported	tests/unit/migrations_read.st	rc6 test_a_change_of_type_back_to_an_earlier_kind_is_not_ambiguous
+test_semantic_migrations.py::test_a_conversion_whose_result_no_write_would_accept_is_refused	ported	tests/unit/migrations_read.st	rc6 test_a_conversion_whose_result_no_write_would_accept_is_refused
+test_semantic_migrations.py::test_a_conversion_whose_result_is_an_int_for_a_decimal_is_widened_like_a_write	ported	tests/unit/migrations_read.st	rc6 test_a_conversion_whose_result_is_an_int_for_a_decimal_is_widened_like_a_write
+test_semantic_migrations.py::test_a_snapshot_before_a_migration_reads_the_old_values	ported	tests/unit/migrations_read.st	rc6 test_a_snapshot_before_a_migration_reads_the_old_values
 test_semantic_migrations.py::test_an_update_after_a_migration_writes_the_converted_shape	deferred	phase-5	an update after a migration writes the converted shape, a write
-test_semantic_migrations.py::test_conversion_is_idempotent	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_migrations_compose_in_the_order_they_were_accepted	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_a_conversion_never_runs_with_the_space_root_held	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_a_query_reads_converted_records_by_the_new_name_and_the_alias	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_retire_hides_from_current_reads_and_history_still_sees	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_a_retired_element_is_refused_like_an_undeclared_name	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
+test_semantic_migrations.py::test_conversion_is_idempotent	ported	tests/unit/migrations_read.st	rc6 test_conversion_is_idempotent
+test_semantic_migrations.py::test_migrations_compose_in_the_order_they_were_accepted	ported	tests/unit/migrations_read.st	rc6 test_migrations_compose_in_the_order_they_were_accepted
+test_semantic_migrations.py::test_a_conversion_never_runs_with_the_space_root_held	deferred	phase-5	a conversion reached while a commit holds the space root, the semantic write path of phase 5
+test_semantic_migrations.py::test_a_query_reads_converted_records_by_the_new_name_and_the_alias	ported	tests/unit/migrations_read.st	rc6 test_a_query_reads_converted_records_by_the_new_name_and_the_alias
+test_semantic_migrations.py::test_retire_hides_from_current_reads_and_history_still_sees	ported	tests/unit/migrations_read.st	rc6 test_retire_hides_from_current_reads_and_history_still_sees
+test_semantic_migrations.py::test_a_retired_element_is_refused_like_an_undeclared_name	ported	tests/unit/migrations_read.st	rc6 test_a_retired_element_is_refused_like_an_undeclared_name
 test_semantic_migrations.py::test_a_retired_type_leaves_the_current_listing	deferred	11	list_entities skips a type retired by a migration in force
 test_semantic_migrations.py::test_describe_lists_the_migrations_of_the_type	deferred	11	describe lists the migrations in force about the type
 test_semantic_migrations.py::test_an_alias_never_lets_an_agent_read_a_secret_attribute	deferred	18	the agent's withholding covers a secret attribute read through an alias
 test_semantic_migrations.py::test_a_write_racing_the_acceptance_conflicts_and_its_retry_writes_the_new_shape	deferred	phase-5	a write racing a migration's acceptance conflicts, writes
-test_semantic_migrations.py::test_a_record_written_in_the_old_shape_after_the_migration_converts_on_read	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_an_index_declared_after_a_rename_reads_every_record	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
-test_semantic_migrations.py::test_a_renamed_indexed_field_is_read_by_its_new_name	deferred	10	declared migrations read at read time: renames, retirements and conversions (D106)
+test_semantic_migrations.py::test_a_record_written_in_the_old_shape_after_the_migration_converts_on_read	ported	tests/unit/migrations_read.st	rc6 test_a_record_written_in_the_old_shape_after_the_migration_converts_on_read
+test_semantic_migrations.py::test_an_index_declared_after_a_rename_reads_every_record	ported	tests/unit/migrations_read.st	rc6 test_an_index_declared_after_a_rename_reads_every_record
+test_semantic_migrations.py::test_a_renamed_indexed_field_is_read_by_its_new_name	ported	tests/unit/migrations_read.st	rc6 test_a_renamed_indexed_field_is_read_by_its_new_name
 test_semantic_migrations.py::test_a_migration_and_an_aliased_attribute_use_the_feature_semantic_evolution	deferred	phase-5	the format feature written Migration and Attribute records use
 test_semantic_migrations.py::test_a_version_7_reader_refuses_a_space_with_a_migration	deferred	phase-5	a format-7 reader over a space a migration's acceptance wrote
 test_semantic_backfill.py::test_an_interrupted_backfill_resumes_and_converges	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
@@ -42,7 +42,7 @@ test_semantic_backfill.py::test_a_backfill_on_behalf_of_someone_is_refused	defer
 test_semantic_backfill.py::test_a_backfill_batch_conflicts_with_a_concurrent_change_and_retries	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_backfill_batch_records_its_reads	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_migration_is_complete_only_when_nothing_is_left_to_convert	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
-test_semantic_backfill.py::test_a_snapshot_before_the_backfill_still_reads_the_old_shape	deferred	10	a snapshot before a backfill reads the old shape through read-time conversion
+test_semantic_backfill.py::test_a_snapshot_before_the_backfill_still_reads_the_old_shape	ported	tests/unit/migrations_read.st	rc6 test_a_snapshot_before_the_backfill_still_reads_the_old_shape
 test_semantic_backfill.py::test_a_dry_run_writes_nothing	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_dry_run_reports_the_failures	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_migration_whose_conversion_fails_is_not_accepted	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
@@ -50,10 +50,10 @@ test_semantic_backfill.py::test_a_migration_whose_conversion_converts_every_reco
 test_semantic_backfill.py::test_a_record_written_before_the_acceptance_conflicts_it	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_an_earlier_failing_migration_does_not_block_a_later_one	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_dry_run_as_of_an_earlier_version	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
-test_semantic_backfill.py::test_attribute_to_role_links_the_target	deferred	10	an attribute_to_role migration converts a stored attribute to a role on read
+test_semantic_backfill.py::test_attribute_to_role_links_the_target	ported	tests/unit/migrations_read.st	rc6 test_attribute_to_role_links_the_target
 test_semantic_backfill.py::test_attribute_to_role_refuses_a_target_of_another_type	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_attribute_to_role_backfills_and_links_after	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
-test_semantic_backfill.py::test_relation_to_relationship_reads_transient_atoms	deferred	10	a relation_to_relationship migration reads transient relationship atoms
+test_semantic_backfill.py::test_relation_to_relationship_reads_transient_atoms	ported	tests/unit/migrations_read.st	rc6 test_relation_to_relationship_reads_transient_atoms
 test_semantic_backfill.py::test_relation_to_relationship_backfills_atoms_and_relates_after	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_relation_to_relationship_conversion_reads_constants_only	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_relax_makes_a_required_field_optional	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
@@ -67,7 +67,7 @@ test_semantic_backfill.py::test_a_record_written_in_the_old_shape_during_the_com
 test_semantic_backfill.py::test_batches_visit_each_cell_once	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_reclassify_refuses_when_a_link_into_the_entity_would_break_its_target	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_link_racing_a_reclassification_conflicts_it	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
-test_semantic_backfill.py::test_a_field_turned_into_a_role_is_refused_naming_its_migration	deferred	10	a read of a field turned into a role is refused naming its migration
+test_semantic_backfill.py::test_a_field_turned_into_a_role_is_refused_naming_its_migration	ported	tests/unit/migrations_read.st	rc6 test_a_field_turned_into_a_role_is_refused_naming_its_migration
 test_semantic_backfill.py::test_a_conversion_never_creates_a_dangling_link	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_target_removed_before_the_backfill_blocks_completion_until_the_record_is_repaired	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_removal_racing_a_converting_batch_conflicts_it	deferred	phase-5	backfill, dry run and structural migrations accepted or run as writes
@@ -109,7 +109,7 @@ test_semantic_promotion_restart.py::test_a_file_with_another_difference_is_refus
 test_semantic_promotion_restart.py::test_the_file_restates_the_install_record_or_the_level_now_and_nothing_between	deferred	11	the loading rule over a stored promoted level against the module file's statement
 test_semantic_promotion_restart.py::test_a_level_below_both_names_both_levels_and_the_relax	deferred	11	the loading rule over a stored promoted level against the module file's statement
 test_semantic_promotion_restart.py::test_an_operational_level_of_its_own_names_the_rule_level_statement	deferred	11	the loading rule over a stored promoted level against the module file's statement
-test_semantic_migration_property.py::test_read_time_conversion_equals_backfill	deferred	10	the read-time conversion equals the backfill over generated records
+test_semantic_migration_property.py::test_read_time_conversion_equals_backfill	ported	tests/unit/migrations_read.st	own: read time conversion equals backfill over fixed examples
 test_semantic_promotion_concurrency.py::test_promotion_conflicts_with_a_concurrent_violating_write	deferred	phase-5	a promotion against concurrent writes and reclassifications, their conflicts
 test_semantic_promotion_concurrency.py::test_promotion_conflicts_with_a_concurrent_new_violating_entity	deferred	phase-5	a promotion against concurrent writes and reclassifications, their conflicts
 test_semantic_promotion_concurrency.py::test_a_violating_write_that_read_the_catalog_before_the_promotion_conflicts	deferred	phase-5	a promotion against concurrent writes and reclassifications, their conflicts

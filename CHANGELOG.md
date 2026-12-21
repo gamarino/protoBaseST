@@ -131,6 +131,16 @@ gives over its own corpus, recorded and replayed in one run.
   reaches the `statements`, `promote_note` and `data_extensions` canonical vectors byte for byte, and
   `tests/unit/semantic_as_of.st` reads notes and conflicts at two versions of every corpus database whose
   statements change them. No statement cache: each read decodes the version's root again (decision P3-13).
+- **Migrations at read time** (`PBMigrations`, `PBConversionReader`, `src/protobase/migrations.st`): a record is
+  converted to the shape its type's migrations declare when it is read (rename, change_type, attribute_to_role,
+  relation_to_relationship, promote_note; relax, tighten and reclassify convert nothing), answering the same record
+  when none applies; the migration statements of a version (`storedIn:`), those about a type and describe's
+  `migrations` list (`describedMigrationsOf:in:migrationItems:`), retired elements and the subject's type. The
+  selectors convert whole records, not fields (decision P3-14). `tests/unit/migrations_read.st` replays the 432
+  calls rc6's own tests make into these functions (`tests/conformance/vectors-migrations/`, recorded by the
+  migrations set of `tests/interop/py_rc6_compose_vectors.py`, with deterministic UUIDs),
+  `tests/conformance/rc6_migrations_read.st` reaches the `migrations` canonical vector and its conversion cases,
+  and `tests/unit/semantic_as_of.st` compares describe's migrations across the chapter-11 database's versions.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

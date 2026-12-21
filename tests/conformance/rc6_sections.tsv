@@ -29,7 +29,7 @@ lineage	1	tests/conformance/rc6_records.st
 statements.record_value	1	tests/conformance/rc6_records.st
 statements.canonical	3	tests/conformance/rc6_canonical.st
 migrations.record	1	tests/conformance/rc6_records.st
-migrations.canonical	3	planned:10
+migrations.canonical	3	tests/conformance/rc6_migrations_read.st
 uml.record	1	tests/conformance/rc6_records.st
 uml.canonical	3	tests/conformance/rc6_canonical.st
 keys_lifecycles.record	1	tests/conformance/rc6_records.st

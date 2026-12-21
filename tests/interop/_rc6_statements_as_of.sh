@@ -24,9 +24,25 @@
 # selected, unchanged (an answer of a type whose notes and conflicts do not change), held_out_<kind>, pending_writes
 # and refusals; and in_selected_types_<reason>, the records of the selected types left out (held out, read after
 # writes, refused). The counts must add up to corpus_describes; semantic_as_of.st pins them all.
+# For the migration case it writes OUT/erp_product.jsonl too: erp.Product described at versions 8 and 9 (the
+# elements named sku and code with their aliases), the widget's cell, its stored record and the record rc6's session
+# reads (its conversion: attribute names in order and string values), with whether they are one record; and
+# OUT/erp_product_expected.jsonl, describe's migrations at each version (an empty list where the key is left out).
+# The M5/M6 assumptions (sku at 8; code aliased sku and one rename at 9; the widget stored with sku, read with
+# code 'WID-01') are checked on rc6's answers before they are written.
 # Prints 'selected N describes of T types in S spaces (D databases)', the counts, and 'erp versions 5, 8, 9'.
 #
-# compare exits 0 when both comparisons are equal, 1 otherwise. Both modes need the rc6 venv (env_rc6.sh): exit 77
+# The migration case (Task 10) shares the recording: every describe record of the chapter-11 spaces
+# (tutorial/semantic/11_*, the database examples/tutorial/semantic/11_migrations.py builds, read at the versions before
+# and after each of its migrations) that rc6 answered is a request (OUT/migration_requests.jsonl, the same fields) and
+# its record the expected outcome (OUT/migration_expected.jsonl, labels in OUT/migration_labels.txt), compared on the
+# key migrations only (the session's other keys are Task 11's). counts.json counts them too: migration_describes (every
+# describe record of those spaces), migration_selected, migration_<reason> for those left out (held out, read after
+# writes, refused), migration_with_key (the selected answers that hold migrations) and migration_refs (the distinct
+# refs selected); they must add up, and the selection must hold answers with and without the key at different refs.
+# Prints 'migration case: N describes at R refs, K with migrations'.
+#
+# compare exits 0 when every comparison is equal, 1 otherwise. Both modes need the rc6 venv (env_rc6.sh): exit 77
 # without it. record takes about three minutes (the corpus).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -83,6 +99,62 @@ PY
     done
     "$PY_RC6" -I "$HERE/compare_semantic.py" "$OUT/erp_expected.jsonl" "$OUT/erp_actual.jsonl" --strict \
         || status=1
+    # The migration case: describe writes migrations only when there are some; protoBaseST's answer must hold the key
+    # exactly when rc6's does, and the answers that hold it are compared on it alone.
+    "$PY_RC6" -I - "$OUT" <<'PY' || status=1
+import json, os, sys
+out = sys.argv[1]
+def read(name):
+    with open(os.path.join(out, name), encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+expected, actual = read("migration_expected.jsonl"), read("migration_actual.jsonl")
+with open(os.path.join(out, "migration_labels.txt"), encoding="utf-8") as f:
+    labels = f.read().splitlines()
+if not (len(expected) == len(actual) == len(labels)):
+    sys.exit(f"migration case: {len(expected)} expected, {len(actual)} actual, {len(labels)} labels")
+bad, held = 0, []
+for e, a, label in zip(expected, actual, labels):
+    if "answer" not in a:
+        print(f"{label}: protoBaseST refuses {a.get('refusal')}"); bad += 1; continue
+    if ("migrations" in e["answer"]) != ("migrations" in a["answer"]):
+        print(f"{label}: rc6 answers migrations: {'migrations' in e['answer']}, protoBaseST: {'migrations' in a['answer']}")
+        bad += 1; continue
+    if "migrations" in e["answer"]:
+        held.append((e, a, label))
+d = os.path.join(out, "group-migrations")
+os.makedirs(d)
+for name, column in (("expected.jsonl", 0), ("actual.jsonl", 1), ("labels.txt", 2)):
+    with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+        for row in held:
+            f.write((row[2] if column == 2 else json.dumps(row[column], ensure_ascii=False)) + "\n")
+print(f"migration case: {len(held)} describes with migrations, {len(expected) - len(held)} without")
+sys.exit(1 if bad or not held else 0)
+PY
+    # The ERP product (versions 8 and 9): describe's migrations strictly, and the widget's elements, stored and
+    # converted records as protoBaseST reads them (OUT/erp_product_actual.jsonl, the fields of erp_product.jsonl).
+    "$PY_RC6" -I "$HERE/compare_semantic.py" "$OUT/erp_product_expected.jsonl" "$OUT/erp_product_migrations.jsonl" \
+        --strict --call describe --keys migrations || status=1
+    "$PY_RC6" -I - "$OUT" <<'PY' || status=1
+import json, os, sys
+out = sys.argv[1]
+def read(name):
+    with open(os.path.join(out, name), encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+keys = ("elements", "stored", "converted", "same")
+bad = 0
+for e, a in zip(read("erp_product.jsonl"), read("erp_product_actual.jsonl"), strict=True):
+    for key in keys:
+        if e[key] != a.get(key) or (isinstance(e[key], dict) and list(e[key]) != list(a.get(key) or {})):
+            print(f"erp.Product version {e['version']}: {key}: rc6 {json.dumps(e[key])}, protoBaseST {json.dumps(a.get(key))}")
+            bad += 1
+print(f"erp product: versions 8 and 9, {bad} differ")
+sys.exit(1 if bad else 0)
+PY
+    if [[ -d "$OUT/group-migrations" ]]; then
+        "$PY_RC6" -I "$HERE/compare_semantic.py" "$OUT/group-migrations/expected.jsonl" \
+            "$OUT/group-migrations/actual.jsonl" --strict --labels "$OUT/group-migrations/labels.txt" \
+            --call describe --keys migrations || status=1
+    fi
     exit $status
 fi
 [[ "$MODE" == record ]] || { echo "usage: _rc6_statements_as_of.sh record|compare OUT"; exit 2; }
@@ -91,9 +163,10 @@ fi
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$HERE:$PYTHONPATH_RC6" "$PY_RC6" - "$OUT" <<'PY' || fail "the selection"
 import base64, collections, json, os, sys
 
+import proto_db
 from proto_db import FileStorage, ObjectSpace
 from proto_db.catalog.atoms import statements_root
-from proto_db.semantic import statements
+from proto_db.semantic import semantic, statements
 from py_rc6_semantic_record import answer_form
 
 out = sys.argv[1]
@@ -151,6 +224,51 @@ for name, rows in (("requests.jsonl", requests), ("expected.jsonl", expected)):
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 with open(os.path.join(out, "labels.txt"), "w", encoding="utf-8") as f:
     f.write("".join(label + "\n" for label in labels))
+# The migration case: every describe record of the chapter-11 spaces, answered or counted by what left it out.
+migration = {"requests": [], "expected": [], "labels": []}
+for root, _, names in sorted(os.walk(corpus)):
+    if "answers.jsonl" not in names or not os.path.relpath(root, corpus).startswith("tutorial/semantic/11_"):
+        continue
+    with open(os.path.join(root, "answers.jsonl"), encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            record = json.loads(line)
+            if record["call"] != "describe":
+                continue
+            counts["migration_describes"] += 1
+            if record.get("held_out") is not None:
+                counts["migration_held_out_" + record["held_out"]] += 1
+            elif record["pending_writes"]:
+                counts["migration_pending_writes"] += 1
+            elif "answer" not in record:
+                counts["migration_refusals"] += 1
+            else:
+                migration["requests"].append({"space": os.path.abspath(root), "database": record["database"],
+                                              "ref": record["ref"], "type_name": record["args"]["type_name"]})
+                migration["expected"].append({"answer": record["answer"], "members": record["members"]})
+                migration["labels"].append(f"{os.path.relpath(root, corpus)}:{n} describe "
+                                           f"{record['args']['type_name']} {record['source']}")
+for name in ("requests", "expected"):
+    with open(os.path.join(out, f"migration_{name}.jsonl"), "w", encoding="utf-8") as f:
+        for row in migration[name]:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+with open(os.path.join(out, "migration_labels.txt"), "w", encoding="utf-8") as f:
+    f.write("".join(label + "\n" for label in migration["labels"]))
+with_key = [r for r, e in zip(migration["requests"], migration["expected"]) if "migrations" in e["answer"]]
+without = [r for r, e in zip(migration["requests"], migration["expected"]) if "migrations" not in e["answer"]]
+counts["migration_selected"] = len(migration["requests"])
+counts["migration_with_key"] = len(with_key)
+counts["migration_refs"] = len({r["ref"] for r in migration["requests"]})
+if counts["migration_describes"] != counts["migration_selected"] + sum(
+        n for k, n in counts.items() if k.startswith("migration_held_out_") or k in ("migration_pending_writes",
+                                                                                  "migration_refusals")):
+    sys.exit(f"the migration case's describe records do not add up: {dict(counts)}")
+if not with_key or not without:
+    sys.exit("the migration case holds no describe with migrations, or none without")
+views = {json.dumps(e["answer"].get("migrations"), sort_keys=True) for e in migration["expected"]}
+if len(views) < 3 or counts["migration_refs"] < 2:
+    sys.exit(f"the migration case does not read versions before and after its migrations: {len(views)} views")
+print(f"migration case: {len(migration['requests'])} describes at {counts['migration_refs']} refs, "
+      f"{len(with_key)} with migrations")
 counts.update({"selected": len(requests), "types": types, "spaces": len(spaces), "databases": len(databases)})
 counts.update({"in_selected_types_" + reason: n for reason, n in held_in_selected.items()})
 with open(os.path.join(out, "counts.json"), "w", encoding="utf-8") as f:
@@ -162,7 +280,13 @@ print(f"selected {len(requests)} describes of {types} types in {len(spaces)} spa
 print("counts " + json.dumps(dict(sorted(counts.items()))))
 
 erp = os.path.join(corpus, "model", "erp", "space")
-space = ObjectSpace(FileStorage(erp))
+# The session reads the database's registry: the ERP modules of the archive's examples/tutorial, under the mapping
+# the builder passed (the corpus's _run.json of the space).
+archive = os.path.dirname(os.path.dirname(os.path.abspath(proto_db.__file__)))
+sys.path[:0] = [os.path.join(archive, "examples", "tutorial"), os.path.join(archive, "docs", "kit", "semantic")]
+with open(os.path.join(os.path.dirname(erp), "_run.json"), encoding="utf-8") as f:
+    mapping = json.load(f)["spaces"]["space"]["mapping"]
+space = ObjectSpace(FileStorage(erp), modules_mapping=mapping)
 try:
     db = space.open_database("erp")
     entries = {entry.version: entry for entry in db.history()}
@@ -177,6 +301,46 @@ try:
                                 "ref": base64.b64encode(snapshot.ref).decode("ascii"), "version": version}) + "\n")
             e.write(json.dumps({"answer": answer_form({"items": items, "total_definitions": total}),
                                 "members": None}, ensure_ascii=False) + "\n")
+    # The M5/M6 assumptions of the migration case: erp.Product described at versions 8 and 9 (its sku and code
+    # elements, and its migrations), and the widget's stored record and its conversion as rc6's session reads it.
+    def form_of(record):
+        # A record's attribute names in its order, and the values that are strings (its collections are
+        # compared by name only: a conversion moves them, unchanged).
+        state = record._state()
+        return {"keys": list(state.keys()), "strings": {k: v for k, v in state.items() if isinstance(v, str)}}
+    product, product_expected = [], []
+    for version in (8, 9):
+        snapshot = db.snapshot_at(entries[version])
+        s = semantic(snapshot)
+        described = s.describe("erp.Product")
+        widget = s.query({"from": ["extent", "erp.Product"],
+                          "where": ["==", ["attr", "name"], ["const", "widget"]]}, members=True)["members"]
+        if len(widget) != 1:
+            sys.exit(f"erp version {version}: {len(widget)} widgets")
+        widget = widget[0]
+        stored = widget.entity.get(snapshot)           # the cell's record as stored, before any conversion
+        product.append({"space": os.path.abspath(erp), "database": "erp", "version": version,
+                        "ref": base64.b64encode(snapshot.ref).decode("ascii"), "cell": widget.entity.name,
+                        "elements": [{"name": a["name"], "aliases": a.get("aliases")}
+                                     for a in described["attributes"] if a["name"] in ("sku", "code")],
+                        "stored": form_of(stored), "converted": form_of(widget.record),
+                        "same": widget.record is stored})
+        product_expected.append({"answer": {"migrations": answer_form(described.get("migrations", []))},
+                                 "members": None})
+    # The assumptions themselves, on rc6's answers: a change of the archive or of build_erp.py that breaks them
+    # stops the recording here rather than passing unnoticed.
+    v8, v9 = product
+    rename = product_expected[1]["answer"]["migrations"]
+    if not (v8["elements"] == [{"name": "sku", "aliases": None}] and product_expected[0]["answer"]["migrations"] == []
+            and v9["elements"] == [{"name": "code", "aliases": ["sku"]}] and len(rename) == 1
+            and v9["stored"]["strings"].get("sku") == "WID-01" and "code" not in v9["stored"]["keys"]
+            and v9["converted"]["strings"].get("code") == "WID-01" and "sku" not in v9["converted"]["keys"]
+            and v8["same"] and not v9["same"]):
+        sys.exit(f"the ERP database breaks the migration case's assumptions: {product} {product_expected}")
+    for name, rows in (("erp_product.jsonl", product), ("erp_product_expected.jsonl", product_expected)):
+        with open(os.path.join(out, name), "w", encoding="utf-8") as f:
+            for row in rows:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
 finally:
     space.close()
 print("erp versions 5, 8, 9")

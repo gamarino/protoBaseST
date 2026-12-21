@@ -1,4 +1,4 @@
-"EXPECT: ok 8"
+"EXPECT: ok 10"
 "Reading a version with that version's statements, migrations and definitions (plan phase 3, Review Focus 3:
  'reading with the wrong version's definitions'). One case per owner task: the statement case (Task 9) is here;
  the migration case (Task 10) and the one-cell-at-two-versions case (Task 12a) join it.
@@ -17,6 +17,14 @@
  definitions of erp.SalesOrder.total differ between versions 5 and 9. The items of each version and the
  definitions in force about erp.SalesOrder.total are compared whole with what rc6 reads at the same versions.
 
+ The migration case. Every describe record of the chapter-11 spaces (tutorial/semantic/11_*, the database
+ examples/tutorial/semantic/11_migrations.py builds, read before and after each of its migrations) is answered at its
+ own ref with that version's migrations (PBMigrations storedIn:, describedMigrationsOf:in:migrationItems: over the
+ composed catalog): describe's key migrations must be present exactly when rc6's is, and equal to it. On the ERP
+ database, erp.Product at versions 8 and 9 and the widget's conversion are compared with rc6's (the M5/M6
+ assumptions: sku at 8; code, aliased sku, and one declared rename at 9; the widget stored with sku and read with
+ code 'WID-01').
+
  Every describe record of the corpus is counted by what became of it (selected, of a type whose notes and
  conflicts do not change, held out, read after writes, refused, and those of the selected types left out), and the
  counts are pinned.
@@ -24,9 +32,10 @@
  SKIP without the rc6 interop venv (checked before the temporary directory is made)."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_migrationrecord'.
 
 | c json tree made sh lines requests spaces outcome writeLines actual erpRequests erpActual compared itemsAt totalAt
-  snapshotOf |
+  snapshotOf migrationRequests migrationActual productRequests productActual productMigrations formOf |
 json := (Import from: 'json') JSON.
 "The venv is checked before the temporary directory exists, so a skip leaves nothing behind."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
@@ -73,6 +82,8 @@ c that: 'the describe records of the corpus, selected and left out, are the pinn
   equals: (Dictionary new
     at: 'corpus_describes' put: 1634; at: 'selected' put: 89; at: 'types' put: 7; at: 'spaces' put: 7;
     at: 'databases' put: 7; at: 'unchanged' put: 1515; at: 'held_out_q4' put: 30;
+    at: 'migration_describes' put: 183; at: 'migration_selected' put: 183; at: 'migration_with_key' put: 18;
+    at: 'migration_refs' put: 17;
     yourself).
 c that: 'the selected describes are the requests, at two refs or more'
   is: { requests size. (requests collect: [:each | each at: 'ref']) asSet size >= 2 } equals: { 89. true }.
@@ -110,11 +121,77 @@ c that: 'the qualified definitions of erp.SalesOrder.total differ between versio
     (totalAt at: 9 ifAbsent: [#()]) notEmpty and: [(totalAt at: 9) allSatisfy: [:item | (item at: 'qualifiers' ifAbsent: [nil]) notNil]] }
   equals: { 0. true }.
 
+"--- the migration case (Task 10): the chapter-11 database at the versions before and after its migrations -------
+ Every describe record of tutorial/semantic/11_* that rc6 answered is answered here at its own ref, under the key
+ migrations only: the snapshot's migration statements in force (PBMigrations storedIn:), described over the
+ catalog the version composes from its stored catalog and its statements (PBStatements compose:into: over
+ PBCatalogModel fromAtoms:), the key left out when there are none, as describe leaves it out."
+migrationRequests := lines value: 'migration_requests.jsonl'.
+('migration describes selected: ' , migrationRequests size printString) displayNl.
+migrationActual := migrationRequests collect: [:request |
+  outcome value: [
+    | snapshot model found answer |
+    snapshot := snapshotOf value: request.
+    model := PBStatements compose: (PBStatements itemsIn: snapshot) into: (PBCatalogModel fromAtoms: snapshot).
+    found := PBMigrations describedMigrationsOf: (request at: 'type_name') in: model
+      migrationItems: (PBMigrations storedIn: snapshot).
+    answer := PBItemMap new.
+    found isEmpty ifFalse: [answer at: 'migrations' put: found].
+    answer]].
+writeLines value: 'migration_actual.jsonl' value: migrationActual.
+c that: 'the migration case reads the chapter-11 describes at several refs, with and without migrations'
+  is: { migrationRequests size. (migrationRequests collect: [:each | each at: 'ref']) asSet size >= 2.
+    (migrationActual select: [:each | (each includesKey: 'answer') and: [(each at: 'answer') includesKey: 'migrations']]) size }
+  equals: { 183. true. 18 }.
+
+"The M5/M6 assumptions of the migration case, on the ERP database: erp.Product at versions 8 and 9 (its sku and code
+ elements with their aliases, and describe's migrations) and the widget's record, stored and as read, each compared
+ with rc6's (_rc6_statements_as_of.sh checks the assumptions on rc6's answers when it records them). The widget's
+ stored record is of a type with no class here (an opaque atom); it is converted as a MigrationTestRecord of its
+ type name and state, as the semantic record class of Task 12a will convert it."
+productRequests := lines value: 'erp_product.jsonl'.
+formOf := [:aRecord |
+  | strings |
+  strings := PBItemMap new.
+  aRecord state associations do: [:each | (each value isKindOf: String) ifTrue: [strings at: each key put: each value]].
+  PBItemMap new at: 'keys' put: (aRecord state associations collect: [:each | each key]) asArray;
+    at: 'strings' put: strings; yourself].
+productMigrations := OrderedCollection new.
+productActual := productRequests collect: [:request |
+  | snapshot model stored record converted migrations |
+  snapshot := snapshotOf value: request.
+  model := PBStatements compose: (PBStatements itemsIn: snapshot) into: (PBCatalogModel fromAtoms: snapshot).
+  migrations := PBMigrations storedIn: snapshot.
+  productMigrations add: (outcome value: [PBItemMap new
+    at: 'migrations' put: (PBMigrations describedMigrationsOf: 'erp.Product' in: model migrationItems: migrations);
+    yourself]).
+  stored := snapshot getMutable: (request at: 'cell').
+  record := MigrationTestRecord named: stored _pbRecordTypeName state: stored state.
+  converted := PBMigrations convert: record
+    migrations: (PBMigrations migrationsOf: 'erp.Product' in: model migrationItems: migrations)
+    reader: (PBConversionReader entity: (PBMutableObject name: (request at: 'cell')) model: model exists: nil
+      notes: nil records: nil).
+  PBItemMap new
+    at: 'elements' put: (((((model at: 'entities') at: 'erp.Product') at: 'attributes')
+      select: [:each | #('sku' 'code') includes: (each at: 'name')]) asArray
+      collect: [:each | PBItemMap new at: 'name' put: (each at: 'name');
+        at: 'aliases' put: (each at: 'aliases' ifAbsent: [nil]); yourself]);
+    at: 'stored' put: (formOf value: record);
+    at: 'converted' put: (formOf value: converted);
+    at: 'same' put: converted == record;
+    yourself].
+writeLines value: 'erp_product_migrations.jsonl' value: productMigrations.
+writeLines value: 'erp_product_actual.jsonl' value: productActual.
+c that: 'erp.Product is read at versions 8 and 9, the widget stored with sku at both'
+  is: { (productRequests collect: [:each | each at: 'version']) asArray.
+    productActual collect: [:each | ((each at: 'stored') at: 'strings') at: 'sku' ifAbsent: [nil]] }
+  equals: { #(8 9). { 'WID-01'. 'WID-01' } }.
+
 "--- rc6's answers, compared strictly --------------------------------------------------------------------------"
 compared := OSProcess run: 'bash' arguments: { '../interop/_rc6_statements_as_of.sh'. 'compare'. tree }.
 compared output displayNl.
 compared exitCode = 0 ifFalse: [compared errorOutput displayNl].
-c that: 'notes and conflicts at every ref, and the ERP items of versions 5, 8 and 9, are rc6''s'
+c that: 'notes and conflicts at every ref, the ERP items of versions 5, 8 and 9, and the chapter-11 migrations are rc6''s'
   is: compared exitCode equals: 0.
 c report displayNl]
   ensure: [

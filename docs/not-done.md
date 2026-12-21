@@ -39,6 +39,12 @@ design (spec section 2) or a cut made while building, with its reason.
   Phase 3 under way: the statements of a version are read, put in force, viewed and composed over a code model
   (`PBStatements`, Task 9); writing them (propose, accept, replace, retract, withdraw, the acceptance policy) is
   phase 5, and the loading rule that checks a stored composition against its statements is Task 11.
+  Migrations are read: a record converts to the shape its migrations declare when it is read, and describe's
+  migrations are answered (`PBMigrations`, Task 10); the session reads that use them (an alias read, a query, the
+  refusal of a retired name) are Tasks 11, 12a, 14 and 19, and a conversion that runs while a commit holds the space
+  root (rc6's `test_a_conversion_never_runs_with_the_space_root_held`) waits for phase 5's write path.
+  A stored record of a type with no class in the image (an opaque atom) is not converted yet
+  (`PBNotSupportedError`): its semantic record class is Task 12a's.
 - No writes to `RepeatedKeysDictionary`.
 - No IANA time zones: no wall-clock conversion; a fixed pinned list of zone keys.
 - The runtime registry is read, not installed: a database's module list, its registry and the resolution
