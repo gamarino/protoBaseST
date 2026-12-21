@@ -1,9 +1,9 @@
 """Records what proto_db v2.0.0rc6's composition answers while rc6's own tests run (plan phase 3, Tasks 8 and 9).
 
-    py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements]
+    py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements|migrations]
 
-The last argument names the set of functions recorded: compose (the default; Task 8, described first below) or
-statements (Task 9, described at the end, "The statements set").
+The last argument names the set of functions recorded: compose (the default; Task 8, described first below),
+statements (Task 9, "The statements set") or migrations (Task 10, "The migrations set", at the end).
 
 ROOT is a directory holding rc6's tests/, docs/ and examples/, extracted with the extraction recipe (git archive of
 the pinned rc6 commit); TESTS a file of one 'file::function' per line (the rows of the semantic and declarations
@@ -89,8 +89,8 @@ import msgpack
 ROOT, TESTS, OUTDIR = sys.argv[1:4]
 # The set of functions recorded: "compose" (Task 8, the default) or "statements" (Task 9; see STATEMENT_SPECS).
 RECORDED_SET = sys.argv[4] if len(sys.argv) > 4 else "compose"
-if RECORDED_SET not in ("compose", "statements") or len(sys.argv) > 5:
-    sys.exit(f"usage: py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements], not {sys.argv[1:]}")
+if RECORDED_SET not in ("compose", "statements", "migrations") or len(sys.argv) > 5:
+    sys.exit(f"usage: py_rc6_compose_vectors.py ROOT TESTS OUTDIR [compose|statements|migrations], not {sys.argv[1:]}")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -503,7 +503,7 @@ STATEMENT_SPECS = [
 if RECORDED_SET == "compose":
     for module, name, answer_of, args_of in SPECS:
         ORIGINAL[name] = (getattr(module, name), recorder(name, getattr(module, name), answer_of, args_of))
-else:
+elif RECORDED_SET == "statements":
     for module, name, answer_of, args_of, normalize in STATEMENT_SPECS:
         ORIGINAL[name] = (getattr(module, name),
                           recorder(name, getattr(module, name), answer_of, args_of, normalize))
@@ -524,7 +524,7 @@ def patch_all():
 import proto_db.semantic.store  # noqa: E402,F401  (the modules that bind the functions at import)
 import proto_db.semantic.session  # noqa: E402,F401
 patch_all()
-if RECORDED_SET == "statements":
+if RECORDED_SET in ("statements", "migrations"):
     from proto_db.semantic.session import SemanticSession  # noqa: E402
 
     # An entity's cell name is '<type>#' and a random UUID's 32 hexadecimal digits (session.py _new_cell, R260); a
@@ -535,9 +535,217 @@ if RECORDED_SET == "statements":
         return "%s#%032x" % (type_name, STATEMENT_IDS["cells"])
 
     SemanticSession._new_cell = _new_cell
+if RECORDED_SET == "statements":
     SemanticSession.verified_queries = recorder(
         "verified_queries", SemanticSession.verified_queries, interned_answer,
         lambda session, type_name: [_session_items(session), type_name])
+
+
+# --- the migrations set (Task 10) -------------------------------------------------------------------------------
+
+def typed_record(value):
+    """The typed form of a stored record and of what it holds: {"@record": its type name, "fields": [[name, value],
+    ...]} a record (an Atom of a class with a type name, never one of proto_db's catalog or collection classes) by
+    its state in its order, {"@list": [...]} and {"@set": [...]} a proto_db List or Set by its members in iteration
+    order (a relation_to_relationship end), any other value its typed form. A record with persisted parents is
+    untransportable (none of the recorded tests writes one)."""
+    from proto_db.collections.lists import List
+    from proto_db.collections.sets import Set
+    from proto_db.core.atom import Atom
+    if isinstance(value, List):
+        return {"@list": [typed_record(member) for member in value.elements()]}
+    if isinstance(value, Set):
+        return {"@pset": [typed_record(member) for member in value.elements()]}
+    if isinstance(value, Atom):
+        name = getattr(type(value), "__type_name__", None)
+        if not name or (name.startswith("proto_db.") and name != "proto_db.core.dbobject.DBObject"):
+            raise _Untransportable(type(value).__name__)
+        if value._persisted_parents():
+            raise _Untransportable(f"{name} with parents")
+        return {"@record": name, "fields": [[k, typed_record(v)] for k, v in value._state().items()]}
+    return typed(value)
+
+
+def _logged_reader(reader):
+    """A ConversionReader that answers as ``reader`` does and logs what a conversion asks it: the cells whose
+    existence it asks ([[cell name, answer], ...], or None when ``reader`` gives no exists) and the entity's notes
+    ({"@notes": typed notes} once read; {"@uncalled": true} when given and never read; None when not given)."""
+    if type(reader) is not migrations_module.ConversionReader:
+        raise _Untransportable(type(reader).__name__)
+    log = {"exists": None if reader.exists is None else [],
+           "notes": None if reader.notes is None else {"@uncalled": True}}
+    exists = notes = None
+    if reader.exists is not None:
+        def exists(name, inner=reader.exists):
+            answer = inner(name)
+            log["exists"].append([name, bool(answer)])
+            return answer
+    if reader.notes is not None:
+        def notes(inner=reader.notes):
+            answer = inner()
+            log["notes"] = {"@notes": typed(dict(answer))}
+            return answer
+    logged = migrations_module.ConversionReader(reader._moved, entity=reader.entity, model=reader.model,
+                                                exists=exists, notes=notes)
+    return logged, log
+
+
+def _reader_form(reader, log):
+    """The typed form of a conversion's reader: {"entity": the handle or None, "model": the index of the composed
+    catalog or None, "moved": [name, key] or None, "exists": ..., "notes": ...} (see _logged_reader)."""
+    return {"entity": typed(reader.entity), "model": None if reader.model is None else shared(reader.model),
+            "moved": None if reader._moved is None else list(reader._moved), "exists": log["exists"],
+            "notes": log["notes"]}
+
+
+def _skip(test, reason):
+    test["skipped"][reason] = test["skipped"].get(reason, 0) + 1
+
+
+def _reading_recorder(name, fn, answer_of):
+    """The recording wrapper of convert(record, migrations, reader) or applies(migration, record, reader): the reader
+    is logged while the call runs, and the call is recorded with what it asked (args: the record, the migrations or
+    the migration, the reader's form)."""
+    def call(record, migrations, reader):
+        return fn(record, migrations, reader) if name == "convert" else fn(migrations, record, reader)
+
+    def wrapper(first, second, reader):
+        record, migrations = (first, second) if name == "convert" else (second, first)
+        if CURRENT["depth"] or CURRENT["test"] is None:
+            return call(record, migrations, reader)
+        test = CURRENT["test"]
+        try:
+            form = typed_record(record)
+            given = list(migrations) if name == "convert" else migrations
+            logged, log = _logged_reader(reader)
+        except _Untransportable as e:
+            _skip(test, f"{name}: untransportable {e}")
+            return call(record, migrations, reader)
+        CURRENT["depth"] += 1
+        try:
+            result = call(record, given, logged)
+        except Exception as e:
+            CURRENT["depth"] -= 1
+            if not type(e).__module__.startswith("proto_db"):
+                _skip(test, f"{name}: an exception not of proto_db, {type(e).__name__}")
+                FOREIGN.append(f"{test['id']}: {name}: {type(e).__name__}: {e}")
+            else:
+                add(test, {"fn": name, "args": [intern(form), shared(given), intern(_reader_form(reader, log))],
+                           "refusal": refusal(e)})
+            raise
+        try:
+            answer = answer_of(result, record)
+            args = [intern(form), shared(given), intern(_reader_form(reader, log))]
+        except _Untransportable as e:
+            _skip(test, f"{name}: untransportable {e}")
+            return result
+        finally:
+            CURRENT["depth"] -= 1
+        add(test, {"fn": name, "args": args, "answer": answer})
+        return result
+    wrapper.__wrapped_recorder__ = fn
+    return wrapper
+
+
+def _session_migration_items(session):
+    """The migration items in force a session reads (its _migration_items), read outside the recording."""
+    CURRENT["depth"] += 1
+    try:
+        return session._migration_items()
+    finally:
+        CURRENT["depth"] -= 1
+
+
+def _session_model(session, model=None, qualifiers=None):
+    """The composed catalog a session's _migrations reads (its verified catalog, or the one the caller gives), or the
+    model of the view describe reads (with qualifiers), read outside the recording."""
+    CURRENT["depth"] += 1
+    try:
+        if model is not None:
+            return model
+        return session._view(qualifiers)[0] if qualifiers else session._verified()
+    finally:
+        CURRENT["depth"] -= 1
+
+
+if RECORDED_SET == "migrations":
+    import uuid  # noqa: E402
+    from proto_db.semantic import migrations as migrations_module  # noqa: E402
+
+    # An atom's oid is a random UUID (core/atom.py), and a query or an index reads relationship atoms in an order
+    # their oids decide: the conversions a test makes would be recorded in another order in every run. The
+    # migrations set draws every UUID from one counter instead (the SHA-256 of its number, so every digit varies as a
+    # random UUID's do), never restarted: a segment's UUID names its atoms' pointers, which rc6's process-wide
+    # statement cache (D104) keys by, so a UUID drawn twice in one run would read another test's statements. The tests
+    # run in the order of TESTS, so the same calls are recorded in the same order in every run.
+    def _uuid4():
+        STATEMENT_IDS["uuids"] = STATEMENT_IDS.get("uuids", 0) + 1
+        digest = hashlib.sha256(b"protoBaseST migration vectors %d" % STATEMENT_IDS["uuids"]).digest()
+        return uuid.UUID(bytes=digest[:16], version=4)
+
+    uuid.uuid4 = _uuid4
+
+    MIGRATION_SPECS = [
+        (statements_module, "stored_migrations", interned_answer, lambda root: [Root(root)], None),
+        (migrations_module, "type_migrations", interned_answer,
+         lambda model, items, type_name: [model, items, type_name], _items_second),
+        (migrations_module, "subject_type", interned_answer, lambda entities, subject: [entities, subject], None),
+        (migrations_module, "is_retired", interned_answer, lambda item: [item], None),
+    ]
+    for module, name, answer_of, args_of, normalize in MIGRATION_SPECS:
+        ORIGINAL[name] = (getattr(module, name),
+                          recorder(name, getattr(module, name), answer_of, args_of, normalize))
+    ORIGINAL["convert"] = (migrations_module.convert, _reading_recorder(
+        "convert", migrations_module.convert,
+        lambda result, record: {"record": intern(typed_record(result)), "same": result is record}))
+    ORIGINAL["applies"] = (migrations_module.applies, _reading_recorder(
+        "applies", migrations_module.applies, lambda result, record: {"@value": intern(typed(result))}))
+    patch_all()
+
+    _original_migrations = SemanticSession._migrations
+
+    def _session_migrations(session, type_name, model=None):
+        """SemanticSession._migrations, recorded as session_migrations(migration items, composed catalog, type
+        name): the migrations that convert a stored record of the type, over the items the session read."""
+        if CURRENT["depth"] or CURRENT["test"] is None:
+            return _original_migrations(session, type_name, model)
+        test = CURRENT["test"]
+        args = [_session_migration_items(session), _session_model(session, model), type_name]
+        CURRENT["depth"] += 1
+        try:
+            result = _original_migrations(session, type_name, model)
+        finally:
+            CURRENT["depth"] -= 1
+        try:
+            add(test, {"fn": "session_migrations", "args": [shared(a) for a in args],
+                       "answer": interned_answer(result)})
+        except _Untransportable as e:
+            _skip(test, f"session_migrations: untransportable {e}")
+        return result
+
+    SemanticSession._migrations = _session_migrations
+    _original_describe = SemanticSession.describe
+
+    def _session_describe(session, type_name, *, qualifiers=None):
+        """SemanticSession.describe, its migrations key recorded as described_migrations(migration items, the
+        view's composed catalog, type name): the list it holds, [] when describe leaves the key out."""
+        if CURRENT["depth"] or CURRENT["test"] is None:
+            return _original_describe(session, type_name, qualifiers=qualifiers)
+        test = CURRENT["test"]
+        CURRENT["depth"] += 1
+        try:
+            described = _original_describe(session, type_name, qualifiers=qualifiers)
+        finally:
+            CURRENT["depth"] -= 1
+        args = [_session_migration_items(session), _session_model(session, qualifiers=qualifiers), type_name]
+        try:
+            add(test, {"fn": "described_migrations", "args": [shared(a) for a in args],
+                       "answer": interned_answer(described.get("migrations", []))})
+        except _Untransportable as e:
+            _skip(test, f"described_migrations: untransportable {e}")
+        return described
+
+    SemanticSession.describe = _session_describe
 
 
 # --- running the tests ----------------------------------------------------------------------------------------
