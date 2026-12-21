@@ -1267,6 +1267,7 @@ The questions are asked in one message, each with its recommendation:
   - `src/protobase/space.st` (`aSnapshot model`);
   - `tests/unit/_ivar_allowlist.txt`;
   - `tests/docs/pending_selectors.tsv` (rows removed);
+  - `tests/unit/migrations_checklist.tsv` and `tests/unit/declarations_checklist.tsv` (the rows Task 10 and Task 8 routed here);
   - `docs/reference.md` ("Semantic model (read side, 0.5.0)");
   - `CHANGELOG.md`.
 

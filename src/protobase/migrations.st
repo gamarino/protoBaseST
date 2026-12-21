@@ -61,7 +61,7 @@ composition into the catalog is PBStatements' (Task 9); this module reads stored
       answers a new unsaved record of that type for a PBFrozenDict state (the transient atoms a
       relation_to_relationship reads), or nil when the process has no class for the type; without records, or with
       nil from it, such a read is PBNotSupportedError, as rc6 refuses a relationship that has no class in the
-      process. PBConversionReader new gives none of them. Its accessors are entity, catalogModel, existsBlock,
+      process (in protoBaseST's wording, decision P3-15: no class registered in this process). PBConversionReader new gives none of them. Its accessors are entity, catalogModel, existsBlock,
       notesBlock and recordsBlock (nil for one not given).
   The reader of convert:migrations:reader: and applies:toRecord:reader: is a PBConversionReader, or any
   PBExpressionReader: as rc6 reads its reader with getattr(reader, name, None), another reader converts reading no
@@ -461,7 +461,7 @@ PBMigrations class >> _asAtoms: aMigration end: aCollection record: aRecord read
   build := self _reader: aReader at: #recordsBlock.
   build isNil ifFalse: [build := build value: relationship].
   build isNil ifTrue: [
-    ^ PBNotSupportedError signal: (PBStatements repr: relationship) , ' has no Python class in this process; the atoms a '
+    ^ PBNotSupportedError signal: (PBStatements repr: relationship) , ' has no class registered in this process; the atoms a '
       , '''relation_to_relationship'' migration reads are records of its semantic class'].
   holder := (aMigration at: 'to') at: 'inverse'.
   parts := ((aMigration at: 'conversion') at: 'ast') asArray allButFirst.

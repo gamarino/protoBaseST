@@ -7,8 +7,12 @@
 # no name to match one ("Field 'p'" against "Field" would need a ${2} only protoBaseST's side has). So a refusal
 # of this kind for an element named otherwise (a new ported test, or another element of one of these) needs a row of
 # its own here, with that name written out.
+# P3-15: a relation_to_relationship read refused for a relationship type with no class names protoBaseST's class
+# registry ("has no class registered in this process", the wording of avl.st and migrations.st), where rc6 names a
+# Python class protoBaseST never has.
 rc6_text	protobasest_text	ruling
 Field, default: ${1}	Field 'p', default: ${1}	P2-21
 Field, transitions: ${1}	Field 's', transitions: ${1}	P2-21
 Role, binding: ${1}	Role 'price', binding: ${1}	P2-21
 Relation, cardinality: ${1}	Relation 'wheels', cardinality: ${1}	P2-21
+${1} has no Python class in this process; the atoms a 'relation_to_relationship' migration reads are records of its semantic class	${1} has no class registered in this process; the atoms a 'relation_to_relationship' migration reads are records of its semantic class	P3-15
