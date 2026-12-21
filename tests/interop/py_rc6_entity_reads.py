@@ -3,7 +3,8 @@ Tasks 12a and 12b; tests/interop/_rc6_entity_reads.sh, tests/unit/entity_read_fi
 
     py_rc6_entity_reads.py ROOT OUTDIR [SET]
 
-SET is "fields" (the default: the test functions of Task 12a, TESTS) or "roles" (those of Task 12b, ROLE_TESTS).
+SET is "fields" (the default: the test functions of Task 12a, TESTS), "roles" (those of Task 12b, ROLE_TESTS) or
+"lineage" (those of Task 13, LINEAGE_TESTS: valid time, lineage and relationship identity).
 
 ROOT is a directory holding rc6's tests/ and docs/, extracted with the extraction recipe (git archive of the pinned rc6
 commit). Each test function of TESTS (below) is run by a minimal stand-in for pytest (fixtures with yield, of the test
@@ -18,6 +19,22 @@ what rc6 answered:
                               version of the entity in cell, or from the entity's handle
     notes(cell)               SemanticSession.notes: the notes of the entity in cell (session.notes(h), version.notes())
     notes_usage(type_name)    SemanticSession.notes_usage(type_name) (type_name null: every type)
+    lineage(cell)             SemanticSession.lineage: the members of the lineage of the entity in cell (given as its
+                              handle, or as a version when "version" is true), each {"entity", "start", "end",
+                              "predecessors", "successors"} (Task 13)
+    size(cell, steps)         len() of the members a path's last step navigated (Task 13)
+    includes(cell, steps, item)
+                              whether those members hold the version item designates, a path ({"cell", "steps"}):
+                              Members.__contains__ (Task 13)
+    collection_count(cell, steps)
+                              the count of the stored collection of those members (Members.collection.count; null
+                              while the end holds nothing) (Task 13)
+    valid_at                  SemanticSession.valid_at: the session's valid-time date, or null (Task 13)
+
+The calls of Task 13 (lineage, size, includes, collection_count and valid_at) are recorded in the set lineage only,
+and only when a test function makes them itself, never when proto_db makes them while it answers another call. A call of a session opened with a
+valid_at (D111) records it as "valid_at": {"date": ISO 8601 text} or {"datetime": ISO 8601 text}; the replay opens
+its session at that date.
 
 A version is addressed by a path (Task 12b): the cell of an entity, then "steps", each [role, index], the role
 navigated and, for a many end, the position of the member in the members' traversal order (null for a one end). A
@@ -50,6 +67,7 @@ A test that fails under rc6, or a call that raises an exception not of proto_db,
 """
 import contextlib
 import base64
+import datetime
 import importlib
 import inspect
 import json
@@ -103,6 +121,24 @@ ROLE_TESTS = [
     "unit/test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind",
 ]
 
+#: The rc6 test functions of the rows plan Task 13 owns that read a database a test writes: a lineage role read at a
+#: session date or now, the members of a many end read at a date, lineage(), and an identified relationship atom
+#: (its notes, and as the target of another relationship's role).
+LINEAGE_TESTS = [
+    "unit/test_semantic_lineage.py::test_a_lineage_role_follows_the_member_that_holds_at_the_session_date",
+    "unit/test_semantic_lineage.py::test_without_a_date_a_lineage_role_reads_now",
+    "unit/test_semantic_lineage.py::test_an_entity_with_a_period_is_its_own_lineage",
+    "unit/test_semantic_lineage.py::test_a_lineage_with_two_members_at_the_date_is_refused_naming_them",
+    "unit/test_semantic_lineage.py::test_a_relationship_role_bound_by_lineage_and_one_bound_by_identity",
+    "unit/test_semantic_lineage.py::test_a_period_of_datetimes_and_a_session_date_of_another_kind",
+    "unit/test_semantic_lineage.py::test_the_session_date_filters_navigation_of_a_many_end",
+    "unit/test_semantic_lineage.py::test_navigation_of_ends_without_a_period_is_not_filtered",
+    "unit/test_semantic_lineage.py::test_lineage_lists_the_members_in_order_of_their_periods",
+    "unit/test_semantic_lineage.py::test_lineage_through_a_snapshot_reads_the_version",
+    "unit/test_semantic_relationship_identity.py::test_an_identified_atom_carries_notes",
+    "unit/test_semantic_relationship_identity.py::test_an_identified_relationship_is_a_role_target",
+]
+
 CURRENT = {"test": None, "depth": 0, "tmp": None}
 CALLS = []
 FOREIGN = []
@@ -124,6 +160,7 @@ class _Raises:
             raise AssertionError(f"DID NOT RAISE {self.expected}")
         if not issubclass(kind, self.expected):
             return False
+        self.value = value          # pytest's ExceptionInfo.value
         if self.match is not None and not re.search(self.match, str(value)):
             raise AssertionError(f"Regex pattern did not match: {self.match!r} in {str(value)!r}")
         return True
@@ -287,11 +324,25 @@ def source_of(session):
     return db, SPACES[id(storage)], origin._db_root.version, origin.snapshot_ref, True
 
 
-def recorder(fn_name, original, describe, replay):
+def instant_form(instant) -> dict:
+    """A session's valid_at as the record holds it: {"date": ISO text} or {"datetime": ISO text}."""
+    return {"datetime" if isinstance(instant, datetime.datetime) else "date": instant.isoformat()}
+
+
+def _from_a_test() -> bool:
+    """Whether the frame that called the wrapper (two frames up) is a test module's: a call proto_db makes while it
+    answers another one is not recorded."""
+    caller = sys._getframe(2).f_code.co_filename
+    return os.sep + os.path.join("tests", "unit") + os.sep in caller
+
+
+def recorder(fn_name, original, describe, replay, direct=False, shape=None):
     """Wrap ``original``: an outermost call is recorded with its outcome; ``describe(args)`` gives the session and the
-    call's arguments in the record, ``replay(fresh_session, args)`` repeats it on a fresh snapshot session."""
+    call's arguments in the record, ``replay(fresh_session, args)`` repeats it on a fresh snapshot session (at the
+    session's valid_at). With ``direct``, only a call a test function makes itself is recorded; with ``shape``, the
+    answer recorded is ``shape(result)`` (the wrapper still returns the result)."""
     def wrapped(*args, **kwargs):
-        if CURRENT["test"] is None or CURRENT["depth"]:
+        if CURRENT["test"] is None or CURRENT["depth"] or (direct and not _from_a_test()):
             return original(*args, **kwargs)
         CURRENT["depth"] += 1
         try:
@@ -309,7 +360,7 @@ def recorder(fn_name, original, describe, replay):
             else:
                 db, space, number, ref, through_transaction = source_of(session)
                 if error is None:
-                    form = {"answer": answer_form(result)}
+                    form = {"answer": answer_form(result if shape is None else shape(result))}
                 elif isinstance(error, ProtoDBError):
                     form = {"refusal": refusal(error)}
                 else:
@@ -320,7 +371,8 @@ def recorder(fn_name, original, describe, replay):
                     if through_transaction:
                         CURRENT["depth"] += 1
                         try:
-                            again = outcome(lambda: replay(semantic(db.snapshot_at(ref)), *args, **kwargs))
+                            again = outcome(lambda: replay(semantic(db.snapshot_at(ref), valid_at=session.valid_at),
+                                                           *args, **kwargs))
                         except _Unrecordable:
                             again = None
                         finally:
@@ -329,9 +381,10 @@ def recorder(fn_name, original, describe, replay):
                     if pending:
                         test["pending"] += 1
                     else:
+                        dated = {} if session.valid_at is None else {"valid_at": instant_form(session.valid_at)}
                         CALLS.append({"test": test["id"], "fn": fn_name, "space": space, "database": db.name,
                                       "ref": base64.b64encode(ref).decode("ascii"), "number": number,
-                                      **fields, **form})
+                                      **dated, **fields, **form})
         except _Unrecordable as e:
             kind = f"{fn_name}: {e}"
             test["unrecorded"][kind] = test["unrecorded"].get(kind, 0) + 1
@@ -421,6 +474,53 @@ def _usage_replay(fresh, self, type_name=None):
     return fresh.notes_usage(type_name)
 
 
+def _lineage_args(self, handle):
+    if isinstance(handle, entities_module.Version):
+        return self, ({"cell": handle.entity.name, "version": True} if handle.entity is not None else None)
+    if isinstance(handle, MutableObject):
+        return self, {"cell": handle.name}
+    return self, None
+
+
+def _lineage_replay(fresh, self, handle):
+    fields = _lineage_args(self, handle)[1]
+    found = MutableObject(fields["cell"])
+    return fresh.lineage(fresh.get(found) if fields.get("version") else found)
+
+
+def _members_args(self, *_):
+    path = path_of(self)
+    if path is None:
+        return self._session, None
+    return self._session, _path_fields(path)
+
+
+def _includes_args(self, item):
+    path, wanted = path_of(self), path_of(item)
+    if path is None or wanted is None:
+        return self._session, None
+    return self._session, {**_path_fields(path), "item": wanted}
+
+
+def _members_replay(read):
+    def replay(fresh, self, *args):
+        return read(walk_members(fresh, path_of(self)), fresh, *args)
+    return replay
+
+
+def walk_members(fresh, path):
+    """The members path designates (its last step a many end), navigated again through the session fresh."""
+    ops = fresh._operations()
+    *steps, (role, _) = path["steps"]
+    return ops.navigate(walk(fresh, {"cell": path["cell"], "steps": steps}), role)
+
+
+def _count_of(members):
+    """What the test reads as members.collection.count: the stored collection's count, None while it holds nothing."""
+    found = members.collection
+    return None if found is None else found.count
+
+
 def patch_all():
     ops = entities_module.Operations
     ops.attribute = recorder("attribute", tagging(ops.attribute), _attribute_args, _attribute_replay)
@@ -429,6 +529,22 @@ def patch_all():
     cls = session_module.SemanticSession
     cls.notes = recorder("notes", cls.notes, _notes_args, _notes_replay)
     cls.notes_usage = recorder("notes_usage", cls.notes_usage, _usage_args, _usage_replay)
+    if SET != "lineage":
+        return
+    cls.lineage = recorder("lineage", cls.lineage, _lineage_args, _lineage_replay, direct=True)
+    valid_at = cls.valid_at.fget
+    cls.valid_at = property(recorder("valid_at", valid_at, lambda self: (self, {}),
+                                     lambda fresh, self: fresh.valid_at, direct=True))
+    members = entities_module.Members
+    length, contains, collection = members.__len__, members.__contains__, members.collection.fget
+    members.__len__ = recorder("size", length, _members_args,
+                               _members_replay(lambda m, fresh: len(m)), direct=True)
+    members.__contains__ = recorder("includes", contains, _includes_args,
+                                    _members_replay(lambda m, fresh, item: walk(fresh, path_of(item)) in m),
+                                    direct=True)
+    members.collection = property(recorder("collection_count", collection, _members_args,
+                                           _members_replay(lambda m, fresh: _count_of(m)), direct=True,
+                                           shape=lambda found: None if found is None else found.count))
 
 
 def file_storage_factory(spaces_dir):
@@ -529,13 +645,31 @@ def unordered_sorted(value):
     return value
 
 
+def numbered_cells():
+    """The set lineage only: SemanticSession._new_cell names a cell '<type>#<n as 32 hex digits>', n counted per test
+    from 1, where rc6 takes uuid4's random hex. The members of an unordered end (a Set, here the price lists' prices)
+    are traversed in the order of their hash keys, which follow the cell names: random names would make the position
+    a test reads a member at, and so the recording, differ between two runs. A name stays a valid cell name of the
+    same shape, and protoBaseST reads the space as stored."""
+    counter = {"test": None, "n": 0}
+
+    def new_cell(self, type_name):
+        if counter["test"] is not CURRENT["test"]:
+            counter["test"], counter["n"] = CURRENT["test"], 0
+        counter["n"] += 1
+        return f"{type_name}#{counter['n']:032x}"
+    session_module.SemanticSession._new_cell = new_cell
+
+
 def main():
     spaces_dir = os.path.join(OUTDIR, "spaces")
     os.makedirs(spaces_dir)
     patch_all()
+    if SET == "lineage":
+        numbered_cells()
     factory = file_storage_factory(spaces_dir)
     tests = []
-    for line in {"fields": TESTS, "roles": ROLE_TESTS}[SET]:
+    for line in {"fields": TESTS, "roles": ROLE_TESTS, "lineage": LINEAGE_TESTS}[SET]:
         path, function = line.split("::")
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
         # Every test module loaded so far: a fixture may come from another one (test_agent_operations' db).

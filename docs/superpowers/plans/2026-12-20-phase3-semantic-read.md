@@ -1063,6 +1063,8 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - The S3-P query-part check in `rc6_python_computed.sh` (F5).
   - Routed here by Task 10 (its fix round 1): the `migrations_checklist.tsv` rows `test_semantic_migrations.py::test_a_query_reads_converted_records_by_the_new_name_and_the_alias` (a where and a select on the new name and on the alias read converted records) and `test_semantic_migrations.py::test_an_index_declared_after_a_rename_reads_every_record` (a where on either name over indexed ends finds every record: the planner never answers for a migrated element) (Task 10 fix round 1: its calls into the migration functions are replayed in `tests/unit/migrations_read.st`; the assertions are this task's).
   - Routed here by Task 12b: the `semantic_checklist.tsv` row `test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained`. Its `counts` reads the orders through a query (`via` from the company's cell, `of_type`, `select` of `number` and `line_count`); its version reads (`line_count`, `open_orders`) and the stored aggregates it asserts are compared in `tests/unit/entity_read_roles.st`, so the missing assertion is the query's rows.
+  - Routed here by Task 13: the `semantic_checklist.tsv` rows `test_semantic_lineage.py::test_a_lineage_with_two_members_at_the_date_is_refused_naming_them` (missing: the refusal of the query `{"from": ["extent", QUOTE], "select": ["standing.price"], "valid_at": 2026-07-01}`; its attribute, lineage and refusal reads are compared in `entity_read_roles.st`, the refusal whole), `test_semantic_valid_time.py::test_valid_at_composes_with_as_of` (queries at a valid_at through a snapshot and the current version), `test_semantic_valid_time.py::test_a_period_of_datetimes` (queries at two datetime instants) and `test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept` (the query of the defined concept; its propose refusal is phase 5's). A query's own `valid_at` reads lineage steps through `PBEntityConceptReader >> followRole:step:value:`, which Task 13 added and which reads the session's `validAt`: this task passes the query's date to it.
+  - Routed here by Task 13 (the M3/M4 assumption of its block): the extent of a relationship without identity has no members, and the extent of an identified relationship (`erp.PriceAgreement`) reads its cells; Task 13 has no `extent` origin to check them with. Also the M5/M6 valid-time `via` queries at 2026-03-15, 2026-06-30, 2026-07-01 and 2026-09-01 and without a date (Task 13 checks the navigation half in `tests/unit/valid_time_read.st`).
   - Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
@@ -1093,6 +1095,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - Port the Task 14b rows.
   - Run `rc6_semantic_replay.sh --kind query`, now covering every query, including `QUESTIONS`, `ERP_QUESTIONS` and `booked_sales`.
   - The S3-P aggregate check.
+  - Routed here by Task 13: the `semantic_checklist.tsv` rows `test_semantic_relationship_identity.py::test_an_identified_relationship_is_a_role_target` (missing: the `count` aggregate over `via` lines and shipments; its member and role reads are compared in `entity_read_roles.st`), `test_semantic_lineage.py::test_a_query_step_through_a_lineage_role_resolves_at_the_query_date` (selects, a `via`, a `sum` and a nested query through a lineage role at a `valid_at`), `test_semantic_valid_time.py::test_valid_at_keeps_the_records_whose_period_holds_the_date` (extent selects, `sum` and `count`, a maintained aggregate at the date) and `test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where` (wheres with the `valid_at` operator, a `sum` among them).
   - Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
@@ -1131,7 +1134,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - The D101 reason inside queries. The `describe` part is Task 11's.
 
 **Steps:**
-- [ ] **Step 1: Write the failing tests.** Port the Task 15 rows, and run `rc6_semantic_replay.sh --kind query` (refusals and trees with `as_of`, `since` and `valid_at`). Expected: FAIL.
+- [ ] **Step 1: Write the failing tests.** Port the Task 15 rows, and run `rc6_semantic_replay.sh --kind query` (refusals and trees with `as_of`, `since` and `valid_at`). Routed here by Task 13: the `semantic_checklist.tsv` rows `test_semantic_lineage.py::test_a_query_without_a_date_takes_the_session_date_or_now` (the query echo of the session date, the extent at that date, the `valid_time_unrestricted` caveat) and `test_semantic_valid_time.py::test_valid_at_leaves_types_without_a_period_alone` (no caveat for a type without a period). Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
 - [ ] **Step 4: Commit** `Semantic queries: refusals before reading, caveats, diagnostics, history`.
@@ -1260,6 +1263,7 @@ The questions are asked in one message, each with its recommendation:
     2. runs `tools/step6.sh`;
     3. extracts rc6's `tests/` with the recipe (F12) and runs `PROTODB_ST_STEP6_DB=... PROTODB_ST_STEP6_OUTPUT=... PROTODB_ST_CANONICAL=... python -m pytest -p no:cacheprovider --basetemp "$RC6_TESTS/pytest" --rootdir "$RC6_TESTS" "$RC6_TESTS/tests/conformance/test_catalog_cross_language.py"` with `PYTHONDONTWRITEBYTECODE=1`;
     4. then runs `PROTOBASEST_STEP6_CMD=tools/step6.sh python docs/kit/semantic/semantic_demo.py --workdir <tmp>`, with the kit taken from the venv archive.
+  - Routed here by Task 13: the `semantic_checklist.tsv` row `test_semantic_valid_time.py::test_validity_declares_a_period_and_its_fields` (missing: the agent describe's `validity` and its absence from the baseline describe; its session describes are Task 11's reads).
   - Expected: FAIL.
 - [ ] **Step 2: Implement**, and port the subset's rows.
 - [ ] **Step 3: Run.** Re-run `rc6_semantic_replay.sh`. Expected: PASS. All 11 cross-language tests pass, and the demo's step 6 reports equal.

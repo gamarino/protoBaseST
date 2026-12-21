@@ -28,7 +28,21 @@ The module a space entity_read_roles.st reads lists (plan Task 12b):
 
   AcmeLateCountFixture acme_late_count (acme_late_count.py; depends on acme_sales): the maintained aggregates
                        line_count of acme.sales.Order and open_orders of acme.sales.Customer, added to types whose
-                       entities may already exist"
+                       entities may already exist
+
+The modules the spaces of the lineage set list (plan Task 13):
+
+  AcmeLnFixture        acme_ln (acme_lineage.py): identified relationships with periods of dates (acme.ln.Price)
+                       and of datetimes (acme.ln.Rate), an entity with a period (acme.ln.Contract), and roles bound
+                       by lineage (Customer.contract, Quote.standing, Subscription.rate)
+  AcmeIdnFixture       acme_idn (acme_identified.py): the identified relationship acme.idn.Line, the relationship
+                       acme.idn.Shipment that targets it, and acme.idn.Watch
+
+The module of the space tests/unit/valid_time_read.st reads (plan Task 13):
+
+  AcmeT13Fixture       acme_t13 (tests/interop/py_rc6_valid_time.py ACME_T13): acme.t13.Holder, acme.t13.Kind and
+                       the identified relationship acme.t13.Term with a period of dates, whose role holder has the
+                       ordered inverse end terms"
 
 Import from: 'protobase'.
 
@@ -240,3 +254,163 @@ AcmeLateCountCustomer class >> extends ^ 'acme.sales.Customer'.
 AcmeLateCountCustomer class >> descriptors
   ^ { PBAggregateDescriptor named: 'open_orders'
         with: { 'over' -> 'orders'. 'where' -> 'state != ''cancelled'''. 'count' -> true. 'maintained' -> true } }.
+
+"=== acme_ln (acme_lineage.py, plan Task 13) ======================================================"
+
+PBModule subclass: #AcmeLnFixture.
+AcmeLnFixture class >> moduleName ^ 'acme_ln'.
+AcmeLnFixture class >> extensions
+  ^ { AcmeLnPriceList. AcmeLnProduct. AcmeLnPrice. AcmeLnRate. AcmeLnContract. AcmeLnCustomer. AcmeLnQuote.
+      AcmeLnSubscription }.
+
+"acme_lineage.py class PriceList(DBObject)."
+PBExtension subclass: #AcmeLnPriceList.
+AcmeLnPriceList class >> typeName ^ 'acme.ln.PriceList'.
+AcmeLnPriceList class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_lineage.py class Product(DBObject)."
+PBExtension subclass: #AcmeLnProduct.
+AcmeLnProduct class >> typeName ^ 'acme.ln.Product'.
+AcmeLnProduct class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_lineage.py class Price(Relationship): identified, keyed by (pricelist, product), a period of dates."
+PBRelationship subclass: #AcmeLnPrice.
+AcmeLnPrice class >> typeName ^ 'acme.ln.Price'.
+AcmeLnPrice class >> entity
+  ^ { 'identified' -> true. 'key' -> #('pricelist' 'product').
+      'validity' -> (PBValidity start: 'valid_from' end: 'valid_to' kind: 'date') }.
+AcmeLnPrice class >> descriptors
+  ^ { PBRoleDescriptor named: 'pricelist' target: 'acme.ln.PriceList' with: { 'inverse' -> 'prices' }.
+      PBRoleDescriptor named: 'product' target: 'acme.ln.Product' with: { 'inverse' -> 'prices' }.
+      PBFieldDescriptor named: 'price' type: 'int' }.
+
+"acme_lineage.py class Rate(Relationship): identified, a period of datetimes (opens, closes)."
+PBRelationship subclass: #AcmeLnRate.
+AcmeLnRate class >> typeName ^ 'acme.ln.Rate'.
+AcmeLnRate class >> entity
+  ^ { 'identified' -> true. 'validity' -> (PBValidity start: 'opens' end: 'closes' kind: 'datetime') }.
+AcmeLnRate class >> descriptors
+  ^ { PBRoleDescriptor named: 'product' target: 'acme.ln.Product' with: { 'inverse' -> 'rates' }.
+      PBRoleDescriptor named: 'pricelist' target: 'acme.ln.PriceList'.
+      PBFieldDescriptor named: 'amount' type: 'int' }.
+
+"acme_lineage.py class Contract(DBObject): an entity with a period of dates."
+PBExtension subclass: #AcmeLnContract.
+AcmeLnContract class >> typeName ^ 'acme.ln.Contract'.
+AcmeLnContract class >> entity ^ { 'validity' -> (PBValidity start: 'valid_from' end: 'valid_to' kind: 'date') }.
+AcmeLnContract class >> descriptors ^ { PBFieldDescriptor named: 'number' type: 'int' }.
+
+"acme_lineage.py class Customer(DBObject): the lineage-bound one end contract."
+PBExtension subclass: #AcmeLnCustomer.
+AcmeLnCustomer class >> typeName ^ 'acme.ln.Customer'.
+AcmeLnCustomer class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str'.
+      PBRelationDescriptor named: 'contract' target: 'acme.ln.Contract'
+        with: { 'cardinality' -> '0..1'. 'binding' -> 'lineage' } }.
+
+"acme_lineage.py class Quote(Relationship): quoted bound by identity, standing by lineage."
+PBRelationship subclass: #AcmeLnQuote.
+AcmeLnQuote class >> typeName ^ 'acme.ln.Quote'.
+AcmeLnQuote class >> entity ^ { 'identified' -> true }.
+AcmeLnQuote class >> descriptors
+  ^ { PBRoleDescriptor named: 'customer' target: 'acme.ln.Customer' with: { 'inverse' -> 'quotes' }.
+      PBRoleDescriptor named: 'quoted' target: 'acme.ln.Price'.
+      PBRoleDescriptor named: 'standing' target: 'acme.ln.Price' with: { 'binding' -> 'lineage' }.
+      PBFieldDescriptor named: 'quantity' type: 'int' }.
+
+"acme_lineage.py class Subscription(Relationship): rate bound by lineage."
+PBRelationship subclass: #AcmeLnSubscription.
+AcmeLnSubscription class >> typeName ^ 'acme.ln.Subscription'.
+AcmeLnSubscription class >> entity ^ { 'identified' -> true }.
+AcmeLnSubscription class >> descriptors
+  ^ { PBRoleDescriptor named: 'customer' target: 'acme.ln.Customer' with: { 'inverse' -> 'subscriptions' }.
+      PBRoleDescriptor named: 'rate' target: 'acme.ln.Rate' with: { 'binding' -> 'lineage' } }.
+
+"=== acme_idn (acme_identified.py, plan Task 13) ==================================================="
+
+PBModule subclass: #AcmeIdnFixture.
+AcmeIdnFixture class >> moduleName ^ 'acme_idn'.
+AcmeIdnFixture class >> extensions
+  ^ { AcmeIdnOrder. AcmeIdnItem. AcmeIdnDepot. AcmeIdnLine. AcmeIdnShipment. AcmeIdnWatch }.
+
+"acme_identified.py class Order(DBObject)."
+PBExtension subclass: #AcmeIdnOrder.
+AcmeIdnOrder class >> typeName ^ 'acme.idn.Order'.
+AcmeIdnOrder class >> descriptors
+  ^ { PBFieldDescriptor named: 'number' type: 'int'.
+      PBAggregateDescriptor named: 'total' with: { 'over' -> 'lines'. 'sum' -> 'amount'. 'maintained' -> true }.
+      PBRelationDescriptor named: 'watchers' target: 'acme.idn.Item'
+        with: { 'cardinality' -> 'many'. 'meaning' -> 'The items watched for the order' } }.
+
+"acme_identified.py class Item(DBObject)."
+PBExtension subclass: #AcmeIdnItem.
+AcmeIdnItem class >> typeName ^ 'acme.idn.Item'.
+AcmeIdnItem class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_identified.py class Depot(DBObject)."
+PBExtension subclass: #AcmeIdnDepot.
+AcmeIdnDepot class >> typeName ^ 'acme.idn.Depot'.
+AcmeIdnDepot class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_identified.py class Line(Relationship): identified, keyed by (order, position); the descriptors in the class
+ body's order, then the two rules of __constraints__."
+PBRelationship subclass: #AcmeIdnLine.
+AcmeIdnLine class >> typeName ^ 'acme.idn.Line'.
+AcmeIdnLine class >> entity ^ { 'identified' -> true. 'key' -> #('order' 'position') }.
+AcmeIdnLine class >> descriptors
+  ^ { PBRoleDescriptor named: 'order' target: 'acme.idn.Order' with: { 'inverse' -> 'lines' }.
+      PBRoleDescriptor named: 'item' target: 'acme.idn.Item' with: { 'inverse' -> 'lines'. 'index_by' -> #('order.number') }.
+      PBFieldDescriptor named: 'position' type: 'int'.
+      PBFieldDescriptor named: 'qty' type: 'int'.
+      PBFieldDescriptor named: 'price' type: 'int'.
+      PBComputedDescriptor named: 'amount' expression: 'qty * price'.
+      PBInvariant expression: 'qty > 0'
+        with: { 'name' -> 'positive_qty'. 'meaning' -> 'A line holds a positive quantity'.
+                'message' -> 'The quantity {qty} is not positive' }.
+      PBInvariant expression: 'price > 0'
+        with: { 'name' -> 'priced'. 'meaning' -> 'A line has a price'. 'enforced' -> false. 'level' -> 'warned' } }.
+
+"acme_identified.py class Shipment(Relationship): not identified; its role line targets the identified Line."
+PBRelationship subclass: #AcmeIdnShipment.
+AcmeIdnShipment class >> typeName ^ 'acme.idn.Shipment'.
+AcmeIdnShipment class >> descriptors
+  ^ { PBRoleDescriptor named: 'line' target: 'acme.idn.Line' with: { 'inverse' -> 'shipments' }.
+      PBRoleDescriptor named: 'depot' target: 'acme.idn.Depot' with: { 'inverse' -> 'shipments' }.
+      PBFieldDescriptor named: 'qty' type: 'int' }.
+
+"acme_identified.py class Watch(Relationship): identified, no inverse."
+PBRelationship subclass: #AcmeIdnWatch.
+AcmeIdnWatch class >> typeName ^ 'acme.idn.Watch'.
+AcmeIdnWatch class >> entity ^ { 'identified' -> true }.
+AcmeIdnWatch class >> descriptors
+  ^ { PBRoleDescriptor named: 'order' target: 'acme.idn.Order'.
+      PBRoleDescriptor named: 'item' target: 'acme.idn.Item' }.
+
+"=== acme_t13 (tests/interop/py_rc6_valid_time.py ACME_T13, plan Task 13) ========================
+
+No rc6 module holds an ordered end whose members have periods; py_rc6_valid_time.py declares this one, so that rc6's
+positions over the members read at a date are recorded."
+
+PBModule subclass: #AcmeT13Fixture.
+AcmeT13Fixture class >> moduleName ^ 'acme_t13'.
+AcmeT13Fixture class >> extensions ^ { AcmeT13Holder. AcmeT13Kind. AcmeT13Term }.
+
+"ACME_T13 class Holder(DBObject)."
+PBExtension subclass: #AcmeT13Holder.
+AcmeT13Holder class >> typeName ^ 'acme.t13.Holder'.
+AcmeT13Holder class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"ACME_T13 class Kind(DBObject)."
+PBExtension subclass: #AcmeT13Kind.
+AcmeT13Kind class >> typeName ^ 'acme.t13.Kind'.
+AcmeT13Kind class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"ACME_T13 class Term(Relationship): identified, a period of dates, the ordered inverse end terms of its holder."
+PBRelationship subclass: #AcmeT13Term.
+AcmeT13Term class >> typeName ^ 'acme.t13.Term'.
+AcmeT13Term class >> entity
+  ^ { 'identified' -> true. 'validity' -> (PBValidity start: 'valid_from' end: 'valid_to' kind: 'date') }.
+AcmeT13Term class >> descriptors
+  ^ { PBRoleDescriptor named: 'holder' target: 'acme.t13.Holder' with: { 'inverse' -> 'terms'. 'ordered' -> true }.
+      PBRoleDescriptor named: 'kind' target: 'acme.t13.Kind'.
+      PBFieldDescriptor named: 'n' type: 'int' }.

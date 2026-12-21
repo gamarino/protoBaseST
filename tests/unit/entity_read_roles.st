@@ -1,6 +1,6 @@
-"EXPECT: ok 24"
+"EXPECT: ok 30"
 "Entity versions: roles, members, bound references, entry records and maintained aggregates (plan phase 3, Task 12b;
- decision P3-20, which ends P2-15). Three parts.
+ decision P3-20, which ends P2-15), and the roles and members read at a date (plan Task 13). Four parts.
 
  In memory (rc6 test_semantic_classes.py, the row of declarations_checklist.tsv routed to Task 12b): an aggregate
  over the members of a many end, whose computed term is missing for one member, skips it (rc6's own assertion:
@@ -19,6 +19,12 @@
  both ends hold (the same stored atom), the entry records of a maintained-key end and its members, the cell name
  of a subtype's entity, the records' stored aggregates, and which records store a maintained aggregate.
 
+ Over spaces rc6 built for its Task 13 tests (the rows of semantic_checklist.tsv routed to Task 13): _rc6_entity_reads.sh
+ record OUT lineage records the reads of rc6's lineage, valid-time and identity tests, sessions opened at a date
+ included (the replay opens them with validAt:), with lineage, size, includes, collection_count and valid_at, and
+ compares them the same way. The refusal of a lineage with two members at the date is compared whole through
+ Rc6Refusal, and a one end bound by lineage is now followed (Task 12b refused it).
+
  On the ERP database of the model track (examples/model/build_erp.py, built by rc6 into a mktemp -d directory), what
  chapters M3 and M4 assume (plan Task 12b, 'Assumed by the M3/M4 drafts'; the values rc6 answers, from the plan):
  the two quotes of deal 4 read their recipient's company as bound ('Northgate Trading', 'Meridian Holdings') while
@@ -28,7 +34,7 @@
  size, first, do:, includes:, collect: (whose answer answers asArray and asSortedCollection) and allSatisfy: in
  traversal order.
 
- SKIP of the second and third parts only without the rc6 interop venv."
+ SKIP of the second, third and fourth parts only without the rc6 interop venv."
 
 Import from: 'protobase'.
 Import from: '_check'.
@@ -42,7 +48,8 @@ Import from: 'protobase/modules/erp_unknown'.
 Import from: 'protobase/modules/erp_pricing'.
 
 | c registry thing holder tree made replay compared requests firstOf reader snap version members lines product
-  order erpTree erpSpace erp cellsOf deal quotes recipients pat line agreement items seen positions indexOf ends |
+  order erpTree erpSpace erp cellsOf deal quotes recipients pat line agreement items seen positions indexOf ends
+  lineTree lineReplay expected |
 c := Check new.
 
 "--- test_a_sum_over_members_whose_computed_term_is_missing_skips_them (acme_reads, in memory) -------------------"
@@ -65,7 +72,9 @@ c that: 'rc6 test_a_sum_over_members_whose_computed_term_is_missing_skips_them'
   Smalltalk exit: 0].
 tree := (OSProcess command: 'mktemp -d') trimSeparators.
 erpTree := (OSProcess command: 'mktemp -d') trimSeparators.
+lineTree := (OSProcess command: 'mktemp -d') trimSeparators.
 replay := EntityReadReplay in: tree.
+lineReplay := EntityReadReplay in: lineTree.
 erpSpace := nil.
 [made := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'record'. tree. 'roles' }.
 made output displayNl.
@@ -139,6 +148,44 @@ items := requests select: [:r | (r at: 'fn') = 'attribute' and: [(r at: 'name') 
 c that: 'rc6 test_a_maintained_aggregate_added_...: bob stores open_orders 2 and ann 1'
   is: (items collect: [:r | ((replay snapshotOf: r) getMutable: (r at: 'cell')) stateAt: 'open_orders']) asArray
   equals: #(2 1).
+
+"--- valid time, lineage and relationship identity: the reads of rc6's Task 13 tests (plan Task 13) -------------"
+
+made := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'record'. lineTree. 'lineage' }.
+made output displayNl.
+made exitCode = 0 ifFalse: [made errorOutput displayNl].
+c that: 'rc6 recorded the lineage, valid-time and identity reads of its tests, as pinned' is: made exitCode equals: 0.
+c that: 'the lineage recording: reads, tests, pending, unrecorded'
+  is: (made output lines detect: [:l | l beginsWith: 'recorded'] ifNone: [''])
+  equals: 'recorded 80 reads of 12 tests (0 pending, 0 unrecorded)'.
+c that: 'every recorded lineage, valid-time and identity read is answered here'
+  is: lineReplay writeActual equals: lineReplay requests size.
+compared := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'compare'. lineTree }.
+compared output displayNl.
+compared exitCode = 0 ifFalse: [compared errorOutput displayNl].
+c that: 'every lineage, valid-time and identity read answers as rc6''s (compare_semantic.py --strict)'
+  is: compared exitCode equals: 0.
+"rc6 test_a_lineage_with_two_members_at_the_date_is_refused_naming_them: its refusal, compared whole (Rc6Refusal)."
+requests := lineReplay requests.
+expected := (lineReplay lines: 'expected.jsonl') asArray.
+order := (1 to: requests size) detect: [:i |
+    ((expected at: i) includesKey: 'refusal') and: [((requests at: i) at: 'name' ifAbsent: [nil]) = 'standing']]
+  ifNone: [nil].
+c that: 'rc6 test_a_lineage_with_two_members_at_the_date_is_refused_naming_them: the refusal, rc6''s class and whole text'
+  is: (order isNil ifTrue: ['no such recorded refusal'] ifFalse: [
+      reader := lineReplay readerOf: (requests at: order).
+      Rc6Refusal differenceOf: ([reader attribute: 'standing' of: (reader versionAt: ((requests at: order) at: 'cell')). nil]
+          on: PBDBError do: [:e | e return: e])
+        from: ((expected at: order) at: 'refusal')])
+  equals: nil.
+"Task 12b refused a one end bound by lineage (PBNotSupportedError); it is now followed."
+version := requests detect: [:r | (r at: 'fn') = 'navigate' and: [(r at: 'role') = 'standing']] ifNone: [nil].
+c that: 'navigate:from: follows a one end bound by lineage, no longer Task 12b''s PBNotSupportedError'
+  is: (version isNil ifTrue: ['no recorded navigate of standing'] ifFalse: [
+      reader := lineReplay readerOf: version.
+      [(reader navigate: 'standing' from: (reader versionAt: (version at: 'cell'))) isPBEntityVersion]
+        on: PBNotSupportedError do: [:e | e return: e messageText]])
+  equals: true.
 
 "--- the ERP database of the model track (M3 and M4) -------------------------------------------------------------"
 
@@ -225,6 +272,8 @@ c that: 'a name that is not a role of the type is refused, rc6''s text'
 c report displayNl]
   ensure: [
     replay close.
+    lineReplay close.
     erpSpace isNil ifFalse: [erpSpace close].
     (FileReference path: tree) deleteAll.
+    (FileReference path: lineTree) deleteAll.
     (FileReference path: erpTree) deleteAll].

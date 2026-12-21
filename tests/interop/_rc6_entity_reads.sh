@@ -6,12 +6,14 @@
 #                                      extracts rc6's tests/, docs/ and examples/ at the pinned commit (the extraction
 #                                      recipe: git archive into OUT/rc6), runs py_rc6_entity_reads.py with the rc6
 #                                      venv, which runs rc6's own test functions of the Task 12a rows (SET fields, the
-#                                      default) or of the Task 12b rows (SET roles) and records every entity
+#                                      default), of the Task 12b rows (SET roles) or of the Task 13 rows (SET lineage:
+#                                      valid time, lineage and relationship identity) and records every entity
 #                                      read they make (OUT/out/run.json, OUT/out/calls.json, and the spaces under
 #                                      OUT/out/spaces), and checks the recording against the set's pin: the count of
 #                                      calls.json's lines and its SHA-256. It then writes OUT/requests.jsonl (one
-#                                      read per line: fn, space, database, ref, and cell, steps (a path, when not
-#                                      empty) and name or role, or type_name),
+#                                      read per line: fn, space, database, ref, valid_at (the session's date, when it
+#                                      has one), and cell, steps (a path, when not empty) and name, role, version or
+#                                      item, or type_name),
 #                                      OUT/expected.jsonl (rc6's outcome of each, {answer} or {refusal}) and
 #                                      OUT/labels.txt (the test and the read, for the comparator's messages)
 #   _rc6_entity_reads.sh compare OUT   compares OUT/actual.jsonl, which entity_read_fields.st writes through
@@ -37,13 +39,15 @@ PINNED_CALLS_fields=60
 PINNED_SHA256_fields=6b7121dbd944147b141977f8eadef1f32436fc79131204975542ef10e5a30484
 PINNED_CALLS_roles=34
 PINNED_SHA256_roles=b7abf7257216682de320f729ef6cade496f6e5d37392c8e7053be1a8d2eef4aa
+PINNED_CALLS_lineage=92
+PINNED_SHA256_lineage=8dcc9968a236fc54cc118658d65372f6c700950b83f7332184b49e8de1d3f4bf
 fail() { echo "FAIL: $*"; exit 1; }
 
 MODE="${1:-}"
 OUT="${2:-}"
 SET="${3:-fields}"
-[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles] (OUT an existing directory)"
-case "$SET" in fields|roles) ;; *) fail "unknown set '$SET' (fields or roles)" ;; esac
+[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage] (OUT an existing directory)"
+case "$SET" in fields|roles|lineage) ;; *) fail "unknown set '$SET' (fields, roles or lineage)" ;; esac
 PINNED_CALLS="PINNED_CALLS_$SET"; PINNED_CALLS="${!PINNED_CALLS}"
 PINNED_SHA256="PINNED_SHA256_$SET"; PINNED_SHA256="${!PINNED_SHA256}"
 
@@ -69,14 +73,17 @@ with open(os.path.join(out, "out", "run.json"), encoding="utf-8") as f:
 requests, expected, labels = [], [], []
 for call in run["calls"]:
     request = {k: call[k] for k in ("fn", "space", "database", "ref", "number")}
-    for key in ("cell", "steps", "name", "role", "type_name"):
+    for key in ("valid_at", "cell", "steps", "name", "role", "type_name", "version", "item"):
         if key in call:
             request[key] = call[key]
     requests.append(request)
     expected.append({k: call[k] for k in ("answer", "refusal") if k in call})
     steps = "".join(f".{role}" + ("" if index is None else f"[{index}]") for role, index in call.get("steps", []))
-    labels.append(f"{call['test']} {call['fn']}({call.get('cell', call.get('type_name'))}{steps}"
-                  f"{', ' + call['name'] if 'name' in call else ''}{', ' + call['role'] if 'role' in call else ''})")
+    dated = "" if "valid_at" not in call else " at " + next(iter(call["valid_at"].values()))
+    item = "" if "item" not in call else ", " + call["item"]["cell"]
+    labels.append(f"{call['test']} {call['fn']}({call.get('cell', call.get('type_name', ''))}{steps}"
+                  f"{', ' + call['name'] if 'name' in call else ''}{', ' + call['role'] if 'role' in call else ''}"
+                  f"{item}){dated}")
 for name, rows in (("requests.jsonl", requests), ("expected.jsonl", expected)):
     with open(os.path.join(out, name), "w", encoding="utf-8") as f:
         f.write("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows))

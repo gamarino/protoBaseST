@@ -468,9 +468,8 @@ collections with writes, and `PBCountedSet` since Task 22.
   `PBNotSupportedError` "The intent '<name>' of '<type>' is read from a version; binding an intent to a version is
   not implemented in this version (not-done.md)" where rc6 answers a bound intent (Task 19 decides what a version
   answers to a message, phase 5 runs intents). A role is navigated as rc6's `Operations.navigate` navigates it (plan
-  Task 12b, decision P3-20), except a one end bound by lineage (D111), which is `PBNotSupportedError` "navigate: the
-  role '<role>' of '<type>' is bound by lineage; following a lineage to the member that holds at the date read is
-  not implemented in this version (not-done.md)" until Task 13; the members of a many end are a `PBMembers`, which
+  Task 12b, decision P3-20), a one end bound by lineage (D111) included, which follows the member of the lineage
+  that holds at the session's date (plan Task 13); the members of a many end are a `PBMembers`, which
   answers Smalltalk's collection messages (`size`, `first`, `do:`, `includes:`, `collect:`, `allSatisfy:`, `at:`)
   where rc6's `Members` answers Python's (`len`, iteration, `in`, an index). *Positions* (decision P3-21): `at:`
   takes a 1-based index, where rc6's takes a 0-based one and counts a negative one from the end; protoBaseST has no
@@ -480,7 +479,12 @@ collections with writes, and `PBCountedSet` since Task 22.
   same index passed, but not for the same member (rc6's `quotes[1]` is protoBaseST's `quotes at: 2`). On an end
   that holds nothing rc6 raises Python's `IndexError` (whose text is the index), which has no counterpart:
   protoBaseST refuses as a list of 0 does ("List position 0 out of range for a list of 0", or the type refusal),
-  `tests/unit/entity_read_roles.st` (rc6's answers recorded by `tests/interop/py_rc6_members_position.py`). A
+  `tests/unit/entity_read_roles.st` (rc6's answers recorded by `tests/interop/py_rc6_members_position.py`). Read
+  at a session date (`validAt:`, plan Task 13), a many end gives the members whose period holds then, and rc6's
+  `Members` indexes them as a Python list (`list(self)[index]`), so past the last of them rc6 raises `IndexError`
+  ("list index out of range"), again without a counterpart: protoBaseST refuses with P3-21's text, the count being
+  that of the members that hold (`tests/unit/valid_time_read.st`, rc6's answers recorded by
+  `tests/interop/py_rc6_valid_time.py`). A
   record read outside a semantic session (an object view) gets no implicit parent, where rc6 gives one to every
   instance of a semantic class. A record decodes as an opaque atom whatever the catalog says, so a cell's record
   that is not of a type of the version's catalog is refused by `versionAt:` with rc6's text naming the opaque

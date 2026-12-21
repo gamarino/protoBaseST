@@ -1,6 +1,7 @@
 "-- semsession.st: PBSemanticSession, the semantic catalog of one database version in its data form --
 
-Phase 3 of the rc6 parity programme, Task 11 (proto_db/semantic/session.py at v2.0.0rc6: catalog :451, describe
+Phase 3 of the rc6 parity programme, Task 11, and Task 13 for the session date (proto_db/semantic/session.py at
+v2.0.0rc6: semantic :112, valid_at :146, catalog :451, describe
 :457, _mark_not_computed :507, statement_view :533, _view :540, verified_queries :561, reports :596, write_reports
 :604, list_entities :617, version :640; rules.py rule_name :112; catalog/atoms.py _report_table). A session reads one
 version, a PBSnapshot; its answers are neutral data (PBItemMaps in rc6's key order, Arrays, Strings and canonical
@@ -17,6 +18,19 @@ pointers it was verified from (PBSemanticStore, decision P3-18); never a refusal
                                        Transaction or a Snapshot), not a <Python type name>' (a PBDatabase is a
                                        Database, a PBObjectSpace an ObjectSpace)
   aSession snapshot                    the version read
+  aSession validAt                     the session's valid-time date (D111): a CalendarDate or a DateTime, nil for
+                                       none
+  aSession validAt: anInstantOrNil     a new session over the same version that reads the world at anInstantOrNil
+                                       (session.py semantic(source, valid_at=...), plan Task 13, decision P3-22): a
+                                       role bound by lineage follows the member that holds then, and navigating a
+                                       many end keeps the members whose period holds then; nil reads without a date
+                                       (a lineage role then reads now). The receiver is unchanged; the new session
+                                       starts with the verified model the receiver holds, verified from the same
+                                       snapshot. Anything but a date, a datetime or nil is PBValidationError with
+                                       rc6's text ('A session''s ''valid_at'' is the instant it reads the world at:
+                                       a date or a datetime, of the kind of the periods it reads, not <Python type
+                                       name>')
+  aSession lineageOf: aHandleOrVersion the members of the lineage (validtime.st, plan Task 13)
   aSession catalog                     a copy of the verified catalog model (module_set, modules, entities, ...)
   aSession describe: aTypeName
   aSession describe: aTypeName qualifiers: aMapOrNil
@@ -57,7 +71,7 @@ Import from: 'protobase/statements'.
 Import from: 'protobase/migrations'.
 Import from: 'protobase/semstore'.
 
-Object subclass: #PBSemanticSession instanceVariableNames: 'snapshot verified'.
+Object subclass: #PBSemanticSession instanceVariableNames: 'snapshot verified validAt'.
 
 "=== constants ======================================================================================="
 
@@ -107,8 +121,32 @@ PBSemanticSession >> _setSnapshot: aSnapshot
 PBSemanticSession >> snapshot
   ^ snapshot.
 
+"=== the session date (D111; session.py semantic :112, valid_at :146) ================================"
+
+PBSemanticSession >> validAt
+  ^ validAt.
+
+"A new session over the receiver's snapshot at anInstantOrNil (see the class comment; decision P3-22). The verified
+ model is the snapshot's whatever the date, so the new session starts with the one the receiver holds (nil when the
+ receiver has not verified yet): a memo keyed by the same immutable snapshot, never a new cache."
+PBSemanticSession >> validAt: anInstantOrNil
+  (anInstantOrNil isNil or: [anInstantOrNil isClassObject not
+      and: [(anInstantOrNil isKindOf: CalendarDate) or: [anInstantOrNil isKindOf: DateTime]]]) ifFalse: [
+    ^ PBValidationError signal: 'A session''s ''valid_at'' is the instant it reads the world at: a date or a datetime, '
+      , 'of the kind of the periods it reads, not ' , (PBCatalogModel pyTypeName: anInstantOrNil)].
+  ^ (self class basicNew _setSnapshot: snapshot) _setValidAt: anInstantOrNil verified: verified.
+
+PBSemanticSession >> _setValidAt: anInstantOrNil verified: aModelOrNil
+  "Runs once, on a fresh instance."
+  (validAt isNil and: [verified isNil]) ifFalse: [^ PBUserError signal: 'PBSemanticSession is initialised once'].
+  validAt := anInstantOrNil.
+  verified := aModelOrNil.
+  ^ self.
+
 PBSemanticSession >> printOn: aStream
-  aStream nextPutAll: 'PBSemanticSession('; print: snapshot; nextPut: $).
+  aStream nextPutAll: 'PBSemanticSession('; print: snapshot.
+  validAt isNil ifFalse: [aStream nextPutAll: ' at '; print: validAt].
+  aStream nextPut: $).
 
 "=== the verified catalog ============================================================================="
 

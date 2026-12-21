@@ -26,7 +26,8 @@
  kinds need.
 
  The kinds of Task 11: describe (describe: type_name), describe_qualified (describe: type_name qualifiers:),
- list_entities (listEntities: filter), catalog, version and verified_queries (verifiedQueriesOf: type_name).
+ list_entities (listEntities: filter), catalog, version and verified_queries (verifiedQueriesOf: type_name). The
+ kind of Task 13: lineage (lineageOf: the handle, {cell: name}).
 
  The modules: the space is opened with PBObjectSpace storage:, so its directory is the image's (PBModuleDirectory
  image): every PBModule subclass this program loaded, the modules rc6_corpus_modules.tsv gives a Smalltalk version,
@@ -64,6 +65,8 @@ handlers at: 'list_entities' put: [:session :callArgs | session listEntities: (c
 handlers at: 'catalog' put: [:session :callArgs | session catalog].
 handlers at: 'version' put: [:session :callArgs | session version].
 handlers at: 'verified_queries' put: [:session :callArgs | session verifiedQueriesOf: (callArgs at: 'type_name')].
+handlers at: 'lineage' put: [:session :callArgs |
+  session lineageOf: (PBMutableObject name: ((callArgs at: 'handle') at: 'cell'))].
 kinds := (handlers keys asSortedCollection: [:a :b | a <= b]) asArray.
 
 (args size = 1 and: [(args at: 1) = '--kinds'])

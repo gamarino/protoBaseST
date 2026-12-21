@@ -1,8 +1,9 @@
 "-- entities.st: entity versions, the semantic session's read of a record --
 
-Phase 3 of the rc6 parity programme, Tasks 12a and 12b (proto_db v2.0.0rc6 semantic/entities.py: Schema :437,
+Phase 3 of the rc6 parity programme, Tasks 12a, 12b and 13 (proto_db v2.0.0rc6 semantic/entities.py: Schema :437,
 Version, the session reader _ConceptReader :915, evaluate_concept :896, Operations.get :1286, attribute :1293,
-navigate :1319, version_of :1236, record :1223, handle :1211, _EndIndex :371, Members :807, _computed_in_kind :2216; semantic/session.py _conversion_reader :286, _converted :300, _notes_of :390,
+navigate :1319, _holding :1340, lineage :1847, version_of :1236, record :1223, handle :1211, _EndIndex :371,
+Members :807, _computed_in_kind :2216; semantic/session.py _conversion_reader :286, _converted :300, _notes_of :390,
 notes :415, notes_usage :425; catalog/atoms.py notes_value :929, entity_notes :937; semantic/notes.py usage :92;
 semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :585).
 
@@ -44,8 +45,21 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
         element's expression declares is given in its kind (a decimal sum over no member is the decimal 0)
     navigate: aRole from: aVersionOrHandle
         rc6's Operations.navigate (Task 12b, decision P3-20): a one end answers the version its stored value
-        designates (versionOf:) or nil; a many end its PBMembers; a name that is no role is PBValidationError
-        (rc6's text); a one end bound by lineage is PBNotSupportedError until Task 13
+        designates (versionOf:) or nil; a one end bound by lineage (D111, Task 13) the version of the member of the
+        lineage of the cell it stores that holds at the session's validAt (now without one), nil when none holds,
+        PBValidationError (rc6's text) when two do (PBLineage resolve:reader:schema:at:); a many end its PBMembers,
+        at a session date the members whose period holds then (holding:schema:); a name that is no role is
+        PBValidationError (rc6's text)
+    lineageOf: aHandleOrVersion
+        rc6's Operations.lineage (Task 13, D111): every member that precedes or succeeds the entity through the
+        links supersede writes, itself included, in the order of their periods (start, by order key), then by cell
+        name; each a PBItemMap {entity: its handle, start, end (nil when open), predecessors, successors (Arrays of
+        handles)}. A record never superseded is a lineage of one; an entity of a type without a period is
+        PBValidationError (rc6's text); a cell a link names that no longer exists is left out
+    holding: aMemberType schema: aSchema
+        rc6's Operations._holding: the PBPeriods PBMembers keeps a member's record by at the session's validAt (whether
+        its period holds then), nil when the session has no date or no type of the members (aMemberType and its
+        subtypes) has a period
     versionOf: aStoredValue
         rc6's version_of: a handle's current version (nil for an absent cell), a version-bound reference's bound
         version (isBound, converted without the entity's notes, D82), a record's version (a relationship atom),
@@ -75,8 +89,11 @@ and the snapshot. The implicit parents of a record that is itself reached as a p
 too: the session's block is asked for every object node of the walk.
 
 What protoBaseST answers differently (docs/deviations.md): reading an intent is PBNotSupportedError where rc6 answers
-a bound intent (Task 19 decides what a version's message send is; invoking is phase 5's); navigating a one end bound
-by lineage is PBNotSupportedError until Task 13; PBMembers answers Smalltalk's collection messages."
+a bound intent (Task 19 decides what a version's message send is; invoking is phase 5's); PBMembers answers
+Smalltalk's collection messages, its positions 1-based (P3-21).
+
+PBSemanticSession >> lineageOf: aHandleOrVersion is defined here: the session's lineage, (PBEntityReader on: aSession)
+lineageOf:."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -93,6 +110,7 @@ Import from: 'protobase/compose'.
 Import from: 'protobase/statements'.
 Import from: 'protobase/migrations'.
 Import from: 'protobase/semsession'.
+Import from: 'protobase/validtime'.
 
 PBAtom subclass: #PBEntityRecord instanceVariableNames: 'recordTypeName'.
 Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy'.
@@ -526,10 +544,11 @@ PBEntityReader >> _intent: aName of: aRecord type: aTypeName schema: aSchema
 "--- navigate (:1319), version_of (:1236), the stored end (_EndIndex :371), Members (:807) ---"
 
 "What navigating the role aRole from aVersionOrHandle answers (rc6's Operations.navigate): a one end the version its
- stored value designates (versionOf:), or nil; a many end its PBMembers in the stored collection's order (empty for
- an end that holds nothing). A retired name is refused naming its migration, an alias navigates its element, and a
- name that is no role of the type is PBValidationError (rc6's texts). A one end bound by lineage (D111) is
- PBNotSupportedError until Task 13 follows a lineage."
+ stored value designates (versionOf:), or nil; a one end bound by lineage (D111) the member of the lineage that
+ holds at the session's validAt, or now (PBLineage resolve:reader:schema:at:, read through the session's reader);
+ a many end its PBMembers in the stored collection's order (empty for an end that holds nothing), at a session date
+ the members whose period holds then. A retired name is refused naming its migration, an alias navigates its
+ element, and a name that is no role of the type is PBValidationError (rc6's texts)."
 PBEntityReader >> navigate: aRole from: aVersionOrHandle
   | schema record typeName role element value |
   schema := self schema.
@@ -549,13 +568,76 @@ PBEntityReader >> navigate: aRole from: aVersionOrHandle
   (PBEntityReader isSingleEnd: element) ifTrue: [
     ((element at: 'binding' ifAbsent: ['identity']) = 'lineage'
         and: [value isClassObject not and: [value isKindOf: PBMutableObject]]) ifTrue: [
-      ^ PBNotSupportedError signal: 'navigate: the role ' , (PBStatements repr: role) , ' of '
-        , (PBStatements repr: typeName) , ' is bound by lineage; following a lineage to the member that holds at '
-        , 'the date read is not implemented in this version (not-done.md)'].
+      | found |
+      found := PBLineage resolve: value reader: (self conceptReader: schema) schema: schema at: session validAt.
+      ^ found isNil
+        ifTrue: [nil]
+        ifFalse: [PBEntityVersion reader: self record: found last entity: found first stored: nil bound: false]].
     ^ self versionOf: value].
   ^ PBMembers reader: self collection: ((PBEntityReader _isUnset: value) ifTrue: [nil] ifFalse: [value])
     ordered: (element at: 'ordered' ifAbsent: [false]) == true
-    entries: (self _endHoldsEntries: element owner: typeName schema: schema).
+    entries: (self _endHoldsEntries: element owner: typeName schema: schema)
+    holds: (self holding: (element at: 'target') schema: schema).
+
+"rc6's Operations._holding (:1340): the PBPeriods PBMembers keeps a member's record by when the session reads at a date
+ (D111), whether its period holds at the session's validAt; nil when the session has no date or no type of the
+ members (aMemberType or a subtype) declares a period."
+PBEntityReader >> holding: aMemberType schema: aSchema
+  | instant periods |
+  instant := session validAt.
+  instant isNil ifTrue: [^ nil].
+  periods := Dictionary new.
+  (PBComposition subtypesOf: aMemberType in: aSchema model) do: [:typeName |
+    | period |
+    period := (aSchema has: typeName) ifTrue: [(aSchema _entity: typeName) at: 'validity' ifAbsent: [nil]] ifFalse: [nil].
+    (PBLineage _isPeriod: period) ifTrue: [periods at: typeName put: period]].
+  periods isEmpty ifTrue: [^ nil].
+  ^ PBPeriods instant: instant periods: periods.
+
+"--- lineage (:1847) ---"
+
+"The members of the lineage of aHandleOrVersion (rc6's Operations.lineage; see the class comment)."
+PBEntityReader >> lineageOf: aHandleOrVersion
+  | schema handle record typeName period members pending out |
+  schema := self schema.
+  handle := self _handle: aHandleOrVersion where: 'lineage'.
+  record := self convert: (self _record: handle where: 'lineage' schema: schema) entity: handle schema: schema.
+  typeName := PBMigrations typeNameOf: record.
+  period := (schema _entity: typeName) at: 'validity' ifAbsent: [nil].
+  (PBLineage _isPeriod: period) ifFalse: [
+    ^ PBValidationError signal: 'lineage: ' , (PBStatements repr: handle name) , ' is a ' , (PBStatements repr: typeName)
+      , ', which has no period, so it has no lineage (a lineage joins the records that succeed one another in the world)'].
+  members := Dictionary new.
+  members at: handle name put: { handle. record }.
+  pending := OrderedCollection new.
+  PBLineage keys do: [:key | pending addLast: { handle. record. key }].
+  [pending isEmpty] whileFalse: [
+    | entry |
+    entry := pending removeLast.
+    (PBLineage linksOf: (entry at: 2) key: (entry at: 3)) do: [:link |
+      (members includesKey: link name) ifFalse: [
+        | found |
+        found := session snapshot getMutable: link name.
+        found isNil ifFalse: [
+          found := self convert: found entity: link schema: schema.
+          members at: link name put: { link. found }.
+          pending addLast: { link. found. entry at: 3 }]]]].
+  out := members values asArray collect: [:pair |
+    | bounds member |
+    bounds := PBPeriods boundsOf: pair last period: period.
+    member := PBItemMap new.
+    member at: 'entity' put: pair first; at: 'start' put: bounds first; at: 'end' put: bounds last;
+      at: 'predecessors' put: (PBLineage linksOf: pair last key: PBLineage predecessorsKey);
+      at: 'successors' put: (PBLineage linksOf: pair last key: PBLineage successorsKey).
+    member].
+  ^ (out asSortedCollection: [:a :b |
+      | order |
+      order := (PBKeys orderKey: (a at: 'start')) compareWith: (PBKeys orderKey: (b at: 'start')).
+      order < 0 or: [order = 0 and: [(a at: 'entity') name <= (b at: 'entity') name]]]) asArray.
+
+"rc6's SemanticSession.lineage (session.py :764)."
+PBSemanticSession >> lineageOf: aHandleOrVersion
+  ^ (PBEntityReader on: self) lineageOf: aHandleOrVersion.
 
 "Whether anElement (a role or a relation item) is a one end, holding one target (cardinality one or 0..1)."
 PBEntityReader class >> isSingleEnd: anElement
@@ -752,6 +834,20 @@ PBEntityConceptReader >> follow: aValue
     ^ entityReader convert: found entity: nil schema: schema].
   ^ found.
 
+"What follow: gives, except through a role bound by lineage (D111): the record of the member of the lineage of the
+ cell aValue names whose period holds at the session's validAt, or now (rc6's _ConceptReader.follow_role :937; the
+ date of a query that gives one is Task 14a's), MISSING when none does."
+PBEntityConceptReader >> followRole: aHolder step: aStep value: aValue
+  | typeName declared found |
+  ((aValue isClassObject not and: [aValue isKindOf: PBMutableObject]) and: [PBExpressionEvaluator _isAtom: aHolder])
+    ifTrue: [
+      typeName := PBMigrations typeNameOf: aHolder.
+      declared := (schema has: typeName) ifTrue: [schema lookup: typeName name: aStep] ifFalse: [nil].
+      (declared notNil and: [(declared at: 'binding' ifAbsent: [nil]) = 'lineage']) ifTrue: [
+        found := PBLineage resolve: aValue reader: self schema: schema at: entityReader session validAt.
+        ^ found isNil ifTrue: [PBMissing default] ifFalse: [found last]]].
+  ^ self follow: aValue.
+
 PBEntityConceptReader >> period: aRecord
   | typeName |
   typeName := PBMigrations typeNameOf: aRecord.
@@ -858,33 +954,51 @@ The members of a many end, as versions, in the stored collection's traversal ord
 its hash keys); an end that holds nothing has none. A maintained-key end stores entry records {member, key}: its
 members are the entries' members, never the entries (rc6 row 44). Each member is read when it is reached
 (PBEntityReader versionOf:): a handle whose cell is absent gives no member, though size counts it, as rc6's len
-does. Members read at a date (D111, rc6's holds) are Task 13's.
+does. Navigated by a session with a validAt (D111, plan Task 13), an end whose members have a period gives only those
+whose period holds then (holds, a PBPeriods: PBEntityReader holding:schema:, rc6's Members._holds);
+its size, positions and membership are then those of the members it gives, and collection stays the stored one.
 
-  aMembers collection        the stored PBList or PBSet (of entries, for a maintained-key end), nil while empty
+  aMembers collection        the stored PBList or PBSet (of entries, for a maintained-key end), nil while empty,
+                             every period included also when the members are read at a date
   aMembers ordered           whether the end is ordered (a PBList) or not (a PBSet)
-  aMembers size, isEmpty     the stored collection's count
-  aMembers do: aBlock        each member version, in traversal order
+  aMembers size, isEmpty     the stored collection's count; at a date, the number of members that hold (rc6
+                             sum(1 for _ in self))
+  aMembers do: aBlock        each member version, in traversal order (at a date, each that holds)
   aMembers first             the first member; PBUserError when there is none
   aMembers at: anIndex       the member at the 1-based anIndex of an ordered end, refused with rc6's
-                             texts (P3-21); an unordered end has no positions (PBUserError, rc6's text)
+                             texts (P3-21); an unordered end has no positions (PBUserError, rc6's text). At a
+                             date the position counts the members that hold (rc6 list(self)[index]), and the
+                             refusal past them names their count
   aMembers includes: aValue  whether aValue (a version, or a stored value) is a member, by its identity: an
-                             entity's cell, a bound reference's cell and version, a record's oid (rc6 _identity)
+                             entity's cell, a bound reference's cell and version, a record's oid (rc6 _identity);
+                             at a date, false for a member whose period does not hold
   aMembers collect: aBlock, select: aBlock, detect:ifNone:, allSatisfy:, anySatisfy:, asArray
                              as a Smalltalk collection's, over the members in traversal order (collect: and
                              select: answer an Array)"
-Object subclass: #PBMembers instanceVariableNames: 'reader collection ordered entries'.
+Object subclass: #PBMembers instanceVariableNames: 'reader collection ordered entries holds'.
 
 PBMembers class >> reader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries
-  ^ self basicNew _setReader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries.
+  ^ self reader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries holds: nil.
 
-PBMembers >> _setReader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries
+"aHoldsOrNil: the PBPeriods whose holds: answers whether a member's record is given (rc6's holds), or nil for every
+ member."
+PBMembers class >> reader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries holds: aHoldsOrNil
+  ^ self basicNew _setReader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries
+    holds: aHoldsOrNil.
+
+PBMembers >> _setReader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries holds: aHoldsOrNil
   "Runs once, on a fresh instance."
   reader isNil ifFalse: [^ PBUserError signal: 'PBMembers is immutable'].
   reader := anEntityReader.
   collection := aCollectionOrNil.
   ordered := isOrdered == true.
   entries := holdsEntries == true.
+  holds := aHoldsOrNil.
   ^ self.
+
+"Whether the version aVersion (nil: an absent cell) is given: it exists and, at a date, its period holds."
+PBMembers >> _gives: aVersion
+  ^ aVersion notNil and: [holds isNil or: [holds holds: aVersion record]].
 
 PBMembers >> isPBMembers
   ^ true.
@@ -900,7 +1014,12 @@ PBMembers >> _raw: anElement
   ^ entries ifTrue: [anElement state at: 'member' ifAbsent: [nil]] ifFalse: [anElement].
 
 PBMembers >> size
-  ^ collection isNil ifTrue: [0] ifFalse: [collection count].
+  | count |
+  collection isNil ifTrue: [^ 0].
+  holds isNil ifTrue: [^ collection count].
+  count := 0.
+  self do: [:each | count := count + 1].
+  ^ count.
 
 PBMembers >> isEmpty
   ^ self size = 0.
@@ -913,7 +1032,7 @@ PBMembers >> do: aBlock
   collection do: [:each |
     | found |
     found := reader versionOf: (self _raw: each).
-    found isNil ifFalse: [aBlock value: found]].
+    (self _gives: found) ifTrue: [aBlock value: found]].
 
 PBMembers >> first
   self do: [:each | ^ each].
@@ -923,16 +1042,19 @@ PBMembers >> first
  index that is not an Integer is PBValidationError 'A list position must be an int, not <Python type name>'; one
  outside 1..size (0 and negative ones included: no position counts from the end) is PBValidationError 'List position
  <anIndex> out of range for a list of <size>', also on an end that holds nothing (rc6 raises a Python IndexError
- there, which has no counterpart)."
+ there, which has no counterpart). At a session date the positions are those of the members that hold, and size
+ their count (rc6's list(self)[index], whose IndexError past them has no counterpart either)."
 PBMembers >> at: anIndex
-  | count |
+  | count given |
   ordered ifFalse: [^ PBUserError signal: 'The members of an unordered end have no positions'].
   (anIndex isClassObject not and: [anIndex isInteger]) ifFalse: [
     ^ PBValidationError signal: 'A list position must be an int, not ' , (PBExpressionEvaluator _pyTypeName: anIndex)].
-  count := self size.
+  given := holds isNil ifTrue: [nil] ifFalse: [self asArray].
+  count := given isNil ifTrue: [self size] ifFalse: [given size].
   (anIndex < 1 or: [anIndex > count]) ifTrue: [
     ^ PBValidationError signal: 'List position ' , anIndex printString , ' out of range for a list of '
       , count printString].
+  given isNil ifFalse: [^ given at: anIndex].
   ^ reader versionOf: (self _raw: (collection getAt: anIndex - 1)).
 
 PBMembers >> includes: aValue
@@ -944,7 +1066,8 @@ PBMembers >> includes: aValue
   (wanted isNil or: [collection isNil]) ifTrue: [^ false].
   collection do: [:each |
     (PBExpressionEvaluator _identity: (self _raw: each)) = wanted ifTrue: [
-      ^ true]].
+      holds isNil ifTrue: [^ true].
+      ^ self _gives: (reader versionOf: (self _raw: each))]].
   ^ false.
 
 PBMembers >> asArray

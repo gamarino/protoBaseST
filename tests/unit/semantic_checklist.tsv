@@ -213,7 +213,7 @@ test_semantic_unknown.py::test_the_query_help_names_them_and_the_baseline_help_d
 test_semantic_unknown.py::test_the_format_layer_and_the_catalog_name_the_same_attribute_fields	deferred	phase-5	the evolved Attribute fields that decide a written record's feature
 test_semantic_unknown.py::test_the_agent_keeps_only_the_caveats_it_knows_and_may_read	deferred	18	the agent's withholding screens the caveats of a query it may read
 test_semantic_unknown.py::test_no_skipped_count_over_a_withheld_attribute_reaches_the_agent	deferred	18	the agent's withholding refuses a skipped count over a withheld attribute
-test_semantic_valid_time.py::test_validity_declares_a_period_and_its_fields	deferred	13	valid time: record periods, valid_at and the bitemporal read
+test_semantic_valid_time.py::test_validity_declares_a_period_and_its_fields	deferred	18	its describe reads are Task 11's, but it also asserts the agent describe and its baseline, Task 18
 test_semantic_valid_time.py::test_the_validity_descriptor_checks_its_arguments	ported	tests/unit/catalog_declarations.st	rc6 test_the_validity_descriptor_checks_its_arguments
 test_semantic_valid_time.py::test_validity_on_a_relationship_without_identity_is_refused	ported	tests/unit/declarations.st	validity on a relationship without identity is refused
 test_semantic_valid_time.py::test_validity_that_is_not_a_validity_or_on_fields_of_another_kind_is_refused	ported	tests/unit/declarations.st	validity refuses a bound declared of another kind
@@ -224,14 +224,14 @@ test_semantic_valid_time.py::test_two_atoms_of_one_key_value_may_not_have_overla
 test_semantic_valid_time.py::test_a_correction_is_an_update_and_a_change_in_the_world_is_a_supersede	deferred	phase-5	update and supersede of a record with a period, writes
 test_semantic_valid_time.py::test_supersede_keeps_a_closed_end_and_checks_the_instant	deferred	phase-5	supersede of a record with a period checks the instant, a write
 test_semantic_valid_time.py::test_supersede_refuses_an_entity_and_a_type_without_a_period	deferred	phase-5	supersede refuses an entity or a type without a period, a write
-test_semantic_valid_time.py::test_valid_at_keeps_the_records_whose_period_holds_the_date	deferred	13	valid time: record periods, valid_at and the bitemporal read
-test_semantic_valid_time.py::test_valid_at_leaves_types_without_a_period_alone	deferred	13	valid time: record periods, valid_at and the bitemporal read
-test_semantic_valid_time.py::test_valid_at_composes_with_as_of	deferred	13	valid time: record periods, valid_at and the bitemporal read
+test_semantic_valid_time.py::test_valid_at_keeps_the_records_whose_period_holds_the_date	deferred	14b	every assertion is a query at a valid_at: extent selects, sum and count aggregates and a maintained aggregate at the date, Task 14b
+test_semantic_valid_time.py::test_valid_at_leaves_types_without_a_period_alone	deferred	15	its assertion is a query answer without the valid_time_unrestricted caveat, Task 15
+test_semantic_valid_time.py::test_valid_at_composes_with_as_of	deferred	14a	every assertion is a query at a valid_at read through a snapshot and the current version, Task 14a
 test_semantic_valid_time.py::test_a_query_over_a_type_with_a_period_and_no_date_carries_a_caveat	deferred	15	a query over a type with a period and no date carries a caveat
 test_semantic_valid_time.py::test_valid_at_of_the_wrong_kind_or_shape_is_refused	deferred	15	valid_at of the wrong kind or shape is refused before reading
-test_semantic_valid_time.py::test_a_period_of_datetimes	deferred	13	a record period of datetimes read through valid_at
-test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where	deferred	13	valid time: record periods, valid_at and the bitemporal read
-test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	13	a query of a defined concept that uses the valid_at operator; the final propose refusal is the write side of phase 5
+test_semantic_valid_time.py::test_a_period_of_datetimes	deferred	14a	its assertions are queries over a period of datetimes at two instants, Task 14a
+test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where	deferred	14b	every assertion is a query whose where uses the valid_at operator, a sum aggregate among them, Task 14b
+test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	14a	its query of a defined concept that uses the valid_at operator is Task 14a; the final propose refusal is the write side of phase 5
 test_semantic_valid_time.py::test_an_agent_gives_valid_at_as_iso_text	deferred	18	the agent's catalog-mode query takes valid_at as ISO text
 test_semantic_valid_time.py::test_the_mcp_query_description_names_valid_at	deferred	phase-6	the MCP server's query tool description is phase 6
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_rule_reads_the_record_own_period	deferred	15	it checks a rule's enforceability and operands (constraints.py) and its static kind check (kinds.py check_expression), which need PBSchema (pre-flight F6); valid_at itself is evaluated in Task 7
@@ -241,21 +241,21 @@ test_semantic_lineage.py::test_unrelate_takes_the_last_member_out_of_its_lineage
 test_semantic_lineage.py::test_a_lineage_binding_needs_a_target_with_identity_and_a_period	ported	tests/unit/catalog_model.st	rc6 test_a_lineage_binding_needs_a_target_with_identity_and_a_period
 test_semantic_lineage.py::test_the_descriptors_take_the_lineage_binding	ported	tests/unit/catalog_declarations.st	rc6 test_the_descriptors_take_the_lineage_binding
 test_semantic_lineage.py::test_describe_states_the_binding	ported	tests/unit/catalog_model.st	rc6 test_describe_states_the_binding
-test_semantic_lineage.py::test_a_lineage_role_follows_the_member_that_holds_at_the_session_date	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_without_a_date_a_lineage_role_reads_now	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_an_entity_with_a_period_is_its_own_lineage	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_a_lineage_with_two_members_at_the_date_is_refused_naming_them	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_a_relationship_role_bound_by_lineage_and_one_bound_by_identity	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_a_period_of_datetimes_and_a_session_date_of_another_kind	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_a_session_date_is_a_date_or_a_datetime	deferred	13	the session date is checked as a date or a datetime
-test_semantic_lineage.py::test_the_session_date_filters_navigation_of_a_many_end	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_navigation_of_ends_without_a_period_is_not_filtered	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_a_query_step_through_a_lineage_role_resolves_at_the_query_date	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_a_query_without_a_date_takes_the_session_date_or_now	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_a_lineage_role_follows_the_member_that_holds_at_the_session_date	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_lineage.py::test_without_a_date_a_lineage_role_reads_now	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_lineage.py::test_an_entity_with_a_period_is_its_own_lineage	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_lineage.py::test_a_lineage_with_two_members_at_the_date_is_refused_naming_them	deferred	14a	its query refusal (a query select standing.price at valid_at 2026-07-01) is a query read, Task 14a; its attribute, lineage and refusal reads are compared with rc6 in entity_read_roles.st
+test_semantic_lineage.py::test_a_relationship_role_bound_by_lineage_and_one_bound_by_identity	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_lineage.py::test_a_period_of_datetimes_and_a_session_date_of_another_kind	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_lineage.py::test_a_session_date_is_a_date_or_a_datetime	ported	tests/unit/valid_time_read.st	rc6 test_a_session_date_is_a_date_or_a_datetime: validAt: of a String refuses as rc6 does, class and text
+test_semantic_lineage.py::test_the_session_date_filters_navigation_of_a_many_end	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_lineage.py::test_navigation_of_ends_without_a_period_is_not_filtered	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_lineage.py::test_a_query_step_through_a_lineage_role_resolves_at_the_query_date	deferred	14b	every assertion is a query at a valid_at: selects, a via, a sum aggregate and a nested query through a lineage role, Task 14b (Task 13 gives the concept reader its lineage step)
+test_semantic_lineage.py::test_a_query_without_a_date_takes_the_session_date_or_now	deferred	15	its assertions read query answers: the query echo of the session date, the extent at that date and the valid_time_unrestricted caveat, Task 15
 test_semantic_lineage.py::test_the_mcp_query_description_names_the_lineage_binding	deferred	phase-6	the MCP server's query tool description is phase 6
-test_semantic_lineage.py::test_lineage_lists_the_members_in_order_of_their_periods	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_lineage_through_a_snapshot_reads_the_version	deferred	13	lineage: identity across periods, lineage roles and the session date
-test_semantic_lineage.py::test_a_fresh_session_on_disk_reads_the_links_back	deferred	13	lineage: identity across periods, lineage roles and the session date
+test_semantic_lineage.py::test_lineage_lists_the_members_in_order_of_their_periods	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_lineage.py::test_lineage_through_a_snapshot_reads_the_version	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_lineage.py::test_a_fresh_session_on_disk_reads_the_links_back	deferred	phase-5	it writes a lineage by supersede into a FileStorage of its own and reads the raw links back; supersede is a write of phase 5
 test_semantic_lineage.py::test_a_role_bound_by_lineage_uses_semantic_evolution	deferred	phase-5	the format feature a Role record with a lineage binding is written with
 test_semantic_relationship_identity.py::test_relate_creates_a_cell_and_answers_a_version_with_its_entity	deferred	phase-5	relate writes an identified atom into a cell of its own, a write
 test_semantic_relationship_identity.py::test_an_update_rewrites_the_cell_in_place	deferred	phase-5	update of an identified relationship atom rewrites its cell, a write
@@ -263,12 +263,12 @@ test_semantic_relationship_identity.py::test_an_update_refuses_a_role	deferred	p
 test_semantic_relationship_identity.py::test_an_update_that_repeats_a_key_value_of_another_atom_is_refused	deferred	phase-5	update refused for a repeated key value, a write
 test_semantic_relationship_identity.py::test_an_update_checks_the_structural_invariants	deferred	phase-5	update of an identified atom checks the structural invariants, a write
 test_semantic_relationship_identity.py::test_a_warned_rule_of_an_identified_relationship_is_checked_at_commit_and_audited	deferred	phase-5	commit_report and audit of a warned rule on identified atoms, writes
-test_semantic_relationship_identity.py::test_an_identified_atom_carries_notes	deferred	13	an identified relationship atom lives in a cell of its own, and its notes are read with the identified relationships of Task 13
+test_semantic_relationship_identity.py::test_an_identified_atom_carries_notes	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_relationship_identity.py::test_unrelate_removes_the_handle_from_every_end_and_the_cell	deferred	phase-5	unrelate removes an identified atom from every end, a write
 test_semantic_relationship_identity.py::test_unrelate_refuses_an_identified_atom_another_relationship_still_holds	deferred	phase-5	unrelate refused while another relationship holds the atom, a write
 test_semantic_relationship_identity.py::test_the_extent_of_an_identified_relationship_reads_its_cells	deferred	14a	the extent origin of an identified relationship reads its cells
 test_semantic_relationship_identity.py::test_a_via_row_of_an_identified_atom_carries_its_entity	deferred	14a	a via row of an identified atom carries its entity in a query
-test_semantic_relationship_identity.py::test_an_identified_relationship_is_a_role_target	deferred	13	relationship identity: an identified atom in a cell of its own, read as of a version
+test_semantic_relationship_identity.py::test_an_identified_relationship_is_a_role_target	deferred	14b	its count aggregate over a via of lines and shipments is a query aggregate, Task 14b; its member and role reads are compared with rc6 in entity_read_roles.st
 test_semantic_relationship_identity.py::test_a_relationship_that_is_not_identified_is_unchanged	deferred	phase-5	relate, update and note of a relationship without identity, writes
 test_semantic_relationship_identity.py::test_describe_states_identity	ported	tests/unit/catalog_model.st	rc6 test_describe_states_identity
 test_semantic_relationship_identity.py::test_a_subtype_inherits_identity	ported	tests/unit/catalog_model.st	rc6 test_a_subtype_inherits_identity

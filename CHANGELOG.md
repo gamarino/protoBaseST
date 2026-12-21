@@ -198,7 +198,7 @@ gives over its own corpus, recorded and replayed in one run.
   nil), a many end a `PBMembers` in the stored collection's traversal order (`size`, `do:`, `first`, `at:` on an
   ordered end only, 1-based, refused with rc6's `PBValidationError` texts (decision P3-21), `includes:` by identity, `collect:`, `allSatisfy:`, `asArray`), the members of a
   maintained-key end's entry records; `attribute:of:` navigates a role; `PBEntityVersion >> cell`. A one end bound
-  by lineage is `PBNotSupportedError` until Task 13. Every computed attribute and aggregate is now evaluated when
+  by lineage was `PBNotSupportedError` until Task 13. Every computed attribute and aggregate is now evaluated when
   read, its cells read through a `PBReadContext` (`src/protobase/resolution.st`): the session's snapshot for an
   entity version, the view's reader for an object view; a Computed defined in Python stays refused (P3-4). The
   kind of a catalog expression is now inferred from its stored tree too (`PBSchema termKind:type:` took only
@@ -211,6 +211,20 @@ gives over its own corpus, recorded and replayed in one run.
   `descriptor_resolution.st` compares every computed vector with rc6's answer; `rc6_corpus_resolution.sh` compares
   every computed value of the corpus (rule `PYTHON_COMPUTED` replaces `COMPUTED`) and reuses a corpus named by
   `RC6_CORPUS`.
+- **Valid time and lineage are read** (plan Task 13, D108, D109, D111; decision P3-22): `PBSemanticSession >>
+  validAt:` answers a new session at a date (a `CalendarDate` or a `DateTime`; anything else is refused with rc6's
+  text), the receiver unchanged and the verified model shared. A one end bound by lineage, which Task 12b refused,
+  now follows the member of the lineage that holds at the session's date, or now without one (rc6's
+  `resolve_lineage`; two members holding are refused naming them), through navigation and through an expression's
+  path step. At a date, a many end's `PBMembers` gives only the members whose period holds (`size`, `do:`, `at:`
+  and `includes:` follow them; `collection` stays the stored one). `lineageOf:` lists a lineage in the order of
+  its periods. `src/protobase/validtime.st` holds `PBPeriods` (rc6's `period_holds`, `_bounds`, `_now`,
+  `Periods`) and `PBLineage`. `tests/unit/entity_read_roles.st` replays 80 reads of 12 rc6 lineage, valid-time and
+  identity tests (a third pinned set of `py_rc6_entity_reads.py`, set `lineage`, which records sessions at a date
+  and `lineage`, `size`, `includes`, `collection_count` and `valid_at`); `tests/unit/valid_time_read.st` compares
+  members, positions and lineages at dates over `build_erp.py`'s database and an ordered end with periods, against
+  rc6's answers recorded by `tests/interop/py_rc6_valid_time.py`; the semantic replay answers the corpus's
+  `lineage` calls.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 
