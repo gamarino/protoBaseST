@@ -1,8 +1,8 @@
 "-- entities.st: entity versions, the semantic session's read of a record --
 
-Phase 3 of the rc6 parity programme, Task 12a (proto_db v2.0.0rc6 semantic/entities.py: Schema :437, Version, the
-session reader _ConceptReader :915, evaluate_concept :896, Operations.get :1286, attribute :1293, record :1223,
-handle :1211, _computed_in_kind :2216; semantic/session.py _conversion_reader :286, _converted :300, _notes_of :390,
+Phase 3 of the rc6 parity programme, Tasks 12a and 12b (proto_db v2.0.0rc6 semantic/entities.py: Schema :437,
+Version, the session reader _ConceptReader :915, evaluate_concept :896, Operations.get :1286, attribute :1293,
+navigate :1319, version_of :1236, record :1223, handle :1211, _EndIndex :371, Members :807, _computed_in_kind :2216; semantic/session.py _conversion_reader :286, _converted :300, _notes_of :390,
 notes :415, notes_usage :425; catalog/atoms.py notes_value :929, entity_notes :937; semantic/notes.py usage :92;
 semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :585).
 
@@ -34,7 +34,7 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
         what reading aName of the version answers, in rc6's order: a retired name is refused naming its migration;
         an alias reads its element; an intent resolved through the registry must be one (else rc6's text) and is
         then refused, PBNotSupportedError naming the intent and the entity's type (a bound intent is Task 19's,
-        invoking it phase 5's); a role is navigated (navigate:from:, Task 12b; refused until then); a computed
+        invoking it phase 5's); a role is navigated (navigate:from:); a computed
         attribute only the catalog declares (a defined concept or a data-declared one) is evaluated from its
         expression through the session's reader, in its expression's kind (a defined concept that reads itself is
         PBValidationError, rc6's text); anything else is read through the registry with the record's implicit
@@ -42,6 +42,14 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
         field with none and for a name nothing defines (a note's name included), a computed attribute evaluated
         (one defined in Python is refused, P3-4). UNKNOWN and NO_VALUE are answered as themselves (D83). A value an
         element's expression declares is given in its kind (a decimal sum over no member is the decimal 0)
+    navigate: aRole from: aVersionOrHandle
+        rc6's Operations.navigate (Task 12b, decision P3-20): a one end answers the version its stored value
+        designates (versionOf:) or nil; a many end its PBMembers; a name that is no role is PBValidationError
+        (rc6's text); a one end bound by lineage is PBNotSupportedError until Task 13
+    versionOf: aStoredValue
+        rc6's version_of: a handle's current version (nil for an absent cell), a version-bound reference's bound
+        version (isBound, converted without the entity's notes, D82), a record's version (a relationship atom),
+        nil for nothing linked; anything else is PBValidationError (rc6's text)
     notes: aHandleOrVersion
         the notes of the entity, name -> value (a PBItemMap, empty for none), read from the root
         __semanticNotes of the version (rc6's catalog/atoms.py entity_notes: a value or an entry that is not a
@@ -55,17 +63,20 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
         _parents_of): for a record of a type of the catalog, its type name; for a data type's record (D110), its
         type name and then its supertypes; nil for any other value
   PBEntityVersion
-      what versionAt: answers: reader, record (the record converted), entity (its cell's handle; nil for a
+      what versionAt: answers: reader, record (the record converted), entity and cell (its cell's handle; nil for a
       relationship atom without identity), _storedAtom and isBound (a bound version, Task 12b), notes, and = (the same
       entity and the same record oid). It answers isPBEntityVersion, as PBSemanticJson reads it.
+  PBMembers
+      what navigating a many end answers (rc6's Members): the members as versions in the stored collection's
+      traversal order (its own comment, below)
 
 Nothing is cached (decision P3-13): every answer reads the session's verified model (PBSemanticStore's memo, P3-18)
 and the snapshot. The implicit parents of a record that is itself reached as a parent of another record are given
 too: the session's block is asked for every object node of the walk.
 
 What protoBaseST answers differently (docs/deviations.md): reading an intent is PBNotSupportedError where rc6 answers
-a bound intent (Task 19 decides what a version's message send is; invoking is phase 5's); a role is
-PBNotSupportedError until Task 12b."
+a bound intent (Task 19 decides what a version's message send is; invoking is phase 5's); navigating a one end bound
+by lineage is PBNotSupportedError until Task 13; PBMembers answers Smalltalk's collection messages."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -274,11 +285,18 @@ PBSchema >> _elementKind: aTypeName element: anElement active: anActive
   (anElement includesKey: 'target') ifTrue: [^ nil].
   ^ anElement at: 'value_type' ifAbsent: [nil].
 
-PBSchema >> _membersType: anOver type: aTypeName
-  | steps typeName |
+"A node of an expression tree as an Array: a catalog's tree is made of PBFrozenLists (Task 12b), a parsed one of
+ Arrays. Any other value as it is."
+PBSchema class >> _plainNode: aNode
+  ^ (aNode isClassObject not and: [aNode isKindOf: PBFrozenList]) ifTrue: [aNode asArray] ifFalse: [aNode].
+
+PBSchema >> _membersType: anOverTerm type: aTypeName
+  | anOver steps typeName |
+  anOver := PBSchema _plainNode: anOverTerm.
   steps := (anOver isString and: [anOver isSymbol not])
     ifTrue: [{ anOver }]
-    ifFalse: [((anOver isKindOf: Array) and: [anOver size >= 2 and: [(anOver at: 1) = 'via' and: [(anOver at: 2) = #('self')]]])
+    ifFalse: [((anOver isKindOf: Array) and: [anOver size >= 2 and: [(anOver at: 1) = 'via'
+        and: [(PBSchema _plainNode: (anOver at: 2)) = #('self')]]])
       ifTrue: [anOver copyFrom: 3 to: anOver size]
       ifFalse: [nil]].
   steps isNil ifTrue: [^ nil].
@@ -290,8 +308,9 @@ PBSchema >> _membersType: anOver type: aTypeName
     typeName := element at: 'target'].
   ^ typeName.
 
-PBSchema >> _kindOf: aNode type: aTypeName active: anActive
-  | op args |
+PBSchema >> _kindOf: aTerm type: aTypeName active: anActive
+  | aNode op args |
+  aNode := PBSchema _plainNode: aTerm.
   ((aNode isKindOf: Array) and: [aNode notEmpty and: [(aNode at: 1) isString]]) ifFalse: [^ nil].
   op := aNode at: 1.
   args := aNode allButFirst.
@@ -382,9 +401,11 @@ PBEntityReader >> implicitParentsOf: aRecord in: aSchema
     ^ { typeName } , (entity at: 'supertypes' ifAbsent: [#()]) asArray].
   ^ { typeName }.
 
-"The implicit-parents block of PBResolution resolve:in:registry:implicit: over aSchema."
+"What PBResolution resolve:in:registry:implicit: reads with over aSchema: the implicit parents of a record and
+ the cells of the session's snapshot (a PBReadContext; a computed value's path through a role reads them,
+ decision P3-20)."
 PBEntityReader >> implicitBlock: aSchema
-  ^ [:aNode | self implicitParentsOf: aNode in: aSchema].
+  ^ PBReadContext implicit: [:aNode | self implicitParentsOf: aNode in: aSchema] source: session snapshot.
 
 "The implicit-parents block of a record read with no catalog (a record built in memory under a registry): its type
  name, rc6's implicit parent of a semantic class's instance."
@@ -426,21 +447,30 @@ PBEntityReader >> _pyTypeName: aValue
 "aRecord as the migrations of its type describe it (session.py _converted): aRecord itself when none applies.
  aHandle is its identity (nil: not known); with a handle the conversion reads the entity's notes."
 PBEntityReader >> convert: aRecord entity: aHandleOrNil schema: aSchema
+  ^ self convert: aRecord entity: aHandleOrNil schema: aSchema notes: true.
+
+"As convert:entity:schema:, the entity's notes read only when readNotes is true (false for a version a role binds:
+ its record carries no version, so the notes of that version cannot be resolved; D82)."
+PBEntityReader >> convert: aRecord entity: aHandleOrNil schema: aSchema notes: readNotes
   | typeName migrations |
   typeName := PBMigrations typeNameOf: aRecord.
   typeName isNil ifTrue: [^ aRecord].
   migrations := PBMigrations migrationsOf: typeName in: aSchema model migrationItems: session _migrationItems.
   migrations isEmpty ifTrue: [^ aRecord].
-  ^ PBMigrations convert: aRecord migrations: migrations reader: (self conversionReader: aHandleOrNil schema: aSchema).
+  ^ PBMigrations convert: aRecord migrations: migrations
+    reader: (self conversionReader: aHandleOrNil schema: aSchema notes: readNotes).
 
 "rc6's _conversion_reader: the entity, the composed catalog, whether a cell exists in the version, the entity's
  notes (with a handle), and the record builder of a type of the catalog (PBEntityRecord)."
 PBEntityReader >> conversionReader: aHandleOrNil schema: aSchema
+  ^ self conversionReader: aHandleOrNil schema: aSchema notes: true.
+
+PBEntityReader >> conversionReader: aHandleOrNil schema: aSchema notes: readNotes
   | snapshot |
   snapshot := session snapshot.
   ^ PBConversionReader entity: aHandleOrNil model: aSchema model
     exists: [:aName | (snapshot getMutable: aName) notNil]
-    notes: (aHandleOrNil isNil ifTrue: [nil] ifFalse: [[self _notesOf: aHandleOrNil name]])
+    notes: ((aHandleOrNil isNil or: [readNotes not]) ifTrue: [nil] ifFalse: [[self _notesOf: aHandleOrNil name]])
     records: [:aTypeName |
       (aSchema has: aTypeName)
         ifTrue: [[:aState | PBEntityRecord typeName: aTypeName state: aState parents: nil]]
@@ -493,10 +523,101 @@ PBEntityReader >> _intent: aName of: aRecord type: aTypeName schema: aSchema
   ^ PBNotSupportedError signal: 'The intent ' , (PBStatements repr: aName) , ' of ' , (PBStatements repr: aTypeName)
     , ' is read from a version; binding an intent to a version is not implemented in this version (not-done.md)'.
 
-"Navigating the role aRole from aVersionOrHandle: plan Task 12b."
+"--- navigate (:1319), version_of (:1236), the stored end (_EndIndex :371), Members (:807) ---"
+
+"What navigating the role aRole from aVersionOrHandle answers (rc6's Operations.navigate): a one end the version its
+ stored value designates (versionOf:), or nil; a many end its PBMembers in the stored collection's order (empty for
+ an end that holds nothing). A retired name is refused naming its migration, an alias navigates its element, and a
+ name that is no role of the type is PBValidationError (rc6's texts). A one end bound by lineage (D111) is
+ PBNotSupportedError until Task 13 follows a lineage."
 PBEntityReader >> navigate: aRole from: aVersionOrHandle
-  ^ PBNotSupportedError signal: 'navigate: the role ' , (PBStatements repr: aRole)
-    , ' is navigated by a later task of phase 3; navigating a role is not implemented in this version (not-done.md)'.
+  | schema record typeName role element value |
+  schema := self schema.
+  (aVersionOrHandle isClassObject not and: [aVersionOrHandle isKindOf: PBEntityVersion])
+    ifTrue: [record := aVersionOrHandle record]
+    ifFalse: [
+      | handle |
+      handle := self _handle: aVersionOrHandle where: 'navigate'.
+      record := self convert: (self _record: handle where: 'navigate' schema: schema) entity: handle schema: schema].
+  typeName := PBMigrations typeNameOf: record.
+  schema checkNotRetired: typeName name: aRole where: 'navigate'.
+  role := schema currentName: typeName name: aRole.
+  element := schema element: typeName name: role.
+  (element isNil or: [(element includesKey: 'target') not]) ifTrue: [
+    ^ PBValidationError signal: (PBStatements repr: typeName) , ' has no role ' , (PBStatements repr: role)].
+  value := PBExpressionEvaluator storedStep: record name: role.
+  (PBEntityReader isSingleEnd: element) ifTrue: [
+    ((element at: 'binding' ifAbsent: ['identity']) = 'lineage'
+        and: [value isClassObject not and: [value isKindOf: PBMutableObject]]) ifTrue: [
+      ^ PBNotSupportedError signal: 'navigate: the role ' , (PBStatements repr: role) , ' of '
+        , (PBStatements repr: typeName) , ' is bound by lineage; following a lineage to the member that holds at '
+        , 'the date read is not implemented in this version (not-done.md)'].
+    ^ self versionOf: value].
+  ^ PBMembers reader: self collection: ((PBEntityReader _isUnset: value) ifTrue: [nil] ifFalse: [value])
+    ordered: (element at: 'ordered' ifAbsent: [false]) == true
+    entries: (self _endHoldsEntries: element owner: typeName schema: schema).
+
+"Whether anElement (a role or a relation item) is a one end, holding one target (cardinality one or 0..1)."
+PBEntityReader class >> isSingleEnd: anElement
+  ^ #('one' '0..1') includes: (anElement at: 'cardinality' ifAbsent: [nil]).
+
+PBEntityReader class >> _isUnset: aValue
+  ^ aValue isNil or: [aValue == PBMissing default].
+
+"The version a stored role value designates (rc6's version_of): a handle's current version (nil when its cell is
+ absent), a version-bound reference's bound version (converted without the entity's notes, isBound), a record's
+ version (a relationship atom: no entity, the stored atom kept); nil for nothing linked. Anything else is
+ PBValidationError (rc6's text)."
+PBEntityReader >> versionOf: aRaw
+  | schema found |
+  (PBEntityReader _isUnset: aRaw) ifTrue: [^ nil].
+  schema := self schema.
+  (aRaw isClassObject not and: [aRaw isKindOf: PBMutableObject]) ifTrue: [
+    found := session snapshot getMutable: aRaw name.
+    found isNil ifTrue: [^ nil].
+    ^ PBEntityVersion reader: self record: (self convert: found entity: aRaw schema: schema) entity: aRaw
+      stored: nil bound: false].
+  (PBExpressionEvaluator _isBoundReference: aRaw) ifTrue: [
+    ^ PBEntityVersion reader: self
+      record: (self convert: (aRaw at: 'version') entity: (aRaw at: 'entity') schema: schema notes: false)
+      entity: (aRaw at: 'entity') stored: nil bound: true].
+  (PBExpressionEvaluator _isAtom: aRaw) ifTrue: [
+    ^ PBEntityVersion reader: self record: (self convert: aRaw entity: nil schema: schema) entity: nil
+      stored: aRaw bound: false].
+  ^ PBExpressionEvaluator _operandError: 'A role holds records, identity handles or version-bound references, not '
+    , (PBExpressionEvaluator describeOperand: aRaw) value: aRaw.
+
+"Whether the many end anElement of anOwner stores entry records {member, key} (rc6's _EndIndex.entries: it declares
+ a maintained key, a path role.attribute through an identity role of the member, on itself or on its inverse one
+ end). The key is the first such path met before any shape rc6 refuses when the end is written; the refusals
+ themselves are writes' (phase 5)."
+PBEntityReader >> _endHoldsEntries: anElement owner: anOwner schema: aSchema
+  | memberType inverse paths key |
+  (anElement at: 'binding' ifAbsent: ['identity']) = 'identity' ifFalse: [^ false].
+  memberType := anElement at: 'target'.
+  inverse := (anElement at: 'inverse' ifAbsent: [nil]) isNil
+    ifTrue: [nil]
+    ifFalse: [aSchema element: memberType name: (anElement at: 'inverse')].
+  paths := ((anElement at: 'index_by' ifAbsent: [nil]) ifNil: [#()]) asOrderedCollection.
+  (inverse notNil and: [(inverse includesKey: 'target') and: [PBEntityReader isSingleEnd: inverse]]) ifTrue: [
+    ((inverse at: 'index_by' ifAbsent: [nil]) ifNil: [#()]) do: [:path | (paths includes: path) ifFalse: [paths addLast: path]]].
+  key := nil.
+  paths do: [:path |
+    | steps |
+    steps := (path subStrings: '.') asArray.
+    steps size = 1 ifFalse: [
+      | role target |
+      role := aSchema lookup: memberType name: steps first.
+      target := (role isNil or: [(role includesKey: 'target') not])
+        ifTrue: [nil]
+        ifFalse: [steps size < 2 ifTrue: [nil] ifFalse: [aSchema lookup: (role at: 'target') name: (steps at: 2)]].
+      (steps size ~= 2 or: [role isNil or: [(role includesKey: 'target') not or: [(PBEntityReader isSingleEnd: role) not
+          or: [(role at: 'binding' ifAbsent: ['identity']) ~= 'identity' or: [target isNil
+          or: [(target includesKey: 'target') or: [(target at: 'kind' ifAbsent: ['field']) ~= 'field']]]]]]])
+        ifTrue: [^ key notNil].
+      key notNil ifTrue: [^ true].
+      key := path]].
+  ^ key notNil.
 
 "--- the session's reader (_ConceptReader :915) and defined concepts (evaluate_concept :896) ---"
 
@@ -725,3 +846,121 @@ PBEntityVersion >> hash
 PBEntityVersion >> printOn: aStream
   aStream nextPutAll: 'PBEntityVersion('; print: (entity isNil ifTrue: [nil] ifFalse: [entity name]);
     nextPutAll: ', '; nextPutAll: (self typeName ifNil: ['?']); nextPut: $).
+
+"The cell of the entity this is a version of: its identity handle (entity), nil for a relationship atom without
+ identity (D108). Plan Task 12b; the spelling the guide's chapters read."
+PBEntityVersion >> cell
+  ^ entity.
+
+"=== PBMembers (entities.py Members :807) ==========================================================
+
+The members of a many end, as versions, in the stored collection's traversal order (a PBList as stored, a PBSet by
+its hash keys); an end that holds nothing has none. A maintained-key end stores entry records {member, key}: its
+members are the entries' members, never the entries (rc6 row 44). Each member is read when it is reached
+(PBEntityReader versionOf:): a handle whose cell is absent gives no member, though size counts it, as rc6's len
+does. Members read at a date (D111, rc6's holds) are Task 13's.
+
+  aMembers collection        the stored PBList or PBSet (of entries, for a maintained-key end), nil while empty
+  aMembers ordered           whether the end is ordered (a PBList) or not (a PBSet)
+  aMembers size, isEmpty     the stored collection's count
+  aMembers do: aBlock        each member version, in traversal order
+  aMembers first             the first member; PBUserError when there is none
+  aMembers at: anIndex       the member at the 1-based anIndex of an ordered end; an unordered end has no
+                             positions (PBUserError, rc6's text)
+  aMembers includes: aValue  whether aValue (a version, or a stored value) is a member, by its identity: an
+                             entity's cell, a bound reference's cell and version, a record's oid (rc6 _identity)
+  aMembers collect: aBlock, select: aBlock, detect:ifNone:, allSatisfy:, anySatisfy:, asArray
+                             as a Smalltalk collection's, over the members in traversal order (collect: and
+                             select: answer an Array)"
+Object subclass: #PBMembers instanceVariableNames: 'reader collection ordered entries'.
+
+PBMembers class >> reader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries
+  ^ self basicNew _setReader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries.
+
+PBMembers >> _setReader: anEntityReader collection: aCollectionOrNil ordered: isOrdered entries: holdsEntries
+  "Runs once, on a fresh instance."
+  reader isNil ifFalse: [^ PBUserError signal: 'PBMembers is immutable'].
+  reader := anEntityReader.
+  collection := aCollectionOrNil.
+  ordered := isOrdered == true.
+  entries := holdsEntries == true.
+  ^ self.
+
+PBMembers >> isPBMembers
+  ^ true.
+
+PBMembers >> collection
+  ^ collection.
+
+PBMembers >> ordered
+  ^ ordered.
+
+"The member a stored element designates: an entry's member for a maintained-key end, the element otherwise."
+PBMembers >> _raw: anElement
+  ^ entries ifTrue: [anElement state at: 'member' ifAbsent: [nil]] ifFalse: [anElement].
+
+PBMembers >> size
+  ^ collection isNil ifTrue: [0] ifFalse: [collection count].
+
+PBMembers >> isEmpty
+  ^ self size = 0.
+
+PBMembers >> notEmpty
+  ^ self isEmpty not.
+
+PBMembers >> do: aBlock
+  collection isNil ifTrue: [^ self].
+  collection do: [:each |
+    | found |
+    found := reader versionOf: (self _raw: each).
+    found isNil ifFalse: [aBlock value: found]].
+
+PBMembers >> first
+  self do: [:each | ^ each].
+  ^ PBUserError signal: 'The end holds no members'.
+
+PBMembers >> at: anIndex
+  ordered ifFalse: [^ PBUserError signal: 'The members of an unordered end have no positions'].
+  (collection isNil or: [anIndex isInteger not or: [anIndex < 1 or: [anIndex > collection count]]]) ifTrue: [
+    ^ PBUserError signal: 'The ordered end has no member at ' , anIndex printString].
+  ^ reader versionOf: (self _raw: (collection getAt: anIndex - 1)).
+
+PBMembers >> includes: aValue
+  | raw wanted |
+  raw := (aValue isClassObject not and: [aValue isKindOf: PBEntityVersion])
+    ifTrue: [aValue entity notNil ifTrue: [aValue entity] ifFalse: [aValue record]]
+    ifFalse: [aValue].
+  wanted := [PBExpressionEvaluator _identity: raw] on: PBValidationError do: [:e | e return: nil].
+  (wanted isNil or: [collection isNil]) ifTrue: [^ false].
+  collection do: [:each |
+    (PBExpressionEvaluator _identity: (self _raw: each)) = wanted ifTrue: [
+      ^ true]].
+  ^ false.
+
+PBMembers >> asArray
+  | out |
+  out := OrderedCollection new.
+  self do: [:each | out addLast: each].
+  ^ out asArray.
+
+PBMembers >> collect: aBlock
+  ^ self asArray collect: aBlock.
+
+PBMembers >> select: aBlock
+  ^ self asArray select: aBlock.
+
+PBMembers >> detect: aBlock ifNone: anAbsentBlock
+  self do: [:each | (aBlock value: each) ifTrue: [^ each]].
+  ^ anAbsentBlock value.
+
+PBMembers >> allSatisfy: aBlock
+  self do: [:each | (aBlock value: each) ifFalse: [^ false]].
+  ^ true.
+
+PBMembers >> anySatisfy: aBlock
+  self do: [:each | (aBlock value: each) ifTrue: [^ true]].
+  ^ false.
+
+PBMembers >> printOn: aStream
+  aStream nextPutAll: 'PBMembers('; nextPutAll: (ordered ifTrue: ['ordered'] ifFalse: ['unordered']);
+    nextPutAll: ', '; print: self size; nextPut: $).

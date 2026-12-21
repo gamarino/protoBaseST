@@ -1,0 +1,194 @@
+"EXPECT: ok 20"
+"Entity versions: roles, members, bound references, entry records and maintained aggregates (plan phase 3, Task 12b;
+ decision P3-20, which ends P2-15). Three parts.
+
+ In memory (rc6 test_semantic_classes.py, the row of declarations_checklist.tsv routed to Task 12b): an aggregate
+ over the members of a many end, whose computed term is missing for one member, skips it (rc6's own assertion:
+ total 10, count 3), read under a registry with no session (PBEntityReader read:of:registry:). The members are
+ records stored in the end's PBList, so no cell is read.
+
+ Over spaces rc6 built (the rows of semantic_checklist.tsv routed to Task 12b). ../interop/_rc6_entity_reads.sh
+ record OUT roles runs rc6's own test functions of those rows with the rc6 venv and records every navigate and
+ attribute read they make (py_rc6_entity_reads.py, pinned by count and SHA-256): a version is addressed by its path,
+ a cell and then the roles navigated, with the member's position in traversal order for a many end (a Set by its
+ elements' hash keys, a List as stored: decision P3-12, the order is compared). Each read is replayed at its own ref
+ through PBEntityReader (versionAt:, navigate:from:, attribute:of:; _entityreplay.st) and compared whole with rc6's
+ through compare_semantic.py --strict: a version by its row form (its entity's cell, its record's type and every
+ stored value, so a bound version and the current one differ), the members of a many end as those forms in order,
+ with ordered. The rc6 assertions the recording does not hold are checked here on the same spaces: the one atom
+ both ends hold (the same stored atom), the entry records of a maintained-key end and its members, the cell name
+ of a subtype's entity, the records' stored aggregates, and which records store a maintained aggregate.
+
+ On the ERP database of the model track (examples/model/build_erp.py, built by rc6 into a mktemp -d directory), what
+ chapters M3 and M4 assume (plan Task 12b, 'Assumed by the M3/M4 drafts'; the values rc6 answers, from the plan):
+ the two quotes of deal 4 read their recipient's company as bound ('Northgate Trading', 'Meridian Holdings') while
+ Pat Doe read now is at 'Meridian Holdings'; the first quote's recipient is not = to Pat read now, and its cell is
+ hers (rc6: quote.recipient == pat is False, quote.recipient.entity == pat.entity is True); an order line, a
+ relationship atom without identity, has no cell (D108), a price agreement (identified) has one; PBMembers answers
+ size, first, do:, includes:, collect: (whose answer answers asArray and asSortedCollection) and allSatisfy: in
+ traversal order.
+
+ SKIP of the second and third parts only without the rc6 interop venv."
+
+Import from: 'protobase'.
+Import from: '_check'.
+Import from: '_acmefixtures'.
+Import from: '_entityreplay'.
+Import from: 'protobase/modules/acme_sales'.
+Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_sales'.
+Import from: 'protobase/modules/erp_unknown'.
+Import from: 'protobase/modules/erp_pricing'.
+
+| c registry thing holder tree made replay compared requests firstOf reader snap version members lines product
+  order erpTree erpSpace erp cellsOf deal quotes recipients pat line agreement items seen |
+c := Check new.
+
+"--- test_a_sum_over_members_whose_computed_term_is_missing_skips_them (acme_reads, in memory) -------------------"
+
+registry := PBRegistry build: #('base' 'acme_reads') from: (PBModuleDirectory modules: { PBBaseModule. AcmeReadsFixture }).
+thing := [:pairs | PBEntityRecord typeName: 'acme.reads.Thing' state: (PBFrozenDict withAssociations: pairs) parents: nil].
+holder := PBEntityRecord typeName: 'acme.reads.Holder'
+  state: (PBFrozenDict withAssociations: { 'things' -> (((PBList new appendLast: (thing value: { 'a' -> 1 }))
+    appendLast: (thing value: #())) appendLast: (thing value: { 'a' -> 4 })) })
+  parents: nil.
+c that: 'rc6 test_a_sum_over_members_whose_computed_term_is_missing_skips_them'
+  is: { PBEntityReader read: 'total' of: holder registry: registry. PBEntityReader read: 'count' of: holder registry: registry }
+  equals: #(10 3).
+
+"--- over the spaces rc6's tests built ---------------------------------------------------------------------------"
+
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
+  c report displayNl.
+  Smalltalk exit: 0].
+tree := (OSProcess command: 'mktemp -d') trimSeparators.
+erpTree := (OSProcess command: 'mktemp -d') trimSeparators.
+replay := EntityReadReplay in: tree.
+erpSpace := nil.
+[made := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'record'. tree. 'roles' }.
+made output displayNl.
+made exitCode = 0 ifFalse: [made errorOutput displayNl].
+c that: 'rc6 recorded the role reads of its tests, as pinned' is: made exitCode equals: 0.
+c that: 'the recording: reads, tests, pending, unrecorded'
+  is: (made output lines detect: [:l | l beginsWith: 'recorded'] ifNone: [''])
+  equals: 'recorded 29 reads of 5 tests (0 pending, 0 unrecorded)'.
+c that: 'every recorded read is answered here' is: replay writeActual equals: replay requests size.
+compared := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'compare'. tree }.
+compared output displayNl.
+compared exitCode = 0 ifFalse: [compared errorOutput displayNl].
+c that: 'every role read answers as rc6''s (compare_semantic.py --strict)' is: compared exitCode equals: 0.
+
+requests := replay requests.
+"The first recorded request of the rc6 test aSuffix names whose fn and fifth field match."
+firstOf := [:aTest :aFn :aKey :aValue |
+  | labels |
+  labels := (FileReference path: tree , '/labels.txt') contents lines.
+  requests detect: [:r |
+      ((labels at: (requests indexOf: r)) beginsWith: 'unit/' , aTest)
+        and: [(r at: 'fn') = aFn and: [(r at: aKey ifAbsent: [nil]) = aValue]]]
+    ifNone: [nil]].
+
+"test_relationship_atom_is_shared_by_both_collections: the assertions on the stored atom and the stored entries."
+order := firstOf value: 'test_semantic_relations.py::test_relationship_atom_is_shared_by_both_collections'
+  value: 'navigate' value: 'role' value: 'lines'.
+product := firstOf value: 'test_semantic_relations.py::test_relationship_atom_is_shared_by_both_collections'
+  value: 'navigate' value: 'role' value: 'order_lines'.
+reader := replay readerOf: order.
+lines := reader navigate: 'lines' from: (reader versionAt: (order at: 'cell')).
+members := reader navigate: 'order_lines' from: (reader versionAt: (product at: 'cell')).
+c that: 'rc6 test_relationship_atom_is_shared_by_both_collections: both ends read the one stored atom'
+  is: { lines size. members size. lines first record oid = members first record oid.
+    lines first _storedAtom pointer = members first _storedAtom pointer. lines first entity }
+  equals: { 1. 1. true. true. nil }.
+c that: 'rc6 test_relationship_atom_is_shared_by_both_collections: a maintained-key end yields members, never its entries'
+  is: { members ordered. lines ordered. members allSatisfy: [:v | v typeName = 'acme.sales.OrderLine'].
+    members collection elements asArray collect: [:entry | { entry class name. entry state keys asArray asSortedCollection asArray }] }
+  equals: { false. true. true. { { #PBObject. #('key' 'member') } } }.
+c that: 'rc6 test_relationship_atom_is_shared_by_both_collections: navigation from the atom reaches the order'
+  is: (reader navigate: 'order' from: lines first) entity name equals: (order at: 'cell').
+
+"test_role_typed_by_supertype_accepts_a_subtype: the subtype's cell name and the records' stored aggregates."
+order := firstOf value: 'test_semantic_relations.py::test_role_typed_by_supertype_accepts_a_subtype'
+  value: 'attribute' value: 'name' value: 'priority'.
+reader := replay readerOf: order.
+version := reader versionAt: (order at: 'cell').
+c that: 'rc6 test_role_typed_by_supertype_accepts_a_subtype: the rush order''s cell and record'
+  is: { ((order at: 'cell') copyFrom: 1 to: 21) = 'acme.sales.RushOrder#'. (order at: 'cell') size = (21 + 32).
+    ((order at: 'cell') copyFrom: 22 to: (order at: 'cell') size) allSatisfy: [:ch | '0123456789abcdef' includes: ch].
+    version typeName.
+    (PBResolution resolve: 'total' in: version record registry: nil) value printString }
+  equals: { true. true. true. 'acme.sales.RushOrder'. '15' }.
+snap := replay snapshotOf: order.
+c that: 'rc6 test_role_typed_by_supertype_accepts_a_subtype: the customer''s record stores committed 25'
+  is: (((snap mutableNames select: [:n | n beginsWith: 'acme.sales.Customer#']) collect: [:n |
+      (PBResolution resolve: 'committed' in: (snap getMutable: n) registry: nil) value printString]) asArray)
+  equals: #('25').
+
+"test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained: which records store it."
+order := firstOf value: 'test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained'
+  value: 'attribute' value: 'name' value: 'line_count'.
+c that: 'rc6 test_a_maintained_aggregate_added_...: the first order does not store line_count before a write moves it'
+  is: (((replay snapshotOf: order) getMutable: (order at: 'cell')) state keys asArray includes: 'line_count')
+  equals: false.
+items := requests select: [:r | (r at: 'fn') = 'attribute' and: [(r at: 'name') = 'line_count' and: [(r at: 'number') = 4]]].
+c that: 'rc6 test_a_maintained_aggregate_added_...: the relate stores line_count, seeded then moved: 3'
+  is: (((replay snapshotOf: items first) getMutable: (items first at: 'cell')) stateAt: 'line_count') equals: 3.
+items := requests select: [:r | (r at: 'fn') = 'attribute' and: [(r at: 'name') = 'open_orders' and: [(r at: 'number') = 7]]].
+c that: 'rc6 test_a_maintained_aggregate_added_...: bob stores open_orders 2 and ann 1'
+  is: (items collect: [:r | ((replay snapshotOf: r) getMutable: (r at: 'cell')) stateAt: 'open_orders']) asArray
+  equals: #(2 1).
+
+"--- the ERP database of the model track (M3 and M4) -------------------------------------------------------------"
+
+made := OSProcess run: 'bash' arguments: { '-c'.
+  'source ../interop/env_rc6.sh && PROTOBASE_REPO=../interop/.venv-rc6/protobase PYTHONPATH= PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" ../../examples/model/build_erp.py "$1"'.
+  'build'. erpTree , '/space' }.
+c that: 'rc6 built the ERP database' is: made exitCode equals: 0.
+made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
+erpSpace := PBObjectSpace storage: (PBFileStorage path: erpTree , '/space').
+erp := erpSpace openDatabase: 'erp'.
+snap := erp snapshotAt: erp history first.
+reader := PBEntityReader on: snap semanticSession.
+cellsOf := [:aType | (snap mutableNames select: [:n | (PBMigrations typeNameOf: (snap getMutable: n)) = aType]) asArray].
+deal := ((cellsOf value: 'erp.Opportunity') collect: [:n | reader versionAt: n])
+  detect: [:v | (v attribute: 'number') = 4].
+pat := ((cellsOf value: 'erp.Person') collect: [:n | reader versionAt: n]) detect: [:v | (v attribute: 'name') = 'Pat Doe'].
+quotes := reader navigate: 'quotes' from: deal.
+recipients := (quotes collect: [:q | reader navigate: 'recipient' from: q]) asArray.
+c that: 'M3: deal 4''s two quotes read their recipient as bound, Pat read now has moved'
+  is: { quotes size. quotes ordered. recipients collect: [:r | r attribute: 'company']. pat attribute: 'company'.
+    recipients collect: [:r | r isBound] }
+  equals: { 2. true. #('Northgate Trading' 'Meridian Holdings'). 'Meridian Holdings'. #(true true) }.
+c that: 'M3 edge: the first quote''s recipient is not Pat read now, yet it is her cell'
+  is: { recipients first = pat. recipients first cell = pat cell. recipients first cell name = pat cell name.
+    recipients first entity = pat entity }
+  equals: #(false true true true).
+order := reader versionAt: (cellsOf value: 'erp.SalesOrder') first.
+line := (reader navigate: 'lines' from: order) first.
+agreement := reader versionAt: (cellsOf value: 'erp.PriceAgreement') first.
+c that: 'M3 edge: an order line has no cell (D108), a price agreement has one'
+  is: { line cell. line entity. line typeName. agreement cell notNil. agreement cell name = (cellsOf value: 'erp.PriceAgreement') first }
+  equals: { nil. nil. 'erp.OrderLine'. true. true }.
+members := reader navigate: 'lines' from: order.
+seen := OrderedCollection new.
+members do: [:each | seen addLast: each].
+c that: 'M3/M4: PBMembers answers size, first, do:, includes:, collect: and allSatisfy: in traversal order'
+  is: { members size = seen size. members first = seen first. seen asArray = members asArray.
+    members includes: seen last. members includes: pat. (members collect: [:v | v typeName]) asArray asSet asArray.
+    (members collect: [:v | v attribute: 'quantity']) asSortedCollection asArray = ((seen collect: [:v | v attribute: 'quantity']) asSortedCollection asArray).
+    members allSatisfy: [:v | v cell isNil] }
+  equals: { true. true. true. true. false. #('erp.OrderLine'). true. true }.
+c that: 'an unordered end has no positions (rc6 Members.__getitem__)'
+  is: ([(reader navigate: 'opportunities' from: ((cellsOf value: 'erp.User') collect: [:n | reader versionAt: n]) first) at: 1. 'no error']
+    on: PBDBError do: [:e | e class name asString , ': ' , e messageText])
+  equals: 'PBUserError: The members of an unordered end have no positions'.
+c that: 'a name that is not a role of the type is refused, rc6''s text'
+  is: ([reader navigate: 'number' from: deal. 'no error'] on: PBDBError do: [:e | e class name asString , ': ' , e messageText])
+  equals: 'PBValidationError: ''erp.Opportunity'' has no role ''number'''.
+c report displayNl]
+  ensure: [
+    replay close.
+    erpSpace isNil ifFalse: [erpSpace close].
+    (FileReference path: tree) deleteAll.
+    (FileReference path: erpTree) deleteAll].

@@ -1056,6 +1056,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - Run `rc6_semantic_replay.sh --kind query --no-aggregate`, which covers the `STEP6` trees, `QUESTIONS` without aggregates and the chapter queries.
   - The S3-P query-part check in `rc6_python_computed.sh` (F5).
   - Routed here by Task 10 (its fix round 1): the `migrations_checklist.tsv` rows `test_semantic_migrations.py::test_a_query_reads_converted_records_by_the_new_name_and_the_alias` (a where and a select on the new name and on the alias read converted records) and `test_semantic_migrations.py::test_an_index_declared_after_a_rename_reads_every_record` (a where on either name over indexed ends finds every record: the planner never answers for a migrated element) (Task 10 fix round 1: its calls into the migration functions are replayed in `tests/unit/migrations_read.st`; the assertions are this task's).
+  - Routed here by Task 12b: the `semantic_checklist.tsv` row `test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained`. Its `counts` reads the orders through a query (`via` from the company's cell, `of_type`, `select` of `number` and `line_count`); its version reads (`line_count`, `open_orders`) and the stored aggregates it asserts are compared in `tests/unit/entity_read_roles.st`, so the missing assertion is the query's rows.
   - Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.

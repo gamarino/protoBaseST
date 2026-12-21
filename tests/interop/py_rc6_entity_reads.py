@@ -1,7 +1,9 @@
 """Records what proto_db v2.0.0rc6's semantic session answers when rc6's own tests read entity versions (plan phase 3,
-Task 12a; tests/interop/_rc6_entity_reads.sh, tests/unit/entity_read_fields.st).
+Tasks 12a and 12b; tests/interop/_rc6_entity_reads.sh, tests/unit/entity_read_fields.st and entity_read_roles.st).
 
-    py_rc6_entity_reads.py ROOT OUTDIR
+    py_rc6_entity_reads.py ROOT OUTDIR [SET]
+
+SET is "fields" (the default: the test functions of Task 12a, TESTS) or "roles" (those of Task 12b, ROLE_TESTS).
 
 ROOT is a directory holding rc6's tests/ and docs/, extracted with the extraction recipe (git archive of the pinned rc6
 commit). Each test function of TESTS (below) is run by a minimal stand-in for pytest (fixtures with yield, of the test
@@ -12,12 +14,19 @@ what rc6 answered:
 
     attribute(cell, name)     Operations.attribute: what reading the attribute name of the version of the entity in
                               cell answers (version.name, version[name])
+    navigate(cell, role)      Operations.navigate (session.navigate): what navigating the role answers from the
+                              version of the entity in cell, or from the entity's handle
     notes(cell)               SemanticSession.notes: the notes of the entity in cell (session.notes(h), version.notes())
     notes_usage(type_name)    SemanticSession.notes_usage(type_name) (type_name null: every type)
 
-A read whose answer has no JSON form (a version a role navigates to, the members of a many end, an intent bound to a
-version: Tasks 12b and 19) and a read of a relationship atom with no cell are not recorded; they are counted by kind
-in the test's "unrecorded". A read through a transaction that holds writes of its own is repeated on a fresh session
+A version is addressed by a path (Task 12b): the cell of an entity, then "steps", each [role, index], the role
+navigated and, for a many end, the position of the member in the members' traversal order (null for a one end). A
+version the session gave by get (or a query) is its cell with no steps; a version a role gave (a bound version, a
+relationship atom, a member) carries the path it was reached by, kept as the test navigates. A version answers as
+the semantic recorder's row form ({"entity", "type_name", "values"}, "bound" for a bound version) and the members of
+a many end as {"members": [each member's form, in traversal order], "ordered": bool}. A read whose answer has no
+JSON form (an intent bound to a version: Task 19) and a read of a version with no path (a relationship atom reached
+otherwise than by navigation) are not recorded; they are counted by kind in the test's "unrecorded". A read through a transaction that holds writes of its own is repeated on a fresh session
 over Database.snapshot_at(transaction.snapshot_ref): when the two outcomes differ the read is "pending" (it reads
 writes no version holds) and is counted, not recorded; otherwise it is recorded at the transaction's version, which
 protoBaseST opens with snapshotAt:.
@@ -28,11 +37,13 @@ in ISO 8601, UNKNOWN as {"unknown": true}, NO_VALUE as {"no_value": true}, a han
 
 Two files are written:
 - OUTDIR/run.json: {"tests": [{"id", "outcome", "unrecorded": {kind: count}, "pending": count}], "calls": [{"test",
-  "fn", "space", "database", "ref", "number", "cell", "name" or "type_name", "answer" or "refusal"}]}: what the
-  replay reads (space a directory under OUTDIR/spaces, ref the version's reference in base64);
+  "fn", "space", "database", "ref", "number", "cell", "steps" (when not empty), "name", "role" or "type_name",
+  "answer" or "refusal"}]}: what the replay reads (space a directory under OUTDIR/spaces, ref the version's reference
+  in base64);
 - OUTDIR/calls.json: the same calls without what differs between two runs (the space directory, the ref, the
   random part of a cell name: every cell name '<type>#<32 hex digits>' is numbered per test, '<type>#<n>', in the
-  order the test's calls first name it; a statement id 'stmt#<32 hex digits>' likewise), one call per line: the form
+  order the test's calls first name it; a statement id 'stmt#<32 hex digits>' likewise; the members of an unordered
+  end sorted, since a Set's traversal order follows the hash of the random cell names), one call per line: the form
   whose count and SHA-256 the harness pins. The recording is deterministic in that form.
 
 A test that fails under rc6, or a call that raises an exception not of proto_db, fails the recording (exit 1).
@@ -50,6 +61,7 @@ import tempfile
 import types
 
 ROOT, OUTDIR = sys.argv[1:3]
+SET = sys.argv[3] if len(sys.argv) > 3 else "fields"
 
 #: The rc6 test functions recorded: the rows of the semantic, statements and migrations checklists that plan Task 12a
 #: owns and that read a database a test writes (the in-memory rows of test_semantic_classes.py are checked by
@@ -81,10 +93,21 @@ TESTS = [
     "unit/test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution",
 ]
 
+#: The rc6 test functions of the rows plan Task 12b owns that read a database a test writes (the in-memory rows of
+#: test_semantic_classes.py are checked by tests/unit/entity_read_roles.st on records built in memory).
+ROLE_TESTS = [
+    "unit/test_semantic_relations.py::test_relationship_atom_is_shared_by_both_collections",
+    "unit/test_semantic_relations.py::test_version_binding_keeps_the_product_as_sold",
+    "unit/test_semantic_relations.py::test_role_typed_by_supertype_accepts_a_subtype",
+    "unit/test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained",
+    "unit/test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind",
+]
+
 CURRENT = {"test": None, "depth": 0, "tmp": None}
 CALLS = []
 FOREIGN = []
 SPACES = {}             # id(storage) -> directory
+PATHS = {}              # id(version or members) -> (the object, its path {"cell", "steps"})
 
 
 # --- a minimal pytest -----------------------------------------------------------------------------------------------
@@ -157,6 +180,7 @@ pytest.fail = lambda reason="", **_: (_ for _ in ()).throw(AssertionError(reason
 sys.modules["pytest"] = pytest
 sys.path.insert(0, ROOT)
 
+from proto_db.agent import operations as agent_operations  # noqa: E402
 from proto_db.agent.operations import to_json  # noqa: E402
 from proto_db.errors import (ProtoDBError, ProtoCorruptionError, ProtoNotSupportedError,  # noqa: E402
                              ProtoUserError, ProtoValidationError)
@@ -182,10 +206,65 @@ class _Unrecordable(Exception):
 
 
 def answer_form(value):
+    """A version in the semantic recorder's row form, the members of a many end as their forms in traversal order,
+    anything else as the agent interface's to_json writes it."""
+    if isinstance(value, entities_module.Version):
+        record = value.record
+        form = {"entity": None if value.entity is None else {"cell": value.entity.name},
+                "type_name": agent_operations._stored_type(record),
+                "values": {agent_operations._key(name, agent_operations._flat): row_form(item)
+                           for name, item in agent_operations._own(record).items()}}
+        if value._bound:
+            form["bound"] = True
+        return form
+    if isinstance(value, entities_module.Members):
+        return {"members": [answer_form(member) for member in value], "ordered": value.ordered}
+    if agent_operations._bound(value):
+        return agent_operations._flat(value)
     try:
         return to_json(value)
     except ProtoValidationError:
         raise _Unrecordable(type(value).__name__) from None
+
+
+def row_form(value):
+    """A stored value of a version's record, as the semantic recorder's row form writes it (py_rc6_semantic_record.py
+    answer_form): a bound reference and a scalar flat (a collection as {"collection", "count"}), a map or a list
+    item by item."""
+    if agent_operations._bound(value):
+        return agent_operations._flat(value)
+    if isinstance(value, dict):
+        return {agent_operations._key(key, agent_operations._flat): row_form(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [row_form(item) for item in value]
+    return agent_operations._flat(value)
+
+
+def path_of(value):
+    """The path of a version (or of the members of a many end), or of an entity's handle; None when it has none."""
+    if isinstance(value, MutableObject):
+        return {"cell": value.name, "steps": []}
+    found = PATHS.get(id(value))
+    if found is not None and found[0] is value:
+        return found[1]
+    if isinstance(value, entities_module.Version) and value.entity is not None:
+        return {"cell": value.entity.name, "steps": []}
+    return None
+
+
+def tag(value, path) -> None:
+    if path is not None and isinstance(value, (entities_module.Version, entities_module.Members)):
+        PATHS[id(value)] = (value, path)
+
+
+def walk(fresh, path):
+    """The version path designates, read again through the session fresh."""
+    ops = fresh._operations()
+    current = ops.get(MutableObject(path["cell"]))
+    for role, index in path["steps"]:
+        found = ops.navigate(current, role)
+        current = found if index is None else list(found)[index]
+    return current
 
 
 def outcome(fn, *args):
@@ -262,14 +341,67 @@ def recorder(fn_name, original, describe, replay):
     return wrapped
 
 
+def _path_fields(path) -> dict:
+    return {"cell": path["cell"], **({"steps": path["steps"]} if path["steps"] else {})}
+
+
 def _attribute_args(self, version, name):
-    if version.entity is None:
+    path = path_of(version)
+    if path is None:
         return self.session, None
-    return self.session, {"cell": version.entity.name, "name": name}
+    return self.session, {**_path_fields(path), "name": name}
 
 
 def _attribute_replay(fresh, self, version, name):
-    return fresh._operations().attribute(fresh.get(version.entity), name)
+    return fresh._operations().attribute(walk(fresh, path_of(version)), name)
+
+
+def _navigate_args(self, source, role):
+    path = path_of(source)
+    if path is None:
+        return self.session, None
+    return self.session, {**_path_fields(path), "role": role}
+
+
+def _navigate_replay(fresh, self, source, role):
+    return fresh._operations().navigate(walk(fresh, path_of(source)), role)
+
+
+def tagging(original):
+    """Wrap Operations.attribute or navigate: a version or the members it answers carries the path of its source
+    and the step it took, also when the call is not the outermost."""
+    def wrapped(self, source, name):
+        result = original(self, source, name)
+        path = path_of(source)
+        if path is not None:
+            tag(result, {"cell": path["cell"], "steps": path["steps"] + [[name, None]]})
+        return result
+    return wrapped
+
+
+def members_tagging(members_class):
+    """Members.__iter__ and __getitem__: each member carries the path of the members with its position."""
+    iterate, item = members_class.__iter__, members_class.__getitem__
+
+    def member_path(members, index):
+        path = path_of(members)
+        if path is None:
+            return None
+        role = path["steps"][-1][0]
+        return {"cell": path["cell"], "steps": path["steps"][:-1] + [[role, index]]}
+
+    def iter_wrapped(self):
+        for index, member in enumerate(iterate(self)):
+            tag(member, member_path(self, index))
+            yield member
+
+    def item_wrapped(self, index):
+        member = item(self, index)
+        if isinstance(index, int) and index >= 0:
+            tag(member, member_path(self, index))
+        return member
+    members_class.__iter__ = iter_wrapped
+    members_class.__getitem__ = item_wrapped
 
 
 def _notes_args(self, handle):
@@ -291,7 +423,9 @@ def _usage_replay(fresh, self, type_name=None):
 
 def patch_all():
     ops = entities_module.Operations
-    ops.attribute = recorder("attribute", ops.attribute, _attribute_args, _attribute_replay)
+    ops.attribute = recorder("attribute", tagging(ops.attribute), _attribute_args, _attribute_replay)
+    ops.navigate = recorder("navigate", tagging(ops.navigate), _navigate_args, _navigate_replay)
+    members_tagging(entities_module.Members)
     cls = session_module.SemanticSession
     cls.notes = recorder("notes", cls.notes, _notes_args, _notes_replay)
     cls.notes_usage = recorder("notes_usage", cls.notes_usage, _usage_args, _usage_replay)
@@ -376,8 +510,23 @@ def normalized(calls):
             return f"stmt#{table[key]}"
         form = {k: v for k, v in call.items() if k not in ("space", "ref")}
         text = json.dumps(form, ensure_ascii=False)
-        lines.append(STATEMENT.sub(statement, CELL.sub(cell, text)))
+        lines.append(json.dumps(unordered_sorted(json.loads(STATEMENT.sub(statement, CELL.sub(cell, text)))),
+                                ensure_ascii=False))
     return lines
+
+
+def unordered_sorted(value):
+    """value with the members of every unordered end sorted by their JSON text: a Set's traversal order follows the
+    hash of its members' random cell names, so it differs between two recordings (the replay compares the order
+    run.json holds, which is the space's own; only the pinned form drops it)."""
+    if isinstance(value, dict):
+        out = {key: unordered_sorted(item) for key, item in value.items()}
+        if out.get("ordered") is False and isinstance(out.get("members"), list):
+            out["members"] = sorted(out["members"], key=lambda m: json.dumps(m, ensure_ascii=False, sort_keys=True))
+        return out
+    if isinstance(value, list):
+        return [unordered_sorted(item) for item in value]
+    return value
 
 
 def main():
@@ -386,7 +535,7 @@ def main():
     patch_all()
     factory = file_storage_factory(spaces_dir)
     tests = []
-    for line in TESTS:
+    for line in {"fields": TESTS, "roles": ROLE_TESTS}[SET]:
         path, function = line.split("::")
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
         # Every test module loaded so far: a fixture may come from another one (test_agent_operations' db).

@@ -16,20 +16,22 @@
  through the entity reader of that version's semantic session (PBEntityReader versionAt:, attribute:of:, notes:,
  notesUsage:), and compare_semantic.py --strict compares every outcome with rc6's (a refusal text compared whole,
  through rc6_refusal_texts.tsv). A read through a transaction that holds writes of its own is counted by the
- recorder and left out (pending); a read whose answer has no JSON form (a version a role reaches, a bound intent:
- Tasks 12b and 19) is counted as unrecorded. Both counts are pinned below.
+ recorder and left out (pending); a read whose answer has no JSON form (a bound intent: Task 19) is counted as
+ unrecorded. Both counts are pinned below. Since Task 12b a version a role reaches is recorded too, in the semantic
+ recorder's row form, and a version is addressed by a path (a cell, then roles navigated): the replay is
+ _entityreplay.st's, shared with entity_read_roles.st.
 
  SKIP of the second part only without the rc6 interop venv (checked before the temporary directory is made)."
 
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_acmefixtures'.
+Import from: '_entityreplay'.
 Import from: 'protobase/modules/acme_delivery'.
 
-| c json t tree made registry read hit thing empty order line rush express plain d lin label linNames errorOf
-  requests actual spaces compared lines |
+| c t tree made registry read hit thing empty order line rush express plain d lin label linNames errorOf
+  replay compared |
 c := Check new.
-json := (Import from: 'json') JSON.
 t := [:items | PBTuple withAll: items].
 errorOf := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e class name asString , ': ' , e messageText]].
 read := [:aName :aRecord | PBEntityReader read: aName of: aRecord registry: registry].
@@ -82,7 +84,7 @@ c that: 'with no implicit parent a record of a classless type defines only its o
     (PBResolution linearize: empty registry: registry) size }
   equals: #(true 1).
 
-"--- test_absent_field_resolves_to_its_default_or_none (acme_delivery; total is Task 12b's) ----------------------"
+"--- test_absent_field_resolves_to_its_default_or_none (acme_delivery; total since Task 12b) --------------------"
 
 registry := PBRegistry build: #('base' 'acme_sales' 'acme_delivery')
   from: (PBModuleDirectory modules: { PBBaseModule. AcmeSalesModule. AcmeDeliveryModule }).
@@ -98,8 +100,8 @@ line := PBEntityRecord typeName: 'acme.sales.OrderLine'
   parents: nil.
 c that: 'rc6 test_absent_field_resolves_to_its_default_or_none: line.amount'
   is: (read value: 'amount' value: line) equals: (Decimal fromString: '2.50').
-c that: 'rc6 test_absent_field_resolves_to_its_default_or_none: order.total, an aggregate, waits for Task 12b'
-  is: ((errorOf value: [read value: 'total' value: order]) beginsWith: 'PBNotSupportedError') equals: true.
+c that: 'rc6 test_absent_field_resolves_to_its_default_or_none: order.total, a sum over no lines'
+  is: (read value: 'total' value: order) equals: 0.
 
 "--- test_supertype_extension_reaches_the_subtype --------------------------------------------------------------"
 
@@ -153,47 +155,20 @@ c that: 'rc6 test_a_field_named_stored_reads_on_an_atom_version: a version adds 
   c report displayNl.
   Smalltalk exit: 0].
 tree := (OSProcess command: 'mktemp -d') trimSeparators.
-spaces := Dictionary new.
+replay := EntityReadReplay in: tree.
 [made := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'record'. tree }.
 made output displayNl.
 made exitCode = 0 ifFalse: [made errorOutput displayNl].
 c that: 'rc6 recorded the entity reads of its tests, as pinned' is: made exitCode equals: 0.
 c that: 'the recording: reads, tests, pending, unrecorded'
   is: (made output lines detect: [:l | l beginsWith: 'recorded'] ifNone: [''])
-  equals: 'recorded 34 reads of 24 tests (1 pending, 2 unrecorded)'.
-lines := [:aName | ((FileReference path: tree , '/' , aName) contents lines reject: [:l | l isEmpty])
-  collect: [:l | json parse: l]].
-requests := lines value: 'requests.jsonl'.
-actual := WriteStream on: String new.
-requests do: [:request |
-  | form |
-  form := [| space snapshot reader |
-      space := spaces at: (request at: 'space')
-        ifAbsent: [spaces at: (request at: 'space') put: (PBObjectSpace storage: (PBFileStorage path: (request at: 'space')))].
-      snapshot := (space openDatabase: (request at: 'database')) snapshotAt: (request at: 'ref').
-      reader := PBEntityReader on: snapshot semanticSession.
-      Dictionary new at: 'answer' put: (PBSemanticJson toJson: (
-        (request at: 'fn') = 'attribute'
-          ifTrue: [reader attribute: (request at: 'name') of: (reader versionAt: (request at: 'cell'))]
-          ifFalse: [(request at: 'fn') = 'notes'
-            ifTrue: [reader notes: (PBMutableObject name: (request at: 'cell'))]
-            ifFalse: [reader notesUsage: (request at: 'type_name')]])); yourself]
-    on: Error do: [:e |
-      e return: (Dictionary new
-        at: 'refusal' put: (Dictionary new
-          at: 'class' put: ((e isKindOf: PBDBError) ifTrue: [e class name asString] ifFalse: ['HARNESS: ' , e class name asString]);
-          at: 'text' put: e messageText;
-          yourself);
-        yourself)].
-  PBSemanticJson writeJson: form on: actual.
-  actual nextPutAll: (String with: Character lf)].
-(FileReference path: tree , '/actual.jsonl') contents: actual contents.
-c that: 'every recorded read is answered here' is: actual contents lines size equals: requests size.
+  equals: 'recorded 36 reads of 24 tests (1 pending, 0 unrecorded)'.
+c that: 'every recorded read is answered here' is: replay writeActual equals: replay requests size.
 compared := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'compare'. tree }.
 compared output displayNl.
 compared exitCode = 0 ifFalse: [compared errorOutput displayNl].
 c that: 'every entity read answers as rc6''s (compare_semantic.py --strict)' is: compared exitCode equals: 0.
 c report displayNl]
   ensure: [
-    spaces do: [:each | each close].
+    replay close.
     (FileReference path: tree) deleteAll].

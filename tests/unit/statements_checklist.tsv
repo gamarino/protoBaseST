@@ -190,7 +190,7 @@ test_semantic_data_modules.py::test_a_data_module_describes_a_code_element	porte
 test_semantic_data_modules.py::test_a_data_module_states_no_certification_of_a_type	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
 test_semantic_data_modules.py::test_code_installed_later_with_the_same_structure_keeps_the_data_meaning_by_layer_order	ported	tests/unit/statements_read.st	rc6 test_code_installed_later_with_the_same_structure_keeps_the_data_meaning_by_layer_order
 test_semantic_data_types.py::test_a_declared_type_composes_like_a_code_type	ported	tests/unit/statements_read.st	rc6 test_a_declared_type_composes_like_a_code_type
-test_semantic_data_types.py::test_records_of_a_data_type_are_created_read_updated_and_queried	deferred	14a	its extent and via queries are Task 14a's and its role read Task 12b's; its field reads are compared with rc6 in entity_read_fields.st
+test_semantic_data_types.py::test_records_of_a_data_type_are_created_read_updated_and_queried	deferred	14a	its extent and via queries are Task 14a's; its field reads and its role read (Task 12b) are compared with rc6 in entity_read_fields.st
 test_semantic_data_types.py::test_notes_attach_to_a_record_of_a_data_type	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_data_types.py::test_a_record_is_reclassified_between_a_data_type_and_its_data_subtype	deferred	phase-5	a data_type statement or a record of a data type checked when written
 test_semantic_data_types.py::test_a_data_type_may_specialize_a_code_type	deferred	14a	its query over the code type's extent is Task 14a's; its two reads through the implicit parents are compared with rc6 in entity_read_fields.st

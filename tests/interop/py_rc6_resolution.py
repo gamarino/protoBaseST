@@ -58,10 +58,12 @@ of the linearization) or ``[k, j]`` (extension ``j`` of the chain of the registr
 going on to an older declaration's default, and when nothing after it answers, the hit is the first Field passed
 over with the value None. ``{"kind": "descriptor", "descriptor": its class name, "position", "module",
 "registry_name"}``, plus ``"value"``, the described value resolution.resolve answers, for a Field and for the
-three ends (Relation, Role, RelationTo: None); a Computed's or an Aggregate's value is not recorded (its evaluation
-may raise; phase 3 compares it, decision P2-15), and resolve is not called for it: the walk that finds it is this
-script's ``walk``, the same as _walk without evaluation, and for every other hit its position and value are
-checked against resolution.resolve's. An intent is a method hit (kind ``method``). Since Task 11 the corpus
+three ends (Relation, Role, RelationTo: None) and, since phase 3 Task 12b (decision P3-20, which ends P2-15), for a
+Computed and an Aggregate: the value resolution.resolve answers, the expression evaluated for the object inside
+``with snapshot:`` (its cells read through the snapshot); an evaluation that raises makes the answer the error. A
+Computed defined in Python (a callable, catalogued with languages ["python"]) has ``"python": true`` instead of a
+value: it is not evaluated, since protoBaseST refuses to evaluate it whatever it answers (decision P3-4). The walk that finds the hit is this script's ``walk``, the same as _walk
+without evaluation, and resolve's position is checked against it. An intent is a method hit (kind ``method``). Since Task 11 the corpus
 databases of the erp_* modules declare descriptors, so this branch runs over the corpus too (before, only
 rc6_corpus_resolution.sh's synthetic check ran it), and errors are ``{"error": class, "text": str}``, ``class`` the first of
 ProtoValidationError, ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError the raised class derives from.
@@ -229,10 +231,12 @@ def answer(obj, name) -> dict:
             kind = type(descriptor).__name__
             out = {"position": position, "kind": "descriptor", "descriptor": kind, "module": extension.module,
                    "registry_name": extension.registry_name}
-            if kind not in EVALUATED:
-                value, found = resolution.resolve(obj, name)
-                assert list(found) == position, (name, found, position)
-                out["value"] = notation.describe(value)
+            if getattr(descriptor, "function", None) is not None:
+                out["python"] = True    # not evaluated: protoBaseST refuses it whatever it answers (P3-4)
+                return out
+            value, found = resolution.resolve(obj, name)
+            assert list(found) == position, (name, found, position)
+            out["value"] = notation.describe(value)
             return out
         value, position = resolution.resolve(obj, name)
     except ProtoDBError as e:

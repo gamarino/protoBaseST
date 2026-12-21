@@ -4,15 +4,15 @@
  descriptor of S1-D is a definition of kind #descriptor: a Field answers its default, at its position {k. j}; a
  Field without a default answers undeclared and the walk passes it over to an older module's default (R150); when
  nothing after it answers, the hit is the first Field passed over, its value nil; an end answers nil; a computed
- attribute or an aggregate is a hit at its exact position. A computed attribute that reads only its record's own
- fields is evaluated (phase 3, Task 7), an absent result read as nil; one that navigates a role, and an aggregate,
- is refused until Task 12b (PBNotSupportedError, P2-15). The computed values expected are rc6's: the computed
- vectors (../conformance/vectors-computed/cases.json, pinned; recorded by tests/interop/py_rc6_computed_vectors.py
- from tests/interop/rc6_computed_modules/res_model.py and res_label.py, the Python version of the two modules
- below) read double, twice, is_open, loop1, cust_name and with_total on three records. Two answers differ until
- Task 12b, and the checks name them: cust_name (a path through a role), and with_total ('total + 1') on a record
- that does not hold the aggregate total, refused with the aggregate's name where rc6 sums no members. On a record
- that holds total, with_total reads the stored value, as rc6's does. An own attribute is found before any descriptor. An intent is a method; through a view, and through
+ attribute or an aggregate is a hit at its exact position, its value evaluated for its record when read, an absent
+ result read as nil: one that reads only its record's own fields since phase 3 Task 7, one that navigates a role
+ and an aggregate since Task 12b (decision P3-20, which ends P2-15). The computed values expected are rc6's: the
+ computed vectors (../conformance/vectors-computed/cases.json, pinned; recorded by
+ tests/interop/py_rc6_computed_vectors.py from tests/interop/rc6_computed_modules/res_model.py and res_label.py,
+ the Python version of the two modules below) read double, twice, is_open, loop1, cust_name and with_total on
+ three records, and every answer is rc6's, the two reads Task 7 refused included: cust_name (a path through a
+ role) and with_total ('total + 1') on a record that does not hold the aggregate total (a sum over no lines, plus
+ one). On a record that holds total, with_total reads the stored value, as rc6's does. An own attribute is found before any descriptor. An intent is a method; through a view, and through
  inherited, it is refused as proto_db refuses a call off a semantic session.
 
  Two modules over base: res_model declares the type res.Order; res_label, which depends on it, extends it with a
@@ -151,20 +151,14 @@ cases do: [:case |
   actual := errorOf value: [(snap view: record) perform: (case at: 'attr') asSymbol].
   actual = 'no error' ifTrue: [actual := (snap view: record) perform: (case at: 'attr') asSymbol].
   wanted := answerOf value: (case at: 'answer').
-  deferred := (case at: 'attr') = 'cust_name'
-    ifTrue: ['cust_name']
-    ifFalse: [((case at: 'attr') = 'with_total' and: [((case at: 'attrs') anySatisfy: [:pair | (pair at: 1) = 'total']) not])
-      ifTrue: ['total'] ifFalse: [nil]].
-  deferred isNil
-    ifTrue: [c that: 'a view reads a computed value as rc6 does' is: { case at: 'id'. actual } equals: { case at: 'id'. wanted }]
-    ifFalse: [
-      "rc6 answers a value (None for cust_name, 1 for with_total: a sum over no lines, plus one); protoBaseST
-       refuses the computed attribute that follows a role, or the aggregate one reads, until Task 12b (P2-15)."
-      c that: 'a computed value that follows a role or reads an absent aggregate is refused until Task 12b'
-        is: { case at: 'id'. actual. (case at: 'answer') includesKey: 'error'. wanted }
-        equals: { case at: 'id'. 'PBNotSupportedError: The computed attribute ''' , deferred
-          , ''' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'. false.
-          deferred = 'cust_name' ifTrue: [nil] ifFalse: [1] }]].
+  ((case at: 'attr') = 'cust_name' or: [(case at: 'attr') = 'with_total'
+      and: [((case at: 'attrs') anySatisfy: [:pair | (pair at: 1) = 'total']) not]])
+    ifTrue: [
+      "The two reads Task 7 refused (P2-15): a path through a role (absent here: rc6 answers None), and an
+       aggregate the record does not hold (a sum over no lines, plus one: rc6 answers 1)."
+      c that: 'a computed value that follows a role or reads an absent aggregate answers as rc6''s (Task 12b)'
+        is: { case at: 'id'. actual } equals: { case at: 'id'. wanted }]
+    ifFalse: [c that: 'a view reads a computed value as rc6 does' is: { case at: 'id'. actual } equals: { case at: 'id'. wanted }]].
 
 "A default that is the text of the no-default marker is a default (fix round 2): PBResolution undeclared is an
  object no declaration can spell, and protoST makes a short String identical to the Symbol of its characters."
@@ -172,9 +166,9 @@ hit := PBResolution resolve: 'marker' in: rec registry: registry.
 c that: 'a default ''undeclared'' (the characters of the marker''s Symbol) is a default, not the absence of one'
   is: { hit kind. hit value. hit position. view marker. PBResolution undeclared == #undeclared }
   equals: { #descriptor. 'undeclared'. #(1 1). 'undeclared'. false }.
-c that: 'a view refuses an aggregate''s value'
-  is: (errorOf value: [view total])
-  equals: 'PBNotSupportedError: The computed attribute ''total'' of ''res.Order'': evaluating an expression is not implemented in this version (not-done.md)'.
+c that: 'a view reads an aggregate''s value: a sum over no lines is the Integer 0 (Task 12b)'
+  is: (errorOf value: [view total. (view total = 0 and: [view total isInteger]) ifFalse: [PBUserError signal: 'not the Integer 0']])
+  equals: 'no error'.
 c that: 'a descriptor is not called with arguments'
   is: (errorOf value: [view state: 3])
   equals: 'PBValidationError: ''state:'' is not a method: it is a descriptor (found at (1, 1)) and cannot be called with arguments'.

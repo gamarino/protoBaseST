@@ -22,7 +22,13 @@ The modules rc6's test_semantic_classes.py reads in memory:
   AcmeExpressFixture   acme_express (acme_express.py; depends on acme_sales): acme.sales.ExpressOrder, a subtype of
                        Order that redefines number's presentation and the intent confirm
   AcmeZlateFixture     acme_zlate (acme_zlate.py; depends on acme_sales): number of acme.sales.Order relabelled
-  AcmeDiamondFixture   acme_diamond (acme_diamond.py): D(B, C), B(A), C(A)"
+  AcmeDiamondFixture   acme_diamond (acme_diamond.py): D(B, C), B(A), C(A)
+
+The module a space entity_read_roles.st reads lists (plan Task 12b):
+
+  AcmeLateCountFixture acme_late_count (acme_late_count.py; depends on acme_sales): the maintained aggregates
+                       line_count of acme.sales.Order and open_orders of acme.sales.Customer, added to types whose
+                       entities may already exist"
 
 Import from: 'protobase'.
 
@@ -214,3 +220,23 @@ PBExtension subclass: #AcmeDiamondD.
 AcmeDiamondD class >> typeName ^ 'acme.diamond.D'.
 AcmeDiamondD class >> supertypes ^ #('acme.diamond.B' 'acme.diamond.C').
 AcmeDiamondD class >> descriptors ^ { PBFieldDescriptor named: 'z' type: 'bool' }.
+
+"=== acme_late_count (acme_late_count.py, plan Task 12b) ========================================="
+
+PBModule subclass: #AcmeLateCountFixture.
+AcmeLateCountFixture class >> moduleName ^ 'acme_late_count'.
+AcmeLateCountFixture class >> depends ^ #('acme_sales').
+AcmeLateCountFixture class >> extensions ^ { AcmeLateCountOrder. AcmeLateCountCustomer }.
+
+"acme_late_count.py class OrderLineCount(Extension)."
+PBExtension subclass: #AcmeLateCountOrder.
+AcmeLateCountOrder class >> extends ^ 'acme.sales.Order'.
+AcmeLateCountOrder class >> descriptors
+  ^ { PBAggregateDescriptor named: 'line_count' with: { 'over' -> 'lines'. 'count' -> true. 'maintained' -> true } }.
+
+"acme_late_count.py class CustomerOpenOrders(Extension)."
+PBExtension subclass: #AcmeLateCountCustomer.
+AcmeLateCountCustomer class >> extends ^ 'acme.sales.Customer'.
+AcmeLateCountCustomer class >> descriptors
+  ^ { PBAggregateDescriptor named: 'open_orders'
+        with: { 'over' -> 'orders'. 'where' -> 'state != ''cancelled'''. 'count' -> true. 'maintained' -> true } }.

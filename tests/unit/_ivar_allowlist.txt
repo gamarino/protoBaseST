@@ -196,6 +196,7 @@ PBPager>>_setPlan:pageSize:rows:ranked:
 PBNearQuery>>_setVector:k:threshold:metric:
 PBResolved>>_setValue:position:kind:module:registryName:
 PBResolved>>_setDescriptor:record:registry:implicit:
+PBReadContext>>_setImplicit:source:
 PBCall>>_setSelector:arguments:
 PBDefinition>>_setKind:value:
 PBExtensionDeclaration>>_setRegistryName:parents:definitions:qualname:semantic:
@@ -229,4 +230,5 @@ PBEntityRecord>>_setRecordTypeName:
 PBSchema>>_setModel:registry:retiredBy:
 PBEntityReader>>_setSession:
 PBEntityVersion>>_setReader:record:entity:stored:bound:
+PBMembers>>_setReader:collection:ordered:entries:
 PBEntityConceptReader>>_setEntityReader:schema:

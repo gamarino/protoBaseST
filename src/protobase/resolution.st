@@ -12,7 +12,7 @@ the record's linearization.
         a PBResolved: the first definition of aName, the record's own
         attributes first (position 0), then the nodes of the linearization in
         order (position k for the node k, kind #own), or a miss
-  PBResolution resolve: aName in: aRecord registryFrom: aBlock
+  PBResolution resolve: aName in: aRecord registryFrom: aBlock [implicit: aContextOrNil]
   PBResolution linearize: aRecord registryFrom: aBlock
         the same, aBlock asked for the registry only when the lookup needs it
         (registryFor:from:, resolution.py _entry_and_registry): the object
@@ -99,11 +99,13 @@ PBResolution undeclared, and the walk passes it over to the next definition
 position when nothing after it answers (value nil); an end (Relation, Role,
 RelationTo) answers nil; a computed attribute or an aggregate is a hit of kind
 #descriptor whose value is computed when read, for the record the lookup
-started from (phase 3, Task 7): an expression reading only the record's own
-fields is evaluated (absent reads as nil); any other is PBNotSupportedError 'The
-computed attribute <name> of <registry name>: evaluating an expression is not
-implemented in this version (not-done.md)' until Task 12b (decision P2-15), and
-a computed value defined in Python is refused (P3-4). An intent is a method definition: running it through a view is
+started from (phase 3, Tasks 7 and 12b; decision P3-20, which ends P2-15): its
+expression is evaluated (absent reads as nil), an attribute the record does not
+hold read through the registry, and a cell its path or its members reach read
+through the PBReadContext the lookup was made with (resolve:in:registry:implicit:
+and resolve:in:registryFrom:implicit:; without one, reaching a cell is rc6's
+PBUserError 'pass a reader that reads cells'); a computed value defined in
+Python is refused (P3-4). An intent is a method definition: running it through a view is
 refused (declarations.st PBIntent).
 
 No linearization is cached (decision P2-17, docs/not-done.md): each call walks
@@ -171,8 +173,8 @@ PBResolved >> _setDescriptor: aDescriptor record: aRecord registry: aRegistry im
   ^ self.
 
 "The definition found. A computed descriptor's value is computed for the record the lookup started from, as the
- user-facing read answers it (descriptors.py resolve: absent is nil), or refused: a computed attribute that
- navigates a role and an aggregate until phase 3 Task 12b (P2-15), one defined in Python for good (P3-4)."
+ user-facing read answers it (descriptors.py resolve: absent is nil), with the lookup's implicit parents and
+ cells (a PBReadContext; decision P3-20); one defined in Python is refused (P3-4)."
 PBResolved >> value
   (descriptor notNil and: [descriptor evaluates]) ifTrue: [
     | found |
@@ -227,6 +229,57 @@ PBUndeclared >> printOn: aStream
   aStream nextPutAll: 'PBResolution undeclared'.
 
 PBUndeclared _initializeDefault.
+
+"=== PBReadContext (phase 3, Task 12b; decision P3-20) ==========================================
+
+What a resolution reads with beyond the record: the implicit parents of an object node (resolution.py _parents_of)
+and the version whose cells a computed value's expression reads (rc6's reader: the snapshot or transaction the read
+runs in, resolution.set_reader, read by descriptors.py RegistryReader.cell). It stands where the implicit block
+of resolve:in:registry:implicit: goes: it answers value: as that block does.
+
+  PBReadContext implicit: aBlockOrNil source: aReaderOrNil
+      aBlockOrNil answers the implicit parents of a node (nil for none); aReaderOrNil answers getMutable: (a
+      PBSnapshot or a PBTransaction), or is nil, and then an expression that reaches an identity handle is refused
+      as rc6 refuses it without a reader ('pass a reader that reads cells')
+  aContext value: aNode       the implicit parents of aNode, or nil
+  aContext cells              an object answering at:ifAbsent: from a cell name to its record (the source's
+                              getMutable:), or nil without a source: what PBExpressionReader cells: takes
+  PBReadContext cellsOf: aContextOrBlockOrNil
+      the cells of a PBReadContext, nil for an implicit block or nil
+Nothing is cached: each cell is read from the source when the expression reaches it."
+Object subclass: #PBReadContext instanceVariableNames: 'implicit source'.
+
+PBReadContext class >> implicit: aBlockOrNil source: aReaderOrNil
+  ^ self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil.
+
+PBReadContext >> _setImplicit: aBlockOrNil source: aReaderOrNil
+  "Runs once, on a fresh instance."
+  (implicit notNil or: [source notNil]) ifTrue: [^ PBUserError signal: 'PBReadContext is immutable'].
+  implicit := aBlockOrNil.
+  source := aReaderOrNil.
+  ^ self.
+
+PBReadContext >> value: aNode
+  ^ implicit isNil ifTrue: [nil] ifFalse: [implicit value: aNode].
+
+PBReadContext >> source
+  ^ source.
+
+PBReadContext >> cells
+  ^ source isNil ifTrue: [nil] ifFalse: [self].
+
+"The record of the cell aName in the source, aBlock's value when there is no such cell."
+PBReadContext >> at: aName ifAbsent: aBlock
+  | found |
+  found := source getMutable: aName.
+  ^ found isNil ifTrue: [aBlock value] ifFalse: [found].
+
+PBReadContext class >> cellsOf: aContextOrBlockOrNil
+  (aContextOrBlockOrNil isClassObject not and: [aContextOrBlockOrNil isKindOf: PBReadContext]) ifFalse: [^ nil].
+  ^ aContextOrBlockOrNil cells.
+
+PBReadContext >> printOn: aStream
+  aStream nextPutAll: 'PBReadContext('; print: source; nextPut: $).
 
 Object subclass: #PBResolution.
 
@@ -298,9 +351,14 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil implic
 "As resolve:in:registry:, the registry asked for only when the lookup needs it (resolution.py resolve and
  _entry_and_registry): an own attribute needs none, and registryFor:from: decides for the rest."
 PBResolution class >> resolve: aName in: aRecord registryFrom: aBlock
+  ^ self resolve: aName in: aRecord registryFrom: aBlock implicit: nil.
+
+"As resolve:in:registryFrom:, the lookup made with aContextOrNil (resolve:in:registry:implicit:; a PBReadContext
+ gives a computed value the cells it reads)."
+PBResolution class >> resolve: aName in: aRecord registryFrom: aBlock implicit: aContextOrNil
   (self _probe: aRecord name: aName) == self _absent ifFalse: [
     ^ self resolve: aName in: aRecord registry: nil].
-  ^ self resolve: aName in: aRecord registry: (self registryFor: aRecord from: aBlock).
+  ^ self resolve: aName in: aRecord registry: (self registryFor: aRecord from: aBlock) implicit: aContextOrNil.
 
 "As linearize:registry:, the registry asked for only when the linearization needs it."
 PBResolution class >> linearize: aRecord registryFrom: aBlock
@@ -350,8 +408,8 @@ PBResolution class >> includes: aName in: aRecord registry: aRegistry after: aCh
       start: (start at: 2) extension: (start at: 3).
     "Python's _walk computes the value it finds (a computed attribute is evaluated there), so a refusal of
      the evaluation answers false; PBResolved computes it when asked, so it is asked here (phase 3, Task 8).
-     An evaluation this port cannot do (a Python-defined computed, or one whose evaluation is not implemented
-     yet) is PBNotSupportedError: rc6 evaluates it and finds the name, so the name is found."
+     An evaluation this port cannot do (a Python-defined computed, P3-4) is PBNotSupportedError: rc6 evaluates
+     it and finds the name, so the name is found."
     hit isMiss ifFalse: [[hit value] on: PBNotSupportedError do: [:e | e return: nil]].
     hit isMiss not]
     on: PBValidationError do: [:e | e return: false].

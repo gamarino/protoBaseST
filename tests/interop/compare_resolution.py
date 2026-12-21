@@ -8,11 +8,14 @@ rc6_corpus_modules.tsv (default: beside this script); NAME labels the messages. 
 databases, module lists, registries, objects (by oid), linearizations, names and answers, with two named rules
 and no other allowance:
 
-- COMPUTED (Task 9d; decision P2-15): a descriptor hit (kind "descriptor") is compared like any answer: its
-  position, kind, module, registry name and descriptor class, and the value of a Field or an end. A hit of a
-  Computed or an Aggregate is compared on all of these but its value, which neither side records (evaluating
-  an expression is phase 3): each answer must hold exactly the keys position, kind, descriptor, module and
-  registry_name. Such a name is counted, as a computed name, not as a compared one.
+- PYTHON_COMPUTED (phase 3 Task 12b; decision P3-4): a descriptor hit (kind "descriptor") is compared like any
+  answer: its position, kind, module, registry name and descriptor class, and its value, a Computed's and an
+  Aggregate's included (evaluated since Task 12b, decision P3-20, which ends P2-15's rule COMPUTED: both answers
+  hold exactly the keys position, kind, descriptor, module, registry_name and value). The one exception is a
+  Computed defined in Python (proto_db's answer holds "python": true and no value: the recorder does not evaluate
+  it, since its value is never compared), and protoBaseST's answer must be exactly the refusal ProtoNotSupportedError "The computed attribute '<name>' of '<registry name>'
+  is defined in Python; protoBaseST does not evaluate Python". A Computed's or an Aggregate's name is counted as a
+  computed name (D), compared or matched by this rule, not as a compared one.
 - MISSING_MODULE: proto_db's refusal of a module this process cannot import matches protoBaseST's refusal of
   the same database and module, and only when 'm' is 'none' in the TSV. It applies wherever the refusal is the
   answer: the registry, a linearization, a name. proto_db's text must be exactly
@@ -38,7 +41,7 @@ protoBaseST's 'directory' (the modules its side declares) must be exactly the TS
 Prints 'counts: N L M K D R S' and exits 0: N objects, L of them whose linearizations compare equal (the others are
 refusals matched by MISSING_MODULE), M names whose answers compare equal (a Field's or an end's descriptor hit
 included), K names whose answers are refusals matched by MISSING_MODULE, D computed names (a Computed's or an
-Aggregate's hit, compared under COMPUTED without its value), R databases whose registry is refused under
+Aggregate's hit, compared with its value, or matched by PYTHON_COMPUTED), R databases whose registry is refused under
 MISSING_MODULE, S refusals matched by MISSING_MODULE (registry, linearization or name) whose proto_db text carries
 R202's remembered suffix. Otherwise it prints the first difference, naming the space, the database, the oid and the
 name, and exits 1.
@@ -59,7 +62,7 @@ ST_TAIL = (" has no Smalltalk version in this image: no PBModule subclass declar
            "(load its file with Import from:)")
 
 
-COMPUTED_KEYS = ["descriptor", "kind", "module", "position", "registry_name"]
+COMPUTED_KEYS = ["descriptor", "kind", "module", "position", "registry_name", "value"]
 EVALUATED = ("Computed", "Aggregate")
 
 
@@ -67,13 +70,19 @@ class Difference(Exception):
     pass
 
 
-def computed(py, st) -> bool:
-    """Whether the rule COMPUTED matches: both answers are the same hit of a Computed or an Aggregate, neither with
-    a value."""
+def computed(name: str, py, st) -> bool:
+    """Whether a hit of a Computed or an Aggregate compares: the same hit with the same value, or, for a Computed
+    defined in Python, protoBaseST's refusal (the rule PYTHON_COMPUTED)."""
     if not (isinstance(py, dict) and isinstance(st, dict)):
         return False
     if py.get("kind") != "descriptor" or py.get("descriptor") not in EVALUATED:
         return False
+    if py.get("python") is True:
+        return sorted(py) == sorted([k for k in COMPUTED_KEYS if k != "value"] + ["python"]) \
+            and py["descriptor"] == "Computed" and st == {
+            "error": "ProtoNotSupportedError",
+            "text": f"The computed attribute {name!r} of {py['registry_name']!r} is defined in Python; protoBaseST "
+                    f"does not evaluate Python"}
     return sorted(py) == COMPUTED_KEYS and sorted(st) == COMPUTED_KEYS and py == st
 
 
@@ -116,7 +125,8 @@ def missing_module(db: str, py, st, modules: dict):
     return text == remembered
 
 
-#: Entity records compared, names whose answers compare equal, computed names (COMPUTED), names refused under
+#: Entity records compared, names whose answers compare equal, computed names (compared with their value, or under
+#: PYTHON_COMPUTED), names refused under
 #: MISSING_MODULE (a database whose catalog cannot be read), over one run.
 ENTITY_COUNTS = [0, 0, 0, 0]
 
@@ -141,7 +151,7 @@ def record(where: str, db: str, po: dict, so: dict, modules: dict) -> tuple:
     for name in sorted(po["names"]):
         pa, sa = po["names"][name], so["names"][name]
         if isinstance(pa, dict) and pa.get("kind") == "descriptor" and pa.get("descriptor") in EVALUATED:
-            if not computed(pa, sa):        # rule COMPUTED: the value is phase 3's
+            if not computed(name, pa, sa):  # the value compared; PYTHON_COMPUTED
                 raise Difference(f"{where} name {name!r}: proto_db answers {pa}, protoBaseST {sa}")
             descriptors += 1
             continue

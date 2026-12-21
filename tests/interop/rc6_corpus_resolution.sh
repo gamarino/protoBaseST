@@ -6,8 +6,8 @@
 # parents reachable from the roots and mutables of every database: its linearization and its answer for its own
 # attributes, its parents' attributes, every definition name of the registry and zz_missing, all through
 # snapshots. compare_resolution.py compares the two exactly, with two named rules (its docstring):
-# COMPUTED (a descriptor hit is compared, a Computed's or an Aggregate's without its value: phase 3; Task 9d) and
-# MISSING_MODULE (a database listing a module that is 'none' in rc6_corpus_modules.tsv is refused by both, naming
+# PYTHON_COMPUTED (a descriptor hit is compared with its value, a Computed's and an Aggregate's included since phase 3
+# Task 12b, decision P3-20; a Computed defined in Python is protoBaseST's P3-4 refusal) and MISSING_MODULE (a database listing a module that is 'none' in rc6_corpus_modules.tsv is refused by both, naming
 # the same database and module). Both sides hold the same modules: proto_db cannot import a 'none' module,
 # protoBaseST declares exactly the 'smalltalk' ones. The TSV must name every module the corpus lists; a module it
 # names that no version lists is a 'smalltalk' one whose code item rc6_corpus_module_items.sh computes from a
@@ -15,13 +15,15 @@
 # still used: the guard against a stale row (every 'smalltalk' module has a code item compared) is
 # rc6_corpus_module_items.sh's alone, so a change to the TSV is checked by running both harnesses (a dependency
 # Task 9d's review names, M6).
-# compare_resolution.py's rule COMPUTED is also checked on a synthetic pair (it was the only check of the rule
-# until Task 11 gave the erp_* modules, whose databases declare descriptors, their Smalltalk versions).
+# compare_resolution.py's computed comparison is also checked on a synthetic pair (computed values compared, and the
+# rule PYTHON_COMPUTED).
 # Since Task 13 it also ports rc6's test_two_databases_installing_in_opposite_orders_compose_the_same_registry over
 # the corpus (check_orders below; one NOTE line counts the database pairs and objects compared).
+# RC6_CORPUS names a corpus py_rc6_corpus.py already wrote (reused as it is, never changed: the speed rule of the
+# phase-3 plan); without it the corpus is written into the temporary directory.
 # The spaces are resolved PBST_RC6_JOBS at a time (default 4). Prints one NOTE line per group, 'NOTE: <group>:
 # N objects (L linearizations compared), M names compared, K names refused (MISSING_MODULE), D computed names
-# (COMPUTED), R refused databases, S refusals with R202's remembered suffix' (compare_resolution.py's counts: a
+# (compared with their value, or under PYTHON_COMPUTED), R refused databases, S refusals with R202's remembered suffix' (compare_resolution.py's counts: a
 # name or linearization matched by MISSING_MODULE is counted as refused, never as compared), and exits 1 on the
 # first difference in corpus order, naming the space, the database, the oid and the name. Needs the rc6 venv (env_rc6.sh): exit
 # 77 without it.
@@ -42,8 +44,14 @@ trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 registry_check() { :; }   # names a ported check of tests/unit/registry_checklist.tsv
 
-"$PY" "$HERE/py_rc6_corpus.py" "$TMP/corpus" > "$TMP/corpus.log" 2>&1 \
-    || { cat "$TMP/corpus.log"; fail "py_rc6_corpus.py could not write the corpus"; }
+if [[ -n "${RC6_CORPUS:-}" ]]; then
+    [[ -f "$RC6_CORPUS/corpus.json" ]] || fail "RC6_CORPUS=$RC6_CORPUS holds no corpus.json"
+    CORPUS="$RC6_CORPUS"
+else
+    CORPUS="$TMP/corpus"
+    "$PY" "$HERE/py_rc6_corpus.py" "$CORPUS" > "$TMP/corpus.log" 2>&1 \
+        || { cat "$TMP/corpus.log"; fail "py_rc6_corpus.py could not write the corpus"; }
+fi
 
 # One "group<TAB>space<TAB>mapping (JSON)" line per space, in corpus order (an empty space is not resolved).
 "$PY" -c '
@@ -51,7 +59,7 @@ import json, sys
 for e in json.load(open(sys.argv[1])):
     if not e.get("empty"):
         print(e["group"] + "\t" + e["space"] + "\t" + json.dumps(e["mapping"], sort_keys=True))
-' "$TMP/corpus/corpus.json" > "$TMP/spaces.tsv" || fail "corpus.json is not readable"
+'  "$CORPUS/corpus.json" > "$TMP/spaces.tsv" || fail "corpus.json is not readable"
 [[ -s "$TMP/spaces.tsv" ]] || fail "the corpus holds no space"
 
 # One space: both answers and their comparison; writes out/<space>/status ("ok" or the failure) and the logs.
@@ -60,10 +68,10 @@ resolve_one() {
     IFS=$'\t' read -r group space mapping <<< "$1"
     out="$TMP/out/$space"
     mkdir -p "$out"
-    if ! "$PY" "$HERE/py_rc6_resolution.py" "$TMP/corpus/$space" "$mapping" "$TSV" "$out/py.json" > "$out/py.log" 2>&1; then
+    if ! "$PY" "$HERE/py_rc6_resolution.py" "$CORPUS/$space" "$mapping" "$TSV" "$out/py.json" > "$out/py.log" 2>&1; then
         echo "proto_db's resolution failed" > "$out/status"; return 1
     fi
-    if ! "$PROTOST" "$HERE/_st_rc6_resolution.st" "$out/py.json" "$TMP/corpus/$space" "$out/st.json" > "$out/st.log" 2>&1; then
+    if ! "$PROTOST" "$HERE/_st_rc6_resolution.st" "$out/py.json" "$CORPUS/$space" "$out/st.json" > "$out/st.log" 2>&1; then
         echo "protoBaseST's resolution failed" > "$out/status"; return 1
     fi
     if [[ "$(cat "$out/st.log")" != "st rc6 resolution ok" ]]; then
@@ -76,7 +84,7 @@ resolve_one() {
     echo ok > "$out/status"
 }
 export -f resolve_one
-export TMP HERE PY TSV
+export TMP HERE PY TSV CORPUS
 
 xargs -d '\n' -P "${PBST_RC6_JOBS:-4}" -I{} bash -c 'resolve_one "$1"' _ {} < "$TMP/spaces.tsv"
 
@@ -170,35 +178,53 @@ for case in "$reg/py.json $TMP/tamper/st-value.json $TSV" \
     grep -q '^DIFFERENCE: ' "$TMP/tamper/log" || { cat "$TMP/tamper/log"; fail "compare_resolution.py failed a tampered pair without naming a difference"; }
 done
 
-# The rule COMPUTED: a synthetic pair of answers (one object, four descriptor names) compares equal, and each
-# tampered copy fails: a computed hit at another position, a computed hit with a value, a Field's value.
+# The computed comparison: a synthetic pair of answers (one object, five descriptor names) compares equal, and each
+# tampered copy fails: a computed hit at another position, a computed hit without its value, another computed value,
+# a Field's value, a Computed defined in Python answered with a value instead of P3-4's refusal, and that refusal
+# naming another type.
 python3 -I - "$TMP/computed" <<'SYNTH' || fail "could not write the synthetic COMPUTED pair"
 import copy, json, os, sys
 out = sys.argv[1]
 os.makedirs(out)
 hit = lambda d, pos, **more: {"position": pos, "kind": "descriptor", "descriptor": d, "module": "m",
                               "registry_name": "acme.T", **more}
-names = {"amount": hit("Computed", [1, 0]), "total": hit("Aggregate", [1, 1]),
-         "state": hit("Field", [1, 1], value={"str": "open"}), "customer": hit("Relation", [1, 0], value=None)}
+names = {"amount": hit("Computed", [1, 0], value={"int": "18"}), "total": hit("Aggregate", [1, 1], value={"int": "0"}),
+         "state": hit("Field", [1, 1], value={"str": "open"}), "customer": hit("Relation", [1, 0], value=None),
+         "shout": hit("Computed", [1, 0], python=True)}
 answer = {"databases": {"db": {"list": [], "registry": None,
                                "objects": {"00": {"linearization": [{"oid": "00"}, {"name": "acme.T"}], "names": names}}}}}
+refusal = {"error": "ProtoNotSupportedError", "text": "The computed attribute 'shout' of 'acme.T' is defined in Python; "
+                                                      "protoBaseST does not evaluate Python"}
 def save(value, name):
     with open(os.path.join(out, name), "w", encoding="utf-8") as f:
         json.dump(value, f)
-save(answer, "py.json")
-save(dict(answer, directory=[]), "st.json")
-for label, (name, key, value) in {"position": ("amount", "position", [1, 1]), "value": ("total", "value", None),
-                                  "field": ("state", "value", {"str": "closed"})}.items():
+def st_answer():
     st = copy.deepcopy(dict(answer, directory=[]))
-    st["databases"]["db"]["objects"]["00"]["names"][name][key] = value
+    st["databases"]["db"]["objects"]["00"]["names"]["shout"] = copy.deepcopy(refusal)
+    return st
+save(answer, "py.json")
+save(st_answer(), "st.json")
+for label, (name, key, value) in {"position": ("amount", "position", [1, 1]), "value": ("total", "value", {"int": "1"}),
+                                  "field": ("state", "value", {"str": "closed"}),
+                                  "python": ("shout", None, hit("Computed", [1, 0], value={"str": "OPEN"})),
+                                  "python-type": ("shout", "text", refusal["text"].replace("'acme.T'", "'acme.U'"))}.items():
+    st = st_answer()
+    names = st["databases"]["db"]["objects"]["00"]["names"]
+    if key is None:
+        names[name] = value
+    else:
+        names[name][key] = value
     save(st, f"st-{label}.json")
+st = st_answer()
+del st["databases"]["db"]["objects"]["00"]["names"]["amount"]["value"]
+save(st, "st-no-value.json")
 SYNTH
 printf 'x\tnone synthetic\n' > "$TMP/computed/modules.tsv"
 python3 -I "$HERE/compare_resolution.py" "$TMP/computed/py.json" "$TMP/computed/st.json" --modules "$TMP/computed/modules.tsv" \
     > "$TMP/computed/log" 2>&1 || { cat "$TMP/computed/log"; fail "the synthetic COMPUTED pair does not compare equal"; }
-[[ "$(cat "$TMP/computed/log")" == "counts: 1 1 2 0 2 0 0" ]] \
-    || fail "the synthetic COMPUTED pair counts $(cat "$TMP/computed/log"), not 1 1 2 0 2 0 0"
-for label in position value field; do
+[[ "$(cat "$TMP/computed/log")" == "counts: 1 1 2 0 3 0 0" ]] \
+    || fail "the synthetic COMPUTED pair counts $(cat "$TMP/computed/log"), not 1 1 2 0 3 0 0"
+for label in position value field python python-type no-value; do
     if python3 -I "$HERE/compare_resolution.py" "$TMP/computed/py.json" "$TMP/computed/st-$label.json" \
             --modules "$TMP/computed/modules.tsv" > "$TMP/computed/log" 2>&1; then
         fail "compare_resolution.py let a tampered COMPUTED pair ($label) compare equal"
@@ -314,7 +340,7 @@ for line in open(sys.argv[1], encoding="utf-8"):
         t[i] += int(n)
 for group, (objects, lins, names, refusals, descriptors, refused, remembered) in totals.items():
     print(f"NOTE: {group}: {objects} objects ({lins} linearizations compared), {names} names compared, "
-          f"{refusals} names refused (MISSING_MODULE), {descriptors} computed names (COMPUTED), "
+          f"{refusals} names refused (MISSING_MODULE), {descriptors} computed names (compared with their value, or under PYTHON_COMPUTED), "
           f"{refused} refused databases, {remembered} refusals with R202's remembered suffix")
 PY
 echo "rc6 corpus resolution compared ($(wc -l < "$TMP/spaces.tsv") spaces)"

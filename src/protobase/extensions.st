@@ -674,8 +674,14 @@ PBObjectView >> doesNotUnderstand: aMessage
 PBObjectView >> _lookup: aName
   | used resolved |
   used := nil.
-  resolved := PBResolution resolve: aName in: record registryFrom: [used := self registry].
+  resolved := PBResolution resolve: aName in: record registryFrom: [used := self registry] implicit: self _readContext.
   ^ { resolved. used }.
+
+"What a computed value the view reads reads its cells through (phase 3, Task 12b; decision P3-20): the view's
+ reader when it reads cells (a snapshot or a transaction, rc6's reader in force: resolution.set_reader), none
+ otherwise (a space)."
+PBObjectView >> _readContext
+  ^ PBReadContext implicit: nil source: ((reader respondsTo: #getMutable:) ifTrue: [reader] ifFalse: [nil]).
 
 "aResolved, the definition aName, invoked with aPBCall: a method runs with a view whose running extension
  is the link found."

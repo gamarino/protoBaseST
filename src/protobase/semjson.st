@@ -35,6 +35,10 @@ The forms of toJson:
                                           plus 'bound': true when it is the version a role binds (the
                                           recorder's row form of a session Version, from the agent
                                           interface's rows in raw mode)
+  the members of a many end               {'members': the form of each member, a version, in traversal
+                                          order, 'ordered': whether the end is ordered} (an object that
+                                          answers isPBMembers true, ordered and asArray: PBMembers, plan
+                                          Task 12b; py_rc6_entity_reads.py's form)
   a map (PBFrozenDict, Dictionary)        an object, each key as operations._key writes it: a String
                                           itself; nil, a Boolean, a number, a Decimal, a UUID or a TimeSpan
                                           as Python's str (PBCodec pyStr:); a cell its name; any other key
@@ -85,6 +89,7 @@ PBSemanticJson class >> _childrenOf: v
     | record |
     record := v record.
     ^ (self _ownNamesOf: record) collect: [:name | record at: name]].
+  (self _isMembers: v) ifTrue: [^ v asArray].
   (self _isMap: v) ifTrue: [
     | values |
     (self _isBound: v) ifTrue: [^ nil].
@@ -107,6 +112,11 @@ PBSemanticJson class >> _node: v results: anArray
     out at: 'type_name' put: (self _storedType: v record).
     out at: 'values' put: values.
     v isBound == true ifTrue: [out at: 'bound' put: true].
+    ^ out].
+  (self _isMembers: v) ifTrue: [
+    out := Dictionary new.
+    out at: 'members' put: anArray.
+    out at: 'ordered' put: v ordered.
     ^ out].
   (self _isMap: v) ifTrue: [
     out := Dictionary new.
@@ -173,6 +183,9 @@ PBSemanticJson class >> _key: aKey
 
 PBSemanticJson class >> _isEntityVersion: v
   ^ (v respondsTo: #isPBEntityVersion) and: [v isPBEntityVersion == true].
+
+PBSemanticJson class >> _isMembers: v
+  ^ (v respondsTo: #isPBMembers) and: [v isPBMembers == true].
 
 PBSemanticJson class >> _isMap: v
   ^ (v isKindOf: PBFrozenDict) or: [v isKindOf: Dictionary].

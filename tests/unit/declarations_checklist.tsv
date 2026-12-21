@@ -65,10 +65,10 @@ test_semantic_classes.py::test_a_plain_subclass_of_relationship_is_untouched	n/a
 test_semantic_classes.py::test_semantic_class_records_keep_their_type_name_and_no_p	deferred	phase-5	it saves a record of a semantic type and reads its envelope, and writing a semantic record is phase 5's
 test_semantic_classes.py::test_semantic_elements_move_into_the_registry_chain	ported	tests/unit/declarations.st	a descriptor moves into the chain
 test_semantic_classes.py::test_stored_field_read_does_not_call_the_descriptor	ported	tests/unit/descriptor_resolution.st	a stored field is an own attribute
-test_semantic_classes.py::test_absent_field_resolves_to_its_default_or_none	deferred	12b	order.total sums over a role, which Task 12b evaluates; its other assertions are checked in entity_read_fields.st
+test_semantic_classes.py::test_absent_field_resolves_to_its_default_or_none	ported	tests/unit/entity_read_fields.st	rc6 test_absent_field_resolves_to_its_default_or_none: order.total, a sum over no lines
 test_semantic_classes.py::test_a_computed_reads_an_rc4_data_default	ported	tests/unit/entity_read_fields.st	rc6 test_a_computed_reads_an_rc4_data_default
 test_semantic_classes.py::test_a_computed_reading_another_computed_sees_missing	ported	tests/unit/entity_read_fields.st	rc6 test_a_computed_reading_another_computed_sees_missing: nil only at the read
-test_semantic_classes.py::test_a_sum_over_members_whose_computed_term_is_missing_skips_them	deferred	12b	a sum over members skips a missing computed term, the members subject
+test_semantic_classes.py::test_a_sum_over_members_whose_computed_term_is_missing_skips_them	ported	tests/unit/entity_read_roles.st	rc6 test_a_sum_over_members_whose_computed_term_is_missing_skips_them
 test_semantic_classes.py::test_an_absent_field_needs_the_registry	ported	tests/unit/descriptor_resolution.st	an absent field without a registry
 test_semantic_classes.py::test_a_redefinition_without_a_default_keeps_the_earlier_default	ported	tests/unit/descriptor_resolution.st	a field without a default is passed over to the older default
 test_semantic_classes.py::test_an_intent_off_a_session_is_refused	ported	tests/unit/descriptor_resolution.st	an intent through a view is refused

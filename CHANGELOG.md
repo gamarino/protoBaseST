@@ -191,6 +191,26 @@ gives over its own corpus, recorded and replayed in one run.
   compares the implicit parents of every entity record of the corpus with rc6's, and guards P2-2 on the
   databases that list `library_model`; `semantic_as_of.st` reads one cell at two versions whose definitions
   differ; `rc6_python_computed.sh` reads deal 1 of the Python-rule database as an entity version.
+- **Entity versions navigate their roles; computed attributes and aggregates are evaluated** (plan Task 12b,
+  decision P3-20, which supersedes P2-15): `PBEntityReader navigate:from:` ports rc6's `Operations.navigate`: a
+  one end answers the version its stored value designates (`versionOf:`: a handle's current version, a
+  version-bound reference's bound version, `isBound`, converted without notes, a relationship atom's version, or
+  nil), a many end a `PBMembers` in the stored collection's traversal order (`size`, `do:`, `first`, `at:` on an
+  ordered end only, `includes:` by identity, `collect:`, `allSatisfy:`, `asArray`), the members of a
+  maintained-key end's entry records; `attribute:of:` navigates a role; `PBEntityVersion >> cell`. A one end bound
+  by lineage is `PBNotSupportedError` until Task 13. Every computed attribute and aggregate is now evaluated when
+  read, its cells read through a `PBReadContext` (`src/protobase/resolution.st`): the session's snapshot for an
+  entity version, the view's reader for an object view; a Computed defined in Python stays refused (P3-4). The
+  kind of a catalog expression is now inferred from its stored tree too (`PBSchema termKind:type:` took only
+  Arrays, so a maintained aggregate created as the Integer 0 read as 0 where rc6 reads the Decimal 0).
+  `PBSemanticJson` writes `PBMembers` as `{"members", "ordered"}`. `tests/unit/entity_read_roles.st` replays 29
+  role reads of 5 rc6 tests (a second pinned set of `py_rc6_entity_reads.py`, which now records `navigate` and
+  addresses a read by its path of roles) and checks what those tests assert on the stored atoms, entries and
+  aggregates, and the model track's bound references, cells and members over `build_erp.py`'s database;
+  `entity_read_fields.st` now compares 36 reads, the two role reads Task 12a held out included;
+  `descriptor_resolution.st` compares every computed vector with rc6's answer; `rc6_corpus_resolution.sh` compares
+  every computed value of the corpus (rule `PYTHON_COMPUTED` replaces `COMPUTED`) and reuses a corpus named by
+  `RC6_CORPUS`.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

@@ -17,8 +17,10 @@
 
  A descriptor hit (Task 9d; PBResolved kind #descriptor) adds 'descriptor', the descriptor's class in proto_db's
  name (Field, Computed, Aggregate, Relation, Role, RelationTo), and 'value', the value the lookup answers (a
- Field's default, nil at the first Field passed over when no older declaration states one, nil for an end); a
- computed or an aggregate hit has no 'value' (reading it is PBNotSupportedError until phase 3, P2-15).
+ Field's default, nil at the first Field passed over when no older declaration states one, nil for an end, and
+ since phase 3 Task 12b a computed's or an aggregate's value, its expression evaluated with the snapshot's cells:
+ decision P3-20; an evaluation that is refused makes the answer the refusal, a computed value defined in Python
+ among them, P3-4).
 
  For each database, the newest version, read through a snapshot only:
    - list: the module names of the version's __currentModules root (PBModuleList >> names, base first);
@@ -33,8 +35,9 @@
 
    - entities (phase 3, Task 12a): every mutable cell's record of a type of the version's verified catalog,
      resolved with its implicit parents (PBEntityReader implicitParentsOf:, PBResolution
-     resolve:in:registry:implicit:), over its own names, every definition name and zz_missing; entity_reader is
-     null, or the refusal of the session's catalog (then no record is listed).
+     resolve:in:registry:implicit:, the implicit parents given as a PBReadContext that reads the snapshot's cells),
+     over its own names, every definition name and zz_missing; entity_reader is null, or the refusal of the
+     session's catalog (then no record is listed).
  The view asks the snapshot for its registry only when a lookup needs it (decision P2-2; resolution.py
  _entry_and_registry): this helper does not decide it, so the refusal's timing is the library's. A refusal
  is then the answer (PBNotSupportedError 'Database <db> lists modules this process cannot load: ...'). The
@@ -149,7 +152,7 @@ hitOf := [:r |
   r kind == #descriptor
     ifTrue: [
       d at: 'descriptor' put: r descriptor pythonName.
-      r descriptor evaluates ifFalse: [d at: 'value' put: (PBNotation describe: r value)]]
+      d at: 'value' put: (PBNotation describe: r value)]
     ifFalse: [
       d at: 'value' put: ((r kind == #own or: [r kind == #data]) ifTrue: [PBNotation describe: r value] ifFalse: [nil])].
   d].
@@ -243,13 +246,16 @@ result at: 'directory' put: space moduleDirectory names asArray.
       reader := PBEntityReader on: snap semanticSession.
       schema := reader schema.
       entityOf value: snap value: entities
-        value: [:record | reader implicitParentsOf: record in: schema] value: [schema registry].
+        value: (PBReadContext implicit: [:record | reader implicitParentsOf: record in: schema] source: snap)
+        value: [schema registry].
       nil]
     on: PBDBError do: [:e |
       entityOf value: snap value: entities
-        value: [:record | ((record isClassObject not and: [record isKindOf: PBOpaqueAtom])
-            and: [declaredTypes includes: record typeName])
-          ifTrue: [{ record typeName }] ifFalse: [nil]]
+        value: (PBReadContext
+          implicit: [:record | ((record isClassObject not and: [record isKindOf: PBOpaqueAtom])
+              and: [declaredTypes includes: record typeName])
+            ifTrue: [{ record typeName }] ifFalse: [nil]]
+          source: snap)
         value: [snap registry].
       e return: (errorOf value: e)])]]
   ensure: [space close].

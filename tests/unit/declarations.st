@@ -253,11 +253,10 @@ c that: 'a role''s inverse_cardinality is a collection'
   is: (errorOf value: [PBRoleDescriptor named: 'x' target: 'acme.x.T' with: { 'inverse' -> 'y'. 'inverse_cardinality' -> '0..1' }])
   equals: 'PBValidationError: Role ''x'', inverse_cardinality: ''0..1'' holds one target; this end holds a collection (''many'', ''1..*'' or a bound)'.
 c that: 'an end answers nil' is: ((PBRoleDescriptor named: 'x' target: 'acme.x.T') valueFor: nil) equals: nil.
-c that: 'a computed attribute read off a resolution names no type (fix round 1, M4)'
-  is: { errorOf value: [(PBComputedDescriptor named: 'x' expression: 'a * 2') valueFor: nil].
-        errorOf value: [(PBAggregateDescriptor named: 't' with: { 'over' -> 'lines'. 'sum' -> 'amount' }) valueFor: nil] }
-  equals: #('PBNotSupportedError: The computed attribute ''x'': evaluating an expression is not implemented in this version (not-done.md)'
-            'PBNotSupportedError: The computed attribute ''t'': evaluating an expression is not implemented in this version (not-done.md)').
+c that: 'a computed attribute or an aggregate read off a resolution is evaluated for its record, with no registry (Task 12b)'
+  is: { (PBComputedDescriptor named: 'x' expression: 'a * 2') valueFor: (PBObject withAll: { 'a' -> 3 }).
+        (PBAggregateDescriptor named: 't' with: { 'over' -> 'lines'. 'sum' -> 'amount' }) valueFor: (PBObject withAll: #()) }
+  equals: #(6 0).
 c that: 'a role is a participant' is: (PBRoleDescriptor named: 'x' target: 'acme.x.T') isParticipant equals: true.
 
 "=== test_a_descriptor_declares_one_attribute ==="

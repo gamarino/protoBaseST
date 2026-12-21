@@ -467,7 +467,12 @@ collections with writes, and `PBCountedSet` since Task 22.
   `PBEntityReader attribute:of:` reads as rc6's `Operations.attribute`, except that an intent read off a version is
   `PBNotSupportedError` "The intent '<name>' of '<type>' is read from a version; binding an intent to a version is
   not implemented in this version (not-done.md)" where rc6 answers a bound intent (Task 19 decides what a version
-  answers to a message, phase 5 runs intents), and a role is `PBNotSupportedError` until Task 12b navigates it. A
+  answers to a message, phase 5 runs intents). A role is navigated as rc6's `Operations.navigate` navigates it (plan
+  Task 12b, decision P3-20), except a one end bound by lineage (D111), which is `PBNotSupportedError` "navigate: the
+  role '<role>' of '<type>' is bound by lineage; following a lineage to the member that holds at the date read is
+  not implemented in this version (not-done.md)" until Task 13; the members of a many end are a `PBMembers`, which
+  answers Smalltalk's collection messages (`size`, `first`, `do:`, `includes:`, `collect:`, `allSatisfy:`, `at:`
+  with a 1-based index) where rc6's `Members` answers Python's (`len`, iteration, `in`, a 0-based index). A
   record read outside a semantic session (an object view) gets no implicit parent, where rc6 gives one to every
   instance of a semantic class. A record decodes as an opaque atom whatever the catalog says, so a cell's record
   that is not of a type of the version's catalog is refused by `versionAt:` with rc6's text naming the opaque
@@ -490,12 +495,11 @@ collections with writes, and `PBCountedSet` since Task 22.
   text (both checked against rc6 in `tests/unit/declarations.st`). A supertype is a relationship type when some
   loaded extension class declares it as one; a supertype no loaded class declares is not one, the conservative
   reading (Python cannot name a base it has no class for, so no rc6 case pins it: not verified). *Values*: a
-  computed value is evaluated when read (phase 3, Task 7) when its expression reads only its record's own fields,
-  a stored attribute of the record included (a maintained aggregate's stored value too, as rc6 reads it); a
-  computed value that navigates a role (an attribute path, a `via`, a root or `valid_at`), and an aggregate's value,
-  including one a computed attribute reads from a record that does not hold it, are refused until Task 12b
-  (P2-15), where rc6 answers them (`tests/unit/descriptor_resolution.st` names each against the computed vectors);
-  an intent reached through a view is refused, as
+  computed value and an aggregate's value are evaluated when read (phase 3, Tasks 7 and 12b; decision P3-20, which
+  ends P2-15), as rc6 evaluates them (`tests/unit/descriptor_resolution.st` against the computed vectors); a cell
+  the expression reaches is read through the snapshot or transaction the read runs in, which an object view and a
+  semantic session give, where rc6 reads through the reader in force (a context variable); a record read under a
+  registry alone reaches no cell, as rc6 without a reader; an intent reached through a view is refused, as
   `proto_db` refuses one called off a semantic session, the type name being the record class's (a parented
   `PBObject`'s is `proto_db.core.dbobject.DBObject`), and running it is phase 5. *Order*: the elements of an
   extension are the `descriptors` Array's order, the selector definitions follow in code-point order; Python's
