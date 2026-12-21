@@ -169,7 +169,7 @@ gives over its own corpus, recorded and replayed in one run.
   count and SHA-256; `tests/unit/case_folding.st`, `tests/unit/case_folding_generated.sh`): Greek, Cyrillic, Latin
   Extended and the foldings longer than one code point match as in rc6.
 - **`PBSemanticSession on:` refuses as rc6 refuses** a database or a space, with rc6's text; a transaction is
-  `PBNotSupportedError` (phase 5). Eleven checklist rows whose assertions are transaction and binding behaviour are
+  `PBNotSupportedError` (phase 5). Thirteen checklist rows whose assertions are transaction and binding behaviour are
   routed to phase 5 instead of ported.
 - **The corpus recorder sweeps model spaces with their modules importable** (decision P3-16): the `python_rule`
   space was recorded as refused by rc6 for want of `erp_python_rule` in the sweeping process; the corpus counts are
