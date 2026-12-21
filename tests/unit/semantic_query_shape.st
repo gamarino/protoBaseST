@@ -1,4 +1,4 @@
-"EXPECT: ok 20"
+"EXPECT: ok 26"
 "The semantic query engine: origins, where, select, of_type, order_by, limit and the planner translation (plan
  phase 3, Task 14a). Three parts.
 
@@ -30,7 +30,21 @@
  5000; deals 1 and 3; deals 4, 3 and 2; price 38.00 at the first two dates and 39.50 at the last two; a select row
  a Dictionary keyed by the selected names.
 
- SKIP of the first and third parts only without the rc6 interop venv."
+ A cell whose name has no '#' (fix round 1): ../interop/py_rc6_extent_prefix.py builds with rc6 a space holding two
+ orders and a cell named exactly 'acme.sales.Order' (a copy of an order's record) and records rc6's extent of
+ acme.sales.Order, which leaves that cell out (rc6's family_cells takes the prefix rpartition('#')[0], '' for a name
+ without a '#'); the recording is pinned by its count and the SHA-256 of its normal form (cell names and ref
+ replaced, rows sorted), and the answer is compared whole here.
+
+ The periods of a query reach a computed attribute the code registry resolves (fix round 1; rc6 carries them in
+ the context variable reading_periods, which every read of the query sees): a synthetic case, in memory, as no rc6
+ test reaches it. A holder's computed attribute 'contract.fee' follows a handle to an acme.vt.Contract whose period
+ (valid_from 2026-01-01, valid_to 2026-02-01) ends before 2026-03-01: read under no periods, under a session's
+ periods without a date, and at 2026-01-15 it answers the fee; at 2026-03-01 the contract is not read and the
+ attribute is absent, as rc6's in_period leaves it. The query reader hands its periods to that read through its
+ entity reader's read context (PBEntityReader implicitBlock:periods:).
+
+ SKIP of the parts over rc6 spaces only without the rc6 interop venv."
 
 Import from: 'protobase'.
 Import from: '_check'.
@@ -45,8 +59,14 @@ Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
 Import from: 'protobase/modules/erp_pricing'.
 
+"The cells of the synthetic periods case: what a PBReadContext reads them from (getMutable:)."
+Object subclass: #QueryShapeCells instanceVariableNames: 'map'.
+QueryShapeCells class >> on: aDictionary ^ self basicNew _setMap: aDictionary.
+QueryShapeCells >> _setMap: aDictionary map := aDictionary. ^ self.
+QueryShapeCells >> getMutable: aName ^ map at: aName ifAbsent: [nil].
+
 | c tree erpTree replay made compared sameJson keys values ops mirrored agree erpReplay answerOf rowsOf firstRow
-  out labels actual hidden |
+  out labels actual hidden prefixTree prefixSpace bare contract holder fee period cells feeAt |
 c := Check new.
 
 "--- in memory: test_comparisons_agree_with_the_planner_term ---------------------------------------------------"
@@ -86,6 +106,36 @@ c that: 'rc6 test_a_comparison_with_an_unknown_constant_is_never_given_to_the_pl
     [PBTerm path: 'score' op: '==' value: v. 'accepted'] on: PBValidationError do: [:e | e return: 'refused']])
   equals: #('refused' 'refused').
 
+"--- in memory: a query's periods reach a computed attribute of the code registry (fix round 1) ----------------"
+
+contract := PBEntityRecord typeName: 'acme.vt.Contract'
+  state: (PBFrozenDict withAssociations: { 'number' -> 1. 'fee' -> 7.
+    'valid_from' -> (CalendarDate year: 2026 month: 1 day: 1). 'valid_to' -> (CalendarDate year: 2026 month: 2 day: 1) })
+  parents: #().
+holder := PBObject withAll: { 'contract' -> (PBMutableObject name: 'acme.vt.Contract#c1') } parents: #().
+cells := QueryShapeCells on: (Dictionary new at: 'acme.vt.Contract#c1' put: contract; yourself).
+period := Dictionary new at: 'start' put: 'valid_from'; at: 'end' put: 'valid_to'; at: 'kind' put: 'date'; yourself.
+fee := PBComputedDescriptor named: 'contract_fee' expression: 'contract.fee'.
+"The fee read under aPeriodsOrNil, 'absent' when the expression reads nothing."
+feeAt := [:aPeriodsOrNil | | found |
+  found := fee valueFor: holder registryName: 'syn.Holder' registry: nil
+    implicit: (PBReadContext implicit: nil source: cells periods: aPeriodsOrNil) running: #().
+  (PBExpressionEvaluator _isAbsent: found) ifTrue: ['absent'] ifFalse: [found]].
+c that: 'a computed attribute resolved through the registry reads under the query''s periods (reading_periods)'
+  is: ({ nil.
+      PBPeriods instant: nil periods: (Dictionary new at: 'acme.vt.Contract' put: period; yourself).
+      PBPeriods instant: (CalendarDate year: 2026 month: 1 day: 15)
+        periods: (Dictionary new at: 'acme.vt.Contract' put: period; yourself) recomputed: #().
+      PBPeriods instant: (CalendarDate year: 2026 month: 3 day: 1)
+        periods: (Dictionary new at: 'acme.vt.Contract' put: period; yourself) recomputed: #() }
+    collect: [:p | feeAt value: p])
+  equals: #(7 7 7 'absent').
+c that: 'the read context of a query reader carries its periods, a session''s none'
+  is: { PBReadContext periodsOf: (PBReadContext implicit: nil source: cells periods: #marker).
+      PBReadContext periodsOf: (PBReadContext implicit: nil source: cells).
+      PBReadContext periodsOf: [:aNode | nil] }
+  equals: { #marker. nil. nil }.
+
 "--- over the spaces rc6's tests built ---------------------------------------------------------------------------"
 
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
@@ -94,6 +144,8 @@ c that: 'rc6 test_a_comparison_with_an_unknown_constant_is_never_given_to_the_pl
   Smalltalk exit: 0].
 tree := (OSProcess command: 'mktemp -d') trimSeparators.
 erpTree := (OSProcess command: 'mktemp -d') trimSeparators.
+prefixTree := (OSProcess command: 'mktemp -d') trimSeparators.
+prefixSpace := nil.
 replay := EntityReadReplay in: tree.
 erpReplay := EntityReadReplay in: erpTree.
 "Whether the key of each answer of OUT/expected.jsonl and OUT/actual.jsonl (the query entries of OUT/calls.txt, or
@@ -198,9 +250,45 @@ c that: 'M5: a select row is a Dictionary keyed by the selected names, its amoun
   is: { firstRow first isKindOf: Dictionary. firstRow first keys asArray asSortedCollection asArray.
     (firstRow first at: 'amount') printString }
   equals: #(true #('amount' 'title') '12000').
+
+"--- a cell whose name has no '#' (fix round 1): rc6's family_cells takes rpartition('#')[0], '' for it -------"
+
+made := OSProcess run: 'bash' arguments: { '-c'.
+  'source ../interop/env_rc6.sh && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" ../interop/py_rc6_extent_prefix.py "$1" "$2"'.
+  'prefix'. tree , '/rc6'. prefixTree }.
+c that: 'rc6 answered the extent over a space with a bare cell' is: made exitCode equals: 0.
+made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
+bare := (Import from: 'json') JSON parse: (FileReference path: prefixTree , '/recorded.json') contents.
+c that: 'the bare-cell recording is pinned: its calls and the SHA-256 of its normal form'
+  is: { bare at: 'calls'. bare at: 'sha256' }
+  equals: #(1 '3a6680776a48f0baae38e26bdc535ddc924c6d4f9f3f1296b5dd1a55c2f1db41').
+prefixSpace := PBObjectSpace storage: (PBFileStorage path: prefixTree , '/space').
+out := [| session answer |
+    session := ((prefixSpace openDatabase: 'db') snapshotAt: (bare at: 'ref')) semanticSession.
+    answer := session query: (Rc6TypedArgs decode: (bare at: 'tree')) members: true.
+    Dictionary new at: 'answer' put: (PBSemanticJson toJson: answer); yourself]
+  on: Error do: [:e | e return: (Dictionary new at: 'refusal' put: (Dictionary new at: 'class' put: e class name asString;
+    at: 'text' put: e messageText; yourself); yourself)].
+{ 'expected.jsonl' -> (Dictionary new at: 'answer' put: (bare at: 'answer'); yourself). 'actual.jsonl' -> out } do: [:each |
+  | one |
+  one := WriteStream on: String new.
+  PBSemanticJson writeJson: each value on: one.
+  (FileReference path: prefixTree , '/' , each key) contents: one contents , (String with: Character lf)].
+compared := OSProcess run: 'bash' arguments: { '-c'.
+  'source ../interop/env_rc6.sh && "$PY_RC6" -I ../interop/compare_semantic.py "$1/expected.jsonl" "$1/actual.jsonl" --strict --call query'.
+  'compare'. prefixTree }.
+compared output displayNl.
+c that: 'an extent leaves out a cell whose name has no ''#'', as rc6 (compare_semantic.py --strict --call query)'
+  is: compared exitCode equals: 0.
+c that: 'the bare cell acme.sales.Order is no member of the extent'
+  is: (((out at: 'answer' ifAbsent: [Dictionary new]) at: 'members' ifAbsent: [#()])
+    anySatisfy: [:m | ((m at: 'entity') at: 'cell') = (bare at: 'bare_cell')])
+  equals: false.
 c report displayNl]
   ensure: [
     replay close.
     erpReplay close.
+    prefixSpace isNil ifFalse: [prefixSpace close].
     (FileReference path: tree) deleteAll.
-    (FileReference path: erpTree) deleteAll].
+    (FileReference path: erpTree) deleteAll.
+    (FileReference path: prefixTree) deleteAll].

@@ -80,7 +80,7 @@ Import from: 'decimal'.
 Import from: 'calendar'.
 Import from: 'uuid'.
 
-Object subclass: #PBExpressionReader instanceVariableNames: 'cells defaults element fallback agentRules'.
+Object subclass: #PBExpressionReader instanceVariableNames: 'cells defaults element fallback agentRules readPeriods'.
 Object subclass: #PBExpressionEvaluator.
 Object subclass: #PBKinds.
 
@@ -91,6 +91,18 @@ Object subclass: #PBKinds.
  defaults; agentRules false."
 PBExpressionReader class >> cells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil
   ^ self basicNew _setCells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil agentRules: false.
+
+"The same, reading under aPeriodsOrNil (a PBPeriods, nil for none): the periods of the query a computed value is
+ evaluated in (rc6's reading_periods; plan Task 14a fix round 1). inPeriod: and recomputed:name: answer by them."
+PBExpressionReader class >> cells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil periods: aPeriodsOrNil
+  ^ (self cells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil)
+    _setReadPeriods: aPeriodsOrNil.
+
+PBExpressionReader >> _setReadPeriods: aPeriodsOrNil
+  "Runs once, on a fresh instance, after _setCells:defaults:element:fallback:agentRules:."
+  readPeriods isNil ifFalse: [^ PBUserError signal: 'PBExpressionReader is immutable'].
+  readPeriods := aPeriodsOrNil.
+  ^ self.
 
 "A reader of no cell, no root and no default (rc6's _NO_READER)."
 PBExpressionReader class >> new
@@ -108,7 +120,8 @@ PBExpressionReader >> _setCells: aCellsOrNil defaults: aDefaultsOrNil element: a
 
 "The same reader under the agent-query rules (R283): a comparison across type ranks is refused."
 PBExpressionReader >> withAgentRules
-  ^ self class basicNew _setCells: cells defaults: defaults element: element fallback: fallback agentRules: true.
+  ^ (self class basicNew _setCells: cells defaults: defaults element: element fallback: fallback agentRules: true)
+    _setReadPeriods: readPeriods.
 
 "Whether the agent-query rules hold (rc6's refusing())."
 PBExpressionReader >> agentRules
@@ -156,13 +169,16 @@ PBExpressionReader >> followRole: aHolder step: aStep value: aValue
 PBExpressionReader >> period: aRecord
   ^ nil.
 
-"Whether the query being run keeps aRecord (valid time, D109): always, for this reader."
+"Whether the query being run keeps aRecord (valid time, D109): by the periods it reads under, always without."
 PBExpressionReader >> inPeriod: aRecord
-  ^ true.
+  ^ readPeriods isNil or: [readPeriods holds: aRecord].
 
-"Whether the query computes the maintained aggregate aName of aRecord at its date (D109): never, here."
+"Whether the query computes the maintained aggregate aName of aRecord at its date (D109): by the periods it reads
+ under, never without."
 PBExpressionReader >> recomputed: aRecord name: aName
-  ^ false.
+  (readPeriods notNil and: [readPeriods instant notNil]) ifFalse: [^ false].
+  (aRecord isClassObject not and: [aRecord isKindOf: PBAtom]) ifFalse: [^ false].
+  ^ readPeriods recomputes: aRecord _pbRecordTypeName name: aName.
 
 "A member aMember reached through aStep of aHolder (nil for a cell origin): the agent's check of reached
  members (checking_reached) is the agent reader's; nothing here."

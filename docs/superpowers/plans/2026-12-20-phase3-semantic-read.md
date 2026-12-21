@@ -1088,7 +1088,8 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - `aggregate` (`sum`, `count`, `min`, `max`, `avg`), exact through `PBDecimalMath`; `avg` divides in the division context;
   - `group_by`;
   - arithmetic, `in`, `is_missing` and `/` terms;
-  - aggregates over members with a period at `valid_at`.
+  - aggregates over members with a period at `valid_at`;
+  - the `skipped_unknown` caveat (rc6's `counting_skipped` and `_skipped_caveats`, D83: the `UNKNOWN` terms an aggregate skips, counted per term path). Until this task, `rc6_semantic_replay.sh` holds out every query answer carrying one, as "held out (task 14b, skipped_unknown): N"; drop that hold-out here (routed by Task 14a fix round 1).
 
 **Steps:**
 - [ ] **Step 1: Write the failing tests.**
@@ -1097,6 +1098,7 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - The S3-P aggregate check.
   - Routed here by Task 13: the `semantic_checklist.tsv` rows `test_semantic_relationship_identity.py::test_an_identified_relationship_is_a_role_target` (missing: the `count` aggregate over `via` lines and shipments; its member and role reads are compared in `entity_read_roles.st`), `test_semantic_lineage.py::test_a_query_step_through_a_lineage_role_resolves_at_the_query_date` (selects, a `via`, a `sum` and a nested query through a lineage role at a `valid_at`), `test_semantic_valid_time.py::test_valid_at_keeps_the_records_whose_period_holds_the_date` (extent selects, `sum` and `count`, a maintained aggregate at the date) and `test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where` (wheres with the `valid_at` operator, a `sum` among them).
   - Routed here by Task 14a: the 5 queries with an aggregate that `py_rc6_entity_reads.py` set `query` records and holds out (`tests/unit/semantic_query_shape.st`: "5 held out for Task 14b"); replay them there and drop the hold-out. They are the missing assertions of the rows `test_semantic_agent_writes.py::test_a_parameter_is_valid_only_in_a_verified_query` (the session query's `param` refusal; its `operations.query` half is Task 18's), `test_semantic_relations.py::test_sales_by_order_date_use_the_index` (the `count` over `order_lines`, 24), `test_semantic_extent.py::test_an_empty_extent` (the `count` over the empty extent, 0) and `test_semantic_query_keys.py::test_a_member_lacking_the_ordered_term_sorts_last_and_never_wins_a_limit` (the `min` and `max` of `list_price`); their other queries are compared in `semantic_query_shape.st`.
+  - Routed here by Task 14a (fix round 1, from Task 16): the `semantic_checklist.tsv` row `test_semantic_erp_experiment.py::test_the_starting_cells_are_what_the_fixtures_promise` (missing: its `get` and `navigate` reads, the record classes of the company and the key account, the order's state and lines, the widget absent from its products; its payments query is compared in `semantic_query_shape.st`) and the `statements_checklist.tsv` row `test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code` (missing: the output of the second rc6 process, which reads the records through extent queries). Neither is in a pinned recording yet: extend `py_rc6_entity_reads.py` with a set for them (pinned by count and SHA-256, as its other sets are) and compare them.
   - Expected: FAIL.
 - [ ] **Step 2: Implement.**
 - [ ] **Step 3: Run.** Expected: PASS.
@@ -1128,9 +1130,8 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - `refuse_before_reading`: a comparison across kinds, a value outside enforced `values`, and `undeclared_value` warnings.
   - `unit_findings` (`mixed_units`, D102).
   - `query_caveats` :692.
-  - `valid_time_unrestricted`.
-  - `as_of`, refused unless it names the session's version.
   - `since`, with `definition_changed` (:880, D105).
+  - Task 14a implemented the `valid_time_unrestricted` caveat and the refusal of an `as_of` that does not name the session's version (`PBSemanticSession >> query:members:`); they are no longer this task's products.
   - `diagnose` :436, as far as `query` uses it.
   - The D101 reason inside queries. The `describe` part is Task 11's.
 
@@ -1162,7 +1163,6 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
 
 **Steps:**
 - [ ] **Step 1: Run** `compare_semantic_selftest.sh`. Expected: PASS.
-  - Routed here by Task 14a: the rows `test_semantic_erp_experiment.py::test_the_starting_cells_are_what_the_fixtures_promise` (missing: its `get` and `navigate` reads, the record classes of the company and the key account, the order's state and lines, the widget absent from its products; its payments query is compared in `semantic_query_shape.st`) and `test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code` (missing: the output of the second rc6 process, which reads the records through extent queries). Neither is in a pinned recording yet: record them (a set of `py_rc6_entity_reads.py`, or a recorder of their own, pinned by count and SHA-256) and compare them.
 - [ ] **Step 2: Run** `rc6_semantic_replay.sh`. Each difference is fixed in the file of the task that owns it, and the fix commit names that task. Never add an exception to the comparator.
 - [ ] **Step 3: Run again** until it reports 0 differences outside the two pinned lists, with the counts equal. Expected: PASS.
 - [ ] **Step 4: Commit** `rc6 semantic corpus replay: every recorded answer equal`. The body reports the counts, the `pending_writes` count and the Q4 count.
@@ -1268,6 +1268,7 @@ The questions are asked in one message, each with its recommendation:
     4. then runs `PROTOBASEST_STEP6_CMD=tools/step6.sh python docs/kit/semantic/semantic_demo.py --workdir <tmp>`, with the kit taken from the venv archive.
   - Routed here by Task 13: the `semantic_checklist.tsv` row `test_semantic_valid_time.py::test_validity_declares_a_period_and_its_fields` (missing: the agent describe's `validity` and its absence from the baseline describe; its session describes are Task 11's reads).
   - Routed here by Task 14a: the `semantic_checklist.tsv` row `test_semantic_extent.py::test_the_raw_engine_refuses_an_extent` (missing: `entities.query_stored`, the raw engine over a snapshot, refusing an `extent` origin with "extent ... catalog"), and the `operations.query` half of `agent_checklist.tsv`'s `test_semantic_agent_writes.py::test_a_parameter_is_valid_only_in_a_verified_query` (the row is deferred to Task 14b for its session half).
+  - Routed here by Task 14a (fix round 1): the agent-only parts of rc6's `_ordered` and `_indexed` that Task 14a did not port: `check_kinds` between adjacent ordered values, `_planned_comparisons`, the `checking()` walk, and the `semantic_part` tagging (`_tagged`, `_evaluated`). Port them with the agent's query.
   - Expected: FAIL.
 - [ ] **Step 2: Implement**, and port the subset's rows.
 - [ ] **Step 3: Run.** Re-run `rc6_semantic_replay.sh`. Expected: PASS. All 11 cross-language tests pass, and the demo's step 6 reports equal.

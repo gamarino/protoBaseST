@@ -488,7 +488,12 @@ PBEntityReader >> implicitParentsOf: aRecord in: aSchema
  the cells of the session's snapshot (a PBReadContext; a computed value's path through a role reads them,
  decision P3-20)."
 PBEntityReader >> implicitBlock: aSchema
-  ^ PBReadContext implicit: [:aNode | self implicitParentsOf: aNode in: aSchema] source: session snapshot.
+  ^ self implicitBlock: aSchema periods: nil.
+
+"The same read context under aPeriodsOrNil, the periods of the query the read runs in (plan Task 14a fix round 1)."
+PBEntityReader >> implicitBlock: aSchema periods: aPeriodsOrNil
+  ^ PBReadContext implicit: [:aNode | self implicitParentsOf: aNode in: aSchema] source: session snapshot
+    periods: aPeriodsOrNil.
 
 "The implicit-parents block of a record read with no catalog (a record built in memory under a registry): its type
  name, rc6's implicit parent of a semantic class's instance."

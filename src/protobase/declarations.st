@@ -790,7 +790,8 @@ PBComputedDescriptor >> valueFor: aRecord registryName: aRegistryName registry: 
   ^ self valueFor: aRecord registryName: aRegistryName registry: aRegistry implicit: nil running: aRunning.
 
 "As valueFor:registryName:registry:running:, read with the implicit parents and the cells aContextOrNil gives (a
- PBReadContext, an implicit block, or nil; PBResolution expressionValueOf:in:registry:implicit:running:)."
+ PBReadContext, an implicit block, or nil; PBResolution expressionValueOf:in:registry:implicit:running:), and
+ under its periods (a query's at its valid_at, plan Task 14a fix round 1), as rc6's reading_periods."
 PBComputedDescriptor >> valueFor: aRecord registryName: aRegistryName registry: aRegistry implicit: aContextOrNil running: aRunning
   | running |
   self isPython ifTrue: [
@@ -804,7 +805,8 @@ PBComputedDescriptor >> valueFor: aRecord registryName: aRegistryName registry: 
     reader: (PBExpressionReader cells: (PBReadContext cellsOf: aContextOrNil) defaults: nil element: aRecord
       fallback: [:aHolder :anAttribute |
         PBResolution expressionValueOf: anAttribute in: aHolder registry: aRegistry implicit: aContextOrNil
-          running: running]).
+          running: running]
+      periods: (PBReadContext periodsOf: aContextOrNil)).
 
 "=== PBAggregateDescriptor (descriptors.py Aggregate, :573-610) ======================"
 

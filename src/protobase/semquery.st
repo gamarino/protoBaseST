@@ -209,6 +209,13 @@ PBSemanticQueryEngine class >> prefixOf: aName
   at := (1 to: aName size) reverse detect: [:i | (aName at: i) = $#] ifNone: [0].
   ^ at = 0 ifTrue: [aName] ifFalse: [aName copyFrom: 1 to: at - 1].
 
+"The type prefix of the cell name aName as an extent reads it (migrations.family_cells: name.rpartition('#')[0]):
+ what precedes its last '#', and '' when it has none, so a cell whose name has no '#' is in no extent. prefixOf:
+ is the rsplit form the other readers of rc6 use (_static_types, _check_declared, _Reads)."
+PBSemanticQueryEngine class >> familyPrefixOf: aName
+  (aName includes: $#) ifFalse: [^ ''].
+  ^ self prefixOf: aName.
+
 "Python's isinstance(value, datetime.date): a CalendarDate or a DateTime."
 PBSemanticQueryEngine class >> _isInstant: aValue
   ^ aValue isClassObject not and: [(aValue isKindOf: CalendarDate) or: [aValue isKindOf: DateTime]].
@@ -594,7 +601,7 @@ PBSemanticQueryEngine >> _extent: aTypeName reader: aReader
   kinds do: [:kind | prefixes addAll: (PBComposition linearizationOf: kind in: schema model)].
   out := OrderedCollection new.
   session snapshot mutableNames do: [:name |
-    (prefixes includes: (self class prefixOf: name)) ifTrue: [
+    (prefixes includes: (self class familyPrefixOf: name)) ifTrue: [
       | record |
       record := aReader cell: name.
       (record notNil and: [kinds includes: (PBMigrations typeNameOf: record)]) ifTrue: [
@@ -978,9 +985,11 @@ PBQueryReader >> _declared: aRecord name: aName
   ^ true.
 
 "What the registry chain gives aRecord for aName (rc6's _SessionReader.default), PBMissing default for nothing."
+"A value the code registry resolves (a computed attribute or aggregate a module declares), evaluated under the
+ query's periods, as rc6's reading_periods carries them into every read of the query (plan Task 14a fix round 1)."
 PBQueryReader >> _registryDefault: aRecord name: aName
   ^ PBResolution expressionValueOf: aName in: aRecord registry: schema registry
-    implicit: (entityReader implicitBlock: schema) running: #().
+    implicit: (entityReader implicitBlock: schema periods: periods) running: #().
 
 PBQueryReader >> _notStored: aRecord name: aName
   ^ PBValidationError signal: 'The attribute ' , (PBStatements repr: aName) , ' is not stored in '

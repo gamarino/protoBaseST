@@ -241,7 +241,10 @@ gives over its own corpus, recorded and replayed in one run.
   `tests/interop/py_rc6_query_erp.py`); `rc6_semantic_replay.sh --kind query --no-aggregate` replays the corpus's
   queries without aggregates (97 with one are Task 14b's, one is held out for Task 15, counted); a query selecting
   a computed attribute defined in Python is refused (P3-4) where rc6 answers 6000.0
-  (`tests/interop/rc6_python_computed.sh`).
+  (`tests/interop/rc6_python_computed.sh`). Fix round 1: an extent leaves out a cell whose name has no `#`, as
+  rc6's `family_cells` (recorded by `tests/interop/py_rc6_extent_prefix.py`); a computed attribute or aggregate
+  the code registry resolves reads under the query's periods (`PBReadContext implicit:source:periods:`, rc6's
+  `reading_periods`); the replay holds out answers with a `skipped_unknown` caveat for Task 14b.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

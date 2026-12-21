@@ -246,11 +246,35 @@ of resolve:in:registry:implicit: goes: it answers value: as that block does.
                               getMutable:), or nil without a source: what PBExpressionReader cells: takes
   PBReadContext cellsOf: aContextOrBlockOrNil
       the cells of a PBReadContext, nil for an implicit block or nil
+  PBReadContext implicit: aBlockOrNil source: aReaderOrNil periods: aPeriodsOrNil, aContext periods,
+  PBReadContext periodsOf: aContextOrBlockOrNil
+      the same read under the periods of a query (a PBPeriods, nil for none; plan Task 14a fix round 1): what
+      a computed value evaluated through the context reads is kept by them, as rc6's reading_periods keeps it
 Nothing is cached: each cell is read from the source when the expression reaches it."
-Object subclass: #PBReadContext instanceVariableNames: 'implicit source'.
+Object subclass: #PBReadContext instanceVariableNames: 'implicit source periods'.
 
 PBReadContext class >> implicit: aBlockOrNil source: aReaderOrNil
   ^ self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil.
+
+"The same, read under aPeriodsOrNil (a PBPeriods: the periods of the query the read runs in, rc6's reading_periods
+ context variable; plan Task 14a fix round 1): a computed value or aggregate evaluated through it keeps only the
+ records whose period holds, and computes the maintained aggregates the query recomputes."
+PBReadContext class >> implicit: aBlockOrNil source: aReaderOrNil periods: aPeriodsOrNil
+  ^ (self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil) _setPeriods: aPeriodsOrNil.
+
+PBReadContext >> _setPeriods: aPeriodsOrNil
+  "Runs once, on a fresh instance, after _setImplicit:source:."
+  periods isNil ifFalse: [^ PBUserError signal: 'PBReadContext is immutable'].
+  periods := aPeriodsOrNil.
+  ^ self.
+
+PBReadContext >> periods
+  ^ periods.
+
+"The periods of a PBReadContext, nil for an implicit block or nil."
+PBReadContext class >> periodsOf: aContextOrBlockOrNil
+  (aContextOrBlockOrNil isClassObject not and: [aContextOrBlockOrNil isKindOf: PBReadContext]) ifFalse: [^ nil].
+  ^ aContextOrBlockOrNil periods.
 
 PBReadContext >> _setImplicit: aBlockOrNil source: aReaderOrNil
   "Runs once, on a fresh instance."
