@@ -240,3 +240,10 @@ PBEntityReader>>_setSession:
 PBEntityVersion>>_setReader:record:entity:stored:bound:
 PBMembers>>_setReader:collection:ordered:entries:holds:
 PBEntityConceptReader>>_setEntityReader:schema:
+# The query checks (rc6 parity phase 3, Task 15, semdiag.st): a term read, the walk of a query's reads (its memo
+# and walk state are Dictionaries of one walk, filled by it, never shared), a definition change and a diagnosis of
+# one tree, each built once by its class-side constructor.
+PBTermRead>>_setTypeName:step:path:element:steps:through:
+PBTermReads>>_setEntities:
+PBDefinitionChange>>_setElement:changed:paths:keys:
+PBSemanticDiagnosis>>_setSession:tree:

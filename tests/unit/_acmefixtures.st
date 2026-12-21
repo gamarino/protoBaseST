@@ -51,7 +51,20 @@ The module of the space tests/unit/valid_time_read.st reads (plan Task 13):
 
   AcmeT13Fixture       acme_t13 (tests/interop/py_rc6_valid_time.py ACME_T13): acme.t13.Holder, acme.t13.Kind and
                        the identified relationship acme.t13.Term with a period of dates, whose role holder has the
-                       ordered inverse end terms"
+                       ordered inverse end terms
+
+The modules the spaces of the checks set list (plan Task 15):
+
+  AcmeRulesFixture     acme_rules (acme_rules.py; depends on acme_sales): a warned rule on acme.sales.Customer and
+                       an audited one on acme.catalog.Product
+  DcBaseFixture, DcWonFixture, DcUnitFixture
+                       dc_base, dc_won and dc_unit (acme_defchange.py): dc.Rep's computed pipeline, redefined by
+                       dc_won, and dc.Deal's amount, given a unit by dc_unit
+  DcdBaseFixture, DcdV2Fixture, DcdGovFixture, DcsBaseFixture, DcsV2Fixture, DcnBaseFixture, DcnSubFixture,
+  DcnRichFixture, DcmBaseFixture, DcmLeafFixture, DcmMi1Fixture, DcmMi2Fixture, DcmRichFixture
+                       the dcd_*, dcs_*, dcn_* and dcm_* modules (acme_defchange_more.py): a new default and a new
+                       Python callable, governance only, a subtype's own restatement, empty and restating subtypes
+                       under single and multiple inheritance (pyval and pyscore are defined in Python: S3-P)"
 
 Import from: 'protobase'.
 
@@ -553,3 +566,256 @@ PBExtension subclass: #AcmeReclassHolder.
 AcmeReclassHolder class >> typeName ^ 'acme.rc.Holder'.
 AcmeReclassHolder class >> descriptors
   ^ { PBRelationDescriptor named: 'acct' target: 'acme.rc.Key' with: { 'cardinality' -> '0..1' } }.
+
+"=== acme_rules (acme_rules.py; plan Task 15) ======================================================"
+
+PBModule subclass: #AcmeRulesFixture.
+AcmeRulesFixture class >> moduleName ^ 'acme_rules'.
+AcmeRulesFixture class >> depends ^ #('acme_sales').
+AcmeRulesFixture class >> extensions ^ { AcmeRulesCustomer. AcmeRulesProduct }.
+
+"acme_rules.py class CustomerRules(Extension): a warned rule."
+PBExtension subclass: #AcmeRulesCustomer.
+AcmeRulesCustomer class >> extends ^ 'acme.sales.Customer'.
+AcmeRulesCustomer class >> descriptors
+  ^ { PBInvariant expression: 'credit_limit <= 5000'
+        with: { 'name' -> 'limit_cap'. 'meaning' -> 'A credit limit above 5000 needs a second approval'.
+                'enforced' -> false. 'level' -> 'warned' } }.
+
+"acme_rules.py class ProductRules(Extension): an audited rule."
+PBExtension subclass: #AcmeRulesProduct.
+AcmeRulesProduct class >> extends ^ 'acme.catalog.Product'.
+AcmeRulesProduct class >> descriptors
+  ^ { PBInvariant expression: 'list_price > 0'
+        with: { 'name' -> 'positive_price'. 'meaning' -> 'A product has a positive list price'.
+                'enforced' -> false. 'level' -> 'audited' } }.
+
+"=== dc_base, dc_won and dc_unit (acme_defchange.py; plan Task 15) ================================="
+
+PBModule subclass: #DcBaseFixture.
+DcBaseFixture class >> moduleName ^ 'dc_base'.
+DcBaseFixture class >> extensions ^ { DcRep. DcDeal }.
+
+PBModule subclass: #DcWonFixture.
+DcWonFixture class >> moduleName ^ 'dc_won'.
+DcWonFixture class >> depends ^ #('dc_base').
+DcWonFixture class >> extensions ^ { DcWonStaysIn }.
+
+PBModule subclass: #DcUnitFixture.
+DcUnitFixture class >> moduleName ^ 'dc_unit'.
+DcUnitFixture class >> depends ^ #('dc_base').
+DcUnitFixture class >> extensions ^ { DcAmountUnit }.
+
+"acme_defchange.py class Rep(DBObject)."
+PBExtension subclass: #DcRep.
+DcRep class >> typeName ^ 'dc.Rep'.
+DcRep class >> entity ^ { 'meaning' -> 'A sales rep who owns deals' }.
+DcRep class >> descriptors
+  ^ { PBFieldDescriptor named: 'login' type: 'str' with: { 'required' -> true. 'label' -> 'Login' }.
+      PBRelationDescriptor named: 'deals' target: 'dc.Deal' with: { 'cardinality' -> 'one-to-many'. 'inverse' -> 'owner' }.
+      PBAggregateDescriptor named: 'pipeline'
+        with: { 'over' -> 'deals'. 'where' -> 'stage == ''open'''. 'sum' -> 'amount'.
+                'meaning' -> 'The total amount of the rep''s open deals' } }.
+
+"acme_defchange.py class Deal(DBObject)."
+PBExtension subclass: #DcDeal.
+DcDeal class >> typeName ^ 'dc.Deal'.
+DcDeal class >> entity ^ { 'meaning' -> 'A possible sale' }.
+DcDeal class >> descriptors
+  ^ { PBFieldDescriptor named: 'amount' type: 'decimal' with: { 'required' -> true. 'meaning' -> 'The amount of the sale' }.
+      PBFieldDescriptor named: 'stage' type: (PBEnum values: #('open' 'won' 'lost'))
+        with: { 'default' -> 'open'. 'label' -> 'Stage' }.
+      PBFieldDescriptor named: 'margin' type: 'decimal'
+        with: { 'sensitivity' -> 'personal'. 'meaning' -> 'The rep''s margin on the deal' }.
+      PBRelationDescriptor named: 'owner' target: 'dc.Rep' with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'deals' } }.
+
+"acme_defchange.py class WonStaysIn(Extension)."
+PBExtension subclass: #DcWonStaysIn.
+DcWonStaysIn class >> extends ^ 'dc.Rep'.
+DcWonStaysIn class >> descriptors
+  ^ { PBAggregateDescriptor named: 'pipeline'
+        with: { 'over' -> 'deals'. 'where' -> 'stage != ''lost'''. 'sum' -> 'amount'.
+                'meaning' -> 'The total amount of the rep''s deals that are not lost: a won deal stays in' } }.
+
+"acme_defchange.py class AmountUnit(Extension)."
+PBExtension subclass: #DcAmountUnit.
+DcAmountUnit class >> extends ^ 'dc.Deal'.
+DcAmountUnit class >> descriptors
+  ^ { PBFieldDescriptor named: 'amount' type: 'decimal'
+        with: { 'required' -> true. 'unit' -> 'currency:EUR'. 'meaning' -> 'The amount of the sale' } }.
+
+"=== dcd_*, dcs_*, dcn_* and dcm_* (acme_defchange_more.py; plan Task 15) =========================="
+
+PBModule subclass: #DcdBaseFixture.
+DcdBaseFixture class >> moduleName ^ 'dcd_base'.
+DcdBaseFixture class >> extensions ^ { DcdRep. DcdDeal }.
+
+PBModule subclass: #DcdV2Fixture.
+DcdV2Fixture class >> moduleName ^ 'dcd_v2'.
+DcdV2Fixture class >> depends ^ #('dcd_base').
+DcdV2Fixture class >> extensions ^ { DcdDealV2 }.
+
+PBModule subclass: #DcdGovFixture.
+DcdGovFixture class >> moduleName ^ 'dcd_gov'.
+DcdGovFixture class >> depends ^ #('dcd_base').
+DcdGovFixture class >> extensions ^ { DcdDealGovernance }.
+
+PBModule subclass: #DcsBaseFixture.
+DcsBaseFixture class >> moduleName ^ 'dcs_base'.
+DcsBaseFixture class >> extensions ^ { DcsDeal. DcsBig }.
+
+PBModule subclass: #DcsV2Fixture.
+DcsV2Fixture class >> moduleName ^ 'dcs_v2'.
+DcsV2Fixture class >> depends ^ #('dcs_base').
+DcsV2Fixture class >> extensions ^ { DcsBigV2 }.
+
+PBModule subclass: #DcnBaseFixture.
+DcnBaseFixture class >> moduleName ^ 'dcn_base'.
+DcnBaseFixture class >> extensions ^ { DcnDeal }.
+
+PBModule subclass: #DcnSubFixture.
+DcnSubFixture class >> moduleName ^ 'dcn_sub'.
+DcnSubFixture class >> depends ^ #('dcn_base').
+DcnSubFixture class >> extensions ^ { DcnBig }.
+
+PBModule subclass: #DcnRichFixture.
+DcnRichFixture class >> moduleName ^ 'dcn_rich'.
+DcnRichFixture class >> depends ^ #('dcn_base').
+DcnRichFixture class >> extensions ^ { DcnRich }.
+
+PBModule subclass: #DcmBaseFixture.
+DcmBaseFixture class >> moduleName ^ 'dcm_base'.
+DcmBaseFixture class >> extensions ^ { DcmA. DcmB. DcmK }.
+
+PBModule subclass: #DcmLeafFixture.
+DcmLeafFixture class >> moduleName ^ 'dcm_leaf'.
+DcmLeafFixture class >> depends ^ #('dcm_base').
+DcmLeafFixture class >> extensions ^ { DcmC }.
+
+PBModule subclass: #DcmMi1Fixture.
+DcmMi1Fixture class >> moduleName ^ 'dcm_mi1'.
+DcmMi1Fixture class >> depends ^ #('dcm_base').
+DcmMi1Fixture class >> extensions ^ { DcmD }.
+
+PBModule subclass: #DcmMi2Fixture.
+DcmMi2Fixture class >> moduleName ^ 'dcm_mi2'.
+DcmMi2Fixture class >> depends ^ #('dcm_base').
+DcmMi2Fixture class >> extensions ^ { DcmE }.
+
+PBModule subclass: #DcmRichFixture.
+DcmRichFixture class >> moduleName ^ 'dcm_rich'.
+DcmRichFixture class >> depends ^ #('dcm_base').
+DcmRichFixture class >> extensions ^ { DcmF }.
+
+"acme_defchange_more.py class Rep(DBObject)."
+PBExtension subclass: #DcdRep.
+DcdRep class >> typeName ^ 'dcd.Rep'.
+DcdRep class >> descriptors
+  ^ { PBFieldDescriptor named: 'login' type: 'str' with: { 'required' -> true }.
+      PBRelationDescriptor named: 'deals' target: 'dcd.Deal' with: { 'cardinality' -> 'one-to-many'. 'inverse' -> 'owner' }.
+      PBAggregateDescriptor named: 'pipeline' with: { 'over' -> 'deals'. 'where' -> 'stage == ''open'''. 'sum' -> 'amount' } }.
+
+"acme_defchange_more.py class Deal(DBObject): pyval is defined in Python (S3-P)."
+PBExtension subclass: #DcdDeal.
+DcdDeal class >> typeName ^ 'dcd.Deal'.
+DcdDeal class >> descriptors
+  ^ { PBFieldDescriptor named: 'amount' type: 'decimal' with: { 'required' -> true }.
+      PBFieldDescriptor named: 'stage' type: (PBEnum values: #('open' 'won' 'lost')) with: { 'default' -> 'open' }.
+      PBComputedDescriptor named: 'pyval' languages: #('python') with: #().
+      PBRelationDescriptor named: 'owner' target: 'dcd.Rep' with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'deals' } }.
+
+"acme_defchange_more.py class DealV2(Extension): a new default, a new Python callable."
+PBExtension subclass: #DcdDealV2.
+DcdDealV2 class >> extends ^ 'dcd.Deal'.
+DcdDealV2 class >> descriptors
+  ^ { PBFieldDescriptor named: 'stage' type: (PBEnum values: #('open' 'won' 'lost')) with: { 'default' -> 'won' }.
+      PBComputedDescriptor named: 'pyval' languages: #('python') with: #() }.
+
+"acme_defchange_more.py class DealGovernance(Extension): governance only."
+PBExtension subclass: #DcdDealGovernance.
+DcdDealGovernance class >> extends ^ 'dcd.Deal'.
+DcdDealGovernance class >> descriptors
+  ^ { PBFieldDescriptor named: 'amount' type: 'decimal'
+        with: { 'required' -> true. 'sensitivity' -> 'secret'. 'certification' -> 'finance'. 'deprecated' -> true.
+                'caveats' -> 'Before taxes' } }.
+
+"acme_defchange_more.py class SubDeal(DBObject)."
+PBExtension subclass: #DcsDeal.
+DcsDeal class >> typeName ^ 'dcs.Deal'.
+DcsDeal class >> descriptors
+  ^ { PBFieldDescriptor named: 'amount' type: 'decimal' with: { 'required' -> true }.
+      PBComputedDescriptor named: 'score' expression: 'amount * 1' }.
+
+"acme_defchange_more.py class Big(SubDeal)."
+PBExtension subclass: #DcsBig.
+DcsBig class >> typeName ^ 'dcs.Big'.
+DcsBig class >> supertypes ^ #('dcs.Deal').
+DcsBig class >> descriptors ^ #().
+
+"acme_defchange_more.py class BigV2(Extension)."
+PBExtension subclass: #DcsBigV2.
+DcsBigV2 class >> extends ^ 'dcs.Big'.
+DcsBigV2 class >> descriptors ^ { PBComputedDescriptor named: 'score' expression: 'amount * 10' }.
+
+"acme_defchange_more.py class NewDeal(DBObject): pyscore is defined in Python (S3-P)."
+PBExtension subclass: #DcnDeal.
+DcnDeal class >> typeName ^ 'dcn.Deal'.
+DcnDeal class >> descriptors
+  ^ { PBFieldDescriptor named: 'amount' type: 'decimal' with: { 'required' -> true }.
+      PBComputedDescriptor named: 'pyscore' languages: #('python') with: #() }.
+
+"acme_defchange_more.py class NewBig(NewDeal)."
+PBExtension subclass: #DcnBig.
+DcnBig class >> typeName ^ 'dcn.Big'.
+DcnBig class >> supertypes ^ #('dcn.Deal').
+DcnBig class >> descriptors ^ #().
+
+"acme_defchange_more.py class NewRich(NewDeal)."
+PBExtension subclass: #DcnRich.
+DcnRich class >> typeName ^ 'dcn.Rich'.
+DcnRich class >> supertypes ^ #('dcn.Deal').
+DcnRich class >> descriptors
+  ^ { PBFieldDescriptor named: 'amount' type: 'decimal' with: { 'required' -> true. 'unit' -> 'EUR' } }.
+
+"acme_defchange_more.py class MidA(DBObject)."
+PBExtension subclass: #DcmA.
+DcmA class >> typeName ^ 'dcm.A'.
+DcmA class >> descriptors
+  ^ { PBFieldDescriptor named: 'amount' type: 'decimal' with: { 'required' -> true }.
+      PBComputedDescriptor named: 'score' expression: 'amount * 1' }.
+
+"acme_defchange_more.py class MidB(MidA)."
+PBExtension subclass: #DcmB.
+DcmB class >> typeName ^ 'dcm.B'.
+DcmB class >> supertypes ^ #('dcm.A').
+DcmB class >> descriptors ^ { PBComputedDescriptor named: 'score' expression: 'amount * 10' }.
+
+"acme_defchange_more.py class MidK(MidA)."
+PBExtension subclass: #DcmK.
+DcmK class >> typeName ^ 'dcm.K'.
+DcmK class >> supertypes ^ #('dcm.A').
+DcmK class >> descriptors ^ #().
+
+"acme_defchange_more.py class MidC(MidB)."
+PBExtension subclass: #DcmC.
+DcmC class >> typeName ^ 'dcm.C'.
+DcmC class >> supertypes ^ #('dcm.B').
+DcmC class >> descriptors ^ #().
+
+"acme_defchange_more.py class MidD(MidB, MidK)."
+PBExtension subclass: #DcmD.
+DcmD class >> typeName ^ 'dcm.D'.
+DcmD class >> supertypes ^ #('dcm.B' 'dcm.K').
+DcmD class >> descriptors ^ #().
+
+"acme_defchange_more.py class MidE(MidK, MidB)."
+PBExtension subclass: #DcmE.
+DcmE class >> typeName ^ 'dcm.E'.
+DcmE class >> supertypes ^ #('dcm.K' 'dcm.B').
+DcmE class >> descriptors ^ #().
+
+"acme_defchange_more.py class MidF(MidB)."
+PBExtension subclass: #DcmF.
+DcmF class >> typeName ^ 'dcm.F'.
+DcmF class >> supertypes ^ #('dcm.B').
+DcmF class >> descriptors ^ { PBComputedDescriptor named: 'score' expression: 'amount * 100' }.

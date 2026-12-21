@@ -266,6 +266,25 @@ gives over its own corpus, recorded and replayed in one run.
   and the unit test pins the stripped finding codes; `PBResolution expressionValueOf:` walks past the record's own
   attributes, as rc6's `RegistryReader.default`, so a computed attribute of the registry that reads a maintained
   aggregate at a query's date reads it recomputed, not stored.
+- **Semantic queries: refusals before reading, caveats, diagnostics, history** (plan Task 15; decision P3-25):
+  `src/protobase/semdiag.st` ports rc6's diagnostics (`PBSemanticDiagnosis`), `kinds.query_refusals`
+  (`PBKinds checkKinds:schema:type:`) and the reads, rule caveats and definition changes of `rules`
+  (`PBTermReads`, `PBSemanticRules`). `PBSemanticSession >> query:members:` refuses before reading what can never
+  hold (a comparison or computation across declared kinds, a value outside an enforced list, a unit the query
+  cannot check), answers the rest under `diagnostics`, and `diagnose:` answers them without reading; the caveats
+  are rc6's, in its order: `rule` (rules not enforced that the query reads, through computed attributes, aggregates,
+  roles, subtypes and supertypes), `valid_time_unrestricted`, `definition_changed` (with `since`, a version number
+  or reference no later than the version read: each element read whose definition changed, with the statements,
+  acts and attributions of the versions in between) and `skipped_unknown`. An undeclared step whose subject is a
+  qualified defined concept is refused saying why (D101). `tests/unit/semantic_query_checks.st` replays the 131
+  query and diagnose calls of 123 rc6 test runs (a seventh pinned set of `py_rc6_entity_reads.py`, set `checks`;
+  three over a computed attribute defined in Python held out, P3-4, their definition caveats compared), with the
+  fixture modules of rc6's rule and definition-change tests added to `tests/unit/_acmefixtures.st`;
+  `semantic_query_checks_erp.st` checks the refusals, warnings and caveats chapters M5 and M6 rely on against rc6's
+  answers over `build_erp.py`'s database (`tests/interop/py_rc6_query_checks.py`); `semantic_query_aggregate.st`
+  and `rc6_semantic_replay.sh --kind query` compare answers whole, diagnostics included: the Task 15 hold-out and
+  `tests/interop/rc6_semantic_query_pins.tsv` are gone. The rc6 tests that call the agent surface
+  (`operations.query`, `check_query`) are routed to Task 18.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

@@ -141,12 +141,14 @@ EntityReadReplay >> answerOf: aRequest
           yourself);
         yourself)].
 
-"The reads of plan Task 13: lineage, size, includes, collection_count and valid_at; and those of plan Task 14a."
+"The reads of plan Task 13: lineage, size, includes, collection_count and valid_at; those of plan Task 14a; and
+ diagnose (rc6's diagnostics.diagnose over the session, plan Task 15)."
 EntityReadReplay >> _task13: aFn request: aRequest reader: aReader
   | members planned |
   aFn = 'query' ifTrue: [
     ^ aReader session query: (Rc6TypedArgs decode: (aRequest at: 'tree')) members: (aRequest at: 'members') == true].
   aFn = 'check_query' ifTrue: [PBSemanticQueryEngine check: (Rc6TypedArgs decode: (aRequest at: 'tree')). ^ nil].
+  aFn = 'diagnose' ifTrue: [^ aReader session diagnose: (Rc6TypedArgs decode: (aRequest at: 'tree'))].
   aFn = 'to_planner' ifTrue: [
     planned := PBExpressionEvaluator toPlanner: (Rc6TypedArgs decode: (aRequest at: 'ast'))
       defaults: (aRequest at: 'defaults').

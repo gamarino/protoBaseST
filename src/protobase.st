@@ -74,3 +74,4 @@ Import from: 'protobase/semsession'.
 Import from: 'protobase/entities'.
 Import from: 'protobase/validtime'.
 Import from: 'protobase/semquery'.
+Import from: 'protobase/semdiag'.

@@ -246,10 +246,110 @@ STARTING_TESTS = [
     "unit/test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code",
 ]
 
-#: The sets that record queries (and keep the spaces a fixture builds under tmp_path).
-QUERY_SETS = ("query", "aggregate", "starting")
+#: The rc6 test functions of the rows plan Task 15 owns (the refusals a query makes before reading, its caveats and
+#: diagnostics, since): the queries, check_query calls and diagnose calls they make themselves.
+CHECK_TESTS = [
+    "unit/test_semantic_extent.py::test_a_term_the_type_does_not_declare_is_refused_before_reading",
+    "unit/test_semantic_extent.py::test_an_extent_as_of_reads_the_entities_of_that_version",
+    "unit/test_semantic_extent.py::test_check_query_knows_an_extent",
+    "unit/test_semantic_static_kinds.py::test_check_query_reports_it_as_an_error_whatever_is_stored",
+    "unit/test_semantic_static_kinds.py::test_a_program_query_refuses_it_too_and_diagnose_reports_it",
+    "unit/test_semantic_static_kinds.py::test_what_one_kind_compares_is_answered",
+    "unit/test_semantic_static_kinds.py::test_arithmetic_and_sums_over_a_kind_they_do_not_take_are_refused_over_no_member",
+    "unit/test_semantic_diagnostics.py::test_the_codes_are_the_five_of_the_spec_wrong_kind_and_not_computed",
+    "unit/test_semantic_diagnostics.py::test_a_sum_across_currencies_is_mixed_units",
+    "unit/test_semantic_diagnostics.py::test_a_unit_that_reaches_an_entity_is_not_checked_where_a_group_reaches_more_than_one",
+    "unit/test_semantic_diagnostics.py::test_a_unit_whose_source_is_not_a_path_is_stated_as_not_checked",
+    "unit/test_semantic_diagnostics.py::test_a_count_reads_no_unit",
+    "unit/test_semantic_diagnostics.py::test_an_undeclared_enumeration_value",
+    "unit/test_semantic_diagnostics.py::test_a_declared_value_and_an_in_list",
+    "unit/test_semantic_diagnostics.py::test_a_role_followed_in_the_wrong_direction",
+    "unit/test_semantic_diagnostics.py::test_an_attribute_path_in_the_wrong_direction",
+    "unit/test_semantic_diagnostics.py::test_a_path_across_a_many_end",
+    "unit/test_semantic_diagnostics.py::test_a_caveat_warns_and_rows_still_come",
+    "unit/test_semantic_diagnostics.py::test_a_checked_query_answers_diagnostics_instead_of_rows",
+    "unit/test_semantic_diagnostics.py::test_a_clean_checked_query_answers_as_before",
+    "unit/test_semantic_diagnostics.py::test_check_query_answers_ok_or_the_diagnostics",
+    "unit/test_semantic_diagnostics.py::test_check_query_refuses_what_query_refuses",
+    "unit/test_semantic_diagnostics.py::test_diagnose_records_no_reads_in_a_transaction",
+    "unit/test_semantic_diagnostics.py::test_the_session_query_refuses_an_undeclared_step",
+    "unit/test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_step",
+    "unit/test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_attribute_as_query_does",
+    "unit/test_semantic_diagnostics.py::test_a_step_in_the_wrong_direction_is_refused_and_check_query_still_names_the_inverse",
+    "unit/test_semantic_diagnostics.py::test_a_declared_path_still_answers",
+    "unit/test_semantic_diagnostics.py::test_the_session_query_refuses_a_step_through_a_many_end",
+    "unit/test_semantic_diagnostics.py::test_check_query_and_query_give_the_same_text_for_a_many_step",
+    "unit/test_semantic_diagnostics.py::test_a_many_step_over_entities_whose_end_is_empty_is_refused_not_an_empty_answer",
+    "unit/test_semantic_diagnostics.py::test_a_many_end_as_the_last_step_or_in_the_from_path_is_not_a_many_step",
+    "unit/test_semantic_diagnostics.py::test_a_program_query_outside_described_values_answers_with_a_warning",
+    "unit/test_semantic_diagnostics.py::test_a_program_query_outside_enforced_values_is_refused_before_reading",
+    "unit/test_semantic_diagnostics.py::test_a_declared_value_or_nil_raises_nothing",
+    "unit/test_semantic_diagnostics.py::test_check_query_says_the_same",
+    "unit/test_semantic_diagnostics.py::test_an_enforced_list_answers_a_comparison_that_depends_on_the_data_with_a_warning",
+    "unit/test_semantic_diagnostics.py::test_the_answers_over_enforced_values_are_the_datas",
+    "unit/test_semantic_diagnostics.py::test_an_enforced_list_refuses_a_comparison_that_can_never_hold",
+    "unit/test_semantic_diagnostics.py::test_a_comparison_outside_the_filter_is_never_refused",
+    "unit/test_semantic_diagnostics.py::test_a_plain_program_query_carries_the_unit_findings_diagnose_gives",
+    "unit/test_semantic_diagnostics.py::test_a_unit_not_checked_is_carried_too",
+    "unit/test_semantic_diagnostics.py::test_a_query_without_a_unit_aggregate_runs_no_probe",
+    "unit/test_semantic_valid_time.py::test_valid_at_leaves_types_without_a_period_alone",
+    "unit/test_semantic_valid_time.py::test_a_query_over_a_type_with_a_period_and_no_date_carries_a_caveat",
+    "unit/test_semantic_valid_time.py::test_valid_at_of_the_wrong_kind_or_shape_is_refused",
+    "unit/test_semantic_valid_time.py::test_the_valid_at_operator_in_a_rule_reads_the_record_own_period",
+    "unit/test_semantic_lineage.py::test_a_query_without_a_date_takes_the_session_date_or_now",
+    "unit/test_semantic_audits.py::test_query_caveats_name_the_rule_its_level_and_report",
+    "unit/test_semantic_audits.py::test_a_query_that_reads_no_attribute_of_a_rule_has_no_caveat",
+    "unit/test_semantic_audits.py::test_caveats_point_at_each_term_that_reads_the_attribute",
+    "unit/test_semantic_audits.py::test_caveats_never_present_an_unchecked_rule_as_checked",
+    "unit/test_semantic_audits.py::test_caveats_follow_aggregates_and_roles_to_the_type_they_read",
+    "unit/test_semantic_statement_kinds.py::test_a_query_of_a_stored_qualified_defined_concept_is_refused_saying_why",
+    "unit/test_semantic_statement_kinds.py::test_the_explanation_names_only_the_type_that_holds_the_qualified_concept",
+    "unit/test_semantic_statement_kinds.py::test_the_explanation_never_joins_a_refusal_of_another_kind",
+    "unit/test_semantic_statement_kinds.py::test_diagnose_and_describe_explain_a_stored_qualified_concept",
+    "unit/test_semantic_definition_changes.py::test_a_module_install_that_redefines_an_aggregate_is_a_caveat_of_a_later_point",
+    "unit/test_semantic_definition_changes.py::test_without_since_or_since_the_version_read_there_is_no_definition_caveat",
+    "unit/test_semantic_definition_changes.py::test_a_change_of_an_attribute_the_expression_reads_is_a_caveat_on_that_attribute",
+    "unit/test_semantic_definition_changes.py::test_a_redefinition_by_a_statement_names_who_changed_it_when_and_why",
+    "unit/test_semantic_definition_changes.py::test_an_element_only_one_catalog_has_is_added_or_removed",
+    "unit/test_semantic_definition_changes.py::test_a_selected_path_is_compared_too",
+    "unit/test_semantic_definition_changes.py::test_definition_caveats_come_after_the_rule_caveats_in_element_order",
+    "unit/test_semantic_definition_changes.py::test_a_since_that_is_no_earlier_version_is_refused",
+    "unit/test_semantic_definition_changes.py::test_a_since_later_than_an_as_of_point_is_refused",
+    "unit/test_semantic_definition_changes.py::test_a_since_of_another_database_is_refused",
+    "unit/test_semantic_definition_changes.py::test_an_as_of_point_compares_its_own_catalog_with_since",
+    "unit/test_semantic_definition_changes.py::test_a_version_before_any_catalog_reads_every_element_as_added",
+    "unit/test_semantic_definition_changes.py::test_check_query_accepts_since_and_refuses_what_query_refuses",
+    "unit/test_semantic_definition_changes.py::test_a_verified_query_reference_takes_since",
+    "unit/test_semantic_definition_changes.py::test_c1_a_new_default_and_i1_a_new_python_implementation_are_caveats",
+    "unit/test_semantic_definition_changes.py::test_governance_a_promotion_to_required_and_a_new_sensitivity_give_no_caveat",
+    "unit/test_semantic_definition_changes.py::test_governance_an_index_and_an_on_delete_give_no_caveat",
+    "unit/test_semantic_definition_changes.py::test_c1_a_presentation_change_and_a_rename_give_no_caveat",
+    "unit/test_semantic_definition_changes.py::test_i2_a_subtype_s_own_restatement_is_compared_and_named_on_the_subtype",
+    "unit/test_semantic_definition_changes.py::test_i3_the_roles_of_a_via_origin_are_compared",
+    "unit/test_semantic_definition_changes.py::test_m1_a_value_meaning_is_a_note_not_a_definition",
+    "unit/test_semantic_definition_changes.py::test_m3_a_verified_query_does_not_fix_since",
+    "unit/test_semantic_definition_changes.py::test_m5_a_qualified_definition_on_a_subtype_s_inherited_copy_is_compared",
+    "unit/test_semantic_definition_changes.py::test_rc1_an_empty_subtype_added_gives_no_caveat",
+    "unit/test_semantic_definition_changes.py::test_rc1_an_empty_subtype_removed_gives_no_caveat",
+    "unit/test_semantic_definition_changes.py::test_rc1_a_subtype_that_restates_amount_gives_a_caveat_on_the_subtype",
+    "unit/test_semantic_definition_changes.py::test_ri1_a_label_on_a_python_computed_gives_no_caveat",
+    "unit/test_semantic_definition_changes.py::test_ri1_a_python_computed_still_compares_its_module_entries",
+    "unit/test_semantic_definition_changes.py::test_r2i1_an_empty_subtype_under_a_restating_parent_gives_no_caveat",
+    "unit/test_semantic_definition_changes.py::test_r2i1_a_subtype_that_restates_again_under_a_restating_parent_gives_a_caveat",
+    "unit/test_semantic_caveat_dependencies.py::test_a_sum_of_a_computed_attribute_carries_the_caveats_of_what_it_reads",
+    "unit/test_semantic_caveat_dependencies.py::test_a_where_over_a_computed_attribute_carries_them_too",
+    "unit/test_semantic_caveat_dependencies.py::test_a_computed_attribute_of_the_members_carries_them",
+    "unit/test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_reads_no_governed_attribute_has_no_caveat",
+    "unit/test_semantic_caveat_dependencies.py::test_a_sum_of_a_computed_attribute_warns_of_the_unit_of_what_it_adds_up",
+    "unit/test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_declares_its_own_unit_is_judged_by_it",
+    "unit/test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_reads_no_unit_has_no_unit_warning",
+    "unit/test_semantic_caveat_dependencies.py::test_a_shared_dependency_is_walked_once_per_query",
+]
 
-CURRENT = {"test": None, "depth": 0, "tmp": None}
+#: The sets that record queries (and keep the spaces a fixture builds under tmp_path).
+QUERY_SETS = ("query", "aggregate", "starting", "checks")
+
+CURRENT = {"test": None, "depth": 0, "tmp": None, "run": None}
 CALLS = []
 FOREIGN = []
 SPACES = {}             # id(storage) -> directory
@@ -295,6 +395,15 @@ class _MonkeyPatch:
     def undo(self):
         while self._undo:
             self._undo.pop()()
+
+    @contextlib.contextmanager
+    def context(self):
+        """pytest's MonkeyPatch.context(): a patcher whose changes are undone when the block ends."""
+        inner = _MonkeyPatch()
+        try:
+            yield inner
+        finally:
+            inner.undo()
 
 
 class _Mark:
@@ -705,6 +814,39 @@ def patch_query():
     expressions_module.to_planner = QUERY_WRAPPERS["to_planner"]
 
 
+def _diagnose_args(session, tree):
+    import py_rc6_semantic_record
+    return session, {"tree": py_rc6_semantic_record.arg_form(tree)}
+
+
+def _diagnose_replay(fresh, session, tree):
+    from proto_db.semantic import diagnostics
+    return diagnostics.diagnose(fresh, tree)
+
+
+def agent_counter(name, original):
+    """An agent operation (operations.query, operations.check_query) a test function calls itself: not recorded (the
+    agent surface is plan Task 18's), counted in the test's "unrecorded" as "agent <name>"."""
+    def wrapped(*args, **kwargs):
+        test = CURRENT["test"]
+        if test is not None and not CURRENT["depth"] and _from_a_test():
+            kind = f"agent {name}"
+            test["unrecorded"][kind] = test["unrecorded"].get(kind, 0) + 1
+        return original(*args, **kwargs)
+    return wrapped
+
+
+def patch_checks():
+    """The set checks (plan Task 15): beside the set query's calls, diagnostics.diagnose(session, tree) called by a
+    test function itself (fn diagnose, its answer the findings); the agent's query and check_query are counted."""
+    from proto_db.semantic import diagnostics as diagnostics_module
+    QUERY_WRAPPERS["diagnose"] = recorder("diagnose", diagnostics_module.diagnose, _diagnose_args, _diagnose_replay,
+                                          direct=True)
+    diagnostics_module.diagnose = QUERY_WRAPPERS["diagnose"]
+    for name in ("query", "check_query"):
+        setattr(agent_operations, name, agent_counter(name, getattr(agent_operations, name)))
+
+
 def patch_module(module):
     """A test module's own imported names for the functions the set query records."""
     for name, wrapped in QUERY_WRAPPERS.items():
@@ -825,6 +967,10 @@ def patch_all():
     if SET in ("query", "aggregate"):
         patch_query()
         return
+    if SET == "checks":
+        patch_query()
+        patch_checks()
+        return
     if SET == "starting":
         patch_query()
         patch_reads()
@@ -868,11 +1014,15 @@ def registered_file_storage(module):
 
 
 def file_storage_factory(spaces_dir):
-    """What a test module's MemoryStorage() makes while it is recorded: a FileStorage over a new directory."""
+    """What a test module's MemoryStorage() makes while it is recorded: a FileStorage over a new directory (numbered by
+    a count of its own: SPACES is keyed by id(), which a closed storage's successor may reuse)."""
+    made = [0]
+
     def make(*args, **kwargs):
         if args or kwargs:
             raise AssertionError(f"MemoryStorage called with {args} {kwargs}: support it before recording")
-        path = os.path.join(spaces_dir, str(len(SPACES) + 1))
+        made[0] += 1
+        path = os.path.join(spaces_dir, str(made[0]))
         storage = FileStorage(path)
         SPACES[id(storage)] = path
         return storage
@@ -894,6 +1044,7 @@ def run(fn, module, test, given=None):
     if getattr(fn, "_params", None) and given is None:
         raise AssertionError(f"{test['id']} is parametrized: support it before recording it")
     given = given or {}
+    CURRENT["run"] = test
     autouse = [f for f in vars(module).values() if getattr(f, "_fixture", False) and f._autouse]
     with contextlib.ExitStack() as stack:
         cache = {}
@@ -916,6 +1067,10 @@ def run(fn, module, test, given=None):
                 value = Path(tmp)
             elif name == "monkeypatch":
                 value = monkeypatch
+            elif name == "request":
+                # pytest's request, as far as fixtures use it: the test function's fixture names, and any fixture.
+                value = types.SimpleNamespace(fixturenames=list(inspect.signature(fn).parameters),
+                                              getfixturevalue=resolve)
             else:
                 factory = getattr(module, name, None) or getattr(importlib.import_module("tests.unit.conftest"), name)
                 value = call(factory)
@@ -967,10 +1122,24 @@ def normalized(calls):
         if isinstance(answer, dict) and isinstance(answer.get("version"), dict) and "ref" in answer["version"]:
             # A query answer names its version's ref, which holds the space's random origin id.
             form["answer"] = {**answer, "version": {**answer["version"], "ref": "<ref>"}}
+        if SET == "checks":
+            form = without_refs(form)
         text = json.dumps(form, ensure_ascii=False)
         lines.append(json.dumps(unordered_sorted(json.loads(STATEMENT.sub(statement, CELL.sub(cell, text)))),
                                 ensure_ascii=False))
     return lines
+
+
+def without_refs(value, key=None):
+    """The set checks: every version ref written "<ref>", at any depth (a since, an as_of, and the since and version
+    of a definition_changed caveat name refs, which hold the space's random origin id)."""
+    if isinstance(value, dict):
+        return {k: without_refs(v, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [without_refs(v) for v in value]
+    if key in ("ref", "since", "as_of") and isinstance(value, str):
+        return "<ref>"
+    return value
 
 
 def unordered_sorted(value):
@@ -996,8 +1165,11 @@ def numbered_cells():
     counter = {"test": None, "n": 0}
 
     def new_cell(self, type_name):
-        if counter["test"] is not CURRENT["test"]:
-            counter["test"], counter["n"] = CURRENT["test"], 0
+        # The set checks counts from the start of each run, its fixtures included: a test may build entities again
+        # in a space a fixture built them in (test_agent_operations' _load twice).
+        current = CURRENT["run"] if SET == "checks" else CURRENT["test"]
+        if counter["test"] is not current:
+            counter["test"], counter["n"] = current, 0
         counter["n"] += 1
         return f"{type_name}#{counter['n']:032x}"
     session_module.SemanticSession._new_cell = new_cell
@@ -1015,7 +1187,7 @@ def main():
     if SET in QUERY_SETS:
         importlib.import_module("tests.unit.conftest")      # its fixtures' FileStorage registered with the modules
     for line in {"fields": TESTS, "roles": ROLE_TESTS, "lineage": LINEAGE_TESTS, "query": QUERY_TESTS,
-                 "aggregate": AGGREGATE_TESTS, "starting": STARTING_TESTS}[SET]:
+                 "aggregate": AGGREGATE_TESTS, "starting": STARTING_TESTS, "checks": CHECK_TESTS}[SET]:
         path, function = line.split("::")
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
         # Every test module loaded so far: a fixture may come from another one (test_agent_operations' db).

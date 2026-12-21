@@ -58,7 +58,7 @@ QueryAggregateCells >> getMutable: aName ^ map at: aName ifAbsent: [nil].
 
 | registry price list cells holder period listTotal listTotalAt resolved
   c tree startTree erpTree replay startReplay erpReplay made compared sameJson out labels actual answerOf rowsOf
-  rowOf json outputs visit long rows pinned answers withoutDiagnostics sum |
+  rowOf json outputs visit long rows pinned answers diagnosticsOf sum |
 c := Check new.
 
 "--- in memory: a computed attribute of the registry reading a maintained aggregate at a query's date (fix round 1)"
@@ -120,25 +120,20 @@ bad = [i for i, (e, a) in enumerate(pairs) if (kinds is None or kinds[i] == "que
 print(bad)
 sys.exit(1 if bad else 0)'.
     aDirectory. aKey }) exitCode = 0].
-"The diagnostics of rc6's answers are Task 15's (unit_findings: mixed_units here): 'N codes', N the number of
- answers of OUT/expected.jsonl that carry one and codes the finding codes they hold (sorted, comma-separated), each
- answer's diagnostics dropped (rc6's own file kept as expected-rc6.jsonl). The rest of each answer is still
- compared; the caller pins both the count and the codes, so no other finding is dropped silently (fix round 1)."
-withoutDiagnostics := [:aDirectory |
+"The diagnostics of rc6's answers (unit_findings: mixed_units here), compared whole with the rest of each answer:
+ 'N codes', N the number of answers of OUT/expected.jsonl that carry one and codes the finding codes they hold
+ (sorted, comma-separated), pinned by the caller so that a change of what rc6 finds shows here (plan Task 15)."
+diagnosticsOf := [:aDirectory |
   | run |
   run := OSProcess run: 'bash' arguments: { '-c'.
     'source ../interop/env_rc6.sh && "$PY_RC6" -I -c "$0" "$1"'.
     'import json, os, sys
-d = sys.argv[1]
-os.replace(os.path.join(d, "expected.jsonl"), os.path.join(d, "expected-rc6.jsonl"))
-n, codes, out = 0, set(), []
-for line in open(os.path.join(d, "expected-rc6.jsonl"), encoding="utf-8"):
+n, codes = 0, set()
+for line in open(os.path.join(sys.argv[1], "expected.jsonl"), encoding="utf-8"):
     e = json.loads(line)
     if isinstance(e.get("answer"), dict) and "diagnostics" in e["answer"]:
         n += 1
-        codes.update(str(f.get("code")) for f in e["answer"].pop("diagnostics"))
-    out.append(json.dumps(e, ensure_ascii=False) + "\n")
-open(os.path.join(d, "expected.jsonl"), "w", encoding="utf-8").write("".join(out))
+        codes.update(str(f.get("code")) for f in e["answer"]["diagnostics"])
 print(n, ",".join(sorted(codes)))'.
     aDirectory }.
   run exitCode = 0 ifTrue: [run output trimSeparators] ifFalse: [run errorOutput displayNl. 'failed']].
@@ -161,8 +156,8 @@ c that: 'the aggregate recording: calls, tests, pending, unrecorded'
   is: (made output lines detect: [:l | l beginsWith: 'recorded'] ifNone: [''])
   equals: 'recorded 61 reads of 22 tests (0 pending, 0 unrecorded)'.
 c that: 'every recorded aggregate query is answered here' is: replay writeActual equals: replay requests size.
-c that: 'the aggregate answers whose diagnostics are Task 15''s (mixed_units), compared without them'
-  is: (withoutDiagnostics value: tree) equals: '6 mixed_units'.
+c that: 'the aggregate answers that carry diagnostics (mixed_units), compared whole below'
+  is: (diagnosticsOf value: tree) equals: '6 mixed_units'.
 c that: 'every aggregate and grouped query answers as rc6''s (compare_semantic.py --strict)'
   is: (compared value: tree) equals: 0.
 c that: 'every aggregate query plan is rc6''s: the conjuncts it indexed (explain, key order aside)'
@@ -227,8 +222,8 @@ out := WriteStream on: String new.
     out nextPutAll: (String with: Character lf)].
 (FileReference path: erpTree , '/expected.jsonl') contents: out contents.
 c that: 'every ERP aggregate query is answered here' is: erpReplay writeActual equals: 18.
-c that: 'the ERP answers whose diagnostics are Task 15''s (mixed_units), compared without them'
-  is: (withoutDiagnostics value: erpTree) equals: '3 mixed_units'.
+c that: 'the ERP answers that carry diagnostics (mixed_units), compared whole below'
+  is: (diagnosticsOf value: erpTree) equals: '3 mixed_units'.
 made := OSProcess run: 'bash' arguments: { '-c'.
   'source ../interop/env_rc6.sh && "$PY_RC6" -I ../interop/compare_semantic.py "$1/expected.jsonl" "$1/actual.jsonl" --strict --call query'.
   'compare'. erpTree }.

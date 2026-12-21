@@ -465,9 +465,11 @@ collections with writes, and `PBCountedSet` since Task 22.
   (`tests/interop/rc6_python_computed.sh`; deal 1 itself, read as an entity version of the database's semantic
   session, refuses with the same text, plan Task 12a, and so does a semantic query that selects it, where rc6
   answers one row of `6000.0`, plan Task 14a, and an aggregate over it, where rc6 answers the sum `6000.0`, plan Task
-  14b). *Semantic queries* (plan Tasks 14a and 14b, decisions P3-23 and P3-24): a query with `since` is
-  `PBNotSupportedError` (Task 15), where rc6 answers it; the `diagnostics` key and every caveat but
-  `valid_time_unrestricted` and `skipped_unknown` are not answered yet (Task 15), and an answer's `explain` and
+  14b). *Semantic queries* (plan Tasks 14a and 14b, decisions P3-23 and P3-24): `since`, the refusals
+  before reading, `diagnostics` and every caveat are rc6's (Task 15, P3-25), except that a `since` that is no
+  reference quotes the decoder's refusal with protoST's class name (`Error` for rc6's `ExtraData`, as snapshot
+  references above), and a session reads a snapshot, so no `since` compares a transaction's own catalog; an
+  answer's `explain` and
   `terms` are protoBaseST's own (the plans and terms rc6's tests read are compared equal in
   `tests/unit/semantic_query_shape.st` and `semantic_query_aggregate.st`). Aggregates and `group_by` answer as
   rc6's. *Entity versions* (plan Task 12a, decision P3-19):

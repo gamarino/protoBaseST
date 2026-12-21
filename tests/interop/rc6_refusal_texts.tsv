@@ -10,9 +10,13 @@
 # P3-15: a relation_to_relationship read refused for a relationship type with no class names protoBaseST's class
 # registry ("has no class registered in this process", the wording of avl.st and migrations.st), where rc6 names a
 # Python class protoBaseST never has.
+# P3-25: a query's 'since' that is no reference names, in the reference decoder's refusal it quotes, the protoST class
+# of the msgpack failure where rc6 names msgpack-python's (docs/deviations.md, snapshot references; the rc6 test
+# test_a_since_that_is_no_earlier_version_is_refused gives 'hello' in base64, ExtraData in Python).
 rc6_text	protobasest_text	ruling
 Field, default: ${1}	Field 'p', default: ${1}	P2-21
 Field, transitions: ${1}	Field 's', transitions: ${1}	P2-21
 Role, binding: ${1}	Role 'price', binding: ${1}	P2-21
 Relation, cardinality: ${1}	Relation 'wheels', cardinality: ${1}	P2-21
 ${1} has no Python class in this process; the atoms a 'relation_to_relationship' migration reads are records of its semantic class	${1} has no class registered in this process; the atoms a 'relation_to_relationship' migration reads are records of its semantic class	P3-15
+A query's 'since' is not the 'ref' of a version of this database: Malformed snapshot reference: ExtraData	A query's 'since' is not the 'ref' of a version of this database: Malformed snapshot reference: Error	P3-25

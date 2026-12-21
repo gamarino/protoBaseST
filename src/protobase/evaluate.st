@@ -757,3 +757,203 @@ PBKinds class >> inKind: aKind value: aValue
   (aKind = 'decimal' and: [aValue isClassObject not and: [aValue isInteger]]) ifTrue: [
     ^ Decimal sign: (aValue < 0 ifTrue: [1] ifFalse: [0]) coefficient: aValue abs exponent: 0].
   ^ aValue.
+
+"=== PBKinds checkKinds (kinds.py query_refusals :395 and _Judge :297; plan Task 15, decision P3-25) ========"
+
+"kinds.py _RANKS: the D28 type rank of the values of each declared kind, by the name a refusal gives it."
+PBKinds class >> rankOf: aKind
+  aKind isNil ifTrue: [^ nil].
+  #(#('int' 'number') #('decimal' 'number') #('float' 'number') #('bool' 'boolean') #('str' 'text')
+    #('bytes' 'bytes') #('date' 'date') #('time' 'time') #('datetime' 'datetime') #('timedelta' 'duration')
+    #('uuid' 'uuid')) do: [:pair | pair first = aKind ifTrue: [^ pair last]].
+  ^ nil.
+
+"kinds.py _SPELLED: how the agent's JSON spells a constant of a kind JSON has no literal for, or nil."
+PBKinds class >> spelledOf: aKind
+  #(#('date' '{"date": "YYYY-MM-DD"}') #('datetime' '{"datetime": "YYYY-MM-DDTHH:MM:SS"}')
+    #('time' '{"time": "HH:MM:SS"}') #('decimal' '{"decimal": "10.50"}') #('bytes' '{"bytes": base64}'))
+    do: [:pair | pair first = aKind ifTrue: [^ pair last]].
+  ^ nil.
+
+"kinds.py _BOOLEAN_REPAIR."
+PBKinds class >> booleanRepair
+  ^ 'make a boolean of the value first, with a comparison (for instance ''x != 0'' or ''x == "yes"'')'.
+
+"Whether aNode is an expression node: a non-empty list whose first item is a String."
+PBKinds class >> _isNode: aNode
+  ^ (aNode isClassObject not and: [aNode isKindOf: Array]) and: [aNode notEmpty and: [PBCatalogModel _isText: aNode first]].
+
+"kinds.py _what: how a refusal names the term aNode, an attribute by its path, a constant by its kind, anything else
+ as a term (never a value)."
+PBKinds class >> whatOf: aTerm
+  | node |
+  node := PBSchema _plainNode: aTerm.
+  ((self _isNode: node) and: [node first = 'attr']) ifTrue: [
+    ^ PBStatements repr: ('.' join: (node allButFirst collect: [:step |
+      (PBCatalogModel _isText: step) ifTrue: [step] ifFalse: [step printString]]))].
+  ((self _isNode: node) and: [node first = 'const']) ifTrue: [^ 'a constant'].
+  ^ 'a term'.
+
+"PBKinds checkKinds: aTree schema: aSchema type: aTypeName (kinds.py query_refusals): an Array of { path. why.
+ repair. { owner type. element } }, one per operator of the query tree aTree, over members of aTypeName in the
+ catalog of aSchema, applied to declared kinds it cannot take: a comparison of two kinds whose values are never
+ equal or ordered (false for every value by D28), arithmetic, sum or avg over a kind other than int and decimal,
+ and, or or not over a value that is not a boolean, an in whose list of constants holds a kind of another rank
+ than its term's. path is the slash path of the operator in the tree ('/aggregate' for the query's own sum or
+ avg), why names the operator, the terms (an attribute by its path, a constant by its kind, never its value) and
+ their kinds, repair what to write instead, and the element is the catalog element the refused term reads. Only
+ kinds the catalog declares are judged. Static: nothing is read. The tree is well formed (checked before)."
+PBKinds class >> checkKinds: aTree schema: aSchema type: aTypeName
+  | found aggregate |
+  found := OrderedCollection new.
+  (aTree at: 'where' ifAbsent: [nil]) isNil ifFalse: [
+    self _visit: (aTree at: 'where') schema: aSchema type: aTypeName path: '/where' into: found].
+  aggregate := PBSchema _plainNode: (aTree at: 'aggregate' ifAbsent: [nil]).
+  (aggregate notNil and: [aggregate size > 1]) ifTrue: [
+    (#('sum' 'avg') includes: aggregate first) ifTrue: [
+      self _number: '/aggregate' op: aggregate first term: (aggregate at: 2) schema: aSchema type: aTypeName
+        into: found].
+    self _visit: (aggregate at: 2) schema: aSchema type: aTypeName path: '/aggregate/1' into: found].
+  ((aTree at: 'group_by' ifAbsent: [nil]) ifNil: [#()]) asArray doWithIndex: [:term :i |
+    self _visit: term schema: aSchema type: aTypeName path: '/group_by/' , (i - 1) printString into: found].
+  ((aTree at: 'order_by' ifAbsent: [nil]) ifNil: [#()]) asArray doWithIndex: [:entry :i |
+    | item |
+    item := PBSchema _plainNode: entry.
+    ((item isClassObject not and: [item isKindOf: Array]) and: [item notEmpty
+        and: [(PBSemanticQueryEngine _isAggregateMarker: item first) not]]) ifTrue: [
+      self _visit: item first schema: aSchema type: aTypeName path: '/order_by/' , (i - 1) printString , '/0'
+        into: found]].
+  ^ found asArray.
+
+"_Judge.subject: { owner type. element } of the catalog element the term aTerm reads, by which a refusal is
+ reported: an attribute's, an aggregate's term's (or its role's), an arithmetic operand's; nil for a constant."
+PBKinds class >> _subject: aTerm schema: aSchema type: aTypeName
+  | node op args |
+  node := PBSchema _plainNode: aTerm.
+  (self _isNode: node) ifFalse: [^ nil].
+  op := node first.
+  args := node allButFirst.
+  (op = 'attr' and: [args notEmpty]) ifTrue: [^ self _path: args schema: aSchema type: aTypeName].
+  ((PBExpressionText aggregateOperators includes: op) and: [args notEmpty]) ifTrue: [
+    | element |
+    args size > 1 ifTrue: [
+      | found |
+      found := self _subject: (args at: 2) schema: aSchema
+        type: (aSchema _membersType: args first type: aTypeName).
+      found isNil ifFalse: [^ found]].
+    element := (PBCatalogModel _isText: (PBSchema _plainNode: args first))
+      ifTrue: [aSchema _stepElement: aTypeName step: (PBSchema _plainNode: args first)]
+      ifFalse: [nil].
+    ^ element isNil ifTrue: [nil] ifFalse: [{ aTypeName. element }]].
+  (PBExpressionText arithmeticOperators includes: op) ifTrue: [
+    args do: [:arg |
+      | found |
+      found := self _subject: arg schema: aSchema type: aTypeName.
+      found isNil ifFalse: [^ found]]].
+  ^ nil.
+
+"_Kinds._path: { owner type. element } the attr path aSteps reads on aTypeName, or nil."
+PBKinds class >> _path: aSteps schema: aSchema type: aTypeName
+  | typeName element |
+  typeName := aTypeName.
+  1 to: aSteps size - 1 do: [:i |
+    element := aSchema _stepElement: typeName step: (aSteps at: i).
+    (element isNil or: [(aSchema _entity: (element at: 'target' ifAbsent: [nil])) isNil]) ifTrue: [^ nil].
+    typeName := element at: 'target'].
+  element := aSchema _stepElement: typeName step: aSteps last.
+  ^ element isNil ifTrue: [nil] ifFalse: [{ typeName. element }].
+
+PBKinds class >> _refuse: aPath term: aTerm schema: aSchema type: aTypeName why: aWhy repair: aRepair into: aFound
+  | subject |
+  subject := self _subject: aTerm schema: aSchema type: aTypeName.
+  subject isNil ifFalse: [aFound add: { aPath. aWhy. aRepair. subject }].
+
+PBKinds class >> _number: aPath op: anOperator term: aTerm schema: aSchema type: aTypeName into: aFound
+  | kind |
+  kind := aSchema termKind: aTerm type: aTypeName.
+  (kind notNil and: [(#('int' 'decimal') includes: kind) not]) ifTrue: [
+    self _refuse: aPath term: aTerm schema: aSchema type: aTypeName
+      why: 'operator ' , (PBStatements repr: anOperator) , ' takes int and decimal operands only, and '
+        , (self whatOf: aTerm) , ' is a ' , (PBSchema shownKind: kind)
+      repair: 'compute over int and decimal terms only' into: aFound].
+
+PBKinds class >> _isConst: aTerm
+  | node |
+  node := PBSchema _plainNode: aTerm.
+  ^ (node isClassObject not and: [node isKindOf: Array]) and: [node notEmpty and: [node first = 'const']].
+
+PBKinds class >> _compare: aPath op: anOperator left: aLeft right: aRight schema: aSchema type: aTypeName into: aFound
+  | kinds ranks why repair |
+  kinds := { aSchema termKind: aLeft type: aTypeName. aSchema termKind: aRight type: aTypeName }.
+  ranks := kinds collect: [:kind | self rankOf: kind].
+  ((ranks includes: nil) or: [ranks first = ranks last]) ifTrue: [^ self].
+  why := 'operator ' , (PBStatements repr: anOperator) , ' compares ' , (self whatOf: aLeft) , ', a ' , ranks first
+    , ', with ' , (self whatOf: aRight) , ', a ' , ranks last
+    , ': values of different kinds are never equal or ordered, so the comparison is false for every value'.
+  (self _isConst: aLeft) ~= (self _isConst: aRight)
+    ifTrue: [
+      | kind spelled |
+      kind := (self _isConst: aLeft) ifTrue: [kinds last] ifFalse: [kinds first].
+      spelled := (self spelledOf: kind) isNil ifTrue: [''] ifFalse: [' (in JSON, ' , (self spelledOf: kind) , ')'].
+      repair := 'write the constant as a ' , (PBSchema shownKind: kind) , spelled]
+    ifFalse: [repair := 'compare terms of one kind'].
+  self _refuse: aPath
+    term: ((self _subject: aLeft schema: aSchema type: aTypeName) notNil ifTrue: [aLeft] ifFalse: [aRight])
+    schema: aSchema type: aTypeName why: why repair: repair into: aFound.
+
+PBKinds class >> _among: aPath term: aTerm constants: aConstants schema: aSchema type: aTypeName into: aFound
+  | kind rank others spelled |
+  kind := aSchema termKind: aTerm type: aTypeName.
+  rank := self rankOf: kind.
+  rank isNil ifTrue: [^ self].
+  others := Set new.
+  aConstants asArray do: [:value |
+    | other |
+    other := self rankOf: (self kindOf: value).
+    (other notNil and: [other ~= rank]) ifTrue: [others add: other]].
+  others isEmpty ifTrue: [^ self].
+  spelled := (self spelledOf: kind) isNil ifTrue: [''] ifFalse: [' (in JSON, ' , (self spelledOf: kind) , ')'].
+  self _refuse: aPath term: aTerm schema: aSchema type: aTypeName
+    why: 'operator ''in'' looks for ' , (self whatOf: aTerm) , ', a ' , rank
+      , ', in a list of constants that holds a ' , (' and a ' join: (_PBNames sorted: others asArray))
+      , ': values of different kinds are never equal, so those constants never match'
+    repair: 'write the list''s constants as a ' , (PBSchema shownKind: kind) , spelled into: aFound.
+
+"_Judge.visit: the operators of aTerm, at aPath, over members of aTypeName."
+PBKinds class >> _visit: aTerm schema: aSchema type: aTypeName path: aPath into: aFound
+  | node op args |
+  node := PBSchema _plainNode: aTerm.
+  (self _isNode: node) ifFalse: [^ self].
+  op := node first.
+  (op = 'const' or: [op = 'attr']) ifTrue: [^ self].
+  args := node allButFirst.
+  ((PBExpressionText comparisonOperators includes: op) and: [args size = 2])
+    ifTrue: [self _compare: aPath op: op left: args first right: args last schema: aSchema type: aTypeName into: aFound]
+    ifFalse: [(PBExpressionText arithmeticOperators includes: op)
+      ifTrue: [args do: [:arg | self _number: aPath op: op term: arg schema: aSchema type: aTypeName into: aFound]]
+      ifFalse: [
+        | list |
+        list := args size = 2 ifTrue: [PBSchema _plainNode: args last] ifFalse: [nil].
+        ((op = 'in' and: [self _isConst: list]) and: [list size > 1 and: [PBStatements _isSequence: (list at: 2)]])
+          ifTrue: [self _among: aPath term: args first constants: (list at: 2) schema: aSchema type: aTypeName
+            into: aFound]
+          ifFalse: [(#('and' 'or' 'not') includes: op) ifTrue: [
+            args do: [:arg |
+              | kind |
+              kind := aSchema termKind: arg type: aTypeName.
+              (kind notNil and: [kind ~= 'bool']) ifTrue: [
+                self _refuse: aPath term: arg schema: aSchema type: aTypeName
+                  why: 'operator ' , (PBStatements repr: op) , ' takes booleans, and ' , (self whatOf: arg) , ' is a '
+                    , (PBSchema shownKind: kind)
+                  repair: self booleanRepair into: aFound]]]]]].
+  ((PBExpressionText aggregateOperators includes: op) and: [args notEmpty])
+    ifTrue: [
+      | members |
+      members := aSchema _membersType: args first type: aTypeName.
+      ((#('sum' 'avg') includes: op) and: [args size > 1]) ifTrue: [
+        self _number: aPath op: op term: (args at: 2) schema: aSchema type: members into: aFound].
+      2 to: args size do: [:i |
+        self _visit: (args at: i) schema: aSchema type: members path: aPath , '/' , i printString into: aFound]]
+    ifFalse: [(#('via' 'root' 'cell' 'extent') includes: op) ifFalse: [
+      args doWithIndex: [:arg :i |
+        self _visit: arg schema: aSchema type: aTypeName path: aPath , '/' , i printString into: aFound]]].

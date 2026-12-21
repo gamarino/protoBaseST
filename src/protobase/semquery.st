@@ -48,8 +48,9 @@ reading_instant :279, fold_terms :760 and counting_skipped :795).
       The answer is a PBItemMap {rows, explain, version, query, terms}, then caveats (valid_time_unrestricted, once
       per type with a period the query read, when it reads at no date; skipped_unknown, once per aggregate term of
       the tree that skipped UNKNOWN values, by its slash path) and, with aBoolean and no aggregate, members (the
-      version each row reads). since, the kind check before reading, the diagnostics and the rule caveats are
-      Task 15's (since is PBNotSupportedError)
+      version each row reads). The rule caveats come first and the definition_changed ones (since, resolved by
+      PBSemanticSession >> _sinceVersion: after the declared check) after valid_time_unrestricted; the kind
+      check before reading and the diagnostics are the session's (semdiag.st, Task 15)
   aSession query: aTree, aSession query: aTree members: aBoolean
       rc6's SemanticSession.query: the tree checked, given the session's valid_at when it has none (_dated), run
       by the engine
@@ -329,8 +330,17 @@ PBSemanticQueryEngine >> _checkPath: aPart steps: aSteps base: aBase
       e := schema lookup: t name: step.
       e isNil ifFalse: [found add: { t. e }]].
     found isEmpty ifTrue: [
-      ^ PBValidationError signal: aPart , ': the type ' , (PBStatements repr: base)
-        , ' declares no attribute or role ' , (PBStatements repr: step)].
+      | text subject |
+      text := aPart , ': the type ' , (PBStatements repr: base) , ' declares no attribute or role '
+        , (PBStatements repr: step).
+      "D101 (session.py _explaining_qualified): a name only a stored qualified defined concept defines is refused
+       with the reason no query computes it."
+      subject := session qualifiedSubject: { base. step }.
+      subject isNil ifFalse: [
+        text := text , '; it is defined only by the defined concept ' , (PBStatements repr: subject)
+          , ' stated under qualifiers, which no query computes: queries read the model without qualifiers (retract '
+          , 'it and state it again without qualifiers).'].
+      ^ PBValidationError signal: text].
     targets := Set new.
     found do: [:pair | ((pair at: 2) includesKey: 'target') ifTrue: [targets add: ((pair at: 2) at: 'target')]].
     (targets size ~= 1 or: [targets size ~= found size]) ifTrue: [^ self].
@@ -416,15 +426,14 @@ PBSemanticQueryEngine >> _checkValidAt: aTree
 
 PBSemanticQueryEngine >> query: aTree members: withMembers
   | version origin where select ofType periods queryReader found members explain memberType used scanned
-    orderBy limit rows answer types caveats aggregate groupBy |
+    orderBy limit rows answer types caveats aggregate groupBy since |
   self class check: aTree.
   version := session version.
   ((aTree includesKey: 'as_of') and: [(aTree at: 'as_of') ~= (version at: 'ref')]) ifTrue: [
     ^ PBUserError signal: self class asOfRefusal].
   self checkDeclared: aTree.
-  (aTree includesKey: 'since') ifTrue: [
-    ^ PBNotSupportedError signal: 'A query''s ''since'' (the definitions that changed since a version, D105) is not '
-      , 'implemented in this version (plan phase 3, Task 15; docs/not-done.md)'].
+  "Resolved before anything is read: a 'since' that names no earlier version of this one is refused first."
+  since := (aTree includesKey: 'since') ifTrue: [session _sinceVersion: (aTree at: 'since')] ifFalse: [nil].
   origin := aTree at: 'from'.
   where := aTree at: 'where' ifAbsent: [nil].
   select := aTree at: 'select' ifAbsent: [nil].
@@ -491,6 +500,7 @@ PBSemanticQueryEngine >> query: aTree members: withMembers
     at: 'query' put: (self class _copyTree: aTree);
     at: 'terms' put: (self _terms: used types: types reads: (self _reads: aTree)).
   caveats := OrderedCollection new.
+  caveats addAll: (session _ruleCaveats: aTree types: types model: schema model).
   (periods notNil and: [periods instant isNil]) ifTrue: [
     | named |
     named := (self periodTypes: aTree) asSet.
@@ -500,6 +510,7 @@ PBSemanticQueryEngine >> query: aTree members: withMembers
       caveat := PBItemMap new.
       caveat at: 'kind' put: 'valid_time_unrestricted'; at: 'type_name' put: typeName.
       caveats add: caveat]].
+  since isNil ifFalse: [caveats addAll: (session _definitionCaveats: aTree types: types model: schema model since: since)].
   caveats addAll: (self class skippedCaveats: aTree counts: queryReader skipped).
   caveats isEmpty ifFalse: [answer at: 'caveats' put: caveats asArray].
   (withMembers == true and: [aggregate isNil]) ifTrue: [
@@ -1195,9 +1206,8 @@ PBQueryReader >> absent: aRecord name: aName
 PBSemanticSession >> query: aTree
   ^ self query: aTree members: false.
 
-PBSemanticSession >> query: aTree members: aBoolean
-  PBSemanticQueryEngine check: aTree.
-  ^ (PBSemanticQueryEngine on: self) query: (self _dated: aTree) members: aBoolean.
+"PBSemanticSession >> query: aTree members: aBoolean is defined in semdiag.st: refused before reading, then run here,
+ its diagnostics added (Task 15)."
 
 "aTree with the session's valid_at when it gives none (D111): a new map, aTree unchanged."
 PBSemanticSession >> _dated: aTree

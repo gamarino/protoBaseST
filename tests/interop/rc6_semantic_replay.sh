@@ -25,17 +25,11 @@
 #   that is given no space fails.
 # - --keys k1,k2: handed to compare_semantic.py: only these keys of each answer are compared, strictly (a layer task
 #   that owns only part of an answer, such as Task 10's 'migrations' key of describe). Printed as a NOTE line.
-# Of the selected records, three kinds are held out, each counted and printed, never failed and never silent:
-# held_out "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5) as 'held out (q4): N',
-# pending_writes (a session that read writes no ref names) as 'held out (pending_writes): N', and the query records
-# whose outcome Task 15 makes (a refusal of refuse_before_reading, whose text names the tree's slash path; an answer
-# with diagnostics or with a caveat other than valid_time_unrestricted and skipped_unknown; a tree with since) as
-# 'held out (task 15): N' (Task 15 drops this hold-out). Every query, aggregates and groups included (Task 14b), is
-# replayed otherwise, skipped_unknown caveats compared whole. An answer whose only Task 15 part is a 'diagnostics'
-# key whose every finding has a pinned code (today mixed_units, the unit findings) is not held out: it is compared
-# with the key dropped, printed as 'compared without diagnostics (task 15): N' (Task 14b fix round 1). Both counts
-# are pinned per space by tests/interop/rc6_semantic_query_pins.tsv (its 'codes' line the stripped codes): the run
-# fails when a selected space's query records give other counts, so neither hold-out can grow silently.
+# Of the selected records, two kinds are held out, each counted and printed, never failed and never silent:
+# held_out "q4" (gate Q4: databases listing library_model or erp_priced; Task 17 Step 5) as 'held out (q4): N' and
+# pending_writes (a session that read writes no ref names) as 'held out (pending_writes): N'. Every query is replayed
+# otherwise and compared whole: aggregates and groups (Task 14b), refusals before reading, diagnostics, rule and
+# definition caveats and trees with since (Task 15, which ended the query hold-out of Task 14b and retired its pins).
 # The Q4 hold-outs are pinned (Task 11): docs/not-done.md, section "Held out for gate Q4", lists them per space,
 # database and call kind with a total, between the lines '<!-- q4-holdouts begin -->' and '<!-- q4-holdouts end -->'.
 # The run fails when that total differs from the held_out_q4 of tests/conformance/vectors-semantic-answers/
@@ -131,12 +125,11 @@ fi
 mkdir -p "$TMP/replay"
 PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$TMP/corpus" "$TMP/replay" "$KINDS" "$SPACE_GLOB" "$SPACE_GIVEN" \
         "$SUPPORTED" "$CALLS" "$REPO/docs/not-done.md" "$PART" \
-        "$REPO/tests/conformance/vectors-semantic-answers/counts.json" "$HERE/rc6_semantic_query_pins.tsv" <<'PY' \
+        "$REPO/tests/conformance/vectors-semantic-answers/counts.json" <<'PY' \
         || fail "the records could not be selected"
 import collections, fnmatch, json, os, sys
 
-corpus, replay, kinds_arg, glob, glob_given, supported, calls, not_done, part, pinned_counts, query_pins \
-    = sys.argv[1:]
+corpus, replay, kinds_arg, glob, glob_given, supported, calls, not_done, part, pinned_counts = sys.argv[1:]
 CALLS = tuple(calls.split(","))
 if kinds_arg:
     kinds = kinds_arg.split(",")
@@ -175,50 +168,7 @@ if part:
         sys.exit(f"--part {part}: no space falls in this part")
     print(f"part {part}: {len(chosen)} space(s), {loads[index - 1]} records of {sum(loads)}")
 
-counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending, task15, stripped, not_yet}
-
-# The pinned query hold-outs (rc6_semantic_query_pins.tsv): the stripped codes and, per space, task15 and stripped.
-STRIPPED_CODES, query_pinned, pin_total = None, {}, None
-with open(query_pins, encoding="utf-8") as f:
-    for line in f:
-        if not line.strip() or line.startswith("#"):
-            continue
-        cells = line.rstrip("\n").split("\t")
-        if cells[0] == "codes":
-            STRIPPED_CODES = frozenset(cells[1:])
-        elif cells[0] == "Total":
-            pin_total = (int(cells[1]), int(cells[2]))
-        else:
-            query_pinned[cells[0]] = (int(cells[1]), int(cells[2]))
-if STRIPPED_CODES is None or pin_total is None or pin_total != tuple(map(sum, zip(*query_pinned.values()))):
-    sys.exit(f"{query_pins}: no codes line, no Total row, or rows that do not add up to it")
-
-
-def task15(record, tree):
-    """Whether a query record's outcome needs Task 15 (the kind check before reading, the diagnostics, the rule and
-    definition caveats): a refusal of refuse_before_reading (its text names the tree's slash path, "... at /"), an
-    answer that carries diagnostics or a caveat other than valid_time_unrestricted and skipped_unknown, or a tree
-    with since."""
-    if isinstance(tree, dict) and "since" in tree:
-        return True
-    refusal = record.get("refusal")
-    if refusal is not None:
-        text = refusal.get("text", "")
-        return text.startswith("the query's '") and "' at /" in text
-    answer = record.get("answer")
-    if not isinstance(answer, dict):
-        return False
-    if any(c.get("kind") not in ("valid_time_unrestricted", "skipped_unknown") for c in answer.get("caveats", ())):
-        return True
-    return "diagnostics" in answer and not strippable(answer)
-
-
-def strippable(answer):
-    """Whether an answer's diagnostics are all findings of a pinned stripped code (rc6_semantic_query_pins.tsv):
-    such an answer is compared with its 'diagnostics' key dropped (Task 14b fix round 1; Task 15 compares it)."""
-    findings = answer.get("diagnostics")
-    return (isinstance(findings, list) and bool(findings)
-            and all(isinstance(d, dict) and d.get("code") in STRIPPED_CODES for d in findings))
+counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending, not_yet}
 
 held_q4 = collections.Counter()        # (space, database, kind) -> the records held out for gate Q4
 spaces_out = []
@@ -245,10 +195,6 @@ for n, space in enumerate(chosen, 1):
             if record["pending_writes"]:
                 c["pending"] += 1
                 continue
-            tree = record["args"].get("tree") if call == "query" else None
-            if call == "query" and task15(record, tree):
-                c["task15"] += 1
-                continue
             if call not in supported:
                 c["not_yet"] += 1
                 continue
@@ -257,12 +203,7 @@ for n, space in enumerate(chosen, 1):
             outcome = "answer" if "answer" in record else "refusal"
             c["replay"] += 1
             requests.append({"database": record["database"], "ref": record["ref"], "call": call, "args": record["args"]})
-            expected_outcome = record[outcome]
-            if call == "query" and outcome == "answer" and isinstance(expected_outcome, dict) \
-                    and "diagnostics" in expected_outcome:
-                c["stripped"] += 1
-                expected_outcome = {k: v for k, v in expected_outcome.items() if k != "diagnostics"}
-            expected.append({outcome: expected_outcome, "members": record["members"]})
+            expected.append({outcome: record[outcome], "members": record["members"]})
             labels.append(f"{space}:{line_no} {call} {record['source']}")
     if requests:
         out = os.path.join(replay, str(n))
@@ -300,13 +241,6 @@ covered = {key: n for key, n in pinned.items() if key[2] in kinds and key[0] in 
 if held_q4 != covered:
     sys.exit(f"the records held out for Q4 differ from docs/not-done.md's list: held out {dict(sorted(held_q4.items()))},"
              f" listed {dict(sorted(covered.items()))}")
-if "query" in kinds:
-    for space in chosen:
-        c = counts.get((space, "query"), {})
-        got = (c.get("task15", 0), c.get("stripped", 0))
-        if got != query_pinned.get(space, (0, 0)):
-            sys.exit(f"{space}: the query records held out for Task 15 and compared without diagnostics are {got};"
-                     f" rc6_semantic_query_pins.tsv pins {query_pinned.get(space, (0, 0))}")
 with open(os.path.join(replay, "spaces.tsv"), "w", encoding="utf-8") as f:
     f.write("".join(spaces_out))
 with open(os.path.join(replay, "counts.json"), "w", encoding="utf-8") as f:
@@ -341,10 +275,6 @@ for space, kind, c in rows:
 print(f"replayed {total['replay']} of {total['selected']}")
 print(f"held out (q4): {total['q4']}")
 print(f"held out (pending_writes): {total['pending']}")
-if total["task15"]:
-    print(f"held out (task 15): {total['task15']}")
-if total["stripped"]:
-    print(f"compared without diagnostics (task 15): {total['stripped']}")
 for kind in sorted(not_yet):
     print(f"not yet: {kind} ({not_yet[kind]} calls)")
 sys.exit(1 if not_yet else 0)

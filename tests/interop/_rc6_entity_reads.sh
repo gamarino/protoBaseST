@@ -12,13 +12,16 @@
 #                                      14b rows (SET aggregate: the same calls, queries with an aggregate or a
 #                                      group_by among them) or of the two tests whose reads no other set holds (SET
 #                                      starting, Task 14b: get, attribute, navigate and query reads, and a second rc6
-#                                      process's output, OUT/outputs.json) and records every entity read they make
+#                                      process's output, OUT/outputs.json) or of the Task 15 rows (SET checks: the
+#                                      session's query and diagnose calls; the agent's operations.query and
+#                                      check_query are counted, unrecorded, for Task 18) and records every entity
+#                                      read they make
 #                                      (OUT/out/run.json, OUT/out/calls.json, and the spaces under
 #                                      OUT/out/spaces), and checks the recording against the set's pin: the count of
 #                                      calls.json's lines and its SHA-256. It then writes OUT/requests.jsonl (one
 #                                      read per line: fn, space, database, ref, valid_at (the session's date, when it
 #                                      has one), and cell, steps (a path, when not empty) and name, role, version or
-#                                      item, or type_name; tree and members, or ast and defaults, for the set query),
+#                                      item, or type_name; tree and members, or ast and defaults, for the set query; tree for diagnose),
 #                                      OUT/expected.jsonl (rc6's outcome of each, {answer} or {refusal}) and
 #                                      OUT/labels.txt (the test and the read, for the comparator's messages) and
 #                                      OUT/calls.txt (each read's fn: a query's explain and terms are compared for
@@ -56,14 +59,16 @@ PINNED_CALLS_aggregate=83
 PINNED_SHA256_aggregate=303a7a799d38a64e3ca565acb32926d4a75eebf164a4c12bdaf5573796de8aea
 PINNED_CALLS_starting=23
 PINNED_SHA256_starting=f03532f6452567e5ef05f060686d2667d3444a7ab58f0a54b72b56f5425b8377
+PINNED_CALLS_checks=254
+PINNED_SHA256_checks=0cd49083508510b33387b20cfd19f4b5f17da375b2bee0d2030cad5db7bc915f
 fail() { echo "FAIL: $*"; exit 1; }
 
 MODE="${1:-}"
 OUT="${2:-}"
 SET="${3:-fields}"
-[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage|query|aggregate|starting] (OUT an existing directory)"
-case "$SET" in fields|roles|lineage|query|aggregate|starting) ;;
-    *) fail "unknown set '$SET' (fields, roles, lineage, query, aggregate or starting)" ;; esac
+[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage|query|aggregate|starting|checks] (OUT an existing directory)"
+case "$SET" in fields|roles|lineage|query|aggregate|starting|checks) ;;
+    *) fail "unknown set '$SET' (fields, roles, lineage, query, aggregate, starting or checks)" ;; esac
 PINNED_CALLS="PINNED_CALLS_$SET"; PINNED_CALLS="${!PINNED_CALLS}"
 PINNED_SHA256="PINNED_SHA256_$SET"; PINNED_SHA256="${!PINNED_SHA256}"
 

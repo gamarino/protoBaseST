@@ -221,6 +221,26 @@ PBSemanticSession >> _markNotComputed: aDescribed
       element at: 'not_computed' put: self class notComputed]].
   ^ aDescribed.
 
+"The subject 'Type.name' of a qualified defined concept in force that defines the name of anUndeclared ({ type.
+ name }, a step the catalog does not declare on that type) on that type, one of its supertypes or one of its
+ subtypes, or nil (session.py _qualified_subject, D101): the reason a query refusing that step gives."
+PBSemanticSession >> qualifiedSubject: anUndeclared
+  | base name model entities related |
+  anUndeclared isNil ifTrue: [^ nil].
+  base := anUndeclared first.
+  name := anUndeclared last.
+  model := self _verified.
+  entities := model at: 'entities'.
+  related := (entities includesKey: base) ifTrue: [PBComposition subtypesOf: base in: model] ifFalse: [Set with: base].
+  ((PBStatements qualifiedConcepts: self _statementItems) values asArray asSortedCollection: [:a :b | a <= b]) do: [:subject |
+    | dot owner concept |
+    dot := (subject size to: 1 by: -1) detect: [:i | (subject at: i) = $.] ifNone: [0].
+    owner := dot = 0 ifTrue: [''] ifFalse: [subject copyFrom: 1 to: dot - 1].
+    concept := subject copyFrom: dot + 1 to: subject size.
+    (concept = name and: [(entities includesKey: owner) and: [(related includes: owner)
+        or: [(PBComposition subtypesOf: owner in: model) includes: base]]]) ifTrue: [^ subject]].
+  ^ nil.
+
 PBSemanticSession >> statementView: aQualifiers
   ^ (self _view: aQualifiers) last.
 
