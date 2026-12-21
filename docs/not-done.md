@@ -52,9 +52,11 @@ design (spec section 2) or a cut made while building, with its reason.
   `check_query` and `to_planner` calls rc6's own tests make, 89 are compared, plans and terms included, and one
   reads writes its transaction has not committed (phase 5), counted in the recording's output; the 61 aggregate
   and grouped queries of Task 14b's rc6 tests are compared, 6 of them without their `diagnostics` (Task 15's
-  unit findings, counted and pinned in `tests/unit/semantic_query_aggregate.st`). Of the corpus's 229 queries, 159
-  are replayed (`rc6_semantic_replay.sh --kind query`); 61 that the `since` key or a diagnostic needs are Task
-  15's, and 9 are held out for gate Q4.
+  unit findings, counted and pinned in `tests/unit/semantic_query_aggregate.st`). Of the corpus's 229 queries, 204
+  are replayed (`rc6_semantic_replay.sh --kind query`), 45 of them compared without their `diagnostics` (every
+  finding `mixed_units`); 16 that the `since` key, a refusal before reading, a rule or definition caveat or an
+  `undeclared_value` finding needs are Task 15's, and 9 are held out for gate Q4. Both Task 15 counts are pinned
+  per space (`tests/interop/rc6_semantic_query_pins.tsv`).
 - No writes to `RepeatedKeysDictionary`.
 - No IANA time zones: no wall-clock conversion; a fixed pinned list of zone keys.
 - The runtime registry is read, not installed: a database's module list, its registry and the resolution

@@ -1,0 +1,20 @@
+# The query records of the rc6 corpus that rc6_semantic_replay.sh does not compare whole, pinned per space (plan
+# Task 14b fix round 1). Columns: space, task15 (the records held out for Task 15: a tree with since, a refusal of
+# refuse_before_reading, an answer with a rule or definition caveat, an answer with a diagnostic whose code is not
+# a stripped code) and stripped (the answers compared without their 'diagnostics' key, every finding of it of a
+# stripped code). A space not listed has 0 and 0. The 'codes' line lists the stripped codes: the unit findings
+# (rc6's unit_findings, D102) that Task 15 implements; Task 15 empties this file's stripped column and drops it.
+# The Total row is the sum of the rows; the run fails when a selected space's counts differ from its row.
+codes	mixed_units
+kit/erp/space	0	8
+kit/semantic_demo/space	0	7
+tutorial/semantic/02_entities_and_relations/mem-0	0	1
+tutorial/semantic/02a_query_reference/mem-0	1	11
+tutorial/semantic/03_computed_and_aggregates/mem-0	0	1
+tutorial/semantic/07_history/mem-0	9	0
+tutorial/semantic/08_one_question_one_tree/mem-0	0	12
+tutorial/semantic/10_rules_and_reports/mem-0	2	0
+tutorial/semantic/12_data_modules_and_notes/mem-0	0	1
+tutorial/semantic/14_one_truth_many_consumers/mem-0	3	4
+tutorial/semantic/14a_a_legacy_system_of_record/mem-0	1	0
+Total	16	45

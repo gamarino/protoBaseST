@@ -321,10 +321,13 @@ PBResolution class >> expressionValueOf: aName in: aRecord registry: aRegistryOr
   ^ self expressionValueOf: aName in: aRecord registry: aRegistryOrNil implicit: nil running: aRunning.
 
 "As expressionValueOf:in:registry:running:, the linearization taken with the implicit parents aBlockOrNil
- (resolve:in:registry:implicit:)."
+ (resolve:in:registry:implicit:). The walk starts past aRecord's own attributes, as rc6's RegistryReader.default
+ walks resolution.definitions: an expression reads aRecord's own value itself, before it asks for a default, and
+ a maintained aggregate it recomputes at a query's date (D109) must not answer the value aRecord stores (plan
+ Task 14b fix round 1)."
 PBResolution class >> expressionValueOf: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil running: aRunning
   | resolved |
-  resolved := self resolve: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil.
+  resolved := self _definitionOf: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil.
   (resolved kind == #own or: [resolved kind == #data]) ifTrue: [^ resolved value].
   resolved kind == #descriptor ifFalse: [^ PBMissing default].
   resolved descriptor evaluates ifTrue: [
@@ -363,10 +366,17 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil
  name (a code type), or their type name and its supertypes (a data type, D110): PBEntityReader. nil is
  resolve:in:registry:."
 PBResolution class >> resolve: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil
-  | found parents |
+  | found |
   found := self _probe: aRecord name: aName.
   found == self _absent ifFalse: [
     ^ PBResolved value: found position: 0 kind: #own module: nil registryName: nil].
+  ^ self _definitionOf: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil.
+
+"The first definition of aName along the linearization of aRecord past aRecord's own attributes (rc6's
+ resolution.definitions, which starts at the parents): what resolve:in:registry:implicit: answers when aRecord
+ holds no aName itself."
+PBResolution class >> _definitionOf: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil
+  | parents |
   parents := self _parentsOf: aRecord implicit: aBlockOrNil.
   parents isEmpty ifTrue: [^ PBResolved miss].
   ^ self _walk: (self _compute: parents registry: aRegistryOrNil implicit: aBlockOrNil) record: aRecord name: aName

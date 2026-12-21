@@ -2304,7 +2304,8 @@ queries chapters M5 and M6 rely on, over `build_erp.py`'s database, against rc6'
 recorded by `py_rc6_entity_reads.py` set aggregate, and the reads of set starting, compared strictly; the
 aggregates chapters M4 and M5 rely on, over `build_erp.py`'s database, against rc6's answers recorded by
 `tests/interop/py_rc6_query_aggregate.py`); `tests/interop/rc6_semantic_replay.sh --kind query` (the corpus's
-queries); `tests/interop/rc6_python_computed.sh` (a query that selects, and one that sums, a computed attribute
+queries; the answers whose every diagnostic has the code mixed_units compared without their `'diagnostics'` key, and the Task 15
+hold-outs, both pinned per space by `tests/interop/rc6_semantic_query_pins.tsv`); `tests/interop/rc6_python_computed.sh` (a query that selects, and one that sums, a computed attribute
 defined in Python).
 
 ## The module and its files

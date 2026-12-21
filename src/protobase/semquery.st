@@ -60,7 +60,7 @@ reading_instant :279, fold_terms :760 and counting_skipped :795).
       undeclared one is PBValidationError (rc6's text); on a record of a type the catalog does not describe, what
       it stores is read, at the last step what it inherits, anything else is refused. It reads at the query's
       periods (a PBPeriods: inPeriod:, recomputed:name:, readingInstant; a maintained aggregate it recomputes at the
-      query's date is its catalog expression evaluated through this reader), and counts the UNKNOWN terms each
+      query's date is the registry's aggregate read under them, past the value the record stores), and counts the UNKNOWN terms each
       aggregate skips (noteSkipped:term:, skipped)
 
 Nothing is cached: each query reads the session's verified model (PBSemanticStore's memo, P3-18) and the snapshot."
@@ -1164,22 +1164,12 @@ PBQueryReader >> _declared: aRecord name: aName
 
 "What the registry chain gives aRecord for aName (rc6's _SessionReader.default), PBMissing default for nothing."
 "A value the code registry resolves (a computed attribute or aggregate a module declares), evaluated under the
- query's periods, as rc6's reading_periods carries them into every read of the query (plan Task 14a fix round 1)."
+ query's periods, as rc6's reading_periods carries them into every read of the query (plan Task 14a fix round 1);
+ the walk starts past aRecord's own attributes, so a maintained aggregate recomputed at the query's date is the
+ registry's aggregate over the members whose period holds, never the value aRecord stores (Task 14b fix round 1)."
 PBQueryReader >> _registryDefault: aRecord name: aName
-  (self recomputed: aRecord name: aName) ifTrue: [^ self _recomputed: aRecord name: aName].
   ^ PBResolution expressionValueOf: aName in: aRecord registry: schema registry
     implicit: (entityReader implicitBlock: schema periods: periods) running: #().
-
-"A maintained aggregate aName of aRecord over members with a period, computed at the query's valid_at instead of
- read from what aRecord stores (expressions.py _recomputed, D109: the registry's Aggregate is evaluated under the
- query's reading_periods, past the record's own stored value): the catalog expression of the aggregate (its
- 'computed_stored' item, ['sum' | 'count' ..., over, term]) evaluated on aRecord through this reader, which keeps
- the members whose period holds then (plan Task 14b). The element and its ast exist: recomputed:name: holds only
- for the catalog's computed_stored items PBSemanticQueryEngine >> _periods: listed."
-PBQueryReader >> _recomputed: aRecord name: aName
-  | declared |
-  declared := schema element: (PBMigrations typeNameOf: aRecord) name: aName.
-  ^ PBExpressionEvaluator evaluate: ((declared at: 'expression') at: 'ast') element: aRecord reader: self.
 
 PBQueryReader >> _notStored: aRecord name: aName
   ^ PBValidationError signal: 'The attribute ' , (PBStatements repr: aName) , ' is not stored in '

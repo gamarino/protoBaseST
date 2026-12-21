@@ -260,7 +260,12 @@ gives over its own corpus, recorded and replayed in one run.
   `tests/interop/py_rc6_query_aggregate.py`); `semantic_query_shape.st` now replays the 5 aggregate queries Task
   14a held out; `rc6_semantic_replay.sh --kind query` replays every corpus query but those of Task 15 and gate Q4
   (its `--no-aggregate` flag and the `skipped_unknown` hold-out are gone); a sum of a computed attribute defined
-  in Python is refused (P3-4) where rc6 answers 6000.0 (`rc6_python_computed.sh`).
+  in Python is refused (P3-4) where rc6 answers 6000.0 (`rc6_python_computed.sh`). Fix round 1: the replay
+  compares the 45 corpus answers whose every diagnostic is `mixed_units` without their `diagnostics` (204 of 229
+  replayed, 16 held out for Task 15), both counts pinned per space by `tests/interop/rc6_semantic_query_pins.tsv`,
+  and the unit test pins the stripped finding codes; `PBResolution expressionValueOf:` walks past the record's own
+  attributes, as rc6's `RegistryReader.default`, so a computed attribute of the registry that reads a maintained
+  aggregate at a query's date reads it recomputed, not stored.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

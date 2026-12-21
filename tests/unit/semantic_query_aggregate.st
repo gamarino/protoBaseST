@@ -1,4 +1,4 @@
-"EXPECT: ok 27"
+"EXPECT: ok 29"
 "The semantic query engine: aggregates and grouping (plan phase 3, Task 14b). Three parts.
 
  Over spaces rc6's own tests built (the Task 14b rows of semantic_checklist.tsv): ../interop/_rc6_entity_reads.sh
@@ -29,7 +29,13 @@
  close, which erp_unknown declares as a date's text (nil 2, '2027-03-31' 1, NO_VALUE 1, UNKNOWN 1), by owner (Ann's earliest close, Bob's row without 'min', the
  skipped_unknown caveat for deal 4), ordered by the count; and the three order_by refusals.
 
- SKIP without the rc6 interop venv."
+ In memory (fix round 1), as no rc6 test reads it: a computed attribute the code registry resolves, list.price_total,
+ reads the maintained aggregate price_total of acme_vt's acme.vt.PriceList. Under a query's periods at a date, rc6
+ recomputes it over the prices whose period holds (expressions.py _recomputed; RegistryReader.default walks
+ resolution.definitions, past the record's own stored value), never the stored 500: 500 with no date, 97 at
+ 2026-07-01 (only the first price holds), 197 at 2026-10-01 (both hold). An own attribute still resolves first.
+
+ SKIP of the parts over rc6 spaces without the rc6 interop venv."
 
 Import from: 'protobase'.
 Import from: '_check'.
@@ -44,9 +50,51 @@ Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
 Import from: 'protobase/modules/erp_pricing'.
 
-| c tree startTree erpTree replay startReplay erpReplay made compared sameJson out labels actual answerOf rowsOf
+"The cells of the in-memory case: what a PBReadContext reads them from (getMutable:)."
+Object subclass: #QueryAggregateCells instanceVariableNames: 'map'.
+QueryAggregateCells class >> on: aDictionary ^ self basicNew _setMap: aDictionary.
+QueryAggregateCells >> _setMap: aDictionary map := aDictionary. ^ self.
+QueryAggregateCells >> getMutable: aName ^ map at: aName ifAbsent: [nil].
+
+| registry price list cells holder period listTotal listTotalAt resolved
+  c tree startTree erpTree replay startReplay erpReplay made compared sameJson out labels actual answerOf rowsOf
   rowOf json outputs visit long rows pinned answers withoutDiagnostics sum |
 c := Check new.
+
+"--- in memory: a computed attribute of the registry reading a maintained aggregate at a query's date (fix round 1)"
+
+registry := PBRegistry build: #('base' 'acme_vt') from: (PBModuleDirectory modules: { PBBaseModule. AcmeVtFixture }).
+price := [:amount :aStart | PBEntityRecord typeName: 'acme.vt.Price'
+  state: (PBFrozenDict withAssociations: { 'price' -> amount. 'starts' -> aStart. 'ends' -> nil.
+    'pricelist' -> (PBMutableObject name: 'acme.vt.PriceList#l1') }) parents: #()].
+list := PBEntityRecord typeName: 'acme.vt.PriceList'
+  state: (PBFrozenDict withAssociations: { 'name' -> 'L'. 'price_total' -> 500.
+    'prices' -> ((PBList new appendLast: (PBMutableObject name: 'acme.vt.Price#p1'))
+      appendLast: (PBMutableObject name: 'acme.vt.Price#p2')) })
+  parents: #().
+cells := QueryAggregateCells on: (Dictionary new
+  at: 'acme.vt.PriceList#l1' put: list;
+  at: 'acme.vt.Price#p1' put: (price value: 97 value: (CalendarDate year: 2026 month: 1 day: 1));
+  at: 'acme.vt.Price#p2' put: (price value: 100 value: (CalendarDate year: 2026 month: 9 day: 1));
+  yourself).
+holder := PBObject withAll: { 'list' -> (PBMutableObject name: 'acme.vt.PriceList#l1') } parents: #().
+period := Dictionary new at: 'start' put: 'starts'; at: 'end' put: 'ends'; at: 'kind' put: 'date'; yourself.
+listTotal := PBComputedDescriptor named: 'list_total' expression: 'list.price_total'.
+"list_total read under a query's periods at anInstantOrNil, which recompute acme.vt.PriceList's price_total."
+listTotalAt := [:anInstantOrNil |
+  listTotal valueFor: holder registryName: 'syn.Holder' registry: registry
+    implicit: (PBReadContext implicit: PBEntityReader codeImplicitBlock source: cells
+      periods: (PBPeriods instant: anInstantOrNil periods: (Dictionary new at: 'acme.vt.Price' put: period; yourself)
+        recomputed: { { 'acme.vt.PriceList'. 'price_total' } }))
+    running: #()].
+c that: 'a registry computed attribute reads a maintained aggregate recomputed at the query''s date, not stored'
+  is: { listTotalAt value: nil. listTotalAt value: (CalendarDate year: 2026 month: 7 day: 1).
+    listTotalAt value: (CalendarDate year: 2026 month: 10 day: 1) }
+  equals: #(500 97 197).
+c that: 'a lookup still answers the record''s own stored value first (resolve:in:registry:implicit:)'
+  is: { (resolved := PBResolution resolve: 'price_total' in: list registry: registry
+      implicit: PBEntityReader codeImplicitBlock) kind. resolved value }
+  equals: #(#own 500).
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
   c report displayNl.
@@ -72,9 +120,10 @@ bad = [i for i, (e, a) in enumerate(pairs) if (kinds is None or kinds[i] == "que
 print(bad)
 sys.exit(1 if bad else 0)'.
     aDirectory. aKey }) exitCode = 0].
-"The diagnostics of rc6's answers are Task 15's (unit_findings: mixed_units here): the number of answers of
- OUT/expected.jsonl that carry one, each answer's diagnostics dropped (rc6's own file kept as expected-rc6.jsonl).
- The rest of each answer is still compared; the count is pinned by the caller, so the deferral is never silent."
+"The diagnostics of rc6's answers are Task 15's (unit_findings: mixed_units here): 'N codes', N the number of
+ answers of OUT/expected.jsonl that carry one and codes the finding codes they hold (sorted, comma-separated), each
+ answer's diagnostics dropped (rc6's own file kept as expected-rc6.jsonl). The rest of each answer is still
+ compared; the caller pins both the count and the codes, so no other finding is dropped silently (fix round 1)."
 withoutDiagnostics := [:aDirectory |
   | run |
   run := OSProcess run: 'bash' arguments: { '-c'.
@@ -82,17 +131,17 @@ withoutDiagnostics := [:aDirectory |
     'import json, os, sys
 d = sys.argv[1]
 os.replace(os.path.join(d, "expected.jsonl"), os.path.join(d, "expected-rc6.jsonl"))
-n, out = 0, []
+n, codes, out = 0, set(), []
 for line in open(os.path.join(d, "expected-rc6.jsonl"), encoding="utf-8"):
     e = json.loads(line)
     if isinstance(e.get("answer"), dict) and "diagnostics" in e["answer"]:
         n += 1
-        del e["answer"]["diagnostics"]
+        codes.update(str(f.get("code")) for f in e["answer"].pop("diagnostics"))
     out.append(json.dumps(e, ensure_ascii=False) + "\n")
 open(os.path.join(d, "expected.jsonl"), "w", encoding="utf-8").write("".join(out))
-print(n)'.
+print(n, ",".join(sorted(codes)))'.
     aDirectory }.
-  run exitCode = 0 ifTrue: [run output trimSeparators asNumber] ifFalse: [run errorOutput displayNl. -1]].
+  run exitCode = 0 ifTrue: [run output trimSeparators] ifFalse: [run errorOutput displayNl. 'failed']].
 "OUT/expected.jsonl and OUT/actual.jsonl compared by compare_semantic.py --strict, with the labels and calls
  _rc6_entity_reads.sh wrote."
 compared := [:aDirectory |
@@ -113,7 +162,7 @@ c that: 'the aggregate recording: calls, tests, pending, unrecorded'
   equals: 'recorded 61 reads of 22 tests (0 pending, 0 unrecorded)'.
 c that: 'every recorded aggregate query is answered here' is: replay writeActual equals: replay requests size.
 c that: 'the aggregate answers whose diagnostics are Task 15''s (mixed_units), compared without them'
-  is: (withoutDiagnostics value: tree) equals: 6.
+  is: (withoutDiagnostics value: tree) equals: '6 mixed_units'.
 c that: 'every aggregate and grouped query answers as rc6''s (compare_semantic.py --strict)'
   is: (compared value: tree) equals: 0.
 c that: 'every aggregate query plan is rc6''s: the conjuncts it indexed (explain, key order aside)'
@@ -179,7 +228,7 @@ out := WriteStream on: String new.
 (FileReference path: erpTree , '/expected.jsonl') contents: out contents.
 c that: 'every ERP aggregate query is answered here' is: erpReplay writeActual equals: 18.
 c that: 'the ERP answers whose diagnostics are Task 15''s (mixed_units), compared without them'
-  is: (withoutDiagnostics value: erpTree) equals: 3.
+  is: (withoutDiagnostics value: erpTree) equals: '3 mixed_units'.
 made := OSProcess run: 'bash' arguments: { '-c'.
   'source ../interop/env_rc6.sh && "$PY_RC6" -I ../interop/compare_semantic.py "$1/expected.jsonl" "$1/actual.jsonl" --strict --call query'.
   'compare'. erpTree }.
