@@ -55,7 +55,7 @@ test_semantic_statement_kinds.py::test_notes_hold_the_kinds_that_do_not_compose	
 test_semantic_statement_kinds.py::test_a_pref_label_composes_into_the_label	ported	tests/unit/statements_read.st	rc6 test_a_pref_label_composes_into_the_label
 test_semantic_statement_kinds.py::test_operations_describe_takes_qualifiers	deferred	18	the agent's describe takes qualifiers through operations.describe
 test_semantic_statement_kinds.py::test_check_answerable_has_no_not_to_confuse_with_when_none_applies	deferred	phase-6	check_answerable is an agent operation of phase 6
-test_semantic_statement_kinds.py::test_a_defined_concept_is_read_on_a_version	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_statement_kinds.py::test_a_defined_concept_is_read_on_a_version	deferred	phase-5	its refusal of create(ORDER, number=9, big=True) naming the computed concept is a write of phase 5; its four big reads are compared with rc6 in entity_read_fields.st
 test_semantic_statement_kinds.py::test_a_defined_concept_that_reads_itself_is_refused_on_read	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_statement_kinds.py::test_a_defined_concept_names_a_free_name_with_an_expression	deferred	phase-5	a defined concept's name and expression are checked when proposed
 test_semantic_statement_kinds.py::test_a_defined_concept_can_be_replaced	ported	tests/unit/statements_read.st	rc6 test_a_defined_concept_can_be_replaced

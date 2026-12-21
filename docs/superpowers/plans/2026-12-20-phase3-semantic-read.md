@@ -964,7 +964,10 @@ rc6 accepts grouping by an entity: on the ERP database of `examples/model/build_
   - `src/protobase/declarations.st` (P2-15's remaining refusal is removed);
   - `tests/interop/compare_resolution.py` (the COMPUTED value exception is removed; computed values are compared; F13);
   - `tests/unit/semantic_checklist.tsv`;
-  - `docs/not-done.md`, `docs/decisions.md` (P2-15 superseded, at the next free P3 number).
+  - `docs/not-done.md`, `docs/decisions.md` (P2-15 superseded, at the next free P3 number);
+  - `docs/deviations.md`: Task 12b removes the deviation "a role is `PBNotSupportedError` until Task 12b navigates it"
+    (the *Entity versions* paragraph Task 12a added), and the matching words in `docs/not-done.md`'s
+    "Intents run in a session" row and its hold-out sentence (two role reads that answer a version).
 - Create: `tests/unit/entity_read_roles.st`.
 
 **Interfaces:**
@@ -1267,7 +1270,8 @@ The questions are asked in one message, each with its recommendation:
   - `src/protobase/space.st` (`aSnapshot model`);
   - `tests/unit/_ivar_allowlist.txt`;
   - `tests/docs/pending_selectors.tsv` (rows removed);
-  - `tests/unit/migrations_checklist.tsv` and `tests/unit/declarations_checklist.tsv` (the rows Task 10 and Task 8 routed here);
+  - `tests/unit/migrations_checklist.tsv` and `tests/unit/declarations_checklist.tsv` (the rows Task 10 and Task 8 routed here), and `tests/unit/semantic_checklist.tsv` (the row Task 12a routed here);
+  - `docs/deviations.md` and `docs/not-done.md` (the intent-binding deviation ends);
   - `docs/reference.md` ("Semantic model (read side, 0.5.0)");
   - `CHANGELOG.md`.
 
@@ -1287,6 +1291,15 @@ The questions are asked in one message, each with its recommendation:
   - `at:`, `record` and `cell`;
   - `=` and `hash`, by entity and record;
   - `doesNotUnderstand:` and `respondsTo:` per S3-A: a miss raises, `_` names are excluded, and Q1's decision row is cited in the method comment.
+  - Binding an intent to a version: Task 19 decides (a decision row at the next free P3 number) and implements what
+    a version answers for an intent's name, `PBEntityVersion >> attribute:`/`doesNotUnderstand:` and
+    `PBEntityReader >> attribute:of:`, which Task 12a refuses with `PBNotSupportedError` "The intent '<name>' of
+    '<type>' is read from a version; binding an intent to a version is not implemented in this version
+    (not-done.md)". It removes that deviation from `docs/deviations.md` and the intent half of `docs/not-done.md`'s
+    "Intents run in a session" row (running an intent that writes stays phase 5's), and adds both files to its
+    Modify list.
+  - A read off the record of a version (rc6's `version.record.<name>`, an undeclared name reading None): the
+    `semantic_checklist.tsv` row `test_absent_still_reads_none_without_the_opt_in`, routed here by Task 12a.
 - `PBModelQuery`: operators per the sketch and S3-Q; terminals `asArray`, `do:`, `first`, `firstOrNil`, `members` and `answer`; and `asTree`.
 - `PBAttr` and `PBAggregate` (S3-Q as amended by P3-6: one aggregate, its term a `PBAttr` expression or a path String).
 - `PBDescription`, `PBDescribedElement` and `PBModelAnswer`.
