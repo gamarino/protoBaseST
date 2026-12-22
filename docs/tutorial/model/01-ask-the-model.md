@@ -1,9 +1,8 @@
 # M1. Ask the model
 
-<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->
-> **Status:** nothing in this chapter runs today. The programs wait for protoBaseST to read `proto_db`'s
-> model; until then each prints `SKIP`. Every answer the chapter states was computed by `proto_db`, in
-> Python, on the database the programs read.
+> **Status:** the programs of this chapter run, against a database Python wrote. Every answer the chapter
+> states was computed by `proto_db`, in Python, on the database the programs read, and protoBaseST answers
+> the same.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Copies and drift](../../concepts/01-copies-and-drift.md) · previous: [M0, Why a model](00-why-a-model.md) ·
@@ -195,10 +194,10 @@ lesson check: 'the company has orders 1 to 4' is: (orders collect: [:each | each
 
 "Its Retail sales, read as Retail defines them, against the sum of the order totals."
 retailOrders := orders select: [:each | each business_unit name = 'Retail'].
-ordered := retailOrders inject: 0 into: [:sum :each | sum + each total].
-invoiced := retailOrders inject: 0 into: [:sum :each | sum + (each invoices inject: 0 into: [:subtotal :invoice | subtotal + invoice amount])].
+ordered := retailOrders inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each total].
+invoiced := retailOrders inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: (each invoices inject: 0 into: [:subtotal :invoice | PBDecimalMath exactAdd: subtotal to: invoice amount])].
 held := retailOrders detect: [:each | each state = 'H'].
-lesson check: 'Retail''s sales leave out the order on hold' is: invoiced equals: ordered - held total.
+lesson check: 'Retail''s sales leave out the order on hold' is: invoiced equals: (PBDecimalMath exactSubtract: held total from: ordered).
 ```
 
 `view entities` lists every kind of thing the catalog describes, each with its meaning and the names under
@@ -212,8 +211,9 @@ asks for what is linked to it under `orders`; `orderBy:` sorts the answer; `memb
 whose fields are then read by their names in the catalog (`number`, `state`, `total`, `business_unit`,
 `invoices`). Northgate has orders 1 to 4; two of them are Retail's. Their totals add up to 767.50, the
 analyst's figure. Read as Retail defines its sales, the amount of the invoices, they are 527.50: the order
-on hold, 240.00, was never invoiced. (How protoST will print a decimal is not settled yet; the program
-checks the figures, not their printed form.)
+on hold, 240.00, was never invoiced. The program prints both figures as `proto_db` does, `767.50` and
+`527.50`. Totals and amounts are decimals, which protoST's `Decimal` cannot add, so the program adds and
+subtracts them with `PBDecimalMath` (chapter [M0](00-why-a-model.md) shows the idiom).
 
 ### 3. At an edge: a term the database does not name
 
@@ -221,7 +221,7 @@ checks the figures, not their printed form.)
 ```smalltalk
 "A term the catalog does not name: nothing answers to it, and describe: refuses it."
 lesson check: 'no kind answers to advertising' isTrue: (view entitiesMatching: 'advertising') isEmpty.
-refusal := lesson check: 'describe: refuses the term' signals: PBValidationError containing: 'advertising spend' during: [view describe: 'advertising spend'].
+refusal := lesson check: 'describe: refuses the term' signals: PBValidationError containing: 'The semantic catalog describes no type ''advertising spend''; it describes [' during: [view describe: 'advertising spend'].
 refusal displayNl.
 
 "A word inside a definition is not a kind: 'revenue' is in Retail's definition of an order's total."
@@ -363,7 +363,7 @@ lesson check: 'exercise 3, it comes from no module' isTrue: (booked provenance f
 wholesale := ((view extentOf: 'erp.BusinessUnit') where: ((PBAttr named: 'name') eq: 'Wholesale')) members first.
 allOrders := (view from: wholesale via: 'orders') members.
 kept := allOrders reject: [:each | each state = 'X'].
-lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked_sales equals: (kept inject: 0 into: [:sum :each | sum + each total]).
+lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked_sales equals: (kept inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each total]).
 ```
 
 3. Its provenance names no module: only the record the glossary review accepted, an identifier beginning
@@ -376,10 +376,10 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
 
 ## What this does not do
 
-- **Nothing runs yet.** The programs are written against read calls protoBaseST does not have yet; today
-  they print a `SKIP:` line. protoBaseST does not yet open a database that a recent `proto_db` wrote
-  ([`not-done.md`](../../not-done.md)). The text of the refusal in example 3 is not settled yet; the
-  program checks only that it is a `PBValidationError` naming the term.
+- **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python;
+  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0. The refusal
+  of example 3 is `proto_db`'s text, word for word; the program checks its beginning, and the list of
+  kinds after it is the one the catalog holds.
 - **It only reads.** No program here states or changes a meaning. How a meaning is changed, who may
   change it and how the change is recorded come in later chapters, once protoBaseST reads the past and
   writes the model.
@@ -400,7 +400,6 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
   guide's [last page](../../concepts/06-one-truth-many-consumers.md) says the same).
 
 *For maintainers:* "reading the model" and "reading the past" are phase 3 (protoBaseST 0.5.0) and
-"writing the model" phase 5 (0.7.0) of the rc6 parity programme, and the Pending marker under the title is
-the step the sync guard checks; the read calls are those of
+"writing the model" phase 5 (0.7.0) of the rc6 parity programme; the read calls are those of
 `docs/superpowers/specs/2026-12-18-read-api-sketch.md`. A "recent `proto_db`" is 2.0.0rc5 or later. A
 declared, unauthenticated writer is `proto_db`'s decision D75.

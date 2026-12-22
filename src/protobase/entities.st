@@ -1165,7 +1165,8 @@ its size, positions and membership are then those of the members it gives, and c
   aMembers includes: aValue  whether aValue (a version, or a stored value) is a member, by its identity: an
                              entity's cell, a bound reference's cell and version, a record's oid (rc6 _identity);
                              at a date, false for a member whose period does not hold
-  aMembers collect: aBlock, select: aBlock, detect:, detect:ifNone:, allSatisfy:, anySatisfy:, asArray
+  aMembers collect: aBlock, select: aBlock, detect:, detect:ifNone:, allSatisfy:, anySatisfy:, inject:into:,
+                             asArray
                              as a Smalltalk collection's, over the members in traversal order (collect: and
                              select: answer an Array)"
 Object subclass: #PBMembers instanceVariableNames: 'reader collection ordered entries holds'.
@@ -1274,6 +1275,14 @@ PBMembers >> collect: aBlock
 
 PBMembers >> select: aBlock
   ^ self asArray select: aBlock.
+
+"A fold over the members in traversal order, as a Smalltalk collection's inject:into: (rc6's Members is iterable, so
+ sum(...) over it adds them; chapter M1 sums an order's invoices this way, plan Task 20)."
+PBMembers >> inject: anInitialValue into: aBlock
+  | acc |
+  acc := anInitialValue.
+  self do: [:each | acc := aBlock value: acc value: each].
+  ^ acc.
 
 "The first member aBlock answers true for; PBUserError when there is none (as a Smalltalk collection's detect:,
  which an M6 example reads; plan Task 19)."

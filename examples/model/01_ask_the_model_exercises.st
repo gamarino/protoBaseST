@@ -1,7 +1,4 @@
 "EXPECT: m01_x ok (4 checks)"
-"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
-'SKIP: pending phase 3' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -38,5 +35,5 @@ lesson check: 'exercise 3, it comes from no module' isTrue: (booked provenance f
 wholesale := ((view extentOf: 'erp.BusinessUnit') where: ((PBAttr named: 'name') eq: 'Wholesale')) members first.
 allOrders := (view from: wholesale via: 'orders') members.
 kept := allOrders reject: [:each | each state = 'X'].
-lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked_sales equals: (kept inject: 0 into: [:sum :each | sum + each total]).
+lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked_sales equals: (kept inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each total]).
 lesson finish.

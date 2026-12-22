@@ -1,7 +1,4 @@
 "EXPECT: m01_2 ok (8 checks)"
-"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
-'SKIP: pending phase 3' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -56,10 +53,10 @@ lesson check: 'the company has orders 1 to 4' is: (orders collect: [:each | each
 
 "Its Retail sales, read as Retail defines them, against the sum of the order totals."
 retailOrders := orders select: [:each | each business_unit name = 'Retail'].
-ordered := retailOrders inject: 0 into: [:sum :each | sum + each total].
-invoiced := retailOrders inject: 0 into: [:sum :each | sum + (each invoices inject: 0 into: [:subtotal :invoice | subtotal + invoice amount])].
+ordered := retailOrders inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each total].
+invoiced := retailOrders inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: (each invoices inject: 0 into: [:subtotal :invoice | PBDecimalMath exactAdd: subtotal to: invoice amount])].
 held := retailOrders detect: [:each | each state = 'H'].
 ('order totals: ' , ordered printString) displayNl.
 ('invoiced:     ' , invoiced printString) displayNl.
-lesson check: 'Retail''s sales leave out the order on hold' is: invoiced equals: ordered - held total.
+lesson check: 'Retail''s sales leave out the order on hold' is: invoiced equals: (PBDecimalMath exactSubtract: held total from: ordered).
 lesson finish.

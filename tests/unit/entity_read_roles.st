@@ -1,4 +1,4 @@
-"EXPECT: ok 30"
+"EXPECT: ok 31"
 "Entity versions: roles, members, bound references, entry records and maintained aggregates (plan phase 3, Task 12b;
  decision P3-20, which ends P2-15), and the roles and members read at a date (plan Task 13). Four parts.
 
@@ -31,8 +31,8 @@
  Pat Doe read now is at 'Meridian Holdings'; the first quote's recipient is not = to Pat read now, and its cell is
  hers (rc6: quote.recipient == pat is False, quote.recipient.entity == pat.entity is True); an order line, a
  relationship atom without identity, has no cell (D108), a price agreement (identified) has one; PBMembers answers
- size, first, do:, includes:, collect: (whose answer answers asArray and asSortedCollection) and allSatisfy: in
- traversal order.
+ size, first, do:, includes:, collect: (whose answer answers asArray and asSortedCollection), allSatisfy: and inject:into:
+ (chapter M1, plan Task 20) in traversal order.
 
  SKIP of the second, third and fourth parts only without the rc6 interop venv."
 
@@ -232,6 +232,8 @@ c that: 'M3/M4: PBMembers answers size, first, do:, includes:, collect: and allS
     (members collect: [:v | v attribute: 'quantity']) asSortedCollection asArray = ((seen collect: [:v | v attribute: 'quantity']) asSortedCollection asArray).
     members allSatisfy: [:v | v cell isNil] }
   equals: { true. true. true. true. false. #('erp.OrderLine'). true. true }.
+c that: 'M1: PBMembers answers inject:into:, folding the members in traversal order (plan Task 20)'
+  is: (members inject: #() into: [:acc :v | acc , {v}]) equals: seen asArray.
 c that: 'an unordered end has no positions (rc6 Members.__getitem__)'
   is: ([(reader navigate: 'opportunities' from: ((cellsOf value: 'erp.User') collect: [:n | reader versionAt: n]) first) at: 1. 'no error']
     on: PBDBError do: [:e | e class name asString , ': ' , e messageText])

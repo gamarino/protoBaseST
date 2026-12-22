@@ -1,7 +1,4 @@
 "EXPECT: m01_3 ok (4 checks)"
-"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
-'SKIP: pending phase 3' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -26,7 +23,7 @@ view := (db snapshotAt: db history first) model.
 
 "A term the catalog does not name: nothing answers to it, and describe: refuses it."
 lesson check: 'no kind answers to advertising' isTrue: (view entitiesMatching: 'advertising') isEmpty.
-refusal := lesson check: 'describe: refuses the term' signals: PBValidationError containing: 'advertising spend' during: [view describe: 'advertising spend'].
+refusal := lesson check: 'describe: refuses the term' signals: PBValidationError containing: 'The semantic catalog describes no type ''advertising spend''; it describes [' during: [view describe: 'advertising spend'].
 refusal displayNl.
 
 "A word inside a definition is not a kind: 'revenue' is in Retail's definition of an order's total."
