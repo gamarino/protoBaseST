@@ -1,4 +1,4 @@
-"EXPECT: ok 63"
+"EXPECT: ok 65"
 "The model view (plan phase 3, Task 19; the read API sketch, S3-A, S3-Q, S3-R, S3-L, S3-D; decisions P3-9, P3-27
  and P3-37 to P3-41): aSnapshot model, its entity versions, the query spelling and the description object. Three
  parts.
@@ -197,6 +197,13 @@ c that: 'an attribute, a computed aggregate and a role by their unary messages (
 c that: 'a miss raises MessageNotUnderstood naming its selector (not nil, P3-27)'
   signals: MessageNotUnderstood containing: 'custmer' during: [customer custmer].
 c that: 'a ''_'' name is never an accessor' signals: MessageNotUnderstood containing: '_name' during: [customer _name].
+c that: 'record: the stored record as read, its pointer and oid, an absent field nil (P3-44, rc6 record.<undeclared> is None)'
+  is: { customer record class name. customer record pointer = (snap getMutable: customer cell) pointer.
+    customer record oid = (snap getMutable: customer cell) oid. customer record at: 'undeclared_name'.
+    customer record hasDefinedAttr: 'undeclared_name'. customer record hasDefinedAttr: 'name'. customer record at: 'name' }
+  equals: { #PBStoredEntityRecord. true. true. nil. false. true. 'Bob' }.
+c that: 'the stored record itself stays an opaque atom, whose absent field is refused (D59)'
+  signals: PBNotSupportedError containing: 'undeclared_name' during: [(snap getMutable: customer cell) at: 'undeclared_name'].
 c that: 'a keyword message is never an accessor' signals: MessageNotUnderstood containing: 'name:' during: [customer name: 'x'].
 c that: 'respondsTo: answers the catalog''s names, and none other'
   is: { customer respondsTo: #name. customer respondsTo: #credit_limit. customer respondsTo: #custmer.

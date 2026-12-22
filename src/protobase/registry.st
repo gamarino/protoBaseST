@@ -1408,19 +1408,14 @@ PBOpaqueAtom >> _absentField: aName
 PBOpaqueAtom >> at: aName
   ^ self stateAt: aName.
 
-"Whether the record holds the field aName, even as nil: a question of its stored state, which needs no behaviour
- of its type (ProtoBase has_defined_attr; plan phase 3, Task 19: an entity version's record answers it)."
-PBOpaqueAtom >> hasDefinedAttr: aName
-  (PBAtomEnvelope _nameProblem: aName) isNil ifFalse: [^ false].
-  ^ self state includesKey: aName.
-
 "The names of the fields the record holds, sorted."
 PBOpaqueAtom >> attributeNames
   ^ _PBNames sorted: self state keys.
 
 "Any message an opaque atom does not implement needs the type's behaviour:
  PBNotSupportedError naming the type and the message (a collection message,
- a change such as with:value: or setAt:value:)."
+ a change such as with:value: or setAt:value:, a record message such as
+ hasDefinedAttr:)."
 PBOpaqueAtom >> doesNotUnderstand: aMessage
   ^ PBNotSupportedError signal: 'this ' , referencedName , ' atom does not understand '
     , aMessage selector printString , ': the type has no class registered in this process, so its behaviour is not available here'.

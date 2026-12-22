@@ -77,7 +77,8 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
         _parents_of): for a record of a type of the catalog, its type name; for a data type's record (D110), its
         type name and then its supertypes; nil for any other value
   PBEntityVersion
-      what versionAt: answers: reader, record (the record converted), entity (its cell's handle; nil for a
+      what versionAt: answers: reader, record (the record converted, read as a record of its catalog type: an
+      absent attribute reads nil, P3-44), entity (its cell's handle; nil for a
       relationship atom without identity), cell (the cell's name, Task 19), _storedAtom and isBound (a bound version,
       Task 12b), notes, at:, = and hash (the same entity and stored record, P3-39), and its catalog's names as unary
       messages through doesNotUnderstand: (S3-A, P3-27; an intent's name answers a PBBoundIntent, P3-37). It answers
@@ -114,6 +115,7 @@ Import from: 'protobase/semsession'.
 Import from: 'protobase/validtime'.
 
 PBAtom subclass: #PBEntityRecord instanceVariableNames: 'recordTypeName'.
+PBOpaqueAtom subclass: #PBStoredEntityRecord.
 Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.
 Object subclass: #PBEntityVersion instanceVariableNames: 'reader record entity stored bound'.
@@ -175,6 +177,39 @@ PBEntityRecord >> _saveInto: aStorage
 
 PBEntityRecord >> _pbAddUnsavedAtomsTo: anOrderedCollection in: aStorage
   ^ self _saveInto: aStorage.
+
+"=== PBStoredEntityRecord ============================================================================
+
+A stored record of a type of the catalog as an entity version answers it (PBEntityVersion >> record; decision P3-44):
+the opaque atom the session read (D59), the same pointer, storage, oid and loaded state, which reads an attribute it
+does not hold as nil, as rc6's record (a DBObject of the type's semantic class) reads an undeclared name as None
+(test_absent_still_reads_none_without_the_opt_in). It answers hasDefinedAttr: as PBEntityRecord does. Every other
+message that needs the type's behaviour stays PBNotSupportedError (PBOpaqueAtom >> doesNotUnderstand:). Decoding
+never makes one (F3, catalog-free decoding): an opaque atom keeps D59's refusal of an absent field."
+
+"A PBStoredEntityRecord of anOpaqueAtom: a stub of its pointer and storage holding its loaded state, published as a
+ load publishes it (no second load: an opaque atom's record is immutable, so both share it)."
+PBStoredEntityRecord class >> of: anOpaqueAtom
+  | memo read |
+  memo := anOpaqueAtom _loaded.
+  read := self named: anOpaqueAtom tag unloadedAt: anOpaqueAtom pointer storage: anOpaqueAtom _storage.
+  (memo isKindOf: PBAtomEnvelope)
+    ifTrue: [read _publishEnvelope: memo]
+    ifFalse: [read _publishOid: anOpaqueAtom oid slots: anOpaqueAtom _slots memo: memo].
+  ^ read.
+
+"An attribute the record does not hold reads nil (rc6's record.<undeclared name> is None)."
+PBStoredEntityRecord >> _absentField: aName
+  ^ nil.
+
+"Whether the record holds the field aName, even as nil (ProtoBase has_defined_attr, as PBObject's)."
+PBStoredEntityRecord >> hasDefinedAttr: aName
+  (PBAtomEnvelope _nameProblem: aName) isNil ifFalse: [^ false].
+  ^ self state includesKey: aName.
+
+PBStoredEntityRecord >> printOn: aStream
+  aStream nextPutAll: 'PBStoredEntityRecord('; nextPutAll: self typeName; nextPutAll: ', '; print: self pointer;
+    nextPut: $).
 
 "=== PBSchema (entities.py Schema, :437) ============================================================="
 
@@ -589,7 +624,7 @@ PBEntityReader >> attribute: aName of: aVersion
   (aVersion isClassObject not and: [aVersion isKindOf: PBEntityVersion]) ifFalse: [
     ^ PBValidationError signal: 'read: a version obtained from the session is read, not ' , aVersion printString].
   schema := self schema.
-  record := aVersion record.
+  record := aVersion _convertedRecord.
   typeName := PBMigrations typeNameOf: record.
   schema checkNotRetired: typeName name: aName where: 'read'.
   name := schema currentName: typeName name: aName.
@@ -623,7 +658,7 @@ PBEntityReader >> _read: aName of: aRecord type: aTypeName schema: aSchema
  call's arguments as rc6 binds them, and whose invoke: is phase 5's."
 PBEntityReader >> _intent: aName of: aVersion type: aTypeName schema: aSchema
   | found |
-  found := (PBResolution resolve: aName in: aVersion record registry: aSchema registry
+  found := (PBResolution resolve: aName in: aVersion _convertedRecord registry: aSchema registry
     implicit: (self implicitBlock: aSchema)) value.
   (found isClassObject not and: [found isKindOf: PBIntent]) ifFalse: [
     ^ PBValidationError signal: 'The catalog describes the intent ' , (PBStatements repr: aName) , ' of '
@@ -643,7 +678,7 @@ PBEntityReader >> navigate: aRole from: aVersionOrHandle
   | schema record typeName role element value |
   schema := self schema.
   (aVersionOrHandle isClassObject not and: [aVersionOrHandle isKindOf: PBEntityVersion])
-    ifTrue: [record := aVersionOrHandle record]
+    ifTrue: [record := aVersionOrHandle _convertedRecord]
     ifFalse: [
       | handle |
       handle := self _handle: aVersionOrHandle where: 'navigate'.
@@ -1003,8 +1038,20 @@ PBEntityVersion >> isPBEntityVersion
 PBEntityVersion >> reader
   ^ reader.
 
-"The record read: the stored record as the migrations in force convert it."
+"The record read, as rc6's Version.record answers it (the stored record as the migrations in force convert it, P3-9),
+ read as a record of its catalog type: an attribute it does not hold reads nil, as rc6's record reads an undeclared
+ name as None (test_absent_still_reads_none_without_the_opt_in; decision P3-44). A stored record of a type with no
+ class here is an opaque atom (D59), which refuses such a read: it is answered as a PBStoredEntityRecord of it (the
+ same pointer, oid and fields). A converted record (a PBEntityRecord) and a record of a registered class read an
+ absent attribute as nil already and are answered as they are. The session reads the converted record itself
+ (_convertedRecord)."
 PBEntityVersion >> record
+  (record isClassObject not and: [record isKindOf: PBOpaqueAtom]) ifTrue: [^ PBStoredEntityRecord of: record].
+  ^ record.
+
+"The converted record as the reader holds it (an opaque atom stays one): what the session's own reads, the period
+ test of PBMembers and the identity of a relationship atom read."
+PBEntityVersion >> _convertedRecord
   ^ record.
 
 "The entity's identity handle; nil for a relationship atom without identity."
@@ -1144,7 +1191,7 @@ PBMembers >> _setReader: anEntityReader collection: aCollectionOrNil ordered: is
 
 "Whether the version aVersion (nil: an absent cell) is given: it exists and, at a date, its period holds."
 PBMembers >> _gives: aVersion
-  ^ aVersion notNil and: [holds isNil or: [holds holds: aVersion record]].
+  ^ aVersion notNil and: [holds isNil or: [holds holds: aVersion _convertedRecord]].
 
 PBMembers >> isPBMembers
   ^ true.
@@ -1206,7 +1253,7 @@ PBMembers >> at: anIndex
 PBMembers >> includes: aValue
   | raw wanted |
   raw := (aValue isClassObject not and: [aValue isKindOf: PBEntityVersion])
-    ifTrue: [aValue entity notNil ifTrue: [aValue entity] ifFalse: [aValue record]]
+    ifTrue: [aValue entity notNil ifTrue: [aValue entity] ifFalse: [aValue _convertedRecord]]
     ifFalse: [aValue].
   wanted := [PBExpressionEvaluator _identity: raw] on: PBValidationError do: [:e | e return: nil].
   (wanted isNil or: [collection isNil]) ifTrue: [^ false].
