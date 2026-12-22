@@ -23,11 +23,14 @@ The board's report adds up the totals of each business unit's orders, `erp.Sales
 the result each unit's sales: 13560.00 for Wholesale, 1391.50 for Retail. Later someone reruns the report,
 gets the same figures, and concludes that nothing changed. But in between, the glossary review of M1
 stated what an order's total means in each unit, as two definitions of `erp.SalesOrder.total`, one per
-unit: for Wholesale, the order totals are its sales; for Retail, an order's total is not its sales, which
-are the invoices it issues. The definitions are attached to the order's total because that is the fact the
-report adds up, and the review said, for each unit, whether that fact is the unit's sales. The figures did
-not move; their meaning did: Wholesale's 13560.00 is still its sales, and Retail's 1391.50 is now known not
-to be. The rerun presents both as if nothing had changed. The opposite happens too: a spreadsheet keeps the
+unit. For Retail: "The amount of the order. Not the Retail unit's revenue: Retail counts as its sales the
+amount of the invoices it issues (erp.Invoice.amount)". For Wholesale: "The amount of the order: the
+Wholesale unit counts as its sales (revenue) the total of the orders it books, erp.BusinessUnit.booked_sales".
+The definitions are attached to the order's total because that is the fact the report adds up, and each says
+how that fact relates to the unit's sales. The figures did not move; their meaning did: neither sum is a
+unit's sales as the business now defines them. Retail's sales are its invoices; Wholesale's are the orders it
+books, which leave out a cancelled order: 12680.00, not 13560.00 (M1's exercise 3). The rerun presents both
+sums as if nothing had changed. The opposite happens too: a spreadsheet keeps the
 board's figures, exported, and a later reader cannot say what they were computed from, or check them,
 because the export kept the numbers and lost the moment.
 
@@ -203,7 +206,7 @@ up. What changed is its `qualified_definitions`, the definitions that hold only 
 business unit (M1 read them): at version 5 it had none, and at version 9 it has two, one saying what an
 order's total means for Retail, the other for Wholesale. So the caveat lists two statements, one per unit,
 both at version 9, and who stated them, the glossary review. A reader who sees it asks the model what the
-total means for each unit now, as M1 did, and learns that Retail's figure is no longer its sales.
+total means for each unit now, as M1 did, and learns that neither unit's figure is its sales any more.
 
 <!-- example: examples/model/06_history_3_edge.st -->
 ```smalltalk

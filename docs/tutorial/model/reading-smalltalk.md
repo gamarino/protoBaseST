@@ -55,6 +55,18 @@ Blocks are how Smalltalk writes loops and filters: `deals select: [:d | d amount
 accepts (`[d for d in deals if d.amount > 0]`), `collect:` maps (`[f(d) for d in deals]`), `detect:` finds
 the first (`next(d for d in deals if ...)`), `allSatisfy:` and `anySatisfy:` are `all` and `any`.
 
+## Words from Smalltalk the pages use
+
+The concept guide compares the model with what a Smalltalker knows, in these words:
+
+- A **class** describes a sort of object, as in Python; a **method** is a function defined in a class.
+- A **sender** of a message is the code that sends it: "every sender sees the change" means every place that
+  calls the method.
+- An **instance variable** is a field each object of a class holds, Python's `self.x`.
+- A **setter** is a method that only assigns an instance variable, Python's `def set_x(self, v): self.x = v`.
+- A **back pointer** is an instance variable that points back at the object holding this one, such as a
+  deal's `owner` beside the user's list of deals: two fields that state one link, kept in step by hand.
+
 ## Methods, return and the class side
 
 `^ value` returns `value` from a method: Python's `return value`. A method without `^` returns its receiver.

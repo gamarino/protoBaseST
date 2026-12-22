@@ -369,7 +369,7 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
 3. Its provenance names no module: only the record the glossary review accepted, an identifier beginning
    `stmt#`. No module's code computes booked sales: the glossary review stored an expression, and
    whoever reads the figure works it out from that stored expression at each read (`proto_db`'s evaluator
-   in Python; protoBaseST's once it reads the model), so both languages compute it from the same rule. The rule
+   in Python; protoBaseST's in Smalltalk, which reads the same stored expression), so both languages compute it from the same rule. The rule
    it answers sums the total of the unit's orders and leaves out those in state `X`, cancelled. For
    Wholesale that is 12680.00, against 13560.00 for every Wholesale order: the 880.00 of Northgate's
    cancelled order is not booked.

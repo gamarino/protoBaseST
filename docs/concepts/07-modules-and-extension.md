@@ -35,9 +35,9 @@ installed plays no part, so two databases that installed the same units in diffe
 order, by every program, in every language.
 
 **A name is searched along that order, from the unit loaded last to the first.** The first definition found
-answers. It overrides the definitions further along the order without removing them: a definition can call
-the next one of the same name in the order, with the same deal, so the CRM team's label is the reporting
-team's label plus a few words, without a copy.
+answers. It hides the definitions of the same name in the units loaded before it, without removing them: a
+definition can call the next one the search would reach after it, with the same deal, so the CRM team's
+label is the reporting team's label plus a few words, without a copy.
 
 ## Their names
 

@@ -123,12 +123,27 @@ held. To run them you need three things:
 3. **The databases themselves**, built by `examples/model/build_erp.py` (and, for M4's edge example,
    `build_python_rule.py`).
 
-Then `PROTOST=<the protost binary> examples/model/run_with_erp_database.sh 03` builds the databases and runs
-every program of chapter M3 (name any chapters from `00` to `06`, or none for all seven), printing one line
-per program. To run one program yourself and see what it prints, build the database into a new directory and
-run the program from `examples/model/`, as each program's header comment says;
-[`examples/model/README.md`](../../../examples/model/README.md) gives the two commands, and how M8's database
-is built.
+Then, from the repository's root, `PROTOST=<the protost binary> examples/model/run_with_erp_database.sh 03`
+builds the databases and runs every program of chapter M3 (name any chapters from `00` to `06`, or none for
+all seven). It prints a first line naming its work directory, then one line per program with that program's
+last line, then a summary line.
+
+To run one program yourself and see everything it prints, build the database into a new directory with the
+venv's Python, then run the program from `examples/model/` (its `Import from: '../tutorial/_lesson'.` is
+relative to that directory), with `src/` on `STPATH`. From the repository's root:
+
+```sh
+REPO=$PWD
+SPACE=$(mktemp -d)
+PROTOBASE_REPO=$REPO/tests/interop/.venv-rc6/protobase tests/interop/.venv-rc6/bin/python examples/model/build_erp.py $SPACE/erp
+cd examples/model
+PROTOBASEST_MODEL_ERP=$SPACE/erp STPATH=$REPO/src protost 03_relations_and_roles_1_simple.st
+```
+
+The build prints `build_erp.py: database 'erp' written to` and the directory; the program prints each value it reads and each check, and ends
+with `m03_1 ok (10 checks)`. Any other program of M0 to M6 runs the same way with the same database, except
+M4's edge example, which also needs `build_python_rule.py`'s
+([`examples/model/README.md`](../../../examples/model/README.md) says how, and how M8's database is built).
 
 Every program starts with `Import from:` lines. `Import from: 'protobase'.` loads protoBaseST. Each line
 `Import from: 'protobase/modules/<name>'.` loads the Smalltalk code of one named part of the model that the

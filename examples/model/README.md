@@ -53,11 +53,17 @@ the programs themselves (they are on its exclusion list, as the M8 programs are 
 (`git -C <clone> archive v2.0.0rc6 | tar -x -C <dir>` makes one). It defaults to `../ProtoBase`, as for
 `tests/run_tests.sh`; the builder refuses any other `proto_db` release, and `proto_db`'s requirements must
 be installed (it refuses msgpack older than 1.2.0). The programs take the space directory from the
-environment variable `PROTOBASEST_MODEL_ERP`. Phase 1's corpus generator must write this database (P0-8); by hand:
+environment variable `PROTOBASEST_MODEL_ERP`. Phase 1's corpus generator must write this database (P0-8). By
+hand, from the repository's root, with the rc6 venv (`tests/interop/setup_venv_rc6.sh`), which holds the
+export and the requirements; a program runs from `examples/model/`, because its
+`Import from: '../tutorial/_lesson'.` is relative to that directory:
 
 ```sh
-PROTOBASE_REPO=<proto_db at v2.0.0rc6> python3 examples/model/build_erp.py /tmp/erp-space
-PROTOBASEST_MODEL_ERP=/tmp/erp-space STPATH=src protost examples/model/00_why_a_model_1_simple.st
+REPO=$PWD
+SPACE=$(mktemp -d)
+PROTOBASE_REPO=$REPO/tests/interop/.venv-rc6/protobase tests/interop/.venv-rc6/bin/python examples/model/build_erp.py $SPACE/erp
+cd examples/model
+PROTOBASEST_MODEL_ERP=$SPACE/erp STPATH=$REPO/src protost 00_why_a_model_1_simple.st
 ```
 
 The `Import from: 'protobase/modules/erp_model'.`, `'protobase/modules/erp_sales'`,
@@ -74,8 +80,11 @@ the Smalltalk versions of the three modules (`Import from: 'protobase/modules/er
 dependencies). Phase 1's corpus writes this database too (`model/modules`):
 
 ```sh
-PROTOBASE_REPO=<proto_db at v2.0.0rc6> python3 examples/model/build_modules.py /tmp/modules-space
-PROTOBASEST_MODEL_MODULES=/tmp/modules-space STPATH=src protost examples/model/08_modules_and_extension_1_simple.st
+REPO=$PWD
+SPACE=$(mktemp -d)
+PROTOBASE_REPO=$REPO/tests/interop/.venv-rc6/protobase tests/interop/.venv-rc6/bin/python examples/model/build_modules.py $SPACE/modules
+cd examples/model
+PROTOBASEST_MODEL_MODULES=$SPACE/modules STPATH=$REPO/src protost 08_modules_and_extension_1_simple.st
 ```
 
 Without `PROTOBASEST_MODEL_MODULES` an M8 program prints a `SKIP:` line and stops, which helps when you run
@@ -96,7 +105,16 @@ Ann and her deal 1. Its Smalltalk version is [`_erp_python_rule.st`](_erp_python
 takes the space directory from `PROTOBASEST_MODEL_PYTHON_RULE`. The database is kept apart from the ERP one on
 purpose: a reader without a module's Smalltalk version is refused that database (decision P2-2), and the other
 chapters must not depend on a module that only Python can compute. Phase 1's corpus writes it too
-(`model/python_rule`).
+(`model/python_rule`). By hand, from the repository's root, as for the ERP database:
+
+```sh
+REPO=$PWD
+SPACE=$(mktemp -d)
+PROTOBASE_REPO=$REPO/tests/interop/.venv-rc6/protobase tests/interop/.venv-rc6/bin/python examples/model/build_erp.py $SPACE/erp
+PROTOBASE_REPO=$REPO/tests/interop/.venv-rc6/protobase tests/interop/.venv-rc6/bin/python examples/model/build_python_rule.py $SPACE/python_rule
+cd examples/model
+PROTOBASEST_MODEL_ERP=$SPACE/erp PROTOBASEST_MODEL_PYTHON_RULE=$SPACE/python_rule STPATH=$REPO/src protost 04_what_is_computed_3_edge.st
+```
 
 ## The programs
 
