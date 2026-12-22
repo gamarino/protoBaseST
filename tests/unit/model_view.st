@@ -156,8 +156,7 @@ lines := requests collect: [:request |
         ifTrue: [version]
         ifFalse: [(request at: 'fn') = 'attribute'
           ifTrue: [version perform: (request at: 'name') asSymbol]
-          ifFalse: [(version record hasDefinedAttr: (request at: 'name'))
-            ifTrue: [version record at: (request at: 'name')] ifFalse: [nil]]])); yourself]
+          ifFalse: [version record at: (request at: 'name')]])); yourself]
     on: Error do: [:e | e return: (Dictionary new at: 'refusal' put: (Dictionary new
       at: 'class' put: ((e isKindOf: PBDBError) ifTrue: [e class name asString] ifFalse: ['HARNESS: ' , e class name asString]);
       at: 'text' put: e messageText; yourself); yourself)].
