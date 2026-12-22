@@ -38,8 +38,10 @@ A **fact** is one such piece of knowledge about one thing: deal 1's amount is 12
 ## Their names
 
 - A thing that stays itself while its facts change is an **entity**; what makes it the same one over time,
-  whatever its facts become, is its **identity**. The database gives each entity a name of its own when it is
-  made, and keeps that name while the facts change (chapter M2 calls the place that holds it a cell).
+  whatever its facts become, is its **identity**. When an entity is made, the database gives it a place of
+  its own, under a name that never changes; each change of the entity's facts replaces what that place holds,
+  and the place stays. Chapter M2 calls that place a **cell**: the cell, and so its name, is the entity's
+  identity.
 - A value without identity is a **plain value**.
 - A kind of thing is an **entity type**, with a **meaning** in words.
 - A sort of fact an entity type carries is an **attribute**; a fact is an attribute's value for one
@@ -69,9 +71,9 @@ A Smalltalker hears "entity type" and thinks "class". They are related, and they
 - A Smalltalk class is **code in one image**. Its comment, its instance variables and its methods are
   invisible to the Python service and to the finance report.
 
-protoBaseST will link the two: a Smalltalk program will read entity types and their attributes from the
-database, and later a class will be able to declare an entity type. Neither is built yet (see the status
-note). Even then, the definition that counts is the one stored in the database. Confuse
+protoBaseST links the two: a Smalltalk program reads entity types and their attributes from the
+database (chapter M2 does), and later a class will be able to declare an entity type, which is not built yet
+(see the status note). Either way, the definition that counts is the one stored in the database. Confuse
 them and you build a copy that drifts: edit the class comment, or add an instance variable, and the
 model has not changed; every other reader still sees the old definition, and is right to.
 

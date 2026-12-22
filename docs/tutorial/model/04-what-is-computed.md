@@ -88,6 +88,9 @@ The description says what the figure means, "The amount weighted by the chance o
 obtained. Its `kind` answers `computed`: the sort of attribute, worked out when read (this is the
 description's word, not a kind of thing in the sense of these chapters). `ast` is its rule, as M0 read the
 pipeline's: nested arrays, operation first, `*` of the attribute `amount` and the attribute `probability`.
+Written as text in the rule language, the rule is `amount * probability`, as the Python module declares it
+(see "Where Python sees the same thing"); the database keeps it as this tree, which is easier for a program
+to walk than the text.
 
 <!-- example: examples/model/04_what_is_computed_1_simple.st -->
 ```smalltalk
@@ -117,8 +120,9 @@ lesson check: 'the sum of its lines'' amounts' is: total ast equals: #('sum' 'li
 
 Order 1's total, 527.50, is kept on the order: its stored record holds `total`. The description calls it
 `computed_stored`, computed and kept, and its rule is `sum` over the role `lines` (M3) of each line's `amount`.
-The database moves the kept figure whenever a line is added, removed or changed, in the commit that makes the
-change; reading it costs one read of the order, however many lines it has.
+The database moves the kept figure whenever a line is added or removed, in the commit that makes the
+change (a line is never changed in place: M3 showed that a correction removes it and adds another); reading
+it costs one read of the order, however many lines it has.
 
 <!-- example: examples/model/04_what_is_computed_2_realistic.st -->
 ```smalltalk
@@ -161,9 +165,12 @@ it records what a figure was.
 The rule language does arithmetic on whole numbers and decimals only, and exactly. Adding and multiplying
 keep every digit. A division that never ends is cut at 28 significant digits, rounding a final 5 to the
 even neighbour, the same in every language. The program asks the database for sums whose terms divide,
-with a small block, `sumOf`, that takes a question and a term and answers the sum. A term such as
-`(PBAttr named: 'amount') / 3` is not a division done by the program: it is the rule "a line's amount
-divided by 3", which the database works out for each line.
+with a small block, `sumOf`, that takes a question and a term and answers the sum; `sumOf value: lines
+value: term` calls it with two arguments, as Python's `sum_of(lines, term)` would (the
+[Smalltalk page](reading-smalltalk.md) explains blocks). A term such as
+`(PBAttr named: 'amount') / 3` is not a division done by the program. `PBAttr named: 'amount'` names a fact
+without reading it, and `/` sent to it builds a larger rule, "a line's amount divided by 3", which the
+database works out for each line. Sent to a number, `/` is the language's own division.
 
 <!-- example: examples/model/04_what_is_computed_3_edge.st -->
 ```smalltalk
@@ -194,7 +201,9 @@ lesson check: 'cut at 28 digits' is: third printString equals: '0.33333333333333
 lesson check: 'a division by zero is refused' signals: PBValidationError containing: 'division by zero' during: [sumOf value: lines value: (PBAttr named: 'amount') / 0].
 ```
 
-Deal 1's number is the whole number 1, and 1 divided by 3 is the decimal 0.3333333333333333333333333333,
+A deal's number means nothing divided; it is used here only because it is the one whole number a deal holds,
+and the question is what one whole number over another answers. Deal 1's number is the whole number 1, and 1
+divided by 3 is the decimal 0.3333333333333333333333333333,
 not 0 as a whole-number division would answer, and not a float. The program asks for a sum over the one deal
 because a question returns attributes by name only, never a calculation of them: a sum is the way to have
 the database work a term out. A division by zero is refused, never answered with an infinity or a zero that
@@ -219,8 +228,12 @@ the code is not data. Python programs that load the module run the function; any
 it cannot. The ERP database holds no such figure, so the program opens a second, small database, written by
 [`examples/model/build_python_rule.py`](../../../examples/model/README.md), whose module `erp_python_rule`
 adds to the deal `python_expected`: the same rule as `expected`, amount times probability, written as a
-Python function. The program imports that module's Smalltalk code, as it imports the ERP's, and finds the
-database in `PROTOBASEST_MODEL_PYTHON_RULE`.
+Python function. A database names its modules and each language supplies their code (the last
+[concept page](../../concepts/07-modules-and-extension.md) says why), so every program starts by loading the
+Smalltalk code of the modules its database lists, with one `Import from:` line each; for the ERP database
+these are `erp_model`, `erp_sales`, `erp_unknown` and `erp_pricing`. This program also loads the Smalltalk
+code of `erp_python_rule`, which declares the figure and has no rule for it, and finds the database in
+`PROTOBASEST_MODEL_PYTHON_RULE`.
 
 <!-- example: examples/model/04_what_is_computed_3_edge.st -->
 ```smalltalk
@@ -307,9 +320,9 @@ describes a computed value (`proto_db/semantic/descriptors.py` at the tag):
 A rule in the language is stored as its tree under `expression`, which `ast` reads; a function is stored as
 `languages`, `python`, and no tree. That is the whole difference a reader in another language sees, and it is
 why protoBaseST can describe such a figure and refuses to read it. `proto_db`'s own tutorial gives the same
-advice: prefer a rule in the language whenever one can say it. Python, too, answers a sum over nothing as a
-decimal 0 when it adds decimals, and divides as example 3 does; the figures of every example here are the
-ones Python answers on this database.
+advice: prefer a rule in the language whenever one can say it. `proto_db`, too, answers a sum of decimals
+over nothing as a decimal 0 (plain Python's `sum([])` is the whole number 0), and divides as example 3 does;
+the figures of every example here are the ones `proto_db` answers on this database.
 
 ## Exercises
 
@@ -367,7 +380,8 @@ lesson check: 'exercise 3' is: average printString equals: '0.4'.
 Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
 - **Running the programs needs Python.** The two databases are written by `proto_db` 2.0.0rc6, in Python;
-  `examples/model/run_with_erp_database.sh` builds both and runs the programs, as for chapter M0
+  `examples/model/run_with_erp_database.sh` builds both and runs the programs, as for chapter M0; the track's
+  [Running the programs](README.md#running-the-programs) says what to install
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program changes a line to watch the total move; the data was written by
   `build_erp.py`, in Python, and the database moved the totals then. Writing from Smalltalk comes with
@@ -375,9 +389,10 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
 - **A figure written as a Python function is described, never worked out.** protoBaseST refuses to read it,
   naming Python, wherever it is read; only a Python program that loads its module gets the value
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
-- **The programs do not do decimal arithmetic themselves.** protoST's `Decimal` cannot add or divide; these
-  programs ask the database to, and compare the digits it answers with `printString`. A program that adds
-  its own figures uses protoBaseST's `PBDecimalMath`, as chapters M0 and M1 do
+- **The programs do not do decimal arithmetic themselves.** protoST's `Decimal` has no `+` or `/`; these
+  programs ask the database to add and divide, and compare the digits it answers with `printString`. A
+  program can still add two amounts it has read, exactly: `PBDecimalMath exactAdd: a to: b`, protoBaseST's
+  decimal arithmetic, as chapters M0 and M1 do
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **The rule language is small.** Attribute names and paths, constants, `+ - * /`, comparisons, `and`, `or`,
   `not`, and sums and counts over a relation: a figure that needs more is written as a function, in a

@@ -59,9 +59,16 @@ when the model says so.
 
 The programs read the database of M0 to M2, written by
 [`examples/model/build_erp.py`](../../../examples/model/README.md) with `proto_db` 2.0.0rc6, from the
-directory in `PROTOBASEST_MODEL_ERP`. They open it as M2's do, ask for its model, and read only. They find
+directory in `PROTOBASEST_MODEL_ERP`. They open it as M2's do, ask for its model, and read only. Every
+program opens the same way, shown in full in M0's first example: `Import from:` lines that load protoBaseST
+and the Smalltalk code of the modules the database lists, then `db := ... openDatabase: 'erp'` and
+`view := (db snapshotAt: db history first) model`. `view` is the view of the database as it stands now: the
+object through which a program asks about the model and reads the data (M0). The excerpts below start after
+those lines; each program file has them, and how to run one is in the track's
+[Running the programs](README.md#running-the-programs). They find
 an entity as M2 found Ann: `(view extentOf: 'erp.Opportunity') where: ((PBAttr named: 'number') eq: 1)` is
-"every deal whose `number` is 1", and `members first` takes the one found.
+"every deal whose `number` is 1" (`PBAttr named: 'number'` names the fact `number` in a condition), and
+`members first` takes the one found.
 
 ### 1. Simple: one link, read from both ends
 
@@ -102,12 +109,15 @@ lesson check: 'read back from the user, it is opportunities' is: (owner at: 'inv
 lesson check: 'a user has many deals' is: (opportunities at: 'cardinality') equals: 'many'.
 lesson check: 'read back from the deal, it is owner' is: (opportunities at: 'inverse') equals: 'owner'.
 lesson check: 'both ends point at each other''s kind' is: {owner at: 'target'. opportunities at: 'target'} equals: #('erp.User' 'erp.Opportunity').
+lesson check: 'an entity names its kind, to ask the model about it' is: deal typeName equals: 'erp.Opportunity'.
 ```
 
 `describe:` lists the ends of an entity type's relations among its attributes, so `attributeNamed:` finds
 them. Each end says what it points at (`target`), how many it holds (`cardinality`) and the role of the other
 end (`inverse`). The two descriptions mirror each other: the deal's `owner` is one `erp.User`, read back as
-`opportunities`; the user's `opportunities` are many `erp.Opportunity`, read back as `owner`.
+`opportunities`; the user's `opportunities` are many `erp.Opportunity`, read back as `owner`. A program that
+holds an entity and not its kind's name asks the entity: `deal typeName` answers `'erp.Opportunity'`, so
+`view describe: deal typeName` asks the model about whatever entity the program holds.
 
 ### 2. Realistic: a link that carries facts
 
@@ -129,9 +139,9 @@ lesson check: 'its order end is the order' is: first order equals: order.
 ```
 
 Order 1 has two lines: ten gadgets at 40.00 and five gizmos at 25.50. A line is read like an entity:
-`quantity` and `agreed_price` are its own facts, both decimals (the checks compare their printed digits,
-`printString`, and the kind of the quantity, since a whole number 10 would print the same), and `product` and `order` are its two ends, each holding
-one entity. `first order` is order 1 itself. The lines come in the order they were added, because the
+`quantity` and `agreed_price` are its own facts, both decimals, and `product` and `order` are its two ends,
+each holding one entity. The checks compare a decimal by its printed digits, `printString`. For the quantity
+they also check that it is a `Decimal`, because the whole number 10 prints `'10'` too. `first order` is order 1 itself. The lines come in the order they were added, because the
 model says that an order keeps its lines in order (the last check below).
 
 <!-- example: examples/model/03_relations_and_roles_2_realistic.st -->
@@ -177,7 +187,8 @@ lesson check: 'so asking for every order line finds none' is: (view extentOf: 'e
 lesson check: 'the description does not call it identified' is: ((view describe: 'erp.OrderLine') asDictionary includesKey: 'identified') equals: false.
 ```
 
-No. The line is stored inside its ends, not in a cell of its own: `line cell` answers `nil`, and asking for
+No. The line is one stored record, which both of its ends point at, not a cell of its own: the record is
+stored once, and each end holds a reference to it, so nothing is kept twice. `line cell` answers `nil`, and asking for
 every order line, as the program asks for every deal, finds none, because there is no cell named for
 `erp.OrderLine` to find. A line exists only as part of its order and its product; to find it, start from one
 of them. That has consequences: a line cannot be pointed at by another link, and it cannot be changed in
@@ -186,7 +197,9 @@ relationship whose links have cells of their own carries `identified`, and `erp.
 
 A relationship can have cells of its own when the model says so; it is then an [identified
 relationship](glossary.md). The database has some: price agreements, each the price of a product in a price
-list during a period, which another link, a price quote, can point at. The widget has one.
+list during a period. The same module declares a link that points at an agreement, `erp.PriceQuote` (a deal
+quoted at an agreement's price); it is not the quote `erp.Quote` read below, and this database stores none.
+The widget has one agreement.
 
 <!-- example: examples/model/03_relations_and_roles_3_edge.st -->
 ```smalltalk
@@ -228,10 +241,14 @@ lesson check: 'yet it is Pat, in her cell' is: deal quotes first recipient cell 
 
 The program prints "5000 sent to Pat Doe at Northgate Trading" and "4800 sent to Pat Doe at Meridian
 Holdings". The `recipient` role of `erp.Quote` keeps not only which person the quote went to but the stored
-record the person had when the quote was made (its `binding` is `version`), so reading `recipient` on the
+record the person had when the quote was made (its `binding` is `version`, `proto_db`'s name here for one
+stored record of the person; chapter M6 gives the word a wider sense, a state of the whole database), so
+reading `recipient` on the
 first quote answers Pat as she was then, at Northgate Trading. Pat herself, read now, is at Meridian
 Holdings. The two readings are of the same person, in the same cell, from two stored records, so they are
-not `=`, as M2's two readings of deal 1 were not. Every other end read in this chapter answers the entity as
+not `=`, as M2's two readings of deal 1 were not. The rule, from M2: `=` on two readings is true only when
+they are of the same entity and read the same stored record; to ask whether two readings are of the same
+entity, compare their cells, as the last check does. Every other end read in this chapter answers the entity as
 it is now; the model states which ends remember, and the program reads it there.
 
 ## Ask the model
@@ -266,8 +283,9 @@ facts, not one.
 
 ## Where Python sees the same thing
 
-In `proto_db` the links are written down in the Python module `erp_model` (`examples/tutorial/erp_model.py`
-at the tag `v2.0.0rc6`), the module the database lists. An excerpt, the deal's ends and the quote:
+In `proto_db` the links are written down in the module `erp_model`, a named part of the model (M1), whose
+Python code is `examples/tutorial/erp_model.py` at the tag `v2.0.0rc6`; the database lists the module by
+name. An excerpt, the deal's ends and the quote:
 
 <!-- python: examples/tutorial/erp_model.py -->
 ```python
@@ -330,12 +348,15 @@ class PriceAgreement(Relationship):
 ```
 
 `__identified__ = True` is what gives each agreement a cell, and what `describe:` answered as `identified`.
+`__key__` says what tells two agreements apart in the business: the price list and the product (in each
+period, chapter M6).
 `__validity__` gives it a period, from `valid_from` to `valid_to`; this chapter does not read the period.
 In Python an agreement's `entity` names its cell, where an order line's is `None`.
 
 One difference is on purpose. In Python, a name that the deal's entity type does not have reads as `None`,
-like a field never written. In protoBaseST an entity read from the model answers only the names its entity
-type gives; any other name is an error (exercise 3). A misspelt end is then caught where it is written,
+like a field never written. In protoBaseST, reading a fact is sending a message (`deal owner`), and an entity
+read from the model answers only the names its entity type gives (and those its modules define, chapter M8);
+any other message is an error (exercise 3). A misspelt end is then caught where it is written,
 instead of reading as an empty answer.
 
 ## Exercises
@@ -396,7 +417,8 @@ lesson check: 'exercise 3, the right name answers' is: deal owner login equals: 
 Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
 - **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python;
-  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0
+  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0; the track's
+  [Running the programs](README.md#running-the-programs) says what to install
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program links, unlinks or adds a line; the links were written by `build_erp.py`, in
   Python. Changing a link from Smalltalk comes with writing the model ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).

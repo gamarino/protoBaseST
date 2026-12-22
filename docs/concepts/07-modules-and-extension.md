@@ -35,7 +35,8 @@ installed plays no part, so two databases that installed the same units in diffe
 order, by every program, in every language.
 
 **A name is searched along that order, from the unit loaded last to the first.** The first definition found
-answers. A definition can call the one it replaces, with the same deal: so the CRM team's label is the reporting
+answers. It overrides the definitions further along the order without removing them: a definition can call
+the next one of the same name in the order, with the same deal, so the CRM team's label is the reporting
 team's label plus a few words, without a copy.
 
 ## Their names
@@ -45,10 +46,12 @@ team's label plus a few words, without a copy.
 - The name the modules add to, such as `erp.Opportunity`, is a **registry name**. It is the kind's name, seen from
   the modules' side.
 - What one module adds to one registry name is its **extension**. Each method or value it adds is a
-  **definition**; a definition that is a value, not a method, is a **data default**.
+  **definition** of that name, in the modules' sense: what the name answers. (The word has a second sense in
+  the tutorial, a business term's meaning written in words, chapter M1; the glossary gives both.) A
+  definition that is a value, not a method, is a **data default**.
 - The order every reader computes from the list is the **load order**. The modules of one list, loaded in that
   order, make up a **registry**.
-- The message by which a definition calls the one it replaces is **`inherited`**.
+- The message by which a definition calls the next one in the order, the one it overrides, is **`inherited`**.
 
 The model tutorial's glossary defines each, with its nearest Smalltalk idea.
 

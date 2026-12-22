@@ -19,7 +19,8 @@ could not check. It also tells apart two ways a fact can be absent, which a care
 
 Every month a Smalltalk program prints how many deals were closed. It selects the deals whose stage is
 `'closed'`, and prints 0. The stages a deal moves through are `lead`, `qualified`, `proposal`, `won` and
-`lost`; `closed` was the name in an older system, and the person who wrote the program remembered it. The
+`lost`: the model lists them, and describes them without enforcing them, so a deal stored with another stage
+would not be refused (example 3 asks the model so). `closed` was the name in an older system, and the person who wrote the program remembered it. The
 report has said 0 for a year, and 0 is a plausible figure for a slow month, so nobody asked.
 
 A second program lists the orders placed after the first of February by comparing each order's date with
@@ -45,7 +46,14 @@ can be trusted is a [**caveat**](glossary.md): "this sum read every period of a 
 was left out". Two facts a careful question must tell apart are named too: a fact that exists but that nobody
 knows yet is [**unknown**](glossary.md) (the customer has not said when the deal will close); an entity that
 has no fact for an attribute, on purpose, has [**no value**](glossary.md) (a lost deal will never close).
-Neither is the same as a fact that was never written down.
+Neither is the same as a fact that was never written down. Which of the three a fact is, the program that
+writes it decides, when it writes: `build_erp.py` stored no value for the lost deal 3, which will never close,
+and nothing at all for the won deal 2, whose close date nobody entered.
+
+The database also reports on the question itself. Each such report is a finding: it has a code, a severity,
+a warning or an error, and a `repair` that says what to do; the findings an answer carries are its
+[**diagnostics**](glossary.md). Diagnostics are about the question as asked; caveats are about the answer,
+about what it read or left out. A careful program reads both before it trusts a figure.
 
 **For a Smalltalker.** A query reads like `select:` and `detect:` over a collection, with two
 differences. The database answers it, not your image, so every program gets the same answer from the same
@@ -57,10 +65,11 @@ collapses three absences into one: unknown, no value, and never recorded; the da
 
 The programs read the ERP database of the earlier chapters, written by
 [`examples/model/build_erp.py`](../../../examples/model/README.md) with `proto_db` 2.0.0rc6, from the
-directory in `PROTOBASEST_MODEL_ERP`, and they read only. Each starts as M1 did: `view` is the model of the
-database as it stands now, and `ann` is the user Ann, found by her login. A query is built from parts, and
+directory in `PROTOBASEST_MODEL_ERP`, and they read only. Each starts as M1 did: `view` is the view of the
+database as it stands now, the object through which a program asks about its model and its data (M0), and
+`ann` is the user Ann, found by her login. A query is built from parts, and
 each part answers a new query, so parts are chained with parentheses (`(q where: ...) orderBy: ...`), never
-with a cascade.
+with a cascade (Smalltalk's `;`, which sends several messages to the first receiver instead of to each answer).
 
 ### 1. Simple: which deals, which of them, in what order
 
@@ -125,11 +134,12 @@ name. `orderBy: #aggregate descending: true` orders the groups by their figure: 
 The answer says one more thing. `answer diagnostics` holds the findings the database made about the
 question, and here there is one, `mixed_units`: an order's total is in the currency of its order, and the
 model does not say which currency that is, so the database cannot check that the sum adds one currency. It
-answers, and says "unit not checked". The figures may well share one currency; nothing stored says so, and
+answers, and says that the unit was not checked; the unit of an amount is its currency, nothing to do with a
+business unit. The figures may well share one currency; nothing stored says so, and
 the finding is honest about it. Where the model does record each value's currency, and a group really adds two
 of them, the same code `mixed_units` is an error, not a warning: the figure would mean nothing. Diagnostics are
 findings about the question as asked; caveats, which the next examples meet, are notes about the answer, about
-what it read or left out.
+what it read or left out (see "Its name" above).
 
 <!-- example: examples/model/05_asking_well_2_realistic.st -->
 ```smalltalk
@@ -150,7 +160,10 @@ unknown, `PBUnknown default`. The lost deal 3 will never close: it has no value,
 won deal 2 and Bob's deal 5 hold nothing for the attribute; nobody wrote a date, so their group's value is
 `nil`. A program that read all three absences as `nil` would count four deals without a date and could not
 say which ones a person should chase: only deal 4. (`countOf` is a block that finds the row of one group
-value and answers its count; the order of the groups is not part of the answer.)
+value and answers its count; `countOf value: nil` calls it with `nil`, as Python's `count_of(None)` would.
+The order of the groups is not part of the answer. `PBUnknown default` and `PBNoValue default` are the one
+unknown marker and the one no-value marker, as `nil` is the one empty value: `default` names that single
+object, and is not a default value of anything.)
 
 <!-- example: examples/model/05_asking_well_2_realistic.st -->
 ```smalltalk
@@ -181,8 +194,8 @@ later := ((orders where: ((PBAttr named: 'date') gt: (CalendarDate year: 2026 mo
 lesson check: 'written as a date, it is answered' is: (later rows first at: 'count') equals: 6.
 ```
 
-An order's state is one of four codes, `A`, `H`, `X` and `C` (M1 read what each means), and the model
-enforces them: no order can be stored with another. So `state eq: 'Z'` can never hold, whatever is stored,
+An order's state is one of four codes: `A`, active, `H`, on hold for credit, `X`, cancelled, and `C`,
+closed (M1 read these meanings from the model). The model enforces them: no order can be stored with another. So `state eq: 'Z'` can never hold, whatever is stored,
 and the database refuses the question before it reads a single order, with `PBValidationError`; the message
 lists the four codes. The second question compares a date with a text, which is false for every order; it
 is refused too, and the message says to write the constant as a date. Written as one, with `CalendarDate`,
@@ -241,8 +254,10 @@ lesson check: 'and the figure orders groups only' signals: PBValidationError con
 ```
 
 The last edge is in the question's own spelling. `orderBy:` takes the name of a fact as a text, as in
-example 1; to order groups by their figure it takes the Symbol `#aggregate`, which no fact can be called by
-mistake. The text `'aggregate'` is a path, the name of a fact, and groups are ordered by one of their group
+example 1; to order groups by their figure it takes the Symbol `#aggregate`, a name written with `#` (the
+[Smalltalk page](reading-smalltalk.md) shows it). protoBaseST tells the two apart by their class, not by
+`=`: in protoST `#aggregate = 'aggregate'` is true, so a Smalltalker should not rely on equality here.
+The text `'aggregate'` is a path, the name of a fact, and groups are ordered by one of their group
 terms or by their figure, never by another fact, so the question is refused, and the message says which terms
 it takes. And ordering by the figure needs groups: without `groupBy:` the answer is one row, with nothing to
 order, and the database refuses the question rather than ignore the part.
@@ -353,7 +368,8 @@ lesson check: 'exercise 3, and the repair lists the stages' isTrue: ((won diagno
 Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
 - **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python;
-  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0
+  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0; the track's
+  [Running the programs](README.md#running-the-programs) says what to install
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **One figure per question.** A question asks for one aggregate; two figures, such as a sum and a count, are
   two questions, and a ratio of two figures is two questions and one division. This is `proto_db`'s design

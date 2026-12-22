@@ -4,7 +4,8 @@
 [Modules and extension](07-modules-and-extension.md)
 
 > **Status:** this page has no code. Its chapters, M11 and M13, are not written yet; they wait for protoBaseST
-> to read and write the model and to serve an assistant and reports (planned for 0.8.0).
+> to write the model (planned for 0.7.0) and to serve an assistant and reports (planned for 0.8.0). Reading
+> the model, the first half of the section "One database, two languages", runs from 0.5.0.
 
 ## A situation in the ERP
 
@@ -14,8 +15,7 @@ everyone who answers the question:
 - the sales application, in Python;
 - the finance report;
 - the managers' assistant;
-- a Smalltalk program that computes commissions and will read the same database through protoBaseST
-  (not built yet).
+- a Smalltalk program that computes commissions and reads the same database through protoBaseST.
 
 In the world of [Copies and drift](01-copies-and-drift.md), that is four changes, by four people, in
 four places, and the decision is only as good as the one that was forgotten. There is a fifth question
@@ -65,11 +65,12 @@ cannot drift either.
 
 ## One database, two languages
 
-This is the reason protoBaseST is planned to read `proto_db`'s model rather than keep a Smalltalk version
-of it. None of this is built yet: first a model written from Python will be read by Smalltalk, then the other
-way round, once protoBaseST writes models. A Smalltalk program and a Python
-program asking "what is the pipeline?" will then read the same stored definition, so they cannot
-disagree about it.
+This is the reason protoBaseST reads `proto_db`'s model rather than keep a Smalltalk version of it. The
+first half is built: a model written from Python is read by Smalltalk (chapters M0 to M6 do). The other way
+round, a model written from Smalltalk, comes once protoBaseST writes models. A Smalltalk program and a
+Python program asking "what is the pipeline?" read the same stored definition, so they cannot disagree
+about it. What is not built yet is this page's subject proper: the operations an assistant uses and the
+reports, the chapters below.
 
 ## Honest limits
 

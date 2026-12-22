@@ -17,14 +17,19 @@ program and a Python program share one database.
 
 The truth about a business usually lives in copies: code, reports, instructions given to an assistant, the
 memory of the people who work there. Copies drift apart, silently, and nobody can say which one is right.
-`proto_db` keeps that truth in one place, the database, next to the data it concerns. That place is the
-**model**, and the database's own record of the business is its **catalog**. The model is the source of
+`proto_db` keeps that truth in one place, the database, next to the data it concerns. Three words name
+what a program meets there. The **model** is the description of the business kept in the database: its
+kinds of things, their facts, their links and their rules (the things it is about, deal 1 or Ann, are the
+data, read through it). The **catalog** is the stored form of the model, where a program reads it. A **view** is the object a
+program asks, for one state of the database: through it the program reads that state's data with that
+state's model, which is why the programs name it `view`. The model is the source of
 truth for what the business means; it is not the source of truth for everything (chapter M0 says honestly
 what it is not authoritative for, and the chapters repeat it wherever it applies).
 
 The habit trained in every chapter is the one above: before you read the code, the report or the wiki,
-ask the model. The databases the track teaches are derived from the model; keeping a model over an older
-system that stays the system of record is possible, but it is the secondary case and the track says so.
+ask the model. In the track's databases the model came first: it was written down, and the data was then
+written under it, by a Python program. Keeping a model over an older system that stays the system of record
+is possible, but it is the secondary case and the track says so.
 
 ## For whom
 
@@ -85,6 +90,9 @@ Every chapter has the same seven parts, in this order, under these headings.
 6. **Exercises.** With worked solutions.
 7. **What this does not do.** The limits, honestly, with links to [`not-done.md`](../../not-done.md).
 
+A chapter may end with a line in italics that starts *For maintainers:*. It names the decisions and plans
+behind the text, for the people who keep it in step with the code; a learner can skip it.
+
 How the examples are checked:
 
 - Each example is a program under `examples/model/`, self-checking: it asserts what it prints. The test
@@ -97,6 +105,35 @@ How the examples are checked:
 - The Python samples are `proto_db`'s own files at the tag `v2.0.0rc6`, not copies written for this track.
 - The vocabulary is checked too: `tests/docs/model_glossary_order.sh` fails when a chapter, this page
   included, uses a term before the chapter that teaches it.
+
+## Running the programs
+
+Every program prints what it finds and checks it; its last line is `<label> ok (N checks)` when every check
+held. To run them you need three things:
+
+1. **protoST**, the Smalltalk, with this repository's `src/` on its search path, `STPATH`: the
+   [README's Requirements and Quick start](../../../README.md#requirements) say which release and how.
+2. **`proto_db` 2.0.0rc6 and a Python for it**, because the databases the programs read are written by
+   `proto_db`. The simplest way is the venv the tests use: clone `proto_db`'s repository beside this one (the
+   [README's Requirements](../../../README.md#requirements) gives the command), then run
+   `tests/interop/setup_venv_rc6.sh`, which extracts the release at the tag `v2.0.0rc6` from that clone and
+   installs what it needs (the [README's Running the tests](../../../README.md#running-the-tests) shows it).
+3. **The databases themselves**, built by `examples/model/build_erp.py` (and, for M4's edge example,
+   `build_python_rule.py`).
+
+Then `PROTOST=<the protost binary> examples/model/run_with_erp_database.sh 03` builds the databases and runs
+every program of chapter M3 (name any chapters from `00` to `06`, or none for all seven), printing one line
+per program. To run one program yourself and see what it prints, build the database into a new directory and
+run the program from `examples/model/`, as each program's header comment says;
+[`examples/model/README.md`](../../../examples/model/README.md) gives the two commands, and how M8's database
+is built.
+
+Every program starts with `Import from:` lines. `Import from: 'protobase'.` loads protoBaseST. Each line
+`Import from: 'protobase/modules/<name>'.` loads the Smalltalk code of one named part of the model that the
+database lists (`erp_model`, `erp_sales`, `erp_unknown`, `erp_pricing` for the ERP database; chapter M1 names
+these parts): the database keeps their names, and each language supplies their code, so protoBaseST refuses
+to open a database for whose parts it has no code. `Import from: '../tutorial/_lesson'.` loads the small helper behind
+`lesson check:`. Then come the two lines that open the database and its view (M0's first example).
 
 ## How the drafts are reviewed
 
@@ -123,9 +160,9 @@ M0 to M6 and M8 are drafts, and their programs run.
 4. For storage, transactions, concurrency, the cluster and indexed searches, read the storage tutorial,
    [`../README.md`](../README.md): it teaches how protoBaseST stores, commits and searches Smalltalk
    objects, and you do not need it for this track. Read this track first; the model is what the storage
-   tutorial's databases will hold. Its chapters 5 and 6 are being rewritten for the precondition model of
-   `proto_db` 2.0.0rc6, the release the track's databases are written with, in which a commit checks exactly
-   what each read and write saw.
+   tutorial's databases will hold. Its chapters 5 and 6, on what a commit checks when several programs write
+   at once, are being rewritten for the `proto_db` release the track's databases are written with; this track
+   does not need them.
 
 *For maintainers:* the steps of the status note are phases 3 (reading), 5 (writing) and 6 (assistants and
 reports) of protoBaseST's rc6 parity programme; M8 is written in the Smalltalk spelling of decision P2-1 of

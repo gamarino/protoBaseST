@@ -64,8 +64,8 @@ their facts, their links and their rules, is the [**model**](glossary.md); the d
 it, the stored answers a program reads when it asks what a business term means, where it comes from and
 for which part of the business it holds, is its [**catalog**](glossary.md). The model is what is
 written down; the catalog is where a program reads it, so the chapters say "the catalog lists" for what a
-program finds there. In `proto_db`, and in protoBaseST once it reads the model, the source of truth is the
-database itself.
+program finds there. In `proto_db`, and in protoBaseST, which reads the same model, the source of truth is
+the database itself.
 
 **For a Smalltalker.** In an image a method lives in one place: change it and every sender sees the
 change at once. That is exactly the property wanted here, and it stops at the edge of the image. The
@@ -111,7 +111,8 @@ The first two lines of every program open the database. The files on disk are a 
 database keeps its past: each commit adds a new state, and `db history` lists the states, newest first,
 so `db history first` is the database as it stands now. `snapshotAt:` gives a read-only snapshot of one
 state, and `model` asks that snapshot for its model: an object that answers questions about the model and
-the data of that state, which the programs call `view`. Questions about the data go through it.
+the data of that state: the view, which the programs call `view`. Questions about the model and the data
+go through it.
 `view extentOf: 'erp.User'` is every user; `where:` keeps those that match a condition, built with
 `PBAttr named: 'login'` (the field `login`) and `eq: 'ann'` (equal to `'ann'`); `members` answers the
 users found. `view from: ann via: 'opportunities'` follows the link named `opportunities` from Ann to her
@@ -276,9 +277,9 @@ its database's model, as `ann pipeline` is Smalltalk asking the database `build_
 
 These two programs do not share a database: this one writes its own, in memory. What they share is the
 point of the chapter: in both languages the figure comes from the model, and the copies are what
-disagree. That one database is read by both languages is the track's claim, and this chapter does not
-show it: it is shown once protoBaseST reads the model and runs this chapter's programs on the database
-that `build_erp.py` wrote with Python. Until then, the figures stated here are `proto_db`'s.
+disagree. That one database is read by both languages is the track's claim, and this Python program does
+not show it: this chapter's Smalltalk programs do, since they read the database that `build_erp.py` wrote
+with Python and answer the figures `proto_db` answers on it.
 
 ## Exercises
 

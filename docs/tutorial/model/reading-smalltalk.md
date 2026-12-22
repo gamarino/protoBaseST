@@ -47,7 +47,9 @@ Unary messages bind first, then binary, then keyword; parentheses change the ord
 `[:link | link module]` is a block, a piece of code with parameters: Python's `lambda link: link.module`.
 The names before the bar are the parameters, each written with a colon in front; the expressions after the bar
 are the body, and the block answers the value of the last one. `[:this :factor | this number * factor]` takes
-two arguments. A block with no parameter is written `[ ... ]`.
+two arguments. A block with no parameter is written `[ ... ]`. A block runs when it is sent `value`, `value: x`
+or `value: x value: y`, by the number of its parameters: Python's `f()`, `f(x)` and `f(x, y)`. So a program that
+keeps a block in a variable, `sumOf := [:question :term | ...]`, calls it as `sumOf value: lines value: term`.
 
 Blocks are how Smalltalk writes loops and filters: `deals select: [:d | d amount > 0]` keeps what the block
 accepts (`[d for d in deals if d.amount > 0]`), `collect:` maps (`[f(d) for d in deals]`), `detect:` finds

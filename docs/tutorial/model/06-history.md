@@ -19,12 +19,20 @@ from one date to another.
 
 ## The problem
 
-The board's report said that the orders of the two business units added up to 13560.00 and 1391.50. Later
-someone reruns the report and gets the same figures, and concludes that nothing changed. But in between the
-company agreed on what "sales" means in each unit: for Retail, the invoices; for Wholesale, the orders. The
-figures did not move; their meaning did, and the rerun presents them as if it had not. The opposite happens
-too: a spreadsheet keeps the board's figures, exported, and a later reader cannot say what they were computed
-from, or check them, because the export kept the numbers and lost the moment.
+The board's report adds up the totals of each business unit's orders, `erp.SalesOrder.total`, and calls
+the result each unit's sales: 13560.00 for Wholesale, 1391.50 for Retail. Later someone reruns the report,
+gets the same figures, and concludes that nothing changed. But in between, the glossary review of M1
+stated what an order's total means in each unit, as two definitions of `erp.SalesOrder.total`, one per
+unit: for Wholesale, the order totals are its sales; for Retail, an order's total is not its sales, which
+are the invoices it issues. The definitions are attached to the order's total because that is the fact the
+report adds up, and the review said, for each unit, whether that fact is the unit's sales. The figures did
+not move; their meaning did: Wholesale's 13560.00 is still its sales, and Retail's 1391.50 is now known not
+to be. The rerun presents both as if nothing had changed. The opposite happens too: a spreadsheet keeps the
+board's figures, exported, and a later reader cannot say what they were computed from, or check them,
+because the export kept the numbers and lost the moment.
+
+[Meaning that changes](../../concepts/05-meaning-that-changes.md) tells the same story with Ann's pipeline;
+the change of meaning this database records is the one above, so this chapter reads that one.
 
 The catalogue team renames a product's `sku` to `code`. A program written last year asks for `sku` and must
 still work; a report about last year must still find `sku`, because that is what the model said then. And
@@ -36,13 +44,16 @@ data and model together: reading an old state reads it through the model it had,
 read through today's rules. A report keeps the name of the state it read, and anyone can read that state
 again and check it. A change of the model, such as a rename, is recorded in the model and applied when data
 is read: what was stored under the old name is shown under the new one, and nothing stored is rewritten. A
-series of figures can say where it started, and each later point then says what changed in the meaning of
-what it reads. And a fact that holds in the world for a period carries its dates, so a question can ask
+report run again and again, a series of figures, can name the state it was first run on; each later run
+then says what changed, since that state, in the meaning of what it reads. In code this is one query with
+one more part. And a fact that holds in the world for a period carries its dates, so a question can ask
 about one moment of the world, whichever state of the database it reads.
 
 **Its name.** One state of the database is a [**version**](glossary.md), numbered; reading the database as
-it was at a version, with the model of that version, is an [**as-of read**](glossary.md). The record of one
-change of meaning, such as "for Retail, sales are the invoices", is a [**statement**](glossary.md). A
+it was at a version, with the model of that version, is an [**as-of read**](glossary.md). (M3 met
+`version` as the `binding` of a quote's recipient: there it is `proto_db`'s name for one stored record of one
+entity; here a version is a state of the whole database.) The record of one change of meaning, such as "for
+Retail, an order's total is not its sales", is a [**statement**](glossary.md). A
 declared change of a model's shape, such as a rename, is a [**migration**](glossary.md). The time of the
 world, during which a fact holds in the business whenever it was recorded, is [**valid time**](glossary.md),
 and the chain of facts that replaced one another in it, the gadget's first price and its successor, is a
@@ -58,7 +69,7 @@ analogue in an image; it is a fact's own dates, which the database knows how to 
 The programs read the ERP database of the earlier chapters, written by
 [`examples/model/build_erp.py`](../../../examples/model/README.md) with `proto_db` 2.0.0rc6, from the
 directory in `PROTOBASEST_MODEL_ERP`, and they read only. Its history, oldest first: version 0 is the empty
-database; versions 1 to 4 each install one module of the model; version 5 is the CRM import; versions 6
+database; versions 1 to 4 each install one module, a named part of the model (M1); version 5 is the CRM import; versions 6
 and 7 are two commits of the sales team (Pat Doe's move to another company, then a quote); version 8 is
 Ann's review of deal 1; version 9 is the glossary review, which accepted what "sales" means in each unit
 (M1) and the rename of `sku`.
@@ -75,7 +86,8 @@ lesson check: 'the model read is version 9' is: view version equals: 9.
 ```
 
 `db history` lists the states, newest first, as M0 said; each entry answers its `version`, a number that
-grows by one with each commit. `snapshotAt:` opens one entry, and `model` reads it: this view is version 9.
+grows by one with each commit. `snapshotAt:` opens one entry, and `model` answers its view, the object through
+which a program reads that state's data with that state's model (M0): this view is version 9.
 
 <!-- example: examples/model/06_history_1_simple.st -->
 ```smalltalk
@@ -150,7 +162,8 @@ lesson check: 'the record read is converted' isTrue: (widget record hasDefinedAt
 
 Here is the rename at work. The widget reads `WID-01` as its `code`, and a program that still says `sku`
 reads the same value. `getMutable:` reads the cell as stored, without the model, and the stored record still
-holds `sku` and no `code`: nothing was rewritten. The model converts the record each time it is read,
+holds `sku` and no `code`: nothing was rewritten. (The name comes from the storage layer, where a cell is a
+mutable place, whose content each commit that writes it replaces; sent to a read-only snapshot, it only reads.) The model converts the record each time it is read,
 `record` being the record as the read shows it, converted. Because nothing stored changes, the rename cost
 one small commit, conflicts with no writer, and leaves every earlier version exactly as it was.
 
@@ -181,12 +194,15 @@ lesson check: 'changed at version 9' is: ((changed at: 'statements') collect: [:
 lesson check: 'by the glossary review' is: (((changed at: 'statements') first at: 'attribution') at: 'agent') equals: 'sales-glossary'.
 ```
 
-This is the rerun of the problem, asked as a point of a series that started at the CRM import:
+This is the rerun of the problem, asked as a later run of a report first run at the CRM import:
 `since: 5` names the version the series started at (a version number from `history`, or a reference). The
 answer carries a caveat, `definition_changed`, for each part of the model it read whose definition differs
-between version 5 and the version it read. Here there is one: `erp.SalesOrder.total`, whose
-`qualified_definitions`, what "sales" means in each business unit, were stated after version 5. The caveat
-lists the statements that changed it, two, both at version 9, and who stated them, the glossary review.
+between version 5 and the version it read. Here there is one: `erp.SalesOrder.total`, the fact the query adds
+up. What changed is its `qualified_definitions`, the definitions that hold only for a qualifier, here a
+business unit (M1 read them): at version 5 it had none, and at version 9 it has two, one saying what an
+order's total means for Retail, the other for Wholesale. So the caveat lists two statements, one per unit,
+both at version 9, and who stated them, the glossary review. A reader who sees it asks the model what the
+total means for each unit now, as M1 did, and learns that Retail's figure is no longer its sales.
 
 <!-- example: examples/model/06_history_3_edge.st -->
 ```smalltalk
@@ -198,10 +214,10 @@ lesson check: 'the same figures: only the meaning moved' is: (start rows collect
 lesson check: 'a series cannot start after the point it reads' signals: PBValidationError containing: 'later than the version the query reads' during: [(((import extentOf: 'erp.SalesOrder') aggregate: PBAggregate count) since: 9) answer].
 ```
 
-The series' first point, read at version 5, carries no caveat, and its figures are the same: 13560.00 and
+The series' first run, read at version 5, carries no caveat, and its figures are the same: 13560.00 and
 1391.50. That is the point of the caveat: it comes from the model, not from the figures. A definition that
 changed and left the figures alone is still reported, and a figure that jumps because the business changed
-carries none. A series cannot start after the point it reads: `since: 9` read at version 5 is refused. (A
+carries none. A series cannot start after the run it reads: `since: 9` read at version 5 is refused. (A
 rename alone carries no `definition_changed`: a name is not part of what a fact means.)
 
 The second edge is the other time. The gadget's two price agreements, which M5 read together, hold for
@@ -221,7 +237,9 @@ lesson check: 'asked of version 5 at that date: the same price, recorded at the 
 ```
 
 `validAt:` on a query asks it about one moment of the world: in March the gadget's agreements hold one price,
-38.00; in September another, 39.50; and neither answer carries M5's caveat, because each read one moment.
+38.00; in September another, 39.50; and neither answer carries M5's caveat, because each read one moment. A
+period holds from its start up to its end, not at it, so on 2026-07-01 itself only the second price holds
+(exercise 2 checks both sides of that day).
 `validAt:` on a view answers a new view that reads every question, and every end it navigates, at that date:
 in September's view the gadget's `agreements` hold only the agreement in force. The two times combine: the
 last check asks the same question of version 5's view, at the same date, and reads what version 5 recorded
@@ -246,7 +264,8 @@ The second agreement was not typed in as an unrelated price: it was recorded as 
 2026-07-01. `lineageOf:` answers that chain, in the order of the periods: each member answers its `entity`,
 the agreement as this view reads it, its `start` and `end` (`nil` when it is open), and its `predecessors` and
 `successors`, the agreements it succeeds and that succeed it. As data (`asDictionary`), a member names each
-agreement by its cell, the form a program exchanges with Python.
+agreement by its cell name instead of holding the agreement as an object, which is the form a program writes
+out for another program to read, a Python one for instance, since a cell name means the same in both.
 A correction is different: had the 38.00 been a typing error, the agreement would have been changed in place,
 and the version before the correction would still say what was typed. The lineage is for a change in the
 world; versions are for changes in what the database knows.
@@ -288,7 +307,11 @@ The periods are declared in `proto_db`'s module `erp_pricing` (`examples/tutoria
     __validity__ = Validity(start="valid_from", end="valid_to", kind="date")
 ```
 
-`__validity__` names the facts that start and end each agreement's period. A successor is recorded with
+`__validity__` names the facts that start and end each agreement's period. The excerpts below come from
+`proto_db`'s own chapters, where each name is set up: `semantic(...)` is Python's `model`, the view of a
+transaction or of a snapshot; `db.run(lambda tr: ...)` runs one commit; `agreement` is the agreement being
+succeeded; `FORECAST` is a query written as data (M5's form); and `as_of(number)` opens the version with that
+number, as `snapshotAt:` does. A successor is recorded with
 `supersede`, which ends one agreement at a date and relates the next from it; `proto_db`'s own chapter on
 identity and valid time (`docs/tutorial/semantic-model/13a-identity-and-valid-time.md` at the tag) does it so:
 
@@ -315,8 +338,7 @@ and a series names its start with the key `since`, as in its chapter on history
     answer = semantic(as_of(number)).query({**FORECAST, "since": first})
 ```
 
-`semantic(snapshot)` is Python's `model`, and `as_of(number)` opens the version with that number, as
-`snapshotAt:` does. In Python, a version read through a name its model does not give answers `None`, where
+In Python, a version read through a name its model does not give answers `None`, where
 protoBaseST's send fails (example 2). Python's `lineage` answers one dictionary per member, with the
 agreements as handles to their cells; protoBaseST answers one object per member, whose `asDictionary` is
 Python's data form. Every other answer of this chapter is the one Python gives.
@@ -383,7 +405,8 @@ lesson check: 'exercise 3, a product has no period, so no lineage' signals: PBVa
 Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
 - **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python;
-  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0
+  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0; the track's
+  [Running the programs](README.md#running-the-programs) says what to install
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program renames, records a successor or states a definition; the history was written
   by `build_erp.py`, in Python. Writing the model from Smalltalk comes later

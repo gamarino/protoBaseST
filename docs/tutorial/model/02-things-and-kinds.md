@@ -327,8 +327,8 @@ What differs is where each lives and who can read it:
 - **It is assembled from modules in the database**, as `expected_close` showed; a class is whatever the
   image loaded.
 
-protoBaseST links the two, and the link is what makes the confusion easy. Once protoBaseST reads the model,
-the accessors are the database's attribute names, read through one generic object, with no class of yours
+protoBaseST links the two, and the link is what makes the confusion easy. Reading the model, as these
+programs do, the accessors are the database's attribute names, read through one generic object, with no class of yours
 involved. Later, a Smalltalk program will be able to write an entity type down as a class-like definition and
 install it (chapter M7), as `erp_model` was written down in Python and installed. Installing is a step, not a
 mirror: it stores in the database what the definition says, once, and after that the class is the source
@@ -374,7 +374,7 @@ readings as example 2 does: `==` holds when the entity and the stored record rea
 `expected_close` is not in this class at all: it comes from the module `erp_unknown`, as example 3 found.
 `proto_db` goes further: an entity type can be stated as data alone, with no class written in any language:
 `proto_db` builds its record class from the catalog, and programs read it through the catalog. protoBaseST
-will read every entity through one generic object; writing such kinds comes with writing the model (chapter
+reads every entity through one generic object; writing such kinds comes with writing the model (chapter
 M12).
 
 ## Exercises

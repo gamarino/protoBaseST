@@ -380,9 +380,9 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
   `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0. The refusal
   of example 3 is `proto_db`'s text, word for word; the program checks its beginning, and the list of
   kinds after it is the one the catalog holds.
-- **It only reads.** No program here states or changes a meaning. How a meaning is changed, who may
-  change it and how the change is recorded come in later chapters, once protoBaseST reads the past and
-  writes the model.
+- **It only reads.** No program here states or changes a meaning. How a change of meaning is read
+  afterwards comes in chapter M6; how a meaning is changed, who may change it and how the change is recorded
+  come in later chapters, once protoBaseST writes the model.
 - **The look-up is not a search of every word.** `entitiesMatching:` searches the kinds of thing the
   database describes, by name, label, other names and meaning (example 3). It does not read every
   definition, and it does not guess.

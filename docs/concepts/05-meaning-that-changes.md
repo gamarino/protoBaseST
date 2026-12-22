@@ -69,21 +69,21 @@ a given moment gets its answer together with a note saying so.
 
 **Attribution is declared, not proven.** The database records the name the writer gives; it does not
 check it. A program that says it is the director is recorded as the director. Who may accept a proposal
-is decided by a rule the program hands to the database when it starts working with it (when it opens the
-database, before reading or writing anything); the database applies the rule to
-the name declared and does not check the name. By default an acceptance made in an assistant's name
-(attribution "on behalf of" a person) is refused, so an assistant can propose but not accept. A program
-may give another rule; as an illustration only, one that lets just the sales director's tool accept
-definitions of sales terms. Such a rule guards against mistakes, not against someone who lies about a
-name.
+is decided by a rule that is not stored in the database: each program supplies it when it opens the
+database, before reading or writing anything, and the database applies it to the name declared without
+checking the name. By default an acceptance is refused when its attribution names no one, or says that it is
+made on behalf of someone, as an assistant's always does (it acts for a person); so an assistant can propose
+but not accept. A program may supply another rule; as an illustration only, one that lets just the sales
+director's tool accept definitions of sales terms. Because each program brings its own rule, the rule guards
+a program against its own mistakes, such as letting its assistant accept; it does not stop a program that
+brings a laxer rule, or someone who lies about a name.
 
 ## For a Smalltalker
 
-An image keeps a change log of source, and Monticello or Tonel keeps versions of code. Here the thing
-versioned is the meaning of the business, and it is versioned in the database every program reads, so a
-Python report from June and a Smalltalk program (once protoBaseST reads the model) can
-both ask what "pipeline" meant in March and get
-the same answer.
+An image keeps a change log of source, and Monticello or Tonel (Smalltalk's tools for versioning code)
+keep versions of code. Here the thing versioned is the meaning of the business, and it is versioned in the
+database every program reads, so a Python report from June and a Smalltalk program reading through
+protoBaseST (chapter M6 does) can both ask what a term meant in March and get the same answer.
 
 ## Where it runs
 

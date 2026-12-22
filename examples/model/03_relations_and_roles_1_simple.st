@@ -1,4 +1,4 @@
-"EXPECT: m03_1 ok (9 checks)"
+"EXPECT: m03_1 ok (10 checks)"
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -12,6 +12,7 @@ Import from: '../tutorial/_lesson'.
  What it shows: one link between a deal and its owner, read from both ends. From the deal, owner answers
  one user, Ann; from Ann, opportunities answers her deals, and each of them names her as its owner. The
  database describes the link once, from each end: how many each end holds, and the name of the other end.
+ An entity answers its kind's name (typeName), with which a program asks the model about it.
 
  It reads the database examples/model/build_erp.py writes (see examples/model/README.md), from the
  directory named by PROTOBASEST_MODEL_ERP. It commits nothing.
@@ -43,4 +44,5 @@ lesson check: 'read back from the user, it is opportunities' is: (owner at: 'inv
 lesson check: 'a user has many deals' is: (opportunities at: 'cardinality') equals: 'many'.
 lesson check: 'read back from the deal, it is owner' is: (opportunities at: 'inverse') equals: 'owner'.
 lesson check: 'both ends point at each other''s kind' is: {owner at: 'target'. opportunities at: 'target'} equals: #('erp.User' 'erp.Opportunity').
+lesson check: 'an entity names its kind, to ask the model about it' is: deal typeName equals: 'erp.Opportunity'.
 lesson finish.

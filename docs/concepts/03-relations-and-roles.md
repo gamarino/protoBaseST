@@ -70,9 +70,9 @@ manager-or-member level of a membership a "role" too; the tutorial keeps the two
 
 In an image you would hold a collection on one side and a back pointer on the other, and write the code
 that keeps them consistent (or forget to, once). Here the pair is one declaration in the database, read
-the same way from Python, by an agent, and from Smalltalk once protoBaseST reads the model (not built
-yet). Nothing to keep in sync, because nothing is
-kept twice.
+the same way from Python, by an agent, and from Smalltalk through protoBaseST (chapter M3 does). Nothing to
+keep in sync, because nothing is kept twice: a link that carries facts is one stored record, which both of
+its ends point at.
 
 ## Why it matters
 
