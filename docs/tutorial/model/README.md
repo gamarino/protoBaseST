@@ -40,8 +40,10 @@ is possible, but it is the secondary case and the track says so.
 - **A programmer who knows neither Smalltalk nor ontologies**, coming from Python or from a course.
 
 Nothing is assumed about RDF, OWL, description logic, UML or entity-relationship diagrams. No term is
-needed before the chapter that teaches it: each chapter starts from a problem, says the idea in plain
-words, and names it afterwards. The [glossary](glossary.md) lists every term with the chapter that teaches
+needed before the chapter that teaches it, for a reader who follows the chapters in order: each chapter
+starts from a problem, says the idea in plain words, and names it afterwards, and it builds on the chapters
+before it. A reader who starts in the middle meets the earlier chapters' terms and code without
+explanation; the [glossary](glossary.md) lists every term with the chapter that teaches
 it and its nearest Smalltalk idea. The code is another matter: it is Smalltalk, and a reader who knows only
 Python should read [Reading the Smalltalk of the model track](reading-smalltalk.md) first. The calls a
 program makes to the database (`view`, `extentOf:`, `where:`, `lesson check:`) are explained in M0, where the
@@ -139,13 +141,14 @@ to open a database for whose parts it has no code. `Import from: '../tutorial/_l
 
 A reader who has not seen the text is the best test of it. Each chapter is read by two independent reviewers
 playing the two readers above: a Smalltalker who has never studied ontologies, and a programmer who knows
-neither Smalltalk nor ontologies. M0 to M2 were reviewed first, then M8; every other chapter is reviewed when
+neither Smalltalk nor ontologies. M0 to M2 were reviewed first, then M8, then M3 to M6; every other chapter is reviewed when
 it is drafted. Each review reports what the reader could not follow, where they had to know a term before
 it was taught, and what they could do at the end. A finding is fixed or answered in the text before the
 release that makes the chapter run. The test for the first chapters is that both readers can explain, from M1
 alone, what "the meaning of a term lives in the database" means and why it matters. The reviews, with both
-readers' reports and what was done about each finding, are [the review of M0 to M2](reviews/2026-12-phase0.md)
-and [the review of M8](reviews/2026-12-phase2.md). So far both were made by reviewers playing the readers;
+readers' reports and what was done about each finding, are [the review of M0 to M2](reviews/2026-12-phase0.md),
+[the review of M8](reviews/2026-12-phase2.md) and [the review of M3 to M6](reviews/2026-12-phase3.md). So far
+all three were made by reviewers playing the readers;
 no outside reader has reviewed the drafts yet.
 
 ## Where to start
@@ -160,10 +163,11 @@ M0 to M6 and M8 are drafts, and their programs run.
 4. For storage, transactions, concurrency, the cluster and indexed searches, read the storage tutorial,
    [`../README.md`](../README.md): it teaches how protoBaseST stores, commits and searches Smalltalk
    objects, and you do not need it for this track. Read this track first; the model is what the storage
-   tutorial's databases will hold. Its chapters 5 and 6, on what a commit checks when several programs write
-   at once, are being rewritten for the `proto_db` release the track's databases are written with; this track
-   does not need them.
+   tutorial's databases will hold. Its chapters 5 and 6, on what a commit (a group of writes stored
+   together) checks when several programs write at once, are being rewritten for the `proto_db` release the
+   track's databases are written with; this track does not need them.
 
 *For maintainers:* the steps of the status note are phases 3 (reading), 5 (writing) and 6 (assistants and
 reports) of protoBaseST's rc6 parity programme; M8 is written in the Smalltalk spelling of decision P2-1 of
-[`docs/decisions.md`](../../decisions.md), and its learner review is decision P2-23.
+[`docs/decisions.md`](../../decisions.md), and its learner review is decision P2-23; the learner review of M3
+to M6 is decision P3-47.

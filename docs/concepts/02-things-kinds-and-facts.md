@@ -67,7 +67,7 @@ A Smalltalker hears "entity type" and thinks "class". They are related, and they
 
 - An entity type is **data in the database**. It is described in words, it has versions, a change to
   it can carry who made it and why (declared by the writer, optional), and a Python program or an agent
-  reads it without any of your Smalltalk code.
+  (an assistant: a program acting for a person) reads it without any of your Smalltalk code.
 - A Smalltalk class is **code in one image**. Its comment, its instance variables and its methods are
   invisible to the Python service and to the finance report.
 

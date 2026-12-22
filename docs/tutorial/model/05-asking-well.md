@@ -179,7 +179,8 @@ The earliest date per owner is a `min`. Ann's is 2027-03-31. Bob's one deal hold
 nothing to take a minimum of, and his row holds only `'group'`: no `'min'` key at all, rather than a `nil`
 that could pass for a date. Ann's deal 4 has a date nobody knows; the minimum could be earlier than
 2027-03-31, or not, so the database leaves it out and says so: the answer's `caveats` holds
-`skipped_unknown`, with how many values it skipped. That note is a caveat: the figure is right about what is
+`skipped_unknown`, with how many values it skipped (`kind` is the caveat's key for which sort of note it is,
+the answer's word, as an attribute's `kind` was the description's in M4: not a kind of thing). That note is a caveat: the figure is right about what is
 known, and the note says what it does not cover.
 
 ### 3. At an edge: questions that cannot mean what they seem
@@ -198,7 +199,8 @@ An order's state is one of four codes: `A`, active, `H`, on hold for credit, `X`
 closed (M1 read these meanings from the model). The model enforces them: no order can be stored with another. So `state eq: 'Z'` can never hold, whatever is stored,
 and the database refuses the question before it reads a single order, with `PBValidationError`; the message
 lists the four codes. The second question compares a date with a text, which is false for every order; it
-is refused too, and the message says to write the constant as a date. Written as one, with `CalendarDate`,
+is refused too, and the message says to write the constant as a date (its "kinds" are sorts of value, a
+date and a text, not kinds of thing). Written as one, with `CalendarDate`,
 the question is answered: six orders were placed after the first of February. Both refusals come from the
 model, not from the data: the database knows what sort of value each fact holds and which values a fact
 may take.

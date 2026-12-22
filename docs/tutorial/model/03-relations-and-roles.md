@@ -115,7 +115,10 @@ lesson check: 'an entity names its kind, to ask the model about it' is: deal typ
 `describe:` lists the ends of an entity type's relations among its attributes, so `attributeNamed:` finds
 them. Each end says what it points at (`target`), how many it holds (`cardinality`) and the role of the other
 end (`inverse`). The two descriptions mirror each other: the deal's `owner` is one `erp.User`, read back as
-`opportunities`; the user's `opportunities` are many `erp.Opportunity`, read back as `owner`. A program that
+`opportunities`; the user's `opportunities` are many `erp.Opportunity`, read back as `owner`. A description
+is a small object: a few of its keys have a message of their own (`meaning`, `kind` and `ast` on an
+attribute; `attributeNamed:`, `roleNamed:` and `migrations` on a kind), every key is read with `at:`, as
+`at: 'cardinality'` is here, and `asDictionary` answers all its keys at once, to see what one holds. A program that
 holds an entity and not its kind's name asks the entity: `deal typeName` answers `'erp.Opportunity'`, so
 `view describe: deal typeName` asks the model about whatever entity the program holds.
 

@@ -356,6 +356,15 @@ gives over its own corpus, recorded and replayed in one run.
   checks all of it against rc6's answers (`tests/interop/py_rc6_registry_names.py`). The programs of M0 and M1
   add decimals with `PBDecimalMath exactAdd:to:` and `exactSubtract:from:`, since protoST's `Decimal` has no `+`;
   M1's edge checks rc6's refusal text for an undescribed term, and M8's example 2 prints `6000.0`, as Python does.
+- **The learner review of chapters M3 to M6** (plan Task 21; decision P3-47), by a Smalltalker and a Python
+  programmer, is recorded verbatim in `docs/tutorial/model/reviews/2026-12-phase3.md`, with a disposition for
+  each of its 94 findings. M6's opening problem now says why the glossary review's two statements, one
+  definition of `erp.SalesOrder.total` per business unit, put a caveat on the order totals; the concept pages
+  and M0 to M2 no longer call reading the model unbuilt; the track's README names model, catalog and view
+  together and gains "Running the programs" (what to install, how to run a chapter or one program, what the
+  `Import from:` lines load); the glossary gains `view` and `diagnostics`, and its "model", "module",
+  "definition" and "version" are sharpened; M3 restates the rule for `=` and its example 1 checks
+  `deal typeName` (10 checks); `reading-smalltalk.md` shows how a block is called.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

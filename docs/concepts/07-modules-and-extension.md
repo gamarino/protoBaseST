@@ -49,6 +49,8 @@ team's label plus a few words, without a copy.
   **definition** of that name, in the modules' sense: what the name answers. (The word has a second sense in
   the tutorial, a business term's meaning written in words, chapter M1; the glossary gives both.) A
   definition that is a value, not a method, is a **data default**.
+- Every module list starts with `base`, the module that comes first in every load order and that the others
+  may extend too.
 - The order every reader computes from the list is the **load order**. The modules of one list, loaded in that
   order, make up a **registry**.
 - The message by which a definition calls the next one in the order, the one it overrides, is **`inherited`**.

@@ -22,7 +22,7 @@ month; some old deals break it, and they cannot be fixed overnight, but someone 
 
 ## The idea in plain words
 
-A **rule** is a statement of what must be true of the business, written once, in the model, next to the
+A **rule** says what must be true of the business. It is written once, in the model, next to the
 kinds of things it is about. Because it lives in the database and not in one form, it applies to every
 path that writes, whoever wrote the program and in whatever language.
 
