@@ -72,14 +72,16 @@ PINNED_CALLS_enforced=28
 PINNED_SHA256_enforced=d15b13b35fbbe39d798ad7309f17cfb659f137ff6bdd8a7bbfa9548e8c8bc5b0
 PINNED_CALLS_agent=1214
 PINNED_SHA256_agent=2873946cd04aff44879c4f945366c9063ca55e550051692bbacf81920731e37d
+PINNED_CALLS_front=17
+PINNED_SHA256_front=4c9b4424c077eb246ac684f0a4a7f78e04103c9f6b2d112df23d0652a8596a15
 fail() { echo "FAIL: $*"; exit 1; }
 
 MODE="${1:-}"
 OUT="${2:-}"
 SET="${3:-fields}"
-[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage|query|aggregate|starting|checks|diagnostics|enforced] (OUT an existing directory)"
-case "$SET" in fields|roles|lineage|query|aggregate|starting|checks|diagnostics|enforced|agent) ;;
-    *) fail "unknown set '$SET' (fields, roles, lineage, query, aggregate, starting, checks, diagnostics or enforced)" ;; esac
+[[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage|query|aggregate|starting|checks|diagnostics|enforced|agent|front] (OUT an existing directory)"
+case "$SET" in fields|roles|lineage|query|aggregate|starting|checks|diagnostics|enforced|agent|front) ;;
+    *) fail "unknown set '$SET' (fields, roles, lineage, query, aggregate, starting, checks, diagnostics, enforced, agent or front)" ;; esac
 PINNED_CALLS="PINNED_CALLS_$SET"; PINNED_CALLS="${!PINNED_CALLS}"
 PINNED_SHA256="PINNED_SHA256_$SET"; PINNED_SHA256="${!PINNED_SHA256}"
 

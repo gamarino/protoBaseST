@@ -9,7 +9,8 @@ SET is "fields" (the default: the test functions of Task 12a, TESTS), "roles" (t
 of Task 14b, AGGREGATE_TESTS: the same calls, the queries with an aggregate or a group_by among them), "starting"
 (STARTING_TESTS, Task 14b: the get, attribute, navigate and query reads of two tests whose reads no other set
 holds, see below), or one of the three sets of Task 15's rows (CHECK_SETS: "checks", "diagnostics" and "enforced",
-the session queries and diagnose calls of CHECK_TESTS, DIAGNOSTIC_TESTS and ENFORCED_TESTS).
+the session queries and diagnose calls of CHECK_TESTS, DIAGNOSTIC_TESTS and ENFORCED_TESTS), "agent" (Task 18,
+below) or "front" (FRONT_TESTS, Task 19: get, attribute and record_attribute reads, below).
 
 ROOT is a directory holding rc6's tests/ and docs/, extracted with the extraction recipe (git archive of the pinned rc6
 commit). Each test function of TESTS (below) is run by a minimal stand-in for pytest (fixtures with yield, of the test
@@ -78,6 +79,14 @@ otherwise than by navigation) are not recorded; they are counted by kind in the 
 over Database.snapshot_at(transaction.snapshot_ref): when the two outcomes differ the read is "pending" (it reads
 writes no version holds) and is counted, not recorded; otherwise it is recorded at the transaction's version, which
 protoBaseST opens with snapshotAt:.
+
+The set front (Task 19, FRONT_TESTS) records the get and attribute reads of the rc6 tests whose assertions the front
+end ports (tests/unit/model_view.st reads them through PBModelView entityAt: and the accessors), and
+
+    record_attribute(cell, name)
+                              what reading the attribute name off the record of the version of the entity in cell
+                              answers (rc6's version.record.name, DBObject attribute access), when a test function
+                              reads the record itself
 
 The set agent (Task 18) records the agent operations of AGENT_OPERATIONS (list_entities, describe, query,
 check_query) a test function of AGENT_TESTS calls itself, each with its arguments as the agent receives them, the
@@ -253,6 +262,15 @@ AGGREGATE_TESTS = [
 STARTING_TESTS = [
     "unit/test_semantic_erp_experiment.py::test_the_starting_cells_are_what_the_fixtures_promise",
     "unit/test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code",
+]
+
+#: The rc6 test functions of the rows plan Task 19 owns that read a database a test writes (the front end: an entity
+#: version read through its accessors, the alias a rename left, a read off its record): their get and attribute reads,
+#: and each read of an attribute of a version's record a test function makes itself (record_attribute).
+FRONT_TESTS = [
+    "unit/test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in",
+    "unit/test_semantic_migrations.py::test_rename_reads_old_records_under_the_new_name",
+    "unit/test_semantic_migrations.py::test_a_snapshot_before_a_migration_reads_the_old_values",
 ]
 
 #: The rc6 test functions of the rows plan Task 15 owns (the refusals a query makes before reading, its caveats and
@@ -1218,7 +1236,56 @@ def patch_reads():
     members_tagging(entities_module.Members)
 
 
+class _RecordProbe:
+    """The record of a version, as the set front gives it to a test function that reads it itself: reading one of its
+    attributes is recorded as record_attribute(cell, name), the read rc6's DBObject answers (version.record.name)."""
+
+    def __init__(self, version, record):
+        object.__setattr__(self, "_version", version)
+        object.__setattr__(self, "_real", record)
+
+    def __getattr__(self, name):
+        return _record_attribute(self, name)
+
+
+def _record_read(probe, name):
+    return getattr(probe._real, name)
+
+
+def _record_args(probe, name):
+    version = probe._version
+    if version.entity is None:
+        return version._session, None
+    return version._session, {"cell": version.entity.name, "name": name}
+
+
+def _record_replay(fresh, probe, name):
+    return getattr(fresh.get(MutableObject(probe._version.entity.name)).record, name)
+
+
+_record_attribute = recorder("record_attribute", _record_read, _record_args, _record_replay)
+
+
+def patch_front():
+    """The set front (Task 19): get and attribute reads, and a read of an attribute off a version's record."""
+    cls = session_module.SemanticSession
+    cls.get = recorder("get", cls.get, _get_args, _get_replay, direct=True)
+    version = entities_module.Version
+    original = version.record.fget
+
+    def record(self):
+        found = original(self)
+        if CURRENT["test"] is None or CURRENT["depth"] or not _from_a_test():
+            return found
+        return _RecordProbe(self, found)
+    version.record = property(record, doc=version.record.__doc__)
+
+
 def patch_all():
+    if SET == "front":
+        patch_reads()
+        patch_front()
+        return
     if SET == "agent":
         patch_agent()
         return
@@ -1454,7 +1521,8 @@ def main():
         importlib.import_module("tests.unit.conftest")      # its fixtures' FileStorage registered with the modules
     for line in {"fields": TESTS, "roles": ROLE_TESTS, "lineage": LINEAGE_TESTS, "query": QUERY_TESTS,
                  "aggregate": AGGREGATE_TESTS, "starting": STARTING_TESTS, "checks": CHECK_TESTS,
-                 "diagnostics": DIAGNOSTIC_TESTS, "enforced": ENFORCED_TESTS, "agent": AGENT_TESTS}[SET]:
+                 "diagnostics": DIAGNOSTIC_TESTS, "enforced": ENFORCED_TESTS, "agent": AGENT_TESTS,
+                 "front": FRONT_TESTS}[SET]:
         path, function = line.split("::")
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
         # Every test module loaded so far: a fixture may come from another one (test_agent_operations' db).
