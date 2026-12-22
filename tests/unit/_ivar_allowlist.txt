@@ -233,6 +233,7 @@ PBSemanticSession>>_setValidAt:verified:
 PBPeriods>>_setInstant:periods:recomputed:seen:
 PBSemanticQueryEngine>>_setSession:
 PBQueryReader>>_setPeriods:
+PBStoredReader>>_setSnapshot:
 PBAgentWithholding>>_setModel:
 PBAgentPolicy>>_setRead:current:
 PBAgentRead>>_setSession:
