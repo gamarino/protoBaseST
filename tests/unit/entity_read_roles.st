@@ -1,4 +1,4 @@
-"EXPECT: ok 32"
+"EXPECT: ok 34"
 "Entity versions: roles, members, bound references, entry records and maintained aggregates (plan phase 3, Task 12b;
  decision P3-20, which ends P2-15), and the roles and members read at a date (plan Task 13). Four parts.
 
@@ -23,7 +23,10 @@
  record OUT lineage records the reads of rc6's lineage, valid-time and identity tests, sessions opened at a date
  included (the replay opens them with validAt:), with lineage, size, includes, collection_count and valid_at, and
  compares them the same way. The refusal of a lineage with two members at the date is compared whole through
- Rc6Refusal, and a one end bound by lineage is now followed (Task 12b refused it).
+ Rc6Refusal, and a one end bound by lineage is now followed (Task 12b refused it). Horizon: the reads without a
+ date read now, and rc6's test_without_a_date_a_lineage_role_reads_now has a member that starts on 2999-01-01, so
+ its recorded answers hold until that date; on it rc6's own assertion fails first and the recording stops loudly
+ (finding 13 M7).
 
  On the ERP database of the model track (examples/model/build_erp.py, built by rc6 into a mktemp -d directory), what
  chapters M3 and M4 assume (plan Task 12b, 'Assumed by the M3/M4 drafts'; the values rc6 answers, from the plan):
@@ -47,7 +50,7 @@ Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
 Import from: 'protobase/modules/erp_pricing'.
 
-| c registry thing holder tree made replay compared requests firstOf reader snap version members lines product
+| c registry thing holder tree made replay compared requests firstOf reader snap version members lines product recordedFor
   order erpTree erpSpace erp cellsOf deal quotes recipients pat line agreement items seen positions indexOf ends
   lineTree lineReplay expected |
 c := Check new.
@@ -90,6 +93,18 @@ compared exitCode = 0 ifFalse: [compared errorOutput displayNl].
 c that: 'every role read answers as rc6''s (compare_semantic.py --strict)' is: compared exitCode equals: 0.
 
 requests := replay requests.
+"Two rc6 tests whose every assertion is a read the strict comparison above checks (finding 12b #3): each has
+ recorded reads, and they are among those compared whole."
+recordedFor := [:aTest | (FileReference path: tree , '/labels.txt') contents lines
+  anySatisfy: [:l | l beginsWith: 'unit/' , aTest]].
+c that: 'rc6 test_version_binding_keeps_the_product_as_sold: its recorded reads answer as rc6''s (compare_semantic.py --strict)'
+  is: { recordedFor value: 'test_semantic_relations.py::test_version_binding_keeps_the_product_as_sold'.
+    compared exitCode }
+  equals: #(true 0).
+c that: 'rc6 test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind: its recorded reads answer as rc6''s (compare_semantic.py --strict)'
+  is: { recordedFor value: 'test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind'.
+    compared exitCode }
+  equals: #(true 0).
 "The first recorded request of the rc6 test aSuffix names whose fn and fifth field match."
 firstOf := [:aTest :aFn :aKey :aValue |
   | labels |
@@ -178,8 +193,12 @@ c that: 'rc6 test_a_lineage_with_two_members_at_the_date_is_refused_naming_them:
           on: PBDBError do: [:e | e return: e])
         from: ((expected at: order) at: 'refusal')])
   equals: nil.
-"Task 12b refused a one end bound by lineage (PBNotSupportedError); it is now followed."
-version := requests detect: [:r | (r at: 'fn') = 'navigate' and: [(r at: 'role') = 'standing']] ifNone: [nil].
+"Task 12b refused a one end bound by lineage (PBNotSupportedError); it is now followed. The navigate taken is one
+ whose recorded answer is a version, never nil (finding 13 M6)."
+version := (1 to: requests size) detect: [:i | ((requests at: i) at: 'fn') = 'navigate'
+    and: [((requests at: i) at: 'role') = 'standing'
+    and: [((expected at: i) at: 'answer' ifAbsent: [nil]) notNil]]] ifNone: [nil].
+version isNil ifFalse: [version := requests at: version].
 c that: 'navigate:from: follows a one end bound by lineage, no longer Task 12b''s PBNotSupportedError'
   is: (version isNil ifTrue: ['no recorded navigate of standing'] ifFalse: [
       reader := lineReplay readerOf: version.

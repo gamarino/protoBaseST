@@ -16,8 +16,17 @@
 # The work directory comes from mktemp -d and is left in place (the phase-3 run deletes nothing, decision P3-45);
 # its path is the first NOTE line.
 # Run it: PROTOST=<the protost binary> examples/model/run_with_erp_database.sh [NN...]
-# Optional arguments name chapters by number (00 to 06): only their programs run (a run of one chapter).
+# Optional arguments name chapters by number (00 to 06): only their programs run (a run of one chapter). Any other
+# argument is refused with the usage line (finding L247). tests/run_tests.sh runs this script as two entries,
+# run_with_erp_database_00_03.sh and run_with_erp_database_04_06.sh, so that each stays well inside its time
+# limit (finding L248); it is on the runner's exclusion list itself.
 set -u
+for chapter in "$@"; do
+    [[ "$chapter" =~ ^0[0-6]$ ]] || {
+        echo "usage: examples/model/run_with_erp_database.sh [NN...]   (NN a chapter number, 00 to 06; not '$chapter')"
+        exit 2
+    }
+done
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../../tests/interop/env_rc6.sh

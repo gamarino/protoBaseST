@@ -492,8 +492,13 @@ collections with writes, and `PBCountedSet` since Task 22.
   `PBSnapshot` and words rc6's refusal with the Smalltalk class (P3-41). A role is navigated as rc6's `Operations.navigate` navigates it (plan
   Task 12b, decision P3-20), a one end bound by lineage (D111) included, which follows the member of the lineage
   that holds at the session's date (plan Task 13); the members of a many end are a `PBMembers`, which
-  answers Smalltalk's collection messages (`size`, `first`, `do:`, `includes:`, `collect:`, `allSatisfy:`, `at:`)
-  where rc6's `Members` answers Python's (`len`, iteration, `in`, an index). *Positions* (decision P3-21): `at:`
+  answers Smalltalk's collection messages (`size`, `isEmpty`, `notEmpty`, `first`, `do:`, `includes:`, `collect:`,
+  `select:`, `detect:`, `detect:ifNone:`, `allSatisfy:`, `anySatisfy:`, `inject:into:`, `asArray`, `at:`) where
+  rc6's `Members` answers Python's (`len`, iteration, `in`, an index); `first` of an end that holds no members is
+  `PBUserError` 'The end holds no members', where Python's `next(iter(members))` raises `StopIteration`. A
+  version-bound reference is a map of exactly the keys `entity` and `version` (`PBExpressionEvaluator
+  _isBoundReference:`, rc6's `follow`), also where rc6's `version_of` takes any map whose `entity` is a handle: no
+  stored value tells the two apart, since rc6's writer stores a binding with those two keys only (finding 12b #5). *Positions* (decision P3-21): `at:`
   takes a 1-based index, where rc6's takes a 0-based one and counts a negative one from the end; protoBaseST has no
   position from the end (0 and a negative index are out of range). Its refusals are rc6's `PBValidationError`
   texts with the index as the caller passed it: "List position <i> out of range for a list of <n>" and "A list
@@ -511,7 +516,10 @@ collections with writes, and `PBCountedSet` since Task 22.
   record read outside a semantic session (an object view) gets no implicit parent, where rc6 gives one to every
   instance of a semantic class. A record decodes as an opaque atom whatever the catalog says, so a cell's record
   that is not of a type of the version's catalog is refused by `versionAt:` with rc6's text naming the opaque
-  atom's class as the last part of its type name (rc6 names the Python class, usually the same word). *Intents*: the parameters are declared (`parameters`), never read from a signature, so Python's
+  atom's class as the last part of its type name (rc6 names the Python class, usually the same word). The texts
+  are equal whenever the Python class's name is the last part of the type name, as in every module rc6's tests and
+  the corpus use, so `tests/interop/rc6_refusal_texts.tsv` has no row for it; one is added the first time a case
+  differs (finding 12a M1). *Intents*: the parameters are declared (`parameters`), never read from a signature, so Python's
   refusals of positional-only, `*args` and `**kwargs` parameters have no counterpart; the block's arity follows
   S1's argument rule. Every parameter is required and may be given positionally or by keyword, so a Python
   intent's defaults and keyword-only parameters (`missing a required keyword-only argument`) have no counterpart.
@@ -3571,6 +3579,14 @@ about 0.9 G cycles a run, a hundred times an entity read; why (the path read of 
 widget's lines, the planner's index over `order.date` or the session's checks before reading) is not isolated, and
 is a finding for a follow-up task. The figures are one machine's, indicative only; no comparison with `proto_db` is
 made: `proto_db` answers the work, it is not timed.
+
+The final fix wave of phase 3 added (d), 1 000 runs of two `group_by` trees over the orders (by `state`: a count,
+and the sum of `total`), the planner's group path, whose counts and exact sums per state the runner checks against
+`proto_db`'s rows (finding L273); and (c) now prints the names of each description's attributes and constraints
+as a digest the runner checks against `proto_db`'s, not only their counts (finding L278). Both were verified by a
+smoke run (`SEMANTIC_READ_SPECS="c:7 d:3"`, 20 customers, 60 orders). The table above was not re-measured: the
+wave found no idle window (its own test runs kept the load average between 6 and 13), so the figures keep their
+disclosure (finding L276), and (d) has no measured figure yet.
 
 ## Known protoST limits
 

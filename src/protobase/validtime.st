@@ -9,10 +9,6 @@ A record holds at an instant t when start <= t < end, an absent end open and an 
 under the key '~successors', and the cell of a successor its predecessors under '~predecessors' (tuples of handles,
 written by supersede, a write of phase 5).
 
-  PBPeriods class >> holds: aBounds at: anInstant
-      whether the bounds { start. end } hold at anInstant: start <= anInstant < end, nil for an absent bound (an
-      absent end is open, an absent start never holds). Bounds that do not order with anInstant are
-      PBValidationError
   PBPeriods class >> boundsOf: aRecord period: aPeriod
       { start. end } of aRecord's period as stored, each nil when it holds no value (nil, MISSING, UNKNOWN or
       NO_VALUE): rc6's _bounds
@@ -115,14 +111,6 @@ PBPeriods class >> boundsOf: aRecord period: aPeriod
     | value |
     value := PBExpressionEvaluator storedStep: aRecord name: (aPeriod at: bound).
     (self _isAbsent: value) ifTrue: [nil] ifFalse: [value]].
-
-PBPeriods class >> holds: aBounds at: anInstant
-  | start end |
-  start := aBounds first.
-  end := aBounds last.
-  (self _isAbsent: start) ifTrue: [^ false].
-  (self _compare: start with: anInstant) <= 0 ifFalse: [^ false].
-  ^ (self _isAbsent: end) or: [(self _compare: anInstant with: end) < 0].
 
 "a <=> b by order key; values of different ranks do not order (Python's TypeError), PBValidationError."
 PBPeriods class >> _compare: a with: b

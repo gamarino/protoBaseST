@@ -257,22 +257,16 @@ of resolve:in:registry:implicit: goes: it answers value: as that block does.
       migration moved, which a record does not hold, is read under its storage key (or, for an alias, as its
       current name) before the registry's definitions, and a retired name is refused (decision D78)
 Nothing is cached: each cell is read from the source when the expression reaches it."
-Object subclass: #PBReadContext instanceVariableNames: 'implicit source periods migrated'.
+Object subclass: #PBReadContext instanceVariableNames: 'implicit source periods migrated sealed'.
 
 PBReadContext class >> implicit: aBlockOrNil source: aReaderOrNil
-  ^ self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil.
+  ^ self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil periods: nil migrated: nil.
 
 "The same, read under aPeriodsOrNil (a PBPeriods: the periods of the query the read runs in, rc6's reading_periods
  context variable; plan Task 14a fix round 1): a computed value or aggregate evaluated through it keeps only the
  records whose period holds, and computes the maintained aggregates the query recomputes."
 PBReadContext class >> implicit: aBlockOrNil source: aReaderOrNil periods: aPeriodsOrNil
-  ^ (self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil) _setPeriods: aPeriodsOrNil.
-
-PBReadContext >> _setPeriods: aPeriodsOrNil
-  "Runs once, on a fresh instance, after _setImplicit:source:."
-  periods isNil ifFalse: [^ PBUserError signal: 'PBReadContext is immutable'].
-  periods := aPeriodsOrNil.
-  ^ self.
+  ^ self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil periods: aPeriodsOrNil migrated: nil.
 
 PBReadContext >> periods
   ^ periods.
@@ -281,14 +275,7 @@ PBReadContext >> periods
  resolution.reading_migrated(schema.python_read); plan Task 22): PBResolution expressionValueOf: reads a name a
  migration moved under its storage key before the registry's definitions."
 PBReadContext class >> implicit: aBlockOrNil source: aReaderOrNil periods: aPeriodsOrNil migrated: aSchemaOrNil
-  ^ ((self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil) _setPeriods: aPeriodsOrNil)
-    _setMigrated: aSchemaOrNil.
-
-PBReadContext >> _setMigrated: aSchemaOrNil
-  "Runs once, on a fresh instance, after _setImplicit:source: and _setPeriods:."
-  migrated isNil ifFalse: [^ PBUserError signal: 'PBReadContext is immutable'].
-  migrated := aSchemaOrNil.
-  ^ self.
+  ^ self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil periods: aPeriodsOrNil migrated: aSchemaOrNil.
 
 "The schema whose migrated names the read honours (a PBSchema), nil outside a semantic operation."
 PBReadContext >> migrated
@@ -304,11 +291,15 @@ PBReadContext class >> periodsOf: aContextOrBlockOrNil
   (aContextOrBlockOrNil isClassObject not and: [aContextOrBlockOrNil isKindOf: PBReadContext]) ifFalse: [^ nil].
   ^ aContextOrBlockOrNil periods.
 
-PBReadContext >> _setImplicit: aBlockOrNil source: aReaderOrNil
-  "Runs once, on a fresh instance."
-  (implicit notNil or: [source notNil]) ifTrue: [^ PBUserError signal: 'PBReadContext is immutable'].
+PBReadContext >> _setImplicit: aBlockOrNil source: aReaderOrNil periods: aPeriodsOrNil migrated: aSchemaOrNil
+  "Runs once, on a fresh instance: a flag set here guards it, so a context built with nil parts cannot be set
+   again (finding 12b #6)."
+  sealed == true ifTrue: [^ PBUserError signal: 'PBReadContext is immutable'].
+  sealed := true.
   implicit := aBlockOrNil.
   source := aReaderOrNil.
+  periods := aPeriodsOrNil.
+  migrated := aSchemaOrNil.
   ^ self.
 
 PBReadContext >> value: aNode

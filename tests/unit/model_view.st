@@ -1,4 +1,4 @@
-"EXPECT: ok 65"
+"EXPECT: ok 68"
 "The model view (plan phase 3, Task 19; the read API sketch, S3-A, S3-Q, S3-R, S3-L, S3-D; decisions P3-9, P3-27
  and P3-37 to P3-41): aSnapshot model, its entity versions, the query spelling and the description object. Three
  parts.
@@ -23,7 +23,8 @@
  statements(), statements(subject=), statements(subject=, kind=), three grouped queries (by an entity, whose group
  value is the cell, and by its name), every price agreement's lineage and three describes, the recording pinned by
  its count and the SHA-256 of its canonical form): the view's statementsAbout:, statementsAbout:kind:, spelled
- queries' answer asDictionary, lineageOf: members' asDictionary and describe:'s asDictionary, compared with rc6's
+ queries' answer asDictionary, lineageOf: members' asDictionary, describe:'s and describe:qualifiers:'s
+ asDictionary (three qualified describes of erp.SalesOrder, finding L217), compared with rc6's
  through compare_semantic.py --strict; the description and lineage objects read against the same data.
 
  SKIP of the second and third parts without the rc6 interop venv (checked before a temporary directory is made)."
@@ -301,7 +302,7 @@ made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
 c that: 'rc6 built the ERP database and recorded the reads, as pinned (count, SHA-256 of the canonical form)'
   is: { made exitCode. (made output subStrings: (String with: Character lf)) first.
     ((made output subStrings: (String with: Character lf)) at: 2 ifAbsent: ['']) copyFrom: 1 to: 64 }
-  equals: #(0 'recorded 23 reads' 'a0daeedd25bbcff01605a504eaf6aada2629478a237f063d7fdc02bbbc5510f2').
+  equals: #(0 'recorded 26 reads' 'b6175a923d71957f95a6af3d8a091099e840175f0ec485061b95836b7056a6c7').
 erpRequests := ((FileReference path: erp , '/out/requests.jsonl') contents subStrings: (String with: Character lf))
   collect: [:l | json parse: l].
 erpSpace := PBObjectSpace storage: (PBFileStorage path: erp , '/space').
@@ -323,7 +324,9 @@ answerOf := [:request |
       spelled answer asDictionary]
     ifFalse: [fn = 'lineage'
       ifTrue: [(view lineageOf: (request at: 'cell')) collect: [:each | each asDictionary]]
-      ifFalse: [(view describe: (request at: 'type_name')) asDictionary]]]].
+      ifFalse: [(request includesKey: 'qualifiers')
+        ifTrue: [(view describe: (request at: 'type_name') qualifiers: (request at: 'qualifiers')) asDictionary]
+        ifFalse: [(view describe: (request at: 'type_name')) asDictionary]]]]].
 erpLines := erpRequests collect: [:request |
   | one outcome |
   outcome := [Dictionary new at: 'answer' put: (t value: (answerOf value: request)); yourself]
@@ -352,6 +355,17 @@ description := view describe: 'erp.Product'.
 c that: 'a rename''s alias in the description (P3-9): at: ''aliases'' and migrations'
   is: { (description attributeNamed: 'code') at: 'aliases'. description migrations size > 0 }
   equals: #(#('sku') true).
+"The view, a description and a described element are immutable (finding L217): a second initialisation refuses."
+c that: 'a model view is immutable'
+  is: ([view _setSession: view session. nil] on: PBUserError do: [:e | e return: e messageText])
+  equals: 'PBModelView is immutable'.
+c that: 'a description is immutable'
+  is: ([description _setData: Dictionary new. nil] on: PBUserError do: [:e | e return: e messageText])
+  equals: 'PBDescription is immutable'.
+c that: 'a described element is immutable'
+  is: ([(description attributeNamed: 'code') _setData: Dictionary new. nil]
+    on: PBUserError do: [:e | e return: e messageText])
+  equals: 'PBDescribedElement is immutable'.
 c report displayNl]
   ensure: [
     replay close.

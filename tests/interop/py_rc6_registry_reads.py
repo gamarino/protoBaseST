@@ -16,6 +16,7 @@ Operations.attribute (inside reading(), the migrated-names hook installed), and 
 
 Case "bound": see bound_case below; its space is OUT/bound and its cells OUT/bound_cells.json.
 Case "vt": see vt_case below; its space is OUT/vt.
+Case "alias": see alias_case below; its space is OUT/alias and its cells OUT/alias_cells.json.
 
 It writes OUT/space (the space), OUT/cells.json ({"bob": cell name}) and OUT/answers.jsonl, one line per read:
 {"case", "read", "answer"} with the answer {"repr": repr(value), "type": type name} or {"error": class name, "text":
@@ -193,11 +194,48 @@ def vt_case(lines):
         space.close()
 
 
+def alias_case(lines):
+    """Case "alias" (finding L274): erp_model and acme_org_reader installed; Pat (company Globex) and Lee (no
+    company) created; then erp.Person.company renamed organisation (tests/support/semantic_statements.renamed).
+    Over a fresh transaction, each person's ``org_label`` (a registry computed attribute reading ``company``, now an
+    alias whose storage key Lee's record does not hold), ``company`` and ``organisation``."""
+    from tests.support.semantic_statements import renamed
+    shared = os.path.join(ROOT, "examples", "tutorial")
+    if shared not in sys.path:
+        sys.path.insert(0, shared)
+    space = ObjectSpace(FileStorage(os.path.join(OUT, "alias")),
+                        modules_mapping={"acme_org_reader": "acme_org_reader"})
+    try:
+        db = space.new_database("erp")
+        db.run(lambda tr: tr.install_module("erp_model"))
+        db.run(lambda tr: tr.install_module("acme_org_reader"))
+
+        def load(tr):
+            s = semantic(tr)
+            return s.create("erp.Person", name="Pat Doe", company="Globex"), s.create("erp.Person", name="Lee Roe")
+        pat, lee = db.run(load)
+        renamed(db, "erp.Person.company", "organisation")
+        with open(os.path.join(OUT, "alias_cells.json"), "w", encoding="utf-8") as f:
+            json.dump({"pat": pat.name, "lee": lee.name}, f)
+        tr = db.new_transaction()
+        try:
+            s = semantic(tr)
+            for who, handle in (("pat", pat), ("lee", lee)):
+                for name in ("org_label", "company", "organisation"):
+                    lines.append({"case": "alias", "read": "%s %s" % (who, name),
+                                  "answer": answer(lambda: getattr(s.get(handle), name))})
+        finally:
+            tr.abort()
+    finally:
+        space.close()
+
+
 def main():
     lines = []
     method_case(lines)
     bound_case(lines)
     vt_case(lines)
+    alias_case(lines)
     with open(os.path.join(OUT, "answers.jsonl"), "w", encoding="utf-8") as f:
         f.write("".join(json.dumps(line, sort_keys=True) + "\n" for line in lines))
     print(f"recorded {len(lines)} registry reads")

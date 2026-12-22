@@ -10,9 +10,11 @@
 #   a  10 000 entityAt: calls through the model view, each followed by three attribute reads
 #   b  1 000 runs of QUESTIONS['widget_units_in_june'] (docs/kit/semantic/queries.py)
 #   c  1 000 describe: calls (the five types of acme_sales in turn)
+#   d  1 000 runs of two group_by queries over the orders, by state: a count, and the sum of total (finding L273)
 # Each of perf's three runs must print the WORK line this script computes from expected.json (proto_db's answers,
 # multiplied out over the calls: entities read and an exact Decimal total for a, rows and the exact Decimal sum of
-# the rows' sums for b, descriptions with their attributes and constraints for c) and 'semantic_read ok <w> <n>';
+# the rows' sums for b, descriptions with their attributes and constraints, counted and named, for c, per state the
+# counts and the exact Decimal sums for d) and 'semantic_read ok <w> <n>';
 # anything else fails the script (exit 1): a run that did not do the work is never reported. It prints the load
 # average before each measurement and, per workload, in cycles, instructions and nanoseconds of task-clock (the
 # means of perf's three repetitions): the first call, (value at 1 - value at 0), which holds the one-time work of the
@@ -20,7 +22,8 @@
 # the cost of one further call, (value at n - value at 1) / (n - 1). No comparison with proto_db is made or implied:
 # proto_db answers the work, it is not timed.
 #
-# SEMANTIC_READ_SPECS overrides the workloads and their calls (default "a:10000 b:1000 c:1000"), for a smoke run.
+# SEMANTIC_READ_SPECS overrides the workloads and their calls (default "a:10000 b:1000 c:1000 d:1000"), for a smoke
+# run.
 # The output directory must not exist (or be empty): the data and perf's outputs stay there, nothing is removed.
 # Run it on an idle machine. Needs the rc6 venv (exit 77 without it) and perf.
 set -u
@@ -54,11 +57,19 @@ if workload == "a":
 elif workload == "b":
     q = expected["query"]
     print(f"WORK b n={n} rows={q['rows'] * n} total={sum((Decimal(q['sum']) for _ in range(n)), Decimal(0))}")
-else:
+elif workload == "c":
+    import hashlib
     types = list(expected["describe"].values())
     picked = [types[i % len(types)] for i in range(n)]
+    digest = hashlib.sha256("".join(",".join(t["names"]) + "\n" for t in picked).encode()).hexdigest()[:16]
     print(f"WORK c n={n} described={n} attributes={sum(t['attributes'] for t in picked)} "
-          f"constraints={sum(t['constraints'] for t in picked)}")
+          f"constraints={sum(t['constraints'] for t in picked)} names={digest}")
+else:
+    g = expected["grouped"]
+    counts = " ".join(f"{k}:{g['counts'][k] * n}" for k in sorted(g["counts"])) if n else ""
+    sums = " ".join(f"{k}:{sum((Decimal(g['sums'][k]) for _ in range(n)), Decimal(0))}" for k in sorted(g["sums"])) \
+        if n else ""
+    print(f"WORK d n={n} counts={counts or '-'} sums={sums or '-'}")
 PY
 }
 
@@ -84,7 +95,7 @@ measure() {
         || { cat "$out/perf/$tag.perf" >&2; echo "FAIL: perf gave no cycles, instructions or task-clock" >&2; exit 1; }
 }
 
-for spec in ${SEMANTIC_READ_SPECS:-a:10000 b:1000 c:1000}; do
+for spec in ${SEMANTIC_READ_SPECS:-a:10000 b:1000 c:1000 d:1000}; do
     workload="${spec%%:*}"; n="${spec#*:}"
     read -r c0 i0 t0 < <(measure "$workload" 0) || exit 1
     [[ -n "${c0:-}" ]] || exit 1

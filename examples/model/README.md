@@ -155,5 +155,6 @@ PROTOBASEST_MODEL_ERP=$SPACE/erp PROTOBASEST_MODEL_PYTHON_RULE=$SPACE/python_rul
 
 `build_erp.py`, `build_modules.py` and `build_python_rule.py` are not programs of a chapter, nor are the module
 files `erp_python_rule.py` and `_erp_python_rule.st`: the test runner does not run them;
-`run_with_erp_database.sh` and `run_with_modules_database.sh` are tests, not chapter programs. The
+`run_with_erp_database.sh` and `run_with_modules_database.sh` are tests, not chapter programs; the runner runs the
+first as two entries, `run_with_erp_database_00_03.sh` and `run_with_erp_database_04_06.sh`. The
 programs of M7 and M9 to M13 will wait for the phase of their chapter.

@@ -112,8 +112,11 @@ import sys
 rows = [line.rstrip("\n").split("\t") for line in open(sys.argv[1], encoding="utf-8")]
 counts = [[int(n) for n in rest.split()] for _, rest in rows if rest]
 records = sum(c[0] for c in counts)
-if not records:
-    sys.exit("FAIL: no entity record of the corpus was compared")
+# The corpus is pinned (counts.json), so the number of its entity records is too (finding 12a M10): a change here
+# means the corpus or the record walk changed; update the pin only after reading why.
+PINNED_RECORDS = 328
+if records != PINNED_RECORDS:
+    sys.exit(f"FAIL: {records} entity records of the corpus were compared, pinned {PINNED_RECORDS}")
 print(f"NOTE: entity records: {records} compared in {len(counts)} spaces ({sum(c[1] for c in counts)} names equal, "
       f"{sum(c[2] for c in counts)} computed names, {sum(c[3] for c in counts)} names refused under MISSING_MODULE)")
 PY

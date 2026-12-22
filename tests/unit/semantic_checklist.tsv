@@ -42,7 +42,7 @@ test_semantic_relations.py::test_writes_on_a_snapshot_session_are_refused	deferr
 test_semantic_relations.py::test_link_maintains_both_ends	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_link_of_an_unrelated_type_is_refused	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_relationship_atom_is_shared_by_both_collections	ported	tests/unit/entity_read_roles.st	rc6 test_relationship_atom_is_shared_by_both_collections: both ends read the one stored atom
-test_semantic_relations.py::test_version_binding_keeps_the_product_as_sold	ported	tests/unit/entity_read_roles.st	every role read answers as rc6's (compare_semantic.py --strict)
+test_semantic_relations.py::test_version_binding_keeps_the_product_as_sold	ported	tests/unit/entity_read_roles.st	rc6 test_version_binding_keeps_the_product_as_sold: its recorded reads answer as rc6's (compare_semantic.py --strict)
 test_semantic_relations.py::test_bindings_of_one_product_in_one_transaction_share_one_version	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_relate_then_update_keeps_the_old_price	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_an_update_to_the_same_value_keeps_the_committed_record_bound	deferred	phase-5	a semantic write in direct mode (create, link, update, relate) and its rules
@@ -115,7 +115,7 @@ test_semantic_empty_aggregates.py::test_a_computed_aggregate_over_no_member_is_d
 test_semantic_empty_aggregates.py::test_a_grouped_decimal_sum_answers_decimal	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_empty_aggregates.py::test_the_agent_interface_serializes_the_empty_sum_as_every_decimal	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_empty_aggregates.py::test_a_verified_query_whose_parameter_matches_nothing_answers_a_decimal	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
-test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind	ported	tests/unit/entity_read_roles.st	every role read answers as rc6's (compare_semantic.py --strict)
+test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind	ported	tests/unit/entity_read_roles.st	rc6 test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind: its recorded reads answer as rc6's (compare_semantic.py --strict)
 test_semantic_expression_kinds.py::test_an_expression_over_a_kind_its_operator_does_not_take_is_refused_at_install	deferred	phase-5	the static kind check of the model's expressions runs at install, a write of phase 5
 test_semantic_expression_kinds.py::test_the_float_refusal_says_what_to_write_instead	deferred	phase-5	the static kind check of the model's expressions runs at install, a write of phase 5
 test_semantic_expression_kinds.py::test_the_same_division_over_a_decimal_field_installs_and_evaluates	deferred	phase-5	the static kind check of the model's expressions runs at install, a write of phase 5
@@ -255,7 +255,7 @@ test_semantic_lineage.py::test_a_query_without_a_date_takes_the_session_date_or_
 test_semantic_lineage.py::test_the_mcp_query_description_names_the_lineage_binding	deferred	phase-6	the MCP server's query tool description is phase 6
 test_semantic_lineage.py::test_lineage_lists_the_members_in_order_of_their_periods	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_lineage.py::test_lineage_through_a_snapshot_reads_the_version	ported	tests/unit/entity_read_roles.st	every lineage, valid-time and identity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_lineage.py::test_a_fresh_session_on_disk_reads_the_links_back	deferred	phase-5	it writes a lineage by supersede into a FileStorage of its own and reads the raw links back; supersede is a write of phase 5
+test_semantic_lineage.py::test_a_fresh_session_on_disk_reads_the_links_back	deferred	phase-5	protoBaseST already reads rc6-written on-disk lineage links in every ported lineage row; what this test adds is that links protoBaseST's own supersede writes survive a reopen, and supersede is a write of phase 5
 test_semantic_lineage.py::test_a_role_bound_by_lineage_uses_semantic_evolution	deferred	phase-5	the format feature a Role record with a lineage binding is written with
 test_semantic_relationship_identity.py::test_relate_creates_a_cell_and_answers_a_version_with_its_entity	deferred	phase-5	relate writes an identified atom into a cell of its own, a write
 test_semantic_relationship_identity.py::test_an_update_rewrites_the_cell_in_place	deferred	phase-5	update of an identified relationship atom rewrites its cell, a write

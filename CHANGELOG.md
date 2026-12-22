@@ -4,383 +4,160 @@
 
 ### The semantic layer, read side (rc6 parity, phase 3)
 
-protoBaseST is gaining `proto_db` v2.0.0rc6's semantic read layer. Every answer is checked against the answers rc6
-gives over its own corpus, recorded and replayed in one run.
+protoBaseST reads `proto_db` v2.0.0rc6's semantic layer: the catalog a version stores, its statements and
+migrations, entity versions and their roles, valid time and lineage, semantic queries with their aggregates,
+refusals, caveats and diagnostics, the agent's read operations and the model view the tutorial's model track
+uses. Every answer is checked against rc6's: rc6's own tests and corpus are recorded with the pinned rc6 venv
+(`tests/interop/setup_venv_rc6.sh`) and replayed here, compared strictly. Nothing in this release writes semantic
+state: declaring, accepting, installing and the agent's writes are phase 5 (`docs/not-done.md`). Decisions P3-1
+to P3-50 are in `docs/decisions.md`; every departure from rc6 is in `docs/deviations.md`.
 
-- **Exact Decimal arithmetic** (`PBDecimalMath`, `src/protobase/decimalmath.st`, decision P3-1): `+`, `-` and
-  `*` in rc6's exact context, `/` at 28 digits rounded half even in rc6's division context, and the rounding
-  into Python's default context (`fixed:`, `negated:`), with Integer coefficients only. A trapped condition
-  signals `PBDecimalTrap` with Python's exception class (`kind`) and text. `PBExpressionText _negated:` now
-  rounds through `PBDecimalMath negated:`, the one copy of that rounding, so a negated literal above Emax
-  traps as in Python. `tests/unit/decimal_math.st` checks 2624 cases recorded from Python
-  (`tests/conformance/vectors-decimal/`): 124 hand-picked, sums of a million digits among them, and 500 per
-  operation from the seed 20261220. Two limits (decision P3-10): an infinite, NaN or Float
-  operand, or a decimal outside the range Python constructs, is `PBValidationError` (rc6's evaluator refuses them first), and an exact sum whose aligned
-  coefficient would exceed 2,000,000 digits is `PBNotSupportedError`, where rc6 answers up to its memory (a `sum`
-  over one stored `1E+2000000` reaches it; both in `docs/deviations.md`).
-- **Expression evaluation** (`PBExpressionEvaluator`, `PBExpressionReader`, `PBKinds`,
-  `src/protobase/evaluate.st`): rc6's normative evaluation of a tree on one element, with cells and catalogued
-  defaults read through a reader: exact arithmetic over Integers and Decimals (`/` at 28 digits; a zero divisor
-  is "division by zero in '/'", never an infinity), D28's comparisons (false across kinds), two-valued logic,
-  paths through handles and version-bound references, `via` and bare roots (each member once, entry records
-  unwrapped), the five aggregates, and absent, unknown and no value as rc6 propagates them; the agent-query rule
-  that refuses a comparison across kinds; `foldTerms:values:`, `describeOperand:`, `PBKinds kindOf:` and
-  `inKind:value:`. `tests/conformance/rc6_expressions.st` passes the 119 expression vectors of the rc6 manifest
-  (section `expressions`); `tests/unit/expression_evaluate.st` ports rc6's 31 evaluation tests.
-- **Computed attributes are evaluated when read, element-local ones first** (decision P2-15 narrowed): a
-  `PBComputedDescriptor` whose expression reads only its record's own fields answers its value through a view and
-  through `PBResolution` (`PBResolved >> value`), an attribute the record does not hold read through the registry's
-  definitions as rc6's `RegistryReader.default` reads it, a cycle refused with rc6's text. One that navigates a
-  role, and an Aggregate, keep P2-15's refusal until Task 12b. `erp_crm`'s `label`, which reads `expected`, now
-  answers rc6's text: the method-answer vectors gain 13 `erp_crm` cases (101 cases, re-pinned).
-- **Expression evaluation, fix round 1**: an aggregate fold no longer marks a member its `where` excludes with
-  the Symbol `#skip`, which protoST makes identical to the String `'skip'`: a term `'skip'` was dropped from
-  `min`, `max`, `count` and `sum`. The computed vectors (`tests/conformance/vectors-computed/`, 26 cases recorded
-  from rc6 by `tests/interop/py_rc6_computed_vectors.py` and pinned by `fetch_computed_vectors.sh`) hold those
-  folds and the computed reads `tests/unit/descriptor_resolution.st` compares. `rc6_python_computed.sh` also
-  compares the fixtures' catalog items with rc6's and reads `python_expected` under the registry of the
-  database `examples/model/build_python_rule.py` builds, whose stored catalog item matches the Smalltalk version.
-- **`PBResolution undeclared` is an object of its own** (`PBUndeclared default`, fix round 2), no longer the
-  Symbol `#undeclared`, which protoST makes identical to the String `'undeclared'`: a Field declared with that
-  text as its default was taken for a Field without one. The computed vectors gain the catalog items of the
-  mirror modules, which `tests/unit/descriptor_resolution.st`'s declarations equal (28 cases).
-- **A computed value defined in Python has a Smalltalk spelling** (S3-P, decision P3-11):
-  `PBComputedDescriptor named: aName languages: #('python') with: options` states rc6's catalog item (`languages
-  ['python']`, no expression); reading it is `PBNotSupportedError` "The computed attribute '<name>' of '<type>' is
-  defined in Python; protoBaseST does not evaluate Python" (P3-4). `examples/model/_erp_python_rule.st` uses it,
-  and the corpus harnesses compare the module `erp_python_rule` with rc6's (`rc6_corpus_modules.tsv`).
-  `tests/interop/rc6_python_computed.sh` reads rc6's three fixtures of such values from a space rc6 builds and
-  checks the refusal, directly and through an expression that reaches the value.
+**Values and evaluation.**
+
+- **Exact Decimal arithmetic** (`PBDecimalMath`, `src/protobase/decimalmath.st`, P3-1, P3-10): `+`, `-` and `*`
+  in rc6's exact context, `/` at 28 digits rounded half even, the rounding into Python's default context
+  (`fixed:`, `negated:`), Integer coefficients only; a trapped condition is `PBDecimalTrap` with Python's class and
+  text. An infinite, NaN or Float operand, or a decimal outside Python's range, is `PBValidationError`; an exact
+  sum past 2,000,000 aligned digits is `PBNotSupportedError`. `tests/unit/decimal_math.st` checks 2624 cases
+  recorded from Python (`tests/conformance/vectors-decimal/`).
+- **Expression evaluation** (`PBExpressionEvaluator`, `PBExpressionReader`, `PBKinds`, `src/protobase/evaluate.st`):
+  rc6's normative evaluation of a tree on one element: exact arithmetic ("division by zero in '/'", never an
+  infinity), D28's comparisons, two-valued logic, paths through handles and version-bound references, `via` and
+  bare roots, the five aggregates, absent, unknown and no value as rc6 propagates them, and the agent-query rule
+  that refuses a comparison across kinds. `tests/conformance/rc6_expressions.st` passes the 119 expression vectors
+  of the rc6 manifest; `tests/unit/expression_evaluate.st` ports rc6's evaluation tests.
+- **Computed attributes and aggregates are evaluated when read** (P3-20, which ends P2-15): through a view, an
+  entity version and `PBResolution`, their cells read through a `PBReadContext` (`src/protobase/resolution.st`),
+  an attribute the record does not hold read through the registry's definitions as rc6's `RegistryReader.default`
+  reads it (a Field without a default passed over, a cycle refused with rc6's text), under a query's periods
+  (`reading_periods`) and the session's migrated names (`reading_migrated`: a field a migration moved, by storage
+  key or alias, is read as rc6 reads it). A computed value defined in Python has a Smalltalk spelling
+  (`PBComputedDescriptor named:languages:with:`, S3-P, P3-11) and reading it is `PBNotSupportedError` (P3-4).
+  `tests/unit/descriptor_resolution.st` and `tests/conformance/vectors-computed/` compare every computed read with
+  rc6's; `tests/interop/rc6_python_computed.sh` checks the refusal over rc6's fixtures.
+
+**The catalog, statements and migrations.**
+
 - **The catalog model, the composition and the canonical form** (`PBCatalogModel`, `src/protobase/catalogmodel.st`;
-  `PBComposition`, `src/protobase/compose.st`; plan Task 8): `fromAtoms:` reads a version's stored catalog as rc6's
-  `from_atoms` does and then makes `check_model` (`check:`), refusing a malformed catalog as `PBCorruptionError`
-  "The stored semantic catalog is malformed: ..."; `canonicalBytes:` writes rc6's canonical form byte for byte
-  (`tests/conformance/rc6_canonical.st`: the canonical vectors of `catalog_database`, `uml` and `keys_lifecycles`,
-  from a model, from the stored catalog and from a composition); `composeModules:` and `compose:` compose Module
-  items as `compose_modules` and `compose` do, with rc6's refusal texts; `describe:in:` and its peers read a
-  composed model. `tests/unit/catalog_model.st` replays every call rc6's own tests make into the composition
-  while they run (`tests/conformance/vectors-compose/`, recorded by `tests/interop/py_rc6_compose_vectors.py`
-  with `fetch_compose_vectors.sh`); `tests/interop/rc6_compose_describe.sh` answers every `describe` of the
-  semantic corpus with `PBComposition describe:in:` over `PBCatalogModel fromAtoms:`, the session's own keys
-  (notes, conflicts, migrations, reports and the key level) left out and counted. `PBNotation dataTypesOfCatalog:`
-  now reads the catalog through `PBCatalogModel fromCatalog:`, so a catalog `check_model` refuses gives no data
-  type, as in `proto_db` (`_isReadableCatalog:` is removed). A composed item, the model and `describe:in:`'s
-  answer keep rc6's key order: they are `PBItemMap`s (`src/protobase/itemmap.st`, a Dictionary that keeps the
-  order its keys were first put in through every enumerating selector), and so are the catalog items the
-  declarations build (a descriptor's `element`, `PBInvariant element:`, `PBIntent element`, in the order of rc6's
-  `element()`); a redefinition is folded in the order it states its fields, and `check:` walks each map in its
-  order, a plain Dictionary's being code-point order (decision P3-12). `PBResolution includes:in:registry:after:` (a view's
-  `inherited includes:`) now computes the value it finds, as rc6's `_super` walk does, so a computed attribute
-  whose evaluation is refused (a cycle) answers false, and one this port cannot evaluate (a Python-defined
-  computed, or an evaluation not implemented yet: `PBNotSupportedError`) answers true, as rc6 finds it.
-- **`PBSemanticJson`** (`src/protobase/semjson.st`): `toJson:` answers the JSON forms of rc6's agent interface
-  and of the recorder (a Decimal's text with its exponent, ISO 8601 dates and times, `{cell}`, `{bytes}`,
-  `{unknown}`, `{no_value}`, `{record}`, `{collection, count}`, a version-bound role, an entity version's row),
-  and `writeJson:on:` writes them, at any depth. A datetime in an IANA zone is refused (`docs/deviations.md`).
-- **The strict comparator** (`tests/interop/compare_semantic.py --strict`): `1` is not `1.0`, arrays keep their
-  order, no key is dropped or added, `explain` and `terms` of a query answer by presence only, refusal classes
-  one to one through `src/protobase/errors.st` and refusal texts exactly or through narrow mapped rows (decision
-  P3-5). `tests/interop/compare_semantic_selftest.sh` proves each loose comparison fails.
-- **The replay driver** (`tests/interop/rc6_semantic_replay.sh`): records the corpus, replays the selected call
-  kinds (`--kind`, `--space`, `--no-aggregate`, `--keys`), counts the Q4 and pending-writes hold-outs, and fails
-  on a kind protoBaseST does not answer yet.
-- **The model track asks for a description object** (decision P3-3): chapters M0 to M2 and their programs read
-  `(view describe: X) attributeNamed: 'name'` instead of walking Python's dictionary, and M1 introduces the
-  object and its data form, `asDictionary`. The programs still skip until the read layer exists. Decisions
-  P3-1 to P3-4 record Decimal arithmetic in protoBaseST, the refusal of `describe:` for an unknown name, the
-  description object and the refusal of computed values defined in Python.
-- **Documentation guards**: `tests/docs/model_glossary_order.sh` reads prose inside blockquotes and list items
-  (a term wrapped there is found) and leaves code alone wherever it is fenced or inlined;
-  `tests/docs/tutorial_chapters_sync.sh` asks Smalltalk guard lines of `.st` programs only. Both take a
-  repository root, and `tests/docs/guard_selftests.sh` proves each case.
-- **Model track, chapters M3 and M4 drafted**: relations and roles (both ends of one link, a link that carries
-  facts, a link without a cell of its own, an identified relationship with one, two quotes whose recipient is
-  kept as it was) and what is computed (a value worked out when read, a sum the database keeps, exact
-  decimals and division at 28 digits, a value written in Python described and refused). Their eight programs
-  skip until the read layer exists; every figure they check was computed by rc6 on the database they read,
-  and every decimal is checked by its printed digits. The ERP builder `examples/model/build_erp.py` installs
-  `erp_pricing` and writes a price agreement and deal 4's two quotes; `examples/model/build_python_rule.py`
-  writes the small database of M4's Python-only value (decision P3-7). The query spelling's aggregate is
-  rc6's one operation and its term, `PBAggregate` (decision P3-6, amending S3-Q). `tests/docs/reference_selectors.sh`
-  now reads the model track's chapters (keyword selectors checked; a unary span must be defined, pending or a
-  name of the model's programs and modules) and accepts the phase-3 plan's task numbers, lettered ones
-  included, in `tests/docs/pending_selectors.tsv`, which lists the read API the chapters cite.
-- **Model track, chapters M5 and M6 drafted**: asking well (where, isIn:, order and limit, a count, figures per
-  group with the group values nil, no value and unknown told apart, a group with no figure, refusals before
-  reading, the `undeclared_value` warning, the caveats `skipped_unknown` and `valid_time_unrestricted`,
-  `orderBy: #aggregate` against a path) and history (versions, as-of reads, a version reference read again,
-  definitions as of a version, a rename read through at read time, a series with `since:` and its
-  `definition_changed` caveat, `validAt:` on a query and on a view, `lineageOf:`). Their eight programs skip until
-  the read layer exists; every figure they check was computed by rc6 on the database they read. The ERP builder
-  adds the gadget's two price agreements, one succeeding the other, and the rename of a product's `sku` to `code`,
-  with no new commit (decision P3-8). The glossary teaches caveat in M5 and migration, valid time and lineage in
-  M6; `tests/docs/pending_selectors.tsv` lists the selectors the chapters cite. Decision P3-9, following rc6,
-  refines S3-A (an entity version's `record` is the record as read, and a name a rename left answers) and adds
-  S3-L (`lineageOf:` answers `PBLineageMember` objects, whose `asDictionary` is rc6's data form); both are listed
-  for the spelling gate.
-- **Statements as of a version** (`PBStatements`, `src/protobase/statements.st`): a version's statements read from
-  its `__semanticStatements` root (`itemsIn:`, with rc6's corruption checks), the statements in force, the
-  qualified views (`applicable:qualifiers:`, `view:qualifiers:codeModel:`: notes, conflicts, hidden labels) and the
-  composition of statements over a code model (`compose:into:`): data extensions and data types as data modules
-  (refused with the new `PBDataLayerRefusal`), then definitions, labels, defined concepts, rule levels and every
-  migration rc6 composes. A statement value that refers to a Migration record is read as its item
-  (`PBCatalogItems recordItem:path:`, `PBCatalogModel checkMigrationItem:`). `tests/unit/statements_read.st`
-  replays the 804 calls rc6's own tests make into these functions, and protoBaseST's own cases in rc6's test
-  style (`tests/interop/rc6_statement_cases.py`: hidden labels, every migration operation and branch of tighten)
-  (`tests/conformance/vectors-statements/`, recorded by the statements set of `tests/interop/py_rc6_compose_vectors.py`), `tests/conformance/rc6_canonical.st`
-  reaches the `statements`, `promote_note` and `data_extensions` canonical vectors byte for byte, and
-  `tests/unit/semantic_as_of.st` reads notes and conflicts at two versions of every corpus database whose
-  statements change them. No statement cache: each read decodes the version's root again (decision P3-13).
-- **Migrations at read time** (`PBMigrations`, `PBConversionReader`, `src/protobase/migrations.st`): a record is
-  converted to the shape its type's migrations declare when it is read (rename, change_type, attribute_to_role,
-  relation_to_relationship, promote_note; relax, tighten and reclassify convert nothing), answering the same record
-  when none applies; the migration statements of a version (`storedIn:`), those about a type and describe's
-  `migrations` list (`describedMigrationsOf:in:migrationItems:`), retired elements and the subject's type. The
-  selectors convert whole records, not fields (decision P3-14). `tests/unit/migrations_read.st` replays the 455
-  calls rc6's own tests and protoBaseST's own cases (every refusal of a conversion, records with parents and a legacy
-  field) make into these functions (`tests/conformance/vectors-migrations/`, recorded by the migrations set of
-  `tests/interop/py_rc6_compose_vectors.py`, with deterministic UUIDs); the rc6 tests whose assertions are session
-  reads, queries or writes are routed to the tasks that own them,
-  `tests/conformance/rc6_migrations_read.st` reaches the `migrations` canonical vector and its conversion cases,
-  and `tests/unit/semantic_as_of.st` compares describe's migrations across the chapter-11 database's versions.
-- **The loading rule and the semantic session's data form** (`PBSemanticStore`, `src/protobase/semstore.st`;
-  `PBSemanticSession`, `src/protobase/semsession.st`; `aSnapshot semanticSession`): a version's stored catalog is
-  verified as rc6's `verified_model` verifies it (its expressions, the composition of its modules, its code layer
-  and its statements in force, the listed modules against its module set, each module's stored item against the
-  code in this image with D87's strength rules and R263's refusal), at the session's first read, never when the
-  session is made (F27). The session answers `catalog`, `describe:` and `describe:qualifiers:` (with `migrations`,
-  `key_level`, `reports`, `write_reports` and `not_computed`), `statementView:`, `verifiedQueriesOf:`,
-  `listEntities` and `listEntities:`, `version`, `reports` and `writeReports`. `tests/unit/semantic_loading.st`
-  replays the 130 calls rc6's own tests make into them while they run, child processes included
-  (`tests/conformance/vectors-store/`, the store set of `tests/interop/py_rc6_compose_vectors.py`, decision P3-17),
-  and checks F27 and the retire row over the corpus; `rc6_semantic_replay.sh` answers the kinds describe,
-  describe_qualified, list_entities, catalog, version and verified_queries, and every one of the 1996 such corpus
-  calls outside the gate-Q4 hold-outs compares equal. The 53 hold-outs of these kinds (62 of all kinds) are listed in
-  `docs/not-done.md`, and the replay fails when they differ from the list or from `counts.json`.
-- **Verified catalog models are kept in the space** (decision P3-18, amending P3-13): a model verified once is
-  answered again for every version with the same catalog record, statements root, module directory and module list,
-  as rc6's `_VERIFIED` answers it; a refusal is never kept (`tests/unit/semantic_verified_memo.st`). The chapter-14
-  replay goes from 99.0 s to 72.4 s (`perf stat -r 3`). The corpus replay runs as five tests
-  (`tests/interop/rc6_semantic_replay_part1.sh` to `part5.sh`, `rc6_semantic_replay.sh --part i/5`), each under the
-  runner's 600 s, and `RC6_CORPUS` (a developer shortcut) is refused unless the corpus is a recording of today's
-  recorder.
-- **`listEntities:` folds case as Python's `str.casefold`** (`PBCaseFolding`, `src/protobase/casefolding.st`,
-  generated by `tools/gen_case_folding.py` with the rc6 venv's Python: 1557 code points of Unicode 16.0.0, pinned by
-  count and SHA-256; `tests/unit/case_folding.st`, `tests/unit/case_folding_generated.sh`): Greek, Cyrillic, Latin
-  Extended and the foldings longer than one code point match as in rc6.
-- **`PBSemanticSession on:` refuses as rc6 refuses** a database or a space, with rc6's text; a transaction is
-  `PBNotSupportedError` (phase 5). Thirteen checklist rows whose assertions are transaction and binding behaviour are
-  routed to phase 5 instead of ported.
-- **The corpus recorder sweeps model spaces with their modules importable** (decision P3-16): the `python_rule`
-  space was recorded as refused by rc6 for want of `erp_python_rule` in the sweeping process; the corpus counts are
-  re-pinned (2279 calls, 82 refusals, 62 Q4 hold-outs).
-- **Entity versions** (`src/protobase/entities.st`, plan Task 12a, decision P3-19): `PBEntityReader on:
-  aSemanticSession` answers `versionAt:` (the cell's record converted by the migrations in force),
-  `attribute:of:` in rc6's order (a retired name refused naming its migration, an alias read as its element, a
-  defined or data-declared concept evaluated from its expression, a field read through the registry with its
-  default, `nil` for a field with none, UNKNOWN and NO_VALUE as themselves), `notes:` and `notesUsage:`;
-  `PBSchema` reads the composed catalog. A record of a type of the catalog is resolved with rc6's implicit
-  parents: its type name, or a data type's name and supertypes (D110), after its persisted parents
-  (`PBResolution resolve:in:registry:implicit:`, `linearize:registry:implicit:`). `PBEntityRecord` is the
-  generic record class of a type with no class here: a conversion of a stored record of such a type answers one
-  (`PBOpaqueAtom >> _pbMigratedWithState:` no longer refuses), and `PBMigrations` reads a stored record's
-  fields through the protocol every atom answers. Reading an intent off a version, and navigating a role, are
-  `PBNotSupportedError` until Tasks 19 and 12b (`docs/deviations.md`). `tests/unit/entity_read_fields.st`
-  replays the 34 entity reads rc6's own tests make (recorded by `tests/interop/py_rc6_entity_reads.py`, pinned)
-  and ports the in-memory rows of `test_semantic_classes.py`; `tests/interop/rc6_corpus_implicit_parents.sh`
-  compares the implicit parents of every entity record of the corpus with rc6's, and guards P2-2 on the
-  databases that list `library_model`; `semantic_as_of.st` reads one cell at two versions whose definitions
-  differ; `rc6_python_computed.sh` reads deal 1 of the Python-rule database as an entity version.
-- **Entity versions navigate their roles; computed attributes and aggregates are evaluated** (plan Task 12b,
-  decision P3-20, which supersedes P2-15): `PBEntityReader navigate:from:` ports rc6's `Operations.navigate`: a
-  one end answers the version its stored value designates (`versionOf:`: a handle's current version, a
-  version-bound reference's bound version, `isBound`, converted without notes, a relationship atom's version, or
-  nil), a many end a `PBMembers` in the stored collection's traversal order (`size`, `do:`, `first`, `at:` on an
-  ordered end only, 1-based, refused with rc6's `PBValidationError` texts (decision P3-21), `includes:` by identity, `collect:`, `allSatisfy:`, `asArray`), the members of a
-  maintained-key end's entry records; `attribute:of:` navigates a role; `PBEntityVersion >> cell`. A one end bound
-  by lineage was `PBNotSupportedError` until Task 13. Every computed attribute and aggregate is now evaluated when
-  read, its cells read through a `PBReadContext` (`src/protobase/resolution.st`): the session's snapshot for an
-  entity version, the view's reader for an object view; a Computed defined in Python stays refused (P3-4). The
-  kind of a catalog expression is now inferred from its stored tree too (`PBSchema termKind:type:` took only
-  Arrays, so a maintained aggregate created as the Integer 0 read as 0 where rc6 reads the Decimal 0).
-  `PBSemanticJson` writes `PBMembers` as `{"members", "ordered"}`. `tests/unit/entity_read_roles.st` replays 29
-  role reads of 5 rc6 tests (a second pinned set of `py_rc6_entity_reads.py`, which now records `navigate` and
-  addresses a read by its path of roles) and checks what those tests assert on the stored atoms, entries and
-  aggregates, and the model track's bound references, cells and members over `build_erp.py`'s database;
-  `entity_read_fields.st` now compares 36 reads, the two role reads Task 12a held out included;
-  `descriptor_resolution.st` compares every computed vector with rc6's answer; `rc6_corpus_resolution.sh` compares
-  every computed value of the corpus (rule `PYTHON_COMPUTED` replaces `COMPUTED`) and reuses a corpus named by
-  `RC6_CORPUS`.
-- **Valid time and lineage are read** (plan Task 13, D108, D109, D111; decision P3-22): `PBSemanticSession >>
-  validAt:` answers a new session at a date (a `CalendarDate` or a `DateTime`; anything else is refused with rc6's
-  text), the receiver unchanged and the verified model shared. A one end bound by lineage, which Task 12b refused,
-  now follows the member of the lineage that holds at the session's date, or now without one (rc6's
-  `resolve_lineage`; two members holding are refused naming them), through navigation and through an expression's
-  path step. At a date, a many end's `PBMembers` gives only the members whose period holds (`size`, `do:`, `at:`
-  and `includes:` follow them; `collection` stays the stored one). `lineageOf:` lists a lineage in the order of
-  its periods. `src/protobase/validtime.st` holds `PBPeriods` (rc6's `period_holds`, `_bounds`, `_now`,
-  `Periods`) and `PBLineage`. `tests/unit/entity_read_roles.st` replays 80 reads of 12 rc6 lineage, valid-time and
-  identity tests (a third pinned set of `py_rc6_entity_reads.py`, set `lineage`, which records sessions at a date
-  and `lineage`, `size`, `includes`, `collection_count` and `valid_at`); `tests/unit/valid_time_read.st` compares
-  members, positions and lineages at dates over `build_erp.py`'s database and an ordered end with periods, against
-  rc6's answers recorded by `tests/interop/py_rc6_valid_time.py`; the semantic replay answers the corpus's
-  `lineage` calls.
-- **Semantic queries: origins, filters, projection, order and limit** (plan Task 14a; decision P3-23):
-  `PBSemanticSession >> query:` and `query:members:` answer rc6's `SemanticSession.query` through
-  `PBSemanticQueryEngine` (`src/protobase/semquery.st`): `check:` is rc6's `check_query`; the origins `root`,
-  `cell`, `via` and `extent` (D79); `where` (over a stored end, the conjuncts rc6 plans go to `PBQuery` and its
-  indexes, so `explain` names the indexes read), `of_type`, `order_by` (stable, a member lacking the term last),
-  `limit` and `select`; the answer `{rows, explain, version, query, terms}`, the `valid_time_unrestricted` caveat
-  and `members`. A query's own `valid_at` reaches lineage steps (`PBEntityConceptReader >> readingInstant`).
-  `PBExpressionEvaluator toPlanner:defaults:` is rc6's `to_planner`; `PBSchema >> plannable:` and
-  `periodRefusal:type:` are rc6's `Schema.plannable` and `period_refusal`. Aggregates and `group_by` are refused
-  until Task 14b, `since` until Task 15. `tests/unit/semantic_query_shape.st` replays the 84 queries,
-  `check_query` and `to_planner` calls of 41 rc6 test runs (a fourth pinned set of `py_rc6_entity_reads.py`, set
-  `query`, which now runs parametrized tests once per parameter set), plans and terms compared too, and the
-  queries chapters M5 and M6 rely on over `build_erp.py`'s database (recorded by
-  `tests/interop/py_rc6_query_erp.py`); `rc6_semantic_replay.sh --kind query --no-aggregate` replays the corpus's
-  queries without aggregates (97 with one are Task 14b's, one is held out for Task 15, counted); a query selecting
-  a computed attribute defined in Python is refused (P3-4) where rc6 answers 6000.0
-  (`tests/interop/rc6_python_computed.sh`). Fix round 1: an extent leaves out a cell whose name has no `#`, as
-  rc6's `family_cells` (recorded by `tests/interop/py_rc6_extent_prefix.py`); a computed attribute or aggregate
-  the code registry resolves reads under the query's periods (`PBReadContext implicit:source:periods:`, rc6's
-  `reading_periods`); the replay holds out answers with a `skipped_unknown` caveat for Task 14b.
-- **Semantic queries: aggregates and grouping, exact** (plan Task 14b; decision P3-24): a query's `aggregate`
-  (`['count']`, or `sum`, `min`, `max` or `avg` of a term) answers one row holding the figure under the
-  operation's name, exact through `PBDecimalMath` (`avg` divides at 28 digits) and in the kind the catalog
-  declares for the term (D89: a sum of decimals over no member is the `Decimal` 0); `group_by` answers one row per
-  group in the order the groups first appear, a missing group value `nil` (apart from `PBNoValue` and
-  `PBUnknown`), a group with no contributing term without the operation's key, ordered by group terms or by
-  `'aggregate'` and cut by `limit` after the order; the `skipped_unknown` caveat counts the `PBUnknown` terms each
-  aggregate skipped by the slash path of its term (D83); at a `valid_at`, a maintained aggregate over members with
-  a period is computed at that date. `tests/unit/semantic_query_aggregate.st` replays the 61 queries of 22 rc6 test
-  runs (a fifth pinned set of `py_rc6_entity_reads.py`, set `aggregate`), the reads of the ERP experiment's
-  starting cells and of a fresh rc6 process reading a data type's records (a sixth set, `starting`, which also
-  records `get`), and 18 aggregate queries chapters M4 and M5 rely on over `build_erp.py`'s database (recorded by
-  `tests/interop/py_rc6_query_aggregate.py`); `semantic_query_shape.st` now replays the 5 aggregate queries Task
-  14a held out; `rc6_semantic_replay.sh --kind query` replays every corpus query but those of Task 15 and gate Q4
-  (its `--no-aggregate` flag and the `skipped_unknown` hold-out are gone); a sum of a computed attribute defined
-  in Python is refused (P3-4) where rc6 answers 6000.0 (`rc6_python_computed.sh`). Fix round 1: the replay
-  compares the 45 corpus answers whose every diagnostic is `mixed_units` without their `diagnostics` (204 of 229
-  replayed, 16 held out for Task 15), both counts pinned per space by `tests/interop/rc6_semantic_query_pins.tsv`,
-  and the unit test pins the stripped finding codes; `PBResolution expressionValueOf:` walks past the record's own
-  attributes, as rc6's `RegistryReader.default`, so a computed attribute of the registry that reads a maintained
-  aggregate at a query's date reads it recomputed, not stored.
-- **Semantic queries: refusals before reading, caveats, diagnostics, history** (plan Task 15; decision P3-25):
-  `src/protobase/semdiag.st` ports rc6's diagnostics (`PBSemanticDiagnosis`), `kinds.query_refusals`
-  (`PBKinds checkKinds:schema:type:`) and the reads, rule caveats and definition changes of `rules`
-  (`PBTermReads`, `PBSemanticRules`). `PBSemanticSession >> query:members:` refuses before reading what can never
-  hold (a comparison or computation across declared kinds, a value outside an enforced list, a unit the query
-  cannot check), answers the rest under `diagnostics`, and `diagnose:` answers them without reading; the caveats
-  are rc6's, in its order: `rule` (rules not enforced that the query reads, through computed attributes, aggregates,
-  roles, subtypes and supertypes), `valid_time_unrestricted`, `definition_changed` (with `since`, a version number
-  or reference no later than the version read: each element read whose definition changed, with the statements,
-  acts and attributions of the versions in between) and `skipped_unknown`. An undeclared step whose subject is a
-  qualified defined concept is refused saying why (D101). `tests/unit/semantic_query_checks.st`,
-  `semantic_query_diagnostics.st` and `semantic_query_enforced.st` replay the 131 query and diagnose calls of 123
-  rc6 test runs (three more pinned sets of `py_rc6_entity_reads.py`, `checks`, `diagnostics` and `enforced`, split
-  so that each test fits the runner's time; three over a computed attribute defined in Python held out, P3-4, their
-  definition caveats compared) and check rc6's direct `definition_changes` and `query_caveats` calls over the
-  catalogs its tests built, with the fixture modules of rc6's rule and definition-change tests added to `tests/unit/_acmefixtures.st`;
-  `semantic_query_checks_erp.st` checks the refusals, warnings and caveats chapters M5 and M6 rely on against rc6's
-  answers over `build_erp.py`'s database (`tests/interop/py_rc6_query_checks.py`); `semantic_query_aggregate.st`
-  and `rc6_semantic_replay.sh --kind query` compare answers whole, diagnostics included: the Task 15 hold-out and
-  `tests/interop/rc6_semantic_query_pins.tsv` are gone. The rc6 tests that call the agent surface
-  (`operations.query`, `check_query`) are routed to Task 18. History reads: `tests/unit/history_links.st` (a root's
-  stored form, an old root read after 593 commits, an as-of walk of 500 versions, atom cache 0 and 50) and
-  `history_readers.st` (three writer and four reader actors; with a cache of 16 the readers miss more than 50 times
-  its bound): `PBFileStorage >> atomCacheMisses` counts the atom cache's misses (rc6's `atom_cache_stats()`).
-- **The full rc6 semantic corpus replay** (plan Task 16; decision P3-26): `tests/interop/rc6_semantic_replay.sh`
-  with no filter (`--full`) replays every recorded call of every kind over every space and checks that the corpus's
-  spaces, kinds and records per space and kind are `counts.json`'s, and that each one is replayed or on one of the
-  two pinned hold-out lists of `docs/not-done.md`: gate Q4's (62) and gate Q5's `pending_writes` (0, a new list
-  checked as the Q4 list is). The "not yet" bucket of unanswered kinds is gone: a kind the Smalltalk side does not
-  answer fails the run. The runner's five parts are slices of the full replay. Over the 63 spaces, 2217 of 2279
-  calls are replayed and compared whole, every one equal to rc6's answer; no fix was needed.
-- **The phase-3 gate answers recorded** (plan Task 17; decisions P3-27 to P3-33): the maintainer accepted the
-  gate's recommendations on 2026-12-20. Entity versions answer the catalog's names through `doesNotUnderstand:` and
-  raise on a miss, departing from P2-18 (P3-27); the query, answer and description spellings stand, with P3-6's
-  single aggregate (P3-28); the step-6 agent subset is phase 3's Task 18 (P3-29); `library_model` and `erp_priced`
-  become test fixtures (P3-30); calls over uncommitted writes are deferred to phase 5, pinned by count, 0 today
-  (P3-31; `not-done.md`'s list moves to a phase-5 section). Gate items Q8 and Q9 (aliases and `record`; lineage
-  members as objects) are accepted by controller ruling, pending the maintainer's confirmation (P3-32, P3-33).
-- **The rc6 semantic corpus replays whole** (plan Task 17 Step 5; decision P3-30, gate answer Q4): `library_model`
-  and `erp_priced`, which rc6's chapter scripts 01a and 08 declare inside the script, have Smalltalk versions as test
-  fixtures, `tests/fixtures/modules/library_model.st` and `erp_priced.st`, loaded only by the semantic replay and not
-  shipped. The 62 records the corpus held out for gate Q4 are replayed: 2279 of 2279 calls equal to rc6's answers,
-  the Q4 list of `docs/not-done.md` is empty and `counts.json` pins `held_out_q4` 0. `rc6_compose_describe.sh` now
-  compares 1646 describes (30 more), and `semantic_as_of.st` counts them as unchanged.
-- **Step 6: the agent's describe and query** (plan Task 18; decisions P3-34 to P3-36, P3-42 and P3-43): `PBSemanticJson
-  fromJson:kind:` reads the agent's JSON forms back; `PBAgentRead` (`src/protobase/agentread.st`) answers
-  `listEntities:`, `describe:` and catalog-mode `query:` and `checkQuery:` as rc6's agent operations do, a personal
-  or secret attribute withheld from rows, terms, notes, reports and verified queries, and refused in any part of a
-  query before anything is read; an evaluation failure reaches the agent by part, kind and operand kind only (the
-  engine tags the part: `PBDBError >> markPart:`). `PBSemanticSession >> verbalization:` says a type's roles,
-  lifecycles and rules in English. `tools/step6.sh` writes the step-6 output: rc6's 11 cross-language tests pass
-  over it and the demo's step 6 reports it equal (`tests/interop/rc6_step6.sh`). `tests/unit/agent_replay.st`
-  compares strictly the 1063 calls of rc6's tests (their catalog-mode agent calls, `verifiedQueries:` included, and
-  the session calls they compare them with) in 16 parts, at most min(4, nproc / 2, MemAvailable / 1.2 GB) at once
-  (P3-42), and names every call of another agent function as a counted hold-out; `tests/unit/agent_fail_closed.st`
-  compares, over stores rc6 builds, the fail-closed paths of Review Focus 5 (a mistyped member, a damaged
-  sensitivity, a code difference, a corrupt store), the evaluator's operand descriptions, the audits' caveat
-  screening, the `rel` fixture's describe and verbalization, and `PBSemanticQueryEngine queryStored:tree:`, the
-  subset of rc6's stored-structure engine two rows ask of it (P3-43). `describeOperand:` names a record with no
-  class of its own by its stored type name, as rc6 does. `tests/unit/agent_withholding.st` and
-  `tests/unit/agent_internals.st` add the withholding over the demo's database and the rc6 tests that call no agent
-  operation. Raw mode, the baseline, `operations.history` and two failures the narrow agent boundary passes with
-  their message stay deferred (40 checklist rows, each naming its missing assertion); the operator's log is a
-  permanent deviation. The replay helper releases a space after its last request and splits a recording with
-  `subStrings:` (protoST's `String >> lines` is quadratic).
+  `PBComposition`, `src/protobase/compose.st`): `fromAtoms:` reads a stored catalog as rc6's `from_atoms` and
+  checks it as `check_model` (a malformed one is `PBCorruptionError`), `canonicalBytes:` writes rc6's canonical form
+  byte for byte, and `composeModules:`, `compose:` and `describe:in:` compose and read a model with rc6's texts and
+  key order (`PBItemMap`, `src/protobase/itemmap.st`; P3-12). `tests/unit/catalog_model.st` replays every call
+  rc6's tests make into the composition (`tests/conformance/vectors-compose/`); `tests/conformance/rc6_canonical.st`
+  reaches the canonical vectors of `catalog_database`, `uml`, `keys_lifecycles`, `statements`, `promote_note` and
+  `data_extensions`; `tests/interop/rc6_compose_describe.sh` answers the corpus's 1646 describes.
+- **Statements as of a version** (`PBStatements`, `src/protobase/statements.st`, P3-13): the statements in force,
+  the qualified views (notes, conflicts, hidden labels) and their composition over a code model (data extensions and
+  types, definitions, labels, defined concepts, rule levels, migrations), with rc6's corruption checks.
+  `tests/unit/statements_read.st` replays the 804 calls rc6's tests make into these functions.
+- **Migrations at read time** (`PBMigrations`, `PBConversionReader`, `src/protobase/migrations.st`, P3-14): a record
+  is converted to the shape its type's migrations declare when it is read (rename, change_type, attribute_to_role,
+  relation_to_relationship, promote_note); describe's `migrations` list, retired elements and the subject's type.
+  `tests/unit/migrations_read.st` replays 455 recorded calls; `tests/conformance/rc6_migrations_read.st` reaches the
+  `migrations` canonical vector.
 
-- **The model view: entity versions, the query spelling, the description object** (plan Task 19; decisions P3-37 to
-  P3-41 and P3-44): `aSnapshot model` answers a `PBModelView` (`src/protobase/model.st`) whose `entities`, `describe:`,
-  `statementsAbout:`, `entityAt:`, `lineageOf:` and `validAt:` read the version's semantic session. An entity
-  version answers its catalog's names as unary messages and raises `doesNotUnderstand:` on a miss (S3-A), an alias
-  included; `cell` is now the cell name, `=` and `hash` go by the stored record, `record` reads an attribute it
-  does not hold as `nil` (a `PBStoredEntityRecord` of a stored opaque atom, P3-44), and an intent's name answers a
-  `PBBoundIntent` (the intent-binding deviation ends; running one stays phase 5's). Queries are spelled with
-  `PBModelQuery`, `PBAttr` and `PBAggregate` (`src/protobase/modelquery.st`), and answer a `PBModelAnswer`;
-  descriptions are `PBDescription` and `PBDescribedElement` objects, lineage members `PBLineageMember`. All 229
-  query records of the rc6 corpus answer as rc6's when spelled (`tests/interop/rc6_query_spelling.sh`), and
-  `tests/unit/model_view.st` ports the four checklist rows routed to this task.
-- **The model track runs: chapters M0 to M6 and M8's example 2** (plan Task 20; decisions P3-45 and P3-46). Every
-  program of chapters M0 to M6 and M8 has lost its pending guard and passes; the chapters' status notes and limits
-  say so. `examples/model/run_with_erp_database.sh` (new) builds `build_erp.py`'s and `build_python_rule.py`'s
-  databases with the pinned rc6 venv and runs the M0-M6 programs, as `run_with_modules_database.sh` runs M8's;
-  `tests/run_tests.sh` runs both scripts and lists the programs on its exclusion list. Library changes the
-  programs needed: `PBMembers >> inject:into:` (M1 sums an order's invoices), and an entity version answers a
-  name its registry defines for its record, a module's method or data default, as rc6's `record[name]` does
-  (`deal label`, `deal resolve: 'label'`; P3-46): `PBObjectView class >> record:reader:context:` makes a view
-  whose lookups, `inherited` included, take the record's type as its implicit parent; a method is answered only
-  at the arity its block takes (`PBExtensionMethod >> accepts:`), and `tests/unit/entity_registry_names.st`
-  checks all of it against rc6's answers (`tests/interop/py_rc6_registry_names.py`). The programs of M0 and M1
-  add decimals with `PBDecimalMath exactAdd:to:` and `exactSubtract:from:`, since protoST's `Decimal` has no `+`;
-  M1's edge checks rc6's refusal text for an undescribed term, and M8's example 2 prints `6000.0`, as Python does.
-- **The learner review of chapters M3 to M6** (plan Task 21; decision P3-47), by a Smalltalker and a Python
-  programmer, is recorded verbatim in `docs/tutorial/model/reviews/2026-12-phase3.md`, with a disposition for
-  each of its 94 findings. M6's opening problem now says why the glossary review's two statements, one
-  definition of `erp.SalesOrder.total` per business unit, put a caveat on the order totals; the concept pages
-  and M0 to M2 no longer call reading the model unbuilt; the track's README names model, catalog and view
-  together and gains "Running the programs" (what to install, how to run a chapter or one program, what the
-  `Import from:` lines load); the glossary gains `view` and `diagnostics`, and its "model", "module",
-  "definition" and "version" are sharpened; M3 restates the rule for `=` and its example 1 checks
-  `deal typeName` (10 checks); `reading-smalltalk.md` shows how a block is called.
-- **Phase 3 verified** (plan Task 22; decision P3-48). The strict checks pass: `STRICT=1 rc6_sections.sh` and the
-  five checklists under `PHASE3_FINAL=1` defer no row to a task of this phase (rows deferred to phases 5 and 6
-  stay). Ten of the eleven rows Task 1 had routed to Tasks 7 and 10 are ported: six read-time conversions of a note promotion
-  and the kind a migration in force gives a field (`entity_read_fields.st`), two versions bound before and after a
-  promotion read through the role and by a query (`semantic_query_aggregate.st`), and the session's refusal of a
-  comparison across kinds (`semantic_query_checks.st`, `agent_internals.st`); the eleventh, an acceptance refusal
-  and a dry run, goes to phase 5 (the subject of commit b8575b0 miscounts them as eleven ported). **Fixed:** a computed attribute a module defines now reads a field a migration
-  moved (an attribute stored under another key, an alias) as rc6's `RegistryReader.default` reads it, through the
-  session's migrated names (`PBReadContext` carries the schema; `PBResolution expressionValueOf:...`); before, it
-  read the field as absent (a `change_type` of `surface` made `half` answer `nil` where rc6 answers 4.5). The
-  resolution harnesses (`rc6_corpus_resolution.sh`, `rc6_corpus_module_items.sh`,
-  `rc6_corpus_implicit_parents.sh`) now hold `library_model` and `erp_priced` on both sides: `proto_db` imports
-  their rc6 texts read from the chapter scripts (`tests/interop/py_rc6_chapter_modules.py`), protoBaseST loads
-  their test fixtures, and their databases are compared in full. `bench/run_semantic_read.sh` measures the read
-  layer's hot paths under `perf stat`, verified against `proto_db`'s answers (`docs/deviations.md`, "The semantic
-  read layer"). The full suite: 432 passed, 0 failed, 1 skipped (the numpy venv).
+**The semantic session and entity versions.**
+
+- **The loading rule** (`PBSemanticStore`, `src/protobase/semstore.st`; `PBSemanticSession`,
+  `src/protobase/semsession.st`; `aSnapshot semanticSession`): a version's catalog is verified as rc6's
+  `verified_model` verifies it at the session's first read (F27). The session answers `catalog`, `describe:`,
+  `describe:qualifiers:`, `statementView:`, `verifiedQueriesOf:`, `listEntities` and `listEntities:` (case folded as
+  Python's `str.casefold`, `PBCaseFolding`, 1557 code points of Unicode 16.0.0), `version`, `reports`,
+  `writeReports`, `verbalization:` and `validAt:` (a new session at a date, P3-22). `PBSemanticSession on:`
+  refuses a database or a space with rc6's text; a transaction's session is phase 5. `tests/unit/semantic_loading.st`
+  replays the 130 calls rc6's tests make into the store and session.
+- **What is kept** (P3-18, P3-50): a verified model is kept in the space under the immutable roots it was verified
+  from (rc6's `_VERIFIED`, 64 entries, a refusal never kept), and a session keeps its schema and migration items;
+  every other answer is computed when asked (P3-13). `tests/unit/semantic_verified_memo.st` checks each kept value
+  against a fresh one.
+- **Entity versions** (`PBEntityReader`, `PBEntityVersion`, `PBSchema`, `src/protobase/entities.st`; P3-19, P3-20,
+  P3-39, P3-44, P3-46): `versionAt:` reads a cell's record converted by the migrations in force; `attribute:of:` and
+  the version's unary messages read in rc6's order (a retired name refused, an alias read as its element, a
+  defined or data-declared concept evaluated, a field through the registry with its default, UNKNOWN and NO_VALUE
+  as themselves), with rc6's implicit parents (D110). `at:` takes a String or a Symbol and refuses an empty or
+  `_`-prefixed name with rc6's text, and `attribute:` checks the name as `at:` does. `navigate:from:` is rc6's
+  `Operations.navigate`: a one end answers the version its stored value designates (a version-bound reference's
+  bound version, `isBound`), a many end a `PBMembers` (1-based `at:` on an ordered end, rc6's position texts,
+  P3-21). `cell` is the cell name; `=` and `hash` go by the entity and the stored record, the one a binding holds
+  for a bound version, as rc6's equality holds within a session. A module's method or data default answers on the
+  version's registry view, a method without the migrated-names hook, as rc6 runs it after `reading()` exits;
+  `respondsTo:` lets a corruption propagate, as Python's `hasattr` does. An intent's name answers a
+  `PBBoundIntent` (running it is phase 5). `tests/unit/entity_read_fields.st` and `entity_read_roles.st` replay rc6's
+  entity and role reads; `tests/unit/registry_method_reads.st` checks the method view, bound versions, a query at
+  a date over a registry computed attribute and the alias branch of the migrated-names read against reads
+  recorded from rc6 (`tests/interop/py_rc6_registry_reads.py`); `tests/interop/rc6_corpus_implicit_parents.sh`
+  compares the implicit parents of the corpus's 328 entity records.
+- **Valid time and lineage** (`PBPeriods`, `PBLineage`, `src/protobase/validtime.st`; D108, D109, D111, P3-22): a
+  one end bound by lineage follows the member that holds at the session's date (two holding are refused naming
+  them), through navigation and an expression's path; at a date, a many end gives only the members whose period
+  holds; `lineageOf:` lists a lineage in the order of its periods. `tests/unit/valid_time_read.st` compares members,
+  positions and lineages at dates with rc6's (`tests/interop/py_rc6_valid_time.py` and
+  `py_rc6_members_position.py`, pinned by count and SHA-256).
+
+**Semantic queries.**
+
+- `PBSemanticSession >> query:` and `query:members:` answer rc6's `SemanticSession.query` through
+  `PBSemanticQueryEngine` (`src/protobase/semquery.st`, P3-23 to P3-25): `check:` is rc6's `check_query`; the
+  origins `root`, `cell`, `via` and `extent` (D79); `where` (the conjuncts rc6 plans go to `PBQuery` and its indexes,
+  so `explain` names them), `of_type`, `order_by`, `limit`, `select`, `valid_at`, `since`; aggregates and
+  `group_by`, exact through `PBDecimalMath`, in the kind the catalog declares (D89), with the `skipped_unknown`
+  caveat (D83). `src/protobase/semdiag.st` ports rc6's diagnostics, `kinds.query_refusals` and the rule caveats:
+  what can never hold is refused before anything is read, the rest answered under `diagnostics`, and the caveats
+  `rule`, `valid_time_unrestricted`, `definition_changed` and `skipped_unknown` come in rc6's order.
+  `tests/unit/semantic_query_shape.st`, `semantic_query_aggregate.st`, `semantic_query_checks.st`,
+  `semantic_query_diagnostics.st`, `semantic_query_enforced.st` and `semantic_query_checks_erp.st` replay the
+  queries of rc6's tests and those the model track relies on, each recording pinned by count and SHA-256. History
+  reads are checked over many versions and actors (`tests/unit/history_links.st`, `history_readers.st`;
+  `PBFileStorage >> atomCacheMisses`).
+
+**The agent's read operations** (step 6; `PBAgentRead`, `src/protobase/agentread.st`; `PBSemanticJson`,
+`src/protobase/semjson.st`; P3-34 to P3-36, P3-42, P3-43, P3-49).
+
+- `listEntities:`, `describe:` (qualified too) and catalog-mode `query:` and `checkQuery:` answer as rc6's agent
+  operations: a personal or secret attribute is withheld from rows, terms, notes, reports and verified queries,
+  and refused in any part of a query before anything is read. The boundary catches every failure, as rc6's
+  `_boundary` does: an evaluation failure reaches the agent by part, kind and operand kind only, and any other
+  failure keeps its class with a message naming only the operation and the kind (P3-49). `toJson:` and
+  `fromJson:kind:` are rc6's JSON forms; a time keeps its UTC offset, `+HHMM` read as `+HH:MM`, and the
+  parses inside the boundary catch only parse failures, as rc6's do.
+  `tools/step6.sh` writes the step-6 output, which rc6's 11 cross-language tests pass (`tests/interop/rc6_step6.sh`).
+- `tests/unit/agent_replay.st` compares strictly the catalog-mode agent calls rc6's tests make and the session calls
+  they compare them with (a qualified describe with its qualifiers), in parts sized to the machine (P3-42),
+  every other agent call a counted hold-out checked under its rc6 test's name; `agent_fail_closed.st`,
+  `agent_withholding.st`, `agent_internals.st` and `agent_boundary.st` check the fail-closed paths of Review Focus 5, the withholding over the demo's database, the
+  rc6 tests that call no agent operation and the boundary's catches. Raw mode, the baseline and
+  `operations.history` stay deferred (each checklist row names its missing assertion); the operator's log is a
+  permanent deviation.
+
+**The model view and the model track.**
+
+- `aSnapshot model` answers a `PBModelView` (`src/protobase/model.st`; P3-27, P3-28, P3-37 to P3-41) whose
+  `entities`, `describe:`, `describe:qualifiers:`, `statementsAbout:`, `entityAt:`, `lineageOf:` and `validAt:`
+  read the version's session; queries are spelled with `PBModelQuery`, `PBAttr` and `PBAggregate`
+  (`src/protobase/modelquery.st`, P3-6) and answer a `PBModelAnswer`; descriptions are `PBDescription` and
+  `PBDescribedElement` objects, lineage members `PBLineageMember`, all immutable. All 229 query records of the
+  corpus answer as rc6's when spelled (`tests/interop/rc6_query_spelling.sh`); `tests/unit/model_view.st` compares
+  the view's reads, three qualified describes among them, with rc6's.
+- Chapters M0 to M6 and M8's example 2 run, against databases rc6 builds (P3-45): the test runner runs
+  `examples/model/run_with_erp_database_00_03.sh` and `_04_06.sh` (each a slice of
+  `examples/model/run_with_erp_database.sh`, which refuses an argument that is not a chapter number) and
+  `run_with_modules_database.sh`. The learner review of M3 to M6 is recorded with a disposition for each of its 94
+  findings (`docs/tutorial/model/reviews/2026-12-phase3.md`, P3-47).
+
+**Verification.**
+
+- The full rc6 semantic corpus replays whole (P3-26, P3-30, P3-31): over its 63 spaces, all 2279 recorded calls are
+  replayed and compared strictly, every one equal to rc6's answer; no call is held out (gate Q4's list and gate
+  Q5's `pending_writes` are both empty, pinned by `counts.json`). `library_model` and `erp_priced` have Smalltalk
+  versions as test fixtures (`tests/fixtures/modules/`). The runner runs the replay as five parts
+  (`tests/interop/rc6_semantic_replay_part1.sh` to `part5.sh`), which the replay checks are exactly its parts and
+  partition every space.
+- The closed phases' final modes are the default of `tests/run_tests.sh` (`PHASE2_FINAL`, `PHASE3_FINAL`,
+  `STRICT`): no checklist row is deferred to a task of phase 2 or 3, and `tests/conformance/rc6_sections.sh` has
+  no `planned:` row. Every recorder whose output a test compares is pinned by count and SHA-256
+  (`tests/interop/rc6_pin.py` for the live ones).
+- `bench/run_semantic_read.sh` measures four hot paths (entity reads, a kit query, describes, grouped queries),
+  each run verified against `proto_db`'s answers (`docs/deviations.md`, "The semantic read layer").
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

@@ -16,8 +16,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 source "$HERE/env_rc6.sh"
 SRC="${PROTOBASE_REPO:-$REPO/../ProtoBase}"
 TAG_COMMIT="$(sed -n 's/^TAG_COMMIT="\(.*\)"$/\1/p' "$HERE/setup_venv_rc6.sh")"
-PINNED_LINES=13
-PINNED_SHA256=897595470a69ded6aefebae5dd6d2e08be745e50ae570647c8f17637b3f3a87b
+PINNED_LINES=19
+PINNED_SHA256=20b14156e811692d319f8f5539a7937f0e2198e9f94ba0d66ab3e09146f15e76
 fail() { echo "FAIL: $*"; exit 1; }
 
 OUT="${1:-}"

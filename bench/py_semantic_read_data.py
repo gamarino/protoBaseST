@@ -23,7 +23,11 @@ empty):
                               tree, in the agent JSON form, which the bench reads back with PBSemanticJson fromJson:
                               as rc6's operations.from_json reads it, and the rows rc6's session answers for that
                               tree: their count and the sum, a Decimal text)
-    describe                  per type of TYPES, the number of attributes and of constraints of describe(type)
+    describe                  per type of TYPES, the number of attributes and of constraints of describe(type),
+                              and their names, sorted (findings L278: the bench checks the content, not only counts)
+    grouped                   two group_by trees over the orders (by state: a count, and the sum of total) and the
+                              rows rc6's session answers for them: per state, the count and the sum as a Decimal
+                              text (workload d, finding L273: the planner's group path)
 
 bench/run_semantic_read.sh multiplies these by the number of calls of each run and compares the bench's WORK lines
 with the products. Nothing is timed here.
@@ -103,13 +107,23 @@ def main() -> None:
         answer = s.query(operations.from_json(tree))
         rows = answer["rows"]
         described = {t: {"attributes": len(s.describe(t)["attributes"]),
-                         "constraints": len(s.describe(t).get("constraints", []))} for t in TYPES}
+                         "constraints": len(s.describe(t).get("constraints", [])),
+                         "names": sorted([a["name"] for a in s.describe(t)["attributes"]]
+                                         + [c["name"] for c in s.describe(t).get("constraints", [])])}
+                     for t in TYPES}
+        grouped_tree = {"from": ["extent", "acme.sales.Order"], "group_by": [["attr", "state"]],
+                        "aggregate": ["count"]}
+        grouped_sum_tree = {"from": ["extent", "acme.sales.Order"], "group_by": [["attr", "state"]],
+                            "aggregate": ["sum", ["attr", "total"]]}
+        grouped = {"tree": grouped_tree, "sum_tree": grouped_sum_tree,
+                   "counts": {str(r["group"][0]): r["count"] for r in s.query(grouped_tree)["rows"]},
+                   "sums": {str(r["group"][0]): str(r["sum"]) for r in s.query(grouped_sum_tree)["rows"]}}
         with open(os.path.join(outdir, "cells.txt"), "w", encoding="utf-8") as f:
             f.write("\n".join([company.name, products["widget"].name] + cells) + "\n")
         expected = {"customers": cells, "entity": entity,
                     "query": {"name": "widget_units_in_june", "tree": tree, "rows": len(rows),
                               "sum": str(rows[0]["sum"])},
-                    "describe": described}
+                    "describe": described, "grouped": grouped}
         with open(os.path.join(outdir, "expected.json"), "w", encoding="utf-8") as f:
             json.dump(expected, f, indent=1, default=str)
         print(f"py_semantic_read_data: {customers_n} customers, {orders_n} orders, query rows {len(rows)} "

@@ -87,8 +87,8 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
       what navigating a many end answers (rc6's Members): the members as versions in the stored collection's
       traversal order (its own comment, below)
 
-Nothing is cached (decision P3-13): every answer reads the session's verified model (PBSemanticStore's memo, P3-18)
-and the snapshot. The implicit parents of a record that is itself reached as a parent of another record are given
+Nothing else is cached (decision P3-13): every answer reads the session's verified model (PBSemanticStore's memo,
+P3-18), the schema and migration items the session keeps (P3-50) and the snapshot. The implicit parents of a record that is itself reached as a parent of another record are given
 too: the session's block is asked for every object node of the walk.
 
 What protoBaseST answers differently (docs/deviations.md): invoking a bound intent is phase 5's; PBMembers answers
@@ -352,10 +352,18 @@ PBSchema >> plannable: aTypeName
 "=== the kind of a term (kinds.py term_kind :228, _Kinds :74 without strictness) ===================="
 
 "The kind of the term aNode evaluated on an entity of aTypeName ('int', 'decimal', 'bool' or another value kind
- of the catalog), nil when the catalog does not say. Never refuses."
+ of the catalog), nil when the catalog does not say. Never refuses: the failures rc6's term_kind reads as None
+ (TypeError, KeyError, IndexError, AttributeError) answer nil, any other passes (finding 12a M7)."
 PBSchema >> termKind: aNode type: aTypeName
   ^ [self _kindOf: aNode type: aTypeName active: OrderedCollection new]
-    on: Error do: [:e | e return: nil].
+    on: Error do: [:e | (PBSchema _isShapeFailure: e) ifFalse: [e pass]. e return: nil].
+
+"Whether anError is one of the failures rc6's kinds.py reads as 'the catalog does not say' (TypeError, KeyError,
+ IndexError, AttributeError): a message not understood, a missing key, an index out of range, or the class Error
+ itself, which protoST's primitives signal for an argument of the wrong type."
+PBSchema class >> _isShapeFailure: anError
+  ^ anError class == Error or: [(anError isKindOf: MessageNotUnderstood) or: [(anError isKindOf: KeyNotFound)
+    or: [anError isKindOf: SubscriptOutOfBounds]]].
 
 "kinds.py period_refusal (:218): the refusal, a message with its repair, of the operator valid_at (D109) in the term
  aNode over records of aTypeName: on records whose type declares no period, or at an instant of another kind than
@@ -363,7 +371,9 @@ PBSchema >> termKind: aNode type: aTypeName
 PBSchema >> periodRefusal: aNode type: aTypeName
   ^ [self _kindOf: aNode type: aTypeName active: OrderedCollection new periods: true. nil]
     on: Error do: [:e |
-      e return: ((e isKindOf: PBPeriodRefusal) ifTrue: [e messageText] ifFalse: [nil])].
+      (e isKindOf: PBPeriodRefusal) ifTrue: [e return: e messageText].
+      (PBSchema _isShapeFailure: e) ifFalse: [e pass].
+      e return: nil].
 
 "What to write instead of a valid_at on records without a period (kinds.py _PERIOD_REPAIR)."
 PBSchema class >> periodRepair
@@ -511,6 +521,10 @@ PBEntityReader >> printOn: aStream
 "The session's schema: its verified model, the snapshot's registry and the elements its migrations retired (rc6's
  _retirements: a retire, or the field an attribute_to_role replaced, by the element's name where it was declared)."
 PBEntityReader >> schema
+  ^ session _schemaBuiltBy: [self _buildSchema].
+
+"The schema built afresh (schema without the session's memo)."
+PBEntityReader >> _buildSchema
   | model retired |
   model := session _verified.
   retired := Dictionary new.

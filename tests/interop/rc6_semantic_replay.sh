@@ -97,6 +97,22 @@ elif [[ $FULL -eq 1 ]]; then
         "--keys"
     usage
 fi
+# A part of the full replay: the runner's part scripts must be exactly rc6_semantic_replay_part1.sh to
+# rc6_semantic_replay_part<n>.sh, each passing --part <i>/<n>, so that the parts run cover every space (finding
+# L96); that the parts partition the spaces is checked where they are computed.
+if [[ $FULL -eq 1 && -n "$PART" ]]; then
+    parts_n="${PART#*/}"
+    shopt -s nullglob
+    part_files=("$HERE"/rc6_semantic_replay_part*.sh)
+    shopt -u nullglob
+    [[ ${#part_files[@]} -eq $parts_n ]] || {
+        echo "FAIL: --part $PART: tests/interop holds ${#part_files[@]} part scripts, not $parts_n"; exit 1; }
+    for ((i = 1; i <= parts_n; i++)); do
+        grep -q -- "--part $i/$parts_n " "$HERE/rc6_semantic_replay_part$i.sh" 2>/dev/null || {
+            echo "FAIL: --part $PART: rc6_semantic_replay_part$i.sh is missing or does not pass --part $i/$parts_n"
+            exit 1; }
+    done
+fi
 # Another driver answers only the kinds it lists, so it is given with --kind.
 if [[ $DRIVER_GIVEN -eq 1 && -z "$KINDS" ]]; then
     echo "rc6_semantic_replay.sh: --driver needs --kind (the kinds that driver answers)"; usage
@@ -165,8 +181,9 @@ if [[ -n "${RC6_CORPUS:-}" ]]; then
     cmp -s "$RC6_CORPUS/semantic_counts.json" "$REPO/tests/conformance/vectors-semantic-answers/counts.json" \
         || fail "RC6_CORPUS $RC6_CORPUS: its semantic_counts.json is not the pinned counts.json" \
             "(a stale or foreign recording)"
-    newer="$(find "$HERE" "$REPO/examples" -maxdepth 3 \( -name 'py_rc6_corpus.py' -o -name 'py_rc6_semantic_record.py' \
-        -o -name 'rc6_semantic_corpus.sh' -o -name 'build_*.py' -o -name 'rc6_corpus_scripts.tsv' \) \
+    newer="$(find "$HERE" "$REPO/examples" -maxdepth 3 \( -name 'py_rc6_corpus.py' \
+        -o -name 'py_rc6_semantic_record.py' -o -name 'rc6_semantic_corpus.sh' -o -name 'build_*.py' \
+        -o -name 'rc6_corpus_scripts.tsv' \) \
         -newer "$RC6_CORPUS/semantic_counts.json" -print)"
     [[ -z "$newer" ]] || fail "RC6_CORPUS $RC6_CORPUS is older than the recorder files $newer; record it again"
     ln -s "$RC6_CORPUS" "$TMP/corpus" || fail "cannot link the corpus $RC6_CORPUS"
@@ -239,6 +256,9 @@ if part:
         target = min(range(parts), key=lambda p: (loads[p], p))
         loads[target] += weight[space]
         owner[space] = target + 1
+    # Every space falls in exactly one part, and the parts' loads add up to every record (finding L96).
+    if sorted(owner) != sorted(chosen) or sum(loads) != sum(weight.values()):
+        sys.exit(f"--part {part}: the parts do not partition the {len(chosen)} spaces")
     chosen = [s for s in chosen if owner[s] == index]
     if not chosen:
         sys.exit(f"--part {part}: no space falls in this part")

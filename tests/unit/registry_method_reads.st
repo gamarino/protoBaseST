@@ -1,4 +1,4 @@
-"EXPECT: ok 21"
+"EXPECT: ok 28"
 "Registry reads no rc6 test makes, recorded from rc6 (phase 3, final fix wave). ../interop/_rc6_registry_reads.sh
  builds with the rc6 venv the space of rc6's test_an_expression_over_a_field_a_migration_retyped_is_judged_by_the_
  kind_in_force (a change_type migration moved acme.sales.Customer.surface under a storage key; acme_half_surface's
@@ -49,8 +49,17 @@ AcmeVtHolder class >> descriptors
         with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'holders' }.
       PBComputedDescriptor named: 'list_total' expression: 'list.price_total' }.
 
+"acme_org_reader (../interop/rc6_computed_modules/acme_org_reader.py)."
+PBModule subclass: #AcmeOrgReaderFixture.
+AcmeOrgReaderFixture class >> moduleName ^ 'acme_org_reader'.
+AcmeOrgReaderFixture class >> depends ^ #('erp_model').
+AcmeOrgReaderFixture class >> extensions ^ { AcmeOrgReaderPerson }.
+PBExtension subclass: #AcmeOrgReaderPerson.
+AcmeOrgReaderPerson class >> extends ^ 'erp.Person'.
+AcmeOrgReaderPerson class >> descriptors ^ { PBComputedDescriptor named: 'org_label' expression: 'company' }.
+
 | c tree made json answers cells space db session reader bob formOf readOf reprOf bound boundSpace opp recipientOf
-  first second quotes recipients pat vt vtSpace rowsRepr vtRows |
+  first second quotes recipients pat vt vtSpace rowsRepr vtRows alias aliasSpace aliasCells |
 c := Check new.
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
@@ -70,7 +79,9 @@ formOf := [:aBlock |
         ifTrue: [Dictionary new at: 'repr' put: 'Decimal(''' , v printString , ''')'; at: 'type' put: 'Decimal'; yourself]
         ifFalse: [(v isKindOf: Array)
           ifTrue: [Dictionary new at: 'repr' put: (reprOf value: v); at: 'type' put: 'list'; yourself]
-          ifFalse: [Dictionary new at: 'repr' put: v printString; at: 'type' put: v class name asString; yourself]]]]
+          ifFalse: [Dictionary new at: 'repr' put: v printString;
+            at: 'type' put: ((v isString and: [v isSymbol not]) ifTrue: ['str'] ifFalse: [v class name asString]);
+            yourself]]]]
     on: Error do: [:e | e return: (Dictionary new at: 'error' put: (PBAgentRead rc6Kind: e);
       at: 'text' put: e messageText; yourself)]].
 tree := (OSProcess command: 'mktemp -d') trimSeparators.
@@ -167,6 +178,22 @@ vtSpace := PBObjectSpace storage: (PBFileStorage path: tree , '/out/vt').
   c that: 'vt case: ' , ((vt at: 4) at: 'read') , ' as rc6''s'
     is: (vtRows value: #('nosuch') value: (CalendarDate year: 2026 month: 7 day: 1)) equals: ((vt at: 4) at: 'answer')]
   ensure: [vtSpace close]] value.
+"Finding L274: the alias branch of the migrated-names read (PBResolution _migratedRead:...): a registry computed
+ attribute reading a name a rename turned into an alias, on a record that holds nothing under its storage key,
+ reads the current name (rc6's getattr(record, current)); and on one that holds it, the stored value."
+alias := answers select: [:each | (each at: 'case') = 'alias'].
+c that: 'the recording holds the six alias reads' is: alias size equals: 6.
+aliasSpace := PBObjectSpace storage: (PBFileStorage path: tree , '/out/alias').
+[db := aliasSpace openDatabase: 'erp'.
+  reader := PBEntityReader on: (db snapshotAt: db history first) semanticSession.
+  aliasCells := json parse: (FileReference path: tree , '/out/alias_cells.json') contents.
+  alias do: [:each |
+    | parts |
+    parts := (each at: 'read') subStrings: ' '.
+    c that: 'alias case: ' , (each at: 'read') , ' as rc6''s'
+      is: (formOf value: [reader attribute: parts last of: (reader versionAt: (aliasCells at: parts first))])
+      equals: (each at: 'answer')]]
+  ensure: [aliasSpace close].
 "The recording directory, a mktemp -d tree, is left in place (final fix wave: no deletion until the cleanup with
  the maintainer)."
 

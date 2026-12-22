@@ -67,6 +67,9 @@ without evaluation, and resolve's position is checked against it. An intent is a
 databases of the erp_* modules declare descriptors, so this branch runs over the corpus too (before, only
 rc6_corpus_resolution.sh's synthetic check ran it), and errors are ``{"error": class, "text": str}``, ``class`` the first of
 ProtoValidationError, ProtoCorruptionError, ProtoNotSupportedError, ProtoUserError the raised class derives from.
+Only a ProtoDBError is recorded: any other exception (a TypeError an evaluation raises outside proto_db's own
+refusals, for one) stops the script with its traceback, so the corpus run fails where rc6 itself fails rather
+than recording a failure protoBaseST could not be compared with (finding 12b #4; no corpus space raises one).
 """
 from __future__ import annotations
 

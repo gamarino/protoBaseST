@@ -30,7 +30,10 @@ with target a Role, one with scope a Constraint, any other an Intent), as in rc6
 Python types and Smalltalk classes. The check states rc6's type tests: a dict is a Dictionary, a list an Array
 or an OrderedCollection, a tuple a PBTuple, an expression tree a list or a PBFrozenList (isinstance list), a str
 a String that is not a Symbol, a bool true or false, an int an Integer. A type named in a text is Python's (dict,
-list, str, ...).
+list, str, ...). Invariant (finding 12b #2): the lists of a model's own structure are Arrays (or OrderedCollections);
+a PBFrozenList reaches the check only inside a stored canonical value or as an expression tree. So _isList:, rc6's
+type(value) is list, answers false for it, as rc6's does for its FrozenList (a list subclass), and pyTypeName:
+names it FrozenList, rc6's type name; only the expression-tree check, rc6's isinstance(value, list), accepts it.
 
 Order (decision P3-12). rc6's dicts keep their insertion order, so a check that finds two invalid items names
 the first it meets, and Python's repr of a dict shows its keys in that order. The check walks every map of a

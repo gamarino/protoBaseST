@@ -76,7 +76,7 @@ Import from: 'protobase/statements'.
 Import from: 'protobase/migrations'.
 Import from: 'protobase/semstore'.
 
-Object subclass: #PBSemanticSession instanceVariableNames: 'snapshot verified validAt'.
+Object subclass: #PBSemanticSession instanceVariableNames: 'snapshot verified validAt migrationItems schema'.
 
 "=== constants ======================================================================================="
 
@@ -102,7 +102,8 @@ PBSemanticSession class >> new
   ^ PBUserError signal: 'A semantic session is made with PBSemanticSession on: aSnapshot (or aSnapshot semanticSession)'.
 
 PBSemanticSession class >> on: aSnapshot
-  (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBSnapshot]) ifTrue: [^ self basicNew _setSnapshot: aSnapshot].
+  (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBSnapshot]) ifTrue: [
+    ^ self basicNew _setSnapshot: aSnapshot validAt: nil verified: nil].
   (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBTransaction]) ifTrue: [
     ^ PBNotSupportedError signal: 'A semantic session over a transaction is not built yet (phase 5); open it on a '
       , 'snapshot of the version'].
@@ -117,10 +118,13 @@ PBSemanticSession class >> _sourceTypeName: anObject
     (anObject isKindOf: PBObjectSpace) ifTrue: [^ 'ObjectSpace']].
   ^ PBCatalogModel pyTypeName: anObject.
 
-PBSemanticSession >> _setSnapshot: aSnapshot
-  "Runs once, on a fresh instance."
+PBSemanticSession >> _setSnapshot: aSnapshot validAt: anInstantOrNil verified: aModelOrNil
+  "Runs once, on a fresh instance: the snapshot, never nil once set, guards it, so a session at no date with no
+   verified model cannot be initialised again (finding 13 M5)."
   snapshot isNil ifFalse: [^ PBUserError signal: 'PBSemanticSession is initialised once'].
   snapshot := aSnapshot.
+  validAt := anInstantOrNil.
+  verified := aModelOrNil.
   ^ self.
 
 PBSemanticSession >> snapshot
@@ -139,14 +143,7 @@ PBSemanticSession >> validAt: anInstantOrNil
       and: [(anInstantOrNil isKindOf: CalendarDate) or: [anInstantOrNil isKindOf: DateTime]]]) ifFalse: [
     ^ PBValidationError signal: 'A session''s ''valid_at'' is the instant it reads the world at: a date or a datetime, '
       , 'of the kind of the periods it reads, not ' , (PBCatalogModel pyTypeName: anInstantOrNil)].
-  ^ (self class basicNew _setSnapshot: snapshot) _setValidAt: anInstantOrNil verified: verified.
-
-PBSemanticSession >> _setValidAt: anInstantOrNil verified: aModelOrNil
-  "Runs once, on a fresh instance."
-  (validAt isNil and: [verified isNil]) ifFalse: [^ PBUserError signal: 'PBSemanticSession is initialised once'].
-  validAt := anInstantOrNil.
-  verified := aModelOrNil.
-  ^ self.
+  ^ self class basicNew _setSnapshot: snapshot validAt: anInstantOrNil verified: verified.
 
 PBSemanticSession >> printOn: aStream
   aStream nextPutAll: 'PBSemanticSession('; print: snapshot.
@@ -172,8 +169,22 @@ PBSemanticSession >> _statementItems
   ^ PBStatements itemsIn: snapshot.
 
 "The migration items in force of the version, read afresh (_migration_items over a snapshot)."
+"The items of the version's accepted migrations (PBMigrations storedIn:), decoded at the first call and then kept
+ by this session (finding 12a M6): a function of the immutable snapshot, so the kept items equal a fresh decode
+ (tests/unit/session_memo.st). Published once by compare-and-swap from nil; a decode that refuses keeps nothing."
 PBSemanticSession >> _migrationItems
-  ^ PBMigrations storedIn: snapshot.
+  migrationItems isNil ifFalse: [^ migrationItems].
+  self compareAndSet: #migrationItems from: nil to: (PBMigrations storedIn: snapshot).
+  ^ migrationItems.
+
+"The session's schema (PBEntityReader >> _buildSchema), built by aBlock at the first call and then kept by this
+ session (findings 12a M6, L215, L249): it depends only on the verified model, the migration items and the
+ snapshot's registry, each fixed for the session, so the kept schema equals a fresh build. A build that refuses
+ (a registry that cannot be built, a catalog the session refuses) keeps nothing and refuses again at the next call."
+PBSemanticSession >> _schemaBuiltBy: aBlock
+  schema isNil ifFalse: [^ schema].
+  self compareAndSet: #schema from: nil to: aBlock value.
+  ^ schema.
 
 "=== reading ========================================================================================="
 

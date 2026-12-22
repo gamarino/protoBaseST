@@ -15,7 +15,9 @@ explain and terms are compared for presence only). The reads:
   each group value as the customer's cell, and the same grouped by the customer's name (S3-Q: Task 19 decides how
   a Smalltalk row shows a cell as a group value and checks it here);
 - lineage: session.lineage(handle) of every erp.PriceAgreement cell, in cell-name order;
-- describe: session.describe(t) of erp.Product (a rename's alias), erp.Opportunity and erp.PriceAgreement.
+- describe: session.describe(t) of erp.Product (a rename's alias), erp.Opportunity and erp.PriceAgreement, then
+  session.describe(t, qualifiers=q) for each of DESCRIBED_QUALIFIED (erp.SalesOrder in each business unit, whose
+  qualified definitions of total differ, and with no qualifier the view knows; findings L217 and L230).
 
 Prints 'recorded N reads'. The recording varies from one build to the next (cell names, statement ids, refs), so
 model_view.st pins its shape: the count of reads and the SHA-256 of OUT/pinned.txt, each expected line in a
@@ -48,6 +50,9 @@ GROUPED = (
     {"from": ["extent", "erp.SalesOrder"], "group_by": [["attr", "customer", "name"]], "aggregate": ["count"]},
 )
 DESCRIBED = ("erp.Product", "erp.Opportunity", "erp.PriceAgreement")
+DESCRIBED_QUALIFIED = (("erp.SalesOrder", {"business_unit": "Retail"}),
+                       ("erp.SalesOrder", {"business_unit": "Wholesale"}),
+                       ("erp.SalesOrder", {"region": "AR"}))
 
 
 def outcome(read):
@@ -86,6 +91,9 @@ def main(space_dir: str, out: str) -> int:
             add({"fn": "lineage", "cell": cell}, lambda cell=cell: s.lineage(MutableObject(cell)))
         for type_name in DESCRIBED:
             add({"fn": "describe", "type_name": type_name}, lambda type_name=type_name: s.describe(type_name))
+        for type_name, qualifiers in DESCRIBED_QUALIFIED:
+            add({"fn": "describe", "type_name": type_name, "qualifiers": qualifiers},
+                lambda type_name=type_name, qualifiers=qualifiers: s.describe(type_name, qualifiers=qualifiers))
         snapshot.abort()
     finally:
         space.close()

@@ -443,10 +443,12 @@ c that: 'the recorded refusals reach every refusal of a conversion'
         detect: [:part | text includesSubstring: part] ifNone: [text])]) asSet size
   equals: 7.
 
-"A stored record of a type with no class in this image (an opaque atom, as every record proto_db wrote decodes here)
- converts: _pbMigratedWithState: answers a new unsaved record of the generic record class (PBEntityRecord, plan
- Task 12a, decision P3-19) of the same type name, with the stored record's persisted parents, holding the state."
-c that: 'a stored record of a classless type converts'
+"The conversion of a record of a type with no class in this image: _withState:old:new:value: of the generic record
+ class (PBEntityRecord, plan Task 12a, decision P3-19) answers a new unsaved record of the same type name, with the
+ persisted parents, holding the state; the opaque atom built here only gives the type name. The opaque path itself,
+ a stored record proto_db wrote converted on read, is checked by tests/unit/semantic_as_of.st (the widget at version
+ 9, compared strictly with rc6) and by the replayed old_shape read (finding 12a M2)."
+c that: 'a generic record of a classless type converts, keeping its type name and parents'
   is: ([| stored converted |
       stored := PBOpaqueAtom named: 'tests.migrations.Elsewhere'
         unloadedAt: (PBAtomPointer segment: (ByteArray new: 16) offset: 1) storage: Object new.

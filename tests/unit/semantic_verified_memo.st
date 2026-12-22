@@ -1,4 +1,4 @@
-"EXPECT: ok 18"
+"EXPECT: ok 26"
 "The space's memo of verified catalog models (decision P3-18, amending P3-13; semstore.st verifiedModelOf:,
  binding.st PBSpaceRegistries). proto_db memoizes a successful verification in _VERIFIED, keyed by the catalog
  record's pointer, the statements root's pointer and the registry (store.py verified_model, session.py _read); a
@@ -13,7 +13,9 @@
    - the cached answer of a version is the very model the miss verified, and it equals, by canonical bytes, a
      fresh verification of that version without the memo; version 9 is verified and kept on its own;
    - a refusal is never kept: a verification that refuses runs again at the next read and leaves no entry, and a
-     version without a catalog (version 0) is refused every time, with rc6's text.
+     version without a catalog (version 0) is refused every time, with rc6's text;
+   - after reloadRegistry: the kept model still answers; keys that differ only in the catalog pointer are two;
+     past memoSize (64) keys the oldest is dropped (finding L95).
  The session's edges over the same database, against what rc6 answered there (../interop/_rc6_session_edges.py, run
  with the venv's Python; compare_semantic.py --strict compares the outcomes whole, refusal texts included):
  PBSemanticSession on: a PBDatabase (rc6's semantic(db), the first assertion of test_semantic_takes_a_transaction_
@@ -28,7 +30,7 @@ Import from: 'protobase/modules/erp_unknown'.
 Import from: 'protobase/modules/erp_pricing'.
 
 | c tree made space db at s0 s5 s8 s9 k5 k8 k9 fresh5 fresh9 m5 m8 m9 registries runs refusal before refusalOf
-  outcome out compared |
+  outcome out compared memoSession memoReader |
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
   Smalltalk exit: 0].
@@ -90,6 +92,49 @@ c that: 'a version without a catalog is refused every time, with rc6''s text, an
     registries verifiedEntries size }
   equals: { { PBNotSupportedError. 'The database lists no modules, so it has no semantic catalog' }.
     { PBNotSupportedError. 'The database lists no modules, so it has no semantic catalog' }. before }.
+
+"--- the session's schema and migration items, kept per session (findings 12a M6, L215, L249) ----------------"
+"A session keeps the schema it builds and the migration items it decodes: the second call answers the very object,
+ and it equals a fresh build (the same verified model and registry, equal retirements; equal items)."
+memoSession := s9 semanticSession.
+memoReader := PBEntityReader on: memoSession.
+c that: 'a session keeps its migration items, equal to a fresh decode'
+  is: { memoSession _migrationItems == memoSession _migrationItems.
+    memoSession _migrationItems = (PBMigrations storedIn: s9). memoSession _migrationItems notEmpty }
+  equals: #(true true true).
+c that: 'a session keeps its schema, equal to a fresh build'
+  is: { memoReader schema == (PBEntityReader on: memoSession) schema.
+    memoReader schema model == memoReader _buildSchema model.
+    memoReader schema registry == memoReader _buildSchema registry.
+    (memoReader schema instVarAt: 3) = (memoReader _buildSchema instVarAt: 3) }
+  equals: #(true true true true).
+c that: 'another session over the same version builds its own schema'
+  is: memoReader schema == (PBEntityReader on: s9 semanticSession) schema equals: false.
+
+"--- reloadRegistry:, the catalog pointer and the bound (finding L95) ------------------------------------------"
+"reloadRegistry: builds a fresh registry of the same list from the same module directory: the key is unchanged,
+ so the kept model still answers (rc6 keys _VERIFIED by the registry object and so verifies again after a reload,
+ to the same model: P3-18)."
+space reloadRegistry: 'erp'.
+c that: 'after reloadRegistry: the kept model still answers, equal to a fresh verification'
+  is: { (PBSemanticStore verifiedModelOf: s5) == m5. (PBCatalogModel canonicalBytes: m5) = (PBCatalogModel canonicalBytes: fresh5) }
+  equals: #(true true).
+c that: 'keys that differ only in the catalog record''s pointer are two keys'
+  is: (PBSemanticStore key: k5 matches: { #otherPointer. k5 at: 2. k5 at: 3. k5 at: 4 }) equals: false.
+"memoSize + 1 keys, each differing from the others only in its catalog pointer: the oldest is dropped, so its
+ verification runs again, and the space keeps memoSize models."
+runs := Dictionary new.
+(1 to: PBSemanticStore memoSize + 1) do: [:i |
+  PBSemanticStore memoIn: registries key: { i. k5 at: 2. k5 at: 3. k5 at: 4 }
+    verify: [runs at: i put: (runs at: i ifAbsent: [0]) + 1. i]].
+c that: 'the memo keeps memoSize models' is: registries verifiedEntries size equals: PBSemanticStore memoSize.
+c that: 'the newest key answers its kept model without verifying again'
+  is: { PBSemanticStore memoIn: registries key: { PBSemanticStore memoSize + 1. k5 at: 2. k5 at: 3. k5 at: 4 }
+      verify: [#again]. runs at: PBSemanticStore memoSize + 1 }
+  equals: { PBSemanticStore memoSize + 1. 1 }.
+c that: 'the key past the bound, the oldest, is dropped: it verifies again'
+  is: (PBSemanticStore memoIn: registries key: { 1. k5 at: 2. k5 at: 3. k5 at: 4 } verify: [#again])
+  equals: #again.
 
 "--- the session's edges, against rc6 ------------------------------------------------------------------------"
 made := OSProcess run: 'bash' arguments: { '-c'.

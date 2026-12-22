@@ -1,4 +1,4 @@
-"EXPECT: ok 29"
+"EXPECT: ok 31"
 "The semantic query engine: aggregates and grouping (plan phase 3, Task 14b). Three parts.
 
  Over spaces rc6's own tests built (the Task 14b rows of semantic_checklist.tsv): ../interop/_rc6_entity_reads.sh
@@ -37,7 +37,7 @@
  rc6's answers for the same shape at those dates (97, 197) are recorded and compared, through a session query and
  its PBQueryReader, in tests/unit/registry_method_reads.st (case vt; findings L131 and L150).
 
- SKIP of the parts over rc6 spaces without the rc6 interop venv."
+ SKIP without the rc6 interop venv, before any fixture is built (finding L151), as semantic_loading.st does."
 
 Import from: 'protobase'.
 Import from: '_check'.
@@ -60,8 +60,12 @@ QueryAggregateCells >> getMutable: aName ^ map at: aName ifAbsent: [nil].
 
 | registry price list cells holder period listTotal listTotalAt resolved
   c tree startTree erpTree replay startReplay erpReplay made compared sameJson out labels actual answerOf rowsOf
-  rowOf json outputs visit long rows pinned answers diagnosticsOf sum |
+  rowOf json outputs visit long rows pinned answers diagnosticsOf sum recordedIn |
 c := Check new.
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
+  c report displayNl.
+  Smalltalk exit: 0].
 
 "--- in memory: a computed attribute of the registry reading a maintained aggregate at a query's date (fix round 1)"
 
@@ -97,10 +101,6 @@ c that: 'a lookup still answers the record''s own stored value first (resolve:in
   is: { (resolved := PBResolution resolve: 'price_total' in: list registry: registry
       implicit: PBEntityReader codeImplicitBlock) kind. resolved value }
   equals: #(#own 500).
-(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
-  c report displayNl.
-  Smalltalk exit: 0].
 json := (Import from: 'json') JSON.
 tree := (OSProcess command: 'mktemp -d') trimSeparators.
 startTree := (OSProcess command: 'mktemp -d') trimSeparators.
@@ -178,6 +178,18 @@ c that: 'the starting recording: calls, tests, pending, unrecorded'
 c that: 'every recorded starting read is answered here' is: startReplay writeActual equals: startReplay requests size.
 c that: 'the ERP experiment''s starting cells and the fresh process''s reads answer as rc6''s (compare_semantic.py --strict)'
   is: (compared value: startTree) equals: 0.
+"Two rc6 tests of the set whose assertions are its reads (finding L277): a version a role binds, read through the
+ role and by a query, before and after a note promotion; each has recorded reads among those compared whole."
+recordedIn := [:aTree :aTest | (FileReference path: aTree , '/labels.txt') contents lines
+  anySatisfy: [:l | l beginsWith: 'unit/' , aTest]].
+c that: 'rc6 test_a_version_bound_before_the_promotion_reads_no_note_on_both_paths: its reads through the role and by a query answer as rc6''s (compare_semantic.py --strict)'
+  is: { recordedIn value: startTree value: 'test_semantic_notes.py::test_a_version_bound_before_the_promotion_reads_no_note_on_both_paths'.
+    compared value: startTree }
+  equals: #(true 0).
+c that: 'rc6 test_a_version_bound_after_the_promotion_keeps_the_promoted_value_on_both_paths: its reads through the role and by a query answer as rc6''s (compare_semantic.py --strict)'
+  is: { recordedIn value: startTree value: 'test_semantic_notes.py::test_a_version_bound_after_the_promotion_keeps_the_promoted_value_on_both_paths'.
+    compared value: startTree }
+  equals: #(true 0).
 "The fresh process's three lines, rebuilt from protoBaseST's own answers (actual.jsonl): the visit's stored type
  and minutes, its day, minutes and computed 'long', and the extent's rows as Python prints them. The answers are
  those of the reads the recorder repeated on the space the second process left, at its last version (the get, the
