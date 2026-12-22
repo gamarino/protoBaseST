@@ -316,6 +316,11 @@ decided by this note; a point marked **Answered** names the plan, gate and decis
    its element's current name, and `record` answers the record as read, converted by the version's
    migrations (decisions P3-9 and P3-32, gate item Q8, accepted by controller ruling pending the
    maintainer's confirmation).
+   **Refined by decision P3-46** (follows rc6; plan Task 20, a controller ruling pending the maintainer's
+   confirmation): after the catalog's names, a version answers what its registry defines for its record, as
+   rc6's `record[name]` does: a unary message any definition (a module's method, a data default, a stored
+   value), a keyword message a method only, and a method only at the arity its block takes; anything else is
+   still the `doesNotUnderstand:` error. `aVersion resolve: aName` names the definition found.
 5. **Read-only access to v7 and v8 spaces** (phase 1): an explicit open mode or a refusal at
    commit, with its text (spec section 11). The programs of section 4 read through `snapshotAt:`
    and need no commit either way.

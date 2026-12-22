@@ -351,7 +351,9 @@ gives over its own corpus, recorded and replayed in one run.
   programs needed: `PBMembers >> inject:into:` (M1 sums an order's invoices), and an entity version answers a
   name its registry defines for its record, a module's method or data default, as rc6's `record[name]` does
   (`deal label`, `deal resolve: 'label'`; P3-46): `PBObjectView class >> record:reader:context:` makes a view
-  whose lookups, `inherited` included, take the record's type as its implicit parent. The programs of M0 and M1
+  whose lookups, `inherited` included, take the record's type as its implicit parent; a method is answered only
+  at the arity its block takes (`PBExtensionMethod >> accepts:`), and `tests/unit/entity_registry_names.st`
+  checks all of it against rc6's answers (`tests/interop/py_rc6_registry_names.py`). The programs of M0 and M1
   add decimals with `PBDecimalMath exactAdd:to:` and `exactSubtract:from:`, since protoST's `Decimal` has no `+`;
   M1's edge checks rc6's refusal text for an undescribed term, and M8's example 2 prints `6000.0`, as Python does.
 

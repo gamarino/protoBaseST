@@ -477,7 +477,16 @@ collections with writes, and `PBCountedSet` since Task 22.
   `PBBoundIntent`, as rc6's answers a bound intent (plan Task 19, decision P3-37), whose `invoke:` is refused until
   phase 5 runs intents. *The model view* (plan Task 19, decisions P3-37 to P3-41): an entity version answers its
   catalog's names as unary messages (S3-A, P3-27), and a misspelt name raises `MessageNotUnderstood` where a
-  registry view answers nil (P2-18); a name that is also a message of `PBEntityVersion` or `Object` (`record`,
+  registry view answers nil (P2-18) and rc6's version reads `None` (`record[name]`). A name the catalog does not
+  describe but the version's registry defines for its record (a module's method, a data default) is answered as rc6
+  answers it (decision P3-46, plan Task 20), with these differences, checked against rc6's answers by
+  `tests/unit/entity_registry_names.st` (`tests/interop/py_rc6_registry_names.py`): `aVersion at: 'label'`
+  answers the method itself, unbound (a `PBExtensionMethod`), where rc6's `version['label']` is a bound method
+  (run it by sending the unary message); a keyword message is answered only when it names a module's method (a
+  data default or a stored value sent a keyword is `doesNotUnderstand:`, where Python calls the value and raises
+  `TypeError`); and a method is answered only at the arity its block takes (`deal label: 3`, or a keyword method
+  sent unary, is `doesNotUnderstand:` and `respondsTo:` answers false, where rc6's `deal.label(3)` raises
+  `TypeError` and `deal.read_data_file` reads the bound method). A name that is also a message of `PBEntityVersion` or `Object` (`record`,
   `entity`, `cell`, `notes`, `value`, ...) is read with `at:`, where rc6 reads such a name only with `version[name]`
   too. `cell` answers the cell name, `entity` the handle (P3-39). The class side `describe:` of a type declaration takes a
   `PBSnapshot` and words rc6's refusal with the Smalltalk class (P3-41). A role is navigated as rc6's `Operations.navigate` navigates it (plan
