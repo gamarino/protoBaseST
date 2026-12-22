@@ -1,7 +1,4 @@
 "EXPECT: m00_x ok (4 checks)"
-"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
-'SKIP: pending phase 3' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -30,9 +27,9 @@ opportunity meaning displayNl.
 lesson check: 'exercise 1' is: opportunity meaning equals: 'A possible sale to a customer, owned by a user, moving through stages'.
 
 "Exercise 2: the three copies agree on a lost deal; leaving it out changes none of them."
-report := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount]].
-app := [:some | (some reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | sum + each amount]].
-assistant := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each expected]].
+report := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount]].
+app := [:some | (some reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount]].
+assistant := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each expected]].
 notLost := deals reject: [:each | each stage = 'lost'].
 lesson check: 'exercise 2' isTrue: ({report. app. assistant} allSatisfy: [:copy | (copy value: notLost) = (copy value: deals)]).
 
@@ -40,8 +37,8 @@ lesson check: 'exercise 2' isTrue: ({report. app. assistant} allSatisfy: [:copy 
  holding the same rule as the database today, would not. Worked out by hand, without writing anything."
 dealFour := deals detect: [:each | each number = 4].
 stageIfWon := [:each | each = dealFour ifTrue: ['won'] ifFalse: [each stage]].
-reportIfWon := (deals select: [:each | open includes: (stageIfWon value: each)]) inject: 0 into: [:sum :each | sum + each amount].
-appIfWon := (deals reject: [:each | (stageIfWon value: each) = 'lost']) inject: 0 into: [:sum :each | sum + each amount].
-lesson check: 'exercise 3, the report' is: reportIfWon equals: (report value: deals) - dealFour amount.
+reportIfWon := (deals select: [:each | open includes: (stageIfWon value: each)]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
+appIfWon := (deals reject: [:each | (stageIfWon value: each) = 'lost']) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
+lesson check: 'exercise 3, the report' is: reportIfWon equals: (PBDecimalMath exactSubtract: dealFour amount from: (report value: deals)).
 lesson check: 'exercise 3, the application' is: appIfWon equals: ann pipeline.
 lesson finish.

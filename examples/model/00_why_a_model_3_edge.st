@@ -1,7 +1,4 @@
 "EXPECT: m00_3 ok (4 checks)"
-"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
-'SKIP: pending phase 3' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -29,13 +26,13 @@ open := #('lead' 'qualified' 'proposal').
 "The report's copy, for Bob: he has no won deal, and it agrees with the database."
 bob := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'bob')) members first.
 bobDeals := (view from: bob via: 'opportunities') members.
-bobReport := (bobDeals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount].
+bobReport := (bobDeals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
 lesson check: 'for Bob the report agrees' is: bobReport equals: bob pipeline.
 
 "The same copy, for Ann, who has won a deal: it does not."
 ann := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
 deals := (view from: ann via: 'opportunities') members.
-annReport := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount].
+annReport := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
 lesson check: 'for Ann it does not' is: (annReport = ann pipeline) equals: false.
 
 "The database knows the stage the copy forgot, and its rule counts it."

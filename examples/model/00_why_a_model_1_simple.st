@@ -1,7 +1,4 @@
 "EXPECT: m00_1 ok (3 checks)"
-"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
-'SKIP: pending phase 3' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -34,7 +31,7 @@ lesson check: 'the rule is stored with it' is: pipeline ast
 "The figure for Ann is the one the stored rule gives."
 ann := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
 deals := (view from: ann via: 'opportunities') members.
-counted := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | sum + each amount].
+counted := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
 ann pipeline printNl.
 lesson check: 'Ann''s pipeline follows the stored rule' is: ann pipeline equals: counted.
 lesson finish.

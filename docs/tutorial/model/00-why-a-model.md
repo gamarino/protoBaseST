@@ -1,10 +1,8 @@
 # M0. Why a model
 
-<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->
-> **Status:** nothing in this track runs today. The programs are written for protoBaseST's reading of
-> `proto_db`'s model, which is not built yet; until it is, each program prints `SKIP`. Every figure the
-> chapters state was computed by `proto_db`, in Python, on the same database the programs read; none was
-> printed by protoBaseST.
+> **Status:** the programs of this chapter run, against a database Python wrote. Every figure the chapter
+> states was computed by `proto_db`, in Python, on the same database the programs read, and protoBaseST
+> prints the same figures.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Copies and drift](../../concepts/01-copies-and-drift.md) · next: [M1, Ask the model](01-ask-the-model.md).
@@ -96,7 +94,9 @@ says how to build it. They read only, and commit nothing.
   message, `from:via:`, with two arguments.
 - `[:each | each amount]` is a block, Python's `lambda each: each.amount`. `deals detect: aBlock` is
   `next(d for d in deals if ...)`; `select:` keeps and `reject:` drops what the block accepts;
-  `collect:` maps; `inject: 0 into: [:sum :each | sum + each amount]` is a sum, a fold that starts at 0;
+  `collect:` maps; `inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount]` is a sum, a fold that starts at 0;
+  amounts are decimals, and protoST's `Decimal` does no arithmetic, so the programs add and subtract them with
+  `PBDecimalMath exactAdd: a to: b` and `exactSubtract: b from: a`, protoBaseST's exact decimal arithmetic;
   `allSatisfy:` and `anySatisfy:` are `all` and `any`; `displayNl` and `printNl` print.
 - `a | b` and `a & b` are `or` and `and` on Booleans. `'k' -> v` is a pair, and
   `{'k' -> v} asDictionary` a dictionary.
@@ -115,8 +115,7 @@ the data of that state, which the programs call `view`. Questions about the data
 `view extentOf: 'erp.User'` is every user; `where:` keeps those that match a condition, built with
 `PBAttr named: 'login'` (the field `login`) and `eq: 'ann'` (equal to `'ann'`); `members` answers the
 users found. `view from: ann via: 'opportunities'` follows the link named `opportunities` from Ann to her
-deals (links are chapter M3's subject), and `orderBy:` sorts. All of this is protoBaseST as its read calls,
-not built yet, will spell them.
+deals (links are chapter M3's subject), and `orderBy:` sorts.
 
 ### 1. Simple: the rule is in the database
 
@@ -144,7 +143,7 @@ stored rule gives:
 ```smalltalk
 ann := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'ann')) members first.
 deals := (view from: ann via: 'opportunities') members.
-counted := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | sum + each amount].
+counted := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
 lesson check: 'Ann''s pipeline follows the stored rule' is: ann pipeline equals: counted.
 ```
 
@@ -167,18 +166,17 @@ won := deals detect: [:each | each stage = 'won'].
 
 "Three copies of one rule, each written down somewhere else."
 open := #('lead' 'qualified' 'proposal').
-report := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount].
-app := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | sum + each amount].
-assistant := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each expected].
+report := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
+app := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
+assistant := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each expected].
 model := ann pipeline.
 lesson check: 'the application agrees with the model, today' is: app equals: model.
-lesson check: 'the report misses exactly the won deal' is: report equals: model - won amount.
+lesson check: 'the report misses exactly the won deal' is: report equals: (PBDecimalMath exactSubtract: won amount from: model).
 lesson check: 'the assistant agrees with neither' is: (assistant = model) | (assistant = report) equals: false.
 ```
 
 As `proto_db` computes the same figures on this database: the report 17000, the application 20000, the
-assistant 6500.0, the model 20000. (How protoST will print a decimal is not settled yet; the program checks
-the figures, not their printed form.) The report is short by exactly the won deal, 3000. The assistant drops
+assistant 6500.0, the model 20000, and the program prints the same four figures. The report is short by exactly the won deal, 3000. The assistant drops
 the won deal too and weights the rest: `expected` is each deal's amount weighted by its chance of
 winning, another figure worked out, at each read, from a rule stored with the deals. The last check reads:
 the assistant's figure is equal to the model's or to the report's (`|` is or), and that is false. The
@@ -192,11 +190,11 @@ hand, not by asking it.
 "The report's copy, for Bob: he has no won deal, and it agrees with the database."
 bob := ((view extentOf: 'erp.User') where: ((PBAttr named: 'login') eq: 'bob')) members first.
 bobDeals := (view from: bob via: 'opportunities') members.
-bobReport := (bobDeals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount].
+bobReport := (bobDeals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
 lesson check: 'for Bob the report agrees' is: bobReport equals: bob pipeline.
 
 "The same copy, for Ann, who has won a deal: it does not."
-annReport := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount].
+annReport := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
 lesson check: 'for Ann it does not' is: (annReport = ann pipeline) equals: false.
 
 "The database knows the stage the copy forgot, and its rule counts it."
@@ -307,9 +305,9 @@ lesson check: 'exercise 1' is: opportunity meaning equals: 'A possible sale to a
 
 <!-- example: examples/model/00_why_a_model_exercises.st -->
 ```smalltalk
-report := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount]].
-app := [:some | (some reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | sum + each amount]].
-assistant := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each expected]].
+report := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount]].
+app := [:some | (some reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount]].
+assistant := [:some | (some select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each expected]].
 notLost := deals reject: [:each | each stage = 'lost'].
 lesson check: 'exercise 2' isTrue: ({report. app. assistant} allSatisfy: [:copy | (copy value: notLost) = (copy value: deals)]).
 ```
@@ -323,9 +321,9 @@ lesson check: 'exercise 2' isTrue: ({report. app. assistant} allSatisfy: [:copy 
 ```smalltalk
 dealFour := deals detect: [:each | each number = 4].
 stageIfWon := [:each | each = dealFour ifTrue: ['won'] ifFalse: [each stage]].
-reportIfWon := (deals select: [:each | open includes: (stageIfWon value: each)]) inject: 0 into: [:sum :each | sum + each amount].
-appIfWon := (deals reject: [:each | (stageIfWon value: each) = 'lost']) inject: 0 into: [:sum :each | sum + each amount].
-lesson check: 'exercise 3, the report' is: reportIfWon equals: (report value: deals) - dealFour amount.
+reportIfWon := (deals select: [:each | open includes: (stageIfWon value: each)]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
+appIfWon := (deals reject: [:each | (stageIfWon value: each) = 'lost']) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
+lesson check: 'exercise 3, the report' is: reportIfWon equals: (PBDecimalMath exactSubtract: dealFour amount from: (report value: deals)).
 lesson check: 'exercise 3, the application' is: appIfWon equals: ann pipeline.
 ```
 
@@ -339,9 +337,10 @@ lesson check: 'exercise 3, the application' is: appIfWon equals: ann pipeline.
 
 ## What this does not do
 
-- **Nothing runs yet.** The programs are written against read calls protoBaseST does not have yet; today
-  they print a `SKIP:` line. protoBaseST does not yet open a database that a recent `proto_db` wrote
-  ([`not-done.md`](../../not-done.md)).
+- **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python.
+  `examples/model/run_with_erp_database.sh` builds it with the pinned `proto_db`
+  (`tests/interop/setup_venv_rc6.sh`) and runs every program of chapters M0 to M6; the test runner runs that
+  script (and not the programs themselves), and skips it without that environment.
 - **It only reads.** No program of this chapter changes the rule or the data. How a change of meaning is
   made and recorded comes in later chapters, once protoBaseST writes the model.
 - **It does not show the model's limits at work.** The operations that report what the database covers,
@@ -369,7 +368,7 @@ everything, and a chapter that hid it would teach a false sense of safety.
   that is plausible and false, is stored as given.
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5
-(0.7.0) of the rc6 parity programme, and the Pending marker under the title is the step the sync guard
-checks; the read calls are those of `docs/superpowers/specs/2026-12-18-read-api-sketch.md`. The figures are
+(0.7.0) of the rc6 parity programme; the read calls are those of
+`docs/superpowers/specs/2026-12-18-read-api-sketch.md`. The figures are
 `proto_db` 2.0.0rc6's; a "recent `proto_db`" is 2.0.0rc5 or later. A declared, unauthenticated writer is
 `proto_db`'s decision D75 (its `docs/decisions.md`).

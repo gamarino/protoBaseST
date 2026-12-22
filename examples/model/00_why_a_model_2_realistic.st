@@ -1,7 +1,4 @@
 "EXPECT: m00_2 ok (3 checks)"
-"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
-'SKIP: pending phase 3' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -30,15 +27,15 @@ won := deals detect: [:each | each stage = 'won'].
 
 "Three copies of one rule, each written down somewhere else."
 open := #('lead' 'qualified' 'proposal').
-report := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each amount].
-app := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | sum + each amount].
-assistant := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | sum + each expected].
+report := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
+app := (deals reject: [:each | each stage = 'lost']) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each amount].
+assistant := (deals select: [:each | open includes: each stage]) inject: 0 into: [:sum :each | PBDecimalMath exactAdd: sum to: each expected].
 model := ann pipeline.
 ('report:    ' , report printString) displayNl.
 ('app:       ' , app printString) displayNl.
 ('assistant: ' , assistant printString) displayNl.
 ('model:     ' , model printString) displayNl.
 lesson check: 'the application agrees with the model, today' is: app equals: model.
-lesson check: 'the report misses exactly the won deal' is: report equals: model - won amount.
+lesson check: 'the report misses exactly the won deal' is: report equals: (PBDecimalMath exactSubtract: won amount from: model).
 lesson check: 'the assistant agrees with neither' is: (assistant = model) | (assistant = report) equals: false.
 lesson finish.
