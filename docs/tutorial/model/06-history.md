@@ -31,13 +31,14 @@ to be. The rerun presents both as if nothing had changed. The opposite happens t
 board's figures, exported, and a later reader cannot say what they were computed from, or check them,
 because the export kept the numbers and lost the moment.
 
-[Meaning that changes](../../concepts/05-meaning-that-changes.md) tells the same story with Ann's pipeline;
-the change of meaning this database records is the one above, so this chapter reads that one.
-
 The catalogue team renames a product's `sku` to `code`. A program written last year asks for `sku` and must
 still work; a report about last year must still find `sku`, because that is what the model said then. And
 the gadget's price changes in July, from 38.00 to 39.50. A program that keeps only the current price cannot
 price an order of March; one that keeps both, with no dates, adds them up, as M5's third program did.
+
+The concept page [Meaning that changes](../../concepts/05-meaning-that-changes.md) tells the first story with
+Ann's pipeline; the change of meaning this database records is the one about sales, so this chapter reads that
+one.
 
 **The idea, in plain words.** Every commit leaves a state of the database, and every state stays readable,
 data and model together: reading an old state reads it through the model it had, so an old figure is never
