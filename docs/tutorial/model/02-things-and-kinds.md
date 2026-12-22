@@ -1,8 +1,8 @@
 # M2. Things and kinds
 
-<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->
-> **Status:** none of this chapter's programs runs today: they wait for protoBaseST to read the model.
-> Every answer the chapter states was computed by `proto_db`, in Python, on the database the programs read.
+> **Status:** the programs of this chapter run, against a database Python wrote. Every answer the chapter
+> states was computed by `proto_db`, in Python, on the database the programs read, and protoBaseST answers
+> the same.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Things, kinds and facts](../../concepts/02-things-kinds-and-facts.md) · previous:
@@ -438,14 +438,13 @@ lesson check: 'exercise 3, an entity carries the same words' is: northgate name 
 
 ## What this does not do
 
-- **Nothing runs yet.** The programs are written against the read calls protoBaseST does not have yet; today
-  they print a `SKIP:` line. protoBaseST does not yet open a database that a recent `proto_db` wrote
-  ([`not-done.md`](../../not-done.md)).
+- **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python;
+  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0.
 - **It only reads.** No program here changes an entity or an entity type; Ann's review was made by
   `build_erp.py`, in Python. An entity read from the database refuses to be changed in place; changes will be
   written through the database once protoBaseST writes the model.
-- **No class per entity type yet.** Once protoBaseST reads the model, every entity reads through one generic
-  object, `PBEntityVersion`, whose accessors are the attribute names. Whether a Smalltalk class per entity
+- **No class per entity type yet.** Every entity reads through one generic object, `PBEntityVersion`, whose
+  accessors are the attribute names. Whether a Smalltalk class per entity
   type comes later, and how kinds stated as data alone are written from Smalltalk, is not decided yet.
 - **Example 3's first check assumes the image has no class `Opportunity`.** The Smalltalk code of the module
   `erp_model` names its classes after the module (`ErpModelOpportunity`), so it brings none; if that ever
@@ -455,7 +454,6 @@ lesson check: 'exercise 3, an entity carries the same words' is: northgate name 
   to tell whether two readings are of the same one.
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5
-(0.7.0) of the rc6 parity programme, and the Pending marker under the title is the step the sync guard
-checks; a "recent `proto_db`" is 2.0.0rc5 or later; the read calls are those of
+(0.7.0) of the rc6 parity programme; a "recent `proto_db`" is 2.0.0rc5 or later; the read calls are those of
 `docs/superpowers/specs/2026-12-18-read-api-sketch.md`, whose open point 2 is the class-per-type question;
 kinds stated as data alone are `proto_db`'s decision D110.
