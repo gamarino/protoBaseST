@@ -1,8 +1,8 @@
 # M6. History
 
-<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->
-> **Status:** none of this chapter's programs runs today: they wait for protoBaseST to read the model.
-> Every answer the chapter states was computed by `proto_db`, in Python, on the database the programs read.
+> **Status:** the programs of this chapter run, against a database Python wrote. Every answer the chapter
+> states was computed by `proto_db`, in Python, on the database the programs read, and protoBaseST answers
+> the same.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Meaning that changes](../../concepts/05-meaning-that-changes.md) · previous:
@@ -382,8 +382,9 @@ lesson check: 'exercise 3, a product has no period, so no lineage' signals: PBVa
 
 Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Nothing runs yet.** The programs are written against the read calls protoBaseST does not have yet; today
-  they print a `SKIP:` line ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+- **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python;
+  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0
+  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program renames, records a successor or states a definition; the history was written
   by `build_erp.py`, in Python. Writing the model from Smalltalk comes later
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
@@ -398,8 +399,7 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   several, is not built in `proto_db` either ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) of the rc6 parity programme and "writing
-the model" phase 5; the agent's `history` operation is phase 6. The Pending marker under the title is the step
-the sync guard checks. As-of reads are `snapshotAt:` (P0-1); definitions as of a version are Tasks 8 and 9;
+the model" phase 5; the agent's `history` operation is phase 6. As-of reads are `snapshotAt:` (P0-1); definitions as of a version are Tasks 8 and 9;
 read-time conversion is `proto_db`'s `migrations.convert`, its D78 (Task 10; the acceptance check of a
 fallible conversion is its D106, a write, phase 5); `since:` and `definition_changed` are D105 (Task 15);
 `validAt:`, `lineageOf:` and supersede are D109 and D111 (Task 13), and the lineage members as objects are S3-L
