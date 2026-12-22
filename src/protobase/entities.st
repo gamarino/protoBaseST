@@ -1130,16 +1130,56 @@ PBEntityVersion >> _answers: aSelector
  other message, a misspelt name included, is the normal doesNotUnderstand: error (MessageNotUnderstood, naming the
  selector), never nil: this departs from P2-18's views on purpose, since a version's names are closed by its
  catalog. Names are verbatim (credit_limit); a name that starts with '_' is never an accessor. A name that is also
- a message of this class or of Object (record, entity, cell, notes, value, ...) reads with at:."
+ a message of this class or of Object (record, entity, cell, notes, value, ...) reads with at:.
+ Decision P3-46 (phase 3, Task 20; follows rc6, whose attribute reads record[name] for a name the catalog does not
+ describe): a message the catalog does not name but the version's registry defines for the record is sent to the
+ record's registry view (_registryView), as a view answers it: a unary message any definition (a module's method,
+ its data default, a stored value), a keyword message a method only (a keyword message is never an accessor,
+ S3-A). A method runs with that view as this, so this inherited and this's own names resolve through the record's
+ type. Any other message is still the doesNotUnderstand: error."
 PBEntityVersion >> doesNotUnderstand: aMessage
+  | view found |
   (aMessage arguments isEmpty and: [self _answers: aMessage selector]) ifTrue: [
     ^ reader attribute: aMessage selector asString of: self].
+  found := self _registryDefinitionOf: aMessage selector.
+  found isNil ifFalse: [
+    view := found at: 3.
+    ^ view _invoke: found first registry: (found at: 2) name: (found at: 4)
+      call: (PBCall selector: aMessage selector asSymbol arguments: aMessage arguments)].
   ^ PBObjectView _notUnderstood: aMessage selector by: self.
 
-"True for the messages of this class and for the catalog's names it answers (S3-A)."
+"True for the messages of this class, for the catalog's names it answers (S3-A) and for the messages its registry
+ answers for the record (decision P3-46)."
 PBEntityVersion >> respondsTo: aSelector
   (super respondsTo: aSelector) ifTrue: [^ true].
-  ^ self _answers: aSelector.
+  (self _answers: aSelector) ifTrue: [^ true].
+  ^ (self _registryDefinitionOf: aSelector) notNil.
+
+"{ the PBResolved. the registry it was found under. the registry view. the definition name } of the message
+ aSelector names in the record's registry (decision P3-46), or nil: for a binary selector or a '_' name, on a miss,
+ and for a keyword selector whose definition is not a method."
+PBEntityVersion >> _registryDefinitionOf: aSelector
+  | name view found |
+  name := PBObjectView _definitionNameOf: aSelector asString.
+  name isNil ifTrue: [^ nil].
+  view := self _registryView.
+  found := view _lookup: name.
+  found first isMiss ifTrue: [^ nil].
+  ((aSelector asString includes: $:) and: [found first kind ~~ #method]) ifTrue: [^ nil].
+  ^ { found first. found last. view. name }.
+
+"The PBResolved of aName in the version's record under its registry, as a view's resolve: answers it (its module,
+ kind and value; a miss past every definition): which module's definition a name sent to the version finds
+ (decision P3-46)."
+PBEntityVersion >> resolve: aName
+  ^ self _registryView resolve: aName.
+
+"The registry view of the record read (the conversion, as attribute reads take it), made by the session's snapshot
+ with the session's read context: the record's type, and for a type stated as data its supertypes, are its
+ implicit parents (rc6 resolution._parents_of, D110), and a computed value reads the snapshot's cells. A new view
+ each time; it holds nothing a later read could find stale."
+PBEntityVersion >> _registryView
+  ^ PBObjectView record: self _convertedRecord reader: reader snapshot context: (reader implicitBlock: reader schema).
 
 "=== PBMembers (entities.py Members :807) ==========================================================
 

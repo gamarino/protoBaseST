@@ -215,9 +215,8 @@ space close.
 ## Tutorials
 
 Start here. Every chapter is short, explains why the design is what it is, and quotes a small
-program that checks its own results. The tests run the storage tutorial's programs today; they run the
-model track's too, but those skip until phase 3 (planned 0.5.0), except three of chapter M8's, which run
-now against a database `proto_db` 2.0.0rc6 writes (with the rc6 venv).
+program that checks its own results. The tests run the storage tutorial's programs, and the model track's
+chapters M0 to M6 and M8 against databases `proto_db` 2.0.0rc6 writes (with the rc6 venv).
 
 Read the model track first: it teaches the habit this tutorial builds on, to answer a question about
 the business by asking the model before reading code. For storage, concurrency, the cluster and
@@ -317,7 +316,7 @@ the file. [docs/deviations.md](docs/deviations.md) lists all of them and the cos
 | | |
 |---|---|
 | [docs/concepts/](docs/concepts/README.md) | The concept guide: seven ideas without code behind the model tutorial. Drafted. |
-| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M6 and M8 drafted, their programs run from phase 3 (planned 0.5.0), three of M8's already; with a [glossary](docs/tutorial/model/glossary.md). |
+| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M6 and M8 drafted, and their programs run (phase 3, planned 0.5.0); with a [glossary](docs/tutorial/model/glossary.md). |
 | [docs/tutorial/erp.md](docs/tutorial/erp.md) | A guided build of a small ERP, with the reasoning at each step. Every snippet is run by the tests. |
 | [docs/tutorial/](docs/tutorial/README.md) | The chaptered tutorial: chapters 1-12 on a single process, chapters 13-16 on cluster mode, chapters 17-19 on indexed queries, chapter 20 on vector search (0.4.0), each quoting a program of `examples/tutorial/` or `examples/cluster/`; and two orientation chapters, coming from GemStone/S and coming from Soil, with their sources. |
 | [examples/cluster/](examples/cluster/README.md) | The cluster chapters' programs, run by the tests; `pending/` is for those that need API still being built (none today). |

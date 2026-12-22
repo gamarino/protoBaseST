@@ -13,8 +13,8 @@ mark the paragraph with
 alphabetical order; to read the terms in the order the track teaches them, follow the `Taught in` column. The code of
 the chapters is explained in [Reading the Smalltalk of the model track](reading-smalltalk.md).
 
-> **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts; only three of M8's four programs run today, and the
-> other chapters' programs wait for protoBaseST to read or write the model. A term of a chapter not written yet is
+> **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts, whose programs run; the other chapters'
+> programs wait for protoBaseST to write the model. A term of a chapter not written yet is
 > defined here ahead of it.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |

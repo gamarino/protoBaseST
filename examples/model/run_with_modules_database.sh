@@ -7,8 +7,8 @@
 # itself (they are on its exclusion list, as the ERP demo's step scripts are): this script is their test.
 #   1. It builds that database in a fresh directory with the pinned rc6 venv (tests/interop/setup_venv_rc6.sh;
 #      PROTOBASE_REPO is the venv's export of proto_db at the tag) and runs every examples/model/08_*.st program
-#      that carries no pending guard (a '"PENDING: ...' comment on line 2): today the simple and edge examples and
-#      the exercises; example 2 waits for phase 3. Each must end with its EXPECT line; each result is a NOTE line.
+#      that carries no pending guard (a '"PENDING: ...' comment on line 2): since phase 3 (plan Task 20), all four.
+#      Each must end with its EXPECT line; each result is a NOTE line.
 #      Each of them must be on the runner's exclusion list, and every M8 program on that list must run here.
 #   2. It stages the section's two writers: proto_db writes the database up to erp_labels (stage 1) and a copy
 #      that also installs erp_crm (stage 2). A protoBaseST space opened on stage 1 starts a transaction (the

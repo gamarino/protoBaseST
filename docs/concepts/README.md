@@ -8,10 +8,10 @@ in a small ERP (the software a company runs its business on: users, groups, pers
 quotes), says the idea in plain words, and only then gives it its
 name. Read it before the model tutorial, or alongside it.
 
-> **Status:** the pages have no code. Of the model tutorial's programs, only three of chapter M8's four (modules
-> and extension) run today, against a database Python wrote; the others wait for protoBaseST to read the model
-> (planned for 0.5.0), to write it (planned for 0.7.0), or to serve an assistant and reports (planned for 0.8.0).
-> Those release numbers are plans and may move.
+> **Status:** the pages have no code. Of the model tutorial's programs, those of chapters M0 to M6 and M8 run,
+> against databases Python wrote (protoBaseST reads the model from 0.5.0); the others wait for protoBaseST to
+> write the model (planned for 0.7.0), or to serve an assistant and reports (planned for 0.8.0). Those release
+> numbers are plans and may move.
 
 ## Who it is for
 
@@ -57,16 +57,16 @@ idea run. A status note at the top of each page says what of it runs today.
 
 ## From idea to chapter
 
-The model tutorial is being written (chapters are drafts until the code runs them; their programs skip
-until then). Chapters that do not exist yet are named in plain text. "Runs" says what runs today; "reading",
+The model tutorial is being written (chapters are drafts; their programs skip until the code runs them, and
+those of M0 to M6 and M8 run). Chapters that do not exist yet are named in plain text. "Runs" says what runs today; "reading",
 "writing" and "assistants" are the three steps of the status note above.
 
 | Idea | Plain words | Chapter that makes it run | Runs |
 | --- | --- | --- | --- |
-| [Copies and drift](01-copies-and-drift.md) | The same knowledge kept in several places comes apart silently; keep it in one place, the database, and ask it first | [M0 Why a model](../tutorial/model/00-why-a-model.md); [M1 Ask the model](../tutorial/model/01-ask-the-model.md) | Not yet: with reading |
-| [Things, kinds and facts](02-things-kinds-and-facts.md) | Things that stay themselves while their facts change, the kinds they belong to, and plain values without identity; a kind in the database is not a class in an image | [M2 Things and kinds](../tutorial/model/02-things-and-kinds.md) | Not yet: with reading |
-| [Relations and roles](03-relations-and-roles.md) | A link declared once and read from both ends, the part each end plays, how many on each side, links that carry facts | [M3 Relations and roles](../tutorial/model/03-relations-and-roles.md) | Not yet: with reading |
+| [Copies and drift](01-copies-and-drift.md) | The same knowledge kept in several places comes apart silently; keep it in one place, the database, and ask it first | [M0 Why a model](../tutorial/model/00-why-a-model.md); [M1 Ask the model](../tutorial/model/01-ask-the-model.md) | With reading (runs) |
+| [Things, kinds and facts](02-things-kinds-and-facts.md) | Things that stay themselves while their facts change, the kinds they belong to, and plain values without identity; a kind in the database is not a class in an image | [M2 Things and kinds](../tutorial/model/02-things-and-kinds.md) | With reading (runs) |
+| [Relations and roles](03-relations-and-roles.md) | A link declared once and read from both ends, the part each end plays, how many on each side, links that carry facts | [M3 Relations and roles](../tutorial/model/03-relations-and-roles.md) | With reading (runs) |
 | [Rules and how strongly they hold](04-rules-and-how-strongly.md) | What must be true, stated once for every write path, and whether a break is refused, reported, audited or only stated | M9 Rules and how strongly | Not yet: with writing |
-| [Meaning that changes](05-meaning-that-changes.md) | Every change of meaning recorded with who and why, old meanings readable, suggestions that wait for acceptance, names never reused | [M6 History](../tutorial/model/06-history.md) (draft); M10 Meaning that changes | Not yet: M6 with reading, M10 with writing |
+| [Meaning that changes](05-meaning-that-changes.md) | Every change of meaning recorded with who and why, old meanings readable, suggestions that wait for acceptance, names never reused | [M6 History](../tutorial/model/06-history.md) (draft); M10 Meaning that changes | M6 with reading (runs); M10 not yet: with writing |
 | [One truth, many consumers](06-one-truth-many-consumers.md) | Programs, reports and agents read the definition instead of copying it, so one change reaches all of them | M11 One truth, many consumers; M13 Capstone | Not yet: with assistants |
-| [Modules and extension](07-modules-and-extension.md) | Several teams add to one kind without editing each other's code; the database lists the units that apply, by name, and every reader searches them in the same order | [M8 Modules and extension](../tutorial/model/08-modules-and-extension.md) (draft) | Today, except a deal's label read through its kind (with reading); installing a module waits for writing |
+| [Modules and extension](07-modules-and-extension.md) | Several teams add to one kind without editing each other's code; the database lists the units that apply, by name, and every reader searches them in the same order | [M8 Modules and extension](../tutorial/model/08-modules-and-extension.md) (draft) | Runs; installing a module waits for writing |

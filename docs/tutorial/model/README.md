@@ -8,10 +8,10 @@ protoBaseST is its object database, a separate product: it stores its objects in
 and it is being extended to read, and then to write, the model that `proto_db` keeps, so that a Smalltalk
 program and a Python program share one database.
 
-> **Status:** today three of chapter M8's four programs run, against a database Python wrote. Every other
-> program of the track waits for protoBaseST to read the model (planned for 0.5.0), to write it (planned for
-> 0.7.0), or to serve an assistant and reports (planned for 0.8.0), and skips until then. Every figure a chapter
-> states was computed by `proto_db`, in Python. The release numbers are plans and may move.
+> **Status:** the programs of chapters M0 to M6 and M8 run, against databases Python wrote (protoBaseST reads
+> the model from 0.5.0). The programs of the later chapters wait for protoBaseST to write the model (planned
+> for 0.7.0), or to serve an assistant and reports (planned for 0.8.0). Every figure a chapter states was
+> computed by `proto_db`, in Python. The release numbers are plans and may move.
 
 ## What the track teaches
 
@@ -45,13 +45,13 @@ first program appears.
 ## Status
 
 Drafts. The chapters are written ahead of the code that runs them, and every chapter is marked *pending*
-until its programs run; until then they skip. The table below says, for each chapter, from which step of the
+until its programs run; until then they skip. M0 to M6 and M8 run. The table below says, for each chapter, from which step of the
 status note above its programs run: reading the model, writing it, or serving assistants and reports.
 
 ## The chapters
 
-Chapters M0 to M6 and M8 are drafted and linked; the others come later. M8 was drafted early, because the
-part of protoBaseST it needs was built first, and three of its four programs run today.
+Chapters M0 to M6 and M8 are drafted and linked, and their programs run; the others come later. M8 was
+drafted early, because the part of protoBaseST it needs was built first.
 
 | # | Chapter | What you learn | Runs from |
 | --- | --- | --- | --- |
@@ -63,7 +63,7 @@ part of protoBaseST it needs was built first, and three of its four programs run
 | M5 | [Asking well](05-asking-well.md) | The language for questions, checking that a question can be answered, a fact nobody knows against no fact at all | Reading the model |
 | M6 | [History](06-history.md) | Earlier moments of the database, reading it as it was, a renamed fact read through, a series across a change of meaning, and when a fact held in the world | Reading the model |
 | M7 | Declaring a model in Smalltalk | Writing the model down in Smalltalk, installing it, the catalog it produces, the same model read from Python | Writing the model |
-| M8 | [Modules and extension](08-modules-and-extension.md) | Named units of a model, extending another unit's kinds, the order everyone reads them in, compared with Smalltalk inheritance | Today, except example 2 (reading the model); installing from Smalltalk with writing the model |
+| M8 | [Modules and extension](08-modules-and-extension.md) | Named units of a model, extending another unit's kinds, the order everyone reads them in, compared with Smalltalk inheritance | Reading the model; installing from Smalltalk with writing the model |
 | M9 | Rules and how strongly | What must be true, and whether a break is refused, reported, reviewed later or only stated | Writing the model |
 | M10 | Meaning that changes | Suggestions that wait for acceptance, who changed what and why, names that are never reused, notes that travel with answers | Writing the model |
 | M11 | One truth, many consumers | An assistant, reports and programs reading the same model | Assistants and reports |
@@ -89,8 +89,9 @@ How the examples are checked:
 
 - Each example is a program under `examples/model/`, self-checking: it asserts what it prints. The test
   runner `tests/run_tests.sh` runs them, and until the code exists they skip. The programs that read a
-  database `proto_db` wrote need it built first: M8's run under `examples/model/run_with_modules_database.sh`,
-  which builds it with the pinned `proto_db` 2.0.0rc6 (see [`examples/model/`](../../../examples/model/README.md)).
+  database `proto_db` wrote need it built first: M0 to M6's run under `examples/model/run_with_erp_database.sh`
+  and M8's under `examples/model/run_with_modules_database.sh`, which build them with the pinned `proto_db`
+  2.0.0rc6 (see [`examples/model/`](../../../examples/model/README.md)).
 - The code quoted in a chapter is checked against those programs by `tests/docs/tutorial_chapters_sync.sh`,
   so a program edited without its chapter, or the reverse, fails.
 - The Python samples are `proto_db`'s own files at the tag `v2.0.0rc6`, not copies written for this track.
@@ -112,7 +113,7 @@ no outside reader has reviewed the drafts yet.
 
 ## Where to start
 
-M0 to M6 are drafts today, and their programs skip; M8's run, except its second example.
+M0 to M6 and M8 are drafts, and their programs run.
 
 1. Read the [concept guide](../../concepts/README.md): seven short pages of ideas without code, ending with a
    map from each idea to the chapter that makes it run. Read it before this track or alongside it.

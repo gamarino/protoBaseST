@@ -3,8 +3,8 @@
 [Concept guide](README.md) · previous: [Rules and how strongly they hold](04-rules-and-how-strongly.md) ·
 next: [One truth, many consumers](06-one-truth-many-consumers.md)
 
-> **Status:** this page has no code. Reading earlier versions (chapter M6, drafted) waits for protoBaseST to read
-> the model (planned for 0.5.0); recording changes of meaning (chapter M10, not written yet) waits for it to write
+> **Status:** this page has no code. Reading earlier versions (chapter M6, drafted) runs, against a database Python
+> wrote (protoBaseST reads the model from 0.5.0); recording changes of meaning (chapter M10, not written yet) waits for it to write
 > the model (planned for 0.7.0).
 
 ## A situation in the ERP

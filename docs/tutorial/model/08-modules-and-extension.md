@@ -1,8 +1,7 @@
 # M8. Modules and extension
 
-<!-- pending: phase 3 (protoBaseST 0.5.0) for example 2; examples 1, 3 and the exercises run -->
-> **Status:** examples 1 and 3 and the exercises run, against a database Python wrote. Example 2 waits for
-> protoBaseST to read a deal as one of its kind. Installing a module from Smalltalk is not built yet.
+> **Status:** the programs of this chapter run, against a database Python wrote. Installing a module from
+> Smalltalk is not built yet.
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
 page: [Modules and extension](../../concepts/07-modules-and-extension.md) · previous: chapter M7 · next:
@@ -58,9 +57,8 @@ the CRM team's label is the reporting team's label plus a few words.
   the entity type says what an opportunity is and which facts it carries, and the registry name is where
   modules put definitions for it. That is how a deal reaches them: when `proto_db` reads a deal as an
   opportunity, it gives the deal the name of its kind as its last parent (below), never stored, so a name
-  sent to the deal reaches the definitions under `erp.Opportunity`. protoBaseST will read deals the same way;
-  that part is not built yet, which is why example 2 waits. The registry name is bound to no class in any
-  language.
+  sent to the deal reaches the definitions under `erp.Opportunity`. protoBaseST reads deals the same way
+  (example 2). The registry name is bound to no class in any language.
 - What one module adds under one registry name is its [**extension**](glossary.md): `erp_labels`' extension
   of `erp.Opportunity` holds a `label` and a `currency`. Each thing it adds is a definition; a definition
   that is a value, not a method, is a [**data default**](glossary.md), as `currency` is. (It is not the
@@ -638,17 +636,12 @@ lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
 
 ## What this does not do
 
-- **Example 2 waits.** It reads a deal as an opportunity (`extentOf:`, the stage default), and its label
-  reads the computed `expected`; protoBaseST reads neither yet, so the program skips. Its first check also
-  needs the Smalltalk `erp_crm` to print the expected value as Python does, "6000.0": that is not verified
-  until it runs.
 - **Kinds declared through modules.** The facts a kind carries (`number`, `stage`, `amount`) are declared in
   `erp_model`, each by a [**descriptor**](glossary.md): a declaration of one attribute, a stored fact with
   its default or a value computed from others. The Smalltalk `erp_model` declares them on the class side
   (`descriptors`), and protoBaseST compares what it declares with the catalog record `proto_db` stored for
-  the module. Reading a deal's facts through the kind, and computing `expected`, are not built yet; reading
-  the computed value through a view is refused until then (`PBNotSupportedError`). Declaring a whole model in
-  Smalltalk and installing it is chapter M7.
+  the module. A deal read through a snapshot's `model` reads its facts through the kind and computes
+  `expected` (example 2). Declaring a whole model in Smalltalk and installing it is chapter M7.
 - **It only reads.** Installing a module, writing a module list or a catalog object is not built yet
   (chapter M7 will show it); the database here was written by `build_modules.py`, in Python. A record with
   parents is built in memory; saving one is refused ([`not-done.md`](../../not-done.md)). For the same
@@ -656,18 +649,19 @@ lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
 - **The code is per language.** The database stores module names, not code. The Smalltalk `erp_crm` and
   the Python `erp_crm` are two programs kept in step by people. protoBaseST compares what they declare
   (names, dependencies, registry names, definitions and descriptors) with Python's, and, for `erp_labels`'
-  label, what the method answers on the records `proto_db`'s recorded answers cover; what `erp_crm`'s label
-  answers is not verified until example 2 runs. So "one list, two languages, the same order" holds for the
+  label, what the method answers on the records `proto_db`'s recorded answers cover; `erp_crm`'s label
+  answers what Python's does on deal 1 (example 2, "6000.0" included). So "one list, two languages, the same order" holds for the
   list and the order; that the two languages' code for one name says the same is up to the people who keep it.
 - **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, so the programs
   skip when `PROTOBASEST_MODEL_MODULES` is not set. `examples/model/run_with_modules_database.sh` builds the
   database with the pinned `proto_db` (`tests/interop/setup_venv_rc6.sh`) and runs every program of this
-  chapter that is not pending, and checks the section on a second writer against a real one; the test runner
+  chapter, and checks the section on a second writer against a real one; the test runner
   runs that script (and not the programs themselves), and skips it without that environment.
 
-*For maintainers:* the status note's "reading a deal as one of its kind" is phase 3 (protoBaseST 0.5.0)
-and installing is phase 5 (0.7.0) of the rc6 parity programme; the step each program waits for is the
-Pending marker under the title, an HTML comment the sync guard reads. The module spelling is decision
+*For maintainers:* reading a deal as one of its kind is phase 3 (protoBaseST 0.5.0) and installing is phase 5
+(0.7.0) of the rc6 parity programme; a name the catalog does not describe and the deal's modules define (its
+`label`, its `currency`) is answered through the deal's modules as `proto_db` answers it, decision P3-46. The
+module spelling is decision
 P2-1, `PBCodec pyStr:` decision P2-22, a miss answering nil decision P2-18, and this chapter's learner
 review decision P2-23 ([reviews/2026-12-phase2.md](reviews/2026-12-phase2.md)). The tie statements rest on
 `proto_db`'s `tests/unit/test_registry_load_order.py`

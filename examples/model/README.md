@@ -7,9 +7,9 @@ exit status 1), and `tests/run_tests.sh` compares that last line with the progra
 
 ## The placeholder convention
 
-The chapters are written before the code they show. Until the read API of
-`docs/superpowers/specs/2026-12-18-read-api-sketch.md` exists (phase 3, protoBaseST 0.5.0), every
-program starts with these four lines. Lines 2 to 4 are the same in every file; line 1's label and count
+The chapters are written before the code they show. Until the API a program needs exists, the program
+starts with these four lines (the programs of M0 to M6 and M8 carried them until phase 3, protoBaseST
+0.5.0, brought the read API of `docs/superpowers/specs/2026-12-18-read-api-sketch.md`, and carry none now). Lines 2 to 4 are the same in every file; line 1's label and count
 change with the program:
 
 ```smalltalk
@@ -30,7 +30,7 @@ A program that waits for an earlier step names that step instead (`"PENDING: pha
 `'SKIP: pending phase 2 Task 14' displayNl.`); `tests/docs/tutorial_chapters_sync.sh` checks the form: the
 `PENDING` comment and the `SKIP` line name the same step. Chapter M8's programs 1, 3 and the exercises
 carried that guard until phase 2's Task 14 removed it: they read only the runtime registry, which phase 2
-brings, and they run today. Example 2 keeps the phase-3 guard.
+brings. Example 2 kept the phase-3 guard until phase 3's Task 20 removed it.
 
 ## The database they read
 
@@ -45,6 +45,9 @@ statements of `proto_db`'s `docs/kit/semantic/erp_experiment.py` (including what
 business unit, the defined concept `erp.BusinessUnit.booked_sales`, and what each order state code means),
 with one migration, the rename of a product's `sku` to `code`. Its docstring lists the data and which chapter needs it. It
 imports the modules and the statements from the `proto_db` checkout; it copies nothing.
+[`run_with_erp_database.sh`](run_with_erp_database.sh) builds it, and chapter M4's second database below, with the
+pinned rc6 venv and runs every program of M0 to M6 against them; `tests/run_tests.sh` runs that script, and not
+the programs themselves (they are on its exclusion list, as the M8 programs are below).
 
 `PROTOBASE_REPO` names that checkout: a clone or an export of `proto_db` at the tag `v2.0.0rc6`
 (`git -C <clone> archive v2.0.0rc6 | tar -x -C <dir>` makes one). It defaults to `../ProtoBase`, as for
@@ -84,7 +87,7 @@ every M8 program that carries no pending guard and checks its `EXPECT` line, sho
 line; it fails when such a program is missing from the exclusion list, or a guarded one is on it. It also
 stages the chapter's second writer (`proto_db` installs `erp_crm` over a space protoBaseST has open) and checks
 the section "When another program installs a module": the mismatch text it quotes and `'USD'` after
-`reloadRegistry:`. Phase 3 adds example 2 to the exclusion list when it removes that program's guard.
+`reloadRegistry:`. Example 2 joined the exclusion list when phase 3 removed its guard.
 
 Chapter M4's edge example reads a third database, written by
 [`build_python_rule.py`](build_python_rule.py): `erp_model` and the module `erp_python_rule`
@@ -99,40 +102,40 @@ chapters must not depend on a module that only Python can compute. Phase 1's cor
 
 | Program | Quoted by | Waits for |
 | --- | --- | --- |
-| [`00_why_a_model_1_simple.st`](00_why_a_model_1_simple.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), example 1 | Phase 3 (0.5.0) |
-| [`00_why_a_model_2_realistic.st`](00_why_a_model_2_realistic.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), example 2 | Phase 3 (0.5.0) |
-| [`00_why_a_model_3_edge.st`](00_why_a_model_3_edge.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), example 3 | Phase 3 (0.5.0) |
-| [`00_why_a_model_exercises.st`](00_why_a_model_exercises.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), exercises | Phase 3 (0.5.0) |
-| [`01_ask_the_model_1_simple.st`](01_ask_the_model_1_simple.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 1 | Phase 3 (0.5.0) |
-| [`01_ask_the_model_2_realistic.st`](01_ask_the_model_2_realistic.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 2 | Phase 3 (0.5.0) |
-| [`01_ask_the_model_3_edge.st`](01_ask_the_model_3_edge.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 3 | Phase 3 (0.5.0) |
-| [`01_ask_the_model_exercises.st`](01_ask_the_model_exercises.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), exercises | Phase 3 (0.5.0) |
-| [`02_things_and_kinds_1_simple.st`](02_things_and_kinds_1_simple.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 1 | Phase 3 (0.5.0) |
-| [`02_things_and_kinds_2_realistic.st`](02_things_and_kinds_2_realistic.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 2 | Phase 3 (0.5.0) |
-| [`02_things_and_kinds_3_edge.st`](02_things_and_kinds_3_edge.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 3 | Phase 3 (0.5.0) |
-| [`02_things_and_kinds_exercises.st`](02_things_and_kinds_exercises.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), exercises | Phase 3 (0.5.0) |
-| [`03_relations_and_roles_1_simple.st`](03_relations_and_roles_1_simple.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), example 1 | Phase 3 (0.5.0) |
-| [`03_relations_and_roles_2_realistic.st`](03_relations_and_roles_2_realistic.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), example 2 | Phase 3 (0.5.0) |
-| [`03_relations_and_roles_3_edge.st`](03_relations_and_roles_3_edge.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), example 3 | Phase 3 (0.5.0) |
-| [`03_relations_and_roles_exercises.st`](03_relations_and_roles_exercises.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), exercises | Phase 3 (0.5.0) |
-| [`04_what_is_computed_1_simple.st`](04_what_is_computed_1_simple.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 1 | Phase 3 (0.5.0) |
-| [`04_what_is_computed_2_realistic.st`](04_what_is_computed_2_realistic.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 2 | Phase 3 (0.5.0) |
-| [`04_what_is_computed_3_edge.st`](04_what_is_computed_3_edge.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 3 | Phase 3 (0.5.0) |
-| [`04_what_is_computed_exercises.st`](04_what_is_computed_exercises.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), exercises | Phase 3 (0.5.0) |
-| [`05_asking_well_1_simple.st`](05_asking_well_1_simple.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), example 1 | Phase 3 (0.5.0) |
-| [`05_asking_well_2_realistic.st`](05_asking_well_2_realistic.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), example 2 | Phase 3 (0.5.0) |
-| [`05_asking_well_3_edge.st`](05_asking_well_3_edge.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), example 3 | Phase 3 (0.5.0) |
-| [`05_asking_well_exercises.st`](05_asking_well_exercises.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), exercises | Phase 3 (0.5.0) |
-| [`06_history_1_simple.st`](06_history_1_simple.st) | [M6 History](../../docs/tutorial/model/06-history.md), example 1 | Phase 3 (0.5.0) |
-| [`06_history_2_realistic.st`](06_history_2_realistic.st) | [M6 History](../../docs/tutorial/model/06-history.md), example 2 | Phase 3 (0.5.0) |
-| [`06_history_3_edge.st`](06_history_3_edge.st) | [M6 History](../../docs/tutorial/model/06-history.md), example 3 | Phase 3 (0.5.0) |
-| [`06_history_exercises.st`](06_history_exercises.st) | [M6 History](../../docs/tutorial/model/06-history.md), exercises | Phase 3 (0.5.0) |
-| [`08_modules_and_extension_1_simple.st`](08_modules_and_extension_1_simple.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 1 | Phase 2 (runs today) |
-| [`08_modules_and_extension_2_realistic.st`](08_modules_and_extension_2_realistic.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 2 | Phase 3 (0.5.0) |
-| [`08_modules_and_extension_3_edge.st`](08_modules_and_extension_3_edge.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 3 | Phase 2 (runs today) |
-| [`08_modules_and_extension_exercises.st`](08_modules_and_extension_exercises.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), exercises | Phase 2 (runs today) |
+| [`00_why_a_model_1_simple.st`](00_why_a_model_1_simple.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), example 1 | Phase 3 (0.5.0; runs) |
+| [`00_why_a_model_2_realistic.st`](00_why_a_model_2_realistic.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), example 2 | Phase 3 (0.5.0; runs) |
+| [`00_why_a_model_3_edge.st`](00_why_a_model_3_edge.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), example 3 | Phase 3 (0.5.0; runs) |
+| [`00_why_a_model_exercises.st`](00_why_a_model_exercises.st) | [M0 Why a model](../../docs/tutorial/model/00-why-a-model.md), exercises | Phase 3 (0.5.0; runs) |
+| [`01_ask_the_model_1_simple.st`](01_ask_the_model_1_simple.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 1 | Phase 3 (0.5.0; runs) |
+| [`01_ask_the_model_2_realistic.st`](01_ask_the_model_2_realistic.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 2 | Phase 3 (0.5.0; runs) |
+| [`01_ask_the_model_3_edge.st`](01_ask_the_model_3_edge.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), example 3 | Phase 3 (0.5.0; runs) |
+| [`01_ask_the_model_exercises.st`](01_ask_the_model_exercises.st) | [M1 Ask the model](../../docs/tutorial/model/01-ask-the-model.md), exercises | Phase 3 (0.5.0; runs) |
+| [`02_things_and_kinds_1_simple.st`](02_things_and_kinds_1_simple.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 1 | Phase 3 (0.5.0; runs) |
+| [`02_things_and_kinds_2_realistic.st`](02_things_and_kinds_2_realistic.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 2 | Phase 3 (0.5.0; runs) |
+| [`02_things_and_kinds_3_edge.st`](02_things_and_kinds_3_edge.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), example 3 | Phase 3 (0.5.0; runs) |
+| [`02_things_and_kinds_exercises.st`](02_things_and_kinds_exercises.st) | [M2 Things and kinds](../../docs/tutorial/model/02-things-and-kinds.md), exercises | Phase 3 (0.5.0; runs) |
+| [`03_relations_and_roles_1_simple.st`](03_relations_and_roles_1_simple.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), example 1 | Phase 3 (0.5.0; runs) |
+| [`03_relations_and_roles_2_realistic.st`](03_relations_and_roles_2_realistic.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), example 2 | Phase 3 (0.5.0; runs) |
+| [`03_relations_and_roles_3_edge.st`](03_relations_and_roles_3_edge.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), example 3 | Phase 3 (0.5.0; runs) |
+| [`03_relations_and_roles_exercises.st`](03_relations_and_roles_exercises.st) | [M3 Relations and roles](../../docs/tutorial/model/03-relations-and-roles.md), exercises | Phase 3 (0.5.0; runs) |
+| [`04_what_is_computed_1_simple.st`](04_what_is_computed_1_simple.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 1 | Phase 3 (0.5.0; runs) |
+| [`04_what_is_computed_2_realistic.st`](04_what_is_computed_2_realistic.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 2 | Phase 3 (0.5.0; runs) |
+| [`04_what_is_computed_3_edge.st`](04_what_is_computed_3_edge.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), example 3 | Phase 3 (0.5.0; runs) |
+| [`04_what_is_computed_exercises.st`](04_what_is_computed_exercises.st) | [M4 What is computed](../../docs/tutorial/model/04-what-is-computed.md), exercises | Phase 3 (0.5.0; runs) |
+| [`05_asking_well_1_simple.st`](05_asking_well_1_simple.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), example 1 | Phase 3 (0.5.0; runs) |
+| [`05_asking_well_2_realistic.st`](05_asking_well_2_realistic.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), example 2 | Phase 3 (0.5.0; runs) |
+| [`05_asking_well_3_edge.st`](05_asking_well_3_edge.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), example 3 | Phase 3 (0.5.0; runs) |
+| [`05_asking_well_exercises.st`](05_asking_well_exercises.st) | [M5 Asking well](../../docs/tutorial/model/05-asking-well.md), exercises | Phase 3 (0.5.0; runs) |
+| [`06_history_1_simple.st`](06_history_1_simple.st) | [M6 History](../../docs/tutorial/model/06-history.md), example 1 | Phase 3 (0.5.0; runs) |
+| [`06_history_2_realistic.st`](06_history_2_realistic.st) | [M6 History](../../docs/tutorial/model/06-history.md), example 2 | Phase 3 (0.5.0; runs) |
+| [`06_history_3_edge.st`](06_history_3_edge.st) | [M6 History](../../docs/tutorial/model/06-history.md), example 3 | Phase 3 (0.5.0; runs) |
+| [`06_history_exercises.st`](06_history_exercises.st) | [M6 History](../../docs/tutorial/model/06-history.md), exercises | Phase 3 (0.5.0; runs) |
+| [`08_modules_and_extension_1_simple.st`](08_modules_and_extension_1_simple.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 1 | Phase 2 (runs) |
+| [`08_modules_and_extension_2_realistic.st`](08_modules_and_extension_2_realistic.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 2 | Phase 3 (0.5.0; runs) |
+| [`08_modules_and_extension_3_edge.st`](08_modules_and_extension_3_edge.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), example 3 | Phase 2 (runs) |
+| [`08_modules_and_extension_exercises.st`](08_modules_and_extension_exercises.st) | [M8 Modules and extension](../../docs/tutorial/model/08-modules-and-extension.md), exercises | Phase 2 (runs) |
 
 `build_erp.py`, `build_modules.py` and `build_python_rule.py` are not programs of a chapter, nor are the module
 files `erp_python_rule.py` and `_erp_python_rule.st`: the test runner does not run them;
-`run_with_modules_database.sh` is a test, not a chapter program. The
+`run_with_erp_database.sh` and `run_with_modules_database.sh` are tests, not chapter programs. The
 programs of M7 and M9 to M13 will wait for the phase of their chapter.

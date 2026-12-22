@@ -3,8 +3,9 @@
 [Concept guide](README.md) · previous: [Copies and drift](01-copies-and-drift.md) · next:
 [Relations and roles](03-relations-and-roles.md)
 
-> **Status:** this page has no code. Its chapter, M2, is a draft whose programs wait for protoBaseST to read
-> the model (planned for 0.5.0); declaring a kind from Smalltalk waits for it to write the model (planned for 0.7.0).
+> **Status:** this page has no code. Its chapter, M2, is a draft whose programs run, against a database Python
+> wrote (protoBaseST reads the model from 0.5.0); declaring a kind from Smalltalk waits for it to write the model
+> (planned for 0.7.0).
 
 ## A situation in the ERP
 

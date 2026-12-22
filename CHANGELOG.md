@@ -343,6 +343,17 @@ gives over its own corpus, recorded and replayed in one run.
   descriptions are `PBDescription` and `PBDescribedElement` objects, lineage members `PBLineageMember`. All 229
   query records of the rc6 corpus answer as rc6's when spelled (`tests/interop/rc6_query_spelling.sh`), and
   `tests/unit/model_view.st` ports the four checklist rows routed to this task.
+- **The model track runs: chapters M0 to M6 and M8's example 2** (plan Task 20; decisions P3-45 and P3-46). Every
+  program of chapters M0 to M6 and M8 has lost its pending guard and passes; the chapters' status notes and limits
+  say so. `examples/model/run_with_erp_database.sh` (new) builds `build_erp.py`'s and `build_python_rule.py`'s
+  databases with the pinned rc6 venv and runs the M0-M6 programs, as `run_with_modules_database.sh` runs M8's;
+  `tests/run_tests.sh` runs both scripts and lists the programs on its exclusion list. Library changes the
+  programs needed: `PBMembers >> inject:into:` (M1 sums an order's invoices), and an entity version answers a
+  name its registry defines for its record, a module's method or data default, as rc6's `record[name]` does
+  (`deal label`, `deal resolve: 'label'`; P3-46): `PBObjectView class >> record:reader:context:` makes a view
+  whose lookups, `inherited` included, take the record's type as its implicit parent. The programs of M0 and M1
+  add decimals with `PBDecimalMath exactAdd:to:` and `exactSubtract:from:`, since protoST's `Decimal` has no `+`;
+  M1's edge checks rc6's refusal text for an undescribed term, and M8's example 2 prints `6000.0`, as Python does.
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

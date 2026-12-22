@@ -1,7 +1,4 @@
 "EXPECT: m08_2 ok (5 checks)"
-"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
-'SKIP: pending phase 3' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_labels'.
@@ -17,8 +14,8 @@ Import from: '../tutorial/_lesson'.
  then. No record was rewritten: the deal was written before either module existed.
 
  It reads the database examples/model/build_modules.py writes (see examples/model/README.md), from the
- directory named by PROTOBASEST_MODEL_MODULES. It commits nothing. Phase 3 brings the entity reads
- (extentOf:, where:) and the stage default the label shows.
+ directory named by PROTOBASEST_MODEL_MODULES. It commits nothing. The entity reads (extentOf:, where:), the
+ stage default the label shows and the label sent to an entity version are phase 3's (decision P3-46).
  Without PROTOBASEST_MODEL_MODULES it skips; run_with_modules_database.sh, beside it, builds the database with
  proto_db 2.0.0rc6 and runs it (tests/run_tests.sh runs that script).
  Run it: PROTOBASEST_MODEL_MODULES=<space directory> STPATH=<repository>/src protost 08_modules_and_extension_2_realistic.st"

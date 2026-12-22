@@ -556,7 +556,7 @@ PBRegistry >> shadowedNames
 
 "=== PBObjectView ================================================================"
 
-Object subclass: #PBObjectView instanceVariableNames: 'record reader registry running invoked caller state'.
+Object subclass: #PBObjectView instanceVariableNames: 'record reader registry running invoked caller state context'.
 
 PBObjectView class >> new
   ^ PBUserError signal: 'A PBObjectView is made by a reader: aSnapshot view: aRecord'.
@@ -566,12 +566,27 @@ PBObjectView class >> new
 PBObjectView class >> record: aRecord reader: aReader
   (aRecord isClassObject not and: [aRecord isKindOf: PBAtom]) ifFalse: [
     ^ PBValidationError signal: 'aSnapshot view: reads a record (a PBAtom), not ' , aRecord printString].
-  ^ self basicNew _setRecord: aRecord reader: aReader registry: nil running: nil invoked: nil caller: nil.
+  ^ self record: aRecord reader: aReader context: nil.
+
+"The view of aRecord read by aReader whose lookups take aReadContextOrNil (a PBReadContext: the implicit parents of
+ a record and the cells a computed value reads; nil for a plain view). An entity version reads the names its
+ registry defines through such a view, its record's type the implicit parent (phase 3, Task 20; decision P3-46);
+ the frames of the methods it runs, and their inherited lookups, keep the context."
+PBObjectView class >> record: aRecord reader: aReader context: aReadContextOrNil
+  (aRecord isClassObject not and: [aRecord isKindOf: PBAtom]) ifFalse: [
+    ^ PBValidationError signal: 'aSnapshot view: reads a record (a PBAtom), not ' , aRecord printString].
+  ^ self basicNew _setRecord: aRecord reader: aReader registry: nil running: nil invoked: nil caller: nil
+    context: aReadContextOrNil.
 
 PBObjectView >> _setRecord: aRecord reader: aReader registry: aRegistryOrNil running: aChainLinkOrNil invoked: aNameOrNil caller: aViewOrNil
-  "Runs once, on a fresh instance. A view made by a reader has none of the last four; a view a method
-   runs on (_frameFor:registry:name:) has all four."
+  ^ self _setRecord: aRecord reader: aReader registry: aRegistryOrNil running: aChainLinkOrNil invoked: aNameOrNil
+    caller: aViewOrNil context: nil.
+
+PBObjectView >> _setRecord: aRecord reader: aReader registry: aRegistryOrNil running: aChainLinkOrNil invoked: aNameOrNil caller: aViewOrNil context: aReadContextOrNil
+  "Runs once, on a fresh instance. A view made by a reader has none of the four before the context; a view a
+   method runs on (_frameFor:registry:name:) has all four, and the context of the view it was found from."
   record isNil ifFalse: [^ PBUserError signal: 'PBObjectView is immutable'].
+  context := aReadContextOrNil.
   record := aRecord.
   reader := aReader.
   registry := aRegistryOrNil.
@@ -615,7 +630,7 @@ PBObjectView >> _publishReturned
  a bound method runs each call on one."
 PBObjectView >> _activeCopy
   ^ PBObjectView basicNew _setRecord: record reader: reader registry: registry running: running
-    invoked: invoked caller: caller.
+    invoked: invoked caller: caller context: context.
 
 "The name of the definition the view's method runs (nil for a view made by a reader)."
 PBObjectView >> _invoked
@@ -681,7 +696,13 @@ PBObjectView >> _lookup: aName
  reader when it reads cells (a snapshot or a transaction, rc6's reader in force: resolution.set_reader), none
  otherwise (a space)."
 PBObjectView >> _readContext
+  context isNil ifFalse: [^ context].
   ^ PBReadContext implicit: nil source: ((reader respondsTo: #getMutable:) ifTrue: [reader] ifFalse: [nil]).
+
+"The context the view was made with (record:reader:context:), nil for a plain view: what its inherited lookups take
+ as implicit parents (a plain view's take none, as before)."
+PBObjectView >> _context
+  ^ context.
 
 "aResolved, the definition aName, invoked with aPBCall: a method runs with a view whose running extension
  is the link found."
@@ -705,7 +726,7 @@ PBObjectView >> _frameFor: aResolved registry: aRegistry name: aName
   | link |
   link := (aRegistry chainOf: aResolved registryName) at: (aResolved position at: 2) + 1.
   ^ PBObjectView basicNew _setRecord: record reader: reader registry: aRegistry running: link
-    invoked: aName caller: self.
+    invoked: aName caller: self context: context.
 
 "The definition name a message names: the selector of a unary message, the first keyword of a keyword
  message; nil for a binary selector, a name starting with _ and an API name of DBObject (not attribute
@@ -773,7 +794,7 @@ PBInheritedView >> at: aName
 "name in proxy (SuperProxy.__contains__): whether a definition of aName is found from the position after
  the running extension; false for anything that is not an attribute name."
 PBInheritedView >> includes: aName
-  ^ PBResolution includes: aName in: view record registry: view registry after: view _link.
+  ^ PBResolution includes: aName in: view record registry: view registry after: view _link implicit: view _context.
 
 "Not a value (SuperProxy.__eq__ raises, and __hash__ is None): it is never compared nor hashed."
 PBInheritedView >> = other
@@ -791,7 +812,7 @@ PBInheritedView >> doesNotUnderstand: aMessage
     call: (PBCall selector: selector asSymbol arguments: aMessage arguments).
 
 PBInheritedView >> _resolve: aName
-  ^ PBResolution resolve: aName in: view record registry: view registry after: view _link.
+  ^ PBResolution resolve: aName in: view record registry: view registry after: view _link implicit: view _context.
 
 PBInheritedView >> printOn: aStream
   aStream nextPutAll: 'PBInheritedView('; print: view; nextPut: $).

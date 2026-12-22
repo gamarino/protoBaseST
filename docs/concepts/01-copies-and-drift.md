@@ -2,8 +2,9 @@
 
 [Concept guide](README.md) · next: [Things, kinds and facts](02-things-kinds-and-facts.md)
 
-> **Status:** this page has no code. The chapters that make it run, M0 and M1, are drafts whose programs
-> wait for protoBaseST to read the model (planned for 0.5.0); every figure they state was computed by `proto_db`.
+> **Status:** this page has no code. The chapters that make it run, M0 and M1, are drafts whose programs run,
+> against a database Python wrote (protoBaseST reads the model from 0.5.0); every figure they state was computed
+> by `proto_db`.
 
 ## A situation in the ERP
 

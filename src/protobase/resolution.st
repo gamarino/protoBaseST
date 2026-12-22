@@ -392,7 +392,8 @@ PBResolution class >> resolve: aName in: aRecord registryFrom: aBlock
 PBResolution class >> resolve: aName in: aRecord registryFrom: aBlock implicit: aContextOrNil
   (self _probe: aRecord name: aName) == self _absent ifFalse: [
     ^ self resolve: aName in: aRecord registry: nil].
-  ^ self resolve: aName in: aRecord registry: (self registryFor: aRecord from: aBlock) implicit: aContextOrNil.
+  ^ self resolve: aName in: aRecord registry: (self registryFor: aRecord from: aBlock implicit: aContextOrNil)
+    implicit: aContextOrNil.
 
 "As linearize:registry:, the registry asked for only when the linearization needs it."
 PBResolution class >> linearize: aRecord registryFrom: aBlock
@@ -404,11 +405,17 @@ PBResolution class >> linearize: aRecord registryFrom: aBlock
  value otherwise. Computing that linearization may refuse an inconsistent hierarchy or a cycle, as
  Python's does."
 PBResolution class >> registryFor: aRecord from: aBlock
+  ^ self registryFor: aRecord from: aBlock implicit: nil.
+
+"As registryFor:from:, the parents taken with the implicit parents aContextOrNil (_parentsOf:implicit:): a record
+ whose type is its implicit parent, a registry name, needs the registry (phase 3, Task 20; decision P3-46)."
+PBResolution class >> registryFor: aRecord from: aBlock implicit: aContextOrNil
   | parents |
-  parents := self _parentsOf: aRecord.
+  parents := self _parentsOf: aRecord implicit: aContextOrNil.
   parents isEmpty ifTrue: [^ nil].
   ((parents anySatisfy: [:each | self _isName: each]) or: [
-    (self _compute: parents registry: nil) anySatisfy: [:each | self _isName: each]]) ifFalse: [^ nil].
+    (self _compute: parents registry: nil implicit: aContextOrNil) anySatisfy: [:each | self _isName: each]])
+    ifFalse: [^ nil].
   ^ aBlock value.
 
 "The super-send core (resolution.py super_proxy and SuperProxy._find): the first definition of aName in
@@ -418,13 +425,19 @@ PBResolution class >> registryFor: aRecord from: aBlock
  Python finds it by its code object in the current registry, so a link taken from another registry that
  holds the same extension at another position is accepted and its position here is used."
 PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aChainLink
+  ^ self resolve: aName in: aRecord registry: aRegistry after: aChainLink implicit: nil.
+
+"As resolve:in:registry:after:, the linearization taken with the implicit parents aContextOrNil
+ (resolve:in:registry:implicit:): the lookup inherited makes in a method run on an entity version's record, whose
+ type is the record's implicit parent (phase 3, Task 20; decision P3-46)."
+PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aChainLink implicit: aContextOrNil
   | start |
-  start := self _superStart: aRecord registry: aRegistry after: aChainLink.
+  start := self _superStart: aRecord registry: aRegistry after: aChainLink implicit: aContextOrNil.
   self _checkAttributeName: aName.
   "resolution.py:640 runs _check_python_members here; the view has no application members, and the
    definitions it understands are listed by PBRegistry >> shadowedNames (decision P2-19)."
-  ^ self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry implicit: nil start: (start at: 2)
-    extension: (start at: 3).
+  ^ self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry implicit: aContextOrNil
+    start: (start at: 2) extension: (start at: 3).
 
 "name in proxy (SuperProxy.__contains__, resolution.py:677-681): whether a definition of aName is found
  from the position after the running extension aChainLink (a descriptor passed over counts, as its position
@@ -434,11 +447,15 @@ PBResolution class >> resolve: aName in: aRecord registry: aRegistry after: aCha
  evaluation is refused, as a cycle is), answer false, as Python catches TypeError and ProtoValidationError around
  _find, whose walk computes the value."
 PBResolution class >> includes: aName in: aRecord registry: aRegistry after: aChainLink
+  ^ self includes: aName in: aRecord registry: aRegistry after: aChainLink implicit: nil.
+
+"As includes:in:registry:after:, with the implicit parents aContextOrNil (resolve:in:registry:after:implicit:)."
+PBResolution class >> includes: aName in: aRecord registry: aRegistry after: aChainLink implicit: aContextOrNil
   | start |
-  start := self _superStart: aRecord registry: aRegistry after: aChainLink.
+  start := self _superStart: aRecord registry: aRegistry after: aChainLink implicit: aContextOrNil.
   ^ [| hit |
     self _checkAttributeName: aName.
-    hit := self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry implicit: nil
+    hit := self _walk: (start at: 1) record: aRecord name: aName registry: aRegistry implicit: aContextOrNil
       start: (start at: 2) extension: (start at: 3).
     "Python's _walk computes the value it finds (a computed attribute is evaluated there), so a refusal of
      the evaluation answers false; PBResolved computes it when asked, so it is asked here (phase 3, Task 8).
@@ -451,7 +468,7 @@ PBResolution class >> includes: aName in: aRecord registry: aRegistry after: aCh
 "{ the linearization of aRecord without the record. the index of the running extension's registry name in
  it. the position after the running extension in that name's chain }: where a super send starts
  (resolution.py super_proxy, :604-641), with its refusals."
-PBResolution class >> _superStart: aRecord registry: aRegistry after: aChainLink
+PBResolution class >> _superStart: aRecord registry: aRegistry after: aChainLink implicit: aContextOrNil
   | where parents nodes k running |
   (aChainLink isKindOf: PBChainLink) ifFalse: [
     ^ PBValidationError signal: 'inherited needs the PBChainLink of the running extension, not '
@@ -465,8 +482,8 @@ PBResolution class >> _superStart: aRecord registry: aRegistry after: aChainLink
   running isNil ifTrue: [
     ^ PBUserError signal: 'inherited from ' , where , ', an extension bound under another registry: the current registry '
       , (PBCodec _pyRepr: (PBTuple withAll: aRegistry key)) , ' does not contain it'].
-  parents := self _parentsOf: aRecord.
-  nodes := parents isEmpty ifTrue: [#()] ifFalse: [self _compute: parents registry: aRegistry].
+  parents := self _parentsOf: aRecord implicit: aContextOrNil.
+  nodes := parents isEmpty ifTrue: [#()] ifFalse: [self _compute: parents registry: aRegistry implicit: aContextOrNil].
   k := (1 to: nodes size) detect: [:i | (self _isName: (nodes at: i)) and: [(nodes at: i) = aChainLink registryName]] ifNone: [nil].
   k isNil ifTrue: [
     ^ PBUserError signal: 'inherited from ' , where , ': the linearization of ' , aRecord printString

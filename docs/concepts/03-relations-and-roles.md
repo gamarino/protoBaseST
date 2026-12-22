@@ -3,8 +3,8 @@
 [Concept guide](README.md) · previous: [Things, kinds and facts](02-things-kinds-and-facts.md) · next:
 [Rules and how strongly they hold](04-rules-and-how-strongly.md)
 
-> **Status:** this page has no code. Its chapter, M3, is drafted; its programs wait for protoBaseST to read the
-> model (planned for 0.5.0).
+> **Status:** this page has no code. Its chapter, M3, is drafted; its programs run, against a database Python
+> wrote (protoBaseST reads the model from 0.5.0).
 
 ## A situation in the ERP
 
