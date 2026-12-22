@@ -479,11 +479,7 @@ collections with writes, and `PBCountedSet` since Task 22.
   catalog's names as unary messages (S3-A, P3-27), and a misspelt name raises `MessageNotUnderstood` where a
   registry view answers nil (P2-18); a name that is also a message of `PBEntityVersion` or `Object` (`record`,
   `entity`, `cell`, `notes`, `value`, ...) is read with `at:`, where rc6 reads such a name only with `version[name]`
-  too. `cell` answers the cell name, `entity` the handle (P3-39). The record of a version whose type has no
-  registry class here is an opaque atom (D59): it answers `hasDefinedAttr:`, but `at:` of a field it does not hold
-  is `PBNotSupportedError`, where rc6's record (an instance of the module's Python class) reads an undeclared name
-  as `None`; ask `hasDefinedAttr:` first (`tests/unit/model_view.st` ports
-  `test_absent_still_reads_none_without_the_opt_in` so). The class side `describe:` of a type declaration takes a
+  too. `cell` answers the cell name, `entity` the handle (P3-39). The class side `describe:` of a type declaration takes a
   `PBSnapshot` and words rc6's refusal with the Smalltalk class (P3-41). A role is navigated as rc6's `Operations.navigate` navigates it (plan
   Task 12b, decision P3-20), a one end bound by lineage (D111) included, which follows the member of the lineage
   that holds at the session's date (plan Task 13); the members of a many end are a `PBMembers`, which

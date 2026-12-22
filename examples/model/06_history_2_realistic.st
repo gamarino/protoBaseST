@@ -48,8 +48,8 @@ widget := ((view extentOf: 'erp.Product') where: ((PBAttr named: 'name') eq: 'wi
 lesson check: 'its code' is: widget code equals: 'WID-01'.
 lesson check: 'the old name still reads it' is: widget sku equals: 'WID-01'.
 stored := (db snapshotAt: history first) getMutable: widget cell.
-lesson check: 'the stored record holds sku' isTrue: (stored hasDefinedAttr: 'sku').
-lesson check: 'and no code' is: (stored hasDefinedAttr: 'code') equals: false.
+lesson check: 'the stored record holds sku' isTrue: (stored attributeNames includes: 'sku').
+lesson check: 'and no code' is: (stored attributeNames includes: 'code') equals: false.
 lesson check: 'the record read is converted' isTrue: (widget record hasDefinedAttr: 'code').
 
 "Read as of version 8, the widget has the names of version 8."
