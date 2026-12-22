@@ -87,6 +87,7 @@ Import from: 'protobase/validtime'.
 
 Object subclass: #PBSemanticQueryEngine instanceVariableNames: 'session entityReader schema reader'.
 PBEntityConceptReader subclass: #PBQueryReader instanceVariableNames: 'periods skipped'.
+PBExpressionReader subclass: #PBStoredReader instanceVariableNames: 'snapshot'.
 
 "=== constants ======================================================================================"
 
@@ -1338,3 +1339,75 @@ PBSemanticSession >> _dated: aTree
   aTree keysAndValuesDo: [:key :value | dated at: key put: value].
   dated at: 'valid_at' put: validAt.
   ^ dated.
+
+"=== the stored-structure engine (entities.py query_stored :3054, StoredReader :1040; plan Task 18, P3-43) ======"
+
+"rc6's StoredReader: the cells and roots of aSnapshot, no catalogued default and no reserved root; a path step that
+ names an attribute the record does not store is refused, never read as missing (with no catalog, nothing says the
+ attribute exists)."
+PBStoredReader class >> on: aSnapshot
+  ^ (self basicNew _setCells: nil defaults: nil element: nil fallback: nil agentRules: false) _setSnapshot: aSnapshot.
+
+PBStoredReader >> _setSnapshot: aSnapshot
+  "Runs once, on a fresh instance."
+  snapshot isNil ifFalse: [^ PBUserError signal: 'PBStoredReader is immutable'].
+  snapshot := aSnapshot.
+  ^ self.
+
+PBStoredReader >> cell: aName
+  ^ snapshot getMutable: aName.
+
+PBStoredReader >> root: aName
+  (aName beginsWith: '__') ifTrue: [
+    ^ PBValidationError signal: 'The root ' , (PBStatements repr: aName) , ' is not available'].
+  ^ snapshot getRootObject: aName.
+
+PBStoredReader >> default: aRecord name: aName
+  ^ self _notStored: aRecord name: aName.
+
+PBStoredReader >> absent: aRecord name: aName
+  ^ self _notStored: aRecord name: aName.
+
+PBStoredReader >> _notStored: aRecord name: aName
+  ^ PBValidationError new markPlain; signal: 'The attribute ' , (PBStatements repr: aName) , ' is not stored in '
+    , (PBExpressionEvaluator describeOperand: aRecord).
+
+"rc6's query_stored: aTree run over the stored structure of aSnapshot alone (no catalog: no defaults, no terms, no
+ reserved root), with rc6's refusals of what needs the catalog (an extent, since, valid_at). This revision answers
+ the subset two rc6 tests ask of it (P3-43): a from that is a via or a bare root, a where, and the aggregate count,
+ as {'rows': [{'count': n}]}; any other key is PBNotSupportedError (the raw engine is the agent's raw mode, phase 6)."
+PBSemanticQueryEngine class >> queryStored: aSnapshot tree: aTree
+  | origin reader members where unsupported row |
+  self check: aTree.
+  ((aTree includesKey: 'as_of') and: [(aTree at: 'as_of') ~= aSnapshot ref base64Encoded]) ifTrue: [
+    ^ PBUserError signal: self asOfRefusal].
+  origin := aTree at: 'from'.
+  origin first = 'extent' ifTrue: [
+    ^ PBValidationError new markPlain; signal: 'A query''s ''from'' extent needs the semantic catalog: the catalog '
+      , 'says which types are the subtypes of a type and where their entities are; over stored structure alone, '
+      , 'start at a cell or a root'].
+  (aTree includesKey: 'since') ifTrue: [
+    ^ PBValidationError new markPlain; signal: 'A query''s ''since'' compares the definitions of the model at two '
+      , 'versions, and without the semantic catalog (raw mode, the stored structure alone) there are no definitions '
+      , 'to compare: query without ''since'''].
+  (aTree includesKey: 'valid_at') ifTrue: [
+    ^ PBValidationError new markPlain; signal: 'A query''s ''valid_at'' reads the records whose period holds at that '
+      , 'instant, and without the semantic catalog (raw mode, the stored structure alone) no type declares a period: '
+      , 'query without ''valid_at'''].
+  unsupported := (PBItemMap keysOf: aTree) reject: [:key | #('from' 'where' 'aggregate' 'as_of') includes: key].
+  (unsupported notEmpty or: [(aTree at: 'aggregate' ifAbsent: [nil]) ~= #('count')]) ifTrue: [
+    ^ PBNotSupportedError signal: 'PBSemanticQueryEngine queryStored:tree: answers a from, a where and the aggregate '
+      , '[''count''] in this revision; the rest of the stored-structure engine is the agent''s raw mode (phase 6)'].
+  reader := PBStoredReader on: aSnapshot.
+  members := (self _tagged: self fromPart do: [
+    PBExpressionEvaluator evaluate: origin element: nil reader: reader]) asArray.
+  where := aTree at: 'where' ifAbsent: [nil].
+  where isNil ifFalse: [
+    members := self _tagged: self wherePart do: [
+      members select: [:member |
+        PBExpressionEvaluator _truth: 'where'
+          value: (PBExpressionEvaluator evaluate: where element: member reader: reader)
+          what: 'the where']]].
+  row := PBItemMap new.
+  row at: 'count' put: members size.
+  ^ PBItemMap new at: 'rows' put: { row }; yourself.

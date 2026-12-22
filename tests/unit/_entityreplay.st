@@ -165,6 +165,7 @@ EntityReadReplay >> _task13: aFn request: aRequest reader: aReader
       ifTrue: [aReader versionAt: (aRequest at: 'cell')]
       ifFalse: [PBMutableObject name: (aRequest at: 'cell')])].
   aFn = 'valid_at' ifTrue: [^ aReader session validAt].
+  aFn = 'verified_queries' ifTrue: [^ aReader session verifiedQueriesOf: (aRequest at: 'type_name')].
   members := self membersOf: aRequest reader: aReader.
   aFn = 'size' ifTrue: [^ members size].
   aFn = 'includes' ifTrue: [^ members includes: (self versionOf: (aRequest at: 'item') reader: aReader)].
@@ -190,7 +191,9 @@ EntityReadReplay >> agentAnswerOf: aRequest
               ifTrue: [agent query: (args at: 'tree') checked: (args at: 'checked' ifAbsent: [false]) == true]
               ifFalse: [fn = 'agent_check_query'
                 ifTrue: [agent checkQuery: (args at: 'tree')]
-                ifFalse: [PBUnexpectedError signal: '_entityreplay.st: no replay of the agent call ' , fn printString]]]]);
+                ifFalse: [fn = 'agent_verified_queries'
+                  ifTrue: [agent verifiedQueries: (args at: 'type_name')]
+                  ifFalse: [PBUnexpectedError signal: '_entityreplay.st: no replay of the agent call ' , fn printString]]]]]);
         yourself]
     on: Error do: [:e |
       e return: (Dictionary new

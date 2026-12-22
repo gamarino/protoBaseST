@@ -16,8 +16,11 @@
 #                                      diagnostics and enforced, split so that each replay fits the runner's time:
 #                                      the session's query and diagnose calls; the agent's operations.query and
 #                                      check_query are counted, unrecorded, for Task 18) or of the Task 18 rows
-#                                      (SET agent: the agent's list_entities, describe, query and check_query a
-#                                      test function calls itself; raw-mode and baseline calls counted, unrecorded;
+#                                      (SET agent: the agent's list_entities, describe, query, check_query and
+#                                      verified_queries a test function calls itself, and the session's query,
+#                                      check_query, to_planner, diagnose and verified_queries it compares them with;
+#                                      raw-mode and baseline calls, and a call of any other function of the agent's
+#                                      module, counted, unrecorded;
 #                                      in the pinned form a row list is sorted and a pager token or version ref is
 #                                      '<token>', since both vary between recordings) and records every entity
 #                                      read they make
@@ -70,8 +73,8 @@ PINNED_CALLS_diagnostics=75
 PINNED_SHA256_diagnostics=930908321f5da5ca8bff57a0fb546ed9826c5a67803d3267fdbe6fbd9b53663b
 PINNED_CALLS_enforced=28
 PINNED_SHA256_enforced=d15b13b35fbbe39d798ad7309f17cfb659f137ff6bdd8a7bbfa9548e8c8bc5b0
-PINNED_CALLS_agent=1214
-PINNED_SHA256_agent=2873946cd04aff44879c4f945366c9063ca55e550051692bbacf81920731e37d
+PINNED_CALLS_agent=1260
+PINNED_SHA256_agent=b94652f9e79ac9f03362020f079f99b2099af54936c768a8a64453549fda8caa
 PINNED_CALLS_front=17
 PINNED_SHA256_front=4c9b4424c077eb246ac684f0a4a7f78e04103c9f6b2d112df23d0652a8596a15
 fail() { echo "FAIL: $*"; exit 1; }

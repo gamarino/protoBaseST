@@ -89,8 +89,12 @@ end ports (tests/unit/model_view.st reads them through PBModelView entityAt: and
                               reads the record itself
 
 The set agent (Task 18) records the agent operations of AGENT_OPERATIONS (list_entities, describe, query,
-check_query) a test function of AGENT_TESTS calls itself, each with its arguments as the agent receives them, the
-current version of its database at the call and rc6's answer or refusal ("fn": "agent_<name>"). A call in raw mode
+check_query, verified_queries) a test function of AGENT_TESTS calls itself, each with its arguments as the agent receives them, the
+current version of its database at the call and rc6's answer or refusal ("fn": "agent_<name>"). A call a test
+function makes itself to any other function of the agent's module (history, _caveats, to_json, ...) is a
+hold-out, counted in the test's "unrecorded" as "agent <name>". The session's query, check_query, to_planner,
+diagnose and verified_queries calls these test functions make themselves (the session halves their assertions
+compare an agent answer with) are recorded as the sets query and checks record them. A call in raw mode
 or of the experiment's baseline is phase 6 and counted in the test's "unrecorded" ("agent raw <name>", "agent
 baseline <name>"); a failure not of proto_db a test plants is counted as "agent <name>: <class>". In calls.json a
 pager token and a version ref are written "<token>", and the rows of an answer are sorted (their order over a Set
@@ -531,7 +535,7 @@ AGENT_TESTS = [
     "unit/test_semantic_migrations.py::test_an_alias_never_lets_an_agent_read_a_secret_attribute",
 ]
 #: The agent operations the set agent records, each called by a test function itself (module docstring).
-AGENT_OPERATIONS = ("list_entities", "describe", "query", "check_query")
+AGENT_OPERATIONS = ("list_entities", "describe", "query", "check_query", "verified_queries")
 
 #: The sets that record queries (and keep the spaces a fixture builds under tmp_path).
 QUERY_SETS = ("query", "aggregate", "starting", "agent") + CHECK_SETS
@@ -1125,6 +1129,15 @@ def patch_agent():
         wrapped = agent_recorder(name, original)
         AGENT_ORIGINALS[name] = (original, wrapped)
         setattr(agent_operations, name, wrapped)
+    # Every other function of the agent's module (history, _caveats, to_json, ...) a test function calls
+    # itself is a hold-out: counted in the test's "unrecorded" as "agent <name>", never silent.
+    import inspect
+    for name, original in list(vars(agent_operations).items()):
+        if (name not in AGENT_OPERATIONS and inspect.isfunction(original)
+                and original.__module__ == agent_operations.__name__):
+            wrapped = agent_counter(name, original)
+            AGENT_ORIGINALS[name] = (original, wrapped)
+            setattr(agent_operations, name, wrapped)
 
 
 def _get_args(self, handle):
@@ -1287,6 +1300,17 @@ def patch_all():
         patch_front()
         return
     if SET == "agent":
+        # The session's query, check_query, to_planner and diagnose calls these tests make themselves are their
+        # session halves (an agent answer compared with the session's): recorded and replayed as the set checks'.
+        from proto_db.semantic import diagnostics as diagnostics_module
+        patch_query()
+        QUERY_WRAPPERS["diagnose"] = recorder("diagnose", diagnostics_module.diagnose, _diagnose_args,
+                                              _diagnose_replay, direct=True)
+        diagnostics_module.diagnose = QUERY_WRAPPERS["diagnose"]
+        cls = session_module.SemanticSession
+        cls.verified_queries = recorder("verified_queries", cls.verified_queries,
+                                        lambda self, type_name: (self, {"type_name": type_name}),
+                                        lambda fresh, self, type_name: fresh.verified_queries(type_name), direct=True)
         patch_agent()
         return
     if SET in ("query", "aggregate"):

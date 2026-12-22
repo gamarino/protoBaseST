@@ -993,6 +993,23 @@ PBAgentRead class >> _readable: aQueries policy: aPolicy
     shown ifTrue: [out add: (PBSemanticJson toJson: item)]].
   ^ out asArray.
 
+"=== verified_queries (:920) ======================================================================="
+
+"The verified queries in force about the type aTypeName that an agent may read: {id, question, tree, parameters?}
+ each, screened as query: is (a query that reads a personal or secret attribute is left out; rc6's verified_queries).
+ Catalog mode only: raw mode is phase 6's."
+PBAgentRead >> verifiedQueries: aTypeName
+  ^ self class boundary: 'verified_queries' do: [self _verifiedQueries: aTypeName].
+
+PBAgentRead >> _verifiedQueries: aTypeName
+  | model |
+  (aTypeName isString and: [aTypeName isSymbol not]) ifFalse: [
+    ^ PBValidationError signal: 'A type name is a str, not ' , (PBCatalogModel pyTypeName: aTypeName)].
+  model := self _verifiedCatalog: session operation: 'verified_queries'.
+  ^ self class scrubbed: 'verified_queries' do: [
+    self class _readable: (session verifiedQueriesOf: aTypeName)
+      policy: (PBAgentPolicy read: (PBAgentWithholding on: model) current: nil)].
+
 "=== verified queries (statements.py without_parameters :441, bind_parameters :504) ================="
 
 "aTree with every parameter node ['param', name] a ['const', nil] placeholder."

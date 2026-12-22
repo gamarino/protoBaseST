@@ -75,7 +75,9 @@ The modules the spaces of the agent set list (plan Task 18):
   AcmeTightenFixture   acme_tighten (semantic_modules/acme_tighten.py; depends on acme_sales):
                        acme.sales.Customer.credit_limit redefined as secret
   AcmeCaveatsFixture   acme_caveats (semantic_modules/acme_caveats.py; depends on acme_sales):
-                       acme.sales.OrderLine.amount redefined with a caveat"
+                       acme.sales.OrderLine.amount redefined with a caveat
+  AcmeRelFixture       acme_rel (semantic_modules/acme_rel_rules.py): acme.rel.Item, acme.rel.Place and the
+                       relationship acme.rel.Stock with the structural invariant positive_qty (agent_fail_closed.st)"
 
 Import from: 'protobase'.
 
@@ -901,3 +903,35 @@ AcmeCaveatsAmount class >> extends ^ 'acme.sales.OrderLine'.
 AcmeCaveatsAmount class >> descriptors
   ^ { PBComputedDescriptor named: 'amount' expression: 'quantity * price'
         with: { 'unit' -> 'currency:order'. 'caveats' -> 'Excludes taxes and discounts' } }.
+
+"=== acme_rel (acme_rel_rules.py) ==============================================================="
+
+PBModule subclass: #AcmeRelFixture.
+AcmeRelFixture class >> moduleName ^ 'acme_rel'.
+AcmeRelFixture class >> extensions ^ { AcmeRelItem. AcmeRelPlace. AcmeRelStock }.
+
+"acme_rel_rules.py class Item(DBObject). The intent's body unrelates the item's stocks in rc6; running an intent is
+ phase 5's, so the body here refuses (only its declaration is read: describe, verbalization)."
+PBExtension subclass: #AcmeRelItem.
+AcmeRelItem class >> typeName ^ 'acme.rel.Item'.
+AcmeRelItem class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str'.
+      PBIntent named: 'clear_stock'
+        with: { 'meaning' -> 'Remove every stock of the item' }
+        do: [:this | PBNotSupportedError signal: 'acme_rel clear_stock: running an intent is phase 5''s'] }.
+
+"acme_rel_rules.py class Place(DBObject)."
+PBExtension subclass: #AcmeRelPlace.
+AcmeRelPlace class >> typeName ^ 'acme.rel.Place'.
+AcmeRelPlace class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_rel_rules.py class Stock(Relationship)."
+PBRelationship subclass: #AcmeRelStock.
+AcmeRelStock class >> typeName ^ 'acme.rel.Stock'.
+AcmeRelStock class >> descriptors
+  ^ { PBRoleDescriptor named: 'item' target: 'acme.rel.Item' with: { 'inverse' -> 'stocks' }.
+      PBRoleDescriptor named: 'place' target: 'acme.rel.Place' with: { 'inverse' -> 'stocks' }.
+      PBFieldDescriptor named: 'qty' type: 'int'.
+      PBInvariant expression: 'qty > 0'
+        with: { 'name' -> 'positive_qty'. 'meaning' -> 'A stock holds a positive quantity'.
+                'message' -> 'The quantity {qty} is not positive' } }.

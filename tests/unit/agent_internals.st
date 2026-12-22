@@ -1,4 +1,4 @@
-"EXPECT: ok 29"
+"EXPECT: ok 31"
 "The rc6 tests of the step-6 agent subset that call no agent operation themselves (plan phase 3, Task 18), so the
  agent set of ../interop/py_rc6_entity_reads.py records nothing for them: each is ported here with its own inputs
  and its own assertions (the expected values are those the rc6 test asserts). The inputs that come from a database
@@ -66,6 +66,15 @@ c that: 'rc6 test_to_json: from_json reads a decimal, a date and a cell'
     (PBSemanticJson fromJson: (Dictionary new at: 'cell' put: 'c'; yourself) kind: 'query') = (PBMutableObject name: 'c') }
   equals: { Decimal fromString: '10.50'. (PBSemanticJson fromJson: (Dictionary new at: 'date' put: '2026-06-01'; yourself)
     kind: 'record') printString. true }.
+
+"rc6 test_an_extent_as_of_reads_the_entities_of_that_version and
+ test_the_agent_reads_them_as_json_and_receives_the_skipped_caveat: the to_json calls they make themselves (the
+ agent query each passes the first to is replayed by agent_replay.st)."
+c that: 'rc6 test_an_extent_as_of_reads_the_entities_of_that_version: to_json of a version ref is its bytes form'
+  is: (PBAgentRead toJson: #[1 2 250]) equals: (Dictionary new at: 'bytes' put: #[1 2 250] base64Encoded; yourself).
+c that: 'rc6 test_the_agent_reads_them_as_json_and_receives_the_skipped_caveat: to_json of UNKNOWN and NO_VALUE'
+  is: { PBAgentRead toJson: PBUnknown default. PBAgentRead toJson: PBNoValue default }
+  equals: { Dictionary new at: 'unknown' put: true; yourself. Dictionary new at: 'no_value' put: true; yourself }.
 
 "rc6 test_an_unknown_description_note_kind_is_not_shown_to_agents (no policy)."
 answer := Dictionary new.

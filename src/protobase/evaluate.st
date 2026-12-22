@@ -356,7 +356,11 @@ PBExpressionEvaluator class >> describeOperand: aValue
     ifTrue: [^ 'a collection (' , name , ')'].
   (self _isAtom: aValue) ifTrue: [
     | typeName |
-    typeName := aValue class typeName.
+    "A record of a type with no class (a PBOpaqueAtom, a converted PBEntityRecord; P3-19) is named by its own type
+     name, as rc6 names an opaque atom by the per-name class it makes for it (core/atom.py opaque_class)."
+    typeName := ((aValue isKindOf: PBOpaqueAtom) or: [aValue isKindOf: PBEntityRecord])
+      ifTrue: [aValue typeName]
+      ifFalse: [aValue class typeName].
     ^ 'a record of type ' , ((typeName isString and: [typeName isSymbol not]) ifTrue: [typeName] ifFalse: [name])].
   ^ (('aeiou' includes: name first asLowercase) ifTrue: ['an '] ifFalse: ['a ']) , name.
 
