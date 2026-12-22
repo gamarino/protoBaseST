@@ -29,7 +29,7 @@ test_semantic_migrations.py::test_retire_hides_from_current_reads_and_history_st
 test_semantic_migrations.py::test_a_retired_element_is_refused_like_an_undeclared_name	deferred	phase-5	a retired name is refused by get and query, and by an update and a rename (writes), naming it retired (its calls into the migration functions are replayed in tests/unit/migrations_read.st)
 test_semantic_migrations.py::test_a_retired_type_leaves_the_current_listing	ported	tests/unit/semantic_loading.st	rc6 test_a_retired_type_leaves_the_current_listing
 test_semantic_migrations.py::test_describe_lists_the_migrations_of_the_type	ported	tests/unit/semantic_loading.st	rc6 test_describe_lists_the_migrations_of_the_type
-test_semantic_migrations.py::test_an_alias_never_lets_an_agent_read_a_secret_attribute	deferred	18	the agent's withholding covers a secret attribute read through an alias
+test_semantic_migrations.py::test_an_alias_never_lets_an_agent_read_a_secret_attribute	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_migrations.py::test_a_write_racing_the_acceptance_conflicts_and_its_retry_writes_the_new_shape	deferred	phase-5	a write racing a migration's acceptance conflicts, writes
 test_semantic_migrations.py::test_a_record_written_in_the_old_shape_after_the_migration_converts_on_read	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_migrations.py::test_an_index_declared_after_a_rename_reads_every_record	ported	tests/unit/semantic_query_shape.st	every query plan is rc6's: the indexes it reads (explain, key order aside)

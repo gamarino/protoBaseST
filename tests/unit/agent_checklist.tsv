@@ -47,7 +47,7 @@ test_semantic_agent_history.py::test_a_retraction_is_in_the_history	deferred	pha
 test_semantic_agent_history.py::test_the_history_of_a_statement_is_its_chain	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
 test_semantic_agent_history.py::test_an_attributes_history_holds_the_meanings_of_its_values	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
 test_semantic_agent_history.py::test_a_statement_about_a_withheld_attribute_is_redacted	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
-test_semantic_agent_history.py::test_describe_redacts_the_notes_on_a_withheld_attribute_as_history_does	deferred	18	the agent's describe redacts the notes on a withheld attribute
+test_semantic_agent_history.py::test_describe_redacts_the_notes_on_a_withheld_attribute_as_history_does	deferred	phase-6	missing: its 1 baseline call (the agent beyond the step-6 subset); its 2 catalog-mode agent calls are compared in agent_replay.st
 test_semantic_agent_history.py::test_a_hidden_label_is_never_shown	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
 test_semantic_agent_history.py::test_a_verified_query_that_reads_a_withheld_attribute_is_redacted	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
 test_semantic_agent_history.py::test_a_defined_concept_that_reads_a_withheld_attribute_stays_redacted_after_retraction	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
@@ -57,7 +57,7 @@ test_semantic_agent_history.py::test_raw_mode_has_no_history	deferred	phase-6	th
 test_semantic_agent_history.py::test_describe_reads_the_model_as_of_a_version	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
 test_semantic_agent_history.py::test_describe_as_of_names_the_version_when_the_type_is_not_there	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
 test_semantic_agent_history.py::test_describe_as_of_screens_under_todays_policy_too	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
-test_semantic_agent_history.py::test_a_required_fields_rule_is_screened_by_its_field	deferred	18	the agent's withholding screens a required-field rule by its field
+test_semantic_agent_history.py::test_a_required_fields_rule_is_screened_by_its_field	ported	tests/unit/agent_internals.st	rc6 test_a_required_fields_rule_is_screened_by_its_field: Order.number.required is not withheld
 test_semantic_agent_history.py::test_the_server_serves_history_and_describe_as_of	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
 test_semantic_agent_history.py::test_the_baseline_offers_none_of_it_and_its_texts_are_unchanged	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
 test_semantic_agent_history.py::test_an_answer_says_how_it_was_produced	deferred	phase-6	the agent's history, trust, grounding and baseline (D95 to D97) are phase 6
@@ -76,28 +76,28 @@ test_semantic_agent_writes.py::test_propose_refuses_what_is_not_a_proposal	defer
 test_semantic_agent_writes.py::test_an_agent_cannot_accept	deferred	phase-6	the MCP server's tool list is part of the agent of phase 6
 test_semantic_agent_writes.py::test_a_read_only_server_offers_no_write	deferred	phase-6	the MCP server's read-only tool list is part of the agent of phase 6
 test_semantic_agent_writes.py::test_the_server_writes_its_own_attribution	deferred	phase-6	the MCP server's propose and its attribution are phase 6
-test_semantic_agent_writes.py::test_a_verified_query_is_reused_by_reference	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_only_a_verified_query_in_force_is_listed_or_run	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_a_verified_query_runs_on_the_version_it_names	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_a_verified_query_that_reads_a_personal_attribute_is_neither_run_nor_listed	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_describe_offers_the_verified_queries_of_the_type	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_verbalization_follows_the_catalog	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_a_rule_is_verbalized_with_its_level	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_a_many_role_and_a_relationship_role_are_verbalized	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_every_cardinality_has_its_quantity	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_a_verified_query_selecting_a_personal_attribute_returns_no_value_for_it	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_verified_query_is_reused_by_reference	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_only_a_verified_query_in_force_is_listed_or_run	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_a_verified_query_runs_on_the_version_it_names	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_a_verified_query_that_reads_a_personal_attribute_is_neither_run_nor_listed	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_describe_offers_the_verified_queries_of_the_type	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_verbalization_follows_the_catalog	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_a_rule_is_verbalized_with_its_level	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_a_many_role_and_a_relationship_role_are_verbalized	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_every_cardinality_has_its_quantity	ported	tests/unit/agent_internals.st	rc6 test_every_cardinality_has_its_quantity: the quantity of each cardinality
+test_semantic_agent_writes.py::test_a_verified_query_selecting_a_personal_attribute_returns_no_value_for_it	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_agent_writes.py::test_the_baseline_serves_exactly_the_four_original_tools_and_instructions	deferred	phase-6	the experiment's baseline server and its texts are phase 6
 test_semantic_agent_writes.py::test_the_baseline_describe_keeps_the_old_shape	deferred	phase-6	the experiment's baseline describe is phase 6
-test_semantic_agent_writes.py::test_the_article_follows_the_letter_with_the_regular_exceptions	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_the_article_follows_the_letter_with_the_regular_exceptions	ported	tests/unit/agent_internals.st	rc6 test_the_article_follows_the_letter_with_the_regular_exceptions: a or an by the label
 test_semantic_agent_writes.py::test_the_baseline_describe_hides_a_verified_query_that_reads_a_personal_attribute	deferred	phase-6	the experiment's baseline describe is phase 6
-test_semantic_agent_writes.py::test_a_verified_query_binds_its_parameters	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_a_reference_must_bind_every_parameter_and_no_other	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
-test_semantic_agent_writes.py::test_a_parameter_value_is_judged_by_its_declared_kind_and_never_quoted	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_verified_query_binds_its_parameters	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_a_reference_must_bind_every_parameter_and_no_other	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_agent_writes.py::test_a_parameter_value_is_judged_by_its_declared_kind_and_never_quoted	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_agent_writes.py::test_check_query_diagnoses_a_bound_verified_query	deferred	phase-6	the agent's check_query operation, the checked mode's tool, is phase 6
 test_semantic_agent_writes.py::test_a_parameter_declaration_is_checked_when_proposed	deferred	phase-5	a verified query's parameter declaration is checked when proposed, a write
-test_semantic_agent_writes.py::test_a_parameter_is_valid_only_in_a_verified_query	deferred	18	its session query (an aggregate with a param, refused) is compared in semantic_query_shape.st since Task 14b; the missing assertion is operations.query's refusal, the agent subset's (Task 18)
+test_semantic_agent_writes.py::test_a_parameter_is_valid_only_in_a_verified_query	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_agent_writes.py::test_verified_queries_lists_the_parameters	ported	tests/unit/semantic_loading.st	rc6 test_verified_queries_lists_the_parameters
-test_semantic_agent_writes.py::test_a_parameterised_query_that_reads_a_personal_attribute_is_neither_run_nor_listed	deferred	18	the agent's catalog-mode query and describe over verified queries and verbalization
+test_semantic_agent_writes.py::test_a_parameterised_query_that_reads_a_personal_attribute_is_neither_run_nor_listed	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_agent_writes.py::test_the_mcp_query_tool_binds_parameters_from_json	deferred	phase-6	the MCP server's query tool is phase 6
 test_semantic_agent_writes.py::test_a_propose_refusal_names_the_unexpected_fields	deferred	phase-6	the agent's propose and its refusals are phase 6
 test_semantic_agent_writes.py::test_a_propose_refusal_names_the_missing_fields	deferred	phase-6	the agent's propose and its refusals are phase 6
@@ -120,80 +120,80 @@ test_agent_evaluate.py::test_the_command_line_writes_and_verifies_a_report	defer
 test_agent_evaluate.py::test_the_server_logs_trees_only_on_request_and_the_experiment_asks	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
 test_agent_evaluate.py::test_a_stored_verified_query_refused_at_run_time_is_refused_ground_truth_not_the_agents_error	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
 test_agent_evaluate.py::test_parameters_that_do_not_bind_are_named_as_the_cases_error	deferred	phase-6	the operator's evaluation of an agent against verified queries (D98) is phase 6
-test_agent_operations.py::test_list_entities_gives_label_and_meaning	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_list_entities_pages_its_cells	deferred	18	the agent's catalog-mode list_entities pages its cells; the raw-mode half is phase 6
-test_agent_operations.py::test_describe_includes_provenance	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_list_entities_gives_label_and_meaning	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_list_entities_pages_its_cells	deferred	phase-6	missing: its 3 raw-mode calls (the agent beyond the step-6 subset); its 5 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_describe_includes_provenance	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_agent_operations.py::test_advertising_is_not_answerable	deferred	phase-6	check_answerable is an agent operation of phase 6
 test_agent_operations.py::test_answerable_terms_match_by_name_label_and_synonym_case_folded	deferred	phase-6	check_answerable is an agent operation of phase 6
-test_agent_operations.py::test_product_sales_in_june	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_closest_to_limit	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_query_as_of_reads_that_version	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_query_over_orders_includes_subtypes_and_of_type_narrows	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_entity_rows_are_json_values_of_the_catalogued_attributes	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_personal_attributes_are_omitted	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_product_sales_in_june	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_closest_to_limit	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_query_as_of_reads_that_version	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_query_over_orders_includes_subtypes_and_of_type_narrows	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_entity_rows_are_json_values_of_the_catalogued_attributes	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_personal_attributes_are_omitted	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_agent_operations.py::test_raw_mode_hides_the_catalog	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
 test_agent_operations.py::test_raw_and_catalog_modes_run_one_engine	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
-test_agent_operations.py::test_a_version_bound_role_keeps_the_version_it_binds	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_root_origin_select_agrees_with_the_default_selection	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_to_json	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_withheld_path_is_never_evaluated	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_failing_selected_path_is_reported_without_its_value	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_version_bound_role_keeps_the_version_it_binds	deferred	phase-6	missing: its 1 raw-mode call (the agent beyond the step-6 subset); its 1 catalog-mode agent call is compared in agent_replay.st
+test_agent_operations.py::test_a_root_origin_select_agrees_with_the_default_selection	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_to_json	ported	tests/unit/agent_internals.st	rc6 test_to_json: a decimal, a date, a cell and plain values
+test_agent_operations.py::test_a_withheld_path_is_never_evaluated	deferred	phase-6	missing: its 5 raw-mode calls (the agent beyond the step-6 subset); its 5 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_a_failing_selected_path_is_reported_without_its_value	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_agent_operations.py::test_raw_roots_are_paged_like_cells	deferred	phase-6	the agent's raw mode listing of roots is phase 6
-test_agent_operations.py::test_paging_does_not_sort_every_name_per_page	deferred	18	the agent's catalog-mode list_entities pages without sorting; the raw-mode half is phase 6
+test_agent_operations.py::test_paging_does_not_sort_every_name_per_page	deferred	phase-6	missing: its 1 raw-mode call (the agent beyond the step-6 subset); its 5 catalog-mode agent calls are compared in agent_replay.st
 test_agent_operations.py::test_raw_planning_reads_the_kind_of_the_whole_collection	deferred	phase-6	the agent's raw mode planning over stored collections is phase 6
-test_agent_operations.py::test_an_evaluation_failure_never_carries_a_value_to_the_agent	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_the_evaluator_describes_a_record_or_a_collection_by_kind	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_term_carries_its_own_sensitivity_and_why_it_was_withheld	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_storage_failure_during_evaluation_propagates_unchanged	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_no_agent_operation_shows_a_stored_value_through_an_error_explain_or_terms	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_root_of_strings_fails_the_from_by_type_only	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_the_engine_describes_a_role_holding_a_scalar_by_its_type	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_scrubbed_failure_names_the_part_the_kind_and_the_operand_type	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_mistake_in_the_agents_own_input_is_still_explained	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_an_evaluation_failure_never_carries_a_value_to_the_agent	deferred	phase-6	missing: its 6 raw-mode calls (the agent beyond the step-6 subset); its 8 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_the_evaluator_describes_a_record_or_a_collection_by_kind	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_a_term_carries_its_own_sensitivity_and_why_it_was_withheld	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_a_storage_failure_during_evaluation_propagates_unchanged	deferred	phase-6	missing: the OSError a planted storage failure raises through the catalog-mode query (the recorder records only proto_db errors) and its raw-mode half
+test_agent_operations.py::test_no_agent_operation_shows_a_stored_value_through_an_error_explain_or_terms	deferred	phase-6	missing: its 649 raw-mode calls (the agent beyond the step-6 subset); its 642 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_a_root_of_strings_fails_the_from_by_type_only	deferred	phase-6	missing: its 4 raw-mode calls (the agent beyond the step-6 subset); its 4 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_the_engine_describes_a_role_holding_a_scalar_by_its_type	deferred	phase-6	missing: the session query over sentinel_db's root of scalars refused 'not a str'; it calls no agent operation, and no recorder set holds that fixture's session query
+test_agent_operations.py::test_a_scrubbed_failure_names_the_part_the_kind_and_the_operand_type	deferred	phase-6	missing: its 4 raw-mode calls (the agent beyond the step-6 subset); its 7 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_a_mistake_in_the_agents_own_input_is_still_explained	deferred	phase-6	missing: its 2 raw-mode calls (the agent beyond the step-6 subset); its 3 catalog-mode agent calls are compared in agent_replay.st
 test_agent_operations.py::test_raw_planning_skips_the_element_scan_when_no_conjunct_could_plan	deferred	phase-6	the agent's raw mode planning over stored collections is phase 6
-test_agent_operations.py::test_a_member_that_is_a_stored_collection_is_a_row_without_values	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_corrupt_store_reaches_the_agent_by_its_kind_only	deferred	18	the agent's catalog-mode operations scrub a corrupt store; the raw-mode half is phase 6
-test_agent_operations.py::test_a_lookup_failure_is_scrubbed_for_the_agent_and_logged_for_the_operator	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_member_that_is_a_stored_collection_is_a_row_without_values	deferred	phase-6	missing: its 2 raw-mode calls (the agent beyond the step-6 subset); its 2 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_a_corrupt_store_reaches_the_agent_by_its_kind_only	deferred	phase-6	missing: its catalog-mode calls over a corrupt store and the operator's log (caplog), and its raw-mode half; the recorder runs no caplog test
+test_agent_operations.py::test_a_lookup_failure_is_scrubbed_for_the_agent_and_logged_for_the_operator	deferred	phase-6	missing: the operator's log 'proto_db.agent' (caplog) beside the scrubbed answer; protoBaseST keeps no operator log, and the recorder runs no caplog test
 test_agent_operations.py::test_raw_describe_of_cells_holding_non_records	deferred	phase-6	the agent's raw mode describe is phase 6
-test_agent_operations.py::test_a_malformed_after_token_is_explained	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_malformed_after_token_is_explained	deferred	phase-6	missing: its 3 raw-mode calls (the agent beyond the step-6 subset); its 3 catalog-mode agent calls are compared in agent_replay.st
 test_agent_operations.py::test_a_version_bound_reference_to_a_collection_is_a_row_value	deferred	phase-6	a version-bound reference to a collection read only in the agent's raw mode, phase 6
-test_agent_operations.py::test_catalog_mode_refuses_a_term_the_entity_does_not_declare	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_catalog_mode_refuses_a_term_the_entity_does_not_declare	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_agent_operations.py::test_raw_mode_refuses_a_term_a_row_does_not_hold	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
-test_agent_operations.py::test_a_declared_attribute_without_a_value_keeps_its_meaning	deferred	18	a declared attribute without a value in catalog-mode query; the raw-mode half is phase 6
-test_agent_operations.py::test_catalog_mode_reads_an_uncatalogued_record_by_the_raw_rule	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_declared_attribute_without_a_value_keeps_its_meaning	deferred	phase-6	missing: its 1 raw-mode call (the agent beyond the step-6 subset); its 1 catalog-mode agent call is compared in agent_replay.st
+test_agent_operations.py::test_catalog_mode_reads_an_uncatalogued_record_by_the_raw_rule	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_agent_operations.py::test_raw_mode_withholds_from_the_stored_catalog_without_the_code	deferred	phase-6	the agent's raw mode server without the model's code is phase 6
-test_agent_operations.py::test_a_damaged_sensitivity_refuses_to_serve_never_serves_everything	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_code_difference_reaches_the_agent_without_stored_catalog_values	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_as_of_applies_the_stricter_of_then_and_now	deferred	18	the agent's withholding as of a version takes the stricter policy; the raw-mode half is phase 6
+test_agent_operations.py::test_a_damaged_sensitivity_refuses_to_serve_never_serves_everything	deferred	phase-6	missing: its agent calls over a damaged sensitivity with the operator's log (caplog); the recorder runs no caplog test
+test_agent_operations.py::test_a_code_difference_reaches_the_agent_without_stored_catalog_values	deferred	phase-6	missing: its agent calls and the operator's log (caplog) when the installed code differs from the stored catalog; the recorder runs no caplog test
+test_agent_operations.py::test_as_of_applies_the_stricter_of_then_and_now	deferred	phase-6	missing: its 3 raw-mode calls (the agent beyond the step-6 subset); its 5 catalog-mode agent calls are compared in agent_replay.st
 test_agent_operations.py::test_raw_as_of_before_the_catalog_uses_the_current_policy	deferred	phase-6	the agent's raw mode read before the catalog existed is phase 6
-test_agent_operations.py::test_an_inherited_intermediate_step_of_an_uncatalogued_row_is_refused_for_what_it_is	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_path_through_an_undeclared_step_is_checked_after_it	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_an_inherited_intermediate_step_of_an_uncatalogued_row_is_refused_for_what_it_is	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_a_path_through_an_undeclared_step_is_checked_after_it	deferred	phase-6	missing: its 10 raw-mode calls (the agent beyond the step-6 subset); its 5 catalog-mode agent calls are compared in agent_replay.st
 test_agent_operations.py::test_serve_restores_the_operator_log_after_it_returns	deferred	phase-6	the MCP serve entry point and the operator log are phase 6
-test_agent_operations.py::test_a_member_of_another_type_than_its_role_or_cell_declares_refuses_the_query	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_an_undeclared_attribute_holding_a_handle_stays_withheld_not_refused	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_member_of_another_type_than_its_role_or_cell_declares_refuses_the_query	deferred	phase-6	missing: its agent query over a member of another type and the operator's log (caplog); the recorder runs no caplog test
+test_agent_operations.py::test_an_undeclared_attribute_holding_a_handle_stays_withheld_not_refused	deferred	phase-6	missing: its 4 raw-mode calls (the agent beyond the step-6 subset); its 2 catalog-mode agent calls are compared in agent_replay.st
 test_agent_operations.py::test_a_record_inside_a_plain_container_is_summarized_never_dumped	deferred	phase-6	a record inside a plain container summarized only by the agent's raw mode, phase 6
 test_agent_operations.py::test_map_keys_the_codec_stores_are_written_as_their_text	deferred	phase-6	stored map keys written as text by the agent's raw-mode query only, phase 6
-test_agent_operations.py::test_to_json_refuses_a_record	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_to_json_refuses_a_record	ported	tests/unit/agent_internals.st	rc6 test_to_json_refuses_a_record: a record has no JSON form of its own
 test_agent_operations.py::test_raw_mode_reads_the_stored_fields_without_the_models_code	deferred	phase-6	the agent's raw mode server without the model's code is phase 6
 test_agent_operations.py::test_a_record_inside_a_plain_container_is_summarized_in_a_process_without_the_code	deferred	phase-6	the agent's code-less raw server is phase 6
-test_agent_operations.py::test_an_agent_query_refuses_a_comparison_across_kinds	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_an_index_answered_comparison_across_kinds_is_refused_too	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_an_agent_query_refuses_a_comparison_across_kinds	deferred	phase-6	missing: its 7 raw-mode calls (the agent beyond the step-6 subset); its 7 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_an_index_answered_comparison_across_kinds_is_refused_too	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_agent_operations.py::test_a_raw_planned_comparison_across_kinds_is_refused	deferred	phase-6	the agent's raw mode planning over stored collections is phase 6
-test_agent_operations.py::test_a_missing_or_nil_operand_keeps_its_meaning_in_an_agent_query	deferred	18	missing and nil operands under the agent rules in catalog mode; the raw-mode half is phase 6
-test_agent_operations.py::test_a_missing_attribute_compared_across_kinds	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_missing_or_nil_operand_keeps_its_meaning_in_an_agent_query	deferred	phase-6	missing: its 2 raw-mode calls (the agent beyond the step-6 subset); its 4 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_a_missing_attribute_compared_across_kinds	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_agent_operations.py::test_outside_agent_queries_a_comparison_across_kinds_stays_false	deferred	7	outside the agent rules a comparison across kinds evaluates to false (D28)
-test_agent_operations.py::test_an_agent_query_refuses_an_absent_root_or_cell	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_an_origin_absent_from_the_version_read_is_refused_naming_it	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_withheld_attribute_compared_across_kinds_is_refused_as_withheld	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_an_agent_query_refuses_an_absent_root_or_cell	deferred	phase-6	missing: its 8 raw-mode calls (the agent beyond the step-6 subset); its 8 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_an_origin_absent_from_the_version_read_is_refused_naming_it	deferred	phase-6	missing: its 3 raw-mode calls (the agent beyond the step-6 subset); its 3 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_a_withheld_attribute_compared_across_kinds_is_refused_as_withheld	deferred	phase-6	missing: its 3 raw-mode calls (the agent beyond the step-6 subset); its 3 catalog-mode agent calls are compared in agent_replay.st
 test_agent_operations.py::test_the_code_less_raw_server_refuses_the_footguns_too	deferred	phase-6	the agent's code-less raw server is phase 6
-test_agent_operations.py::test_a_derived_field_comparing_across_kinds_keeps_d28_in_an_agent_query	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_an_absent_origin_is_refused_whatever_evaluation_reaches	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_root_holding_nil_exists_and_is_empty	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_origin_existence_never_scans_the_version_names	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_the_origin_walk_keeps_tree_order_and_names_each_origin_once	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_an_absent_origin_refusal_names_the_query_part	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_planned_or_is_checked_on_every_disjunct	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
-test_agent_operations.py::test_a_planned_refusal_names_the_first_mismatching_comparison	deferred	18	the agent operations in catalog mode: list_entities, describe, query, withholding and JSON
+test_agent_operations.py::test_a_derived_field_comparing_across_kinds_keeps_d28_in_an_agent_query	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_agent_operations.py::test_an_absent_origin_is_refused_whatever_evaluation_reaches	deferred	phase-6	missing: its 8 raw-mode calls (the agent beyond the step-6 subset); its 8 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_a_root_holding_nil_exists_and_is_empty	deferred	phase-6	missing: its 3 raw-mode calls (the agent beyond the step-6 subset); its 3 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_origin_existence_never_scans_the_version_names	deferred	phase-6	missing: its 4 raw-mode calls (the agent beyond the step-6 subset); its 4 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_the_origin_walk_keeps_tree_order_and_names_each_origin_once	ported	tests/unit/agent_internals.st	rc6 test_the_origin_walk_keeps_tree_order_and_names_each_origin_once: the origins in tree order, once each
+test_agent_operations.py::test_an_absent_origin_refusal_names_the_query_part	deferred	phase-6	missing: its 2 raw-mode calls (the agent beyond the step-6 subset); its 2 catalog-mode agent calls are compared in agent_replay.st
+test_agent_operations.py::test_a_planned_or_is_checked_on_every_disjunct	deferred	phase-6	missing: its 1 raw-mode call (the agent beyond the step-6 subset); its 1 catalog-mode agent call is compared in agent_replay.st
+test_agent_operations.py::test_a_planned_refusal_names_the_first_mismatching_comparison	deferred	phase-6	missing: its 2 raw-mode calls (the agent beyond the step-6 subset); it makes no catalog-mode agent call
 test_agent_proposal_cap.py::test_the_default_cap_is_documented_and_positive	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6
 test_agent_proposal_cap.py::test_an_attribution_at_its_cap_is_refused_saying_how_to_make_room	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6
 test_agent_proposal_cap.py::test_the_cap_counts_only_this_attributions_open_proposals	deferred	phase-6	the agent interface's cap on open proposals is part of the agent's writes, phase 6

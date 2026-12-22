@@ -47,6 +47,11 @@ pointers it was verified from (PBSemanticStore, decision P3-18); never a refusal
       the verified_query statements in force about the type, in commit order: {id, question, tree,
       parameters when it declares some}; a type the catalog does not describe is PBValidationError 'The semantic
       catalog describes no type <name>'
+  aSession verbalization: aTypeName
+  aSession verbalization: aTypeName qualifiers: aMapOrNil
+  PBSemanticSession verbalize: aModel type: aTypeName language: 'en'
+      the English sentences of the type's roles, lifecycles and rules in that view (verbalize.py, spec section
+      8.4): derived on every call, never stored (plan Task 18, F20)
   aSession listEntities                {type_name, label, meaning} of each type the catalog describes, by type
                                        name, retired types left out (D78)
   aSession listEntities: aFilter       those whose type name, meaning, labels or synonyms contain aFilter,
@@ -262,6 +267,101 @@ PBSemanticSession >> _view: aQualifiers
   model := found at: 'model'.
   found removeKey: 'model'.
   ^ { model. found }.
+
+"=== verbalization (session.py verbalization :548, verbalize.py; spec section 8.4, D81; plan Task 18, F20) ==="
+
+"The English sentences that say what the roles, lifecycles and rules of aTypeName state in the view of the
+ session's catalog (rc6's session.verbalization with no qualifiers): derived on every call, never stored."
+PBSemanticSession >> verbalization: aTypeName
+  ^ self verbalization: aTypeName qualifiers: nil.
+
+"The same in the view aQualifiers (nil: none): verbalize.py verbalize over (_view: aQualifiers) first. The roles (the
+ attributes with a target, then the roles), each 'Each <owner> has <quantity> <role>: <a|an> <target>.'; then each
+ attribute with transitions, 'Each <owner>'s <field> changes from <steps><finals>.'; then each rule, 'Rule <name>
+ (<effective level>): <meaning>.'. A type is named by its label (und, else en), else by the last component of its
+ name. A role whose cardinality has no quantity is PBValidationError with rc6's text. English is the one language
+ of rc6's templates; no other is offered."
+PBSemanticSession >> verbalization: aTypeName qualifiers: aQualifiers
+  ^ self class verbalize: (self _view: aQualifiers) first type: aTypeName language: 'en'.
+
+"verbalize.py verbalize: the sentences of aTypeName in the catalog model aModel, in aLanguage; English ('en') is
+ the one language of rc6's templates, any other PBValidationError with rc6's text."
+PBSemanticSession class >> verbalize: aModel type: aTypeName language: aLanguage
+  | model entity owner sentences roles |
+  aLanguage = 'en' ifFalse: [
+    ^ PBValidationError signal: 'There are no verbalization templates for the language '
+      , (PBCatalogModel repr: aLanguage) , '; they exist for [''en'']'].
+  model := aModel.
+  entity := PBComposition describe: aTypeName in: model.
+  owner := self _verbalName: aTypeName in: model.
+  sentences := OrderedCollection new.
+  roles := OrderedCollection new.
+  roles addAll: ((entity at: 'attributes' ifAbsent: [#()]) asArray select: [:a | a includesKey: 'target']).
+  roles addAll: (entity at: 'roles' ifAbsent: [#()]) asArray.
+  roles do: [:role |
+    | quantity target an |
+    quantity := self _quantity: (role at: 'cardinality').
+    quantity isNil ifTrue: [
+      ^ PBValidationError signal: 'The role ' , (PBCatalogModel repr: (role at: 'name')) , ' of ' , aTypeName
+        , ' has a cardinality (' , (PBCatalogModel repr: (role at: 'cardinality')) , ') that ''en'' has no quantity for'].
+    target := self _verbalName: (role at: 'target') in: model.
+    an := target notEmpty and: [('AEIOaeio' includes: target first)
+      and: [(#('Eu' 'eu' 'One' 'one') anySatisfy: [:prefix | target beginsWith: prefix]) not]].
+    sentences add: 'Each ' , owner , ' has ' , quantity , ' ' , (role at: 'name') , ': '
+      , (an ifTrue: ['an'] ifFalse: ['a']) , ' ' , target , '.'].
+  (entity at: 'attributes' ifAbsent: [#()]) do: [:field |
+    (PBCatalogModel _isFalsy: (field at: 'transitions' ifAbsent: [nil])) not ifTrue: [
+      sentences add: (self _lifecycle: field owner: owner)]].
+  (entity at: 'constraints' ifAbsent: [#()]) do: [:constraint |
+    | meaning |
+    meaning := constraint at: 'meaning' ifAbsent: [nil].
+    (PBCatalogModel _isFalsy: meaning) not ifFalse: [meaning := 'no meaning is declared'].
+    sentences add: 'Rule ' , (constraint at: 'name') , ' (' , (PBComposition effectiveLevel: constraint) , '): '
+      , meaning , '.'].
+  ^ sentences asArray.
+
+"verbalize.py _name: the label of the type (und, else en), else the last component of its name."
+PBSemanticSession class >> _verbalName: aTypeName in: aModel
+  | entity label found dot |
+  entity := (aModel at: 'entities') at: aTypeName ifAbsent: [nil].
+  label := entity isNil ifTrue: [nil] ifFalse: [entity at: 'label' ifAbsent: [nil]].
+  (label notNil and: [(PBCatalogModel _isFalsy: label) not]) ifTrue: [
+    found := label at: 'und' ifAbsent: [nil].
+    (found notNil and: [(PBCatalogModel _isFalsy: found) not]) ifTrue: [^ found].
+    found := label at: 'en' ifAbsent: [nil].
+    (found notNil and: [(PBCatalogModel _isFalsy: found) not]) ifTrue: [^ found]].
+  dot := (aTypeName size to: 1 by: -1) detect: [:i | (aTypeName at: i) = $.] ifNone: [0].
+  ^ aTypeName copyFrom: dot + 1 to: aTypeName size.
+
+"verbalize.py _quantity: the quantity of a cardinality (the four of format 6, or a bound, D84), or nil."
+PBSemanticSession class >> _quantity: aCardinality
+  | bounds |
+  aCardinality = 'one' ifTrue: [^ 'exactly one'].
+  aCardinality = '0..1' ifTrue: [^ 'at most one'].
+  aCardinality = 'many' ifTrue: [^ 'any number of'].
+  aCardinality = '1..*' ifTrue: [^ 'one or more'].
+  bounds := PBDeclarationChecks boundsOf: aCardinality.
+  bounds isNil ifTrue: [^ nil].
+  (bounds at: 2) isNil ifTrue: [^ 'at least ' , (bounds at: 1) printString].
+  ^ 'from ' , (bounds at: 1) printString , ' to ' , (bounds at: 2) printString.
+
+"verbalize.py _listed: A, A or B, A, B or C."
+PBSemanticSession class >> _listed: anItems word: aWord
+  anItems size = 1 ifTrue: [^ anItems first].
+  ^ (', ' join: (anItems allButLast collect: [:each | each asString])) , ' ' , aWord , ' ' , anItems last asString.
+
+"verbalize.py _lifecycle: the sentence of the lifecycle of aField (an attribute with transitions)."
+PBSemanticSession class >> _lifecycle: aField owner: anOwner
+  | transitions values steps finals final |
+  transitions := aField at: 'transitions'.
+  values := (aField at: 'values' ifAbsent: [#()]) asArray.
+  steps := (values select: [:state | transitions includesKey: state]) collect: [:state |
+    state asString , ' to ' , (self _listed: (transitions at: state) asArray word: 'or')].
+  finals := values reject: [:state | transitions includesKey: state].
+  final := finals isEmpty
+    ifTrue: ['']
+    ifFalse: ['; ' , (self _listed: finals word: 'and') , (finals size = 1 ifTrue: [' is final'] ifFalse: [' are final'])].
+  ^ 'Each ' , anOwner , '''s ' , (aField at: 'name') , ' changes from ' , (', and from ' join: steps) , final , '.'.
 
 PBSemanticSession >> verifiedQueriesOf: aTypeName
   ((self _verified at: 'entities') includesKey: aTypeName) ifFalse: [

@@ -64,7 +64,18 @@ The modules the spaces of the checks set list (plan Task 15):
   DcnRichFixture, DcmBaseFixture, DcmLeafFixture, DcmMi1Fixture, DcmMi2Fixture, DcmRichFixture
                        the dcd_*, dcs_*, dcn_* and dcm_* modules (acme_defchange_more.py): a new default and a new
                        Python callable, governance only, a subtype's own restatement, empty and restating subtypes
-                       under single and multiple inheritance (pyval and pyscore are defined in Python: S3-P)"
+                       under single and multiple inheritance (pyval and pyscore are defined in Python: S3-P)
+
+The modules the spaces of the agent set list (plan Task 18):
+
+  AcmeLeakyFixture     acme_leaky (semantic_modules/acme_leaky.py): leak.Org and leak.Person, a personal name read
+                       by computed attributes that fail on it (Person.py is defined in Python: S3-P)
+  AcmeKindsFixture     acme_kinds (semantic_modules/acme_kinds.py): acme.kinds.Thing and acme.kinds.Holder, a
+                       derived field and an aggregate that compare a text with a number (D28)
+  AcmeTightenFixture   acme_tighten (semantic_modules/acme_tighten.py; depends on acme_sales):
+                       acme.sales.Customer.credit_limit redefined as secret
+  AcmeCaveatsFixture   acme_caveats (semantic_modules/acme_caveats.py; depends on acme_sales):
+                       acme.sales.OrderLine.amount redefined with a caveat"
 
 Import from: 'protobase'.
 
@@ -819,3 +830,74 @@ PBExtension subclass: #DcmF.
 DcmF class >> typeName ^ 'dcm.F'.
 DcmF class >> supertypes ^ #('dcm.B').
 DcmF class >> descriptors ^ { PBComputedDescriptor named: 'score' expression: 'amount * 100' }.
+
+"=== acme_leaky, acme_kinds, acme_tighten, acme_caveats (tests/unit/semantic_modules, plan Task 18) ======"
+
+PBModule subclass: #AcmeLeakyFixture.
+AcmeLeakyFixture class >> moduleName ^ 'acme_leaky'.
+AcmeLeakyFixture class >> extensions ^ { AcmeLeakyOrg. AcmeLeakyPerson }.
+
+"acme_leaky.py class Org(DBObject)."
+PBExtension subclass: #AcmeLeakyOrg.
+AcmeLeakyOrg class >> typeName ^ 'leak.Org'.
+AcmeLeakyOrg class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str'.
+      PBComputedDescriptor named: 'oops' expression: 'name + 1'.
+      PBRelationDescriptor named: 'people' target: 'leak.Person'
+        with: { 'cardinality' -> 'one-to-many'. 'inverse' -> 'org' } }.
+
+"acme_leaky.py class Person(DBObject): py is defined in Python (S3-P)."
+PBExtension subclass: #AcmeLeakyPerson.
+AcmeLeakyPerson class >> typeName ^ 'leak.Person'.
+AcmeLeakyPerson class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'sensitivity' -> 'personal' }.
+      PBComputedDescriptor named: 'bad' expression: 'name + 1'.
+      PBComputedDescriptor named: 'py' languages: #('python') with: #().
+      PBRelationDescriptor named: 'org' target: 'leak.Org'
+        with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'people' } }.
+
+PBModule subclass: #AcmeKindsFixture.
+AcmeKindsFixture class >> moduleName ^ 'acme_kinds'.
+AcmeKindsFixture class >> extensions ^ { AcmeKindsThing. AcmeKindsHolder }.
+
+"acme_kinds.py class Thing(DBObject)."
+PBExtension subclass: #AcmeKindsThing.
+AcmeKindsThing class >> typeName ^ 'acme.kinds.Thing'.
+AcmeKindsThing class >> descriptors
+  ^ { PBFieldDescriptor named: 'code' type: 'str'.
+      PBComputedDescriptor named: 'is_five' expression: #('==' #('attr' 'code') #('const' 5)).
+      PBRelationDescriptor named: 'holder' target: 'acme.kinds.Holder'
+        with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'things' } }.
+
+"acme_kinds.py class Holder(DBObject)."
+PBExtension subclass: #AcmeKindsHolder.
+AcmeKindsHolder class >> typeName ^ 'acme.kinds.Holder'.
+AcmeKindsHolder class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str'.
+      PBRelationDescriptor named: 'things' target: 'acme.kinds.Thing'
+        with: { 'cardinality' -> 'one-to-many'. 'inverse' -> 'holder' }.
+      PBAggregateDescriptor named: 'fives'
+        with: { 'over' -> 'things'. 'count' -> true. 'where' -> #('==' #('attr' 'code') #('const' 5)) } }.
+
+PBModule subclass: #AcmeTightenFixture.
+AcmeTightenFixture class >> moduleName ^ 'acme_tighten'.
+AcmeTightenFixture class >> depends ^ #('acme_sales').
+AcmeTightenFixture class >> extensions ^ { AcmeTightenCredit }.
+
+"acme_tighten.py class TightenCredit(Extension)."
+PBExtension subclass: #AcmeTightenCredit.
+AcmeTightenCredit class >> extends ^ 'acme.sales.Customer'.
+AcmeTightenCredit class >> descriptors
+  ^ { PBFieldDescriptor named: 'credit_limit' type: 'decimal' with: { 'sensitivity' -> 'secret' } }.
+
+PBModule subclass: #AcmeCaveatsFixture.
+AcmeCaveatsFixture class >> moduleName ^ 'acme_caveats'.
+AcmeCaveatsFixture class >> depends ^ #('acme_sales').
+AcmeCaveatsFixture class >> extensions ^ { AcmeCaveatsAmount }.
+
+"acme_caveats.py class AmountCaveat(Extension)."
+PBExtension subclass: #AcmeCaveatsAmount.
+AcmeCaveatsAmount class >> extends ^ 'acme.sales.OrderLine'.
+AcmeCaveatsAmount class >> descriptors
+  ^ { PBComputedDescriptor named: 'amount' expression: 'quantity * price'
+        with: { 'unit' -> 'currency:order'. 'caveats' -> 'Excludes taxes and discounts' } }.

@@ -2323,6 +2323,59 @@ refusals, warnings and caveats chapters M5 and M6 rely on, over `build_erp.py`'s
 recorded by `tests/interop/py_rc6_query_checks.py`); `tests/interop/rc6_python_computed.sh` (a query that selects,
 and one that sums, a computed attribute defined in Python).
 
+### Reading JSON forms back: fromJson:kind:
+
+`PBSemanticJson fromJson: data kind: aKind` (plan Task 18, decision P3-34) is the inverse of `toJson:` for what a
+client writes. With `'query'` it reads a query tree's constants as rc6's from_json does: a one-key object
+`{'decimal' | 'date' | 'time' | 'datetime' | 'bytes' | 'cell': text}` is that value (a `Decimal` that keeps its
+exponent, a `CalendarDate`, a `TimeOfDay`, a `DateTime`, a `ByteArray`, a `PBMutableObject`), any other object a
+`PBItemMap` in its key order, an array an `Array`. With `'record'` it also reads `{'unknown': true}` and
+`{'no_value': true}`. A typed form whose value is not a text of its kind is `PBValidationError` with rc6's texts.
+
+### The agent's read side: PBAgentRead
+
+`src/protobase/agentread.st` (plan Task 18, decisions P3-29 and P3-35): the step-6 subset of `proto_db`'s agent
+operations, in catalog mode, answering JSON-ready data (`PBSemanticJson writeJson:on:` writes it).
+
+- `PBAgentRead on: aSemanticSession`: the agent over the version the session reads.
+- `listEntities: aFilterOrNil` and `listEntities: aFilterOrNil limit: anInteger after: aTokenOrNil`:
+  `{'entities': [{'type_name', 'label', 'meaning', 'cells'}], 'next'}`, the types the catalog describes with the names of the
+  cells holding entities of each, at most 'limit' names (1 to 1000, default `PBAgentRead listLimit`, 100) in code
+  point order; 'next' is the token for the next page (it reads the same version), nil when the listing is complete.
+- `describe: aTypeName` and `describe: aTypeName qualifiers: aMapOrNil asOf: aRefOrNumberOrNil`: the session's
+  description screened for the agent: the reports of a rule over a withheld attribute dropped, the note kinds an
+  agent is shown only, a note about a withheld element redacted (`{'redacted': why}`), the verbalization, and the
+  verified queries that read nothing withheld; with 'asOf' (a ref an answer gave, or a version number) that version's
+  model, each sensitivity the stricter of then and now, and `version` `{'number', 'ref'}`.
+- `query: aTree` and `query: aTree checked: aBoolean`: `{'rows', 'explain', 'version', 'query', 'terms',
+  'caveats'?, 'diagnostics'?, 'trust'}`. The tree is screened before anything is read: a 'from', 'where', aggregate, 'group_by' or
+  'order_by' that reads a personal or secret attribute, at any depth, is refused ("The query's 'where' reads the
+  attribute 'name' of acme.sales.Customer, which is personal: personal and secret attributes are kept from
+  agents"), and so is an absent root or cell. A row is `{'entity': {'cell': name} or nil, 'type_name', 'values'}`; without
+  'select' its values are the attributes and one roles a row may show. A term carries its sensitivity and, when
+  withheld, why. `checked: true` runs the diagnostics first and answers `{'ok': false, 'diagnostics', 'version'}` on an
+  error. A tree `{'verified': id, 'parameters'?, 'as_of'?, 'since'?, 'valid_at'?}` runs the verified query in force with its
+  parameters bound (the trust is `{'basis': 'verified', 'verified_query', 'verified_by', 'verified_in'}`).
+- `checkQuery: aTree`: `{'ok', 'diagnostics', 'version'}`, no diagnostic about a withheld element.
+- `PBAgentRead toJson: aValue`: rc6's agent to_json (a record refused, a collection an array of its elements).
+
+No stored value reaches the agent through an error: an evaluation failure is reported by the part of the query it
+arose in, its kind and its operand's kind; any other `PBDBError` keeps its class, and its text names only the
+operation and the kind. Raw mode, the baseline and the other agent operations are phase 6.
+
+`PBSemanticSession >> verbalization: aTypeName` (and `verbalization:qualifiers:`) answers the English sentences of a
+type's roles, lifecycles and rules ("Each Order has exactly one customer: a Customer."), derived on every call;
+`PBSemanticSession verbalize: aModel type: aTypeName language: 'en'` does the same over a catalog model, and any
+other language is `PBValidationError` (rc6's verbalize function).
+
+`tools/step6.sh --path SPACE --database NAME --out FILE [--canonical FILE]` writes protoBaseST's step-6 output for
+the demo's database, as `proto_db.agent.step6` writes it (the describe of every listed type and the answers of the
+kit's step-6 queries), and the catalog's canonical form. Tests: `tests/unit/agent_replay.st` (the 1017 catalog-mode
+calls rc6's tests of the subset make, compared strictly), `tests/unit/agent_withholding.st` (a personal attribute
+never reaches the agent, over the demo's database), `tests/unit/agent_internals.st` (the rc6 tests that call no
+agent operation), and `tests/interop/rc6_step6.sh` (rc6's 11 cross-language tests and the demo's step 6 over
+protoBaseST's output).
+
 ## The module and its files
 
 `Import from: 'protobase'.` loads, in order, from `src/protobase.st`: `errors`, `floor`, `keys`, `values`,

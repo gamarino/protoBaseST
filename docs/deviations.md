@@ -784,6 +784,27 @@ snapshot answer, checked by the store vectors (`tests/unit/semantic_loading.st`)
   `PBNotSupportedError`. Anything else is refused as rc6 refuses it, with its text ("A semantic session reads a read
   snapshot (a Transaction or a Snapshot), not a Database").
 
+### The agent's read side (phase 3, Task 18)
+
+`PBAgentRead` answers what `proto_db`'s agent operations answer in catalog mode, checked over 1017 calls rc6's
+tests make (`tests/unit/agent_replay.st`) and over the demo's step 6 (`tests/interop/rc6_step6.sh`). The
+differences (decision P3-35):
+
+- **The version read is the session's.** rc6's operations read the database's current version at each call;
+  `PBAgentRead on: aSession` reads the version its session reads, and a caller opens that session over the current
+  version.
+- **No operator log.** rc6 writes what it withholds or scrubs to the logger `proto_db.agent`; protoBaseST withholds
+  and scrubs the same and logs nothing. The texts still say the operator's log has the message, as rc6's do.
+- **A Smalltalk defect is not scrubbed.** rc6 scrubs Python's evaluation failures (`TypeError`, `ValueError`,
+  `ArithmeticError` and the like); protoBaseST scrubs the `PBDBError`s its evaluation raises and a `ZeroDivide`
+  (reported as `ZeroDivisionError`). A `doesNotUnderstand:` or any other Smalltalk error is a defect of the port and
+  passes unscrubbed.
+- **The agent's `toJson:` and the session's.** `PBAgentRead toJson:` is rc6's agent `to_json` (a record refused, a
+  collection an array of its elements); the rows and descriptions use `PBSemanticJson toJson:`, rc6's `_flat`
+  (a record `{"record": type}`, a collection `{"collection", "count"}`), as rc6's rows do.
+- **Raw mode, the baseline and the other agent operations** are phase 6
+  ([not-done.md](not-done.md#what-was-tested-and-what-was-not)).
+
 ## Cluster wire messages
 
 `PBClusterMessage` (`cluster/protocol.st`) decodes what `proto_db`'s `protocol.py` at

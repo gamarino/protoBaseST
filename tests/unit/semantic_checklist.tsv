@@ -80,15 +80,15 @@ test_semantic_extent.py::test_an_extent_with_where_select_order_and_limit	ported
 test_semantic_extent.py::test_an_extent_with_aggregates_and_groups	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_an_extent_with_of_type	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_a_term_the_type_does_not_declare_is_refused_before_reading	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_extent.py::test_an_extent_as_of_reads_the_entities_of_that_version	deferred	18	its session queries are compared in semantic_query_checks.st; missing: the agent operations.query answers it asserts (the agent surface)
+test_semantic_extent.py::test_an_extent_as_of_reads_the_entities_of_that_version	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_an_extent_finds_an_entity_reclassified_into_a_subtype	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_an_extent_inside_a_transaction_sees_its_own_new_entities	deferred	phase-5	an extent that sees entities created by its own transaction reads pending writes
 test_semantic_extent.py::test_an_empty_extent	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
-test_semantic_extent.py::test_the_raw_engine_refuses_an_extent	deferred	18	entities.query_stored, the raw engine over a snapshot without the catalog, is not ported yet; the agent subset owns it
-test_semantic_extent.py::test_check_query_knows_an_extent	deferred	18	missing: the agent operations.check_query answers it asserts (the agent surface)
-test_semantic_extent.py::test_the_agent_reads_an_extent	deferred	18	the agent's catalog-mode query reads an extent origin
-test_semantic_extent.py::test_the_agent_never_reads_a_withheld_attribute_through_an_extent	deferred	18	the agent's catalog-mode query withholds a personal attribute read through an extent
-test_semantic_extent.py::test_the_agent_may_not_enumerate_a_type_the_catalog_does_not_describe	deferred	18	the agent's catalog-mode query refuses an extent of an undescribed type
+test_semantic_extent.py::test_the_raw_engine_refuses_an_extent	deferred	phase-6	missing: entities.query_stored, the raw engine over a snapshot, refusing an extent origin; the raw engine is the agent's raw mode, beyond the step-6 subset
+test_semantic_extent.py::test_check_query_knows_an_extent	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_extent.py::test_the_agent_reads_an_extent	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_extent.py::test_the_agent_never_reads_a_withheld_attribute_through_an_extent	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_extent.py::test_the_agent_may_not_enumerate_a_type_the_catalog_does_not_describe	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_raw_mode_refuses_an_extent	deferred	phase-6	the agent's raw mode, the experiment's control arm, is phase 6
 test_semantic_extent.py::test_the_mcp_query_description_teaches_the_extent_and_the_baseline_is_unchanged	deferred	phase-6	the MCP server's tool description and the baseline arm are phase 6
 test_semantic_extent.py::test_a_cell_handle_is_the_entity_an_extent_row_reads	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
@@ -104,17 +104,17 @@ test_semantic_query_keys.py::test_limit_without_an_order_still_reads_every_membe
 test_semantic_query_keys.py::test_limit_cuts_grouped_rows_after_the_order	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_an_aggregate_with_no_contributing_term_is_a_row_without_the_key	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_members_without_the_group_term_form_one_group_read_as_none	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
-test_semantic_query_keys.py::test_a_missing_group_value_is_null_through_the_agent_interface	deferred	18	the agent's JSON form writes a missing group value as null
-test_semantic_query_keys.py::test_group_by_on_a_withheld_attribute_is_refused_to_agents	deferred	18	the agent's catalog-mode query refuses a group_by over a withheld attribute
-test_semantic_query_keys.py::test_a_grouped_row_is_json_through_the_agent_interface	deferred	18	a grouped row in the agent's JSON form through catalog-mode query
+test_semantic_query_keys.py::test_a_missing_group_value_is_null_through_the_agent_interface	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_query_keys.py::test_group_by_on_a_withheld_attribute_is_refused_to_agents	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_query_keys.py::test_a_grouped_row_is_json_through_the_agent_interface	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_check_query_refuses_malformed_keys	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_empty_aggregates.py::test_a_decimal_sum_over_no_member_is_the_decimal_zero	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_empty_aggregates.py::test_an_int_sum_over_no_member_stays_the_int_zero	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_empty_aggregates.py::test_a_sum_of_a_decimal_expression_over_no_member_is_decimal	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_empty_aggregates.py::test_a_computed_aggregate_over_no_member_is_decimal	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_empty_aggregates.py::test_a_grouped_decimal_sum_answers_decimal	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
-test_semantic_empty_aggregates.py::test_the_agent_interface_serializes_the_empty_sum_as_every_decimal	deferred	18	the agent's JSON form writes the empty decimal sum as a decimal string
-test_semantic_empty_aggregates.py::test_a_verified_query_whose_parameter_matches_nothing_answers_a_decimal	deferred	18	its query runs through operations.query only (a verified query with parameters, the agent subset); no session query of its own is recorded (Task 14b, P3-24)
+test_semantic_empty_aggregates.py::test_the_agent_interface_serializes_the_empty_sum_as_every_decimal	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_empty_aggregates.py::test_a_verified_query_whose_parameter_matches_nothing_answers_a_decimal	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_empty_aggregates.py::test_a_maintained_aggregate_of_a_new_entity_reads_in_its_kind	ported	tests/unit/entity_read_roles.st	every role read answers as rc6's (compare_semantic.py --strict)
 test_semantic_expression_kinds.py::test_an_expression_over_a_kind_its_operator_does_not_take_is_refused_at_install	deferred	phase-5	the static kind check of the model's expressions runs at install, a write of phase 5
 test_semantic_expression_kinds.py::test_the_float_refusal_says_what_to_write_instead	deferred	phase-5	the static kind check of the model's expressions runs at install, a write of phase 5
@@ -125,52 +125,52 @@ test_semantic_expression_kinds.py::test_a_defined_concept_over_a_float_field_is_
 test_semantic_expression_kinds.py::test_a_data_module_computed_attribute_over_a_float_field_is_refused	deferred	phase-5	a data extension written by extend is refused, a statement write
 test_semantic_expression_kinds.py::test_an_expression_over_a_field_a_migration_retyped_is_judged_by_the_kind_in_force	deferred	10	the kind check reads the kind a migration in force gives the field
 test_semantic_expression_kinds.py::test_the_same_expression_over_the_float_field_is_still_refused	deferred	phase-5	the static kind check of the model's expressions runs at install, a write of phase 5
-test_semantic_static_kinds.py::test_the_agent_refuses_a_date_compared_with_a_text_whatever_is_stored	deferred	18	the agent's catalog-mode query refuses a date compared with a text
-test_semantic_static_kinds.py::test_check_query_reports_it_as_an_error_whatever_is_stored	deferred	18	missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
-test_semantic_static_kinds.py::test_a_program_query_refuses_it_too_and_diagnose_reports_it	deferred	18	its session queries and diagnose calls are compared in semantic_query_checks.st; missing: entities.query_stored over a snapshot answering a count of 0 where no kind is declared (D28), the raw engine of the agent surface
-test_semantic_static_kinds.py::test_every_declared_cross_kind_comparison_is_refused_over_no_member	deferred	18	the agent's catalog-mode query refuses every declared cross-kind comparison over no member
-test_semantic_static_kinds.py::test_what_one_kind_compares_is_answered	deferred	18	missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
-test_semantic_static_kinds.py::test_arithmetic_and_sums_over_a_kind_they_do_not_take_are_refused_over_no_member	deferred	18	missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
-test_semantic_static_kinds.py::test_the_withholding_screen_comes_before_the_kind	deferred	18	the agent's withholding screen runs before the kind check of a query
+test_semantic_static_kinds.py::test_the_agent_refuses_a_date_compared_with_a_text_whatever_is_stored	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_static_kinds.py::test_check_query_reports_it_as_an_error_whatever_is_stored	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_static_kinds.py::test_a_program_query_refuses_it_too_and_diagnose_reports_it	deferred	phase-6	missing: entities.query_stored over a snapshot (the raw engine) answering a count of 0 where no kind is declared, D28; its session queries and diagnose calls are compared in semantic_query_checks.st
+test_semantic_static_kinds.py::test_every_declared_cross_kind_comparison_is_refused_over_no_member	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_static_kinds.py::test_what_one_kind_compares_is_answered	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_static_kinds.py::test_arithmetic_and_sums_over_a_kind_they_do_not_take_are_refused_over_no_member	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_static_kinds.py::test_the_withholding_screen_comes_before_the_kind	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_static_kinds.py::test_a_fault_in_the_judge_is_never_an_acceptance	n/a	Python-only API	it monkeypatches the Python class kinds._Judge to raise inside its visit
 test_semantic_diagnostics.py::test_the_codes_are_the_five_of_the_spec_wrong_kind_and_not_computed	ported	tests/unit/semantic_query_checks.st	rc6 test_the_codes_are_the_five_of_the_spec_wrong_kind_and_not_computed: the diagnostic codes
 test_semantic_diagnostics.py::test_a_sum_across_currencies_is_mixed_units	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_unit_that_reaches_an_entity_is_not_checked_where_a_group_reaches_more_than_one	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_diagnostics.py::test_a_unit_whose_source_is_not_a_path_is_stated_as_not_checked	deferred	18	missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_a_count_reads_no_unit	deferred	18	missing: the agent operations.check_query answers it asserts (the agent surface)
+test_semantic_diagnostics.py::test_a_unit_whose_source_is_not_a_path_is_stated_as_not_checked	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_a_count_reads_no_unit	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_an_undeclared_enumeration_value	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_declared_value_and_an_in_list	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_role_followed_in_the_wrong_direction	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_an_attribute_path_in_the_wrong_direction	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_path_across_a_many_end	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_diagnostics.py::test_a_caveat_warns_and_rows_still_come	deferred	18	missing: the agent operations.query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_a_checked_query_answers_diagnostics_instead_of_rows	deferred	18	missing: the agent operations.query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_catalog_mode_carries_the_check_every_query_runs_and_the_unit_findings	deferred	18	the agent's catalog-mode query carries the static check and the unit findings
-test_semantic_diagnostics.py::test_a_clean_checked_query_answers_as_before	deferred	18	missing: the agent operations.query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_check_query_answers_ok_or_the_diagnostics	deferred	18	missing: the agent operations.check_query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_a_personal_attribute_is_no_oracle_for_the_diagnostics	deferred	18	the agent's withholding keeps a personal attribute from leaking through diagnostics
-test_semantic_diagnostics.py::test_check_query_refuses_what_query_refuses	deferred	18	missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
+test_semantic_diagnostics.py::test_a_caveat_warns_and_rows_still_come	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_a_checked_query_answers_diagnostics_instead_of_rows	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_catalog_mode_carries_the_check_every_query_runs_and_the_unit_findings	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_a_clean_checked_query_answers_as_before	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_check_query_answers_ok_or_the_diagnostics	deferred	phase-6	missing: its 1 raw-mode call (the agent beyond the step-6 subset); its 2 catalog-mode agent calls are compared in agent_replay.st
+test_semantic_diagnostics.py::test_a_personal_attribute_is_no_oracle_for_the_diagnostics	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_check_query_refuses_what_query_refuses	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_diagnose_records_no_reads_in_a_transaction	deferred	phase-5	its diagnose call is compared in semantic_query_diagnostics.st; missing: the transaction's read log (rc6 tr._read_log preconditions) left unchanged by diagnose, a transaction session of phase 5
 test_semantic_diagnostics.py::test_the_session_query_refuses_an_undeclared_step	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_diagnostics.py::test_the_agent_query_refuses_an_undeclared_step	deferred	18	the agent's catalog-mode query refuses a step the catalog does not declare
-test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_step	deferred	18	missing: the agent operations.check_query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_attribute_as_query_does	deferred	18	missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_a_step_in_the_wrong_direction_is_refused_and_check_query_still_names_the_inverse	deferred	18	missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_a_withheld_step_is_still_refused_as_withheld_not_as_undeclared	deferred	18	the agent's withholding refusal comes before the undeclared-step refusal
-test_semantic_diagnostics.py::test_a_declared_path_still_answers	deferred	18	its session queries are compared in semantic_query_diagnostics.st; missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
+test_semantic_diagnostics.py::test_the_agent_query_refuses_an_undeclared_step	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_step	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_attribute_as_query_does	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_a_step_in_the_wrong_direction_is_refused_and_check_query_still_names_the_inverse	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_a_withheld_step_is_still_refused_as_withheld_not_as_undeclared	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_a_declared_path_still_answers	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_the_session_query_refuses_a_step_through_a_many_end	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_diagnostics.py::test_the_agent_query_refuses_a_step_through_a_many_end	deferred	18	the agent's catalog-mode query refuses a step through a many end
-test_semantic_diagnostics.py::test_check_query_and_query_give_the_same_text_for_a_many_step	deferred	18	missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_a_many_step_over_entities_whose_end_is_empty_is_refused_not_an_empty_answer	deferred	18	its session queries are compared in semantic_query_diagnostics.st; missing: the agent operations.query answers it asserts (the agent surface)
+test_semantic_diagnostics.py::test_the_agent_query_refuses_a_step_through_a_many_end	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_check_query_and_query_give_the_same_text_for_a_many_step	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_a_many_step_over_entities_whose_end_is_empty_is_refused_not_an_empty_answer	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_many_end_as_the_last_step_or_in_the_from_path_is_not_a_many_step	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_program_query_outside_described_values_answers_with_a_warning	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_program_query_outside_enforced_values_is_refused_before_reading	ported	tests/unit/semantic_query_diagnostics.st	rc6 test_a_program_query_outside_enforced_values_is_refused_before_reading: refused before the engine, naming the state, 'Z' and enforced
 test_semantic_diagnostics.py::test_a_declared_value_or_nil_raises_nothing	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_diagnostics.py::test_the_agent_query_warns_or_refuses_as_a_program_does	deferred	18	the agent's catalog-mode query warns or refuses over enumerations as a program does
-test_semantic_diagnostics.py::test_check_query_says_the_same	deferred	18	missing: the agent operations.check_query answers it asserts (the agent surface)
-test_semantic_diagnostics.py::test_an_enforced_list_answers_a_comparison_that_depends_on_the_data_with_a_warning	deferred	18	its session queries are compared in semantic_query_enforced.st; missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
+test_semantic_diagnostics.py::test_the_agent_query_warns_or_refuses_as_a_program_does	deferred	phase-6	missing: its 1 baseline call (the agent beyond the step-6 subset); its 4 catalog-mode agent calls are compared in agent_replay.st
+test_semantic_diagnostics.py::test_check_query_says_the_same	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_diagnostics.py::test_an_enforced_list_answers_a_comparison_that_depends_on_the_data_with_a_warning	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_the_answers_over_enforced_values_are_the_datas	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_diagnostics.py::test_an_enforced_list_refuses_a_comparison_that_can_never_hold	deferred	18	its session queries are compared in semantic_query_enforced.st; missing: the agent operations.check_query and operations.query answers it asserts (the agent surface)
+test_semantic_diagnostics.py::test_an_enforced_list_refuses_a_comparison_that_can_never_hold	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_verified_query_that_can_never_hold_is_refused_when_written_with_the_query_message	deferred	phase-5	a verified query refused when it is proposed and accepted, a statement write
 test_semantic_diagnostics.py::test_a_verified_query_that_depends_on_the_data_is_written	deferred	phase-5	a verified query accepted as a statement, a statement write of phase 5
 test_semantic_diagnostics.py::test_a_comparison_outside_the_filter_is_never_refused	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
@@ -178,7 +178,7 @@ test_semantic_diagnostics.py::test_a_parameter_is_not_judged_when_written	deferr
 test_semantic_diagnostics.py::test_a_plain_program_query_carries_the_unit_findings_diagnose_gives	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_unit_not_checked_is_carried_too	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_query_without_a_unit_aggregate_runs_no_probe	ported	tests/unit/semantic_query_diagnostics.st	rc6 test_a_query_without_a_unit_aggregate_runs_no_probe: a count and a select find no unit and never probe; a sum does probe
-test_semantic_diagnostics.py::test_the_agent_plain_query_carries_them_as_check_query_gives_them	deferred	18	the agent's catalog-mode query carries the unit findings check_query gives
+test_semantic_diagnostics.py::test_the_agent_plain_query_carries_them_as_check_query_gives_them	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_the_baseline_and_raw_answers_are_unchanged	deferred	phase-6	the agent experiment's baseline and raw arms are phase 6
 test_semantic_diagnostics.py::test_the_unit_findings_judge_the_transaction_s_own_writes_as_its_rows_do	deferred	phase-5	the unit findings over the transaction's own pending writes read pending writes
 test_semantic_diagnostics.py::test_a_pending_fix_to_one_currency_carries_no_unit_error	deferred	phase-5	the unit findings over a pending update of the transaction read pending writes
@@ -208,12 +208,12 @@ test_semantic_unknown.py::test_a_nested_aggregate_reports_the_path_of_its_term	p
 test_semantic_unknown.py::test_group_by_keeps_each_kind_apart_and_order_by_puts_them_last	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_unknown.py::test_a_where_on_unknown_selects_with_is_unknown	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_unknown.py::test_a_rule_never_presents_an_unknown_value_as_conforming	deferred	phase-6	a rule over an unknown value read through commit_report, a report of phase 6
-test_semantic_unknown.py::test_the_agent_reads_them_as_json_and_receives_the_skipped_caveat	deferred	18	the agent's JSON form of either value and the skipped caveat
+test_semantic_unknown.py::test_the_agent_reads_them_as_json_and_receives_the_skipped_caveat	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_unknown.py::test_the_query_help_names_them_and_the_baseline_help_does_not	deferred	phase-6	the MCP query help text and the baseline arm are phase 6
 test_semantic_unknown.py::test_the_format_layer_and_the_catalog_name_the_same_attribute_fields	deferred	phase-5	the evolved Attribute fields that decide a written record's feature
-test_semantic_unknown.py::test_the_agent_keeps_only_the_caveats_it_knows_and_may_read	deferred	18	the agent's withholding screens the caveats of a query it may read
-test_semantic_unknown.py::test_no_skipped_count_over_a_withheld_attribute_reaches_the_agent	deferred	18	the agent's withholding refuses a skipped count over a withheld attribute
-test_semantic_valid_time.py::test_validity_declares_a_period_and_its_fields	deferred	18	its describe reads are Task 11's, but it also asserts the agent describe and its baseline, Task 18
+test_semantic_unknown.py::test_the_agent_keeps_only_the_caveats_it_knows_and_may_read	ported	tests/unit/agent_internals.st	rc6 test_the_agent_keeps_only_the_caveats_it_knows_and_may_read: skipped_unknown alone
+test_semantic_unknown.py::test_no_skipped_count_over_a_withheld_attribute_reaches_the_agent	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_valid_time.py::test_validity_declares_a_period_and_its_fields	deferred	phase-6	missing: its 1 baseline call (the agent beyond the step-6 subset); its 1 catalog-mode agent call is compared in agent_replay.st
 test_semantic_valid_time.py::test_the_validity_descriptor_checks_its_arguments	ported	tests/unit/catalog_declarations.st	rc6 test_the_validity_descriptor_checks_its_arguments
 test_semantic_valid_time.py::test_validity_on_a_relationship_without_identity_is_refused	ported	tests/unit/declarations.st	validity on a relationship without identity is refused
 test_semantic_valid_time.py::test_validity_that_is_not_a_validity_or_on_fields_of_another_kind_is_refused	ported	tests/unit/declarations.st	validity refuses a bound declared of another kind
@@ -232,7 +232,7 @@ test_semantic_valid_time.py::test_valid_at_of_the_wrong_kind_or_shape_is_refused
 test_semantic_valid_time.py::test_a_period_of_datetimes	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	phase-5	its query of the defined concept is compared in semantic_query_shape.st; the missing assertion is the final propose refusal, a statement write
-test_semantic_valid_time.py::test_an_agent_gives_valid_at_as_iso_text	deferred	18	the agent's catalog-mode query takes valid_at as ISO text
+test_semantic_valid_time.py::test_an_agent_gives_valid_at_as_iso_text	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_the_mcp_query_description_names_valid_at	deferred	phase-6	the MCP server's query tool description is phase 6
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_rule_reads_the_record_own_period	deferred	phase-5	it installs a rule and checks its enforceability and operands at install time, a write of phase 5
 test_semantic_lineage.py::test_supersede_writes_the_links_in_both_cells	deferred	phase-5	supersede writes the lineage links in both cells, a write
@@ -279,7 +279,7 @@ test_semantic_relationship_identity.py::test_a_new_relationship_may_be_identifie
 test_semantic_relationship_identity.py::test_a_relation_cannot_become_an_identified_relationship_by_migration	deferred	phase-5	declare_migration refused for a relation to identified relationship, a write
 test_semantic_relationship_rules.py::test_relate_refuses_an_atom_that_violates_a_structural_invariant	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_an_atom_cannot_be_updated_so_a_valid_atom_stays_valid	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
-test_semantic_relationship_rules.py::test_describe_and_the_verbalization_call_an_enforced_relationship_rule_structural	deferred	18	describe and its verbalization call an enforced relationship rule structural
+test_semantic_relationship_rules.py::test_describe_and_the_verbalization_call_an_enforced_relationship_rule_structural	deferred	phase-6	missing: the describe and the verbalization of the rel fixture's acme.rel.Stock (its rule structural); it calls no agent operation and no recorder set holds that fixture
 test_semantic_relationship_rules.py::test_an_install_adding_a_structural_invariant_audits_the_stored_atoms	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_an_install_adding_a_structural_invariant_over_conforming_atoms_is_accepted	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_install	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
@@ -346,24 +346,24 @@ test_semantic_audits.py::test_an_audit_runs_outside_the_root_lock_and_records_no
 test_semantic_audits.py::test_an_audit_of_a_structural_unknown_or_unauditable_rule_is_refused	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_an_audit_in_a_read_only_session_is_refused	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_describe_shows_the_latest_report_and_its_version	ported	tests/unit/semantic_loading.st	rc6 test_describe_shows_the_latest_report_and_its_version
-test_semantic_audits.py::test_query_caveats_name_the_rule_its_level_and_report	deferred	18	missing: the agent operations.query answers it asserts (the agent surface)
-test_semantic_audits.py::test_a_query_that_reads_no_attribute_of_a_rule_has_no_caveat	deferred	18	missing: the agent operations.query answers it asserts (the agent surface)
+test_semantic_audits.py::test_query_caveats_name_the_rule_its_level_and_report	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_audits.py::test_a_query_that_reads_no_attribute_of_a_rule_has_no_caveat	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_audits.py::test_caveats_point_at_each_term_that_reads_the_attribute	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_audits.py::test_verify_model_reports_an_example_that_misbehaves	deferred	phase-6	verify_model runs the model's examples, a report of phase 6
 test_semantic_audits.py::test_a_model_without_examples_verifies_clean	deferred	phase-6	verify_model over a model without examples, a report of phase 6
-test_semantic_audits.py::test_an_agent_describe_shows_reports_but_not_those_of_a_rule_over_a_withheld_attribute	deferred	18	the agent's describe screens the reports of a rule over a withheld attribute
+test_semantic_audits.py::test_an_agent_describe_shows_reports_but_not_those_of_a_rule_over_a_withheld_attribute	deferred	phase-6	missing: its 1 baseline call (the agent beyond the step-6 subset); its 2 catalog-mode agent calls are compared in agent_replay.st
 test_semantic_audits.py::test_an_audit_in_a_writing_transaction_describes_the_version_it_read_only	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_an_audit_ignores_the_pending_statements_of_its_transaction	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_an_audit_covers_the_cells_of_subtypes	deferred	phase-5	the cells of a type family an audit reads, the audit being a write
 test_semantic_audits.py::test_a_concurrent_update_of_an_audited_cell_conflicts_the_audit	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_caveats_never_present_an_unchecked_rule_as_checked	ported	tests/unit/semantic_query_checks.st	rc6 test_caveats_never_present_an_unchecked_rule_as_checked: a warned rule and an enforced one this revision cannot enforce are described
 test_semantic_audits.py::test_caveats_follow_aggregates_and_roles_to_the_type_they_read	ported	tests/unit/semantic_query_checks.st	rc6 test_caveats_follow_aggregates_and_roles_to_the_type_they_read: query_caveats of a sum in a where, through a via in a group_by, and of no rule
-test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute	deferred	18	the agent's withholding drops the caveat of a rule over a withheld attribute
+test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_audits.py::test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits	ported	tests/unit/semantic_loading.st	rc6 test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits
 test_semantic_audits.py::test_an_audit_clears_the_write_report_and_a_later_violating_write_sets_it_again	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_a_transaction_that_audits_and_violates_keeps_both	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_two_concurrent_violating_writes_do_not_conflict_and_the_later_version_is_kept	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_an_agent_never_sees_the_write_report_of_a_rule_over_a_withheld_attribute	deferred	18	the agent's describe screens the write report of a withheld rule
+test_semantic_audits.py::test_an_agent_never_sees_the_write_report_of_a_rule_over_a_withheld_attribute	deferred	phase-6	missing: its 1 baseline call (the agent beyond the step-6 subset); its 1 catalog-mode agent call is compared in agent_replay.st
 test_semantic_audits.py::test_a_corrupt_report_entry_is_corruption_naming_the_root_and_the_rule	ported	tests/unit/semantic_loading.st	rc6 test_a_corrupt_report_entry_is_corruption_naming_the_root_and_the_rule
 test_semantic_audits.py::test_a_report_root_that_is_not_a_dictionary_is_corruption	ported	tests/unit/semantic_loading.st	rc6 test_a_report_root_that_is_not_a_dictionary_is_corruption
 test_semantic_constraints.py::test_concurrent_orders_within_the_limit_both_commit_through_run	deferred	phase-5	declared invariants and cardinality enforced on a write, a write of phase 5
@@ -386,7 +386,7 @@ test_semantic_uml.py::test_the_four_cardinalities_stay_valid	ported	tests/unit/c
 test_semantic_uml.py::test_an_enforced_enumeration_refuses_an_undeclared_value	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_abstract_type_has_no_direct_instances	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_disjoint_types_refuse_reclassification_between_them	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_bounds_are_verbalized	deferred	18	the verbalization of describe states multiplicity bounds
+test_semantic_uml.py::test_bounds_are_verbalized	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_uml.py::test_a_count_within_the_bounds_commits	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_lower_bound_refuses_an_end_with_too_few	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_order_without_lines_is_refused	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
@@ -394,7 +394,7 @@ test_semantic_uml.py::test_a_bound_is_stored_as_both_ends	ported	tests/unit/cata
 test_semantic_uml.py::test_a_bound_counts_the_members_after_an_unlink	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_malformed_bound_is_refused	ported	tests/unit/catalog_declarations.st	rc6 test_a_malformed_bound_is_refused
 test_semantic_uml.py::test_the_bound_spellings	ported	tests/unit/catalog_declarations.st	rc6 test_the_bound_spellings
-test_semantic_uml.py::test_an_open_bound_is_verbalized	deferred	18	verbalize states an open multiplicity bound
+test_semantic_uml.py::test_an_open_bound_is_verbalized	ported	tests/unit/agent_internals.st	rc6 test_an_open_bound_is_verbalized: from 2 to 5 members, at most one team
 test_semantic_uml.py::test_an_enumeration_is_a_named_record_the_fields_name	ported	tests/unit/catalog_model.st	rc6 test_an_enumeration_is_a_named_record_the_fields_name
 test_semantic_uml.py::test_describe_enumeration	ported	tests/unit/catalog_model.st	rc6 test_describe_enumeration
 test_semantic_uml.py::test_an_enforced_enumeration_refuses_at_creation_and_accepts_its_values	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
@@ -489,7 +489,7 @@ test_semantic_uml.py::test_writing_the_same_state_is_no_transition	deferred	phas
 test_semantic_uml.py::test_creation_may_set_any_declared_state	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_intent_meets_the_lifecycle	deferred	phase-5	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_lifecycle_is_stored_with_the_field_and_described	ported	tests/unit/catalog_model.st	rc6 test_a_lifecycle_is_stored_with_the_field_and_described
-test_semantic_uml.py::test_a_lifecycle_is_verbalized	deferred	18	the verbalization of describe states a lifecycle
+test_semantic_uml.py::test_a_lifecycle_is_verbalized	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_uml.py::test_a_malformed_lifecycle_is_refused	ported	tests/unit/catalog_declarations.st	rc6 test_a_malformed_lifecycle_is_refused
 test_semantic_uml.py::test_a_lifecycle_needs_declared_values	ported	tests/unit/catalog_declarations.st	rc6 test_a_lifecycle_needs_declared_values
 test_semantic_uml.py::test_a_lifecycle_lists_its_states_in_the_order_of_the_values	ported	tests/unit/declarations.st	a lifecycle is stored in the order of the values
@@ -595,17 +595,17 @@ test_catalog_atoms.py::test_inherited_intents_and_constraints_carry_inherited_fr
 test_catalog_atoms.py::test_a_subtype_inherits_the_key_but_not_the_presentation	ported	tests/unit/catalog_declarations.st	rc6 test_a_subtype_inherits_the_key_but_not_the_presentation
 test_catalog_atoms.py::test_composition_from_contributions_reproduces_the_stored_records	ported	tests/unit/catalog_model.st	rc6 test_composition_from_contributions_reproduces_the_stored_records
 test_catalog_atoms.py::test_relationship_markers_are_checked	ported	tests/unit/catalog_model.st	rc6 test_relationship_markers_are_checked
-test_catalog_cross_language.py::test_step6_expected_output_is_stable	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_step6_expected_output_is_complete	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_step6_canonical_form_is_the_catalogs	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_the_comparator_accepts_equal_and_flags_a_planted_difference	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_the_comparison_is_semantic_not_textual	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_the_canonical_comparator_flags_a_planted_difference	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_the_command_line_writes_the_same_bytes	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_demo_step6_without_a_command_is_external	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_demo_step6_runs_the_command_and_compares	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_protobasest_step6_output_equals_pythons	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
-test_catalog_cross_language.py::test_protobasest_canonical_form_equals_pythons	deferred	18	the step-6 acceptance of the handoff: the agent describe, queries and canonical form
+test_catalog_cross_language.py::test_step6_expected_output_is_stable	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_step6_expected_output_is_complete	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_step6_canonical_form_is_the_catalogs	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_the_comparator_accepts_equal_and_flags_a_planted_difference	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_the_comparison_is_semantic_not_textual	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_the_canonical_comparator_flags_a_planted_difference	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_the_command_line_writes_the_same_bytes	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_demo_step6_without_a_command_is_external	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_demo_step6_runs_the_command_and_compares	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_protobasest_step6_output_equals_pythons	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
+test_catalog_cross_language.py::test_protobasest_canonical_form_equals_pythons	ported	tests/interop/rc6_step6.sh	rc6 test_catalog_cross_language.py: its 11 tests pass over the step-6 output of protoBaseST
 test_semantic_extent_concurrency.py::test_a_new_entity_of_the_type_conflicts_a_commit_that_relied_on_the_extent	deferred	phase-5	an extent read against concurrent creates and updates that conflict its commit
 test_semantic_extent_concurrency.py::test_a_new_entity_of_a_subtype_conflicts_it_too	deferred	phase-5	an extent read against concurrent creates and updates that conflict its commit
 test_semantic_extent_concurrency.py::test_a_change_of_a_member_conflicts_it	deferred	phase-5	an extent read against concurrent creates and updates that conflict its commit

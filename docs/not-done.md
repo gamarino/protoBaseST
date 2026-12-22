@@ -55,7 +55,16 @@ design (spec section 2) or a cut made while building, with its reason.
   diagnostics, rule and definition caveats and `since` are answered (Task 15, P3-25): of the 131 query and
   diagnose calls rc6's tests of them make, all are compared but 3 over a computed attribute defined in Python
   (P3-4), whose definition caveats are compared instead, counted in `tests/unit/semantic_query_checks.st`; the
-  tests that call `operations.query` or `check_query` through the agent surface are Task 18's. Of the corpus's
+  tests that call `operations.query` or `check_query` through the agent surface are Task 18's. The step-6 agent
+  subset (Task 18, P3-29, P3-35: `PBAgentRead` `describe:`, `listEntities:`, catalog-mode `query:` and
+  `checkQuery:`) answers the 1017 catalog-mode calls rc6's tests of it make, all compared whole
+  (`tests/unit/agent_replay.st`), and the demo's step 6 equals rc6's (`tests/interop/rc6_step6.sh`, the 11
+  cross-language tests). Not done, phase 6, 43 checklist rows, each `deferred phase-6` naming its missing assertion:
+  raw mode and the experiment's baseline (32 tests whose catalog-mode calls are compared, one with raw-mode calls
+  only), the operator's log `proto_db.agent` (5 tests, which assert it beside their agent calls), a planted storage
+  failure's `OSError` (1 test; the recorder records only `proto_db` errors), `entities.query_stored` (2 tests), and
+  two rc6 tests over Python fixtures no recorder set holds (a session query over `sentinel_db`, the `rel`
+  fixture's describe and verbalization). Of the corpus's
   229 queries, every one is replayed and compared whole
   (`rc6_semantic_replay.sh --kind query`). The full corpus replay (Task 16, P3-26) compares every recorded call of
   every kind over the 63 spaces: 2279 of 2279 replayed and equal since gate answer Q4 (Task 17, P3-30: the 62

@@ -129,6 +129,7 @@ PBReadPersisted>>_setToken:
 PBProbeRoot>>_setRoot:token:
 PBConflictError>>_setPermitHeld:text:cause:
 PBDBError>>_setListedModules:
+PBDBError>>_marks
 PBBinding>>_setNames:seq:key:origin:registry:
 PBBinding>>_publishRegistry:
 PBBindingTable>>_setBound:adopted:stale:seq:
@@ -232,6 +233,10 @@ PBSemanticSession>>_setValidAt:verified:
 PBPeriods>>_setInstant:periods:recomputed:seen:
 PBSemanticQueryEngine>>_setSession:
 PBQueryReader>>_setPeriods:
+PBAgentWithholding>>_setModel:
+PBAgentPolicy>>_setRead:current:
+PBAgentRead>>_setSession:
+PBAgentQueryReader>>_setPolicy:
 PBQueryEnd>>_setSchema:owner:end:element:
 PBQueryReads>>_setEntities:
 PBEntityRecord>>_setRecordTypeName:

@@ -15,7 +15,11 @@
 #                                      process's output, OUT/outputs.json) or of the Task 15 rows (SETs checks,
 #                                      diagnostics and enforced, split so that each replay fits the runner's time:
 #                                      the session's query and diagnose calls; the agent's operations.query and
-#                                      check_query are counted, unrecorded, for Task 18) and records every entity
+#                                      check_query are counted, unrecorded, for Task 18) or of the Task 18 rows
+#                                      (SET agent: the agent's list_entities, describe, query and check_query a
+#                                      test function calls itself; raw-mode and baseline calls counted, unrecorded;
+#                                      in the pinned form a row list is sorted and a pager token or version ref is
+#                                      '<token>', since both vary between recordings) and records every entity
 #                                      read they make
 #                                      (OUT/out/run.json, OUT/out/calls.json, and the spaces under
 #                                      OUT/out/spaces), and checks the recording against the set's pin: the count of
@@ -66,13 +70,15 @@ PINNED_CALLS_diagnostics=75
 PINNED_SHA256_diagnostics=930908321f5da5ca8bff57a0fb546ed9826c5a67803d3267fdbe6fbd9b53663b
 PINNED_CALLS_enforced=28
 PINNED_SHA256_enforced=d15b13b35fbbe39d798ad7309f17cfb659f137ff6bdd8a7bbfa9548e8c8bc5b0
+PINNED_CALLS_agent=1214
+PINNED_SHA256_agent=2873946cd04aff44879c4f945366c9063ca55e550051692bbacf81920731e37d
 fail() { echo "FAIL: $*"; exit 1; }
 
 MODE="${1:-}"
 OUT="${2:-}"
 SET="${3:-fields}"
 [[ -n "$OUT" && -d "$OUT" ]] || fail "usage: _rc6_entity_reads.sh record|compare OUT [fields|roles|lineage|query|aggregate|starting|checks|diagnostics|enforced] (OUT an existing directory)"
-case "$SET" in fields|roles|lineage|query|aggregate|starting|checks|diagnostics|enforced) ;;
+case "$SET" in fields|roles|lineage|query|aggregate|starting|checks|diagnostics|enforced|agent) ;;
     *) fail "unknown set '$SET' (fields, roles, lineage, query, aggregate, starting, checks, diagnostics or enforced)" ;; esac
 PINNED_CALLS="PINNED_CALLS_$SET"; PINNED_CALLS="${!PINNED_CALLS}"
 PINNED_SHA256="PINNED_SHA256_$SET"; PINNED_SHA256="${!PINNED_SHA256}"
@@ -100,7 +106,7 @@ requests, expected, labels, kinds = [], [], [], []
 for call in run["calls"]:
     request = {k: call[k] for k in ("fn", "space", "database", "ref", "number") if k in call}
     for key in ("valid_at", "cell", "steps", "name", "role", "type_name", "version", "item", "tree", "members", "ast",
-                "defaults"):
+                "defaults", "args"):
         if key in call:
             request[key] = call[key]
     requests.append(request)

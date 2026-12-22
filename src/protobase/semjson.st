@@ -63,6 +63,7 @@ Import from: 'protobase/codec'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/records'.
+Import from: 'protobase/itemmap'.
 Import from: 'decimal'.
 Import from: 'calendar'.
 
@@ -72,6 +73,10 @@ PBSemanticJson class >> _setJSON: aModule
   JSONModule := aModule.
 
 PBSemanticJson _setJSON: (Import from: 'json').
+
+"The JSON reader the semantic layer parses JSON text with (the json module's JSON)."
+PBSemanticJson class >> jsonModule
+  ^ JSONModule JSON.
 
 "=== toJson: ================================================================="
 
@@ -222,6 +227,141 @@ PBSemanticJson class >> _one: aKey value: aValue
 
 PBSemanticJson class >> _noForm: v
   ^ PBValidationError signal: v class name , ' has no JSON form'.
+
+"=== fromJson:kind: (plan Task 18, decision P3-34) ==============================="
+
+"The value JSON-ready data (parsed JSON: Dictionaries, Arrays, Strings, numbers, Booleans, nil) stands for, the
+ inverse of toJson: for what a client writes. aKind 'query' reads it as rc6's from_json (operations.py :269) reads a
+ query tree's constants: a one-key object {'decimal' | 'date' | 'time' | 'datetime' | 'bytes' | 'cell': text} is
+ that typed value (a Decimal that keeps its exponent, a CalendarDate, a TimeOfDay, a DateTime, naive or with its
+ UTC offset, a ByteArray, a PBMutableObject); any other object a PBItemMap of its keys (in their order) and read
+ values; an Array an Array of read items; anything else itself. aKind 'record' reads the forms the recorders write
+ of an argument (py_rc6_semantic_record.py arg_form): those of 'query', and {'unknown': true} as PBUnknown default
+ and {'no_value': true} as PBNoValue default. A typed form whose value is not a String, or whose text is not of its
+ kind, is PBValidationError with rc6's texts (A typed value {'date': text} holds a string, not 3; '2026-13-01' is
+ not a date). The texts read are Python's isoformat forms (YYYY-MM-DD; HH:MM[:SS[.ffffff]]; a datetime with T or a
+ space between them and an optional Z, +HH:MM or -HH:MM offset) and Python's Decimal text; base64 is strict (RFC
+ 4648 alphabet, padded). Works at any depth (an explicit stack)."
+PBSemanticJson class >> fromJson: data kind: aKind
+  (aKind = 'query' or: [aKind = 'record']) ifFalse: [
+    ^ PBValidationError signal: 'PBSemanticJson fromJson:kind: reads the kinds ''query'' and ''record'', not '
+      , aKind printString].
+  ^ _PBValueFrame fold: data
+    children: [:v | self _readChildrenOf: v kind: aKind]
+    leaf: [:v | self _readLeaf: v kind: aKind]
+    node: [:v :results | self _readNode: v results: results].
+
+"The one key of a one-key object whose form is a typed value of aKind, else nil."
+PBSemanticJson class >> _typedKeyOf: v kind: aKind
+  | key |
+  ((v isKindOf: Dictionary) and: [v size = 1]) ifFalse: [^ nil].
+  key := v keys asArray first.
+  (#('decimal' 'date' 'time' 'datetime' 'bytes' 'cell') includes: key) ifTrue: [^ key].
+  (aKind = 'record' and: [(key = 'unknown' or: [key = 'no_value']) and: [(v at: key) == true]]) ifTrue: [^ key].
+  ^ nil.
+
+PBSemanticJson class >> _readChildrenOf: v kind: aKind
+  (v isKindOf: Dictionary) ifTrue: [
+    (self _typedKeyOf: v kind: aKind) notNil ifTrue: [^ nil].
+    v isEmpty ifTrue: [^ nil].
+    ^ (PBItemMap keysOf: v) asArray collect: [:key | v at: key]].
+  ((v isKindOf: Array) or: [v isKindOf: OrderedCollection]) ifTrue: [
+    v isEmpty ifTrue: [^ nil].
+    ^ v asArray].
+  ^ nil.
+
+PBSemanticJson class >> _readNode: v results: anArray
+  | out |
+  (v isKindOf: Dictionary) ifFalse: [^ anArray].
+  out := PBItemMap new.
+  (PBItemMap keysOf: v) asArray doWithIndex: [:key :i | out at: key put: (anArray at: i)].
+  ^ out.
+
+PBSemanticJson class >> _readLeaf: v kind: aKind
+  | key text |
+  key := self _typedKeyOf: v kind: aKind.
+  key isNil ifTrue: [
+    (v isKindOf: Dictionary) ifTrue: [^ PBItemMap new].
+    ((v isKindOf: Array) or: [v isKindOf: OrderedCollection]) ifTrue: [^ #()].
+    ^ v].
+  key = 'unknown' ifTrue: [^ PBUnknown default].
+  key = 'no_value' ifTrue: [^ PBNoValue default].
+  text := v at: key.
+  (text isString and: [text isSymbol not]) ifFalse: [
+    ^ PBValidationError signal: 'A typed value {' , (PBStatements repr: key) , ': text} holds a string, not '
+      , (PBStatements repr: text)].
+  ^ [self _typed: key text: text] on: Error do: [:e |
+    e return: (PBValidationError signal: (PBStatements repr: text) , ' is not a ' , key)].
+
+"The typed value of the kind aKey that aText spells; an Error when it spells none."
+PBSemanticJson class >> _typed: aKey text: aText
+  | found |
+  aKey = 'cell' ifTrue: [^ PBMutableObject name: aText].
+  aKey = 'decimal' ifTrue: [
+    found := Decimal fromString: aText trimSeparators.
+    found isNil ifTrue: [^ self error: 'not a decimal'].
+    ^ found].
+  aKey = 'bytes' ifTrue: [
+    ((aText size \\ 4) = 0 and: [aText allSatisfy: [:ch |
+        (ch asInteger < 128 and: [ch isLetter or: [ch isDigit]]) or: ['+/=' includes: ch]]])
+      ifFalse: [^ self error: 'not base64'].
+    ^ aText base64Decoded].
+  aKey = 'date' ifTrue: [^ self _readDate: aText].
+  aKey = 'time' ifTrue: [^ self _readTime: aText].
+  ^ self _readDateTime: aText.
+
+PBSemanticJson class >> _digits: aText from: aStart to: anEnd
+  | part |
+  anEnd > aText size ifTrue: [^ self error: 'too short'].
+  part := aText copyFrom: aStart to: anEnd.
+  (part notEmpty and: [part allSatisfy: [:ch | ch isDigit]]) ifFalse: [^ self error: 'not digits'].
+  ^ part asNumber.
+
+PBSemanticJson class >> _readDate: aText
+  (aText size = 10 and: [(aText at: 5) = $- and: [(aText at: 8) = $-]]) ifFalse: [^ self error: 'not a date'].
+  ^ CalendarDate year: (self _digits: aText from: 1 to: 4) month: (self _digits: aText from: 6 to: 7)
+    day: (self _digits: aText from: 9 to: 10).
+
+"{ hour. minute. second. microsecond. the UTC offset in seconds, or nil } of HH:MM[:SS[.f{1,6}]][Z|+HH:MM|-HH:MM]."
+PBSemanticJson class >> _clock: aText
+  | body offset at sign micro second fraction |
+  body := aText.
+  offset := nil.
+  (body notEmpty and: [body last = $Z]) ifTrue: [offset := 0. body := body allButLast].
+  at := (body size to: 1 by: -1) detect: [:i | (body at: i) = $+ or: [(body at: i) = $-]] ifNone: [0].
+  at > 0 ifTrue: [
+    | zone |
+    zone := body copyFrom: at + 1 to: body size.
+    (zone size = 5 and: [(zone at: 3) = $:]) ifFalse: [^ self error: 'not an offset'].
+    sign := (body at: at) = $- ifTrue: [-1] ifFalse: [1].
+    offset := sign * (((self _digits: zone from: 1 to: 2) * 3600) + ((self _digits: zone from: 4 to: 5) * 60)).
+    body := body copyFrom: 1 to: at - 1].
+  (body size >= 5 and: [(body at: 3) = $:]) ifFalse: [^ self error: 'not a time'].
+  second := 0. micro := 0.
+  body size > 5 ifTrue: [
+    (body size >= 8 and: [(body at: 6) = $:]) ifFalse: [^ self error: 'not a time'].
+    second := self _digits: body from: 7 to: 8.
+    body size > 8 ifTrue: [
+      fraction := body copyFrom: 10 to: body size.
+      ((body at: 9) = $. and: [fraction size between: 1 and: 6]) ifFalse: [^ self error: 'not a time'].
+      micro := (self _digits: fraction from: 1 to: fraction size) * (10 raisedTo: 6 - fraction size)]].
+  ^ { self _digits: body from: 1 to: 2. self _digits: body from: 4 to: 5. second. micro. offset }.
+
+PBSemanticJson class >> _readTime: aText
+  | clock |
+  clock := self _clock: aText.
+  (clock at: 5) isNil ifFalse: [^ self error: 'a time with an offset'].
+  ^ TimeOfDay hour: (clock at: 1) minute: (clock at: 2) second: (clock at: 3) microsecond: (clock at: 4)
+    fold: 0 zone: nil.
+
+PBSemanticJson class >> _readDateTime: aText
+  | date clock |
+  (aText size >= 16 and: [(aText at: 11) = $T or: [(aText at: 11) = $ ]]) ifFalse: [^ self error: 'not a datetime'].
+  date := self _readDate: (aText copyFrom: 1 to: 10).
+  clock := self _clock: (aText copyFrom: 12 to: aText size).
+  ^ DateTime year: date year month: date month day: date day
+    hour: (clock at: 1) minute: (clock at: 2) second: (clock at: 3) microsecond: (clock at: 4)
+    fold: 0 zone: ((clock at: 5) isNil ifTrue: [nil] ifFalse: [ZoneOffset microseconds: (clock at: 5) * 1000000]).
 
 "=== writeJson:on: =============================================================="
 

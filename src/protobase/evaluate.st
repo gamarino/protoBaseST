@@ -185,6 +185,10 @@ PBExpressionReader >> recomputed: aRecord name: aName
 PBExpressionReader >> reached: aHolder step: aStep member: aMember
   ^ self.
 
+"Whether a check of reached members is held (rc6's checking()): the agent's query reader holds one."
+PBExpressionReader >> checksReached
+  ^ false.
+
 "aCount UNKNOWN terms an aggregate skipped, counted under its term node aTermNode (rc6's _note_skipped, D83): a
  query's reader counts them (PBQueryReader, plan Task 14b); this one does not."
 PBExpressionReader >> noteSkipped: aCount term: aTermNode
@@ -356,8 +360,10 @@ PBExpressionEvaluator class >> describeOperand: aValue
     ^ 'a record of type ' , ((typeName isString and: [typeName isSymbol not]) ifTrue: [typeName] ifFalse: [name])].
   ^ (('aeiou' includes: name first asLowercase) ifTrue: ['an '] ifFalse: ['a ']) , name.
 
+"rc6's _operand_error: a PBValidationError whose message names aValue by describeOperand:, carrying that description
+ as its operand mark (the agent boundary reports it without the message)."
 PBExpressionEvaluator class >> _operandError: aMessage value: aValue
-  ^ PBValidationError signal: aMessage.
+  ^ (PBValidationError new markOperand: (self describeOperand: aValue)) signal: aMessage.
 
 PBExpressionEvaluator class >> _repr: anOperator
   ^ PBExpressionText _repr: anOperator.
@@ -458,7 +464,7 @@ PBExpressionEvaluator class >> _checkKinds: anOperator left: aLeft right: aRight
   lrank := (PBKeys orderKey: aLeft) rank.
   rrank := (PBKeys orderKey: aRight) rank.
   lrank = rrank ifTrue: [^ self].
-  ^ PBValidationError signal: 'Operator ' , (self _repr: anOperator) , ' compares a ' , (self _rankNames at: lrank + 1)
+  ^ PBValidationError new markPlain; signal: 'Operator ' , (self _repr: anOperator) , ' compares a ' , (self _rankNames at: lrank + 1)
     , ' with a ' , (self _rankNames at: rrank + 1)
     , ': values of different kinds are never equal or ordered, so an agent query refuses the comparison instead of answering it as false'.
 
@@ -505,7 +511,7 @@ PBExpressionEvaluator class >> periodHolds: aPeriod record: aRecord instant: anI
   | kind start end absent before |
   kind := aPeriod at: 'kind'.
   (self instant: anInstant ofKind: kind) ifFalse: [
-    ^ PBValidationError signal: 'The period of ' , (self _repr: anOwner) , ' is of ' , kind , 's, and the instant it is read at is '
+    ^ PBValidationError new markPlain; signal: 'The period of ' , (self _repr: anOwner) , ' is of ' , kind , 's, and the instant it is read at is '
       , (self describeOperand: anInstant) , ': give the instant as a ' , kind].
   start := self storedStep: aRecord name: (aPeriod at: 'start').
   end := self storedStep: aRecord name: (aPeriod at: 'end').
@@ -518,7 +524,7 @@ PBExpressionEvaluator class >> periodHolds: aPeriod record: aRecord instant: anI
     ka := [PBKeys orderKey: a] on: PBValidationError do: [:e | e return: nil].
     kb := PBKeys orderKey: b.
     (ka isNil or: [ka rank ~= kb rank]) ifTrue: [
-      ^ PBValidationError signal: 'The period of ' , (self _repr: anOwner)
+      ^ PBValidationError new markPlain; signal: 'The period of ' , (self _repr: anOwner)
         , ' and the instant it is read at do not compare (one has a time zone and the other has none): give the instant as the period''s values are stored'].
     ka compareWith: kb].
   (before value: start value: anInstant) <= 0 ifFalse: [^ false].

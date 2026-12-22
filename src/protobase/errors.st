@@ -16,7 +16,7 @@ added: ProtoConstraintError, ProtoAttributeNameError, ProtoStalePagerError,
 ProtoNotAuthorizedError, ProtoBacklogFullError, ProtoWriteRefusedError (proto_db/errors.py)
 and ModulesBeingImported (proto_db/registry.py)."
 
-Error subclass: #PBDBError instanceVariableNames: 'listedModules'.
+Error subclass: #PBDBError instanceVariableNames: 'listedModules marks'.
 PBDBError comment: 'Root of every error protoBaseST signals. Counterpart of ProtoBase ProtoDBError.'.
 
 "Marks the error with anArray, the module list it is about (proto_db _listing: listed_modules): the list a
@@ -33,6 +33,37 @@ PBDBError >> _setListedModules: anArray
  that carries one, once the module classes are loaded."
 PBDBError >> listedModules
   ^ listedModules.
+
+"The marks of an evaluation failure (proto_db entities.py _tag, expressions.py _operand_error and check_kinds: the
+ attributes semantic_part, semantic_operand and semantic_plain), which the agent boundary reports instead of the
+ message (PBAgentRead, plan phase 3 Task 18): the part of the query it arose in, the description of its operand
+ (by kind, never by value) and whether its message holds no stored value. Each is set at most once: a part nearer
+ to the failure is kept (rc6's _tag). Answers the error."
+PBDBError >> _marks
+  marks isNil ifTrue: [marks := Dictionary new].
+  ^ marks.
+
+PBDBError >> markPart: aString
+  (self _marks includesKey: 'part') ifFalse: [self _marks at: 'part' put: aString].
+  ^ self.
+
+PBDBError >> markOperand: aString
+  (self _marks includesKey: 'operand') ifFalse: [self _marks at: 'operand' put: aString].
+  ^ self.
+
+PBDBError >> markPlain
+  self _marks at: 'plain' put: true.
+  ^ self.
+
+"The part of the query the failure arose in, nil when none was marked."
+PBDBError >> semanticPart
+  ^ marks isNil ifTrue: [nil] ifFalse: [marks at: 'part' ifAbsent: [nil]].
+
+PBDBError >> semanticOperand
+  ^ marks isNil ifTrue: [nil] ifFalse: [marks at: 'operand' ifAbsent: [nil]].
+
+PBDBError >> semanticPlain
+  ^ marks notNil and: [(marks at: 'plain' ifAbsent: [false]) == true].
 
 PBDBError subclass: #PBValidationError.
 PBValidationError comment: 'An invalid argument, schema or data shape. Counterpart of ProtoBase ProtoValidationError.'.

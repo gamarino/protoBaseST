@@ -60,7 +60,9 @@ EntityReadReplay >> tree
   ^ tree.
 
 EntityReadReplay >> lines: aName
-  ^ ((FileReference path: tree , '/' , aName) contents lines reject: [:l | l isEmpty]) collect: [:l | json parse: l].
+  "subStrings: and not lines: String >> lines is quadratic in the length of the text on protoST 0.17 (a 360 KB
+   recording took longer than the 600 s cap), subStrings: is linear. A JSONL line holds no raw line feed."
+  ^ ((FileReference path: tree , '/' , aName) contents subStrings: (String with: Character lf)) collect: [:l | json parse: l].
 
 EntityReadReplay >> requests
   ^ self lines: 'requests.jsonl'.
@@ -124,6 +126,7 @@ EntityReadReplay >> versionOf: aRequest reader: aReader
 EntityReadReplay >> answerOf: aRequest
   ^ [| reader fn |
       fn := aRequest at: 'fn'.
+      (fn beginsWith: 'agent_') ifTrue: [^ self agentAnswerOf: aRequest].
       reader := (#('check_query' 'to_planner') includes: fn) ifTrue: [nil] ifFalse: [self readerOf: aRequest].
       Dictionary new at: 'answer' put: (PBSemanticJson toJson: (
         fn = 'get'
@@ -168,18 +171,66 @@ EntityReadReplay >> _task13: aFn request: aRequest reader: aReader
   aFn = 'collection_count' ifTrue: [^ members collection isNil ifTrue: [nil] ifFalse: [members collection count]].
   ^ PBUnexpectedError signal: '_entityreplay.st: no replay of the read ' , aFn printString.
 
+"The agent operations of the set agent (plan Task 18): PBAgentRead on: the request's session (its version the
+ current one the call read), its arguments read back with PBSemanticJson fromJson:kind: 'record'. The answer is
+ JSON-ready already; a refusal is written as answerOf: writes one."
+EntityReadReplay >> agentAnswerOf: aRequest
+  ^ [| fn args agent |
+      fn := aRequest at: 'fn'.
+      args := PBSemanticJson fromJson: (aRequest at: 'args') kind: 'record'.
+      agent := PBAgentRead on: (self sessionOf: aRequest).
+      Dictionary new at: 'answer' put: (
+        fn = 'agent_describe'
+          ifTrue: [agent describe: (args at: 'type_name') qualifiers: (args at: 'qualifiers' ifAbsent: [nil])
+            asOf: (args at: 'as_of' ifAbsent: [nil])]
+          ifFalse: [fn = 'agent_list_entities'
+            ifTrue: [agent listEntities: (args at: 'filter' ifAbsent: [nil])
+              limit: (args at: 'limit' ifAbsent: [PBAgentRead listLimit]) after: (args at: 'after' ifAbsent: [nil])]
+            ifFalse: [fn = 'agent_query'
+              ifTrue: [agent query: (args at: 'tree') checked: (args at: 'checked' ifAbsent: [false]) == true]
+              ifFalse: [fn = 'agent_check_query'
+                ifTrue: [agent checkQuery: (args at: 'tree')]
+                ifFalse: [PBUnexpectedError signal: '_entityreplay.st: no replay of the agent call ' , fn printString]]]]);
+        yourself]
+    on: Error do: [:e |
+      e return: (Dictionary new
+        at: 'refusal' put: (Dictionary new
+          at: 'class' put: ((e isKindOf: PBDBError) ifTrue: [e class name asString] ifFalse: ['HARNESS: ' , e class name asString]);
+          at: 'text' put: e messageText;
+          yourself);
+        yourself)].
+
 "Each answer is written to a stream of its own and the lines joined once: appending every answer to one stream
  copies the text written so far at each append, which made a large replay take minutes."
 EntityReadReplay >> writeActual
-  | lines |
-  lines := self requests collect: [:request |
-    | one |
+  ^ self writeActualFrom: 1 to: self requests size into: tree , '/actual.jsonl'.
+
+"The answers of the requests aFirst to aLast (1-based) as JSON lines in the file aPath; their number. A space is
+ closed once no later request of the range reads it (_release:)."
+EntityReadReplay >> writeActualFrom: aFirst to: aLast into: aPath
+  | requests last lines |
+  requests := self requests.
+  last := Dictionary new.
+  aFirst to: aLast do: [:i | last at: ((requests at: i) at: 'space' ifAbsent: [nil]) put: i].
+  lines := (aFirst to: aLast) asArray collect: [:i |
+    | request space one |
+    request := requests at: i.
+    space := request at: 'space' ifAbsent: [nil].
     one := WriteStream on: String new.
     PBSemanticJson writeJson: (self answerOf: request) on: one.
+    (space notNil and: [(last at: space) = i]) ifTrue: [self _release: space].
     one contents].
-  (FileReference path: tree , '/actual.jsonl') contents: ((String with: Character lf) join: lines)
+  (FileReference path: aPath) contents: ((String with: Character lf) join: lines)
     , (lines isEmpty ifTrue: [''] ifFalse: [String with: Character lf]).
   ^ lines size.
+
+"Close the space at aPath and forget its snapshots once no later request reads it: a replay of a thousand reads
+ over a hundred and fifty spaces that kept every one open slowed down tenfold as it went."
+EntityReadReplay >> _release: aPath
+  | space |
+  space := spaces removeKey: aPath ifAbsent: [nil].
+  space isNil ifFalse: [space close].
+  (snapshots keys select: [:key | key first = aPath]) do: [:key | snapshots removeKey: key].
 
 EntityReadReplay >> close
   spaces do: [:each | each close].

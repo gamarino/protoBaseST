@@ -1029,14 +1029,22 @@ PBSemanticDiagnosis class >> unitFindings: aTree session: aSession
   ^ diagnosis found.
 
 PBSemanticDiagnosis class >> refuseBeforeReading: aTree session: aSession
+  ^ self refuseBeforeReading: aTree session: aSession keep: nil.
+
+"The same, with aKeepBlockOrNil (rc6's keep): a finding it does not accept is neither refused nor answered (the agent
+ drops a finding about an element it withholds, plan Task 18). The refusal names no stored value, so it is marked
+ plain (rc6's semantic_plain): the agent boundary reports it as it is."
+PBSemanticDiagnosis class >> refuseBeforeReading: aTree session: aSession keep: aKeepBlockOrNil
   | warnings |
   warnings := OrderedCollection new.
   (self beforeReading: aTree session: aSession) do: [:finding |
-    (finding at: 'severity') = 'error' ifTrue: [
-      | part |
-      part := (self split: (finding at: 'path') at: $/) at: 2.
-      ^ PBValidationError signal: (self partName: part) , ' at ' , (finding at: 'path') , ': ' , (finding at: 'repair')].
-    warnings add: finding].
+    (aKeepBlockOrNil isNil or: [aKeepBlockOrNil value: finding]) ifTrue: [
+      (finding at: 'severity') = 'error' ifTrue: [
+        | part |
+        part := (self split: (finding at: 'path') at: $/) at: 2.
+        ^ PBValidationError new markPlain; signal: (self partName: part) , ' at ' , (finding at: 'path') , ': '
+          , (finding at: 'repair')].
+      warnings add: finding]].
   ^ warnings asArray.
 
 "=== the session's checked query (session.py query :771, _query :817) ==============================="
@@ -1046,15 +1054,32 @@ PBSemanticDiagnosis class >> refuseBeforeReading: aTree session: aSession
  reading and the unit findings (PBSemanticDiagnosis unitFindings:session:) are the answer's 'diagnostics', absent
  when there is none."
 PBSemanticSession >> query: aTree members: aBoolean
+  ^ self query: aTree members: aBoolean selection: nil policy: nil units: true.
+
+"The same for the agent interface (session.py _query :817; plan Task 18): aSelectionOrNil and aPolicyOrNil as
+ PBSemanticQueryEngine >> query:members:selection:policy: takes them, and withUnits false leaves the unit findings
+ out (the agent's checked mode has them already)."
+PBSemanticSession >> query: aTree members: aBoolean selection: aSelectionOrNil policy: aPolicyOrNil units: withUnits
   | tree warnings answer |
   PBSemanticQueryEngine check: aTree.
   tree := self _dated: aTree.
   warnings := OrderedCollection new.
   warnings addAll: (PBSemanticDiagnosis refuseBeforeReading: tree session: self).
-  answer := (PBSemanticQueryEngine on: self) query: tree members: aBoolean.
-  warnings addAll: (PBSemanticDiagnosis unitFindings: tree session: self).
+  answer := (PBSemanticQueryEngine on: self) query: tree members: aBoolean selection: aSelectionOrNil
+    policy: aPolicyOrNil.
+  withUnits ifTrue: [warnings addAll: (PBSemanticDiagnosis unitFindings: tree session: self)].
   warnings isEmpty ifFalse: [answer at: 'diagnostics' put: warnings asArray].
   ^ answer.
+
+"session.py check_declared :832: refuse aTree as query: refuses it before reading anything (its shape, what it names
+ that the catalog does not declare, a since that names no version in the history of the version read, a valid_at of
+ another kind than a period it reads); nothing is read but the catalog and the history."
+PBSemanticSession >> checkDeclared: aTree
+  | tree |
+  PBSemanticQueryEngine check: aTree.
+  tree := self _dated: aTree.
+  (PBSemanticQueryEngine on: self) checkDeclared: tree.
+  (tree includesKey: 'since') ifTrue: [self _sinceVersion: (tree at: 'since')].
 
 "rc6's diagnose(session, tree): the findings of the well-formed query aTree (PBSemanticDiagnosis)."
 PBSemanticSession >> diagnose: aTree

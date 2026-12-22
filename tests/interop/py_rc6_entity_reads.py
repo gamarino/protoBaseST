@@ -79,6 +79,14 @@ over Database.snapshot_at(transaction.snapshot_ref): when the two outcomes diffe
 writes no version holds) and is counted, not recorded; otherwise it is recorded at the transaction's version, which
 protoBaseST opens with snapshotAt:.
 
+The set agent (Task 18) records the agent operations of AGENT_OPERATIONS (list_entities, describe, query,
+check_query) a test function of AGENT_TESTS calls itself, each with its arguments as the agent receives them, the
+current version of its database at the call and rc6's answer or refusal ("fn": "agent_<name>"). A call in raw mode
+or of the experiment's baseline is phase 6 and counted in the test's "unrecorded" ("agent raw <name>", "agent
+baseline <name>"); a failure not of proto_db a test plants is counted as "agent <name>: <class>". In calls.json a
+pager token and a version ref are written "<token>", and the rows of an answer are sorted (their order over a Set
+end follows the hash of the random cell names); run.json keeps both as rc6 answered, and the replay compares them so.
+
 An answer is written as rc6's agent JSON writes it (proto_db.agent.operations.to_json: a Decimal as its text, a date
 in ISO 8601, UNKNOWN as {"unknown": true}, NO_VALUE as {"no_value": true}, a handle as {"cell": name}); a refusal is
 {"class": rc6's class name, "text": str(e)}. A refusal a test's pytest.raises catches is recorded too.
@@ -358,8 +366,157 @@ CHECK_TESTS = [t for t in TASK15_TESTS if not t.startswith("unit/test_semantic_d
 #: The three sets of the Task 15 rows.
 CHECK_SETS = ("checks", "diagnostics", "enforced")
 
+#: The rc6 test functions of the rows plan Task 18 owns (the step-6 agent subset, and the rows earlier tasks routed
+#: there): the agent operations they call themselves (set agent; AGENT_OPERATIONS).
+AGENT_TESTS = [
+    "unit/test_semantic_agent_history.py::test_describe_redacts_the_notes_on_a_withheld_attribute_as_history_does",
+    "unit/test_semantic_agent_history.py::test_a_required_fields_rule_is_screened_by_its_field",
+    "unit/test_semantic_agent_writes.py::test_a_verified_query_is_reused_by_reference",
+    "unit/test_semantic_agent_writes.py::test_only_a_verified_query_in_force_is_listed_or_run",
+    "unit/test_semantic_agent_writes.py::test_a_verified_query_runs_on_the_version_it_names",
+    "unit/test_semantic_agent_writes.py::test_a_verified_query_that_reads_a_personal_attribute_is_neither_run_nor_listed",
+    "unit/test_semantic_agent_writes.py::test_describe_offers_the_verified_queries_of_the_type",
+    "unit/test_semantic_agent_writes.py::test_verbalization_follows_the_catalog",
+    "unit/test_semantic_agent_writes.py::test_a_rule_is_verbalized_with_its_level",
+    "unit/test_semantic_agent_writes.py::test_a_many_role_and_a_relationship_role_are_verbalized",
+    "unit/test_semantic_agent_writes.py::test_every_cardinality_has_its_quantity",
+    "unit/test_semantic_agent_writes.py::test_a_verified_query_selecting_a_personal_attribute_returns_no_value_for_it",
+    "unit/test_semantic_agent_writes.py::test_the_article_follows_the_letter_with_the_regular_exceptions",
+    "unit/test_semantic_agent_writes.py::test_a_verified_query_binds_its_parameters",
+    "unit/test_semantic_agent_writes.py::test_a_reference_must_bind_every_parameter_and_no_other",
+    "unit/test_semantic_agent_writes.py::test_a_parameter_value_is_judged_by_its_declared_kind_and_never_quoted",
+    "unit/test_semantic_agent_writes.py::test_a_parameter_is_valid_only_in_a_verified_query",
+    "unit/test_semantic_agent_writes.py::test_a_parameterised_query_that_reads_a_personal_attribute_is_neither_run_nor_listed",
+    "unit/test_agent_operations.py::test_list_entities_gives_label_and_meaning",
+    "unit/test_agent_operations.py::test_list_entities_pages_its_cells",
+    "unit/test_agent_operations.py::test_describe_includes_provenance",
+    "unit/test_agent_operations.py::test_product_sales_in_june",
+    "unit/test_agent_operations.py::test_closest_to_limit",
+    "unit/test_agent_operations.py::test_query_as_of_reads_that_version",
+    "unit/test_agent_operations.py::test_query_over_orders_includes_subtypes_and_of_type_narrows",
+    "unit/test_agent_operations.py::test_entity_rows_are_json_values_of_the_catalogued_attributes",
+    "unit/test_agent_operations.py::test_personal_attributes_are_omitted",
+    "unit/test_agent_operations.py::test_a_version_bound_role_keeps_the_version_it_binds",
+    "unit/test_agent_operations.py::test_a_root_origin_select_agrees_with_the_default_selection",
+    "unit/test_agent_operations.py::test_to_json",
+    "unit/test_agent_operations.py::test_a_withheld_path_is_never_evaluated",
+    "unit/test_agent_operations.py::test_a_failing_selected_path_is_reported_without_its_value",
+    "unit/test_agent_operations.py::test_paging_does_not_sort_every_name_per_page",
+    "unit/test_agent_operations.py::test_an_evaluation_failure_never_carries_a_value_to_the_agent",
+    "unit/test_agent_operations.py::test_the_evaluator_describes_a_record_or_a_collection_by_kind",
+    "unit/test_agent_operations.py::test_a_term_carries_its_own_sensitivity_and_why_it_was_withheld",
+    "unit/test_agent_operations.py::test_a_storage_failure_during_evaluation_propagates_unchanged",
+    "unit/test_agent_operations.py::test_no_agent_operation_shows_a_stored_value_through_an_error_explain_or_terms",
+    "unit/test_agent_operations.py::test_a_root_of_strings_fails_the_from_by_type_only",
+    "unit/test_agent_operations.py::test_the_engine_describes_a_role_holding_a_scalar_by_its_type",
+    "unit/test_agent_operations.py::test_a_scrubbed_failure_names_the_part_the_kind_and_the_operand_type",
+    "unit/test_agent_operations.py::test_a_mistake_in_the_agents_own_input_is_still_explained",
+    "unit/test_agent_operations.py::test_a_member_that_is_a_stored_collection_is_a_row_without_values",
+    "unit/test_agent_operations.py::test_a_malformed_after_token_is_explained",
+    "unit/test_agent_operations.py::test_catalog_mode_refuses_a_term_the_entity_does_not_declare",
+    "unit/test_agent_operations.py::test_a_declared_attribute_without_a_value_keeps_its_meaning",
+    "unit/test_agent_operations.py::test_catalog_mode_reads_an_uncatalogued_record_by_the_raw_rule",
+    "unit/test_agent_operations.py::test_as_of_applies_the_stricter_of_then_and_now",
+    "unit/test_agent_operations.py::test_an_inherited_intermediate_step_of_an_uncatalogued_row_is_refused_for_what_it_is",
+    "unit/test_agent_operations.py::test_a_path_through_an_undeclared_step_is_checked_after_it",
+    "unit/test_agent_operations.py::test_an_undeclared_attribute_holding_a_handle_stays_withheld_not_refused",
+    "unit/test_agent_operations.py::test_to_json_refuses_a_record",
+    "unit/test_agent_operations.py::test_an_agent_query_refuses_a_comparison_across_kinds",
+    "unit/test_agent_operations.py::test_an_index_answered_comparison_across_kinds_is_refused_too",
+    "unit/test_agent_operations.py::test_a_missing_or_nil_operand_keeps_its_meaning_in_an_agent_query",
+    "unit/test_agent_operations.py::test_a_missing_attribute_compared_across_kinds",
+    "unit/test_agent_operations.py::test_an_agent_query_refuses_an_absent_root_or_cell",
+    "unit/test_agent_operations.py::test_an_origin_absent_from_the_version_read_is_refused_naming_it",
+    "unit/test_agent_operations.py::test_a_withheld_attribute_compared_across_kinds_is_refused_as_withheld",
+    "unit/test_agent_operations.py::test_a_derived_field_comparing_across_kinds_keeps_d28_in_an_agent_query",
+    "unit/test_agent_operations.py::test_an_absent_origin_is_refused_whatever_evaluation_reaches",
+    "unit/test_agent_operations.py::test_a_root_holding_nil_exists_and_is_empty",
+    "unit/test_agent_operations.py::test_origin_existence_never_scans_the_version_names",
+    "unit/test_agent_operations.py::test_the_origin_walk_keeps_tree_order_and_names_each_origin_once",
+    "unit/test_agent_operations.py::test_an_absent_origin_refusal_names_the_query_part",
+    "unit/test_agent_operations.py::test_a_planned_or_is_checked_on_every_disjunct",
+    "unit/test_agent_operations.py::test_a_planned_refusal_names_the_first_mismatching_comparison",
+    "unit/test_semantic_extent.py::test_an_extent_as_of_reads_the_entities_of_that_version",
+    "unit/test_semantic_extent.py::test_the_raw_engine_refuses_an_extent",
+    "unit/test_semantic_extent.py::test_check_query_knows_an_extent",
+    "unit/test_semantic_extent.py::test_the_agent_reads_an_extent",
+    "unit/test_semantic_extent.py::test_the_agent_never_reads_a_withheld_attribute_through_an_extent",
+    "unit/test_semantic_extent.py::test_the_agent_may_not_enumerate_a_type_the_catalog_does_not_describe",
+    "unit/test_semantic_query_keys.py::test_a_missing_group_value_is_null_through_the_agent_interface",
+    "unit/test_semantic_query_keys.py::test_group_by_on_a_withheld_attribute_is_refused_to_agents",
+    "unit/test_semantic_query_keys.py::test_a_grouped_row_is_json_through_the_agent_interface",
+    "unit/test_semantic_empty_aggregates.py::test_the_agent_interface_serializes_the_empty_sum_as_every_decimal",
+    "unit/test_semantic_empty_aggregates.py::test_a_verified_query_whose_parameter_matches_nothing_answers_a_decimal",
+    "unit/test_semantic_static_kinds.py::test_the_agent_refuses_a_date_compared_with_a_text_whatever_is_stored",
+    "unit/test_semantic_static_kinds.py::test_check_query_reports_it_as_an_error_whatever_is_stored",
+    "unit/test_semantic_static_kinds.py::test_a_program_query_refuses_it_too_and_diagnose_reports_it",
+    "unit/test_semantic_static_kinds.py::test_every_declared_cross_kind_comparison_is_refused_over_no_member",
+    "unit/test_semantic_static_kinds.py::test_what_one_kind_compares_is_answered",
+    "unit/test_semantic_static_kinds.py::test_arithmetic_and_sums_over_a_kind_they_do_not_take_are_refused_over_no_member",
+    "unit/test_semantic_static_kinds.py::test_the_withholding_screen_comes_before_the_kind",
+    "unit/test_semantic_diagnostics.py::test_a_unit_whose_source_is_not_a_path_is_stated_as_not_checked",
+    "unit/test_semantic_diagnostics.py::test_a_count_reads_no_unit",
+    "unit/test_semantic_diagnostics.py::test_a_caveat_warns_and_rows_still_come",
+    "unit/test_semantic_diagnostics.py::test_a_checked_query_answers_diagnostics_instead_of_rows",
+    "unit/test_semantic_diagnostics.py::test_catalog_mode_carries_the_check_every_query_runs_and_the_unit_findings",
+    "unit/test_semantic_diagnostics.py::test_a_clean_checked_query_answers_as_before",
+    "unit/test_semantic_diagnostics.py::test_check_query_answers_ok_or_the_diagnostics",
+    "unit/test_semantic_diagnostics.py::test_a_personal_attribute_is_no_oracle_for_the_diagnostics",
+    "unit/test_semantic_diagnostics.py::test_check_query_refuses_what_query_refuses",
+    "unit/test_semantic_diagnostics.py::test_the_agent_query_refuses_an_undeclared_step",
+    "unit/test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_step",
+    "unit/test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_attribute_as_query_does",
+    "unit/test_semantic_diagnostics.py::test_a_step_in_the_wrong_direction_is_refused_and_check_query_still_names_the_inverse",
+    "unit/test_semantic_diagnostics.py::test_a_withheld_step_is_still_refused_as_withheld_not_as_undeclared",
+    "unit/test_semantic_diagnostics.py::test_a_declared_path_still_answers",
+    "unit/test_semantic_diagnostics.py::test_the_agent_query_refuses_a_step_through_a_many_end",
+    "unit/test_semantic_diagnostics.py::test_check_query_and_query_give_the_same_text_for_a_many_step",
+    "unit/test_semantic_diagnostics.py::test_a_many_step_over_entities_whose_end_is_empty_is_refused_not_an_empty_answer",
+    "unit/test_semantic_diagnostics.py::test_the_agent_query_warns_or_refuses_as_a_program_does",
+    "unit/test_semantic_diagnostics.py::test_check_query_says_the_same",
+    "unit/test_semantic_diagnostics.py::test_an_enforced_list_answers_a_comparison_that_depends_on_the_data_with_a_warning",
+    "unit/test_semantic_diagnostics.py::test_an_enforced_list_refuses_a_comparison_that_can_never_hold",
+    "unit/test_semantic_diagnostics.py::test_the_agent_plain_query_carries_them_as_check_query_gives_them",
+    "unit/test_semantic_unknown.py::test_the_agent_reads_them_as_json_and_receives_the_skipped_caveat",
+    "unit/test_semantic_unknown.py::test_the_agent_keeps_only_the_caveats_it_knows_and_may_read",
+    "unit/test_semantic_unknown.py::test_no_skipped_count_over_a_withheld_attribute_reaches_the_agent",
+    "unit/test_semantic_valid_time.py::test_validity_declares_a_period_and_its_fields",
+    "unit/test_semantic_valid_time.py::test_an_agent_gives_valid_at_as_iso_text",
+    "unit/test_semantic_relationship_rules.py::test_describe_and_the_verbalization_call_an_enforced_relationship_rule_structural",
+    "unit/test_semantic_audits.py::test_query_caveats_name_the_rule_its_level_and_report",
+    "unit/test_semantic_audits.py::test_a_query_that_reads_no_attribute_of_a_rule_has_no_caveat",
+    "unit/test_semantic_audits.py::test_an_agent_describe_shows_reports_but_not_those_of_a_rule_over_a_withheld_attribute",
+    "unit/test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute",
+    "unit/test_semantic_audits.py::test_an_agent_never_sees_the_write_report_of_a_rule_over_a_withheld_attribute",
+    "unit/test_semantic_uml.py::test_bounds_are_verbalized",
+    "unit/test_semantic_uml.py::test_an_open_bound_is_verbalized",
+    "unit/test_semantic_uml.py::test_a_lifecycle_is_verbalized",
+    "unit/test_semantic_statement_kinds.py::test_operations_describe_takes_qualifiers",
+    "unit/test_semantic_statement_kinds.py::test_a_query_of_a_stored_qualified_defined_concept_is_refused_saying_why",
+    "unit/test_semantic_statement_kinds.py::test_diagnose_and_describe_explain_a_stored_qualified_concept",
+    "unit/test_semantic_definition_changes.py::test_an_as_of_point_compares_its_own_catalog_with_since",
+    "unit/test_semantic_definition_changes.py::test_the_agent_query_gives_the_same_caveat",
+    "unit/test_semantic_definition_changes.py::test_the_agent_screens_a_withheld_element_and_keeps_what_history_shows",
+    "unit/test_semantic_definition_changes.py::test_the_agent_redacts_a_statement_history_redacts",
+    "unit/test_semantic_definition_changes.py::test_check_query_accepts_since_and_refuses_what_query_refuses",
+    "unit/test_semantic_definition_changes.py::test_a_verified_query_reference_takes_since",
+    "unit/test_semantic_definition_changes.py::test_m4_the_agent_judges_a_renamed_element_at_since_by_its_old_name",
+    "unit/test_semantic_caveat_dependencies.py::test_the_agent_interface_carries_the_same_caveats",
+    "unit/test_semantic_caveat_dependencies.py::test_a_sum_of_a_computed_attribute_warns_of_the_unit_of_what_it_adds_up",
+    "unit/test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_declares_its_own_unit_is_judged_by_it",
+    "unit/test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_reads_no_unit_has_no_unit_warning",
+    "unit/test_semantic_data_modules.py::test_an_agent_never_reads_a_withheld_attribute_through_a_data_computed",
+    "unit/test_semantic_data_modules.py::test_a_data_module_never_declassifies_an_element",
+    "unit/test_semantic_notes.py::test_an_exemption_from_a_withheld_rule_is_not_shown_to_agents",
+    "unit/test_semantic_notes.py::test_an_exemption_is_shown_only_when_its_rule_is_not_withheld",
+    "unit/test_semantic_notes.py::test_an_unknown_description_note_kind_is_not_shown_to_agents",
+    "unit/test_semantic_migrations.py::test_an_alias_never_lets_an_agent_read_a_secret_attribute",
+]
+#: The agent operations the set agent records, each called by a test function itself (module docstring).
+AGENT_OPERATIONS = ("list_entities", "describe", "query", "check_query")
+
 #: The sets that record queries (and keep the spaces a fixture builds under tmp_path).
-QUERY_SETS = ("query", "aggregate", "starting") + CHECK_SETS
+QUERY_SETS = ("query", "aggregate", "starting", "agent") + CHECK_SETS
 
 CURRENT = {"test": None, "depth": 0, "tmp": None, "run": None}
 CALLS = []
@@ -860,10 +1017,96 @@ def patch_checks():
 
 
 def patch_module(module):
-    """A test module's own imported names for the functions the set query records."""
+    """A test module's own imported names for the functions the set query records; in the set agent, a name bound to
+    an agent operation (AGENT_ORIGINALS) is bound to its recorder."""
     for name, wrapped in QUERY_WRAPPERS.items():
         if name in vars(module):
             setattr(module, name, wrapped)
+    for name, value in list(vars(module).items()):
+        for original, wrapped in AGENT_ORIGINALS.values():
+            if value is original:
+                setattr(module, name, wrapped)
+
+
+#: The set agent: operation name -> (rc6's function, its recorder).
+AGENT_ORIGINALS = {}
+
+
+def _agent_fields(name, original, args, kwargs):
+    """``(database, fields)`` of an agent call: the database it reads and its arguments in the typed forms (the
+    database argument left out). ``None`` fields: the call is not recorded (raw mode or the experiment's baseline:
+    the agent beyond the step-6 subset, phase 6)."""
+    import inspect
+    import py_rc6_semantic_record
+    bound = inspect.signature(original).bind(*args, **kwargs)
+    given = dict(bound.arguments)
+    db = given.pop("db")
+    if given.get("raw") or given.get("baseline"):
+        return db, None
+    return db, {name: py_rc6_semantic_record.arg_form(value) for name, value in given.items()}
+
+
+def agent_recorder(name, original):
+    """An agent operation a test function calls itself (the set agent): recorded with the current version of its
+    database at the call (the version an operation reads unless its arguments name another: an as_of, an after
+    token), its arguments and rc6's answer (JSON-ready already) or refusal. A call in raw mode or of the baseline is
+    counted as unrecorded ("agent raw <name>", "agent baseline <name>"); a failure that is not of proto_db (a test's
+    planted failure) as "agent <name>: <class>"."""
+    def wrapped(*args, **kwargs):
+        if CURRENT["test"] is None or CURRENT["depth"] or not _from_a_test():
+            return original(*args, **kwargs)
+        test = CURRENT["test"]
+        db, fields = _agent_fields(name, original, args, kwargs)
+        ref = number = None
+        if fields is not None:
+            try:
+                tr = db.new_transaction()
+                ref, number = tr.snapshot_ref, tr._db_root.version
+                tr.abort()
+            except Exception:        # noqa: BLE001 -- a closed or damaged space: the call answers for itself
+                fields = None
+        CURRENT["depth"] += 1
+        try:
+            try:
+                result, error = original(*args, **kwargs), None
+            except BaseException as e:      # noqa: BLE001 - recorded, then raised again
+                result, error = None, e
+        finally:
+            CURRENT["depth"] -= 1
+        if fields is None:
+            given = _agent_given(original, args, kwargs)
+            kind = f"agent {'baseline' if given.get('baseline') else 'raw' if given.get('raw') else 'unopened'} {name}"
+            test["unrecorded"][kind] = test["unrecorded"].get(kind, 0) + 1
+        elif error is not None and not isinstance(error, ProtoDBError):
+            kind = f"agent {name}: {type(error).__name__}"
+            test["unrecorded"][kind] = test["unrecorded"].get(kind, 0) + 1
+        else:
+            storage = db.space.storage
+            if id(storage) not in SPACES:
+                raise AssertionError(f"an agent read of a storage this recorder did not make ({db.name!r})")
+            form = {"refusal": refusal(error)} if error is not None else {"answer": json.loads(json.dumps(result))}
+            CALLS.append({"test": test["id"], "fn": "agent_" + name, "space": SPACES[id(storage)],
+                          "database": db.name, "ref": base64.b64encode(ref).decode("ascii"), "number": number,
+                          "args": fields, **form})
+        if error is not None:
+            raise error
+        return result
+    return wrapped
+
+
+def _agent_given(original, args, kwargs) -> dict:
+    import inspect
+    return dict(inspect.signature(original).bind(*args, **kwargs).arguments)
+
+
+def patch_agent():
+    """The set agent (plan Task 18): the agent operations of AGENT_OPERATIONS, in their module and in every test
+    module that imported them by name (patch_module)."""
+    for name in AGENT_OPERATIONS:
+        original = getattr(agent_operations, name)
+        wrapped = agent_recorder(name, original)
+        AGENT_ORIGINALS[name] = (original, wrapped)
+        setattr(agent_operations, name, wrapped)
 
 
 def _get_args(self, handle):
@@ -976,6 +1219,9 @@ def patch_reads():
 
 
 def patch_all():
+    if SET == "agent":
+        patch_agent()
+        return
     if SET in ("query", "aggregate"):
         patch_query()
         return
@@ -1134,8 +1380,14 @@ def normalized(calls):
         if isinstance(answer, dict) and isinstance(answer.get("version"), dict) and "ref" in answer["version"]:
             # A query answer names its version's ref, which holds the space's random origin id.
             form["answer"] = {**answer, "version": {**answer["version"], "ref": "<ref>"}}
-        if SET in CHECK_SETS:
+        if SET in CHECK_SETS + ("agent",):
             form = without_refs(form)
+        if SET == "agent" and isinstance(form.get("answer"), dict) and isinstance(form["answer"].get("rows"), list):
+            # The rows over a Set end follow the hash keys of its members, which a relationship atom takes from a
+            # random identity: their order differs between two recordings. The pinned form sorts them; the replay
+            # compares the order run.json holds, which is the space's own.
+            form["answer"] = {**form["answer"], "rows": sorted(
+                form["answer"]["rows"], key=lambda row: json.dumps(row, ensure_ascii=False, sort_keys=True))}
         text = json.dumps(form, ensure_ascii=False)
         lines.append(json.dumps(unordered_sorted(json.loads(STATEMENT.sub(statement, CELL.sub(cell, text)))),
                                 ensure_ascii=False))
@@ -1143,6 +1395,8 @@ def normalized(calls):
 
 
 def without_refs(value, key=None):
+    if SET == "agent" and key in ("next", "after") and isinstance(value, str):
+        return "<token>"        # a list_entities page token: base64 of a version ref
     """The set checks: every version ref written "<ref>", at any depth (a since, an as_of, and the since and version
     of a definition_changed caveat name refs, which hold the space's random origin id)."""
     if isinstance(value, dict):
@@ -1179,7 +1433,7 @@ def numbered_cells():
     def new_cell(self, type_name):
         # The set checks counts from the start of each run, its fixtures included: a test may build entities again
         # in a space a fixture built them in (test_agent_operations' _load twice).
-        current = CURRENT["run"] if SET in CHECK_SETS else CURRENT["test"]
+        current = CURRENT["run"] if SET in CHECK_SETS + ("agent",) else CURRENT["test"]
         if counter["test"] is not current:
             counter["test"], counter["n"] = current, 0
         counter["n"] += 1
@@ -1200,7 +1454,7 @@ def main():
         importlib.import_module("tests.unit.conftest")      # its fixtures' FileStorage registered with the modules
     for line in {"fields": TESTS, "roles": ROLE_TESTS, "lineage": LINEAGE_TESTS, "query": QUERY_TESTS,
                  "aggregate": AGGREGATE_TESTS, "starting": STARTING_TESTS, "checks": CHECK_TESTS,
-                 "diagnostics": DIAGNOSTIC_TESTS, "enforced": ENFORCED_TESTS}[SET]:
+                 "diagnostics": DIAGNOSTIC_TESTS, "enforced": ENFORCED_TESTS, "agent": AGENT_TESTS}[SET]:
         path, function = line.split("::")
         module = importlib.import_module("tests." + path[:-3].replace("/", "."))
         # Every test module loaded so far: a fixture may come from another one (test_agent_operations' db).

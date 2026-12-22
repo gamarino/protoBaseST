@@ -1,4 +1,4 @@
-"EXPECT: semantic json ok (75 checks)"
+"EXPECT: semantic json ok (98 checks)"
 "PBSemanticJson (plan phase 3, Task 2b): toJson: answers the JSON-ready data of a value in the forms of the
  rc6 handoff (docs/kit/semantic/protoBaseST-handoff.md:52-60 at v2.0.0rc6) and of the recorder of Task 2
  (tests/interop/py_rc6_semantic_record.py, answer_form: the agent interface's _flat and to_json, and the row
@@ -35,7 +35,7 @@ SemJsonVersion >> record
 SemJsonVersion >> isBound
   ^ bound.
 
-| c json text j d cell thing list set bound version deep deepText parsed report utc plus2 |
+| c json text j d cell thing list set bound version deep deepText parsed report utc plus2 r q tree |
 c := Check new.
 json := (Import from: 'json') JSON.
 text := [:data | | s | s := WriteStream on: String new. PBSemanticJson writeJson: data on: s. s contents].
@@ -180,6 +180,34 @@ c that: 'writeJson: refuses a non-finite float' signals: PBValidationError durin
 parsed := json parse: (j value: version).
 c that: 'written text parses back to the data' is: parsed equals: (PBSemanticJson toJson: version).
 c that: 'an integer parses back as an integer' isTrue: (((json parse: (j value: (d value: { 'n' -> 3 }))) at: 'n') isFloat not).
+
+"=== fromJson:kind: (plan Task 18, decision P3-34): rc6's from_json, and the recorders' argument forms ==="
+q := [:data | PBSemanticJson fromJson: data kind: 'query'].
+r := [:data | PBSemanticJson fromJson: data kind: 'record'].
+c that: 'a typed decimal reads as a Decimal that keeps its exponent' is: ((q value: (d value: { 'decimal' -> '771.00' })) printString) equals: '771.00'.
+c that: 'and is a Decimal' isTrue: ((q value: (d value: { 'decimal' -> '2.5' })) isKindOf: Decimal).
+c that: 'a typed decimal round-trips through toJson:' is: (PBSemanticJson toJson: (q value: (d value: { 'decimal' -> '1E+3' }))) equals: '1E+3'.
+c that: 'a typed date reads as a CalendarDate' is: (q value: (d value: { 'date' -> '2026-06-01' })) equals: (CalendarDate year: 2026 month: 6 day: 1).
+c that: 'a typed time reads as a TimeOfDay and writes back' is: (PBSemanticJson toJson: (q value: (d value: { 'time' -> '13:05:09.000250' }))) equals: '13:05:09.000250'.
+c that: 'a naive typed datetime writes back as given' is: (PBSemanticJson toJson: (q value: (d value: { 'datetime' -> '2026-06-30T23:59:01' }))) equals: '2026-06-30T23:59:01'.
+c that: 'a typed datetime with an offset keeps it' is: (PBSemanticJson toJson: (q value: (d value: { 'datetime' -> '2026-01-02T13:05:09+02:00' }))) equals: '2026-01-02T13:05:09+02:00'.
+c that: 'typed bytes read as a ByteArray' is: (q value: (d value: { 'bytes' -> 'AAH/' })) equals: #[0 1 255].
+c that: 'a typed cell reads as the identity handle' is: (q value: (d value: { 'cell' -> 'acme.sales.Order#00ff' })) name equals: 'acme.sales.Order#00ff'.
+c that: 'and is a PBMutableObject' isTrue: ((q value: (d value: { 'cell' -> 'x#1' })) isKindOf: PBMutableObject).
+tree := q value: (json parse: '{"from": ["via", ["cell", "acme.core.Company#1"], "products"], "where": ["==", ["attr", "price"], ["const", {"decimal": "10"}]], "limit": 1}').
+c that: 'a query tree reads item by item: its constants typed, its lists Arrays, its objects maps' is: { ((tree at: 'where') at: 3) last printString. (((tree at: 'from') at: 2) isKindOf: Array). tree at: 'limit'. (tree isKindOf: Dictionary) } equals: { '10'. true. 1. true }.
+c that: 'an object of two keys is an object' is: ((q value: (d value: { 'decimal' -> '1'. 'date' -> '2026-01-01' })) at: 'decimal') equals: '1'.
+c that: 'an object of one key that names no typed form is an object' is: ((q value: (d value: { 'other' -> '1' })) at: 'other') equals: '1'.
+c that: 'rc6''s from_json reads no unknown form: {unknown: true} stays an object' is: ((q value: (d value: { 'unknown' -> true })) at: 'unknown') equals: true.
+c that: 'the recorders'' forms read {unknown: true} as UNKNOWN' is: (r value: (d value: { 'unknown' -> true })) equals: PBUnknown default.
+c that: 'and {no_value: true} as NO_VALUE' is: (r value: (d value: { 'no_value' -> true })) equals: PBNoValue default.
+c that: 'and the typed forms of rc6 alike' is: (r value: (d value: { 'date' -> '2026-06-01' })) equals: (CalendarDate year: 2026 month: 6 day: 1).
+c that: 'scalars are themselves' is: { q value: 3. q value: 'x'. q value: nil. q value: true. q value: 1.5 } equals: { 3. 'x'. nil. true. 1.5 }.
+c that: 'a typed value that holds no string is refused with rc6''s text' signals: PBValidationError containing: 'A typed value {''decimal'': text} holds a string, not 3' during: [q value: (d value: { 'decimal' -> 3 })].
+c that: 'a malformed date is refused with rc6''s text' signals: PBValidationError containing: '''2026-13-01'' is not a date' during: [q value: (d value: { 'date' -> '2026-13-01' })].
+c that: 'a malformed decimal is refused' signals: PBValidationError containing: '''ten'' is not a decimal' during: [q value: (d value: { 'decimal' -> 'ten' })].
+c that: 'malformed base64 is refused' signals: PBValidationError containing: '''A*'' is not a bytes' during: [q value: (d value: { 'bytes' -> 'A*' })].
+c that: 'a kind that is neither query nor record is refused' signals: PBValidationError containing: 'fromJson:kind:' during: [PBSemanticJson fromJson: 1 kind: 'other'].
 
 "=== depth beyond protoST's recursion bound (about 1,000 levels) ==="
 deep := 7.

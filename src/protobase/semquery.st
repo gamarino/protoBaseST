@@ -118,6 +118,12 @@ PBSemanticQueryEngine class >> aggregates
 PBSemanticQueryEngine class >> asOfRefusal
   ^ 'This session reads one version; to read another, open a session over Database.snapshot_at(<ref>) and query it'.
 
+"aBlock's value; a PBDBError it signals is marked with aPart, the part of the query it arose in, unless a part
+ nearer to it already marked it (rc6's _tagged and _tag), and passed on unchanged. The agent boundary reports a
+ failure by that part (PBAgentRead, plan Task 18); no other reader of the error sees a difference."
+PBSemanticQueryEngine class >> _tagged: aPart do: aBlock
+  ^ aBlock on: PBDBError do: [:e | e markPart: aPart. e pass].
+
 "rc6's many_step_refusal: an attr step, not the last, through the many end aStep of anOwner."
 PBSemanticQueryEngine class >> manyStepRefusal: anOwner step: aStep
   ^ anOwner , '.' , aStep , ' is a many end, so the path does not name one value: use a via over '
@@ -340,7 +346,7 @@ PBSemanticQueryEngine >> _checkPath: aPart steps: aSteps base: aBase
         text := text , '; it is defined only by the defined concept ' , (PBStatements repr: subject)
           , ' stated under qualifiers, which no query computes: queries read the model without qualifiers (retract '
           , 'it and state it again without qualifiers).'].
-      ^ PBValidationError signal: text].
+      ^ PBValidationError new markPlain; signal: text].
     targets := Set new.
     found do: [:pair | ((pair at: 2) includesKey: 'target') ifTrue: [targets add: ((pair at: 2) at: 'target')]].
     (targets size ~= 1 or: [targets size ~= found size]) ifTrue: [^ self].
@@ -348,7 +354,7 @@ PBSemanticQueryEngine >> _checkPath: aPart steps: aSteps base: aBase
         and: [(found allSatisfy: [:pair | PBEntityReader isSingleEnd: (pair at: 2)]) not]]) ifTrue: [
       | owner |
       owner := (schema lookup: base name: step) notNil ifTrue: [base] ifFalse: [found first first].
-      ^ PBValidationError signal: aPart , ': ' , (self class manyStepRefusal: owner step: step)].
+      ^ PBValidationError new markPlain; signal: aPart , ': ' , (self class manyStepRefusal: owner step: step)].
     base := targets anyOne].
 
 "=== valid time (_periods :2328, period_types :2349, _check_valid_at :2372) =========================="
@@ -412,7 +418,7 @@ PBSemanticQueryEngine >> _checkValidAt: aTree
       | kind |
       kind := (self _validity: typeName) at: 'kind'.
       (PBExpressionEvaluator instant: instant ofKind: kind) ifFalse: [
-        ^ PBValidationError signal: 'A query''s ''valid_at'' is the instant it reads the world at, and the period of '
+        ^ PBValidationError new markPlain; signal: 'A query''s ''valid_at'' is the instant it reads the world at, and the period of '
           , (PBStatements repr: typeName) , ' is of ' , kind , 's: give ''valid_at'' as a ' , kind , ', not '
           , (PBExpressionEvaluator describeOperand: instant)
           , ' (a query that gives none reads at its session''s)']]].
@@ -420,11 +426,19 @@ PBSemanticQueryEngine >> _checkValidAt: aTree
   ((self _partTerms: aTree select: false) reject: [:pair | (pair at: 2) isNil]) do: [:pair |
     | found |
     found := schema periodRefusal: (pair at: 2) type: base.
-    found isNil ifFalse: [^ PBValidationError signal: (pair at: 1) , ': ' , found]].
+    found isNil ifFalse: [^ PBValidationError new markPlain; signal: (pair at: 1) , ': ' , found]].
 
 "=== running a query (query :2299, _query :2397) ===================================================="
 
 PBSemanticQueryEngine >> query: aTree members: withMembers
+  ^ self query: aTree members: withMembers selection: nil policy: nil.
+
+"The same, for the agent interface (plan Task 18): aSelectionOrNil (rc6's selection) answers, for a member's type
+ name, the paths its row evaluates, the only ones evaluated; aPolicyOrNil (a PBAgentPolicy, the agent's withholding)
+ runs the query under the agent-query rules (R283) with a PBAgentQueryReader that checks every member reached
+ against the type the policy assumed there (rc6's checking_reached), a comparison across kinds refused also between
+ adjacent ordered values and over every element of an indexed end the planner answers."
+PBSemanticQueryEngine >> query: aTree members: withMembers selection: aSelectionOrNil policy: aPolicyOrNil
   | version origin where select ofType periods queryReader found members explain memberType used scanned
     orderBy limit rows answer types caveats aggregate groupBy since |
   self class check: aTree.
@@ -439,10 +453,18 @@ PBSemanticQueryEngine >> query: aTree members: withMembers
   select := aTree at: 'select' ifAbsent: [nil].
   ofType := aTree at: 'of_type' ifAbsent: [nil].
   periods := self _periods: aTree.
-  queryReader := PBQueryReader basicNew
-    _setCells: nil defaults: nil element: nil fallback: nil agentRules: false;
-    _setEntityReader: entityReader schema: schema;
-    _setPeriods: periods.
+  queryReader := aPolicyOrNil isNil
+    ifTrue: [
+      PBQueryReader basicNew
+        _setCells: nil defaults: nil element: nil fallback: nil agentRules: false;
+        _setEntityReader: entityReader schema: schema;
+        _setPeriods: periods]
+    ifFalse: [
+      PBAgentQueryReader basicNew
+        _setCells: nil defaults: nil element: nil fallback: nil agentRules: true;
+        _setEntityReader: entityReader schema: schema;
+        _setPeriods: periods;
+        _setPolicy: aPolicyOrNil].
   found := self _members: origin where: where reader: queryReader.
   members := found at: 1.
   explain := found at: 2.
@@ -469,7 +491,7 @@ PBSemanticQueryEngine >> query: aTree members: withMembers
           row]].
       orderBy isNil ifFalse: [
         rows := self _ordered: rows keys: [:row | self class _rowKeys: row orderBy: orderBy groupBy: groupBy]
-          by: orderBy].
+          by: orderBy part: self class orderPart reader: queryReader].
       limit isNil ifFalse: [rows := rows copyFrom: 1 to: (limit min: rows size)].
       rows := rows collect: [:row |
         row at: 'group' put: ((row at: 'group') collect: [:value | value == PBMissing default ifTrue: [nil] ifFalse: [value]]).
@@ -479,8 +501,8 @@ PBSemanticQueryEngine >> query: aTree members: withMembers
         | value row |
         value := aggregate first = 'count'
           ifTrue: [members size]
-          ifFalse: [self _inTermKind: (self _aggregated: aggregate first over: members term: (aggregate at: 2)
-              reader: queryReader)
+          ifFalse: [self _inTermKind: (self class _tagged: self class aggregatePart do: [
+                self _aggregated: aggregate first over: members term: (aggregate at: 2) reader: queryReader])
             type: memberType term: (aggregate at: 2)].
         row := PBItemMap new.
         value == PBMissing default ifFalse: [row at: aggregate first put: value].
@@ -490,7 +512,11 @@ PBSemanticQueryEngine >> query: aTree members: withMembers
         limit isNil ifFalse: [members := members copyFrom: 1 to: (limit min: members size)].
         rows := select isNil
           ifTrue: [members collect: [:pair | self _rowVersion: pair first member: pair last]]
-          ifFalse: [members collect: [:pair | self _selected: pair last paths: select reader: queryReader]]]].
+          ifFalse: [members collect: [:pair |
+            self _selected: pair last paths: (aSelectionOrNil isNil
+                ifTrue: [select]
+                ifFalse: [aSelectionOrNil value: (PBMigrations typeNameOf: pair last)])
+              reader: queryReader]]]].
   types := memberType notNil
     ifTrue: [{ memberType }]
     ifFalse: [((scanned collect: [:pair | (PBMigrations typeNameOf: pair last) ifNil: [pair last class name asString]])
@@ -557,8 +583,9 @@ PBSemanticQueryEngine >> _members: anOrigin where: aWhere reader: aReader
   anOrigin first = 'via'
     ifTrue: [
       | elements last |
-      elements := self _traverse: (anOrigin at: 2) asArray roles: (anOrigin copyFrom: 3 to: anOrigin size - 1)
-        reader: aReader.
+      elements := self class _tagged: self class fromPart do: [
+        self _traverse: (anOrigin at: 2) asArray roles: (anOrigin copyFrom: 3 to: anOrigin size - 1)
+          reader: aReader].
       last := anOrigin last.
       (elements size = 1 and: [PBExpressionEvaluator _isAtom: elements first last]) ifTrue: [
         | record collection ownerType element |
@@ -571,15 +598,18 @@ PBSemanticQueryEngine >> _members: anOrigin where: aWhere reader: aReader
             | info found |
             info := PBQueryEnd schema: schema owner: ownerType end: last element: element.
             found := self _indexed: ((PBEntityReader _isUnset: collection) ifTrue: [nil] ifFalse: [collection])
-              info: info conjuncts: conjuncts source: source reader: aReader.
+              info: info conjuncts: conjuncts source: source holder: record step: last reader: aReader.
             ^ { found first. found last. static last ifNil: [info memberType]. static first }]].
-      pairs := self _traverse: (anOrigin at: 2) asArray roles: (anOrigin copyFrom: 3 to: anOrigin size) reader: aReader]
+      pairs := self class _tagged: self class fromPart do: [
+        self _traverse: (anOrigin at: 2) asArray roles: (anOrigin copyFrom: 3 to: anOrigin size) reader: aReader]]
     ifFalse: [
-      pairs := anOrigin first = 'extent'
-        ifTrue: [self _extent: (anOrigin at: 2) reader: aReader]
-        ifFalse: [self _traverse: anOrigin roles: #() reader: aReader]].
-  kept := self _satisfying: (pairs select: [:pair | PBExpressionEvaluator _isAtom: pair last]) conjuncts: conjuncts
-    reader: aReader.
+      pairs := self class _tagged: self class fromPart do: [
+        anOrigin first = 'extent'
+          ifTrue: [self _extent: (anOrigin at: 2) reader: aReader]
+          ifFalse: [self _traverse: anOrigin roles: #() reader: aReader]]].
+  kept := self class _tagged: self class wherePart do: [
+    self _satisfying: (pairs select: [:pair | PBExpressionEvaluator _isAtom: pair last]) conjuncts: conjuncts
+      reader: aReader].
   explain := source copy.
   explain at: 'plan' put: nil; at: 'indexed' put: #(); at: 'residual' put: (self class _copyTree: conjuncts).
   ^ { kept. explain. static last. static first }.
@@ -672,11 +702,19 @@ PBSemanticQueryEngine >> _satisfying: aPairs conjuncts: aConjuncts reader: aRead
 "{ the members of aCollection (nil: the end holds nothing) that satisfy aConjuncts. explain }: what the planner
  answers exactly goes to PBQuery over the collection, its indexes consulted; the rest is a residual."
 PBSemanticQueryEngine >> _indexed: aCollection info: anInfo conjuncts: aConjuncts source: aSource reader: aReader
-  | allowed planned indexed residual explain query listed reached |
+  ^ self _indexed: aCollection info: anInfo conjuncts: aConjuncts source: aSource holder: nil step: nil reader: aReader.
+
+"The same, aHolder the record whose attribute aStep holds aCollection. Under the agent's reader (plan Task 18, rc6's
+ checking() and _planned_comparisons): every member of the end is reported as reached through aStep before the plan
+ runs, not only those the plan keeps, and a planned comparison across kinds is refused on every element of the end,
+ by the stored value the planner reads (the planner answers it without the evaluator)."
+PBSemanticQueryEngine >> _indexed: aCollection info: anInfo conjuncts: aConjuncts source: aSource holder: aHolder step: aStep reader: aReader
+  | allowed planned candidates indexed residual explain query listed reached kinds |
   allowed := anInfo entries
     ifTrue: [((schema plannable: anInfo keyTarget) includes: anInfo keyAttribute) ifTrue: [#('key')] ifFalse: [nil]]
     ifFalse: [anInfo records ifTrue: [schema plannable: anInfo memberType] ifFalse: [nil]].
   planned := OrderedCollection new.
+  candidates := OrderedCollection new.
   indexed := OrderedCollection new.
   residual := OrderedCollection new.
   aConjuncts do: [:conjunct |
@@ -689,22 +727,83 @@ PBSemanticQueryEngine >> _indexed: aCollection info: anInfo conjuncts: aConjunct
       ifFalse: [nil].
     term isNil
       ifTrue: [residual add: conjunct]
-      ifFalse: [planned add: term. indexed add: conjunct]].
+      ifFalse: [planned add: term. candidates add: candidate. indexed add: conjunct]].
   explain := aSource copy.
   aCollection isNil ifTrue: [
     explain at: 'plan' put: nil; at: 'indexed' put: (self class _copyTree: indexed asArray);
       at: 'residual' put: (self class _copyTree: residual asArray).
     ^ { #(). explain }].
+  kinds := aReader agentRules ifTrue: [self class _plannedComparisons: candidates] ifFalse: [#()].
+  ((aHolder notNil and: [aReader checksReached]) or: [kinds notEmpty]) ifTrue: [
+    | elements |
+    elements := aCollection elements asArray.
+    (aHolder notNil and: [aReader checksReached]) ifTrue: [
+      self class _tagged: self class fromPart do: [
+        self _reached: (elements collect: [:element |
+            anInfo entries ifTrue: [PBExpressionEvaluator unwrapEntry: element] ifFalse: [element]])
+          holder: aHolder step: aStep into: OrderedCollection new seen: Dictionary new reader: aReader]].
+    kinds notEmpty ifTrue: [
+      self class _tagged: self class wherePart do: [self class _checkPlanned: elements kinds: kinds reader: aReader]]].
   query := PBQuery from: aCollection.
   planned isEmpty ifFalse: [
     query := query where: (planned size = 1 ifTrue: [planned first] ifFalse: [PBAnd withAll: planned asArray])].
   explain at: 'plan' put: query explain; at: 'indexed' put: (self class _copyTree: indexed asArray);
     at: 'residual' put: (self class _copyTree: residual asArray).
-  listed := query asArray.
-  reached := self _reached: (listed collect: [:element |
-      anInfo entries ifTrue: [PBExpressionEvaluator unwrapEntry: element] ifFalse: [element]])
-    holder: nil step: nil into: OrderedCollection new seen: Dictionary new reader: aReader.
-  ^ { self _satisfying: reached asArray conjuncts: residual asArray reader: aReader. explain }.
+  listed := self class _tagged: (planned isEmpty ifTrue: [self class fromPart] ifFalse: [self class wherePart])
+    do: [query asArray].
+  reached := self class _tagged: self class fromPart do: [
+    self _reached: (listed collect: [:element |
+        anInfo entries ifTrue: [PBExpressionEvaluator unwrapEntry: element] ifFalse: [element]])
+      holder: nil step: nil into: OrderedCollection new seen: Dictionary new reader: aReader].
+  ^ { self class _tagged: self class wherePart do: [
+      self _satisfying: reached asArray conjuncts: residual asArray reader: aReader].
+    explain }.
+
+"The comparisons of the planned conjuncts aCandidates (a one-step attr against a const) whose constant is present
+ and orderable, in the order they appear, under and, or and not alike, as { operator. name. constant. attr on the
+ left. the constant's rank } (rc6's _planned_comparisons)."
+PBSemanticQueryEngine class >> _plannedComparisons: aCandidates
+  | found stack |
+  found := OrderedCollection new.
+  stack := aCandidates asArray reverse asOrderedCollection.
+  [stack isEmpty] whileFalse: [
+    | node |
+    node := PBSchema _plainNode: stack removeLast.
+    ((self _isList: node) and: [node notEmpty and: [self _isText: node first]]) ifTrue: [
+      (#('==' '!=' '<' '<=' '>' '>=') includes: node first)
+        ifTrue: [
+          | left right attrLeft name value |
+          left := PBSchema _plainNode: (node at: 2).
+          right := PBSchema _plainNode: (node at: 3).
+          attrLeft := left first = 'attr' and: [right first = 'const'].
+          (attrLeft or: [right first = 'attr' and: [left first = 'const']]) ifTrue: [
+            name := attrLeft ifTrue: [left at: 2] ifFalse: [right at: 2].
+            value := PBCodec canonical: (attrLeft ifTrue: [right at: 2] ifFalse: [left at: 2]).
+            (value ~~ PBMissing default and: [value notNil and: [PBKeys isOrderable: value]]) ifTrue: [
+              found add: { node first. name. value. attrLeft. (PBKeys orderKey: value) rank }]]]
+        ifFalse: [node first = 'const' ifFalse: [stack addAll: node allButFirst reverse]]]].
+  ^ found asArray.
+
+"Refuse a planned comparison across kinds on any of anElements, each read as the planner reads it: its stored
+ value, MISSING when absent (rc6's _check_planned_kinds); the first mismatching comparison in aKinds' order is the
+ one the refusal names."
+PBSemanticQueryEngine class >> _checkPlanned: anElements kinds: aKinds reader: aReader
+  anElements do: [:element |
+    | ranks |
+    ranks := Dictionary new.
+    aKinds do: [:kind |
+      | entry |
+      entry := ranks at: (kind at: 2) ifAbsent: [
+        | stored |
+        stored := PBExpressionEvaluator storedStep: element name: (kind at: 2).
+        ranks at: (kind at: 2) put: { stored.
+          (stored ~~ PBMissing default and: [stored notNil and: [PBKeys isOrderable: stored]])
+            ifTrue: [(PBKeys orderKey: stored) rank]
+            ifFalse: [nil] }].
+      ((entry at: 2) notNil and: [(entry at: 2) ~= (kind at: 5)]) ifTrue: [
+        (kind at: 4)
+          ifTrue: [PBExpressionEvaluator _checkKinds: (kind at: 1) left: (entry at: 1) right: (kind at: 3) reader: aReader]
+          ifFalse: [PBExpressionEvaluator _checkKinds: (kind at: 1) left: (kind at: 3) right: (entry at: 1) reader: aReader]]]].
 
 "aNode with every ['attr', aRole, anAttribute] as ['attr', 'key'] (_rewrite)."
 PBSemanticQueryEngine class >> _rewrite: aNode role: aRole attribute: anAttribute
@@ -735,23 +834,40 @@ PBSemanticQueryEngine class >> _readsOnly: aNode names: aNames
  refused."
 PBSemanticQueryEngine >> _ordered: aPairs by: anOrderBy reader: aReader
   ^ self _ordered: aPairs
-    keys: [:pair | anOrderBy collect: [:item | PBExpressionEvaluator evaluate: (item at: 1) element: pair last reader: aReader]]
-    by: anOrderBy.
+    keys: [:pair | anOrderBy collect: [:item |
+      self class _tagged: self class orderPart do: [
+        PBExpressionEvaluator evaluate: (item at: 1) element: pair last reader: aReader]]]
+    by: anOrderBy part: self class orderPart reader: aReader.
 
 "anItems sorted by anOrderBy as _ordered:by:reader: sorts members, aKeysBlock answering an item's values, one per
  item of anOrderBy (rc6's _ordered over keys_of: a member's evaluated terms, or a grouped row's keys)."
 PBSemanticQueryEngine >> _ordered: anItems keys: aKeysBlock by: anOrderBy
+  ^ self _ordered: anItems keys: aKeysBlock by: anOrderBy part: self class orderPart reader: nil.
+
+"The same, a refusal marked with aPart; under aReader's agent rules (rc6's check_kinds over the sorted values), two
+ adjacent present values of different kinds are refused as a comparison of them is."
+PBSemanticQueryEngine >> _ordered: anItems keys: aKeysBlock by: anOrderBy part: aPart reader: aReaderOrNil
   | keyed |
   keyed := anItems collect: [:item | { item. aKeysBlock value: item }].
   anOrderBy size to: 1 by: -1 do: [:index |
     | descending |
-    keyed do: [:entry | self class _checkedOrder: 'order_by' value: ((entry at: 2) at: index)].
+    keyed do: [:entry |
+      self class _tagged: aPart do: [self class _checkedOrder: 'order_by' value: ((entry at: 2) at: index)]].
     descending := ((anOrderBy at: index) at: 2) = 'desc'.
     keyed := self class _stableSort: keyed by: [:a :b |
       | order |
       order := self class _compareSortKey: (self class _sortKey: ((a at: 2) at: index) descending: descending)
         with: (self class _sortKey: ((b at: 2) at: index) descending: descending).
-      descending ifTrue: [order >= 0] ifFalse: [order <= 0]]].
+      descending ifTrue: [order >= 0] ifFalse: [order <= 0]].
+    (aReaderOrNil notNil and: [aReaderOrNil agentRules]) ifTrue: [
+      | present last |
+      last := { PBUnknown default. PBNoValue default. PBMissing default }.
+      present := (keyed collect: [:entry | (entry at: 2) at: index])
+        reject: [:value | last anySatisfy: [:each | each == value]].
+      1 to: present size - 1 do: [:i |
+        self class _tagged: aPart do: [
+          PBExpressionEvaluator _checkKinds: 'order_by' left: (present at: i) right: (present at: i + 1)
+            reader: aReaderOrNil]]]].
   ^ keyed collect: [:entry | entry at: 1].
 
 "rc6's _checked_order: a group_by or order_by value no order ranks (a list, a map, NaN) is refused; MISSING ranks."
@@ -805,7 +921,8 @@ PBSemanticQueryEngine >> _selected: aMember paths: aSelect reader: aReader
   aSelect do: [:name |
     | steps value |
     steps := (name subStrings: '.') asArray.
-    value := PBExpressionEvaluator evaluate: { 'attr' } , steps element: aMember reader: aReader.
+    value := self class _tagged: 'the selected path ' , (PBStatements repr: name) do: [
+      PBExpressionEvaluator evaluate: { 'attr' } , steps element: aMember reader: aReader].
     value == PBMissing default ifFalse: [
       row at: name put: (self _computedInKind: typeName steps: steps value: value)]].
   ^ row.
@@ -862,9 +979,11 @@ PBSemanticQueryEngine >> _grouped: aPairs by: aGroupBy aggregate: anAggregate re
     | values key entry |
     values := aGroupBy asArray collect: [:term |
       | value |
-      value := PBExpressionEvaluator evaluate: term element: pair last reader: aReader.
+      value := self class _tagged: self class groupPart do: [
+        PBExpressionEvaluator evaluate: term element: pair last reader: aReader].
       value isNil ifTrue: [PBMissing default] ifFalse: [value]].
-    values do: [:value | self class _checkedOrder: 'group_by' value: value].
+    values do: [:value |
+      self class _tagged: self class groupPart do: [self class _checkedOrder: 'group_by' value: value]].
     key := values collect: [:value | PBKeys orderKey: value].
     entry := groups at: key ifAbsent: [
       | made |
@@ -874,12 +993,14 @@ PBSemanticQueryEngine >> _grouped: aPairs by: aGroupBy aggregate: anAggregate re
       made].
     (entry at: 2) addLast: (node isNil
       ifTrue: [1]
-      ifFalse: [PBExpressionEvaluator evaluate: node element: pair last reader: aReader])].
+      ifFalse: [self class _tagged: self class aggregatePart do: [
+        PBExpressionEvaluator evaluate: node element: pair last reader: aReader]])].
   ^ (order collect: [:entry |
     | row result |
     row := PBItemMap new.
     row at: 'group' put: (entry at: 1).
-    result := self _folded: op terms: (entry at: 2) node: node reader: aReader.
+    result := self class _tagged: self class aggregatePart do: [
+      self _folded: op terms: (entry at: 2) node: node reader: aReader].
     result == PBMissing default ifFalse: [row at: op put: result].
     row]) asArray.
 
@@ -1169,7 +1290,7 @@ PBQueryReader >> _declared: aRecord name: aName
   (schema has: typeName) ifFalse: [^ false].
   ((PBComposition subtypesOf: typeName in: schema model) allSatisfy: [:t | (schema lookup: t name: aName) isNil])
     ifTrue: [
-      ^ PBValidationError signal: 'The type ' , (PBStatements repr: typeName) , ' declares no attribute or role '
+      ^ PBValidationError new markPlain; signal: 'The type ' , (PBStatements repr: typeName) , ' declares no attribute or role '
         , (PBStatements repr: aName)].
   ^ true.
 
@@ -1183,7 +1304,7 @@ PBQueryReader >> _registryDefault: aRecord name: aName
     implicit: (entityReader implicitBlock: schema periods: periods) running: #().
 
 PBQueryReader >> _notStored: aRecord name: aName
-  ^ PBValidationError signal: 'The attribute ' , (PBStatements repr: aName) , ' is not stored in '
+  ^ PBValidationError new markPlain; signal: 'The attribute ' , (PBStatements repr: aName) , ' is not stored in '
     , (PBExpressionEvaluator describeOperand: aRecord).
 
 PBQueryReader >> default: aRecord name: aName
@@ -1196,7 +1317,7 @@ PBQueryReader >> default: aRecord name: aName
 PBQueryReader >> absent: aRecord name: aName
   (self _declared: aRecord name: aName) ifTrue: [^ super absent: aRecord name: aName].
   (self _registryDefault: aRecord name: aName) == PBMissing default ifFalse: [
-    ^ PBValidationError signal: 'The path step ' , (PBStatements repr: aName) , ' of '
+    ^ PBValidationError new markPlain; signal: 'The path step ' , (PBStatements repr: aName) , ' of '
       , (PBExpressionEvaluator describeOperand: aRecord)
       , ' is inherited, not stored; a query reads an inherited value only at the last step of a path'].
   ^ self _notStored: aRecord name: aName.
