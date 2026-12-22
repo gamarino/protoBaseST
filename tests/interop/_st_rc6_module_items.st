@@ -35,6 +35,8 @@ Import from: 'protobase/modules/erp_pricing'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
 Import from: '_erp_python_rule'.
+Import from: 'library_model'.
+Import from: 'erp_priced'.
 
 | args errorOf refused described codeOf result out space |
 args := Smalltalk arguments.

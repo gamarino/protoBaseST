@@ -6,12 +6,12 @@
 # lists and this file does not name fails the harness. The catalog fixture's two modules (Task 9d) are listed by no
 # version (the catalog vector's space lists none): their code items are built from that space's stored catalog
 # (rc6_corpus_module_items.sh, which checks that every 'smalltalk' module here has a code item compared).
-# Final since plan Task 13: every module the corpus lists has a Smalltalk version but the two that chapter
-# scripts declare inside the script, library_model and erp_priced. Those two stay 'none' here: no process of these
-# harnesses can import them in proto_db (they are importable only in the chapter's own process), and protoBaseST's
-# library ships no version of them. Since gate answer Q4 (decision P3-30) they have Smalltalk versions as test
-# fixtures, not shipped (tests/fixtures/modules/), which only the semantic replay (rc6_semantic_replay.sh) loads,
-# against the answers recorded in the chapter's process.
+# Every module the corpus lists has a Smalltalk version. The two that chapter scripts declare inside the script,
+# library_model and erp_priced, have test fixtures, not shipped (tests/fixtures/modules/; gate answer Q4, decision
+# P3-30): since phase 3 Task 22 the three harnesses load them on protoBaseST's side and write their rc6 texts, read
+# from the chapter scripts at the tag (py_rc6_chapter_modules.py), into a directory on proto_db's PYTHONPATH, so
+# both sides hold them. rc6_corpus_resolution.sh keeps one refused pair for the rule MISSING_MODULE by withholding
+# both from both sides over one space.
 # erp_python_rule (phase 3 Task 4, decision P3-7) has its Smalltalk version since phase 3 Task 7 (decision P3-11).
 base	smalltalk src/protobase/modules/base.st
 conformance.base	smalltalk tests/conformance/_rc6_registry_fixture.st
@@ -30,6 +30,6 @@ erp_regions	smalltalk src/protobase/modules/erp_regions.st
 erp_rules	smalltalk src/protobase/modules/erp_rules.st
 erp_sales	smalltalk src/protobase/modules/erp_sales.st
 erp_unknown	smalltalk src/protobase/modules/erp_unknown.st
-erp_priced	none declared inside the chapter script semantic/08_one_question_one_tree.py, not in a module file: not shipped; test fixture tests/fixtures/modules/erp_priced.st, loaded by the semantic replay only (R-P4; plan Task 13; P3-30)
-library_model	none declared inside the chapter script semantic/01a_your_first_model.py, not in a module file: not shipped; test fixture tests/fixtures/modules/library_model.st, loaded by the semantic replay only (R-P4; plan Task 13; P3-30)
+erp_priced	smalltalk tests/fixtures/modules/erp_priced.st
+library_model	smalltalk tests/fixtures/modules/library_model.st
 erp_python_rule	smalltalk examples/model/_erp_python_rule.st

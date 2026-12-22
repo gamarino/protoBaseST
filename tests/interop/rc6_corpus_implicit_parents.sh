@@ -17,11 +17,14 @@
 # of the types its image's modules declare, with their type name as implicit parent: their lookups past their own
 # attributes are refused as the registry is. The corpus must hold entity records, and all are compared.
 #
-# The guard (decision P2-2, plan Task 12a Step 1): in every corpus space whose database lists library_model (a module
-# with no Smalltalk version, rc6_corpus_modules.tsv), protoBaseST makes the database's semantic session and its entity
+# The guard (decision P2-2, plan Task 12a Step 1): in every corpus space whose database lists library_model, a
+# protoBaseST process that has not loaded the module's Smalltalk version (the guard program imports no fixture; the
+# fixture tests/fixtures/modules/library_model.st is not shipped) makes the database's semantic session and its entity
 # reader without refusal, and describes every mutable record (PBNotation describe:, a phase-1 dump) without refusal;
 # only the first read of an entity version refuses, with P2-2's text naming the module. Phase-1 dumps of those spaces are
-# compared with rc6's by rc6_corpus_dumps.sh.
+# compared with rc6's by rc6_corpus_dumps.sh. Since plan phase 3 Task 22 the resolution itself loads both chapter
+# fixtures on protoBaseST's side and their rc6 texts on proto_db's (py_rc6_chapter_modules.py), so no name is refused
+# under MISSING_MODULE.
 #
 # RC6_CORPUS names a corpus py_rc6_corpus.py already wrote (reused as it is, never changed); without it the corpus is
 # written into a temporary directory. The spaces are resolved PBST_RC6_JOBS at a time (default 4). Prints
@@ -35,11 +38,17 @@ REPO="$(cd "$HERE/../.." && pwd)"
 source "$HERE/env_rc6.sh"
 PY="$PY_RC6"
 export PYTHONPATH="$PYTHONPATH_RC6:$HERE/.venv-rc6/protobase/examples/tutorial:$REPO/examples/model"
-export STPATH="$REPO/src:$REPO/tests/conformance:$REPO/examples/model${STPATH:+:$STPATH}"
+export STPATH="$REPO/src:$REPO/tests/conformance:$REPO/examples/model:$REPO/tests/fixtures/modules${STPATH:+:$STPATH}"
 TSV="$HERE/rc6_corpus_modules.tsv"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
+# library_model and erp_priced, the two modules rc6's chapter scripts declare inside the script, written from their
+# rc6 texts (py_rc6_chapter_modules.py) into a directory on proto_db's PYTHONPATH: both sides hold them (plan phase 3,
+# Task 22; protoBaseST loads their test fixtures, tests/fixtures/modules, gate answer Q4, decision P3-30).
+mkdir "$TMP/chapter-modules" && "$PY" -I "$HERE/py_rc6_chapter_modules.py" "$HERE/.venv-rc6/protobase" "$TMP/chapter-modules" \
+    > "$TMP/chapter-modules.log" 2>&1 || { cat "$TMP/chapter-modules.log"; fail "could not write the chapter modules"; }
+export PYTHONPATH="$PYTHONPATH:$TMP/chapter-modules"
 
 if [[ -n "${RC6_CORPUS:-}" ]]; then
     [[ -f "$RC6_CORPUS/corpus.json" ]] || fail "RC6_CORPUS=$RC6_CORPUS holds no corpus.json"

@@ -17,6 +17,9 @@
 # Task 9d's review names, M6).
 # compare_resolution.py's computed comparison is also checked on a synthetic pair (computed values compared, and the
 # rule PYTHON_COMPUTED).
+# Since phase 3 Task 22 both sides hold library_model and erp_priced (proto_db imports their rc6 texts, written by
+# py_rc6_chapter_modules.py; protoBaseST loads their test fixtures), and the refused pair of MISSING_MODULE's tamper
+# cases is one space resolved again with both withheld (a NOTE line names it).
 # Since Task 13 it also ports rc6's test_two_databases_installing_in_opposite_orders_compose_the_same_registry over
 # the corpus (check_orders below; one NOTE line counts the database pairs and objects compared).
 # RC6_CORPUS names a corpus py_rc6_corpus.py already wrote (reused as it is, never changed: the speed rule of the
@@ -37,11 +40,17 @@ PY="$PY_RC6"
 # have Smalltalk versions; the 'none' modules stay refused by the scripts' import finder).
 # examples/model holds erp_python_rule (phase 3, Task 7), whose Smalltalk version is examples/model/_erp_python_rule.st.
 export PYTHONPATH="$PYTHONPATH_RC6:$HERE/.venv-rc6/protobase/examples/tutorial:$REPO/examples/model"
-export STPATH="$REPO/src:$REPO/tests/conformance:$REPO/examples/model${STPATH:+:$STPATH}"
+export STPATH="$REPO/src:$REPO/tests/conformance:$REPO/examples/model:$REPO/tests/fixtures/modules${STPATH:+:$STPATH}"
 TSV="$HERE/rc6_corpus_modules.tsv"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
+# library_model and erp_priced, the two modules rc6's chapter scripts declare inside the script, written from their
+# rc6 texts (py_rc6_chapter_modules.py) into a directory on proto_db's PYTHONPATH: both sides hold them (plan phase 3,
+# Task 22; protoBaseST loads their test fixtures, tests/fixtures/modules, gate answer Q4, decision P3-30).
+mkdir "$TMP/chapter-modules" && "$PY" -I "$HERE/py_rc6_chapter_modules.py" "$HERE/.venv-rc6/protobase" "$TMP/chapter-modules" \
+    > "$TMP/chapter-modules.log" 2>&1 || { cat "$TMP/chapter-modules.log"; fail "could not write the chapter modules"; }
+export PYTHONPATH="$PYTHONPATH:$TMP/chapter-modules"
 registry_check() { :; }   # names a ported check of tests/unit/registry_checklist.tsv
 
 if [[ -n "${RC6_CORPUS:-}" ]]; then
@@ -133,8 +142,36 @@ PY
 # proto_db refusal with another ending than the import cause and R202's suffix).
 reg="$TMP/out/vectors/registry"
 refused_space="$(awk -F'\t' '{split($3, c, " ")} c[6] > 0 {print $2; exit}' "$TMP/counts.tsv")"
-[[ -n "$refused_space" ]] || fail "no space of the corpus has a refused database"
-"$PY" - "$reg" "$TMP/out/$refused_space" "$TSV" "$TMP/tamper" <<'TAMPER' || fail "could not write the tampered answers"
+TSV_REFUSED="$TSV"
+if [[ -z "$refused_space" ]]; then
+    # Since plan phase 3 Task 22 every module the corpus lists has a Smalltalk version on both sides, so no corpus
+    # database is refused. The refused pair the tamper cases need is made by resolving one space that lists
+    # library_model again with both chapter modules withheld from both sides: 'none' in a copy of the TSV, which
+    # py_rc6_resolution.py's import finder refuses, and _st_rc6_resolution.st's argument 'withheld', which loads
+    # neither chapter fixture. The pair must compare equal under MISSING_MODULE before it is tampered with.
+    withheld_space="$(while IFS=$'\t' read -r _ space _; do
+        python3 -I -c 'import json, sys
+sys.exit(0 if any("library_model" in d["list"] for d in json.load(open(sys.argv[1]))["databases"].values()) else 1)' \
+            "$TMP/out/$space/py.json" && { echo "$space"; break; }
+    done < "$TMP/spaces.tsv")"
+    [[ -n "$withheld_space" ]] || fail "no space of the corpus lists library_model, for the refused pair"
+    refused_space="withheld/$withheld_space"
+    wout="$TMP/out/$refused_space"
+    mkdir -p "$wout"
+    sed -e 's/^library_model\t.*/library_model\tnone withheld for the tamper cases of MISSING_MODULE/' \
+        -e 's/^erp_priced\t.*/erp_priced\tnone withheld for the tamper cases of MISSING_MODULE/' "$TSV" > "$wout/modules.tsv"
+    mapping="$(awk -F'\t' -v s="$withheld_space" '$2 == s {print $3}' "$TMP/spaces.tsv")"
+    "$PY" "$HERE/py_rc6_resolution.py" "$CORPUS/$withheld_space" "$mapping" "$wout/modules.tsv" "$wout/py.json" \
+        > "$wout/py.log" 2>&1 || { cat "$wout/py.log"; fail "$refused_space: proto_db's resolution failed"; }
+    "$PROTOST" "$HERE/_st_rc6_resolution.st" "$wout/py.json" "$CORPUS/$withheld_space" "$wout/st.json" withheld \
+        > "$wout/st.log" 2>&1 || { cat "$wout/st.log"; fail "$refused_space: protoBaseST's resolution failed"; }
+    python3 -I "$HERE/compare_resolution.py" "$wout/py.json" "$wout/st.json" --space "$refused_space" \
+            --modules "$wout/modules.tsv" > "$wout/compare.log" 2>&1 \
+        || { cat "$wout/compare.log"; fail "$refused_space: the withheld pair does not compare under MISSING_MODULE"; }
+    echo "NOTE: refused pair: $withheld_space resolved again with the chapter modules withheld ($(sed -n 's/^counts: //p' "$wout/compare.log"))"
+    TSV_REFUSED="$wout/modules.tsv"
+fi
+"$PY" - "$reg" "$TMP/out/$refused_space" "$TSV_REFUSED" "$TMP/tamper" <<'TAMPER' || fail "could not write the tampered answers"
 import json, os, sys
 reg, refused, tsv, tamper = sys.argv[1:5]
 os.makedirs(tamper)
@@ -168,9 +205,9 @@ db["registry"]["text"] += " and something else"
 save(py, "py-ending.json")
 TAMPER
 for case in "$reg/py.json $TMP/tamper/st-value.json $TSV" \
-            "$TMP/out/$refused_space/py.json $TMP/tamper/st-other-db.json $TSV" \
+            "$TMP/out/$refused_space/py.json $TMP/tamper/st-other-db.json $TSV_REFUSED" \
             "$TMP/out/$refused_space/py.json $TMP/tamper/st-module.json $TMP/tamper/modules.tsv" \
-            "$TMP/tamper/py-ending.json $TMP/out/$refused_space/st.json $TSV"; do
+            "$TMP/tamper/py-ending.json $TMP/out/$refused_space/st.json $TSV_REFUSED"; do
     set -- $case
     if python3 -I "$HERE/compare_resolution.py" "$1" "$2" --modules "$3" > "$TMP/tamper/log" 2>&1; then
         fail "compare_resolution.py let a tampered pair compare equal ($1 against $2, modules $3)"

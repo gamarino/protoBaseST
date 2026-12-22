@@ -183,13 +183,13 @@ Not tested, or not proven:
   (`examples/tutorial/semantic/08_one_question_one_tree.py`) are declared inside a chapter script, not in a module
   file, so no module of `src/protobase/modules/` ports them. Their Smalltalk versions are test fixtures,
   `tests/fixtures/modules/library_model.st` and `erp_priced.st` (gate answer Q4, decision P3-30), which only the
-  semantic replay loads. A program on protoBaseST that opens a database listing either is refused with
-  `PBNotSupportedError` naming the module (R-P4; `tests/interop/rc6_missing_module.sh`), as `proto_db` refuses a
-  database listing a module its process cannot import; its objects answer only their own attributes. Every other
-  module the corpus lists has a Smalltalk version (`tests/interop/rc6_corpus_modules.tsv`, final since Task 13),
-  but `erp_python_rule` (`examples/model/erp_python_rule.py`, model chapter M4's computed value defined in
-  Python), whose Smalltalk version `examples/model/_erp_python_rule.st` waits for the spelling phase 3 decides
-  (decision P3-7).
+  test harnesses load: the semantic replay, and since phase 3 Task 22 the three resolution harnesses. A program on
+  protoBaseST that opens a database listing either is refused with `PBNotSupportedError` naming the module (R-P4;
+  `tests/interop/rc6_missing_module.sh`), as `proto_db` refuses a database listing a module its process cannot
+  import; its objects answer only their own attributes. Every module the corpus lists has a Smalltalk version
+  (`tests/interop/rc6_corpus_modules.tsv`): `erp_python_rule` (`examples/model/erp_python_rule.py`, model chapter
+  M4's computed value defined in Python) has had `examples/model/_erp_python_rule.st` since phase 3 Task 7
+  (decision P3-11).
 - **The rc6 read corpus** (`tests/interop/rc6_corpus_dumps.sh`, design spec 6) is what `proto_db` v2.0.0rc6's
   own examples write: its conformance spaces, the kit's databases, `examples/model/build_erp.py`'s and the chapter
   scripts of `examples/tutorial` (its `queries/` and `semantic/` chapters included). It does not cover:
@@ -212,10 +212,13 @@ Not tested, or not proven:
   is not evaluated by the recorder and must be protoBaseST's P3-4 refusal). Since phase 3 Task 12a it compares the entity records too (key `entities`): the record of every
   mutable cell rc6 decodes as an instance of a semantic class, resolved with its implicit parents
   (`tests/interop/rc6_corpus_implicit_parents.sh` runs the same comparison and counts them). It does not compare
-  older versions. A database that lists a module with no Smalltalk version (`rc6_corpus_modules.tsv`:
-  `library_model` and `erp_priced`, not shipped, test fixtures only, see below) is refused by both sides (rule
-  `MISSING_MODULE`), so its objects answer only their own attributes, and their answers are refusal texts matched by the
-  rule, never answers compared: the NOTE lines count names compared and names refused apart. `proto_db`'s refusal text
+  older versions. Since phase 3 Task 22 every module the corpus lists is held by both sides: `library_model` and
+  `erp_priced` (not shipped, test fixtures only, see below) are imported by `proto_db` from their rc6 texts, read from
+  the chapter scripts at the tag (`tests/interop/py_rc6_chapter_modules.py`), and loaded by protoBaseST from their
+  fixtures, so their databases are compared in full. A database that lists a module one side lacks would be refused
+  by both (rule `MISSING_MODULE`), its answers refusal texts matched by the rule, never answers compared: the NOTE
+  lines count names compared and names refused apart; the harness checks the rule over one space resolved again with
+  the two chapter modules withheld from both sides. `proto_db`'s refusal text
   must end with the import cause, optionally followed by R202's remembered suffix, which protoBaseST never writes
   (decision P2-17 (c)); the NOTE lines count the refusals that carry it. Since Task 11 the databases of the `erp_*`
   modules, and since Task 12 those of the `acme_*` modules (the kit's), are compared: their `__catalog` entries resolve

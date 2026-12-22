@@ -13,7 +13,11 @@
  loaded: the directory declares exactly the TSV's 'smalltalk' modules), and the module files
  src/protobase/modules/acme_sales.st and acme_delivery.st of the kit's two modules (Task 12), and
  examples/model/_erp_python_rule.st, the module erp_python_rule of the model track's database of a computed value
- defined in Python (phase 3, Task 7; decision P3-11).
+ defined in Python (phase 3, Task 7; decision P3-11), and the test fixtures tests/fixtures/modules/library_model.st
+ and erp_priced.st, the two modules chapter scripts declare inside the script (gate answer Q4, decision P3-30;
+ since phase 3 Task 22 the proto_db side imports their rc6 texts, py_rc6_chapter_modules.py). Given a fourth
+ argument, 'withheld', the helper loads neither fixture: rc6_corpus_resolution.sh resolves one space that way, with
+ library_model 'none' on the proto_db side too, for the tamper cases of the rule MISSING_MODULE.
 
  A descriptor hit (Task 9d; PBResolved kind #descriptor) adds 'descriptor', the descriptor's class in proto_db's
  name (Field, Computed, Aggregate, Relation, Role, RelationTo), and 'value', the value the lookup answers (a
@@ -64,12 +68,16 @@ Import from: 'protobase/modules/erp_pricing'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
 Import from: '_erp_python_rule'.
+"The fourth argument 'withheld' leaves the two chapter fixtures out (rc6_corpus_resolution.sh's refused pair)."
+(Smalltalk arguments size = 4 and: [(Smalltalk arguments at: 4) = 'withheld']) ifFalse: [
+  Import from: 'library_model'.
+  Import from: 'erp_priced'].
 
 | json args py space out errorOf isName nodeOf parented ownNames definitionNames answer hitOf result entityOf registryOf declaredTypes |
 json := (Import from: 'json') JSON.
 args := Smalltalk arguments.
-args size = 3 ifFalse: [
-  'usage: _st_rc6_resolution.st <py.json> <directory> <out.json>' displayNl.
+(args size = 3 or: [args size = 4 and: [(args at: 4) = 'withheld']]) ifFalse: [
+  'usage: _st_rc6_resolution.st <py.json> <directory> <out.json> [withheld]' displayNl.
   Smalltalk exit: 2].
 py := (json parse: (args at: 1) asFileReference contents) at: 'databases'.
 

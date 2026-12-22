@@ -13,6 +13,10 @@ the catalog items rc6 stored, which the semantic session verifies before it read
                        Python: S3-P), acme.inv.Bin, acme.kind.Base and acme.kind.Sub
   AcmeMigrateFixture   acme_migrate (acme_migrate.py; depends on acme_sales and acme_qty): owner_name of
                        acme.inv.Item, liked of acme.sales.Customer, and the relationship acme.sales.Liking
+  AcmeFloatFieldFixture, AcmeHalfSurfaceFixture
+                       acme_float_field and acme_half_surface (acme_ill_kinded.py; plan Task 22): the float field
+                       surface of acme.sales.Customer, and the computed half that divides it (read once a
+                       change_type migration made surface a decimal)
 
 The modules rc6's test_semantic_classes.py reads in memory:
 
