@@ -563,7 +563,9 @@ PBAgentRead class >> boundary: anOperation do: aBlock
     e return: (self contentFree: e operation: anOperation)].
 
 "rc6's _content_free: signals an error of anError's class whose message names only anOperation and that class; a
- class that cannot be made with a message falls back to Error, as rc6 falls back to the nearest type that takes one."
+ class that cannot be made with a message falls back to Error, as rc6 falls back to the nearest type that takes one
+ (RuntimeError), and a PBDBError's to PBDBError, so that it keeps its code. The code of a PBDBError is copied, as
+ rc6 copies error.code (operations.py:208-209; tests/unit/agent_boundary.st)."
 PBAgentRead class >> contentFree: anError operation: anOperation
   | message withheld |
   message := anOperation , ' failed: ' , (self rc6Kind: anError)
@@ -571,7 +573,8 @@ PBAgentRead class >> contentFree: anError operation: anOperation
     , 'has it)'.
   withheld := [anError class new messageText: message; yourself] on: Error do: [:x | x return: nil].
   (withheld isNil or: [([withheld messageText] on: Error do: [:x | x return: nil]) ~= message])
-    ifTrue: [withheld := Error new].
+    ifTrue: [withheld := (anError isKindOf: PBDBError) ifTrue: [PBDBError new] ifFalse: [Error new]].
+  (anError isKindOf: PBDBError) ifTrue: [withheld code: anError code].
   ^ withheld signal: message.
 
 "rc6's scrubbed: aBlock's value; an evaluation failure becomes a PBValidationError that names the part it arose in

@@ -131,6 +131,7 @@ PBProbeRoot>>_setRoot:token:
 PBConflictError>>_setPermitHeld:text:cause:
 PBDBError>>_setListedModules:
 PBDBError>>_marks
+PBDBError>>code:
 PBBinding>>_setNames:seq:key:origin:registry:
 PBBinding>>_publishRegistry:
 PBBindingTable>>_setBound:adopted:stale:seq:

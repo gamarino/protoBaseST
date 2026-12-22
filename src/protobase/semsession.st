@@ -168,10 +168,9 @@ PBSemanticSession >> _publishVerified: aModel
 PBSemanticSession >> _statementItems
   ^ PBStatements itemsIn: snapshot.
 
-"The migration items in force of the version, read afresh (_migration_items over a snapshot)."
 "The items of the version's accepted migrations (PBMigrations storedIn:), decoded at the first call and then kept
  by this session (finding 12a M6): a function of the immutable snapshot, so the kept items equal a fresh decode
- (tests/unit/session_memo.st). Published once by compare-and-swap from nil; a decode that refuses keeps nothing."
+ (tests/unit/semantic_verified_memo.st). Published once by compare-and-swap from nil; a decode that refuses keeps nothing."
 PBSemanticSession >> _migrationItems
   migrationItems isNil ifFalse: [^ migrationItems].
   self compareAndSet: #migrationItems from: nil to: (PBMigrations storedIn: snapshot).

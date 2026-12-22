@@ -2,8 +2,9 @@
 
 Mirrors proto_db/errors.py at ProtoBase v2.0.0rc1 (plan call C14), with PB in place of Proto,
 so that on: PBLockingError do: means the same in Smalltalk and in Python. ProtoBase classes
-that are outside this prototype (pager tokens, authorization, backlog and refused writes) have no counterpart here, and the errors carry no code or message API yet:
-they are added, additively, when a task needs them.
+that are outside this prototype (pager tokens, authorization, backlog and refused writes) have no counterpart here.
+Every error carries rc6's numeric code (code, code:, defaultCode); a message API is added, additively, when a task
+needs one.
 
 The class comments are load-bearing. tests/interop/compare_semantic.py parses each comment's
 'Counterpart of ProtoBase <rc6 class>.' (or 'Counterpart of proto_db <rc6 class>') into the
@@ -16,7 +17,7 @@ added: ProtoConstraintError, ProtoAttributeNameError, ProtoStalePagerError,
 ProtoNotAuthorizedError, ProtoBacklogFullError, ProtoWriteRefusedError (proto_db/errors.py)
 and ModulesBeingImported (proto_db/registry.py)."
 
-Error subclass: #PBDBError instanceVariableNames: 'listedModules marks'.
+Error subclass: #PBDBError instanceVariableNames: 'listedModules marks code'.
 PBDBError comment: 'Root of every error protoBaseST signals. Counterpart of ProtoBase ProtoDBError.'.
 
 "Marks the error with anArray, the module list it is about (proto_db _listing: listed_modules): the list a
@@ -26,6 +27,16 @@ PBDBError >> _setListedModules: anArray
   "A copy is kept: the list given may be one the space keeps (binding.st)."
   listedModules isNil ifFalse: [^ PBUserError signal: 'PBDBError: listedModules is set once'].
   listedModules := anArray copy.
+  ^ self.
+
+"rc6's numeric code (proto_db/errors.py, ProtoDBError.code): the code given with code:, an explicit 0 included,
+ else the class's defaultCode. code: sets it once, before the error is signalled, and answers the error."
+PBDBError >> code
+  ^ code isNil ifTrue: [self class defaultCode] ifFalse: [code].
+
+PBDBError >> code: anInteger
+  code isNil ifFalse: [^ PBUserError signal: 'PBDBError: code is set once'].
+  code := anInteger.
   ^ self.
 
 "The module list the error is about (an Array of module names, base first), nil for an error about no
@@ -134,3 +145,17 @@ PBConflictError >> permitHeld
 
 PBLockingError subclass: #PBTimeoutError.
 PBTimeoutError comment: 'A lock was not obtained within its timeout (milliseconds). It is not protoST TimeoutError, which signals a passed deadline of a Future. Counterpart of ProtoBase ProtoTimeoutError.'.
+
+"rc6's default_code of the counterpart class (proto_db/errors.py; DataLayerRefusal and ClusterProtocolError
+ inherit theirs)."
+PBDBError class >> defaultCode ^ 1.
+PBValidationError class >> defaultCode ^ 10000.
+PBUserError class >> defaultCode ^ 20000.
+PBCorruptionError class >> defaultCode ^ 30000.
+PBMisfiledError class >> defaultCode ^ 30100.
+PBNotSupportedError class >> defaultCode ^ 40000.
+PBUnexpectedError class >> defaultCode ^ 60000.
+PBOutcomeUnknownError class >> defaultCode ^ 60100.
+PBLockingError class >> defaultCode ^ 70000.
+PBConflictError class >> defaultCode ^ 70100.
+PBTimeoutError class >> defaultCode ^ 70200.

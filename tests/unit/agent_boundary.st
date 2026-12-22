@@ -1,4 +1,4 @@
-"EXPECT: ok 15"
+"EXPECT: ok 20"
 "The agent boundary (rc6's _boundary, proto_db/agent/operations.py:181-213) catches every failure of an agent
  operation, not only a PBDBError: a failure that is not an evaluation failure keeps its class, but its message names
  only the operation and the kind (rc6's _content_free), since it may hold stored data (Review Focus 5). The text is
@@ -9,7 +9,16 @@
  The parses inside the boundary catch only what rc6's do (findings N6, L202): the 'next' token's decode
  (binascii.Error, ValueError), a query's valid_at (ValueError) and a typed leaf of the agent's JSON (ValueError,
  InvalidOperation, binascii.Error) read a parse failure, the class Error itself, as no value; any other failure
- (here a MessageNotUnderstood the JSON parse or the date reader is made to raise) passes."
+ (here a MessageNotUnderstood the JSON parse or the date reader is made to raise) passes.
+
+ The withheld error keeps the failure's code, as rc6's _content_free copies error.code (operations.py:208-209). The
+ expected codes are rc6's, recorded with the rc6 venv by calling _content_free(e, 'query') (re-review item 5):
+   explicit ProtoCorruptionError 30042   (ProtoCorruptionError('damaged SNTNL', code=30042))
+   default ProtoCorruptionError 30000    (ProtoCorruptionError('damaged SNTNL'))
+   zero ProtoUnexpectedError 0           (ProtoUnexpectedError('x SNTNL', code=0): an explicit 0 wins)
+   plain RuntimeError <no code>          (RuntimeError('SNTNL'))
+ A class that cannot carry the message (MuteError answers its own text) falls back to Error, as rc6 falls back to
+ RuntimeError; a PBDBError's falls back to PBDBError, which keeps its code (re-review item 3)."
 
 Import from: 'protobase'.
 Import from: '_check'.
@@ -22,6 +31,12 @@ PBSemanticJson class >> _readDate: aText
   aText = '2026-01-0X' ifTrue: [^ aText frobnicateTheDate].
   ^ CalendarDate year: (aText copyFrom: 1 to: 4) asNumber month: (aText copyFrom: 6 to: 7) asNumber
     day: (aText copyFrom: 9 to: 10) asNumber.
+Error subclass: #MuteError.
+MuteError >> messageText
+  ^ 'a text of its own'.
+PBCorruptionError subclass: #MuteCorruption.
+MuteCorruption >> messageText
+  ^ 'a text of its own'.
 Object subclass: #ProbeJson.
 ProbeJson class >> parse: aText
   aText = 'MNU' ifTrue: [^ aText frobnicateTheToken].
@@ -57,6 +72,25 @@ caught := [PBAgentRead boundary: 'query' do: [PBCorruptionError signal: 'damaged
 c that: 'a corruption keeps its class and is withheld as before' is: { caught class. caught messageText }
   equals: { PBCorruptionError. 'query failed: ProtoCorruptionError' , withheld }.
 
+caught := [PBAgentRead boundary: 'query' do: [(PBCorruptionError new code: 30042; yourself) signal: 'damaged SNTNL']. nil]
+  on: Error do: [:e | e return: e].
+c that: 'rc6 _content_free: an explicit code is copied' is: { caught class. caught code }
+  equals: { PBCorruptionError. 30042 }.
+caught := [PBAgentRead boundary: 'query' do: [PBCorruptionError signal: 'damaged SNTNL']. nil]
+  on: Error do: [:e | e return: e].
+c that: 'rc6 _content_free: a default code is kept' is: caught code equals: 30000.
+caught := [PBAgentRead boundary: 'query' do: [(PBUnexpectedError new code: 0; yourself) signal: 'x SNTNL']. nil]
+  on: Error do: [:e | e return: e].
+c that: 'rc6 _content_free: an explicit 0 is copied' is: { caught class. caught code } equals: { PBUnexpectedError. 0 }.
+caught := [PBAgentRead boundary: 'describe' do: [MuteError new signal: 'stored value SNTNL']. nil]
+  on: Error do: [:e | e return: e].
+c that: 'a class that cannot carry the message falls back to Error' is: { caught class. caught messageText }
+  equals: { Error. 'describe failed: MuteError' , withheld }.
+caught := [PBAgentRead boundary: 'describe' do: [(MuteCorruption new code: 30042; yourself) signal: 'SNTNL']. nil]
+  on: Error do: [:e | e return: e].
+c that: 'a PBDBError that cannot carry the message falls back to PBDBError, keeping its code'
+  is: { caught class. caught code. caught messageText }
+  equals: { PBDBError. 30042. 'describe failed: MuteCorruption' , withheld }.
 c that: 'a token that is no base64 reads as no token' is: (PBAgentRead _tokenOf: '!!!!') equals: nil.
 c that: 'a token whose JSON does not parse reads as no token'
   is: (PBAgentRead _tokenOf: 'abc' utf8Encoded base64Encoded) equals: nil.
