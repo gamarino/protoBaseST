@@ -1,4 +1,4 @@
-"EXPECT: ok 8"
+"EXPECT: ok 10"
 "The diagnostics rc6's tests of a query's findings assert (plan phase 3, Task 15, fix round 1: the set diagnostics,
  split from semantic_query_checks.st so that each replay fits the runner's 600 s): ../interop/_rc6_entity_reads.sh
  record OUT diagnostics runs the rc6 test functions of test_semantic_diagnostics.py but its two enforced-list tests
@@ -37,7 +37,18 @@ PBSemanticDiagnosis subclass: #ProbeRefusingDiagnosis.
 ProbeRefusingDiagnosis >> _distinctPerGroup: aGroupBy term: aTerm
   ^ PBUserError signal: 'probed'.
 
-| c json tree replay made request session trees findings sum refusal |
+"A session that counts the probe queries a diagnosis runs through it (a count grouped by the term probed,
+ PBSemanticDiagnosis >> _distinctPerGroup:term:), so a check through the session's own query: sees every call site
+ (finding L168 of the phase-final review)."
+PBSemanticSession subclass: #ProbeCountingSession instanceVariableNames: 'probes'.
+ProbeCountingSession >> probes
+  ^ probes ifNil: [0].
+ProbeCountingSession >> query: aTree
+  ((aTree includesKey: 'group_by') and: [(aTree at: 'aggregate' ifAbsent: [nil]) = #('count')])
+    ifTrue: [probes := self probes + 1].
+  ^ super query: aTree.
+
+| c json tree replay made request session trees findings sum refusal counting countingOf |
 c := Check new.
 json := (Import from: 'json') JSON.
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
@@ -75,6 +86,18 @@ c that: 'rc6 test_a_query_without_a_unit_aggregate_runs_no_probe: a count and a 
   is: { findings asArray. [ProbeRefusingDiagnosis unitFindings: sum session: session. 'not probed']
     on: PBUserError do: [:e | e return: e messageText] }
   equals: #(#(0 0) 'probed').
+"The same through the session's own query: (the public path): the count and the select run no probe query; the sum
+ does run one."
+countingOf := [:aRequest | | snap | snap := replay snapshotOf: aRequest.
+  (aRequest includesKey: 'valid_at')
+    ifTrue: [(ProbeCountingSession on: snap) validAt: (EntityReadReplay instantOf: (aRequest at: 'valid_at'))]
+    ifFalse: [ProbeCountingSession on: snap]].
+c that: 'rc6 test_a_query_without_a_unit_aggregate_runs_no_probe: through the session''s query:, a count and a select run no probe query, a sum runs one'
+  is: { trees collect: [:pair | counting := countingOf value: pair last.
+      counting query: (Rc6TypedArgs decode: (pair last at: 'tree')) members: false. counting probes].
+    [counting := countingOf value: request. counting query: sum members: false. counting probes]
+      on: PBDBError do: [:e | e return: e messageText] } printString
+  equals: { #(0 0). 1 } printString.
 
 "rc6 test_a_program_query_outside_enforced_values_is_refused_before_reading."
 request := QueryChecks request:
@@ -86,6 +109,11 @@ c that: 'rc6 test_a_program_query_outside_enforced_values_is_refused_before_read
   is: { refusal notNil. refusal notNil and: [(refusal includesSubstring: 'erp.SalesOrder.state takes only')
     and: [(refusal includesSubstring: '''Z''') and: [refusal includesSubstring: 'enforced']]] }
   equals: #(true true).
+counting := countingOf value: request.
+c that: 'rc6 test_a_program_query_outside_enforced_values_is_refused_before_reading: the session''s query: refuses with the same text and runs no probe'
+  is: { [counting query: (Rc6TypedArgs decode: (request at: 'tree')) members: false. nil]
+      on: PBValidationError do: [:e | e return: e messageText]. counting probes }
+  equals: { refusal. 0 }.
 c report displayNl]
   ensure: [
     replay close.

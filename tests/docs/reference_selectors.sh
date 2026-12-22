@@ -104,10 +104,12 @@ beAutomaticWriteTracking beManualWriteTracking transactionConflicts
 # (`lambda each: ...`, `with snapshot:`); allowed only there
 # Since the model track's unary spans are checked too: Smalltalk and Python words its prose names
 # (`super`, `classmethod`), the hypothetical method of M1's drift story (`retailSales`), and rc6 test names
-# (`super_items`, `test_two_databases_...`) cited in the "For maintainers" lines.
+# (`super_items`, `test_two_databases_...`) cited in the "For maintainers" lines. Python's `all` and `any`, which
+# the prose compares with allSatisfy: and anySatisfy:, and the placeholder method name `m` (once allowed only because
+# a comment of a program held the words; comments whitelist nothing since the final fix wave, finding L39).
 model_words = set("""
 SKIP: assistant: model: report: each: e: snapshot:
-super classmethod retailSales super_items
+super classmethod retailSales super_items all any m
 test_two_databases_installing_in_opposite_orders_compose_the_same_registry
 """.split())
 # selectors the programs of examples/tutorial define themselves (Book >> isClassic...), which the
@@ -153,7 +155,22 @@ docs += sorted(os.path.relpath(f, repo) for f in glob.glob(repo + "/docs/tutoria
 model_names = set()
 for f in (glob.glob(repo + "/examples/model/*.st") + glob.glob(repo + "/examples/model/*.py")
           + glob.glob(repo + "/src/protobase/modules/*.st")):
-    model_names.update(re.findall(r"[A-Za-z_]\w*", open(f, encoding="utf-8").read()))
+    source = open(f, encoding="utf-8").read()
+    # names of code only: a word of a comment ("..." in Smalltalk; # and docstrings in Python) whitelists nothing
+    if f.endswith(".st"):
+        # a Smalltalk comment is "..." outside a string literal ('...') and a character literal ($x)
+        source = re.sub(r"\$.|'(?:[^']|'')*'|\"[^\"]*\"",
+                        lambda m: "" if m.group(0).startswith('"') else m.group(0), source)
+    else:
+        source = re.sub(r'"""(?:.|\n)*?"""', "", source)
+        source = re.sub(r"'''(?:.|\n)*?'''", "", source)
+        source = re.sub(r"#[^\n]*", "", source)
+    model_names.update(re.findall(r"[A-Za-z_]\w*", source))
+# module names (each module's moduleName): allowed in backticks after the word module or modules
+module_names = set()
+for f in (glob.glob(repo + "/src/protobase/modules/*.st") + glob.glob(repo + "/tests/fixtures/modules/*.st")
+          + glob.glob(repo + "/examples/model/*.st")):
+    module_names.update(re.findall(r"moduleName\s*\^\s*'([A-Za-z_]\w*)'", open(f, encoding="utf-8").read()))
 for doc in docs:
     allow_here = allow | (foreign | lessons | {p for d in lessons for p in re.findall(r"[A-Za-z_]\w*:", d)}
                           if doc.startswith(("docs/tutorial/", "examples/tutorial/")) else set())
@@ -168,7 +185,12 @@ for doc in docs:
         # the module load list ("`Import from: 'protobase'.` loads, in order, ...") names modules,
         # not selectors: that one paragraph is skipped, and no module name is allowed elsewhere
         text = re.sub(r"`Import from: 'protobase'\.` loads, in order,.*?(?:\n\n|\Z)", "", text, flags=re.S)
+    module_spans = set()
+    for m in re.finditer(r"\bmodules? ((?:`[A-Za-z_]\w*`(?:,| and| or)? ?)+)", text):
+        module_spans.update(n for n in re.findall(r"`([A-Za-z_]\w*)`", m.group(1)) if n in module_names)
     for span in re.findall(r"`([^`\n]+)`", text):
+        if span in module_spans:
+            continue   # a module's name after the word module or modules, not a selector
         # a message pattern: keep the keyword parts (drop arguments), e.g. "setAt: k value: v"
         if re.fullmatch(r"\[measured in [TV]<n>: [^\]]*\]", span):
             continue   # the marker convention, not a selector

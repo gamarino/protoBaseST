@@ -1,4 +1,4 @@
-"EXPECT: ok 19"
+"EXPECT: ok 20"
 "What a semantic query is judged by before and beside its rows (plan phase 3, Task 15): the refusals before reading
  (a comparison or a computation across the kinds the catalog declares, a comparison with a value outside enforced
  values that can never hold), the diagnostics an answer carries (undeclared_value warnings, the mixed_units unit
@@ -222,6 +222,10 @@ c that: 'rc6 test_caveats_follow_aggregates_and_roles_to_the_type_they_read: que
  session's definition caveats of the tree over the extent's type, since the version it names, compared whole with
  rc6's (compare_semantic.py --strict)."
 held := replay lines: 'held.jsonl'.
+"The types are derived as the engine derives them only for an extent origin, so every held-out query must read one."
+c that: 'every held-out query reads an extent, whose type the caveats are taken over'
+  is: (held allSatisfy: [:h | ((Rc6TypedArgs decode: ((h at: 'request') at: 'tree')) at: 'from') first = 'extent'])
+  equals: true.
 out := WriteStream on: String new.
 held do: [:h |
   | heldTree line |

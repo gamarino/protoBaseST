@@ -148,8 +148,9 @@ EntityReadReplay >> answerOf: aRequest
           yourself);
         yourself)].
 
-"The reads of plan Task 13: lineage, size, includes, collection_count and valid_at; those of plan Task 14a; and
- diagnose (rc6's diagnostics.diagnose over the session, plan Task 15)."
+"The reads of plan Task 13: lineage, size, includes, collection_count and valid_at; those of plan Task 14a;
+ diagnose (rc6's diagnostics.diagnose over the session, plan Task 15); and the session's describe with qualifiers
+ (the set agent, final fix wave, finding L230)."
 EntityReadReplay >> _task13: aFn request: aRequest reader: aReader
   | members planned |
   aFn = 'query' ifTrue: [
@@ -166,6 +167,9 @@ EntityReadReplay >> _task13: aFn request: aRequest reader: aReader
       ifFalse: [PBMutableObject name: (aRequest at: 'cell')])].
   aFn = 'valid_at' ifTrue: [^ aReader session validAt].
   aFn = 'verified_queries' ifTrue: [^ aReader session verifiedQueriesOf: (aRequest at: 'type_name')].
+  aFn = 'describe' ifTrue: [
+    ^ aReader session describe: (aRequest at: 'type_name')
+      qualifiers: (Rc6TypedArgs decode: (aRequest at: 'qualifiers'))].
   members := self membersOf: aRequest reader: aReader.
   aFn = 'size' ifTrue: [^ members size].
   aFn = 'includes' ifTrue: [^ members includes: (self versionOf: (aRequest at: 'item') reader: aReader)].

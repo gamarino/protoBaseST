@@ -106,8 +106,9 @@ results := OrderedCollection new.
     final := { tr getRootObject: 'n'. walk first. walk last }].
   results add: { { acked. reads allSatisfy: [:r | r first and: [(r at: 2) >= 2]] }. final. { storage atomCacheSize. storage atomCacheMisses } }.
   space close].
-c that: 'rc6 test_readers_walk_history_while_writers_commit[0, 16]: every commit acknowledged; every reader''s checks held, each at least two rounds'
-  is: (results collect: [:r | r first]) asArray equals: #(#(180 true) #(180 true)).
+c that: 'rc6 test_readers_walk_history_while_writers_commit[0, 16]: every commit acknowledged; every reader''s checks held, each at least two rounds; the cache of 16 missed more than 50 times 16'
+  is: { (results collect: [:r | r first]) asArray. ((results at: 2) last last ifNil: [0]) > (50 * 16) }
+  equals: { #(#(180 true) #(180 true)). true }.
 c that: 'rc6 test_readers_walk_history_while_writers_commit[0, 16]: the final version holds n = 180, and a walk reads 40 versions'
   is: (results collect: [:r | r at: 2]) asArray equals: #(#(180 true 40) #(180 true 40)).
 ('atom cache size and misses, cache 0 and 16: ' , (results collect: [:r | r last]) asArray printString) displayNl.

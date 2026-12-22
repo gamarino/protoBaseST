@@ -534,7 +534,7 @@ PBFileStorage >> _pbLoad: aPointer into: anAtom within: aChain
     ^ installed].
   decoded := self loadAt: aPointer expecting: anAtom tag within: aChain.
   installed := cls _load: decoded at: aPointer into: anAtom.
-  (cls ~~ PBOpaqueAtom and: [decoded state _pbHoldsNestedReference not]) ifTrue: [
+  ((cls == PBOpaqueAtom or: [cls inheritsFrom: PBOpaqueAtom]) not and: [decoded state _pbHoldsNestedReference not]) ifTrue: [
     self _pbCacheState: decoded state oid: decoded oid tag: decoded tag weight: decoded payloadSize
       parents: decoded parents at: aPointer class: cls].
   ^ installed.

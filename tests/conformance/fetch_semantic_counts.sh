@@ -3,9 +3,10 @@
 # tests/interop/rc6_semantic_corpus.sh (the rc6 corpus and what proto_db v2.0.0rc6's semantic session answers over
 # it, recorded in the same run) into a mktemp -d directory, which its trap removes (a corpus is about 120 MB), and
 # copies its semantic_counts.json to tests/conformance/vectors-semantic-answers/counts.json: the calls per space and
-# kind, the totals per kind, the refusals, the pending_writes count (input to gate Q5), the after_writes count (calls
-# made on a transaction after its own semantic writes, informational for Q5) and the Q4 hold-out count
-# (input to gate Q4), and the step-6 output's type and query counts. No answer is vendored: two runs give different
+# kind, the totals per kind, the refusals, the pending_writes count (the calls held out for phase 5 since gate Q5's
+# answer, P3-31), the after_writes count (calls made on a transaction after its own semantic writes, informational)
+# and the Q4 hold-out count (pinned at 0 since gate Q4's answer, P3-30), and the step-6 output's type and query
+# counts. No answer is vendored: two runs give different
 # cells and refs (uuid4 cells, a new origin per database), so every semantic harness records and replays in one run;
 # only these counts are the same from run to run, and a count that varies is a recorder bug, never a field to drop.
 #

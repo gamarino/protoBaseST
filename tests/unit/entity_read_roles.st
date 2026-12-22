@@ -1,4 +1,4 @@
-"EXPECT: ok 31"
+"EXPECT: ok 32"
 "Entity versions: roles, members, bound references, entry records and maintained aggregates (plan phase 3, Task 12b;
  decision P3-20, which ends P2-15), and the roles and members read at a date (plan Task 13). Four parts.
 
@@ -199,6 +199,10 @@ positions := OSProcess run: 'bash' arguments: { '-c'.
   'positions'. erpTree , '/space'. erpTree , '/positions.json' }.
 c that: 'rc6 recorded its refusals of a members position' is: positions exitCode equals: 0.
 positions exitCode = 0 ifFalse: [positions output displayNl. positions errorOutput displayNl].
+c that: 'the members-position recording is pinned: its values and the SHA-256 of its normal form (rc6_pin.py; finding C1)'
+  is: (OSProcess run: 'bash' arguments: { '-c'. 'source ../interop/env_rc6.sh && "$PY_RC6" -I ../interop/rc6_pin.py "$1" "$2"'.
+    'pin'. erpTree , '/positions.json'. '' }) output trimSeparators
+  equals: 'values 31 sha256 0a9bdc78c4bdb37cd63384c2b88fad42ba719ac0a4c81bd674a505f6cc959524'.
 erpSpace := PBObjectSpace storage: (PBFileStorage path: erpTree , '/space').
 erp := erpSpace openDatabase: 'erp'.
 snap := erp snapshotAt: erp history first.
@@ -260,10 +264,11 @@ c that: 'P3-21: an end that holds nothing, where rc6 raises IndexError, refuses 
   is: (((positions at: 'refusals') select: [:r | (r at: 'end') = 'empty']) collect: [:r |
       | index |
       index := indexOf value: (r at: 'index').
-      { (r at: 'answer') at: 'error'. ([(ends at: 'empty') at: index. 'no error'] on: PBDBError do: [:e |
+      { (r at: 'answer') at: 'error'. (r at: 'answer') at: 'text'.
+        ([(ends at: 'empty') at: index. 'no error'] on: PBDBError do: [:e |
           e class name asString , ': ' , e messageText]) }]) asArray
-  equals: #(#('IndexError' 'PBValidationError: List position 0 out of range for a list of 0')
-            #('IndexError' 'PBValidationError: A list position must be an int, not str')).
+  equals: #(#('IndexError' '0' 'PBValidationError: List position 0 out of range for a list of 0')
+            #('IndexError' '1' 'PBValidationError: A list position must be an int, not str')).
 c that: 'P3-21: positions are 1-based, the first and the last member of deal 4''s quotes'
   is: { ((ends at: 'deal') at: 1) = (ends at: 'deal') first. ((ends at: 'deal') at: 2) = (ends at: 'deal') asArray last.
     [(ends at: 'deal') at: 0. 'no error'] on: PBDBError do: [:e | e messageText] }

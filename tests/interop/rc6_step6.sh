@@ -31,7 +31,9 @@ fail() { echo "FAIL: $*"; exit 1; }
 semantic_check() { :; }   # names a ported check of tests/unit/semantic_checklist.tsv
 
 [[ -d "$SRC" ]] || fail "proto_db repository not found: $SRC (set PROTOBASE_REPO)"
-"$PY_RC6" -c "import pytest" 2>/dev/null || fail "the rc6 venv has no pytest (run tests/interop/setup_venv_rc6.sh)"
+if ! "$PY_RC6" -c "import pytest" 2>/dev/null; then
+    echo "SKIP: the rc6 venv has no pytest (run tests/interop/setup_venv_rc6.sh)"; exit 77
+fi
 WORK="$(mktemp -d)"
 trap 'rm -r -- "$WORK"' EXIT
 export PYTHONDONTWRITEBYTECODE=1

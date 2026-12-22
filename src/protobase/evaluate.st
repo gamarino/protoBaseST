@@ -178,7 +178,7 @@ PBExpressionReader >> inPeriod: aRecord
 PBExpressionReader >> recomputed: aRecord name: aName
   (readPeriods notNil and: [readPeriods instant notNil]) ifFalse: [^ false].
   (aRecord isClassObject not and: [aRecord isKindOf: PBAtom]) ifFalse: [^ false].
-  ^ readPeriods recomputes: aRecord _pbRecordTypeName name: aName.
+  ^ readPeriods recomputes: (PBMigrations typeNameOf: aRecord) name: aName.
 
 "A member aMember reached through aStep of aHolder (nil for a cell origin): the agent's check of reached
  members (checking_reached) is the agent reader's; nothing here."

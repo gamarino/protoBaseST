@@ -363,6 +363,10 @@ PBResolution class >> expressionValueOf: aName in: aRecord registry: aRegistryOr
   resolved descriptor evaluates ifTrue: [
     ^ resolved descriptor valueFor: aRecord registryName: resolved registryName registry: aRegistryOrNil
       implicit: aBlockOrNil running: aRunning].
+  "_walk:record:... has passed over every Field without a default and gone on to the next definition, as rc6's
+   loop does (descriptors.py:281-284); a Field without a default is answered only when no later definition gives
+   a value, which rc6 answers MISSING (the computed vector read-empty-is_open: res_label's state ahead of
+   res_model's default, tests/unit/descriptor_resolution.st)."
   ^ (resolved descriptor valueFor: aRecord) == self undeclared
     ifTrue: [PBMissing default]
     ifFalse: [resolved value].

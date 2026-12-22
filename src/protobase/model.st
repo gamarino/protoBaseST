@@ -116,7 +116,7 @@ PBModelView >> entitiesMatching: aTextOrNil
   listed := session listEntities: aTextOrNil.
   byType := Dictionary new.
   (_PBNames sorted: self snapshot mutableNames asArray) do: [:name |
-    (byType at: (PBAgentWithholding cellTypeName: name) ifAbsentPut: [OrderedCollection new]) add: name].
+    (byType at: (PBMigrations cellTypeName: name) ifAbsentPut: [OrderedCollection new]) add: name].
   ^ listed collect: [:entity |
     | out |
     out := PBCatalogItems copy: entity.

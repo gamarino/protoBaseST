@@ -5,7 +5,8 @@
 # data_extensions, cluster) has one row per sub-part: a record, 'canonical', or each cluster
 # member. The tests of later tasks of phase 1 do not exist yet when this file is written: their
 # rows read "planned:<path>" and the check requires the file only for a row without the prefix.
-# STRICT=1 refuses "planned:" rows (the check of the last task of a phase). A phase-2 row (the registry
+# STRICT=1 refuses "planned:" rows (the check of the last task of a phase); STRICT=0 or unset does not, and
+# tests/run_tests.sh sets STRICT=1 unless its caller sets it. A phase-2 row (the registry
 # read side: the resolution of the parents vector, the registry vector read) follows the rules of a
 # phase-1 row; a section may have one row per phase. A plain section whose manifest entry holds a
 # 'canonical' vector (catalog_database) has a '<section>.canonical' sub-part too. A phase-3 row (the
@@ -26,6 +27,7 @@ fi
 exec python3 -I - "$HERE" "$REPO" "${STRICT:-}" <<'PY'
 import json, os, re, sys
 here, repo, strict = sys.argv[1:4]
+strict = strict not in ("", "0")
 manifest = json.load(open(os.path.join(here, "rc6", "manifest.json")))
 sections = {"statements": ("record_value",), "migrations": ("record",), "uml": ("record",),
             "keys_lifecycles": ("record",), "promote_note": (), "data_extensions": ()}

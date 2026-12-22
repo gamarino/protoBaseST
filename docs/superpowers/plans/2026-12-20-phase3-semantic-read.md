@@ -1424,7 +1424,7 @@ The questions are asked in one message, each with its recommendation:
 
 ## Out of scope (and where it goes)
 
-- **Phase 5 (writes):** every write of the semantic layer (`create`, updates, `install_module`, promotions, backfills, audits as writes, `declare_type` as a write, `supersede`). Also the recorded queries over pending writes (gate Q5), and the checks a catalog record makes when it is built (`semantic_checklist.tsv`, `test_catalog_atoms.py::test_intent_records_are_checked_when_built`: an `IntentRecord`, an `Intent` item and a `SemanticCatalog` built with a malformed or missing field; only a write builds them; routed by Task 8's fix round 1, rc6's eight texts recorded in the compose vectors' `raises`).
+- **Phase 5 (writes):** every write of the semantic layer (`create`, updates, `install_module`, promotions, backfills, audits as writes, `declare_type` as a write, `supersede`). Also the recorded queries over pending writes (gate Q5), and the checks a catalog record makes when it is built (`semantic_checklist.tsv`, `test_catalog_atoms.py::test_intent_records_are_checked_when_built`: an `IntentRecord`, an `Intent` item and a `SemanticCatalog` built with a malformed or missing field; only a write builds them; routed by Task 8's fix round 1, rc6's eight texts recorded in the compose vectors' `raises`). Also the refusal of `create(ORDER, number=9, big=True)` that `statements_checklist.tsv`'s row `test_a_defined_concept_is_read_on_a_version` asserts (a write naming a defined concept).
 - **Phase 6 (agent and reports):** the rest of the agent (writes, `history`, experiment, MCP, `coverage`, `commit_report`, `check_answerable`, `evaluate`).
 - **Not planned:**
   - a model cache beyond what Task 22's figures justify;

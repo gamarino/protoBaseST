@@ -562,7 +562,7 @@ PBCodec class >> wireOf: aValue atomRef: aBlock for: aHolder
   (aValue == true or: [aValue == false]) ifTrue: [^ aValue].
   (aValue isInteger and: [aValue between: self _intMin and: self _intMax]) ifTrue: [^ aValue].
   aValue isFloat ifTrue: [^ aValue].
-  ((aValue isKindOf: PBAtom) and: [aValue class ~~ PBOpaqueAtom and: [aValue isPBReference == true]]) ifTrue: [
+  ((aValue isKindOf: PBAtom) and: [(aValue isKindOf: PBOpaqueAtom) not and: [aValue isPBReference == true]]) ifTrue: [
     ^ aBlock value: aValue].
   ^ self toWire: aValue atomRef: aBlock for: aHolder.
 

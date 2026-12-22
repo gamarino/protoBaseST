@@ -79,11 +79,13 @@ transaction before and after a staged ``create`` and fails unless only the secon
 
 **Determinism (pre-flight F2, Step 3).** Two runs of the generator give different records: every entity cell is
 ``<type>#uuid4().hex`` (R260), every database a new ``origin``, so refs and cell names differ, and a ref of one run
-names another incarnation in the other (``ProtoReferenceError``). Measured over two runs of the
-first recording (1952 records each, in the same order): 11 identical; after masking cell names and refs, 1940 identical, the other 12 differing in rows (a Set
-end is walked by ``hash_key``, which depends on the cell names), in the data the kit's demo writes (its order totals
-and committed amounts) and in one version number of chapter 7's durability spaces. Records are therefore never vendored: every semantic harness records and
-replays in one run over one generated corpus (``rc6_semantic_corpus.sh``), as ``rc6_corpus_dumps.sh`` dumps it, and
+names another incarnation in the other (``ProtoReferenceError``). Measured over two runs of the first recording
+(1952 records each, in the same order; the corpus has grown since, to the 2279 calls counts.json pins): 11 identical;
+after masking cell names and refs, 1940 identical, the other 12 differing in rows (a Set end is walked by
+``hash_key``, which depends on the cell names), in the data the kit's demo writes (its order totals and committed
+amounts) and in one version number of chapter 7's durability spaces. Records are therefore never vendored: every
+semantic harness records and replays in one run over one generated corpus (``rc6_semantic_corpus.sh``), as
+``rc6_corpus_dumps.sh`` dumps it, and
 only the counts are pinned (``tests/conformance/vectors-semantic-answers/counts.json``, which
 ``tests/conformance/fetch_semantic_counts.sh`` checks: a count that varies between runs is a recorder bug).
 ``--check-refs`` opens every recorded ``ref`` with ``Database.snapshot_at`` in a fresh process over the final corpus
@@ -140,7 +142,8 @@ RECORDS = "_semantic.jsonl"
 SWEPT = "_semantic_databases.json"
 COUNTS = "semantic_counts.json"
 KINDS = ("describe", "list_entities", "catalog", "version", "verified_queries", "lineage", "query")
-CALLS = ("describe", "describe_qualified", "list_entities", "catalog", "version", "verified_queries", "lineage", "query")
+CALLS = ("describe", "describe_qualified", "list_entities", "catalog", "version", "verified_queries", "lineage",
+         "query")
 #: The modules whose databases are held out for gate Q4: none since its answer (decision P3-30), the count stays pinned.
 HELD_OUT_MODULES: frozenset = frozenset()
 #: The kit spaces whose trees the queries sweep runs: corpus space -> (database, which tables).
@@ -663,7 +666,8 @@ def finish(outdir: str, corpus: list) -> int:
         f.write("\n")
     print(f"py_rc6_semantic_record: {counts['total']} calls in {len(counts['calls'])} spaces "
           f"({', '.join(f'{kind} {n}' for kind, n in counts['kinds'].items())}); {counts['refusals']} refusals, "
-          f"{counts['pending_writes']} pending_writes ({counts['after_writes']} after writes), {counts['held_out_q4']} held out (q4); step 6: "
+          f"{counts['pending_writes']} pending_writes ({counts['after_writes']} after writes), "
+          f"{counts['held_out_q4']} held out (q4); step 6: "
           f"{counts['step6']['describe']} types, {counts['step6']['queries']} queries")
     return 0
 

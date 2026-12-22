@@ -4,7 +4,8 @@
  Task 18 (py_rc6_entity_reads.py AGENT_TESTS) with the rc6 venv and records each call of the agent's list_entities,
  describe, query, check_query and verified_queries a test function makes itself, and each call of the session's
  query, check_query, to_planner, diagnose and verified_queries (the session halves those tests compare an agent
- answer with), with the version it read, its arguments and rc6's answer or refusal (pinned by count and SHA-256).
+ answer with) and of its describe with qualifiers (the final fix wave, finding L230: rc6
+ test_diagnose_and_describe_explain_a_stored_qualified_concept's describe(ORDER, qualifiers={'region': 'AR'})), with the version it read, its arguments and rc6's answer or refusal (pinned by count and SHA-256).
  A call in raw mode or of the experiment's baseline (the agent beyond the step-6 subset, phase 6), and a call of any
  other function of rc6's agent module, is counted as unrecorded, never replayed; HOLDOUTS below names each counted
  call of another agent function and where its assertion is checked, and the test fails when the recording counts
@@ -43,7 +44,8 @@ replay := EntityReadReplay in: tree.
 made := QueryChecks record: tree set: 'agent'.
 c that: 'rc6 recorded the agent calls of the Task 18 rows, as pinned' is: made exitCode equals: 0.
 "Each counted call of an agent function the set does not record: { test id. kind. count. where its assertion is
- checked: a test file holding a check labelled with the rc6 test's name, or why it is not }. The one kept here:
+ checked: a test file holding a check labelled with the rc6 test's name; 'compared whole: <file>', a file that
+ names the rc6 test and compares every call it records whole; or why it is not }. The one kept here:
  rc6 test_the_agent_query_gives_the_same_caveat asserts the agent's caveat equal to to_json of the session's
  definition; both calls are recorded and each compared whole with rc6's, which are equal (the rc6 test passed)."
 holdouts := {
@@ -51,7 +53,7 @@ holdouts := {
   { 'unit/test_semantic_agent_history.py::test_a_required_fields_rule_is_screened_by_its_field'. 'agent _subject_finding'. 1. 'agent_internals.st' }.
   { 'unit/test_agent_operations.py::test_to_json'. 'agent to_json'. 4. 'agent_internals.st' }.
   { 'unit/test_agent_operations.py::test_to_json'. 'agent from_json'. 3. 'agent_internals.st' }.
-  { 'unit/test_agent_operations.py::test_a_storage_failure_during_evaluation_propagates_unchanged[0]'. 'agent query: OSError'. 3. 'deferred: the boundary passes a non-PBDBError unchanged (P3-35 (5), minor M2)' }.
+  { 'unit/test_agent_operations.py::test_a_storage_failure_during_evaluation_propagates_unchanged[0]'. 'agent query: OSError'. 3. 'deferred phase-6: the test plants the OSError by monkeypatching rc6''s Python evaluate; the boundary withholds such a failure (P3-49, agent_boundary.st)' }.
   { 'unit/test_agent_operations.py::test_no_agent_operation_shows_a_stored_value_through_an_error_explain_or_terms[0]'. 'agent check_answerable'. 5. 'deferred phase-6: check_answerable' }.
   { 'unit/test_agent_operations.py::test_no_agent_operation_shows_a_stored_value_through_an_error_explain_or_terms[1]'. 'agent check_answerable'. 5. 'deferred phase-6: check_answerable' }.
   { 'unit/test_agent_operations.py::test_to_json_refuses_a_record'. 'agent to_json'. 1. 'agent_internals.st' }.
@@ -59,8 +61,8 @@ holdouts := {
   { 'unit/test_semantic_extent.py::test_an_extent_as_of_reads_the_entities_of_that_version'. 'agent to_json'. 1. 'agent_internals.st' }.
   { 'unit/test_semantic_unknown.py::test_the_agent_reads_them_as_json_and_receives_the_skipped_caveat'. 'agent to_json'. 2. 'agent_internals.st' }.
   { 'unit/test_semantic_unknown.py::test_the_agent_keeps_only_the_caveats_it_knows_and_may_read'. 'agent _caveats'. 1. 'agent_internals.st' }.
-  { 'unit/test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute'. 'agent _caveats'. 1. 'agent_fail_closed.st' }.
-  { 'unit/test_semantic_definition_changes.py::test_the_agent_query_gives_the_same_caveat'. 'agent to_json'. 1. 'agent_replay.st' }.
+  { 'unit/test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute'. 'agent _caveats'. 1. 'compared whole: agent_fail_closed.st' }.
+  { 'unit/test_semantic_definition_changes.py::test_the_agent_query_gives_the_same_caveat'. 'agent to_json'. 1. 'compared whole: agent_replay.st' }.
   { 'unit/test_semantic_definition_changes.py::test_the_agent_redacts_a_statement_history_redacts'. 'agent history'. 1. 'deferred phase-6: history' }.
   { 'unit/test_semantic_definition_changes.py::test_m4_the_agent_judges_a_renamed_element_at_since_by_its_old_name'. 'agent _definition_screen'. 2. 'agent_internals.st' }.
   { 'unit/test_semantic_notes.py::test_an_exemption_is_shown_only_when_its_rule_is_not_withheld'. 'agent _without_query_notes'. 2. 'agent_internals.st' }.
@@ -75,12 +77,15 @@ counted := OrderedCollection new.
 c that: 'every counted call of an agent function the set does not record is a named hold-out (HOLDOUTS)' is:
   (counted collect: [:each | (each at: 1) , ' ' , (each at: 2) , ' ' , (each at: 3) printString]) asSet
   equals: (holdouts collect: [:each | (each at: 1) , ' ' , (each at: 2) , ' ' , (each at: 3) printString]) asSet.
-c that: 'each hold-out checked in a test file is checked there under the rc6 test''s name' is:
+c that: 'each hold-out checked in a test file has a check labelled with the rc6 test''s name there' is:
   ((holdouts select: [:each | (each at: 4) endsWith: '.st']) reject: [:each |
-    | name |
+    | name where |
     name := ((each at: 1) subStrings: ':') last.
     (name includes: $[) ifTrue: [name := name copyFrom: 1 to: (name indexOf: $[) - 1].
-    (FileReference path: (each at: 4)) contents includesSubstring: 'rc6 ' , name]) size
+    where := each at: 4.
+    (where beginsWith: 'compared whole: ')
+      ifTrue: [(FileReference path: (where copyFrom: 17 to: where size)) contents includesSubstring: 'rc6 ' , name]
+      ifFalse: [(FileReference path: where) contents includesSubstring: 'that: ''rc6 ' , name]]) size
   equals: 0.
 requests := replay requests.
 "The replay is cut where the space changes, so a space is read by one process only: each space's requests must be

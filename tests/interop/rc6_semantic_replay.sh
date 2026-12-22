@@ -33,16 +33,19 @@
 # - --driver FILE: the Smalltalk half that answers the records, in place of _st_rc6_semantic_replay.st, with the same
 #   arguments, output and --kinds list; it needs --kind. Task 19's rc6_query_spelling.sh gives
 #   _st_rc6_query_spelling.st, which asks each query through the model view's spelling.
-# Every selected kind must be one the driver (_st_rc6_semantic_replay.st, or --driver's) answers (its --kinds list); since Task 16 it answers
-# every kind of the recorder, and a kind it does not answer fails the run before the corpus is recorded.
+# Every selected kind must be one the driver (_st_rc6_semantic_replay.st, or --driver's) answers (its --kinds
+# list); since Task 16 it answers every kind of the recorder, and a kind it does not answer fails the run before the
+# corpus is recorded.
 # Of the selected records, two lists are held out, each counted, printed and pinned, never failed and never silent:
 # - "q4" (gate Q4: none since its answer, decision P3-30, whose test fixtures let the databases listing
 #   library_model or erp_priced be replayed; the list and its count stay, pinned at 0), 'held out (q4): N';
-# - pending_writes (a session that read writes no ref names; deferred to phase 5 by gate answer Q5, P3-31), 'held out (pending_writes): N'.
+# - pending_writes (a session that read writes no ref names; deferred to phase 5 by gate answer Q5, P3-31),
+#   'held out (pending_writes): N'.
 # Every other record is replayed and compared whole: there is no other bucket. Each list is pinned in
 # docs/not-done.md, per space, database and call kind with a total, between the lines '<!-- <list> begin -->' and
 # '<!-- <list> end -->': "q4-holdouts" (section "Held out for gate Q4", Task 11) and "pending-writes-holdouts"
-# (section "Deferred to phase 5: calls over uncommitted writes", Task 16; decision P3-31). The run fails when a list's total differs from counts.json's
+# (section "Deferred to phase 5: calls over uncommitted writes", Task 16; decision P3-31). The run fails when a list's
+# total differs from counts.json's
 # (tests/conformance/vectors-semantic-answers/counts.json: held_out_q4, pending_writes), or when the selected records
 # a list holds out differ, per space, database and kind, from the rows the selection covers.
 #
@@ -59,7 +62,11 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-usage() { echo "usage: rc6_semantic_replay.sh [--full] [--part i/n] | [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2] [--driver FILE]"; exit 2; }
+usage() {
+    echo "usage: rc6_semantic_replay.sh [--full] [--part i/n] | [--kind k,...] [--space glob] [--part i/n]" \
+        "[--keys k1,k2] [--driver FILE]"
+    exit 2
+}
 FULL=0
 FILTERED=0
 KINDS=""
@@ -86,7 +93,9 @@ done
 if [[ $FILTERED -eq 0 ]]; then
     FULL=1
 elif [[ $FULL -eq 1 ]]; then
-    echo "rc6_semantic_replay.sh: --full replays every kind over every space and takes no --kind, --space or --keys"; usage
+    echo "rc6_semantic_replay.sh: --full replays every kind over every space and takes no --kind, --space or" \
+        "--keys"
+    usage
 fi
 # Another driver answers only the kinds it lists, so it is given with --kind.
 if [[ $DRIVER_GIVEN -eq 1 && -z "$KINDS" ]]; then
@@ -96,12 +105,14 @@ fi
 source "$HERE/env_rc6.sh"
 # The call kinds: the recorder's own list (one list; it imports only the standard library at module level).
 CALLS="$(PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I -c 'import sys; sys.path.insert(0, sys.argv[1])
-import py_rc6_semantic_record as r; print(",".join(r.CALLS))' "$HERE")" || { echo "FAIL: the recorder's CALLS cannot be read"; exit 1; }
+import py_rc6_semantic_record as r; print(",".join(r.CALLS))' "$HERE")" \
+    || { echo "FAIL: the recorder's CALLS cannot be read"; exit 1; }
 # A comma-separated list of distinct non-empty items, each in ALLOWED (a comma-separated list) when one is given.
 check_list() {
     local option="$1" value="$2" allowed="$3" item
     local -A seen=()
-    [[ "$value" != *, && "$value" != ,* && "$value" != *,,* ]] || { echo "rc6_semantic_replay.sh: $option '$value' has an empty item"; usage; }
+    [[ "$value" != *, && "$value" != ,* && "$value" != *,,* ]] \
+        || { echo "rc6_semantic_replay.sh: $option '$value' has an empty item"; usage; }
     IFS=',' read -r -a items <<< "$value"
     for item in "${items[@]}"; do
         if [[ -n "$allowed" && ",$allowed," != *",$item,"* ]]; then
@@ -128,17 +139,20 @@ fail() { echo "FAIL: $*"; exit 1; }
 
 # The kinds the Smalltalk side answers.
 "$PROTOST" "$DRIVER" --kinds > "$TMP/kinds.log" 2>&1 \
-    || { cat "$TMP/kinds.log"; fail "_st_rc6_semantic_replay.st --kinds failed"; }
+    || { cat "$TMP/kinds.log"; fail "$(basename "$DRIVER") --kinds failed"; }
 SUPPORTED="$(sed -n 's/^kinds: //p' "$TMP/kinds.log")"
 [[ "$(wc -l < "$TMP/kinds.log")" -eq 1 && "$(head -1 "$TMP/kinds.log")" == "kinds: $SUPPORTED" ]] \
-    || { cat "$TMP/kinds.log"; fail "_st_rc6_semantic_replay.st --kinds printed more than its kinds"; }
+    || { cat "$TMP/kinds.log"; fail "$(basename "$DRIVER") --kinds printed more than its kinds"; }
 # Every selected kind is answered (Task 16 retired the 'not yet' bucket): checked before the corpus is recorded.
-for kind in ${KINDS:+${KINDS//,/ }}; do
-    [[ "$kind" == none || ",$SUPPORTED," == *",$kind,"* ]] || fail "_st_rc6_semantic_replay.st does not answer the kind '$kind'"
+KIND_LIST=()
+[[ -z "$KINDS" ]] || IFS=',' read -r -a KIND_LIST <<< "$KINDS"
+for kind in "${KIND_LIST[@]}"; do
+    [[ "$kind" == none || ",$SUPPORTED," == *",$kind,"* ]] \
+        || fail "$(basename "$DRIVER") does not answer the kind '$kind'"
 done
 if [[ -z "$KINDS" ]]; then
     [[ "$(tr ',' '\n' <<< "$SUPPORTED" | sort | paste -sd,)" == "$(tr ',' '\n' <<< "$CALLS" | sort | paste -sd,)" ]] \
-        || fail "_st_rc6_semantic_replay.st answers the kinds $SUPPORTED, the recorder records $CALLS"
+        || fail "$(basename "$DRIVER") answers the kinds $SUPPORTED, the recorder records $CALLS"
 fi
 
 if [[ -n "${RC6_CORPUS:-}" ]]; then
@@ -149,13 +163,18 @@ if [[ -n "${RC6_CORPUS:-}" ]]; then
     echo "NOTE: RC6_CORPUS=$RC6_CORPUS: replaying an earlier recording (a developer shortcut; the runner never sets it)"
     [[ -f "$RC6_CORPUS/semantic_counts.json" ]] || fail "RC6_CORPUS $RC6_CORPUS holds no semantic_counts.json"
     cmp -s "$RC6_CORPUS/semantic_counts.json" "$REPO/tests/conformance/vectors-semantic-answers/counts.json" \
-        || fail "RC6_CORPUS $RC6_CORPUS: its semantic_counts.json is not the pinned counts.json (a stale or foreign recording)"
-    newer="$(find "$HERE" "$REPO/examples" -maxdepth 3 \( -name 'py_rc6_corpus.py' -o -name 'py_rc6_semantic_record.py' -o -name 'rc6_semantic_corpus.sh' \
-        -o -name 'build_*.py' -o -name 'rc6_corpus_scripts.tsv' \) -newer "$RC6_CORPUS/semantic_counts.json" -print)"
+        || fail "RC6_CORPUS $RC6_CORPUS: its semantic_counts.json is not the pinned counts.json" \
+            "(a stale or foreign recording)"
+    newer="$(find "$HERE" "$REPO/examples" -maxdepth 3 \( -name 'py_rc6_corpus.py' -o -name 'py_rc6_semantic_record.py' \
+        -o -name 'rc6_semantic_corpus.sh' -o -name 'build_*.py' -o -name 'rc6_corpus_scripts.tsv' \) \
+        -newer "$RC6_CORPUS/semantic_counts.json" -print)"
     [[ -z "$newer" ]] || fail "RC6_CORPUS $RC6_CORPUS is older than the recorder files $newer; record it again"
     ln -s "$RC6_CORPUS" "$TMP/corpus" || fail "cannot link the corpus $RC6_CORPUS"
 else
     "$HERE/rc6_semantic_corpus.sh" "$TMP/corpus" || fail "rc6_semantic_corpus.sh could not record the corpus"
+    # A fresh recording is held to the pinned counts too, byte for byte, as RC6_CORPUS is (finding L178).
+    cmp -s "$TMP/corpus/semantic_counts.json" "$REPO/tests/conformance/vectors-semantic-answers/counts.json" \
+        || fail "the fresh corpus's semantic_counts.json is not the pinned counts.json"
 fi
 
 # The selection: per space with selected records to replay, replay/<n>/{requests.jsonl,expected.jsonl,labels.txt,
@@ -255,12 +274,13 @@ for n, space in enumerate(chosen, 1):
                 held_pending[(space, record["database"], call)] += 1
                 continue
             if call not in supported:
-                sys.exit(f"{space}/answers.jsonl:{line_no}: _st_rc6_semantic_replay.st does not answer {call!r}")
+                sys.exit(f"{space}/answers.jsonl:{line_no}: the driver does not answer {call!r}")
             if ("answer" in record) == ("refusal" in record):
                 sys.exit(f"{space}/answers.jsonl:{line_no}: a record holds neither or both of answer and refusal")
             outcome = "answer" if "answer" in record else "refusal"
             c["replay"] += 1
-            requests.append({"database": record["database"], "ref": record["ref"], "call": call, "args": record["args"]})
+            requests.append({"database": record["database"], "ref": record["ref"], "call": call,
+                             "args": record["args"]})
             expected.append({outcome: record[outcome], "members": record["members"]})
             labels.append(f"{space}:{line_no} {call} {record['source']}")
     if requests:
@@ -294,6 +314,12 @@ def pinned_list(name, counts_key):
     if not seen or total_row is None or total_row != sum(rows.values()):
         sys.exit(f"docs/not-done.md: the list {name} is missing, has no total row, or its rows do not add up to it"
                  f" ({total_row})")
+    if full:
+        # An orphan row (a space the corpus lacks, a kind the recorder does not record) would overstate the
+        # hold-outs (finding L177).
+        orphans = [key for key in rows if key[0] not in spaces or key[2] not in CALLS]
+        if orphans:
+            sys.exit(f"docs/not-done.md: the list {name} names spaces or kinds the corpus does not hold: {orphans}")
     if total_row != pinned_json[counts_key]:
         sys.exit(f"docs/not-done.md lists {total_row} records in {name};"
                  f" counts.json pins {counts_key} {pinned_json[counts_key]}")
@@ -311,6 +337,8 @@ if full:
     for space in chosen:
         for kind, pinned in sorted(pinned_json["calls"][space].items()):
             c = counts.get((space, kind), collections.Counter())
+            # Each selected record goes to exactly one of replay, q4 and pending (or the selection exits), so the
+            # second test restates the first; it is kept as a guard against a fourth bucket (P3-26).
             if c["selected"] != pinned or c["replay"] + c["q4"] + c["pending"] != pinned:
                 sys.exit(f"full replay: {space} {kind}: {c['replay']} replayed, {c['q4']} q4, {c['pending']}"
                          f" pending_writes of {c['selected']} selected; counts.json pins {pinned}")
@@ -329,7 +357,7 @@ while IFS=$'\t' read -r n space; do
     dir="$TMP/replay/$n"
     if ! "$PROTOST" "$DRIVER" "$TMP/corpus/$space" "$dir/requests.jsonl" "$dir/actual.jsonl" \
             > "$dir/st.log" 2>&1 || [[ "$(cat "$dir/st.log")" != "st rc6 semantic replay ok" ]]; then
-        cat "$dir/st.log"; fail "$space: _st_rc6_semantic_replay.st could not answer the space's calls"
+        cat "$dir/st.log"; fail "$space: $(basename "$DRIVER") could not answer the space's calls"
     fi
     if ! "$PY_RC6" -I "$HERE/compare_semantic.py" "$dir/expected.jsonl" "$dir/actual.jsonl" --strict \
             --labels "$dir/labels.txt" --calls "$dir/calls.txt" "${KEYS_ARGS[@]}" > "$dir/compare.log" 2>&1; then

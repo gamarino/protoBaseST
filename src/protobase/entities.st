@@ -33,9 +33,9 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
         of the catalog, is PBValidationError with rc6's text ('get: ...')
     attribute: aName of: aVersion
         what reading aName of the version answers, in rc6's order: a retired name is refused naming its migration;
-        an alias reads its element; an intent resolved through the registry must be one (else rc6's text) and is
-        then refused, PBNotSupportedError naming the intent and the entity's type (a bound intent is Task 19's,
-        invoking it phase 5's); a role is navigated (navigate:from:); a computed
+        an alias reads its element; an intent resolved through the registry must be one (else rc6's text) and
+        answers a PBBoundIntent of the version (decision P3-37; invoking it is phase 5's); a role is navigated
+        (navigate:from:); a computed
         attribute only the catalog declares (a defined concept or a data-declared one) is evaluated from its
         expression through the session's reader, in its expression's kind (a defined concept that reads itself is
         PBValidationError, rc6's text); anything else is read through the registry with the record's implicit
@@ -547,8 +547,13 @@ PBEntityReader >> implicitBlock: aSchema
  with aSchema as its migrated-names hook (rc6's session reads under resolution.reading_migrated(schema.python_read):
  a computed value a module defines reads a name a migration moved under its storage key; plan Task 22)."
 PBEntityReader >> implicitBlock: aSchema periods: aPeriodsOrNil
+  ^ self implicitBlock: aSchema periods: aPeriodsOrNil migrated: aSchema.
+
+"The same read context with aSchemaOrNil as its migrated-names hook (nil: none, as a module method's body reads in
+ rc6, PBEntityVersion >> _methodView)."
+PBEntityReader >> implicitBlock: aSchema periods: aPeriodsOrNil migrated: aSchemaOrNil
   ^ PBReadContext implicit: [:aNode | self implicitParentsOf: aNode in: aSchema] source: session snapshot
-    periods: aPeriodsOrNil migrated: aSchema.
+    periods: aPeriodsOrNil migrated: aSchemaOrNil.
 
 "The implicit-parents block of a record read with no catalog (a record built in memory under a registry): its type
  name, rc6's implicit parent of a semantic class's instance."
@@ -789,7 +794,7 @@ PBEntityReader >> versionOf: aRaw
   (PBExpressionEvaluator _isBoundReference: aRaw) ifTrue: [
     ^ PBEntityVersion reader: self
       record: (self convert: (aRaw at: 'version') entity: (aRaw at: 'entity') schema: schema notes: false)
-      entity: (aRaw at: 'entity') stored: nil bound: true].
+      entity: (aRaw at: 'entity') stored: (aRaw at: 'version') bound: true].
   (PBExpressionEvaluator _isAtom: aRaw) ifTrue: [
     ^ PBEntityVersion reader: self record: (self convert: aRaw entity: nil schema: schema) entity: nil
       stored: aRaw bound: false].
@@ -1037,7 +1042,9 @@ PBEntityVersion >> _setReader: aReader record: aRecord entity: aHandleOrNil stor
 PBEntityVersion >> isPBEntityVersion
   ^ true.
 
-PBEntityVersion >> reader
+"The entity reader this version was read by. Private (finding 12a M9): a version adds no public message a field
+ could be named."
+PBEntityVersion >> _reader
   ^ reader.
 
 "The record read, as rc6's Version.record answers it (the stored record as the migrations in force convert it, P3-9),
@@ -1063,7 +1070,7 @@ PBEntityVersion >> entity
 "The atom a role stored, for a version of a relationship atom (Task 12b); nil otherwise. Private: a version adds
  no public message a field could be named (rc6 test_a_field_named_stored_reads_on_an_atom_version)."
 PBEntityVersion >> _storedAtom
-  ^ stored.
+  ^ bound == true ifTrue: [nil] ifFalse: [stored].
 
 PBEntityVersion >> isBound
   ^ bound == true.
@@ -1071,8 +1078,9 @@ PBEntityVersion >> isBound
 PBEntityVersion >> typeName
   ^ PBMigrations typeNameOf: record.
 
+"As at: (finding N5 of the phase-final review: the same check of the name as rc6's __getitem__)."
 PBEntityVersion >> attribute: aName
-  ^ reader attribute: aName of: self.
+  ^ self at: aName.
 
 "The entity's notes in the session's version; a relationship atom without identity has none (rc6's text)."
 PBEntityVersion >> notes
@@ -1081,9 +1089,9 @@ PBEntityVersion >> notes
       , 'entity, or declare the relationship __identified__ = True so that its atoms live in cells of their own'].
   ^ reader notes: entity.
 
-"The stored record this version reads (rc6's _stored): the atom a role stored for a relationship atom, else the
- cell's record in the session's version for an entity (record is its conversion when a migration applies, a new
- record each read), else the record read."
+"The stored record this version reads (rc6's _stored): the atom a role stored for a relationship atom or the
+ version a version-bound reference holds (finding L214), else the cell's record in the session's version for an
+ entity (record is its conversion when a migration applies, a new record each read), else the record read."
 PBEntityVersion >> _storedRecord
   | found |
   stored isNil ifFalse: [^ stored].
@@ -1092,8 +1100,10 @@ PBEntityVersion >> _storedRecord
     found isNil ifFalse: [^ found]].
   ^ record.
 
-"Equal when of the same entity and the same stored record (rc6 Version.__eq__, by the stored record so that two
- reads of one migrated record, two conversions, are equal; the read API sketch's row get)."
+"Equal when of the same entity and the same stored record (the read API sketch's row get). rc6's Version.__eq__
+ compares the conversion's oid, _record.oid, which its session's conversion memo makes the same object on every
+ read of one saved record within a session (session.py:300-322); protoBaseST converts at every read and keeps no
+ memo, so it compares the stored record's oid, which names the same version within a session (P3-39)."
 PBEntityVersion >> = anObject
   self == anObject ifTrue: [^ true].
   (anObject isClassObject not and: [anObject isKindOf: PBEntityVersion]) ifFalse: [^ false].
@@ -1115,9 +1125,12 @@ PBEntityVersion >> cell
  entity), as rc6's version[name] (entities.py __getitem__ :720): an empty name, one that starts with '_', or what is
  not a String is refused with rc6's text."
 PBEntityVersion >> at: aName
-  ((aName isString and: [aName isSymbol not]) and: [aName notEmpty and: [aName first ~= $_]]) ifFalse: [
-    ^ PBValidationError signal: (PBStatements repr: aName) , ' is not an attribute name'].
-  ^ reader attribute: aName of: self.
+  | name |
+  "A Symbol is read as its String: rc6's str check has no counterpart for a Symbol (finding L216)."
+  name := (aName isString and: [aName isSymbol]) ifTrue: [aName asString] ifFalse: [aName].
+  ((name isString and: [name isSymbol not]) and: [name notEmpty and: [name first ~= $_]]) ifFalse: [
+    ^ PBValidationError signal: (PBStatements repr: name) , ' is not an attribute name'].
+  ^ reader attribute: name of: self.
 
 "Whether the catalog of the version's model gives aSelector as a name this version answers (S3-A): unary, not
  '_'-prefixed, an attribute's or a role's name or alias, or an intent's name (PBSchema answers:name:)."
@@ -1146,7 +1159,7 @@ PBEntityVersion >> doesNotUnderstand: aMessage
     ^ reader attribute: aMessage selector asString of: self].
   found := self _registryDefinitionOf: aMessage selector.
   found isNil ifFalse: [
-    view := found at: 3.
+    view := found first kind == #method ifTrue: [self _methodView] ifFalse: [found at: 3].
     ^ view _invoke: found first registry: (found at: 2) name: (found at: 4)
       call: (PBCall selector: aMessage selector asSymbol arguments: aMessage arguments)].
   ^ PBObjectView _notUnderstood: aMessage selector by: self.
@@ -1189,6 +1202,14 @@ PBEntityVersion >> resolve: aName
  each time; it holds nothing a later read could find stale."
 PBEntityVersion >> _registryView
   ^ PBObjectView record: self _convertedRecord reader: reader snapshot context: (reader implicitBlock: reader schema).
+
+"The registry view a module method of the record runs on: the registry view's, without the migrated-names hook.
+ rc6's Operations.attribute finds the method inside reading(), where the hook is installed, and the caller runs it
+ after reading() has exited, so a name a migration moved reads in the method's body as the record holds it (finding
+ L275 of the phase-final review; tests/unit/registry_method_reads.st)."
+PBEntityVersion >> _methodView
+  ^ PBObjectView record: self _convertedRecord reader: reader snapshot
+    context: (reader implicitBlock: reader schema periods: nil migrated: nil).
 
 "=== PBMembers (entities.py Members :807) ==========================================================
 

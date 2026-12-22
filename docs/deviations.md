@@ -500,8 +500,9 @@ collections with writes, and `PBCountedSet` since Task 22.
   position must be an int, not <Python type name>", so rc6's and protoBaseST's texts name the same number for the
   same index passed, but not for the same member (rc6's `quotes[1]` is protoBaseST's `quotes at: 2`). On an end
   that holds nothing rc6 raises Python's `IndexError` (whose text is the index), which has no counterpart:
-  protoBaseST refuses as a list of 0 does ("List position 0 out of range for a list of 0", or the type refusal),
-  `tests/unit/entity_read_roles.st` (rc6's answers recorded by `tests/interop/py_rc6_members_position.py`). Read
+  protoBaseST refuses as a list of 0 does ("List position 0 out of range for a list of 0", or the type refusal);
+  checked by `tests/unit/entity_read_roles.st` (rc6's answers, the `IndexError`'s class and text, recorded by
+  `tests/interop/py_rc6_members_position.py`). Read
   at a session date (`validAt:`, plan Task 13), a many end gives the members whose period holds then, and rc6's
   `Members` indexes them as a Python list (`list(self)[index]`), so past the last of them rc6 raises `IndexError`
   ("list index out of range"), again without a counterpart: protoBaseST refuses with P3-21's text, the count being
@@ -784,7 +785,11 @@ snapshot answer, checked by the store vectors (`tests/unit/semantic_loading.st`)
   two spaces over one storage verify each once. rc6's `_CHECKED` (the checks without code, for a transaction's own
   catalog) has no counterpart until a transaction's session exists (phase 5). A refusal is never kept, as in rc6.
   Measured (`perf stat -r 3`, DEV12, protoST 0.17.6): the replay of the chapter-14 space, 200 calls over 18
-  sessions, takes 72.4 s (+-0.9 %) with the memo against 99.0 s (+-2.0 %) without it.
+  sessions, takes 72.4 s (+-0.9 %) with the memo against 99.0 s (+-2.0 %) without it. The module directory in the
+  key is the space's, and the image directory reads the loaded classes at each lookup: a file loaded after a model
+  was kept that redefines or duplicates a listed module is not seen by the memo, which still answers the kept
+  model, where a fresh verification would see the new class (and refuse a second class for one module name). rc6's
+  `_VERIFIED` does not see a re-import of a module either (P3-18).
 - **A module with no Smalltalk version.** A database that lists one gives a session whose first read refuses with
   the registry's text, "Database '<name>' lists modules this process cannot load: ..." (decision P2-2, pre-flight
   F27), where rc6, which imports the module, answers. The rc6 corpus has two such modules, `library_model` and

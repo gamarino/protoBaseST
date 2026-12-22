@@ -34,6 +34,8 @@
  recomputes it over the prices whose period holds (expressions.py _recomputed; RegistryReader.default walks
  resolution.definitions, past the record's own stored value), never the stored 500: 500 with no date, 97 at
  2026-07-01 (only the first price holds), 197 at 2026-10-01 (both hold). An own attribute still resolves first.
+ rc6's answers for the same shape at those dates (97, 197) are recorded and compared, through a session query and
+ its PBQueryReader, in tests/unit/registry_method_reads.st (case vt; findings L131 and L150).
 
  SKIP of the parts over rc6 spaces without the rc6 interop venv."
 
@@ -177,7 +179,10 @@ c that: 'every recorded starting read is answered here' is: startReplay writeAct
 c that: 'the ERP experiment''s starting cells and the fresh process''s reads answer as rc6''s (compare_semantic.py --strict)'
   is: (compared value: startTree) equals: 0.
 "The fresh process's three lines, rebuilt from protoBaseST's own answers (actual.jsonl): the visit's stored type
- and minutes, its day, minutes and computed 'long', and the extent's rows as Python prints them."
+ and minutes, its day, minutes and computed 'long', and the extent's rows as Python prints them. The answers are
+ those of the reads the recorder repeated on the space the second process left, at its last version (the get, the
+ attribute 'long' and the extent query: py_rc6_entity_reads.py record_second_process), not the second process's
+ own reads; its printed lines are compared with what protoBaseST answers at that version."
 outputs := json parse: (FileReference path: startTree , '/outputs.json') contents.
 actual := startReplay lines: 'actual.jsonl'.
 answers := ((1 to: startReplay requests size)

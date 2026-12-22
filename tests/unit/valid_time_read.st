@@ -1,4 +1,4 @@
-"EXPECT: ok 14"
+"EXPECT: ok 17"
 "Valid time read at a session date, lineages and the session date itself (plan phase 3, Task 13; proto_db decisions
  D108, D109, D111; protoBaseST decisions P3-21 and P3-22).
 
@@ -50,6 +50,18 @@ refusalOf := [:aForm | Dictionary new at: 'class' put: (aForm at: 'error'); at: 
 made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
 c that: 'rc6 built the ERP database and recorded its answers at dates' is: made exitCode equals: 0.
 rec := json parse: (FileReference path: tree , '/valid_time.json') contents.
+"The recording is pinned by its count of values and the SHA-256 of its normal form (../interop/rc6_pin.py; findings
+ L115 and C1 of the phase-final review), and holds the dates the checks below read."
+c that: 'the valid-time recording is pinned: its values and the SHA-256 of its normal form (rc6_pin.py)'
+  is: (OSProcess run: 'bash' arguments: { '-c'. 'source ../interop/env_rc6.sh && "$PY_RC6" -I ../interop/rc6_pin.py "$1" "$2"'.
+    'pin'. tree , '/valid_time.json'. '' }) output trimSeparators
+  equals: 'values 125 sha256 a2acf80e14816da27abe77a6808fd58978e9383a6c77e77e3186c1eb27c4a8c8'.
+c that: 'the recording reads the gadget''s agreements without a date and at the four dates'
+  is: ((rec at: 'members') keys asSortedCollection: [:a :b | a <= b]) asArray
+  equals: #('2026-03-15' '2026-06-30' '2026-07-01' '2026-09-01' 'none').
+c that: 'the recording reads the ordered terms without a date and at the three dates'
+  is: (((rec at: 'ordered') at: 'members') keys asSortedCollection: [:a :b | a <= b]) asArray
+  equals: #('2026-01-01' '2026-03-15' '2026-09-01' 'none').
 
 "--- the ERP database: the gadget's agreements at a date --------------------------------------------------------"
 

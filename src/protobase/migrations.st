@@ -74,9 +74,9 @@ with no class in this process, as every record proto_db wrote is here) answers a
 generic record class, PBEntityRecord (entities.st, plan Task 12a, decision P3-19), of the same type name. A conversion keeps the record's attribute order: the from key leaves, the to key keeps its place or is
 appended, and a stored field parents or with_parents (R157) stays last, as rc6's _with_state writes the state.
 
-Nothing is cached (decision P3-13): every answer is a function of the arguments. What an entity version answers
-for record and for an alias is Task 19's (decision P3-9); the session's read through these messages is Tasks 11
-and 12a's. The writes (declare, accept, backfill, dry run, promotion) are phase 5's."
+Nothing is cached (decision P3-13): every answer is a function of the arguments. An entity version answers record
+as the converted record and an alias as its element (decision P3-9); the session reads through these messages
+(PBEntityReader convert:entity:schema:). The writes (declare, accept, backfill, dry run, promotion) are phase 5's."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -319,6 +319,14 @@ PBMigrations class >> _own: aRecord name: aName ifAbsent: aBlock
 PBMigrations class >> _holds: aRecord name: aName
   self _own: aRecord name: aName ifAbsent: [^ false].
   ^ true.
+
+"The type name the cell name aName gives: the text before its last '#', nil when it has none. The one owner of
+ the cell-name type rule (finding N4): PBSemanticQueryEngine prefixOf: (Python's name.rsplit('#', 1)[0]) and
+ familyPrefixOf: (family_cells' name.rpartition('#')[0]) and PBAgentWithholding cellTypeName: read it."
+PBMigrations class >> cellTypeName: aName
+  | at |
+  at := (aName size to: 1 by: -1) detect: [:i | (aName at: i) = $#] ifNone: [0].
+  ^ at = 0 ifTrue: [nil] ifFalse: [aName copyFrom: 1 to: at - 1].
 
 "The type name of a record, nil for a value that is no record."
 PBMigrations class >> typeNameOf: aValue

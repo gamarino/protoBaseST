@@ -892,9 +892,10 @@ PBSemanticDiagnosis >> _unitPath: anOwner element: anElement
       typeName := found at: 'target']].
   ^ { steps. found includesKey: 'target' }.
 
-"How a value of the probe is told from another (Python's repr)."
+"How a value of the probe is told from another (Python's repr; rc6's _distinct_per_group calls repr without a
+ catch, diagnostics.py:344)."
 PBSemanticDiagnosis class >> _keyOf: aValue
-  ^ [PBStatements repr: aValue] on: Error do: [:e | e return: aValue printString].
+  ^ PBStatements repr: aValue.
 
 "Whether, in some group of the probe, aTerm takes more than one value; nil when the probe fails."
 PBSemanticDiagnosis >> _distinctPerGroup: aGroupBy term: aTerm

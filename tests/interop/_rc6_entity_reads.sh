@@ -73,8 +73,8 @@ PINNED_CALLS_diagnostics=75
 PINNED_SHA256_diagnostics=930908321f5da5ca8bff57a0fb546ed9826c5a67803d3267fdbe6fbd9b53663b
 PINNED_CALLS_enforced=28
 PINNED_SHA256_enforced=d15b13b35fbbe39d798ad7309f17cfb659f137ff6bdd8a7bbfa9548e8c8bc5b0
-PINNED_CALLS_agent=1260
-PINNED_SHA256_agent=b94652f9e79ac9f03362020f079f99b2099af54936c768a8a64453549fda8caa
+PINNED_CALLS_agent=1261
+PINNED_SHA256_agent=efde58adc84c3cce57279b58755f900cb468040529261ea579a45292f65ded8e
 PINNED_CALLS_front=17
 PINNED_SHA256_front=4c9b4424c077eb246ac684f0a4a7f78e04103c9f6b2d112df23d0652a8596a15
 fail() { echo "FAIL: $*"; exit 1; }
@@ -110,8 +110,8 @@ with open(os.path.join(out, "out", "run.json"), encoding="utf-8") as f:
 requests, expected, labels, kinds = [], [], [], []
 for call in run["calls"]:
     request = {k: call[k] for k in ("fn", "space", "database", "ref", "number") if k in call}
-    for key in ("valid_at", "cell", "steps", "name", "role", "type_name", "version", "item", "tree", "members", "ast",
-                "defaults", "args"):
+    for key in ("valid_at", "cell", "steps", "name", "role", "type_name", "qualifiers", "version", "item", "tree",
+                "members", "ast", "defaults", "args"):
         if key in call:
             request[key] = call[key]
     requests.append(request)

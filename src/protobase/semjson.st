@@ -291,9 +291,12 @@ PBSemanticJson class >> _readLeaf: v kind: aKind
     ^ PBValidationError signal: 'A typed value {' , (PBStatements repr: key) , ': text} holds a string, not '
       , (PBStatements repr: text)].
   ^ [self _typed: key text: text] on: Error do: [:e |
+    e class == Error ifFalse: [e pass].
     e return: (PBValidationError signal: (PBStatements repr: text) , ' is not a ' , key)].
 
-"The typed value of the kind aKey that aText spells; an Error when it spells none."
+"The typed value of the kind aKey that aText spells; an Error (the class itself, as the parse and the date and time
+ constructors signal it: rc6 catches ValueError, InvalidOperation and binascii.Error, operations.py:295) when it
+ spells none. Any other failure passes (finding L202)."
 PBSemanticJson class >> _typed: aKey text: aText
   | found |
   aKey = 'cell' ifTrue: [^ PBMutableObject name: aText].
@@ -322,7 +325,8 @@ PBSemanticJson class >> _readDate: aText
   ^ CalendarDate year: (self _digits: aText from: 1 to: 4) month: (self _digits: aText from: 6 to: 7)
     day: (self _digits: aText from: 9 to: 10).
 
-"{ hour. minute. second. microsecond. the UTC offset in seconds, or nil } of HH:MM[:SS[.f{1,6}]][Z|+HH:MM|-HH:MM]."
+"{ hour. minute. second. microsecond. the UTC offset in seconds, or nil } of
+ HH:MM[:SS[.f{1,6}]][Z|+HH:MM|-HH:MM|+HHMM|-HHMM], as Python's fromisoformat reads them."
 PBSemanticJson class >> _clock: aText
   | body offset at sign micro second fraction |
   body := aText.
@@ -332,9 +336,10 @@ PBSemanticJson class >> _clock: aText
   at > 0 ifTrue: [
     | zone |
     zone := body copyFrom: at + 1 to: body size.
-    (zone size = 5 and: [(zone at: 3) = $:]) ifFalse: [^ self error: 'not an offset'].
+    ((zone size = 5 and: [(zone at: 3) = $:]) or: [zone size = 4]) ifFalse: [^ self error: 'not an offset'].
     sign := (body at: at) = $- ifTrue: [-1] ifFalse: [1].
-    offset := sign * (((self _digits: zone from: 1 to: 2) * 3600) + ((self _digits: zone from: 4 to: 5) * 60)).
+    offset := sign * (((self _digits: zone from: 1 to: 2) * 3600)
+      + ((self _digits: zone from: zone size - 1 to: zone size) * 60)).
     body := body copyFrom: 1 to: at - 1].
   (body size >= 5 and: [(body at: 3) = $:]) ifFalse: [^ self error: 'not a time'].
   second := 0. micro := 0.
@@ -347,12 +352,12 @@ PBSemanticJson class >> _clock: aText
       micro := (self _digits: fraction from: 1 to: fraction size) * (10 raisedTo: 6 - fraction size)]].
   ^ { self _digits: body from: 1 to: 2. self _digits: body from: 4 to: 5. second. micro. offset }.
 
+"A time, with its UTC offset when aText gives one (rc6's time.fromisoformat; finding L203)."
 PBSemanticJson class >> _readTime: aText
   | clock |
   clock := self _clock: aText.
-  (clock at: 5) isNil ifFalse: [^ self error: 'a time with an offset'].
   ^ TimeOfDay hour: (clock at: 1) minute: (clock at: 2) second: (clock at: 3) microsecond: (clock at: 4)
-    fold: 0 zone: nil.
+    fold: 0 zone: ((clock at: 5) isNil ifTrue: [nil] ifFalse: [ZoneOffset microseconds: (clock at: 5) * 1000000]).
 
 PBSemanticJson class >> _readDateTime: aText
   | date clock |

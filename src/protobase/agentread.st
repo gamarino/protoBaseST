@@ -126,10 +126,9 @@ PBAgentWithholding >> subtypes: aTypeName
 PBAgentWithholding >> candidates: aTypesOrNil
   ^ _PBNames sorted: (aTypesOrNil isNil ifTrue: [entities keys] ifFalse: [aTypesOrNil]) asArray.
 
+"The type name the cell name aName gives, nil when none (PBMigrations cellTypeName:, the rule's one owner)."
 PBAgentWithholding class >> cellTypeName: aName
-  | at |
-  at := (aName size to: 1 by: -1) detect: [:i | (aName at: i) = $#] ifNone: [0].
-  ^ at = 0 ifTrue: [nil] ifFalse: [aName copyFrom: 1 to: at - 1].
+  ^ PBMigrations cellTypeName: aName.
 
 "The types an entity cell may hold, from its name (R260); nil (any) when not catalogued."
 PBAgentWithholding >> cellType: aName
@@ -722,6 +721,15 @@ PBAgentRead >> _listEntities: aFilterOrNil limit: aLimit after: anAfterOrNil
         out]) asArray.
       'next' -> page last }].
 
+"The parsed 'next' token anAfter spells (base64 of JSON text), nil when it spells none. A parse failure (the
+ class Error itself, as base64Decoded, utf8Decoded and the JSON parse signal it; rc6 catches binascii.Error and
+ ValueError, operations.py:655) reads nil; any other failure passes (finding N6)."
+PBAgentRead class >> _tokenOf: anAfter
+  ^ [(anAfter isString and: [anAfter isSymbol not and: [(anAfter size \\ 4) = 0]])
+      ifTrue: [PBSemanticJson jsonModule parse: anAfter base64Decoded utf8Decoded]
+      ifFalse: [nil]]
+    on: Error do: [:e | e class == Error ifFalse: [e pass]. e return: nil].
+
 PBAgentRead class >> _badToken
   ^ PBValidationError signal: 'after is the ''next'' token a list_entities answer gave'.
 
@@ -732,10 +740,7 @@ PBAgentRead >> _pageStart: aLimit after: anAfterOrNil
     ^ PBValidationError signal: 'limit is an int from 1 to ' , self class listLimitMax printString , ', not '
       , (PBStatements repr: aLimit)].
   anAfterOrNil isNil ifTrue: [^ { session snapshot. nil }].
-  token := [(anAfterOrNil isString and: [anAfterOrNil isSymbol not and: [(anAfterOrNil size \\ 4) = 0]])
-      ifTrue: [PBSemanticJson jsonModule parse: anAfterOrNil base64Decoded utf8Decoded]
-      ifFalse: [nil]]
-    on: Error do: [:e | e return: nil].
+  token := self class _tokenOf: anAfterOrNil.
   ((token isKindOf: Dictionary) and: [((token at: 'ref' ifAbsent: [nil]) isString)
       and: [(#('root' 'cell') includes: (token at: 'kind' ifAbsent: [nil]))
       and: [(fields := token at: 'after' ifAbsent: [nil]) isString and: [fields notEmpty]]]]) ifFalse: [
@@ -1125,14 +1130,7 @@ PBAgentRead >> _withInstant: aTree
   kind := kinds isEmpty
     ifTrue: [text size = 10 ifTrue: ['date'] ifFalse: ['datetime']]
     ifFalse: [kinds anyOne].
-  instant := [kind = 'date'
-      ifTrue: [PBSemanticJson _readDate: text]
-      ifFalse: [text size = 10
-        ifTrue: [| date | date := PBSemanticJson _readDate: text.
-          DateTime year: date year month: date month day: date day hour: 0 minute: 0 second: 0 microsecond: 0
-            fold: 0 zone: nil]
-        ifFalse: [PBSemanticJson _readDateTime: text]]]
-    on: Error do: [:e | e return: nil].
+  instant := self class _instantOf: text kind: kind.
   instant isNil ifTrue: [
     ^ PBValidationError signal: 'A query''s ''valid_at'' is the instant it reads the world at, and the periods it '
       , 'reads are of ' , kind , 's: give it as ISO 8601 text such as '
@@ -1142,6 +1140,20 @@ PBAgentRead >> _withInstant: aTree
   (PBItemMap keysOf: aTree) do: [:key | out at: key put: (aTree at: key)].
   out at: 'valid_at' put: instant.
   ^ out.
+
+"The instant of kind aKind ('date' or 'datetime') aText spells as a query's valid_at, nil when it spells none (a
+ date's text alone reads as its midnight datetime). A parse failure (the class Error itself, as the date and time
+ readers and constructors signal it; rc6 catches ValueError, operations.py:1658) reads nil; any other failure
+ passes (finding N6)."
+PBAgentRead class >> _instantOf: aText kind: aKind
+  ^ [aKind = 'date'
+      ifTrue: [PBSemanticJson _readDate: aText]
+      ifFalse: [aText size = 10
+        ifTrue: [| date | date := PBSemanticJson _readDate: aText.
+          DateTime year: date year month: date month day: date day hour: 0 minute: 0 second: 0 microsecond: 0
+            fold: 0 zone: nil]
+        ifFalse: [PBSemanticJson _readDateTime: aText]]]
+    on: Error do: [:e | e class == Error ifFalse: [e pass]. e return: nil].
 
 "=== screening (_origins :1443, _check_origins :1466, _screened :1577) ============================="
 

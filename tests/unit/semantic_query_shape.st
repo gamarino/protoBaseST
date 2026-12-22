@@ -1,4 +1,4 @@
-"EXPECT: ok 26"
+"EXPECT: ok 27"
 "The semantic query engine: origins, where, select, of_type, order_by, limit and the planner translation (plan
  phase 3, Task 14a). Three parts.
 
@@ -185,6 +185,10 @@ made := OSProcess run: 'bash' arguments: { '-c'.
   'build'. erpTree , '/space'. erpTree , '/recorded.jsonl' }.
 c that: 'rc6 built the ERP database and answered the chapters'' queries' is: made exitCode equals: 0.
 made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
+c that: 'the chapters'' query recording is pinned: its values and the SHA-256 of its normal form (rc6_pin.py; finding L123)'
+  is: (OSProcess run: 'bash' arguments: { '-c'. 'source ../interop/env_rc6.sh && "$PY_RC6" -I ../interop/rc6_pin.py "$1" "$2"'.
+    'pin'. erpTree , '/recorded.jsonl'. '--jsonl' }) output trimSeparators
+  equals: 'values 518 sha256 7a0dc82513379a04c10bd74eaaa1ed85ed1b705312a6c6d8a7d47aab949ba72e'.
 "recorded.jsonl as the replay's requests (fn query, the space, database erp) and expected.jsonl."
 out := WriteStream on: String new.
 (erpReplay lines: 'recorded.jsonl') do: [:r |

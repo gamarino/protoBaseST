@@ -225,16 +225,13 @@ PBSemanticQueryEngine class >> check: aTree
 "The type prefix of the cell name aName: what precedes its last '#', all of it when it has none (Python's
  name.rsplit('#', 1)[0])."
 PBSemanticQueryEngine class >> prefixOf: aName
-  | at |
-  at := (1 to: aName size) reverse detect: [:i | (aName at: i) = $#] ifNone: [0].
-  ^ at = 0 ifTrue: [aName] ifFalse: [aName copyFrom: 1 to: at - 1].
+  ^ (PBMigrations cellTypeName: aName) ifNil: [aName].
 
 "The type prefix of the cell name aName as an extent reads it (migrations.family_cells: name.rpartition('#')[0]):
  what precedes its last '#', and '' when it has none, so a cell whose name has no '#' is in no extent. prefixOf:
  is the rsplit form the other readers of rc6 use (_static_types, _check_declared, _Reads)."
 PBSemanticQueryEngine class >> familyPrefixOf: aName
-  (aName includes: $#) ifFalse: [^ ''].
-  ^ self prefixOf: aName.
+  ^ (PBMigrations cellTypeName: aName) ifNil: [''].
 
 "Python's isinstance(value, datetime.date): a CalendarDate or a DateTime."
 PBSemanticQueryEngine class >> _isInstant: aValue
@@ -1295,7 +1292,6 @@ PBQueryReader >> _declared: aRecord name: aName
         , (PBStatements repr: aName)].
   ^ true.
 
-"What the registry chain gives aRecord for aName (rc6's _SessionReader.default), PBMissing default for nothing."
 "A value the code registry resolves (a computed attribute or aggregate a module declares), evaluated under the
  query's periods, as rc6's reading_periods carries them into every read of the query (plan Task 14a fix round 1);
  the walk starts past aRecord's own attributes, so a maintained aggregate recomputed at the query's date is the

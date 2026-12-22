@@ -92,7 +92,10 @@ The set agent (Task 18) records the agent operations of AGENT_OPERATIONS (list_e
 check_query, verified_queries) a test function of AGENT_TESTS calls itself, each with its arguments as the agent receives them, the
 current version of its database at the call and rc6's answer or refusal ("fn": "agent_<name>"). A call a test
 function makes itself to any other function of the agent's module (history, _caveats, to_json, ...) is a
-hold-out, counted in the test's "unrecorded" as "agent <name>". The session's query, check_query, to_planner,
+hold-out, counted in the test's "unrecorded" as "agent <name>". Only module-level functions of the agent's module
+are counted: a call of a class-level internal (``_Strictest.rule_withheld``) or of another module's internal
+(``describe_operand`` of proto_db.semantic.expressions) is neither recorded nor counted here; the rc6 tests that
+make one are ported in tests/unit/agent_fail_closed.st, which records them. The session's query, check_query, to_planner,
 diagnose and verified_queries calls these test functions make themselves (the session halves their assertions
 compare an agent answer with) are recorded as the sets query and checks record them. A call in raw mode
 or of the experiment's baseline is phase 6 and counted in the test's "unrecorded" ("agent raw <name>", "agent
@@ -797,15 +800,17 @@ def query_form(answer):
     return py_rc6_semantic_record.answer_form(answer)
 
 
-def recorder(fn_name, original, describe, replay, direct=False, shape=None, form_of=None):
+def recorder(fn_name, original, describe, replay, direct=False, shape=None, form_of=None, when=None):
     """Wrap ``original``: an outermost call is recorded with its outcome; ``describe(args)`` gives the session and the
     call's arguments in the record, ``replay(fresh_session, args)`` repeats it on a fresh snapshot session (at the
     session's valid_at). With ``direct``, only a call a test function makes itself is recorded; with ``shape``, the
     answer recorded is ``shape(result)`` (the wrapper still returns the result); with ``form_of``, the answer is
-    written by it instead of answer_form."""
+    written by it instead of answer_form; with ``when``, only a call for which ``when(args)`` is true is recorded
+    (the other calls are not of the set)."""
     written = answer_form if form_of is None else form_of
     def wrapped(*args, **kwargs):
-        if CURRENT["test"] is None or CURRENT["depth"] or (direct and not _from_a_test()):
+        if CURRENT["test"] is None or CURRENT["depth"] or (direct and not _from_a_test()) \
+                or (when is not None and not when(*args, **kwargs)):
             return original(*args, **kwargs)
         CURRENT["depth"] += 1
         try:
@@ -1136,9 +1141,27 @@ def _agent_given(original, args, kwargs) -> dict:
     return dict(inspect.signature(original).bind(*args, **kwargs).arguments)
 
 
+def _qualified(self, type_name, *, qualifiers=None):
+    return qualifiers is not None
+
+
+def _describe_args(self, type_name, *, qualifiers=None):
+    import py_rc6_semantic_record
+    return self, {"type_name": type_name, "qualifiers": py_rc6_semantic_record.arg_form(qualifiers)}
+
+
+def _describe_replay(fresh, self, type_name, *, qualifiers=None):
+    return fresh.describe(type_name, qualifiers=qualifiers)
+
+
 def patch_agent():
     """The set agent (plan Task 18): the agent operations of AGENT_OPERATIONS, in their module and in every test
-    module that imported them by name (patch_module)."""
+    module that imported them by name (patch_module); and the session's describe with qualifiers a test function
+    calls itself (fn describe; final fix wave, finding L230: the qualified describe of
+    test_diagnose_and_describe_explain_a_stored_qualified_concept)."""
+    cls = session_module.SemanticSession
+    cls.describe = recorder("describe", cls.describe, _describe_args, _describe_replay, direct=True,
+                            when=_qualified)
     for name in AGENT_OPERATIONS:
         original = getattr(agent_operations, name)
         wrapped = agent_recorder(name, original)

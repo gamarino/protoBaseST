@@ -1,4 +1,4 @@
-"EXPECT: ok 32"
+"EXPECT: ok 41"
 "The rc6 tests of the step-6 agent subset that call no agent operation themselves (plan phase 3, Task 18), so the
  agent set of ../interop/py_rc6_entity_reads.py records nothing for them: each is ported here with its own inputs
  and its own assertions (the expected values are those the rc6 test asserts). The inputs that come from a database
@@ -22,7 +22,7 @@ AgentRulePolicy >> _setWithheld: aNames
 AgentRulePolicy >> ruleWithheld: aRule
   ^ withheld includes: aRule.
 
-| c work made space db session model json jsonOf withholding policy many tree found answer notes copyModel order
+| c work made space db session model json jsonOf agentJson withholding policy many tree found answer notes copyModel order
   customer link now then screen caveat tr record company |
 c := Check new.
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
@@ -204,10 +204,32 @@ c that: 'rc6 test_every_cardinality_has_its_quantity: a language without templat
 "rc6 test_to_json_refuses_a_record."
 company := ((((PBAgentRead on: session) listEntities: 'acme.core.Company') at: 'entities')
   detect: [:entity | (entity at: 'type_name') = 'acme.core.Company']) at: 'cells'.
+made := OSProcess run: 'bash' arguments: { '-c'.
+  'source ../interop/env_rc6.sh && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" '
+    , '../interop/py_rc6_agent_json.py "$0" > "$1"'.
+  work , '/demo/space'. work , '/agent_json.jsonl' }.
+made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
+c that: 'the agent JSON recording is pinned: its values and the SHA-256 of its normal form (rc6_pin.py)'
+  is: (OSProcess run: 'bash' arguments: { '-c'. 'source ../interop/env_rc6.sh && "$PY_RC6" -I ../interop/rc6_pin.py "$1" --jsonl'.
+    'pin'. work , '/agent_json.jsonl' }) output trimSeparators
+  equals: 'values 28 sha256 bb59e4f8e5fb4879151796fc86e7c2f892f4ce9f4892929bf0be8fd4d585c7af'.
+agentJson := ((FileReference path: work , '/agent_json.jsonl') contents subStrings: (String with: Character lf))
+  collect: [:l | json parse: l].
+"A time read back from the agent's JSON, with or without a UTC offset (finding L203), as rc6's from_json reads it
+ (time.fromisoformat), written again by toJson:, or refused with rc6's text."
+(agentJson select: [:each | (each at: 'case') = 'from_json_time']) do: [:each |
+  c that: 'from_json reads the time ' , (each at: 'input') , ' as rc6''s'
+    is: ([Dictionary new at: 'answer' put: (PBAgentRead toJson: (PBSemanticJson fromJson: (Dictionary new
+        at: 'time' put: (each at: 'input'); yourself) kind: 'query')); yourself]
+      on: PBDBError do: [:e | e return: (Dictionary new at: 'refusal' put: (Dictionary new
+        at: 'class' put: (PBAgentRead rc6Kind: e); at: 'text' put: e messageText; yourself); yourself)])
+    equals: (each copy removeKey: 'case'; removeKey: 'input'; yourself)].
 tr := db newTransaction.
-[record := (PBMutableObject name: company first) get: tr.
-  c that: 'rc6 test_to_json_refuses_a_record: a record has no JSON form of its own'
-    signals: PBValidationError containing: 'record' during: [PBAgentRead toJson: { record }]]
+[record := (PBMutableObject name: (company asSortedCollection: [:a :b | a <= b]) first) get: tr.
+  c that: 'rc6 test_to_json_refuses_a_record: a record has no JSON form of its own (rc6''s class and whole text, recorded)'
+    is: ([PBAgentRead toJson: { record }. nil] on: PBValidationError do: [:e |
+      e return: (Dictionary new at: 'class' put: (PBAgentRead rc6Kind: e); at: 'text' put: e messageText; yourself)])
+    equals: ((agentJson detect: [:each | (each at: 'case') = 'to_json_record']) copy removeKey: 'case'; yourself)]
   ensure: [tr abort].
 c report displayNl]
   ensure: [
