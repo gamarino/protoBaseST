@@ -2,7 +2,7 @@
 # The replay driver of the semantic layer (plan phase 3, Task 2b; extended per call kind by Tasks 11-15; the full
 # corpus replay of Task 16, decision P3-26):
 #   rc6_semantic_replay.sh [--full] [--part i/n]
-#   rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2]
+#   rc6_semantic_replay.sh [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2] [--driver FILE]
 # The full replay (--full, the default when no --kind, --space or --keys is given) replays every call kind over every
 # space and is far over the runner's per-test cap in one process; the runner runs it as five parts instead
 # (rc6_semantic_replay_part<i>.sh, each --part i/5 of the full replay; TOOLING lists this file).
@@ -30,7 +30,10 @@
 #   given no space fails.
 # - --keys k1,k2: handed to compare_semantic.py: only these keys of each answer are compared, strictly (a layer task
 #   that owns only part of an answer, such as Task 10's 'migrations' key of describe). Printed as a NOTE line.
-# Every selected kind must be one _st_rc6_semantic_replay.st answers (its --kinds list); since Task 16 it answers
+# - --driver FILE: the Smalltalk half that answers the records, in place of _st_rc6_semantic_replay.st, with the same
+#   arguments, output and --kinds list; it needs --kind. Task 19's rc6_query_spelling.sh gives
+#   _st_rc6_query_spelling.st, which asks each query through the model view's spelling.
+# Every selected kind must be one the driver (_st_rc6_semantic_replay.st, or --driver's) answers (its --kinds list); since Task 16 it answers
 # every kind of the recorder, and a kind it does not answer fails the run before the corpus is recorded.
 # Of the selected records, two lists are held out, each counted, printed and pinned, never failed and never silent:
 # - "q4" (gate Q4: none since its answer, decision P3-30, whose test fixtures let the databases listing
@@ -56,7 +59,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-usage() { echo "usage: rc6_semantic_replay.sh [--full] [--part i/n] | [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2]"; exit 2; }
+usage() { echo "usage: rc6_semantic_replay.sh [--full] [--part i/n] | [--kind k,...] [--space glob] [--part i/n] [--keys k1,k2] [--driver FILE]"; exit 2; }
 FULL=0
 FILTERED=0
 KINDS=""
@@ -64,6 +67,8 @@ KEYS=""
 SPACE_GLOB="*"
 SPACE_GIVEN=0
 PART=""
+DRIVER="$HERE/_st_rc6_semantic_replay.st"
+DRIVER_GIVEN=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --full) [[ $FULL -eq 0 ]] || usage; FULL=1; shift ;;
@@ -72,6 +77,8 @@ while [[ $# -gt 0 ]]; do
         --part) [[ $# -ge 2 ]] || usage; PART="$2"; [[ "$PART" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || usage
             (( ${PART%/*} <= ${PART#*/} )) || usage; shift 2 ;;
         --keys) [[ $# -ge 2 ]] || usage; KEYS="$2"; [[ -n "$KEYS" ]] || usage; FILTERED=1; shift 2 ;;
+        --driver) [[ $# -ge 2 && -f "$2" ]] || usage; DRIVER="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+            DRIVER_GIVEN=1; shift 2 ;;
         *) usage ;;
     esac
 done
@@ -80,6 +87,10 @@ if [[ $FILTERED -eq 0 ]]; then
     FULL=1
 elif [[ $FULL -eq 1 ]]; then
     echo "rc6_semantic_replay.sh: --full replays every kind over every space and takes no --kind, --space or --keys"; usage
+fi
+# Another driver answers only the kinds it lists, so it is given with --kind.
+if [[ $DRIVER_GIVEN -eq 1 && -z "$KINDS" ]]; then
+    echo "rc6_semantic_replay.sh: --driver needs --kind (the kinds that driver answers)"; usage
 fi
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
@@ -116,7 +127,7 @@ trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 
 # The kinds the Smalltalk side answers.
-"$PROTOST" "$HERE/_st_rc6_semantic_replay.st" --kinds > "$TMP/kinds.log" 2>&1 \
+"$PROTOST" "$DRIVER" --kinds > "$TMP/kinds.log" 2>&1 \
     || { cat "$TMP/kinds.log"; fail "_st_rc6_semantic_replay.st --kinds failed"; }
 SUPPORTED="$(sed -n 's/^kinds: //p' "$TMP/kinds.log")"
 [[ "$(wc -l < "$TMP/kinds.log")" -eq 1 && "$(head -1 "$TMP/kinds.log")" == "kinds: $SUPPORTED" ]] \
@@ -316,7 +327,7 @@ PY
 differ=0
 while IFS=$'\t' read -r n space; do
     dir="$TMP/replay/$n"
-    if ! "$PROTOST" "$HERE/_st_rc6_semantic_replay.st" "$TMP/corpus/$space" "$dir/requests.jsonl" "$dir/actual.jsonl" \
+    if ! "$PROTOST" "$DRIVER" "$TMP/corpus/$space" "$dir/requests.jsonl" "$dir/actual.jsonl" \
             > "$dir/st.log" 2>&1 || [[ "$(cat "$dir/st.log")" != "st rc6 semantic replay ok" ]]; then
         cat "$dir/st.log"; fail "$space: _st_rc6_semantic_replay.st could not answer the space's calls"
     fi
