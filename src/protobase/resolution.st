@@ -250,8 +250,14 @@ of resolve:in:registry:implicit: goes: it answers value: as that block does.
   PBReadContext periodsOf: aContextOrBlockOrNil
       the same read under the periods of a query (a PBPeriods, nil for none; plan Task 14a fix round 1): what
       a computed value evaluated through the context reads is kept by them, as rc6's reading_periods keeps it
+  PBReadContext implicit: aBlockOrNil source: aReaderOrNil periods: aPeriodsOrNil migrated: aSchemaOrNil,
+  aContext migrated, PBReadContext migratedOf: aContextOrBlockOrNil
+      the same read inside a semantic operation (plan Task 22): aSchemaOrNil (a PBSchema) is rc6's migrated-names
+      hook (resolution.reading_migrated(schema.python_read), installed by the session's reads): a name a
+      migration moved, which a record does not hold, is read under its storage key (or, for an alias, as its
+      current name) before the registry's definitions, and a retired name is refused (decision D78)
 Nothing is cached: each cell is read from the source when the expression reaches it."
-Object subclass: #PBReadContext instanceVariableNames: 'implicit source periods'.
+Object subclass: #PBReadContext instanceVariableNames: 'implicit source periods migrated'.
 
 PBReadContext class >> implicit: aBlockOrNil source: aReaderOrNil
   ^ self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil.
@@ -270,6 +276,28 @@ PBReadContext >> _setPeriods: aPeriodsOrNil
 
 PBReadContext >> periods
   ^ periods.
+
+"The same, read inside a semantic operation whose schema is aSchemaOrNil (rc6's migrated-names hook,
+ resolution.reading_migrated(schema.python_read); plan Task 22): PBResolution expressionValueOf: reads a name a
+ migration moved under its storage key before the registry's definitions."
+PBReadContext class >> implicit: aBlockOrNil source: aReaderOrNil periods: aPeriodsOrNil migrated: aSchemaOrNil
+  ^ ((self basicNew _setImplicit: aBlockOrNil source: aReaderOrNil) _setPeriods: aPeriodsOrNil)
+    _setMigrated: aSchemaOrNil.
+
+PBReadContext >> _setMigrated: aSchemaOrNil
+  "Runs once, on a fresh instance, after _setImplicit:source: and _setPeriods:."
+  migrated isNil ifFalse: [^ PBUserError signal: 'PBReadContext is immutable'].
+  migrated := aSchemaOrNil.
+  ^ self.
+
+"The schema whose migrated names the read honours (a PBSchema), nil outside a semantic operation."
+PBReadContext >> migrated
+  ^ migrated.
+
+"The migrated-names schema of a PBReadContext, nil for an implicit block or nil."
+PBReadContext class >> migratedOf: aContextOrBlockOrNil
+  (aContextOrBlockOrNil isClassObject not and: [aContextOrBlockOrNil isKindOf: PBReadContext]) ifFalse: [^ nil].
+  ^ aContextOrBlockOrNil migrated.
 
 "The periods of a PBReadContext, nil for an implicit block or nil."
 PBReadContext class >> periodsOf: aContextOrBlockOrNil
@@ -326,7 +354,9 @@ PBResolution class >> expressionValueOf: aName in: aRecord registry: aRegistryOr
  a maintained aggregate it recomputes at a query's date (D109) must not answer the value aRecord stores (plan
  Task 14b fix round 1)."
 PBResolution class >> expressionValueOf: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil running: aRunning
-  | resolved |
+  | resolved migrated |
+  migrated := self _migratedRead: aName in: aRecord registry: aRegistryOrNil context: aBlockOrNil.
+  migrated == self _absent ifFalse: [^ migrated].
   resolved := self _definitionOf: aName in: aRecord registry: aRegistryOrNil implicit: aBlockOrNil.
   (resolved kind == #own or: [resolved kind == #data]) ifTrue: [^ resolved value].
   resolved kind == #descriptor ifFalse: [^ PBMissing default].
@@ -336,6 +366,29 @@ PBResolution class >> expressionValueOf: aName in: aRecord registry: aRegistryOr
   ^ (resolved descriptor valueFor: aRecord) == self undeclared
     ifTrue: [PBMissing default]
     ifFalse: [resolved value].
+
+"What the migrated-names hook of aContextOrNil reads as aRecord's aName, which aRecord does not hold
+ (resolution.migrated_read with entities.py Schema.python_read, which descriptors.py RegistryReader.default consults
+ first; decision D78; plan Task 22): the value under the element's storage key; for an alias whose record holds
+ nothing under that key, the current name read as rc6's getattr(record, current) reads it (the record's own
+ attribute, the hook again, then the user-facing value of the registry's first definition); _absent (rc6's
+ UNMOVED) outside a semantic operation, for a name no migration moved, or when the record holds nothing under the
+ key of its current name. A retired name is refused (PBSchema moved:name:)."
+PBResolution class >> _migratedRead: aName in: aRecord registry: aRegistryOrNil context: aContextOrNil
+  | schema moved found current |
+  schema := PBReadContext migratedOf: aContextOrNil.
+  schema isNil ifTrue: [^ self _absent].
+  moved := schema moved: (PBMigrations typeNameOf: aRecord) name: aName.
+  moved isNil ifTrue: [^ self _absent].
+  found := PBExpressionEvaluator storedStep: aRecord name: moved last.
+  found == PBMissing default ifFalse: [^ found].
+  current := moved first.
+  current = aName ifTrue: [^ self _absent].
+  found := self _probe: aRecord name: current.
+  found == self _absent ifFalse: [^ found].
+  found := self _migratedRead: current in: aRecord registry: aRegistryOrNil context: aContextOrNil.
+  found == self _absent ifFalse: [^ found].
+  ^ (self _definitionOf: current in: aRecord registry: aRegistryOrNil implicit: aContextOrNil) value.
 
 "The names of the DBObject API that o[name] refuses (proto_db _API_NAMES, in their Smalltalk
  form: the names every atom reserves and DBObject's behaviour names); parents and with_parents are

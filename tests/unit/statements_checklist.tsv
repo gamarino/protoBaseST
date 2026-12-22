@@ -212,7 +212,7 @@ test_semantic_notes.py::test_notes_never_touch_the_catalog	deferred	phase-5	a no
 test_semantic_notes.py::test_removing_a_note_that_does_not_exist_creates_no_root	deferred	phase-5	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_notes_usage_counts_by_type_and_name	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_notes_on_two_entities_do_not_conflict	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_note_is_promoted_to_a_field_by_a_migration	deferred	10	a migration in force reads a note as the promoted field
+test_semantic_notes.py::test_a_note_is_promoted_to_a_field_by_a_migration	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_a_declared_name_is_written_as_the_field	deferred	phase-5	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_name_a_migration_made_perennial_is_no_note	deferred	phase-5	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_note_name_is_an_identifier	deferred	phase-5	a note written, removed or refused through the session, a write
@@ -227,21 +227,21 @@ test_semantic_notes.py::test_notes_of_one_entity_written_concurrently_conflict	d
 test_semantic_notes.py::test_two_first_notes_conflict_while_the_root_does_not_exist	deferred	phase-5	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_note_conflicts_with_the_declaration_of_its_name	deferred	phase-5	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_read_converted_by_a_note_conflicts_with_a_change_of_the_notes	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_before_the_promotion_the_declared_field_reads_none	deferred	10	before the note promotion is in force the declared field reads none
-test_semantic_notes.py::test_a_record_that_holds_the_field_is_not_converted	deferred	10	a record holding the field is not converted by the note promotion
-test_semantic_notes.py::test_a_field_written_none_after_the_promotion_stays_none	deferred	10	a field stored as none after the promotion is not converted
+test_semantic_notes.py::test_before_the_promotion_the_declared_field_reads_none	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_notes.py::test_a_record_that_holds_the_field_is_not_converted	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_notes.py::test_a_field_written_none_after_the_promotion_stays_none	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_a_write_after_the_promotion_stores_the_field_and_keeps_the_note	deferred	phase-5	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_backfill_writes_the_field_leaves_the_note_and_completes	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_conversion_reads_the_note_under_its_name	deferred	10	the read-time conversion reads the note under its name
-test_semantic_notes.py::test_a_note_of_another_kind_is_refused_on_read_and_reported_by_a_dry_run	deferred	10	a note of another kind is refused by the read-time conversion
+test_semantic_notes.py::test_a_conversion_reads_the_note_under_its_name	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
+test_semantic_notes.py::test_a_note_of_another_kind_is_refused_on_read_and_reported_by_a_dry_run	deferred	phase-5	its assertions are the refusal of an acceptance and a dry run of a proposal, writes and migration tooling of phase 5 (Task 22)
 test_semantic_notes.py::test_a_promotion_takes_a_stored_field	deferred	phase-5	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_promotion_conversion_reads_the_note_and_constants_only	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_promoted_field_renamed_later_keeps_reading_the_note	deferred	10	a promoted field renamed later keeps reading the note through migrations
+test_semantic_notes.py::test_a_promoted_field_renamed_later_keeps_reading_the_note	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_an_exemption_from_a_withheld_rule_is_not_shown_to_agents	deferred	phase-6	missing: its 1 baseline call (the agent beyond the step-6 subset); its 1 catalog-mode agent call is compared in agent_replay.st
 test_semantic_notes.py::test_an_exemption_is_shown_only_when_its_rule_is_not_withheld	ported	tests/unit/agent_internals.st	rc6 test_an_exemption_is_shown_only_when_its_rule_is_not_withheld: the exemption of the open rule only
 test_semantic_notes.py::test_an_unknown_description_note_kind_is_not_shown_to_agents	ported	tests/unit/agent_internals.st	rc6 test_an_unknown_description_note_kind_is_not_shown_to_agents: only the scope note is kept
-test_semantic_notes.py::test_a_version_bound_before_the_promotion_reads_no_note_on_both_paths	deferred	10	a version bound before the note promotion reads no note through migrations
-test_semantic_notes.py::test_a_version_bound_after_the_promotion_keeps_the_promoted_value_on_both_paths	deferred	10	a version bound after the note promotion keeps the promoted value
+test_semantic_notes.py::test_a_version_bound_before_the_promotion_reads_no_note_on_both_paths	ported	tests/unit/semantic_query_aggregate.st	the ERP experiment's starting cells and the fresh process's reads answer as rc6's (compare_semantic.py --strict)
+test_semantic_notes.py::test_a_version_bound_after_the_promotion_keeps_the_promoted_value_on_both_paths	ported	tests/unit/semantic_query_aggregate.st	the ERP experiment's starting cells and the fresh process's reads answer as rc6's (compare_semantic.py --strict)
 test_semantic_statements_concurrency.py::test_an_accepted_statement_conflicts_a_concurrent_data_write	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
 test_semantic_statements_concurrency.py::test_a_proposal_does_not_conflict_a_data_write	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
 test_semantic_statements_concurrency.py::test_a_data_write_does_not_conflict_a_proposal	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts

@@ -143,7 +143,7 @@ changesOf := [:a :b :aTypes :aTree |
 made := QueryChecks record: checksTree set: 'checks'.
 c that: 'rc6 recorded the queries and diagnoses of its tests, as pinned' is: made exitCode equals: 0.
 c that: 'the checks recording: calls, tests, pending, unrecorded (the agent''s calls, plan Task 18)'
-  is: (QueryChecks recordedLine: made) equals: 'recorded 78 reads of 73 tests (0 pending, 38 unrecorded)'.
+  is: (QueryChecks recordedLine: made) equals: 'recorded 80 reads of 74 tests (0 pending, 38 unrecorded)'.
 c that: 'every recorded query and diagnose call is answered here' is: replay writeActual equals: replay requests size.
 "Held out of the whole comparison, counted and pinned: the queries rc6 answers over a computed attribute defined in
  Python, which protoBaseST refuses (P3-4). Their definition_changed caveats, what the three rc6 tests assert of them

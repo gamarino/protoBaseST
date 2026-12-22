@@ -123,7 +123,7 @@ test_semantic_expression_kinds.py::test_a_float_field_nothing_computes_with_inst
 test_semantic_expression_kinds.py::test_a_comparison_of_two_kinds_keeps_its_d28_meaning_and_installs	deferred	phase-5	the static kind check of the model's expressions runs at install, a write of phase 5
 test_semantic_expression_kinds.py::test_a_defined_concept_over_a_float_field_is_refused_when_proposed	deferred	phase-5	a defined concept proposed as a statement is refused, a statement write
 test_semantic_expression_kinds.py::test_a_data_module_computed_attribute_over_a_float_field_is_refused	deferred	phase-5	a data extension written by extend is refused, a statement write
-test_semantic_expression_kinds.py::test_an_expression_over_a_field_a_migration_retyped_is_judged_by_the_kind_in_force	deferred	10	the kind check reads the kind a migration in force gives the field
+test_semantic_expression_kinds.py::test_an_expression_over_a_field_a_migration_retyped_is_judged_by_the_kind_in_force	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_expression_kinds.py::test_the_same_expression_over_the_float_field_is_still_refused	deferred	phase-5	the static kind check of the model's expressions runs at install, a write of phase 5
 test_semantic_static_kinds.py::test_the_agent_refuses_a_date_compared_with_a_text_whatever_is_stored	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_static_kinds.py::test_check_query_reports_it_as_an_error_whatever_is_stored	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)

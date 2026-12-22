@@ -162,7 +162,7 @@ made exitCode = 0 ifFalse: [made errorOutput displayNl].
 c that: 'rc6 recorded the entity reads of its tests, as pinned' is: made exitCode equals: 0.
 c that: 'the recording: reads, tests, pending, unrecorded'
   is: (made output lines detect: [:l | l beginsWith: 'recorded'] ifNone: [''])
-  equals: 'recorded 36 reads of 24 tests (1 pending, 0 unrecorded)'.
+  equals: 'recorded 44 reads of 31 tests (1 pending, 0 unrecorded)'.
 c that: 'every recorded read is answered here' is: replay writeActual equals: replay requests size.
 compared := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'compare'. tree }.
 compared output displayNl.

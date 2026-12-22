@@ -543,10 +543,12 @@ PBEntityReader >> implicitParentsOf: aRecord in: aSchema
 PBEntityReader >> implicitBlock: aSchema
   ^ self implicitBlock: aSchema periods: nil.
 
-"The same read context under aPeriodsOrNil, the periods of the query the read runs in (plan Task 14a fix round 1)."
+"The same read context under aPeriodsOrNil, the periods of the query the read runs in (plan Task 14a fix round 1),
+ with aSchema as its migrated-names hook (rc6's session reads under resolution.reading_migrated(schema.python_read):
+ a computed value a module defines reads a name a migration moved under its storage key; plan Task 22)."
 PBEntityReader >> implicitBlock: aSchema periods: aPeriodsOrNil
   ^ PBReadContext implicit: [:aNode | self implicitParentsOf: aNode in: aSchema] source: session snapshot
-    periods: aPeriodsOrNil.
+    periods: aPeriodsOrNil migrated: aSchema.
 
 "The implicit-parents block of a record read with no catalog (a record built in memory under a registry): its type
  name, rc6's implicit parent of a semantic class's instance."

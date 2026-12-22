@@ -1,4 +1,4 @@
-"EXPECT: ok 31"
+"EXPECT: ok 32"
 "The rc6 tests of the step-6 agent subset that call no agent operation themselves (plan phase 3, Task 18), so the
  agent set of ../interop/py_rc6_entity_reads.py records nothing for them: each is ported here with its own inputs
  and its own assertions (the expected values are those the rc6 test asserts). The inputs that come from a database
@@ -66,6 +66,17 @@ c that: 'rc6 test_to_json: from_json reads a decimal, a date and a cell'
     (PBSemanticJson fromJson: (Dictionary new at: 'cell' put: 'c'; yourself) kind: 'query') = (PBMutableObject name: 'c') }
   equals: { Decimal fromString: '10.50'. (PBSemanticJson fromJson: (Dictionary new at: 'date' put: '2026-06-01'; yourself)
     kind: 'record') printString. true }.
+
+"rc6 test_agent_operations.py::test_outside_agent_queries_a_comparison_across_kinds_stays_false (plan Task 22): its
+ evaluate assertion, checked here (D28: a comparison across kinds is false, never a failure); its two session
+ queries (the refusal of the comparison across declared kinds, D93, and the count over an absent root) are recorded
+ and replayed by semantic_query_checks.st."
+c that: 'rc6 test_outside_agent_queries_a_comparison_across_kinds_stays_false: a date compared with a text evaluates to false'
+  is: (PBExpressionEvaluator
+    evaluate: { '>='. { 'const'. PBSemanticJson fromJson: (Dictionary new at: 'date' put: '2026-06-01'; yourself) kind: 'query' }.
+      #('const' '2026-01-01') }
+    element: nil)
+  equals: false.
 
 "rc6 test_an_extent_as_of_reads_the_entities_of_that_version and
  test_the_agent_reads_them_as_json_and_receives_the_skipped_caveat: the to_json calls they make themselves (the

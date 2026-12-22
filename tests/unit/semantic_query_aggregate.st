@@ -172,7 +172,7 @@ made exitCode = 0 ifFalse: [made errorOutput displayNl].
 c that: 'rc6 recorded the starting cells and the fresh process''s reads, as pinned' is: made exitCode equals: 0.
 c that: 'the starting recording: calls, tests, pending, unrecorded'
   is: (made output lines detect: [:l | l beginsWith: 'recorded'] ifNone: [''])
-  equals: 'recorded 21 reads of 2 tests (0 pending, 0 unrecorded)'.
+  equals: 'recorded 33 reads of 4 tests (0 pending, 0 unrecorded)'.
 c that: 'every recorded starting read is answered here' is: startReplay writeActual equals: startReplay requests size.
 c that: 'the ERP experiment''s starting cells and the fresh process''s reads answer as rc6''s (compare_semantic.py --strict)'
   is: (compared value: startTree) equals: 0.

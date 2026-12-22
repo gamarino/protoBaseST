@@ -162,6 +162,15 @@ TESTS = [
     "unit/test_semantic_classes.py::test_supertype_extension_reaches_the_subtype",
     "unit/test_semantic_classes.py::test_subclass_presentation_wins_over_supertype_extensions_in_resolution",
     "unit/test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution",
+    # Task 22: the read-time conversions of a note promotion (migrations.py promote_note) and the kind a migration in
+    # force gives a field, rows the checklists left deferred to Tasks 10 and 7.
+    "unit/test_semantic_notes.py::test_a_note_is_promoted_to_a_field_by_a_migration",
+    "unit/test_semantic_notes.py::test_before_the_promotion_the_declared_field_reads_none",
+    "unit/test_semantic_notes.py::test_a_record_that_holds_the_field_is_not_converted",
+    "unit/test_semantic_notes.py::test_a_field_written_none_after_the_promotion_stays_none",
+    "unit/test_semantic_notes.py::test_a_conversion_reads_the_note_under_its_name",
+    "unit/test_semantic_notes.py::test_a_promoted_field_renamed_later_keeps_reading_the_note",
+    "unit/test_semantic_expression_kinds.py::test_an_expression_over_a_field_a_migration_retyped_is_judged_by_the_kind_in_force",
 ]
 
 #: The rc6 test functions of the rows plan Task 12b owns that read a database a test writes (the in-memory rows of
@@ -266,6 +275,9 @@ AGGREGATE_TESTS = [
 STARTING_TESTS = [
     "unit/test_semantic_erp_experiment.py::test_the_starting_cells_are_what_the_fixtures_promise",
     "unit/test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code",
+    # Task 22: a version a role binds read through the role and by a query, before and after a note promotion.
+    "unit/test_semantic_notes.py::test_a_version_bound_before_the_promotion_reads_no_note_on_both_paths",
+    "unit/test_semantic_notes.py::test_a_version_bound_after_the_promotion_keeps_the_promoted_value_on_both_paths",
 ]
 
 #: The rc6 test functions of the rows plan Task 19 owns that read a database a test writes (the front end: an entity
@@ -377,6 +389,9 @@ TASK15_TESTS = [
     "unit/test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_declares_its_own_unit_is_judged_by_it",
     "unit/test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_reads_no_unit_has_no_unit_warning",
     "unit/test_semantic_caveat_dependencies.py::test_a_shared_dependency_is_walked_once_per_query",
+    # Task 22: the session's query refuses a comparison across declared kinds (D93), a row the agent checklist left
+    # deferred to Task 7 (its evaluate assertion is checked in memory by tests/unit/agent_internals.st).
+    "unit/test_agent_operations.py::test_outside_agent_queries_a_comparison_across_kinds_stays_false",
 ]
 ENFORCED_TESTS = [
     "unit/test_semantic_diagnostics.py::test_an_enforced_list_answers_a_comparison_that_depends_on_the_data_with_a_warning",

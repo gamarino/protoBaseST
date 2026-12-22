@@ -935,3 +935,28 @@ AcmeRelStock class >> descriptors
       PBInvariant expression: 'qty > 0'
         with: { 'name' -> 'positive_qty'. 'meaning' -> 'A stock holds a positive quantity'.
                 'message' -> 'The quantity {qty} is not positive' } }.
+
+"=== acme_float_field, acme_half_surface (acme_ill_kinded.py) ====================================="
+
+PBModule subclass: #AcmeFloatFieldFixture.
+AcmeFloatFieldFixture class >> moduleName ^ 'acme_float_field'.
+AcmeFloatFieldFixture class >> depends ^ #('acme_sales').
+AcmeFloatFieldFixture class >> extensions ^ { AcmeFloatFieldSurface }.
+
+"acme_ill_kinded.py class FloatField(Extension)."
+PBExtension subclass: #AcmeFloatFieldSurface.
+AcmeFloatFieldSurface class >> extends ^ 'acme.sales.Customer'.
+AcmeFloatFieldSurface class >> descriptors
+  ^ { PBFieldDescriptor named: 'surface' type: 'float'
+        with: { 'meaning' -> 'The floor area of the customer''s shop' } }.
+
+PBModule subclass: #AcmeHalfSurfaceFixture.
+AcmeHalfSurfaceFixture class >> moduleName ^ 'acme_half_surface'.
+AcmeHalfSurfaceFixture class >> depends ^ #('acme_float_field').
+AcmeHalfSurfaceFixture class >> extensions ^ { AcmeHalfSurfaceHalf }.
+
+"acme_ill_kinded.py class HalfSurface(Extension)."
+PBExtension subclass: #AcmeHalfSurfaceHalf.
+AcmeHalfSurfaceHalf class >> extends ^ 'acme.sales.Customer'.
+AcmeHalfSurfaceHalf class >> descriptors
+  ^ { PBComputedDescriptor named: 'half' expression: 'surface / 2' with: { 'meaning' -> 'Half the floor area' } }.

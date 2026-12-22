@@ -199,6 +199,7 @@ PBResolved>>_setValue:position:kind:module:registryName:
 PBResolved>>_setDescriptor:record:registry:implicit:
 PBReadContext>>_setImplicit:source:
 PBReadContext>>_setPeriods:
+PBReadContext>>_setMigrated:
 PBCall>>_setSelector:arguments:
 PBDefinition>>_setKind:value:
 PBExtensionDeclaration>>_setRegistryName:parents:definitions:qualname:semantic:
