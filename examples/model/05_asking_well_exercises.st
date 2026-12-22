@@ -1,7 +1,4 @@
 "EXPECT: m05_x ok (6 checks)"
-"PENDING: phase 3 (protoBaseST 0.5.0). Remove these two lines when the API of docs/superpowers/specs/2026-12-18-read-api-sketch.md exists."
-'SKIP: pending phase 3' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.

@@ -1,8 +1,8 @@
 # M5. Asking well
 
-<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->
-> **Status:** none of this chapter's programs runs today: they wait for protoBaseST to read the model.
-> Every answer the chapter states was computed by `proto_db`, in Python, on the database the programs read.
+> **Status:** the programs of this chapter run, against a database Python wrote. Every answer the chapter
+> states was computed by `proto_db`, in Python, on the database the programs read, and protoBaseST answers
+> the same.
 
 [Model track](README.md) · [Glossary](glossary.md) · previous:
 [M4, What is computed](04-what-is-computed.md) · next: [M6, History](06-history.md).
@@ -352,8 +352,9 @@ lesson check: 'exercise 3, and the repair lists the stages' isTrue: ((won diagno
 
 Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Nothing runs yet.** The programs are written against the read calls protoBaseST does not have yet; today
-  they print a `SKIP:` line ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+- **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python;
+  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0
+  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **One figure per question.** A question asks for one aggregate; two figures, such as a sum and a count, are
   two questions, and a ratio of two figures is two questions and one division. This is `proto_db`'s design
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
@@ -367,8 +368,7 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
 - **Reading at a date comes in M6.** Example 3 shows the caveat a question gets without a date; how to give
   one is the next chapter's ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 
-*For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) of the rc6 parity programme, and the
-Pending marker under the title is the step the sync guard checks. The query spelling is S3-Q of
+*For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) of the rc6 parity programme. The query spelling is S3-Q of
 `docs/superpowers/plans/2026-12-20-phase3-semantic-read.md` as decision P3-6 amended it (one `PBAggregate` per
 query, `groupBy:` terms, `orderBy: #aggregate`, told apart from a path String by `isSymbol`, since protoST's
 `#aggregate = 'aggregate'` is true), and the answer S3-R. Refusals before reading and `undeclared_value`
