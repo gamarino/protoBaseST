@@ -1,8 +1,8 @@
 # M3. Relations and roles
 
-<!-- pending: phase 3 (protoBaseST 0.5.0); the programs of this chapter skip until then -->
-> **Status:** none of this chapter's programs runs today: they wait for protoBaseST to read the model.
-> Every answer the chapter states was computed by `proto_db`, in Python, on the database the programs read.
+> **Status:** the programs of this chapter run, against a database Python wrote. Every answer the chapter
+> states was computed by `proto_db`, in Python, on the database the programs read, and protoBaseST answers
+> the same.
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Relations and roles](../../concepts/03-relations-and-roles.md) · previous:
@@ -395,8 +395,9 @@ lesson check: 'exercise 3, the right name answers' is: deal owner login equals: 
 
 Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Nothing runs yet.** The programs are written against the read calls protoBaseST does not have yet; today
-  they print a `SKIP:` line ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+- **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python;
+  `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0
+  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program links, unlinks or adds a line; the links were written by `build_erp.py`, in
   Python. Changing a link from Smalltalk comes with writing the model ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **The agreement's period is not read.** The widget's agreement is valid from 2026-01-01 with no end; reading
@@ -408,7 +409,7 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   example 2 sorts the widget's orders, before you compare it ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5 (0.7.0)
-of the rc6 parity programme, and the Pending marker under the title is the step the sync guard checks.
+of the rc6 parity programme.
 Identified relationships are `proto_db`'s decision D108 and version-bound roles its `binding`
 (`proto_db/semantic/entities.py`, its docstring section `Versions and navigation`, at `v2.0.0rc6`). A miss on
 an entity raising `doesNotUnderstand:` is gate answer Q1 (spelling S3-A of
