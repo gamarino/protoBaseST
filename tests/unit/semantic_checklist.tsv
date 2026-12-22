@@ -84,7 +84,7 @@ test_semantic_extent.py::test_an_extent_as_of_reads_the_entities_of_that_version
 test_semantic_extent.py::test_an_extent_finds_an_entity_reclassified_into_a_subtype	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_an_extent_inside_a_transaction_sees_its_own_new_entities	deferred	phase-5	an extent that sees entities created by its own transaction reads pending writes
 test_semantic_extent.py::test_an_empty_extent	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
-test_semantic_extent.py::test_the_raw_engine_refuses_an_extent	deferred	phase-6	missing: entities.query_stored, the raw engine over a snapshot, refusing an extent origin; the raw engine is the agent's raw mode, beyond the step-6 subset
+test_semantic_extent.py::test_the_raw_engine_refuses_an_extent	ported	tests/unit/agent_fail_closed.st	every call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_check_query_knows_an_extent	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_the_agent_reads_an_extent	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_the_agent_never_reads_a_withheld_attribute_through_an_extent	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
@@ -127,7 +127,7 @@ test_semantic_expression_kinds.py::test_an_expression_over_a_field_a_migration_r
 test_semantic_expression_kinds.py::test_the_same_expression_over_the_float_field_is_still_refused	deferred	phase-5	the static kind check of the model's expressions runs at install, a write of phase 5
 test_semantic_static_kinds.py::test_the_agent_refuses_a_date_compared_with_a_text_whatever_is_stored	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_static_kinds.py::test_check_query_reports_it_as_an_error_whatever_is_stored	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
-test_semantic_static_kinds.py::test_a_program_query_refuses_it_too_and_diagnose_reports_it	deferred	phase-6	missing: entities.query_stored over a snapshot (the raw engine) answering a count of 0 where no kind is declared, D28; its session queries and diagnose calls are compared in semantic_query_checks.st
+test_semantic_static_kinds.py::test_a_program_query_refuses_it_too_and_diagnose_reports_it	ported	tests/unit/agent_fail_closed.st	every call answers as rc6's (compare_semantic.py --strict)
 test_semantic_static_kinds.py::test_every_declared_cross_kind_comparison_is_refused_over_no_member	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_static_kinds.py::test_what_one_kind_compares_is_answered	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_static_kinds.py::test_arithmetic_and_sums_over_a_kind_they_do_not_take_are_refused_over_no_member	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
@@ -279,7 +279,7 @@ test_semantic_relationship_identity.py::test_a_new_relationship_may_be_identifie
 test_semantic_relationship_identity.py::test_a_relation_cannot_become_an_identified_relationship_by_migration	deferred	phase-5	declare_migration refused for a relation to identified relationship, a write
 test_semantic_relationship_rules.py::test_relate_refuses_an_atom_that_violates_a_structural_invariant	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_an_atom_cannot_be_updated_so_a_valid_atom_stays_valid	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
-test_semantic_relationship_rules.py::test_describe_and_the_verbalization_call_an_enforced_relationship_rule_structural	deferred	phase-6	missing: the describe and the verbalization of the rel fixture's acme.rel.Stock (its rule structural); it calls no agent operation and no recorder set holds that fixture
+test_semantic_relationship_rules.py::test_describe_and_the_verbalization_call_an_enforced_relationship_rule_structural	ported	tests/unit/agent_fail_closed.st	every call answers as rc6's (compare_semantic.py --strict)
 test_semantic_relationship_rules.py::test_an_install_adding_a_structural_invariant_audits_the_stored_atoms	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_an_install_adding_a_structural_invariant_over_conforming_atoms_is_accepted	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_install	deferred	phase-5	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
@@ -358,7 +358,7 @@ test_semantic_audits.py::test_an_audit_covers_the_cells_of_subtypes	deferred	pha
 test_semantic_audits.py::test_a_concurrent_update_of_an_audited_cell_conflicts_the_audit	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_caveats_never_present_an_unchecked_rule_as_checked	ported	tests/unit/semantic_query_checks.st	rc6 test_caveats_never_present_an_unchecked_rule_as_checked: a warned rule and an enforced one this revision cannot enforce are described
 test_semantic_audits.py::test_caveats_follow_aggregates_and_roles_to_the_type_they_read	ported	tests/unit/semantic_query_checks.st	rc6 test_caveats_follow_aggregates_and_roles_to_the_type_they_read: query_caveats of a sum in a where, through a via in a group_by, and of no rule
-test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
+test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute	ported	tests/unit/agent_fail_closed.st	every call answers as rc6's (compare_semantic.py --strict)
 test_semantic_audits.py::test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits	ported	tests/unit/semantic_loading.st	rc6 test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits
 test_semantic_audits.py::test_an_audit_clears_the_write_report_and_a_later_violating_write_sets_it_again	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
 test_semantic_audits.py::test_a_transaction_that_audits_and_violates_keeps_both	deferred	phase-5	an audit stores its report, a write; audits as writes are phase 5
