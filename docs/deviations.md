@@ -811,11 +811,9 @@ differences (decision P3-35):
 - **A Smalltalk defect is not scrubbed.** rc6 scrubs Python's evaluation failures (`TypeError`, `ValueError`,
   `ArithmeticError` and the like); protoBaseST scrubs the `PBDBError`s its evaluation raises and a `ZeroDivide`
   (reported as `ZeroDivisionError`). A `doesNotUnderstand:` or any other Smalltalk error is a defect of the port and
-  passes unscrubbed. The agent's boundary is narrower than rc6's: rc6 reports every failure that is no
-  `ProtoDBError` by its kind with the message withheld (a `KeyError`, an `OSError`), while `PBAgentRead` passes a
-  failure that is no `PBDBError` with its message. protoST's own messages of that kind name a class, never a value,
-  so nothing is known to leak; the two rc6 tests that plant such a failure stay deferred (minor M2 of the Task 18
-  review, left to the phase-final review).
+  is not scrubbed as an evaluation failure. The agent's boundary catches it as rc6's `_boundary` catches every
+  failure (P3-49): its class is kept and its message withheld, the kind named by its Smalltalk class name where rc6
+  names the Python class (`tests/unit/agent_boundary.st`).
 - **The agent's `toJson:` and the session's.** `PBAgentRead toJson:` is rc6's agent `to_json` (a record refused, a
   collection an array of its elements); the rows and descriptions use `PBSemanticJson toJson:`, rc6's `_flat`
   (a record `{"record": type}`, a collection `{"collection", "count"}`), as rc6's rows do.

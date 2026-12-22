@@ -555,18 +555,25 @@ PBAgentRead class >> isEvaluationFailure: anError
   (anError isKindOf: PBClosedError) ifTrue: [^ false].
   ^ (anError isKindOf: PBValidationError) or: [(anError isKindOf: PBNotSupportedError) or: [anError isKindOf: PBUserError]].
 
-"rc6's _boundary: aBlock's value; a PBDBError that is not an evaluation failure keeps its class, but its message
- names only anOperation and its kind (it may preview stored data). Any other failure passes as it is."
+"rc6's _boundary: aBlock's value; every failure that is not an evaluation failure (a corruption, a storage or I/O
+ error, a closed space, a MessageNotUnderstood on damaged data) keeps its class, but its message names only
+ anOperation and its kind, since it may hold stored data. rc6 catches every Exception; the port catches every Error."
 PBAgentRead class >> boundary: anOperation do: aBlock
-  ^ aBlock on: PBDBError do: [:e |
+  ^ aBlock on: Error do: [:e |
     (self isEvaluationFailure: e) ifTrue: [e pass].
     e return: (self contentFree: e operation: anOperation)].
 
-"rc6's _content_free: signals an error of anError's class whose message names only anOperation and that class."
+"rc6's _content_free: signals an error of anError's class whose message names only anOperation and that class; a
+ class that cannot be made with a message falls back to Error, as rc6 falls back to the nearest type that takes one."
 PBAgentRead class >> contentFree: anError operation: anOperation
-  ^ anError class new signal: anOperation , ' failed: ' , (self rc6Kind: anError)
+  | message withheld |
+  message := anOperation , ' failed: ' , (self rc6Kind: anError)
     , '; the message is withheld from agents, since it may hold stored data (the operator''s log ''proto_db.agent'' '
     , 'has it)'.
+  withheld := [anError class new messageText: message; yourself] on: Error do: [:x | x return: nil].
+  (withheld isNil or: [([withheld messageText] on: Error do: [:x | x return: nil]) ~= message])
+    ifTrue: [withheld := Error new].
+  ^ withheld signal: message.
 
 "rc6's scrubbed: aBlock's value; an evaluation failure becomes a PBValidationError that names the part it arose in
  (else anOperation), its kind and its operand's kind, never its message, unless the message is marked plain. Any

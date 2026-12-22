@@ -69,9 +69,10 @@ design (spec section 2) or a cut made while building, with its reason.
   mistyped-member and corrupt-store tests, the raw-mode and 'no code' halves of the damaged-sensitivity test, and
   the `check_answerable` call of the code-difference test (4 tests whose catalog-mode calls are compared in
   `agent_fail_closed.st`; the operator's log `proto_db.agent` they also assert is the permanent deviation P3-35
-  (4)); `operations.history` (1 test); and two tests the narrow agent boundary blocks (P3-35 (5); minor M2 of the
-  Task 18 review, left to the phase-final review): a planted storage failure's `OSError` and a planted lookup
-  failure's `KeyError`, which rc6 reports by kind and protoBaseST passes with their message. Of the corpus's
+  (4)); `operations.history` (1 test); and two tests that plant a failure in rc6's `evaluate` by monkeypatching a Python
+  function, a storage failure's `OSError` and a lookup failure's `KeyError`: the boundary withholds such a failure's
+  message as rc6 does since P3-49 (`tests/unit/agent_boundary.st`), and the plant and the raw-mode halves are
+  phase 6's. Of the corpus's
   229 queries, every one is replayed and compared whole
   (`rc6_semantic_replay.sh --kind query`). The full corpus replay (Task 16, P3-26) compares every recorded call of
   every kind over the 63 spaces: 2279 of 2279 replayed and equal since gate answer Q4 (Task 17, P3-30: the 62
