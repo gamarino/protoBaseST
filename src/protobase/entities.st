@@ -1135,7 +1135,8 @@ PBEntityVersion >> _answers: aSelector
  describe): a message the catalog does not name but the version's registry defines for the record is sent to the
  record's registry view (_registryView), as a view answers it: a unary message any definition (a module's method,
  its data default, a stored value), a keyword message a method only (a keyword message is never an accessor,
- S3-A). A method runs with that view as this, so this inherited and this's own names resolve through the record's
+ S3-A), and a method only to a message of the arity its block takes (PBExtensionMethod accepts:; Task 20 fix
+ round 1: label: or a keyword method sent unary is doesNotUnderstand:, where rc6 raises TypeError). A method runs with that view as this, so this inherited and this's own names resolve through the record's
  type. Any other message is still the doesNotUnderstand: error."
 PBEntityVersion >> doesNotUnderstand: aMessage
   | view found |
@@ -1157,7 +1158,8 @@ PBEntityVersion >> respondsTo: aSelector
 
 "{ the PBResolved. the registry it was found under. the registry view. the definition name } of the message
  aSelector names in the record's registry (decision P3-46), or nil: for a binary selector or a '_' name, on a miss,
- and for a keyword selector whose definition is not a method."
+ for a keyword selector whose definition is not a method, and for a method whose block does not take aSelector's
+ arity."
 PBEntityVersion >> _registryDefinitionOf: aSelector
   | name view found |
   name := PBObjectView _definitionNameOf: aSelector asString.
@@ -1165,7 +1167,12 @@ PBEntityVersion >> _registryDefinitionOf: aSelector
   view := self _registryView.
   found := view _lookup: name.
   found first isMiss ifTrue: [^ nil].
-  ((aSelector asString includes: $:) and: [found first kind ~~ #method]) ifTrue: [^ nil].
+  found first kind == #method
+    ifTrue: [
+      | method |
+      method := found first value.
+      ((method respondsTo: #accepts:) and: [(method accepts: aSelector) not]) ifTrue: [^ nil]]
+    ifFalse: [(aSelector asString includes: $:) ifTrue: [^ nil]].
   ^ { found first. found last. view. name }.
 
 "The PBResolved of aName in the version's record under its registry, as a view's resolve: answers it (its module,

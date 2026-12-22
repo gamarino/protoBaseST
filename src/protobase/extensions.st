@@ -389,6 +389,15 @@ PBExtensionMethod >> value: aReceiver value: aPBCall
     keywords at: keyword put: (arguments at: i + 1)].
   ^ block value: aReceiver value: arguments first value: keywords.
 
+"Whether a message aSelector names is one the block's argument rule takes (value:value: runs it): a unary message
+ for a block of one argument, one keyword for two, one or more keywords for three (decision P3-46)."
+PBExtensionMethod >> accepts: aSelector
+  | keywords |
+  keywords := aSelector asString occurrencesOf: $:.
+  block numArgs = 1 ifTrue: [^ keywords = 0].
+  block numArgs = 2 ifTrue: [^ keywords = 1].
+  ^ keywords >= 1.
+
 PBExtensionMethod >> _mismatch: aSelector
   | form |
   form := #('a unary message' 'a message of one keyword' 'a message of one or more keywords') at: block numArgs.

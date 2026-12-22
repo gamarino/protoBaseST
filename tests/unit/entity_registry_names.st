@@ -1,4 +1,4 @@
-"EXPECT: ok 17"
+"EXPECT: ok 18"
 "An entity version answers the names its registry defines for its record (plan phase 3, Task 20 fix round 1;
  decision P3-46), compared with what proto_db v2.0.0rc6 answers.
 
