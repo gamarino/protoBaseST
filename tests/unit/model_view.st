@@ -1,4 +1,4 @@
-"EXPECT: ok 0"
+"EXPECT: ok 60"
 "The model view (plan phase 3, Task 19; the read API sketch, S3-A, S3-Q, S3-R, S3-L, S3-D; decisions P3-9, P3-27
  and P3-37 to P3-41): aSnapshot model, its entity versions, the query spelling and the description object. Three
  parts.
@@ -39,8 +39,8 @@ Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
 Import from: 'protobase/modules/erp_pricing'.
 
-| c json q t attr refused refusalOf cases raises tree made replay requests lines snap view customer other order
-  item description element erp erpSpace erpRequests erpLines answerOf compared tmpWrite member bound pinned |
+| memorySpace memoryDb c json q t attr refused refusalOf cases raises tree made replay requests lines snap view customer other order
+  item description element erp erpSpace erpRequests erpLines answerOf compared lineage tmpWrite member bound pinned |
 c := Check new.
 json := (Import from: 'json') JSON.
 t := [:aValue | PBSemanticJson toJson: aValue].
@@ -49,8 +49,11 @@ refused := [:aBlock | [aBlock value. nil] on: Error do: [:e | e return: e]].
 
 "=== the query spelling, in memory ==============================================================================="
 
-"A view needs a session only to answer: the trees are built without reading."
-view := PBModelView on: (PBSemanticSession on: nil).
+"A view needs a session only to answer: the trees are built without reading. The view is of an empty database's
+ first version, in a mktemp -d directory left in place (the unattended run deletes nothing)."
+memorySpace := PBObjectSpace storage: (PBFileStorage path: (OSProcess command: 'mktemp -d') trimSeparators).
+memoryDb := memorySpace newDatabase: 'db'.
+view := (memoryDb snapshotAt: memoryDb history first) model.
 attr := [:aPath | PBAttr named: aPath].
 c that: 'extentOf: gives an extent' is: (t value: (view extentOf: 'erp.User') asTree)
   equals: (t value: (PBItemMap new at: 'from' put: #('extent' 'erp.User'); yourself)).
@@ -95,9 +98,9 @@ c that: 'take: twice keeps the smaller' is: { ((q take: 5) take: 2) asTree at: '
   equals: #(2 2).
 c that: 'take: 0 is not refused by the builder (the session refuses it, rc6''s text)' is: ((q take: 0) asTree at: 'limit') equals: 0.
 c that: 'project:, ofType:, asOf:, since:, validAt:'
-  is: (((((((q project: #('title' 'owner.login')) ofType: 'erp.KeyContact') asOf: 'ref') since: 10)
-      validAt: (CalendarDate year: 2026 month: 3 day: 15)) asTree) in: [:tr |
-    { tr at: 'select'. tr at: 'of_type'. tr at: 'as_of'. tr at: 'since'. (tr at: 'valid_at') printString }])
+  is: ([:tr | { tr at: 'select'. tr at: 'of_type'. tr at: 'as_of'. tr at: 'since'. (tr at: 'valid_at') printString }]
+    value: ((((((q project: #('title' 'owner.login')) ofType: 'erp.KeyContact') asOf: 'ref') since: 10)
+      validAt: (CalendarDate year: 2026 month: 3 day: 15)) asTree))
   equals: { #('title' 'owner.login'). 'erp.KeyContact'. 'ref'. 10. (CalendarDate year: 2026 month: 3 day: 15) printString }.
 c that: 'one aggregate: count, or sum:, min:, max:, avg: of a PBAttr expression or a path String (P3-6)'
   is: ({ PBAggregate count. PBAggregate sum: 'owner.login'. PBAggregate min: (attr value: 'amount') / 3.
@@ -111,13 +114,13 @@ c that: 'a query is immutable: an operator leaves its receiver unchanged'
 c that: 'asTree answers a copy' is: [q asTree at: 'limit' put: 1. q asTree includesKey: 'limit'] value equals: false.
 c that: 'PBAttr = is not overridden (IC4)' is: ((attr value: 'stage') = 'won') equals: false.
 c that: 'where: refuses a Boolean' signals: PBValidationError containing: 'use eq:' during: [q where: (attr value: 'stage') = 'won'].
+memorySpace close.
 c that: 'query: takes rc6''s tree as data' is: (t value: (view query: (PBItemMap new at: 'from' put: #('extent' 'erp.User'); yourself)) asTree)
   equals: (t value: (view extentOf: 'erp.User') asTree).
 
 "=== the class side describe (rc6 test_describe_class_method_needs_a_snapshot) ==================================="
 
-cases := ((FileReference path: '../conformance/vectors-compose/cases.json') contents subStrings: (String with: Character lf))
-  collect: [:l | json parse: l].
+cases := (json parse: '../conformance/vectors-compose/cases.json' asFileReference contents) at: 'tests'.
 raises := ((cases detect: [:e | (e at: 'id') = 'unit/test_semantic_classes.py::test_describe_class_method_needs_a_snapshot'])
   at: 'raises') asArray.
 c that: 'rc6 test_describe_class_method_needs_a_snapshot: describe without a snapshot, then with a record, each refused as rc6 refuses'
@@ -153,7 +156,8 @@ lines := requests collect: [:request |
         ifTrue: [version]
         ifFalse: [(request at: 'fn') = 'attribute'
           ifTrue: [version perform: (request at: 'name') asSymbol]
-          ifFalse: [version record at: (request at: 'name')]])); yourself]
+          ifFalse: [(version record hasDefinedAttr: (request at: 'name'))
+            ifTrue: [version record at: (request at: 'name')] ifFalse: [nil]]])); yourself]
     on: Error do: [:e | e return: (Dictionary new at: 'refusal' put: (Dictionary new
       at: 'class' put: ((e isKindOf: PBDBError) ifTrue: [e class name asString] ifFalse: ['HARNESS: ' , e class name asString]);
       at: 'text' put: e messageText; yourself); yourself)].
@@ -215,20 +219,22 @@ c that: 'invoking a bound intent is phase 5''s' signals: PBNotSupportedError con
 c that: 'entities: rc6''s list_entities rows, with their cells'
   is: (view entities collect: [:e | { e at: 'type_name'. (e at: 'cells') size }])
   equals: ((snap semanticSession listEntities) collect: [:e | { e at: 'type_name'.
-    (snap mutableNames select: [:n | (n copyUpTo: $#) = (e at: 'type_name')]) size }]).
+    (snap mutableNames select: [:n | (n subStrings: '#') first = (e at: 'type_name')]) size }]).
 c that: 'entitiesMatching: folds case, as list_entities'
-  is: ((view entitiesMatching: 'CUSTOMER') collect: [:e | e at: 'type_name']) equals: #('acme.sales.Customer').
+  is: ((view entitiesMatching: 'CUSTOMER') collect: [:e | e at: 'type_name'])
+  equals: ((snap semanticSession listEntities: 'customer') collect: [:e | e at: 'type_name']).
 description := view describe: 'acme.sales.Customer'.
 c that: 'describe: answers a PBDescription of the session''s describe'
   is: { t value: description asDictionary. description typeName. description meaning. (description attributeNamed: 'credit_limit') unit.
-    (description roleNamed: 'company') at: 'cardinality'. description attributeNamed: 'nothing'. description migrations }
+    (description attributeNamed: 'company') at: 'cardinality'. description attributeNamed: 'nothing'. description migrations.
+    description roleNamed: 'company'. ((view describe: 'acme.sales.OrderLine') roleNamed: 'order') at: 'ordered' }
   equals: { t value: (snap semanticSession describe: 'acme.sales.Customer'). 'acme.sales.Customer'. 'A customer of the company'.
-    'currency:company'. 'one'. nil. #() }.
+    'currency:company'. 'one'. nil. #(). nil. true }.
 element := description attributeNamed: 'committed'.
 c that: 'a described element: name, kind, meaning, provenance, ast (nil without an expression), at: of an absent key'
   is: { element name. element kind. element meaning. element provenance. (description attributeNamed: 'name') ast.
     (description attributeNamed: 'name') meaning. element at: 'nothing' }
-  equals: { 'committed'. ((snap semanticSession describe: 'acme.sales.Customer') at: 'attributes') last at: 'kind'.
+  equals: { 'committed'. (((snap semanticSession describe: 'acme.sales.Customer') at: 'attributes') detect: [:e | (e at: 'name') = 'committed']) at: 'kind'.
     'The total of the customer''s orders that are not cancelled'. #('acme_sales'). nil. nil. nil }.
 c that: 'intentNamed: reads an intent of the description'
   is: ((view describe: 'acme.sales.Order') intentNamed: 'confirm') name equals: 'confirm'.
@@ -256,7 +262,7 @@ c that: 'members of an aggregate query is refused' signals: PBUserError
   during: [((view extentOf: 'acme.sales.Customer') aggregate: PBAggregate count) members].
 c that: 'an aggregate row: the operation''s name'
   is: ((((view extentOf: 'acme.sales.Customer') aggregate: PBAggregate count) answer rows) first at: 'count')
-  equals: (snap mutableNames select: [:n | (n copyUpTo: $#) = 'acme.sales.Customer']) size.
+  equals: (snap mutableNames select: [:n | (n subStrings: '#') first = 'acme.sales.Customer']) size.
 c that: 'statementsAbout: and statementsAbout:kind: over a version without statements' is: { view statementsAbout: 'acme.sales.Customer'.
   view statementsAbout: 'acme.sales.Customer' kind: 'definition' } equals: #(#() #()).
 c that: 'lineageOf: a type without a period is refused, as the session refuses it'
@@ -319,12 +325,14 @@ compared := OSProcess run: 'bash' arguments: { '-c'.
 compared output displayNl.
 c that: 'statementsAbout:(kind:), spelled grouped queries (a cell as a group value), lineageOf: and describe: answer as rc6''s (compare_semantic.py --strict)'
   is: compared exitCode equals: 0.
-member := (view lineageOf: (erpRequests detect: [:r | (r at: 'fn') = 'lineage']) last at: 'cell') first.
-c that: 'a lineage member: entity a PBEntityVersion of the view, start a CalendarDate, predecessors and successors Arrays of versions'
-  is: { member entity class name. member entity cell = ((erpRequests detect: [:r | (r at: 'fn') = 'lineage']) at: 'cell') or: [true].
-    member start class name. member predecessors class name.
-    (member successors allSatisfy: [:v | v isNil or: [v class == PBEntityVersion]]) }
-  equals: #(#PBEntityVersion true #CalendarDate #Array true).
+lineage := (view lineageOf: ((erpRequests select: [:r | (r at: 'fn') = 'lineage']) last at: 'cell')).
+member := lineage first.
+c that: 'a lineage member: entity a PBEntityVersion of the view (its cell the member''s), start a CalendarDate, its links Arrays of versions'
+  is: { member entity class name. member entity cell = ((member asDictionary at: 'entity') at: 'cell').
+    member start class name. member predecessors class name. member successors class name.
+    ((member successors , member predecessors) allSatisfy: [:v | v class == PBEntityVersion]).
+    member successors size = (member asDictionary at: 'successors') size }
+  equals: #(#PBEntityVersion true #CalendarDate #Array #Array true true).
 description := view describe: 'erp.Product'.
 c that: 'a rename''s alias in the description (P3-9): at: ''aliases'' and migrations'
   is: { (description attributeNamed: 'code') at: 'aliases'. description migrations size > 0 }

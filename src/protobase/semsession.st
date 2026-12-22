@@ -368,6 +368,32 @@ PBSemanticSession >> verifiedQueriesOf: aTypeName
     ^ PBValidationError signal: 'The semantic catalog describes no type ' , (PBCatalogModel repr: aTypeName)].
   ^ PBStatements verifiedQueriesOf: aTypeName in: self _statementItems.
 
+"rc6's statements(subject=, kind=, status=) over a snapshot (session.py :1215): the version's stored statements in
+ commit order, those with the given subject, kind and status (nil for any), each rc6's statement view
+ (statements.py statement_view :1814): every field of the record but ext, an absent one nil, qualifiers an empty
+ map and evidence an empty Array when absent. A snapshot has no pending statements."
+PBSemanticSession >> statementsAbout: aSubjectOrNil kind: aKindOrNil status: aStatusOrNil
+  | out |
+  out := OrderedCollection new.
+  (PBStatements _sorted: self _statementItems by: [:item | PBStatements _order: item]) do: [:item |
+    ((aSubjectOrNil isNil or: [(item at: 'subject' ifAbsent: [nil]) = aSubjectOrNil])
+        and: [(aKindOrNil isNil or: [(item at: 'kind' ifAbsent: [nil]) = aKindOrNil])
+        and: [aStatusOrNil isNil or: [(item at: 'status' ifAbsent: [nil]) = aStatusOrNil]]])
+      ifTrue: [out add: (self class statementView: item)]].
+  ^ out asArray.
+
+PBSemanticSession class >> statementView: anItem
+  | view |
+  view := PBItemMap new.
+  PBStatements statementFields do: [:name |
+    | value |
+    value := anItem at: name ifAbsent: [
+      name = 'qualifiers' ifTrue: [PBItemMap new] ifFalse: [name = 'evidence' ifTrue: [#()] ifFalse: [nil]]].
+    (name = 'qualifiers' or: [name = 'attribution' and: [value notNil]]) ifTrue: [value := PBStatements _dictOf: value].
+    name = 'evidence' ifTrue: [value := value asArray copy].
+    view at: name put: value].
+  ^ view.
+
 PBSemanticSession >> listEntities
   ^ self listEntities: nil.
 

@@ -138,6 +138,10 @@ PBModelView >> version
 PBModelView >> versionRef
   ^ self snapshot ref base64Encoded.
 
+"rc6's statements() over the version: every statement, in commit order."
+PBModelView >> statements
+  ^ session statementsAbout: nil kind: nil status: nil.
+
 "rc6's statements(subject=, kind=) over the version (session.py statements :1215)."
 PBModelView >> statementsAbout: aSubject
   ^ session statementsAbout: aSubject kind: nil status: nil.

@@ -155,6 +155,11 @@ PBEntityRecord >> _pbMigratedWithState: aPBFrozenDict
 PBEntityRecord >> at: aName
   ^ self stateAt: aName.
 
+"Whether the record holds the field aName, even as nil (ProtoBase has_defined_attr, as PBObject's)."
+PBEntityRecord >> hasDefinedAttr: aName
+  (PBAtomEnvelope _nameProblem: aName) isNil ifFalse: [^ false].
+  ^ self state includesKey: aName.
+
 "The names of the fields the record holds, sorted."
 PBEntityRecord >> attributeNames
   ^ _PBNames sorted: self state keys.
@@ -262,6 +267,18 @@ PBSchema >> moved: aTypeName name: aName
       (((each at: 'name') = aName or: [(self _aliasesOf: each) includes: aName]) and: [aName ~= key]) ifTrue: [
         ^ { each at: 'name'. key }]]].
   ^ nil.
+
+"Whether aName is a name of aTypeName's catalog an entity version answers as a message (S3-A, P3-9, P3-27): an
+ attribute's or a role's name or alias, a retired one included (its read is refused as rc6 refuses it), or an
+ intent's name; never a name that starts with '_'."
+PBSchema >> answers: aTypeName name: aName
+  | entity |
+  (aName isEmpty or: [aName first = $_]) ifTrue: [^ false].
+  ((self _members: aTypeName) anySatisfy: [:each |
+    (each at: 'name') = aName or: [(self _aliasesOf: each) includes: aName]]) ifTrue: [^ true].
+  entity := self _entity: aTypeName.
+  entity isNil ifTrue: [^ false].
+  ^ (entity at: 'intents' ifAbsent: [#()]) anySatisfy: [:each | (each at: 'name') = aName].
 
 "The composed intent aName of aTypeName, or nil."
 PBSchema >> intent: aTypeName name: aName
@@ -575,7 +592,8 @@ PBEntityReader >> attribute: aName of: aVersion
   typeName := PBMigrations typeNameOf: record.
   schema checkNotRetired: typeName name: aName where: 'read'.
   name := schema currentName: typeName name: aName.
-  (schema intent: typeName name: name) notNil ifTrue: [^ self _intent: name of: record type: typeName schema: schema].
+  (schema intent: typeName name: name) notNil ifTrue: [
+    ^ self _intent: name of: aVersion type: typeName schema: schema].
   element := schema element: typeName name: name.
   (element notNil and: [element includesKey: 'target']) ifTrue: [^ self navigate: name from: aVersion].
   (element notNil and: [PBStatements isCatalogComputed: element]) ifTrue: [
@@ -599,17 +617,18 @@ PBEntityReader >> _read: aName of: aRecord type: aTypeName schema: aSchema
       stored == PBResolution _absent ifFalse: [^ stored]]].
   ^ (PBResolution resolve: aName in: aRecord registry: aSchema registry implicit: (self implicitBlock: aSchema)) value.
 
-"An intent read off a version: the registry must resolve the name to an intent (rc6's text otherwise); binding it
- to the version is Task 19's, invoking it phase 5's."
-PBEntityReader >> _intent: aName of: aRecord type: aTypeName schema: aSchema
+"An intent read off a version (rc6 BoundIntent, entities.py :742; decision P3-37): the registry must resolve the
+ name to an intent (rc6's text otherwise); the answer is a PBBoundIntent of aVersion (model.st), whose bind: binds a
+ call's arguments as rc6 binds them, and whose invoke: is phase 5's."
+PBEntityReader >> _intent: aName of: aVersion type: aTypeName schema: aSchema
   | found |
-  found := (PBResolution resolve: aName in: aRecord registry: aSchema registry implicit: (self implicitBlock: aSchema)) value.
+  found := (PBResolution resolve: aName in: aVersion record registry: aSchema registry
+    implicit: (self implicitBlock: aSchema)) value.
   (found isClassObject not and: [found isKindOf: PBIntent]) ifFalse: [
     ^ PBValidationError signal: 'The catalog describes the intent ' , (PBStatements repr: aName) , ' of '
       , (PBStatements repr: aTypeName) , ', and the registry resolves ' , (PBStatements repr: aName) , ' to '
       , (PBExpressionEvaluator _pyTypeName: found) , ', not an intent'].
-  ^ PBNotSupportedError signal: 'The intent ' , (PBStatements repr: aName) , ' of ' , (PBStatements repr: aTypeName)
-    , ' is read from a version; binding an intent to a version is not implemented in this version (not-done.md)'.
+  ^ PBBoundIntent version: aVersion intent: found.
 
 "--- navigate (:1319), version_of (:1236), the stored end (_EndIndex :371), Members (:807) ---"
 
@@ -1012,22 +1031,67 @@ PBEntityVersion >> notes
       , 'entity, or declare the relationship __identified__ = True so that its atoms live in cells of their own'].
   ^ reader notes: entity.
 
+"The stored record this version reads (rc6's _stored): the atom a role stored for a relationship atom, else the
+ cell's record in the session's version for an entity (record is its conversion when a migration applies, a new
+ record each read), else the record read."
+PBEntityVersion >> _storedRecord
+  | found |
+  stored isNil ifFalse: [^ stored].
+  (entity notNil and: [bound ~~ true]) ifTrue: [
+    found := reader snapshot getMutable: entity name.
+    found isNil ifFalse: [^ found]].
+  ^ record.
+
+"Equal when of the same entity and the same stored record (rc6 Version.__eq__, by the stored record so that two
+ reads of one migrated record, two conversions, are equal; the read API sketch's row get)."
 PBEntityVersion >> = anObject
   self == anObject ifTrue: [^ true].
   (anObject isClassObject not and: [anObject isKindOf: PBEntityVersion]) ifFalse: [^ false].
-  ^ entity = anObject entity and: [record oid = anObject record oid].
+  ^ entity = anObject entity and: [self _storedRecord oid = anObject _storedRecord oid].
 
 PBEntityVersion >> hash
-  ^ record oid hash.
+  ^ self _storedRecord oid hash.
 
 PBEntityVersion >> printOn: aStream
   aStream nextPutAll: 'PBEntityVersion('; print: (entity isNil ifTrue: [nil] ifFalse: [entity name]);
     nextPutAll: ', '; nextPutAll: (self typeName ifNil: ['?']); nextPut: $).
 
-"The cell of the entity this is a version of: its identity handle (entity), nil for a relationship atom without
- identity (D108). Plan Task 12b; the spelling the guide's chapters read."
+"The name of the cell of the entity this is a version of, a String; nil for a relationship atom without identity
+ (D108). The read API sketch's cell (plan Task 19); the handle is entity."
 PBEntityVersion >> cell
-  ^ entity.
+  ^ entity isNil ifTrue: [nil] ifFalse: [entity name].
+
+"The attribute aName, any name the catalog gives (one named like a message of this class too, such as record or
+ entity), as rc6's version[name] (entities.py __getitem__ :720): an empty name, one that starts with '_', or what is
+ not a String is refused with rc6's text."
+PBEntityVersion >> at: aName
+  ((aName isString and: [aName isSymbol not]) and: [aName notEmpty and: [aName first ~= $_]]) ifFalse: [
+    ^ PBValidationError signal: (PBStatements repr: aName) , ' is not an attribute name'].
+  ^ reader attribute: aName of: self.
+
+"Whether the catalog of the version's model gives aSelector as a name this version answers (S3-A): unary, not
+ '_'-prefixed, an attribute's or a role's name or alias, or an intent's name (PBSchema answers:name:)."
+PBEntityVersion >> _answers: aSelector
+  | name |
+  name := aSelector asString.
+  (name isEmpty or: [name first = $_ or: [(name includes: $:) or: [name first isLetter not]]]) ifTrue: [^ false].
+  ^ reader schema answers: self typeName name: name.
+
+"S3-A, decision P3-27 (gate Q1): a unary message the catalog names reads the attribute, the role or the intent so
+ named (attribute:of:, an alias as its element's current name, P3-9; a retired name refused as rc6 refuses it). Any
+ other message, a misspelt name included, is the normal doesNotUnderstand: error (MessageNotUnderstood, naming the
+ selector), never nil: this departs from P2-18's views on purpose, since a version's names are closed by its
+ catalog. Names are verbatim (credit_limit); a name that starts with '_' is never an accessor. A name that is also
+ a message of this class or of Object (record, entity, cell, notes, value, ...) reads with at:."
+PBEntityVersion >> doesNotUnderstand: aMessage
+  (aMessage arguments isEmpty and: [self _answers: aMessage selector]) ifTrue: [
+    ^ reader attribute: aMessage selector asString of: self].
+  ^ PBObjectView _notUnderstood: aMessage selector by: self.
+
+"True for the messages of this class and for the catalog's names it answers (S3-A)."
+PBEntityVersion >> respondsTo: aSelector
+  (super respondsTo: aSelector) ifTrue: [^ true].
+  ^ self _answers: aSelector.
 
 "=== PBMembers (entities.py Members :807) ==========================================================
 
@@ -1053,7 +1117,7 @@ its size, positions and membership are then those of the members it gives, and c
   aMembers includes: aValue  whether aValue (a version, or a stored value) is a member, by its identity: an
                              entity's cell, a bound reference's cell and version, a record's oid (rc6 _identity);
                              at a date, false for a member whose period does not hold
-  aMembers collect: aBlock, select: aBlock, detect:ifNone:, allSatisfy:, anySatisfy:, asArray
+  aMembers collect: aBlock, select: aBlock, detect:, detect:ifNone:, allSatisfy:, anySatisfy:, asArray
                              as a Smalltalk collection's, over the members in traversal order (collect: and
                              select: answer an Array)"
 Object subclass: #PBMembers instanceVariableNames: 'reader collection ordered entries holds'.
@@ -1162,6 +1226,11 @@ PBMembers >> collect: aBlock
 
 PBMembers >> select: aBlock
   ^ self asArray select: aBlock.
+
+"The first member aBlock answers true for; PBUserError when there is none (as a Smalltalk collection's detect:,
+ which an M6 example reads; plan Task 19)."
+PBMembers >> detect: aBlock
+  ^ self detect: aBlock ifNone: [PBUserError signal: 'detect: no member satisfies the block'].
 
 PBMembers >> detect: aBlock ifNone: anAbsentBlock
   self do: [:each | (aBlock value: each) ifTrue: [^ each]].

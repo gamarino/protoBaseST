@@ -884,6 +884,12 @@ PBSnapshot >> _registryKey
 PBSnapshot >> semanticSession
   ^ PBSemanticSession on: self.
 
+"The semantic model of this version (PBModelView, model.st; the read API sketch's semantic(snapshot)): a view over a
+ new semantic session. The selector is the snapshot's own: PBSchema >> model and PBAgentWithholding >> model are
+ other classes' (plan Task 19)."
+PBSnapshot >> model
+  ^ PBModelView on: self semanticSession.
+
 "aRecord seen through this snapshot's registry (a PBObjectView, extensions.st): Python's o.name inside
  with snapshot:. The registry is built at the first lookup that needs it, never here (decision P2-2)."
 PBSnapshot >> view: aRecord

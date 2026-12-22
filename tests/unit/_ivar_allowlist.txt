@@ -252,3 +252,12 @@ PBTermRead>>_setTypeName:step:path:element:steps:through:
 PBTermReads>>_setEntities:
 PBDefinitionChange>>_setElement:changed:paths:keys:
 PBSemanticDiagnosis>>_setSession:tree:
+PBAttr>>_setNode:
+PBAggregate>>_setNode:
+PBModelQuery>>_setView:tree:
+PBModelAnswer>>_setData:
+PBModelView>>_setSession:
+PBDescription>>_setData:
+PBDescribedElement>>_setData:
+PBLineageMember>>_setView:data:
+PBBoundIntent>>_setVersion:intent:

@@ -473,10 +473,18 @@ collections with writes, and `PBCountedSet` since Task 22.
   `terms` are protoBaseST's own (the plans and terms rc6's tests read are compared equal in
   `tests/unit/semantic_query_shape.st` and `semantic_query_aggregate.st`). Aggregates and `group_by` answer as
   rc6's. *Entity versions* (plan Task 12a, decision P3-19):
-  `PBEntityReader attribute:of:` reads as rc6's `Operations.attribute`, except that an intent read off a version is
-  `PBNotSupportedError` "The intent '<name>' of '<type>' is read from a version; binding an intent to a version is
-  not implemented in this version (not-done.md)" where rc6 answers a bound intent (Task 19 decides what a version
-  answers to a message, phase 5 runs intents). A role is navigated as rc6's `Operations.navigate` navigates it (plan
+  `PBEntityReader attribute:of:` reads as rc6's `Operations.attribute`; an intent read off a version answers a
+  `PBBoundIntent`, as rc6's answers a bound intent (plan Task 19, decision P3-37), whose `invoke:` is refused until
+  phase 5 runs intents. *The model view* (plan Task 19, decisions P3-37 to P3-41): an entity version answers its
+  catalog's names as unary messages (S3-A, P3-27), and a misspelt name raises `MessageNotUnderstood` where a
+  registry view answers nil (P2-18); a name that is also a message of `PBEntityVersion` or `Object` (`record`,
+  `entity`, `cell`, `notes`, `value`, ...) is read with `at:`, where rc6 reads such a name only with `version[name]`
+  too. `cell` answers the cell name, `entity` the handle (P3-39). The record of a version whose type has no
+  registry class here is an opaque atom (D59): it answers `hasDefinedAttr:`, but `at:` of a field it does not hold
+  is `PBNotSupportedError`, where rc6's record (an instance of the module's Python class) reads an undeclared name
+  as `None`; ask `hasDefinedAttr:` first (`tests/unit/model_view.st` ports
+  `test_absent_still_reads_none_without_the_opt_in` so). The class side `describe:` of a type declaration takes a
+  `PBSnapshot` and words rc6's refusal with the Smalltalk class (P3-41). A role is navigated as rc6's `Operations.navigate` navigates it (plan
   Task 12b, decision P3-20), a one end bound by lineage (D111) included, which follows the member of the lineage
   that holds at the session's date (plan Task 13); the members of a many end are a `PBMembers`, which
   answers Smalltalk's collection messages (`size`, `first`, `do:`, `includes:`, `collect:`, `allSatisfy:`, `at:`)

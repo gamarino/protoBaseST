@@ -20,3 +20,4 @@ Role, binding: ${1}	Role 'price', binding: ${1}	P2-21
 Relation, cardinality: ${1}	Relation 'wheels', cardinality: ${1}	P2-21
 ${1} has no Python class in this process; the atoms a 'relation_to_relationship' migration reads are records of its semantic class	${1} has no class registered in this process; the atoms a 'relation_to_relationship' migration reads are records of its semantic class	P3-15
 A query's 'since' is not the 'ref' of a version of this database: Malformed snapshot reference: ExtraData	A query's 'since' is not the 'ref' of a version of this database: Malformed snapshot reference: Error	P3-25
+Order.describe() takes a read snapshot (a Snapshot or a Transaction): the composition of a type is per database and per version, so there is no description without one	AcmeSalesOrder describe: takes a read snapshot (a PBSnapshot): the composition of a type is per database and per version, so there is no description without one	P3-41

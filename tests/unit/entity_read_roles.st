@@ -214,14 +214,14 @@ c that: 'M3: deal 4''s two quotes read their recipient as bound, Pat read now ha
     recipients collect: [:r | r isBound] }
   equals: { 2. true. #('Northgate Trading' 'Meridian Holdings'). 'Meridian Holdings'. #(true true) }.
 c that: 'M3 edge: the first quote''s recipient is not Pat read now, yet it is her cell'
-  is: { recipients first = pat. recipients first cell = pat cell. recipients first cell name = pat cell name.
+  is: { recipients first = pat. recipients first cell = pat cell. recipients first cell isString.
     recipients first entity = pat entity }
   equals: #(false true true true).
 order := reader versionAt: (cellsOf value: 'erp.SalesOrder') first.
 line := (reader navigate: 'lines' from: order) first.
 agreement := reader versionAt: (cellsOf value: 'erp.PriceAgreement') first.
 c that: 'M3 edge: an order line has no cell (D108), a price agreement has one'
-  is: { line cell. line entity. line typeName. agreement cell notNil. agreement cell name = (cellsOf value: 'erp.PriceAgreement') first }
+  is: { line cell. line entity. line typeName. agreement cell notNil. agreement cell = (cellsOf value: 'erp.PriceAgreement') first }
   equals: { nil. nil. 'erp.OrderLine'. true. true }.
 members := reader navigate: 'lines' from: order.
 seen := OrderedCollection new.

@@ -76,3 +76,5 @@ Import from: 'protobase/validtime'.
 Import from: 'protobase/semquery'.
 Import from: 'protobase/semdiag'.
 Import from: 'protobase/agentread'.
+Import from: 'protobase/modelquery'.
+Import from: 'protobase/model'.

@@ -65,7 +65,7 @@ c that: 'the gadget''s agreements without a date and at each date: the members, 
   is: (((rec at: 'members') keys asSortedCollection: [:a :b | a <= b]) asArray collect: [:key |
       | found |
       found := (PBEntityReader on: (sessionAt value: key)) navigate: 'agreements' from: gadget.
-      { key. found asArray collect: [:v | v cell name]. found asArray collect: [:v | (v attribute: 'price') printString].
+      { key. found asArray collect: [:v | v cell]. found asArray collect: [:v | (v attribute: 'price') printString].
         found size. found collection count. found ordered }])
   equals: (((rec at: 'members') keys asSortedCollection: [:a :b | a <= b]) asArray collect: [:key |
       | r |
@@ -75,11 +75,11 @@ c that: 'the gadget''s agreements without a date and at each date: includes: of 
   is: (((rec at: 'members') keys asSortedCollection: [:a :b | a <= b]) asArray collect: [:key |
       | found |
       found := (PBEntityReader on: (sessionAt value: key)) navigate: 'agreements' from: gadget.
-      versions collect: [:v | { v cell name. found includes: v }]])
+      versions collect: [:v | { v cell. found includes: v }]])
   equals: (((rec at: 'members') keys asSortedCollection: [:a :b | a <= b]) asArray collect: [:key |
       | r |
       r := ((rec at: 'members') at: key) at: 'includes'.
-      versions collect: [:v | { v cell name. r at: v cell name }]]).
+      versions collect: [:v | { v cell. r at: v cell }]]).
 c that: 'an unordered end read at a date has no positions: at: 1 and the one past the last refuse as rc6 (Rc6Refusal)'
   is: (((rec at: 'members') keys asSortedCollection: [:a :b | a <= b]) asArray collect: [:key |
       | found r |
@@ -92,7 +92,7 @@ c that: 'an unordered end read at a date has no positions: at: 1 and the one pas
   equals: (((rec at: 'members') keys asSortedCollection: [:a :b | a <= b]) asArray collect: [:key | { key. nil. nil }]).
 members := (PBEntityReader on: (base validAt: (dateOf value: '2026-09-01'))) navigate: 'agreements' from: gadget.
 c that: 'Task 5''s assumption: a session at 2026-09-01 navigates the gadget''s agreements to the one 39.50 agreement'
-  is: { members size. members first cell name. members includes: (reader versionAt: ((rec at: 'gadget_agreements') at: 'old')).
+  is: { members size. members first cell. members includes: (reader versionAt: ((rec at: 'gadget_agreements') at: 'old')).
     members collection count }
   equals: { ((rec at: 'members') at: '2026-09-01') at: 'size'. (rec at: 'gadget_agreements') at: 'new'.
     (((rec at: 'members') at: '2026-09-01') at: 'includes') at: ((rec at: 'gadget_agreements') at: 'old').
@@ -143,13 +143,13 @@ c that: 'an ordered end at each date: the members that hold, in stored order, si
       | found |
       found := (PBEntityReader on: (key = 'none' ifTrue: [base] ifFalse: [base validAt: (dateOf value: key)]))
         navigate: 'terms' from: holder.
-      { key. found asArray collect: [:v | v cell name]. found size. (found at: 1) cell name.
+      { key. found asArray collect: [:v | v cell]. found size. (found at: 1) cell.
         terms collect: [:v | found includes: v] }])
   equals: (((ordered at: 'members') keys asSortedCollection: [:a :b | a <= b]) asArray collect: [:key |
       | r |
       r := (ordered at: 'members') at: key.
       { key. (r at: 'cells') asArray. r at: 'size'. (r at: 'first') at: 'cell'.
-        terms collect: [:v | (r at: 'includes') at: v cell name] }]).
+        terms collect: [:v | (r at: 'includes') at: v cell] }]).
 c that: 'P3-21 without a date: the position past the last refuses with rc6''s class and text, the position 1-based'
   is: [| found r |
       found := (PBEntityReader on: base) navigate: 'terms' from: holder.
