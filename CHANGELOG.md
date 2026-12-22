@@ -310,7 +310,7 @@ gives over its own corpus, recorded and replayed in one run.
   shipped. The 62 records the corpus held out for gate Q4 are replayed: 2279 of 2279 calls equal to rc6's answers,
   the Q4 list of `docs/not-done.md` is empty and `counts.json` pins `held_out_q4` 0. `rc6_compose_describe.sh` now
   compares 1646 describes (30 more), and `semantic_as_of.st` counts them as unchanged.
-- **Step 6: the agent's describe and query** (plan Task 18; decisions P3-34 to P3-36): `PBSemanticJson
+- **Step 6: the agent's describe and query** (plan Task 18; decisions P3-34 to P3-36, P3-42 and P3-43): `PBSemanticJson
   fromJson:kind:` reads the agent's JSON forms back; `PBAgentRead` (`src/protobase/agentread.st`) answers
   `listEntities:`, `describe:` and catalog-mode `query:` and `checkQuery:` as rc6's agent operations do, a personal
   or secret attribute withheld from rows, terms, notes, reports and verified queries, and refused in any part of a
@@ -318,11 +318,19 @@ gives over its own corpus, recorded and replayed in one run.
   engine tags the part: `PBDBError >> markPart:`). `PBSemanticSession >> verbalization:` says a type's roles,
   lifecycles and rules in English. `tools/step6.sh` writes the step-6 output: rc6's 11 cross-language tests pass
   over it and the demo's step 6 reports it equal (`tests/interop/rc6_step6.sh`). `tests/unit/agent_replay.st`
-  compares the 1017 catalog-mode agent calls of rc6's tests strictly, in eight processes side by side;
-  `tests/unit/agent_withholding.st` and `tests/unit/agent_internals.st` add the withholding over the demo's
-  database and the rc6 tests that call no agent operation. Raw mode, the baseline and the operator's log stay in
-  phase 6 (43 checklist rows, each naming its missing assertion). The replay helper releases a space after its
-  last request and splits a recording with `subStrings:` (protoST's `String >> lines` is quadratic).
+  compares strictly the 1063 calls of rc6's tests (their catalog-mode agent calls, `verifiedQueries:` included, and
+  the session calls they compare them with) in 16 parts, at most min(4, nproc / 2, MemAvailable / 1.2 GB) at once
+  (P3-42), and names every call of another agent function as a counted hold-out; `tests/unit/agent_fail_closed.st`
+  compares, over stores rc6 builds, the fail-closed paths of Review Focus 5 (a mistyped member, a damaged
+  sensitivity, a code difference, a corrupt store), the evaluator's operand descriptions, the audits' caveat
+  screening, the `rel` fixture's describe and verbalization, and `PBSemanticQueryEngine queryStored:tree:`, the
+  subset of rc6's stored-structure engine two rows ask of it (P3-43). `describeOperand:` names a record with no
+  class of its own by its stored type name, as rc6 does. `tests/unit/agent_withholding.st` and
+  `tests/unit/agent_internals.st` add the withholding over the demo's database and the rc6 tests that call no agent
+  operation. Raw mode, the baseline, `operations.history` and two failures the narrow agent boundary passes with
+  their message stay deferred (40 checklist rows, each naming its missing assertion); the operator's log is a
+  permanent deviation. The replay helper releases a space after its last request and splits a recording with
+  `subStrings:` (protoST's `String >> lines` is quadratic).
 
 - **The model view: entity versions, the query spelling, the description object** (plan Task 19; decisions P3-37 to
   P3-41): `aSnapshot model` answers a `PBModelView` (`src/protobase/model.st`) whose `entities`, `describe:`,

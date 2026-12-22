@@ -57,14 +57,21 @@ design (spec section 2) or a cut made while building, with its reason.
   (P3-4), whose definition caveats are compared instead, counted in `tests/unit/semantic_query_checks.st`; the
   tests that call `operations.query` or `check_query` through the agent surface are Task 18's. The step-6 agent
   subset (Task 18, P3-29, P3-35: `PBAgentRead` `describe:`, `listEntities:`, catalog-mode `query:` and
-  `checkQuery:`) answers the 1017 catalog-mode calls rc6's tests of it make, all compared whole
-  (`tests/unit/agent_replay.st`), and the demo's step 6 equals rc6's (`tests/interop/rc6_step6.sh`, the 11
-  cross-language tests). Not done, phase 6, 43 checklist rows, each `deferred phase-6` naming its missing assertion:
-  raw mode and the experiment's baseline (32 tests whose catalog-mode calls are compared, one with raw-mode calls
-  only), the operator's log `proto_db.agent` (5 tests, which assert it beside their agent calls), a planted storage
-  failure's `OSError` (1 test; the recorder records only `proto_db` errors), `entities.query_stored` (2 tests), and
-  two rc6 tests over Python fixtures no recorder set holds (a session query over `sentinel_db`, the `rel`
-  fixture's describe and verbalization). Of the corpus's
+  `checkQuery:`, `verifiedQueries:`) answers the 1063 calls rc6's tests of it make (their catalog-mode agent calls
+  and the session calls they compare them with), all compared whole (`tests/unit/agent_replay.st`); the fail-closed
+  paths (a mistyped member, a damaged sensitivity, a code difference, a corrupt store), the evaluator's operand
+  descriptions, the audits' caveat screening, the `rel` fixture's describe and verbalization and the two
+  `entities.query_stored` rows (P3-43) are compared over stores rc6 builds (`tests/unit/agent_fail_closed.st`); and
+  the demo's step 6 equals rc6's (`tests/interop/rc6_step6.sh`, the 11 cross-language tests). Every call of another
+  agent function a test makes is a counted hold-out named in `agent_replay.st`'s HOLDOUTS, never silent. Not done,
+  40 checklist rows, each `deferred phase-6` naming its missing assertion: raw mode and the experiment's baseline
+  (32 tests whose catalog-mode calls are compared, one with raw-mode calls only); the raw-mode halves of the
+  mistyped-member and corrupt-store tests, the raw-mode and 'no code' halves of the damaged-sensitivity test, and
+  the `check_answerable` call of the code-difference test (4 tests whose catalog-mode calls are compared in
+  `agent_fail_closed.st`; the operator's log `proto_db.agent` they also assert is the permanent deviation P3-35
+  (4)); `operations.history` (1 test); and two tests the narrow agent boundary blocks (P3-35 (5); minor M2 of the
+  Task 18 review, left to the phase-final review): a planted storage failure's `OSError` and a planted lookup
+  failure's `KeyError`, which rc6 reports by kind and protoBaseST passes with their message. Of the corpus's
   229 queries, every one is replayed and compared whole
   (`rc6_semantic_replay.sh --kind query`). The full corpus replay (Task 16, P3-26) compares every recorded call of
   every kind over the 63 spaces: 2279 of 2279 replayed and equal since gate answer Q4 (Task 17, P3-30: the 62

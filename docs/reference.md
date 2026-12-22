@@ -592,7 +592,7 @@ Class side only.
 | `PBExpressionEvaluator class >> evaluate: aTree element: anElement reader: aReader`, `evaluate: aTree element: anElement` | The same over a `PBExpressionReader` (a subclass may read roots by overriding `root:`), or with no reader at all. |
 | `PBExpressionEvaluator class >> foldTerms: anOperator values: aCollection` [`skipped: aBlock`] | rc6's fold_terms: the aggregate `'sum'`, `'count'`, `'min'`, `'max'` or `'avg'` of the terms aCollection, as an aggregate folds them; aBlock receives the number of `PBUnknown` terms skipped, when there are some. |
 | `PBExpressionEvaluator class >> compare: aLeft op: anOperator with: aRight` | D28's comparison (rc6's compare of `proto_db/query/terms.py`), the one a planner term matches with. |
-| `PBExpressionEvaluator class >> describeOperand: aValue` | How a refusal names an operand, by its kind and never its value: `'an int'`, `'a Decimal'`, `'None'`, `'a missing value'`, `'an identity handle'`, `'a record of type proto_db.core.dbobject.DBObject'`, `'a collection (List)'`, ... (rc6's texts). |
+| `PBExpressionEvaluator class >> describeOperand: aValue` | How a refusal names an operand, by its kind and never its value: `'an int'`, `'a Decimal'`, `'None'`, `'a missing value'`, `'an identity handle'`, `'a record of type proto_db.core.dbobject.DBObject'` (a record with no class of its own, a `PBOpaqueAtom` or a converted `PBEntityRecord`, by its stored type name, as rc6 names an opaque atom), `'a collection (List)'`, ... (rc6's texts). |
 | `PBExpressionReader class >> cells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil`, `new` | rc6's `Reader`: `cell:`, `root:` (refused here), `default:name:`, `follow:`, `members:`, `period:` (none). `withAgentRules` answers the same reader under the agent-query rules (R283): a comparison, or a `'min'` or `'max'`, of two present orderable values of different kinds is `PBValidationError` instead of false. |
 | `PBExpressionEvaluator class >> toPlanner: anAst defaults: aCollection`, `toPlanner: anAst` | rc6's to_planner (plan Task 14a, decision P3-23): the planner condition equivalent to anAst, or `nil` when it must run as a residual. A comparison of a one-step `'attr'` (no dotted path, no `@` name) with a `'const'`, either way round (the operator mirrored), is `PBTerm path:op:value:`; `'and'`, `'or'` and `'not'` of such are `PBAnd`, `PBOr` and `PBNot` (one operand: that operand). Anything else is `nil`: two attributes, a path, arithmetic, an operand no index orders, a constant `PBMissing`, `PBUnknown` or `PBNoValue` (the term refuses them), and a comparison on a name of aCollection, the fields that declare a catalogued default (an index sees them missing where evaluation sees the default). The tree is checked first as in a query (`PBExpressionText check:inQuery:`). |
 | `PBKinds class >> kindOf: aValue` | The catalog's value kind of a constant: `'bool'`, `'int'`, `'decimal'`, `'float'`, `'str'`, `'bytes'`, `'datetime'`, `'date'`, `'time'`, `'timedelta'`, `'uuid'`, or nil. |
@@ -2392,11 +2392,19 @@ operations, in catalog mode, answering JSON-ready data (`PBSemanticJson writeJso
   error. A tree `{'verified': id, 'parameters'?, 'as_of'?, 'since'?, 'valid_at'?}` runs the verified query in force with its
   parameters bound (the trust is `{'basis': 'verified', 'verified_query', 'verified_by', 'verified_in'}`).
 - `checkQuery: aTree`: `{'ok', 'diagnostics', 'version'}`, no diagnostic about a withheld element.
+- `verifiedQueries: aTypeName`: the verified queries in force about the type, `{'id', 'question', 'tree',
+  'parameters'?}` each, without those that read a personal or secret attribute (rc6's `verified_queries`).
 - `PBAgentRead toJson: aValue`: rc6's agent to_json (a record refused, a collection an array of its elements).
 
 No stored value reaches the agent through an error: an evaluation failure is reported by the part of the query it
 arose in, its kind and its operand's kind; any other `PBDBError` keeps its class, and its text names only the
 operation and the kind. Raw mode, the baseline and the other agent operations are phase 6.
+
+`PBSemanticQueryEngine class >> queryStored: aSnapshot tree: aTree` (decision P3-43) is the part of rc6's
+stored-structure engine (`entities.query_stored`) two rc6 tests ask of it: over the snapshot's cells and roots
+alone, with no catalog, an 'extent', 'since' or 'valid_at' is refused with rc6's texts, and a 'from' (a 'via' or a
+root), a 'where' and the aggregate `['count']` answer `{'rows': [{'count': n}]}`; anything else is
+`PBNotSupportedError` (the agent's raw mode, phase 6).
 
 `PBSemanticSession >> verbalization: aTypeName` (and `verbalization:qualifiers:`) answers the English sentences of a
 type's roles, lifecycles and rules ("Each Order has exactly one customer: a Customer."), derived on every call;
@@ -2405,8 +2413,10 @@ other language is `PBValidationError` (rc6's verbalize function).
 
 `tools/step6.sh --path SPACE --database NAME --out FILE [--canonical FILE]` writes protoBaseST's step-6 output for
 the demo's database, as `proto_db.agent.step6` writes it (the describe of every listed type and the answers of the
-kit's step-6 queries), and the catalog's canonical form. Tests: `tests/unit/agent_replay.st` (the 1017 catalog-mode
-calls rc6's tests of the subset make, compared strictly), `tests/unit/agent_withholding.st` (a personal attribute
+kit's step-6 queries), and the catalog's canonical form. Tests: `tests/unit/agent_replay.st` (the 1063 calls rc6's
+tests of the subset make, catalog-mode agent calls and the session calls they are compared with, compared strictly,
+in 16 parts at most 4 at once, P3-42), `tests/unit/agent_fail_closed.st` (the fail-closed paths and the
+`queryStored:tree:` rows over stores rc6 builds), `tests/unit/agent_withholding.st` (a personal attribute
 never reaches the agent, over the demo's database), `tests/unit/agent_internals.st` (the rc6 tests that call no
 agent operation), and `tests/interop/rc6_step6.sh` (rc6's 11 cross-language tests and the demo's step 6 over
 protoBaseST's output).
