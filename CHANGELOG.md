@@ -367,11 +367,11 @@ gives over its own corpus, recorded and replayed in one run.
   `deal typeName` (10 checks); `reading-smalltalk.md` shows how a block is called.
 - **Phase 3 verified** (plan Task 22; decision P3-48). The strict checks pass: `STRICT=1 rc6_sections.sh` and the
   five checklists under `PHASE3_FINAL=1` defer no row to a task of this phase (rows deferred to phases 5 and 6
-  stay). Eleven rows Task 1 had routed to Tasks 7 and 10 are ported: six read-time conversions of a note promotion
+  stay). Ten of the eleven rows Task 1 had routed to Tasks 7 and 10 are ported: six read-time conversions of a note promotion
   and the kind a migration in force gives a field (`entity_read_fields.st`), two versions bound before and after a
   promotion read through the role and by a query (`semantic_query_aggregate.st`), and the session's refusal of a
-  comparison across kinds (`semantic_query_checks.st`, `agent_internals.st`); the twelfth, an acceptance refusal
-  and a dry run, goes to phase 5. **Fixed:** a computed attribute a module defines now reads a field a migration
+  comparison across kinds (`semantic_query_checks.st`, `agent_internals.st`); the eleventh, an acceptance refusal
+  and a dry run, goes to phase 5 (the subject of commit b8575b0 miscounts them as eleven ported). **Fixed:** a computed attribute a module defines now reads a field a migration
   moved (an attribute stored under another key, an alias) as rc6's `RegistryReader.default` reads it, through the
   session's migrated names (`PBReadContext` carries the schema; `PBResolution expressionValueOf:...`); before, it
   read the field as absent (a `change_type` of `surface` made `half` answer `nil` where rc6 answers 4.5). The
