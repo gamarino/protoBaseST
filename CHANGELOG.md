@@ -365,6 +365,22 @@ gives over its own corpus, recorded and replayed in one run.
   `Import from:` lines load); the glossary gains `view` and `diagnostics`, and its "model", "module",
   "definition" and "version" are sharpened; M3 restates the rule for `=` and its example 1 checks
   `deal typeName` (10 checks); `reading-smalltalk.md` shows how a block is called.
+- **Phase 3 verified** (plan Task 22; decision P3-48). The strict checks pass: `STRICT=1 rc6_sections.sh` and the
+  five checklists under `PHASE3_FINAL=1` defer no row to a task of this phase (rows deferred to phases 5 and 6
+  stay). Eleven rows Task 1 had routed to Tasks 7 and 10 are ported: six read-time conversions of a note promotion
+  and the kind a migration in force gives a field (`entity_read_fields.st`), two versions bound before and after a
+  promotion read through the role and by a query (`semantic_query_aggregate.st`), and the session's refusal of a
+  comparison across kinds (`semantic_query_checks.st`, `agent_internals.st`); the twelfth, an acceptance refusal
+  and a dry run, goes to phase 5. **Fixed:** a computed attribute a module defines now reads a field a migration
+  moved (an attribute stored under another key, an alias) as rc6's `RegistryReader.default` reads it, through the
+  session's migrated names (`PBReadContext` carries the schema; `PBResolution expressionValueOf:...`); before, it
+  read the field as absent (a `change_type` of `surface` made `half` answer `nil` where rc6 answers 4.5). The
+  resolution harnesses (`rc6_corpus_resolution.sh`, `rc6_corpus_module_items.sh`,
+  `rc6_corpus_implicit_parents.sh`) now hold `library_model` and `erp_priced` on both sides: `proto_db` imports
+  their rc6 texts read from the chapter scripts (`tests/interop/py_rc6_chapter_modules.py`), protoBaseST loads
+  their test fixtures, and their databases are compared in full. `bench/run_semantic_read.sh` measures the read
+  layer's hot paths under `perf stat`, verified against `proto_db`'s answers (`docs/deviations.md`, "The semantic
+  read layer"). The full suite: 432 passed, 0 failed, 1 skipped (the numpy venv).
 
 ### The runtime registry, read side (rc6 parity, phase 2)
 

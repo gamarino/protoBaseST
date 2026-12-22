@@ -3532,6 +3532,43 @@ read the version's roots-dictionary pointer and compare it (0.06 M, of which 0.0
 few dozen protoST sends. The first start on each new version still pays the full lookup, as a first root read
 would. The figures are one machine's; nothing is asserted beyond them.
 
+### The semantic read layer
+
+`bench/run_semantic_read.sh` (phase 3 Task 22; decision P3-48) measures the three hot paths of the semantic read
+layer on a database `proto_db` v2.0.0rc6 writes (`bench/py_semantic_read_data.py`: the demo's module `acme_sales`,
+500 customers, 2000 orders with one to three lines each, seed 20261222). `bench/semantic_read.st` runs each
+workload through one model view of the last version (`aSnapshot model`) with 0 calls, 1 call and n calls, each
+under `perf stat -r 3 -e cycles,instructions,task-clock`, serially. Every one of perf's runs prints the work it did
+(entities read, names' lengths and an exact Decimal total for (a), rows and the exact Decimal sum of the rows' sums
+for (b), descriptions with their attributes and constraints for (c)), and the runner checks it against `proto_db`'s
+answers for the same version, multiplied out over the calls: every run below was verified. The workloads:
+
+- (a) 10 000 `entityAt:` calls, the customers in turn, each followed by three attribute reads (`name`,
+  `credit_limit`, the maintained aggregate `committed`);
+- (b) 1 000 runs of `QUESTIONS['widget_units_in_june']` (`docs/kit/semantic/queries.py`: the widget's order lines
+  of June 2026, through `order.date`, summed by quantity; QUESTIONS has no grouped tree, decision P3-48);
+- (c) 1 000 `describe:` calls, the five types of `acme_sales` in turn.
+
+Measured 2026-12-22 at `63e89b7` (the bench's commit, library unchanged since `393d73e`), protoST 0.17 as installed
+in `/usr`, the load average before each measurement between 1.6 and 2.2 (a read-only review agent was working on the
+machine). Means of perf's three repetitions:
+
+| Workload | n | load (1 min) | cycles at n | instructions at n | first call (cycles / instructions) | each further call (cycles / instructions / time) |
+|---|---|---|---|---|---|---|
+| (a) `entityAt:` + 3 reads | 10 000 | 1.71 | 102.19 G | 111.28 G | 3.08 G / 4.72 G | 9.70 M / 10.35 M / 2.6 ms |
+| (b) the QUESTIONS query | 1 000 | 2.15 | 928.28 G | 816.32 G | 8.37 G / 11.09 G | 918.75 M / 802.97 M / 249 ms |
+| (c) `describe:` | 1 000 | 2.04 | 19.85 G | 21.72 G | 2.93 G / 4.68 G | 14.85 M / 14.00 M / 3.9 ms |
+
+The fixed cost of a run (n = 0: start-up, loading the library, opening the space and the view) is about 2.09 G
+cycles and 3.06 G instructions. The first call holds the one-time work of the view's first use (the session verifies
+the version's catalog against its modules and builds its model, once per snapshot): about 3 G cycles, the same for
+(a) and (c). No call rebuilds the model: a further call costs about 1/300 of the first (a) and 1/200 (c), so the
+model build does not dominate (a) or (c) (the cache rule's finding the plan asks about is absent). Query (b) costs
+about 0.9 G cycles a run, a hundred times an entity read; why (the path read of `order.date` for each of the
+widget's lines, the planner's index over `order.date` or the session's checks before reading) is not isolated, and
+is a finding for a follow-up task. The figures are one machine's, indicative only; no comparison with `proto_db` is
+made: `proto_db` answers the work, it is not timed.
+
 ## Known protoST limits
 
 Defects found in protoST while building this were fixed in protoST, with a test, and are recorded

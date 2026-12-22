@@ -245,7 +245,11 @@ Not tested, or not proven:
   protoST 0.16.0 an exact vector query over 10^4 vectors takes 3.4 to 5.1 times `proto_db`'s
   pure-Python search and 443 to 1206 times its numpy search, an IVF build 2.4 times its pure-Python
   build and about 100 times numpy's, and a commit to a vector-indexed collection 8.5 to 12.3 times
-  ([Vectors](deviations.md#vectors)). The
+  ([Vectors](deviations.md#vectors)). The semantic read layer (phase 3, `bench/run_semantic_read.sh`, 2026-12-22):
+  an `entityAt:` with three attribute reads costs about 9.7 M cycles (10.4 M instructions), a `describe:` about
+  14.9 M cycles (14.0 M instructions) and the kit's query `widget_units_in_june` over 2000 orders about 919 M cycles
+  (803 M instructions) a run, after a one-time first use of about 3 G cycles per snapshot; the query's cost is a
+  finding for a follow-up task ([The semantic read layer](deviations.md#the-semantic-read-layer)). The
   dated figures, and how they were measured, are in [deviations.md](deviations.md#performance);
   they are indicative only. The space binding (phase 2, Task 9a) adds to every transaction start a
   read of the version's module list and the binding table's fast path, as `proto_db`'s start does. Since the
