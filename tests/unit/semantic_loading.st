@@ -53,7 +53,7 @@ Import from: 'protobase/modules/erp_rules'.
 Import from: '_check'.
 Import from: '_rc6refusal'.
 
-PBSemanticSession subclass: #Rc6RecordedSession instanceVariableNames: 'model items migrationItems auditReports commitReports'.
+PBSemanticSession subclass: #Rc6RecordedSession instanceVariableNames: 'model items recordedMigrations auditReports commitReports'.
 
 "A session over what an rc6 session read, as recorded: its verified catalog, its statement items (stored and its
  transaction's own), its migration items in force, its reports and write_reports."
@@ -63,7 +63,7 @@ Rc6RecordedSession class >> model: aModel items: anItems migrations: aMigrations
 Rc6RecordedSession >> _setModel: aModel items: anItems migrations: aMigrations reports: aReports writeReports: aWriteReports
   model := aModel.
   items := anItems.
-  migrationItems := aMigrations.
+  recordedMigrations := aMigrations.
   auditReports := aReports.
   commitReports := aWriteReports.
   ^ self.
@@ -75,7 +75,7 @@ Rc6RecordedSession >> _statementItems
   ^ items.
 
 Rc6RecordedSession >> _migrationItems
-  ^ migrationItems.
+  ^ recordedMigrations.
 
 Rc6RecordedSession >> reports
   ^ auditReports.
