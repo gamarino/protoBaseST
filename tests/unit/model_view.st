@@ -1,4 +1,4 @@
-"EXPECT: ok 60"
+"EXPECT: ok 63"
 "The model view (plan phase 3, Task 19; the read API sketch, S3-A, S3-Q, S3-R, S3-L, S3-D; decisions P3-9, P3-27
  and P3-37 to P3-41): aSnapshot model, its entity versions, the query spelling and the description object. Three
  parts.
@@ -40,7 +40,7 @@ Import from: 'protobase/modules/erp_unknown'.
 Import from: 'protobase/modules/erp_pricing'.
 
 | memorySpace memoryDb c json q t attr refused refusalOf cases raises tree made replay requests lines snap view customer other order
-  item description element erp erpSpace erpRequests erpLines answerOf compared lineage tmpWrite member bound pinned |
+  item description element erp erpSpace erpRequests erpLines answerOf compared lineage routed tmpWrite member bound pinned |
 c := Check new.
 json := (Import from: 'json') JSON.
 t := [:aValue | PBSemanticJson toJson: aValue].
@@ -123,11 +123,11 @@ c that: 'query: takes rc6''s tree as data' is: (t value: (view query: (PBItemMap
 cases := (json parse: '../conformance/vectors-compose/cases.json' asFileReference contents) at: 'tests'.
 raises := ((cases detect: [:e | (e at: 'id') = 'unit/test_semantic_classes.py::test_describe_class_method_needs_a_snapshot'])
   at: 'raises') asArray.
-c that: 'rc6 test_describe_class_method_needs_a_snapshot: describe without a snapshot, then with a record, each refused as rc6 refuses'
+c that: 'rc6 test_describe_class_method_needs_a_snapshot'
   is: { Rc6Refusal differenceOf: (refused value: [AcmeSalesOrder describe]) from: raises first.
     Rc6Refusal differenceOf: (refused value: [AcmeSalesOrder describe: AcmeSalesOrder]) from: (raises at: 2) }
   equals: #(nil nil).
-c that: 'rc6 test_describe_class_method_needs_a_snapshot: a record class has no describe (not hasattr(DBObject, ''describe''))'
+c that: 'the same test: a record class has no describe (not hasattr(DBObject, ''describe''))'
   is: (PBObject class canUnderstand: #describe) equals: false.
 
 "=== over the spaces of rc6's tests (the front set) ==============================================================="
@@ -168,8 +168,17 @@ lines := requests collect: [:request |
 compared := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_reads.sh'. 'compare'. tree }.
 compared output displayNl.
 compared exitCode = 0 ifFalse: [compared errorOutput displayNl].
-c that: 'rc6 test_absent_still_reads_none_without_the_opt_in, test_rename_reads_old_records_under_the_new_name, test_a_snapshot_before_a_migration_reads_the_old_values: every read through the view answers as rc6''s (compare_semantic.py --strict)'
-  is: compared exitCode equals: 0.
+c that: 'every read through the view answers as rc6''s (compare_semantic.py --strict)' is: compared exitCode equals: 0.
+"Each routed test by itself: its reads were recorded and none of them differs."
+routed := [:aName | { (FileReference path: tree , '/labels.txt') contents includesSubstring: '::' , aName , ' '.
+  (compared output subStrings: (String with: Character lf)) anySatisfy: [:l |
+    (l beginsWith: 'DIFF') and: [l includesSubstring: '::' , aName , ' ']] }].
+c that: 'rc6 test_absent_still_reads_none_without_the_opt_in'
+  is: (routed value: 'test_absent_still_reads_none_without_the_opt_in') equals: #(true false).
+c that: 'rc6 test_rename_reads_old_records_under_the_new_name'
+  is: (routed value: 'test_rename_reads_old_records_under_the_new_name') equals: #(true false).
+c that: 'rc6 test_a_snapshot_before_a_migration_reads_the_old_values'
+  is: (routed value: 'test_a_snapshot_before_a_migration_reads_the_old_values') equals: #(true false).
 
 "--- the selectors, over the first space: Bob, a customer of acme_sales ---"
 snap := replay snapshotOf: requests first.

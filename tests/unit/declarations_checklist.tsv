@@ -78,7 +78,7 @@ test_semantic_classes.py::test_subclass_intent_super_reaches_the_supertype_imple
 test_semantic_classes.py::test_supertype_extension_reaches_the_subtype	ported	tests/unit/entity_read_fields.st	rc6 test_supertype_extension_reaches_the_subtype
 test_semantic_classes.py::test_subclass_presentation_wins_over_supertype_extensions_in_resolution	ported	tests/unit/entity_read_fields.st	rc6 test_subclass_presentation_wins_over_supertype_extensions_in_resolution
 test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution	ported	tests/unit/entity_read_fields.st	rc6 test_multiple_semantic_bases_follow_c3_in_resolution
-test_semantic_classes.py::test_describe_class_method_needs_a_snapshot	deferred	19	the class-side describe of a semantic type is the front end spelling of the model view
+test_semantic_classes.py::test_describe_class_method_needs_a_snapshot	ported	tests/unit/model_view.st	rc6 test_describe_class_method_needs_a_snapshot
 test_semantic_classes.py::test_describe_reads_the_registry_of_the_snapshot	ported	tests/unit/catalog_model.st	rc6 test_describe_reads_the_registry_of_the_snapshot
 test_semantic_classes.py::test_a_semantic_class_needs_a_registry_module	n/a	Python-only API	a Python class finds its registry module in its Python module's namespace; an S1-D type is listed by its PBModule
 test_semantic_classes.py::test_a_semantic_class_chooses_among_several_registry_modules	n/a	Python-only API	__registry_module__ picks among module handles in a Python namespace; an S1-D type is listed by its PBModule

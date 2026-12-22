@@ -324,6 +324,17 @@ gives over its own corpus, recorded and replayed in one run.
   phase 6 (43 checklist rows, each naming its missing assertion). The replay helper releases a space after its
   last request and splits a recording with `subStrings:` (protoST's `String >> lines` is quadratic).
 
+- **The model view: entity versions, the query spelling, the description object** (plan Task 19; decisions P3-37 to
+  P3-41): `aSnapshot model` answers a `PBModelView` (`src/protobase/model.st`) whose `entities`, `describe:`,
+  `statementsAbout:`, `entityAt:`, `lineageOf:` and `validAt:` read the version's semantic session. An entity
+  version answers its catalog's names as unary messages and raises `doesNotUnderstand:` on a miss (S3-A), an alias
+  included; `cell` is now the cell name, `=` and `hash` go by the stored record, and an intent's name answers a
+  `PBBoundIntent` (the intent-binding deviation ends; running one stays phase 5's). Queries are spelled with
+  `PBModelQuery`, `PBAttr` and `PBAggregate` (`src/protobase/modelquery.st`), and answer a `PBModelAnswer`;
+  descriptions are `PBDescription` and `PBDescribedElement` objects, lineage members `PBLineageMember`. All 229
+  query records of the rc6 corpus answer as rc6's when spelled (`tests/interop/rc6_query_spelling.sh`), and
+  `tests/unit/model_view.st` ports the four checklist rows routed to this task.
+
 ### The runtime registry, read side (rc6 parity, phase 2)
 
 protoBaseST reads what `proto_db` v2.0.0rc6's runtime registry stores and resolves records through it, as

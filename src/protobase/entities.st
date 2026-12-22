@@ -77,9 +77,11 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
         _parents_of): for a record of a type of the catalog, its type name; for a data type's record (D110), its
         type name and then its supertypes; nil for any other value
   PBEntityVersion
-      what versionAt: answers: reader, record (the record converted), entity and cell (its cell's handle; nil for a
-      relationship atom without identity), _storedAtom and isBound (a bound version, Task 12b), notes, and = (the same
-      entity and the same record oid). It answers isPBEntityVersion, as PBSemanticJson reads it.
+      what versionAt: answers: reader, record (the record converted), entity (its cell's handle; nil for a
+      relationship atom without identity), cell (the cell's name, Task 19), _storedAtom and isBound (a bound version,
+      Task 12b), notes, at:, = and hash (the same entity and stored record, P3-39), and its catalog's names as unary
+      messages through doesNotUnderstand: (S3-A, P3-27; an intent's name answers a PBBoundIntent, P3-37). It answers
+      isPBEntityVersion, as PBSemanticJson reads it.
   PBMembers
       what navigating a many end answers (rc6's Members): the members as versions in the stored collection's
       traversal order (its own comment, below)
@@ -88,8 +90,7 @@ Nothing is cached (decision P3-13): every answer reads the session's verified mo
 and the snapshot. The implicit parents of a record that is itself reached as a parent of another record are given
 too: the session's block is asked for every object node of the walk.
 
-What protoBaseST answers differently (docs/deviations.md): reading an intent is PBNotSupportedError where rc6 answers
-a bound intent (Task 19 decides what a version's message send is; invoking is phase 5's); PBMembers answers
+What protoBaseST answers differently (docs/deviations.md): invoking a bound intent is phase 5's; PBMembers answers
 Smalltalk's collection messages, its positions 1-based (P3-21).
 
 PBSemanticSession >> lineageOf: aHandleOrVersion is defined here: the session's lineage, (PBEntityReader on: aSession)

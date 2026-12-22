@@ -335,9 +335,6 @@ PBModelAnswer >> _setData: anAnswerMap
   data := anAnswerMap.
   ^ self.
 
-PBModelAnswer >> _at: aKey
-  ^ (data at: aKey ifAbsent: [#()]) copy.
-
 PBModelAnswer >> rows  ^ (data at: 'rows' ifAbsent: [#()]) asArray copy.
 PBModelAnswer >> query  ^ PBSemanticQueryEngine _copyTree: (data at: 'query' ifAbsent: [#()]).
 PBModelAnswer >> diagnostics  ^ PBCatalogItems copy: (data at: 'diagnostics' ifAbsent: [#()]).

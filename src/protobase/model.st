@@ -26,8 +26,8 @@ PBModelView (immutable; aSnapshot model, or PBModelView on: aSemanticSession):
   fromRoot: aRootName, fromRoot: aRootName via: aPath
                          a PBModelQuery from ['root', aRootName], or ['via', ['root', aRootName], step, ...]
   query: aTree           a PBModelQuery of rc6's tree as data (a Dictionary), as it is
-  statementsAbout: aSubject, statementsAbout: aSubject kind: aKind
-                         rc6's statements(subject=, kind=): every statement of the version about aSubject (of
+  statements, statementsAbout: aSubject, statementsAbout: aSubject kind: aKind
+                         rc6's statements(), statements(subject=, kind=): every statement of the version about aSubject (of
                          that kind), in commit order, each rc6's statement view
   lineageOf: anEntity    an Array of PBLineageMember (S3-L): rc6's lineage(handle), the session's (anEntity a
                          PBEntityVersion, a cell name or an identity handle)

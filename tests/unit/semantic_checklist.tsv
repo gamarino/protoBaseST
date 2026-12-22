@@ -183,7 +183,7 @@ test_semantic_diagnostics.py::test_the_baseline_and_raw_answers_are_unchanged	de
 test_semantic_diagnostics.py::test_the_unit_findings_judge_the_transaction_s_own_writes_as_its_rows_do	deferred	phase-5	the unit findings over the transaction's own pending writes read pending writes
 test_semantic_diagnostics.py::test_a_pending_fix_to_one_currency_carries_no_unit_error	deferred	phase-5	the unit findings over a pending update of the transaction read pending writes
 test_semantic_diagnostics.py::test_checked_mode_and_the_baseline_probe_the_units_once	deferred	phase-6	the experiment's checked mode and baseline arm probing units are phase 6
-test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in	deferred	19	its read get(bob).record.undeclared_name is None reads off the record, not through Operations.attribute, which Task 19's front end answers; its credit_limit read is compared with rc6 in entity_read_fields.st
+test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in	ported	tests/unit/model_view.st	rc6 test_absent_still_reads_none_without_the_opt_in
 test_semantic_unknown.py::test_unknown_and_no_value_read_as_themselves	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_unknown.py::test_unknown_without_the_opt_in_is_refused	deferred	phase-5	an update writing UNKNOWN without the opt-in is refused, a write
 test_semantic_unknown.py::test_a_record_without_unknown_stays_format_4	deferred	phase-5	the format version a write of a record without UNKNOWN uses

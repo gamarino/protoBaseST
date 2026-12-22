@@ -15,29 +15,3 @@
 # Phase 3 (docs/superpowers/plans/2026-12-20-phase3-semantic-read.md), drafted by Tasks 4 and 5: the read API
 # the model track's chapters cite; task 19 builds the front end (the model view, entity versions, the
 # query spelling, the description object).
-extentOf:	19
-from:via:	19
-entityAt:	19
-entitiesMatching:	19
-statementsAbout:kind:	19
-attributeNamed:	19
-roleNamed:	19
-members	19
-answer	19
-meaning	19
-ast	19
-provenance	19
-roles	19
-aggregate:	19
-sum:	19
-groupBy:	19
-isIn:	19
-isMissing	19
-isUnknown	19
-hasNoValue	19
-caveats	19
-versionRef	19
-migrations	19
-since:	19
-predecessors	19
-successors	19
