@@ -68,6 +68,10 @@ PBTxState>>_setReads:writes:replaced:mreads:mwrites:mexpected:state:
 PBTransaction>>_setDatabase:record:spaceRoot:root:listed:key:origin:binding:
 PBTransaction>>_publishResolved:
 PBTxState class>>_initializeMarks
+PBTokens class>>_initializeMarks
+PBKeyRange>>_setRoot:index:low:high:lowInclusive:highInclusive:
+PBUnit>>_setKind:root:key:index:
+PBReadLog>>_setWholeToken:entries:fine:whole:ranges:next:
 PBOrderKey class>>_initializeInfinities
 _PBLoadResolver>>_setStorage:chain:
 _PBNameMap>>_setEntries:
@@ -128,7 +132,7 @@ PBRootProbed>>_setToken:readable:
 PBRecovered>>_setSuspected:
 PBReadPersisted>>_setToken:
 PBProbeRoot>>_setRoot:token:
-PBConflictError>>_setPermitHeld:text:cause:
+PBConflictError>>_setPermitHeld:text:cause:unit:database:
 PBDBError>>_setListedModules:
 PBDBError>>_marks
 PBDBError>>code:

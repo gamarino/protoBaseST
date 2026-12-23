@@ -102,13 +102,20 @@ version + 1, previous the current version, origin carried, committedAt
 max(now, previous committedAt) in UTC. After the publish, every collection the
 transaction wrote is marked consumed (D33).
 
-Tokens (design spec 7.1, ProtoBase _token): what a read remembers of a value.
-An atom's token is its storage pointer (a PBAtomPointer); a plain value's is
-its exact token (PBKeys exactToken:, the bytes of its canonical encoding), so
-1 and 1.0, or Decimal 1 and Decimal 1.00, have different tokens; a plain
-value that holds atoms is PBTuple { its exact token. PBTuple of the atoms'
-pointers in encoding order }; an absent name is #absent (unambiguous: every
-other token is a ByteArray, a PBAtomPointer or a PBTuple, never a String).
+Tokens (design spec 7.1, ProtoBase _token): what a read remembers of a value,
+PBTokens of: (preconditions.st, phase 4 Task 6). An atom's token is its
+storage pointer (a PBAtomPointer); a plain value's is its exact token (PBKeys
+exactToken:, the bytes of its canonical encoding), so 1 and 1.0, or Decimal 1
+and Decimal 1.00, have different tokens; a plain value that holds atoms is
+PBTuple { its exact token. PBTuple of the atoms' pointers in encoding order };
+an absent name is #absent (unambiguous: every other token is a ByteArray, a
+PBAtomPointer or a PBTuple, never a String).
+
+Conflicts name their unit and database (PBConflictError >> unit and database,
+R36, decision P4-6): a read root that changed is its #root unit, or its #whole
+unit when its base value is a collection (the read compared the whole value);
+a read or blindly set cell its #cell unit; a database that no longer exists
+names no unit. Task 8 replaces this check by the precondition model.
 
 The bookkeeping is one immutable PBTxState in an Atom, replaced with swap:
 (design spec 7.1): reads, writes, replaced, mreads, mwrites, mexpected and
@@ -124,6 +131,7 @@ Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
 Import from: 'protobase/keys'.
 Import from: 'protobase/codec'.
+Import from: 'protobase/preconditions'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/roots'.
@@ -216,18 +224,18 @@ _PBWriteMap >> with: aName value: aValue
 "The bookkeeping of a transaction at one moment: immutable; every change
  answers a new PBTxState."
 Object subclass: #PBTxState instanceVariableNames: 'reads writes replaced mreads mwrites mexpected state'
-  classVariableNames: 'Missing Removed'.
+  classVariableNames: 'Removed'.
 
-"The two marks, made once when the module loads. They are private objects,
- never Symbols: a Symbol is the equal String in protoST (STATUS D35), so
+"The removal mark, made once when the module loads. It is a private object,
+ never a Symbol: a Symbol is the equal String in protoST (STATUS D35), so
  #removed could not be told from a root holding the string 'removed'."
 PBTxState class >> _initializeMarks
-  Missing isNil ifTrue: [Missing := Object new].
   Removed isNil ifTrue: [Removed := Object new].
 
-"What a lookup in the snapshot answers for an absent name (never a value)."
+"What a lookup in the snapshot answers for an absent name (never a value):
+ PBTokens missing, the mark whose token is #absent (preconditions.st)."
 PBTxState class >> missing
-  ^ Missing.
+  ^ PBTokens missing.
 
 "The value of writes or mwrites for a removed name."
 PBTxState class >> removed
@@ -487,7 +495,7 @@ PBTransaction >> getRootObject: aName
   st := self _activeState.
   (st writes includesKey: aName) ifTrue: [^ self _written: (st writes at: aName)].
   value := objects getAt: aName default: PBTxState missing.
-  (st reads includesKey: aName) ifFalse: [self _recordRead: aName token: (self _tokenOf: value) in: #reads].
+  (st reads includesKey: aName) ifFalse: [self _recordRead: aName token: (PBTokens of: value) in: #reads].
   ^ value == PBTxState missing ifTrue: [nil] ifFalse: [value].
 
 "The names of the roots as this transaction sees them, sorted. Nothing is
@@ -506,7 +514,7 @@ PBTransaction >> getMutable: aName
   st := self _activeState.
   (st mwrites includesKey: aName) ifTrue: [^ self _written: (st mwrites at: aName)].
   value := mutables getAt: aName default: PBTxState missing.
-  (st mreads includesKey: aName) ifFalse: [self _recordRead: aName token: (self _tokenOf: value) in: #mreads].
+  (st mreads includesKey: aName) ifFalse: [self _recordRead: aName token: (PBTokens of: value) in: #mreads].
   ^ value == PBTxState missing ifTrue: [nil] ifFalse: [value].
 
 "The names of the mutable cells as this transaction sees them, sorted; not
@@ -566,7 +574,7 @@ PBTransaction >> newMutable: aName value: aValue
     current := st checkActive.
     view := self _mutableView: aName in: current.
     ((current mwrites includesKey: aName) or: [current mreads includesKey: aName]) ifFalse: [
-      current := current withMutableRead: aName token: (self _tokenOf: view)].
+      current := current withMutableRead: aName token: (PBTokens of: view)].
     exists := view ~~ PBTxState missing.
     exists ifTrue: [current] ifFalse: [current withMutableWrite: aName value: value expected: false]].
   exists ifTrue: [^ PBValidationError signal: 'Mutable ' , (PBCodec repr: aName) , ' already exists'].
@@ -698,7 +706,8 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil
     ifFalse: [
       current := space _spaceRootAt: aRootRecord.
       root := space _databaseRootNamed: database name in: current.
-      root isNil ifTrue: [^ PBConflictError signal: 'Database ' , (PBCodec repr: database name) , ' no longer exists'].
+      root isNil ifTrue: [^ (PBConflictError text: 'Database ' , (PBCodec repr: database name) , ' no longer exists'
+        unit: nil database: database name) signal].
       self _checkReads: st reads in: root objects what: 'Root'.
       (st mreads isEmpty and: [st mexpected isEmpty]) ifFalse: [self _checkMutables: root mutables in: st]].
   currentObjects := root objects.
@@ -720,25 +729,34 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil
   ^ PBSpaceRoot databases: (current databases setAt: database name value: newRoot) stamp: aStampOrNil previous: current.
 
 "PBConflictError unless every token of aReadMap is the token of the same name
- in aDictionary now (ProtoBase _same_token)."
+ in aDictionary now (ProtoBase _same_token). The conflict names the unit of
+ the name (module comment): aKind 'Root' or 'Mutable'."
 PBTransaction >> _checkReads: aReadMap in: aDictionary what: aKind
   aReadMap keysAndValuesDo: [:name :token |
-    (self _sameToken: token as: (self _tokenOf: (aDictionary getAt: name default: PBTxState missing))) ifFalse: [
-      ^ PBConflictError signal: aKind , ' ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
-        , ' was changed by a concurrent commit']].
+    (PBTokens same: token as: (PBTokens of: (aDictionary getAt: name default: PBTxState missing))) ifFalse: [
+      ^ (PBConflictError text: aKind , ' ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
+          , ' was changed by a concurrent commit'
+        unit: (aKind = 'Mutable'
+          ifTrue: [PBUnit kind: #cell root: nil key: name index: nil]
+          ifFalse: [PBUnit kind: ((self _isCollection: (objects getAt: name default: PBTxState missing)) ifTrue: [#whole] ifFalse: [#root])
+            root: name key: nil index: nil])
+        database: database name) signal]].
+
+"Whether aValue is a collection root's value (rc6 R1: a Dictionary, HashDictionary, Set, CountedSet,
+ RepeatedKeysDictionary or List)."
+PBTransaction >> _isCollection: aValue
+  ^ { PBDictionary. PBHashDictionary. PBSet. PBCountedSet. PBRepeatedKeysDictionary. PBList }
+    anySatisfy: [:cls | aValue isKindOf: cls].
 
 "ProtoBase _check_mutables: a read cell that changed, or a blindly set cell
- that is gone, is PBConflictError."
+ that is gone, is PBConflictError naming the #cell unit."
 PBTransaction >> _checkMutables: aDictionary in: aState
   self _checkReads: aState mreads in: aDictionary what: 'Mutable'.
   aState mexpected keysAndValuesDo: [:name :ignored |
     (aDictionary has: name) ifFalse: [
-      ^ PBConflictError signal: 'Mutable ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
-        , ' was removed by a concurrent commit']].
-
-PBTransaction >> _sameToken: aToken as: anotherToken
-  (aToken == #absent or: [anotherToken == #absent]) ifTrue: [^ aToken == anotherToken].
-  ^ aToken = anotherToken.
+      ^ (PBConflictError text: 'Mutable ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
+          , ' was removed by a concurrent commit'
+        unit: (PBUnit kind: #cell root: nil key: name index: nil) database: database name) signal]].
 
 "The value to store for a root written but neither read nor replaced
  (ProtoBase _merged): aValue rebased onto aCurrent when aValue is a collection
@@ -811,18 +829,6 @@ PBTransaction >> _namesOf: aDictionary written: aWrites
   aWrites keysAndValuesDo: [:name :value |
     value == PBTxState removed ifTrue: [names remove: name ifAbsent: []] ifFalse: [names add: name]].
   ^ _PBNames sorted: names.
-
-"The token of aValue (module comment)."
-PBTransaction >> _tokenOf: aValue
-  | atoms bytes |
-  aValue == PBTxState missing ifTrue: [^ #absent].
-  (aValue isKindOf: PBAtom) ifTrue: [^ aValue pointer].
-  atoms := OrderedCollection new.
-  bytes := MessagePack encode: (PBCodec toWire: aValue atomRef: [:anAtom |
-    atoms add: anAtom.
-    PBCodec tokenRef value: anAtom]).
-  atoms isEmpty ifTrue: [^ bytes].
-  ^ PBTuple _trustedOn: { bytes. PBTuple withAll: (atoms collect: [:each | each pointer]) }.
 
 PBTransaction >> printOn: aStream
   aStream nextPutAll: 'PBTransaction('; print: database name; nextPutAll: ', version '; print: dbRoot version;

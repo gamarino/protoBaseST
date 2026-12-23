@@ -894,7 +894,7 @@ means the same in both languages. `PBTimeoutError` is not protoST's `TimeoutErro
 | `PBUnexpectedError` | The file system failed |
 | `PBOutcomeUnknownError` (under `PBUnexpectedError`) | The commit may or may not have been applied; never retried |
 | `PBLockingError` | |
-| `PBConflictError` (under `PBLockingError`) | A read root, cell or the root itself changed meanwhile |
+| `PBConflictError` (under `PBLockingError`) | A read root, cell or the root itself changed meanwhile; `unit` and `database` name what |
 | `PBTimeoutError` (under `PBLockingError`) | The root lock was not obtained within `lockTimeout` |
 
 `PBDBError >> listedModules` answers the module list an error is about (an Array, `base` first), `nil` for
@@ -907,6 +907,41 @@ before the error is signalled; an explicit 0 included), else the class's `defaul
 `PBDBError`, 10000 validation, 20000 user, 30000 corruption, 30100 misfiled, 40000 not supported, 60000
 unexpected, 60100 outcome unknown, 70000 locking, 70100 conflict, 70200 timeout (the subclasses not listed inherit).
 The agent boundary keeps it on the error it withholds (P3-49).
+
+`PBConflictError >> unit` answers the `PBUnit` whose precondition failed (see [Units, tokens and the read
+log](#units-tokens-and-the-read-log)), `nil` when the conflict is not about one unit, and `database` the name of
+the database it belongs to, `nil` when it names none (`proto_db`'s `ProtoConflictError.unit` and `.database`,
+R36). Both are kept by a copy. The unit is an inspectable value: there is no hook to re-derive the transaction
+from it (P4-6). `PBConflictError class >> text: aText unit: aUnitOrNil database: aNameOrNil` builds one; `held:`
+and `text:cause:` build one with neither. Until phase 4's Task 8, a commit's conflict names the unit the commit
+compared: `#root` of a read root, `#whole` of a read collection root, `#cell` of a read or blindly set cell
+(P4-26).
+
+### Units, tokens and the read log
+
+`src/protobase/preconditions.st`: the data of `proto_db`'s precondition model (`proto_db/preconditions.py` at
+v2.0.0rc6). Nothing here runs user code (P-C).
+
+| Message | Meaning |
+|---|---|
+| `PBUnit kind: k root: r key: x index: i` | A conflict unit. The kinds are `proto_db`'s `UnitKind` (`PBUnit kinds`): `#root #rootPresence #rootNames #cell #cellNames #key #element #count #records #position #whole #indexDefs #indexGroup #range`. `root` is a String or `nil` (cells and the name sets), `index` a String or `nil`; a cell's `key` is its name, a `#range` unit's key its `PBKeyRange`. Units are values (`=`, `hash`): the key is identified by its order key, so `10` and `10.0` are one unit and `true` and `1` two (P4-24); a key with no order key by its exact token. |
+| `kindName` | `proto_db`'s string of the kind (`'root_presence'`). |
+| `asDictionary` | A new Dictionary of `kind` (the `kindName`), `root`, `key` and `index`, as the conformance scenarios spell a conflict: no `key` for a `#range` unit, no `index` when it is `nil`. |
+| `isFine` | Whether the kind counts toward the escalation (`#key #element #count #records #position #indexGroup`). |
+| `PBKeyRange root: r index: i low: l high: h lowInclusive: a highInclusive: b` | A range invariant (R67) over the Dictionary's own keys (`index` nil) or a range index. `l` and `h` are `PBOrderKey`s, `nil` when unbounded. A value. |
+| `includesOrderKey: anOrderKey` | Whether the order key lies inside the range. |
+| `PBTokens of: aValue` | The token (R6): `#absent` for `PBTokens missing`, an atom's `PBAtomPointer` (never loaded), else the exact token, with the atoms' pointers when the value holds atoms. |
+| `PBTokens same: a as: b`, `PBTokens absent`, `PBTokens missing` | Whether two tokens denote one value (by value: R7); the absent token; the value an absent name reads as (`PBTxState missing`). |
+| `PBReadLog empty`, `PBReadLog wholeToken: aBlock` | An empty log. `aBlock value: aRootName` answers the expected token of a root's `#whole` unit when it escalates (`nil` without a block). |
+| `record: aUnit expected: aToken` | A new log with the precondition, unless the unit is recorded (the first observation wins, R8 and R9) or covered by its root's `#whole` unit. The `escalationLimit` + 1-th fine unit or range of a root replaces them all by the root's `#whole` unit (R66); recording a `#whole` unit does the same. |
+| `recordRange: aRange`, `recordRange: aRange covers: anOther` | A new log with the range, once, in order; a recorded range it covers is replaced by it. A range counts toward the limit. |
+| `caughtUp: aUnit expected: aToken` | A new log where the recorded unit expects the token (R69); `KeyNotFound` otherwise. |
+| `includes: aUnit`, `isWhole: aRootName`, `expectedFor: aUnit ifAbsent: aBlock`, `isEmpty` | Queries. |
+| `preconditions`, `ranges` | Fresh Arrays in recording order: unit -> token Associations (P4-25), and the ranges. |
+| `PBReadLog escalationLimit`, `PBReadLog indexCatchUpRounds` | 1024 and 3. |
+
+A log is immutable: each record answers a new log, and a holder replaces it with `swap:` (no lock). The
+`wholeToken` block may run again when that `swap:` loses its compare-and-swap; it reads the base only.
 
 ## Lower layers
 

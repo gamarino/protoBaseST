@@ -1,4 +1,4 @@
-"EXPECT: concurrency scenarios standalone: ran 91, pending 78, n/a 5 of 96"
+"EXPECT: concurrency scenarios standalone: ran 91, pending 54, n/a 5 of 96"
 "proto_db v2.0.0rc6's concurrency scenarios run in protoBaseST (phase 4, Task 3; rc6 spec R60 and R62; the
  plan's P4-11). The scenarios are rc6's data, vendored by fetch_concurrency_scenarios.sh into
  vectors-concurrency/ and pinned there (96 scenarios over 37 rows, SHA256SUMS); the interpreter is
@@ -21,7 +21,7 @@
  unit asDictionary) holds the expected fields (compared as rc6's exact JSON text, so 10 is not 10.0), whose
  database is 'db', and the state after it must be the first commit's, as exact text. When a state is
  expected, the final state must be it, as exact text. An operation or a selector protoBaseST does not
- understand yet (keyAtPosition:, positionOf:, PBConflictError >> unit, ...), and any error, makes the scenario
+ understand yet (keyAtPosition:, positionOf:, ...), and any error, makes the scenario
  fail; it never stops the run (pre-flight F12).
 
  concurrency_scenarios_pending.tsv lists, per mode, every scenario that does not pass: '<mode> <TAB> <name>

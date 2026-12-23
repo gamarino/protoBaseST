@@ -1,19 +1,19 @@
 # proto_db v2.0.0rc6 tests of the precondition model, one row per test function (preconditions_checklist.sh).
 # Columns (tab-separated): file::function, status, then: ported <file> <check label, whole> | deferred <task> <reason> | n/a <category> <reason>.
 # test_preconditions_core.py
-test_preconditions_core.py::test_first_observation_wins	deferred	6	a second record of one unit keeps the first expected token
-test_preconditions_core.py::test_escalation_after_limit	deferred	6	one unit past the limit leaves only the root's #whole unit
-test_preconditions_core.py::test_conflict_error_unit_survives_copy	deferred	6	the conflict error keeps unit and database when copied
-test_preconditions_core.py::test_limit_value_and_no_escalation_at_the_limit	deferred	6	the limit is 1024 and exactly that many fine units do not escalate
-test_preconditions_core.py::test_escalation_is_per_root_and_keeps_other_roots	deferred	6	escalating one root keeps the units of other roots and cells
-test_preconditions_core.py::test_escalation_takes_the_base_token_of_the_root	deferred	6	the #whole unit takes the token the whole_token block answers
-test_preconditions_core.py::test_escalation_computes_the_base_token_outside_the_log_lock	deferred	6	the whole_token block runs while the log is not locked
-test_preconditions_core.py::test_fine_records_after_whole_are_covered	deferred	6	a #whole record drops fine units and ranges and ignores later ones
-test_preconditions_core.py::test_ranges_are_recorded_once_in_order	deferred	6	a repeated key range is recorded once, in first-record order
-test_preconditions_core.py::test_absent_is_a_distinct_expected_value	deferred	6	#absent is an expected value distinct from nil and zero
-test_preconditions_core.py::test_units_are_frozen_values	deferred	6	units compare and hash by kind, root, key and index
-test_preconditions_core.py::test_concurrent_records_lose_nothing	deferred	6	four threads record 800 units into one log and none is lost
-test_preconditions_core.py::test_conflict_error_keeps_its_existing_interface	deferred	6	a conflict without unit keeps code, message and permit flag
+test_preconditions_core.py::test_first_observation_wins	ported	tests/unit/read_log.st	rc6 test_first_observation_wins
+test_preconditions_core.py::test_escalation_after_limit	ported	tests/unit/read_log.st	rc6 test_escalation_after_limit
+test_preconditions_core.py::test_conflict_error_unit_survives_copy	ported	tests/unit/precondition_units.st	rc6 test_conflict_error_unit_survives_copy
+test_preconditions_core.py::test_limit_value_and_no_escalation_at_the_limit	ported	tests/unit/read_log.st	rc6 test_limit_value_and_no_escalation_at_the_limit
+test_preconditions_core.py::test_escalation_is_per_root_and_keeps_other_roots	ported	tests/unit/read_log.st	rc6 test_escalation_is_per_root_and_keeps_other_roots
+test_preconditions_core.py::test_escalation_takes_the_base_token_of_the_root	ported	tests/unit/read_log.st	rc6 test_escalation_takes_the_base_token_of_the_root
+test_preconditions_core.py::test_escalation_computes_the_base_token_outside_the_log_lock	ported	tests/unit/read_log.st	rc6 test_escalation_computes_the_base_token_outside_the_log_lock
+test_preconditions_core.py::test_fine_records_after_whole_are_covered	ported	tests/unit/read_log.st	rc6 test_fine_records_after_whole_are_covered
+test_preconditions_core.py::test_ranges_are_recorded_once_in_order	ported	tests/unit/read_log.st	rc6 test_ranges_are_recorded_once_in_order
+test_preconditions_core.py::test_absent_is_a_distinct_expected_value	ported	tests/unit/read_log.st	rc6 test_absent_is_a_distinct_expected_value
+test_preconditions_core.py::test_units_are_frozen_values	ported	tests/unit/precondition_units.st	rc6 test_units_are_frozen_values
+test_preconditions_core.py::test_concurrent_records_lose_nothing	ported	tests/unit/read_log.st	rc6 test_concurrent_records_lose_nothing
+test_preconditions_core.py::test_conflict_error_keeps_its_existing_interface	ported	tests/unit/precondition_units.st	rc6 test_conflict_error_keeps_its_existing_interface
 # test_precondition_roots.py
 test_precondition_roots.py::test_object_root_write_conflicts_with_concurrent_write	deferred	8	two writers of one object root: the second conflicts on #root
 test_precondition_roots.py::test_object_roots_different_names_no_conflict	deferred	8	writes of two different object roots both commit
@@ -248,7 +248,7 @@ test_unique_index.py::test_unique_replace_same_dictionary_key_allowed	deferred	1
 test_unique_index.py::test_unique_checked_on_the_final_reapplied_state	deferred	13	uniqueness is checked on the reapplied state
 test_unique_index.py::test_unique_attribute_persisted_and_old_index_reads_false	deferred	13	unique equality index under concurrency: the unique attribute persists
 # test_transactions.py
-test_transactions.py::test_conflict_error_is_a_locking_error	deferred	6	class relation of the conflict error to the locking error
+test_transactions.py::test_conflict_error_is_a_locking_error	ported	tests/unit/precondition_units.st	rc6 test_conflict_error_is_a_locking_error
 test_transactions.py::test_untouched_keys_keep_their_values	deferred	8	rewriting a dictionary root keeps the other keys
 test_transactions.py::test_integer_write_stores_the_written_value	deferred	8	a written integer is stored as written, not merged
 test_transactions.py::test_removal_is_persisted	deferred	8	a removed key stays removed after commit
@@ -335,7 +335,7 @@ test_mutable_object.py::test_handle_equality_hash_and_immutability	deferred	8	ha
 test_mutable_object.py::test_handle_is_a_canonical_orderable_value	deferred	8	a handle is canonical, orderable and hashable by name
 test_mutable_object.py::test_handle_class_lives_in_the_value_model	n/a	Python-only API	it checks which Python module defines the handle class
 test_mutable_object.py::test_handle_is_orderable_for_the_term_model	deferred	8	mutable cells and their handles: terms compare handles by name
-test_mutable_object.py::test_exact_token_of_a_handle_subclass_is_its_canonical_encoding	deferred	6	the token of a handle is its canonical bytes; the subclass itself is Python only
+test_mutable_object.py::test_exact_token_of_a_handle_subclass_is_its_canonical_encoding	ported	tests/unit/precondition_units.st	rc6 test_exact_token_of_a_handle_subclass_is_its_canonical_encoding
 test_mutable_object.py::test_indexes_file_handles_in_the_ordered_tree	deferred	8	equality and range indexes order handles
 test_mutable_object.py::test_handle_codec_round_trip	deferred	8	a handle encodes and decodes in values and states
 test_mutable_object.py::test_malformed_handle_is_corruption	deferred	8	a malformed handle tag is corruption
@@ -525,8 +525,8 @@ test_collection_base.py::test_reapply_random_against_model	deferred	13	twenty se
 # test_collection_contract.py
 test_collection_contract.py::test_intention_contract	deferred	13	every mergeable factory, sets and counted sets included, is reapplied with indexes attached
 # test_errors.py
-test_errors.py::test_default_codes	deferred	6	default codes of every error class
-test_errors.py::test_explicit_code_wins_including_zero	deferred	6	an explicit code wins, zero included
+test_errors.py::test_default_codes	ported	tests/unit/precondition_units.st	rc6 test_default_codes
+test_errors.py::test_explicit_code_wins_including_zero	ported	tests/unit/precondition_units.st	rc6 test_explicit_code_wins_including_zero
 # test_format.py
 test_format.py::test_constants	deferred	17	segment and record format: format constants
 # test_format_features.py

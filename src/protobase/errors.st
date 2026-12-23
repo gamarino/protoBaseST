@@ -112,31 +112,54 @@ PBOutcomeUnknownError comment: 'The outcome of a write (typically a root publish
 PBDBError subclass: #PBLockingError.
 PBLockingError comment: 'A failure to take a lock or to commit because of concurrent writers. Counterpart of ProtoBase ProtoLockingError.'.
 
-PBLockingError subclass: #PBConflictError instanceVariableNames: 'permitHeld cause'.
+PBLockingError subclass: #PBConflictError instanceVariableNames: 'permitHeld cause unit database'.
 PBConflictError comment: 'A commit conflicts with a commit made after the transaction started. Retrying the whole transaction may succeed. Counterpart of ProtoBase ProtoConflictError.'.
 
 "A PBConflictError with aText whose round keeps its write permission for the retry (proto_db
  ProtoConflictError.permit_held, D-LIVE-2): the caller's retry should start at once, from the
  root that permission committed."
 PBConflictError class >> held: aText
-  ^ self new _setPermitHeld: true text: aText cause: nil.
+  ^ self new _setPermitHeld: true text: aText cause: nil unit: nil database: nil.
 
 "A PBConflictError with aText that anError caused (proto_db raise ProtoConflictError(...) from
  error: the error is the conflict's __cause__), not held."
 PBConflictError class >> text: aText cause: anError
-  ^ self new _setPermitHeld: false text: aText cause: anError.
+  ^ self new _setPermitHeld: false text: aText cause: anError unit: nil database: nil.
 
-PBConflictError >> _setPermitHeld: aBoolean text: aText cause: anError
-  "Runs once, on a fresh instance."
+"A PBConflictError with aText about the unit aUnitOrNil (a PBUnit, preconditions.st: the unit whose
+ precondition failed, nil when the conflict is not about one unit) of the database named
+ aNameOrNil (rc6 ProtoConflictError(message, unit=, database=), R36; decision P4-6), not held."
+PBConflictError class >> text: aText unit: aUnitOrNil database: aNameOrNil
+  ^ self new _setPermitHeld: false text: aText cause: nil unit: aUnitOrNil database: aNameOrNil.
+
+PBConflictError >> _setPermitHeld: aBoolean text: aText cause: anError unit: aUnitOrNil database: aNameOrNil
+  "Runs once, on a fresh instance. PBUnit is looked up when this runs (preconditions.st loads later)."
   permitHeld isNil ifFalse: [^ PBUserError signal: 'PBConflictError: permitHeld is set once'].
+  (aUnitOrNil isNil or: [aUnitOrNil isClassObject not and: [aUnitOrNil class == PBUnit]]) ifFalse: [
+    ^ PBValidationError signal: 'PBConflictError: the unit is a PBUnit or nil, not ' , aUnitOrNil printString].
+  (aNameOrNil isNil or: [aNameOrNil isString]) ifFalse: [
+    ^ PBValidationError signal: 'PBConflictError: the database is a String or nil, not ' , aNameOrNil printString].
   permitHeld := aBoolean.
   cause := anError.
+  unit := aUnitOrNil.
+  database := aNameOrNil.
   self messageText: aText.
   ^ self.
 
 "The error that caused this conflict (proto_db __cause__), nil unless made by text:cause:."
 PBConflictError >> cause
   ^ cause.
+
+"The unit whose precondition failed (a PBUnit: kind, root, key, index; rc6 ProtoConflictError.unit),
+ nil when the conflict is not about one unit. An inspectable value: there is no hook to re-derive the
+ transaction from it (decision P4-6)."
+PBConflictError >> unit
+  ^ unit.
+
+"The name of the database the conflict is about (rc6 ProtoConflictError.database), nil when it names
+ none."
+PBConflictError >> database
+  ^ database.
 
 "Whether the round that answered this conflict keeps its permission for the retry (D-LIVE-2);
  false unless made by held:."

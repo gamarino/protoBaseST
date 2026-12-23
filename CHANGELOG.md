@@ -22,6 +22,18 @@
 
 ### Added
 
+- **Units, tokens, the read log and the conflict's unit** (phase 4, Task 6; decisions P4-6, P4-24 to P4-26).
+  New module `src/protobase/preconditions.st`: `PBUnit` (rc6's 14 unit kinds, `kindName`, `asDictionary` in the
+  scenarios' notation; a key is identified by its order key, so `10` and `10.0` are one unit of two forms),
+  `PBKeyRange` (`includesOrderKey:`), `PBTokens` (`of:`, `same:as:`; the token `PBTransaction` used to compute
+  as `_tokenOf:`, moved unchanged) and `PBReadLog`, an immutable log with the first-observation rule, the
+  escalation of a root to `#whole` after 1024 fine units or ranges (`escalationLimit`, R66), ranges that widen,
+  and `caughtUp:expected:` (`indexCatchUpRounds` 3). `PBConflictError` gains `unit`, `database` and
+  `text:unit:database:`; today's commit names the unit it compared (`#root`, `#whole` of a collection root,
+  `#cell`) and the database. 24 standalone concurrency scenarios now pass (pending 78 -> 54). Tests:
+  `tests/unit/precondition_units.st`, `tests/unit/read_log.st`; 17 checklist rows ported, rules R6 to R9 and
+  R66 covered.
+
 - **The concurrency contract vendored, with protoBaseST runners and exact pending lists** (phase 4, Task 3).
   `tests/conformance/fetch_concurrency_scenarios.sh` vendors `proto_db` `v2.0.0rc6`'s
   `concurrency_scenarios.json` (96 scenarios, 37 rows) into `tests/conformance/vectors-concurrency/`, with

@@ -35,6 +35,7 @@ PBMutableObject subclass: #SpecialHandle.
 
 | c u v kinds storage pointer stub token e copy space base db a b t mk caught |
 c := Check new.
+PBTypeRegistry register: CountedAtom.
 mk := [:kind :root :key :index | PBUnit kind: kind root: root key: key index: index].
 
 "test_units_are_frozen_values"

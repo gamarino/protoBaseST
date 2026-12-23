@@ -5,10 +5,10 @@ R2	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.s
 R3	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
 R4	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R5	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-R6	planned:6	tests/unit/precondition_units.st,tests/unit/read_log.st
-R7	planned:6	tests/unit/precondition_units.st,tests/unit/read_log.st
-R8	planned:6	tests/unit/precondition_units.st,tests/unit/read_log.st
-R9	planned:6	tests/unit/precondition_units.st,tests/unit/read_log.st
+R6	covered	tests/unit/precondition_units.st,tests/unit/read_log.st,tests/unit/tx_conflict_read.st
+R7	covered	tests/unit/precondition_units.st,tests/unit/read_log.st
+R8	covered	tests/unit/precondition_units.st,tests/unit/read_log.st,tests/unit/tx_read_set.st
+R9	covered	tests/unit/precondition_units.st,tests/unit/read_log.st,tests/unit/tx_read_set.st,tests/unit/tx_mutables.st
 R10	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
 R11	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R12	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
@@ -67,7 +67,7 @@ R62	n/a superseded by this port of the model	-
 R63	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
 R64	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R65	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
-R66	planned:6	tests/unit/precondition_units.st,tests/unit/read_log.st
+R66	covered	tests/unit/read_log.st
 R67	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R68	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R69	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st

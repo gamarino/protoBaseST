@@ -48,10 +48,10 @@ c that: 'an absent cell' is: (tx getMutable: 'nope') equals: nil.
 c that: 'two mutable entries' is: tx mutableReadSet keys asArray equals: #('counter' 'nope').
 c that: 'the root read set is apart' is: tx readSet size equals: 3.
 "Tokens."
-c that: '1 and 1.0' isTrue: (tx _tokenOf: 1) ~= (tx _tokenOf: 1.0).
-c that: 'Decimal 1 and 1.00' isTrue: (tx _tokenOf: (Decimal fromString: '1')) ~= (tx _tokenOf: (Decimal fromString: '1.00')).
+c that: '1 and 1.0' isTrue: (PBTokens of: 1) ~= (PBTokens of: 1.0).
+c that: 'Decimal 1 and 1.00' isTrue: (PBTokens of: (Decimal fromString: '1')) ~= (PBTokens of: (Decimal fromString: '1.00')).
 list := PBCodec canonical: { 1. people. PBTuple withAll: { invoice } }.
-token := tx _tokenOf: list.
+token := PBTokens of: list.
 c that: 'a value holding atoms' is: token
   equals: (PBTuple withAll: { PBKeys exactToken: list. PBTuple withAll: { people pointer. invoice pointer } }).
 tx abort.
