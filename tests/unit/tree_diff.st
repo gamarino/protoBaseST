@@ -1,4 +1,4 @@
-"EXPECT: ok 28"
+"EXPECT: ok 30"
 "The structural diff of persistent AVL trees (phase 4, Task 7; proto_db v2.0.0rc6
  proto_db/collections/diff.py :48-228; rc6 spec R65; Review Focus 2; decision P4-27). Ported from
  rc6 tests/unit/test_tree_diff.py (4 of its 5 functions; test_changed_units_cover_every_changed_token
@@ -265,6 +265,13 @@ set2 := (set1 add: 4) remove: 2.
 members := [:x :y :block | (PBTreeDiff changedBucketMembersFrom: (x stateAt: 'root') to: (y stateAt: 'root') elementOf: block) asArray].
 c that: 'one bucket: the added and the removed member only' is: ((members value: set1 value: set2 value: [:e | e]) asSortedCollection: [:x :y | x <= y]) asArray
   equals: #(2 4).
+"A nil member, unchanged in a changed bucket, is no change (nil is a storable value, never the absent mark)."
+set2 := (((OneBucketSet new add: nil) add: 1) add: 2) remove: 2.
+c that: 'one bucket: an unchanged nil member is not a changed member' is:
+  (members value: (((OneBucketSet new add: nil) add: 1) add: 2) value: set2 value: [:e | e]) equals: #(2).
+d1 := (PBHashDictionary new setAt: 'k' value: nil) setAt: 'j' value: nil.
+c that: 'a HashDictionary entry whose value stays nil is not a changed member' is:
+  (members value: d1 value: (d1 setAt: 'j' value: 1) value: [:e | e at: 1]) equals: #('j').
 set2 := (set1 remove: 3) add: 3.0.
 changed := members value: set1 value: set2 value: [:e | e].
 c that: 'an exact-form change of a member (3 then 3.0) is a changed member, the old exact form 3' is:
