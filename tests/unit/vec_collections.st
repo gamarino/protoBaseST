@@ -1,7 +1,7 @@
 "EXPECT: ok 8"
 "Vectors phase V5 (Addendum V, 2.10 and 2.11; ruling IQ5a): collections holding vector indexes are
- written and merged. proto_db v2.0.0rc4 maintains a VectorIndex through the same IndexSet hooks as
- a key-group index (collections/base.py on_add, on_remove, on_replace, rebuilt_stale, rebase_onto);
+ written and committed. proto_db v2.0.0rc4 maintains a VectorIndex through the same IndexSet hooks as
+ a key-group index (collections/base.py on_add, on_remove, on_replace, rebuilt_stale);
  protoBaseST's collections now do too, and refuse only an index of a kind they do not know (an
  opaque atom, tests/unit/indexed_refusal.st).
 
@@ -28,16 +28,16 @@
  (member keys under another token, no member_tokens: generate.py _format3_index), exact and
  ivf_flat: a blind write (removeAt: of an absent key) keeps it, the same object; the first change
  rebuilds it as proto_db's rebuilt_stale does (empty build: over the elements, then the change's
- hook), node for node, current tokens, validate passing. (7) Merges standalone: a blind write of a
- PBDictionary (element writes, a removal, addIndex: of a new ivf_flat index) and of a PBCountedSet
- rebased onto a vector-indexed current (rebaseOnto:), the replayed adds crossing the ivf index's
- retrain threshold; the new index built over the merged elements node for node; then two
- transactions blind-writing the root of a space, both committed, the second merged by its commit.
- (8) A group commit (D52): three writers blind-write the vector-indexed root, queued one after the
- other on a storage that holds the root lock until the three have saved their atoms, so one build
- merges the three in queue order, one of them crossing the ivf retrain threshold inside the
- build: all three commit, with one publish, and the root read back agrees with build: and
- validates. Node-for-node identity with proto_db's own incremental trees is
+ hook), node for node, current tokens, validate passing. (7) Standalone (rewritten in phase 4, Task 8,
+ when the blind-write merge was retired, decision P4-17): element writes, a removal and addIndex: of a
+ new ivf_flat index (last, so it is build: over the elements) on a vector-indexed PBDictionary, and adds and a removal on a vector-indexed
+ PBCountedSet, the adds crossing the ivf index's retrain threshold in the caller; the new index is
+ build: over the elements node for node; then, on the root of a space, a blind write over a concurrent
+ change conflicts naming #root (rc6 R11) and read-modify-writes in sequence both land. (8) A group
+ commit (D52): three writers each read-modify-write a vector-indexed root of their own, queued one
+ after the other on a storage that holds the root lock until the three have saved their atoms, one of
+ them crossing the ivf retrain threshold in its caller (never in the build: rc6 P-C): all three commit,
+ with one publish, and every root read back agrees with build: and validates. Node-for-node identity with proto_db's own incremental trees is
  tests/interop/vector_ops_identical.sh's. Spaces go to out/vec_collections (git ignores out/), a
  new directory per run; nothing is removed."
 Import from: 'protobase'.
@@ -66,9 +66,14 @@ VecGate >> replaceRoot: aRecord
   ^ super replaceRoot: aRecord.
 
 Object subclass: #VecWriter.
-"Blind-writes aValue at aKey into the root 'd' of aDatabase and commits: 'ok' or { class name. text }."
-VecWriter >> write: aValue at: aKey in: aDatabase
-  ^ [aDatabase newTransactionDo: [:t | t setRootObject: 'd' value: (t newDictionary setAt: aKey value: aValue)]. 'ok']
+"Sets the values of anArray at aKey, aKey + 100, aKey + 200 and so on in the root 'd<aKey>' of
+ aDatabase, a read-modify-write that crosses the ivf index's retrain threshold, and commits: 'ok' or
+ { class name. text }."
+VecWriter >> write: anArray at: aKey in: aDatabase
+  ^ [aDatabase newTransactionDo: [:t | | name |
+      name := 'd' , aKey printString.
+      t setRootObject: name value: ((1 to: anArray size) inject: (t getRootObject: name) into: [:d :i |
+        d setAt: aKey + (100 * (i - 1)) value: (anArray at: i)])]. 'ok']
     on: Error do: [:e | e return: { e class name asString. e messageText }].
 
 | c dir held segment tup rec pool plain seed next ivfParams defs path element dump members entries agree run
@@ -335,25 +340,24 @@ coll := PBDictionary new.
 c that: 'a format-3 vector index (exact, ivf_flat) is kept by a blind write and rebuilt at the first change, node for node as proto_db''s rebuilt_stale'
   is: failures asArray equals: #().
 
-"(7) Merges standalone."
+"(7) Standalone."
 failures := OrderedCollection new.
 current := PBDictionary new.
 (defs value: path) do: [:each | current := current addIndex: each].
 1 to: 4 do: [:i | current := current setAt: i value: (rec value: i + 800)].
 late := PBVectorIndex name: 'late' keySpec: path dim: 3 metric: 'cosine' backend: 'ivf_flat'
   params: (Dictionary new at: 'nlist' put: 2; yourself).
-log := (((((PBDictionary new setAt: 10 value: (rec value: 810)) setAt: 11 value: (rec value: 811)) removeAt: 2)
-  setAt: 3 value: (rec value: 812)) addIndex: late) setAt: 12 value: (rec value: 813).
-log := log setAt: 13 value: (rec value: 815).
-merged := log rebaseOnto: current.
+merged := ((((current setAt: 10 value: (rec value: 810)) setAt: 11 value: (rec value: 811)) removeAt: 2)
+  setAt: 3 value: (rec value: 812)) setAt: 12 value: (rec value: 813).
+merged := (merged setAt: 13 value: (rec value: 815)) addIndex: late.
 text := agree value: merged value: false.
 text isNil ifFalse: [failures addLast: 'dict: ' , text].
 (dump value: (merged getIndex: 'late')) = (dump value: (late empty build: merged)) ifFalse: [failures addLast: 'late is not build:'].
 bag := PBCountedSet new.
 (defs value: element) do: [:each | bag := bag addIndex: each].
 bag := ((bag add: (plain at: 1)) add: (plain at: 2)) add: (plain at: 1).
-bagLog := ((((PBCountedSet new add: (plain at: 4)) add: (plain at: 5)) remove: (plain at: 1)) add: (plain at: 6)) add: (plain at: 13).
-text := agree value: (bagLog rebaseOnto: bag) value: false.
+bag := ((((bag add: (plain at: 4)) add: (plain at: 5)) remove: (plain at: 1)) add: (plain at: 6)) add: (plain at: 13).
+text := agree value: bag value: false.
 text isNil ifFalse: [failures addLast: 'counted set: ' , text].
 space := PBObjectSpace storage: (PBFileStorage path: (dir / 'standalone') pathString).
 db := space newDatabase: 'db'.
@@ -361,26 +365,27 @@ db newTransactionDo: [:t | t setRootObject: 'd' value: current].
 a := db newTransaction.
 b := db newTransaction.
 a setRootObject: 'd' value: (a newDictionary setAt: 20 value: (rec value: 820)).
-b setRootObject: 'd' value: ((b newDictionary setAt: 21 value: (rec value: 821)) setAt: 22 value: (rec value: 822)).
+b setRootObject: 'd' value: (((b getRootObject: 'd') setAt: 21 value: (rec value: 821)) setAt: 22 value: (rec value: 822)).
 b commit.
-a commit.
+kinds := [a commit. nil] on: PBConflictError do: [:e | e return: e unit kind].
+db newTransactionDo: [:t | t setRootObject: 'd' value: ((t getRootObject: 'd') setAt: 20 value: (rec value: 820))].
 coll := db newTransaction getRootObject: 'd'.
 text := agree value: coll value: false.
 text isNil ifFalse: [failures addLast: 'committed: ' , text].
-c that: 'a blind write rebased onto a vector-indexed current, standalone: the indexes agree with build: and validate; an index the log added is build: over the merged elements; two blind commits both land'
+c that: 'writes onto a vector-indexed current, standalone: the indexes agree with build: and validate; an index added is build: over the elements; a blind write over a concurrent change conflicts; read-modify-writes land'
   is: { failures asArray. merged indexNames. merged count. (merged getIndex: 'ivf') trainedSize > (current getIndex: 'ivf') trainedSize.
-    coll count. coll keys asArray }
-  equals: { #(). #('exact' 'hnsw' 'ivf' 'late'). 7. true. 7. #(1 2 3 4 20 21 22) }.
+    kinds. coll count. coll keys asArray }
+  equals: { #(). #('exact' 'hnsw' 'ivf' 'late'). 7. true. #root. 7. #(1 2 3 4 20 21 22) }.
 space close.
 
-"(8) A group commit: three writers in one build."
+"(8) A group commit: three writers, each of its own root, in one build."
 storage := VecGate path: (dir / 'group') pathString.
 space := PBObjectSpace storage: storage lockTimeout: 600000.
 db := space newDatabase: 'db'.
 current := PBDictionary new.
 (defs value: path) do: [:each | current := current addIndex: each].
 current := ((current setAt: 1 value: (rec value: 900)) setAt: 2 value: (rec value: 901)) setAt: 3 value: (rec value: 903).
-db newTransactionDo: [:t | t setRootObject: 'd' value: current].
+db newTransactionDo: [:t | #(30 31 32) do: [:key | t setRootObject: 'd' , key printString value: current]].
 before := storage replaces.
 storage gate: 3.
 waitFor := [:k | | deadline |
@@ -388,13 +393,18 @@ waitFor := [:k | | deadline |
   [storage saved >= k or: [Time millisecondClockValue > deadline]] whileFalse: [(Future after: 5) wait]].
 writers := OrderedCollection new.
 #(30 31 32) doWithIndex: [:key :i |
-  writers addLast: (VecWriter new asActor write: (rec value: key + 900) at: key in: db).
+  writers addLast: (VecWriter new asActor
+    write: ((((1 to: 40) collect: [:j | rec value: key * 10 + j]) select: [:r | (r at: 'vec') isString not
+      and: [(r at: 'vec') notNil and: [(r at: 'vec') size = 3]]]) first: 4) at: key in: db).
   waitFor value: i].
 results := writers asArray collect: [:fut | [fut waitWithin: 120000] on: TimeoutError do: [:e | e return: 'no outcome within 120 s']].
-coll := db newTransaction getRootObject: 'd'.
-c that: 'a group commit of three blind writes onto a vector-indexed root: all commit in one publish, the ivf index retrained inside the build, and the root agrees with build:'
-  is: { results. storage replaces - before. coll keys asArray. agree value: coll value: false.
-    (coll getIndex: 'ivf') trainedSize > (current getIndex: 'ivf') trainedSize }
-  equals: { #('ok' 'ok' 'ok'). 1. #(1 2 3 30 31 32). nil. true }.
+tx := db newTransaction.
+coll := #(30 31 32) collect: [:key | tx getRootObject: 'd' , key printString].
+c that: 'a group commit of three read-modify-writes of vector-indexed roots: all commit in one publish, the ivf index retrained in the callers, and every root agrees with build:'
+  is: { results. storage replaces - before. (coll collect: [:each | each keys asArray]) asArray.
+    (coll collect: [:each | agree value: each value: false]) asArray.
+    coll allSatisfy: [:each | (each getIndex: 'ivf') trainedSize > (current getIndex: 'ivf') trainedSize] }
+  equals: { #('ok' 'ok' 'ok'). 1. #(#(1 2 3 30 130 230 330) #(1 2 3 31 131 231 331) #(1 2 3 32 132 232 332)). #(nil nil nil). true }.
+tx abort.
 space close.
 c report displayNl.

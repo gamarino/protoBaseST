@@ -1,6 +1,7 @@
 "EXPECT: ok 3"
-"Indexed roots written by many actors at once (indexed queries, plan Task 4b): proto_db's
- tests/concurrency/test_indexed_roots.py and test_index_weights_concurrency.py at v2.0.0rc4, on a
+"Indexed roots written by many actors at once (indexed queries, plan Task 4b; rewritten in place in
+ phase 4, Task 8, decision P4-17, as rc6 rewrote them when it retired the blind-write merge): proto_db's
+ tests/concurrency/test_indexed_roots.py and test_index_weights_concurrency.py at v2.0.0rc6, on a
  file space, with fewer writers and writes than proto_db's 16 threads (protoBaseST's index writes
  are about thirty times slower, docs/deviations.md M1).
 
@@ -8,20 +9,24 @@
  (a read-modify-write: PBList is not ConcurrentOptimized, so a lost race conflicts and run:
  retries it). The list holds every record exactly once, each actor's in its own order, 40 commits
  were counted, and both indexes validate and answer like a scan (every key's countOfKey: equals
- the occurrences a scan finds). (2) test_blind_set_at_on_an_indexed_dictionary: 4 actors each
- blind-write 15 times into an indexed PBDictionary root (a new dictionary with one key of its own
- and one of 5 shared keys; the root never read: merged onto the current value). Every own key
- holds what its writer wrote, a shared key one of the values written to it, the seed is kept, no
- attempt conflicted, and the indexes validate and answer like a scan. (3)
+ the occurrences a scan finds). (2) test_linked_set_at_on_an_indexed_dictionary: 4 actors each
+ write 15 times into an indexed PBDictionary root, a read-modify-write that sets one key of its own
+ and one of 5 shared keys (rc6's linked set_at; the blind merge is retired, rc6 R11): a write that a
+ concurrent commit overtook conflicts and run: retries it. Every own key holds what its writer wrote,
+ a shared key one of the values written to it, the seed is kept, 60 commits were counted, and the
+ indexes validate and answer like a scan. Until linked collections (Task 9) every concurrent pair
+ conflicts on the root's #whole unit, so the retries are many. (3)
  test_weights_are_exact_after_concurrent_merges_and_retries: 4 actors, two
- blind writers and two read-modify-writers (inserts, updates of the indexed field, removals, and
+ writers that read nothing but the root they change (rc6: a linked root whose intentions are reapplied
+ at commit, R34; here, until Task 9, a read-modify-write that conflicts and is retried) and two
+ read-modify-writers (inserts, updates of the indexed field, removals, and
  appends to an indexed PBList), on a PBDictionary and a PBList each indexed on 'k'; on snapshots
  taken during the run and at the end, every group's total equals its members' recount and its
  members tree's weight, the groups tree's weight plus the side group equals the index's total,
  and the index validates; the plans of that test (both ordered scans, '>= 5' and '== 3') answer
  exactRows as their row count and windowFrom:to: as the slice of execute for 7 rows from the start,
- a third in and the last row (the rank-window half, plan Task 6); keys only a blind writer writes
- are in the final dictionary (the merge path ran). Spaces go to
+ a third in and the last row (the rank-window half, plan Task 6); keys only the first kind of writer
+ writes are in the final dictionary. Spaces go to
  out/idx_indexed_roots (git ignores out/), a new directory per run."
 Import from: 'random'.
 Import from: 'protobase'.
@@ -41,21 +46,21 @@ RootWriter >> append: n as: t in: aDb
       tr setRootObject: 'log' value: ((tr getRootObject: 'log') appendLast: rec)] retries: 10000].
   ^ { n. attempts }.
 
-"Answers { commits. attempts }: n blind writes into 'd', each a new dictionary with an own key and a
- shared key."
-RootWriter >> blind: n as: t shared: s in: aDb
+"Answers { commits. attempts }: n read-modify-writes of 'd', each setting an own key and a shared key."
+RootWriter >> linked: n as: t shared: s in: aDb
   attempts := 0.
   0 to: n - 1 do: [:i | | own shared |
     own := PBObject withAll: { 't' -> t. 'i' -> i }.
     shared := PBObject withAll: { 't' -> t. 'i' -> i }.
     aDb run: [:tr |
       attempts := attempts + 1.
-      tr setRootObject: 'd' value: ((tr newDictionary setAt: 't' , t printString , '-' , i printString value: own)
+      tr setRootObject: 'd' value: (((tr getRootObject: 'd') setAt: 't' , t printString , '-' , i printString value: own)
         setAt: 'shared-' , (i \\ s) printString value: shared)] retries: 10000].
   ^ { n. attempts }.
 
 "proto_db's worker of test_weights_are_exact_after_concurrent_merges_and_retries, n changes:
- an odd seed blind-writes, an even one reads and writes 'd' (and every fourth change 'l').
+ an odd seed sets two keys of 'd', reading nothing else; an even one reads and writes 'd' (and every
+ fourth change 'l').
  Snapshots of ('d', 'l') every tenth change. Answers the snapshots."
 RootWriter >> weights: n seed: aSeed in: aDb
   | rnd snaps |
@@ -67,7 +72,7 @@ RootWriter >> weights: n seed: aSeed in: aDb
       roll := rnd next.
       aSeed odd
         ifTrue: [
-          tr setRootObject: 'd' value: ((tr newDictionary
+          tr setRootObject: 'd' value: (((tr getRootObject: 'd')
             setAt: key value: (PBObject withAll: { 'k' -> (rnd nextInt: 10). 'w' -> aSeed. 'i' -> i }))
             setAt: 2000 + (100 * aSeed) + i value: (PBObject withAll: { 'k' -> (rnd nextInt: 10) }))]
         ifFalse: [
@@ -134,7 +139,7 @@ c that: 'appends to an indexed List from 4 actors: each record once, in its writ
 db run: [:tr | tr setRootObject: 'd' value: (((tr newDictionary
   addIndex: (PBEqualityIndex name: 'by_t' path: 't')) addIndex: (PBRangeIndex name: 'by_i' path: 'i'))
   setAt: 'seed' value: (PBObject withAll: { 't' -> -1. 'i' -> -1 }))].
-futures := (0 to: 3) collect: [:t | RootWriter new asActor blind: 15 as: t shared: 5 in: db].
+futures := (0 to: 3) collect: [:t | RootWriter new asActor linked: 15 as: t shared: 5 in: db].
 counts := futures collect: [:f | f waitWithin: 600000].
 d := db newTransaction getRootObject: 'd'.
 content := Dictionary new.
@@ -143,9 +148,9 @@ own := (0 to: 3) allSatisfy: [:t | (0 to: 14) allSatisfy: [:i |
   (content at: 't' , t printString , '-' , i printString ifAbsent: [nil]) = { t. i }]].
 shared := (0 to: 4) allSatisfy: [:s | | v | v := content at: 'shared-' , s printString ifAbsent: [nil].
   v notNil and: [(v at: 2) \\ 5 = s]].
-c that: 'blind setAt: into an indexed Dictionary from 4 actors: every own key, a written value on each shared key, no conflict; the indexes answer like a scan'
-  is: { own. shared. content at: 'seed'. d count. counts collect: [:x | (x at: 2) - (x at: 1)]. scanAgrees value: d }
-  equals: { true. true. #(-1 -1). 1 + 60 + 5. #(0 0 0 0). nil }.
+c that: 'linked setAt: into an indexed Dictionary from 4 actors: every own key, a written value on each shared key, every commit counted; the indexes answer like a scan'
+  is: { own. shared. content at: 'seed'. d count. counts inject: 0 into: [:acc :x | acc + (x at: 1)]. scanAgrees value: d }
+  equals: { true. true. #(-1 -1). 1 + 60 + 5. 60. nil }.
 
 "(3)"
 db run: [:tr |
@@ -189,7 +194,7 @@ windows := [:aCollection | | index problem |
       (plan windowFrom: a to: a + 7) = (rows copyFrom: (a + 1 min: rows size + 1) to: (a + 7 min: rows size)) ifFalse: [
         problem := 'window ' , a printString , ' of ' , (plan explain at: 'plan')]]].
   problem].
-c that: 'index weights are exact, the indexes validate and rank windows equal execution on every snapshot after concurrent merges and retries; the blind writes merged'
+c that: 'index weights are exact, the indexes validate and rank windows equal execution on every snapshot after concurrent writes and retries; the keys of the writers that read nothing else are in the root'
   is: { (snaps collect: [:pair | { exact value: (pair at: 1). exact value: (pair at: 2). windows value: (pair at: 1). windows value: (pair at: 2) }]) asSet asArray.
     (snaps last at: 1) count > 0. (snaps last at: 2) count > 0.
     #(1 3) allSatisfy: [:s | (0 to: 29) anySatisfy: [:i | (snaps last at: 1) has: 2000 + (100 * s) + i]] }

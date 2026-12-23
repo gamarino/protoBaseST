@@ -9,10 +9,10 @@
  answers a version whose index validates. An index of a kind protoBaseST does not know (an opaque
  atom, written here with SpaceBuilder into a List) keeps its collection read only: every change,
  addIndex: and removeIndex: included, is PBNotSupportedError naming it; extend: of nothing answers
- the receiver, as proto_db returns before it touches the indexes. Merges onto indexed currents are
- not refused (plan Task 4b, tests/unit/idx_merge.st), a vector-indexed one included (idx_merge.st
- check 8), except onto one holding an index of an unknown kind (here, on a Dictionary written with
- the same opaque index)."
+ the receiver, as proto_db returns before it touches the indexes. The merges onto indexed currents of
+ plan Task 4b are retired (phase 4, Task 8, decision P4-22): what this file refused there, a change of a
+ collection holding an index of an unknown kind, is now refused at the write onto it (here, a setAt:value:
+ on a Dictionary written with the same opaque index)."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_spaces'.
@@ -65,7 +65,7 @@ c that: 'addIndex: and removeIndex: on it' is: {
   equals: #(#refused #refused).
 c that: 'extend: nothing on it answers it, as proto_db' isTrue: (custom extend: #()) == custom.
 st close.
-"The same opaque index on a Dictionary: a merge onto it is refused, naming it (plan Task 4b)."
+"The same opaque index on a Dictionary: a write onto it is refused, naming it."
 b := SpaceBuilder segment: (ByteArray fromHex: '4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4c').
 opaque := b add: 'acme.indexing.CustomIndex' oid: 1 state: { 'name' -> 'custom' }.
 setRef := b add: 3 oid: 2 state: { 'root' -> (b add: 0 oid: 3 state: { 'key' -> 'custom'. 'value' -> opaque.
@@ -74,8 +74,8 @@ listRef := b add: 6 oid: 4 state: { 'root' -> nil. 'count' -> 0. 'indexes' -> se
 b writeTo: dir / 'opaque-dict' root: listRef.
 st := PBFileStorage path: (dir / 'opaque-dict') pathString.
 custom := PBTypeRegistry unloadedAtomFor: listRef tag at: listRef pointer storage: st.
-c that: 'an unknown index kind: a merge onto it (rebaseOnto:)' signals: PBNotSupportedError containing: 'acme.indexing.CustomIndex'
-  during: [(PBDictionary new setAt: 1 value: 2) rebaseOnto: custom].
+c that: 'an unknown index kind: a write onto it' signals: PBNotSupportedError containing: 'acme.indexing.CustomIndex'
+  during: [custom setAt: 1 value: 2].
 st close.
 
 c that: 'a List without indexes is written' is: (tags appendLast: 'new') count equals: tags count + 1.
