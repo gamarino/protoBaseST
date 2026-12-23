@@ -1,6 +1,7 @@
 # Modules and extension
 
-[Concept guide](README.md) · previous: [One truth, many consumers](06-one-truth-many-consumers.md)
+[Concept guide](README.md) · previous: [One truth, many consumers](06-one-truth-many-consumers.md) · next:
+[Preconditions](08-preconditions.md)
 
 > **Status:** the part of this idea that reads (which modules a database lists, the order they are searched in,
 > and the answer a name gets) runs in protoBaseST, on a database Python wrote, and so does reading a deal through

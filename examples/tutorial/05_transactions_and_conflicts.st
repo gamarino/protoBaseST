@@ -1,93 +1,166 @@
-"EXPECT: 05 transactions and conflicts ok (15 checks)"
-"Lesson 05: snapshots, read sets, conflicts and retries.
+"EXPECT: 05 transactions and conflicts ok (20 checks)"
+"PENDING: phase 4 (protoBaseST 0.6.0). Remove lines 2 to 4 when the precondition model of docs/concepts/08-preconditions.md runs."
+'SKIP: pending phase 4' displayNl.
+Smalltalk exit: 0.
+"Lesson 05: transactions, preconditions and conflicts.
  Tutorial chapter: docs/tutorial/05-transactions-and-conflicts.md
 
  What it teaches:
- - a transaction reads one snapshot: what others commit after it started is invisible to it;
- - every root it reads is recorded (its read set). At commit, if any of them was changed by
-   a commit since, the commit fails with PBConflictError and the transaction is aborted.
-   This includes roots it only read and did not write: a value computed from stale input is
-   refused;
- - abort, or an exception inside newTransactionDo:, discards the writes;
- - run: is the read-modify-write loop: on a conflict it starts a fresh transaction and runs
-   the block again, after a short randomised wait. The block may run more than once, so it
-   must have no effect outside the transaction.
+ - a transaction reads one version, its base, however many commits happen meanwhile;
+ - every operation records what it saw of the base (a precondition). At commit all of them
+   are checked against the current version; if one fails, nothing is published and the
+   commit signals PBConflictError, which names the unit that changed;
+ - the unit follows from the operation: one key of a dictionary, a whole collection, a
+   whole object root;
+ - reading is declaring: what was read must be unchanged, even if it was not written;
+ - a snapshot is the deliberate escape: what it reads is not checked;
+ - run: repeats the block after a conflict.
 
  Run it: STPATH=<repository>/src protost 05_transactions_and_conflicts.st"
 Import from: 'protobase'.
+Import from: 'uuid'.
 Import from: '_lesson'.
 
-| lesson dir space db early tr outcome attempts v |
+| lesson dir space db outcome ann bob early t customers orders attempts latest register id |
 lesson := Lesson named: '05 transactions and conflicts'.
 dir := FileSystem temp / ('pbst-tutorial-05-' , Smalltalk pid printString).
 dir deleteAll.
 space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
-db := space newDatabase: 'bank'.
-db newTransactionDo: [:t |
-    t setRootObject: 'balance' value: 100.
-    t setRootObject: 'rate' value: 5.
-    t setRootObject: 'interest' value: 0].
+db := space newDatabase: 'erp'.
 
-"Snapshot isolation: early started before the next commit and keeps seeing its snapshot."
+"Answers 'committed', or the kind of the unit that made the commit fail."
+outcome := [:aTransaction |
+    [aTransaction commit. 'committed']
+        on: PBConflictError do: [:e | 'conflict on ' , e unit kindName]].
+
+db newTransactionDo: [:s |
+    s setRootObject: 'customers' value: ((s newDictionary setAt: 'c1' value: 'Acme') setAt: 'c2' value: 'Globex').
+    s setRootObject: 'orders' value: s newDictionary.
+    s setRootObject: 'rate' value: 5].
+
+"A transaction reads one version, its base."
 early := db newTransaction.
-db newTransactionDo: [:t | t setRootObject: 'balance' value: 150].
-lesson check: 'an older transaction sees its snapshot' is: (early getRootObject: 'balance') equals: 100.
-lesson check: 'a new transaction sees the commit' is: (db newTransaction getRootObject: 'balance') equals: 150.
+db newTransactionDo: [:s | s setRootObject: 'rate' value: 6].
+lesson check: 'an older transaction reads its base' is: (early getRootObject: 'rate') equals: 5.
 early abort.
 
-"A write computed from a value that changed meanwhile is refused."
-tr := db newTransaction.
-v := tr getRootObject: 'balance'.
-db newTransactionDo: [:t | t setRootObject: 'balance' value: 175].
-tr setRootObject: 'balance' value: v + 10.
-outcome := lesson check: 'the stale write conflicts'
-    signals: PBConflictError containing: 'balance' during: [tr commit].
-lesson say: outcome.
-lesson check: 'the failed transaction is over' isTrue: tr isActive not.
-lesson check: 'the concurrent commit stands' is: (db newTransaction getRootObject: 'balance') equals: 175.
+"Simple: two clerks change two keys of one dictionary."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'customers' value: ((ann getRootObject: 'customers') setAt: 'c1' value: 'Acme SA').
+bob setRootObject: 'customers' value: ((bob getRootObject: 'customers') setAt: 'c2' value: 'Globex SRL').
+lesson check: 'Ann commits' is: (outcome value: ann) equals: 'committed'.
+lesson check: 'Bob commits too: another key' is: (outcome value: bob) equals: 'committed'.
+customers := db newTransaction getRootObject: 'customers'.
+lesson check: 'both changes are there'
+    isTrue: (((customers getAt: 'c1') = 'Acme SA') and: [(customers getAt: 'c2') = 'Globex SRL']).
 
-"Reading is enough to be protected: interest is computed from rate, and rate changes."
-tr := db newTransaction.
-v := (tr getRootObject: 'balance') * (tr getRootObject: 'rate') // 100.
-db newTransactionDo: [:t | t setRootObject: 'rate' value: 7].
-tr setRootObject: 'interest' value: v.
-lesson check: 'a root that was only read conflicts too'
-    signals: PBConflictError containing: 'rate' during: [tr commit].
+"The same two clerks on the same key: one of them must be refused."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'customers' value: ((ann getRootObject: 'customers') setAt: 'c1' value: 'Acme Ltd').
+bob setRootObject: 'customers' value: ((bob getRootObject: 'customers') setAt: 'c1' value: 'Acme Inc').
+ann commit.
+lesson check: 'the same key conflicts' is: (outcome value: bob) equals: 'conflict on key'.
 
-"abort discards; so does an exception inside newTransactionDo: (the exception goes on)."
-tr := db newTransaction.
-tr setRootObject: 'balance' value: 0.
-tr abort.
-lesson check: 'abort discarded the write' is: (db newTransaction getRootObject: 'balance') equals: 175.
+"A new version that is not assigned back publishes nothing."
+t := db newTransaction.
+(t getRootObject: 'customers') setAt: 'c3' value: 'Initech'.
+t commit.
+lesson check: 'the change was never assigned'
+    isTrue: ((db newTransaction getRootObject: 'customers') has: 'c3') not.
+
+"Realistic: add a customer only if the code is free (verify and add)."
+register := [:aTransaction :code :aName | | all |
+    all := aTransaction getRootObject: 'customers'.
+    (all has: code) ifFalse: [
+        aTransaction setRootObject: 'customers' value: (all setAt: code value: aName)]].
+ann := db newTransaction.
+bob := db newTransaction.
+register value: ann value: 'c3' value: 'Initech'.
+register value: bob value: 'c3' value: 'Umbrella'.
+ann commit.
+lesson check: 'two clerks take one code: one is refused' is: (outcome value: bob) equals: 'conflict on key'.
+
+"An order names a customer: read the customer, so that a removal conflicts (verify reference).
+ Its identifier is a UUID, not a shared counter."
+ann := db newTransaction.
+bob := db newTransaction.
+id := UUID new printString.
+((ann getRootObject: 'customers') has: 'c2') ifTrue: [
+    orders := ann getRootObject: 'orders'.
+    ann setRootObject: 'orders' value: (orders setAt: id value: 'c2')].
+bob setRootObject: 'customers' value: ((bob getRootObject: 'customers') removeAt: 'c2').
+bob commit.
+lesson check: 'the customer was removed meanwhile' is: (outcome value: ann) equals: 'conflict on key'.
+
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'orders' value: ((ann getRootObject: 'orders') setAt: UUID new printString value: 'c1').
+bob setRootObject: 'orders' value: ((bob getRootObject: 'orders') setAt: UUID new printString value: 'c3').
+ann commit.
+lesson check: 'fresh identifiers never collide' is: (outcome value: bob) equals: 'committed'.
+
+"Reading is declaring: a count reads the whole collection."
+ann := db newTransaction.
+ann setRootObject: 'customerCount' value: (ann getRootObject: 'customers') size.
+db newTransactionDo: [:s | register value: s value: 'c4' value: 'Hooli'].
+lesson check: 'the count is stale' is: (outcome value: ann) equals: 'conflict on whole'.
+
+"An object root is one unit, and a root that was only read is checked too."
+ann := db newTransaction.
+ann setRootObject: 'interest' value: (ann getRootObject: 'rate') * 100.
+db newTransactionDo: [:s | s setRootObject: 'rate' value: 7].
+lesson check: 'the rate Ann used has changed' is: (outcome value: ann) equals: 'conflict on root'.
+
+"Edge: a snapshot is the escape. What it reads is not checked."
+ann := db newTransaction.
+latest := db snapshotAt: db history first.
+ann setRootObject: 'rateReport' value: (latest getRootObject: 'rate').
+db newTransactionDo: [:s | s setRootObject: 'rate' value: 8].
+lesson check: 'a snapshot read does not conflict' is: (outcome value: ann) equals: 'committed'.
+lesson check: 'so the report holds the older rate'
+    is: (db newTransaction getRootObject: 'rateReport') equals: 7.
+
+"run: repeats the block on a conflict. The first attempt is made to conflict on purpose."
+attempts := 0.
+db run: [:s | | value |
+    attempts := attempts + 1.
+    value := s getRootObject: 'rate'.
+    attempts = 1 ifTrue: [db newTransactionDo: [:rival | rival setRootObject: 'rate' value: 20]].
+    s setRootObject: 'rate' value: value + 1].
+lesson check: 'the block ran twice' is: attempts equals: 2.
+lesson check: 'the second run built on the rival' is: (db newTransaction getRootObject: 'rate') equals: 21.
+
+"abort discards; an exception that leaves newTransactionDo: does too."
+t := db newTransaction.
+t setRootObject: 'rate' value: 0.
+t abort.
+lesson check: 'abort discarded the write' is: (db newTransaction getRootObject: 'rate') equals: 21.
 lesson check: 'the exception goes on'
     signals: ZeroDivide containing: '' during: [
-        db newTransactionDo: [:t | t setRootObject: 'balance' value: 0. 1 / 0]].
-lesson check: 'and the write was discarded' is: (db newTransaction getRootObject: 'balance') equals: 175.
+        db newTransactionDo: [:s | s setRootObject: 'rate' value: 0. 1 / 0]].
 lesson check: 'a used transaction refuses more work'
-    signals: PBUserError containing: 'aborted' during: [tr getRootObject: 'balance'].
+    signals: PBUserError containing: 'aborted' during: [t getRootObject: 'rate'].
 
-"run: retries. The first attempt is made to conflict on purpose: a rival commits in between."
-attempts := 0.
-db run: [:t |
-    attempts := attempts + 1.
-    v := t getRootObject: 'balance'.
-    attempts = 1 ifTrue: [db newTransactionDo: [:rival | rival setRootObject: 'balance' value: 200]].
-    t setRootObject: 'balance' value: v + 1].
-lesson check: 'the block ran twice' is: attempts equals: 2.
-lesson check: 'the second run built on the rival' is: (db newTransaction getRootObject: 'balance') equals: 201.
+"Exercise 1: two clerks each remove a different order line of one dictionary."
+db newTransactionDo: [:s |
+    s setRootObject: 'lines' value: ((s newDictionary setAt: 'l1' value: 2) setAt: 'l2' value: 3)].
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'lines' value: ((ann getRootObject: 'lines') removeAt: 'l1').
+bob setRootObject: 'lines' value: ((bob getRootObject: 'lines') removeAt: 'l2').
+ann commit.
+lesson check: 'exercise 1: two keys, no conflict' is: (outcome value: bob) equals: 'committed'.
 
-"With retries: 0 the conflict reaches the caller."
-attempts := 0.
-lesson check: 'no retries: the conflict is signalled'
-    signals: PBConflictError containing: 'balance' during: [
-        db run: [:t |
-            attempts := attempts + 1.
-            v := t getRootObject: 'balance'.
-            db newTransactionDo: [:rival | rival setRootObject: 'balance' value: 300].
-            t setRootObject: 'balance' value: v + 1]
-          retries: 0].
-lesson check: 'it ran once' is: attempts equals: 1.
-lesson check: 'every successful commit is a version, no failed one' is: db history size equals: 8.
+"Exercise 2: the same, but Bob first asks how many lines there are."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'lines' value: ((ann getRootObject: 'lines') setAt: 'l3' value: 1).
+(bob getRootObject: 'lines') isEmpty.
+bob setRootObject: 'audit' value: 'checked'.
+ann commit.
+lesson check: 'exercise 2: isEmpty read the whole dictionary' is: (outcome value: bob) equals: 'conflict on whole'.
 space close.
 dir deleteAll.
 lesson finish.

@@ -49,8 +49,8 @@ code you read here runs. The prose is not checked by a machine.
 | 2 | [Values and versions](02-values-and-versions.md) | `02_values_and_versions.st` |
 | 3 | [Records](03-records.md) | `03_records.st` |
 | 4 | [Collections and queries](04-collections-and-queries.md) | `04_collections_and_queries.st` |
-| 5 | [Transactions and conflicts](05-transactions-and-conflicts.md) | `05_transactions_and_conflicts.st` |
-| 6 | [Blind writes merge](06-blind-writes.md) | `06_blind_writes.st` |
+| 5 | [Transactions and conflicts](05-transactions-and-conflicts.md) (draft, 0.6.0) | `05_transactions_and_conflicts.st` |
+| 6 | [Writing without reading](06-blind-writes.md) (draft, 0.6.0) | `06_blind_writes.st` |
 | 7 | [Mutable objects and history](07-mutables-and-history.md) | `07_mutables_and_history.st` |
 | 8 | [Bytes and the cost of a version](08-bytes.md) | `08_bytes.st` |
 | 9 | [Actors](09-actors.md) | `09_actors.st` |

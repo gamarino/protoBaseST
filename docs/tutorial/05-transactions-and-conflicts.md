@@ -2,100 +2,244 @@
 
 <!-- example: examples/tutorial/05_transactions_and_conflicts.st -->
 Program: [examples/tutorial/05_transactions_and_conflicts.st](../../examples/tutorial/05_transactions_and_conflicts.st).
-Previous: [4. Collections and queries](04-collections-and-queries.md). Next: [6. Blind writes merge](06-blind-writes.md).
+Previous: [4. Collections and queries](04-collections-and-queries.md). Next: [6. Writing without reading](06-blind-writes.md).
 
-## A transaction reads one snapshot
+> **Draft.** This chapter describes protoBaseST 0.6.0, which is not written yet, so its program
+> skips. protoBaseST 0.5.0 behaves differently: it conflicts on the whole of every root a
+> transaction read. The model is explained on one page,
+> [Preconditions](../concepts/08-preconditions.md).
+
+## The problem
+
+Two clerks work on the customer list of a small company. Ann corrects the name of customer `'c1'`;
+at the same moment Bob corrects the name of customer `'c2'`. Their changes have nothing to do with
+each other. A database that protects "the customer list" as one thing refuses one of them, and
+on a busy list every writer waits for every other. A database that protects nothing lets the
+second writer save a list that does not have the first one's correction.
+
+What is needed is a way to say what, exactly, each clerk relied on.
+
+## The idea
+
+A transaction starts from one version of the database, its **base**. It reads that version and no
+other. Every operation also notes what it saw there: "customer `'c1'` was `'Acme'`". That note is a
+**precondition**. The change itself, "customer `'c1'` becomes `'Acme SA'`", is an **intention**.
+
+At commit, the database checks every precondition against the **current** version, the one that is
+current then. If all of them still hold, it applies the intentions to the current version. If one
+fails, nothing is published and the commit signals `PBConflictError`.
+
+The portion of state one precondition protects is its **unit**: one key of a dictionary, one
+element of a set, a whole collection, one object root. You do not choose the unit. It follows from
+the message you sent.
+
+## Simple: two keys, then one key
+
+A collection that is the value of a root is changed in three steps: read it from the root, derive a
+new version, and assign that version back to the same root of the same transaction.
 
 ```smalltalk
-early := db newTransaction.
-db newTransactionDo: [:t | t setRootObject: 'balance' value: 150].
-lesson check: 'an older transaction sees its snapshot' is: (early getRootObject: 'balance') equals: 100.
-lesson check: 'a new transaction sees the commit' is: (db newTransaction getRootObject: 'balance') equals: 150.
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'customers' value: ((ann getRootObject: 'customers') setAt: 'c1' value: 'Acme SA').
+bob setRootObject: 'customers' value: ((bob getRootObject: 'customers') setAt: 'c2' value: 'Globex SRL').
+lesson check: 'Ann commits' is: (outcome value: ann) equals: 'committed'.
+lesson check: 'Bob commits too: another key' is: (outcome value: bob) equals: 'committed'.
 ```
 
-A transaction takes the current version when it starts and reads only that version. Readers take
-no lock and never wait; a reader never blocks a writer.
-
-## The read set, and what a conflict is
-
-Every root (and every mutable cell, chapter 7) that a transaction reads is recorded, with what it
-held: the *read set*. At commit, the database checks the read set against the version that is
-current then. If any of those roots changed in between, the commit fails with `PBConflictError`
-and the transaction is aborted:
+The dictionary that `getRootObject:` answers is **linked** to the transaction: it notes which keys
+you read, and each new version derived from it remembers what you changed. `outcome` is a small
+block of the program that commits and answers either `'committed'` or the kind of unit that failed.
+On the same key, the second commit is refused:
 
 ```smalltalk
-tr := db newTransaction.
-v := tr getRootObject: 'balance'.
-db newTransactionDo: [:t | t setRootObject: 'balance' value: 175].
-tr setRootObject: 'balance' value: v + 10.
-outcome := lesson check: 'the stale write conflicts'
-    signals: PBConflictError containing: 'balance' during: [tr commit].
+ann setRootObject: 'customers' value: ((ann getRootObject: 'customers') setAt: 'c1' value: 'Acme Ltd').
+bob setRootObject: 'customers' value: ((bob getRootObject: 'customers') setAt: 'c1' value: 'Acme Inc').
+ann commit.
+lesson check: 'the same key conflicts' is: (outcome value: bob) equals: 'conflict on key'.
 ```
 
-The message names the root: `Root 'balance' of database 'bank' was changed by a concurrent
-commit`. The failed transaction published nothing; the concurrent commit stands.
-
-The check covers **what was read, not only what is written**. Here `'interest'` is computed from
-`'rate'`, which the transaction only reads, and `'rate'` changes:
+**The assignment is what publishes.** Deriving a version and not assigning it changes nothing, and
+nothing fails:
 
 ```smalltalk
-tr := db newTransaction.
-v := (tr getRootObject: 'balance') * (tr getRootObject: 'rate') // 100.
-db newTransactionDo: [:t | t setRootObject: 'rate' value: 7].
-tr setRootObject: 'interest' value: v.
-lesson check: 'a root that was only read conflicts too'
-    signals: PBConflictError containing: 'rate' during: [tr commit].
+(t getRootObject: 'customers') setAt: 'c3' value: 'Initech'.
+t commit.
+lesson check: 'the change was never assigned'
+    isTrue: ((db newTransaction getRootObject: 'customers') has: 'c3') not.
 ```
 
-A check on written objects alone (a write-write check) would have committed an interest computed
-from a rate that no longer holds. This is stricter than the write-write check that Soil's
-documentation describes ([Coming from Soil](soil.md)). GemStone provides read-side protection
-through read locks, and its conflict report has a Read-Write category whose exact rule this
-tutorial could not confirm ([Coming from GemStone/S](gemstone.md)).
+## Realistic: verify before you write
 
-The other side of the coin is **granularity**. The read set records roots and cells, not each
-object inside them. Two transactions that both read the root `'books'` and write back different
-books conflict, even though they touched different records. The design answers this in three
-ways: split data that is written concurrently into separate roots or cells; let writers that do
-not need to read write blindly, which merges (chapter 6); and retry, which `run:` does.
+**Verify and add.** "Add this customer only if the code is free" must read before it writes:
+
+```smalltalk
+register := [:aTransaction :code :aName | | all |
+    all := aTransaction getRootObject: 'customers'.
+    (all has: code) ifFalse: [
+        aTransaction setRootObject: 'customers' value: (all setAt: code value: aName)]].
+```
+
+`has:` notes "that code was absent". Two clerks that take the same free code cannot both commit.
+
+**Verify a reference.** An order that names a customer is right only while the customer exists. So
+the transaction that writes the order reads the customer:
+
+```smalltalk
+((ann getRootObject: 'customers') has: 'c2') ifTrue: [
+    orders := ann getRootObject: 'orders'.
+    ann setRootObject: 'orders' value: (orders setAt: id value: 'c2')].
+bob setRootObject: 'customers' value: ((bob getRootObject: 'customers') removeAt: 'c2').
+bob commit.
+lesson check: 'the customer was removed meanwhile' is: (outcome value: ann) equals: 'conflict on key'.
+```
+
+Without the `has:`, the order would be saved naming a customer that no longer exists.
+
+**Identifiers without a shared counter.** A root `'nextOrderNumber'` that every order reads and
+increments is one unit that every writer wants: only one of them commits at a time. The order
+above takes a fresh UUID instead (`UUID new printString`, from protoST's `uuid` library), so two
+new orders never collide.
+
+## Reading is declaring
+
+Whatever a transaction read is taken as something its logic needed. It must be unchanged at
+commit, **even if the transaction did not write it**. The more you read, the more you declare:
+
+```smalltalk
+ann setRootObject: 'customerCount' value: (ann getRootObject: 'customers') size.
+db newTransactionDo: [:s | register value: s value: 'c4' value: 'Hooli'].
+lesson check: 'the count is stale' is: (outcome value: ann) equals: 'conflict on whole'.
+```
+
+`size` can only be right if no customer was added or removed, so it declares the whole dictionary.
+The same holds for `do:`, `keys`, `isEmpty` and every other read that is not about one key.
+
+An object root (a number, a string, a record) is one unit:
+
+```smalltalk
+ann setRootObject: 'interest' value: (ann getRootObject: 'rate') * 100.
+db newTransactionDo: [:s | s setRootObject: 'rate' value: 7].
+lesson check: 'the rate Ann used has changed' is: (outcome value: ann) equals: 'conflict on root'.
+```
+
+So do not read what your logic does not need.
+
+## Edge: the snapshot is the escape
+
+Sometimes a slightly old answer is fine: a report, a dashboard. A snapshot is a read-only view of
+one committed version, and what you read through it is **not** checked:
+
+```smalltalk
+ann := db newTransaction.
+latest := db snapshotAt: db history first.
+ann setRootObject: 'rateReport' value: (latest getRootObject: 'rate').
+db newTransactionDo: [:s | s setRootObject: 'rate' value: 8].
+lesson check: 'a snapshot read does not conflict' is: (outcome value: ann) equals: 'committed'.
+lesson check: 'so the report holds the older rate'
+    is: (db newTransaction getRootObject: 'rateReport') equals: 7.
+```
+
+`history` lists the committed versions, newest first. Relational databases offer a similar
+escape, the isolation level called READ COMMITTED. It is your decision, and you write it down by
+using a snapshot: the guarantee does not cover what you read this way.
+
+## `run:` retries, so the block may run several times
+
+```smalltalk
+attempts := 0.
+db run: [:s | | value |
+    attempts := attempts + 1.
+    value := s getRootObject: 'rate'.
+    attempts = 1 ifTrue: [db newTransactionDo: [:rival | rival setRootObject: 'rate' value: 20]].
+    s setRootObject: 'rate' value: value + 1].
+lesson check: 'the block ran twice' is: attempts equals: 2.
+lesson check: 'the second run built on the rival' is: (db newTransaction getRootObject: 'rate') equals: 21.
+```
+
+On `PBConflictError`, `run:` starts a new transaction with a new base and runs the block again,
+after a short random wait, up to ten retries (`run:retries:` changes the number). So send the
+e-mail, call the other system or print the receipt **after** `run:` returns, never inside the
+block. `PBOutcomeUnknownError` (the commit may or may not have happened) is never retried.
 
 ## Abort and exceptions
 
 ```smalltalk
+t := db newTransaction.
+t setRootObject: 'rate' value: 0.
+t abort.
+lesson check: 'abort discarded the write' is: (db newTransaction getRootObject: 'rate') equals: 21.
 lesson check: 'the exception goes on'
     signals: ZeroDivide containing: '' during: [
-        db newTransactionDo: [:t | t setRootObject: 'balance' value: 0. 1 / 0]].
-lesson check: 'and the write was discarded' is: (db newTransaction getRootObject: 'balance') equals: 175.
+        db newTransactionDo: [:s | s setRootObject: 'rate' value: 0. 1 / 0]].
 ```
 
-`abort` discards a transaction's writes; an exception that leaves a `newTransactionDo:` block
-aborts it and goes on. After `commit` or `abort`, every message to the transaction is a
-`PBUserError`: a transaction is never reused by mistake. Since the values the transaction built
-are immutable, nothing in memory needs rolling back either: they are simply not stored.
+A transaction is used once. After `commit` or `abort`, every message to it is a `PBUserError`.
 
-## `run:` retries
+## Ask the database
+
+When a commit fails, ask what failed. `unit` on the error answers the unit: its kind (`'key'`,
+`'whole'`, `'root'`, ...), the root it belongs to and the key. `database` answers the database's name.
+The program above prints only the kind; a real application puts the key in its message: "customer
+c1 was changed by someone else".
+
+## The copy that drifts
+
+The tempting way to protect the data is in the application: a version number on each record that
+every screen must compare, or a lock held in the program's memory. Each is a copy of the rule "do
+not overwrite what you did not see", and the copies drift: the import script forgets the version
+number, the second process does not see the lock. Here the rule is applied by the database, to
+every transaction, from what the transaction actually did.
+
+## The pitfall for Smalltalkers
+
+In an object database you may be used to conflicts **per object**, sometimes with special
+reduced-conflict classes for busy collections. Here there is no class to choose: the unit follows
+from the **message**. `has:` on a key declares a key; `size` on the same dictionary declares all of
+it. And a message such as `setAt:value:` or `add:` answers a new version: if you do not assign it
+back to the root, you changed nothing.
+
+## Where Python sees the same thing
+
+`proto_db` 2.0.0rc6 has the same model, over the same files. `get_root_object`, `set_at` and
+`set_root_object` are the Python names of the three steps above, and its `ProtoConflictError`
+names the same unit. A transaction in Python and one in Smalltalk on one database are checked
+against each other by the same rules.
+
+## Exercises
+
+1. Two clerks each remove a different line of the dictionary `'lines'`. Do both commit?
+2. Ann adds a line. Bob, at the same time, asks whether there are any lines and writes a note in
+   another root. Ann commits first. Does Bob commit?
+
+Solutions. **1.** Yes: two keys are two units.
 
 ```smalltalk
-attempts := 0.
-db run: [:t |
-    attempts := attempts + 1.
-    v := t getRootObject: 'balance'.
-    attempts = 1 ifTrue: [db newTransactionDo: [:rival | rival setRootObject: 'balance' value: 200]].
-    t setRootObject: 'balance' value: v + 1].
-lesson check: 'the block ran twice' is: attempts equals: 2.
-lesson check: 'the second run built on the rival' is: (db newTransaction getRootObject: 'balance') equals: 201.
+ann setRootObject: 'lines' value: ((ann getRootObject: 'lines') removeAt: 'l1').
+bob setRootObject: 'lines' value: ((bob getRootObject: 'lines') removeAt: 'l2').
+ann commit.
+lesson check: 'exercise 1: two keys, no conflict' is: (outcome value: bob) equals: 'committed'.
 ```
 
-`run:` is the shape for every read-modify-write: on `PBConflictError` it starts a fresh
-transaction and runs the block again, after a short randomised wait that grows with each attempt,
-up to ten retries (`run:retries:` and `run:retries:backoff:` change both). Because the block may
-run more than once, it must have no effect outside the transaction; counting attempts, as here,
-is the one harmless exception. `PBOutcomeUnknownError` (the commit may or may not have happened)
-is never retried, and any other error aborts and goes on.
+**2.** No: `isEmpty` is not a question about one key, so it declared the whole dictionary.
 
-## What to take away
+```smalltalk
+ann setRootObject: 'lines' value: ((ann getRootObject: 'lines') setAt: 'l3' value: 1).
+(bob getRootObject: 'lines') isEmpty.
+bob setRootObject: 'audit' value: 'checked'.
+ann commit.
+lesson check: 'exercise 2: isEmpty read the whole dictionary' is: (outcome value: bob) equals: 'conflict on whole'.
+```
 
-- Snapshots for readers, no locks.
-- The commit checks everything the transaction read, root by root and cell by cell.
-- Conflicts are per root: design roots around what is written concurrently.
-- Wrap read-modify-write in `run:`, and keep the block free of outside effects.
+## What this does not do
+
+- The fine units apply only to a collection that is the direct value of a root. A collection inside
+  a record or inside another collection is part of the unit that holds it.
+- There is no merge of two changes to one record.
+- Reading in one transaction and writing in another is not detected: the second transaction's base
+  already holds whatever it overwrites.
+- Many writers of one unit take turns, and nothing guarantees whose turn comes next.
+
+The full list of operations and limits is on the
+[concept page](../concepts/08-preconditions.md); what protoBaseST does not do at all is in
+[not-done.md](../not-done.md).

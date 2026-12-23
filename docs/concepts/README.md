@@ -1,6 +1,7 @@
 # The concept guide
 
-Seven ideas, without code, behind the model tutorial of protoBaseST. Two products meet here. `proto_db` is
+Seven ideas, without code, behind the model tutorial of protoBaseST, and one page on how concurrent
+transactions are checked. Two products meet here. `proto_db` is
 an object database for Python. protoST is a Smalltalk, and protoBaseST is its object database: a separate
 product, written in Smalltalk, that stores its objects in `proto_db`'s file format and is being extended so
 that a Python program and a Smalltalk program can work on one database. Each page starts from a situation
@@ -51,6 +52,9 @@ Read the pages in order; each builds on the one before.
    same definition.
 7. [Modules and extension](07-modules-and-extension.md): several teams adding to one kind without editing
    each other's code, and the one order every reader searches their additions in.
+8. [Preconditions: what a commit checks](08-preconditions.md): the storage side: what two transactions
+   may change at the same time, and what is refused. It names messages, and belongs to chapters 5 and 6 of
+   the storage tutorial.
 
 Each page has one diagram and ends with "Where it runs": the chapter of the model tutorial that makes the
 idea run. A status note at the top of each page says what of it runs today.
@@ -70,3 +74,4 @@ those of M0 to M6 and M8 run). Chapters that do not exist yet are named in plain
 | [Meaning that changes](05-meaning-that-changes.md) | Every change of meaning recorded with who and why, old meanings readable, suggestions that wait for acceptance, names never reused | [M6 History](../tutorial/model/06-history.md) (draft); M10 Meaning that changes | M6 with reading (runs); M10 not yet: with writing |
 | [One truth, many consumers](06-one-truth-many-consumers.md) | Programs, reports and agents read the definition instead of copying it, so one change reaches all of them | M11 One truth, many consumers; M13 Capstone | Not yet: with assistants |
 | [Modules and extension](07-modules-and-extension.md) | Several teams add to one kind without editing each other's code; the database lists the units that apply, by name, and every reader searches them in the same order | [M8 Modules and extension](../tutorial/model/08-modules-and-extension.md) (draft) | Runs; installing a module waits for writing |
+| [Preconditions](08-preconditions.md) | Each operation records what it relied on; the commit checks it, so unrelated writers compose and no write is silently lost | [Storage chapter 5](../tutorial/05-transactions-and-conflicts.md); [storage chapter 6](../tutorial/06-blind-writes.md) | Not yet: protoBaseST 0.6.0 (drafts) |

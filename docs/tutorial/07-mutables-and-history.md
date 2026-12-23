@@ -2,7 +2,7 @@
 
 <!-- example: examples/tutorial/07_mutables_and_history.st -->
 Program: [examples/tutorial/07_mutables_and_history.st](../../examples/tutorial/07_mutables_and_history.st).
-Previous: [6. Blind writes merge](06-blind-writes.md). Next: [8. Bytes and the cost of a version](08-bytes.md).
+Previous: [6. Writing without reading](06-blind-writes.md). Next: [8. Bytes and the cost of a version](08-bytes.md).
 
 ## Identity that outlives a value
 

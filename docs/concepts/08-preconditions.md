@@ -1,0 +1,249 @@
+# Preconditions: what a commit checks
+
+[Concept guide](README.md) · previous: [Modules and extension](07-modules-and-extension.md)
+
+> **Status:** draft. This page describes protoBaseST 0.6.0, which is not written yet. protoBaseST
+> 0.5.0 conflicts on the whole of every root a transaction read, merges some writes made without
+> reading, and otherwise lets the last writer win. The model is the one of `proto_db` 2.0.0rc6.
+
+Unlike the other pages of this guide, this one is about storage, not about the business model, and
+it names messages: its table is the reference for which message protects what.
+
+## Three situations in the ERP
+
+**Two clerks, two keys.** The customers are a dictionary from code to name. Ann corrects customer
+`c1` and Bob corrects customer `c2`, at the same time. If the database treats the dictionary as one
+thing, one of them is refused and must redo the work, although nothing they did was related. On a
+busy dictionary, every writer waits for every other.
+
+**A counter.** The screen of a customer counts visits. Two clerks record a visit at once, each
+reading 7 and writing 8. One visit is gone. Refusing one of them is correct but wasteful: the two
+additions could both be applied, in any order, with the same result.
+
+**A blind write.** Ann blocks a customer's credit by setting a mutable cell. Bob, whose transaction
+started before Ann's commit, sets the same cell to "30 days". He never read it. If the database
+stores what arrives last, the block disappears and nobody is told. That is a **lost update**.
+
+One rule about "the whole root" is too coarse for the first two and, when a write does not read,
+checks nothing in the third.
+
+## The idea in plain words
+
+**Every operation writes down what it relied on.** A transaction starts from one version of the
+database and reads only that one. Each thing it does leaves a note: "customer `c1` was `'Acme'`",
+"the credit cell held `'ok'`", "there was no customer `c3`". It also leaves the change it wants:
+"`c1` becomes `'Acme SA'`", "one more visit".
+
+At commit, the notes are checked against the version that is current then. If every note is still
+true, the changes are applied to the current version. If one is false, nothing is published and the
+program is told which one.
+
+So the two clerks both commit: their notes are about different keys. The two visits both count:
+adding one to a counter needs no note. Bob's blind write is refused: his note about the cell is
+false.
+
+## Their names
+
+- The version a transaction started from is its **base**. It never changes.
+- The version the commit is applied to is the **current** one: the last one published.
+- A note is a **precondition**: "this unit holds, at commit, what it held in the base".
+- A change is an **intention**: "this unit becomes this value", or an adjustment such as "one more".
+- The portion of state a precondition protects is a **unit**: a dictionary key, a set element, a
+  counted element, a list position, a mutable cell, a root, a whole collection, a group of an
+  index, a range of keys. **Absent** is a value too: creating is going from absent to a value.
+- A collection that a transaction read from a root is a **linked collection**: it records the reads
+  made through it, and each version derived from it carries its intentions.
+
+```text
+  base version                    transaction                      current version
+  ------------                    -----------                      ---------------
+  c1 = 'Acme'    --- read --->    precondition: c1 = 'Acme'  --- checked ---> c1 still 'Acme'?
+  c2 = 'Globex'                   intention:    c1 := 'Acme SA'              c2 changed by Bob: not our unit
+                                                             --- all true ---> apply the intentions
+                                                             --- one false --> PBConflictError, nothing written
+```
+
+Three rules make this exact:
+
+- Values are compared by their **exact form**: `10` replaced by `10.0` is a change.
+- Values, not version numbers: a value that changed and changed back holds the precondition.
+- The expected value is always the base's, and the first operation that observes a unit records it.
+
+The result of the committed transactions is the one you would get by running them one at a time, in
+the order they committed (**serializable**). When the database is in doubt about a unit, it takes a
+bigger one: an extra conflict is acceptable, a wrong state is not.
+
+## Reading is declaring
+
+Whatever a transaction read is taken as necessary for its logic, and must be unchanged at commit,
+even if the transaction writes something else. A count of the customers declares that no customer
+was added or removed. Do not read what your logic does not need.
+
+## How a collection is changed
+
+```text
+read it from the root      all := t getRootObject: 'customers'.
+derive a new version       all setAt: 'c1' value: 'Acme SA'
+assign it to the same root t setRootObject: 'customers' value: ...
+```
+
+Only the version assigned back to **the same root of the same transaction** publishes its changes.
+A collection built with `newDictionary`, taken from another root, another transaction or a
+snapshot, is not linked: assigning it **replaces** the root, compared with the root's base value.
+A linked collection stored anywhere else (another root, a cell, a record, a tuple) declares its
+whole source root. Fine units exist only for the collection that is the direct value of a root, and
+only for the collection classes themselves: a subclass that overrides a listed message is treated
+as one unit.
+
+## The closed list
+
+Only the messages below have units smaller than the whole. **Any message not listed takes the
+whole collection**, both for reads and for writes. "-" means no precondition: every order gives the
+same result.
+
+### Writes
+
+| Message | Precondition | Intention |
+| --- | --- | --- |
+| `setRootObject:value:` with a value that is not linked | the root holds its base value, absent included | the root holds the value |
+| `removeRootObject:` | the root holds its base value | the root is absent |
+| `newMutable:value:` | the cell is absent | the cell holds the value |
+| `setMutable:value:`, `removeMutable:` | the cell holds its base value | the value, or absent |
+| `setAt:value:`, `removeAt:` (`PBDictionary`, `PBHashDictionary`) | the key holds its base value, absent included | the value, or absent |
+| `add:` (`PBSet`) | - | the element is present |
+| `remove:` (`PBSet`) | the element is still present (or still absent, if it was absent) | the element is absent |
+| `union:`, `difference:` (`PBSet`) | one `add:` or `remove:` per element | |
+| `intersection:` (`PBSet`) | the whole set | |
+| `add:`, `remove:` (`PBCountedSet`) | - (counts compose) | one adjustment per element |
+| `appendLast:`, `extend:` (`PBList`) | - | appended, in commit order |
+| `setAt:value:` at a position the list had in the base | that position holds its base value | the value |
+| `insertAt:value:`, `removeAt:`, `appendFirst:`, a position the transaction appended, a negative position (`PBList`) | the whole list | |
+| `addIndex:`, `removeIndex:` | the whole collection, with a catch-up (below) | |
+| any other mutator | the whole collection | |
+
+`PBRepeatedKeysDictionary` is read only in protoBaseST. On an **indexed** collection, removing an
+element from a counted set or a set also records that element, so two such removals of one element
+conflict.
+
+### Reads
+
+| Message | Precondition recorded |
+| --- | --- |
+| `getRootObject:` of an absent root | it is still absent |
+| `getRootObject:` of an object root | it holds its base value |
+| `getRootObject:` of a collection root | it is still present and of the same class; not its content |
+| `rootNames`, `mutableNames` | the set of names is unchanged |
+| `getMutable:` | the cell holds its base value, absent included |
+| `getAt:`, `has:` (`PBDictionary`, `PBHashDictionary`) | that key |
+| `has:` (`PBSet`) | presence or absence of that element |
+| `has:`, `countOf:` (`PBCountedSet`) | the count of that element |
+| `getAt:`, `has:` (`PBRepeatedKeysDictionary`) | the records of that key |
+| `getAt:` at a position of the base (`PBList`) | that position |
+| `indexNames` | the set of index definitions |
+| `getIndex:` | the whole collection and the index definitions |
+| a query answered by an equality-index lookup | the group of that key |
+| a query answered by a range-index scan; `keysAfter:`, `keysAfter:do:`; a window of dictionary keys | a range: no key inside it changed |
+| `size`, `count`, `do:`, `keys`, `isEmpty`, `keyAtPosition:`, `positionOf:`, a query without an index, a vector search, a pager | the whole collection |
+
+A value you reached from a recorded read needs no further record, because values do not change.
+The exception is a mutable object: reading it is a `getMutable:`.
+
+A range covers what the answer depended on: `keysAfter:do:` left early covers only up to the last
+key it gave, and a window that skips rows covers from the first key. One root keeps at most 1024
+fine preconditions; the next one replaces them with the whole collection.
+
+## The snapshot is the escape
+
+A snapshot (`snapshotAt:`) reads a committed version and records **nothing**. A summary computed
+from it may be stale, and the commit accepts it. It is the analogue of the relational isolation
+level READ COMMITTED, and using it is how you say "old is fine here".
+
+## Patterns
+
+**A block given to `run:` may run several times.** `run:` retries on a conflict with a new base.
+Send messages and call other systems after it returns.
+
+**Verify and add.** "Add only if absent" reads first, and how it reads decides what collides:
+
+| How existence is checked | Unit |
+| --- | --- |
+| `getAt:` or `has:` of the key or element | that key or element |
+| a lookup in an equality index | the group of that index key |
+| a unique index (`PBEqualityIndex name:keySpec:unique:`) | enforced by the database, even if the program did not look |
+| walking the collection, or a query with no equality index | the whole collection |
+
+**Verify a reference.** A record that names another is right only while the target exists. The
+transaction that writes the reference reads the target (`has:`, `getMutable:`), so a concurrent
+removal is a conflict.
+
+**Identifiers without a shared counter.** A counter that every writer reads and increments is one
+unit that everyone wants. Make identifiers in the transaction instead: a UUID (`UUID new`, from
+protoST's `uuid` library), or one that starts with the time if creation order matters.
+
+**Instead of "the last writer wins"**, use a cell per writer, or a counter kept as a
+`PBCountedSet` and changed with `add:` and `remove:`.
+
+**Lock cells.** There are no locks in the core. A lock is a cell with an agreed name: taking it is
+`newMutable:value:`, releasing it is `removeMutable:`. It must carry an **owner** and an
+**expiry**, because a crashed owner never removes it. The expiry only lets another worker take
+over; safety comes from the holder reading the lock cell in the transaction that publishes its
+results.
+
+## Indexes
+
+No code of yours runs while the database is publishing. Before the publication, the database
+computes the index keys of the elements the transaction changed, with the collection's extractors;
+under the lock it uses only those keys. So an extractor must be pure: one that reads through a
+transaction fails. A write to an indexed collection also declares that its set of indexes is
+unchanged. An IVF-Flat vector index cannot be kept from single keys, so writes to a collection that
+has one take the whole collection. `addIndex:` on a busy collection catches up with the changes made
+while it was building, at most three times, and then conflicts.
+
+## The commit, step by step
+
+1. A transaction that changed nothing ends there. It never conflicts.
+2. **Preparation**, without the lock: index keys, and the new values are written to storage.
+3. **Pre-pass**, without the lock: every precondition is checked against the last published
+   version and the intentions are applied to it. A conflict is found before taking the lock.
+4. **Publication**, with the lock: if nothing was published since the pre-pass, its result is used;
+   otherwise only what changed in between is checked, and the intentions are applied again.
+
+## The pitfall: not one object, one unit
+
+A Smalltalker who knows an object database may expect conflicts per object, with special classes
+for busy collections. The comparison, which we hold loosely and ask to be corrected on:
+protoBaseST stands in the tradition GemStone opened, optimistic transactions over a persistent
+object graph with conflicts found at commit. As we understand it, GemStone detects conflicts per
+object, offers reduced-conflict classes (such as `RcCounter` and `RcKeyValueDictionary`) for hot
+shared collections, and offers explicit object locks. Here there is no special class to choose: the
+unit follows from the **message** you sent, and a message the database cannot prove safe falls back
+to the whole collection.
+
+## Why it matters
+
+Unrelated writers stop colliding, additions compose, and no write is silently lost. The same rules,
+with the same unit names, are applied by Python and by Smalltalk on one database, so neither can
+break what the other relied on. For that reason a space committed to under this model is marked,
+and software without the model cannot write it: the upgrade is one-way.
+
+## What the model leaves to you
+
+None of these can produce a state that no one-at-a-time order produces. Each costs conflicts or
+throughput.
+
+- **Hot keys.** Of many transactions on one unit, one commits per attempt.
+- **Traversals.** A transaction that walks a collection and then writes collides with any change in
+  it.
+- **No fairness.** A long transaction can use up its retries; nothing orders competing retries.
+- **One ordering point.** A space publishes one commit at a time (or one group), so write
+  throughput does not grow with cores.
+- **Plans decide units.** The same query declares a group or the whole collection, depending on
+  whether the planner used the index.
+- **Two transactions are two.** Reading in one and writing in another is not detected.
+
+## Where it runs
+
+Chapters [5 (Transactions and conflicts)](../tutorial/05-transactions-and-conflicts.md) and
+[6 (Writing without reading)](../tutorial/06-blind-writes.md) of the storage tutorial run these
+situations. Their programs skip until protoBaseST 0.6.0 runs the model. See
+[From idea to chapter](README.md#from-idea-to-chapter).

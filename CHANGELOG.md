@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Documentation
+
+- **Draft of the precondition model** (phase 4, Task 5). New concept page `docs/concepts/08-preconditions.md`
+  (the model, the closed list of operations, the patterns and the limits). Tutorial chapters 5 and 6 rewritten
+  as drafts for 0.6.0; chapter 6 is now "Writing without reading" (P4-18). Their programs skip as pending
+  phase 4, so `05_transactions_and_conflicts.st` and `06_blind_writes.st` no longer check the 0.5.0
+  behaviour until the guards are removed. Glossary: base version, current version, intention, linked
+  collection, precondition, unit.
+
 ### Changed
 
 - **`semantic_loading` runs in three parts under the runner's cap** (phase 4, Task 4, decisions P4-15 and P4-23).

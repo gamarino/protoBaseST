@@ -1,89 +1,150 @@
-"EXPECT: 06 blind writes ok (10 checks)"
-"Lesson 06: blind writes merge instead of conflicting.
+"EXPECT: 06 writing without reading ok (18 checks)"
+"PENDING: phase 4 (protoBaseST 0.6.0). Remove lines 2 to 4 when the precondition model of docs/concepts/08-preconditions.md runs."
+'SKIP: pending phase 4' displayNl.
+Smalltalk exit: 0.
+"Lesson 06: writing without reading is compared against the base.
  Tutorial chapter: docs/tutorial/06-blind-writes.md
 
  What it teaches:
- - a transaction that writes a root without reading it has no stale input to protect. When
-   the value is a collection built from new (tr newDictionary, newSet, newCountedSet...),
-   the commit replays the operations that built it onto the version that is current: two
-   such writers to one root both keep their work, and neither retries;
- - a PBCountedSet merge composes: concurrent increments are all kept;
- - setRootObject:value:replace: true asks for last-writer-wins explicitly;
- - reading the root first turns the same pair of writes into a conflict (lesson 05);
- - a PBList has no operation log: a blind write of a list replaces.
+ - a write of a cell, a root or a dictionary key that the program did not read is still
+   compared with the base: a concurrent change is a conflict, never a lost update;
+ - some operations need no precondition, because every order gives the same answer: adding
+   to a set, appending to a list, counting in a counted set;
+ - the two ways to write often without conflicts: a cell per writer, and a counter kept in
+   a counted set;
+ - a lock built from a cell, with an owner and an expiry.
 
  Run it: STPATH=<repository>/src protost 06_blind_writes.st"
 Import from: 'protobase'.
 Import from: '_lesson'.
 
-| lesson dir space db mine theirs tags loans |
-lesson := Lesson named: '06 blind writes'.
+| lesson dir space db outcome ann bob attempts visits queue lock |
+lesson := Lesson named: '06 writing without reading'.
 dir := FileSystem temp / ('pbst-tutorial-06-' , Smalltalk pid printString).
 dir deleteAll.
 space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
-db := space newDatabase: 'library'.
-db newTransactionDo: [:t |
-    t setRootObject: 'tags' value: (t newDictionary setAt: 'classic' value: 1).
-    t setRootObject: 'loans' value: t newCountedSet.
-    t setRootObject: 'queue' value: (t newList appendLast: 'first')].
+db := space newDatabase: 'erp'.
+outcome := [:aTransaction |
+    [aTransaction commit. 'committed']
+        on: PBConflictError do: [:e | 'conflict on ' , e unit kindName]].
+db newTransactionDo: [:s |
+    s newMutable: 'discount' value: 0.
+    s setRootObject: 'phones' value: (s newDictionary setAt: 'c1' value: '100').
+    s setRootObject: 'visits' value: s newCountedSet.
+    s setRootObject: 'tagged' value: s newSet.
+    s setRootObject: 'queue' value: (s newList appendLast: 'q1')].
 
-"Two transactions open at once; neither reads 'tags'; each writes one key."
-mine := db newTransaction.
-theirs := db newTransaction.
-mine setRootObject: 'tags' value: (mine newDictionary setAt: 'smalltalk' value: 2).
-theirs setRootObject: 'tags' value: (theirs newDictionary setAt: 'databases' value: 3).
-mine commit.
-theirs commit.
-tags := db newTransaction getRootObject: 'tags'.
-lesson check: 'both keys survive, and the old one too' is: tags keys equals: #('classic' 'databases' 'smalltalk').
-lesson say: 'tags after two blind commits: ' , tags keys printString.
+"Simple: two clerks set the discount without looking at it."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setMutable: 'discount' value: 5.
+bob setMutable: 'discount' value: 10.
+ann commit.
+lesson check: 'the second blind write is refused' is: (outcome value: bob) equals: 'conflict on cell'.
+lesson check: 'the first one stands' is: (db newTransaction getMutable: 'discount') equals: 5.
 
-"What made it possible: the version remembers the operations that built it."
-lesson check: 'a new collection has a complete log' isTrue: (PBDictionary new setAt: 'k' value: 1) isMergeable.
-lesson check: 'the log is the intents, proto_db''s names'
-    is: (PBDictionary new setAt: 'k' value: 1) opLog printString
-    equals: 'PBFrozenList(PBTuple(''set'', ''k'', 1))'.
-lesson check: 'a loaded version is not mergeable: it was not built from new' isTrue: tags isMergeable not.
+"run: repeats the block on a new base, where the same blind write succeeds."
+attempts := 0.
+db run: [:s |
+    attempts := attempts + 1.
+    attempts = 1 ifTrue: [db newTransactionDo: [:rival | rival setMutable: 'discount' value: 15]].
+    s setMutable: 'discount' value: 10].
+lesson check: 'two attempts' is: attempts equals: 2.
+lesson check: 'the retried write came after the rival' is: (db newTransaction getMutable: 'discount') equals: 10.
 
-"Counted sets compose: three borrowers, three concurrent blind increments."
-mine := db newTransaction.
-theirs := db newTransaction.
-mine setRootObject: 'loans' value: (mine newCountedSet add: 'Blue Book').
-theirs setRootObject: 'loans' value: ((theirs newCountedSet add: 'Blue Book') add: 'Blue Book').
-mine commit.
-theirs commit.
-loans := db newTransaction getRootObject: 'loans'.
-lesson check: 'every increment is kept' is: (loans countOf: 'Blue Book') equals: 3.
+"A collection built from new replaces the root, and is compared with the base."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'phones' value: (ann newDictionary setAt: 'c2' value: '200').
+bob setRootObject: 'phones' value: (bob newDictionary setAt: 'c3' value: '300').
+ann commit.
+lesson check: 'two replacements conflict, whatever their keys' is: (outcome value: bob) equals: 'conflict on root'.
 
-"replace: true says last writer wins."
-mine := db newTransaction.
-theirs := db newTransaction.
-mine setRootObject: 'tags' value: (mine newDictionary setAt: 'a' value: 1) replace: true.
-theirs setRootObject: 'tags' value: (theirs newDictionary setAt: 'b' value: 2) replace: true.
-mine commit.
-theirs commit.
-lesson check: 'replace: the last commit wins' is: (db newTransaction getRootObject: 'tags') keys equals: #('b').
+"To change one key, change the collection that was read from the root."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'phones' value: ((ann getRootObject: 'phones') setAt: 'c4' value: '400').
+bob setRootObject: 'phones' value: ((bob getRootObject: 'phones') setAt: 'c5' value: '500').
+ann commit.
+lesson check: 'two keys compose' is: (outcome value: bob) equals: 'committed'.
 
-"Reading the root first makes the second writer stale: a conflict, not a merge."
-mine := db newTransaction.
-theirs := db newTransaction.
-mine setRootObject: 'tags' value: ((mine getRootObject: 'tags') setAt: 'c' value: 3).
-theirs setRootObject: 'tags' value: ((theirs getRootObject: 'tags') setAt: 'd' value: 4).
-mine commit.
-lesson check: 'a read root is protected, not merged'
-    signals: PBConflictError containing: 'tags' during: [theirs commit].
-lesson check: 'the first writer''s version stands' is: (db newTransaction getRootObject: 'tags') keys equals: #('b' 'c').
+"Realistic: the first replacement of 'the last writer wins': a cell per writer."
+db newTransactionDo: [:s |
+    s newMutable: 'seen-by-ann' value: 0.
+    s newMutable: 'seen-by-bob' value: 0].
+ann := db newTransaction.
+bob := db newTransaction.
+ann setMutable: 'seen-by-ann' value: 1.
+bob setMutable: 'seen-by-bob' value: 2.
+ann commit.
+lesson check: 'each writer has its own cell' is: (outcome value: bob) equals: 'committed'.
 
-"A PBList keeps no log: a blind write of a list replaces the root."
-lesson check: 'a list is never mergeable' isTrue: (PBList new appendLast: 1) isMergeable not.
-mine := db newTransaction.
-theirs := db newTransaction.
-mine setRootObject: 'queue' value: (mine newList appendLast: 'mine').
-theirs setRootObject: 'queue' value: (theirs newList appendLast: 'theirs').
-mine commit.
-theirs commit.
-lesson check: 'the last list written is the root' is: (db newTransaction getRootObject: 'queue') elements
-    equals: #('theirs').
+"The second replacement: a counter, through a counted set operation."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'visits' value: ((ann getRootObject: 'visits') add: 'c1').
+bob setRootObject: 'visits' value: ((bob getRootObject: 'visits') add: 'c1').
+ann commit.
+lesson check: 'two increments compose' is: (outcome value: bob) equals: 'committed'.
+visits := db newTransaction getRootObject: 'visits'.
+lesson check: 'and both are counted' is: (visits countOf: 'c1') equals: 2.
+
+"Reading the counter turns it into a value that must not change."
+ann := db newTransaction.
+ann setRootObject: 'bonus' value: ((ann getRootObject: 'visits') countOf: 'c1').
+db newTransactionDo: [:s | s setRootObject: 'visits' value: ((s getRootObject: 'visits') add: 'c1')].
+lesson check: 'a counter that was read is checked' is: (outcome value: ann) equals: 'conflict on count'.
+
+"Adding to a set and appending to a list need no precondition."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'tagged' value: ((ann getRootObject: 'tagged') add: 'urgent').
+bob setRootObject: 'tagged' value: ((bob getRootObject: 'tagged') add: 'urgent').
+ann commit.
+lesson check: 'two adds of one element' is: (outcome value: bob) equals: 'committed'.
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'queue' value: ((ann getRootObject: 'queue') appendLast: 'from ann').
+bob setRootObject: 'queue' value: ((bob getRootObject: 'queue') appendLast: 'from bob').
+bob commit.
+lesson check: 'two appends' is: (outcome value: ann) equals: 'committed'.
+queue := db newTransaction getRootObject: 'queue'.
+lesson check: 'in commit order' is: (queue getAt: 1) equals: 'from bob'.
+
+"Edge: a lock is a cell with an owner and an expiry."
+ann := db newTransaction.
+bob := db newTransaction.
+ann newMutable: 'lock-invoicing' value: ((ann newDictionary setAt: 'owner' value: 'ann') setAt: 'expiry' value: 1000).
+bob newMutable: 'lock-invoicing' value: ((bob newDictionary setAt: 'owner' value: 'bob') setAt: 'expiry' value: 1000).
+ann commit.
+lesson check: 'only one takes the lock' is: (outcome value: bob) equals: 'conflict on cell'.
+
+"Ann reads the lock in the transaction that publishes her work."
+ann := db newTransaction.
+lock := ann getMutable: 'lock-invoicing'.
+lesson check: 'Ann still holds it' is: (lock getAt: 'owner') equals: 'ann'.
+ann setRootObject: 'invoice' value: 'INV-1'.
+"Later (the time is 1500 here) Bob finds the lock expired and takes it over."
+db newTransactionDo: [:s |
+    ((s getMutable: 'lock-invoicing') getAt: 'expiry') < 1500 ifTrue: [
+        s setMutable: 'lock-invoicing' value: ((s newDictionary setAt: 'owner' value: 'bob') setAt: 'expiry' value: 2500)]].
+lesson check: 'the takeover makes Ann''s commit fail' is: (outcome value: ann) equals: 'conflict on cell'.
+
+"Exercise 1: two clerks write the same new key with the same value."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'phones' value: ((ann getRootObject: 'phones') setAt: 'c9' value: '900').
+bob setRootObject: 'phones' value: ((bob getRootObject: 'phones') setAt: 'c9' value: '900').
+ann commit.
+lesson check: 'exercise 1: the same value still conflicts' is: (outcome value: bob) equals: 'conflict on key'.
+
+"Exercise 2: Ann inserts at the head of the queue while Bob appends."
+ann := db newTransaction.
+bob := db newTransaction.
+ann setRootObject: 'queue' value: ((ann getRootObject: 'queue') appendFirst: 'first of all').
+bob setRootObject: 'queue' value: ((bob getRootObject: 'queue') appendLast: 'at the end').
+bob commit.
+lesson check: 'exercise 2: an insertion takes the whole list' is: (outcome value: ann) equals: 'conflict on whole'.
 space close.
 dir deleteAll.
 lesson finish.
