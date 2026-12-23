@@ -18,9 +18,9 @@ judge it.
 Read [the model track](model/README.md) first. It teaches one habit, to answer a question about the
 business by asking the model before reading the code, and it starts from a database that Python wrote.
 The [concept guide](../concepts/README.md) says its seven ideas without code; read it before the track or
-alongside it. The track is drafted (chapters M0-M6): its programs run from phase 3 (planned protoBaseST
-0.5.0), and until then they skip, because the track's code needs `proto_db` 2.0.0rc6 support:
-protoBaseST today reads `proto_db` up to `v2.0.0rc4`.
+alongside it. The track is drafted (chapters M0-M6 and M8): their programs run on protoBaseST 0.5.0
+(M8's example 2 included), against databases `proto_db` 2.0.0rc6 writes, so they need the rc6 venv; the
+model is read, not yet written.
 
 For storage, concurrency, the cluster and queries, the chapters below are the tutorial to read.
 

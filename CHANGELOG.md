@@ -1,6 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-22)
+
+protoBaseST 0.5.0 is phases 1 to 3 of the
+[rc6 parity programme](docs/superpowers/specs/2026-12-18-rc6-parity-design.md): it reads every database
+`proto_db` `v2.0.0rc6` writes (formats 2 to 8), the runtime registry and the semantic layer included, and the
+semantic layer is read only. It writes format-4 spaces only; writing format-7 spaces waits for 0.6.0, semantic
+writes for 0.7.0 and the agent's writing operations for 0.8.0. It is the FAST milestone. The 0.4.1 entry
+reserved the number 0.5.0 for the explicit-state migration; the approved rc6 parity design (section 9) and the
+maintainer's instruction of 2026-12-22 supersede that, and the migration takes a later number when protoST 0.18.0
+ships.
+
+### Requirements
+
+- **protoST 0.17.0, protoCore 3.6.1 and protoIO 0.7.1**, unchanged from 0.4.1. Phases 1 to 3 add no probe to the
+  floor check (`src/protobase/floor.st`); its refusal now reads "protoBaseST 0.5.0 requires protoST 0.17.0 or
+  later (protoIO 0.7.1); this protoST lacks ...".
+- **Tested on:** The full suite on the release's code (commit d7ddd52, before the version strings changed)
+  passed 432, failed 0 and skipped 1 (the numpy interop test) on protoST 0.17.6 with protoCore 3.7.1. On the
+  floor, protoST 0.17.0 built with protoIO 0.7.1 and run on protoCore 3.7.1, a subset passed (177, 0 failed):
+  the unit tests phases 1 to 3 added or changed, the conformance files, the rc6 comparisons, and the model,
+  query and tutorial examples. The full suite was not run on 0.17.0, and nothing was run on protoCore 3.6.1.
+- **The rc6 comparisons** need a Python with sqlite3 and the rc6 venv (`tests/interop/setup_venv_rc6.sh`).
 
 ### The semantic layer, read side (rc6 parity, phase 3)
 

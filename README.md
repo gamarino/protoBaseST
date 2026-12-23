@@ -85,6 +85,12 @@ a vector-indexed collection 8.5 to 12.3 times
 lease longer than four times its retrain. Start with
 [chapter 20](docs/tutorial/20-vector-search.md).
 
+**The semantic layer, read side (0.5.0).** protoBaseST reads the model `proto_db` `v2.0.0rc6` keeps in a
+database: its catalog, statements and migrations, entity versions and their roles, valid time and lineage,
+semantic queries, the agent's read operations and the model view of the tutorial's model track. The answers are
+compared with rc6's recorded ones. Nothing writes semantic state yet (0.7.0). Start with the
+[model track](docs/tutorial/model/README.md).
+
 ## What it shows
 
 - **Objects persist as objects reachable from named roots**, the part of GemStone's model this
@@ -133,6 +139,8 @@ lease longer than four times its retrain. Start with
 
 ## Requirements
 
+protoBaseST 0.5.0 keeps the floor of the previous release.
+
 | Component | Version | Source |
 |---|---|---|
 | protoCore | v3.6.1 | https://github.com/numaes/protoCore |
@@ -141,17 +149,22 @@ lease longer than four times its retrain. Start with
 
 These are the minimum versions: protoST 0.17.0 is the floor, and it is checked when the package
 loads: on an older protoST, `Import from: 'protobase'` signals `PBNotSupportedError` ("protoBaseST
-0.4.1 requires protoST 0.17.0 or later (protoIO 0.7.1)", with the missing capabilities;
+0.5.0 requires protoST 0.17.0 or later (protoIO 0.7.1)", with the missing capabilities;
 `src/protobase/floor.st`). A TCP cluster needs it: its helping
 waits run one message at a time (protoST S48), and protoIO 0.7.1 bounds a whole socket write by its
 timeout and reports how many bytes it wrote (S49), which together let `PBTcpTransport` end every
 turn, so an actor that waits while a connection is open is never buried under it (CHANGELOG,
 0.4.0, "Fixed"). The vector kernel calls protoST's `Float` fsum primitives (0.15.0) and its k-means
 distance primitive (0.16.0) directly; the Smalltalk kernel they replace is kept as the tests'
-oracle. The final 0.4.0 suite ran on protoST 0.16.1, protoCore 3.6.1 and protoIO 0.7.1 (the 0.3.0
-release was tested on protoCore 3.6.0 with protoST 0.12.0); the 0.4.1 suite ran on protoST 0.17.0, protoCore
-3.6.1 and protoIO 0.7.1 (315 passed, 0 failed, 3 skipped, with the interop venv). The vector benchmarks of 0.4.0 ran on
-0.16.0, whose vector primitives 0.16.1 keeps unchanged.
+oracle. The final 0.4.0 suite ran on protoST 0.16.1, protoCore 3.6.1 and protoIO 0.7.1 (the 0.3.0 release was
+tested on protoCore 3.6.0 with protoST 0.12.0); the 0.4.1 suite ran on protoST 0.17.0, protoCore 3.6.1 and
+protoIO 0.7.1 (315 passed, 0 failed, 3 skipped, with the interop venv). The vector benchmarks of 0.4.0 ran on
+0.16.0, whose vector primitives 0.16.1 keeps unchanged. For 0.5.0, the full suite on the release's code
+(commit d7ddd52, before the version strings changed) passed 432, failed 0 and skipped 1 (the numpy interop
+test) on protoST 0.17.6 with protoCore 3.7.1. On the floor, protoST 0.17.0 built with protoIO 0.7.1 and run on
+protoCore 3.7.1, a subset passed (177, 0 failed): the unit tests phases 1 to 3 added or changed, the
+conformance files, the rc6 comparisons, and the model, query and tutorial examples. The full suite was not run
+on 0.17.0, and nothing was run on protoCore 3.6.1.
 
 **Recommended: protoST 0.17.5**, the current release (0.17.2 fixed S51; no runtime change since
 0.17.3). S51: on arm64, notably
@@ -224,7 +237,7 @@ queries, go to the storage tutorial: the rows from "The tutorial, chapters 1-12"
 
 | Read | What you learn |
 |---|---|
-| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M6 and M8 are drafted: why a model, asking it, things and kinds, relations and roles, what is computed, asking well, history, and modules that extend a kind. Their programs run (phase 3, planned protoBaseST 0.5.0), against databases `proto_db` 2.0.0rc6 writes (with the rc6 venv). Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
+| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M6 and M8 are drafted: why a model, asking it, things and kinds, relations and roles, what is computed, asking well, history, and modules that extend a kind. Their programs run (protoBaseST 0.5.0), against databases `proto_db` 2.0.0rc6 writes (with the rc6 venv). Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
 | [The concept guide](docs/concepts/README.md) **(draft)** | Seven ideas without code (copies and drift, things and kinds, relations, rules, meaning that changes, one truth for many consumers, modules and extension), in plain words, before any term. |
 | [The tutorial, chapters 1-12](docs/tutorial/README.md) | A single process: first commit, values and versions, records, collections and queries, transactions and conflicts, blind writes, mutables and history, bytes, actors, crash recovery, Python interop, refusals. |
 | [Cluster mode, chapters 13-16](docs/tutorial/13-cluster-concepts.md) | Several processes sharing one database: [the ideas](docs/tutorial/13-cluster-concepts.md), [a three-node cluster](docs/tutorial/14-a-three-node-cluster.md), [failures and recovery](docs/tutorial/15-failures-and-recovery.md), [operating a cluster](docs/tutorial/16-operating-a-cluster.md). |
@@ -316,7 +329,7 @@ the file. [docs/deviations.md](docs/deviations.md) lists all of them and the cos
 | | |
 |---|---|
 | [docs/concepts/](docs/concepts/README.md) | The concept guide: seven ideas without code behind the model tutorial. Drafted. |
-| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M6 and M8 drafted, and their programs run (phase 3, planned 0.5.0); with a [glossary](docs/tutorial/model/glossary.md). |
+| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M6 and M8 drafted, and their programs run (0.5.0); with a [glossary](docs/tutorial/model/glossary.md). |
 | [docs/tutorial/erp.md](docs/tutorial/erp.md) | A guided build of a small ERP, with the reasoning at each step. Every snippet is run by the tests. |
 | [docs/tutorial/](docs/tutorial/README.md) | The chaptered tutorial: chapters 1-12 on a single process, chapters 13-16 on cluster mode, chapters 17-19 on indexed queries, chapter 20 on vector search (0.4.0), each quoting a program of `examples/tutorial/` or `examples/cluster/`; and two orientation chapters, coming from GemStone/S and coming from Soil, with their sources. |
 | [examples/cluster/](examples/cluster/README.md) | The cluster chapters' programs, run by the tests; `pending/` is for those that need API still being built (none today). |

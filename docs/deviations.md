@@ -1,8 +1,9 @@
 # Deviations and refusals
 
-Where protoBaseST differs from `proto_db` at `v2.0.0rc4`, and everything it refuses. protoBaseST
-follows rc4 at format 4 and protocol 14; rc4's format 5 (the runtime registry, decision D62) is
-known and not adopted: it is refused (see [Reading](#reading)). Entries first written against an
+Current as of protoBaseST 0.5.0. Where protoBaseST differs from `proto_db`, and everything it refuses.
+It writes as `proto_db` `v2.0.0rc4` does, at format 4 and protocol 14. It reads the spaces of `v2.0.0rc6`
+(formats 2 to 8), the runtime registry and the semantic layer included, and does not write formats 5 to 8
+(see [Reading](#reading)); those entries are stated against `v2.0.0rc6`. Entries first written against an
 earlier release candidate (`v2.0.0rc2` for the single process, `v2.0.0rc3` for parts of the
 cluster) say so where the release matters.
 The rule behind the whole list is the design spec's: **refuse, never diverge**. A value, type,
