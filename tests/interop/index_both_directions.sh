@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Indexed queries, plan Task 4b (spec 6.1.3): indexed collections written by one implementation are
-# changed by the other with every mutator, index definitions and merges onto the indexed current
-# values, and read back by both. py_index_both.py (ProtoBase) and _st_index_both.st (protoBaseST)
+# changed by the other with every mutator, index definitions and two more read-modify-writes on the
+# indexed values, and read back by both. py_index_both.py (ProtoBase) and _st_index_both.st (protoBaseST)
 # run the same steps; py_index_both.py's docstring states them.
 #   1. ProtoBase writes the space (make); protoBaseST changes it (change); ProtoBase's check
 #      (validate() on every root, then every index lookup against a scan) and protoBaseST's (validate,

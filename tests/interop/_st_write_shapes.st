@@ -15,9 +15,10 @@
      U+00E9 is two bytes in UTF-8, so the 255 and 254 are not boxed by the code point
      threshold although they hold more than 256 bytes, and 256 and 300 are boxed);
   3. invoice 1001 paid (a new version made with with:value:), the customer renamed through its
-     mutable cell, a second cell 'sequence', and a blind write of 'bag' (a new PBCountedSet
-     adding 'a' and 2, the root unread), which the commit merges by the counter transform
-     (D26): 'bag' ends with 1 twice, 'a' twice and 2 once.
+     mutable cell, a second cell 'sequence', and a read-modify-write of 'bag' (the root read,
+     'a' and 2 added): 'bag' ends with 1 twice, 'a' twice and 2 once. A blind write would
+     replace the root (phase 4, Task 8: rc6 retired the blind-write merge, R11, and the counter
+     transform D26 with it).
 
  Not written, because protoBaseST never will: an indexed collection (design spec 7.4), a
  RepeatedKeysDictionary (its writes are a non-goal) and demo.erp.AuditNote (a type only Python
@@ -74,7 +75,7 @@ db newTransactionDo: [:t | | invoices paid customer |
   customer := PBMutableObject name: 'customer:acme'.
   customer set: t value: ((customer get: t) with: 'name' value: 'ACME Argentina S.A.').
   t newMutable: 'sequence' value: 1003.
-  t setRootObject: 'bag' value: ((t newCountedSet add: 'a') add: 2)].
+  t setRootObject: 'bag' value: (((t getRootObject: 'bag') add: 'a') add: 2)].
 
 space close.
 space := PBObjectSpace storage: (PBFileStorage path: (args at: 1)).

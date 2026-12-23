@@ -2,10 +2,11 @@
 # Interleaved commits across the two languages (plan Task 18, fix round 1, review M2; design
 # spec 7.3, last paragraph, and 10.4): a commit by either language is validated against the
 # newest root at the moment it is built. The interleaving is the nested run of plan call C12:
-# the side owning transaction A starts A (which reads x) and B (a blind write of 'tags'), runs
-# the other language's one-shot commit as a subprocess (it changes x and writes 'tags' blindly),
-# then commits A, which must conflict, and B, which must merge. Both assignments run: protoST
-# first, then ProtoBase first, on one space. Exit 77 without the interop venv.
+# the side owning transaction A starts A (which reads x) and B (a read-modify-write of 'tags'),
+# runs the other language's one-shot commit as a subprocess (it changes x and adds its own key to
+# 'tags'), then commits A, which must conflict, and B, whose outcome is its own engine's: protoST
+# composes the two keys (rc6 R34), the proto_db the venv holds conflicts (it validates the read
+# root as a whole). Both assignments run: protoST first, then ProtoBase first, on one space. Exit 77 without the interop venv.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"

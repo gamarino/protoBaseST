@@ -4,8 +4,8 @@
  Usage: protost _st_index_both.st make|change|check|content <directory>
 
  The same steps as tests/interop/py_index_both.py, whose docstring states them (the records, the
- index definitions, the roots make writes, the mutators, index definitions and merges change
- runs, and the content lines), in protoBaseST. check runs validate on every root (its structure
+ index definitions, the roots make writes, the mutators, index definitions and the two
+ read-modify-writes change runs, and the content lines), in protoBaseST. check runs validate on every root (its structure
  and every index against the elements), then, for every index and every orderable key among the
  elements, compares countOfKey: with the occurrences a scan of the elements finds under that key
  (order keys compared, so 1, 1.0 and Decimal 1 are one key); it prints one summary line per root.
@@ -85,19 +85,17 @@ mode = 'change' ifTrue: [
     bag := t getRootObject: 'bag'.
     bag := (((bag add: (r at: 31)) add: (find value: bag value: 2)) remove: (find value: bag value: 4)) remove: (find value: bag value: 1).
     t setRootObject: 'bag' value: ((bag addIndex: eqw) removeIndex: 'rg_n')].
-  a := db newTransaction.
-  b := db newTransaction.
-  a setRootObject: 'dict' value: (a newDictionary setAt: 40 value: (r at: 32)).
-  b setRootObject: 'dict' value: (((b newDictionary setAt: 41 value: (r at: 33)) removeAt: 20)
-    addIndex: (PBEqualityIndex name: 'eq_v2' path: 'v')).
-  a setRootObject: 'hash' value: (a newHashDictionary setAt: 40 value: (r at: 32)).
-  b setRootObject: 'hash' value: ((b newHashDictionary setAt: 41 value: (r at: 33)) removeAt: 3).
-  a setRootObject: 'set' value: (a newSet add: (r at: 34)).
-  b setRootObject: 'set' value: ((b newSet add: (r at: 35)) remove: (r at: 28)).
-  a setRootObject: 'bag' value: ((a newCountedSet add: (r at: 36)) add: (r at: 36)).
-  b setRootObject: 'bag' value: ((b newCountedSet add: (r at: 37)) remove: (r at: 31)).
-  b commit.
-  a commit].
+  db newTransactionDo: [:t |
+    t setRootObject: 'dict' value: ((t getRootObject: 'dict') setAt: 40 value: (r at: 32)).
+    t setRootObject: 'hash' value: ((t getRootObject: 'hash') setAt: 40 value: (r at: 32)).
+    t setRootObject: 'set' value: ((t getRootObject: 'set') add: (r at: 34)).
+    t setRootObject: 'bag' value: (((t getRootObject: 'bag') add: (r at: 36)) add: (r at: 36))].
+  db newTransactionDo: [:t |
+    t setRootObject: 'dict' value: ((((t getRootObject: 'dict') setAt: 41 value: (r at: 33)) removeAt: 20)
+      addIndex: (PBEqualityIndex name: 'eq_v2' path: 'v')).
+    t setRootObject: 'hash' value: (((t getRootObject: 'hash') setAt: 41 value: (r at: 33)) removeAt: 3).
+    t setRootObject: 'set' value: (((t getRootObject: 'set') add: (r at: 35)) remove: (r at: 28)).
+    t setRootObject: 'bag' value: (((t getRootObject: 'bag') add: (r at: 37)) remove: (r at: 31))]].
 
 mode = 'check' ifTrue: [
   tr := (space openDatabase: 'both') newTransaction.

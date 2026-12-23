@@ -187,8 +187,8 @@ explicit.
   runner until Task 10), and only the committing transaction's links record (P4-42); rc6's "saved early"
   variant needs a transaction `save`, which protoBaseST has not (P4-44). (5) A pager window over a linked
   version records `#whole` where rc6 records a range (Task 15). (6) The commit validates `#rootPresence` by
-  the type name of the current value's class, which sends a user subclass its class-side `typeName` under
-  the root (P4-39).
+  class identity with the base value's class, where rc6 compares the type name: a registered name belongs to
+  one class, so the two agree, and no application code runs under the root (P4-39).
 - *Retired (phase 4, Task 8 fix round 1):* **An atom has no transaction context** (P4-34 as first
   written). An atom a transaction's factory makes now belongs to that space's storage, as rc6's
   `context`, and a new version of it to the same storage; committing it in another space is

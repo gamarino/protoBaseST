@@ -3,7 +3,7 @@
 side is _st_index_both.st, which runs the same steps).
 
 Usage: python py_index_both.py make <directory>      a new space with the indexed roots
-       python py_index_both.py change <directory>    every mutator, index definitions and merges
+       python py_index_both.py change <directory>    every mutator, index definitions, two more commits
        python py_index_both.py check <directory>     validate(), then index lookups against scans
        python py_index_both.py content <directory>   the content of every root, one line each
 
@@ -20,9 +20,12 @@ content.
 
 change: transaction 1 reads every root and runs every mutator of its kind (an element of the
 loaded content is found by its n, never by its position in hash order, which depends on oids),
-adds 'eq_w' and removes 'rg_n'; then two transactions, A and B, blind-write 'dict', 'hash', 'set'
-and 'bag' (new collections, the roots never read; B also adds 'eq_v2' to 'dict'), B committed
-first, then A: both merge onto the indexed current values (D33, base.py rebase_onto).
+adds 'eq_w' and removes 'rg_n'; then two transactions, A and B, one after the other, change
+'dict', 'hash', 'set' and 'bag' by reading each and adding or removing elements on the indexed
+values (B also adds 'eq_v2' to 'dict'). They are read-modify-writes committed in turn: a blind
+write replaces a root in protoBaseST and rc6 (R11, the blind-write merge and rebase_onto retired),
+and two concurrent writes of an indexed root conflict in every proto_db, so this is the one form
+whose content is the same in every implementation the venv may hold.
 
 check: validate() on every root (structure and every index against the elements), then every
 index answers like a scan: for every key among the elements, the plan of Term(path, '==', key)
@@ -131,18 +134,18 @@ def change(directory):
         tr.set_root_object("bag", bag.add_index(eq_w).remove_index("rg_n"))
         tr.commit()
         a = db.new_transaction()
-        b = db.new_transaction()
-        a.set_root_object("dict", a.new_dictionary().set_at(40, r[32]))
-        b.set_root_object("dict", b.new_dictionary().set_at(41, r[33]).remove_at(20)
-                          .add_index(EqualityIndex("eq_v2", KeySpec.path("v"))))
-        a.set_root_object("hash", a.new_hash_dictionary().set_at(40, r[32]))
-        b.set_root_object("hash", b.new_hash_dictionary().set_at(41, r[33]).remove_at(3))
-        a.set_root_object("set", a.new_set().add(r[34]))
-        b.set_root_object("set", b.new_set().add(r[35]).remove(r[28]))
-        a.set_root_object("bag", a.new_counted_set().add(r[36]).add(r[36]))
-        b.set_root_object("bag", b.new_counted_set().add(r[37]).remove(r[31]))
-        b.commit()
+        a.set_root_object("dict", a.get_root_object("dict").set_at(40, r[32]))
+        a.set_root_object("hash", a.get_root_object("hash").set_at(40, r[32]))
+        a.set_root_object("set", a.get_root_object("set").add(r[34]))
+        a.set_root_object("bag", a.get_root_object("bag").add(r[36]).add(r[36]))
         a.commit()
+        b = db.new_transaction()
+        b.set_root_object("dict", b.get_root_object("dict").set_at(41, r[33]).remove_at(20)
+                          .add_index(EqualityIndex("eq_v2", KeySpec.path("v"))))
+        b.set_root_object("hash", b.get_root_object("hash").set_at(41, r[33]).remove_at(3))
+        b.set_root_object("set", b.get_root_object("set").add(r[35]).remove(r[28]))
+        b.set_root_object("bag", b.get_root_object("bag").add(r[37]).remove(r[31]))
+        b.commit()
     finally:
         space.close()
 

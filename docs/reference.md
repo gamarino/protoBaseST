@@ -150,7 +150,8 @@ only writes segments it created (`#create #exclusive`), and appended bytes are n
 
 Created by `PBDatabase >> newTransaction`, `newTransactionDo:` and `run:`. It reads the version
 current when it started, records what it reads, and commits through the space's round runner.
-States: active, committing, committed, aborted. After `commit` or `abort`, every message but
+States: active, preparing (the commit's preparation, in the caller: A-7), committing, committed, aborted. A
+read of a linked version once the transaction is not active records nothing (R47). After `commit` or `abort`, every message but
 `isActive`, `database`, `registry`, `view:` and `printOn:` is `PBUserError`.
 
 | Message | Meaning |
@@ -687,7 +688,7 @@ Applications meet them through `registerAtomClass:` and through a record read fr
 
 | Message | Meaning |
 |---|---|
-| `PBAtom >> oid`, `tag`, `pointer`, `isSaved`, `isLoaded`, `knownOid`, `state`, `stateAt:` | Identity and the stored fields. An atom's oid is its record's; an atom not stored draws a version-4 UUID in memory on first need (`proto_db` D21). Atoms are `=` when one object or sharing an oid. |
+| `PBAtom >> oid`, `tag`, `pointer`, `isSaved`, `isLoaded`, `knownOid`, `state`, `stateAt:` | Identity and the stored fields (`state` and `stateAt:` of a linked collection record `#whole`, see [Linked collections](#linked-collections); the engine reads `_state` and `_stateAt:`, which record nothing). An atom's oid is its record's; an atom not stored draws a version-4 UUID in memory on first need (`proto_db` D21). Atoms are `=` when one object or sharing an oid. |
 | `PBAtom class >> typeName`, `typeAliases`, `requiredFields`, `persistedFields`, `integerFields`, `slotFields`, `unloadedAt:storage:` | The class-side declaration. |
 | `PBTypeRegistry class >> register:` | As `registerAtomClass:`. |
 | `classForTag:`, `tagFor:`, `isRegistered:`, `nameOfTag:`, `canonicalTag:`, `writerTag:`, `isTag:sameTypeAs:`, `recordShapeForTag:`, `unloadedAtomFor:at:storage:`, `checkOpaqueName:`, `aliasOf:`, `isValidName:`, `builtinNames`, `builtinCount` (40), `registryAliases`, `catalogAliases`, `evolutionAliases`, `isReadOnlyAlias:` | Lookup. An unregistered application name gives `PBOpaqueAtom`; an unknown `proto_db.` name is `PBCorruptionError`. The aliases 22 to 39 (formats 5, 6 and 8) have read-only classes (next section), and `register:` refuses an application class declaring any of their names (`PBValidationError`); `PBAtomEnvelope encode` refuses a record of any (`PBNotSupportedError`). |
@@ -933,7 +934,7 @@ mutator derives from a linked version inherits the link and carries its own reco
 
 | Message | Meaning |
 |---|---|
-| `PBLink transaction: aTransaction root: aName [basePointer: p]`, `transaction`, `root`, `basePointer`, `isValid` | A link; valid while its transaction is active (R47). |
+| `PBLink transaction: aTransaction root: aName [basePointer: p]`, `transaction`, `root`, `basePointer`, `isValid` | A link; valid while its transaction is active (R47): a read of the version afterwards records nothing and signals nothing. |
 | `PBLinking isFineGrained: aClass` | Whether a root holding an instance of the class is a collection root: one of the six collection classes, or a subclass that defines none of its listed operations (N5) and whose class side does not redefine the reflection the check uses (includesSelector: and superclass, both Smalltalk's own). Runs no code of the class. |
 | `PBLinking linkOf: aValue`, `linkOf: aValue in: aTransaction` | The valid link of a linked version (of the transaction), else `nil`. |
 | `PBLinking recordRead: aCollection unit: aUnit expected: aToken`, `recordWhole: aCollection`, `recordKey: aCollection key: aKey`, `recordPersisted: aLink` | The records a linked version's reads make (R44): a unit with its token; the `#whole` unit of the link's root with the base's token; a Dictionary's `#key` unit (validated first, nothing when recorded already, R9); A-7's `#whole` unit of a linked version persisted elsewhere. |
@@ -944,12 +945,15 @@ What a linked version's reads record:
 | Read | `PBDictionary`, `PBHashDictionary` | `PBSet`, `PBCountedSet`, `PBList`, `PBRepeatedKeysDictionary` (until Tasks 11, 12) |
 |---|---|---|
 | `getAt:`, `getAt:default:`, `has:`, `setAt:value:`, `removeAt:` | `#key` of the key, with the token of its stored value in the base (`#absent` when absent); a key the version wrote records nothing more (R9, R18) | (no such key reads) |
-| every other read: `size`, `count`, `isEmpty`, `notEmpty`, `do:`, `elements`, `keys`, `values`, `items`, `keysAndValuesDo:`, `indexes`, `indexNames`, `getIndex:`, `asQueryPlan`, `validate`, `keyAtPosition:`, `positionOf:` | `#whole` of the root (P-B) | `#whole` of the root |
+| every other read: `size`, `count`, `isEmpty`, `notEmpty`, `do:`, `elements`, `keys`, `values`, `items`, `keysAndValuesDo:`, `indexes`, `indexNames`, `getIndex:`, `asQueryPlan`, `validate`, `keyAtPosition:`, `positionOf:`, and the atom protocol's `state` and `stateAt:` | `#whole` of the root (P-B) | `#whole` of the root |
 
 At commit, a linked write is published as written when the transaction's snapshot is still current, when the
 version is whole, or when its root is whole in the read log; otherwise its net intentions are replayed per key on
 the current collection, after every precondition (`#rootPresence` first) held (R12, R34). A linked write whose
-base or current collection holds an index records or conflicts on `#whole` until Task 13 (P4-41). A linked
+base or current collection holds an index records or conflicts on `#whole` until Task 13 (P4-41). The
+validation and the replay send nothing to an application value or class: `#rootPresence` and `#key` compare the
+current value's class with the base's by identity, and the replay stores the canonical key and stored form the
+version logged (P4-39). A linked
 version persisted anywhere else (another root, a cell, a record field, a collection's value, inside a tuple, at
 any depth) makes the transaction record its source root's `#whole` unit at the commit's preparation (A-7).
 

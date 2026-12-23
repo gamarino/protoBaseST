@@ -10,9 +10,13 @@ check-create  the database 'tx' has versions 2, 1, 0 with protoST's values; its 
               compared with the records of a database ProtoBase creates and commits in a
               scratch space; committed_at never goes back and is UTC; origin is 16 bytes,
               carried by every version
-commit        version 3 through ProtoBase's API: a blind merge of 'py' into 'tags' and the
-              cell 'counter' set to 7
-check-extend  version 4, protoST's blind merge on top of ProtoBase's, holds every key
+commit        version 3 through ProtoBase's API: 'py' added to 'tags' by a read-modify-write
+              and the cell 'counter' set to 7
+check-extend  version 4, protoST's read-modify-write on top of ProtoBase's, holds every key
+
+Every write to 'tags' reads it first: a blind write replaces a root in protoBaseST and in rc6
+(R11, the blind-write merge retired), so a read-modify-write is the one form whose content is the
+same in every proto_db the venv may hold.
 
 Exit 0 when every check holds, 1 otherwise (each failed check is printed).
 """
@@ -74,7 +78,7 @@ def check_create(directory):
         check("versions", [e.version for e in history], [2, 1, 0])
         tx = db.new_transaction()
         check("n", tx.get_root_object("n"), 42)
-        check("tags (protoST's blind merge)", dict(tx.get_root_object("tags").items()), {"a": 1, "b": 2})
+        check("tags (protoST's read-modify-write)", dict(tx.get_root_object("tags").items()), {"a": 1, "b": 2})
         check("list", list(tx.get_root_object("list")), ["x", "y"])
         person = tx.get_root_object("person")
         check("person", (person.name, person.born), ("Ada", 1815))
@@ -98,7 +102,7 @@ def commit(directory):
     space = ObjectSpace(FileStorage(directory))
     try:
         tx = space.open_database("tx").new_transaction()
-        tx.set_root_object("tags", tx.new_dictionary().set_at("py", 3))
+        tx.set_root_object("tags", tx.get_root_object("tags").set_at("py", 3))
         tx.set_mutable("counter", 7)
         tx.commit()
     finally:
