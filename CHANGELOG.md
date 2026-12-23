@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 (2026-12-22)
+## 0.5.0 (2026-12-23)
 
 protoBaseST 0.5.0 is phases 1 to 3 of the
 [rc6 parity programme](docs/superpowers/specs/2026-12-18-rc6-parity-design.md): it reads every database
