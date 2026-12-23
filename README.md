@@ -11,8 +11,8 @@ spaces `proto_db` `v2.0.0rc6` writes (formats 5 to 8), and refuses to write them
 reads the runtime registry, resolving records through the registry modules a database lists, whose
 Smalltalk versions ship in `src/protobase/modules/` (installing a module waits for 0.7.0, phase 5 of the
 rc6 parity programme). It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
-transaction semantics: snapshot isolation, read sets checked at commit, merges of blind writes,
-mutable cells, retries.
+transaction semantics: snapshot isolation, preconditions checked at commit (what a transaction read
+and the base of every root or cell it wrote, as in `proto_db` rc6), mutable cells, retries.
 
 ## Status
 
@@ -57,7 +57,7 @@ disjoint roots, and a third as many on one hot key ([docs/deviations.md](docs/de
 [docs/not-done.md](docs/not-done.md).
 
 **Indexed queries (0.3.0).** Equality and range indexes that are part of a collection
-version, maintained by every mutator and by merges; the query front end (`PBQuery`, `PBField`),
+version, maintained by every mutator; the query front end (`PBQuery`, `PBField`),
 `proto_db`'s cost-based planner with the same plans and model costs, ordered reads, pages and
 counts by rank, all from `proto_db` `v2.0.0rc4`, on the same disk format. Vector indexes came
 in 0.4.0 (below). Checked: `proto_db`'s query and plan vectors, its index contract over 200 seeds, a
@@ -264,7 +264,7 @@ SmallInteger milliseconds, not float seconds.
 | `DBObject`, `MutableObject` | `PBObject`, `PBMutableObject` |
 | `List`, `Dictionary`, `HashDictionary` | `PBList`, `PBDictionary`, `PBHashDictionary` |
 | `Set`, `CountedSet`, `RepeatedKeysDictionary` | `PBSet`, `PBCountedSet`, `PBRepeatedKeysDictionary` |
-| `EqualityIndex`, `RangeIndex`, `VectorIndex` | `PBEqualityIndex`, `PBRangeIndex`, `PBVectorIndex` (0.4.0: maintained, its collections written and merged, searched; hnsw search refused) |
+| `EqualityIndex`, `RangeIndex`, `VectorIndex` | `PBEqualityIndex`, `PBRangeIndex`, `PBVectorIndex` (0.4.0: maintained, its collections written, searched; hnsw search refused) |
 | `FrozenList`, `FrozenDict`, `MISSING`, a Python tuple | `PBFrozenList`, `PBFrozenDict`, `PBMissing`, `PBTuple` |
 | `OpaqueAtom` | `PBOpaqueAtom` |
 | `KeySpec`, `Term`, `And`, `Or`, `Not`, `PythonPredicate` | `PBKeySpec`, `PBTerm`, `PBAnd`, `PBOr`, `PBNot`, `PBBlockPredicate` |
@@ -285,12 +285,12 @@ SmallInteger milliseconds, not float seconds.
 | `db.name`, `db.new_transaction()`, `db.history()`, `db.snapshot_at(ref)` | `name`, `newTransaction`, `history`, `snapshotAt:` |
 | `db.run(fn, retries=10, backoff=(0.001, 0.2))` | `run:`, `run:retries:`, `run:retries:backoff:` |
 | `with db.new_transaction() as tr:` | `newTransactionDo: aBlock` (commits at the end, aborts on an exception) |
-| `tr.get_root_object(n)`, `set_root_object(n, v, replace=)`, `remove_root_object(n)`, `root_names()` | `getRootObject:`, `setRootObject:value:`, `setRootObject:value:replace:`, `removeRootObject:`, `rootNames` |
+| `tr.get_root_object(n)`, `set_root_object(n, v)`, `remove_root_object(n)`, `root_names()` | `getRootObject:`, `setRootObject:value:`, `removeRootObject:`, `rootNames` |
 | `tr.new_mutable(n, v)`, `get_mutable(n)`, `set_mutable(n, v)`, `remove_mutable(n)`, `mutable_names()` | `newMutable:value:`, `getMutable:`, `setMutable:value:`, `removeMutable:`, `mutableNames` |
 | `tr.new_list()`, `new_dictionary()`, `new_hash_dictionary()`, `new_set()`, `new_counted_set()` | `newList`, `newDictionary`, `newHashDictionary`, `newSet`, `newCountedSet` |
 | `tr.new_object(**attrs)` | `newObject: { 'name' -> 'Ada'. 'born' -> 1815 }` |
 | `tr.commit()`, `abort()`, `is_active` | `commit`, `abort`, `isActive` |
-| `Snapshot.version`, `committed_at`, `root_names`, `get_root_object(n)`, `mutable_names`, `get_mutable(n)` | `version`, `committedAt`, `rootNames`, `getRootObject:`, `mutableNames`, `getMutable:` |
+| `Snapshot.version`, `committed_at`, `root_names`, `get_root_object(n)`, `mutable_names`, `get_mutable(n)`, `iter_root_names(after=)`, `iter_mutable_names(after=)` | `version`, `committedAt`, `rootNames`, `getRootObject:`, `mutableNames`, `getMutable:`, `rootNamesAfter:`, `mutableNamesAfter:` |
 | `MutableObject(name)`, `.name`, `.get(tr)`, `.set(tr, v)` | `PBMutableObject name: 'customer:acme'`, `name`, `get: tr`, `set: tr value: v` |
 | `DBObject.with_(**changes)`, `has_defined_attr(n)`, attribute read | `with: 'field' value: v`, `withAll: { 'a' -> 1 }`, `hasDefinedAttr:`, `at:` (absent: `nil`) |
 | `Application(**attrs)` | `Invoice withAll: { 'number' -> 1043. ... }` |

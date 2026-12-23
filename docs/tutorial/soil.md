@@ -43,7 +43,7 @@ protoBaseST is.
 | `newTransactionForVersion:` and `allVersionsOf:` read the past; old versions are kept until a garbage collector removes them [S7]; v5 added an offline `garbageCollect` that "compacts object segments offline" [S4] (the MVCC post [S7] speaks instead of "the online garbage collector that Soil v5 introduced as a preview"; the two sources differ) | Every committed version stays readable for ever (`history`, `snapshotAt:`, chapter 7); there is no collector and no compaction | In Soil, history is a by-product of MVCC that a collector may reclaim; in protoBaseST it is a design property. protoBaseST pays for it with a directory that only grows. |
 | Conflict detection at commit: "This is a write-write check on individual objects, nothing more", signalling `SoilObjectHasConcurrentChange`; newly created objects skip it; "it gives you snapshot isolation, not full serializability", and the post names write skew as the gap [S8] | The **read set** is checked: every root and cell the transaction read must be unchanged (chapter 5) | protoBaseST also refuses a write computed from a value that was only read and has changed, which closes that write-skew case for what it read. **Soil is finer-grained**: per object, where protoBaseST conflicts per root or cell. |
 | What to do after a conflict: not described in the post [S8] | `run:` aborts and retries with a fresh transaction | Whether Soil provides a retry helper is **(not verified)**. |
-| Two writers to one object conflict [S8] | Blind writes of collections built from new merge at commit; counted-set increments compose (chapter 6) | No equivalent was found in the Soil sources read. |
+| Two writers to one object conflict [S8] | Every write is checked against its base, read or not; counted-set increments compose under `proto_db` rc6's model (chapter 6; protoBaseST with the linked collections of phase 4) | No equivalent was found in the Soil sources read. |
 | A single global commit lock: "only one transaction across the whole database can be in here at a time"; serialisation happens before the lock [S6, S7] | One commit is published at a time, through an `flock` on `space.lock` held only while publishing; records are written before the lock is taken | Same shape. |
 | Append-only object heap ("There is no update-in-place, ever"), and an object index mapping 8-byte ids to heap positions [S5] | Append-only segment files; a version is reached from `space.root`, replaced by an atomic rename | Same principle, different publication: Soil has an index file and a journal; protoBaseST publishes by renaming one root file. |
 | A journal of 16 MB fragments, a write-ahead log with checkpoints; recovery replays from the last checkpoint and discards a truncated entry at the end of the last fragment [S10, S11] | No journal, no replay: a crash leaves bytes nobody reads, and reopening is opening (chapter 10) | Soil's recovery story is documented in depth [S11]; protoBaseST's is simpler and tested only in the crash states of chapter 10. |
@@ -70,7 +70,9 @@ protoBaseST is.
 - **Values and cells.** Readers and threads share stored values without copies or locks.
 - **Read-set conflicts.** A write computed from something that changed meanwhile is refused, not
   only a write to something that changed.
-- **Merges of blind writes**, so that many writers can add to one collection without retries.
+- **Writes checked against their base, read or not** (`proto_db` rc6's preconditions), so a blind
+  write never loses a concurrent change; many writers of one collection compose with the linked
+  collections still to come (phase 4).
 - **Perennial history** by design, with as-of reads (chapter 7).
 - **A shared format**: the same directory is opened by protoST and by Python's `proto_db`
   (chapter 11).

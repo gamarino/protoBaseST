@@ -20,15 +20,16 @@ Writer >> commit: n as: aName on: aDatabase
     aDatabase run: [:tr |
         runs := runs + 1.
         tr setRootObject: 'counter' value: (tr getRootObject: 'counter') + 1.
-        tr setRootObject: 'log' value: (tr newDictionary setAt: aName , '-' , i printString value: i)]
+        tr setRootObject: 'log' value: ((tr getRootObject: 'log') setAt: aName , '-' , i printString value: i)]
       retries: 100.
     (probe notNil and: [i = 5]) ifTrue: [seen := (probe look: aDatabase) wait]].
   ^ runs.
 ```
 
 Each transaction does two things: a read-modify-write of `'counter'`, which conflicts when another
-writer got there first and is retried by `run:`, and a blind write of one entry to `'log'`, which
-merges (chapter 6). Both happen in one commit or neither does. The last line of the loop is for
+writer got there first and is retried by `run:`, and a read-modify-write that adds one entry to
+`'log'` (a blind write of a new dictionary would replace the log, compared with its base: chapter 6).
+Both happen in one commit or neither does. The last line of the loop is for
 the probe, below.
 
 ```smalltalk
@@ -43,8 +44,10 @@ runs := futures inject: 0 into: [:sum :f | sum + f wait].
 The database object is shared by all of them; there is no lock in the program. Commits of one
 space are serialised by its publisher, an actor, and readers do not involve it at all. In one run
 on the machine where this was written, the 40 commits ran their blocks 78 times: the counter is a
-hot spot, and every conflict is a retry. The log, written blindly, never caused one. The program
-prints its own count; it varies from run to run.
+hot spot, and every conflict is a retry. (Until protoBaseST's phase 4 the log was written blindly
+and merged; the merge is retired, as in `proto_db` rc6, and the log is one more read of the same
+commits, so it adds no retries the counter does not already cause.) The program prints its own
+count; it varies from run to run.
 
 ## Consistent snapshots, proved in the middle of the run
 
@@ -110,6 +113,6 @@ space's `lockTimeout`. That wait blocks the waiting caller's worker thread
 ## What to take away
 
 - One database object can be shared by any number of actors; no lock in the program.
-- Hot read-modify-write data costs retries; blind writes do not.
+- Hot read-modify-write data costs retries.
 - Snapshots are always whole commits; stored values are shared without copies.
 - Throughput is modest: see the measured figures in [deviations.md](../deviations.md#performance).

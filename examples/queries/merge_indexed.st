@@ -1,12 +1,13 @@
-"EXPECT: merge indexed ok (9 checks)"
-"A blind write merged onto an indexed root. Quoted by docs/queries.md, 'Merges of blind writes'.
+"EXPECT: merge indexed ok (10 checks)"
+"Two writers of an indexed root. Quoted by docs/queries.md, 'Writes onto an indexed root'.
 
- Two transactions write the root 'people' blind (a dictionary built from new, chapter 6) while it
- holds 600 people indexed by city. Each commit merges by replaying its intents through the current
- version's mutators, which maintain the current version's indexes (proto_db,
- collections/base.py:594-631), so the merged version keeps its index and the index equals a scan.
- Index definitions are logged too: two blind writes that each create the same index are a
- concurrent creation, and the second commit is PBConflictError.
+ Two transactions each read the root 'people', which holds 600 people indexed by city, and add one
+ person. The mutators maintain each version's index in the caller. The second commit conflicts on
+ the whole root (its base changed), and run: does its work again on the new version, so both people
+ are there and the index equals a scan. Until protoBaseST's phase 4 the example wrote both people
+ blind and the commit merged them; proto_db rc6 retired that merge (R11), and so did protoBaseST.
+ Two transactions that each create the same root with an index are two creations of one root: the
+ second commit is PBConflictError.
 
  Run it: STPATH=<repository>/src protost merge_indexed.st"
 Import from: 'protobase'.
@@ -30,15 +31,18 @@ lesson check: 'the indexed root holds 150 people in Oslo' is: (inOslo value: (db
 
 mine := db newTransaction.
 theirs := db newTransaction.
-mine setRootObject: 'people' value: (mine newDictionary
+mine setRootObject: 'people' value: ((mine getRootObject: 'people')
     setAt: 700 value: (mine newObject: { 'name' -> 'person700'. 'city' -> 'Oslo' })).
-theirs setRootObject: 'people' value: (theirs newDictionary
+theirs setRootObject: 'people' value: ((theirs getRootObject: 'people')
     setAt: 701 value: (theirs newObject: { 'name' -> 'person701'. 'city' -> 'Oslo' })).
 mine commit.
-theirs commit.
+lesson check: 'the second writer conflicts on the whole root'
+    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'whole'.
+db run: [:t | t setRootObject: 'people' value: ((t getRootObject: 'people')
+    setAt: 701 value: (t newObject: { 'name' -> 'person701'. 'city' -> 'Oslo' }))].
 people := db newTransaction getRootObject: 'people'.
-lesson check: 'both blind writes merged, and the index counts them' is: (inOslo value: people) equals: 152.
-lesson check: 'the merged version keeps its index' is: people indexNames equals: #('by_city').
+lesson check: 'both people are there, and the index counts them' is: (inOslo value: people) equals: 152.
+lesson check: 'the new version keeps its index' is: people indexNames equals: #('by_city').
 lesson check: 'and the index equals a scan'
     is: ([people validate. 'clean'] on: PBCorruptionError do: [:e | e messageText]) equals: 'clean'.
 lesson check: 'every element is there' is: people count equals: 602.
@@ -50,8 +54,8 @@ two := db newTransaction.
 one setRootObject: 'tags' value: (one newDictionary addIndex: (PBEqualityIndex name: 'by_tag' path: 'tag')).
 two setRootObject: 'tags' value: (two newDictionary addIndex: (PBEqualityIndex name: 'by_tag' path: 'tag')).
 one commit.
-lesson check: 'the second creation of the same index is a conflict'
-    signals: PBConflictError containing: 'by_tag' during: [two commit].
+lesson check: 'the second creation of the same root is a conflict'
+    signals: PBConflictError containing: 'tags' during: [two commit].
 lesson check: 'the first one stands' is: (db newTransaction getRootObject: 'tags') indexNames equals: #('by_tag').
 lesson check: 'and the people were not touched' is: (db newTransaction getRootObject: 'people') count equals: 602.
 

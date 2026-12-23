@@ -321,7 +321,7 @@ those of `proto_db` with numpy.
   block above does.
 - **`'hnsw'` is maintained, not searched.** `proto_db` builds an hnsw graph with the native hnswlib
   library in each process; the graph is not stored and not deterministic even in `proto_db`. A
-  collection holding an hnsw index is written, merged and validated by protoBaseST, and a search on
+  collection holding an hnsw index is written and validated by protoBaseST, and a search on
   it is refused with `PBNotSupportedError`, as `proto_db` refuses it when hnswlib is not installed
   (ruling VQ1):
 
@@ -334,7 +334,7 @@ lesson check: 'its search is refused' signals: PBNotSupportedError containing: '
 
 - **Every write pays for the index.** A vector index is part of the collection version, so every
   commit that adds a document adds it to the index, and a commit that crosses a retrain threshold
-  of an IVF index runs k-means inside that commit, in the merge of a blind write too:
+  of an IVF index runs k-means in that transaction's mutator, before the commit:
   appending to a list of 600 vectors commits 34.5 times per second with no index, 15.2 with an
   exact index and 4.6 with an IVF index retraining at every 3 % of growth (5000 vectors: 30.2,
   13.8 and 4.6; bench VB3 in the full comparison of 2026-11-22, protoST 0.16.0, where `proto_db`

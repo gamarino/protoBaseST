@@ -1,4 +1,4 @@
-"EXPECT: 17 indexes ok (24 checks)"
+"EXPECT: 17 indexes ok (25 checks)"
 "Lesson 17: indexes.
  Tutorial chapter: docs/tutorial/17-indexes.md
 
@@ -7,20 +7,21 @@
  - a hand-kept lookup collection (chapter 4) is only as good as every writer's memory: a writer
    that does not know it leaves it stale, and nothing says so;
  - an index is part of the collection version: addIndex: answers a new version, and every
-   mutator, merges included, answers content and indexes computed in one step;
+   mutator answers content and indexes computed in one step;
  - a snapshot taken before a change keeps its own indexes;
  - key specs: a path step through an absent attribute is MISSING, an explicit nil stays nil,
    and the presence tests (isNone, notNone) and ne: tell them apart as a scan does;
  - extractors: a named, registered, pure block; a name keeps its meaning; an extractor that
-   fails during a merge fails only that commit, with the block's own exception passed through
-   unchanged (ruling IQ1 as corrected, plan call IP2: exactly as proto_db).
+   fails does so at the mutator call, in the caller, with the block's own exception passed
+   through unchanged (plan call IP2: exactly as proto_db). Until protoBaseST's phase 4 the same
+   failure could also come from a merge inside a commit (ruling IQ1); the merge is retired.
 
  Run it (from examples/tutorial): STPATH=<repository>/src protost 17_indexes.st"
 Import from: 'protobase'.
 Import from: '_lesson'.
 
-"The extractor's own error class: a commit that fails during a merge signals exactly this class,
- neither wrapped nor replaced (IQ1, IP2)."
+"The extractor's own error class: a mutator whose extractor fails signals exactly this class,
+ neither wrapped nor replaced (IP2)."
 Error subclass: #NamelessPerson.
 
 | lesson dir space db cities walk tr people oslo before after inCity mine theirs contacts zip spec count nameless named |
@@ -92,18 +93,21 @@ lesson check: 'the snapshot taken before keeps its own index' is: (inCity value:
 lesson check: 'validate: every index equals a scan'
     is: ([after validate. 'clean'] on: PBCorruptionError do: [:e | e messageText]) equals: 'clean'.
 
-"Blind writes still merge onto an indexed root: the merge replays them through its mutators."
+"Two writers of an indexed root: the second conflicts and run: does its work again."
 mine := db newTransaction.
 theirs := db newTransaction.
-mine setRootObject: 'people' value: (mine newDictionary
+mine setRootObject: 'people' value: ((mine getRootObject: 'people')
     setAt: 700 value: (mine newObject: { 'name' -> 'person700'. 'city' -> 'Oslo'. 'age' -> 30 })).
-theirs setRootObject: 'people' value: (theirs newDictionary
+theirs setRootObject: 'people' value: ((theirs getRootObject: 'people')
     setAt: 701 value: (theirs newObject: { 'name' -> 'person701'. 'city' -> 'Oslo'. 'age' -> 31 })).
 mine commit.
-theirs commit.
+lesson check: 'the second writer conflicts on the whole root'
+    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'whole'.
+db run: [:t | t setRootObject: 'people' value: ((t getRootObject: 'people')
+    setAt: 701 value: (t newObject: { 'name' -> 'person701'. 'city' -> 'Oslo'. 'age' -> 31 }))].
 after := db newTransaction getRootObject: 'people'.
-lesson check: 'both blind writes merged, the index counts them' is: (inCity value: after value: 'Oslo') equals: 153.
-lesson check: 'and the merged version keeps its indexes' is: after indexNames equals: #('by_age' 'by_city').
+lesson check: 'both writes are there, the index counts them' is: (inCity value: after value: 'Oslo') equals: 153.
+lesson check: 'and the new version keeps its indexes' is: after indexNames equals: #('by_age' 'by_city').
 
 "Key specs: MISSING is not nil."
 db run: [:t |
@@ -140,13 +144,14 @@ lesson check: 'a name keeps its meaning: rebinding it is refused'
     signals: PBValidationError containing: 'name_length'
     during: [PBKeySpec registerExtractor: 'name_length' block: [:p | (p at: 'name') size + 1] version: '1'].
 
-"An extractor that fails during a merge fails that commit only, with its own exception (IQ1, IP2)."
+"An extractor that fails does so at the mutator call, with its own exception (IP2)."
 nameless := db newTransaction.
 named := db newTransaction.
-nameless setRootObject: 'people' value: (nameless newDictionary setAt: 800 value: (nameless newObject: { 'city' -> 'Oslo' })).
-named setRootObject: 'people' value: (named newDictionary setAt: 801 value: (named newObject: { 'name' -> 'person801'. 'city' -> 'Oslo' })).
-lesson check: 'the commit whose merge ran the failing extractor fails with the block''s own error'
-    signals: NamelessPerson containing: 'a person without a name' during: [nameless commit].
+lesson check: 'the mutator that runs the failing extractor signals the block''s own error'
+    signals: NamelessPerson containing: 'a person without a name'
+    during: [(nameless getRootObject: 'people') setAt: 800 value: (nameless newObject: { 'city' -> 'Oslo' })].
+nameless abort.
+named setRootObject: 'people' value: ((named getRootObject: 'people') setAt: 801 value: (named newObject: { 'name' -> 'person801'. 'city' -> 'Oslo' })).
 named commit.
 people := db newTransaction getRootObject: 'people'.
 lesson check: 'the other commit went through' isTrue: (people has: 801).

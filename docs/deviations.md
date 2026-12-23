@@ -8,7 +8,9 @@ earlier release candidate (`v2.0.0rc2` for the single process, `v2.0.0rc3` for p
 cluster) say so where the release matters.
 The rule behind the whole list is the design spec's: **refuse, never diverge**. A value, type,
 version or operation the prototype cannot handle exactly signals an explicit error naming it. It
-never stores something else in its place, and it never replaces where `proto_db` would merge.
+never stores something else in its place, and it never lets a commit through where `proto_db` would
+refuse it. Until the linked collections land it may conflict where `proto_db` composes (a coarser
+unit, rule P-A of `proto_db`'s precondition model: an extra conflict, never a lost update).
 
 Each entry says what differs, why, and what it costs. "Refusal" means an error; "divergence"
 means a visible difference in behaviour that is not an error.
@@ -124,34 +126,35 @@ explicit.
 
 ## Collections and records
 
-- **Indexed collections are written, merged, queried and paged** (0.3.0, plan Tasks 4a to
+- **Indexed collections are written, queried and paged** (0.3.0, plan Tasks 4a to
   9). Every mutator maintains the collection's `PBEqualityIndex` and
   `PBRangeIndex` indexes in the same step, with the hook order of `proto_db`'s mutator, so one
   sequence of operations gives the same index nodes in both implementations
   (`tests/interop/index_ops_identical.sh`); a format-3 index is rebuilt before the first change;
-  `addIndex:`, `removeIndex:` and `validate` are provided, and the index definitions are logged
-  (`('@index_add' name index)`, `('@index_remove' name)`, never on `PBList`), so a blind write
-  onto an indexed current merges as in `proto_db` (`tests/unit/idx_merge.st`,
-  `tests/interop/index_both_directions.sh`, row 13 of `tests/interop/concurrency.sh`). What stays
-  refused: a collection holding an index of a kind protoBaseST does not know is read only, a
-  merge onto one included (`PBNotSupportedError` naming it; see the table below). A collection
-  holding a `PBVectorIndex` is written and merged since the vectors phase's V5 (ruling IQ5a).
-  `extend:` of nothing still answers the receiver, as `proto_db`'s. *Cost:* a merge onto an
-  indexed current runs the index work and the extractors in the commit's build, at protoBaseST's
-  index speed (bench M3 below). The term and expression language is provided (plan Task 5:
-  `PBTerm`, `PBAnd`, `PBOr`, `PBNot`, `PBBlockPredicate`, `PBExpression compile:`): a condition
-  is built, described and evaluated on one element. The planner (Task 7) and the query front end
-  (Task 8: `PBField`, `PBQuery`) answer conditions with the collection's indexes, and pagers
-  (Task 9: `pagerSize:`, `PBPager`) serve pages of one plan, by rank when it offers rank access.
-- **`PBRepeatedKeysDictionary` is read only.** Its writes and merges are a non-goal. A new empty
-  one is mergeable and its rebase answers `current` unchanged, as `proto_db`'s.
+  `addIndex:`, `removeIndex:` and `validate` are provided. What stays refused: a collection holding
+  an index of a kind protoBaseST does not know is read only (`PBNotSupportedError` naming it; see
+  the table below). A collection holding a `PBVectorIndex` is written since the vectors phase's V5
+  (ruling IQ5a). `extend:` of nothing still answers the receiver, as `proto_db`'s. The term and
+  expression language is provided (plan Task 5: `PBTerm`, `PBAnd`, `PBOr`, `PBNot`,
+  `PBBlockPredicate`, `PBExpression compile:`): a condition is built, described and evaluated on one
+  element. The planner (Task 7) and the query front end (Task 8: `PBField`, `PBQuery`) answer
+  conditions with the collection's indexes, and pagers (Task 9: `pagerSize:`, `PBPager`) serve
+  pages of one plan, by rank when it offers rank access.
+  *Retired (phase 4, Task 8):* "and merged". Until then the index definitions were logged and a
+  blind write onto an indexed current merged, running the index work and the extractors in the
+  commit's build. `proto_db` rc6 retired the blind-write merge (R11: a collection assigned to a root
+  replaces it, compared with the base), so protoBaseST did too; an extractor now runs only in the
+  caller's mutator (P-C). Coverage: `tests/unit/idx_merge.st` and `idx_merge_extractor.st`.
+- **`PBRepeatedKeysDictionary` is read only.** Its writes are a non-goal (R58, P4-10). The sentence
+  about its merge (a new empty one was mergeable, its rebase answering `current` unchanged) is
+  retired with the merge (phase 4, Task 8).
 - **Immutability is by convention** (decision 3). No instance is frozen at run time: a method
   that assigns an instance variable after construction would compile. A test
   (`tests/unit/values_immutable.st`) scans for it. The runtime-only fields are the exceptions,
   none persisted: what a lazy load fills (the oid, the slots and the memo), the saved place, a
   keyed node's order key, an index's parsed key spec, each written once by a compare-and-swap
-  from nil on its instance variable (plan Tasks 11 and 12), and the consumed mark of an
-  operation log, an `Atom`.
+  from nil on its instance variable (plan Tasks 11 and 12). (The consumed mark of an operation
+  log, an `Atom`, is gone with the log: phase 4, Task 8.)
 - **Application records.** Accessors only answer the stored value (decision A4). A behaviour name
   that is also a stored attribute, in any implementation, is a defect: a record holding a
   reserved name is refused when loaded (`PBCorruptionError`). There are no generated setters.
@@ -162,11 +165,13 @@ explicit.
   refers back to it) is `PBCorruptionError` naming its pointer. `proto_db` recurses until Python's
   `RecursionError`. `proto_db` saves every dependent before the record that refers to it, so such a
   record is damaged data or the work of a writer that breaks that invariant.
-- **A mergeable log is a property of the version's history** (`proto_db` D33): a rebased version
-  keeps the completeness of the version it was rebased onto, as `proto_db`'s code does (the brief
-  and `proto_db`'s docstring said "not mergeable"; the code is the reference).
-- **Counted-set logs** use `proto_db`'s op names: `('add' e)`, `('remove' e)` for calls and
-  `('transform' e removes adds)` only for a rebase's adjustments.
+- *Retired (phase 4, Task 8):* **A mergeable log is a property of the version's history** (D33).
+  There is no operation log any more, so no completeness to keep: `proto_db` rc6 retired the
+  blind-write merge it served (R11), and protoBaseST with it (`tests/unit/oplog_complete.st` and
+  `consumed_d33.st` now test that a reused or rebuilt version replaces the root against its base).
+- *Retired (phase 4, Task 8):* **Counted-set logs** used `proto_db`'s op names. A counted set keeps
+  no log any more, for the same reason (R11); its concurrent increments compose again with the
+  linked collections (Task 11), not with a log.
 
 ## Transactions and storage
 
@@ -1522,7 +1527,7 @@ The detail:
 > [indexed-queries spec](superpowers/specs/2026-11-18-indexed-queries-design.md), as shipped; the
 > chapters ([17](tutorial/17-indexes.md), [18](tutorial/18-queries-and-plans.md),
 > [19](tutorial/19-ordered-reads-and-pages.md)) and the guide ([queries.md](queries.md)) link
-> here. The entry "Indexed collections are written, merged, queried and paged" above says what
+> here. The entry "Indexed collections are written, queried and paged" above says what
 > the collections do. Every row is in force.
 
 | What | Difference from `proto_db` | Why | Cost |
@@ -1566,12 +1571,10 @@ The detail:
 | Benchmark sizes (Task 8) | Bench Q1 measures 10^2 to 10^4 records by default, not the spec's 10^2 to 10^5 (spec 7.3); Q5 (Task 9) measures 2000 and 10^4. | At Task 8 a 10^5 process with only the one index Q1 uses took 336 s and peaked at 5.4 GB in protoST (the budget is about 5 GB), and a run needs ten per size ([Q1-Q4](#q1-q4-queries-indexed-against-a-forced-scan)). Since the atom weight work (Tasks 11 and 12) one run at 10^5 is feasible: at Task 10 both implementations' index and scan units together took 6 minutes and verified ([the final comparison](#the-final-comparison-plan-task-10)); five interleaved runs would add about half an hour to Q1. | The default largest size is 10^4; `QUERY_Q1_SIZES` adds 10^5, measured once at Task 10. |
 | Deferred | No query result cache, and so no `extractor_generation` (the registration generation that keys it); no `GroupBy`, `Agg`, `Join`, `Unnest` (`select_many`) or `ValuesScan`; no computed values, `startswith` / `endswith` or field-to-field comparisons; no collection `rebuilt` (misfiled format-3 repair) (ruling IQ3, spec 3.2). | Each is either not portable today or not an optimisation; a block condition covers computed values meanwhile. | Programs that need them wait, or use a block. |
 
-Worth knowing: an extractor runs inside the commit when a blind write is merged onto a collection
-with an extractor index, and an exception it raises passes through unwrapped and fails only that
-commit, standalone, in a group commit and in a cluster round (ruling IQ1; plan call IP2). That is
-`proto_db`'s rule standalone and in a group commit; in a cluster round it is a deviation by the
-maintainer's decision of 2026-11-19 (see "Cluster mode": rc4 fails the whole round), and the
-exception reaches the caller as a copy (see "Group commit" above).
+Worth knowing: an extractor runs in the caller, in the mutator that changes the collection, and
+never inside a commit (P-C). *Retired (phase 4, Task 8):* until then it also ran inside the commit
+when a blind write was merged onto a collection with an extractor index, and an exception it raised
+failed only that commit (ruling IQ1; plan call IP2); the merge is gone (R11).
 Purity is a documented contract ([queries.md](queries.md#extractors-and-their-purity-contract)).
 
 ## Errors and messages
@@ -2197,6 +2200,10 @@ Commits per second from the minimum of five runs of 200 commits (medians within 
   roots), and sizes other than 600.
 
 #### M3: a blind write merged onto an indexed current, standalone and in a cluster
+
+> Measured before phase 4, Task 8, which retired the blind-write merge: `bench/query_workload.st`
+> M3, VB5 and the cluster profiles m3 and vb5 are now read-modify-writes, so the figures below
+> describe the merge as it was, not today's workload.
 
 `RUNS=5 bench/run_query.sh M3`. **Indicative only.** Measured 2026-11-19 (09:20-09:49 UTC) on the
 machine of M1 and M2 (AMD Ryzen 5 5500U, 6 cores, 12 threads, Linux 7.0.0, DEV12), load average
@@ -2831,7 +2838,8 @@ index retrained past its start. Commits per second are the commits divided by th
   first figure of this section, 10.6 s over 631 and 15.2 s over 696, was 0.14.1, both sizes in one
   process: a retrain gets slower as the process ages (the review timed four in one 0.15.0 process at
   2.3, 2.7, 3.5 and 3.4 s, whatever the size), which made 696 look much dearer than 631.
-- **In a cluster a retrain needs a long lease.** The merge of a blind write, and its retrain, runs
+- **In a cluster a retrain needed a long lease** (until phase 4, Task 8 retired the merge; the
+  retrain now runs in the caller's mutator). The merge of a blind write, and its retrain, ran
   in the round's build, under the write permission, which a member believes for a third of the
   lease (the drift margin is two thirds): 667 ms with `proto_db`'s default 2000 ms. A retrain that
   takes longer outlasts its permission at every attempt (a truthful retryable conflict, R121), so it

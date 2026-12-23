@@ -2,10 +2,11 @@
 
   protost 3_tag.st <directory>
 
-protoST opens a transaction and tags invoice 1003 without reading 'tags'. Before it commits,
-a Python process (3_tag_peer.py) tags invoice 1010 and commits. Neither side read the
-dictionary, so the second commit replays its operations onto the one the first left: both
-tags survive, and nobody retries.
+protoST opens a transaction, reads 'tags' and tags invoice 1003. Before it commits, a Python
+process (3_tag_peer.py) tags invoice 1010 the same way and commits. protoST's commit then
+conflicts: the dictionary it read changed. run: starts a new transaction on the new version and
+tags 1003 again, so both tags survive, after exactly one retry. (Until protoBaseST's phase 4 both
+sides wrote blind and the second commit merged; the merge is retired, as in proto_db rc6.)
 
 The order is the one of plan call C12, fixed by construction: protoST opens its transaction,
 the peer runs to completion (it commits), and only then does protoST commit. Nothing depends
@@ -14,7 +15,7 @@ run with $PY, python3 when unset; that interpreter must see ProtoBase (tests/int
 Import from: 'protobase'.
 Import from: 'erp_model'.
 
-| directory repo python space db tr peer tags |
+| directory repo python space db peer tags attempts |
 directory := Smalltalk arguments at: 1.
 repo := ((Smalltalk getenv: 'STPATH') subStrings: ':')
     detect: [:each | (each asFileReference / 'protobase.st') exists]
@@ -23,12 +24,14 @@ python := (Smalltalk getenv: 'PY') ifNil: ['python3'].
 space := PBObjectSpace storage: (PBFileStorage path: directory).
 db := space openDatabase: 'erp'.
 
-tr := db newTransaction.
-tr setRootObject: 'tags' value: (tr newDictionary setAt: 1003 value: 'disputed').
-
-peer := OSProcess run: python arguments: { (repo asFileReference parent / 'examples' / 'erp' / '3_tag_peer.py') pathString. directory }.
-peer exitCode = 0 ifFalse: [^ Error signal: 'the Python peer failed: ' , peer output].
-tr commit.
+attempts := 0.
+db run: [:tr |
+    attempts := attempts + 1.
+    tr setRootObject: 'tags' value: ((tr getRootObject: 'tags') setAt: 1003 value: 'disputed').
+    attempts = 1 ifTrue: [
+        peer := OSProcess run: python arguments: { (repo asFileReference parent / 'examples' / 'erp' / '3_tag_peer.py') pathString. directory }.
+        peer exitCode = 0 ifFalse: [^ Error signal: 'the Python peer failed: ' , peer output]]].
+attempts = 2 ifFalse: [^ Error signal: 'expected one retry, ran ' , attempts printString , ' attempts'].
 
 tags := (db snapshotAt: db history first) getRootObject: 'tags'.
 ((tags getAt: 1003) = 'disputed' and: [(tags getAt: 1010) = 'urgent'])

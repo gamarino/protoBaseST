@@ -40,7 +40,7 @@ Contents:
 | `DBObject`, `MutableObject` | `PBObject`, `PBMutableObject` |
 | `List`, `Dictionary`, `HashDictionary` | `PBList`, `PBDictionary`, `PBHashDictionary` |
 | `Set`, `CountedSet`, `RepeatedKeysDictionary` | `PBSet`, `PBCountedSet`, `PBRepeatedKeysDictionary` |
-| `EqualityIndex`, `RangeIndex`, `VectorIndex` | `PBEqualityIndex`, `PBRangeIndex`, `PBVectorIndex` (maintained since 0.4.0's V3; its collections written and merged since V5) |
+| `EqualityIndex`, `RangeIndex`, `VectorIndex` | `PBEqualityIndex`, `PBRangeIndex`, `PBVectorIndex` (maintained since 0.4.0's V3; its collections written since V5) |
 | `FrozenList`, `FrozenDict`, `MISSING`, a Python tuple | `PBFrozenList`, `PBFrozenDict`, `PBMissing`, `PBTuple` |
 | `OpaqueAtom` | `PBOpaqueAtom` |
 | `Proto...Error` | `PB...Error` |
@@ -106,6 +106,7 @@ reading, immutable.
 | `version` | both: the version number (0 for the empty database) |
 | `committedAt` | both: a `DateTime` in UTC; never earlier than the previous version's |
 | `rootNames`, `mutableNames` | both: sorted Arrays |
+| `rootNamesAfter: aName`, `mutableNamesAfter: aName` | both: the sorted names that come after aName in key order (a String; anything else is `PBValidationError`), `proto_db`'s iter_root_names and iter_mutable_names with `after=`, as an Array |
 | `getMutable: aName` | both: the value of the cell in that version, `nil` when absent |
 | `getRootObject: aName` | `PBSnapshot` only: the root, `nil` when absent |
 | `registryFrom: aModuleDirectory` | `PBSnapshot` only: the `PBRegistry` of the module list this version lists (`__currentModules`, `base` first), built from aModuleDirectory with `PBRegistry build:from:`, or `nil` when the version lists no module (`proto_db`'s `Snapshot.registry`: an as-of read is never a module-list mismatch). It is built at the first call, never when the snapshot is made (decision P2-2), and kept with its directory: the same directory (identical) answers the same registry again, another directory builds one of its own. A listed module the directory lacks is `PBNotSupportedError` "Database '<db>' lists modules this process cannot load: Module '<m>' has no Smalltalk version in this image: …", the first such module in list order (decision P2-3); a dependency the list lacks is refused the same way. A listed module whose class the directory compiles to a refusal (a broken class, two classes of one module name) is refused at the same point with the same prefix, its class kept (`PBValidationError`). Other refusals of the build are signalled as they are. A failure is not kept: the next call builds again (deviation R202). |
@@ -155,20 +156,20 @@ States: active, committing, committed, aborted. After `commit` or `abort`, every
 | Message | Meaning |
 |---|---|
 | `database`, `isActive` | |
-| `getRootObject: aName` | The root, `nil` when absent. The transaction's own write comes first. The first read of a name is recorded (absence too). |
-| `rootNames` | Sorted names as this transaction sees them. Records nothing. |
-| `setRootObject: aName value: v` | Writes the root. `v` passes `PBCodec canonical:for:` at once. A name starting with `__` is `PBValidationError` (and so it is for `removeRootObject:`). |
-| `setRootObject: aName value: v replace: aBoolean` | With `true`, the root is replaced, not merged, at commit (last writer wins). |
-| `removeRootObject: aName` | Removes the root (counts as a replace). |
-| `getMutable: aName`, `mutableNames` | Reads a cell and its names. |
-| `newMutable: aName value: v` | Creates a cell; it must be absent in the transaction's view. Answers the `PBMutableObject`. |
-| `setMutable: aName value: v`, `removeMutable: aName` | Blind writes to a cell; the cell must still exist at commit. |
+| `getRootObject: aName` | The root, `nil` when absent. The transaction's own write comes first and records nothing. The first read of the base's value records its unit in the read log: `#whole` for a collection root (until the linked collections of Task 9, which record `#rootPresence` and fine units instead), else `#root`; an absent root records `#absent`. |
+| `rootNames` | Sorted names as this transaction sees them. Records `#rootNames` with the base's names: a concurrent creation or removal of any root conflicts, a change of a root's value does not. |
+| `setRootObject: aName value: v` | Replaces the root at commit. `v` passes `PBCodec canonical:for:` at once. A name starting with `__` is `PBValidationError` (and so it is for `removeRootObject:`). Records `#root` with the base's value, also when the root was not read: if a concurrent commit changed, created or removed it, this commit conflicts (`proto_db` rc6 R11: no merge and no last writer wins). A collection built from nothing, separately or by another transaction replaces the root the same way. |
+| `removeRootObject: aName` | Removes the root at commit; records `#root` with the base's value, as `setRootObject:value:`. |
+| `getMutable: aName` | The cell's value, `nil` when absent: the transaction's own write, else the base's, whose first observation records `#cell` with that value. |
+| `snapshotMutable: aName` | The cell's value in the base, never the transaction's own write; records nothing (`proto_db`'s snapshot_mutable). |
+| `mutableNames` | Sorted cell names as this transaction sees them; records `#cellNames` with the base's names. |
+| `newMutable: aName value: v` | Creates a cell; it must be absent in the transaction's view (`PBValidationError`). Records `#cell` as `#absent`, so of two concurrent creators the second conflicts. Answers the `PBMutableObject`. |
+| `setMutable: aName value: v`, `removeMutable: aName` | Write an existing cell (`PBValidationError` when absent). Record `#cell` with the base's value, a write without a read included: a concurrent change or removal of the cell conflicts, also when `v` is the base value (R10). |
 | `newList`, `newDictionary`, `newHashDictionary`, `newSet`, `newCountedSet` | New empty collections. |
 | `newObject: anArray` | A `PBObject` from `{ 'name' -> 'Ada'. 'born' -> 1815 }`. |
 | `commit` | Publishes. See below. In a space whose root is version 5 to 8, a commit that writes is `PBNotSupportedError` with the text of `PBFormat writeRefusalFor:` and nothing is written; a transaction that wrote nothing still commits. |
 | `snapshotRef` | A reference (bytes) to the version this transaction reads: `PBDatabase >> snapshotAt:` opens it. |
 | `abort` | Ends the transaction without publishing. |
-| `readSet`, `mutableReadSet` | A `PBFrozenDict` of name to token. For tests and diagnosis. |
 | `registry` | The registry the transaction resolves through (`proto_db`'s `Transaction.registry`): `nil` when its version lists no module; the registry of the binding it kept at the start when that binding is for its list (built at the first call, shared by every transaction on the binding); otherwise the mismatch `PBValidationError` when the space never adopted its list (see [The space binding](#the-space-binding)). A `__currentModules` that is not registry state is `PBCorruptionError` here, at the first resolution, never at the start. The registry found is kept for the transaction's life; a refusal is not. Usable after the end. |
 | `view: aRecord` | A `PBObjectView` of aRecord read through `registry`: `proto_db`'s `o.name` of an object of the transaction. The registry is asked for at the first lookup that needs it. Usable after the end. |
 
@@ -178,11 +179,14 @@ each commit's written atoms, takes the root lock once and reads `space.root` onc
 each commit in queue order on the root the previous build produced (a root read there of version 5 or
 above, one `proto_db` upgraded after the commit was queued, refuses every commit of the round with the
 `PBFormat writeRefusalFor:` text, and nothing is published), validating every read token
-and every blindly set cell against it (`PBConflictError`, for that commit alone: conflicts inside
-a group are those of sequential commits). It builds each new version from the *current* roots.
-A root written but neither read nor replaced is merged when the value is a collection with a
-complete operation log (`rebaseOnto:`); otherwise the last writer wins. Mutable cells are never
-merged. Atoms are saved before the lock is taken, once. The round ends with one flush and one
+and every precondition of its read log against it, the roots' units first, then the cells', in
+recording order (`PBConflictError` naming the first that fails, with `proto_db` rc6's text, for
+that commit alone: conflicts inside a group are those of sequential commits; see [Units, tokens and
+the read log](#units-tokens-and-the-read-log)). It builds each new version from the *current*
+roots, with this transaction's writes set or removed. Nothing is merged: a write replaces its
+root or cell. The reserved roots `__intentLog` (left by a writer of an intents mode, R55) and
+`__commitReport` (D77) are dropped unless the commit writes them. Atoms are saved before the lock
+is taken, once. The round ends with one flush and one
 publish: the storage epoch advances once per round, and every commit keeps its own version in
 the history. A commit alone in the queue runs exactly the single-commit protocol (the same
 bytes). A commit with no writes publishes nothing. A failed commit leaves the transaction
@@ -739,10 +743,10 @@ naming it; ruling IQ5a). An index on an unregistered extractor fails any change 
 | `count`, `size`, `isEmpty`, `notEmpty` | The persisted count (`size` is a synonym). |
 | `do: aBlock`, `elements` | The elements in the collection's own order; `elements` as an Array. |
 | `indexNames`, `getIndex: aName`, `indexes` | The indexes, sorted; `nil` when absent. |
-| `opLog` | A `PBFrozenList` of `PBTuple`s: the intents that built this version (`proto_db`'s names: `('set' k v)`, `('remove' k)`, `('add' e)`, `('transform' e removes adds)`). |
-| `logComplete`, `isMergeable` | True for a version built by `new` and derived only by logged mutators; false for a loaded version and everything derived from it. A `PBList` has no log and is never mergeable. |
-| `rebaseOnto: current` | Replays the net effect of the log onto `current` (the last intent per key, by order key, in order of last occurrence). `current` of another class is `PBValidationError`. The element intents are replayed first, through `current`'s mutators (which maintain its indexes), then the index-definition intents per name (see Indexes below). |
-| `markConsumed`, `consumed` | Set by the publisher after a commit: later versions are no longer mergeable, so a reused value replaces instead of replaying twice (D33). |
+
+A collection version keeps no operation log (phase 4, Task 8): its selectors (opLog, logComplete,
+isMergeable, rebaseOnto:, markConsumed, consumed) are gone, with the blind-write merge they served
+(`proto_db` rc6 R11; the CHANGELOG lists them).
 
 **PBList.** Zero-based positions; a negative position counts from the end; a position out of
 range or not an Integer is `PBValidationError`.
@@ -772,7 +776,7 @@ records each element's intent.
 **PBCountedSet**: `add:` (one occurrence more), `remove:` (one fewer; the last takes the element
 out; an absent element answers a new version with the same content), `countOf:`, `has:`, `count`
 (distinct elements), `totalCount` (all occurrences), `items` (element to count),
-`keysAndValuesDo:`. Its merge composes: concurrent increments are all kept.
+`keysAndValuesDo:`.
 
 **PBRepeatedKeysDictionary**: `getAt:`, `has:`, `keys`, `values`, `items`, `keysAndValuesDo:`,
 `totalCount`. Read only; its writes are a non-goal.
@@ -1747,12 +1751,9 @@ change to its collection that evaluates the extractor (an add, remove or replace
 rebuild), a `validate`, or a scan that must extract signals `PBValidationError` naming the
 extractor; a blind write, `removeIndex:` and an `addIndex:` of another index pass, as in
 `proto_db`. The block must be pure: the purity contract is in
-[queries.md](queries.md#extractors-and-their-purity-contract). During a merge it runs in the
-commit's build; an exception it raises fails only that commit, standalone, in a group commit and
-in a cluster round (in the cluster a deviation from `proto_db` rc4, see
-[deviations.md](deviations.md#cluster-mode)), and reaches the caller
-unwrapped, as a copy: the same class, text and fields, not the same object (`proto_db` raises the
-object itself, `transactions.py:1121`).
+[queries.md](queries.md#extractors-and-their-purity-contract). It runs in the caller, in the
+mutator that changes the collection, never in a commit's build (P-C; until phase 4, Task 8 a
+merge ran it there).
 
 **Member keys** (`PBMemberKeys`, class side, `proto_db`'s `keyed.py`): an element of a key group is
 filed under its member key, the `PBTuple` `((0, element) | (1, surrogate), exact token)`.
@@ -1790,19 +1791,18 @@ filed under its member key, the `PBTuple` `((0, element) | (1, surrogate), exact
 
 `PBVectorIndex` answers `near[]` on its own key spec (task V6; [Vector indexes](#vector-indexes)),
 and the planner chooses it, through a `PBVectorSearch`, for a query's `near[]` terms (task V7). Its hooks, `validate:` and `explain` work as an index's ([Vector indexes](#vector-indexes), task V3),
-and every mutator of a collection holding one runs them (task V5; a merge onto it too, a
-format-3 one rebuilt at the first change).
+and every mutator of a collection holding one runs them (task V5; a format-3 one rebuilt at the
+first change).
 An index of a kind protoBaseST does not know refuses every hook, through the `PBIndexSet` hooks.
 
 **Collections** gain (on `PBIndexedCollection`):
 
 | Message | Meaning |
 |---|---|
-| `addIndex: anIndex` | A new version holding the index, built over `elements` now (`anIndex empty build: self`). A name already present is `PBValidationError`. Logged as `('@index_add' name index)` on the logged collection classes (never `PBList`), so a blind write that adds an index is merged. |
-| `removeIndex: aName` | A new version without it; an absent name is `PBValidationError`. Logged as `('@index_remove' name)`, never on `PBList`. |
+| `addIndex: anIndex` | A new version holding the index, built over `elements` now (`anIndex empty build: self`). A name already present is `PBValidationError`. |
+| `removeIndex: aName` | A new version without it; an absent name is `PBValidationError`. |
 | `validate` | The placement of the content (`PBMisfiledError` for an entry its own key does not place), then every index's `validate:` against `elements`. Answers the receiver. |
 | every mutator | Answers content and indexes computed in one step, with the hook order of `proto_db`'s mutator: an add, remove or replace event per element that appears, leaves or changes (a `PBCountedSet` fires only when an element appears or disappears; a slice rebuilds every index); a blind write answers the receiver's index set itself. An index written by format 3 is rebuilt before the first change. |
-| `rebaseOnto: current` | Replays the element intents through `current`'s mutators, which maintain its indexes (an extractor runs there, in the commit's build; its exception passes through unwrapped and fails only that commit, standalone, in a group commit and in a cluster round), then the index-definition intents per name: an index this log created that `current` also has is `PBConflictError` naming it; one it removed is removed if `current` still has it; one created and removed leaves `current` as it is. Onto a collection with a vector or unknown index: `PBNotSupportedError`. |
 
 `PBIndexSet` gains `withIndex:` (a taken name is `PBValidationError`), `without:` (an absent name is
 `PBValidationError`), `onAdd:`, `onRemove:`, `onReplace:with:` (the hook on every index, the empty
@@ -1973,10 +1973,10 @@ and what a page costs, are in [queries.md](queries.md#ordered-reads-windows-and-
 
 > The API of [Addendum V](superpowers/specs/2026-11-19-vectors-addendum.md) (sections 2.1 to 2.9),
 > written before the code and built by the vectors tasks V1 to V7 (the kernel, near queries, the
-> index and its backends, collections written and merged, vector search, the planner's `near[]`
+> index and its backends, collections written, vector search, the planner's `near[]`
 > rules and `PBField near:`); every selector below exists, and the figures are those of
-> [deviations.md](deviations.md#vectors). A collection holding a `PBVectorIndex` is written and
-> merged like any other (V5, ruling IQ5a). The concepts are in
+> [deviations.md](deviations.md#vectors). A collection holding a `PBVectorIndex` is written
+> like any other (V5, ruling IQ5a; the merge it shared is retired, phase 4 Task 8). The concepts are in
 > [queries.md, Vector search](queries.md#vector-search); the tutorial is
 > [chapter 20](tutorial/20-vector-search.md).
 

@@ -65,9 +65,9 @@ This is how a hand-kept index fails, and none of it is a bug in the program that
 
 - **Every writer must remember it**, in both languages, forever. The database does not know that
   `'byCity'` describes `'people'`; to the database they are two unrelated roots.
-- **Merges do not help.** Two blind writes to `'people'` merge (chapter 6), and two blind writes to
-  `'byCity'` merge too, but each root is merged on its own. Nothing keeps the second in step with
-  the first.
+- **Conflict checks do not help.** A writer that changes `'people'` and forgets `'byCity'` commits
+  cleanly: its preconditions hold (chapter 6), because nobody else changed what it read. Nothing
+  keeps the second root in step with the first.
 - **Nothing checks that the two agree.** The stale answer is a valid answer to the database. It
   is found later, by someone else, as a wrong report.
 
@@ -135,34 +135,34 @@ invariant this whole design rests on: **for every collection, every index config
 query, an index answers the same multiset of elements as a full scan.** `proto_db` property-tests
 it (`tests/property/test_index_equals_scan.py`); protoBaseST will port that test (spec 7.2).
 
-## Blind writes still merge
+## Two writers of an indexed root
 
 ```smalltalk
-mine setRootObject: 'people' value: (mine newDictionary
+mine setRootObject: 'people' value: ((mine getRootObject: 'people')
     setAt: 700 value: (mine newObject: { 'name' -> 'person700'. 'city' -> 'Oslo'. 'age' -> 30 })).
-theirs setRootObject: 'people' value: (theirs newDictionary
+theirs setRootObject: 'people' value: ((theirs getRootObject: 'people')
     setAt: 701 value: (theirs newObject: { 'name' -> 'person701'. 'city' -> 'Oslo'. 'age' -> 31 })).
 mine commit.
-theirs commit.
+lesson check: 'the second writer conflicts on the whole root'
+    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'whole'.
+db run: [:t | t setRootObject: 'people' value: ((t getRootObject: 'people')
+    setAt: 701 value: (t newObject: { 'name' -> 'person701'. 'city' -> 'Oslo'. 'age' -> 31 }))].
 after := db newTransaction getRootObject: 'people'.
-lesson check: 'both blind writes merged, the index counts them' is: (inCity value: after value: 'Oslo') equals: 153.
-lesson check: 'and the merged version keeps its indexes' is: after indexNames equals: #('by_age' 'by_city').
+lesson check: 'both writes are there, the index counts them' is: (inCity value: after value: 'Oslo') equals: 153.
+lesson check: 'and the new version keeps its indexes' is: after indexNames equals: #('by_age' 'by_city').
 ```
 
-Neither transaction read `'people'`, and neither new dictionary has an index. The obvious way to
-merge them onto the indexed root would be to replace it, and a concurrent commit's change would be
-lost silently. Chapter 6's merge does something else: it replays each transaction's intents
-(`setAt:value:` of 700, of 701) through the **public mutators of the current version**, and those
-mutators maintain the current version's indexes (`proto_db`, `collections/base.py` lines 594-631). The
-merge needs no index-specific rule at all.
+Each transaction reads `'people'` and writes the changed version; the mutator `setAt:value:`
+maintains both indexes in the caller, before the commit. The second commit finds that its base
+changed and conflicts on the whole root, and `run:` does its work again on the new version: both
+people are there, and the indexes count them. The commit runs no index work (the guide:
+[Writes onto an indexed root](../queries.md#writes-onto-an-indexed-root)).
 
-Two consequences, both explained in [the guide](../queries.md#index-maintenance-under-immutability-and-the-commit):
-the merge now runs index work during the commit, so it lengthens the commit
-(bench M3: standalone, a merged blind write costs what a read-modify-write costs, 39, 14 and 6
-commits per second with 0, 1 and 3 indexes on a 600-record dictionary; in a three-member cluster
-19.5, 8.0 and 2.8, since the build runs under the write permission;
-[deviations.md](../deviations.md#the-final-comparison-plan-task-10)); and if two transactions add an index of the
-same name concurrently, the second commit is `PBConflictError`.
+Until protoBaseST's phase 4 both writes here were blind (a new dictionary holding one person) and
+the commit merged them, replaying each transaction's intents through the current version's
+mutators inside the commit. `proto_db` rc6 retired that merge (R11: a collection assigned to a root
+replaces it, compared with its base), and protoBaseST did too. Writers of different keys of one
+collection will compose without a retry when the linked collections land.
 
 ## What an index costs on every write
 
@@ -199,7 +199,7 @@ an equal representative: `1`, `1.0` and `Decimal 1.00` are one key and three val
 | `PBEqualityIndex` | `eq:`, `in:`, `ne:`, `isNone`, `notNone` | |
 | `PBRangeIndex` | the same, and `<`, `<=`, `>`, `>=`, `between:and:` and its three half-open forms | yields its elements in key order, which ordered reads and pages use (chapter 19) |
 
-A `PBVectorIndex` is maintained the same way since 0.4.0: every mutator and every merge runs its
+A `PBVectorIndex` is maintained the same way since 0.4.0: every mutator runs its
 hooks, as `proto_db`'s do ([chapter 20](20-vector-search.md)). An index of a kind protoBaseST does
 not know is not: a collection holding one keeps refusing every change, naming it, because
 maintaining its other indexes and not that one would write a stale index (spec 3.3, ruling IQ5a).
@@ -261,8 +261,7 @@ always gives the same key, whatever the time, the process or any state outside t
 index stores the keys the block computed; an extractor that reads the clock, a counter or a global
 gives keys that no later scan can reproduce, and the index then disagrees with its elements
 silently. Nothing can check purity, so it is a documented contract, as in `proto_db`
-(`keyspec.py` lines 60-83). The block must also be thread-safe: it may run on any actor, and during a
-merge it runs in the publisher.
+(`keyspec.py` lines 60-83). The block must also be thread-safe: it may run on any actor.
 
 **A name keeps its meaning.** The name and the declared version are the extractor's identity
 across processes, never its code. Binding a registered name to another block is refused; changing
@@ -274,36 +273,30 @@ one that did not: a lookup reads only the stored trees. But any change to that c
 `validate`, needs the extractor and signals `PBValidationError` naming it and telling the program to
 register it. It is never rebuilt or dropped silently.
 
-## An extractor runs inside the commit
+## A failing extractor fails at the call
 
-The merge of the previous sections replays intents through the current version's mutators, so
-during a merge the publisher runs the current version's extractors. That is application code inside
-the commit, which the publisher otherwise never runs. The maintainer's ruling IQ1 accepts it: **an
-exception raised by an extractor fails only the commit whose merge ran it, standalone, in a group
-commit and in a cluster round.** Standalone and in a group commit that is exactly what `proto_db`
-does. (In a cluster round it is the maintainer's choice and a deviation from `proto_db` rc4, which
-fails the whole round; see
-[deviations.md](../deviations.md#cluster-mode).) protoBaseST adds no error class of its
-own and does not wrap it, because `proto_db`'s `KeySpec.extract` does not either
-(`keyspec.py`, `KeySpec.extract`). The caller receives a copy of the exception: the same class,
-text and fields, but not the same object, where `proto_db` raises the object itself
-(`transactions.py:1121`); compare class and text, never identity.
+A mutator of an indexed collection runs its extractors in the transaction's own thread, at the
+call, so an exception an extractor raises reaches the program there, before anything is committed.
+protoBaseST adds no error class of its own and does not wrap it, because `proto_db`'s
+`KeySpec.extract` does not either (`keyspec.py`, `KeySpec.extract`).
 
 ```smalltalk
-nameless setRootObject: 'people' value: (nameless newDictionary setAt: 800 value: (nameless newObject: { 'city' -> 'Oslo' })).
-named setRootObject: 'people' value: (named newDictionary setAt: 801 value: (named newObject: { 'name' -> 'person801'. 'city' -> 'Oslo' })).
-lesson check: 'the commit whose merge ran the failing extractor fails with the block''s own error'
-    signals: NamelessPerson containing: 'a person without a name' during: [nameless commit].
+lesson check: 'the mutator that runs the failing extractor signals the block''s own error'
+    signals: NamelessPerson containing: 'a person without a name'
+    during: [(nameless getRootObject: 'people') setAt: 800 value: (nameless newObject: { 'city' -> 'Oslo' })].
+nameless abort.
+named setRootObject: 'people' value: ((named getRootObject: 'people') setAt: 801 value: (named newObject: { 'name' -> 'person801'. 'city' -> 'Oslo' })).
 named commit.
 people := db newTransaction getRootObject: 'people'.
 lesson check: 'the other commit went through' isTrue: (people has: 801).
 lesson check: 'and the failed one left nothing behind' isTrue: (people has: 800) not.
 ```
 
-The nameless person passed every check in its own transaction, because its new dictionary had no
-index. Only the merge onto the indexed root ran `'name_length'`, and only then did it fail. Outside a
-merge the same error appears earlier and more plainly: a mutator of an indexed collection runs the
-extractor in the transaction's own thread, at the call.
+The nameless person never reaches the root: `setAt:value:` on the indexed collection ran
+`'name_length'`, which failed, and the transaction is aborted with nothing written. *Retired (phase
+4, Task 8):* until then a blind write of a new, unindexed dictionary passed every check in its own
+transaction and failed only in the commit, when the merge ran the extractor there (ruling IQ1); no
+application code runs in a commit any more.
 
 The check names the program's own class, `NamelessPerson` (an `Error` subclass the program
 defines), not `Error`: the commit signals exactly the block's exception, neither wrapped in a
@@ -316,10 +309,9 @@ without a name").
 
 - A walk costs the size of the collection; a hand-kept index costs every writer's memory, and fails
   silently.
-- An index is part of the collection version: every mutator, and every merge, answers data and
-  indexes computed together, and a snapshot keeps its own.
+- An index is part of the collection version: every mutator answers data and indexes computed
+  together, and a snapshot keeps its own.
 - An index costs a tree update per write: index what you query.
 - `MISSING` is not `nil`; an absent key satisfies no comparison.
 - An extractor is a named, pure block, registered in every process that changes the collection; if
-  it fails during a merge, only that commit fails, with the block's exception (standalone, in a
-  group commit and in a cluster round).
+  it fails, the mutator call signals the block's exception, in the caller.

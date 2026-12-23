@@ -5,7 +5,7 @@ Import from: 'protobase'.
 Import from: '../unit/_check'.
 
 | dir space db invoices inv paid reader other outcome attempts acme lines
-  totals tags seen asOf moment1 moment2 mine theirs v |
+  totals tags seen asOf moment1 moment2 v |
 | c |
 c := Check new.
 PBObject subclass: #Invoice.
@@ -130,8 +130,8 @@ reader getRootObject: 'hits'.
 db newTransactionDo: [:other | other setRootObject: 'hits' value: 7].
 reader setRootObject: 'hits' value: 8.
 outcome := [reader commit. 'committed'] on: PBConflictError do: [:e | e messageText].
-outcome.                                      "=> 'Root ''hits'' of database ''erp'' was changed by a concurrent commit'"
-c that: 'tutorial' is: (outcome) equals: 'Root ''hits'' of database ''erp'' was changed by a concurrent commit'.
+outcome.                                      "=> 'Root ''hits'' of database ''erp'' was changed by a concurrent commit (unit ROOT)'"
+c that: 'tutorial' is: (outcome) equals: 'Root ''hits'' of database ''erp'' was changed by a concurrent commit (unit ROOT)'.
 reader isActive.                              "=> false"
 c that: 'tutorial' is: (reader isActive) equals: false.
 attempts := 0.
@@ -150,16 +150,15 @@ other := db newTransaction.
 reader setRootObject: 'tags' value: (reader newDictionary setAt: 'urgent' value: true).
 other setRootObject: 'tags' value: (other newDictionary setAt: 'paid' value: false).
 reader commit.
-other commit.
+outcome := [other commit. 'committed'] on: PBConflictError do: [:e | e unit kindName].
+outcome.                                      "=> 'root'"
+c that: 'tutorial' is: (outcome) equals: 'root'.
 seen := (db newTransaction getRootObject: 'tags') keys.
-seen.                                         "=> #('paid' 'urgent')"
-c that: 'tutorial' is: (seen) equals: #('paid' 'urgent').
-mine := PBDictionary new setAt: 'a' value: 1.
-theirs := PBDictionary new setAt: 'b' value: 2.
-mine opLog.                                   "=> PBFrozenList(PBTuple('set', 'a', 1))"
-c that: 'tutorial' is: (mine opLog) printString equals: 'PBFrozenList(PBTuple(''set'', ''a'', 1))'.
-(mine rebaseOnto: theirs) keys.               "=> #('a' 'b')"
-c that: 'tutorial' is: ((mine rebaseOnto: theirs) keys) equals: #('a' 'b').
+seen.                                         "=> #('urgent')"
+c that: 'tutorial' is: (seen) equals: #('urgent').
+db run: [:tr | tr setRootObject: 'tags' value: ((tr getRootObject: 'tags') setAt: 'paid' value: false)].
+(db newTransaction getRootObject: 'tags') keys.  "=> #('paid' 'urgent')"
+c that: 'tutorial' is: ((db newTransaction getRootObject: 'tags') keys) equals: #('paid' 'urgent').
 acme := PBMutableObject name: 'customer:acme'.
 db newTransactionDo: [:tr | tr newMutable: acme name value: 'ACME S.A.'].
 moment1 := db history first committedAt.

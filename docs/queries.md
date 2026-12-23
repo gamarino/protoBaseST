@@ -4,7 +4,7 @@
 
 > **protoBaseST 0.3.0.** This guide explains the design of the
 > [indexed-queries spec](superpowers/specs/2026-11-18-indexed-queries-design.md): indexes, their
-> maintenance in every write and merge, the expression language, the planner, the query front
+> maintenance in every write, the expression language, the planner, the query front
 > end (`PBQuery`, `PBField`) and pagers (`PBPager`). Everything below about `proto_db` is read
 > from its code and documentation at `v2.0.0rc4` and cited by file. Every code block comes from a
 > program of [examples/queries/](../examples/queries/README.md) that runs as a test and checks
@@ -131,7 +131,7 @@ An index kind protoBaseST does not know is read and kept, and a collection holdi
 refusing every change with `PBNotSupportedError` naming it, because maintaining its other indexes
 and not that one would write a stale index (spec 3.3, ruling IQ5 as narrowed by IQ5a). A
 `PBVectorIndex` is not such a kind: it is maintained by its hooks in every mutator, validated and
-explained, with all three backends, and its collections are written and merged like any other
+explained, with all three backends, and its collections are written like any other
 (vectors phase V5; [Vector search](#vector-search)). Unknown kinds include a custom index kind
 written by another `proto_db` program
 (`indexing-framework.rst`, "Writing a custom index"): protoBaseST reads it as an opaque atom, keeps
@@ -238,28 +238,19 @@ is never rebuilt or dropped silently (spec 5.4).
   outside the element. The index stores the keys the block computed; an extractor that reads a
   clock or a global produces keys no later scan can reproduce, and the index disagrees with its
   elements silently. Nothing can check purity, so it is a documented contract.
-- **Thread-safe.** It may run on any actor, and during a merge in the publisher (next point).
+- **Thread-safe.** It may run on any actor (next point).
 - **Identity is the name and the declared version, never the code.** Binding a registered name to
   another block or version is `PBValidationError`. Changing what an extractor computes needs a new
   name or version, and a rebuilt index, exactly as changing an index definition does.
 
-**An extractor runs inside the commit.** A merge of a blind write onto an indexed collection replays
-the transaction's intents through the current version's mutators
-([below](#merges-of-blind-writes)), so the current version's extractors run during the commit's
-build, in the publisher (standalone) or in the round's build (cluster). That is application code in
-the commit, which the publisher otherwise never runs. Ruling IQ1 accepts it: **an exception raised
-by an extractor fails only the commit whose merge ran it, standalone, in a group commit and in a
-cluster round, and it passes through unwrapped** (exactly as `proto_db` does standalone and in a
-group commit; in a cluster round a deviation, below). There is no protoBaseST error class for it and no wrapping, because
-`proto_db`'s `KeySpec.extract` does not wrap either (plan call IP2). The caller of that commit sees
-the block's exception (as a copy: same class, text and fields, not the same object); other
-commits, before and after it and in the same round, are not affected. In a cluster round this is a
-deviation from `proto_db` rc4, whose `_permit_round` fails the whole round on a build error that is
-not a `ProtoDBError`: the maintainer chose one rule for every mode (2026-11-19;
-[deviations.md](deviations.md#cluster-mode), and an unsent proposal in
-[decisions.md](decisions.md#proposals-to-proto_db)). So an extractor
-that can fail should say in its own message what it was extracting. Outside a merge the same
-exception appears at the mutator call, in the transaction's own thread.
+**An extractor runs in the caller, never inside a commit.** Every mutator of an indexed collection
+runs the extractors of its indexes at the call, in the transaction's own thread, and an exception
+an extractor raises appears there, unwrapped: there is no protoBaseST error class for it, because
+`proto_db`'s `KeySpec.extract` does not wrap either (plan call IP2). So an extractor that can fail
+should say in its own message what it was extracting. *Retired (phase 4, Task 8):* until then the
+merge of a blind write also ran extractors in the commit's build (ruling IQ1), where an exception
+failed only that commit, standalone, in a group commit and in a cluster round; `proto_db` rc6
+retired the merge (R11), and no application code runs in a commit any more (P-C).
 
 ## The expression language
 
@@ -754,64 +745,57 @@ build took 5.6 s against 9.9 s for the fold of single additions (`proto_db`: 0.2
 **Unsaved atoms.** A new index version is an unsaved atom like a new collection version; its trees
 are new dependents of the collection, saved by the writer's existing dependents-first walk.
 
-### Merges of blind writes
+### Writes onto an indexed root
 
-A blind write of a collection built from new merges at commit by replaying the net effect of its
-operation log onto the current version (chapter 6). Onto an indexed current, the obvious merge would
-replace the root, and a concurrent commit's change would be lost silently. The merge instead
-replays the intents through **the public mutators of the current version**, which maintain the
-current version's indexes (`proto_db`, `collections/base.py:594-631`); it needs no index-specific
-rule.
+Every mutator of an indexed collection maintains its indexes in the caller, so a transaction that
+reads the root and writes the changed version commits a version whose indexes are already right.
+Two such transactions conflict on the whole root (until the linked collections of `proto_db` rc6
+land, which compose writers of different keys), and `run:` does the work again on the new version.
+A collection built from new and assigned to the root replaces it, compared with the base (rc6
+R11).
 
 <!-- example: examples/queries/merge_indexed.st -->
 
-From [examples/queries/merge_indexed.st](../examples/queries/merge_indexed.st): two blind writes
-onto a dictionary of 600 people indexed by city, committed one after the other.
+From [examples/queries/merge_indexed.st](../examples/queries/merge_indexed.st): two writers of a
+dictionary of 600 people indexed by city.
 
 ```smalltalk
-mine setRootObject: 'people' value: (mine newDictionary
+mine setRootObject: 'people' value: ((mine getRootObject: 'people')
     setAt: 700 value: (mine newObject: { 'name' -> 'person700'. 'city' -> 'Oslo' })).
-theirs setRootObject: 'people' value: (theirs newDictionary
+theirs setRootObject: 'people' value: ((theirs getRootObject: 'people')
     setAt: 701 value: (theirs newObject: { 'name' -> 'person701'. 'city' -> 'Oslo' })).
 mine commit.
-theirs commit.
+lesson check: 'the second writer conflicts on the whole root'
+    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'whole'.
+db run: [:t | t setRootObject: 'people' value: ((t getRootObject: 'people')
+    setAt: 701 value: (t newObject: { 'name' -> 'person701'. 'city' -> 'Oslo' }))].
 people := db newTransaction getRootObject: 'people'.
-lesson check: 'both blind writes merged, and the index counts them' is: (inOslo value: people) equals: 152.
-lesson check: 'the merged version keeps its index' is: people indexNames equals: #('by_city').
+lesson check: 'both people are there, and the index counts them' is: (inOslo value: people) equals: 152.
+lesson check: 'the new version keeps its index' is: people indexNames equals: #('by_city').
 lesson check: 'and the index equals a scan'
     is: ([people validate. 'clean'] on: PBCorruptionError do: [:e | e messageText]) equals: 'clean'.
 ```
 
-Index definitions are logged too: `addIndex:` logs `('@index_add' name index)` and `removeIndex:`
-logs `('@index_remove' name)`, on every logged collection class, never on `PBList`
-(`base.py:572-573`). A merge replays the element operations first, then the index-definition
-operations per name. An index that this log created and that the current version also has is a
-concurrent creation: that commit is `PBConflictError`.
+Two transactions that each create the same root with an index are two creations of one root: the
+second commit is `PBConflictError`.
 
 ```smalltalk
 one setRootObject: 'tags' value: (one newDictionary addIndex: (PBEqualityIndex name: 'by_tag' path: 'tag')).
 two setRootObject: 'tags' value: (two newDictionary addIndex: (PBEqualityIndex name: 'by_tag' path: 'tag')).
 one commit.
-lesson check: 'the second creation of the same index is a conflict'
-    signals: PBConflictError containing: 'by_tag' during: [two commit].
+lesson check: 'the second creation of the same root is a conflict'
+    signals: PBConflictError containing: 'tags' during: [two commit].
 ```
 
-Three consequences follow, each explicit:
+*Retired (phase 4, Task 8).* Until then a blind write of a collection built from new merged at
+commit: the commit replayed its operation log, index definitions included, through the current
+version's mutators, so the index work and the extractors ran in the commit's build (bench M3
+measured it; [deviations.md](deviations.md#m3-a-blind-write-merged-onto-an-indexed-current-standalone-and-in-a-cluster)).
+`proto_db` rc6 retired that merge (R11), and protoBaseST with it: no application code runs in a
+commit (P-C). What stays refused: a change to a collection holding an index of an unknown kind is
+`PBNotSupportedError`.
 
-- **The merge runs index work in the commit's build**, so an indexed root lengthens the commit.
-  Bench M3 (120 blind writes merged onto a 600-record dictionary): standalone, protoBaseST
-  commits 38.8, 14.1 and 6.0 times per second with 0, 1 and 3 indexes (`proto_db` 140, 111 and
-  81), what a read-modify-write costs (M1); in a three-member cluster 19.5, 8.0 and 2.8, because
-  the build runs under the write permission and, with three indexes, leaves too little of it for
-  the send, so rounds are refused and retried (119 to 151 retries per 120 commits)
-  ([deviations.md](deviations.md#the-final-comparison-plan-task-10); the build times per commit are measured at Task 4b,
-  [deviations.md](deviations.md#m3-a-blind-write-merged-onto-an-indexed-current-standalone-and-in-a-cluster)).
-- **Extractors run in the commit's build** ([above](#extractors-and-their-purity-contract)): an
-  exception fails only that commit, standalone, in a group commit and in a cluster round.
-- **What is still refused.** A merge onto a collection holding a vector index or an index of an
-  unknown kind is `PBNotSupportedError`, as any change to it is.
-
-The cost on every write, merged or not, is a new version of two trees per index (the key groups,
+The cost on every write is a new version of two trees per index (the key groups,
 and the members of one group), on top of the collection's own. protoBaseST's tree operations are
 12 to 31 times slower than `proto_db`'s ([deviations.md](deviations.md#avl-operations)), so index
 what you query. Bench M1 (200 single-element transactions on a 600-record dictionary): with 0, 1
@@ -830,12 +814,10 @@ Indexes change nothing in cluster mode's protocol (spec 5.8):
   `'commit_query'` asks where a commit's records are (Phase D, not ported).
 - **Reads.** A query reads the transaction's snapshot, so in a cluster it has exactly the
   consistency `getRootObject:` has there. It never contacts a peer.
-- **Writes and merges.** Index maintenance happens in the writer's mutators before the round. A
-  merge onto an indexed current happens in the round's build, on the member that holds the write
-  permission, which is the member whose transaction it is (or its group-commit leader in the same
-  process). An extractor index therefore needs the extractor registered in that process, as in
-  standalone mode, and a merge onto an indexed root lengthens the build, which runs under the
-  cluster-wide permission (bench M3 above, cluster profile).
+- **Writes.** Index maintenance happens in the writer's mutators before the round; the round's
+  build runs no index work and no extractor (P-C). *Retired (phase 4, Task 8):* a merge onto an
+  indexed current used to run in the round's build, under the cluster-wide permission, on the
+  member whose transaction it was (bench M3, measured then, above).
 - **No new safety argument.** The build is deterministic given the transaction and the current
   root; replaying it after a lost round gives the same root, as today. An extractor's purity is
   what makes that true for an extractor index.
@@ -850,7 +832,7 @@ Indexes change nothing in cluster mode's protocol (spec 5.8):
 > ports `proto_db`'s vector indexes and vector search (`proto_db/indexing/vector.py`,
 > `vector_backends.py`; the `near[]` parts of `proto_db/query/terms.py`, `plans.py`, `planner.py`
 > and `linq.py`, all at `v2.0.0rc4`). The vectors tasks V1 to V7 built the API: the kernel (V1),
-> `near[]` terms (V2), the index (V3, V4), its collections written and merged (V5), vector search
+> `near[]` terms (V2), the index (V3, V4), its collections written (V5), vector search
 > (V6), and the planner's `near[]` rules with `PBField near:` (V7). Its code blocks come from
 > [vector_search.st](../examples/queries/vector_search.st), a port of `proto_db`'s
 > `examples/vector_search.py` that runs as a test since V7, and, for the worked plan,
@@ -947,7 +929,8 @@ validated in `proto_db`'s order, so a definition with two faults reports the sam
 
 An IVF index trains when it first holds `'nlist'` members, and retrains when its members reach
 `'retrain_growth'` times the size it was trained at; a retrain refiles every member, in bulk, inside
-the mutator (and so inside a merge or a cluster round's build) that crossed the threshold
+the mutator that crossed the threshold (in the caller; until phase 4, Task 8 also inside a merge,
+in a commit's build)
 (`vector_backends.py:636-642`). Training is `proto_db`'s pure-Python k-means, step by step:
 
 1. The members' vectors, sorted by their IEEE big-endian bytes (not by stored order: oids differ
@@ -1096,11 +1079,12 @@ own data), not by the planner.
 
 ### Writes, merges and the cluster
 
-Nothing new: a vector index is maintained in the mutators, so a merge of a blind write maintains
-the current version's vector indexes as it maintains its key-group indexes, and nothing on the
-cluster's wire changes. One cost is new: a mutator that crosses an IVF retrain threshold runs
-k-means inside that commit, standalone in the publisher, and in a cluster in the round's build under
-the cluster-wide write permission. Measured (bench VB3, 200 appends committed one by one to a list of 600
+Nothing new: a vector index is maintained in the mutators, as the key-group indexes are, and
+nothing on the cluster's wire changes. One cost is new: a mutator that crosses an IVF retrain
+threshold runs k-means in that call, in the caller. *Retired (phase 4, Task 8):* the merge of a
+blind write ran that mutator inside the commit (standalone in the publisher, in a cluster in the
+round's build under the cluster-wide write permission); the figures and the lease rule below were
+measured and derived then, for the merge. Measured (bench VB3, 200 appends committed one by one to a list of 600
 vectors of dim 8, protoST 0.16.0, the full comparison of 2026-11-22; commits per second = 200 over
 the minimum time): 34.5, 15.2 and 4.6 commits per second with no index, an exact index and an IVF
 index retraining at every 3 % of growth (`proto_db` 152.5, 130.2 and 49.3 in its reference mode,
@@ -1109,7 +1093,7 @@ retrain (k-means over every member, then the members rebuilt with their lists) t
 1.6 to 1.9 s for 630 to 700 members on protoST 0.16.0, about half of it k-means and most of the
 rest the store walk and rebuild (indicative), against 0.2 s for `proto_db`'s pure-path k-means and about 4 ms with numpy (indicative single timings,
 [deviations.md](deviations.md#vectors)). Bench VB5, 120 blind writes merged onto a vector-indexed
-dictionary of 600 (the same run, 120 commits over the minimum time): 15.4 and 4.3 commits per
+dictionary of 600 (before Task 8; VB5 is now a read-modify-write) (the same run, 120 commits over the minimum time): 15.4 and 4.3 commits per
 second standalone with an exact and an IVF index (`proto_db` 131.0 and 49.6, with numpy 114.3 and
 72.1), 7.7 and 3.4 in a three-member cluster
 ([deviations.md](deviations.md#vectors)). In a cluster the retrain runs under the write
@@ -1130,8 +1114,8 @@ drift margin have passed. A
 format-3 vector index (written before member tokens existed) is rebuilt at the first change of its
 collection, as `proto_db`'s `rebuilt_stale()` does: `empty build:` over the elements, a training
 included for IVF. An index of a kind protoBaseST does not know still keeps its collection read
-only: since V5 that is the only kind that does (ruling IQ5a). The identity of every mutator and
-merge with `proto_db`'s trees is tested at the collection level
+only: since V5 that is the only kind that does (ruling IQ5a). The identity of every mutator
+with `proto_db`'s trees is tested at the collection level
 (`tests/interop/vector_ops_identical.sh`), and `tests/interop/vector_both_directions.sh` hands
 vector-indexed collections back and forth with `proto_db` in its default mode (numpy), both sides
 validating what the other wrote (DV3).

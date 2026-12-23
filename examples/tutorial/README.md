@@ -44,7 +44,7 @@ check; a lesson that stops on an unexpected error leaves that directory behind.
 | 10 | [10_crash_recovery.st](10_crash_recovery.st) | A torn tail, a torn `space.root.tmp`, and a writer killed with `SIGKILL` | [10](../../docs/tutorial/10-crash-recovery.md) |
 | 11 | [11_python_interop.sh](11_python_interop.sh) | protoST and Python's `proto_db` on one directory | [11](../../docs/tutorial/11-python-interop.md) |
 | 12 | [12_refusals.st](12_refusals.st) | What is refused, and what each refusal protects | [12](../../docs/tutorial/12-refusals.md) |
-| 11 | [11_indexed_interop.sh](11_indexed_interop.sh) | Indexes written by Python, changed and merged onto by protoST, validated by Python (0.3.0); a vector index the same way, queried by Python (0.4.0) | [11](../../docs/tutorial/11-python-interop.md#indexes-from-both-sides) |
+| 11 | [11_indexed_interop.sh](11_indexed_interop.sh) | Indexes written by Python, changed by protoST, validated by Python (0.3.0); a vector index the same way, queried by Python (0.4.0) | [11](../../docs/tutorial/11-python-interop.md#indexes-from-both-sides) |
 | 17 | [17_indexes.st](17_indexes.st) | Indexes are part of the collection version; key specs; extractors (0.3.0) | [17](../../docs/tutorial/17-indexes.md) |
 | 18 | [18_queries_and_plans.st](18_queries_and_plans.st) | `PBQuery`, `PBField`, `explain`, and why the planner sometimes scans (0.3.0) | [18](../../docs/tutorial/18-queries-and-plans.md) |
 | 19 | [19_ordered_reads_and_pages.st](19_ordered_reads_and_pages.st) | Ordered reads, windows by rank, the obvious paging against a pager, stable pages over one snapshot (0.3.0) | [19](../../docs/tutorial/19-ordered-reads-and-pages.md) |

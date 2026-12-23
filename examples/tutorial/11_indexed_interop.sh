@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Lesson 11, indexed part: an index added by Python, changed and merged onto by protoST,
+# Lesson 11, indexed part: an index added by Python, changed by protoST,
 # validated by Python. Tutorial chapter: docs/tutorial/11-python-interop.md ("Indexes, from both
 # sides").
 #
 # What it teaches: Python's proto_db writes a collection with an equality and a range index, and
 # (0.4.0) a dictionary of documents with a vector index; protoST changes each through its mutators
-# (a replaced element, a removed one, a new one) and a blind write of its own merges onto it;
+# (a replaced element, a removed one, a new one) and adds one more in a second commit;
 # proto_db then validates every index against a scan, plans the same queries with the same indexes
 # (a VectorSearch answering what a brute force answers), and its verifier accepts the directory.
 #

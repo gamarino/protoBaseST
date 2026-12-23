@@ -93,12 +93,14 @@ lesson check: 'renamed by Python' is: ((third at: 'author') get: tr) equals: 'Ad
 ```
 
 ```smalltalk
-db newTransactionDo: [:t | t setRootObject: 'tags' value: (t newDictionary setAt: 'and' value: 'protoST')].
-lesson check: 'both tags, merged' is: (db newTransaction getRootObject: 'tags') keys equals: #('and' 'from').
+db newTransactionDo: [:t | t setRootObject: 'tags' value: ((t getRootObject: 'tags') setAt: 'and' value: 'protoST')].
+lesson check: 'both tags' is: (db newTransaction getRootObject: 'tags') keys equals: #('and' 'from').
 ```
 
-The blind write from protoST merges with Python's, exactly as two protoST writers merge
-(chapter 6): the merge is defined by the format's operation log, not by either language.
+protoST's tag lands beside Python's because protoST reads the dictionary Python committed and
+writes the changed version, as two protoST writers do (chapter 6). A blind write (a new dictionary
+holding only the tag 'and') would replace the root, in both languages: the rule is the format's
+(`proto_db` rc6, R11), not either language's.
 
 ## What makes it possible, and what it costs
 
@@ -138,8 +140,8 @@ Python writes forty people and indexes them:
         tr.set_root_object("people", people)
 ```
 
-protoST queries those indexes, changes the collection through its mutators, and merges a blind
-write onto it:
+protoST queries those indexes, changes the collection through its mutators, and adds one more
+element in a second commit:
 
 ```smalltalk
 people := db newTransaction getRootObject: 'people'.
@@ -154,10 +156,8 @@ db run: [:tr | | ps |
 ```
 
 ```smalltalk
-mine := db newTransaction.
-mine setRootObject: 'people' value: (mine newDictionary
-    setAt: 41 value: (mine newObject: { 'name' -> 'person41'. 'city' -> 'Oslo'. 'age' -> 59 })).
-mine commit.
+db run: [:tr | tr setRootObject: 'people' value: ((tr getRootObject: 'people')
+    setAt: 41 value: (tr newObject: { 'name' -> 'person41'. 'city' -> 'Oslo'. 'age' -> 59 }))].
 ```
 
 Python then checks every index against a scan, plans the same query with the same index, and runs
@@ -181,8 +181,8 @@ embedding each into a dictionary with a vector index:
         tr.set_root_object("docs", docs)
 ```
 
-protoST searches it, changes it through its mutators and merges a blind write onto it, as it did
-with the people:
+protoST searches it, changes it through its mutators and adds one more document in a second
+commit, as it did with the people:
 
 ```smalltalk
 docs := db newTransaction getRootObject: 'docs'.
@@ -223,5 +223,5 @@ PROTOST=../protoST/build_release/protost examples/tutorial/11_python_interop.sh
 
 ## What to take away
 
-- One directory, two languages, the same versions, merges across languages.
+- One directory, two languages, the same versions, the same conflict rules in both languages.
 - The price is a format discipline on every value, and `proto_db`'s names.

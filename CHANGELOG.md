@@ -11,6 +11,32 @@
   behaviour until the guards are removed. Glossary: base version, current version, intention, linked
   collection, precondition, unit.
 
+### Changed (incompatible)
+
+- **Roots and mutable cells under the precondition model; the blind-write merge retired** (phase 4, Task 8;
+  `proto_db` rc6 R1-R3, R5, R8-R11, R13, R23, R55, D77; decisions P4-22, P4-28 to P4-33). Every read and write of a
+  root or cell records a precondition in the transaction's read log, and the commit validates them all (roots
+  first, then cells, in recording order) with rc6's conflict texts (`Root 'o' of database 'db' was changed by a
+  concurrent commit (unit ROOT)`; `(unit WHOLE)`, `(unit CELL)`, `ROOT_NAMES`, `CELL_NAMES`). A root read records
+  `#root` (an object, a plain value, an absent root as `#absent`) or `#whole` (a collection, until the linked
+  collections of Task 9); `rootNames` records `#rootNames` and `mutableNames` `#cellNames`; `getMutable:` records
+  `#cell`; `newMutable:value:` records `#cell` as absent; `setRootObject:value:`, `removeRootObject:`,
+  `setMutable:value:` and `removeMutable:` record their unit with the base value, a write without a read
+  included. So a blind write of a root or cell that another commit changed meanwhile **conflicts** where 0.5.0
+  merged it or let the last writer win: a collection built from nothing, separately, or reused from another
+  transaction replaces its root, compared with the base (R11). A commit drops a leftover `__intentLog` (R55) and a
+  `__commitReport` it does not write (D77). New: `PBTransaction >> snapshotMutable:` (the base's value, not
+  recorded), `PBSnapshot`/`PBHistoryEntry >> rootNamesAfter:` and `mutableNamesAfter:` (rc6's
+  `iter_root_names(after=)`). **Removed, with no shim (P4-22):** `PBTransaction >> setRootObject:value:replace:`,
+  `readSet` and `mutableReadSet` (the read log's `preconditions` replaces both); on collections `opLog`,
+  `logComplete`, `isMergeable`, `rebaseOnto:`, `consumed` and `markConsumed`; the publisher's `_merged:onto:`
+  and `_markConsumed`. `docs/deviations.md` retires "and merged" from the indexed collections entry, the
+  mergeable-log and counted-set-log entries. The interop helpers compare `changed_<kind>` (a change applied
+  through the current's mutators) where they compared `merged_<kind>`; the benches' blind profiles (`tx_workload`
+  'blind', M3, VB5, the cluster m3 and vb5 profiles) are re-pinned (P4-32). `tests/unit/bytes_pinned.st` re-pins
+  the segment its blind write changes (P4-31). Scenarios: standalone pending 52 to 44; actors passing 5 to 30,
+  pending 1. The ERP tutorial's section 11 and the ERP demo's step 3 show the conflict and the retry.
+
 ### Changed
 
 - **`semantic_loading` runs in three parts under the runner's cap** (phase 4, Task 4, decisions P4-15 and P4-23).

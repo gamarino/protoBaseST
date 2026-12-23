@@ -1,4 +1,4 @@
-"EXPECT: concurrency actors: 31 cases, passing 5, pending 26"
+"EXPECT: concurrency actors: 31 cases, passing 30, pending 1"
 "The concurrency table with two protoST actors in one process (design spec 10.4, last line;
  plan Task 21), against proto_db v2.0.0rc6's outcomes (phase 4, Task 3; decisions P4-9 and P4-11).
  For every case of tests/interop/concurrency_cases.json, on a new space set up

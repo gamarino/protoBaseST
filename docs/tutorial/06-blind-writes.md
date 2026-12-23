@@ -6,7 +6,10 @@ Previous: [5. Transactions and conflicts](05-transactions-and-conflicts.md). Nex
 
 > **Draft.** This chapter describes protoBaseST 0.6.0, which is not written yet, so its program
 > skips. protoBaseST 0.5.0 behaves differently: it merges some writes made without reading, and
-> otherwise the last writer wins. The model is explained on one page,
+> otherwise the last writer wins. On the development branch of 0.6.0 the cells and roots already
+> follow this chapter (no merge, no last writer wins); the keys, elements and positions of a
+> collection read from a root still conflict on the whole root until its linked collections land.
+> The model is explained on one page,
 > [Preconditions](../concepts/08-preconditions.md).
 
 ## The problem

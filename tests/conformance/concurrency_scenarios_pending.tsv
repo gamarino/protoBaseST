@@ -3,15 +3,10 @@
 # the reason. The list is exact: a listed scenario that passes fails the run, and so does an unlisted failing one.
 # Task 3 wrote the standalone rows, each routed by its table row as precondition_rules.tsv routes it (Task 6, whose
 # conflicts name their unit and database, removed the 24 that then passed; Task 7, which adds keyAtPosition: and
-# positionOf:, removed the 2 that then passed); Task 10 adds
+# positionOf:, removed the 2 that then passed; Task 8, roots and mutables under the precondition model,
+# removed its 8, and the retirement of the blind-write merge broke none); Task 10 adds
 # the group rows and Task 20 the cluster rows. The n/a rows are the five scenarios that need a
 # RepeatedKeysDictionary written (P4-10).
-standalone	set_root_same_root_conflicts	8	5.roots.set_root_object: the old code publishes the second commit (last writer wins) where rc6 conflicts
-standalone	set_root_absent_both_create_conflicts	8	5.roots.set_root_object: the old code publishes the second commit (last writer wins) where rc6 conflicts
-standalone	set_root_unlinked_collection_replaces_against_base	8	5.roots.set_root_object: the old code publishes the second commit (last writer wins) where rc6 conflicts
-standalone	remove_root_conflicts_with_concurrent_set	8	5.roots.remove_root_object: the old code publishes the second commit (last writer wins) where rc6 conflicts
-standalone	set_mutable_blind_conflicts	8	5.roots.set_mutable: the old code publishes the second commit (last writer wins) where rc6 conflicts
-standalone	remove_mutable_removed_by_other_conflicts	8	5.roots.remove_mutable: the old code publishes the second commit (last writer wins) where rc6 conflicts
 standalone	dictionary_set_at_other_keys_compose	9	5.dictionary.set_at: the old code conflicts on the whole root where rc6 composes
 standalone	dictionary_set_at_same_new_key_same_value_conflicts	9	5.dictionary.set_at: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": "k", "kind": "key", "root": "d"}
 standalone	dictionary_remove_at_conflicts_with_concurrent_set	9	5.dictionary.remove_at: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": "a", "kind": "key", "root": "d"}
@@ -41,8 +36,6 @@ standalone	add_index_alone_catches_up	14	5.indexes.add_remove_index: the old cod
 standalone	write_conflicts_with_concurrent_add_index	14	5.indexes.add_remove_index: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": null, "kind": "index_defs", "root": "d"}
 standalone	get_root_collection_does_not_record_content	9	6.transaction.get_root_collection: the old code conflicts on the whole root where rc6 composes
 standalone	get_root_collection_conflicts_with_class_change	9	6.transaction.get_root_collection: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": null, "kind": "root_presence", "root": "d"}
-standalone	root_names_conflicts_with_new_root	8	6.transaction.root_names: the old code publishes the second commit (last writer wins) where rc6 conflicts
-standalone	mutable_names_conflicts_with_creation	8	6.transaction.mutable_names: the old code publishes the second commit (last writer wins) where rc6 conflicts
 standalone	dictionary_get_at_conflicts_same_key	9	6.linked.dictionary_get_at_get_has: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": "a", "kind": "key", "root": "d"}
 standalone	dictionary_has_conflicts_same_key	9	6.linked.dictionary_get_at_get_has: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": "a", "kind": "key", "root": "d"}
 standalone	dictionary_get_at_absent_conflicts_with_insert	9	6.linked.dictionary_get_at_get_has: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": "k", "kind": "key", "root": "d"}

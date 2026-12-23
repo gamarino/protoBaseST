@@ -23,7 +23,7 @@ Contents:
 8. [Keys, and what the format compares](#8-keys-and-what-the-format-compares)
 9. [Records change by new versions](#9-records-change-by-new-versions)
 10. [Conflicts and retries](#10-conflicts-and-retries)
-11. [Blind writes merge](#11-blind-writes-merge)
+11. [Blind writes conflict](#11-blind-writes-conflict)
 12. [Mutable objects, history and as-of reads](#12-mutable-objects-history-and-as-of-reads)
 13. [What the prototype refuses, and what each refusal protects](#13-what-the-prototype-refuses-and-what-each-refusal-protects)
 14. [One directory, two languages](#14-one-directory-two-languages)
@@ -48,7 +48,7 @@ temporaries are declared once, here, and every later block uses them:
 Import from: 'protobase'.
 
 | dir space db invoices inv paid reader other outcome attempts acme lines
-  totals tags seen asOf moment1 moment2 mine theirs v |
+  totals tags seen asOf moment1 moment2 v |
 ```
 
 ## 2. The model: values, versions and mutable objects
@@ -305,7 +305,7 @@ reader getRootObject: 'hits'.
 db newTransactionDo: [:other | other setRootObject: 'hits' value: 7].
 reader setRootObject: 'hits' value: 8.
 outcome := [reader commit. 'committed'] on: PBConflictError do: [:e | e messageText].
-outcome.                                      "=> 'Root ''hits'' of database ''erp'' was changed by a concurrent commit'"
+outcome.                                      "=> 'Root ''hits'' of database ''erp'' was changed by a concurrent commit (unit ROOT)'"
 reader isActive.                              "=> false"
 ```
 
@@ -329,11 +329,12 @@ attempts.                                     "=> 2"
 `PBOutcomeUnknownError` (the commit may or may not have happened) is never retried, because
 running the block again could apply it twice. Any other error aborts and propagates.
 
-## 11. Blind writes merge
+## 11. Blind writes conflict
 
-Conflicts are checked on what a transaction *read*. A transaction that builds a collection from
-nothing and writes it, without reading the root, has no stale input to protect. When both of two
-such transactions write different keys, nobody should lose:
+A write is checked too, not only a read. A transaction that builds a collection from nothing and
+assigns it to a root replaces that root, and the replacement is compared against the value the
+transaction started from: if another commit changed the root meanwhile, the later commit conflicts,
+so no writer's change is lost without anyone being told.
 
 ```smalltalk
 reader := db newTransaction.
@@ -341,28 +342,27 @@ other := db newTransaction.
 reader setRootObject: 'tags' value: (reader newDictionary setAt: 'urgent' value: true).
 other setRootObject: 'tags' value: (other newDictionary setAt: 'paid' value: false).
 reader commit.
-other commit.
+outcome := [other commit. 'committed'] on: PBConflictError do: [:e | e unit kindName].
+outcome.                                      "=> 'root'"
 seen := (db newTransaction getRootObject: 'tags') keys.
-seen.                                         "=> #('paid' 'urgent')"
+seen.                                         "=> #('urgent')"
 ```
 
-The second commit did not replace the first one's dictionary. Each collection version remembers
-the operations that built it (`opLog`), and when a root was written but not read, the commit
-*replays those operations* onto the version that is current. Both tags survive and neither side
-retried.
+The conflict names its unit: the root `tags` as a whole value. To add a tag beside the others,
+read the dictionary and write the changed version; `run:` retries the block on a new base when
+another commit got there first:
 
 ```smalltalk
-mine := PBDictionary new setAt: 'a' value: 1.
-theirs := PBDictionary new setAt: 'b' value: 2.
-mine opLog.                                   "=> PBFrozenList(PBTuple('set', 'a', 1))"
-(mine rebaseOnto: theirs) keys.               "=> #('a' 'b')"
+db run: [:tr | tr setRootObject: 'tags' value: ((tr getRootObject: 'tags') setAt: 'paid' value: false)].
+(db newTransaction getRootObject: 'tags') keys.  "=> #('paid' 'urgent')"
 ```
 
-If the second transaction had *read* `tags` first, it would have conflicted instead, and
-`setRootObject:value:replace: true` says "last writer wins" explicitly. The merge is only defined
-for the collections that support it (`PBDictionary`, `PBHashDictionary`, `PBSet`,
-`PBCountedSet`). A write that cannot be merged replaces, as `proto_db` does; an *indexed*
-collection is refused outright (section 13).
+`proto_db` 2.0.0rc6 composes two such writers of different keys without a retry, through the
+linked copies a transaction keeps of the collections it changes; protoBaseST does not have them
+yet, so for now the second writer retries. Through protoBaseST 0.5.x a blind write *merged* (the
+commit replayed the collection's operation log onto the current version) and
+`setRootObject:value:replace: true` said "last writer wins"; both are retired, as in `proto_db`
+rc6 (see the CHANGELOG).
 
 ## 12. Mutable objects, history and as-of reads
 
@@ -456,7 +456,7 @@ The verifier is outside this repository (it is `proto_db`'s). What is checked he
 by Python are dumped identically by protoST, commits from both languages stack on one directory,
 and concurrent commits from both get `proto_db`'s outcomes in 27 scenarios.
 `examples/erp/` is a worked demo: Python creates customers and invoices, protoST records payments
-and renames a customer, a blind write from each language merges, and both print the same as-of
+and renames a customer, a tag written from each language lands, and both print the same as-of
 report. See [examples/erp/README.md](../../examples/erp/README.md).
 
 Not proven: anything outside those scenarios, any `proto_db` release other than `v2.0.0rc2` (the cluster

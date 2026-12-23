@@ -212,7 +212,7 @@ roots committed about 0.93 times as many transactions per second as one member a
 hot key 0.57 times, because every commit of the cluster waits for the one permission (chapter 16, *What a commit costs*).
 
 Inside its permission the holder builds each queued transaction on the root the previous one
-produced: validation, merge and path copies are the same code as standalone mode (chapters 5 and
+produced: validation and path copies are the same code as standalone mode (chapters 5 and
 6). One rule protects the end of the window, the **send reserve**: with less than `sendReserve`
 left, the round sends nothing and its commits get a retryable `PBConflictError`. Sending at the
 last instant would turn a commit that could have been retried into one whose outcome nobody knows.

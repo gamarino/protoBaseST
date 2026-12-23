@@ -6,8 +6,8 @@
  - one PBDatabase is shared by any number of actors; each actor runs its own transactions,
    on its own worker thread, with no lock in the Smalltalk code. Commits are serialised by
    the space's publisher actor;
- - a transaction that read a contended root (the counter) conflicts and is retried by run:;
-   blind writes to a shared dictionary (the log) merge and never retry;
+ - a transaction that read a contended root (the counter, the log) conflicts and is retried
+   by run:;
  - every snapshot is consistent: counter = size of the log, because both change in one commit.
    A probe proves it in the middle of the run, without depending on timing: the first writer
    asks the probe for a snapshot after its own fifth commit and waits for the answer before
@@ -30,7 +30,7 @@ Writer >> commit: n as: aName on: aDatabase
     aDatabase run: [:tr |
         runs := runs + 1.
         tr setRootObject: 'counter' value: (tr getRootObject: 'counter') + 1.
-        tr setRootObject: 'log' value: (tr newDictionary setAt: aName , '-' , i printString value: i)]
+        tr setRootObject: 'log' value: ((tr getRootObject: 'log') setAt: aName , '-' , i printString value: i)]
       retries: 100.
     (probe notNil and: [i = 5]) ifTrue: [seen := (probe look: aDatabase) wait]].
   ^ runs.
@@ -97,7 +97,7 @@ lesson say: 'the probe saw counter ' , (mid at: 1) printString , ' with ' , (mid
 final := db newTransaction.
 log := final getRootObject: 'log'.
 lesson check: 'every increment counted' is: (final getRootObject: 'counter') equals: 40.
-lesson check: 'every log entry kept (merged, never lost)' is: log count equals: 40.
+lesson check: 'every log entry kept (never lost)' is: log count equals: 40.
 lesson check: 'one version per commit' is: db history size equals: 42.
 lesson say: '40 commits from 4 actors; the blocks ran ' , runs printString , ' times (' , (runs - 40) printString , ' retries)'.
 

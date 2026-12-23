@@ -1,7 +1,7 @@
 "_interop_read.st: protoST's last step of lesson 11 (a helper, run by 11_python_interop.sh).
 
  Usage: protost _interop_read.st <directory>
- Reads what Python committed, asserts it, and adds a blind tag of its own. The last line is
+ Reads what Python committed, asserts it, and adds a tag of its own beside Python's. The last line is
  the lesson's: '11 python interop ok (N checks)'."
 Import from: 'protobase'.
 Import from: '_lesson'.
@@ -28,7 +28,7 @@ lesson check: 'its author is the same cell' is: (third at: 'author') name equals
 lesson check: 'renamed by Python' is: ((third at: 'author') get: tr) equals: 'Adele J. Goldberg'.
 lesson check: 'versions: protoST 0 and 1, Python 2' is: (db history collect: [:e | e version]) asArray equals: #(2 1 0).
 tr abort.
-db newTransactionDo: [:t | t setRootObject: 'tags' value: (t newDictionary setAt: 'and' value: 'protoST')].
-lesson check: 'both tags, merged' is: (db newTransaction getRootObject: 'tags') keys equals: #('and' 'from').
+db newTransactionDo: [:t | t setRootObject: 'tags' value: ((t getRootObject: 'tags') setAt: 'and' value: 'protoST')].
+lesson check: 'both tags' is: (db newTransaction getRootObject: 'tags') keys equals: #('and' 'from').
 space close.
 lesson finish.

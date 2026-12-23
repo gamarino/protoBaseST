@@ -74,8 +74,8 @@ Smalltalk code can share its database with another language?
   value without a lock, and a value can be handed to any number of threads without a copy
   (chapter 9).
 - **Perennial history.** Every committed version stays readable, by design, not as a by-product.
-- **Merges of blind writes**, defined by the file format, so that they also merge with another
-  language's writers (chapters 6 and 11).
+- **Conflict rules defined by the file format's model** (`proto_db` rc6's preconditions), so that
+  they hold the same against another language's writers (chapters 6 and 11).
 - **A shared format.** One directory, opened by protoST and by Python, with the same answers in
   every scenario tested.
 - **Multi-core in one process**: protoST actors on native threads (chapter 9).
