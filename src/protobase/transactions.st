@@ -134,6 +134,7 @@ Import from: 'protobase/preconditions'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/linking'.
+Import from: 'protobase/commitplan'.
 Import from: 'protobase/roots'.
 Import from: 'protobase/space'.
 Import from: 'protobase/round'.
@@ -741,8 +742,14 @@ PBTransaction >> newObject: anArray
 PBTransaction >> abort
   bookkeeping swap: [:st | st checkActive withState: #aborted].
 
-"Commits the writes (design spec 7.3): the space's publisher validates the
- preconditions against the newest root, applies the writes, saves and publishes. This call queues
+"Commits the writes (design spec 7.3; rc6 spec section 8, R31-R36): the transaction is closed
+ (_prepareCommit: its linked collections' intentions sealed, its read log closed, R23), then the
+ pre-pass runs here, in the caller, without the space root (_prepass, R31): the preconditions are
+ validated against the last published root R0 (a failure is PBConflictError and nothing is queued) and the
+ writes applied on it, as a candidate. The space's publisher then decides the commit under the root: a
+ candidate built on the very root it finds is published as it is, with no validation and no storage read
+ (R64); on any other root it is validated by the diff R0 -> R1 (R65) and its writes reapplied (R32, R34);
+ with no candidate, the preconditions are validated fully against that root (pre-flight F31). This call queues
  the commit on the space's round runner as a PBCommitEntry (round.st) and
  waits for its Future (PBObjectSpace >> _commitEntry:): the runner decides
  the commits queued together as one group (proto_db D52) and, while the root
@@ -759,18 +766,65 @@ PBTransaction >> abort
  publish failed and its outcome could not be decided. The transaction ends
  either way: committed, or aborted after a failure (proto_db commit)."
 PBTransaction >> commit
-  | st committed space |
+  | space |
+  space := database space.
+  ^ self _commitThrough: [:entry | space _commitEntry: entry].
+
+"commit, with aBlock given the PBCommitEntry in place of the space's queue: the space's commit sends it to
+ _commitEntry:, which queues it on the round runner and waits; a test's group mode (tests/conformance
+ _scenario_ops.st, rc6 tests/support/modes.py) publishes it from inside a round, as that round's first entry.
+ The transaction is #committed when aBlock returns, #aborted when it signals."
+PBTransaction >> _commitThrough: aBlock
+  | st committed space candidate |
   bookkeeping swap: [:current | st := current checkActive. current withState: #preparing].
   committed := false.
   space := database space.
   [self _prepareCommit.
    bookkeeping swap: [:current | st := current. current withState: #committing].
+   "R23: no intention, nothing validated, nothing published."
    st hasNoWrites ifFalse: [
-     space _commitEntry: (retry value isNil
-       ifTrue: [PBCommitEntry transaction: self willRetry: false deadline: space _deadline]
-       ifFalse: [PBCommitEntry transaction: self willRetry: retry value last caller: retry value first deadline: space _deadline])].
+     "R31: the pre-pass, in the caller; a conflict here never takes the space root."
+     candidate := self _prepass.
+     aBlock value: (PBCommitEntry transaction: self
+       willRetry: (retry value isNil ifTrue: [false] ifFalse: [retry value last])
+       caller: (retry value isNil ifTrue: [nil] ifFalse: [retry value first])
+       deadline: space _deadline candidate: candidate)].
    committed := true]
     ensure: [bookkeeping swap: [:current | current withState: (committed ifTrue: [#committed] ifFalse: [#aborted])]].
+
+"=== the pre-pass (in the caller) =============================================="
+
+"The pre-pass (rc6 _prepass, R31, R64; commitplan.st), in the caller, without the space root: the last
+ published root R0 (PBObjectSpace >> _publishedRecordFor:), every precondition validated against it (a
+ failure signals PBConflictError before anything is queued: the root lock is never taken, R31), the writes
+ applied on it (_appliedOn:, reapplying the linked writes when R0 is not the base, R34), answered as a
+ PBCandidate with the PBDeltaPlan of the read log. The candidate's maps are unsaved: the space's round
+ runner, the one writer of its storage, saves them before it takes the root lock (PBCommitEntry >>
+ writtenAtoms; decision P4-47). nil when the space has no published root, or when R0 cannot be read here
+ (the space answers no record: a cluster space, until Task 19): the round then validates fully against
+ R1 (rc6 F31). The database removed in R0 is PBConflictError naming no unit."
+PBTransaction >> _prepass
+  | st record space r0space r0root maps |
+  st := bookkeeping value.
+  space := database space.
+  record := space _publishedRecordFor: self.
+  record isNil ifTrue: [^ nil].
+  record pointer = snapshotPointer
+    ifTrue: [r0space := spaceRoot. r0root := dbRoot]
+    ifFalse: [
+      r0space := space _spaceRootAt: record.
+      r0root := space _databaseRootNamed: database name in: r0space.
+      r0root isNil ifTrue: [^ (PBConflictError text: 'Database ' , (PBCodec repr: database name) , ' no longer exists'
+        unit: nil database: database name) signal].
+      self _checkPreconditions: st log roots: r0root objects cells: r0root mutables].
+  maps := self _appliedOn: r0root log: st log.
+  "The round that publishes the candidate writes the new database root into R0's database map, whose
+   index set (empty: an engine map holds no index) that write consults: read here, outside the root, so
+   that round reads nothing from the storage (R64)."
+  r0space databases _indexes isEmpty.
+  space _traceCommit: { #prepass. self. record pointer }.
+  ^ PBCandidate pointer: record pointer space: r0space root: r0root objects: maps first mutables: maps last
+    plan: (PBDeltaPlan preconditions: st log preconditions ranges: st log ranges).
 
 "The commit's preparation, in the caller, before the commit is queued (rc6 _prepare_writes and
  _record_linked_values; the state is #preparing, so nothing else changes the transaction):
@@ -822,52 +876,115 @@ PBTransaction class >> commitReportRoot
 
 "The new PBSpaceRoot of this transaction's commit on the root record
  aRootRecord, read under the root lock (nil: an empty space), unsaved, built
- after the validation of the preconditions (rc6 _build_root). PBConflictError when a precondition does
- not hold or the database no longer exists."
+ after the validation of the preconditions (rc6 _build_root), with no pre-pass candidate: the full
+ validation against R1. PBConflictError when a precondition does not hold or the database no longer
+ exists."
 PBTransaction >> _buildOn: aRootRecord
-  ^ self _buildOn: aRootRecord stamp: nil.
+  ^ self _buildOn: aRootRecord stamp: nil candidate: nil.
 
-"As _buildOn:, with aStampOrNil: nil for a standalone commit (the same root, byte for byte),
- { term. epoch } for a cluster commit, whose space root carries the stamp and the root it was
- built on as its previous (PBSpaceRoot databases:stamp:previous:, proto_db _build_root with a
- _ClusterStamp). Engine code only: the validation compares tokens, the application sets and removes
- entries (P-C)."
 PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil
-  | st space current root newObjects currentObjects cells newRoot |
+  ^ self _buildOn: aRootRecord stamp: aStampOrNil candidate: nil.
+
+"The new PBSpaceRoot of this transaction's commit on the root record aRootRecord, read under the root
+ (rc6 _build_root, R64, R65): with aCandidateOrNil (the pre-pass's PBCandidate) built on R0 and aRootRecord
+ that very root (by pointer, A-6), the candidate's maps are published as they are: no validation, no
+ reapplication, no storage read (R64; only a round's first entry can find it, R32). Otherwise, on the root
+ the transaction started from, nothing changed; on any other root R1, the database must still exist
+ (PBConflictError naming no unit) and the preconditions must hold: by the diff R0 -> R1 after a pre-pass
+ (_deltaCheck:on:, R65), fully without one (_checkPreconditions:roots:cells:); then the writes are applied
+ on R1 (_appliedOn:log:, R34). The new version: version + 1, previous the current version, origin carried,
+ committedAt max(now, previous committedAt) in UTC. aStampOrNil: nil for a standalone commit (the same root,
+ byte for byte), { term. epoch } for a cluster commit, whose space root carries the stamp and the root it was
+ built on as its previous (PBSpaceRoot databases:stamp:previous:, proto_db _build_root with a _ClusterStamp).
+ Engine code only (P-C): the validation compares tokens, the application sets and removes entries."
+PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateOrNil
+  | st space pointer current root newObjects cells maps newRoot |
   st := bookkeeping value.
   st state == #committing ifFalse: [
     ^ PBUserError signal: 'PBTransaction: only a committing transaction is built, not a ' , st state asString , ' one'].
   space := database space.
-  (aRootRecord isNil ifTrue: [nil] ifFalse: [aRootRecord pointer]) = snapshotPointer
+  pointer := aRootRecord isNil ifTrue: [nil] ifFalse: [aRootRecord pointer].
+  (aCandidateOrNil notNil and: [pointer = aCandidateOrNil pointer])
     ifTrue: [
-      "The very root the transaction started from: nothing changed since."
-      current := spaceRoot.
-      root := dbRoot]
+      space _traceCommit: { #candidate. self }.
+      current := aCandidateOrNil space.
+      root := aCandidateOrNil root.
+      newObjects := aCandidateOrNil objects.
+      cells := aCandidateOrNil mutables]
     ifFalse: [
-      current := space _spaceRootAt: aRootRecord.
-      root := space _databaseRootNamed: database name in: current.
-      root isNil ifTrue: [^ (PBConflictError text: 'Database ' , (PBCodec repr: database name) , ' no longer exists'
-        unit: nil database: database name) signal].
-      self _checkPreconditions: st log roots: root objects cells: root mutables].
-  currentObjects := root objects.
+      pointer = snapshotPointer
+        ifTrue: [
+          "The very root the transaction started from: nothing changed since."
+          current := spaceRoot.
+          root := dbRoot]
+        ifFalse: [
+          current := space _spaceRootAt: aRootRecord.
+          root := space _databaseRootNamed: database name in: current.
+          root isNil ifTrue: [^ (PBConflictError text: 'Database ' , (PBCodec repr: database name) , ' no longer exists'
+            unit: nil database: database name) signal].
+          aCandidateOrNil isNil
+            ifTrue: [
+              space _traceCommit: { #full. self }.
+              self _checkPreconditions: st log roots: root objects cells: root mutables]
+            ifFalse: [self _deltaCheck: aCandidateOrNil on: root]].
+      maps := self _appliedOn: root log: st log.
+      newObjects := maps first.
+      cells := maps last].
+  newRoot := PBDatabaseRoot objects: newObjects mutables: cells version: root version + 1
+    committedAt: (PBDatabaseRoot committedAfter: root committedAt) origin: root origin previous: root.
+  ^ PBSpaceRoot databases: (current databases _engineAt: database name put: newRoot) stamp: aStampOrNil previous: current.
+
+"{ the root map. the cell map } of the PBDatabaseRoot aRoot with this transaction's writes applied as aLog
+ says (rc6 _applied_maps): each written root set as written or, a linked write, its intentions reapplied
+ on the current collection (_published:root:current:log:fresh:, R34; fresh when aRoot is the base, whose
+ linked writes already derive from it), a removed one removed if present; a leftover __intentLog dropped
+ (R55) and so is a __commitReport, since protoBaseST writes no commit report (D77), each unless the
+ transaction itself wrote it; each written cell likewise. Run on R0 by the pre-pass, in the caller, and on
+ R1 under the space root. Engine code only (P-C)."
+PBTransaction >> _appliedOn: aRoot log: aLog
+  | st currentObjects newObjects cells |
+  st := bookkeeping value.
+  currentObjects := aRoot objects.
   newObjects := currentObjects.
   st writes keysAndValuesDo: [:name :value |
     value == PBTxState removed
       ifTrue: [(newObjects has: name) ifTrue: [newObjects := newObjects _engineRemoveKey: name]]
       ifFalse: [newObjects := newObjects _engineAt: name put: (self _published: value root: name
-        current: currentObjects log: st log fresh: root == dbRoot)]].
+        current: currentObjects log: aLog fresh: aRoot == dbRoot)]].
   "R55 and D77: the leftovers of other writers, unless this transaction wrote them."
   { PBTransaction intentLogRoot. PBTransaction commitReportRoot } do: [:name |
     ((st writes includesKey: name) not and: [currentObjects has: name]) ifTrue: [
       newObjects := newObjects _engineRemoveKey: name]].
-  cells := root mutables.
+  cells := aRoot mutables.
   st mwrites keysAndValuesDo: [:name :value |
     value == PBTxState removed
       ifTrue: [(cells has: name) ifTrue: [cells := cells _engineRemoveKey: name]]
       ifFalse: [cells := cells _engineAt: name put: value]].
-  newRoot := PBDatabaseRoot objects: newObjects mutables: cells version: root version + 1
-    committedAt: (PBDatabaseRoot committedAfter: root committedAt) origin: root origin previous: root.
-  ^ PBSpaceRoot databases: (current databases _engineAt: database name put: newRoot) stamp: aStampOrNil previous: current.
+  ^ { newObjects. cells }.
+
+"The delta validation under the space root (rc6 _delta_check, R65): the PBConflictError the candidate's
+ PBDeltaPlan finds over the diff of the candidate's root (R0) and aRoot (R1), signalled. With the space's
+ verifyDelta seam on (PBDatabase >> verifyDelta:), the full validation against aRoot runs too, and an
+ outcome that differs (no conflict against a conflict, or another unit or text) is PBUnexpectedError naming
+ both (rc6 _verify_delta)."
+PBTransaction >> _deltaCheck: aCandidate on: aRoot
+  | space delta full |
+  space := database space.
+  space _traceCommit: { #delta. self. aCandidate pointer. aRoot version }.
+  delta := aCandidate plan checkFrom: aCandidate root to: aRoot for: self.
+  space _verifiesDelta ifTrue: [
+    full := self _violationIn: aRoot log: bookkeeping value log.
+    ((full isNil and: [delta isNil]) or: [full notNil and: [delta notNil and: [full unit = delta unit
+        and: [full messageText = delta messageText]]]])
+      ifFalse: [
+        ^ PBUnexpectedError signal: 'Delta validation gave ' , (self _describe: delta) , ' where full validation gives '
+          , (self _describe: full)].
+    space _traceCommit: { #verified. self }].
+  delta isNil ifFalse: [^ delta signal].
+
+PBTransaction >> _describe: aConflictOrNil
+  aConflictOrNil isNil ifTrue: [^ 'no conflict'].
+  ^ aConflictOrNil messageText , ' (unit ' , aConflictOrNil unit printString , ')'.
 
 "What the write of aValue to the root aName publishes (rc6 _write_plan, _applied_maps): a linked write
  that is not whole (neither its version nor its root in aLog) and whose base is not the current version
@@ -883,13 +1000,14 @@ PBTransaction >> _published: aValue root: aName current: aCurrentObjects log: aL
   (aBoolean or: [aValue _isWhole or: [aLog isWhole: aName]]) ifTrue: [^ aValue].
   current := aCurrentObjects getAt: aName default: PBTxState missing.
   unit := PBLinking wholeUnitOf: aName.
-  (current isClassObject not and: [current class == aValue class]) ifFalse: [
+  current class == aValue class ifFalse: [
     ^ (self _conflict: 'Root ' , (PBCodec repr: aName) , ' of database ' , (PBCodec repr: database name)
       , ' cannot take this transaction''s changes: it holds another type now' unit: unit) signal].
   (self _holdsIndexes: current) ifTrue: [
     ^ (self _conflict: 'Root ' , (PBCodec repr: aName) , ' of database ' , (PBCodec repr: database name)
       , ' cannot take this transaction''s changes: it holds an index, whose keys a reapplication would compute under the root'
       unit: unit) signal].
+  database space _traceReapplication: self.
   ^ aValue _reappliedOn: current.
 
 "The full validation of aLog against the current root map anObjects and mutable table aCells (rc6
@@ -897,16 +1015,24 @@ PBTransaction >> _published: aValue root: aName current: aCurrentObjects log: aL
  whose precondition does not hold, else the first cell unit. A range (Task 15) has no validation yet: a
  log holding one is PBUnexpectedError, never a commit that skipped it."
 PBTransaction >> _checkPreconditions: aLog roots: anObjects cells: aCells
+  (self _violationIn: anObjects cells: aCells log: aLog) ifNotNil: [:error | ^ error signal].
+
+"The PBConflictError the full validation of aLog against the PBDatabaseRoot aRoot finds, or nil."
+PBTransaction >> _violationIn: aRoot log: aLog
+  ^ self _violationIn: aRoot objects cells: aRoot mutables log: aLog.
+
+PBTransaction >> _violationIn: anObjects cells: aCells log: aLog
   | pre |
   pre := aLog preconditions.
   pre do: [:each |
     (self _isCellKind: each key kind) ifFalse: [
-      (self _rootViolation: each key expected: each value in: anObjects) ifNotNil: [:error | ^ error signal]]].
+      (self _rootViolation: each key expected: each value in: anObjects) ifNotNil: [:error | ^ error]]].
   aLog ranges isEmpty ifFalse: [
     ^ PBUnexpectedError signal: 'PBTransaction: the commit has no validation of a range precondition yet'].
   pre do: [:each |
     (self _isCellKind: each key kind) ifTrue: [
-      (self _cellViolation: each key expected: each value in: aCells) ifNotNil: [:error | ^ error signal]]].
+      (self _cellViolation: each key expected: each value in: aCells) ifNotNil: [:error | ^ error]]].
+  ^ nil.
 
 PBTransaction >> _isCellKind: aKind
   ^ aKind == #cell or: [aKind == #cellNames].
@@ -918,6 +1044,7 @@ PBTransaction >> _isCellKind: aKind
  is PBUnexpectedError: a precondition is never skipped."
 PBTransaction >> _rootViolation: aUnit expected: anExpected in: anObjects
   | kind holds |
+  database space _traceComparison: aUnit.
   kind := aUnit kind.
   kind == #rootPresence ifTrue: [^ self _presenceViolation: aUnit expected: anExpected in: anObjects].
   kind == #key ifTrue: [^ self _keyViolation: aUnit expected: anExpected in: anObjects].
@@ -962,6 +1089,7 @@ PBTransaction >> _keyViolation: aUnit expected: anExpected in: anObjects
 "The PBConflictError naming the #cell or #cellNames aUnit when its precondition anExpected does not hold
  against the mutable table aCells, else nil (rc6 _cell_violation, its texts)."
 PBTransaction >> _cellViolation: aUnit expected: anExpected in: aCells
+  database space _traceComparison: aUnit.
   aUnit kind == #cell ifTrue: [
     (PBTokens same: anExpected as: (PBTokens of: (aCells getAt: aUnit key default: PBTxState missing))) ifTrue: [^ nil].
     ^ self _conflict: 'Mutable ' , (PBCodec repr: aUnit key) , ' of database ' , (PBCodec repr: database name)

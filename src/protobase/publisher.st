@@ -87,6 +87,7 @@ Import from: 'protobase/framing'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/roots'.
 Import from: 'protobase/format'.
+Import from: 'protobase/commitplan'.
 
 Object subclass: #PBPublisher instanceVariableNames: 'space storage'.
 
@@ -159,7 +160,8 @@ PBPublisher >> _roundOf: entries at: aCollection into: results
   built := OrderedCollection new.
   aCollection do: [:i |
     [| pointer |
-     pointer := storage save: (self _build: (entries at: i) on: record).
+     "The build and its save hold the space root (P-C): PBRootHeld isHeld answers true inside."
+     pointer := PBRootHeld during: [storage save: (self _build: (entries at: i) on: record)].
      record := PBRootRecord segment: pointer segmentBytes offset: pointer offset
        epoch: (current isNil ifTrue: [1] ifFalse: [current epoch + 1]).
      built addLast: i]
@@ -189,7 +191,7 @@ PBPublisher >> _build: anEntry on: aRecord
  cluster/round.st)."
 PBPublisher >> _build: anEntry on: aRecord stamp: aStampOrNil
   anEntry isCreateDatabase ifTrue: [^ self _newDatabase: anEntry databaseName on: aRecord stamp: aStampOrNil].
-  ^ anEntry transaction _buildOn: aRecord stamp: aStampOrNil.
+  ^ anEntry transaction _buildOn: aRecord stamp: aStampOrNil candidate: anEntry candidate.
 
 "The SpaceRoot of aRecord with the database aName added at version 0
  (proto_db ObjectSpace.new_database): empty objects and mutables, no

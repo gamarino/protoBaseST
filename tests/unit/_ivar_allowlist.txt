@@ -79,7 +79,9 @@ _PBLoadResolver>>_setStorage:chain:
 _PBNameMap>>_setEntries:
 _PBPlace>>_setPointer:storage:
 PBPublisher>>_setSpace:
-PBCommitEntry>>_setTransaction:name:willRetry:caller:deadline:
+PBCommitEntry>>_setTransaction:name:willRetry:caller:deadline:candidate:
+PBCandidate>>_setPointer:space:root:objects:mutables:plan:
+PBDeltaPlan>>_setPreconditions:ranges:
 PBRoundRunner>>_setSpace:publisher:queue:scheduled:delay:proxy:cluster:
 PBClusterRound>>_setSpace:publisher:proxy:
 PBLogScan>>_setPayloads:validEnd:torn:version:

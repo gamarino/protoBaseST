@@ -104,6 +104,7 @@ Import from: 'protobase/records'.
 Import from: 'protobase/roots'.
 Import from: 'protobase/format'.
 Import from: 'protobase/round'.
+Import from: 'protobase/commitplan'.
 Import from: 'protobase/cluster/tier'.
 Import from: 'protobase/cluster/persister'.
 Import from: 'protobase/modreg'.
@@ -119,7 +120,7 @@ _PBNameCheck class >> check: aName what: aWhat
 
 "=== PBObjectSpace ============================================================"
 
-Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory registries'.
+Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory registries inRound verifyDelta commitTrace'.
 
 PBObjectSpace class >> registerAtomClass: aClass
   ^ PBTypeRegistry register: aClass.
@@ -193,6 +194,12 @@ PBObjectSpace >> _setStorage: aStorage lockTimeout: milliseconds coordinator: aC
   coordinator := aCoordinator.
   tier := aTier.
   closed := Atom on: false.
+  "The test seams of the commit protocol (pre-flight F14: per space, never process-wide): the round
+   flag the round runner keeps (P4-14, PBRoundRunner >> _inRound), the delta verification
+   (PBDatabase >> verifyDelta:) and the commit trace (_traceCommits:), each off by default."
+  inRound := Atom on: false.
+  verifyDelta := Atom on: false.
+  commitTrace := Atom on: nil.
   runner := self _newRunner.
   persister := aCoordinator isNil ifTrue: [nil] ifFalse: [self _newPersister].
   ^ self.
@@ -344,6 +351,63 @@ PBObjectSpace >> _commitEntry: anEntry
   coordinator isNil ifTrue: [self _checkWritable: storage readRoot].
   (runner enqueue: anEntry) catch: [:e | anEntry future rejectWith: e].
   ^ anEntry future wait.
+
+"The last published root a commit's pre-pass validates against (R0; rc6 _published_record), for
+ aTransaction: the storage's root record, nil for an empty space. A space with a coordinator answers
+ nil: its commits run without a pre-pass, validated fully under the write permission (rc6's cluster
+ pre-pass reads the coordinator's committed root, with its own unavailable cause: Task 19). A seam: a test
+ subclass answers another record (the transaction's snapshot: rc6 tests/support/stale_prepass.py)."
+PBObjectSpace >> _publishedRecordFor: aTransaction
+  coordinator isNil ifFalse: [^ nil].
+  ^ storage readRoot.
+
+"--- the test seams of the commit protocol (pre-flight F14, P4-14; each an Atom of this space) ---"
+
+"The Atom of the round flag: true while the round runner runs a round (its own copy of this Atom,
+ PBRoundRunner >> _inRound, P4-14); read here by a test, which cannot wait on the runner's proxy from
+ inside a round."
+PBObjectSpace >> _roundFlag
+  ^ inRound.
+
+"Whether the round runner is in a round now (P4-14)."
+PBObjectSpace >> _inRound
+  ^ inRound value.
+
+"Turns the verification of every delta validation against the full one on or off (rc6 _VERIFY_DELTA,
+ for this space only; PBTransaction >> _deltaCheck:on:)."
+PBObjectSpace >> _verifyDelta: aBoolean
+  (aBoolean == true or: [aBoolean == false]) ifFalse: [
+    ^ PBValidationError signal: 'verifyDelta: takes a Boolean, not ' , aBoolean printString].
+  verifyDelta swap: [:old | aBoolean].
+
+PBObjectSpace >> _verifiesDelta
+  ^ verifyDelta value.
+
+"Starts (true: an empty trace) or stops (false) the trace of this space's commits: the events of the
+ pre-pass and of the build (#prepass, #candidate, #full, #delta, #verified, #reapplied with whether the
+ root was held, #compared with the unit a violation method compared under the root), in order."
+PBObjectSpace >> _traceCommits: aBoolean
+  commitTrace swap: [:old | aBoolean ifTrue: [#()] ifFalse: [nil]].
+
+"The events traced since _traceCommits: true (an Array), nil when the trace is off."
+PBObjectSpace >> _commitTrace
+  ^ commitTrace value.
+
+PBObjectSpace >> _traceCommit: anEvent
+  commitTrace value isNil ifTrue: [^ self].
+  commitTrace swap: [:events | events isNil ifTrue: [nil] ifFalse: [events copyWith: anEvent]].
+
+"Traces a reapplication by aTransaction, with whether the space root was held (rc6 test_prepass counts
+ the reapplications made with and without it)."
+PBObjectSpace >> _traceReapplication: aTransaction
+  commitTrace value isNil ifTrue: [^ self].
+  self _traceCommit: { #reapplied. aTransaction. PBRootHeld isHeld }.
+
+"Traces the comparison of aUnit under the root (rc6 test_delta_validation_cost_independent_of_read_set
+ counts the violation calls made while the root is held)."
+PBObjectSpace >> _traceComparison: aUnit
+  commitTrace value isNil ifTrue: [^ self].
+  PBRootHeld isHeld ifTrue: [self _traceCommit: { #compared. aUnit }].
 
 "Refuses a write over the root record aRootRecordOrNil (nil: an empty space) whose version is above
  PBFormat writeVersion: PBNotSupportedError with the text of PBFormat writeRefusalFor: (phase 1 of
@@ -694,6 +758,13 @@ PBDatabase >> space
 "The database name."
 PBDatabase >> name
   ^ dbName.
+
+"A test seam (rc6 _VERIFY_DELTA; pre-flight F14): with aBoolean true, every delta validation of a
+ commit of this database's space is checked against the full validation of the same root
+ (PBTransaction >> _deltaCheck:on:); a difference fails the commit with PBUnexpectedError. Per space,
+ off by default."
+PBDatabase >> verifyDelta: aBoolean
+  space _verifyDelta: aBoolean.
 
 "The current PBDatabaseRoot; PBValidationError when the database is gone."
 PBDatabase >> _currentRoot

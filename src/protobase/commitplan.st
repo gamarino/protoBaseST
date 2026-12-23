@@ -1,0 +1,276 @@
+"-- commitplan.st: the pre-pass candidate, the delta plan and the root-held scope --
+
+The data of the commit protocol of proto_db's precondition model (proto_db v2.0.0rc6 transactions.py
+_DeltaPlan :287, _Candidate :346, _delta_check :4942, _delta_check_collection :5003, _verify_delta :5045;
+collections/base.py changed_units :734; rc6 spec section 8, R31-R36, R64, R65, A-6; plan phase 4, Task 10).
+A commit runs in its caller's actor: close, preparation, pre-pass (PBTransaction >> commit). The pre-pass
+reads the last published root R0, validates every precondition against it, applies the writes on it and
+answers a PBCandidate. Under the space root, the round builds on the candidate when the root it reads (R1)
+is R0 by pointer (A-6, R64); otherwise it validates by the diff R0 -> R1 (PBDeltaPlan, R65) and applies the
+writes on R1 (R34).
+
+  PBCandidate pointer: p space: s root: r objects: o mutables: m plan: aPlan
+                          the pre-pass result: R0's PBAtomPointer, its PBSpaceRoot and the database's
+                          PBDatabaseRoot there, the root and cell maps with the writes applied (unsaved:
+                          the round runner saves them before it takes the root lock, PBCommitEntry >>
+                          writtenAtoms), and the PBDeltaPlan of the transaction's read log
+  PBDeltaPlan preconditions: anArray ranges: aRanges
+                          the read log's preconditions (unit -> token Associations in recording order)
+                          and ranges, arranged so that each changed unit of a diff finds the
+                          preconditions it covers by dictionary lookups, in time independent of the
+                          read set (rc6 _DeltaPlan)
+  aPlan checkFrom: r0 to: r1 for: aTransaction
+                          the PBConflictError of the violated precondition of lowest rank (the one the
+                          full validation reports first: the root units in recording order, then the
+                          cells, R33, R36) among those the diff of the PBDatabaseRoots r0 -> r1 covers,
+                          or nil (rc6 _delta_check); the violations are aTransaction's own
+                          (_rootViolation:expected:in:, _cellViolation:expected:in:), which name its
+                          database
+  aCollection changedUnitsTo: anOther root: aName
+                          the units of the root aName whose token may differ between aCollection and
+                          anOther, a saved version of the same class (rc6 changed_units): the #whole
+                          unit for a class without a structural diff; PBDictionary and PBHashDictionary
+                          answer the #key unit of every key whose stored entry differs (PBTreeDiff)
+  PBRootHeld during: aBlock
+                          aBlock, inside which PBRootHeld isHeld answers true: the round runner's lock
+                          region (PBPublisher) and the cluster round's build run inside it
+  PBRootHeld isHeld       whether the running code is inside such a region (rc6
+                          Transaction._holding_root_lock, a thread-local there; dynamic scope here, a
+                          resumable notification, so no state is shared between actors)
+
+The delta check (R65). The pre-pass proved every precondition against R0, so one holds against R1 exactly
+when its unit did not change between them. The engine diffs the two root maps and the two cell maps
+(PBTreeDiff changedEntriesFrom:to:, shared subtrees skipped by pointer, never loaded) and checks only the
+preconditions the changes cover:
+  - a changed root entry checks the root-level units of that root (#root, #whole, #rootPresence; rc6
+    _ROOT_LEVEL_KINDS), and #rootNames when the name appeared or disappeared;
+  - a changed root with fine units (#key, ...) is diffed itself: the two collections, of one class, answer
+    changedUnitsTo:root:, and the fine units recorded under each changed key are checked; a root that is
+    absent on one side, holds another class on each, answers #whole, or holds a fine unit of a kind no
+    diff answers yet (any but #key: index groups, Task 13) has every unit of it checked;
+  - a changed cell entry checks its #cell unit, and #cellNames when the name appeared or disappeared.
+Each check is the full validation's own method on R1 (aTransaction's violations), so delta and full
+validation agree by construction on every unit checked; the diff decides which ones. A range (Task 15) has
+no delta check yet: a log holding one never reaches here (the pre-pass refuses it with PBUnexpectedError).
+
+The keyed units are found by the identity PBUnit gives their key (PBUnit _idOf:, decision P4-24): 10 and
+10.0 are one unit, so a change of the key's form finds the unit recorded under either form, and the unit's
+expected token decides.
+
+Engine code only (P-C): everything runs on format data (tokens, order keys, units) and the engine's
+private reads; changedUnitsTo:root: is a listed operation of the fine-grained classes, so a class that
+redefines it is an object root, whose fine units are never recorded."
+
+Import from: 'protobase/errors'.
+Import from: 'protobase/keys'.
+Import from: 'protobase/preconditions'.
+Import from: 'protobase/avl'.
+Import from: 'protobase/treediff'.
+Import from: 'protobase/collections'.
+
+"=== PBRootHeld ================================================================"
+
+"The resumable notification of the root-held scope (rc6 _HOLDING_ROOT): answered true inside
+ PBRootHeld during:, unhandled (nil) elsewhere."
+Notification subclass: #PBRootHeld.
+
+PBRootHeld class >> during: aBlock
+  ^ aBlock on: PBRootHeld do: [:e | e resume: true].
+
+PBRootHeld class >> isHeld
+  ^ self new signal == true.
+
+"=== PBCandidate ================================================================"
+
+Object subclass: #PBCandidate instanceVariableNames: 'pointer space root objects mutables plan'.
+
+PBCandidate class >> pointer: aPointer space: aSpaceRoot root: aDatabaseRoot objects: anObjects mutables: aMutables plan: aPlan
+  ^ self basicNew _setPointer: aPointer space: aSpaceRoot root: aDatabaseRoot objects: anObjects mutables: aMutables plan: aPlan.
+
+PBCandidate >> _setPointer: aPointer space: aSpaceRoot root: aDatabaseRoot objects: anObjects mutables: aMutables plan: aPlan
+  "Runs once, on a fresh instance."
+  plan isNil ifFalse: [^ PBUserError signal: 'PBCandidate is immutable'].
+  (aPlan isKindOf: PBDeltaPlan) ifFalse: [
+    ^ PBValidationError signal: 'PBCandidate: a PBDeltaPlan was expected, not ' , aPlan printString].
+  pointer := aPointer.
+  space := aSpaceRoot.
+  root := aDatabaseRoot.
+  objects := anObjects.
+  mutables := aMutables.
+  plan := aPlan.
+  ^ self.
+
+"R0's PBAtomPointer: the round builds on the candidate when the root it reads is this one."
+PBCandidate >> pointer
+  ^ pointer.
+
+"R0's PBSpaceRoot."
+PBCandidate >> space
+  ^ space.
+
+"The database's PBDatabaseRoot in R0."
+PBCandidate >> root
+  ^ root.
+
+"The root map of R0 with the writes applied."
+PBCandidate >> objects
+  ^ objects.
+
+"The cell map of R0 with the writes applied."
+PBCandidate >> mutables
+  ^ mutables.
+
+PBCandidate >> plan
+  ^ plan.
+
+"The maps the round runner saves before it takes the root lock (they hold the new nodes the pre-pass
+ made; a saved map writes nothing)."
+PBCandidate >> atomsToSave
+  ^ { objects. mutables }.
+
+PBCandidate >> printOn: aStream
+  aStream nextPutAll: 'PBCandidate('; print: pointer; nextPut: $).
+
+"=== PBDeltaPlan ================================================================"
+
+"expected: unit -> token; rank: unit -> { 0 (a root unit) or 2 (a cell unit). its recording position };
+ byRoot: root -> its units in recording order; rootLevel: root -> its #root #whole #rootPresence
+ #indexDefs units; keyed: { kind. root. index. key id } -> units; fineRoots: the roots with a fine unit;
+ otherFine: the roots with a fine unit no structural diff answers yet (any kind but #key: their every unit is
+ checked when they change, as the full validation would); rootNames, cellNames: the name units or nil; cells: cell name -> its #cell unit."
+Object subclass: #PBDeltaPlan
+  instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots otherFine rootNames cellNames cells'.
+
+"The kinds checked once per changed root, whatever changed inside it (rc6 _ROOT_LEVEL_KINDS)."
+PBDeltaPlan class >> rootLevelKinds
+  ^ #(#root #whole #rootPresence #indexDefs).
+
+PBDeltaPlan class >> preconditions: anArray ranges: aRanges
+  ^ self basicNew _setPreconditions: anArray ranges: aRanges.
+
+PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
+  "Runs once, on a fresh instance."
+  | e r br rl k fr of cl |
+  expected isNil ifFalse: [^ PBUserError signal: 'PBDeltaPlan is immutable'].
+  e := Dictionary new. r := Dictionary new. br := Dictionary new. rl := Dictionary new.
+  k := Dictionary new. fr := Set new. of := Set new. cl := Dictionary new.
+  anArray doWithIndex: [:assoc :i | | unit kind |
+    unit := assoc key.
+    kind := unit kind.
+    e at: unit put: assoc value.
+    (kind == #cell or: [kind == #cellNames])
+      ifTrue: [
+        r at: unit put: { 2. i }.
+        kind == #cell ifTrue: [cl at: unit key put: unit] ifFalse: [cellNames := unit]]
+      ifFalse: [
+        r at: unit put: { 0. i }.
+        kind == #rootNames
+          ifTrue: [rootNames := unit]
+          ifFalse: [
+            (br at: unit root ifAbsentPut: [OrderedCollection new]) addLast: unit.
+            (PBDeltaPlan rootLevelKinds includes: kind)
+              ifTrue: [(rl at: unit root ifAbsentPut: [OrderedCollection new]) addLast: unit]
+              ifFalse: [
+                fr add: unit root.
+                kind == #key ifFalse: [of add: unit root].
+                (k at: { kind. unit root. unit index. unit _keyId } ifAbsentPut: [OrderedCollection new])
+                  addLast: unit]]]].
+  preconditions := anArray.
+  ranges := aRanges.
+  expected := e.
+  rank := r.
+  byRoot := br.
+  rootLevel := rl.
+  keyed := k.
+  fineRoots := fr.
+  otherFine := of.
+  cells := cl.
+  ^ self.
+
+PBDeltaPlan >> preconditions
+  ^ preconditions.
+
+PBDeltaPlan >> ranges
+  ^ ranges.
+
+"The PBConflictError of the violated precondition of lowest rank that the diff of the PBDatabaseRoots
+ r0 -> r1 covers, or nil (module comment)."
+PBDeltaPlan >> checkFrom: r0 to: r1 for: aTransaction
+  | seen best check missing |
+  ranges isEmpty ifFalse: [
+    ^ PBUnexpectedError signal: 'PBDeltaPlan: the commit has no validation of a range precondition yet'].
+  seen := Set new.
+  best := nil.
+  missing := PBTokens missing.
+  check := [:unit | | position error |
+    (seen includes: unit) ifFalse: [
+      seen add: unit.
+      position := rank at: unit.
+      error := position first = 2
+        ifTrue: [aTransaction _cellViolation: unit expected: (expected at: unit) in: r1 mutables]
+        ifFalse: [aTransaction _rootViolation: unit expected: (expected at: unit) in: r1 objects].
+      (error notNil and: [best isNil or: [self _rank: position before: best first]]) ifTrue: [
+        best := { position. error }]]].
+  (PBTreeDiff changedEntriesFrom: (r0 objects _stateAt: 'root') to: (r1 objects _stateAt: 'root')) do: [:entry |
+    | name |
+    name := entry at: 1.
+    (rootLevel at: name ifAbsent: [#()]) do: check.
+    (rootNames notNil and: [((entry at: 2) == missing) ~~ ((entry at: 3) == missing)]) ifTrue: [
+      check value: rootNames].
+    (fineRoots includes: name) ifTrue: [
+      self _checkCollection: name from: (entry at: 2) to: (entry at: 3) with: check]].
+  (PBTreeDiff changedEntriesFrom: (r0 mutables _stateAt: 'root') to: (r1 mutables _stateAt: 'root')) do: [:entry |
+    (cells at: (entry at: 1) ifAbsent: [nil]) ifNotNil: [:unit | check value: unit].
+    (cellNames notNil and: [((entry at: 2) == missing) ~~ ((entry at: 3) == missing)]) ifTrue: [
+      check value: cellNames]].
+  ^ best isNil ifTrue: [nil] ifFalse: [best last].
+
+"The fine units of the changed root aName that the diff of its two collections covers (rc6
+ _delta_check_collection), the stored entries anOld and aNew (PBTokens missing for an absent side): the
+ units under each changed key, or every unit of the root when the two cannot be diffed (absent on one
+ side, of another class) or the class answers #whole. A collection is stored as itself (an atom is never
+ boxed); the class test is identity, no message to the value."
+PBDeltaPlan >> _checkCollection: aName from: anOld to: aNew with: aCheck
+  | missing whole old new |
+  missing := PBTokens missing.
+  whole := (otherFine includes: aName) or: [anOld == missing or: [aNew == missing or: [anOld class ~~ aNew class]]].
+  whole ifFalse: [
+    old := _PBTree unboxed: anOld.
+    new := _PBTree unboxed: aNew.
+    (old changedUnitsTo: new root: aName) do: [:unit |
+      whole ifFalse: [
+        unit kind == #whole
+          ifTrue: [whole := true]
+          ifFalse: [
+            (keyed at: { unit kind. aName. unit index. unit _keyId } ifAbsent: [#()]) do: aCheck]]]].
+  whole ifTrue: [(byRoot at: aName ifAbsent: [#()]) do: aCheck].
+
+"Whether the rank aPosition comes before anOther: the class (roots 0, cells 2), then the position."
+PBDeltaPlan >> _rank: aPosition before: anOther
+  aPosition first = anOther first ifFalse: [^ aPosition first < anOther first].
+  ^ aPosition last < anOther last.
+
+PBDeltaPlan >> printOn: aStream
+  aStream nextPutAll: 'PBDeltaPlan('; print: preconditions size; nextPutAll: ' preconditions)'.
+
+"=== changedUnitsTo:root: ======================================================"
+
+"The units of the root aName whose token may differ between this version and anOther (rc6
+ IndexedCollection.changed_units): every unit, for a class without a structural diff."
+PBIndexedCollection >> changedUnitsTo: anOther root: aName
+  ^ { PBLinking wholeUnitOf: aName }.
+
+"The #key unit of every key whose stored value differs between the two key trees (rc6
+ Dictionary.changed_units); #whole for anOther of another class."
+PBDictionary >> changedUnitsTo: anOther root: aName
+  anOther class == self class ifFalse: [^ { PBLinking wholeUnitOf: aName }].
+  ^ (PBTreeDiff changedKeysFrom: (self _stateAt: 'root') to: (anOther _stateAt: 'root')) asArray
+    collect: [:k | PBUnit kind: #key root: aName key: k index: nil].
+
+"The #key unit of every key whose entry differs in a bucket that changed between the two bucket trees
+ (rc6 HashDictionary.changed_units); #whole for anOther of another class."
+PBHashDictionary >> changedUnitsTo: anOther root: aName
+  anOther class == self class ifFalse: [^ { PBLinking wholeUnitOf: aName }].
+  ^ (PBTreeDiff changedBucketMembersFrom: (self _stateAt: 'root') to: (anOther _stateAt: 'root')
+      elementOf: [:entry | entry at: 1]) asArray
+    collect: [:k | PBUnit kind: #key root: aName key: k index: nil].

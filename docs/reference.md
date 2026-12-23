@@ -174,17 +174,26 @@ read of a linked version once the transaction is not active records nothing (R47
 | `registry` | The registry the transaction resolves through (`proto_db`'s `Transaction.registry`): `nil` when its version lists no module; the registry of the binding it kept at the start when that binding is for its list (built at the first call, shared by every transaction on the binding); otherwise the mismatch `PBValidationError` when the space never adopted its list (see [The space binding](#the-space-binding)). A `__currentModules` that is not registry state is `PBCorruptionError` here, at the first resolution, never at the start. The registry found is kept for the transaction's life; a refusal is not. Usable after the end. |
 | `view: aRecord` | A `PBObjectView` of aRecord read through `registry`: `proto_db`'s `o.name` of an object of the transaction. The registry is asked for at the first lookup that needs it. Usable after the end. |
 
-**Commit.** `commit` queues a `PBCommitEntry` on the space's round runner and waits for its
-`Future`. A round takes every commit queued (group commit, `proto_db` D52): the publisher saves
-each commit's written atoms, takes the root lock once and reads `space.root` once, then builds
-each commit in queue order on the root the previous build produced (a root read there of version 5 or
-above, one `proto_db` upgraded after the commit was queued, refuses every commit of the round with the
-`PBFormat writeRefusalFor:` text, and nothing is published), validating every read token
-and every precondition of its read log against it, the roots' units first, then the cells', in
-recording order (`PBConflictError` naming the first that fails, with `proto_db` rc6's text, for
-that commit alone: conflicts inside a group are those of sequential commits; see [Units, tokens and
-the read log](#units-tokens-and-the-read-log)). It builds each new version from the *current*
-roots, with this transaction's writes set or removed. Nothing is merged: a write replaces its
+**Commit.** `commit` closes the transaction (R23: one with no writes publishes nothing), then runs
+the **pre-pass** in the caller, without the space root (rc6 R31): it reads the last published root R0,
+validates every precondition of the read log against it (the roots' units first, then the cells', in
+recording order; `PBConflictError` naming the first that fails, and the commit is never queued), and
+applies the writes on it, as a candidate (`PBCandidate`, `src/protobase/commitplan.st`). It then queues a
+`PBCommitEntry` carrying the candidate on the space's round runner and waits for its `Future`. A round
+takes every commit queued (group commit, `proto_db` D52): the publisher saves each commit's written atoms
+and its candidate's maps, takes the root lock once and reads `space.root` once, then builds each commit in
+queue order on the root the previous build produced (a root read there of version 5 or above, one
+`proto_db` upgraded after the commit was queued, refuses every commit of the round with the
+`PBFormat writeRefusalFor:` text, and nothing is published). A commit whose candidate was built on that very
+root (by pointer; only a round's first commit can find it, R32) is published as it is: no validation, no
+reapplication, no storage read (R64, A-6). Otherwise its preconditions are checked over the diff R0 -> R1
+only (`PBDeltaPlan`, R65: the root map's changed entries, then, for each changed collection the log read
+finely, the units `changedUnitsTo:root:` answers, `#key` units for `PBDictionary` and `PBHashDictionary`,
+then the cell map's changed entries), with the same texts and the same first unit as the full validation
+(`PBConflictError` for that commit alone: conflicts inside a group are those of sequential commits; see
+[Units, tokens and the read log](#units-tokens-and-the-read-log)). A cluster commit has no candidate yet
+(Task 19): its preconditions are checked fully against the base. It builds each new version from the
+*current* roots, with this transaction's writes set or removed. Nothing is merged: a write replaces its
 root or cell. The reserved roots `__intentLog` (left by a writer of an intents mode, R55) and
 `__commitReport` (D77) are dropped unless the commit writes them. Atoms are saved before the lock
 is taken, once. The round ends with one flush and one

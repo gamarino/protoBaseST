@@ -124,13 +124,24 @@ PBTokens class >> absent
 PBTokens class >> of: aValue
   | atoms bytes |
   aValue == Missing ifTrue: [^ #absent].
-  (aValue isKindOf: PBAtom) ifTrue: [^ aValue pointer].
+  (self _isAtom: aValue) ifTrue: [^ aValue pointer].
   atoms := OrderedCollection new.
   bytes := MessagePack encode: (PBCodec toWire: aValue atomRef: [:anAtom |
     atoms add: anAtom.
     PBCodec tokenRef value: anAtom]).
   atoms isEmpty ifTrue: [^ bytes].
   ^ PBTuple _trustedOn: { bytes. PBTuple withAll: (atoms collect: [:each | each pointer]) }.
+
+"Whether aValue is an atom, by its class's superclass chain (class identity), with no message to
+ aValue but class: a token is taken under the space root, where no code of an application class may run
+ (P-C; an application atom's isKindOf: is its own method)."
+PBTokens class >> _isAtom: aValue
+  | cls |
+  cls := aValue class.
+  [cls isNil] whileFalse: [
+    cls == PBAtom ifTrue: [^ true].
+    cls := cls superclass].
+  ^ false.
 
 "Whether aToken and anotherToken denote the same value (rc6 same_token): #absent is the same only as
  #absent; other tokens compare by value."

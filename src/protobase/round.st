@@ -98,25 +98,31 @@ Import from: 'protobase/cluster/round'.
 
 "=== PBCommitEntry ============================================================"
 
-Object subclass: #PBCommitEntry instanceVariableNames: 'transaction databaseName willRetry caller deadline future'.
+Object subclass: #PBCommitEntry instanceVariableNames: 'transaction databaseName willRetry caller deadline future candidate'.
 
 PBCommitEntry class >> transaction: aTransaction willRetry: aBoolean deadline: microseconds
   ^ self transaction: aTransaction willRetry: aBoolean caller: nil deadline: microseconds.
 
 PBCommitEntry class >> transaction: aTransaction willRetry: aBoolean caller: anObject deadline: microseconds
+  ^ self transaction: aTransaction willRetry: aBoolean caller: anObject deadline: microseconds candidate: nil.
+
+"The commit of aTransaction with its pre-pass result aCandidateOrNil (a PBCandidate, commitplan.st, or nil:
+ no pre-pass, the full validation against the round's root)."
+PBCommitEntry class >> transaction: aTransaction willRetry: aBoolean caller: anObject deadline: microseconds candidate: aCandidateOrNil
   aTransaction isNil ifTrue: [^ PBValidationError signal: 'PBCommitEntry transaction: a transaction was expected, not nil'].
-  ^ self basicNew _setTransaction: aTransaction name: nil willRetry: aBoolean caller: anObject deadline: microseconds.
+  ^ self basicNew _setTransaction: aTransaction name: nil willRetry: aBoolean caller: anObject deadline: microseconds
+    candidate: aCandidateOrNil.
 
 PBCommitEntry class >> createDatabase: aName deadline: microseconds
   aName isNil ifTrue: [^ PBValidationError signal: 'PBCommitEntry createDatabase: a database name was expected, not nil'].
-  ^ self basicNew _setTransaction: nil name: aName willRetry: false caller: nil deadline: microseconds.
+  ^ self basicNew _setTransaction: nil name: aName willRetry: false caller: nil deadline: microseconds candidate: nil.
 
 "A confirmation of the committed root (space.st _confirm; proto_db _read_storage_root's empty
  commit under the lease): no transaction, no database; the cluster round builds nothing for it."
 PBCommitEntry class >> confirmationDeadline: microseconds
-  ^ self basicNew _setTransaction: nil name: nil willRetry: false caller: nil deadline: microseconds.
+  ^ self basicNew _setTransaction: nil name: nil willRetry: false caller: nil deadline: microseconds candidate: nil.
 
-PBCommitEntry >> _setTransaction: aTransaction name: aName willRetry: aBoolean caller: anObject deadline: microseconds
+PBCommitEntry >> _setTransaction: aTransaction name: aName willRetry: aBoolean caller: anObject deadline: microseconds candidate: aCandidateOrNil
   "Runs once, on a fresh instance."
   future isNil ifFalse: [^ PBUserError signal: 'PBCommitEntry is immutable'].
   (aBoolean == true or: [aBoolean == false]) ifFalse: [
@@ -129,6 +135,7 @@ PBCommitEntry >> _setTransaction: aTransaction name: aName willRetry: aBoolean c
   willRetry := aBoolean.
   caller := anObject.
   deadline := microseconds.
+  candidate := aCandidateOrNil.
   future := Future new.
   ^ self.
 
@@ -163,10 +170,17 @@ PBCommitEntry >> deadline
 PBCommitEntry >> future
   ^ future.
 
-"The atoms written as roots or cells, saved at step 0 of every attempt (none
- for a new database)."
+"The pre-pass result (a PBCandidate), or nil."
+PBCommitEntry >> candidate
+  ^ candidate.
+
+"The atoms written as roots or cells, then the candidate's maps, saved at step 0 of every attempt, before
+ the root lock (none for a new database): the round runner is the one writer of the space's storage, so
+ the saves of a commit prepared in its caller are made here (decision P4-47)."
 PBCommitEntry >> writtenAtoms
-  ^ transaction isNil ifTrue: [#()] ifFalse: [transaction _writtenAtoms].
+  transaction isNil ifTrue: [^ #()].
+  candidate isNil ifTrue: [^ transaction _writtenAtoms].
+  ^ transaction _writtenAtoms , candidate atomsToSave.
 
 PBCommitEntry >> printOn: aStream
   aStream nextPutAll: 'PBCommitEntry('.
@@ -177,7 +191,7 @@ PBCommitEntry >> printOn: aStream
 
 "=== PBRoundRunner ============================================================"
 
-Object subclass: #PBRoundRunner instanceVariableNames: 'space publisher queue scheduled delay proxy cluster'.
+Object subclass: #PBRoundRunner instanceVariableNames: 'space publisher queue scheduled delay proxy cluster inRound'.
 
 "The first retry delay after a #locked round, and the longest, in
  milliseconds (proto_db FileStorage._acquire_process_lock: 0.001 s doubling
@@ -217,7 +231,20 @@ PBRoundRunner >> _setSpace: aSpace publisher: aPublisher queue: aQueue scheduled
   delay := aDelay.
   proxy := aProxy.
   cluster := aRound.
+  "The round flag (P4-14): the space's Atom, set only on this actor, during a round."
+  inRound := aSpace _roundFlag.
   ^ self.
+
+"Whether a round is running now (P4-14, the test hook of the rule that no application code runs under
+ the root; the production guard is Task 13's). Sent through the proxy it answers a Future; a test reads
+ the same Atom through PBObjectSpace >> _inRound."
+PBRoundRunner >> _inRound
+  ^ inRound value.
+
+"aBlock as a round: the round flag set while it runs, on this actor."
+PBRoundRunner >> _asRound: aBlock
+  inRound swap: [:old | true].
+  ^ aBlock ensure: [inRound swap: [:old | false]].
 
 "Sets the proxy cell once (from nil), before the proxy is answered."
 PBRoundRunner >> _publishProxy: anActor
@@ -305,7 +332,7 @@ PBRoundRunner >> _runRound
   queue swap: [:entries | #()].
   batch isEmpty ifTrue: [^ self].
   settled := Array new: batch size withAll: false.
-  [results := [publisher publishGroup: batch] on: Error do: [:e |
+  [results := [self _asRound: [publisher publishGroup: batch]] on: Error do: [:e |
      "publishGroup: answers every error as a result; an error here is the
       round's own and reaches every entry."
      e return: (Array new: batch size withAll: e)].

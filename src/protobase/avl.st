@@ -591,24 +591,18 @@ _PBTree class >> valueBoxMin
   ^ 256.
 
 "The form a node stores aValue in (ProtoBase boxed): a new PBValueBox for a
- String or ByteArray of at least valueBoxMin, an existing PBValueBox as it is,
- any other value itself."
+ String (not a Symbol) of at least valueBoxMin code points or a ByteArray of at
+ least valueBoxMin bytes, any other value itself (an existing PBValueBox
+ included). The test is the class's identity, with no other message to aValue:
+ the engine stores values under the space root (a path copy rebuilds the
+ nodes along its path, each holding its value through here), where no code of
+ an application class may run (P-C)."
 _PBTree class >> boxed: aValue
-  aValue _pbIsLargeNodeValue ifTrue: [^ PBNode _new: PBValueBox values: { aValue }].
-  ^ aValue.
-
-"Whether a node holds the receiver through a new PBValueBox (_PBTree boxed:):
- a String (not a Symbol) of at least valueBoxMin code points or a ByteArray of
- at least valueBoxMin bytes. A PBValueBox is kept as it is."
-Object >> _pbIsLargeNodeValue
-  ^ false.
-
-String >> _pbIsLargeNodeValue
-  self isSymbol ifTrue: [^ false].
-  ^ self size >= _PBTree valueBoxMin.
-
-ByteArray >> _pbIsLargeNodeValue
-  ^ self size >= _PBTree valueBoxMin.
+  | cls |
+  cls := aValue class.
+  (cls == String or: [cls == ByteArray]) ifFalse: [^ aValue].
+  aValue size >= self valueBoxMin ifFalse: [^ aValue].
+  ^ PBNode _new: PBValueBox values: { aValue }.
 
 _PBTree class >> heightOfNode: aNode
   ^ aNode isNil ifTrue: [0] ifFalse: [aNode height].

@@ -1669,7 +1669,7 @@ PBIndexedCollection class >> _commonOperations
       #_currentIndexesThen: #addIndex: #removeIndex: #_indexSet #_probe: #_canonical:as:
       #_canonical:as:wrapping:by: #_unitToken:key: #_storedAt: #keysAndValuesDo: #keys #values #items #getAt: #getAt:default:
       #has: #setAt:value: #removeAt: #_setAt:value: #_setAt:stored: #_removeAt: #state #stateAt: #_state #_stateAt:
-      #pointer #validate #_checkPlacement).
+      #pointer #validate #_checkPlacement #changedUnitsTo:root:).
 
 PBLinking _initializeFineGrained: {
   { PBDictionary. PBIndexedCollection _commonOperations , #(#_nodeAt: #_storedNodeAt: #keyAtPosition: #positionOf: #_window:from: #_engineAt:put: #_engineRemoveKey:) }.

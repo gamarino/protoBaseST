@@ -13,6 +13,25 @@
 
 ### Changed (incompatible)
 
+- **The commit protocol: preparation and pre-pass in the caller, delta validation, group commit** (phase 4,
+  Task 10; `proto_db` rc6 spec section 8, R31-R36, R39, R64, R65, A-6, P-D, P-F; decisions P4-46 to P4-52).
+  `commit` closes the transaction, then runs the pre-pass in the caller, without the space root: the
+  preconditions are validated against the last published root R0 (a failure is `PBConflictError`, and the
+  commit never reaches the round runner) and the writes are applied on it as a candidate (`PBCandidate`,
+  new module `src/protobase/commitplan.st`). Under the root, a candidate built on the very root the round
+  finds is published as it is: no validation, no reapplication, no storage read (R64); on any other root,
+  the preconditions are checked over the diff R0 -> R1 only (`PBDeltaPlan`, R65), with
+  `changedUnitsTo:root:` per collection class (`#key` units for `PBDictionary` and `PBHashDictionary`,
+  `#whole` otherwise), and the writes are reapplied on R1; without a candidate (a cluster space, until
+  Task 19) the preconditions are checked fully against R1. Within a group, each commit after the first is
+  validated against the root the previous one built (R32). The round runner saves the candidate's maps with
+  the written atoms before it takes the root lock (P4-47). Nothing of the application runs under the root,
+  the saves included: `PBTypeRegistry tagFor:` reads a class-to-tag map filled at registration, and the
+  large-value box test and the reapplication send no message to the value (P4-46). Test seams, per space and
+  off by default: `PBDatabase >> verifyDelta:` (every delta validation checked against the full one), the
+  commit trace, the round flag (P4-14) and `PBRootHeld`. The conformance scenarios run in the group mode too
+  (`tests/conformance/concurrency_scenarios_group.sh`).
+
 - **Linked collections: nothing of the application under the root; `state` records** (phase 4, Task 9 fix
   round 1; `proto_db` rc6 P-C, base.py `__getattr__`, R47). The commit's validation and reapplication send no
   message to an application value or class under the root: the #rootPresence and #key checks compare the

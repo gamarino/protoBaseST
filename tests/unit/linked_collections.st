@@ -1,4 +1,4 @@
-"EXPECT: ok 86"
+"EXPECT: ok 89"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -53,11 +53,12 @@ LinkedMetaReflective class >> includesSelector: aSelector
 LinkedMetaReflective class >> superclass
   ^ self error: 'the classification ran superclass of the class side'.
 
-"P-C probe. A storage that marks its validation window: from the read of the root under the root lock
- (PBPublisher step 2) to the save of the build (step 4), which is where the commit validates and builds
- (PBTransaction >> _buildOn:); the release of the lock closes it too (the publish reads the root again
- under the lock, PBPublisher >> _replaceRoot:builtOn:). The mark is the storage's own (one per space), an Atom the publisher's
- actor sets and clears."
+"P-C probe. A storage that marks its window under the space root: from the read of the root under the root
+ lock (PBPublisher step 2) to the release of the lock, so it holds the validation and the build
+ (PBTransaction >> _buildOn:stamp:candidate:), the save of every built root (whose encoding writes the tag of
+ each record's class, PBTypeRegistry tagFor:) and the publish (phase 4 Task 10 extends it past the save,
+ where Task 9 closed it). The mark is the storage's own (one per space), an Atom the publisher's actor sets
+ and clears."
 PBFileStorage subclass: #LinkedProbeStorage instanceVariableNames: 'building'.
 LinkedProbeStorage >> building
   ^ building notNil and: [building value].
@@ -70,9 +71,6 @@ LinkedProbeStorage >> readRoot
     building isNil ifTrue: [building := Atom on: false].
     building swap: [:old | true]].
   ^ answer.
-LinkedProbeStorage >> save: anAtom
-  building isNil ifFalse: [building swap: [:old | false]].
-  ^ super save: anAtom.
 LinkedProbeStorage >> unlockRoot
   building isNil ifFalse: [building swap: [:old | false]].
   ^ super unlockRoot.
@@ -91,6 +89,12 @@ LinkedProbedDictionary class >> typeName
 LinkedProbedDictionary >> isKindOf: aClass
   self class validating ifTrue: [^ self error: 'isKindOf: ran in the validation, under the space root'].
   ^ super isKindOf: aClass.
+LinkedProbedDictionary >> isClassObject
+  self class validating ifTrue: [^ self error: 'isClassObject ran in the validation, under the space root'].
+  ^ super isClassObject.
+LinkedProbedDictionary >> _pbIsLargeNodeValue
+  self class validating ifTrue: [^ self error: '_pbIsLargeNodeValue ran in the validation, under the space root'].
+  ^ false.
 
 { LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary. LinkedProbedDictionary } do: [:each |
   PBTypeRegistry register: each].
@@ -415,6 +419,23 @@ c that: 'reapplying on the probed subclass runs no subclass code under the root'
   is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. ((pdb newTransaction getRootObject: 'pd') getAt: 'x') }
   equals: #('no conflict' 3).
 c that: 'the probe saw a validation window, now closed' is: { pspace storage sawWindow. pspace storage building } equals: #(true false).
+"Task 10: the window holds the saves. A probed root written by a commit decided on a root that moved
+ (validated by the diff, reapplied under the root, its records encoded by the save) and one decided on its
+ pre-pass root (the candidate's maps saved before the lock): no subclass code runs under the root."
+a := pdb newTransaction.
+a setRootObject: 'pd' value: ((a getRootObject: 'pd') setAt: 'y' value: 4).
+pdb newTransactionDo: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'z' value: 6)].
+c that: 'saving a reapplied probed root runs no subclass code under the root'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText].
+    pdb newTransactionDo: [:y | { (y getRootObject: 'pd') getAt: 'y'. (y getRootObject: 'pd') getAt: 'z' }] }
+  equals: #('no conflict' #(4 6)).
+a := pdb newTransaction.
+a setRootObject: 'pe' value: ((a _new: LinkedProbedDictionary) setAt: 'k' value: 7).
+c that: 'publishing a new probed root runs no subclass code under the root'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText].
+    pdb newTransactionDo: [:y | (y getRootObject: 'pe') getAt: 'k'] }
+  equals: #('no conflict' 7).
+c that: 'the window closed with the lock' is: pspace storage building equals: false.
 pdb newTransactionDo: [:y | y setRootObject: 'pd' value: (y newDictionary setAt: 'k' value: 1)].
 a := pdb newTransaction. b := pdb newTransaction.
 a getRootObject: 'pd'.

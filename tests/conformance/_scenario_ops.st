@@ -383,14 +383,77 @@ ScenarioOps class >> repo
 
 "=== one scenario (rc6 test_concurrency_scenarios, standalone) ====================================="
 
-Object subclass: #ScenarioRun.
+"=== the group mode (rc6 tests/support/modes.py, phase 4 Task 10) ================================="
+
+"A space whose every round holds two commits (rc6 modes.py, the group mode): before the entries a round took
+ are built, a filler commit (the root 'n' of the database 'filler', never the test's own) is prepared and
+ published first in that round, so each commit of the test is the round's second entry: the root it finds is
+ the filler's, never its pre-pass's R0, and it is validated by the diff R0 -> R1 (R65) and reapplied on R1
+ (R32), whatever the test's sequence. Deterministic: the filler is made inside the round (PBTransaction >>
+ _commitThrough:), no thread, no wait. A filler that does not land fails the round's entries (rc6: the group
+ mode never degrades silently to a one-commit round); a round that finds the root lock held lands nothing and
+ is retried with a new filler."
+PBObjectSpace subclass: #GroupModeSpace instanceVariableNames: 'fillers'.
+GroupModeSpace >> _newRunner
+  fillers := Atom on: 0.
+  ^ PBRoundRunner space: self publisher: (GroupModePublisher space: self).
+GroupModeSpace >> fillers
+  ^ fillers value.
+GroupModeSpace >> _nextFiller
+  | n |
+  fillers swap: [:old | n := old + 1. n].
+  ^ n.
+
+PBPublisher subclass: #GroupModePublisher.
+GroupModePublisher >> publishGroup: entries
+  | filler results |
+  (entries anySatisfy: [:e | e transaction notNil]) ifFalse: [^ super publishGroup: entries].
+  filler := (space openDatabase: 'filler') newTransaction.
+  filler setRootObject: 'n' value: space _nextFiller.
+  filler _commitThrough: [:entry |
+    results := super publishGroup: { entry } , entries.
+    (results first == true or: [results first == #locked]) ifFalse: [
+      ^ (Array new: entries size) atAllPut: (PBUnexpectedError new messageText:
+        'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
+  ^ results allButFirst.
+
+Object subclass: #ScenarioRun instanceVariableNames: 'mode'.
+
+"The mode the scenarios run in: 'standalone' (the default) or 'group' (GroupModeSpace)."
+ScenarioRun >> mode: aString
+  mode := aString.
+
+"A new space of the run's mode over aDirectory, with the database 'filler' of the group mode created."
+ScenarioRun >> spaceIn: aDirectory
+  | space |
+  mode = 'group' ifFalse: [^ PBObjectSpace storage: (PBFileStorage path: aDirectory pathString)].
+  space := GroupModeSpace storage: (PBFileStorage path: aDirectory pathString).
+  (space newDatabase: 'filler') verifyDelta: true.
+  space _traceCommits: true.
+  ^ space.
+
+"nil when the group mode held: every commit of the database 'db' was validated by the diff R0 -> R1
+ (#delta in the space's trace), none published its candidate as it was or was validated fully, and at least
+ one filler landed; else the reason."
+ScenarioRun >> groupModeHeldIn: aSpace
+  | trace |
+  mode = 'group' ifFalse: [^ nil].
+  trace := aSpace _commitTrace.
+  aSpace fillers < 1 ifTrue: [^ 'group mode: no filler commit'].
+  (trace anySatisfy: [:e | (e first == #candidate or: [e first == #full]) and: [(e at: 2) database name = 'db']])
+    ifTrue: [^ 'group mode: a commit of db was not the second entry of its round'].
+  (trace anySatisfy: [:e | e first == #delta and: [(e at: 2) database name = 'db']])
+    ifFalse: [^ 'group mode: no commit of db was validated by the diff'].
+  ^ nil.
 
 "Runs aScenario on a new space in aDirectory: nil when it passes, else the reason it fails. Every error,
- MessageNotUnderstood included, is a reason (pre-flight F12): the run goes on."
+ MessageNotUnderstood included, is a reason (pre-flight F12): the run goes on. In the group mode, the
+ filler commits must have landed: one per commit of the scenario that wrote something, at least."
 ScenarioRun >> runScenario: aScenario in: aDirectory
   | space |
-  ^ [space := PBObjectSpace storage: (PBFileStorage path: aDirectory pathString).
-     [self run: aScenario on: (space newDatabase: 'db')] ensure: [space close]]
+  ^ [space := self spaceIn: aDirectory.
+     [(self run: aScenario on: (space newDatabase: 'db')) ifNil: [self groupModeHeldIn: space]]
+       ensure: [space close]]
     on: Error do: [:e | e return: e class name , ': ' , e messageText printString].
 
 ScenarioRun >> run: aScenario on: db

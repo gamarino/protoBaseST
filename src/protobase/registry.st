@@ -195,6 +195,12 @@ PBTypeRegistry class >> _register: aClass readOnlyBuiltin: aBoolean
   [ | old new additions |
     old := self _table.
     additions := OrderedCollection new.
+    "The writer's tag of aClass (tagFor:), kept under its identity hash with the class (a PBTuple of
+     { class. tag } pairs, one per class of that hash): a writer under the space root finds it with no
+     message to the class but identityHash (P-C)."
+    (self _tagEntryOf: aClass in: old) isNil ifTrue: [ | pairs |
+      pairs := (old at: aClass identityHash ifAbsent: [PBTuple _trustedOn: #()]) asArray.
+      additions add: aClass identityHash -> (PBTuple _trustedOn: (pairs copyWith: (PBTuple _trustedOn: { aClass. self canonicalTag: name })))].
     ({ name } , aliases) do: [:key |
       | entry |
       entry := old at: key ifAbsent: [nil].
@@ -313,14 +319,25 @@ PBTypeRegistry class >> checkOpaqueName: aName
 "The tag a writer puts for aClass's records and references: the alias Integer
  of a built-in type, else the declared name. aClass must be registered under
  its typeName (PBValidationError otherwise: an opaque atom's tag is the name of
- the reference it was read through, PBOpaqueAtom >> tag)."
+ the reference it was read through, PBOpaqueAtom >> tag). The tag is the one
+ register: computed and kept for the class: no message goes to aClass but
+ identityHash (an application class's typeName is its own code, and a save
+ under the space root encodes references through here, P-C)."
 PBTypeRegistry class >> tagFor: aClass
-  | name entry |
-  name := (aClass isClassObject and: [aClass respondsTo: #typeName]) ifTrue: [aClass typeName] ifFalse: [nil].
-  entry := (name isString and: [name isSymbol not]) ifTrue: [self _entryFor: name] ifFalse: [nil].
-  (entry notNil and: [(entry at: 1) == aClass and: [(entry at: 2) = name]]) ifFalse: [
+  | entry |
+  entry := self _tagEntryOf: aClass in: self _table.
+  entry isNil ifTrue: [
     ^ PBValidationError signal: 'PBTypeRegistry tagFor: ' , aClass printString , ' is not registered under its typeName'].
-  ^ self canonicalTag: name.
+  ^ entry at: 2.
+
+"The { class. tag } pair register: kept for aClass in aTable, or nil: found by aClass's identity hash,
+ then by identity."
+PBTypeRegistry class >> _tagEntryOf: aClass in: aTable
+  | pairs |
+  pairs := aTable at: aClass identityHash ifAbsent: [nil].
+  pairs isNil ifTrue: [^ nil].
+  pairs asArray do: [:pair | (pair at: 1) == aClass ifTrue: [^ pair]].
+  ^ nil.
 
 "An unloaded atom for a reference: the class of aTag at aPointer of
  aStorage; for an unknown application name, a PBOpaqueAtom that keeps the

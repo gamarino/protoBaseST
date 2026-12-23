@@ -17,7 +17,8 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-"gate: n, the number of distinct atoms step 0 must have saved before the lock can be taken (nil:
+"gate: n, the number of distinct written lists step 0 must have saved before the lock can be taken (every
+ commit here writes one new list; step 0 also saves each commit's pre-pass maps, phase 4 Task 10) (nil:
  open); armed: #before or #after fails the next rename seam of replaceRoot:, before or after the
  rename; #flush the next flushSegment; #lock the next tryLockRoot past the gate. Only the space's
  round runner calls these, one round at a time."
@@ -30,7 +31,8 @@ GateStorage >> arm: aSymbol
 GateStorage >> replaces
   ^ replaces ifNil: [0].
 GateStorage >> save: anAtom
-  (seen isNil or: [seen anySatisfy: [:each | each == anAtom]]) ifFalse: [seen add: anAtom].
+  ((seen isNil or: [(anAtom isKindOf: PBList) not]) or: [seen anySatisfy: [:each | each == anAtom]]) ifFalse: [
+    seen add: anAtom].
   ^ super save: anAtom.
 GateStorage >> tryLockRoot
   (gate notNil and: [seen size < gate]) ifTrue: [^ false].

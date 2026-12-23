@@ -83,6 +83,7 @@ Import from: 'protobase/errors'.
 Import from: 'protobase/format'.
 Import from: 'protobase/roots'.
 Import from: 'protobase/publisher'.
+Import from: 'protobase/commitplan'.
 Import from: 'protobase/cluster/rootlog'.
 Import from: 'protobase/cluster/lease'.
 Import from: 'protobase/cluster/core'.
@@ -264,7 +265,9 @@ PBClusterRound >> applyBuild: aBuild
   | t0 event |
   t0 := Time microsecondClockValue.
   event := [| root micros |
-      root := self _build: aBuild.
+      "The build holds the space root (the write permission; P-C, P4-14): the round flag and
+       PBRootHeld are set around it."
+      root := self _asRound: [PBRootHeld during: [self _build: aBuild]].
       micros := Time microsecondClockValue - t0.
       aBuild entry isNil ifFalse: [
         builds swap: [:d | | copy | copy := d copy. copy at: aBuild entry token put: micros. copy]].
@@ -316,6 +319,13 @@ PBClusterRound >> _askPermit
 "The base under aPermission (a Future)."
 PBClusterRound >> _askBase: aPermission
   ^ coordinator _baseFor: aPermission.
+
+"aBlock with the space's round flag set (P4-14; the runner's own Atom, PBRoundRunner >> _inRound)."
+PBClusterRound >> _asRound: aBlock
+  | flag |
+  flag := space _roundFlag.
+  flag swap: [:old | true].
+  ^ aBlock ensure: [flag swap: [:old | false]].
 
 "The root of aBuild, saved and labelled: a PBLabeledRoot; nil for a confirmation (proto_db
  _confirm_build: nothing to publish)."
