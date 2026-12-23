@@ -1,18 +1,18 @@
 # The rule map of proto_db's precondition model at v2.0.0rc6 (precondition_rules.sh).
 # Columns (tab-separated): rule, status (planned:<task> | covered | deferred phase-5 <reason> | n/a <reason>), tests.
-R1	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-R2	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-R3	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
+R1	covered	tests/unit/precondition_roots.st,tests/unit/precondition_transactions.st
+R2	covered	tests/unit/precondition_roots.st
+R3	covered	tests/unit/precondition_mutables.st,tests/unit/precondition_mutable_object.st
 R4	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R5	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
+R5	covered	tests/unit/precondition_roots.st,tests/unit/precondition_mutable_object.st
 R6	covered	tests/unit/precondition_units.st,tests/unit/read_log.st,tests/unit/tx_conflict_read.st
 R7	covered	tests/unit/precondition_units.st,tests/unit/read_log.st
 R8	covered	tests/unit/precondition_units.st,tests/unit/read_log.st,tests/unit/tx_read_set.st
 R9	covered	tests/unit/precondition_units.st,tests/unit/read_log.st,tests/unit/tx_read_set.st,tests/unit/tx_mutables.st
-R10	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
+R10	covered	tests/unit/precondition_mutables.st,tests/unit/precondition_roots.st
 R11	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R12	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R13	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
+R13	covered	tests/unit/precondition_transactions.st,tests/unit/precondition_mutables.st,tests/unit/precondition_mutable_object.st
 R14	planned:12	tests/unit/precondition_list.st
 R15	planned:12	tests/unit/precondition_list.st
 R16	planned:12	tests/unit/precondition_list.st
@@ -28,7 +28,7 @@ R21	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_pa
 R22	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R22.cache	n/a deviation: IQ3 protoBaseST has no query result cache	-
 R22.semantic	deferred phase-5 semantic sessions over transactions are refused until then	-
-R23	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
+R23	covered	tests/unit/precondition_transactions.st,tests/unit/precondition_mutables.st
 R24	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 R25	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 R26	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
@@ -60,7 +60,7 @@ R51	planned:19	tests/unit/cluster_preconditions.st
 R52	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
 R53	n/a protoBaseST never had the intents mode	-
 R54	n/a protoBaseST never had the intents mode	-
-R55	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
+R55	covered	tests/unit/precondition_leftovers.st,tests/interop/leftover_reserved_rc6.sh
 R56	planned:18	tests/interop/concurrency_scenarios_crossed.sh
 R57	n/a informative list of files, not a rule	-
 R58	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
@@ -99,11 +99,11 @@ P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,test
 5.list.set_at	planned:12	tests/unit/precondition_list.st
 5.list.structural	planned:12	tests/unit/precondition_list.st
 5.other.any_other_write	planned:12	tests/unit/precondition_list.st
-5.roots.new_mutable	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-5.roots.remove_mutable	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-5.roots.remove_root_object	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-5.roots.set_mutable	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-5.roots.set_root_object	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
+5.roots.new_mutable	covered	tests/unit/precondition_mutables.st,new_mutable_both_create_conflicts
+5.roots.remove_mutable	covered	tests/unit/precondition_mutables.st,remove_mutable_removed_by_other_conflicts
+5.roots.remove_root_object	covered	tests/unit/precondition_roots.st,remove_root_conflicts_with_concurrent_set
+5.roots.set_mutable	covered	tests/unit/precondition_mutables.st,set_mutable_blind_conflicts
+5.roots.set_root_object	covered	tests/unit/precondition_roots.st,tests/unit/precondition_transactions.st,set_root_same_root_conflicts,set_root_absent_both_create_conflicts,set_root_unlinked_collection_replaces_against_base
 5.set.add	planned:11	tests/unit/precondition_sets.st
 5.set.difference	planned:11	tests/unit/precondition_sets.st
 5.set.intersection	planned:11	tests/unit/precondition_sets.st
@@ -121,9 +121,9 @@ P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,test
 6.linked.queries	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 6.linked.rkd_get_at_has	planned:11	tests/unit/precondition_sets.st
 6.linked.set_has	planned:11	tests/unit/precondition_sets.st
-6.transaction.get_mutable	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-6.transaction.get_root_absent	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
+6.transaction.get_mutable	covered	tests/unit/precondition_mutables.st,get_mutable_conflicts_with_change,get_mutable_absent_conflicts_with_creation
+6.transaction.get_root_absent	covered	tests/unit/precondition_roots.st
 6.transaction.get_root_collection	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-6.transaction.get_root_object	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-6.transaction.mutable_names	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
-6.transaction.root_names	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
+6.transaction.get_root_object	covered	tests/unit/precondition_roots.st,tests/unit/precondition_transactions.st
+6.transaction.mutable_names	covered	tests/unit/precondition_mutables.st,mutable_names_conflicts_with_creation
+6.transaction.root_names	covered	tests/unit/precondition_roots.st,root_names_conflicts_with_new_root

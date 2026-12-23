@@ -1,4 +1,4 @@
-"EXPECT: ok 21"
+"EXPECT: ok 26"
 "The outcome of a commit whose publish fails (plan Task 18 and call C17, design spec 7.3
  step 8; ProtoBase _publish): the publisher re-reads space.root under the root lock.
  Three test-only subclasses of PBFileStorage fail the rename seam of replaceRoot: once
@@ -62,7 +62,7 @@ FailReread >> readRoot
   unreadable == true ifTrue: [^ PBUnexpectedError signal: 'injected failure: space.root cannot be read'].
   ^ super readRoot.
 
-| c base dir run storage space db tx versions other otherSpace |
+| c base dir run storage space db tx versions other otherSpace outcome |
 c := Check new.
 base := FileSystem temp / ('pbst-tx-outcome-' , Smalltalk pid printString).
 base deleteAll.
@@ -94,6 +94,8 @@ c that: 'the storage failed' is: storage isFailed equals: true.
 c that: 'the version is published' is: (versions value: dir) equals: #(1 0).
 c that: 'the success after a failure is logged' isTrue: (storage logged last includesSubstring: 'the commit succeeded').
 c that: 'with the value' is: (db newTransaction getRootObject: 'x') equals: 1.
+c that: 'rc6 test_publish_failure_with_root_visible_is_a_successful_commit'
+  is: { tx isActive. db newTransaction getRootObject: 'x' } equals: { false. 1 }.
 c that: 'the root lock is released' is: (other value: dir) equals: true.
 tx := db newTransaction.
 tx setRootObject: 'x' value: 2.
@@ -110,11 +112,15 @@ db := space newDatabase: 'db'.
 tx := db newTransaction.
 tx setRootObject: 'x' value: 1.
 storage arm.
-c that: 'before the rename: the original error, not an unknown outcome' is: ([tx commit. 'none'] on: Error do: [:e |
-  { e class name. e messageText includesSubstring: 'injected failure before the rename' }])
+outcome := [tx commit. 'none'] on: Error do: [:e |
+  { e class name. e messageText includesSubstring: 'injected failure before the rename' }].
+c that: 'before the rename: the original error, not an unknown outcome' is: outcome
   equals: { 'PBUnexpectedError'. true }.
 c that: 'the transaction is aborted' is: tx isActive equals: false.
 c that: 'no version was added' is: (versions value: dir) equals: #(0).
+c that: 'rc6 test_publish_failure_with_root_not_visible_raises'
+  is: { outcome first. tx isActive. versions value: dir. db newTransaction getRootObject: 'x' }
+  equals: { 'PBUnexpectedError'. false. #(0). nil }.
 c that: 'the root lock is released' is: (other value: dir) equals: true.
 space close.
 
@@ -126,8 +132,12 @@ db := space newDatabase: 'db'.
 tx := db newTransaction.
 tx setRootObject: 'x' value: 1.
 storage arm.
-c that: 'another root: a conflict' signals: PBConflictError containing: 'Another root was published' during: [tx commit].
+outcome := [tx commit. 'none'] on: Error do: [:e | { e class. e messageText }].
+c that: 'another root: a conflict' is: { outcome first. (outcome last) includesSubstring: 'Another root was published' }
+  equals: { PBConflictError. true }.
 c that: 'the transaction is aborted' is: tx isActive equals: false.
+c that: 'rc6 test_publish_failure_with_another_root_visible_is_a_conflict' is: { outcome first. tx isActive }
+  equals: { PBConflictError. false }.
 c that: 'the root is the other writer''s' is: storage readRoot epoch equals: 6.
 c that: 'the root lock is released' is: (other value: dir) equals: true.
 space close.
@@ -140,8 +150,14 @@ db := space newDatabase: 'db'.
 tx := db newTransaction.
 tx setRootObject: 'x' value: 1.
 storage arm.
-c that: 'the outcome is unknown' signals: PBOutcomeUnknownError containing: 'unknown' during: [tx commit].
+outcome := [tx commit. 'none'] on: Error do: [:e | e].
+c that: 'the outcome is unknown' is: { outcome class. outcome messageText includesSubstring: 'unknown' }
+  equals: { PBOutcomeUnknownError. true }.
 c that: 'the transaction has ended' is: tx isActive equals: false.
+c that: 'rc6 test_publish_failure_with_unreadable_root_reports_an_unknown_outcome'
+  is: { outcome isKindOf: PBUnexpectedError. outcome messageText includesSubstring: 'outcome'. tx isActive }
+  equals: { true. true. false }.
+c that: 'rc6 test_unreadable_root_reports_outcome_unknown_type' is: (outcome isKindOf: PBOutcomeUnknownError) equals: true.
 c that: 'the version was in fact published' is: (versions value: dir) equals: #(1 0).
 c that: 'the root lock is released' is: (other value: dir) equals: true.
 space close.

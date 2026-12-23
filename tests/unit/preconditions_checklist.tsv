@@ -15,41 +15,41 @@ test_preconditions_core.py::test_units_are_frozen_values	ported	tests/unit/preco
 test_preconditions_core.py::test_concurrent_records_lose_nothing	ported	tests/unit/read_log.st	rc6 test_concurrent_records_lose_nothing
 test_preconditions_core.py::test_conflict_error_keeps_its_existing_interface	ported	tests/unit/precondition_units.st	rc6 test_conflict_error_keeps_its_existing_interface
 # test_precondition_roots.py
-test_precondition_roots.py::test_object_root_write_conflicts_with_concurrent_write	deferred	8	two writers of one object root: the second conflicts on #root
-test_precondition_roots.py::test_object_roots_different_names_no_conflict	deferred	8	writes of two different object roots both commit
-test_precondition_roots.py::test_object_root_attribute_writes_conflict	deferred	8	two attribute changes of one object root conflict on #root
-test_precondition_roots.py::test_absent_root_create_conflicts_with_concurrent_create	deferred	8	two creators of one absent root conflict on #root
-test_precondition_roots.py::test_remove_root_conflicts_with_concurrent_write	deferred	8	removing a root another transaction wrote conflicts on #root
-test_precondition_roots.py::test_remove_of_an_absent_root_conflicts_with_a_concurrent_create	deferred	8	removing an absent root records #absent and conflicts with a create
-test_precondition_roots.py::test_root_names_conflicts_on_concurrent_create	deferred	8	a read of the root names conflicts with a new root
-test_precondition_roots.py::test_root_names_holds_when_only_values_change	deferred	8	a read of the root names holds when only values change
-test_precondition_roots.py::test_non_mergeable_collection_replaces_and_compares_base	deferred	8	an unlinked dictionary replaces the root and compares the base
-test_precondition_roots.py::test_collection_over_a_concurrently_removed_root_conflicts	deferred	8	assigning over a concurrently removed root conflicts on #root
-test_precondition_roots.py::test_unlinked_collection_replaces_and_compares_base	deferred	8	a fresh dictionary compares the base and replaces without a concurrent change
-test_precondition_roots.py::test_set_root_object_rejects_replace_keyword	deferred	8	set_root_object takes no replace argument any more
+test_precondition_roots.py::test_object_root_write_conflicts_with_concurrent_write	ported	tests/unit/precondition_roots.st	rc6 test_object_root_write_conflicts_with_concurrent_write
+test_precondition_roots.py::test_object_roots_different_names_no_conflict	ported	tests/unit/precondition_roots.st	rc6 test_object_roots_different_names_no_conflict
+test_precondition_roots.py::test_object_root_attribute_writes_conflict	ported	tests/unit/precondition_roots.st	rc6 test_object_root_attribute_writes_conflict
+test_precondition_roots.py::test_absent_root_create_conflicts_with_concurrent_create	ported	tests/unit/precondition_roots.st	rc6 test_absent_root_create_conflicts_with_concurrent_create
+test_precondition_roots.py::test_remove_root_conflicts_with_concurrent_write	ported	tests/unit/precondition_roots.st	rc6 test_remove_root_conflicts_with_concurrent_write
+test_precondition_roots.py::test_remove_of_an_absent_root_conflicts_with_a_concurrent_create	ported	tests/unit/precondition_roots.st	rc6 test_remove_of_an_absent_root_conflicts_with_a_concurrent_create
+test_precondition_roots.py::test_root_names_conflicts_on_concurrent_create	ported	tests/unit/precondition_roots.st	rc6 test_root_names_conflicts_on_concurrent_create
+test_precondition_roots.py::test_root_names_holds_when_only_values_change	ported	tests/unit/precondition_roots.st	rc6 test_root_names_holds_when_only_values_change
+test_precondition_roots.py::test_non_mergeable_collection_replaces_and_compares_base	ported	tests/unit/precondition_roots.st	rc6 test_non_mergeable_collection_replaces_and_compares_base
+test_precondition_roots.py::test_collection_over_a_concurrently_removed_root_conflicts	ported	tests/unit/precondition_roots.st	rc6 test_collection_over_a_concurrently_removed_root_conflicts
+test_precondition_roots.py::test_unlinked_collection_replaces_and_compares_base	ported	tests/unit/precondition_roots.st	rc6 test_unlinked_collection_replaces_and_compares_base
+test_precondition_roots.py::test_set_root_object_rejects_replace_keyword	ported	tests/unit/precondition_roots.st	rc6 test_set_root_object_rejects_replace_keyword
 test_precondition_roots.py::test_class_change_conflicts	deferred	9	a read dictionary root replaced by a set conflicts on #rootPresence
 test_precondition_roots.py::test_class_change_to_a_plain_value_conflicts	deferred	9	a read dictionary root replaced by a plain value conflicts on #rootPresence
-test_precondition_roots.py::test_blind_object_root_writes_conflict	deferred	8	a blind object write records only #root and conflicts
+test_precondition_roots.py::test_blind_object_root_writes_conflict	ported	tests/unit/precondition_roots.st	rc6 test_blind_object_root_writes_conflict
 test_precondition_roots.py::test_removed_collection_root_conflicts_with_its_reader	deferred	11	#rootPresence of a Set root: needs linked Set
 test_precondition_roots.py::test_reads_record_their_units	deferred	12	asserts the units of object, plain, Dictionary, Set and List roots; List links in Task 12
-test_precondition_roots.py::test_reading_a_root_it_wrote_records_nothing	deferred	8	reading a root the transaction wrote adds no precondition
-test_precondition_roots.py::test_object_root_aba_by_value_holds	deferred	8	a value changed and restored by others still commits
+test_precondition_roots.py::test_reading_a_root_it_wrote_records_nothing	ported	tests/unit/precondition_roots.st	rc6 test_reading_a_root_it_wrote_records_nothing
+test_precondition_roots.py::test_object_root_aba_by_value_holds	ported	tests/unit/precondition_roots.st	rc6 test_object_root_aba_by_value_holds
 test_precondition_roots.py::test_reserved_roots_keep_their_merge	deferred	phase-5	two module installs merge in the reserved root; installs on the model are phase 5
 # test_precondition_mutables.py
-test_precondition_mutables.py::test_blind_set_mutable_conflicts_with_concurrent_set	deferred	8	a blind set of one cell conflicts on #cell
-test_precondition_mutables.py::test_set_mutable_other_cell_no_conflict	deferred	8	sets of two different cells both commit
-test_precondition_mutables.py::test_remove_mutable_of_cell_removed_by_other_conflicts	deferred	8	removing a cell another removed conflicts on #cell
-test_precondition_mutables.py::test_new_mutable_conflicts_when_other_created_it	deferred	8	two creators of one cell conflict on #cell
-test_precondition_mutables.py::test_mutable_names_conflicts_on_concurrent_create	deferred	8	a read of the cell names conflicts with a new cell
-test_precondition_mutables.py::test_mutable_names_no_conflict_on_value_change	deferred	8	a read of the cell names holds when a value changes
-test_precondition_mutables.py::test_writing_base_value_keeps_precondition	deferred	8	writing the base value still compares the cell
-test_precondition_mutables.py::test_retry_starts_with_fresh_log	deferred	8	each run attempt starts with an empty read log
-test_precondition_mutables.py::test_get_mutable_records_the_base_token	deferred	8	get_mutable records the base token or #absent
-test_precondition_mutables.py::test_read_of_own_write_adds_no_precondition	deferred	8	reading a created cell adds only its #absent precondition
-test_precondition_mutables.py::test_set_after_remove_and_create_keeps_the_base_precondition	deferred	8	remove, create and set keep the first base precondition
-test_precondition_mutables.py::test_aba_by_value_holds	deferred	8	a cell changed and restored by others still commits
-test_precondition_mutables.py::test_exact_token_distinguishes_equal_values	deferred	8	preconditions of mutable cells: 1 rewritten as 1.0 conflicts
-test_precondition_mutables.py::test_intentions_apply_on_the_current_map	deferred	8	a cell write applies on the current map, keeping new cells
+test_precondition_mutables.py::test_blind_set_mutable_conflicts_with_concurrent_set	ported	tests/unit/precondition_mutables.st	rc6 test_blind_set_mutable_conflicts_with_concurrent_set
+test_precondition_mutables.py::test_set_mutable_other_cell_no_conflict	ported	tests/unit/precondition_mutables.st	rc6 test_set_mutable_other_cell_no_conflict
+test_precondition_mutables.py::test_remove_mutable_of_cell_removed_by_other_conflicts	ported	tests/unit/precondition_mutables.st	rc6 test_remove_mutable_of_cell_removed_by_other_conflicts
+test_precondition_mutables.py::test_new_mutable_conflicts_when_other_created_it	ported	tests/unit/precondition_mutables.st	rc6 test_new_mutable_conflicts_when_other_created_it
+test_precondition_mutables.py::test_mutable_names_conflicts_on_concurrent_create	ported	tests/unit/precondition_mutables.st	rc6 test_mutable_names_conflicts_on_concurrent_create
+test_precondition_mutables.py::test_mutable_names_no_conflict_on_value_change	ported	tests/unit/precondition_mutables.st	rc6 test_mutable_names_no_conflict_on_value_change
+test_precondition_mutables.py::test_writing_base_value_keeps_precondition	ported	tests/unit/precondition_mutables.st	rc6 test_writing_base_value_keeps_precondition
+test_precondition_mutables.py::test_retry_starts_with_fresh_log	ported	tests/unit/precondition_mutables.st	rc6 test_retry_starts_with_fresh_log
+test_precondition_mutables.py::test_get_mutable_records_the_base_token	ported	tests/unit/precondition_mutables.st	rc6 test_get_mutable_records_the_base_token
+test_precondition_mutables.py::test_read_of_own_write_adds_no_precondition	ported	tests/unit/precondition_mutables.st	rc6 test_read_of_own_write_adds_no_precondition
+test_precondition_mutables.py::test_set_after_remove_and_create_keeps_the_base_precondition	ported	tests/unit/precondition_mutables.st	rc6 test_set_after_remove_and_create_keeps_the_base_precondition
+test_precondition_mutables.py::test_aba_by_value_holds	ported	tests/unit/precondition_mutables.st	rc6 test_aba_by_value_holds
+test_precondition_mutables.py::test_exact_token_distinguishes_equal_values	ported	tests/unit/precondition_mutables.st	rc6 test_exact_token_distinguishes_equal_values
+test_precondition_mutables.py::test_intentions_apply_on_the_current_map	ported	tests/unit/precondition_mutables.st	rc6 test_intentions_apply_on_the_current_map
 # test_precondition_dictionary.py
 test_precondition_dictionary.py::test_set_at_other_key_no_conflict_both_present	deferred	9	writes of two keys both commit
 test_precondition_dictionary.py::test_set_at_same_key_conflicts	deferred	9	two writes of one key conflict on #key
@@ -249,137 +249,137 @@ test_unique_index.py::test_unique_checked_on_the_final_reapplied_state	deferred	
 test_unique_index.py::test_unique_attribute_persisted_and_old_index_reads_false	deferred	13	unique equality index under concurrency: the unique attribute persists
 # test_transactions.py
 test_transactions.py::test_conflict_error_is_a_locking_error	ported	tests/unit/precondition_units.st	rc6 test_conflict_error_is_a_locking_error
-test_transactions.py::test_untouched_keys_keep_their_values	deferred	8	rewriting a dictionary root keeps the other keys
-test_transactions.py::test_integer_write_stores_the_written_value	deferred	8	a written integer is stored as written, not merged
-test_transactions.py::test_removal_is_persisted	deferred	8	a removed key stays removed after commit
-test_transactions.py::test_blind_write_replaces_the_root	deferred	8	a fresh dictionary replaces the root's content
-test_transactions.py::test_databases_are_created_listed_and_opened	deferred	8	transaction and commit behaviour: database creation, listing and refusals
-test_transactions.py::test_databases_are_independent	deferred	8	transaction and commit behaviour: two databases hold independent roots
-test_transactions.py::test_commit_on_another_database_is_not_a_conflict	deferred	8	a commit in another database is no conflict
-test_transactions.py::test_closed_space_refuses_work	deferred	8	a closed space refuses transactions and listing
-test_transactions.py::test_roots_round_trip_with_every_factory	deferred	8	every factory reads back after commit; the RKD root is outside P4-10
-test_transactions.py::test_atoms_created_in_a_transaction_carry_it_as_context	deferred	8	factory results carry their transaction and storage
-test_transactions.py::test_snapshot_isolation	deferred	8	a reader keeps its snapshot across later commits
-test_transactions.py::test_read_your_writes_and_remove	deferred	8	own writes and removals are read back and published
-test_transactions.py::test_invalid_root_names_and_values	deferred	8	bad root names and values are refused
-test_transactions.py::test_read_only_transaction_publishes_nothing	deferred	8	a read-only commit leaves the storage root unchanged
-test_transactions.py::test_transaction_unusable_after_commit_or_abort	deferred	8	every call after commit or abort raises
-test_transactions.py::test_failed_commit_leaves_the_transaction_aborted	deferred	8	a conflicted commit ends the transaction
-test_transactions.py::test_context_manager_commits_on_success_and_aborts_on_exception	deferred	8	the block form commits, or aborts on an exception
-test_transactions.py::test_context_manager_tolerates_explicit_end	deferred	8	an explicit end inside the block is accepted
-test_transactions.py::test_atom_from_another_space_is_rejected	deferred	8	committing an atom of another space is refused
-test_transactions.py::test_values_survive_the_transaction_that_loaded_them	deferred	8	loaded values stay usable and storable after their transaction
-test_transactions.py::test_reading_a_root_and_checking_it_at_commit_do_not_load_it	deferred	8	the commit compares a root by pointer without loading it
-test_transactions.py::test_two_creators_of_the_same_absent_root	deferred	8	the second creator conflicts and publishes nothing
-test_transactions.py::test_read_then_concurrent_remove_is_a_conflict	deferred	8	a read root removed by another conflicts
-test_transactions.py::test_conflict_leaves_nothing_published	deferred	8	a conflicted commit publishes no root and no version
+test_transactions.py::test_untouched_keys_keep_their_values	ported	tests/unit/precondition_transactions.st	rc6 test_untouched_keys_keep_their_values
+test_transactions.py::test_integer_write_stores_the_written_value	ported	tests/unit/precondition_transactions.st	rc6 test_integer_write_stores_the_written_value
+test_transactions.py::test_removal_is_persisted	ported	tests/unit/precondition_transactions.st	rc6 test_removal_is_persisted
+test_transactions.py::test_blind_write_replaces_the_root	ported	tests/unit/precondition_transactions.st	rc6 test_blind_write_replaces_the_root
+test_transactions.py::test_databases_are_created_listed_and_opened	ported	tests/unit/precondition_transactions.st	rc6 test_databases_are_created_listed_and_opened
+test_transactions.py::test_databases_are_independent	ported	tests/unit/precondition_transactions.st	rc6 test_databases_are_independent
+test_transactions.py::test_commit_on_another_database_is_not_a_conflict	ported	tests/unit/precondition_roots.st	rc6 test_commit_on_another_database_is_not_a_conflict
+test_transactions.py::test_closed_space_refuses_work	ported	tests/unit/precondition_transactions.st	rc6 test_closed_space_refuses_work
+test_transactions.py::test_roots_round_trip_with_every_factory	ported	tests/unit/precondition_transactions.st	rc6 test_roots_round_trip_with_every_factory
+test_transactions.py::test_atoms_created_in_a_transaction_carry_it_as_context	n/a	deviation: P4-34	a protoBaseST atom carries no transaction or storage until it is saved
+test_transactions.py::test_snapshot_isolation	ported	tests/unit/precondition_transactions.st	rc6 test_snapshot_isolation
+test_transactions.py::test_read_your_writes_and_remove	ported	tests/unit/precondition_transactions.st	rc6 test_read_your_writes_and_remove
+test_transactions.py::test_invalid_root_names_and_values	ported	tests/unit/precondition_transactions.st	rc6 test_invalid_root_names_and_values
+test_transactions.py::test_read_only_transaction_publishes_nothing	ported	tests/unit/precondition_transactions.st	rc6 test_read_only_transaction_publishes_nothing
+test_transactions.py::test_transaction_unusable_after_commit_or_abort	ported	tests/unit/precondition_transactions.st	rc6 test_transaction_unusable_after_commit_or_abort
+test_transactions.py::test_failed_commit_leaves_the_transaction_aborted	ported	tests/unit/precondition_transactions.st	rc6 test_failed_commit_leaves_the_transaction_aborted
+test_transactions.py::test_context_manager_commits_on_success_and_aborts_on_exception	ported	tests/unit/precondition_transactions.st	rc6 test_context_manager_commits_on_success_and_aborts_on_exception
+test_transactions.py::test_context_manager_tolerates_explicit_end	ported	tests/unit/precondition_transactions.st	rc6 test_context_manager_tolerates_explicit_end
+test_transactions.py::test_atom_from_another_space_is_rejected	n/a	deviation: P4-34	an unsaved atom of another space is saved by the committing one; a saved one is PBValidationError
+test_transactions.py::test_values_survive_the_transaction_that_loaded_them	ported	tests/unit/precondition_transactions.st	rc6 test_values_survive_the_transaction_that_loaded_them
+test_transactions.py::test_reading_a_root_and_checking_it_at_commit_do_not_load_it	ported	tests/unit/precondition_transactions.st	rc6 test_reading_a_root_and_checking_it_at_commit_do_not_load_it
+test_transactions.py::test_two_creators_of_the_same_absent_root	ported	tests/unit/precondition_roots.st	rc6 test_two_creators_of_the_same_absent_root
+test_transactions.py::test_read_then_concurrent_remove_is_a_conflict	ported	tests/unit/precondition_roots.st	rc6 test_read_then_concurrent_remove_is_a_conflict
+test_transactions.py::test_conflict_leaves_nothing_published	ported	tests/unit/precondition_transactions.st	rc6 test_conflict_leaves_nothing_published
 test_transactions.py::test_read_root_reapplies_its_changes_on_a_concurrent_replacement	deferred	9	a linked key write reapplies on a replaced dictionary
 test_transactions.py::test_read_root_conflicts_when_a_concurrent_replacement_changes_a_read_key	deferred	9	a replacement that changes a read key conflicts
 test_transactions.py::test_unchanged_read_root_written_back_wins_as_written	deferred	9	a removal on a linked dictionary is published
-test_transactions.py::test_concurrent_reader_of_an_unrelated_root_does_not_conflict	deferred	8	reading one root does not conflict with a write of another
-test_transactions.py::test_blind_writes_of_two_transactions_conflict	deferred	8	two fresh dictionaries over one root conflict
+test_transactions.py::test_concurrent_reader_of_an_unrelated_root_does_not_conflict	ported	tests/unit/precondition_roots.st	rc6 test_concurrent_reader_of_an_unrelated_root_does_not_conflict
+test_transactions.py::test_blind_writes_of_two_transactions_conflict	ported	tests/unit/precondition_roots.st	rc6 test_blind_writes_of_two_transactions_conflict
 test_transactions.py::test_linked_writes_of_two_transactions_both_survive	deferred	9	two linked writes of different keys both commit
-test_transactions.py::test_blind_write_over_a_concurrent_change_conflicts	deferred	8	a fresh dictionary over a concurrently changed root conflicts
+test_transactions.py::test_blind_write_over_a_concurrent_change_conflicts	ported	tests/unit/precondition_roots.st	rc6 test_blind_write_over_a_concurrent_change_conflicts
 test_transactions.py::test_set_and_counted_set_writes_compose_through_linked_roots	deferred	11	set and counted set intentions compose; needs linked sets
 test_transactions.py::test_separately_built_sets_replace_and_conflict	deferred	11	two separately built counted sets conflict
-test_transactions.py::test_blind_write_of_a_new_root_stores_it_as_written	deferred	8	a new collection root is stored as written
-test_transactions.py::test_blind_write_of_a_value_whose_log_is_incomplete_replaces	deferred	8	a bulk-built or copied dictionary replaces the root
-test_transactions.py::test_blind_write_over_a_different_type_replaces	deferred	8	a dictionary replaces a list root
-test_transactions.py::test_blind_writes_of_a_non_mergeable_type_conflict	deferred	8	two fresh lists over one root conflict
-test_transactions.py::test_concurrent_replacements_conflict_and_publish_nothing	deferred	8	two indexed replacements conflict on the root and publish nothing
+test_transactions.py::test_blind_write_of_a_new_root_stores_it_as_written	ported	tests/unit/precondition_transactions.st	rc6 test_blind_write_of_a_new_root_stores_it_as_written
+test_transactions.py::test_blind_write_of_a_value_whose_log_is_incomplete_replaces	ported	tests/unit/precondition_transactions.st	rc6 test_blind_write_of_a_value_whose_log_is_incomplete_replaces
+test_transactions.py::test_blind_write_over_a_different_type_replaces	ported	tests/unit/precondition_transactions.st	rc6 test_blind_write_over_a_different_type_replaces
+test_transactions.py::test_blind_writes_of_a_non_mergeable_type_conflict	ported	tests/unit/precondition_roots.st	rc6 test_blind_writes_of_a_non_mergeable_type_conflict
+test_transactions.py::test_concurrent_replacements_conflict_and_publish_nothing	ported	tests/unit/idx_merge.st	rc6 test_concurrent_replacements_conflict_and_publish_nothing
 test_transactions.py::test_reapplication_applies_the_original_intentions_once	deferred	11	a counted set intention is applied once over three commits
-test_transactions.py::test_blind_remove_root_conflicts_with_a_concurrent_write	deferred	8	a blind root removal conflicts with a concurrent write
-test_transactions.py::test_history_lists_versions_newest_first	deferred	8	history lists versions, times and root names
-test_transactions.py::test_version_names_iterate_lazily_in_name_order_after_a_name	deferred	8	version and snapshot iterate names strictly after a name
-test_transactions.py::test_run_returns_the_result_and_commits	deferred	8	run answers the block's value after committing
-test_transactions.py::test_run_retries_conflicts_then_succeeds	deferred	8	run retries in fresh transactions until it commits
-test_transactions.py::test_run_exhausts_retries_and_reraises_the_conflict	deferred	8	run raises the conflict after its retries
-test_transactions.py::test_run_retries_a_conflicting_blind_write	deferred	8	run retries a blind replacement that conflicted
-test_transactions.py::test_run_does_not_retry_other_errors	deferred	8	run does not retry another error
-test_transactions.py::test_run_backoff_is_bounded	deferred	8	run sleeps within its backoff bounds
-test_transactions.py::test_run_validates_arguments	deferred	8	run refuses bad retries and backoff
-test_transactions.py::test_run_respects_a_transaction_ended_by_fn	deferred	8	run accepts a block that commits itself
-test_transactions.py::test_root_lock_timeout_raises_and_publishes_nothing	deferred	8	a root lock timeout raises and publishes nothing
-test_transactions.py::test_publish_failure_with_root_visible_is_a_successful_commit	deferred	8	a failed publish whose root is visible is a commit
-test_transactions.py::test_publish_failure_with_root_not_visible_raises	deferred	8	a lost publish raises and publishes nothing
-test_transactions.py::test_publish_failure_with_another_root_visible_is_a_conflict	deferred	8	a publish overtaken by another root conflicts
-test_transactions.py::test_raw_oserror_from_publish_surfaces_as_proto_error	deferred	8	an OS error from publish becomes a package error
-test_transactions.py::test_publish_failure_with_unreadable_root_reports_an_unknown_outcome	deferred	8	an unreadable root after a fault reports an unknown outcome
-test_transactions.py::test_outcome_unknown_is_decided_by_the_storage_hook	deferred	8	the storage hook decides an unknown outcome
-test_transactions.py::test_database_run_does_not_retry_outcome_unknown	deferred	8	run does not retry an unknown outcome
-test_transactions.py::test_in_process_lock_storage_other_errors_mean_not_applied	deferred	8	another error on a process-lock storage means not applied
-test_transactions.py::test_global_lock_storage_consults_the_hook_first	deferred	8	a global-lock storage asks the hook first
-test_transactions.py::test_unreadable_root_reports_outcome_unknown_type	deferred	8	an unreadable root raises the unknown-outcome class
-test_transactions.py::test_builtin_storages_declare_a_global_root_lock	deferred	8	the built-in storages declare a global root lock
-test_transactions.py::test_segment_write_failure_aborts_and_disables_storage	deferred	8	a segment write failure aborts and disables the storage
-test_transactions.py::test_rename_failure_is_not_a_commit	deferred	8	a failed root rename is not a commit
-test_transactions.py::test_directory_fsync_failure_after_rename_is_a_commit	deferred	8	a directory fsync failure after the rename is a commit
-test_transactions.py::test_failure_after_publish_does_not_fail_the_commit	deferred	8	an unlock failure after publish is only logged
+test_transactions.py::test_blind_remove_root_conflicts_with_a_concurrent_write	ported	tests/unit/precondition_roots.st	rc6 test_blind_remove_root_conflicts_with_a_concurrent_write
+test_transactions.py::test_history_lists_versions_newest_first	ported	tests/unit/precondition_transactions.st	rc6 test_history_lists_versions_newest_first
+test_transactions.py::test_version_names_iterate_lazily_in_name_order_after_a_name	ported	tests/unit/precondition_roots.st	rc6 test_version_names_iterate_lazily_in_name_order_after_a_name
+test_transactions.py::test_run_returns_the_result_and_commits	ported	tests/unit/precondition_transactions.st	rc6 test_run_returns_the_result_and_commits
+test_transactions.py::test_run_retries_conflicts_then_succeeds	ported	tests/unit/precondition_transactions.st	rc6 test_run_retries_conflicts_then_succeeds
+test_transactions.py::test_run_exhausts_retries_and_reraises_the_conflict	ported	tests/unit/precondition_transactions.st	rc6 test_run_exhausts_retries_and_reraises_the_conflict
+test_transactions.py::test_run_retries_a_conflicting_blind_write	ported	tests/unit/precondition_transactions.st	rc6 test_run_retries_a_conflicting_blind_write
+test_transactions.py::test_run_does_not_retry_other_errors	ported	tests/unit/precondition_transactions.st	rc6 test_run_does_not_retry_other_errors
+test_transactions.py::test_run_backoff_is_bounded	n/a	Python-only API	it patches time.sleep; run_backoff_bounds.st checks protoBaseST waits directly
+test_transactions.py::test_run_validates_arguments	ported	tests/unit/precondition_transactions.st	rc6 test_run_validates_arguments
+test_transactions.py::test_run_respects_a_transaction_ended_by_fn	ported	tests/unit/precondition_transactions.st	rc6 test_run_respects_a_transaction_ended_by_fn
+test_transactions.py::test_root_lock_timeout_raises_and_publishes_nothing	ported	tests/unit/precondition_transactions.st	rc6 test_root_lock_timeout_raises_and_publishes_nothing
+test_transactions.py::test_publish_failure_with_root_visible_is_a_successful_commit	ported	tests/unit/tx_outcome.st	rc6 test_publish_failure_with_root_visible_is_a_successful_commit
+test_transactions.py::test_publish_failure_with_root_not_visible_raises	ported	tests/unit/tx_outcome.st	rc6 test_publish_failure_with_root_not_visible_raises
+test_transactions.py::test_publish_failure_with_another_root_visible_is_a_conflict	ported	tests/unit/tx_outcome.st	rc6 test_publish_failure_with_another_root_visible_is_a_conflict
+test_transactions.py::test_raw_oserror_from_publish_surfaces_as_proto_error	n/a	Python-only API	it checks a chained OSError as __cause__; protoST has no exception chaining
+test_transactions.py::test_publish_failure_with_unreadable_root_reports_an_unknown_outcome	ported	tests/unit/tx_outcome.st	rc6 test_publish_failure_with_unreadable_root_reports_an_unknown_outcome
+test_transactions.py::test_outcome_unknown_is_decided_by_the_storage_hook	n/a	Python-only API	the publish_outcome hook of an in-process-lock storage has no protoBaseST storage
+test_transactions.py::test_database_run_does_not_retry_outcome_unknown	n/a	Python-only API	the outcome comes from the publish_outcome hook; run_no_retry.st checks the no-retry rule
+test_transactions.py::test_in_process_lock_storage_other_errors_mean_not_applied	n/a	Python-only API	root_lock_is_global False storages do not exist in protoBaseST, whose lock is a file
+test_transactions.py::test_global_lock_storage_consults_the_hook_first	n/a	Python-only API	the publish_outcome storage hook is MemoryStorage API that protoBaseST does not have
+test_transactions.py::test_unreadable_root_reports_outcome_unknown_type	ported	tests/unit/tx_outcome.st	rc6 test_unreadable_root_reports_outcome_unknown_type
+test_transactions.py::test_builtin_storages_declare_a_global_root_lock	n/a	Python-only API	it reads the class attributes root_lock_is_global and publish_outcome of rc6 storages
+test_transactions.py::test_segment_write_failure_aborts_and_disables_storage	ported	tests/unit/precondition_transactions.st	rc6 test_segment_write_failure_aborts_and_disables_storage
+test_transactions.py::test_rename_failure_is_not_a_commit	ported	tests/unit/precondition_transactions.st	rc6 test_rename_failure_is_not_a_commit
+test_transactions.py::test_directory_fsync_failure_after_rename_is_a_commit	ported	tests/unit/precondition_transactions.st	rc6 test_directory_fsync_failure_after_rename_is_a_commit
+test_transactions.py::test_failure_after_publish_does_not_fail_the_commit	n/a	Python-only API	rc6 raises from a root_lock context manager; protoBaseST unlockRoot never signals by contract
 test_transactions.py::test_concurrent_counters_lose_no_update	deferred	11	threaded int and counted set counters lose nothing; needs linked CountedSet
-test_transactions.py::test_concurrent_creators_of_distinct_databases	deferred	8	eight databases created concurrently all exist
+test_transactions.py::test_concurrent_creators_of_distinct_databases	ported	tests/unit/precondition_transactions.st	rc6 test_concurrent_creators_of_distinct_databases
 test_transactions.py::test_transaction_class_is_a_persistence_context	n/a	Python-only API	AtomContext is a Python class relation that protoBaseST does not expose
-test_transactions.py::test_read_root_replaced_by_a_fresh_collection_is_stored_as_written	deferred	8	a read root replaced by a fresh dictionary is stored as written
-test_transactions.py::test_exactly_different_plain_values_conflict	deferred	8	plain values equal but not identical conflict
-test_transactions.py::test_identical_plain_value_rewrite_is_not_a_conflict	deferred	8	an identical plain rewrite is no conflict
-test_transactions.py::test_tuple_holding_atoms_compares_atoms_by_pointer	deferred	8	a tuple of equal atoms at another pointer conflicts
-test_transactions.py::test_remove_then_set_replaces	deferred	8	remove then set in one transaction replaces the root
-test_transactions.py::test_unlinked_set_compares_against_the_base	deferred	8	two fresh replacements of one root compare the base
-test_transactions.py::test_second_set_of_a_root_in_one_transaction_wins	deferred	8	the last set of a root wins
-test_transactions.py::test_set_replaces_an_unlinked_dictionary	deferred	8	a fresh dictionary replaces the stored one
-test_transactions.py::test_committed_value_reused_later_does_not_replay_its_ops	deferred	8	a value committed once is later stored as written
-test_transactions.py::test_a_value_of_a_failed_commit_is_committed_by_a_later_transaction	deferred	8	a value of a failed commit commits later
-test_transactions.py::test_release_failure_does_not_mask_a_conflict	deferred	8	a lock release failure does not hide the conflict
+test_transactions.py::test_read_root_replaced_by_a_fresh_collection_is_stored_as_written	ported	tests/unit/precondition_transactions.st	rc6 test_read_root_replaced_by_a_fresh_collection_is_stored_as_written
+test_transactions.py::test_exactly_different_plain_values_conflict	ported	tests/unit/precondition_transactions.st	rc6 test_exactly_different_plain_values_conflict
+test_transactions.py::test_identical_plain_value_rewrite_is_not_a_conflict	ported	tests/unit/precondition_roots.st	rc6 test_identical_plain_value_rewrite_is_not_a_conflict
+test_transactions.py::test_tuple_holding_atoms_compares_atoms_by_pointer	ported	tests/unit/precondition_roots.st	rc6 test_tuple_holding_atoms_compares_atoms_by_pointer
+test_transactions.py::test_remove_then_set_replaces	ported	tests/unit/precondition_transactions.st	rc6 test_remove_then_set_replaces
+test_transactions.py::test_unlinked_set_compares_against_the_base	ported	tests/unit/precondition_transactions.st	rc6 test_unlinked_set_compares_against_the_base
+test_transactions.py::test_second_set_of_a_root_in_one_transaction_wins	ported	tests/unit/precondition_transactions.st	rc6 test_second_set_of_a_root_in_one_transaction_wins
+test_transactions.py::test_set_replaces_an_unlinked_dictionary	ported	tests/unit/precondition_transactions.st	rc6 test_set_replaces_an_unlinked_dictionary
+test_transactions.py::test_committed_value_reused_later_does_not_replay_its_ops	ported	tests/unit/precondition_transactions.st	rc6 test_committed_value_reused_later_does_not_replay_its_ops
+test_transactions.py::test_a_value_of_a_failed_commit_is_committed_by_a_later_transaction	ported	tests/unit/precondition_transactions.st	rc6 test_a_value_of_a_failed_commit_is_committed_by_a_later_transaction
+test_transactions.py::test_release_failure_does_not_mask_a_conflict	n/a	Python-only API	rc6 raises from a root_lock context manager on error; protoBaseST unlockRoot never signals
 test_transactions.py::test_a_group_commit_leader_building_another_threads_transaction_fails_fast_on_its_calls	deferred	10	a call on a transaction being built by the group leader raises
 # test_mutable_object.py
-test_mutable_object.py::test_handle_equality_hash_and_immutability	deferred	8	handle equality, hashing, immutability and name checks
-test_mutable_object.py::test_handle_is_a_canonical_orderable_value	deferred	8	a handle is canonical, orderable and hashable by name
+test_mutable_object.py::test_handle_equality_hash_and_immutability	ported	tests/unit/precondition_mutable_object.st	rc6 test_handle_equality_hash_and_immutability
+test_mutable_object.py::test_handle_is_a_canonical_orderable_value	ported	tests/unit/precondition_mutable_object.st	rc6 test_handle_is_a_canonical_orderable_value
 test_mutable_object.py::test_handle_class_lives_in_the_value_model	n/a	Python-only API	it checks which Python module defines the handle class
-test_mutable_object.py::test_handle_is_orderable_for_the_term_model	deferred	8	mutable cells and their handles: terms compare handles by name
+test_mutable_object.py::test_handle_is_orderable_for_the_term_model	ported	tests/unit/precondition_mutable_object.st	rc6 test_handle_is_orderable_for_the_term_model
 test_mutable_object.py::test_exact_token_of_a_handle_subclass_is_its_canonical_encoding	ported	tests/unit/precondition_units.st	rc6 test_exact_token_of_a_handle_subclass_is_its_canonical_encoding
-test_mutable_object.py::test_indexes_file_handles_in_the_ordered_tree	deferred	8	equality and range indexes order handles
-test_mutable_object.py::test_handle_codec_round_trip	deferred	8	a handle encodes and decodes in values and states
-test_mutable_object.py::test_malformed_handle_is_corruption	deferred	8	a malformed handle tag is corruption
-test_mutable_object.py::test_handle_resolves_through_a_transaction	deferred	8	a handle gets and sets through its transaction
-test_mutable_object.py::test_create_get_set_remove	deferred	8	the life of a cell across transactions
-test_mutable_object.py::test_absent_mutable_reads_none	deferred	8	mutable cells and their handles: an absent cell reads nil
-test_mutable_object.py::test_new_mutable_on_existing_name_raises	deferred	8	mutable cells and their handles: creating an existing cell raises
-test_mutable_object.py::test_set_and_remove_of_absent_mutable_raise	deferred	8	set and remove of an absent cell raise
-test_mutable_object.py::test_remove_then_new_in_one_transaction	deferred	8	remove then create in one transaction
-test_mutable_object.py::test_values_are_canonical_and_validated	deferred	8	cell values and names are validated
-test_mutable_object.py::test_atoms_are_stored_by_pointer	deferred	8	atoms in cells are stored by pointer
-test_mutable_object.py::test_mutables_and_roots_are_separate_namespaces	deferred	8	roots and cells have separate namespaces
-test_mutable_object.py::test_ended_transaction_refuses_mutable_calls	deferred	8	an ended transaction refuses cell calls
-test_mutable_object.py::test_only_mutable_writes_publish_a_version	deferred	8	a cell read publishes no version
-test_mutable_object.py::test_written_collection_is_never_merged	deferred	8	a written collection replaces the cell
-test_mutable_object.py::test_mutables_survive_reopen	deferred	8	mutable cells and their handles: cells survive reopening the space
-test_mutable_object.py::test_handle_inside_a_dbobject_resolves_after_reload	deferred	8	a handle stored in an object resolves after reload
-test_mutable_object.py::test_database_written_before_the_mutable_table_is_reported_as_corrupt	deferred	8	a database without a cell table is reported corrupt
-test_mutable_object.py::test_history_shows_mutable_changes	deferred	8	history lists cell names and values per version
-test_mutable_object.py::test_concurrent_read_modify_write_conflicts	deferred	8	two read-modify-writes of one cell conflict
-test_mutable_object.py::test_exact_token_rewrite_conflicts_for_a_reader	deferred	8	a read cell rewritten as 1.0 conflicts
-test_mutable_object.py::test_blind_writes_conflict	deferred	8	two blind sets of one cell conflict on #cell
-test_mutable_object.py::test_concurrent_creators_conflict	deferred	8	two creators of one cell conflict
-test_mutable_object.py::test_blind_set_of_a_concurrently_removed_mutable_conflicts	deferred	8	a blind set of a removed cell conflicts
-test_mutable_object.py::test_blind_set_over_a_concurrently_recreated_mutable_conflicts	deferred	8	a set over a cell recreated with another value conflicts
-test_mutable_object.py::test_blind_set_over_a_cell_recreated_with_the_base_value_holds	deferred	8	a set over a cell recreated with the base value commits
-test_mutable_object.py::test_remove_of_a_concurrently_removed_mutable_conflicts	deferred	8	two removals of one cell conflict
-test_mutable_object.py::test_read_then_concurrent_remove_conflicts	deferred	8	a read cell removed by another conflicts
-test_mutable_object.py::test_absent_read_then_concurrent_create_conflicts	deferred	8	an absent read conflicts with a create
-test_mutable_object.py::test_mutable_reads_do_not_conflict_with_root_writes	deferred	8	a cell precondition ignores the root of the same name
-test_mutable_object.py::test_root_reads_do_not_conflict_with_mutable_writes	deferred	8	a root precondition ignores the cell of the same name
-test_mutable_object.py::test_read_mutable_atom_check_does_not_load_it	deferred	8	the commit compares a cell atom without loading it
-test_mutable_object.py::test_sixteen_threads_increment_a_mutable_counter_exactly	deferred	8	sixteen threads increment one cell exactly
+test_mutable_object.py::test_indexes_file_handles_in_the_ordered_tree	ported	tests/unit/precondition_mutable_object.st	rc6 test_indexes_file_handles_in_the_ordered_tree
+test_mutable_object.py::test_handle_codec_round_trip	ported	tests/unit/precondition_mutable_object.st	rc6 test_handle_codec_round_trip
+test_mutable_object.py::test_malformed_handle_is_corruption	ported	tests/unit/precondition_mutable_object.st	rc6 test_malformed_handle_is_corruption
+test_mutable_object.py::test_handle_resolves_through_a_transaction	ported	tests/unit/precondition_mutable_object.st	rc6 test_handle_resolves_through_a_transaction
+test_mutable_object.py::test_create_get_set_remove	ported	tests/unit/precondition_mutable_object.st	rc6 test_create_get_set_remove
+test_mutable_object.py::test_absent_mutable_reads_none	ported	tests/unit/precondition_mutable_object.st	rc6 test_absent_mutable_reads_none
+test_mutable_object.py::test_new_mutable_on_existing_name_raises	ported	tests/unit/precondition_mutable_object.st	rc6 test_new_mutable_on_existing_name_raises
+test_mutable_object.py::test_set_and_remove_of_absent_mutable_raise	ported	tests/unit/precondition_mutable_object.st	rc6 test_set_and_remove_of_absent_mutable_raise
+test_mutable_object.py::test_remove_then_new_in_one_transaction	ported	tests/unit/precondition_mutable_object.st	rc6 test_remove_then_new_in_one_transaction
+test_mutable_object.py::test_values_are_canonical_and_validated	ported	tests/unit/precondition_mutable_object.st	rc6 test_values_are_canonical_and_validated
+test_mutable_object.py::test_atoms_are_stored_by_pointer	ported	tests/unit/precondition_mutable_object.st	rc6 test_atoms_are_stored_by_pointer
+test_mutable_object.py::test_mutables_and_roots_are_separate_namespaces	ported	tests/unit/precondition_mutable_object.st	rc6 test_mutables_and_roots_are_separate_namespaces
+test_mutable_object.py::test_ended_transaction_refuses_mutable_calls	ported	tests/unit/precondition_mutable_object.st	rc6 test_ended_transaction_refuses_mutable_calls
+test_mutable_object.py::test_only_mutable_writes_publish_a_version	ported	tests/unit/precondition_mutable_object.st	rc6 test_only_mutable_writes_publish_a_version
+test_mutable_object.py::test_written_collection_is_never_merged	ported	tests/unit/precondition_mutable_object.st	rc6 test_written_collection_is_never_merged
+test_mutable_object.py::test_mutables_survive_reopen	ported	tests/unit/precondition_mutable_object.st	rc6 test_mutables_survive_reopen
+test_mutable_object.py::test_handle_inside_a_dbobject_resolves_after_reload	ported	tests/unit/precondition_mutable_object.st	rc6 test_handle_inside_a_dbobject_resolves_after_reload
+test_mutable_object.py::test_database_written_before_the_mutable_table_is_reported_as_corrupt	n/a	Python-only API	it fakes a pre-D35 root by deleting a Python attribute with object.__delattr__
+test_mutable_object.py::test_history_shows_mutable_changes	ported	tests/unit/precondition_mutable_object.st	rc6 test_history_shows_mutable_changes
+test_mutable_object.py::test_concurrent_read_modify_write_conflicts	ported	tests/unit/precondition_mutables.st	rc6 test_concurrent_read_modify_write_conflicts
+test_mutable_object.py::test_exact_token_rewrite_conflicts_for_a_reader	ported	tests/unit/precondition_mutables.st	rc6 test_exact_token_rewrite_conflicts_for_a_reader
+test_mutable_object.py::test_blind_writes_conflict	ported	tests/unit/precondition_mutables.st	rc6 test_blind_writes_conflict
+test_mutable_object.py::test_concurrent_creators_conflict	ported	tests/unit/precondition_mutables.st	rc6 test_concurrent_creators_conflict
+test_mutable_object.py::test_blind_set_of_a_concurrently_removed_mutable_conflicts	ported	tests/unit/precondition_mutables.st	rc6 test_blind_set_of_a_concurrently_removed_mutable_conflicts
+test_mutable_object.py::test_blind_set_over_a_concurrently_recreated_mutable_conflicts	ported	tests/unit/precondition_mutables.st	rc6 test_blind_set_over_a_concurrently_recreated_mutable_conflicts
+test_mutable_object.py::test_blind_set_over_a_cell_recreated_with_the_base_value_holds	ported	tests/unit/precondition_mutables.st	rc6 test_blind_set_over_a_cell_recreated_with_the_base_value_holds
+test_mutable_object.py::test_remove_of_a_concurrently_removed_mutable_conflicts	ported	tests/unit/precondition_mutables.st	rc6 test_remove_of_a_concurrently_removed_mutable_conflicts
+test_mutable_object.py::test_read_then_concurrent_remove_conflicts	ported	tests/unit/precondition_mutables.st	rc6 test_read_then_concurrent_remove_conflicts
+test_mutable_object.py::test_absent_read_then_concurrent_create_conflicts	ported	tests/unit/precondition_mutables.st	rc6 test_absent_read_then_concurrent_create_conflicts
+test_mutable_object.py::test_mutable_reads_do_not_conflict_with_root_writes	ported	tests/unit/precondition_mutables.st	rc6 test_mutable_reads_do_not_conflict_with_root_writes
+test_mutable_object.py::test_root_reads_do_not_conflict_with_mutable_writes	ported	tests/unit/precondition_mutables.st	rc6 test_root_reads_do_not_conflict_with_mutable_writes
+test_mutable_object.py::test_read_mutable_atom_check_does_not_load_it	ported	tests/unit/precondition_mutable_object.st	rc6 test_read_mutable_atom_check_does_not_load_it
+test_mutable_object.py::test_sixteen_threads_increment_a_mutable_counter_exactly	ported	tests/unit/precondition_mutable_object.st	rc6 test_sixteen_threads_increment_a_mutable_counter_exactly
 # test_transaction_contract.py
-test_transaction_contract.py::test_a_transaction_started_in_one_thread_commits_in_another	deferred	8	a transaction commits from another thread
+test_transaction_contract.py::test_a_transaction_started_in_one_thread_commits_in_another	ported	tests/unit/precondition_transactions.st	rc6 test_a_transaction_started_in_one_thread_commits_in_another
 test_transaction_contract.py::test_transactions_are_used_from_asyncio_coroutines	n/a	Python-only API	asyncio coroutines are a Python runtime facility
-test_transaction_contract.py::test_one_thread_keeps_several_transactions_open	deferred	8	several open transactions of one thread commit or conflict on their own
-test_transaction_contract.py::test_one_transaction_used_from_two_threads_keeps_every_write	deferred	8	two threads writing one transaction lose no write
-test_transaction_contract.py::test_run_retries_in_a_fresh_transaction_after_a_conflict	deferred	8	a retry reads the new value in a new transaction
-test_transaction_contract.py::test_a_nested_run_restores_the_outer_runs_retry_state	deferred	8	a nested run restores the outer run's retry flag
+test_transaction_contract.py::test_one_thread_keeps_several_transactions_open	ported	tests/unit/precondition_transactions.st	rc6 test_one_thread_keeps_several_transactions_open
+test_transaction_contract.py::test_one_transaction_used_from_two_threads_keeps_every_write	ported	tests/unit/precondition_transactions.st	rc6 test_one_transaction_used_from_two_threads_keeps_every_write
+test_transaction_contract.py::test_run_retries_in_a_fresh_transaction_after_a_conflict	ported	tests/unit/precondition_transactions.st	rc6 test_run_retries_in_a_fresh_transaction_after_a_conflict
+test_transaction_contract.py::test_a_nested_run_restores_the_outer_runs_retry_state	n/a	Python-only API	it reads the private thread-local transactions._RUN.retry_left of the Python implementation
 # test_transactions_snapshot_mutable.py
-test_transactions_snapshot_mutable.py::test_snapshot_mutable_never_shows_the_transactions_own_writes	deferred	8	snapshot_mutable answers the base value, never own writes
-test_transactions_snapshot_mutable.py::test_snapshot_mutable_is_not_recorded_in_the_read_set	deferred	8	base reads of mutable cells: snapshot_mutable records no precondition
-test_transactions_snapshot_mutable.py::test_snapshot_mutable_on_a_finished_transaction_raises	deferred	8	snapshot_mutable on a finished transaction raises
+test_transactions_snapshot_mutable.py::test_snapshot_mutable_never_shows_the_transactions_own_writes	ported	tests/unit/precondition_mutables.st	rc6 test_snapshot_mutable_never_shows_the_transactions_own_writes
+test_transactions_snapshot_mutable.py::test_snapshot_mutable_is_not_recorded_in_the_read_set	ported	tests/unit/precondition_mutables.st	rc6 test_snapshot_mutable_is_not_recorded_in_the_read_set
+test_transactions_snapshot_mutable.py::test_snapshot_mutable_on_a_finished_transaction_raises	ported	tests/unit/precondition_mutables.st	rc6 test_snapshot_mutable_on_a_finished_transaction_raises
 test_transactions_snapshot_mutable.py::test_semantic_field_version_compare_and_set	deferred	phase-5	semantic field versions belong to the semantic layer on the model
 # test_serializability.py
 test_serializability.py::test_serializability_over_the_closed_operation_set	deferred	16	random programs equal a serial replay
@@ -473,8 +473,8 @@ test_no_user_code_under_lock.py::test_the_install_audit_of_an_invariant_refuses_
 # test_intents_removed.py
 test_intents_removed.py::test_new_transaction_has_no_intents_parameter	n/a	never had the intents mode	protoBaseST never had an intents parameter to remove
 test_intents_removed.py::test_run_has_no_intents_parameter	n/a	never had the intents mode	protoBaseST never had an intents parameter to remove
-test_intents_removed.py::test_space_with_intent_log_root_opens_and_reads	deferred	8	a space holding an intent log root opens and reads
-test_intents_removed.py::test_leftover_intent_log_dropped_on_next_commit	deferred	8	the next commit drops the leftover intent log root
+test_intents_removed.py::test_space_with_intent_log_root_opens_and_reads	ported	tests/unit/precondition_leftovers.st	rc6 test_space_with_intent_log_root_opens_and_reads
+test_intents_removed.py::test_leftover_intent_log_dropped_on_next_commit	ported	tests/unit/precondition_leftovers.st	rc6 test_leftover_intent_log_dropped_on_next_commit
 # test_standalone_group_commit.py
 test_standalone_group_commit.py::test_queued_commits_share_one_flush_and_one_publish	deferred	10	queued commits share a flush and a publish
 test_standalone_group_commit.py::test_a_conflict_inside_a_group_is_detected_and_retried	deferred	10	conflicts inside a group are detected

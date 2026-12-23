@@ -77,7 +77,6 @@ PBOrderKey class>>_initializeInfinities
 _PBLoadResolver>>_setStorage:chain:
 _PBNameMap>>_setEntries:
 _PBPlace>>_setPointer:storage:
-_PBOpLog>>_setPrevious:op:
 PBPublisher>>_setSpace:
 PBCommitEntry>>_setTransaction:name:willRetry:caller:deadline:
 PBRoundRunner>>_setSpace:publisher:queue:scheduled:delay:proxy:cluster:

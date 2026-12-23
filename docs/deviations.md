@@ -175,6 +175,12 @@ explicit.
 
 ## Transactions and storage
 
+- **An atom has no transaction context** (P4-34). `proto_db` rc6 gives every atom a factory makes
+  the transaction as its `context` and refuses, with `ProtoUserError`, to commit one that belongs to
+  another space. A protoBaseST atom has no context until it is saved: an unsaved value built in
+  another space's transaction is saved by the space that commits it, and a saved atom of another
+  storage is refused with `PBValidationError` (a record of one storage cannot refer to it). *Cost:*
+  the refusal of a value from the wrong space comes only once it was saved there, and its class differs.
 - **Cluster mode only through a coordinator.** A plain storage (`PBFileStorage path:`) refuses a
   directory with `cluster/`, and a space without a coordinator a SpaceRoot that carries a
   `cluster_term` (`PBNotSupportedError`); a cluster node opens its directory with
