@@ -935,13 +935,15 @@ v2.0.0rc6). Nothing here runs user code (P-C).
 | `PBReadLog empty`, `PBReadLog wholeToken: aBlock` | An empty log. `aBlock value: aRootName` answers the expected token of a root's `#whole` unit when it escalates (`nil` without a block). |
 | `record: aUnit expected: aToken` | A new log with the precondition, unless the unit is recorded (the first observation wins, R8 and R9) or covered by its root's `#whole` unit. The `escalationLimit` + 1-th fine unit or range of a root replaces them all by the root's `#whole` unit (R66); recording a `#whole` unit does the same. |
 | `recordRange: aRange`, `recordRange: aRange covers: anOther` | A new log with the range, once, in order; a recorded range it covers is replaced by it. A range counts toward the limit. |
+| `PBReadLog record: aUnit expected: aToken in: anAtom`, `PBReadLog recordRange: aRange covers: anOtherOrNil in: anAtom` | The same records into the log `anAtom` holds, by compare-and-swap; answers the log installed. An escalation's base token is computed once, outside any compare-and-swap (`proto_db`'s `ReadLog.record` loop); a lost compare-and-swap installs again without computing it again, and a root another record made whole meanwhile keeps its earlier `#whole` unit. |
 | `caughtUp: aUnit expected: aToken` | A new log where the recorded unit expects the token (R69); `KeyNotFound` otherwise. |
 | `includes: aUnit`, `isWhole: aRootName`, `expectedFor: aUnit ifAbsent: aBlock`, `isEmpty` | Queries. |
 | `preconditions`, `ranges` | Fresh Arrays in recording order: unit -> token Associations (P4-25), and the ranges. |
 | `PBReadLog escalationLimit`, `PBReadLog indexCatchUpRounds` | 1024 and 3. |
 
-A log is immutable: each record answers a new log, and a holder replaces it with `swap:` (no lock). The
-`wholeToken` block may run again when that `swap:` loses its compare-and-swap; it reads the base only.
+A log is immutable: each record answers a new log. A log several actors share is held in an Atom and
+changed with the class-side `...in:` messages, never with `swap:` around `record:expected:` (whose
+retry would run the `wholeToken` block again).
 
 ## Lower layers
 

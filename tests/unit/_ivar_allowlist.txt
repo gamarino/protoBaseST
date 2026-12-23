@@ -69,6 +69,7 @@ PBTransaction>>_setDatabase:record:spaceRoot:root:listed:key:origin:binding:
 PBTransaction>>_publishResolved:
 PBTxState class>>_initializeMarks
 PBTokens class>>_initializeMarks
+PBReadLog class>>_initializeMarks
 PBKeyRange>>_setRoot:index:low:high:lowInclusive:highInclusive:
 PBUnit>>_setKind:root:key:index:
 PBReadLog>>_setWholeToken:entries:fine:whole:ranges:next:

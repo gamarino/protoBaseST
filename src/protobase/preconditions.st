@@ -30,6 +30,10 @@ tokens are compared with the format's comparisons only (PBKeys orderKey:, PBKeys
                           when the root escalates (the token of the root's base value, R8)
   aLog record: aUnit expected: aToken
   aLog recordRange: aRange, aLog recordRange: aRange covers: anOtherRange
+  PBReadLog record: aUnit expected: aToken in: anAtom
+  PBReadLog recordRange: aRange covers: anOtherOrNil in: anAtom
+                          the same, into the log anAtom holds (by compare-and-swap; the base token of
+                          an escalation computed once, outside it)
   aLog caughtUp: aUnit expected: aToken
   aLog includes: aUnit, isWhole: aRootName, expectedFor: aUnit ifAbsent: aBlock,
   preconditions, ranges, isEmpty
@@ -65,10 +69,16 @@ recording into one log lose nothing.
     same with the token given. Once a root is whole, its fine units and ranges are covered and not
     recorded. The root's other units (#rootPresence, #indexDefs) stay. The #whole unit goes last in
     the order.
-  - The wholeToken block may read the base (lazy tree nodes): it runs while nothing is held. Inside a
-    swap: that loses its compare-and-swap it runs again, on the newer log; it is a pure read of the
-    base, so running it again is harmless (rc6 computes it outside its lock and decides again under
-    it, the same outcome).
+  - The wholeToken block may read the base (lazy tree nodes), so it never runs inside a
+    compare-and-swap. A log held by an Atom is changed with PBReadLog record:expected:in: and
+    recordRange:covers:in:, which port rc6's loop (ReadLog.record, computed outside the lock and
+    decided again under it): read the log; when the record would escalate a root and no token is
+    computed yet, compute it with the block, outside any compare-and-swap, and read again; else make
+    the new log with that token and install it by compare-and-swap; a lost compare-and-swap reads
+    again and installs again, without computing the token again. So the block runs at most once per
+    record, and a record it makes into the same holder meanwhile is kept. When another record made
+    the root whole meanwhile, the install adds nothing: the earlier #whole unit wins (R9). A plain
+    record:expected: on a log no one else holds computes the token when it escalates, once.
   - recordRange:covers: records a range once, in first-record order; a range given as covered (a
     window read that grew: same start, a later end) is replaced by the wider one, which goes last,
     as rc6's record_range(covers=) does.
@@ -232,12 +242,23 @@ PBUnit class >> kind: aKind root: aRootNameOrNil key: aKeyOrNil index: anIndexNa
     ^ PBValidationError signal: 'PBUnit: the index is a String or nil, not ' , anIndexNameOrNil printString].
   ^ self basicNew _setKind: (self kinds at: i) root: aRootNameOrNil key: aKeyOrNil index: anIndexNameOrNil.
 
-"What identifies aKey in a unit (decision P4-24): nil, a PBKeyRange itself, else its order key, else
- (a key with no order key) its exact token."
+"What identifies aKey in a unit (decision P4-24): nil, a PBKeyRange itself, the exact token of a key
+ the format gives no order key (_isUnorderable:), else its order key. Any refusal of either passes:
+ a value outside the format is no key."
 PBUnit class >> _idOf: aKey
   aKey isNil ifTrue: [^ nil].
   (aKey isClassObject not and: [aKey class == PBKeyRange]) ifTrue: [^ aKey].
-  ^ [PBKeys orderKey: aKey] on: PBValidationError do: [:e | e return: (PBTokens of: aKey)].
+  (self _isUnorderable: aKey) ifTrue: [^ PBTokens of: aKey].
+  ^ PBKeys orderKey: aKey.
+
+"Whether aValue is a canonical value the format orders by no order key (FS 'Order keys'): a NaN, a
+ list, a map, or a tuple holding one."
+PBUnit class >> _isUnorderable: aValue
+  aValue isClassObject ifTrue: [^ false].
+  ((aValue isFloat or: [aValue isKindOf: Decimal]) and: [aValue isNaN]) ifTrue: [^ true].
+  ((aValue isKindOf: PBFrozenList) or: [aValue isKindOf: PBFrozenDict]) ifTrue: [^ true].
+  (aValue isKindOf: PBTuple) ifTrue: [^ aValue asArray anySatisfy: [:each | self _isUnorderable: each]].
+  ^ false.
 
 PBUnit >> _setKind: aKind root: aRoot key: aKey index: anIndex
   "Runs once, on a fresh instance."
@@ -298,7 +319,13 @@ PBUnit >> printOn: aStream
  { its sequence number. its expected token }; fine maps a root to its count of fine units and ranges;
  whole maps a whole root to true; ranges maps a range to its sequence number; next is the next
  sequence number, shared by units and ranges."
-Object subclass: #PBReadLog instanceVariableNames: 'wholeToken entries fine whole ranges next'.
+Object subclass: #PBReadLog instanceVariableNames: 'wholeToken entries fine whole ranges next'
+  classVariableNames: 'NotComputed'.
+
+"The mark of a base token not computed yet (rc6 _NO_TOKEN), made once when the module loads: a private
+ object, which no token can be."
+PBReadLog class >> _initializeMarks
+  NotComputed isNil ifTrue: [NotComputed := Object new].
 
 "At most this many fine preconditions per collection root; the next one escalates (R66)."
 PBReadLog class >> escalationLimit
@@ -342,6 +369,11 @@ PBReadLog >> _copyOf: aDictionary at: aKey put: aValue
 
 "The log with the precondition (aUnit, aToken), unless aUnit is recorded or covered (module comment)."
 PBReadLog >> record: aUnit expected: aToken
+  ^ self record: aUnit expected: aToken wholeToken: NotComputed.
+
+"As record:expected:, with aWholeToken the expected token of the root's #whole unit should the record
+ escalate it (computed by the caller with _wholeTokenOf:), or NotComputed to compute it here."
+PBReadLog >> record: aUnit expected: aToken wholeToken: aWholeToken
   | root count |
   (aUnit isClassObject not and: [aUnit class == PBUnit]) ifFalse: [
     ^ PBValidationError signal: 'PBReadLog record: a PBUnit was expected, not ' , aUnit printString].
@@ -351,8 +383,20 @@ PBReadLog >> record: aUnit expected: aToken
   (root notNil and: [aUnit isFine]) ifFalse: [^ self _with: aUnit expected: aToken fine: fine].
   (whole includesKey: root) ifTrue: [^ self].
   count := fine at: root ifAbsent: [0].
-  count >= self class escalationLimit ifTrue: [^ self _whole: root expected: (self _wholeTokenOf: root)].
+  count >= self class escalationLimit ifTrue: [^ self _whole: root expected: (self _token: aWholeToken of: root)].
   ^ self _with: aUnit expected: aToken fine: (self _copyOf: fine at: root put: count + 1).
+
+"The root whose escalation recording aUnit makes (so the base token is needed), else nil."
+PBReadLog >> _escalatedBy: aUnit
+  | root |
+  (entries includesKey: aUnit) ifTrue: [^ nil].
+  root := aUnit root.
+  (aUnit kind == #whole or: [root isNil or: [aUnit isFine not]]) ifTrue: [^ nil].
+  (whole includesKey: root) ifTrue: [^ nil].
+  ^ (fine at: root ifAbsent: [0]) >= self class escalationLimit ifTrue: [root] ifFalse: [nil].
+
+PBReadLog >> _token: aWholeToken of: aRootName
+  ^ aWholeToken == NotComputed ifTrue: [self _wholeTokenOf: aRootName] ifFalse: [aWholeToken].
 
 PBReadLog >> _with: aUnit expected: aToken fine: aFine
   ^ self _entries: (self _copyOf: entries at: aUnit put: { next. aToken }) fine: aFine whole: whole ranges: ranges
@@ -384,6 +428,10 @@ PBReadLog >> recordRange: aRange
  range is a fine precondition of its root (R66): past the limit, the root escalates (rc6
  record_range)."
 PBReadLog >> recordRange: aRange covers: aCoveredOrNil
+  ^ self recordRange: aRange covers: aCoveredOrNil wholeToken: NotComputed.
+
+"As recordRange:covers:, with aWholeToken as in record:expected:wholeToken:."
+PBReadLog >> recordRange: aRange covers: aCoveredOrNil wholeToken: aWholeToken
   | root old count newRanges |
   (aRange isClassObject not and: [aRange class == PBKeyRange]) ifFalse: [
     ^ PBValidationError signal: 'PBReadLog recordRange: a PBKeyRange was expected, not ' , aRange printString].
@@ -404,7 +452,46 @@ PBReadLog >> recordRange: aRange covers: aCoveredOrNil
   count < self class escalationLimit ifTrue: [
     ^ self _entries: entries fine: (self _copyOf: fine at: root put: count + 1) whole: whole
       ranges: (self _copyOf: ranges at: aRange put: next) next: next + 1].
-  ^ self _whole: root expected: (self _wholeTokenOf: root).
+  ^ self _whole: root expected: (self _token: aWholeToken of: root).
+
+"The root whose escalation recording aRange (covering aCoveredOrNil) makes, else nil."
+PBReadLog >> _escalatedByRange: aRange covers: aCoveredOrNil
+  | root |
+  root := aRange root.
+  (whole includesKey: root) ifTrue: [^ nil].
+  (ranges includesKey: aRange) ifTrue: [^ nil].
+  (aCoveredOrNil notNil and: [aCoveredOrNil ~= aRange and: [ranges includesKey: aCoveredOrNil]]) ifTrue: [^ nil].
+  ^ (fine at: root ifAbsent: [0]) >= self class escalationLimit ifTrue: [root] ifFalse: [nil].
+
+"=== a log held by an Atom ===================================================="
+
+"Records (aUnit, aToken) into the log anAtom holds and answers the log installed (module comment)."
+PBReadLog class >> record: aUnit expected: aToken in: anAtom
+  ^ self _update: anAtom
+    escalates: [:log | log _escalatedBy: aUnit]
+    with: [:log :token | log record: aUnit expected: aToken wholeToken: token].
+
+"Records aRange (covering aCoveredOrNil) into the log anAtom holds and answers the log installed."
+PBReadLog class >> recordRange: aRange covers: aCoveredOrNil in: anAtom
+  ^ self _update: anAtom
+    escalates: [:log | log _escalatedByRange: aRange covers: aCoveredOrNil]
+    with: [:log :token | log recordRange: aRange covers: aCoveredOrNil wholeToken: token].
+
+"rc6 ReadLog.record's loop over a compare-and-swap: the base token is computed at most once, never
+ between reading the log and installing the new one."
+PBReadLog class >> _update: anAtom escalates: anEscalationBlock with: aRecordBlock
+  | token log root new done |
+  token := NotComputed.
+  done := false.
+  [done] whileFalse: [
+    log := anAtom value.
+    root := anEscalationBlock value: log.
+    (root notNil and: [token == NotComputed])
+      ifTrue: [token := log _wholeTokenOf: root]
+      ifFalse: [
+        new := aRecordBlock value: log value: token.
+        done := new == log or: [anAtom value: new ifCurrent: log]]].
+  ^ new.
 
 "The log where the recorded aUnit expects aToken (R69, module comment); KeyNotFound when aUnit is not
  recorded."
@@ -444,6 +531,8 @@ PBReadLog >> ranges
   all := OrderedCollection new.
   ranges keysAndValuesDo: [:range :seq | all add: { seq. range }].
   ^ (all asArray sorted: [:a :b | (a at: 1) <= (b at: 1)]) collect: [:each | each at: 2].
+
+PBReadLog _initializeMarks.
 
 PBReadLog >> printOn: aStream
   aStream nextPutAll: 'PBReadLog('; print: entries size; nextPutAll: ' preconditions, '; print: ranges size;

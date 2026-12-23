@@ -1,4 +1,4 @@
-"EXPECT: ok 55"
+"EXPECT: ok 57"
 "Units, key ranges, tokens and the conflict's unit (phase 4, Task 6; proto_db v2.0.0rc6
  proto_db/preconditions.py Unit, KeyRange, token, same_token, and proto_db/errors.py
  ProtoConflictError; ported from tests/unit/test_preconditions_core.py, test_errors.py,
@@ -72,6 +72,7 @@ c that: 'a unit keeps the form it was made with' is: { (mk value: #element value
   equals: { Float. SmallInteger }.
 c that: 'true and 1 are two units' is: ((mk value: #key value: 'd' value: true value: nil) = (mk value: #key value: 'd' value: 1 value: nil)) equals: false.
 c that: 'Decimal 1.00 and 1 are one unit' is: ((mk value: #key value: 'd' value: (Decimal fromString: '1.00') value: nil) = (mk value: #key value: 'd' value: 1 value: nil)) equals: true.
+c that: 'a value outside the format is no key' signals: PBValidationError during: [mk value: #key value: 'd' value: Object new value: nil].
 c that: 'an unorderable key is identified by its exact token' is: { (mk value: #key value: 'd' value: (PBCodec canonical: #(1 2)) value: nil) = (mk value: #key value: 'd' value: (PBCodec canonical: #(1 2)) value: nil).
     (mk value: #key value: 'd' value: (PBCodec canonical: #(1 2)) value: nil) = (mk value: #key value: 'd' value: (PBCodec canonical: #(1 2.0)) value: nil) }
   equals: { true. false }.
@@ -138,6 +139,7 @@ c that: 'rc6 test_exact_token_of_a_handle_subclass_is_its_canonical_encoding'
   equals: { Check bytes: '81a4406d7574a16e'. Check bytes: '81a4406d7574a16e' }.
 c that: 'and so is its token' is: (PBTokens of: (SpecialHandle name: 'n')) equals: (Check bytes: '81a4406d7574a16e').
 c that: 'the subclass instance equals the handle' is: (SpecialHandle name: 'n') = (PBMutableObject name: 'n') equals: true.
+c that: 'and is values_equal to it (one order key)' is: (PBKeys orderKey: (SpecialHandle name: 'n')) = (PBKeys orderKey: (PBMutableObject name: 'n')) equals: true.
 
 "The conflict error (R36, P4-6)."
 u := mk value: #cell value: nil value: 'c' value: nil.
@@ -157,7 +159,7 @@ c that: 'rc6 test_conflict_error_is_a_locking_error' is: (PBConflictError inheri
 
 "test_errors.py (rc6 DEFAULTS; the classes protoBaseST has: errors.st names the three it has not,
  ProtoConstraintError, ProtoNotAuthorizedError and ProtoWriteRefusedError)."
-c that: 'rc6 test_default_codes' is: ({ PBValidationError. PBUserError. PBCorruptionError. PBNotSupportedError. PBUnexpectedError.
+c that: 'rc6 test_default_codes (9 of its 12 classes; ProtoConstraintError, ProtoNotAuthorizedError and ProtoWriteRefusedError have no counterpart)' is: ({ PBValidationError. PBUserError. PBCorruptionError. PBNotSupportedError. PBUnexpectedError.
     PBOutcomeUnknownError. PBLockingError. PBConflictError. PBTimeoutError } collect: [:cls | | err |
       err := cls new messageText: 'boom'; yourself.
       { err code. cls inheritsFrom: PBDBError. err messageText includesSubstring: 'boom' }]) asArray

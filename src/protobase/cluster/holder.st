@@ -2227,6 +2227,8 @@ PBCoordinatorCore >> _roundDone: s now: t effects: fx
     (self _holds: c first hold: hold valid: valid in: s)
       ifTrue: [
         (callers includes: c first caller) ifFalse: [callers add: c first caller].
+        "Known gap (phase 4 Task 6 review): this rebuilt conflict drops the unit and the database of c last
+         (R36); Tasks 19 and 20 carry them, which the cluster-mode scenarios check."
         fx add: (PBSettle waiter: c first token outcome: (PBConflictError held: (c last messageText ifNil: [c last class name])))]
       ifFalse: [fx add: (PBSettle waiter: c first token outcome: c last)]].
   state := s with: { #conflicted -> #(). #building -> nil }.

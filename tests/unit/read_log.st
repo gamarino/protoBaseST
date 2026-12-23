@@ -1,4 +1,4 @@
-"EXPECT: ok 31"
+"EXPECT: ok 33"
 "The read log of the precondition model (phase 4, Task 6; proto_db v2.0.0rc6 proto_db/preconditions.py
  ReadLog, ported from tests/unit/test_preconditions_core.py; rc6 spec R8, R9, R66, R67).
 
@@ -83,24 +83,47 @@ c that: 'the 1024th unit does not call the block' is: ([ | l calls |
     0 to: limit - 1 do: [:i | l := l record: (key value: 'd' value: i) expected: i].
     calls] value) equals: 0.
 
-"test_escalation_computes_the_base_token_outside_the_log_lock. The log has no lock: it is a value
- behind its holder's compare-and-swap. The block that computes the base token runs while nothing is
- held, so a record it makes on the holder itself completes and is not lost; the swap: that escalates
- then re-runs against the log holding that record (a lost compare-and-swap), so the block may run
- more than once, and what it computes is a pure read of the base."
-holder := Atom on: PBReadLog empty.
+"test_escalation_computes_the_base_token_outside_the_log_lock. The log has no lock: it is a value in
+ its holder, an Atom, replaced by compare-and-swap. PBReadLog record:expected:in: computes the base
+ token of an escalation once, outside any compare-and-swap (rc6 ReadLog.record: outside the log's lock),
+ then installs it; a lost compare-and-swap installs again on the newer log without computing it again.
+ Here the block records into the holder itself while it runs: that record lands, and the block runs once."
 held := OrderedCollection new.
-holder swap: [:ignored | PBReadLog wholeToken: [:root |
+holder := Atom on: (PBReadLog wholeToken: [:root |
   held add: #free.
-  holder swap: [:l | l record: (PBUnit kind: #cell root: nil key: 'during' index: nil) expected: 1].
-  { 'base'. root }]].
-0 to: limit do: [:i | holder swap: [:l | l record: (key value: 'd' value: i) expected: i]].
+  PBReadLog record: (PBUnit kind: #cell root: nil key: 'during' index: nil) expected: 1 in: holder.
+  { 'base'. root }]).
+0 to: limit do: [:i | PBReadLog record: (key value: 'd' value: i) expected: i in: holder].
 log := holder value.
-c that: 'the base token was computed, its records not blocked' isTrue: held notEmpty.
 c that: 'rc6 test_escalation_computes_the_base_token_outside_the_log_lock'
-  is: { (log preconditions collect: [:a | a key]) asArray. (log preconditions collect: [:a | a value]) asArray. log isWhole: 'd' }
-  equals: { { PBUnit kind: #cell root: nil key: 'during' index: nil. PBUnit kind: #whole root: 'd' key: nil index: nil }.
+  is: { held asArray. (log preconditions collect: [:a | a key]) asArray. (log preconditions collect: [:a | a value]) asArray. log isWhole: 'd' }
+  equals: { #(#free). { PBUnit kind: #cell root: nil key: 'during' index: nil. PBUnit kind: #whole root: 'd' key: nil index: nil }.
             { 1. { 'base'. 'd' } }. true }.
+
+"Two escalations race: while A computes the base token, another record escalates the root first. The
+ earlier #whole unit wins (first observation, R9): A's install finds the root whole and adds nothing,
+ and A's block ran once."
+held := OrderedCollection new.
+holder := Atom on: (PBReadLog wholeToken: [:root |
+  held add: #a.
+  holder swap: [:l | l record: (PBUnit kind: #whole root: root key: nil index: nil) expected: 'first'].
+  'second']).
+0 to: limit do: [:i | PBReadLog record: (key value: 'd' value: i) expected: i in: holder].
+log := holder value.
+c that: 'the earlier escalation wins and the block ran once'
+  is: { held asArray. (log preconditions collect: [:a | a key -> a value]) asArray }
+  equals: { #(#a). { (PBUnit kind: #whole root: 'd' key: nil index: nil) -> 'first' } }.
+
+"A range past the limit escalates through the holder the same way, the token computed once."
+held := OrderedCollection new.
+holder := Atom on: (PBReadLog wholeToken: [:root | held add: root. 'w']).
+0 to: limit - 1 do: [:i | PBReadLog record: (key value: 'd' value: i) expected: i in: holder].
+PBReadLog recordRange: (PBKeyRange root: 'd' index: nil low: nil high: nil lowInclusive: false highInclusive: false)
+  covers: nil in: holder.
+c that: 'a range escalates through the holder, the token computed once'
+  is: { held asArray. holder value isWhole: 'd'. holder value ranges size } equals: { #('d'). true. 0 }.
+c that: 'the holder answers the log it installed' is: (PBReadLog record: (key value: 'e' value: 1) expected: 1 in: holder) == holder value
+  equals: true.
 
 "test_fine_records_after_whole_are_covered"
 log := PBReadLog empty recordRange: (PBKeyRange root: 'd' index: nil low: (PBKeys orderKey: 1) high: (PBKeys orderKey: 5)

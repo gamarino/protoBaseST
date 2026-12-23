@@ -28,7 +28,9 @@
   `PBKeyRange` (`includesOrderKey:`), `PBTokens` (`of:`, `same:as:`; the token `PBTransaction` used to compute
   as `_tokenOf:`, moved unchanged) and `PBReadLog`, an immutable log with the first-observation rule, the
   escalation of a root to `#whole` after 1024 fine units or ranges (`escalationLimit`, R66), ranges that widen,
-  and `caughtUp:expected:` (`indexCatchUpRounds` 3). `PBConflictError` gains `unit`, `database` and
+  `caughtUp:expected:` (`indexCatchUpRounds` 3), and `PBReadLog record:expected:in:` /
+  `recordRange:covers:in:` for a log held in an Atom, which compute an escalation's base token once, outside the
+  compare-and-swap. `PBConflictError` gains `unit`, `database` and
   `text:unit:database:`; today's commit names the unit it compared (`#root`, `#whole` of a collection root,
   `#cell`) and the database. 24 standalone concurrency scenarios now pass (pending 78 -> 54). Tests:
   `tests/unit/precondition_units.st`, `tests/unit/read_log.st`; 17 checklist rows ported, rules R6 to R9 and

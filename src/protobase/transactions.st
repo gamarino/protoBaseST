@@ -736,14 +736,20 @@ PBTransaction >> _checkReads: aReadMap in: aDictionary what: aKind
     (PBTokens same: token as: (PBTokens of: (aDictionary getAt: name default: PBTxState missing))) ifFalse: [
       ^ (PBConflictError text: aKind , ' ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
           , ' was changed by a concurrent commit'
-        unit: (aKind = 'Mutable'
-          ifTrue: [PBUnit kind: #cell root: nil key: name index: nil]
-          ifFalse: [PBUnit kind: ((self _isCollection: (objects getAt: name default: PBTxState missing)) ifTrue: [#whole] ifFalse: [#root])
-            root: name key: nil index: nil])
+        unit: (self _conflictUnitFor: name kind: aKind)
         database: database name) signal]].
 
+"The unit a changed read of aName names (module comment, P4-26): aKind 'Mutable' is its #cell unit;
+ a root is its #whole unit when its base value is a collection, else its #root unit."
+PBTransaction >> _conflictUnitFor: aName kind: aKind
+  aKind = 'Mutable' ifTrue: [^ PBUnit kind: #cell root: nil key: aName index: nil].
+  ^ PBUnit kind: ((self _isCollection: (objects getAt: aName default: PBTxState missing)) ifTrue: [#whole] ifFalse: [#root])
+    root: aName key: nil index: nil.
+
 "Whether aValue is a collection root's value (rc6 R1: a Dictionary, HashDictionary, Set, CountedSet,
- RepeatedKeysDictionary or List)."
+ RepeatedKeysDictionary or List). Interim (P4-26): a subclass counts too; rc6's rule that a subclass
+ overriding a listed operation is an object root (linking.py:316-342, N5) is not applied here; Task 8's
+ classification applies it."
 PBTransaction >> _isCollection: aValue
   ^ { PBDictionary. PBHashDictionary. PBSet. PBCountedSet. PBRepeatedKeysDictionary. PBList }
     anySatisfy: [:cls | aValue isKindOf: cls].

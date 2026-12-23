@@ -525,7 +525,7 @@ test_collection_base.py::test_reapply_random_against_model	deferred	13	twenty se
 # test_collection_contract.py
 test_collection_contract.py::test_intention_contract	deferred	13	every mergeable factory, sets and counted sets included, is reapplied with indexes attached
 # test_errors.py
-test_errors.py::test_default_codes	ported	tests/unit/precondition_units.st	rc6 test_default_codes
+test_errors.py::test_default_codes	ported	tests/unit/precondition_units.st	rc6 test_default_codes (9 of its 12 classes; ProtoConstraintError, ProtoNotAuthorizedError and ProtoWriteRefusedError have no counterpart)
 test_errors.py::test_explicit_code_wins_including_zero	ported	tests/unit/precondition_units.st	rc6 test_explicit_code_wins_including_zero
 # test_format.py
 test_format.py::test_constants	deferred	17	segment and record format: format constants
