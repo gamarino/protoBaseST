@@ -13,6 +13,15 @@
 
 ### Changed (incompatible)
 
+- **Linked collections: nothing of the application under the root; `state` records** (phase 4, Task 9 fix
+  round 1; `proto_db` rc6 P-C, base.py `__getattr__`, R47). The commit's validation and reapplication send no
+  message to an application value or class under the root: the #rootPresence and #key checks compare the
+  current value's class by identity with the base value's (no `typeName`, no `isKindOf:`), and the
+  engine's maps and the replay store the canonical form the caller made (`_setAt:stored:`). The public
+  `state` and `stateAt:` of a linked collection record the #whole unit of its root; the engine reads
+  `_state` and `_stateAt:`. A read recorded after its transaction stopped being active records nothing
+  and signals nothing (R47).
+
 - **Linked dictionaries and hash dictionaries: intentions per version, persisted links** (phase 4, Task 9;
   `proto_db` rc6 R12, R18, R34, R40-R47, A-7, P-B, N5; decisions P4-35 to P4-45, retiring P4-29). A read of a
   collection root now records `#rootPresence` (the type name of its class) and answers the transaction's

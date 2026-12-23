@@ -1,4 +1,4 @@
-"EXPECT: ok 76"
+"EXPECT: ok 86"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -53,11 +53,50 @@ LinkedMetaReflective class >> includesSelector: aSelector
 LinkedMetaReflective class >> superclass
   ^ self error: 'the classification ran superclass of the class side'.
 
-{ LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary } do: [:each |
+"P-C probe. A storage that marks its validation window: from the read of the root under the root lock
+ (PBPublisher step 2) to the save of the build (step 4), which is where the commit validates and builds
+ (PBTransaction >> _buildOn:); the release of the lock closes it too (the publish reads the root again
+ under the lock, PBPublisher >> _replaceRoot:builtOn:). The mark is the storage's own (one per space), an Atom the publisher's
+ actor sets and clears."
+PBFileStorage subclass: #LinkedProbeStorage instanceVariableNames: 'building'.
+LinkedProbeStorage >> building
+  ^ building notNil and: [building value].
+LinkedProbeStorage >> sawWindow
+  ^ building notNil.
+LinkedProbeStorage >> readRoot
+  | answer |
+  answer := super readRoot.
+  self holdsRootLock ifTrue: [
+    building isNil ifTrue: [building := Atom on: false].
+    building swap: [:old | true]].
+  ^ answer.
+LinkedProbeStorage >> save: anAtom
+  building isNil ifFalse: [building swap: [:old | false]].
+  ^ super save: anAtom.
+LinkedProbeStorage >> unlockRoot
+  building isNil ifFalse: [building swap: [:old | false]].
+  ^ super unlockRoot.
+
+"A fine-grained subclass whose class-side typeName and instance-side isKindOf: fail when sent while the
+ storage it watches is validating (the probe above): the commit's validation must send neither. The
+ storage watched is the probe test's own, set once below."
+PBDictionary subclass: #LinkedProbedDictionary instanceVariableNames: '' classVariableNames: 'ProbeStorage'.
+LinkedProbedDictionary class >> probe: aStorage
+  ProbeStorage := aStorage.
+LinkedProbedDictionary class >> validating
+  ^ ProbeStorage notNil and: [ProbeStorage building].
+LinkedProbedDictionary class >> typeName
+  self validating ifTrue: [^ self error: 'typeName ran in the validation, under the space root'].
+  ^ 'tests.linked.ProbedDictionary'.
+LinkedProbedDictionary >> isKindOf: aClass
+  self class validating ifTrue: [^ self error: 'isKindOf: ran in the validation, under the space root'].
+  ^ super isKindOf: aClass.
+
+{ LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary. LinkedProbedDictionary } do: [:each |
   PBTypeRegistry register: each].
 
 | c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3
-  before d cleared persist variants seedA tr2 |
+  before d cleared persist variants seedA tr2 pspace pdb |
 c := Check new.
 base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -354,5 +393,59 @@ db newTransactionDo: [:y |
 c that: 'rc6 test_preparation_save_of_plain_values_leaves_removals_alone'
   is: { db newTransaction getRootObject: 'b'. db newTransaction getMutable: 'cell'. content value: 'a' }
   equals: { nil. nil. { 'x' -> 1 } }.
+
+"P-C: the validation of #rootPresence and #key, and the reapplication, run no code of a fine-grained
+ subclass (its class-side typeName, its isKindOf:) while the root is held."
+pspace := PBObjectSpace storage: (LinkedProbeStorage path: (base / 'probe') pathString).
+pdb := pspace newDatabase: 'db'.
+LinkedProbedDictionary probe: pspace storage.
+c that: 'the probed subclass is fine-grained' is: (PBLinking isFineGrained: LinkedProbedDictionary) equals: true.
+pdb newTransactionDo: [:y | y setRootObject: 'pd' value: (((y _new: LinkedProbedDictionary) setAt: 'k' value: 1) setAt: 'j' value: 1)].
+a := pdb newTransaction. b := pdb newTransaction.
+c that: 'a reads a key of the probed root' is: ((a getRootObject: 'pd') getAt: 'k') equals: 1.
+a setRootObject: 'o' value: 1.
+b setRootObject: 'pd' value: ((b getRootObject: 'pd') setAt: 'j' value: 2).
+b commit.
+c that: 'validating #rootPresence and #key runs no subclass code under the root'
+  is: ([conflict value: a] on: Error do: [:err | err return: err messageText]) equals: 'no conflict'.
+a := pdb newTransaction.
+a setRootObject: 'pd' value: ((a getRootObject: 'pd') setAt: 'x' value: 3).
+pdb newTransactionDo: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'j' value: 5)].
+c that: 'reapplying on the probed subclass runs no subclass code under the root'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. ((pdb newTransaction getRootObject: 'pd') getAt: 'x') }
+  equals: #('no conflict' 3).
+c that: 'the probe saw a validation window, now closed' is: { pspace storage sawWindow. pspace storage building } equals: #(true false).
+pdb newTransactionDo: [:y | y setRootObject: 'pd' value: (y newDictionary setAt: 'k' value: 1)].
+a := pdb newTransaction. b := pdb newTransaction.
+a getRootObject: 'pd'.
+a setRootObject: 'o' value: 2.
+b setRootObject: 'pd' value: ((b _new: LinkedProbedDictionary) setAt: 'k' value: 1).
+b commit.
+c that: 'a replacement by another class conflicts on #rootPresence, running no subclass code'
+  is: ([conflict value: a] on: Error do: [:err | err return: err messageText])
+  equals: (PBUnit kind: #rootPresence root: 'pd' key: nil index: nil).
+
+"R47: a read through a linked version after its transaction ended records nothing and signals nothing."
+#(#commit #abort) do: [:end | | logged |
+  seed value: 'd' value: { 'a' -> 1 }.
+  tr := db newTransaction.
+  x := tr getRootObject: 'd'.
+  tr perform: end.
+  logged := tr _readLog preconditions size.
+  c that: 'a read after the transaction ended records nothing and signals nothing'
+    is: ([{ x getAt: 'a'. x has: 'zz'. x size. x keys. tr _readLog preconditions size = logged }]
+      on: Error do: [:err | err return: err messageText])
+    equals: { 1. false. 1. #('a'). true }].
+"The engine's record itself (the read that raced the end of its transaction past the link's validity
+ test): it records nothing and signals nothing once the transaction is not active, preparing included."
+#(#commit #abort) do: [:end | | logged |
+  tr := db newTransaction.
+  tr getRootObject: 'd'.
+  tr perform: end.
+  logged := tr _readLog preconditions size.
+  c that: 'rc6 R47' , '[' , end , '] a record after the end is dropped'
+    is: ([tr _record: (key value: 'd' value: 'late') expected: PBTokens missing. tr _readLog preconditions size = logged]
+      on: Error do: [:err | err return: err messageText])
+    equals: true].
 
 c report.

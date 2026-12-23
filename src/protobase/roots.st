@@ -42,7 +42,7 @@ PBSpaceRoot class >> persistedFields
 
 "The PBDictionary from database name to PBDatabaseRoot."
 PBSpaceRoot >> databases
-  ^ _PBTree required: (self stateAt: 'databases') kind: PBDictionary field: 'databases' in: self.
+  ^ _PBTree required: (self _stateAt: 'databases') kind: PBDictionary field: 'databases' in: self.
 
 "A new, unsaved space root over aDictionary (database name -> PBDatabaseRoot),
  as ProtoBase's SpaceRoot(databases=...) outside a cluster: no cluster field."
@@ -79,13 +79,13 @@ PBSpaceRoot class >> databases: aDictionary stamp: aStampOrNil previous: aSpaceR
 
 "The term of the cluster lease the root was committed under, or nil."
 PBSpaceRoot >> clusterTerm
-  ^ self stateAt: 'cluster_term'.
+  ^ self _stateAt: 'cluster_term'.
 
 PBSpaceRoot >> clusterEpoch
-  ^ self stateAt: 'cluster_epoch'.
+  ^ self _stateAt: 'cluster_epoch'.
 
 PBSpaceRoot >> clusterPrevious
-  ^ self stateAt: 'cluster_previous'.
+  ^ self _stateAt: 'cluster_previous'.
 
 PBAtom subclass: #PBDatabaseRoot.
 
@@ -132,17 +132,17 @@ PBDatabaseRoot class >> committedAfter: aDateTime
 
 "The PBDictionary from root name to the root's value."
 PBDatabaseRoot >> objects
-  ^ _PBTree required: (self stateAt: 'objects') kind: PBDictionary field: 'objects' in: self.
+  ^ _PBTree required: (self _stateAt: 'objects') kind: PBDictionary field: 'objects' in: self.
 
 "The PBDictionary from mutable cell name to the cell's value (D35)."
 PBDatabaseRoot >> mutables
-  ^ _PBTree required: (self stateAt: 'mutables') kind: PBDictionary field: 'mutables' in: self.
+  ^ _PBTree required: (self _stateAt: 'mutables') kind: PBDictionary field: 'mutables' in: self.
 
 PBDatabaseRoot >> version
-  ^ _PBTree integer: (self stateAt: 'version') field: 'version' of: self.
+  ^ _PBTree integer: (self _stateAt: 'version') field: 'version' of: self.
 
 PBDatabaseRoot >> committedAt
-  ^ self stateAt: 'committed_at'.
+  ^ self _stateAt: 'committed_at'.
 
 "The previous version's PBDatabaseRoot, nil for version 0: a new unloaded
  stub on each call, so a root never keeps its predecessors loaded (ProtoBase
@@ -150,12 +150,12 @@ PBDatabaseRoot >> committedAt
  loaded."
 PBDatabaseRoot >> previous
   | stub |
-  stub := _PBTree node: (self stateAt: 'previous') kind: PBDatabaseRoot in: self.
+  stub := _PBTree node: (self _stateAt: 'previous') kind: PBDatabaseRoot in: self.
   ^ stub isNil ifTrue: [nil] ifFalse: [stub unloadedCopy].
 
 "The database's 16-byte identity, or nil for a database created before D56."
 PBDatabaseRoot >> origin
-  ^ self stateAt: 'origin'.
+  ^ self _stateAt: 'origin'.
 
 "The PBAttribution of this version (proto_db's DatabaseRoot.attribution, D75), or nil when it has none
  (a commit made without one, or a version of format 4: unknown). A value that is not a PBAttribution
@@ -163,7 +163,7 @@ PBDatabaseRoot >> origin
  fields come from PBAttribution >> asDictionary. Written by no one in this phase."
 PBDatabaseRoot >> attribution
   | value |
-  value := self stateAt: 'attribution'.
+  value := self _stateAt: 'attribution'.
   value isNil ifTrue: [^ nil].
   (value isKindOf: PBAttribution) ifFalse: [
     ^ PBCorruptionError signal: 'DatabaseRoot at '

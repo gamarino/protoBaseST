@@ -63,7 +63,7 @@ PBModuleList >> with: aName value: aValue
 "The stored tuple of (name, depends) pairs, in installation order, as it was written (not checked:
  entries checks it)."
 PBModuleList >> modules
-  ^ self stateAt: 'modules'.
+  ^ self _stateAt: 'modules'.
 
 "The (name, depends) pairs, in installation order, checked (ModuleList.entries, registry.py:1049-1065):
  an Array of name -> depends Associations, depends an Array. A stored value that is not a tuple of pairs
@@ -125,7 +125,7 @@ PBRegistryCatalog >> with: aName value: aValue
 "The stored Dictionary from registry name to catalog object, as it was written (not checked: at: and
  names check it)."
 PBRegistryCatalog >> entries
-  ^ self stateAt: 'entries'.
+  ^ self _stateAt: 'entries'.
 
 "The catalog object of the registry name aName, or nil (Catalog.get, registry.py:1104-1115). An entry
  that is not a plain PBObject (exactly that class: proto_db's DBObject, no subclass) with aName among its
@@ -251,7 +251,7 @@ PBCatalogRecord >> with: aName value: aValue
 
 "The stored value of the field aName, or nil when the record does not hold it."
 PBCatalogRecord >> at: aName
-  ^ self stateAt: aName.
+  ^ self _stateAt: aName.
 
 PBCatalogRecord >> hasField: aName
   ^ self state includesKey: aName.

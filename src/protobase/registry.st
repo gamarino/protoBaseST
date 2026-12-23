@@ -735,8 +735,14 @@ PBAtom >> _slotAt: anIndex
 "The persisted state, a PBFrozenDict of attribute name to value, in the
  record's order (loaded on first use): the envelope's, or, for an atom that
  keeps its slots, a PBFrozenDict on its shape's keys over them, made on
- demand (= to the state the atom was built or decoded from; never ==)."
+ demand (= to the state the atom was built or decoded from; never ==). The
+ public read (a linked collection records it, PBIndexedCollection >> state);
+ the engine reads _state."
 PBAtom >> state
+  ^ self _state.
+
+"The engine's read of the persisted state (as state), which nothing records."
+PBAtom >> _state
   | m |
   m := memo.
   m isNil ifTrue: [m := self _loaded].
@@ -771,6 +777,10 @@ PBAtom >> _refuseParentsOnSave
  hold reads as nil (an application type's later field, format spec 'Required
  fields')."
 PBAtom >> stateAt: aName
+  ^ self _stateAt: aName.
+
+"The engine's read of the persisted attribute aName (as stateAt:), which nothing records."
+PBAtom >> _stateAt: aName
   "Every field read of every atom runs here: the memo is read from its field
    directly (the slots are set once it is), the lookup creates no block and,
    for an atom that keeps its slots, no state."
@@ -958,7 +968,7 @@ PBAtom >> _saveInto: aStorage
              it encodes the state."
             atom tag.
             atom _refuseParentsOnSave.
-            st := atom state.
+            st := atom _state.
             refs := OrderedCollection new.
             st _pbAddUnsavedAtomsTo: refs in: aStorage.
             stack addLast: st; addLast: refs.

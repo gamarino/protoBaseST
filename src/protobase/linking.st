@@ -256,7 +256,7 @@ PBLinking class >> linkedVersionsIn: aValue do: aBlock
       ifTrue: [
         v _link isNil ifFalse: [aBlock value: v].
         v pointer isNil ifTrue: [
-          v state keysAndValuesDo: [:name :field | pending addLast: field]]]
+          v _state keysAndValuesDo: [:name :field | pending addLast: field]]]
       ifFalse: [
         (v isClassObject not and: [(v isKindOf: PBTuple) or: [v isKindOf: PBFrozenList]]) ifTrue: [
           v asArray do: [:each | pending addLast: each]].

@@ -499,7 +499,8 @@ PBReadLog class >> _update: anAtom escalates: anEscalationBlock with: aRecordBlo
     escalates: anEscalationBlock with: aRecordBlock.
 
 "As _update:escalates:with:, for a log inside the object anAtom holds, read with aReader and put back with
- aWriter."
+ aWriter. A reader that answers nil records nothing (a transaction whose recording has ended, R47): the
+ update answers nil and installs nothing."
 PBReadLog class >> _update: anAtom reading: aReader writing: aWriter escalates: anEscalationBlock with: aRecordBlock
   | token held log root new done |
   token := NotComputed.
@@ -507,6 +508,7 @@ PBReadLog class >> _update: anAtom reading: aReader writing: aWriter escalates: 
   [done] whileFalse: [
     held := anAtom value.
     log := aReader value: held.
+    log isNil ifTrue: [^ nil].
     root := anEscalationBlock value: log.
     (root notNil and: [token == NotComputed])
       ifTrue: [token := log _wholeTokenOf: root]

@@ -183,12 +183,12 @@ PBIndex >> _publishKeySpec: aPBKeySpec
 
 "The index name."
 PBIndex >> name
-  ^ self stateAt: 'name'.
+  ^ self _stateAt: 'name'.
 
 "The persisted key spec, a (kind, arg) tuple: ('path', 'a.b'), ('element',
  nil) or ('extractor', name)."
 PBIndex >> keySpec
-  ^ self stateAt: 'key_spec'.
+  ^ self _stateAt: 'key_spec'.
 
 "The key spec as a PBKeySpec (plan call IP3), parsed once per version: a malformed tuple is
  PBValidationError naming the index (PBKeySpec fromData:'s PBCorruptionError, converted), when
@@ -213,13 +213,13 @@ PBIndex >> _subject
  never does."
 PBIndex >> hasMemberTokens
   | v |
-  v := self stateAt: 'member_tokens'.
+  v := self _stateAt: 'member_tokens'.
   v == true ifTrue: [^ true].
   (v isKindOf: Decimal) ifTrue: [^ v isNaN not and: [v = 1]].
   ^ v isNumber and: [v = 1].
 
 PBIndex >> totalCount
-  ^ _PBTree integer: (self stateAt: 'total_count') field: 'total_count' of: self.
+  ^ _PBTree integer: (self _stateAt: 'total_count') field: 'total_count' of: self.
 
 "PBCorruptionError naming the index (keyed.py and vector.py _corrupt)."
 PBIndex >> _corrupt: aString
@@ -240,7 +240,7 @@ PBIndex >> _memberKey: aKey matches: anElement current: aBoolean
 PBIndex >> _with: aFields
   | changes state names values unknown index |
   changes := (aFields isKindOf: PBFrozenDict) ifTrue: [aFields associations] ifFalse: [aFields].
-  state := self state.
+  state := self _state.
   unknown := (changes reject: [:each | state includesKey: each key]) collect: [:each | each key].
   unknown isEmpty ifFalse: [
     ^ PBValidationError signal: self class name , ' _with: got unknown fields '
@@ -391,11 +391,11 @@ PBKeyGroupIndex class >> _emptyFieldsName: aString keySpec: aPBKeySpec
 "The key tree: nil or a PBCountedKeyNode tree (a PBKeyNode tree in an index written before
  weights) from key to group."
 PBKeyGroupIndex >> groups
-  ^ _PBTree node: (self stateAt: 'groups') kind: PBKeyNode in: self.
+  ^ _PBTree node: (self _stateAt: 'groups') kind: PBKeyNode in: self.
 
 "The group of the elements whose key is unorderable, the PBTuple (members, total)."
 PBKeyGroupIndex >> side
-  ^ self stateAt: 'side'.
+  ^ self _stateAt: 'side'.
 
 "The stored occurrences."
 PBKeyGroupIndex >> count
@@ -403,7 +403,7 @@ PBKeyGroupIndex >> count
 
 "The number of key groups (distinct orderable keys)."
 PBKeyGroupIndex >> groupCount
-  ^ _PBTree count: (self stateAt: 'groups') kind: PBKeyNode in: self.
+  ^ _PBTree count: (self _stateAt: 'groups') kind: PBKeyNode in: self.
 
 "The occurrences filed under the orderable key aKey (1, 1.0 and Decimal 1 are one key); 0 when
  there are none. An unorderable key has no group of its own (every one is in the side group,
@@ -990,47 +990,47 @@ PBVectorIndex class >> name: aString keySpec: aPBKeySpec
 "An empty index of the same definition, its parameters validated again (vector.py empty)."
 PBVectorIndex >> empty
   ^ self class name: self name keySpec: self keySpecObject dim: self dim metric: self metric backend: self backend
-    params: (PBFrozenDict withAssociations: ((self stateAt: 'params') asArray collect: [:pair | (pair at: 1) -> (pair at: 2)])).
+    params: (PBFrozenDict withAssociations: ((self _stateAt: 'params') asArray collect: [:pair | (pair at: 1) -> (pair at: 2)])).
 
 "--- readers ---"
 
 PBVectorIndex >> dim
-  ^ _PBTree integer: (self stateAt: 'dim') field: 'dim' of: self.
+  ^ _PBTree integer: (self _stateAt: 'dim') field: 'dim' of: self.
 
 PBVectorIndex >> metric
-  ^ self stateAt: 'metric'.
+  ^ self _stateAt: 'metric'.
 
 PBVectorIndex >> backend
-  ^ self stateAt: 'backend'.
+  ^ self _stateAt: 'backend'.
 
 "The validated parameters, a PBTuple of (name, value) PBTuples sorted by name."
 PBVectorIndex >> params
-  ^ self stateAt: 'params'.
+  ^ self _stateAt: 'params'.
 
 "The value of the parameter aName, or nil when the backend has no such parameter (dict(params))."
 PBVectorIndex >> paramAt: aName
-  (self stateAt: 'params') do: [:pair | (pair at: 1) = aName ifTrue: [^ pair at: 2]].
+  (self _stateAt: 'params') do: [:pair | (pair at: 1) = aName ifTrue: [^ pair at: 2]].
   ^ nil.
 
 "The store tree: nil or a PBKeyNode tree from (list number, member key) to (element, count,
  vector)."
 PBVectorIndex >> store
-  ^ _PBTree node: (self stateAt: 'store') kind: PBKeyNode in: self.
+  ^ _PBTree node: (self _stateAt: 'store') kind: PBKeyNode in: self.
 
 "The group of the elements whose key is not a vector, the PBTuple (members, total)."
 PBVectorIndex >> invalid
-  ^ self stateAt: 'invalid'.
+  ^ self _stateAt: 'invalid'.
 
 "The trained centroids, a tuple of vectors (empty when untrained)."
 PBVectorIndex >> centroids
-  ^ self stateAt: 'centroids'.
+  ^ self _stateAt: 'centroids'.
 
 PBVectorIndex >> trainedSize
-  ^ _PBTree integer: (self stateAt: 'trained_size') field: 'trained_size' of: self.
+  ^ _PBTree integer: (self _stateAt: 'trained_size') field: 'trained_size' of: self.
 
 "The distinct members with a valid vector (the store's node count, vector.py:327)."
 PBVectorIndex >> memberCount
-  ^ _PBTree count: (self stateAt: 'store') kind: PBKeyNode in: self.
+  ^ _PBTree count: (self _stateAt: 'store') kind: PBKeyNode in: self.
 
 "The occurrences kept in the invalid group."
 PBVectorIndex >> invalidCount
@@ -1041,7 +1041,7 @@ PBVectorIndex >> invalidCount
 PBVectorIndex >> storeEntries
   | out |
   out := OrderedCollection new.
-  _PBTree nodesOf: (self stateAt: 'store') kind: PBKeyNode in: self do: [:node | out add: node key -> node value].
+  _PBTree nodesOf: (self _stateAt: 'store') kind: PBKeyNode in: self do: [:node | out add: node key -> node value].
   ^ out asArray.
 
 "The backend class of this index (vector.py _impl, backend_for)."
@@ -1359,8 +1359,8 @@ PBVectorIndex class >> _number: aNumber equals: aValue
  trained_size that agrees, and each centroid a canonical vector of dim components."
 PBVectorIndex >> _checkCentroids
   | centroids trained nlist |
-  centroids := self stateAt: 'centroids'.
-  trained := self stateAt: 'trained_size'.
+  centroids := self _stateAt: 'centroids'.
+  trained := self _stateAt: 'trained_size'.
   ((centroids isClassObject not and: [centroids isKindOf: PBTuple]) and: [self _isInt: trained atLeast: 0]) ifFalse: [
     ^ self _corrupt: 'malformed training state ' , (PBCodec _pyRepr: centroids) , ' / ' , (PBCodec _pyRepr: trained)].
   self backend = 'ivf_flat' ifFalse: [
@@ -1382,7 +1382,7 @@ PBVectorIndex >> _checkCentroids
  count, the element's own member key, its own vector, and the list its vector belongs to."
 PBVectorIndex >> _checkStore: aStored
   | current backend seen |
-  PBAvl check: (self stateAt: 'store').
+  PBAvl check: (self _stateAt: 'store').
   current := self hasMemberTokens.
   backend := self _backend.
   seen := 0.
@@ -1410,7 +1410,7 @@ PBVectorIndex >> _checkStore: aStored
         , ', its vector belongs to ' , expected printString].
     id := self class _storedIdentity: element valid: true.
     aStored at: id put: (aStored at: id ifAbsent: [0]) + n.
-    seen := seen + n] over: (self stateAt: 'store').
+    seen := seen + n] over: (self _stateAt: 'store').
   ^ seen.
 
 "The invalid group's occurrences, counted into aStored (vector.py _check_invalid): a (members,
@@ -1418,7 +1418,7 @@ PBVectorIndex >> _checkStore: aStored
  the element's own member key, no element with a valid vector, and a total that adds up."
 PBVectorIndex >> _checkInvalid: aStored
   | group members total current seen |
-  group := self stateAt: 'invalid'.
+  group := self _stateAt: 'invalid'.
   ((group isClassObject not and: [group isKindOf: PBTuple]) and: [group size = 2]) ifFalse: [
     ^ self _corrupt: 'malformed invalid group ' , (PBCodec _pyRepr: group)].
   members := group at: 1.
@@ -1462,8 +1462,8 @@ PBVectorIndex >> validate: aCollection
   self _checkCentroids.
   stored := Dictionary new.
   total := (self _checkStore: stored) + (self _checkInvalid: stored).
-  (self class _number: total equals: (self stateAt: 'total_count')) ifFalse: [
-    ^ self _corrupt: 'total_count is ' , (PBCodec _pyRepr: (self stateAt: 'total_count')) , ' but ' , total printString
+  (self class _number: total equals: (self _stateAt: 'total_count')) ifFalse: [
+    ^ self _corrupt: 'total_count is ' , (PBCodec _pyRepr: (self _stateAt: 'total_count')) , ' but ' , total printString
       , ' occurrences are stored'].
   expected := Dictionary new.
   aCollection do: [:element |

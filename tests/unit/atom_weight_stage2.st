@@ -24,24 +24,25 @@ BadNameNode class >> persistedFields
 BadNameNode class >> slotFields
   ^ BadNameNode persistedFields.
 
-"A shaped node and a record that count the reads of their whole state (StateReads, a test-local OrderedCollection):
+"A shaped node and a record that count the reads of their whole state (StateReads, a test-local OrderedCollection;
+ _state, which the public state and the engine's reads both run through):
  a key path step reads one field through the memo and builds no state (plan Task 12, fix round 1)."
 PBCountedKeyNode subclass: #StateCountingNode classVariableNames: 'StateReads'.
 StateCountingNode class >> reads
   ^ StateReads size.
 StateCountingNode class >> resetReads
   StateReads := OrderedCollection new.
-StateCountingNode >> state
+StateCountingNode >> _state
   StateReads isNil ifFalse: [StateReads add: 1].
-  ^ super state.
+  ^ super _state.
 PBObject subclass: #StateCountingRecord classVariableNames: 'StateReads'.
 StateCountingRecord class >> reads
   ^ StateReads size.
 StateCountingRecord class >> resetReads
   StateReads := OrderedCollection new.
-StateCountingRecord >> state
+StateCountingRecord >> _state
   StateReads isNil ifFalse: [StateReads add: 1].
-  ^ super state.
+  ^ super _state.
 
 "A registered shaped node that counts, during a save, the reads of its whole state (one per
  saved atom: the walk builds it once and the push and the atom cache reuse it) and the stubs
@@ -57,9 +58,9 @@ SaveCountingNode class >> stubs
 SaveCountingNode class >> resetCounts
   StateReads := OrderedCollection new.
   Stubs := OrderedCollection new.
-SaveCountingNode >> state
+SaveCountingNode >> _state
   StateReads isNil ifFalse: [StateReads add: 1].
-  ^ super state.
+  ^ super _state.
 SaveCountingNode >> _pbStubIn: aStorage
   Stubs isNil ifFalse: [Stubs add: 1].
   ^ super _pbStubIn: aStorage.

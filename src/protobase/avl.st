@@ -143,21 +143,21 @@ PBNode class >> integerFields
  persistedFields (tests/unit/record_slots.st holds each literal)."
 
 PBNode >> left
-  ^ self stateAt: 'left'.
+  ^ self _stateAt: 'left'.
 
 PBNode >> right
-  ^ self stateAt: 'right'.
+  ^ self _stateAt: 'right'.
 
 PBNode >> height
-  ^ _PBTree integer: (self stateAt: 'height') field: 'height' of: self.
+  ^ _PBTree integer: (self _stateAt: 'height') field: 'height' of: self.
 
 "The number of nodes of this subtree."
 PBNode >> count
-  ^ _PBTree integer: (self stateAt: 'count') field: 'count' of: self.
+  ^ _PBTree integer: (self _stateAt: 'count') field: 'count' of: self.
 
 "The node value as the record holds it (a PBValueBox for a large value)."
 PBNode >> storedValue
-  ^ self stateAt: 'value'.
+  ^ self _stateAt: 'value'.
 
 "The node value, unboxed."
 PBNode >> value
@@ -568,7 +568,7 @@ PBKeyNode >> _copyWithSlots: anArray
   own size > anArray size ifFalse: [^ cls _unsavedWithSlots: anArray orderKey: self orderKey].
   shape := cls _recordShape.
   all := anArray , (own copyFrom: anArray size + 1 to: own size).
-  carried := shape stateOfSlots: anArray carrying: self state.
+  carried := shape stateOfSlots: anArray carrying: self _state.
   ^ (cls basicNew _setOid: nil pointer: nil storage: nil)
     _installSlots: all memo: (cls _memoOfState: carried slots: all tag: nil shape: shape) orderKey: self orderKey.
 

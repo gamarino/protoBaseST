@@ -510,10 +510,14 @@ PBTransaction >> _baseWholeToken: aRootName
 
 "Records (aUnit, aToken) into the read log, unless aUnit is recorded, while the transaction is active:
  the record of a read of a linked collection (PBLinking, R44), fine units included (R66), whose
- escalation's base token PBReadLog computes outside the compare-and-swap."
+ escalation's base token PBReadLog computes outside the compare-and-swap. Once the transaction is not
+ active (preparing its commit, committing, ended) it records nothing and signals nothing (rc6 R47: a read
+ through a linked version after its transaction ended is a plain read; PBLink >> isValid answers the same
+ before the record, and this state test closes the race between the two)."
 PBTransaction >> _record: aUnit expected: aToken
   PBReadLog record: aUnit expected: aToken in: bookkeeping
-    reading: [:st | st checkActive log] writing: [:st :aLog | st withLog: aLog].
+    reading: [:st | st state == #active ifTrue: [st log] ifFalse: [nil]]
+    writing: [:st :aLog | st withLog: aLog].
 
 "As _record:expected:, while the transaction is active or preparing its commit (A-7, PBLinking
  recordPersisted:)."
@@ -612,12 +616,16 @@ PBTransaction >> setRootObject: aName value: aValue
 
 "Whether aValue written to the root aName is a linked write (rc6 set_root_object, R45): a version linked
  to this transaction and to aName itself. A linked version of another root or of another transaction is
- a replacement like any value (#root)."
+ a replacement like any value (#root). The test runs no code of the value's class (P-C: the build asks it
+ under the root): the value must be of the class of this transaction's linked copy of aName (class
+ identity), and then it carries that copy's PBLink, which every version made from the copy shares."
 PBTransaction >> _isLinkedWrite: aValue root: aName
-  | link |
-  (aValue isClassObject not and: [aValue isKindOf: PBIndexedCollection]) ifFalse: [^ false].
-  link := aValue _link.
-  ^ link notNil and: [link transaction == self and: [link root = aName]].
+  | map copy |
+  map := links value.
+  (map includesKey: aName) ifFalse: [^ false].
+  copy := map at: aName.
+  aValue class == copy class ifFalse: [^ false].
+  ^ aValue _link == copy _link.
 
 "The linked write of aValue to the root aName (R45, R46): no #root unit (its intentions are reapplied on
  the current collection at commit, R34); a version marked whole (an unlisted operation, P-B) records the
@@ -789,11 +797,17 @@ PBTransaction >> _prepareCommit
       PBLinking linkedVersionsIn: value do: [:each |
         each _link transaction == self ifTrue: [PBLinking recordPersisted: each _link]]]].
 
-"Whether aValue is a collection holding at least one index (recording nothing)."
+"Whether aValue is a collection holding at least one index (recording nothing). Outside the root only:
+ the type test is a message to the value."
 PBTransaction >> _hasIndexes: aValue
-  | set |
   (aValue isClassObject not and: [aValue isKindOf: PBIndexedCollection]) ifFalse: [^ false].
-  set := aValue _indexes.
+  ^ self _holdsIndexes: aValue.
+
+"Whether the collection aCollection holds at least one index (recording nothing): the engine's _indexes,
+ no type test (the build asks it under the root of a value of a class it already compared by identity)."
+PBTransaction >> _holdsIndexes: aCollection
+  | set |
+  set := aCollection _indexes.
   ^ set notNil and: [set isEmpty not].
 
 "=== the build (on the publisher, under the root lock) ========================"
@@ -872,7 +886,7 @@ PBTransaction >> _published: aValue root: aName current: aCurrentObjects log: aL
   (current isClassObject not and: [current class == aValue class]) ifFalse: [
     ^ (self _conflict: 'Root ' , (PBCodec repr: aName) , ' of database ' , (PBCodec repr: database name)
       , ' cannot take this transaction''s changes: it holds another type now' unit: unit) signal].
-  (self _hasIndexes: current) ifTrue: [
+  (self _holdsIndexes: current) ifTrue: [
     ^ (self _conflict: 'Root ' , (PBCodec repr: aName) , ' of database ' , (PBCodec repr: database name)
       , ' cannot take this transaction''s changes: it holds an index, whose keys a reapplication would compute under the root'
       unit: unit) signal].
@@ -920,25 +934,27 @@ PBTransaction >> _rootViolation: aUnit expected: anExpected in: anObjects
   ^ self _conflict: 'Root ' , (PBCodec repr: aUnit root) , ' of database ' , (PBCodec repr: database name)
     , ' was changed by a concurrent commit' unit: aUnit.
 
-"The #rootPresence unit (rc6 _root_violation): the root holds a collection whose class has the type name
- anExpected, the one the transaction read; anything else (absent, a plain value, another class)
- conflicts."
+"The #rootPresence unit (rc6 _root_violation): the root holds a value of the class of the transaction's
+ base value, the collection it read; anything else (absent, a plain value, another class) conflicts. The
+ test is class identity, and no message goes to the value or its class (P-C: this runs under the root): the
+ recorded token, the type name, was computed when the root was read, and the class it names is the base's
+ (a registered name belongs to one class)."
 PBTransaction >> _presenceViolation: aUnit expected: anExpected in: anObjects
-  | current |
+  | current base |
   current := anObjects getAt: aUnit root default: PBTxState missing.
-  ((current isClassObject not and: [current isKindOf: PBIndexedCollection])
-      and: [current class typeName = anExpected]) ifTrue: [^ nil].
+  base := objects getAt: aUnit root default: PBTxState missing.
+  (base ~~ PBTxState missing and: [current class == base class]) ifTrue: [^ nil].
   ^ self _conflict: 'Root ' , (PBCodec repr: aUnit root) , ' of database ' , (PBCodec repr: database name)
     , ' was changed by a concurrent commit' unit: aUnit.
 
 "The #key unit (rc6 _root_violation): the root holds a collection of the class of the transaction's base
- value (a fine-grained class: it was classified when read, so no classification runs under the root)
- whose token for the key is anExpected."
+ value (class identity: a fine-grained class, classified when read, so no classification and no type test
+ runs under the root) whose token for the key is anExpected (the engine's _unitToken:key:)."
 PBTransaction >> _keyViolation: aUnit expected: anExpected in: anObjects
   | current base |
   current := anObjects getAt: aUnit root default: PBTxState missing.
   base := objects getAt: aUnit root default: PBTxState missing.
-  ((current isClassObject not and: [current isKindOf: PBIndexedCollection]) and: [current class == base class])
+  (base ~~ PBTxState missing and: [current class == base class])
     ifTrue: [(PBTokens same: anExpected as: (current _unitToken: #key key: aUnit key)) ifTrue: [^ nil]].
   ^ self _conflict: 'Key ' , (PBCodec _pyRepr: aUnit key) , ' of root ' , (PBCodec repr: aUnit root)
     , ' of database ' , (PBCodec repr: database name) , ' was changed by a concurrent commit' unit: aUnit.

@@ -1,4 +1,4 @@
-"EXPECT: ok 146"
+"EXPECT: ok 158"
 "Dictionary and HashDictionary under the precondition model (phase 4, Task 9; proto_db v2.0.0rc6 spec
  sections 5 and 6, D51, R17, R34, R66; ported from tests/unit/test_precondition_dictionary.py, with the
  dictionary rows of test_precondition_sets.py, test_dictionary.py and test_transactions.py).
@@ -199,7 +199,8 @@ classes do: [:cls | | sel lbl |
     'keysAndValuesDo:' -> [:x | x keysAndValuesDo: [:k :v | k]]. 'isEmpty' -> [:x | x isEmpty].
     'notEmpty' -> [:x | x notEmpty]. 'indexes' -> [:x | x indexes]. 'indexNames' -> [:x | x indexNames].
     'getIndex:' -> [:x | x getIndex: 'none']. 'asQueryPlan' -> [:x | x asQueryPlan].
-    'validate' -> [:x | x validate] }.
+    'validate' -> [:x | x validate]. 'state' -> [:x | x state]. 'stateAt: count' -> [:x | x stateAt: 'count'].
+    'stateAt: root' -> [:x | x stateAt: 'root'] }.
   readers do: [:reader |
     seed value: sel value: { 'k' -> 1. 'j' -> 1 }.
     a := db newTransaction. b := db newTransaction.
