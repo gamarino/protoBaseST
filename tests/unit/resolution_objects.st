@@ -344,7 +344,9 @@ c that: 'withParents: keeps the legacy fields'
   is: { based state keys. based at: 'parents'. (based at: 'with_parents') asArray. based parents asArray. (res value: based value: 'parents') position }
   equals: { #('name' 'parents' 'with_parents'). 'old'. #(1 2). #('acme.Base'). 0 }.
 c that: 'the format-4 rewrite of a legacy record still writes its fields' is: (keysOf value: (PBAtomEnvelope tag: 19 oid: newer oid state: newer state) encode) equals: #('oid' 's' 't').
-c that: 'saving a legacy record with parents is refused' signals: PBNotSupportedError during: [based _saveInto: RecordingStorage new].
+"Into the storage it was loaded from: a new version of a stored atom belongs to that storage, and another one
+ refuses it first (rc6 _save_atom, decision P4-34)."
+c that: 'saving a legacy record with parents is refused' signals: PBNotSupportedError during: [based _saveInto: st].
 c that: 'a subclass defining parents still refuses a stored parents field' signals: PBCorruptionError containing: 'parents'
   during: [(load value: stored) at: 'n'].
 
