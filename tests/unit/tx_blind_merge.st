@@ -1,92 +1,92 @@
-"EXPECT: ok 11"
-"Blind writes merge (plan Task 18, design spec 6.4, 7.2 and 7.3 step 4; ProtoBase _merged):
- A and B each set the root 'tags' to a newDictionary with a different key, without reading
- it; both commit, and both keys are present, because the later commit replays its log onto
- the dictionary current at commit time. The same holds for a PBHashDictionary and a PBSet.
- Blind writes of the same key: the later commit's value wins. A blind PBList is not
- mergeable: the last writer wins. D33: a committed dictionary reused in a later blind write
- replaces, it does not replay its log twice. A blind Set add and a concurrent remove of the
- same element: the net intent, in commit order."
+"EXPECT: ok 12"
+"Blind writes of collections conflict (phase 4, Task 8; rc6 spec R1, R10, R11 and section 9, 'What is
+ retired'; rewritten in place from the blind-write merge tests, decision P4-17). A collection assigned
+ to a root with setRootObject:value: is an unlinked value (R11): the write is that of an object root, it
+ records #root with the root's base value, and it replaces the root when the root is unchanged. Two
+ transactions that each set the root 'tags' without reading it no longer merge: the later commit
+ conflicts naming #root, for a PBDictionary, a PBHashDictionary, a PBSet and a PBList alike. Concurrent
+ writers of one collection compose through linked copies (rc6 section 9, Task 9). A committed collection
+ reused in a later write replaces the root (the D33 consumed mark is retired with the merge)."
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c base space db a b tags reused |
+| c base space db a b tags reused conflict unitOf root sorted |
 c := Check new.
-base := FileSystem temp / ('pbst-tx-blind-merge-' , Smalltalk pid printString).
-base deleteAll.
+base := FileSystem temp / ('pbst-tx-blind-merge-' , Smalltalk pid printString , '-'
+  , Time microsecondClockValue printString).
 space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 db := space newDatabase: 'db'.
+root := [:n | PBUnit kind: #root root: n key: nil index: nil].
+conflict := [:aTr | [aTr commit. nil] on: PBConflictError do: [:err | err return: err]].
+unitOf := [:err | err isNil ifTrue: ['no conflict'] ifFalse: [err unit]].
+sorted := [:anArray | (anArray asSortedCollection: [:p :q | p printString <= q printString]) asArray].
 
-"Dictionaries, onto an absent root first: A creates it, B merges."
+"Dictionaries, onto an absent root first: A creates it, B's creation of the same absent root conflicts."
 a := db newTransaction.
 b := db newTransaction.
 a setRootObject: 'tags' value: (a newDictionary setAt: 'urgent' value: true).
 b setRootObject: 'tags' value: (b newDictionary setAt: 'paid' value: false).
 a commit.
-b commit.
+c that: 'a second creator of an absent root conflicts naming #root'
+  is: (unitOf value: (conflict value: b)) equals: (root value: 'tags').
 tags := db newTransaction getRootObject: 'tags'.
-c that: 'both keys are present' is: tags keys asArray equals: #('paid' 'urgent').
-c that: 'with their values' is: { tags getAt: 'urgent'. tags getAt: 'paid' } equals: #(true false).
+c that: 'the first creator''s dictionary is the root, unmerged' is: tags keys asArray equals: #('urgent').
 
-"Onto an existing root, a third key; and the same key twice: the later value wins."
+"Onto an existing root: the later blind write conflicts, the earlier one replaced the root."
 a := db newTransaction.
 b := db newTransaction.
 a setRootObject: 'tags' value: ((a newDictionary setAt: 'late' value: 1) setAt: 'shared' value: 'A').
 b setRootObject: 'tags' value: (b newDictionary setAt: 'shared' value: 'B').
 b commit.
-a commit.
+c that: 'a blind dictionary over a concurrent change conflicts'
+  is: (unitOf value: (conflict value: a)) equals: (root value: 'tags').
 tags := db newTransaction getRootObject: 'tags'.
-c that: 'the keys of every commit' is: tags keys asArray equals: #('late' 'paid' 'shared' 'urgent').
-c that: 'the same key: the later commit wins' is: (tags getAt: 'shared') equals: 'A'.
+c that: 'the committed write replaced the root (R11)' is: tags items equals: { 'shared' -> 'B' }.
 
-"A blind removal is replayed too."
-db newTransactionDo: [:t | t setRootObject: 'tags' value: (t newDictionary removeAt: 'late')].
-c that: 'a blind removeAt: merged' is: (db newTransaction getRootObject: 'tags') keys asArray
-  equals: #('paid' 'shared' 'urgent').
+"A blind write over an unchanged root replaces it: a removeAt: of a new dictionary removes nothing there."
+db newTransactionDo: [:t | t setRootObject: 'tags' value: (t newDictionary removeAt: 'shared')].
+c that: 'a blind write over an unchanged root replaces it'
+  is: (db newTransaction getRootObject: 'tags') count equals: 0.
 
 "PBHashDictionary and PBSet."
+db newTransactionDo: [:t | t setRootObject: 'h' value: t newHashDictionary. t setRootObject: 's' value: t newSet].
 a := db newTransaction.
 b := db newTransaction.
 a setRootObject: 'h' value: (a newHashDictionary setAt: 1 value: 'one').
 b setRootObject: 'h' value: (b newHashDictionary setAt: 2 value: 'two').
-a setRootObject: 's' value: (a newSet add: 'x').
-b setRootObject: 's' value: (b newSet add: 'y').
-a commit.
 b commit.
-c that: 'hash dictionaries merge' is: ((db newTransaction getRootObject: 'h') keys asArray asSortedCollection: [:p :q | p <= q]) asArray
-  equals: #(1 2).
-c that: 'sets merge' is: ((db newTransaction getRootObject: 's') elements asArray asSortedCollection: [:p :q | p <= q]) asArray
-  equals: #('x' 'y').
-
-"A Set add and a concurrent remove of the same element: the net intent, in commit order."
+c that: 'blind hash dictionaries conflict' is: (unitOf value: (conflict value: a)) equals: (root value: 'h').
+c that: 'the committed hash dictionary is the root' is: (db newTransaction getRootObject: 'h') keys asArray
+  equals: #(2).
 a := db newTransaction.
 b := db newTransaction.
-a setRootObject: 's' value: (a newSet remove: 'x').
-b setRootObject: 's' value: (b newSet add: 'x').
+a setRootObject: 's' value: (a newSet add: 'x').
+b setRootObject: 's' value: (b newSet add: 'y').
 b commit.
-a commit.
-c that: 'the later remove wins' is: ((db newTransaction getRootObject: 's') has: 'x') equals: false.
+c that: 'blind sets conflict' is: (unitOf value: (conflict value: a)) equals: (root value: 's').
+c that: 'the committed set is the root' is: (sorted value: (db newTransaction getRootObject: 's') elements asArray)
+  equals: #('y').
 
-"A blind PBList: last writer wins."
+"A blind PBList conflicts too: no last writer wins."
+db newTransactionDo: [:t | t setRootObject: 'list' value: t newList].
 a := db newTransaction.
 b := db newTransaction.
 a setRootObject: 'list' value: (a newList appendLast: 'A').
 b setRootObject: 'list' value: (b newList appendLast: 'B').
 a commit.
-b commit.
-c that: 'a list is replaced' is: (db newTransaction getRootObject: 'list') elements asArray equals: #('B').
+c that: 'a blind list over a concurrent change conflicts' is: (unitOf value: (conflict value: b)) equals: (root value: 'list').
+c that: 'the first committed list is the root' is: (db newTransaction getRootObject: 'list') elements asArray
+  equals: #('A').
 
-"D33: a committed collection, reused in a later blind write, replaces."
+"A committed collection, reused in a later write, replaces the root (no consumed mark, no replay)."
 a := db newTransaction.
 reused := a newDictionary setAt: 'only' value: 1.
 a setRootObject: 'd33' value: reused.
 a commit.
 db newTransactionDo: [:t | t setRootObject: 'd33' value: (t newDictionary setAt: 'other' value: 2)].
-c that: 'the root holds both keys' is: (db newTransaction getRootObject: 'd33') keys asArray equals: #('only' 'other').
 db newTransactionDo: [:t | t setRootObject: 'd33' value: (reused setAt: 'again' value: 3)].
-c that: 'the reused value replaced: other is gone' is: (db newTransaction getRootObject: 'd33') keys asArray
+c that: 'the reused value replaced the root' is: (db newTransaction getRootObject: 'd33') keys asArray
   equals: #('again' 'only').
 
 space close.
-base deleteAll.
 c report displayNl.

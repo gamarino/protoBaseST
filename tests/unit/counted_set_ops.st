@@ -6,18 +6,17 @@
  one occurrence (a new element goes at the end of its bucket; a present one keeps its stored
  object and its place), remove: removes one (the last one takes the entry out, and an
  emptied bucket leaves the tree; an absent element is a new version with the same content).
- Elements go by order key: 1, 1.0 and Decimal 1.00 are one element, true another. Each call
- logs its intent, ('add' e) or ('remove' e), with the canonical element, a blind call
- included. An element whose (element, count) entry in its bucket tuple would nest deeper than
+ Elements go by order key: 1, 1.0 and Decimal 1.00 are one element, true another. A version
+ keeps no operation log (phase 4, Task 8: the log and the merge it served are retired, decision
+ P4-22). An element whose (element, count) entry in its bucket tuple would nest deeper than
  MAX_VALUE_DEPTH is refused at add: (ELEMENT_WRAPPING 4: 1018 at most), and remove: does not
  check the wrapping, as ProtoBase's remove (canonical_for only). The answers are ProtoBase's
  for the same calls. A committed counted set reads back from storage with its counts."
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c empty a b gone same bucketOf tuples deep kinds base space db read |
+| c empty a b gone same bucketOf tuples deep base space db read |
 c := Check new.
-kinds := [:aColl | (aColl opLog asArray collect: [:op | (op at: 1) , ' ' , (op at: 2) printString]) asArray].
 bucketOf := [:aSet :anElement | | node |
   node := PBAvl keyAt: (aSet stateAt: 'root') key: (PBKeys hashKey: anElement).
   node isNil ifTrue: [nil] ifFalse: [node value]].
@@ -35,10 +34,10 @@ c that: 'countOf: true' is: (a countOf: true) equals: 1.
 c that: 'the bucket of 1 holds the pair (1, 2)' is: (bucketOf value: a value: 1)
   equals: (PBTuple withAll: { PBTuple withAll: #(1 2) }).
 c that: 'the stored element object is kept' is: (a items detect: [:each | each value = 2]) key class equals: SmallInteger.
-c that: 'each call logs its intent' is: (kinds value: a) equals: #('add 1' 'add 1.0' 'add true').
+c that: 'a version keeps no operation log' signals: MessageNotUnderstood during: [a opLog].
 c that: 'the receiver is unchanged' is: empty totalCount equals: 0.
 c that: 'a new oid' isTrue: a oid ~= empty oid.
-c that: 'a new one is mergeable' is: a isMergeable equals: true.
+c that: 'nor a merge' signals: MessageNotUnderstood during: [a rebaseOnto: empty].
 
 b := a remove: 1.
 c that: 'remove: takes one occurrence' is: (b countOf: 1) equals: 1.
@@ -55,7 +54,7 @@ same := gone remove: 'absent'.
 c that: 'remove: of an absent element: a new version' isTrue: same ~~ gone.
 c that: 'with the same tree' isTrue: (same stateAt: 'root') == (gone stateAt: 'root').
 c that: 'and the same counts' is: { same count. same totalCount } equals: #(1 1).
-c that: 'logged all the same' is: (kinds value: same) last equals: 'remove ''absent'''.
+c that: 'and the same elements' is: same items equals: gone items.
 c that: 'a list is not an orderable element' signals: PBValidationError during: [empty add: #(1 2)].
 c that: 'nor a NaN' signals: PBValidationError during: [empty add: Float nan].
 c that: 'remove: of a NaN' signals: PBValidationError during: [a remove: Float nan].
@@ -63,9 +62,9 @@ c that: 'remove: of a NaN' signals: PBValidationError during: [a remove: Float n
 "A new version changes only persisted fields (Task 22 review M1): a misspelled one is refused,
  never dropped."
 c that: 'a change of a field that is not persisted' signals: PBUserError containing: 'totalCount'
-  during: [a _withChanges: { 'totalCount' -> 1 } log: nil complete: false].
+  during: [a _withChanges: { 'totalCount' -> 1 }].
 c that: 'every field named in the refusal' signals: PBUserError containing: 'root, count, total_count, indexes'
-  during: [a _withChanges: { 'total_count' -> 1. 'size' -> 2 } op: (PBTuple withAll: #('add' 1))].
+  during: [a _withChanges: { 'total_count' -> 1. 'size' -> 2 }].
 
 "The nesting limit (plan Task 17b): the (element, count) entry in its bucket tuple adds 4."
 tuples := [:n | | v | v := 1. n timesRepeat: [v := PBTuple withAll: { v }]. v].

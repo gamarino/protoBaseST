@@ -8,14 +8,13 @@
  difference: are folds of add: and remove: (ProtoBase's): union: adds each element of the
  operand in its order, intersection: removes the receiver's members absent from the operand
  in the receiver's order, difference: removes each element of the operand in its order;
- each answers a new version, and the log records each element's intent. The logs expected
- are ProtoBase's for the same calls."
+ each answers a new version (phase 4, Task 8: a version keeps no operation log, decision P4-22).
+ The contents expected are ProtoBase's for the same calls."
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c empty h1 h2 h3 gone same node bucket s u i d kinds big |
+| c empty h1 h2 h3 gone same node bucket s u i d big sorted |
 c := Check new.
-kinds := [:aColl | (aColl opLog asArray collect: [:op | (op at: 1) , ' ' , (op at: 2) printString]) asArray].
 empty := PBHashDictionary new.
 c that: 'a new hash dictionary is empty' is: empty count equals: 0.
 c that: 'its fields in ProtoBase''s order' is: empty state keys equals: #('indexes' 'count' 'root').
@@ -51,20 +50,21 @@ big := String new: PBAvl valueBoxMin withAll: $v.
 c that: 'a bucket holds a large value itself (no value box)'
   is: (((empty setAt: 'k' value: big) stateAt: 'root') value at: 1) equals: (PBTuple withAll: { 'k'. big }).
 
-"The set algebra; ProtoBase answers the logs below for the same calls."
+"The set algebra; ProtoBase answers the contents below for the same calls."
+sorted := [:aSet | (aSet elements asSortedCollection: [:p :q | p <= q]) asArray].
 s := (PBSet new add: 1) add: 2.
 u := (PBSet new add: 1) union: #(2 3).
 c that: 'union: adds each element' is: u count equals: 3.
-c that: 'union: logs an add per element' is: (kinds value: u) equals: #('add 1' 'add 2' 'add 3').
+c that: 'union: holds each element' is: (sorted value: u) equals: #(1 2 3).
 c that: 'union: of a set' is: ((PBSet new add: 9) union: s) count equals: 3.
 i := s intersection: #(2).
 c that: 'intersection: keeps the common members' is: i elements equals: #(2).
-c that: 'intersection: logs the removes' is: (kinds value: i) equals: #('add 1' 'add 2' 'remove 1').
+c that: 'intersection: leaves the receiver unchanged' is: (sorted value: s) equals: #(1 2).
 c that: 'intersection: with a set operand' is: (s intersection: (PBSet new add: 1.0)) elements equals: #(1).
 d := s difference: #(2 5).
 c that: 'difference: removes the operand''s elements' is: d elements equals: #(1).
-c that: 'difference: logs a remove per element' is: (kinds value: d) equals: #('add 1' 'add 2' 'remove 2' 'remove 5').
-c that: 'an empty operand: a new version' isTrue: ((s union: #()) ~~ s and: [(s union: #()) opLog size = 2]).
+c that: 'difference: of an absent element removes nothing more' is: d count equals: 1.
+c that: 'an empty operand: a new version' isTrue: ((s union: #()) ~~ s and: [(sorted value: (s union: #())) = #(1 2)]).
 c that: 'an unorderable operand element' signals: PBValidationError during: [s intersection: { Float nan }].
 c that: 'a String operand' signals: PBValidationError during: [s union: 'abc'].
 c report displayNl.

@@ -1,35 +1,70 @@
-"EXPECT: ok 13"
-"D33 consumed marks (plan Task 16, design spec 7.2): after a commit ProtoBase marks each
- written value's log incomplete (object.__setattr__ of _log_complete), so a value reused in a
- later transaction replaces instead of replaying the same operations again. protoBaseST gives
- each version a consumed cell (an Atom holding false) that markConsumed sets; a version
- derived later reads its parent's cell at derivation time. ProtoBase v2.0.0rc1 answers, for
- v := Dictionary().set_at('a', 1), sib := v.set_at('b', 2) and then the mark on v:
- v.set_at('c', 3).log_is_complete False, sib.log_is_complete True, v.log_is_complete False,
- sib.set_at('d', 4).log_is_complete True."
+"EXPECT: ok 11"
+"Reused collections replace the root they are written to (phase 4, Task 8; rewritten in place from the
+ D33 consumed marks of plan Task 16, decision P4-17; rc6 spec R11 and section 9, 'What is retired'). A
+ collection written to a root that does not derive from that root's base collection through recorded
+ operations is written as an object root: it replaces the root, compared against the root's base value.
+ rc6 R11 names the sources: a collection created separately, obtained from another root, from another
+ transaction or from a Snapshot. Each one below replaces, never merges, and conflicts over a concurrent
+ change. The D33 consumed mark, which kept a committed collection from replaying its log twice, has
+ nothing left to guard and is retired (decision P4-22): a commit leaves the collections it wrote
+ unchanged."
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c v sib s ssib h |
+| c base space db v kept a b e snap conflict root |
 c := Check new.
-v := PBDictionary new setAt: 'a' value: 1.
-sib := v setAt: 'b' value: 2.
-c that: 'every version carries a consumed cell holding false' is: v consumed value equals: false.
-c that: 'mergeable before the mark' isTrue: v isMergeable.
-c that: 'markConsumed answers the receiver' isTrue: v markConsumed == v.
-c that: 'the cell holds true' is: v consumed value equals: true.
-c that: 'a version derived after the mark is not mergeable' is: (v setAt: 'c' value: 3) isMergeable equals: false.
-c that: 'the sibling derived before the mark keeps true' isTrue: sib isMergeable.
-c that: 'the marked version itself is no longer mergeable' is: v isMergeable equals: false.
-c that: 'versions derived from the sibling stay mergeable' isTrue: (sib setAt: 'd' value: 4) isMergeable.
-c that: 'marking twice changes nothing' is: v markConsumed isMergeable equals: false.
-s := PBSet new add: 1.
-ssib := s add: 2.
-s markConsumed.
-c that: 'a PBSet: derived after the mark' is: (s add: 3) isMergeable equals: false.
-c that: 'a PBSet: its sibling derived before' isTrue: ssib isMergeable.
-h := PBHashDictionary new setAt: 1 value: 1.
-h markConsumed.
-c that: 'a PBHashDictionary: derived after the mark' is: (h removeAt: 1) isMergeable equals: false.
-c that: 'a set operation derived after the mark' is: (s union: #(7)) isMergeable equals: false.
+base := FileSystem temp / ('pbst-consumed-d33-' , Smalltalk pid printString , '-'
+  , Time microsecondClockValue printString).
+space := PBObjectSpace storage: (PBFileStorage path: base pathString).
+db := space newDatabase: 'db'.
+root := [:n | PBUnit kind: #root root: n key: nil index: nil].
+conflict := [:aTr | [aTr commit. nil] on: PBConflictError do: [:err | err return: err unit]].
+db newTransactionDo: [:t |
+  t setRootObject: 'd' value: (t newDictionary setAt: 'base' value: 0).
+  t setRootObject: 'other' value: (t newDictionary setAt: 'o' value: 1)].
+
+"From another transaction: a committed collection reused later."
+a := db newTransaction.
+v := a newDictionary setAt: 'a' value: 1.
+a setRootObject: 'kept' value: v.
+a commit.
+c that: 'a commit leaves the collection it wrote unchanged' is: v items equals: { 'a' -> 1 }.
+db newTransactionDo: [:t | t setRootObject: 'd' value: (v setAt: 'b' value: 2)].
+c that: 'from another transaction: it replaces' is: (db newTransaction getRootObject: 'd') items
+  equals: { 'a' -> 1. 'b' -> 2 }.
+db newTransactionDo: [:t | t setRootObject: 'd' value: (v setAt: 'c' value: 3)].
+c that: 'and may be written again' is: (db newTransaction getRootObject: 'd') keys asArray equals: #('a' 'c').
+
+"From another root."
+db newTransactionDo: [:t | t setRootObject: 'd' value: ((t getRootObject: 'other') setAt: 'x' value: 9)].
+c that: 'from another root: it replaces' is: (db newTransaction getRootObject: 'd') keys asArray equals: #('o' 'x').
+c that: 'and the other root is unchanged' is: (db newTransaction getRootObject: 'other') keys asArray equals: #('o').
+
+"From a snapshot."
+snap := db snapshotAt: db history first.
+db newTransactionDo: [:t | t setRootObject: 'd' value: (t newDictionary setAt: 'later' value: 1)].
+db newTransactionDo: [:t | t setRootObject: 'd' value: ((snap getRootObject: 'd') setAt: 'y' value: 1)].
+c that: 'from a snapshot: it replaces' is: (db newTransaction getRootObject: 'd') keys asArray equals: #('o' 'x' 'y').
+
+"Created separately, over a concurrent change: a conflict naming #root."
+a := db newTransaction.
+b := db newTransaction.
+a setRootObject: 'd' value: (a newDictionary setAt: 'mine' value: 1).
+b setRootObject: 'd' value: ((b getRootObject: 'd') setAt: 'theirs' value: 1).
+b commit.
+c that: 'a separately created collection over a concurrent change conflicts'
+  is: (conflict value: a) equals: (root value: 'd').
+c that: 'and the concurrent change stays' is: ((db newTransaction getRootObject: 'd') has: 'theirs') equals: true.
+
+"Reused from another transaction, over a concurrent change: a conflict too."
+kept := db newTransaction getRootObject: 'kept'.
+a := db newTransaction.
+b := db newTransaction.
+a setRootObject: 'd' value: (kept setAt: 'k' value: 1).
+b setRootObject: 'd' value: (b newDictionary setAt: 'z' value: 1).
+b commit.
+c that: 'a reused collection over a concurrent change conflicts' is: (conflict value: a) equals: (root value: 'd').
+c that: 'the consumed mark is retired' signals: MessageNotUnderstood during: [kept markConsumed].
+c that: 'and so is the cell' signals: MessageNotUnderstood during: [kept consumed].
+space close.
 c report displayNl.

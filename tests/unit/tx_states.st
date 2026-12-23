@@ -2,7 +2,8 @@
 "The states of a transaction, read side (plan Task 13; ProtoBase Transaction._check_active):
  a new transaction is active; abort ends it, and then getRootObject:, rootNames,
  getMutable:, mutableNames, PBMutableObject get: and abort itself each signal PBUserError
- naming the state. isActive, database and the two read sets answer in any state. A name
+ naming the state. isActive, database and the read log (phase 4: it replaces the two read sets,
+ decision P4-22) answer in any state. A name
  is checked before the state, as in ProtoBase. newTransaction on a closed space is
  PBClosedError."
 Import from: 'protobase'.
@@ -29,8 +30,9 @@ c that: 'mutableNames after abort' signals: PBUserError containing: 'aborted' du
 c that: 'PBMutableObject get: after abort' signals: PBUserError during: [(PBMutableObject name: 'counter') get: tx].
 c that: 'abort twice' signals: PBUserError containing: 'aborted' during: [tx abort].
 c that: 'an invalid name is checked first' signals: PBValidationError during: [tx getRootObject: ''].
-c that: 'the read set survives the end' is: tx readSet keys asArray equals: #('people').
-c that: 'the mutable read set too' is: tx mutableReadSet size equals: 0.
+c that: 'the read log survives the end' is: (tx _readLog preconditions collect: [:each | each key root]) asArray
+  equals: #('people').
+c that: 'with no cell unit' is: (tx _readLog preconditions select: [:each | each key kind = #cell]) size equals: 0.
 c that: 'the database too' is: tx database name equals: 'db'.
 c that: 'a state is one of four' signals: PBValidationError during: [PBTxState initial withState: #done].
 space close.

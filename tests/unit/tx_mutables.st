@@ -1,10 +1,13 @@
-"EXPECT: ok 26"
-"Mutable cells (plan Task 18, design spec 7.1 D35 and the mutable rows of 10.4; ProtoBase
- new_mutable, set_mutable, remove_mutable and _check_mutables), step by step in one process:
-  - two newMutable: of one name: the second commit conflicts (the absence was read);
-  - a blind setMutable: of a cell the other removed: conflict (mexpected);
-  - a blind removeMutable: of a cell already removed: both commit (a no-op);
-  - a blind setMutable: concurrent with another set: both commit, the later value wins;
+"EXPECT: ok 28"
+"Mutable cells under the precondition model (phase 4, Task 8; rewritten from plan Task 18's blind-write
+ rules, decision P4-17; rc6 new_mutable, set_mutable, remove_mutable, _mutable_view and _cell_violation),
+ step by step in one process. Every cell operation records #cell with the cell's base value, a blind
+ write included (rc6 R1, R10):
+  - two newMutable: of one name: the second commit conflicts (the absence was recorded);
+  - a blind setMutable: of a cell the other removed: conflict naming #cell;
+  - a blind removeMutable: of a cell already removed: conflict (it was not a no-op);
+  - a blind setMutable: concurrent with another set: conflict, the first value stays (no last
+    writer wins);
   - a cell read, then changed by a concurrent commit: conflict;
   - cells are never merged: a dictionary in a cell is replaced.
  The rules in one transaction: newMutable: of an existing cell, setMutable: and
@@ -13,19 +16,21 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c base space db a b t |
+| c base space db a b t cell expected |
 c := Check new.
-base := FileSystem temp / ('pbst-tx-mutables-' , Smalltalk pid printString).
-base deleteAll.
+base := FileSystem temp / ('pbst-tx-mutables-' , Smalltalk pid printString , '-'
+  , Time microsecondClockValue printString).
 space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 db := space newDatabase: 'db'.
+cell := [:n | PBUnit kind: #cell root: nil key: n index: nil].
+expected := [:aTr :n | aTr _readLog expectedFor: (cell value: n) ifAbsent: ['not recorded']].
 
 "Two newMutable: of one name."
 a := db newTransaction.
 b := db newTransaction.
 a newMutable: 'm' value: 'A'.
 b newMutable: 'm' value: 'B'.
-c that: 'newMutable: records the absence' is: (b mutableReadSet at: 'm') == #absent equals: true.
+c that: 'newMutable: records the absence' is: (expected value: b value: 'm') == #absent equals: true.
 b commit.
 c that: 'the second newMutable: conflicts' signals: PBConflictError containing: 'm' during: [a commit].
 c that: 'the first one''s value' is: (db newTransaction getMutable: 'm') equals: 'B'.
@@ -34,38 +39,39 @@ c that: 'the first one''s value' is: (db newTransaction getMutable: 'm') equals:
 a := db newTransaction.
 b := db newTransaction.
 a setMutable: 'm' value: 'A'.
-c that: 'a blind set records no read' is: a mutableReadSet size equals: 0.
+c that: 'a blind set records the base value' is: (expected value: a value: 'm') equals: (PBTokens of: 'B').
 b removeMutable: 'm'.
 b commit.
 c that: 'the cell is gone' is: (db newTransaction getMutable: 'm') equals: nil.
-c that: 'a blind set of a removed cell conflicts' signals: PBConflictError containing: 'removed' during: [a commit].
+c that: 'a blind set of a removed cell conflicts' signals: PBConflictError
+  containing: 'Mutable ''m'' of database ''db'' was changed by a concurrent commit (unit CELL)' during: [a commit].
 c that: 'it stays removed' is: db newTransaction mutableNames asArray equals: #().
 
-"A blind removeMutable: of a cell already removed: both commit."
+"A blind removeMutable: of a cell already removed: the later one conflicts."
 db newTransactionDo: [:x | x newMutable: 'r' value: 1].
 a := db newTransaction.
 b := db newTransaction.
 a removeMutable: 'r'.
 b removeMutable: 'r'.
 b commit.
-a commit.
-c that: 'both removals committed' is: { a isActive. b isActive. db newTransaction mutableNames asArray } equals: { false. false. #() }.
-c that: 'and A published a version' is: db _currentRoot version equals: 5.
+c that: 'a removal of a removed cell conflicts' signals: PBConflictError containing: 'unit CELL' during: [a commit].
+c that: 'the cell is removed' is: { a isActive. b isActive. db newTransaction mutableNames asArray } equals: { false. false. #() }.
+c that: 'and A published no version' is: db _currentRoot version equals: 4.
 
-"A blind set concurrent with another set: the later value wins."
+"A blind set concurrent with another set: the later commit conflicts."
 db newTransactionDo: [:x | x newMutable: 'n' value: 0].
 a := db newTransaction.
 b := db newTransaction.
 a setMutable: 'n' value: 'A'.
 b setMutable: 'n' value: 'B'.
 a commit.
-b commit.
-c that: 'last writer wins' is: (db newTransaction getMutable: 'n') equals: 'B'.
+c that: 'blind sets conflict' signals: PBConflictError containing: 'unit CELL' during: [b commit].
+c that: 'no last writer wins: the first value stays' is: (db newTransaction getMutable: 'n') equals: 'A'.
 
 "A cell read, then changed concurrently."
 a := db newTransaction.
 b := db newTransaction.
-c that: 'A reads n' is: (a getMutable: 'n') equals: 'B'.
+c that: 'A reads n' is: (a getMutable: 'n') equals: 'A'.
 b setMutable: 'n' value: 'C'.
 b commit.
 a setMutable: 'n' value: 'D'.
@@ -81,7 +87,7 @@ c that: 'a dictionary in a cell is replaced' is: (db newTransaction getMutable: 
 t := db newTransaction.
 c that: 'newMutable: of an existing cell' signals: PBValidationError containing: 'already exists' during: [
   t newMutable: 'n' value: 1].
-c that: 'the refused newMutable: recorded the read' is: (t mutableReadSet includesKey: 'n') equals: true.
+c that: 'the refused newMutable: recorded the read' is: (t _readLog includes: (cell value: 'n')) equals: true.
 c that: 'setMutable: of an absent cell' signals: PBValidationError containing: 'does not exist' during: [
   t setMutable: 'none' value: 1].
 c that: 'removeMutable: of an absent cell' signals: PBValidationError containing: 'does not exist' during: [
@@ -101,5 +107,4 @@ t commit.
 c that: 'committed cells' is: { db newTransaction getMutable: 'fresh'. db newTransaction getMutable: 'n' } equals: #(11 'again').
 
 space close.
-base deleteAll.
 c report displayNl.

@@ -52,7 +52,7 @@ r := s remove: 'b'.
 c that: 'a removal from the middle' is: (bucket value: r) equals: (PBTuple withAll: #('a' 'c' 1)).
 r := ((r remove: 'a') remove: 'c') remove: 1.
 c that: 'the last removal empties the tree' is: (r stateAt: 'root') equals: nil.
-c that: 'rebase replays through the subclass''s buckets'
-  is: (bucket value: (((CollidingSet new add: 'q') remove: 'a') rebaseOnto: s)) equals: (PBTuple withAll: #('b' 'c' 1 'q')).
+c that: 'a fold of adds and removes goes through the subclass''s buckets'
+  is: (bucket value: ((s add: 'q') remove: 'a')) equals: (PBTuple withAll: #('b' 'c' 1 'q')).
 c that: 'the default bucket hash is the hash key' is: (PBSet new _bucketHash: 'a') equals: (PBKeys hashKey: 'a').
 c report displayNl.

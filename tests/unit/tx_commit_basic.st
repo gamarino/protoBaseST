@@ -49,7 +49,7 @@ dict := (tx newDictionary setAt: 'a' value: 1) setAt: 'b' value: 2.
 tx setRootObject: 'dict' value: dict.
 tx setRootObject: 'tuple' value: (PBTuple withAll: #(1 2)).
 c that: 'a transaction reads its own write' is: (tx getRootObject: 'x') equals: 1.
-c that: 'and records no read for it' is: tx readSet size equals: 0.
+c that: 'and records no read for it: the units are its six writes'' (R9)' is: tx _readLog preconditions size equals: 6.
 c that: 'rootNames shows the writes' is: tx rootNames asArray equals: #('dict' 'list' 'name' 'person' 'tuple' 'x').
 c that: 'the factories: newList' is: tx newList class equals: PBList.
 c that: 'newDictionary' is: tx newDictionary class equals: PBDictionary.
@@ -57,7 +57,7 @@ c that: 'newHashDictionary' is: tx newHashDictionary class equals: PBHashDiction
 c that: 'newSet' is: tx newSet class equals: PBSet.
 c that: 'newCountedSet' is: tx newCountedSet class equals: PBCountedSet.
 c that: 'newObject:' is: { obj class. obj at: 'born' } equals: { PBObject. 1815 }.
-c that: 'a new collection is mergeable' is: tx newDictionary isMergeable equals: true.
+c that: 'a new collection has no operation log (the merge is retired)' signals: MessageNotUnderstood during: [tx newDictionary isMergeable].
 tx commit.
 c that: 'committed' is: tx isActive equals: false.
 v1 := db _currentRoot.
@@ -68,7 +68,7 @@ c that: 'committedAt does not go back' isTrue: v0 committedAt <= v1 committedAt.
 c that: 'in UTC' is: v1 committedAt isNaive equals: false.
 c that: 'history, newest first' is: (db history collect: [:e | e version]) asArray equals: #(1 0).
 c that: 'the space root epoch' is: space storage readRoot epoch equals: 2.
-c that: 'D33: a committed collection is consumed' is: dict isMergeable equals: false.
+c that: 'a committed collection is unchanged by the commit' is: dict items equals: { 'a' -> 1. 'b' -> 2 }.
 
 tx := db newTransaction.
 c that: 'a new transaction reads the values' is: { tx getRootObject: 'x'. tx getRootObject: 'name' } equals: #(1 'Ada').

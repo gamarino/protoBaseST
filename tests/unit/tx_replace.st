@@ -1,49 +1,51 @@
-"EXPECT: ok 5"
-"setRootObject:value:replace: true substitutes (plan Task 18, design spec 6.4 and 7.1;
- ProtoBase set_root_object(replace=True)): A and B each write 'tags' as a newDictionary
- with a different key, unread; B commits with replace: true after A, so only B's key
- remains (last writer wins, no merge). A removal followed by a set of the same name in one
- transaction is a replacement too, and the mark stays for the rest of the transaction.
- replace: false is the default merge."
+"EXPECT: ok 6"
+"A root write substitutes; setRootObject:value:replace: is retired (phase 4, Task 8; rc6 spec R1, R11 and
+ section 9, 'What is retired'; decision P4-22; rewritten in place from the replace: tests, decision
+ P4-17). Every setRootObject:value: now does what replace: true did: the collection written is the
+ root's new value, compared against the root's base value, never merged. setRootObject:value:replace:
+ is not understood (no compatibility shim). A removal followed by a set of the same name in one
+ transaction leaves the last write, and the transaction's own writes compare against its base once:
+ a concurrent change of the root conflicts."
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c base space db a b t |
+| c base space db a b t e |
 c := Check new.
-base := FileSystem temp / ('pbst-tx-replace-' , Smalltalk pid printString).
-base deleteAll.
+base := FileSystem temp / ('pbst-tx-replace-' , Smalltalk pid printString , '-'
+  , Time microsecondClockValue printString).
 space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 db := space newDatabase: 'db'.
 db newTransactionDo: [:x | x setRootObject: 'tags' value: (x newDictionary setAt: 'old' value: 0)].
 
-a := db newTransaction.
-b := db newTransaction.
-a setRootObject: 'tags' value: (a newDictionary setAt: 'a' value: 1).
-b setRootObject: 'tags' value: (b newDictionary setAt: 'b' value: 2) replace: true.
-a commit.
-c that: 'A merged onto the existing value' is: (db newTransaction getRootObject: 'tags') keys asArray equals: #('a' 'old').
-b commit.
-c that: 'B replaced: only its key remains' is: (db newTransaction getRootObject: 'tags') keys asArray equals: #('b').
+c that: 'setRootObject:value:replace: is not understood' signals: MessageNotUnderstood
+  during: [db newTransaction setRootObject: 'tags' value: 1 replace: true].
 
-"replace: false merges."
-db newTransactionDo: [:x | x setRootObject: 'tags' value: (x newDictionary setAt: 'c' value: 3) replace: false].
-c that: 'replace: false merges' is: (db newTransaction getRootObject: 'tags') keys asArray equals: #('b' 'c').
+"A write substitutes: only its keys remain."
+db newTransactionDo: [:x | x setRootObject: 'tags' value: (x newDictionary setAt: 'b' value: 2)].
+c that: 'a written dictionary substitutes' is: (db newTransaction getRootObject: 'tags') keys asArray equals: #('b').
 
-"A removal, then a set of the same name: a replacement, and it stays one."
+"A removal, then a set of the same name: the last write."
 t := db newTransaction.
 t removeRootObject: 'tags'.
 t setRootObject: 'tags' value: (t newDictionary setAt: 'd' value: 4).
 t setRootObject: 'tags' value: (t newDictionary setAt: 'e' value: 5).
 t commit.
-c that: 'remove then set replaces' is: (db newTransaction getRootObject: 'tags') keys asArray equals: #('e').
+c that: 'remove then set: the last write' is: (db newTransaction getRootObject: 'tags') keys asArray equals: #('e').
 
-"Once marked, a later set without replace: still replaces."
-t := db newTransaction.
-t setRootObject: 'tags' value: (t newDictionary setAt: 'f' value: 6) replace: true.
-t setRootObject: 'tags' value: (t newDictionary setAt: 'g' value: 7).
-t commit.
-c that: 'the mark stays for the transaction' is: (db newTransaction getRootObject: 'tags') keys asArray equals: #('g').
+"The same sequence over a concurrent change conflicts: the first write recorded the base value."
+a := db newTransaction.
+b := db newTransaction.
+a removeRootObject: 'tags'.
+a setRootObject: 'tags' value: (a newDictionary setAt: 'f' value: 6).
+b setRootObject: 'tags' value: (b newDictionary setAt: 'g' value: 7).
+b commit.
+e := [a commit. nil] on: PBConflictError do: [:err | err return: err].
+c that: 'over a concurrent change it conflicts naming #root'
+  is: (e isNil ifTrue: [nil] ifFalse: [e unit]) equals: (PBUnit kind: #root root: 'tags' key: nil index: nil).
+c that: 'and the concurrent write stays' is: (db newTransaction getRootObject: 'tags') keys asArray equals: #('g').
+c that: 'the expected token is the base value''s, recorded by the first write'
+  is: (a _readLog expectedFor: (PBUnit kind: #root root: 'tags' key: nil index: nil) ifAbsent: [nil]) notNil
+  equals: true.
 
 space close.
-base deleteAll.
 c report displayNl.

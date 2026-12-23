@@ -52,7 +52,7 @@ tx := (space openDatabase: 'db') newTransaction.
 value := (tx getRootObject: 'deep') at: 'v'.
 c that: 'read back by a transaction' is: (depthOf value: value) equals: 1022.
 c that: 'the innermost value' is: ((1 to: 1022) inject: value into: [:x :i | x at: 1]) equals: 1.
-c that: 'its token is the record''s pointer' is: (tx readSet at: 'deep') equals: ref pointer.
+c that: 'its token is the record''s pointer' is: (tx _readLog expectedFor: (PBUnit kind: #root root: 'deep' key: nil index: nil) ifAbsent: [nil]) equals: ref pointer.
 c that: 'its bytes re-encode to the record''s' is: (PBCodec encode: value) equals: (PBCodec encode: deep).
 c that: 'a record holding 1023 lists is refused when read, in ProtoBase''s words' signals: PBCorruptionError
   containing: 'Undecodable atom at ' , over pointer pythonText , ': it nests deeper than 1024 MessagePack containers, so a value in it nests deeper than MAX_VALUE_DEPTH = 1022 (format spec, "Value nesting depth")'

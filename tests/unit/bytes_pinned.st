@@ -11,9 +11,12 @@
  codec, a NaN with a payload, -0.0 and a TimeOfDay among them, and a reference inside a
  list; a List, a Set, a CountedSet, a HashDictionary, a mutable cell, a record referring to
  another); 30 tiny commits (one key each); 10 record updates (3 fields each); 3 batches of
- 100 keys; a blind write merged into a root; a removal; a cell write. Segments roll over at
- 64 KiB, so the space spans three. The digests were taken with the source of 7ef11d7 and
- hold unchanged on the source after the work."
+ 100 keys; a read-modify-write of a hash dictionary root; a removal; a cell write. Segments roll
+ over at 64 KiB, so the space spans three. The digests were taken with the source of 7ef11d7 and
+ hold unchanged on the source after the work. Phase 4, Task 8 changed the workload, not the
+ format: its blind write, which the retired merge replayed onto the current root (saving the
+ blind value too), is now the read-modify-write that gives the same root content; the first two
+ segments keep 7ef11d7's digests, and the third and space.root were re-pinned then."
 Import from: 'protobase'.
 Import from: 'decimal'.
 Import from: 'calendar'.
@@ -87,7 +90,7 @@ space := PBObjectSpace storage: (PinnedStorage path: dir pathString segmentMaxBy
    d := tr getRootObject: 'kv'.
    1000 * i + 1 to: 1000 * i + 100 do: [:k | d := d setAt: k value: k \\ 97].
    tr setRootObject: 'kv' value: d]].
- db run: [:tr | tr setRootObject: 'hd' value: (tr newHashDictionary setAt: 'blind' value: true)].
+  db run: [:tr | tr setRootObject: 'hd' value: ((tr getRootObject: 'hd') setAt: 'blind' value: true)].
  db run: [:tr | tr setRootObject: 'kv' value: ((tr getRootObject: 'kv') removeAt: 1)].
  db run: [:tr | tr setMutable: 'cell' value: 42]]
   ensure: [space close].
@@ -97,8 +100,8 @@ segs := ((dir files select: [:f | f basename endsWith: '.seg']) asArray) sorted:
 c that: 'several segments, the pinned names' is: (segs collect: [:f | f basename]) equals: #('5a5a5a5a5a5a4a5a8a5a5a5a5a5a5a01.seg' '5a5a5a5a5a5a4a5a8a5a5a5a5a5a5a02.seg' '5a5a5a5a5a5a4a5a8a5a5a5a5a5a5a03.seg').
 c that: 'the segment bytes' is: (segs collect: [:f | digest value: f]) equals: #('94cdd14fc6ab3b97ef1cfbda985ec5d2ef80100863529adda88c6ae1fb54f21a'
   'd653b38dfa9c5f36b85bf9334a28909dd672203f7be61c40d5dcba49c8da7450'
-  '5827569eff91d29a09174a03e6a0f0b4d5c8cd2716cb5de4aaf6a65218277961').
-c that: 'the root bytes' is: (digest value: dir / 'space.root') equals: '233b7658ddee26e7b979290eb62997e79e9f835cf2e560614636fb2ff9c8cedd'.
+  'd52f3f7cd56c0b0d2af5e61091f6d1ba2c40bfd7158c5cf39338948c8aa7b73d').
+c that: 'the root bytes' is: (digest value: dir / 'space.root') equals: 'bbbaa07d29aa364324e5c4b06f225e44fc7b8c4f678208b40442618593549b08'.
 c that: 'the read back' is: [| s | s := PBObjectSpace storage: (PBFileStorage path: dir pathString).
   [| tr | tr := (s openDatabase: 'pin') newTransaction.
    { (tr getRootObject: 'kv') keys size. ((tr getRootObject: 'records') getAt: 10) at: 'hits'. tr getMutable: 'cell' }]

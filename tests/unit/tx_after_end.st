@@ -1,4 +1,4 @@
-"EXPECT: ok 39"
+"EXPECT: ok 37"
 "A transaction after its end (plan Task 18, Review Focus 3; ProtoBase
  Transaction._check_active and commit): commit twice, getRootObject: after abort, commit
  after a failed commit (which leaves the transaction aborted), and every write message and
@@ -50,7 +50,6 @@ c that: 'abort after a failed commit' signals: PBUserError containing: 'aborted'
 "Every write message and factory after the end."
 messages := {
   'setRootObject:value:' -> [:t | t setRootObject: 'x' value: 1].
-  'setRootObject:value:replace:' -> [:t | t setRootObject: 'x' value: 1 replace: true].
   'removeRootObject:' -> [:t | t removeRootObject: 'x'].
   'newMutable:value:' -> [:t | t newMutable: 'm' value: 1].
   'setMutable:value:' -> [:t | t setMutable: 'm' value: 1].
