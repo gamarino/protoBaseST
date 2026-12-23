@@ -1,4 +1,4 @@
-"EXPECT: ok 33"
+"EXPECT: ok 28"
 "The structural diff of persistent AVL trees (phase 4, Task 7; proto_db v2.0.0rc6
  proto_db/collections/diff.py :48-228; rc6 spec R65; Review Focus 2; decision P4-27). Ported from
  rc6 tests/unit/test_tree_diff.py (4 of its 5 functions; test_changed_units_cover_every_changed_token
@@ -256,8 +256,8 @@ c that: 'the entries of two trees whose values are ''absent''' is: (entries coll
       (e at: 3) == PBTokens missing. (e at: 3) == PBTokens missing ifTrue: [nil] ifFalse: [e at: 3] }]) asArray
   equals: { { 2. false. 'absent'. true. nil }. { 4. true. nil. false. 'absent' } }.
 entries := (PBTreeDiff changedEntriesFrom: (keyed value: { { 1. 1 } }) to: (keyed value: { { 1. 1.0 } })) asArray.
-c that: 'an exact-form change of a value is an entry with both stored values' is: { entries size. (entries at: 1) at: 1.
-    ((entries at: 1) at: 2) isFloat. ((entries at: 1) at: 3) isFloat } equals: { 1. 1. false. true }.
+c that: 'an exact-form change of a value is an entry with both stored values' is: (entries collect: [:e |
+    { e at: 1. (e at: 2) isFloat. (e at: 3) isFloat }]) asArray equals: { { 1. false. true } }.
 
 "Buckets: a changed member inside a bucket, a changed count, an exact-form change."
 set1 := (((OneBucketSet new add: 1) add: 2) add: 3).
@@ -267,8 +267,8 @@ c that: 'one bucket: the added and the removed member only' is: ((members value:
   equals: #(2 4).
 set2 := (set1 remove: 3) add: 3.0.
 changed := members value: set1 value: set2 value: [:e | e].
-c that: 'an exact-form change of a member (3 then 3.0) is a changed member' is: { changed size. (changed at: 1) = 3 }
-  equals: { 1. true }.
+c that: 'an exact-form change of a member (3 then 3.0) is a changed member' is: (changed collect: [:e | e = 3]) asArray
+  equals: { true }.
 counted1 := ((PBCountedSet new add: 'x') add: 'y') add: 'y'.
 counted2 := counted1 add: 'x'.
 c that: 'a changed count is a changed member' is: (members value: counted1 value: counted2 value: [:e | e at: 1]) equals: #('x').

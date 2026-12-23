@@ -22,6 +22,14 @@
 
 ### Added
 
+- **Positional access on keyed trees and the structural diff** (phase 4, Task 7; decision P4-27). `PBDictionary >>
+  keyAtPosition:` and `positionOf:` (0-based, a negative position from the end, O(log n) by the node counts;
+  `PBDictionary` only, as rc6's `Dictionary`; rc6 R17, A-4); their recording is Task 9's. New module
+  `src/protobase/treediff.st`: `PBTreeDiff` (`sameSubtree:as:`, `changedKeysFrom:to:`, `changedEntriesFrom:to:`,
+  `changedBucketMembersFrom:to:elementOf:`, `changedPositionsFrom:to:stop:`), rc6's `diff.py`, which skips shared
+  subtrees by pointer, unloaded, and walks subtrees equal by value. `tests/interop/tree_diff_identical.sh` checks
+  the changed keys against rc6's on 200 seeded pairs of trees rc6 wrote. The scenarios
+  `key_at_position_takes_the_whole_collection` and `position_of_takes_the_whole_collection` now pass (pending 52).
 - **Units, tokens, the read log and the conflict's unit** (phase 4, Task 6; decisions P4-6, P4-24 to P4-26).
   New module `src/protobase/preconditions.st`: `PBUnit` (rc6's 14 unit kinds, `kindName`, `asDictionary` in the
   scenarios' notation; a key is identified by its order key, so `10` and `10.0` are one unit of two forms),

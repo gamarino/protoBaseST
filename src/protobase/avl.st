@@ -429,6 +429,26 @@ _PBTree class >> nodeAt: anIndex of: aRoot in: anOwner
   ^ PBCorruptionError signal: 'the positional tree of ' , anOwner printString , ' has no node at '
     , anIndex printString , ': its counts are inconsistent'.
 
+"The node at position anIndex (0-based, 0 <= anIndex < count) of a keyed tree,
+ in key order, by the node counts in O(log n) (the descent of ProtoBase's
+ key_iter_from; Dictionary.key_at_position, rc6 spec R17). A tree whose counts do
+ not lead to a node is PBCorruptionError."
+_PBTree class >> keyNodeAt: anIndex of: aRoot in: anOwner
+  | node index left leftCount |
+  node := aRoot _pbKeyNodeIn: anOwner.
+  index := anIndex.
+  [node notNil] whileTrue: [
+    left := node left _pbKeyNodeIn: anOwner.
+    leftCount := left isNil ifTrue: [0] ifFalse: [left count].
+    index < leftCount
+      ifTrue: [node := left]
+      ifFalse: [
+        index = leftCount ifTrue: [^ node].
+        index := index - leftCount - 1.
+        node := node right _pbKeyNodeIn: anOwner]].
+  ^ PBCorruptionError signal: 'the keyed tree of ' , anOwner printString , ' has no node at '
+    , anIndex printString , ': its counts are inconsistent'.
+
 "The node of the keyed tree aRoot whose key has the order key anOrderKey, or
  nil (key_get)."
 _PBTree class >> nodeWithKey: anOrderKey of: aRoot in: anOwner

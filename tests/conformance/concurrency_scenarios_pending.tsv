@@ -2,7 +2,8 @@
 # concurrency_scenarios.st). Columns (tab-separated): mode, scenario name, the task that makes it pass (or n/a),
 # the reason. The list is exact: a listed scenario that passes fails the run, and so does an unlisted failing one.
 # Task 3 wrote the standalone rows, each routed by its table row as precondition_rules.tsv routes it (Task 6, whose
-# conflicts name their unit and database, removed the 24 that then passed); Task 10 adds
+# conflicts name their unit and database, removed the 24 that then passed; Task 7, which adds keyAtPosition: and
+# positionOf:, removed the 2 that then passed); Task 10 adds
 # the group rows and Task 20 the cluster rows. The n/a rows are the five scenarios that need a
 # RepeatedKeysDictionary written (P4-10).
 standalone	set_root_same_root_conflicts	8	5.roots.set_root_object: the old code publishes the second commit (last writer wins) where rc6 conflicts
@@ -57,8 +58,6 @@ standalone	list_get_at_conflicts_with_set_at	12	6.linked.list_get_at: the old co
 standalone	list_get_at_composes_with_append	12	6.linked.list_get_at: the old code conflicts on the whole root where rc6 composes
 standalone	equality_lookup_conflicts_same_group	13	6.linked.equality_lookup: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"index": "e", "key": 5, "kind": "index_group", "root": "d"}
 standalone	equality_lookup_other_group_composes	13	6.linked.equality_lookup: the old code conflicts on the whole root where rc6 composes
-standalone	key_at_position_takes_the_whole_collection	9	6.linked.key_at_position_position_of: the old code has no keyAtPosition: (Task 7 adds the positional reads)
-standalone	position_of_takes_the_whole_collection	9	6.linked.key_at_position_position_of: the old code has no positionOf: (Task 7 adds the positional reads)
 standalone	range_scan_conflicts_inside_its_range	15	6.linked.queries: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"index": "r", "kind": "range", "root": "d"}
 standalone	range_scan_composes_outside_its_range	15	6.linked.queries: the old code conflicts on the whole root where rc6 composes
 standalone	index_names_conflicts_with_new_index	13	6.linked.index_names_get_index: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": null, "kind": "index_defs", "root": "d"}

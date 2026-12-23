@@ -269,3 +269,6 @@ PBDescription>>_setData:
 PBDescribedElement>>_setData:
 PBLineageMember>>_setView:data:
 PBBoundIntent>>_setVersion:intent:
+# One side of a structural diff (treediff.st, phase 4 Task 7): its stack and first-key memo belong to
+# one walk, are filled by it and never shared; built once by its class-side constructor.
+_PBDiffSide>>_setRoot:keyed:

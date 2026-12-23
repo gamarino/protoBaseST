@@ -35,6 +35,7 @@ Import from: 'protobase/cluster/holder'.
 Import from: 'protobase/cluster/rejoin'.
 Import from: 'protobase/cluster/coordinator'.
 Import from: 'protobase/avl'.
+Import from: 'protobase/treediff'.
 Import from: 'protobase/keygroups'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/records'.

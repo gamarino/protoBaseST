@@ -195,10 +195,10 @@ test_linked_collections.py::test_linked_collection_of_another_transaction_record
 test_linked_collections.py::test_classification_runs_no_code_of_the_class_or_its_metaclass	deferred	9	fine-grain classification runs no user code
 test_linked_collections.py::test_preparation_save_of_plain_values_leaves_removals_alone	deferred	9	preparation saves do not undo removals
 # test_tree_diff.py
-test_tree_diff.py::test_diff_equal_trees_yields_nothing_without_loading	deferred	7	equal saved trees give no changes and read no record
-test_tree_diff.py::test_diff_of_one_change_loads_only_the_changed_paths	deferred	7	one change in 4096 keys reads only the two changed paths
-test_tree_diff.py::test_diff_yields_exactly_changed_keys	deferred	7	changed keys equal a model comparison over sixty random pairs
-test_tree_diff.py::test_diff_yields_exactly_changed_positions	deferred	7	changed positions equal a model comparison over sixty random lists
+test_tree_diff.py::test_diff_equal_trees_yields_nothing_without_loading	ported	tests/unit/tree_diff.st	rc6 test_diff_equal_trees_yields_nothing_without_loading
+test_tree_diff.py::test_diff_of_one_change_loads_only_the_changed_paths	ported	tests/unit/tree_diff.st	rc6 test_diff_of_one_change_loads_only_the_changed_paths
+test_tree_diff.py::test_diff_yields_exactly_changed_keys	ported	tests/unit/tree_diff.st	rc6 test_diff_yields_exactly_changed_keys
+test_tree_diff.py::test_diff_yields_exactly_changed_positions	ported	tests/unit/tree_diff.st	rc6 test_diff_yields_exactly_changed_positions
 test_tree_diff.py::test_changed_units_cover_every_changed_token	deferred	12	changed_units of every collection class, List last (Task 12); the RKD case is outside P4-10
 # test_prepass.py
 test_prepass.py::test_prepass_unchanged_root_no_storage_reads_under_lock	deferred	10	unchanged root: no read under the lock

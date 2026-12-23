@@ -762,6 +762,8 @@ buckets of key-value tuples):
 | `getAt: k`, `getAt: k default: d`, `has: k` | Keys are compared by order key: `1`, `1.0` and `Decimal 1.00` are one key; `true` is another. |
 | `setAt: k value: v`, `removeAt: k` | `removeAt:` of an absent key answers a new version with the same content. |
 | `keys`, `values`, `items`, `keysAndValuesDo:`, `do:` | `items` are Associations. `PBDictionary` iterates in key order, `PBHashDictionary` in hash order. |
+| `PBDictionary >> keyAtPosition: i` | The key at the 0-based position `i` in key order, in O(log n) by the node counts; a negative `i` counts from the end (P4-8). Out of range: `PBValidationError` ('Dictionary position 6 out of range for a dictionary of 6'), and so is a position that is not an Integer. `PBDictionary` only, as `proto_db`'s `Dictionary`: a hash order has no reference. |
+| `PBDictionary >> positionOf: k` | The 0-based position of `k` in key order, in O(log n); `k` is found by its order key. An absent key is `PBValidationError` ('The key 35 is not in the PBDictionary', A-4). |
 
 **PBSet**: `add:`, `remove:`, `has:`, `union:`, `intersection:`, `difference:` (the operand is a
 set or anything answering `do:` except a String). They fold `add:` and `remove:`, so the log
@@ -944,6 +946,20 @@ v2.0.0rc6). Nothing here runs user code (P-C).
 A log is immutable: each record answers a new log. A log several actors share is held in an Atom and
 changed with the class-side `...in:` messages, never with `swap:` around `record:expected:` (whose
 retry would run the `wholeToken` block again).
+
+### The structural diff of trees: PBTreeDiff
+
+`src/protobase/treediff.st`: the diff delta validation runs (`proto_db/collections/diff.py` at v2.0.0rc6,
+R65). It walks two versions of a tree together and skips every pair of subtrees that is the same subtree,
+without loading it; subtrees equal by value but not the same subtree are walked. Engine code only (P-C).
+
+| Message | Meaning |
+|---|---|
+| `PBTreeDiff sameSubtree: a as: b` | The same object (`nil` and `nil` included), or two saved atoms with equal `PBAtomPointer`s (a stub is compared by its pointer, never loaded). |
+| `PBTreeDiff changedKeysFrom: oldRoot to: newRoot` | The keys present in one keyed tree only, or whose stored value differs by token (a `PBValueBox` by its pointer, so an equal large value put again is a change; `1` and `1.0` differ): an Array in key order. |
+| `PBTreeDiff changedEntriesFrom: oldRoot to: newRoot` | The same walk: an Array of `{ key. old stored value. new stored value }`, `PBTokens missing` for the side that lacks the key (never `#absent`, which a String `'absent'` equals). |
+| `PBTreeDiff changedBucketMembersFrom: oldRoot to: newRoot elementOf: aBlock` | The members of a hash collection (a tree from bucket hash to bucket tuple) whose entry differs: added, removed, or stored with another token (the exact member, its count, its value). Only the changed buckets are compared; `aBlock` answers an entry's member. |
+| `PBTreeDiff changedPositionsFrom: oldRoot to: newRoot stop: n` | The positions below `n` whose stored item differs by token between two positional trees that both hold at least `n` items. |
 
 ## Lower layers
 
@@ -2475,10 +2491,10 @@ protoBaseST's output).
 ## The module and its files
 
 `Import from: 'protobase'.` loads, in order, from `src/protobase.st`: `errors`, `floor`, `keys`, `values`,
-`registry`, `format`, `catalog`, `codec`, `keyspec`, `notation`, `framing`, `store`, `cluster/log`,
+`registry`, `format`, `catalog`, `codec`, `preconditions`, `keyspec`, `notation`, `framing`, `store`, `cluster/log`,
 `cluster/members`, `cluster/rootlog`, `cluster/protocol`, `cluster/config`, `cluster/transport`, `cluster/lease`,
 `cluster/core`, `cluster/acceptor`, `cluster/proposer`, `cluster/owner`, `cluster/holder`, `cluster/rejoin`,
-`cluster/coordinator`, `avl`, `keygroups`, `collections`, `records`, `resolution`, `modreg`, `unicodeclasses`,
+`cluster/coordinator`, `avl`, `treediff`, `keygroups`, `collections`, `records`, `resolution`, `modreg`, `unicodeclasses`,
 `casefolding`, `exprtext`, `catalogitems`, `extensions`, `declarations`, `modules/base`, `indexes`, `vectors`, `terms`, `plans`,
 `planner`, `query`, `pager`, `roots`, `publisher`, `cluster/round`, `round`, `cluster/tier`, `binding`, `space`,
 `transactions`, `semjson`, `decimalmath`, `evaluate`, `catalogmodel`, `compose`, `statements`, `migrations`,

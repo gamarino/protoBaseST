@@ -16,7 +16,7 @@ R13	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.
 R14	planned:12	tests/unit/precondition_list.st
 R15	planned:12	tests/unit/precondition_list.st
 R16	planned:12	tests/unit/precondition_list.st
-R17	planned:7	tests/unit/tree_diff.st,tests/unit/dict_positions.st
+R17	covered	tests/unit/dict_positions.st
 R18	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R19	planned:12	tests/unit/precondition_list.st
 R20	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
@@ -75,7 +75,7 @@ R70	planned:22	-
 A-1	planned:12	tests/unit/precondition_list.st
 A-2	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 A-3	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
-A-4	planned:7	tests/unit/tree_diff.st,tests/unit/dict_positions.st
+A-4	covered	tests/unit/dict_positions.st
 A-5	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
 A-6	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 A-7	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st

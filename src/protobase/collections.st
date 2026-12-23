@@ -1063,6 +1063,35 @@ PBDictionary >> _window: aBlock from: aStart
   PBAvl keyDo: [:k :v | (aBlock value: v) ifTrue: [^ self]]
     over: (_PBTree node: (self stateAt: 'root') kind: PBKeyNode in: self) from: aStart.
 
+"--- positional reads (rc6 Dictionary key_at_position, position_of; spec R17, A-4) ---"
+
+"The key at the 0-based position anIndex in key order, by the node counts in O(log n); a negative
+ anIndex counts from the end (decision P4-8). A position out of range, or one that is not an Integer
+ (a Boolean included), is PBValidationError (rc6 dictionaries.py :222-234). Only PBDictionary has it,
+ as rc6's Dictionary: a hash order has no reference (pre-flight F17). Recording is Task 9's."
+PBDictionary >> keyAtPosition: anIndex
+  | count position |
+  (anIndex isInteger and: [anIndex ~~ true and: [anIndex ~~ false]]) ifFalse: [
+    ^ PBValidationError signal: 'A Dictionary position must be an Integer, not ' , (PBKeys _preview: anIndex)].
+  count := self count.
+  position := anIndex < 0 ifTrue: [anIndex + count] ifFalse: [anIndex].
+  (position between: 0 and: count - 1) ifFalse: [
+    ^ PBValidationError signal: 'Dictionary position ' , anIndex printString , ' out of range for a dictionary of '
+      , count printString].
+  ^ (_PBTree keyNodeAt: position of: (self stateAt: 'root') in: self) key.
+
+"The 0-based position of aKey in key order, by the node counts in O(log n); aKey is found by its order
+ key (1 and 1.0 are one key). An absent key is PBValidationError (rc6 spec A-4, dictionaries.py
+ :236-250), and so is a key that is not orderable."
+PBDictionary >> positionOf: aKey
+  | key okey root |
+  key := self _canonical: aKey as: 'key'.
+  okey := PBKeys orderKey: key.
+  root := self stateAt: 'root'.
+  (_PBTree nodeWithKey: okey of: root in: self) isNil ifTrue: [
+    ^ PBValidationError signal: 'The key ' , (PBCodec _pyRepr: key) , ' is not in the ' , self class name].
+  ^ PBAvl keyCountBelow: root orderKey: okey inclusive: false.
+
 PBDictionary >> keys
   | out |
   out := OrderedCollection new.
