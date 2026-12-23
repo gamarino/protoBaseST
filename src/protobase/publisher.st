@@ -206,7 +206,7 @@ PBPublisher >> _newDatabase: aName on: aRecord stamp: aStampOrNil
   (databases has: aName) ifTrue: [^ PBValidationError signal: 'Database ' , (PBCodec repr: aName) , ' already exists'].
   root := PBDatabaseRoot objects: PBDictionary new mutables: PBDictionary new version: 0
     committedAt: DateTime nowUTC origin: UUID new bytes previous: nil.
-  ^ PBSpaceRoot databases: (databases setAt: aName value: root) stamp: aStampOrNil previous: current.
+  ^ PBSpaceRoot databases: (databases _engineAt: aName put: root) stamp: aStampOrNil previous: current.
 
 "Steps 6 and 8: publishes aRecord, built on the root record aCurrent (nil: an
  empty space); when the publish fails, decides its outcome by reading

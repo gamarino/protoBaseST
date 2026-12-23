@@ -9,7 +9,8 @@ cluster) say so where the release matters.
 The rule behind the whole list is the design spec's: **refuse, never diverge**. A value, type,
 version or operation the prototype cannot handle exactly signals an explicit error naming it. It
 never stores something else in its place, and it never lets a commit through where `proto_db` would
-refuse it. Until the linked collections land it may conflict where `proto_db` composes (a coarser
+refuse it. Until a collection's fine units land (sets, counted sets and lists in phase 4's Tasks 11
+and 12, ranges in Task 15, index keys in Task 13) it may conflict where `proto_db` composes (a coarser
 unit, rule P-A of `proto_db`'s precondition model: an extra conflict, never a lost update).
 
 Each entry says what differs, why, and what it costs. "Refusal" means an error; "divergence"
@@ -175,6 +176,19 @@ explicit.
 
 ## Transactions and storage
 
+- **Linked collections: what differs from rc6** (phase 4, Task 9; decisions P4-35 to P4-45). The model
+  is rc6's (R40-R47, A-7); these differ. (1) A set, counted set, list or repeated-keys dictionary is linked,
+  but until Tasks 11 and 12 every read of it records `#whole` and every version derived from it is whole, so
+  it is published as is: *cost*, a read-modify-write of one conflicts with any concurrent change of its root.
+  (2) A linked write over a collection that holds an index records or conflicts on `#whole` until Task 13
+  (P4-41): *cost*, the same. (3) The engine's own maps (a database root's roots and cells) keep no record of
+  intentions (P4-36): rc6 keeps one, which here would grow with every commit. (4) A-7 runs in the commit's
+  preparation, in the caller, walking the written values, not in the encoder (the saves stay on the round
+  runner until Task 10), and only the committing transaction's links record (P4-42); rc6's "saved early"
+  variant needs a transaction `save`, which protoBaseST has not (P4-44). (5) A pager window over a linked
+  version records `#whole` where rc6 records a range (Task 15). (6) The commit validates `#rootPresence` by
+  the type name of the current value's class, which sends a user subclass its class-side `typeName` under
+  the root (P4-39).
 - *Retired (phase 4, Task 8 fix round 1):* **An atom has no transaction context** (P4-34 as first
   written). An atom a transaction's factory makes now belongs to that space's storage, as rc6's
   `context`, and a new version of it to the same storage; committing it in another space is

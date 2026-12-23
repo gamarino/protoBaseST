@@ -4,9 +4,10 @@
 
 protoST opens a transaction, reads 'tags' and tags invoice 1003. Before it commits, a Python
 process (3_tag_peer.py) tags invoice 1010 the same way and commits. protoST's commit then
-conflicts: the dictionary it read changed. run: starts a new transaction on the new version and
-tags 1003 again, so both tags survive, after exactly one retry. (Until protoBaseST's phase 4 both
-sides wrote blind and the second commit merged; the merge is retired, as in proto_db rc6.)
+composes: 'tags' is a linked dictionary, the key it wrote (1003) was not changed by the peer, so its
+intention is reapplied on the version the peer committed, and both tags survive with no retry (proto_db
+rc6 R34; protoBaseST phase 4, Task 9). A peer that tagged 1003 too would make it conflict on that key,
+and run: would retry.
 
 The order is the one of plan call C12, fixed by construction: protoST opens its transaction,
 the peer runs to completion (it commits), and only then does protoST commit. Nothing depends
@@ -31,7 +32,7 @@ db run: [:tr |
     attempts = 1 ifTrue: [
         peer := OSProcess run: python arguments: { (repo asFileReference parent / 'examples' / 'erp' / '3_tag_peer.py') pathString. directory }.
         peer exitCode = 0 ifFalse: [^ Error signal: 'the Python peer failed: ' , peer output]]].
-attempts = 2 ifFalse: [^ Error signal: 'expected one retry, ran ' , attempts printString , ' attempts'].
+attempts = 1 ifFalse: [^ Error signal: 'expected no retry, ran ' , attempts printString , ' attempts'].
 
 tags := (db snapshotAt: db history first) getRootObject: 'tags'.
 ((tags getAt: 1003) = 'disputed' and: [(tags getAt: 1010) = 'urgent'])

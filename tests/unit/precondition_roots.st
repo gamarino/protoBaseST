@@ -1,4 +1,4 @@
-"EXPECT: ok 56"
+"EXPECT: ok 61"
 "Object roots, absent roots and the root names under the precondition model (phase 4, Task 8; proto_db
  v2.0.0rc6 transactions.py get_root_object, set_root_object, remove_root_object, root_names,
  _record_root_read, _observe_root, _root_violation; ported from tests/unit/test_precondition_roots.py and the
@@ -10,8 +10,9 @@
  commit B, commit A.
   - An object root's read or write records #root with the token of its base value (R2, R8); an absent
     root records #root #absent; a root the transaction wrote reads its own value and records nothing (R9).
-  - A collection root's read records #whole with the token of its base value until linked collections
-    record #rootPresence (Task 9): coarser than rc6, and safe (P-A).
+  - A collection root's read records #rootPresence, expecting the type name of its class, and answers a
+    linked copy whose reads record their own units (Task 9, linked_collections.st); a concurrent
+    replacement by another class or by a plain value conflicts on #rootPresence (R12).
   - rootNames records #rootNames with the token of the base's name tuple: a concurrent creation or removal
     conflicts, a change of a value does not.
   - The conflict names its unit and the database (R36), with rc6's text (_root_violation).
@@ -218,8 +219,8 @@ db newTransactionDo: [:x | x setRootObject: 'aba' value: 1].
 e := conflict value: a.
 c that: 'rc6 test_object_root_aba_by_value_holds' is: { outcome value: e. read value: 'aba' } equals: { 'no conflict'. 10 }.
 
-"The units reads record (rc6 test_reads_record_their_units, its object, plain, absent and names parts; the
- linked parts are Task 9's)."
+"The units reads record (rc6 test_reads_record_their_units, its object, plain, absent and names parts; its
+ linked parts are in precondition_dictionary.st)."
 db newTransactionDo: [:x | x setRootObject: 'obj' value: (x newObject: { 'v' -> 1 }). x setRootObject: 'plain' value: 3.
   x setRootObject: 'coll' value: x newSet].
 t := db newTransaction.
@@ -234,23 +235,53 @@ c that: 'a plain root records its exact token'
   is: (pre expectedFor: (root value: 'plain') ifAbsent: ['none']) equals: (PBKeys exactToken: 3).
 c that: 'an absent root records #absent'
   is: (pre expectedFor: (root value: 'missing') ifAbsent: ['none']) equals: PBTokens absent.
-c that: 'a collection root records #whole until Task 9 links it'
+c that: 'a collection root records #rootPresence with its type name, nothing else'
   is: { pre includes: (root value: 'coll').
-        (pre expectedFor: (PBUnit kind: #whole root: 'coll' key: nil index: nil) ifAbsent: ['none'])
-          = (PBTokens of: (db newTransaction getRootObject: 'coll')) }
-  equals: { false. true }.
+        pre includes: (PBUnit kind: #whole root: 'coll' key: nil index: nil).
+        pre expectedFor: (PBUnit kind: #rootPresence root: 'coll' key: nil index: nil) ifAbsent: ['none'] }
+  equals: { false. false. 'proto_db.collections.Set' }.
 t abort.
 
-"A collection root read, then changed concurrently, conflicts on #whole (the interim unit, P-A)."
+"The size of a linked collection read, then the collection changed concurrently, conflicts on #whole
+ (R18: a count reveals the base)."
 a := db newTransaction.
 (a getRootObject: 'coll') size.
 a setRootObject: 'other' value: 1.
 db newTransactionDo: [:x | x setRootObject: 'coll' value: ((x getRootObject: 'coll') add: 1)].
 e := conflict value: a.
-c that: 'a read collection changed concurrently conflicts on #whole'
+c that: 'a read size of a collection changed concurrently conflicts on #whole'
   is: { outcome value: e. e isNil ifTrue: [nil] ifFalse: [e messageText] }
   equals: { { PBUnit kind: #whole root: 'coll' key: nil index: nil. 'db' }.
     'Root ''coll'' of database ''db'' was changed by a concurrent commit (unit WHOLE)' }.
+
+"test_class_change_conflicts (R12)"
+db newTransactionDo: [:x | x setRootObject: 'cc' value: (x newDictionary setAt: 'k' value: 1)].
+a := db newTransaction.
+b := db newTransaction.
+c that: 'A reads the key' is: ((a getRootObject: 'cc') getAt: 'k') equals: 1.
+b setRootObject: 'cc' value: (b newSet add: 1).
+b commit.
+a newMutable: 'mcc' value: 1.
+e := conflict value: a.
+c that: 'rc6 test_class_change_conflicts'
+  is: (outcome value: e) equals: { PBUnit kind: #rootPresence root: 'cc' key: nil index: nil. 'db' }.
+c that: 'the text of a class change is rc6''s'
+  is: (e isNil ifTrue: [nil] ifFalse: [e messageText])
+  equals: 'Root ''cc'' of database ''db'' was changed by a concurrent commit (unit ROOT_PRESENCE)'.
+
+"test_class_change_to_a_plain_value_conflicts (R12, R36; parametrised 5 and 's')"
+#(5 's') doWithIndex: [:plain :i | | n |
+  n := 'cp' , i printString.
+  db newTransactionDo: [:x | x setRootObject: n value: (x newDictionary setAt: 'k' value: 1)].
+  a := db newTransaction.
+  b := db newTransaction.
+  a getRootObject: n.
+  b setRootObject: n value: plain.
+  b commit.
+  a newMutable: 'm' , n value: 1.
+  e := conflict value: a.
+  c that: 'rc6 test_class_change_to_a_plain_value_conflicts' , '[' , plain printString , ']'
+    is: (outcome value: e) equals: { PBUnit kind: #rootPresence root: n key: nil index: nil. 'db' }].
 
 "test_transactions.py test_blind_writes_of_two_transactions_conflict and test_unlinked_set_compares_against_the_base"
 db newTransactionDo: [:x | x setRootObject: 'u' value: (x newDictionary setAt: 'a' value: 1)].

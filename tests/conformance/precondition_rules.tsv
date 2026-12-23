@@ -3,15 +3,15 @@
 R1	covered	tests/unit/precondition_roots.st,tests/unit/precondition_transactions.st
 R2	covered	tests/unit/precondition_roots.st
 R3	covered	tests/unit/precondition_mutables.st,tests/unit/precondition_mutable_object.st
-R4	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R4	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R5	covered	tests/unit/precondition_roots.st,tests/unit/precondition_mutable_object.st
 R6	covered	tests/unit/precondition_units.st,tests/unit/read_log.st,tests/unit/tx_conflict_read.st
 R7	covered	tests/unit/precondition_units.st,tests/unit/read_log.st
 R8	covered	tests/unit/precondition_units.st,tests/unit/read_log.st,tests/unit/tx_read_set.st
 R9	covered	tests/unit/precondition_units.st,tests/unit/read_log.st,tests/unit/tx_read_set.st,tests/unit/tx_mutables.st
 R10	covered	tests/unit/precondition_mutables.st,tests/unit/precondition_roots.st
-R11	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R12	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R11	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R12	covered	tests/unit/precondition_roots.st,tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R13	covered	tests/unit/precondition_transactions.st,tests/unit/precondition_mutables.st,tests/unit/precondition_mutable_object.st
 R14	planned:12	tests/unit/precondition_list.st
 R15	planned:12	tests/unit/precondition_list.st
@@ -20,8 +20,8 @@ R16	planned:12	tests/unit/precondition_list.st
 # reads", #whole on a linked version, row 6.linked.key_at_position_position_of) is Task 9's, and the scenarios
 # key_at_position_takes_the_whole_collection and position_of_takes_the_whole_collection pass today only through the
 # old whole-root recording.
-R17	planned:9	tests/unit/dict_positions.st,tests/unit/precondition_dictionary.st
-R18	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R17	covered	tests/unit/dict_positions.st,tests/unit/precondition_dictionary.st
+R18	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R19	planned:12	tests/unit/precondition_list.st
 R20	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R21	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
@@ -45,14 +45,14 @@ R36	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R37	deferred phase-5 reserved roots merge with semantic writes; Task 17 only refuses them (P4-19)	-
 R38	planned:19	tests/unit/cluster_preconditions.st
 R39	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
-R40	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R41	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R42	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R43	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R44	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R45	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R46	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R47	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R40	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R41	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R42	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R43	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R44	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R45	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R46	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+R47	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R48	planned:12	tests/unit/precondition_list.st
 R49	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 R50	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
@@ -82,9 +82,9 @@ A-3	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
 A-4	covered	tests/unit/dict_positions.st
 A-5	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
 A-6	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
-A-7	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+A-7	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 P-A	planned:16	tests/unit/serializability.st
-P-B	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+P-B	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 P-C	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 P-D	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 P-E	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
@@ -92,8 +92,8 @@ P-F	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
 5.counted.counted_set	planned:11	tests/unit/precondition_sets.st
 5.counted.repeated_keys_dictionary	n/a deviation: P4-10 RepeatedKeysDictionary writes are phase 7	-
-5.dictionary.remove_at	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-5.dictionary.set_at	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+5.dictionary.remove_at	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+5.dictionary.set_at	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 5.indexes.add_remove_index	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
 5.list.append_last_extend	planned:12	tests/unit/precondition_list.st
 5.list.set_at	planned:12	tests/unit/precondition_list.st
@@ -110,20 +110,20 @@ P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,test
 5.set.remove_absent	planned:11	tests/unit/precondition_sets.st
 5.set.remove_present	planned:11	tests/unit/precondition_sets.st
 5.set.union	planned:11	tests/unit/precondition_sets.st
-6.linked.count_len_iteration	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+6.linked.count_len_iteration	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 6.linked.counted_set_has_count_of	planned:11	tests/unit/precondition_sets.st
-6.linked.dictionary_get_at_get_has	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+6.linked.dictionary_get_at_get_has	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 6.linked.equality_lookup	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 6.linked.index_names_get_index	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
-6.linked.key_at_position_position_of	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+6.linked.key_at_position_position_of	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 6.linked.list_get_at	planned:12	tests/unit/precondition_list.st
-6.linked.persisted_elsewhere	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+6.linked.persisted_elsewhere	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 6.linked.queries	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 6.linked.rkd_get_at_has	planned:11	tests/unit/precondition_sets.st
 6.linked.set_has	planned:11	tests/unit/precondition_sets.st
 6.transaction.get_mutable	covered	tests/unit/precondition_mutables.st,get_mutable_conflicts_with_change,get_mutable_absent_conflicts_with_creation
 6.transaction.get_root_absent	covered	tests/unit/precondition_roots.st
-6.transaction.get_root_collection	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
+6.transaction.get_root_collection	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 6.transaction.get_root_object	covered	tests/unit/precondition_roots.st,tests/unit/precondition_transactions.st
 6.transaction.mutable_names	covered	tests/unit/precondition_mutables.st,mutable_names_conflicts_with_creation
 6.transaction.root_names	covered	tests/unit/precondition_roots.st,root_names_conflicts_with_new_root

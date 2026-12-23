@@ -1,0 +1,358 @@
+"EXPECT: ok 76"
+"Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
+ N5, A-7; ported from tests/unit/test_linked_collections.py).
+
+ getRootObject: on a collection root answers a linked copy: a new stub of the base collection's record,
+ carrying the link (the transaction, the root name, the base pointer). Every version a mutator derives
+ from it inherits the link and carries its own record of intentions (_changes); its reads are recorded in
+ the transaction. A linked version persisted anywhere but as the top-level linked write of its own root
+ publishes its whole content, so the transaction depends on the whole source root (A-7). Interleavings are
+ explicit: open A, open B, commit B, commit A.
+ Each check labelled 'rc6 <function>' is the assertion of that rc6 test function, in the standalone mode."
+Import from: 'protobase'.
+Import from: '_check'.
+
+"An application subclass that defines a listed operation (N5): an object root."
+PBDictionary subclass: #LinkedOverridingDictionary.
+LinkedOverridingDictionary class >> typeName
+  ^ 'tests.linked.OverridingDictionary'.
+LinkedOverridingDictionary >> setAt: aKey value: aValue
+  ^ super setAt: aKey value: aValue.
+
+"An application subclass that defines none of the listed operations: fine-grained (N5)."
+PBDictionary subclass: #LinkedPlainSubclass.
+LinkedPlainSubclass class >> typeName
+  ^ 'tests.linked.PlainSubclass'.
+
+"A fine-grained subclass whose own method builds a version without logging an operation (rc6
+ ClearingDictionary): the version is whole (P-B)."
+PBDictionary subclass: #LinkedClearingDictionary.
+LinkedClearingDictionary class >> typeName
+  ^ 'tests.linked.ClearingDictionary'.
+LinkedClearingDictionary >> clear
+  ^ self _withChanges: { 'root' -> nil. 'count' -> 0 }.
+
+"rc6 _CountingMeta: class sides whose messages would show. The classification may meet a class under the
+ space root (P-C), so it sends it no message its class side defines."
+PBDictionary subclass: #LinkedMetaPlain.
+LinkedMetaPlain class >> typeName
+  ^ 'tests.linked.MetaPlain'.
+LinkedMetaPlain class >> lookups
+  ^ 0.
+PBDictionary subclass: #LinkedMetaOverriding.
+LinkedMetaOverriding class >> typeName
+  ^ 'tests.linked.MetaOverriding'.
+LinkedMetaOverriding >> getAt: aKey default: aDefault
+  ^ aDefault.
+"A class side that redefines the reflection the classification would use: its code must never run."
+PBDictionary subclass: #LinkedMetaReflective.
+LinkedMetaReflective class >> typeName
+  ^ 'tests.linked.MetaReflective'.
+LinkedMetaReflective class >> includesSelector: aSelector
+  ^ self error: 'the classification ran includesSelector: of the class side'.
+LinkedMetaReflective class >> superclass
+  ^ self error: 'the classification ran superclass of the class side'.
+
+{ LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary } do: [:each |
+  PBTypeRegistry register: each].
+
+| c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3
+  before d cleared persist variants seedA tr2 |
+c := Check new.
+base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
+  , Time microsecondClockValue printString).
+space := PBObjectSpace storage: (PBFileStorage path: base pathString).
+db := space newDatabase: 'db'.
+key := [:r :k | PBUnit kind: #key root: r key: k index: nil].
+whole := [:r | PBUnit kind: #whole root: r key: nil index: nil].
+rootUnit := [:r | PBUnit kind: #root root: r key: nil index: nil].
+seed := [:name :anArray | db newTransactionDo: [:y | | coll |
+  coll := y newDictionary.
+  anArray do: [:each | coll := coll setAt: each key value: each value].
+  y setRootObject: name value: coll]].
+content := [:name | | out |
+  out := OrderedCollection new.
+  db newTransactionDo: [:y | (y getRootObject: name) items do: [:each | out add: each key -> each value]].
+  out asArray].
+conflict := [:aTr | [aTr commit. 'no conflict'] on: PBConflictError do: [:err | err return: err unit]].
+
+"test_get_root_object_returns_linked_copy_not_cached_atom"
+seed value: 'd' value: { 'a' -> 1 }.
+tr := db newTransaction.
+x := tr getRootObject: 'd'.
+cached := tr _root objects getAt: 'd'.
+link := PBLinking linkOf: x.
+c that: 'rc6 test_get_root_object_returns_linked_copy_not_cached_atom'
+  is: { x == cached. x pointer = cached pointer. x pointer notNil. PBLinking linkOf: cached. cached _link.
+    link class. link root. link transaction == tr. link basePointer = cached pointer. (tr getRootObject: 'd') == x }
+  equals: { false. true. true. nil. nil. PBLink. 'd'. true. true. true }.
+tr abort.
+
+"test_link_inherited_by_mutators"
+seed value: 'd' value: { 'a' -> 1 }.
+tr := db newTransaction.
+x := tr getRootObject: 'd'.
+d2 := x setAt: 'b' value: 2.
+d3 := d2 removeAt: 'a'.
+c that: 'rc6 test_link_inherited_by_mutators'
+  is: { (PBLinking linkOf: d2) == (PBLinking linkOf: x). (PBLinking linkOf: d3) == (PBLinking linkOf: x).
+    d3 _changes. x _changes. d3 items }
+  equals: { true. true. #(#('set' 'b' 2) #('remove' 'a')). #(). { 'b' -> 2 } }.
+tr abort.
+
+"test_link_invalid_after_commit_and_abort"
+#(#commit #abort) do: [:end | | other |
+  seed value: 'd' value: { 'a' -> 1 }.
+  tr := db newTransaction.
+  x := tr getRootObject: 'd'.
+  tr setRootObject: 'd' value: (x setAt: 'b' value: 2).
+  c that: 'the link is valid while active[' , end , ']' is: (PBLinking linkOf: x) notNil equals: true.
+  tr perform: end.
+  other := db newTransaction.
+  other setRootObject: 'd' value: (x setAt: 'c' value: 3).
+  c that: 'rc6 test_link_invalid_after_commit_and_abort' , '[' , end , ']'
+    is: { PBLinking linkOf: x. other _readLog includes: (rootUnit value: 'd') } equals: { nil. true }.
+  other abort].
+
+"test_collection_from_other_root_is_unlinked"
+seed value: 'd' value: { 'a' -> 1 }.
+seed value: 'e' value: { 'z' -> 0 }.
+a := db newTransaction. b := db newTransaction.
+value := (a getRootObject: 'd') setAt: 'b' value: 2.
+a setRootObject: 'd' value: value.
+a setRootObject: 'e' value: value.
+c that: 'a version stored under another root records that root''s #root, not its own'
+  is: { a _readLog includes: (rootUnit value: 'e'). a _readLog includes: (rootUnit value: 'd') } equals: #(true false).
+b setRootObject: 'e' value: ((b getRootObject: 'e') setAt: 'y' value: 1).
+b commit.
+c that: 'rc6 test_collection_from_other_root_is_unlinked' is: (conflict value: a) equals: (rootUnit value: 'e').
+
+"test_collection_from_other_transaction_is_unlinked"
+seed value: 'd' value: { 'a' -> 1 }.
+a := db newTransaction. b := db newTransaction. t := db newTransaction.
+foreign := (a getRootObject: 'd') setAt: 'x' value: 1.
+b setRootObject: 'd' value: foreign.
+c that: 'a foreign linked version records #root' is: (b _readLog includes: (rootUnit value: 'd')) equals: true.
+t setRootObject: 'd' value: ((t getRootObject: 'd') setAt: 'y' value: 2).
+t commit.
+c that: 'rc6 test_collection_from_other_transaction_is_unlinked' is: (conflict value: b) equals: (rootUnit value: 'd').
+a abort.
+
+"test_unassigned_version_reads_still_validated"
+seed value: 'd' value: { 'k' -> 1. 'j' -> 1 }.
+a := db newTransaction. b := db newTransaction.
+branch := (a getRootObject: 'd') setAt: 'x' value: 1.
+c that: 'an unassigned branch reads the base' is: (branch getAt: 'k') equals: 1.
+a setRootObject: 'other' value: 5.
+b setRootObject: 'd' value: ((b getRootObject: 'd') setAt: 'k' value: 2).
+b commit.
+c that: 'rc6 test_unassigned_version_reads_still_validated'
+  is: { conflict value: a. content value: 'd' } equals: { key value: 'd' value: 'k'. { 'j' -> 1. 'k' -> 2 } }.
+
+"test_two_branches_only_assigned_published"
+seed value: 'd' value: { 'a' -> 1 }.
+a := db newTransaction. b := db newTransaction.
+x := a getRootObject: 'd'.
+x setAt: 'x' value: 1.
+a setRootObject: 'd' value: (x setAt: 'y' value: 2).
+b setRootObject: 'd' value: ((b getRootObject: 'd') setAt: 'z' value: 3).
+b commit.
+c that: 'rc6 test_two_branches_only_assigned_published'
+  is: { conflict value: a. content value: 'd' } equals: { 'no conflict'. { 'a' -> 1. 'y' -> 2. 'z' -> 3 } }.
+
+"Two derived branches, one assigned: only its intentions publish, the other's reads still count."
+seed value: 'd' value: { 'a' -> 1. 'k' -> 1 }.
+a := db newTransaction. b := db newTransaction.
+x := a getRootObject: 'd'.
+branch := (x setAt: 'p' value: 1) removeAt: 'a'.
+a setRootObject: 'd' value: ((x setAt: 'q' value: 2) setAt: 'k' value: 5).
+b setRootObject: 'd' value: ((b getRootObject: 'd') setAt: 'z' value: 3).
+b commit.
+c that: 'two derived branches, one assigned: only its intentions publish'
+  is: { branch _changes size. conflict value: a. content value: 'd' }
+  equals: { 2. 'no conflict'. { 'a' -> 1. 'k' -> 5. 'q' -> 2. 'z' -> 3 } }.
+
+"test_count_read_on_modified_version_records_whole (R18)"
+seed value: 'd' value: { 'a' -> 1 }.
+a := db newTransaction. b := db newTransaction.
+d2 := (a getRootObject: 'd') setAt: 'x' value: 1.
+before := a _readLog includes: (whole value: 'd').
+c that: 'count of a changed version' is: { before. d2 count. a _readLog includes: (whole value: 'd') } equals: { false. 2. true }.
+a setRootObject: 'd' value: d2.
+b setRootObject: 'd' value: ((b getRootObject: 'd') setAt: 'z' value: 3).
+b commit.
+c that: 'rc6 test_count_read_on_modified_version_records_whole' is: (conflict value: a) equals: (whole value: 'd').
+
+"test_read_of_own_written_key_records_nothing (R9)"
+seed value: 'd' value: { 'k' -> 1 }.
+tr := db newTransaction.
+d2 := (tr getRootObject: 'd') setAt: 'k' value: 5.
+before := tr _readLog preconditions collect: [:each | each key -> each value].
+c that: 'the write records the key' is: (tr _readLog includes: (key value: 'd' value: 'k')) equals: true.
+c that: 'rc6 test_read_of_own_written_key_records_nothing'
+  is: { d2 getAt: 'k'. d2 has: 'k'. (tr _readLog preconditions collect: [:each | each key -> each value]) = before }
+  equals: { 5. true. true }.
+tr abort.
+
+"test_subclass_overriding_set_at_is_object_root"
+c that: 'the classification of the subclasses'
+  is: { PBLinking isFineGrained: PBDictionary. PBLinking isFineGrained: LinkedPlainSubclass.
+    PBLinking isFineGrained: LinkedOverridingDictionary } equals: #(true true false).
+db newTransactionDo: [:y | y setRootObject: 'd' value: (((y _new: LinkedOverridingDictionary)) setAt: 'a' value: 1)].
+a := db newTransaction. b := db newTransaction.
+x := a getRootObject: 'd'.
+c that: 'an overriding subclass is an object root'
+  is: { x class. PBLinking linkOf: x. a _readLog includes: (rootUnit value: 'd') } equals: { LinkedOverridingDictionary. nil. true }.
+a setRootObject: 'd' value: (x setAt: 'x' value: 1).
+b setRootObject: 'd' value: ((b getRootObject: 'd') setAt: 'y' value: 2).
+b commit.
+c that: 'rc6 test_subclass_overriding_set_at_is_object_root' is: (conflict value: a) equals: (rootUnit value: 'd').
+
+"test_unlogged_content_change_takes_whole_collection (P-B)"
+#('none' 'other root' 'same root') do: [:concurrent |
+  c that: 'the clearing subclass is fine-grained' is: (PBLinking isFineGrained: LinkedClearingDictionary) equals: true.
+  db newTransactionDo: [:y |
+    y setRootObject: 'd' value: (((y _new: LinkedClearingDictionary) setAt: 'a' value: 1) setAt: 'b' value: 2).
+    y setRootObject: 'e' value: 0].
+  a := db newTransaction.
+  cleared := (a getRootObject: 'd') clear.
+  c that: 'an unlogged change is whole and linked[' , concurrent , ']'
+    is: { cleared _isWhole. (PBLinking linkOf: cleared) notNil } equals: #(true true).
+  a setRootObject: 'd' value: cleared.
+  c that: 'its write records #whole[' , concurrent , ']' is: (a _readLog includes: (whole value: 'd')) equals: true.
+  concurrent = 'other root' ifTrue: [db newTransactionDo: [:y | y setRootObject: 'e' value: 1]].
+  concurrent = 'same root' ifTrue: [db newTransactionDo: [:y | y setRootObject: 'd' value: ((y getRootObject: 'd') setAt: 'z' value: 3)]].
+  concurrent = 'same root'
+    ifTrue: [c that: 'rc6 test_unlogged_content_change_takes_whole_collection' , '[same root]'
+      is: { conflict value: a. content value: 'd' } equals: { whole value: 'd'. { 'a' -> 1. 'b' -> 2. 'z' -> 3 } }]
+    ifFalse: [c that: 'rc6 test_unlogged_content_change_takes_whole_collection' , '[' , concurrent , ']'
+      is: { conflict value: a. content value: 'd' } equals: { 'no conflict'. #() }]].
+
+"--- A-7: a linked collection persisted anywhere but as its own root's linked write ---"
+
+"Persists the linked copy aCopy of root a (or a version of it) in aTr as aVariant says (rc6 _persist). rc6's
+ 'saved early' variant needs a transaction save, which protoBaseST has not (decision P4-44)."
+persist := [:aVariant :aTr :aCopy | | v |
+  aVariant = 'other root' ifTrue: [aTr setRootObject: 'b' value: aCopy].
+  aVariant = 'derived version in other root' ifTrue: [aTr setRootObject: 'b' value: (aCopy setAt: 'z' value: 3)].
+  aVariant = 'object attribute' ifTrue: [aTr setRootObject: 'b' value: (aTr newObject: { 'copy' -> aCopy })].
+  aVariant = 'dictionary value' ifTrue: [aTr setRootObject: 'b' value: (aTr newDictionary setAt: 'k' value: aCopy)].
+  aVariant = 'list element' ifTrue: [aTr setRootObject: 'b' value: (aTr newList appendLast: (aCopy setAt: 'z' value: 3))].
+  aVariant = 'deep inside an unlinked value' ifTrue: [aTr setRootObject: 'b' value: (aTr newObject: {
+    'holder' -> (aTr newDictionary setAt: 'k' value: (aTr newObject: { 'x' -> aCopy })) })].
+  aVariant = 'new mutable cell' ifTrue: [aTr newMutable: 'm' value: aCopy].
+  aVariant = 'set mutable cell' ifTrue: [aTr setMutable: 'cell' value: (aCopy setAt: 'z' value: 3)].
+  aVariant = 'own root and elsewhere' ifTrue: [
+    aTr setRootObject: 'a' value: (aCopy setAt: 'y' value: 2).
+    aTr setRootObject: 'b' value: (aTr newObject: { 'copy' -> aCopy })].
+  aVariant = 'same version in own root and elsewhere' ifTrue: [
+    v := aCopy setAt: 'y' value: 2.
+    aTr setRootObject: 'a' value: v.
+    aTr setRootObject: 'b' value: v].
+  aVariant = 'value of its own root''s write' ifTrue: [
+    aTr setRootObject: 'a' value: (aCopy setAt: 'self' value: (aTr newObject: { 'copy' -> aCopy }))].
+  aVariant = 'tuple in other root' ifTrue: [aTr setRootObject: 'b' value: (PBTuple withAll: { aCopy })].
+  aVariant = 'dict in other root' ifTrue: [
+    aTr setRootObject: 'b' value: (PBFrozenDict withAssociations: { 'k' -> (aCopy setAt: 'z' value: 3) })].
+  aVariant = 'nested list in other root' ifTrue: [aTr setRootObject: 'b' value: { 1. { aCopy } }].
+  aVariant = 'tuple in its own root''s linked write' ifTrue: [
+    aTr setRootObject: 'a' value: (aCopy setAt: 'self' value: (PBTuple withAll: { aCopy setAt: 'y' value: 2 }))].
+  aVariant = 'tuple in new mutable cell' ifTrue: [aTr newMutable: 'm' value: (PBTuple withAll: { aCopy })].
+  aVariant = 'tuple in set mutable cell' ifTrue: [aTr setMutable: 'cell' value: (PBTuple withAll: { aCopy. 1 })].
+  aVariant = 'nested dict in set mutable cell' ifTrue: [aTr setMutable: 'cell' value: (PBFrozenDict withAssociations: {
+    'k' -> { PBFrozenDict withAssociations: { 'j' -> (aCopy setAt: 'z' value: 3) } } })]].
+variants := #('other root' 'derived version in other root' 'object attribute' 'dictionary value' 'list element'
+  'deep inside an unlinked value' 'new mutable cell' 'set mutable cell' 'own root and elsewhere'
+  'same version in own root and elsewhere' 'value of its own root''s write' 'tuple in other root'
+  'dict in other root' 'nested list in other root' 'tuple in its own root''s linked write' 'tuple in new mutable cell'
+  'tuple in set mutable cell' 'nested dict in set mutable cell').
+seedA := [db newTransactionDo: [:y |
+  y setRootObject: 'a' value: (y newDictionary setAt: 'x' value: 1).
+  (y mutableNames includes: 'cell')
+    ifTrue: [y setMutable: 'cell' value: 0]
+    ifFalse: [y newMutable: 'cell' value: 0].
+  (y mutableNames includes: 'm') ifTrue: [y removeMutable: 'm'].
+  (y rootNames includes: 'b') ifTrue: [y removeRootObject: 'b']]].
+
+"test_linked_collection_persisted_elsewhere_depends_on_its_whole_root"
+variants do: [:variant |
+  seedA value.
+  t := db newTransaction.
+  persist value: variant value: t value: (t getRootObject: 'a').
+  db newTransactionDo: [:y | y setRootObject: 'a' value: ((y getRootObject: 'a') setAt: 'x' value: 100)].
+  c that: 'rc6 test_linked_collection_persisted_elsewhere_depends_on_its_whole_root' , '[' , variant , ']'
+    is: { conflict value: t. content value: 'a' } equals: { whole value: 'a'. { 'x' -> 100 } }].
+
+"test_linked_collection_persisted_elsewhere_commits_without_a_concurrent_change"
+variants do: [:variant |
+  seedA value.
+  t := db newTransaction.
+  persist value: variant value: t value: (t getRootObject: 'a').
+  db newTransactionDo: [:y | y setRootObject: 'other' value: 1].
+  c that: 'rc6 test_linked_collection_persisted_elsewhere_commits_without_a_concurrent_change' , '[' , variant , ']'
+    is: { conflict value: t. t _readLog isWhole: 'a' } equals: { 'no conflict'. true }].
+
+"A linked version written to another root, a cell, a record field and inside a tuple records #whole of its
+ source (A-7), at the commit's preparation, not before."
+seedA value.
+t := db newTransaction.
+x := t getRootObject: 'a'.
+t setRootObject: 'b' value: x.
+t setMutable: 'cell' value: x.
+t setRootObject: 'r' value: (t newObject: { 'f' -> x }).
+t setRootObject: 's' value: (PBTuple withAll: { x }).
+before := t _readLog isWhole: 'a'.
+c that: 'a linked version persisted elsewhere records #whole of its source at the commit'
+  is: { before. conflict value: t. t _readLog isWhole: 'a'.
+    (t _readLog expectedFor: (whole value: 'a') ifAbsent: [nil]) = (PBTokens of: (db newTransaction _root objects getAt: 'a')) }
+  equals: { false. 'no conflict'. true. true }.
+
+"test_linked_collection_persisted_elsewhere_has_a_serial_order"
+db newTransactionDo: [:y | y setRootObject: 'a' value: ((y newDictionary setAt: 'x' value: 1) setAt: 'y' value: 2).
+  (y rootNames includes: 'b') ifTrue: [y removeRootObject: 'b']].
+t := db newTransaction. tr2 := db newTransaction.
+t setRootObject: 'b' value: ((t getRootObject: 'a') setAt: 'z' value: 3).
+tr2 setRootObject: 'a' value: ((tr2 getRootObject: 'a') setAt: 'x' value: 100).
+tr2 setRootObject: 'c' value: (tr2 getRootObject: 'b') isNil.
+tr2 commit.
+c that: 'rc6 test_linked_collection_persisted_elsewhere_has_a_serial_order'
+  is: { conflict value: t. db newTransaction getRootObject: 'b' } equals: { whole value: 'a'. nil }.
+
+"test_own_root_linked_write_alone_stays_fine_grained"
+seedA value.
+t := db newTransaction.
+t setRootObject: 'a' value: ((t getRootObject: 'a') setAt: 'y' value: 2).
+db newTransactionDo: [:y | y setRootObject: 'a' value: ((y getRootObject: 'a') setAt: 'x' value: 100)].
+c that: 'rc6 test_own_root_linked_write_alone_stays_fine_grained'
+  is: { conflict value: t. t _readLog isWhole: 'a'. content value: 'a' } equals: { 'no conflict'. false. { 'x' -> 100. 'y' -> 2 } }.
+
+"test_linked_collection_of_another_transaction_records_nothing_in_the_writer: a linked copy of another
+ transaction stored here records #root only."
+seedA value.
+a := db newTransaction. b := db newTransaction.
+b setRootObject: 'b' value: (b newObject: { 'copy' -> (a getRootObject: 'a') }).
+c that: 'a linked copy of another transaction stored here records #root only'
+  is: (b _readLog preconditions collect: [:each | each key]) asArray equals: { rootUnit value: 'b' }.
+c that: 'rc6 test_linked_collection_of_another_transaction_records_nothing_in_the_writer'
+  is: { conflict value: b. b _readLog isWhole: 'a'. a _readLog isWhole: 'a' } equals: { 'no conflict'. false. false }.
+a abort.
+
+"test_classification_runs_no_code_of_the_class_or_its_metaclass: a class side that redefines the reflection
+ the classification relies on is an object root, and that code never runs."
+c that: 'rc6 test_classification_runs_no_code_of_the_class_or_its_metaclass'
+  is: { PBLinking isFineGrained: LinkedMetaPlain. PBLinking isFineGrained: LinkedMetaOverriding.
+    [PBLinking isFineGrained: LinkedMetaReflective] on: Error do: [:err | err return: err messageText] }
+  equals: #(true false false).
+
+"test_preparation_save_of_plain_values_leaves_removals_alone"
+seedA value.
+db newTransactionDo: [:y | y setRootObject: 'b' value: (PBTuple withAll: #(1 2))].
+db newTransactionDo: [:y |
+  y removeRootObject: 'b'.
+  y removeMutable: 'cell'.
+  y setRootObject: 'c' value: (PBTuple withAll: { y getRootObject: 'a' })].
+c that: 'rc6 test_preparation_save_of_plain_values_leaves_removals_alone'
+  is: { db newTransaction getRootObject: 'b'. db newTransaction getMutable: 'cell'. content value: 'a' }
+  equals: { nil. nil. { 'x' -> 1 } }.
+
+c report.

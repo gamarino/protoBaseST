@@ -13,6 +13,26 @@
 
 ### Changed (incompatible)
 
+- **Linked dictionaries and hash dictionaries: intentions per version, persisted links** (phase 4, Task 9;
+  `proto_db` rc6 R12, R18, R34, R40-R47, A-7, P-B, N5; decisions P4-35 to P4-45, retiring P4-29). A read of a
+  collection root now records `#rootPresence` (the type name of its class) and answers the transaction's
+  **linked copy**; on a `PBDictionary` or `PBHashDictionary`, `getAt:`, `getAt:default:`, `has:`, `setAt:value:`
+  and `removeAt:` record the key's `#key` unit (a key the version wrote records nothing more), every other read
+  records `#whole`, and every `setAt:value:`/`removeAt:` logs an intention (`_changes`). Written back to its own
+  root, a linked version's intentions are reapplied per key on the current collection at commit, so
+  read-modify-writes of different keys of one dictionary **compose** where Task 8 conflicted; a concurrent
+  replacement by another class or a plain value conflicts on `#rootPresence`
+  (`Root 'd' of database 'db' was changed by a concurrent commit (unit ROOT_PRESENCE)`), a changed read key on
+  `#key` (`Key 'k' of root 'd' of database 'db' was changed by a concurrent commit (unit KEY)`). A linked version
+  persisted anywhere but as its own root's linked write records its source root's `#whole` unit (A-7). A
+  subclass that defines a listed operation (a `_bucketHash:` override included) is an object root
+  (`PBLinking isFineGrained:`). Sets, counted sets, lists and repeated-keys dictionaries are linked but record
+  `#whole` until Tasks 11 and 12; a linked write over an indexed collection records or conflicts on `#whole`
+  until Task 13. New module `src/protobase/linking.st` (`PBLink`, `PBLinking`); a transaction has the new state
+  `#preparing` during its commit's preparation. New tests `tests/unit/precondition_dictionary.st` and
+  `tests/unit/linked_collections.st`; 16 standalone scenarios left the pending list. The ERP demo's step 3
+  (`examples/erp/3_tag.st`) now composes with the Python peer's tag, with no retry.
+
 - **Roots and mutable cells under the precondition model; the blind-write merge retired** (phase 4, Task 8;
   `proto_db` rc6 R1-R3, R5, R8-R11, R13, R23, R55, D77; decisions P4-22, P4-28 to P4-33). Every read and write of a
   root or cell records a precondition in the transaction's read log, and the commit validates them all (roots

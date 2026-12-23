@@ -1,11 +1,11 @@
-"EXPECT: ok 32"
+"EXPECT: ok 33"
 "The read log of a transaction (phase 4, Task 8; rewritten from the read sets of plan Task 13, decision
  P4-22; rc6 get_root_object, root_names, get_mutable, mutable_names, token), on a copy of the database
  vector: the first read of a root records its unit with the token of its base value (an atom's storage
  pointer, a plain value's exact token, #absent for an absent name); reading again changes nothing (R8);
  rootNames records #rootNames and mutableNames #cellNames, each with the token of the base's name tuple;
- getMutable: records #cell. A collection root records #whole until linked collections record
- #rootPresence (Task 9). A transaction reads the version that was current when it started. Tokens tell
+ getMutable: records #cell. A collection root records #rootPresence, expecting the type name of its
+ class, and answers the transaction's linked copy (Task 9), whose pointer is the base's. A transaction reads the version that was current when it started. Tokens tell
  apart values that are equal keys: 1 and 1.0, Decimal 1 and Decimal 1.00; a value holding atoms is its
  exact token and the atoms' pointers.
  The read log is persistent: a record answers a new log and leaves the previous one unchanged, the
@@ -14,7 +14,7 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_spaces'.
 
-| c base space db tx people invoice reads list token b first second later unit rootUnit wholeUnit cellUnit expected log |
+| c base space db tx people invoice reads list token b first second later unit rootUnit wholeUnit presenceUnit cellUnit expected log |
 c := Check new.
 base := FileSystem temp / ('pbst-tx-read-set-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 base ensureCreateDirectory.
@@ -24,6 +24,7 @@ db := space openDatabase: 'db'.
 unit := [:k :n | PBUnit kind: k root: n key: nil index: nil].
 rootUnit := [:n | unit value: #root value: n].
 wholeUnit := [:n | unit value: #whole value: n].
+presenceUnit := [:n | unit value: #rootPresence value: n].
 cellUnit := [:n | PBUnit kind: #cell root: nil key: n index: nil].
 expected := [:aTr :aUnit | aTr _readLog expectedFor: aUnit ifAbsent: ['not recorded']].
 tx := db newTransaction.
@@ -38,13 +39,14 @@ invoice := tx getRootObject: 'invoice'.
 c that: 'an absent root reads nil' is: (tx getRootObject: 'nope') equals: nil.
 reads := tx _readLog preconditions.
 c that: 'four units' is: reads size equals: 4.
-c that: 'in first-observation order' is: (reads collect: [:each | each key kind]) asArray equals: #(#rootNames #whole #root #root).
-c that: 'a collection root''s token is its pointer, under #whole' is: (expected value: tx value: (wholeUnit value: 'people')) equals: people pointer.
+c that: 'in first-observation order' is: (reads collect: [:each | each key kind]) asArray equals: #(#rootNames #rootPresence #root #root).
+c that: 'a collection root''s token is its type name, under #rootPresence' is: (expected value: tx value: (presenceUnit value: 'people')) equals: people class typeName.
+c that: 'and its linked copy has the base''s pointer' is: people pointer equals: (tx _root objects getAt: 'people') pointer.
 c that: 'the record''s, under #root' is: (expected value: tx value: (rootUnit value: 'invoice')) equals: invoice pointer.
 c that: 'an absent name''s token' is: (expected value: tx value: (rootUnit value: 'nope')) == #absent equals: true.
 tx getRootObject: 'people'. tx getRootObject: 'nope'. tx getRootObject: 'invoice'.
 c that: 'reading again changes nothing' is: tx _readLog preconditions equals: reads.
-c that: 'the same tokens' is: (expected value: tx value: (wholeUnit value: 'people')) equals: people pointer.
+c that: 'the same tokens' is: (expected value: tx value: (presenceUnit value: 'people')) equals: people class typeName.
 c that: 'the snapshot value again' is: (tx getRootObject: 'people') pointer equals: people pointer.
 "Mutable cells."
 c that: 'mutableNames' is: tx mutableNames asArray equals: #('counter').

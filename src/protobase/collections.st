@@ -151,6 +151,7 @@ Import from: 'protobase/registry'.
 Import from: 'protobase/keys'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/avl'.
+Import from: 'protobase/linking'.
 
 "=== PBIndexSet ==============================================================="
 
@@ -278,7 +279,7 @@ PBIndexSet >> rebuiltStale: aCollection
 
 "=== PBIndexedCollection ======================================================"
 
-PBAtom subclass: #PBIndexedCollection.
+PBAtom subclass: #PBIndexedCollection instanceVariableNames: 'link intentions whole'.
 
 PBIndexedCollection class >> typeName
   ^ 'proto_db.collections.IndexedCollection'.
@@ -289,8 +290,64 @@ PBIndexedCollection class >> requiredFields
 PBIndexedCollection class >> persistedFields
   ^ #('count' 'indexes').
 
-"The persisted count."
+"--- linked versions (rc6 base.py :22-61, linking.py; phase 4, Task 9) ---
+
+ link, intentions and whole are runtime-only fields, never persisted, compared or hashed (rc6
+ _link, _changes and _whole): the PBLink of a version a transaction got from a root, or derived
+ from one (R40, R42); the record of intentions of the version (a _PBIntentions chain, nil for none,
+ R43); whether an operation the precondition model does not list produced the version (P-B: an
+ index change, or a change a class does not log), so that it is published as is, under the #whole
+ unit of its root. A new version carries the three (_withChanges:logging:). A read of a linked
+ version records its unit in the link's transaction (R44): the reads a class lists record their
+ own units, every other read the #whole unit of the root (PBLinking recordWhole:). The engine reads
+ a collection through the private accessors (_count, _indexes, _totalCount, stateAt:), which record
+ nothing."
+
+"Sets the runtime fields of a fresh version before it is shared: once."
+PBIndexedCollection >> _setLink: aLinkOrNil intentions: aChainOrNil whole: aBoolean
+  (link isNil and: [intentions isNil and: [whole isNil]]) ifFalse: [
+    ^ PBUserError signal: self class name , ': the runtime fields of a version are set once'].
+  link := aLinkOrNil.
+  intentions := aChainOrNil.
+  whole := aBoolean.
+  ^ self.
+
+"The PBLink this version carries (nil: unlinked), valid or not (PBLinking linkOf: answers a valid one)."
+PBIndexedCollection >> _link
+  ^ link.
+
+"The record of intentions, a _PBIntentions chain or nil."
+PBIndexedCollection >> _intentions
+  ^ intentions.
+
+"The operations of the record of intentions, in order (rc6 _changes): a fresh Array."
+PBIndexedCollection >> _changes
+  ^ _PBIntentions operationsOf: intentions.
+
+"Whether the version is marked whole (P-B)."
+PBIndexedCollection >> _isWhole
+  ^ whole == true.
+
+"Whether the mutators of this class log their intentions (rc6 ConcurrentOptimized with a listed
+ _replay_op): Dictionary and HashDictionary (Task 9). For the other classes every change of a linked
+ version marks it whole, so it is published as is under its root's #whole unit, until their tasks list
+ their operations (Tasks 11 and 12)."
+PBIndexedCollection class >> _logsIntentions
+  ^ false.
+
+"On a linked version, records the #whole unit of its root (PBLinking recordWhole:): what every read
+ does that the class does not list."
+PBIndexedCollection >> _recordWhole
+  link isNil ifTrue: [^ self].
+  PBLinking recordWhole: self.
+
+"The persisted count; on a linked version it records the #whole unit (R18: a count reveals the base)."
 PBIndexedCollection >> count
+  self _recordWhole.
+  ^ self _count.
+
+"The persisted count, recording nothing (the engine's read)."
+PBIndexedCollection >> _count
   ^ _PBTree integer: (self stateAt: 'count') field: 'count' of: self.
 
 PBIndexedCollection >> size
@@ -302,8 +359,13 @@ PBIndexedCollection >> isEmpty
 PBIndexedCollection >> notEmpty
   ^ self isEmpty not.
 
-"The PBIndexSet of the collection."
+"The PBIndexSet of the collection (on a linked version, recording the #whole unit)."
 PBIndexedCollection >> indexes
+  self _recordWhole.
+  ^ self _indexes.
+
+"The PBIndexSet of the collection, recording nothing (the engine's read)."
+PBIndexedCollection >> _indexes
   | set |
   set := self stateAt: 'indexes'.
   (set isKindOf: PBIndexSet) ifTrue: [^ set].
@@ -325,8 +387,10 @@ PBIndexedCollection >> do: aBlock
   ^ PBNotSupportedError signal: self class name , ': ' , self class typeName , ' is abstract: it has no elements'.
 
 "A full-scan plan over this collection (base.py as_query_plan): a PBCollectionScan, from which
- the planner reads the collection's indexes."
+ the planner reads the collection's indexes. On a linked version it records the #whole unit (rc6
+ R22: every query plan over a collection starts here)."
 PBIndexedCollection >> asQueryPlan
+  self _recordWhole.
   ^ PBCollectionScan on: self.
 
 "The elements aStart .. aStop - 1 of do: (aStop nil: to the end) without producing the earlier
@@ -397,12 +461,39 @@ PBIndexedCollection class >> _emptyValueOf: aField
 PBIndexedCollection >> _newVersion
   ^ self _withChanges: #().
 
+"_withChanges: aChanges logging: nil: a change that logs no intention."
+PBIndexedCollection >> _withChanges: aChanges
+  ^ self _withChanges: aChanges logging: nil.
+
 "A new version of this collection (ProtoBase IndexedCollection._with) whose persisted fields named in
  aChanges (an Array of field -> value Associations) take those values, every other field carried over, in
  persistedFields order. A change of a field the class does not persist is PBUserError (a misspelled field
  would otherwise be dropped). A change that changes nothing (a blind write: setAt:value: of the same
- value, removeAt: of an absent key) passes #() and answers a new version of the same content."
-PBIndexedCollection >> _withChanges: aChanges
+ value, removeAt: of an absent key) passes #() and answers a new version of the same content.
+ The version carries the receiver's link and record of intentions, anOpOrNil appended (rc6 _logged),
+ and is marked whole when the receiver is, or when a change of content logs no intention (rc6
+ whole_unless_logged: an index change, an unlisted operation), or when the receiver is linked and its
+ class logs no intention yet (_logsIntentions): such a version is published as is (P-B), never
+ reapplied."
+PBIndexedCollection >> _withChanges: aChanges logging: anOpOrNil
+  | version newWhole |
+  version := self _versionWith: aChanges.
+  newWhole := self _isWhole or: [anOpOrNil isNil and: [aChanges notEmpty
+    or: [link notNil and: [self class _logsIntentions not]]]].
+  (link isNil and: [intentions isNil and: [anOpOrNil isNil and: [newWhole not]]]) ifTrue: [^ version].
+  ^ version _setLink: link
+    intentions: (anOpOrNil isNil ifTrue: [intentions] ifFalse: [_PBIntentions with: anOpOrNil after: intentions])
+    whole: newWhole.
+
+"The receiver when it carries no runtime field, else a new version of the same state that carries none
+ (an unlinked engine map, PBDictionary >> _engineAt:put:). PBUserError on a linked version."
+PBIndexedCollection >> _withoutIntentions
+  link isNil ifFalse: [^ PBUserError signal: self class name , ': a linked version keeps its intentions'].
+  (intentions isNil and: [whole isNil]) ifTrue: [^ self].
+  ^ self _versionWith: #().
+
+"The new atom of _withChanges:, without its runtime fields."
+PBIndexedCollection >> _versionWith: aChanges
   | cls shape fields values |
   cls := self class.
   shape := cls _recordShape.
@@ -448,7 +539,7 @@ PBIndexedCollection >> _elementsOf: aCollection for: aSelector
  PBValidationError naming it (PBKeySpec extract:)."
 PBIndexedCollection >> _checkWritable: aSelector
   | set |
-  set := self indexes.
+  set := self _indexes.
   (set isNil or: [set isEmpty]) ifTrue: [^ self].
   PBAvl keysAndValuesDo: [:name :index |
     (index isClassObject not and: [index isKindOf: PBIndex])
@@ -468,7 +559,7 @@ PBIndexedCollection >> _checkWritable: aSelector
  none (a reader's tolerance; ProtoBase always writes an IndexSet)."
 PBIndexedCollection >> _indexSet
   | set |
-  set := self indexes.
+  set := self _indexes.
   ^ set isNil ifTrue: [PBIndexSet new] ifFalse: [set].
 
 "A new version holding anIndex built over the elements now (base.py add_index):
@@ -500,9 +591,10 @@ PBIndexedCollection >> removeIndex: aName
  (PBIndex >> validate:). An index of a kind protoBaseST does not know is
  PBNotSupportedError; a vector index validates as any other (vectors phases V3 to V5);
  an unregistered extractor is PBValidationError naming it. Loads every node: O(n log n).
- Answers the receiver."
+ On a linked version it records the #whole unit. Answers the receiver."
 PBIndexedCollection >> validate
   | set elements |
+  self _recordWhole.
   self _checkPlacement.
   set := self _indexSet.
   set isEmpty ifTrue: [^ self].
@@ -554,7 +646,7 @@ PBIndexedCollection >> _afterReplace: anOld with: aNew
  elements first; usually the stored set itself."
 PBIndexedCollection >> _currentIndexesThen: aBlock
   | set |
-  set := self indexes.
+  set := self _indexes.
   set isNil ifTrue: [^ nil].
   ^ aBlock value: (set rebuiltStale: self).
 
@@ -573,6 +665,7 @@ PBList class >> persistedFields
   ^ #('root' 'count' 'indexes').
 
 PBList >> do: aBlock
+  self _recordWhole.
   _PBTree nodesOf: (self stateAt: 'root') kind: PBPosNode in: self do: [:node | aBlock value: node value].
 
 "Items aStart .. aStop - 1 by position, in O(log n + k) (lists.py _scan_window, D56)."
@@ -602,16 +695,17 @@ PBList >> _position: anIndex upper: anUpper
   | position |
   (anIndex isInteger and: [anIndex ~~ true and: [anIndex ~~ false]]) ifFalse: [
     ^ PBValidationError signal: 'A list position must be an Integer, not ' , (PBKeys _preview: anIndex)].
-  position := anIndex < 0 ifTrue: [anIndex + self count] ifFalse: [anIndex].
+  position := anIndex < 0 ifTrue: [anIndex + self _count] ifFalse: [anIndex].
   (position between: 0 and: anUpper) ifFalse: [
     ^ PBValidationError signal: 'List position ' , anIndex printString , ' out of range for a list of '
-      , self count printString].
+      , self _count printString].
   ^ position.
 
 "The element at anIndex: 0-based, a negative index counts from the end."
 PBList >> getAt: anIndex
   | position |
-  position := self _position: anIndex upper: self count - 1.
+  self _recordWhole.
+  position := self _position: anIndex upper: self _count - 1.
   ^ (_PBTree nodeAt: position of: (self stateAt: 'root') in: self) value.
 
 "--- writes (ProtoBase List mutators, lists.py: content and indexes in one step) ---"
@@ -620,7 +714,7 @@ PBList >> getAt: anIndex
 PBList >> setAt: anIndex value: aValue
   | position value old |
   self _checkWritable: 'setAt:value:'.
-  position := self _position: anIndex upper: self count - 1.
+  position := self _position: anIndex upper: self _count - 1.
   value := self _canonical: aValue as: 'element'.
   old := PBAvl posAt: (self stateAt: 'root') index: position.
   ^ self _withChanges: {
@@ -632,11 +726,11 @@ PBList >> setAt: anIndex value: aValue
 PBList >> insertAt: anIndex value: aValue
   | position value |
   self _checkWritable: 'insertAt:value:'.
-  position := self _position: anIndex upper: self count.
+  position := self _position: anIndex upper: self _count.
   value := self _canonical: aValue as: 'element'.
   ^ self _withChanges: {
       'root' -> (PBAvl posInsert: (self stateAt: 'root') at: position value: value).
-      'count' -> (self count + 1).
+      'count' -> (self _count + 1).
       'indexes' -> (self _afterAdd: value) }.
 
 "A list without the element at anIndex (a new list, unlike Pharo's
@@ -644,11 +738,11 @@ PBList >> insertAt: anIndex value: aValue
 PBList >> removeAt: anIndex
   | position old |
   self _checkWritable: 'removeAt:'.
-  position := self _position: anIndex upper: self count - 1.
+  position := self _position: anIndex upper: self _count - 1.
   old := PBAvl posAt: (self stateAt: 'root') index: position.
   ^ self _withChanges: {
       'root' -> (PBAvl posRemove: (self stateAt: 'root') at: position).
-      'count' -> (self count - 1).
+      'count' -> (self _count - 1).
       'indexes' -> (self _afterRemove: old) }.
 
 "A list with aValue before the first element."
@@ -657,7 +751,7 @@ PBList >> appendFirst: aValue
 
 "A list with aValue after the last element."
 PBList >> appendLast: aValue
-  ^ self insertAt: self count value: aValue.
+  ^ self insertAt: self _count value: aValue.
 
 "A list with the elements of aCollection (anything answering do:, a PBList
  included, but not a String or Symbol) appended in order (one add event per
@@ -674,7 +768,7 @@ PBList >> extend: aCollection
   self _checkWritable: 'extend:'.
   ^ self _withChanges: {
       'root' -> (PBAvl posConcat: (self stateAt: 'root') with: (PBAvl posFromArray: values)).
-      'count' -> (self count + values size).
+      'count' -> (self _count + values size).
       'indexes' -> (self _currentIndexesThen: [:set |
         | indexes |
         indexes := set.
@@ -691,11 +785,11 @@ PBList >> extend: aCollection
 PBList >> sliceFrom: aStart to: aStop
   | n lo hi root set items |
   self _checkWritable: 'sliceFrom:to:'.
-  n := self count.
+  n := self _count.
   lo := self _sliceBound: aStart default: 0 count: n.
   hi := (self _sliceBound: aStop default: n count: n) max: lo.
   root := PBAvl posSlice: (self stateAt: 'root') from: lo to: hi.
-  set := self indexes.
+  set := self _indexes.
   (set isNil or: [set isEmpty]) ifTrue: [^ self _withChanges: { 'root' -> root. 'count' -> (hi - lo) }].
   items := OrderedCollection new.
   PBAvl posDo: [:v | items addLast: v] over: root.
@@ -739,10 +833,35 @@ PBDictionary class >> requiredFields
 PBDictionary class >> persistedFields
   ^ #('root' 'count' 'indexes').
 
+"Its mutators log their intentions (setAt:value:, removeAt:): a linked version is reapplied per key."
+PBDictionary class >> _logsIntentions
+  ^ true.
+
+"The node of aKey, or nil; on a linked version it records the #key unit of aKey (rc6 get_at, has:
+ spec section 6, R9, R18: a key this version wrote was recorded by its write and records nothing)."
 PBDictionary >> _nodeAt: aKey
   | key |
   key := self _probe: aKey.
-  ^ _PBTree nodeWithKey: (PBKeys orderKey: key) of: (self stateAt: 'root') in: self.
+  link isNil ifFalse: [PBLinking recordKey: self key: key].
+  ^ self _storedNodeAt: key.
+
+"The node of the canonical aKey, or nil, recording nothing."
+PBDictionary >> _storedNodeAt: aKey
+  ^ _PBTree nodeWithKey: (PBKeys orderKey: aKey) of: (self stateAt: 'root') in: self.
+
+"The stored form of the value of the canonical aKey (a PBValueBox as is, never loaded), or PBTokens
+ missing: what the #key unit compares (rc6 _stored_at, D51). Records nothing."
+PBDictionary >> _storedAt: aKey
+  | node |
+  node := self _storedNodeAt: aKey.
+  ^ node isNil ifTrue: [PBTokens missing] ifFalse: [node storedValue].
+
+"The token the #key unit of the canonical aKey compares (rc6 _unit_token): the token of the stored
+ value (a box by its pointer, never loaded), PBTokens absent for an absent key. Records nothing."
+PBDictionary >> _unitToken: aKind key: aKey
+  | node |
+  aKind = #key ifFalse: [^ PBUserError signal: self class name , ' has no ' , aKind printString , ' unit'].
+  ^ PBTokens of: (self _storedAt: aKey).
 
 PBDictionary >> getAt: aKey
   ^ self getAt: aKey default: nil.
@@ -757,6 +876,7 @@ PBDictionary >> has: aKey
 
 "Evaluates aBlock with each key and its value, in key order."
 PBDictionary >> keysAndValuesDo: aBlock
+  self _recordWhole.
   _PBTree nodesOf: (self stateAt: 'root') kind: PBKeyNode in: self do: [:node |
     aBlock value: node key value: node value].
 
@@ -790,12 +910,14 @@ PBDictionary >> _window: aBlock from: aStart
 "The key at the 0-based position anIndex in key order, by the node counts in O(log n); a negative
  anIndex counts from the end (decision P4-8). A position out of range, or one that is not an Integer
  (a Boolean included), is PBValidationError (rc6 dictionaries.py :222-234). Only PBDictionary has it,
- as rc6's Dictionary: a hash order has no reference (pre-flight F17). Recording is Task 9's."
+ as rc6's Dictionary: a hash order has no reference (pre-flight F17). On a linked version both record
+ the #whole unit (R17)."
 PBDictionary >> keyAtPosition: anIndex
   | count position |
+  self _recordWhole.
   (anIndex isInteger and: [anIndex ~~ true and: [anIndex ~~ false]]) ifFalse: [
     ^ PBValidationError signal: 'A Dictionary position must be an Integer, not ' , (PBKeys _preview: anIndex)].
-  count := self count.
+  count := self _count.
   position := anIndex < 0 ifTrue: [anIndex + count] ifFalse: [anIndex].
   (position between: 0 and: count - 1) ifFalse: [
     ^ PBValidationError signal: 'Dictionary position ' , anIndex printString , ' out of range for a dictionary of '
@@ -807,6 +929,7 @@ PBDictionary >> keyAtPosition: anIndex
  :236-250), and so is a key that is not orderable."
 PBDictionary >> positionOf: aKey
   | key okey root |
+  self _recordWhole.
   key := self _canonical: aKey as: 'key'.
   okey := PBKeys orderKey: key.
   root := self stateAt: 'root'.
@@ -837,26 +960,108 @@ PBDictionary >> items
  orderable (a list, a map or a NaN is PBValidationError); an existing key keeps
  its stored key object."
 PBDictionary >> setAt: aKey value: aValue
-  | key stored value put |
+  | key |
   self _checkWritable: 'setAt:value:'.
   key := self _canonical: aKey as: 'key'.
+  link isNil ifFalse: [PBLinking recordKey: self key: key].
+  ^ self _setAt: key value: aValue.
+
+"setAt:value: of the canonical aKey, recording nothing (the reapplication's replay too). Every call
+ logs the operation { 'set'. key. stored value }, the stored form kept so that a reapplication reuses
+ a saved box (rc6 _set_at, D51); a call that changes nothing is logged as well."
+PBDictionary >> _setAt: key value: aValue
+  | stored value put op |
   stored := _PBTree boxed: (self _canonical: aValue as: 'value').
   value := _PBTree unboxed: stored.
   put := PBAvl keyPut: (self stateAt: 'root') key: key value: stored nodeClass: PBKeyNode.
+  op := { 'set'. key. stored }.
   (put at: 2) ifTrue: [
-    ^ self _withChanges: { 'root' -> (put at: 1). 'indexes' -> (self _afterReplace: (put at: 3) with: value) }].
-  ^ self _withChanges: { 'root' -> (put at: 1). 'count' -> (self count + 1). 'indexes' -> (self _afterAdd: value) }.
+    ^ self _withChanges: { 'root' -> (put at: 1). 'indexes' -> (self _afterReplace: (put at: 3) with: value) }
+      logging: op].
+  ^ self _withChanges: { 'root' -> (put at: 1). 'count' -> (self _count + 1). 'indexes' -> (self _afterAdd: value) }
+    logging: op.
 
 "A dictionary without aKey (a remove event); for an absent key, a new version
- with the same content and indexes (ProtoBase's remove_at)."
+ with the same content and indexes (ProtoBase's remove_at). On a linked version it records the #key
+ unit of aKey (absent included, spec section 5)."
 PBDictionary >> removeAt: aKey
-  | key removed |
+  | key |
   self _checkWritable: 'removeAt:'.
   key := self _canonical: aKey as: 'key'.
+  link isNil ifFalse: [PBLinking recordKey: self key: key].
+  ^ self _removeAt: key.
+
+"removeAt: of the canonical aKey, recording nothing; logs { 'remove'. key } (rc6 _remove_at)."
+PBDictionary >> _removeAt: key
+  | removed op |
   removed := PBAvl keyRemove: (self stateAt: 'root') key: key.
-  (removed at: 2) ifFalse: [^ self _withChanges: #()].
+  op := { 'remove'. key }.
+  (removed at: 2) ifFalse: [^ self _withChanges: #() logging: op].
   ^ self _withChanges: {
-      'root' -> (removed at: 1). 'count' -> (self count - 1). 'indexes' -> (self _afterRemove: (removed at: 3)) }.
+      'root' -> (removed at: 1). 'count' -> (self _count - 1). 'indexes' -> (self _afterRemove: (removed at: 3)) }
+    logging: op.
+
+"--- reapplication (rc6 ConcurrentOptimized._reapplied_on, keyed_net_ops; R34, R46) ---"
+
+"The net operations of the record of intentions, per key in order of last occurrence, that leave every
+ key as the whole sequence does on any version, exact key form included (rc6 keyed_net_ops): { 'remove'.
+ key } when the last operation removes the key; else that remove when the record removed the key, then
+ { 'set'. k. v }, k the form of the first set after the last remove and v the value of the last set."
+PBIndexedCollection >> _keyedNetOps
+  | per ops entries net |
+  per := Dictionary new.
+  ops := self _changes.
+  1 to: ops size do: [:i | | op okey entry |
+    op := ops at: i.
+    okey := PBKeys orderKey: (op at: 2).
+    entry := per at: okey ifAbsent: [{ nil. nil. nil. 0 }].
+    (op at: 1) = 'remove'
+      ifTrue: [entry := { op. nil. nil. i }]
+      ifFalse: [
+        (op at: 1) = 'set' ifFalse: [^ PBValidationError signal: 'Unknown keyed op ' , op printString].
+        entry := { entry at: 1. (entry at: 2) isNil ifTrue: [op] ifFalse: [entry at: 2]. op. i }].
+    per at: okey put: entry].
+  entries := per values asSortedCollection: [:a :b | (a at: 4) <= (b at: 4)].
+  net := OrderedCollection new.
+  entries do: [:entry |
+    (entry at: 1) isNil ifFalse: [net addLast: (entry at: 1)].
+    (entry at: 2) isNil ifFalse: [
+      net addLast: ((entry at: 2) == (entry at: 3)
+        ifTrue: [entry at: 2]
+        ifFalse: [{ 'set'. (entry at: 2) at: 2. (entry at: 3) at: 3 }])]].
+  ^ net asArray.
+
+"aCurrent, the collection the root holds now, with the net intent of this version's record of
+ intentions applied (rc6 _reapplied_on, R34): the net operations replayed through aCurrent's own
+ mutators. aCurrent is of the receiver's class; a whole version is published as is, never reapplied
+ (P-B)."
+PBIndexedCollection >> _reappliedOn: aCurrent
+  | target |
+  aCurrent class == self class ifFalse: [
+    ^ PBValidationError signal: 'Cannot reapply a ' , self class name , ' on a ' , aCurrent class name].
+  self _isWhole ifTrue: [
+    ^ PBValidationError signal: 'A whole version (an index change or an unlisted operation) is published as is; it is not reapplied'].
+  "A class that logs no intention yet marks every version derived from a linked one whole: a linked
+   version of it that is not whole is the unchanged linked copy, whose net intent is nothing."
+  self class _logsIntentions ifFalse: [^ aCurrent].
+  target := aCurrent.
+  self _keyedNetOps do: [:op |
+    target := (op at: 1) = 'set'
+      ifTrue: [target setAt: (op at: 2) value: (op at: 3)]
+      ifFalse: [target removeAt: (op at: 2)]].
+  ^ target _withoutIntentions.
+
+"The engine's own writes of a map it keeps (the roots and cells of a database root, the databases of a
+ space root: transactions.st, publisher.st): setAt:value: and removeAt: of an unlinked dictionary that
+ log no intention. A record of intentions belongs to the versions an application derives; one kept on
+ these maps, which every commit derives from the last, would grow with every commit of the process."
+PBDictionary >> _engineAt: aKey put: aValue
+  | version |
+  version := self setAt: aKey value: aValue.
+  ^ version _withoutIntentions.
+
+PBDictionary >> _engineRemoveKey: aKey
+  ^ (self removeAt: aKey) _withoutIntentions.
 
 "dictionaries.py Dictionary._check_placement."
 PBDictionary >> _checkPlacement
@@ -876,6 +1081,10 @@ PBHashDictionary class >> requiredFields
 PBHashDictionary class >> persistedFields
   ^ #('root' 'count' 'indexes').
 
+"Its mutators log their intentions (setAt:value:, removeAt:): a linked version is reapplied per key."
+PBHashDictionary class >> _logsIntentions
+  ^ true.
+
 "The hash a key is filed under (ProtoBase HashDictionary._bucket_hash): its
  hash key. A subclass may override it (to force collisions in a test), but
  it must stay a pure function of the key's value."
@@ -883,10 +1092,32 @@ PBHashDictionary >> _bucketHash: aCanonical
   ^ PBKeys hashKey: aCanonical.
 
 "The (key, value) entry of aKey, or nil."
+"The (key, value) entry of aKey, or nil; on a linked version it records the #key unit of aKey (as
+ PBDictionary >> _nodeAt:)."
 PBHashDictionary >> _entryAt: aKey
+  | key |
+  key := self _probe: aKey.
+  link isNil ifFalse: [PBLinking recordKey: self key: key].
+  ^ self _storedEntryAt: key.
+
+"The entry of the canonical aKey, or nil, recording nothing."
+PBHashDictionary >> _storedEntryAt: aKey
   | found |
-  found := _PBBuckets find: (self _probe: aKey) in: (self stateAt: 'root') pairs: true owner: self.
+  found := _PBBuckets find: aKey in: (self stateAt: 'root') pairs: true owner: self.
   ^ (found at: 3) = 0 ifTrue: [nil] ifFalse: [(found at: 2) at: (found at: 3)].
+
+"The token the #key unit of the canonical aKey compares: the token of the value its bucket stores
+ inline (rc6 hash_dictionaries.py _unit_token), PBTokens absent for an absent key. Records nothing."
+PBHashDictionary >> _unitToken: aKind key: aKey
+  aKind = #key ifFalse: [^ PBUserError signal: self class name , ' has no ' , aKind printString , ' unit'].
+  ^ PBTokens of: (self _storedAt: aKey).
+
+"The value of the canonical aKey as its bucket stores it, or PBTokens missing (rc6 _stored_at). Records
+ nothing."
+PBHashDictionary >> _storedAt: aKey
+  | entry |
+  entry := self _storedEntryAt: aKey.
+  ^ entry isNil ifTrue: [PBTokens missing] ifFalse: [entry at: 2].
 
 PBHashDictionary >> getAt: aKey
   ^ self getAt: aKey default: nil.
@@ -901,6 +1132,7 @@ PBHashDictionary >> has: aKey
 
 "Evaluates aBlock with each key and its value: tree order, then bucket order."
 PBHashDictionary >> keysAndValuesDo: aBlock
+  self _recordWhole.
   _PBTree nodesOf: (self stateAt: 'root') kind: PBKeyNode in: self do: [:node |
     (_PBBuckets entriesOf: node value pairs: true in: self) do: [:entry |
       aBlock value: (entry at: 1) value: (entry at: 2)]].
@@ -939,13 +1171,21 @@ PBHashDictionary class >> wrapper
  orderable (a list, a map or a NaN is PBValidationError); an existing key
  keeps its stored key object and its place in the bucket."
 PBHashDictionary >> setAt: aKey value: aValue
-  | key value found entries position old |
+  | key |
   self _checkWritable: 'setAt:value:'.
   key := self _canonical: aKey as: 'key' wrapping: self class entryWrapping by: self class wrapper.
+  link isNil ifFalse: [PBLinking recordKey: self key: key].
+  ^ self _setAt: key value: aValue.
+
+"setAt:value: of the canonical aKey, recording nothing; every call logs { 'set'. key. value } (as
+ PBDictionary >> _setAt:value:; the value is stored inline)."
+PBHashDictionary >> _setAt: key value: aValue
+  | value found entries position old op |
   value := self _canonical: aValue as: 'value' wrapping: self class entryWrapping by: self class wrapper.
   found := _PBBuckets find: key in: (self stateAt: 'root') pairs: true owner: self.
   entries := found at: 2.
   position := found at: 3.
+  op := { 'set'. key. value }.
   position > 0 ifTrue: [
     old := (entries at: position) at: 2.
     entries := entries copy.
@@ -953,25 +1193,35 @@ PBHashDictionary >> setAt: aKey value: aValue
     ^ self _withChanges: {
         'root' -> ((PBAvl keyPut: (self stateAt: 'root') key: (found at: 1) value: (PBTuple withAll: entries) nodeClass: PBKeyNode) at: 1).
         'indexes' -> (self _afterReplace: old with: value) }
-     ].
+      logging: op].
   ^ self _withChanges: {
       'root' -> ((PBAvl keyPut: (self stateAt: 'root') key: (found at: 1)
         value: (PBTuple withAll: (entries copyWith: (PBTuple _trustedOn: { key. value }))) nodeClass: PBKeyNode) at: 1).
-      'count' -> (self count + 1).
-      'indexes' -> (self _afterAdd: value) }.
+      'count' -> (self _count + 1).
+      'indexes' -> (self _afterAdd: value) }
+    logging: op.
 
 "A hash dictionary without aKey (a remove event); for an absent key, a new
- version with the same content and indexes (ProtoBase's remove_at)."
+ version with the same content and indexes (ProtoBase's remove_at). On a linked version it records
+ the #key unit of aKey."
 PBHashDictionary >> removeAt: aKey
-  | key found |
+  | key |
   self _checkWritable: 'removeAt:'.
   key := self _canonical: aKey as: 'key'.
+  link isNil ifFalse: [PBLinking recordKey: self key: key].
+  ^ self _removeAt: key.
+
+"removeAt: of the canonical aKey, recording nothing; logs { 'remove'. key }."
+PBHashDictionary >> _removeAt: key
+  | found op |
   found := _PBBuckets find: key in: (self stateAt: 'root') pairs: true owner: self.
-  (found at: 3) = 0 ifTrue: [^ self _withChanges: #()].
+  op := { 'remove'. key }.
+  (found at: 3) = 0 ifTrue: [^ self _withChanges: #() logging: op].
   ^ self _withChanges: {
       'root' -> (_PBBuckets without: found in: (self stateAt: 'root')).
-      'count' -> (self count - 1).
-      'indexes' -> (self _afterRemove: (((found at: 2) at: (found at: 3)) at: 2)) }.
+      'count' -> (self _count - 1).
+      'indexes' -> (self _afterRemove: (((found at: 2) at: (found at: 3)) at: 2)) }
+    logging: op.
 
 "hash_dictionaries.py _check_placement: every key in the bucket of its own hash,
  then the tree's invariants."
@@ -1052,6 +1302,7 @@ PBHashBuckets >> _elementOf: anEntry
 "Evaluates aBlock with each entry: tree order, then bucket order."
 PBHashBuckets >> entriesDo: aBlock
   | pairs |
+  self _recordWhole.
   pairs := self _pairs.
   _PBTree nodesOf: (self stateAt: 'root') kind: PBKeyNode in: self do: [:node |
     (_PBBuckets entriesOf: node value pairs: pairs in: self) do: aBlock].
@@ -1072,6 +1323,7 @@ PBHashBuckets >> _entryAt: anElement
   ^ (found at: 3) = 0 ifTrue: [nil] ifFalse: [(found at: 2) at: (found at: 3)].
 
 PBHashBuckets >> has: anElement
+  self _recordWhole.
   ^ (self _entryAt: anElement) notNil.
 
 "sets.py _HashBuckets._check_placement: every element in the bucket of its own
@@ -1119,7 +1371,7 @@ PBSet >> add: anElement
   ^ self _withChanges: {
       'root' -> ((PBAvl keyPut: (self stateAt: 'root') key: (found at: 1)
         value: (PBTuple withAll: ((found at: 2) copyWith: element)) nodeClass: PBKeyNode) at: 1).
-      'count' -> (self count + 1).
+      'count' -> (self _count + 1).
       'indexes' -> (self _afterAdd: element) }.
 
 "A set without anElement (a remove event of the stored element); when it is
@@ -1133,7 +1385,7 @@ PBSet >> remove: anElement
   (found at: 3) = 0 ifTrue: [^ self _withChanges: #()].
   ^ self _withChanges: {
       'root' -> (_PBBuckets without: found in: (self stateAt: 'root')).
-      'count' -> (self count - 1).
+      'count' -> (self _count - 1).
       'indexes' -> (self _afterRemove: ((found at: 2) at: (found at: 3))) }.
 
 "This set plus every element of aCollection (a set, or anything answering
@@ -1197,13 +1449,18 @@ PBCountedSet class >> _emptyValueOf: aField
 PBCountedSet >> _pairs
   ^ true.
 
-"The sum of the counts."
+"The sum of the counts (on a linked version, recording the #whole unit)."
 PBCountedSet >> totalCount
+  self _recordWhole.
+  ^ self _totalCount.
+
+PBCountedSet >> _totalCount
   ^ _PBTree integer: (self stateAt: 'total_count') field: 'total_count' of: self.
 
 "The number of occurrences of anElement (0 when absent)."
 PBCountedSet >> countOf: anElement
   | entry |
+  self _recordWhole.
   entry := self _entryAt: anElement.
   ^ entry isNil ifTrue: [0] ifFalse: [_PBTree integer: (entry at: 2) field: 'count of an element' of: self].
 
@@ -1271,7 +1528,7 @@ PBCountedSet >> _step: aCanonical removes: aRemoves adds: anAdds
     ifFalse: [_PBTree integer: ((entries at: position) at: 2) field: 'count of an element' of: self].
   final := self class transform: n removes: aRemoves adds: anAdds.
   final = n ifTrue: [^ self _withChanges: #()].
-  total := self totalCount + final - n.
+  total := self _totalCount + final - n.
   (n > 0 and: [final > 0]) ifTrue: [
     entries := entries copy.
     entries at: position put: (PBTuple _trustedOn: { (entries at: position) at: 1. final }).
@@ -1283,13 +1540,13 @@ PBCountedSet >> _step: aCanonical removes: aRemoves adds: anAdds
     ^ self _withChanges: {
         'root' -> ((PBAvl keyPut: root key: (found at: 1)
           value: (PBTuple withAll: (entries copyWith: (PBTuple _trustedOn: { aCanonical. final }))) nodeClass: PBKeyNode) at: 1).
-        'count' -> (self count + 1).
+        'count' -> (self _count + 1).
         'total_count' -> total.
         'indexes' -> (self _afterAdd: aCanonical) }
      ].
   ^ self _withChanges: {
       'root' -> (_PBBuckets without: found in: root).
-      'count' -> (self count - 1).
+      'count' -> (self _count - 1).
       'total_count' -> total.
       'indexes' -> (self _afterRemove: ((entries at: position) at: 1)) }.
 
@@ -1317,6 +1574,7 @@ PBRepeatedKeysDictionary >> _checkPlacement
   self keysAndValuesDo: [:k :records | records _checkPlacement].
 
 PBRepeatedKeysDictionary >> totalCount
+  self _recordWhole.
   ^ _PBTree integer: (self stateAt: 'total_count') field: 'total_count' of: self.
 
 PBRepeatedKeysDictionary >> _recordsOf: aNode
@@ -1326,10 +1584,12 @@ PBRepeatedKeysDictionary >> _recordsOf: aNode
  absent)."
 PBRepeatedKeysDictionary >> getAt: aKey
   | node |
+  self _recordWhole.
   node := self _nodeAt: aKey.
   ^ node isNil ifTrue: [PBCountedSet new] ifFalse: [self _recordsOf: node].
 
 PBRepeatedKeysDictionary >> has: aKey
+  self _recordWhole.
   ^ (self _nodeAt: aKey) notNil.
 
 PBRepeatedKeysDictionary >> _nodeAt: aKey
@@ -1339,6 +1599,7 @@ PBRepeatedKeysDictionary >> _nodeAt: aKey
 
 "Evaluates aBlock with each key and its PBCountedSet, in key order."
 PBRepeatedKeysDictionary >> keysAndValuesDo: aBlock
+  self _recordWhole.
   _PBTree nodesOf: (self stateAt: 'root') kind: PBKeyNode in: self do: [:node |
     aBlock value: node key value: (self _recordsOf: node)].
 
@@ -1367,3 +1628,24 @@ PBRepeatedKeysDictionary >> items
 
 { PBIndexSet. PBIndexedCollection. PBList. PBDictionary. PBHashDictionary. PBHashBuckets. PBSet.
   PBCountedSet. PBRepeatedKeysDictionary } do: [:each | PBTypeRegistry register: each].
+
+"The fine-grained collection classes and the operations each lists (rc6 register_fine_grained,
+ DICTIONARY_OPERATIONS and its peers): a subclass that defines one of them is an object root (N5). The
+ table is set once, here (pre-flight F14). The reads and mutators of every class are listed, with the
+ private selectors the engine relies on to record, validate and reapply them."
+PBIndexedCollection class >> _commonOperations
+  ^ #(#count #_count #size #isEmpty #notEmpty #indexes #_indexes #indexNames #getIndex: #do: #elements
+      #asQueryPlan #_scanWindowFrom:to: #_withChanges: #_withChanges:logging: #_versionWith: #_newVersion
+      #_setLink:intentions:whole: #_link #_intentions #_changes #_isWhole #_recordWhole #_keyedNetOps
+      #_reappliedOn: #_withoutIntentions #_checkWritable: #_afterAdd: #_afterRemove: #_afterReplace:with:
+      #_currentIndexesThen: #addIndex: #removeIndex: #_indexSet #_probe: #_canonical:as:
+      #_canonical:as:wrapping:by: #_unitToken:key: #_storedAt: #keysAndValuesDo: #keys #values #items #getAt: #getAt:default:
+      #has: #setAt:value: #removeAt: #_setAt:value: #_removeAt: #state #stateAt: #pointer #validate #_checkPlacement).
+
+PBLinking _initializeFineGrained: {
+  { PBDictionary. PBIndexedCollection _commonOperations , #(#_nodeAt: #_storedNodeAt: #keyAtPosition: #positionOf: #_window:from: #_engineAt:put: #_engineRemoveKey:) }.
+  { PBHashDictionary. PBIndexedCollection _commonOperations , #(#_entryAt: #_storedEntryAt: #_bucketHash:) }.
+  { PBSet. PBIndexedCollection _commonOperations , #(#add: #remove: #union: #intersection: #difference: #_entryAt: #_bucketHash: #_pairs #entriesDo:) }.
+  { PBCountedSet. PBIndexedCollection _commonOperations , #(#add: #remove: #countOf: #totalCount #_totalCount #_step:removes:adds: #_entryAt: #_bucketHash: #_pairs #entriesDo:) }.
+  { PBRepeatedKeysDictionary. PBIndexedCollection _commonOperations , #(#totalCount #_recordsOf: #_nodeAt:) }.
+  { PBList. PBIndexedCollection _commonOperations , #(#insertAt:value: #appendFirst: #appendLast: #extend: #sliceFrom:to: #head: #tail: #_position:upper:) } }.

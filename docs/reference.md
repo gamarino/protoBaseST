@@ -156,9 +156,9 @@ States: active, committing, committed, aborted. After `commit` or `abort`, every
 | Message | Meaning |
 |---|---|
 | `database`, `isActive` | |
-| `getRootObject: aName` | The root, `nil` when absent. The transaction's own write comes first and records nothing. The first read of the base's value records its unit in the read log: `#whole` for a collection root (until the linked collections of Task 9, which record `#rootPresence` and fine units instead), else `#root`; an absent root records `#absent`. |
+| `getRootObject: aName` | The root, `nil` when absent. The transaction's own write comes first and records nothing. The first read of the base's value records its unit in the read log. A collection root (an instance of a fine-grained class, `PBLinking isFineGrained:`) records `#rootPresence`, expecting the type name of its class, and answers the transaction's **linked copy** (one per root and transaction; see [Linked collections](#linked-collections)); any other root records `#root`; an absent root records `#absent`. |
 | `rootNames` | Sorted names as this transaction sees them. Records `#rootNames` with the base's names: a concurrent creation or removal of any root conflicts, a change of a root's value does not. |
-| `setRootObject: aName value: v` | Replaces the root at commit. `v` passes `PBCodec canonical:for:` at once. A name starting with `__` is `PBValidationError` (and so it is for `removeRootObject:`). Records `#root` with the base's value, also when the root was not read: if a concurrent commit changed, created or removed it, this commit conflicts (`proto_db` rc6 R11: no merge and no last writer wins). A collection built from nothing, separately or by another transaction replaces the root the same way. |
+| `setRootObject: aName value: v` | Replaces the root at commit. `v` passes `PBCodec canonical:for:` at once. A name starting with `__` is `PBValidationError` (and so it is for `removeRootObject:`). Records `#root` with the base's value, also when the root was not read: if a concurrent commit changed, created or removed it, this commit conflicts (`proto_db` rc6 R11: no merge and no last writer wins). A collection built from nothing, separately or by another transaction replaces the root the same way. A **linked write** (a version derived from this transaction's linked copy of the same root) records no `#root`: its intentions are reapplied on the current collection at commit (R34, R45); a version marked whole records `#whole` instead and is published as is. |
 | `removeRootObject: aName` | Removes the root at commit; records `#root` with the base's value, as `setRootObject:value:`. |
 | `getMutable: aName` | The cell's value, `nil` when absent: the transaction's own write, else the base's, whose first observation records `#cell` with that value. |
 | `snapshotMutable: aName` | The cell's value in the base, never the transaction's own write; records nothing (`proto_db`'s snapshot_mutable). |
@@ -922,6 +922,36 @@ from it (P4-6). `PBConflictError class >> text: aText unit: aUnitOrNil database:
 and `text:cause:` build one with neither. Until phase 4's Task 8, a commit's conflict names the unit the commit
 compared: `#root` of a read root, `#whole` of a read collection root, `#cell` of a read or blindly set cell
 (P4-26).
+
+### Linked collections
+
+`src/protobase/linking.st` (phase 4, Task 9; `proto_db` rc6 `collections/linking.py`, spec section 9,
+R40-R47, and R18, P-B, A-7; decisions P4-35 to P4-45). `getRootObject:` on a collection root answers a
+**linked copy**: a new stub of the base collection's record that carries a `PBLink` (the transaction, the
+root name, the base pointer). The atom the transaction's base holds is never touched. Every version a
+mutator derives from a linked version inherits the link and carries its own record of intentions.
+
+| Message | Meaning |
+|---|---|
+| `PBLink transaction: aTransaction root: aName [basePointer: p]`, `transaction`, `root`, `basePointer`, `isValid` | A link; valid while its transaction is active (R47). |
+| `PBLinking isFineGrained: aClass` | Whether a root holding an instance of the class is a collection root: one of the six collection classes, or a subclass that defines none of its listed operations (N5) and whose class side does not redefine the reflection the check uses (includesSelector: and superclass, both Smalltalk's own). Runs no code of the class. |
+| `PBLinking linkOf: aValue`, `linkOf: aValue in: aTransaction` | The valid link of a linked version (of the transaction), else `nil`. |
+| `PBLinking recordRead: aCollection unit: aUnit expected: aToken`, `recordWhole: aCollection`, `recordKey: aCollection key: aKey`, `recordPersisted: aLink` | The records a linked version's reads make (R44): a unit with its token; the `#whole` unit of the link's root with the base's token; a Dictionary's `#key` unit (validated first, nothing when recorded already, R9); A-7's `#whole` unit of a linked version persisted elsewhere. |
+| `aCollection _changes` | The record of intentions, in order: `{ 'set'. key. stored }` and `{ 'remove'. key }` for a Dictionary or HashDictionary (every call logs, linked or not). |
+
+What a linked version's reads record:
+
+| Read | `PBDictionary`, `PBHashDictionary` | `PBSet`, `PBCountedSet`, `PBList`, `PBRepeatedKeysDictionary` (until Tasks 11, 12) |
+|---|---|---|
+| `getAt:`, `getAt:default:`, `has:`, `setAt:value:`, `removeAt:` | `#key` of the key, with the token of its stored value in the base (`#absent` when absent); a key the version wrote records nothing more (R9, R18) | (no such key reads) |
+| every other read: `size`, `count`, `isEmpty`, `notEmpty`, `do:`, `elements`, `keys`, `values`, `items`, `keysAndValuesDo:`, `indexes`, `indexNames`, `getIndex:`, `asQueryPlan`, `validate`, `keyAtPosition:`, `positionOf:` | `#whole` of the root (P-B) | `#whole` of the root |
+
+At commit, a linked write is published as written when the transaction's snapshot is still current, when the
+version is whole, or when its root is whole in the read log; otherwise its net intentions are replayed per key on
+the current collection, after every precondition (`#rootPresence` first) held (R12, R34). A linked write whose
+base or current collection holds an index records or conflicts on `#whole` until Task 13 (P4-41). A linked
+version persisted anywhere else (another root, a cell, a record field, a collection's value, inside a tuple, at
+any depth) makes the transaction record its source root's `#whole` unit at the commit's preparation (A-7).
 
 ### Units, tokens and the read log
 

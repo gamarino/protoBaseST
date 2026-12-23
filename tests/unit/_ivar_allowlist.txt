@@ -271,3 +271,11 @@ PBBoundIntent>>_setVersion:intent:
 # One side of a structural diff (treediff.st, phase 4 Task 7): its stack and first-key memo belong to
 # one walk, are filled by it and never shared; built once by its class-side constructor.
 _PBDiffSide>>_setRoot:keyed:
+# The linked collections (linking.st, phase 4 Task 9): a link and a record-of-intentions node are
+# immutable and set once by their constructors; the fine-grained table is set once when
+# collections.st loads (pre-flight F14); a collection version's runtime fields (link, intentions,
+# whole) are set once on the fresh version, before it is shared.
+PBLink>>_setTransaction:root:basePointer:
+_PBIntentions>>_setOp:previous:size:
+PBLinking class>>_initializeFineGrained:
+PBIndexedCollection>>_setLink:intentions:whole:

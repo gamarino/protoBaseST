@@ -22,7 +22,7 @@ a test: `tests/run_tests.sh` runs it (and skips it, exit 77, when the venv is mi
 |---|---|---|
 | `1_create.py` | Python | One commit creates three customers, each a *mutable cell* (`customer:acme`), 24 invoices that name their customer's cell, and an empty `tags` dictionary. The record types are in `erp_model.py`. |
 | `2_payments.st` | protoST | `erp_model.st` declares the same types under the same names. A payment is a **new version** of the invoice, made with `with:value:`; nothing is changed in place. The customer ACME is renamed through its `PBMutableObject`, the one name that always means "the latest version". Two commits. |
-| `3_tag.st` + `3_tag_peer.py` | both | protoST opens a transaction, reads `tags` and tags invoice 1003; before it commits, a Python process tags invoice 1010 and commits. protoST's commit **conflicts** (the dictionary it read changed), and `run:` tags 1003 again on the new version: both tags survive after one retry. (Until protoBaseST's phase 4 both writes were blind and the second commit merged; the merge is retired, as in `proto_db` rc6.) |
+| `3_tag.st` + `3_tag_peer.py` | both | protoST opens a transaction, reads `tags` and tags invoice 1003; before it commits, a Python process tags invoice 1010 and commits. protoST's commit **composes**: `tags` is a linked dictionary and the peer changed another key, so the intention to tag 1003 is reapplied on the peer's version, and both tags survive with no retry (`proto_db` rc6 R34; phase 4, Task 9). A peer that tagged 1003 too would make the commit conflict on that key, and `run:` would retry. |
 | `4_report.st` + `4_report.py` | both | The same **as-of report** for three moments. Each prints identical text. |
 
 ## The as-of report
