@@ -252,8 +252,8 @@ PBObject >> with: aName value: aValue
  receiver's persisted parents are kept as they are: already checked, so no
  parent stub is loaded (proto_db with_, re-review 1)."
 PBObject >> withAll: anArray
-  ^ self class _unsavedWithState: (self class _state: self state associations with: anArray)
-    parents: self _persistedParents.
+  ^ (self class _unsavedWithState: (self class _state: self state associations with: anArray)
+    parents: self _persistedParents) _publishStorage: self _storage.
 
 "A new record of this class holding the receiver's attributes, with the parents
  aCollection instead of the receiver's (none when it is empty): ProtoBase's
@@ -261,8 +261,8 @@ PBObject >> withAll: anArray
  them (a stored parent may be loaded to read its oid); legacy fields are
  carried as withAll: carries them."
 PBObject >> withParents: aCollection
-  ^ self class _unsavedWithState: (self class _state: self state associations with: #())
-    parents: (self class _checkedParents: aCollection).
+  ^ (self class _unsavedWithState: (self class _state: self state associations with: #())
+    parents: (self class _checkedParents: aCollection)) _publishStorage: self _storage.
 
 "The value of the attribute aName; nil when the record does not hold it."
 PBObject >> at: aName

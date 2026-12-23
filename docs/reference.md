@@ -165,8 +165,8 @@ States: active, committing, committed, aborted. After `commit` or `abort`, every
 | `mutableNames` | Sorted cell names as this transaction sees them; records `#cellNames` with the base's names. |
 | `newMutable: aName value: v` | Creates a cell; it must be absent in the transaction's view (`PBValidationError`). Records `#cell` as `#absent`, so of two concurrent creators the second conflicts. Answers the `PBMutableObject`. |
 | `setMutable: aName value: v`, `removeMutable: aName` | Write an existing cell (`PBValidationError` when absent). Record `#cell` with the base's value, a write without a read included: a concurrent change or removal of the cell conflicts, also when `v` is the base value (R10). |
-| `newList`, `newDictionary`, `newHashDictionary`, `newSet`, `newCountedSet` | New empty collections. |
-| `newObject: anArray` | A `PBObject` from `{ 'name' -> 'Ada'. 'born' -> 1815 }`. |
+| `newList`, `newDictionary`, `newHashDictionary`, `newSet`, `newCountedSet` | New empty collections, bound to the space's storage, as every new version made from them: committed in another space they are `PBUserError` (atoms cannot move between spaces; P4-34). A collection made with `new` is adopted by the storage that saves it. |
+| `newObject: anArray` | A `PBObject` from `{ 'name' -> 'Ada'. 'born' -> 1815 }`, bound to the space's storage as the collections are. |
 | `commit` | Publishes. See below. In a space whose root is version 5 to 8, a commit that writes is `PBNotSupportedError` with the text of `PBFormat writeRefusalFor:` and nothing is written; a transaction that wrote nothing still commits. |
 | `snapshotRef` | A reference (bytes) to the version this transaction reads: `PBDatabase >> snapshotAt:` opens it. |
 | `abort` | Ends the transaction without publishing. |

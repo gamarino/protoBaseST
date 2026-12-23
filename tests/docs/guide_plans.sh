@@ -101,7 +101,7 @@ TABLE = [
     ((Q,), ["vplan1.overlap"], "in this data, {} of the IVF search's 5 documents are among the exact 5"),
 ]
 REGIONS = {Q: [(r"### Plan 1", r"\n## Ordered reads"), (r"\*\*The crossover where scanning wins\.\*\*", r"\n\n"),
-               (r"### A worked vector plan", r"\n### Writes, merges and the cluster")],
+               (r"### A worked vector plan", r"\n### Writes and the cluster")],
            C: [(r"## Why the planner sometimes scans", r"\n## ")]}
 NUMBER = r"([0-9]+(?:\.[0-9]+)?)"
 fails = []

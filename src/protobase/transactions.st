@@ -644,11 +644,12 @@ PBTransaction >> removeMutable: aName
 
 "=== factories ================================================================"
 
-"A new empty collection of aClass, while the transaction is active. Assigned to a root, it replaces it,
+"A new empty collection of aClass, while the transaction is active, bound to the space's storage
+ (PBAtom >> _publishStorage:; rc6: its context is the transaction). Assigned to a root, it replaces it,
  compared against the base (R11)."
 PBTransaction >> _new: aClass
   self _activeState.
-  ^ aClass new.
+  ^ aClass new _publishStorage: database space storage.
 
 PBTransaction >> newList
   ^ self _new: PBList.
@@ -669,7 +670,7 @@ PBTransaction >> newCountedSet
  proto_db's new_object(**attributes)."
 PBTransaction >> newObject: anArray
   self _activeState.
-  ^ PBObject withAll: anArray.
+  ^ (PBObject withAll: anArray) _publishStorage: database space storage.
 
 "=== the end =================================================================="
 

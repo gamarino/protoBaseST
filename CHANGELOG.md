@@ -36,6 +36,16 @@
   'blind', M3, VB5, the cluster m3 and vb5 profiles) are re-pinned (P4-32). `tests/unit/bytes_pinned.st` re-pins
   the segment its blind write changes (P4-31). Scenarios: standalone pending 52 to 44; actors passing 5 to 30,
   pending 1. The ERP tutorial's section 11 and the ERP demo's step 3 show the conflict and the retry.
+- **An atom belongs to the storage of the transaction that made it** (phase 4, Task 8 fix round 1; `proto_db` rc6
+  `_save_atom`; decision P4-34). `PBTransaction`'s factories (`newList`, `newDictionary`, `newHashDictionary`,
+  `newSet`, `newCountedSet`, `newObject:`) bind the new atom to the space's storage, and a new version of an atom
+  (a collection mutator, `PBObject >> withAll:`, `with:value:`, `withParents:`) to the storage of the atom it
+  derives from. Committing such an atom in another space is now `PBUserError` ("... belongs to another storage;
+  atoms cannot move between spaces"), as rc6's `ProtoUserError`, where it was saved by the committing space; a
+  saved atom of another storage is the same `PBUserError` where it was `PBValidationError`. An atom built with no
+  transaction is still adopted by the storage that saves it. `docs/deviations.md` retires the entry "An atom has
+  no transaction context"; the docs no longer describe the retired merge in the present tense, and the IVF lease
+  rule in `docs/not-done.md` is marked for re-measurement in Task 14.
 
 ### Changed
 

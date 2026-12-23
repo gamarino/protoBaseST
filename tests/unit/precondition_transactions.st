@@ -1,4 +1,4 @@
-"EXPECT: ok 48"
+"EXPECT: ok 51"
 "Spaces, databases and transactions under the precondition model (phase 4, Task 8; ported from proto_db
  v2.0.0rc6 tests/unit/test_transactions.py and tests/unit/test_transaction_contract.py, the functions the
  phase-4 checklist routes here; rc6 spec R8, R9, R11, R13, D9, D34).
@@ -513,6 +513,40 @@ db run: [:t | | k |
 c that: 'rc6 test_run_retries_in_a_fresh_transaction_after_a_conflict' is: {
   v asArray. (attempts at: 1) == (attempts at: 2). db newTransaction getRootObject: 'n' } equals: #(#(0 10) false 11).
 space close.
+
+"=== atoms of another space (rc6 _save_atom: an atom a transaction made belongs to its storage) ==="
+x := fresh value: PBFileStorage.
+db := (x at: 1) newDatabase: 'db'.
+sp := fresh value: PBFileStorage.
+tr := db newTransaction.
+"rc6's context is the transaction; what its refusal compares is the context's storage, the one an
+ atom carries here (decision P4-34)."
+c that: 'rc6 test_atoms_created_in_a_transaction_carry_it_as_context' is: {
+  tr newList isKindOf: PBList. tr newList _storage == (x at: 1) storage.
+  (tr newObject: { 'a' -> 1 }) _storage == (x at: 1) storage.
+  (tr newList appendLast: 1) _storage == (x at: 1) storage.
+  ((tr newObject: { 'a' -> 1 }) with: 'b' value: 2) _storage == (x at: 1) storage.
+  (x at: 1) storage == db space storage } equals: #(true true true true true true).
+tr abort.
+t1 := ((sp at: 1) newDatabase: 'o') newTransaction.
+lst := t1 newList appendLast: 1.
+tr := db newTransaction.
+tr setRootObject: 'x' value: lst.
+v := [tr commit. #committed] on: PBUserError do: [:e | e messageText].
+c that: 'rc6 test_atom_from_another_space_is_rejected' is: {
+  v isString and: [v endsWith: 'belongs to another storage; atoms cannot move between spaces'].
+  tr isActive. db newTransaction getRootObject: 'x' } equals: #(true false nil).
+t1 abort.
+"An atom built with no transaction is adopted by the storage that saves it; one a transaction of
+ the same storage made commits (rc6 _save_atom binds an atom with no context, and compares storages)."
+t2 := db newTransaction.
+db newTransactionDo: [:t | t setRootObject: 'y' value: ((PBList new appendLast: 2) appendLast: (t2 newList appendLast: 3))].
+t2 abort.
+lst := db newTransaction getRootObject: 'y'.
+c that: 'an atom with no transaction, or of a transaction of the same storage, commits' is:
+  { lst getAt: 0. (lst getAt: 1) getAt: 0 } equals: #(2 3).
+(x at: 1) close.
+(sp at: 1) close.
 
 base deleteAll.
 c report.

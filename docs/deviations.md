@@ -175,12 +175,12 @@ explicit.
 
 ## Transactions and storage
 
-- **An atom has no transaction context** (P4-34). `proto_db` rc6 gives every atom a factory makes
-  the transaction as its `context` and refuses, with `ProtoUserError`, to commit one that belongs to
-  another space. A protoBaseST atom has no context until it is saved: an unsaved value built in
-  another space's transaction is saved by the space that commits it, and a saved atom of another
-  storage is refused with `PBValidationError` (a record of one storage cannot refer to it). *Cost:*
-  the refusal of a value from the wrong space comes only once it was saved there, and its class differs.
+- *Retired (phase 4, Task 8 fix round 1):* **An atom has no transaction context** (P4-34 as first
+  written). An atom a transaction's factory makes now belongs to that space's storage, as rc6's
+  `context`, and a new version of it to the same storage; committing it in another space is
+  `PBUserError` ("... belongs to another storage; atoms cannot move between spaces"), as rc6's
+  `ProtoUserError`, and so is a saved atom of another storage. Behaviour matches rc6 (P4-34 now
+  records the mechanism; `tests/unit/precondition_transactions.st`).
 - **Cluster mode only through a coordinator.** A plain storage (`PBFileStorage path:`) refuses a
   directory with `cluster/`, and a space without a coordinator a SpaceRoot that carries a
   `cluster_term` (`PBNotSupportedError`); a cluster node opens its directory with
@@ -251,7 +251,7 @@ explicit.
   durable with one flush and one publish; a failure of the lock, the root read, the flush or the
   publish reaches every built commit (each `wait` re-signals its own copy of the error, as
   `proto_db` raises a copy in each thread), and the step-8 outcome of a failed publish is the
-  round's. A commit's own error, a build error included (an extractor's exception in a merge),
+  round's. A commit's own error, a build error included,
   also reaches its caller as a copy (`shallowCopy`: the same class, text and fields, not the same
   object, since a Future's `wait` re-signals a copy), where `proto_db` raises the object itself
   (`transactions.py:1121`). *Cost:* a caller that compares the exception it caught with `==`
@@ -290,8 +290,9 @@ accept it. The space cannot contain what protoBaseST cannot write:
 
 Hence the interop round trip compares dumps with `compare_dumps.py --exact` (no normalisation of
 the opaque type), and `tests/interop/concurrency.sh` row 13 (a blind write onto an indexed root)
-uses a copy of the conformance database in all four runs; since plan Task 4b it expects
-`proto_db`'s merge from protoBaseST too. Likewise `st_random_ops` covers the four
+uses a copy of the conformance database in all four runs; from plan Task 4b to phase 4 Task 8
+it expected `proto_db`'s merge from protoBaseST too, and since Task 8 it expects rc6's outcome
+(the blind write conflicts, R11). Likewise `st_random_ops` covers the four
 collections with writes, and `PBCountedSet` since Task 22.
 
 ## Reading
@@ -1348,7 +1349,7 @@ The detail:
     leaves the kept permission in `group.kept`). Here the runner never waits: a held caller's
     retry is a later message, and `Database.run`'s caller is an object made for each `run:`
     (`proto_db` uses the thread id).
-  - `stats` `'critical'` has two stages, `'build'` (validation, merge and path copy together)
+  - `stats` `'critical'` has two stages, `'build'` (validation and path copy together; until Task 8 the merge too)
     and `'replication'`; `proto_db` has four (`validation`, `replay`, `path_copy`,
     `replication`). `critical_commits` is the same count.
   - A replicate that fails with an error (`PBReplicateFailed`) is decided by the error's class,
@@ -1356,7 +1357,7 @@ The detail:
     error sent nothing; any other error, a failed flush included, leaves the outcome unknown.
   - **An entry's build error in a cluster round fails only that commit** (indexed queries
     ruling IQ1; the maintainer's decision of 2026-11-19). An error that one entry's build raises,
-    of any class, even one that is not a `PBDBError` (an extractor's exception in a merge onto an
+    of any class, even one that is not a `PBDBError` (until Task 8, an extractor's exception in a merge onto an
     indexed current), fails that commit alone, and the round builds the next entry
     (`PBCoordinatorCore >> roundBuildFailed:in:now:`). `proto_db` rc4's `_permit_round`
     (`transactions.py:1660-1717`) catches only `ProtoConflictError` and `ProtoDBError` per entry
@@ -1546,9 +1547,9 @@ The detail:
 | Projection | `project:` and `collect:`; `PBQuery` has **no** `select:` (ruling IQ2). | Smalltalk's `select:` filters; `proto_db`'s `select` projects, and would read backwards. | A name to learn. |
 | Selection blocks | Not in the first release (ruling IQ2): a block condition is opaque and never uses an index. | Translating a block by running it on a recording object fails silently (`30 < (p at: 'age')`, inlined `ifTrue:` and `==`, methods of the element). | Index-using conditions are written with `PBField`. |
 | Plan choice on near ties (R2) | The descent term `log2 (G + 2)` and a sort's `n log2 n` are computed by `PBCost class >> log2:` (`src/protobase/plans.st`, the one place a logarithm is computed, plan call IP7) as `ln x / ln 2` (protoST has no `log2`; ruling IQ4: protoST is not changed), which can differ from C's `log2` in the last bit. Two candidates whose costs are within a relative 1e-12 may be ranked differently: the same answer by another plan. | No protoST change for plan parity (IQ4). | The query vectors (`tests/conformance/queries.st`) report such a plan difference by name and do not fail on it; it counts as a near tie only when the choice differs (the node and index names) and the root costs agree within plan call IP8; any other plan difference, and every result difference, fails. Measured at Task 7: 0 near ties in the 314 recorded queries, every plan node for node and cost for cost `proto_db`'s. **Vector plans (DV6; vectors V6, V7):** the hnsw estimate's descent `log2 (members + 2)` is `PBCost class >> log2:` too (`vector_backends.py:815-821`), so an hnsw candidate can rank otherwise on a near tie in the same way; the vector query cases (vectors V7, 101 of the 415 recorded queries, 16 over an hnsw index, 13 of them planned and their execution refused, DV1) have 0 near ties, every vector plan node for node and cost for cost within IP8 `proto_db`'s. |
-| Unknown index kinds (Task 4a; narrowed by vectors V5) | A collection holding an index of a kind protoBaseST does not know (an opaque atom, such as a custom `proto_db` index kind) stays read only: every change and every merge onto it is `PBNotSupportedError` naming it (IC2, ruling IQ5 as narrowed by IQ5a). A collection holding a `PBVectorIndex` is not refused since V5: its mutators and merges maintain it as `proto_db`'s do (Addendum V, 2.10). | Maintaining the other indexes but not that one would write a stale index, and an unknown kind cannot be maintained. | Such a collection is changed from Python only. |
+| Unknown index kinds (Task 4a; narrowed by vectors V5) | A collection holding an index of a kind protoBaseST does not know (an opaque atom, such as a custom `proto_db` index kind) stays read only: every change of it is `PBNotSupportedError` naming it (IC2, ruling IQ5 as narrowed by IQ5a). A collection holding a `PBVectorIndex` is not refused since V5: its mutators maintain it as `proto_db`'s do (Addendum V, 2.10). | Maintaining the other indexes but not that one would write a stale index, and an unknown kind cannot be maintained. | Such a collection is changed from Python only. |
 | Python's own errors (DV7; vectors V1, V2, V3, V6) | Where `proto_db` fails with an exception Python raises itself, not a `ProtoError`, protoBaseST refuses at the same call, and at the same point of its checks, with `PBValidationError` carrying CPython's message. In force: (a) an `ip` or cosine score whose exact sum overflows (`OverflowError`, `vector_backends.py:128`, `136`; `PBVectorMath`, V1), and so, since V6, the execution of a search plan or a `nearOracle:...` that scores such a vector, when it is scored (the IVF probe count and the ranking score each entry they reach; `PBVectorMath` computes every score of a search); (b) a signalling-NaN `Decimal` as a vector component of a stored element, in `withAdded:`, `withRemoved:`, `build:` and `validate:` ("cannot convert signaling NaN to float", the `ValueError` of `float()` in `canonical_vector`; V3; a component that already made the key invalid, a Boolean before it, masks it as in Python; `nearOracle:...` too, since V6, as `near_oracle`'s `canonical_vector`); (c) a signalling-NaN `Decimal` as a `PBNearQuery` component or threshold ("cannot convert signaling NaN to float", `ValueError`, `terms.py:93`; V2); (d) an Integer beyond the Float range as a `PBNearQuery` component or threshold ("int too large to convert to float", the `OverflowError` of `math.isfinite`, `terms.py:93`; V2); (f) a metric Python cannot hash, such as a list (the `TypeError` of `metric not in NEAR_METRICS`, `terms.py:123`; V2), refused with `proto_db`'s metric sentence, since CPython's ("unhashable type: 'list'") names a Python type. (e) an Integer `retrain_growth` beyond the Float range ("int too large to convert to float", the `OverflowError` of `math.isfinite` in `_growth`, `vector_backends.py:320`; V3, checked by `tests/unit/vec_index.st`). Filing an element with a signalling-NaN component under `invalid` would write a space whose `validate` crashes in `proto_db`, so it is refused. The term vector records `proto_db`'s class for (c), (d) and (f) (`tests/interop/py_term_cases.py`, cases named DV7). | The host's exception classes; "refuse, never diverge": the operation fails at the same point in both, and nothing is written. | Only the class differs (and, for (f), the text). |
-| hnsw search (DV1; vectors V6, ruling VQ1) | An `'hnsw'` index is maintained, merged, validated, explained, estimated and planned as `proto_db`'s, but the execution of its plan (alone, under a `PBVectorSearch`, or restricted to a condition) is `PBNotSupportedError` naming the index, at the first execution and never at planning: `proto_db` answers it when `hnswlib` is installed and refuses it the same way, at the same moment, when it is not (`vector_backends.py:290-302`; `tests/unit/test_vector_index.py:520-531`). | The graph is hnswlib's (native C++, built per process, `deterministic = False`, `vector_backends.py:755`): it is not part of the format, and `proto_db` does not promise the same graph twice. | A program querying an hnsw index from protoST gets an error; the index can still be changed and merged. Checked by `tests/unit/vec_plans.st`. |
+| hnsw search (DV1; vectors V6, ruling VQ1) | An `'hnsw'` index is maintained, validated, explained, estimated and planned as `proto_db`'s, but the execution of its plan (alone, under a `PBVectorSearch`, or restricted to a condition) is `PBNotSupportedError` naming the index, at the first execution and never at planning: `proto_db` answers it when `hnswlib` is installed and refuses it the same way, at the same moment, when it is not (`vector_backends.py:290-302`; `tests/unit/test_vector_index.py:520-531`). | The graph is hnswlib's (native C++, built per process, `deterministic = False`, `vector_backends.py:755`): it is not part of the format, and `proto_db` does not promise the same graph twice. | A program querying an hnsw index from protoST gets an error; the index can still be changed. Checked by `tests/unit/vec_plans.st`. |
 | The text of the hnsw refusal (DV8; vectors V6) | "Index 'v' (VectorIndex on vec): the 'hnsw' vector backend needs hnswlib, which protoST cannot load; use the 'exact' or 'ivf_flat' backend", where `proto_db` says to `pip install hnswlib` and warns about free-threaded CPython (`vector_backends.py:298-301`). Every other text of the vector port is `proto_db`'s. | The advice would be wrong in protoST. | Text only. |
 | The exact backend's `numpy` (DV2; vectors V3, V6) | `'numpy'` is validated, kept and written as `proto_db`'s, and has no effect: an exact search scores every member exactly (`PBVectorMath`), where `proto_db` with numpy screens candidates in float64 and re-scores them exactly (`vector_backends.py:22-27`, `433-439`). | The screening is an optimisation whose result is, by construction, the exact answer. | None on answers (both modes of `proto_db` give VB1's checksums); only speed. |
 | No derived-structure cache (DV4; vectors V6) | A search reads the version's store tree itself: `proto_db` caches, per index version, a flat snapshot (exact), the grouped lists (ivf_flat) and the hnsw graph in a process-wide `DERIVED` cache (`vector_backends.py:200-272`). protoBaseST has none: an exact search walks the store; an ivf_flat search reads only the lists it reaches in probe order, each by a key range of the store tree bounded on the list number (an Integer compare), and skips an empty one as it reaches it (`proto_db` filters the probe order against its cached lists first: the same lists are probed). | No process-wide mutable state in the Smalltalk layer (spec 5.1); the tree already gives per-list access. | No first-query build cost and nothing to release when a space closes; every exact search re-reads the tree (bench VB1 has the first query and the repeated ones). `test_closing_a_space_releases_its_derived_vector_structures` is n/a. |
@@ -1757,7 +1758,7 @@ Commits per second from the minimum / median wall time (the first process's star
 one's end). Per commit, the medians of the runs, in milliseconds: *save*, the root-independent work
 (the commit's atoms saved before the permission is asked, design spec 7.2), timed inside one
 message of the space's round runner; *build*, the root-dependent work under the permission
-(validation, merge, path copy, the new root saved); *replication*, from the replicate's send to the
+(validation, path copy, the new root saved; the merge too when this was measured, before Task 8); *replication*, from the replicate's send to the
 commit settled (the acceptors' synced appends and the acknowledgements). Step 4 of the commit path,
 the one sync of the shared segment before the replicate, is in no column:
 
@@ -1978,7 +1979,7 @@ What it shows.
   indexed commit's time with one index and 85 % with three (`proto_db`: 22 % and 46 %). At Task
   4a it was 55 to 58 ms per index (38, 11.9 and 5.2 commits/s); the atom weight work (Tasks 11
   and 12) cut it by about a fifth.
-- **A merged blind write still costs what a read-modify-write costs** (M3 standalone: 38.8,
+- **A merged blind write cost what a read-modify-write costs** (measured before Task 8, which retired the merge; M3 standalone: 38.8,
   14.1 and 6.0 commits/s, M1's within noise). In the three-member cluster: 19.5, 8.0 and 2.8
   commits/s, 2.0x, 1.8x and 2.1x slower than standalone; at Task 4b the three-index cluster
   committed 1.1 times per second, 4.4x slower than standalone. Its builds are shorter now, so

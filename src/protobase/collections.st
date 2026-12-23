@@ -417,7 +417,8 @@ PBIndexedCollection >> _withChanges: aChanges
     f := fields at: i.
     change := aChanges detect: [:each | each key = f] ifNone: [nil].
     values at: i put: (change isNil ifTrue: [self stateAt: f] ifFalse: [change value])].
-  ^ cls _unsavedWithState: (PBFrozenDict _keys: fields index: shape persistedIndex values: values) tag: nil.
+  ^ (cls _unsavedWithState: (PBFrozenDict _keys: fields index: shape persistedIndex values: values) tag: nil)
+    _publishStorage: self _storage.
 
 "The elements of aCollection (a collection of this module, or anything else
  answering do:, but not a String), read in full, in its order (Python's

@@ -6,8 +6,8 @@
  the first save loses the compare-and-swap. Into the same storage, the loser answers the
  winner's pointer, as ProtoBase's _save answers the pointer the first save published (the
  loser's record is an orphan nothing refers to). Into another storage, the loser signals
- the PBValidationError of an atom stored elsewhere, the same error a sequential second
- save meets."
+ the PBUserError of an atom stored elsewhere (rc6 _save_atom: it belongs to another storage),
+ the same error a sequential second save meets."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -49,9 +49,9 @@ other := PBFileStorage path: (base / 'other') pathString.
 sink := RacingSink path: (base / 'racing') pathString.
 x := PBObject withAll: { 'n' -> 3 }.
 sink racer: x into: other.
-c that: 'the loser into another storage' signals: PBValidationError containing: 'stored in' during: [x _saveInto: sink].
+c that: 'the loser into another storage' signals: PBUserError containing: 'belongs to another storage' during: [x _saveInto: sink].
 c that: 'x stays in the winner''s storage' is: x pointer segmentBytes equals: other currentSegment.
-c that: 'a sequential second save meets the same error' signals: PBValidationError containing: 'stored in'
+c that: 'a sequential second save meets the same error' signals: PBUserError containing: 'belongs to another storage'
   during: [x _saveInto: (third := PBFileStorage path: (base / 'third') pathString)].
 sink close.
 other close.

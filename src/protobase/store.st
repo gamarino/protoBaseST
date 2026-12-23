@@ -723,7 +723,7 @@ PBFileStorage >> refTo: aSegmentBytes offset: anOffset tag: aTag
 "Saves anAtom into this storage, with every atom it refers to that is not
  saved yet, dependents first (PBAtom >> _saveInto:), and answers its
  PBAtomPointer. An atom saved here already answers its pointer and writes
- nothing; one stored in another storage is PBValidationError."
+ nothing; one that belongs to another storage is PBUserError (PBAtom >> _pointerIn:)."
 PBFileStorage >> save: anAtom
   (anAtom isClassObject not and: [anAtom isKindOf: PBAtom]) ifFalse: [
     ^ PBValidationError signal: 'PBFileStorage save: a PBAtom was expected, not ' , anAtom printString].

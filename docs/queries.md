@@ -1077,7 +1077,7 @@ planner chooses the IVF index because it reads less; whether its answer is good 
 application's call, made by choosing the index and its `'nprobe'` (chapter 20 measures recall on its
 own data), not by the planner.
 
-### Writes, merges and the cluster
+### Writes and the cluster
 
 Nothing new: a vector index is maintained in the mutators, as the key-group indexes are, and
 nothing on the cluster's wire changes. One cost is new: a mutator that crosses an IVF retrain
@@ -1143,7 +1143,7 @@ each task.
 | Page k by rank against materialised; `count` by rank | Q5 | Every page of 50 at 2000 and 10^4 records: by rank 1.9 and 1.6 ms per page, materialised once 3.6 and 4.3 ms, by skipping 35 and 147 ms; a count by rank 1.6 and 2.2 ms against 104 and 439 ms for a counted scan; `proto_db` 0.13, 0.13 and 1.3 ms at 2000, 0.12, 0.15 and 7.1 ms at 10^4, and 0.10 against 5.8 and 29 ms |
 | Commits per second with 0, 1 and 3 indexes | M1 | protoBaseST 42, 14.5 and 6.3 commits/s, `proto_db` 147, 114 and 79; about 45 ms per index per commit against 2 ms |
 | Bulk `addIndex:` against the fold of single additions | M2 | The build 1.2x (10^2) to 2.0x (10^5) faster than the fold in protoBaseST, 2.6x to 4.1x in `proto_db`; protoBaseST 16x to 21x slower than `proto_db` on the build, 7x to 9x on the fold |
-| Merges onto an indexed current, standalone and in a cluster | M3 | Standalone protoBaseST 38.8, 14.1 and 6.0 commits/s with 0, 1 and 3 indexes, `proto_db` 140, 111 and 81; a three-member protoBaseST cluster 19.5, 8.0 and 2.8, its three-index rounds refused and retried 119 to 151 times per 120 commits |
+| Merges onto an indexed current, standalone and in a cluster (measured before Task 8 retired the merge) | M3 | Standalone protoBaseST 38.8, 14.1 and 6.0 commits/s with 0, 1 and 3 indexes, `proto_db` 140, 111 and 81; a three-member protoBaseST cluster 19.5, 8.0 and 2.8, its three-index rounds refused and retried 119 to 151 times per 120 commits |
 | `plan` and `explain` alone, 1 to 32 conjuncts, 0 to 8 indexes | P1 | 0.68 to 38 ms a query in protoBaseST, 0.04 to 4.1 ms in `proto_db` |
 | Where the cost model switches between index and scan, and whether the timings cross there | P2 | The model switches to the scan at 99-100 % of a unique key and for `!=` on n groups. In `proto_db` early: the forced index plan is still 37 % and 21 % faster there. In protoBaseST the `!=` complement is 22 % faster (early), the range plans cross between 90 % and 99 % (late by under 10 %, noise) |
 | The two-index intersection against the filter plan | P3 | At one size and selectivity: the intersection takes 3.7x the filter plan's time in `proto_db`, 1.10x in protoBaseST (13.2x at T7, before Task 8's fix round 1; now within noise, inconclusive); model 2.4x |

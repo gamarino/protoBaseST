@@ -3,7 +3,7 @@
 # (or, for PBMissing, PBUnknown, PBNoValue, PBUndeclared, PBZoneKeys, PBUnicodeClasses, PBCaseFolding and _PBOidPool, once when the module loads). One entry per line:
 # Class>>selector or Class class>>selector.
 # PBAtom>>_slots and the _publish... methods are not initialisers: each publishes a runtime-only
-# field (slots, oid, saved, memo, a keyed node's order key, an index's key spec object, a snapshot's
+# field (slots, oid, saved, memo, an unsaved atom's storage (Task 8 fix round 1), a keyed node's order key, an index's key spec object, a snapshot's
 # registry and its directory, rc6 parity phase 2 Task 6; a space binding's registry and a
 # transaction's resolved registry, Task 9a; PBSpaceRegistries>>_committedOrigin:, a test hook; a semantic
 # session's verified model, PBSemanticSession>>_publishVerified:, rc6 parity phase 3 Task 11; its migration
@@ -19,6 +19,7 @@
 PBAtom>>_slots
 PBAtom>>_publishOid:
 PBAtom>>_publishSaved:
+PBAtom>>_publishStorage:
 PBAtom>>_publishMemo:
 PBAtom>>_publishOid:slots:memo:
 PBAtom>>_publishEnvelope:

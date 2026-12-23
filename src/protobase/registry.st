@@ -334,8 +334,9 @@ PBTypeRegistry class >> unloadedAtomFor: aTag at: aPointer storage: aStorage
 "=== PBAtom ================================================================="
 
 "The abstract base of every persistent object. An atom holds oid (nil, or its
- 16-byte oid), its pointer and storage (a stub's, set when it is made; nil for
- an atom made in memory), saved (nil, or the _PBPlace the save of an atom made
+ 16-byte oid), its pointer and storage (a stub's, set when it is made; for an
+ atom made in memory, nil, or the storage of the transaction that made it,
+ _publishStorage:), saved (nil, or the _PBPlace the save of an atom made
  in memory recorded), slots (nil, or the values of its record in the slot
  order of its class's record shape, which its accessors read at literal
  positions) and memo (nil until its state is known, then what the state is
@@ -597,6 +598,19 @@ PBAtom >> _publishSaved: aPBPlace
   self compareAndSet: #saved from: nil to: aPBPlace.
   ^ saved.
 
+"The storage an atom made in memory belongs to (proto_db rc6: its context, the
+ transaction a factory made it in, or the context of the atom it is a new
+ version of): a transaction's factory publishes its space's storage on the atom
+ it makes, a new version (PBIndexedCollection >> _withChanges:, PBObject >>
+ withAll: and withParents:) the storage of the atom it derives from. nil leaves
+ the atom unbound, adopted by the storage that saves it. A stub keeps its own.
+ An atom bound to one storage is refused by any other (_pointerIn:): atoms
+ cannot move between spaces. Answers the receiver."
+PBAtom >> _publishStorage: aStorage
+  (aStorage isNil or: [pointer notNil]) ifTrue: [^ self].
+  self compareAndSet: #storage from: nil to: aStorage.
+  ^ self.
+
 PBAtom >> _publishMemo: aMemo
   self compareAndSet: #memo from: nil to: aMemo.
   ^ memo.
@@ -632,7 +646,8 @@ PBAtom >> pointer
   saved isNil ifTrue: [^ nil].
   ^ saved pointer.
 
-"The storage the atom is stored in (nil while it is not saved)."
+"The storage the atom belongs to: the one it is stored in, or, while it is not
+ saved, the one _publishStorage: bound it to (nil: none)."
 PBAtom >> _storage
   storage isNil ifFalse: [^ storage].
   saved isNil ifTrue: [^ nil].
@@ -918,8 +933,8 @@ _PBPlace >> storage
  it is first visited, as the class is. Refused with PBValidationError: a class not registered under its typeName
  (PBTypeRegistry tagFor:, as ProtoBase refuses a class with no declared
  __type_name__), checked when the atom is first visited, so nothing beneath it
- is written; a value the codec refuses; an atom stored in another storage (its
- pointer would mean nothing in aStorage). A pointer pushAtom: answers stays
+ is written; a value the codec refuses. Refused with PBUserError: an atom that belongs to another
+ storage (_pointerIn:: its pointer would mean nothing in aStorage). A pointer pushAtom: answers stays
  valid for the life of the storage: the atom keeps it."
 PBAtom >> _saveInto: aStorage
   | stack known |
@@ -957,20 +972,25 @@ PBAtom >> _saveInto: aStorage
   ^ self pointer.
 
 "The pointer of this atom in aStorage, or nil while it is not saved; an atom
- stored in another storage is PBValidationError."
+ that belongs to another storage (stored there, or made by a transaction of
+ another space and not saved) is PBUserError, as proto_db rc6's _save_atom."
 PBAtom >> _pointerIn: aStorage
-  | place |
+  | place bound |
   pointer isNil ifFalse: [
     storage == aStorage ifTrue: [^ pointer].
     ^ self _storedElsewhere: aStorage].
   place := saved.
-  place isNil ifTrue: [^ nil].
+  place isNil ifTrue: [
+    bound := storage.
+    (bound isNil or: [bound == aStorage]) ifTrue: [^ nil].
+    ^ self _storedElsewhere: aStorage].
   place storage == aStorage ifTrue: [^ place pointer].
   ^ self _storedElsewhere: aStorage.
 
+"rc6's refusal (transactions.py _save_atom): a reference across storages would mean nothing in
+ aStorage."
 PBAtom >> _storedElsewhere: aStorage
-  ^ PBValidationError signal: self printString , ' is stored in ' , self _storage printString
-    , ', not in ' , aStorage printString , ': a record of one storage cannot refer to it'.
+  ^ PBUserError signal: self printString , ' belongs to another storage; atoms cannot move between spaces'.
 
 "Writes this atom's record, whose references are all saved in aStorage, and
  records its place; answers the atom's pointer in aStorage. When another save
