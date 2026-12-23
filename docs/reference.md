@@ -2255,7 +2255,9 @@ Tests: `tests/unit/semantic_loading.st` (the 130 calls rc6's own tests make into
 describe, list_entities, verified_queries, reports and write_reports, effective_level and rule_name while they run,
 child processes included, replayed from `tests/conformance/vectors-store/`, recorded by
 `tests/interop/py_rc6_compose_vectors.py`'s store set, `tests/conformance/fetch_store_vectors.sh`; F27 over a corpus
-database that lists a module with no Smalltalk version; the retire row over the chapter-11 database);
+database that lists a module with no Smalltalk version; the retire row over the chapter-11 database; the runner
+runs it as `semantic_loading_part1.sh` to `part3.sh`, the calls in two parts and the corpus checks in the third,
+decision P4-23);
 `tests/unit/semantic_verified_memo.st` (the memo against fresh verifications, its keys and its refusals; `on:` a
 database and `statementView:` against rc6 over `examples/model/build_erp.py`'s database);
 `tests/unit/case_folding.st` and `case_folding_generated.sh` (Python's `str.casefold`);

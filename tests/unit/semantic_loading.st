@@ -45,7 +45,17 @@
      at the newest version that still lists it lists it; protoBaseST's attributes are rc6's at both versions.
  Every other describe and list_entities of the corpus is compared whole by tests/interop/rc6_semantic_replay.sh.
 
- SKIP without the rc6 interop venv (checked before the temporary directory is made)."
+ The parts (phase 4, Task 4). Whole, this test is far over half of the runner's 600 s on a loaded machine, so the
+ runner does not run it (TOOLING in tests/run_tests.sh): it runs semantic_loading_part<n>.sh, which hand this
+ program its part through _semantic_loading_part.sh and pin what the part replays and checks.
+   semantic_loading.st                whole: every call, every check (by hand; 'ok 65')
+   semantic_loading.st calls i/n      the calls of part i of n (call k, from 0, is in part (k mod n) + 1) and the
+                                      checks over them. A test's check covers the calls it made that are in this
+                                      part, so the parts together check every call of every test; no corpus is
+                                      recorded and no rc6 venv is needed
+   semantic_loading.st corpus [DIR]   the corpus checks alone, over a corpus recorded here, or over DIR
+
+ The corpus checks SKIP without the rc6 interop venv (checked before the temporary directory is made)."
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -85,20 +95,38 @@ Rc6RecordedSession >> writeReports
 
 | c json cases calls values decode decoded strict keyOrder rawKeyOrder recordClasses answerOf outcomeOf results
   failures orders orderFailures left check pinnedCalls pinnedSha codeOf tree made spaces lines snapshotOf library
-  session again other refusalOf attributesOf latest kept |
+  session again other refusalOf attributesOf latest kept mode parts part inPart replayed arguments corpus |
 c := Check new.
 json := (Import from: 'json') JSON.
+
+"--- the part of this run (the header) -------------------------------------------------------------------------"
+arguments := Smalltalk arguments asArray.
+mode := arguments isEmpty ifTrue: ['whole'] ifFalse: [arguments first].
+(#('whole' 'calls' 'corpus') includes: mode)
+  ifFalse: [PBUnexpectedError signal: 'semantic_loading.st: an unknown part ' , mode].
+parts := 1.
+part := 1.
+mode = 'calls' ifTrue: [
+  | share |
+  share := (arguments at: 2) subStrings: '/'.
+  part := share first asNumber.
+  parts := share last asNumber.
+  (part >= 1 and: [part <= parts]) ifFalse: [PBUnexpectedError signal: 'semantic_loading.st: no part ' , (arguments at: 2)]].
+"Whether this run replays the call of that index (from 0)."
+inPart := [:anIndex | mode = 'whole' or: [mode = 'calls' and: [anIndex \\ parts = (part - 1)]]].
 
 "--- the vectors -----------------------------------------------------------------------------------------------"
 pinnedCalls := 130.
 pinnedSha := '42c665defcb4e49a60b3afd4fa04c9e8ca6b11f8d34693579a83ae47801590a6'.
+mode = 'corpus' ifFalse: [
 c that: 'the store vectors have the pinned digest'
   is: '../conformance/vectors-store/cases.json' asFileReference binaryContents sha256 hex asLowercase
   equals: pinnedSha.
+  nil].
 cases := json parse: '../conformance/vectors-store/cases.json' asFileReference contents.
 calls := cases at: 'calls'.
 values := cases at: 'values'.
-c that: 'the store vectors hold the pinned number of calls' is: calls size equals: pinnedCalls.
+mode = 'corpus' ifFalse: [c that: 'the store vectors hold the pinned number of calls' is: calls size equals: pinnedCalls].
 
 "The record classes by rc6's type name: the reports' ValidationReports, and the values of a semantic root of the
  wrong type (a DBObject, an Entity)."
@@ -291,8 +319,11 @@ results := Dictionary new.
 failures := 0.
 orders := 0.
 orderFailures := 0.
+replayed := 0.
 calls doWithIndex: [:call :i |
+  (inPart value: i - 1) ifTrue: [
   | outcome |
+  replayed := replayed + 1.
   outcome := outcomeOf value: call.
   results at: i - 1 put: outcome.
   outcome isNil ifFalse: [
@@ -301,7 +332,10 @@ calls doWithIndex: [:call :i |
       ('DIFF call ' , (i - 1) printString , ' ' , (call at: 'fn') , ': ' , (outcome size <= 900
           ifTrue: [outcome]
           ifFalse: [(outcome copyFrom: 1 to: 300) , ' ... ' , (outcome copyFrom: outcome size - 599 to: outcome size)]))
-        displayNl]]].
+        displayNl]]]].
+mode = 'corpus' ifFalse: [
+('replayed ' , replayed printString , ' of ' , calls size printString , ' calls (part ' , part printString , '/'
+  , parts printString , ')') displayNl.
 ('calls answered differently: ' , failures printString) displayNl.
 c that: 'every recorded call into the loading rule and the session is answered as rc6 answered' is: failures equals: 0.
 ('answers compared with their key order: ' , orders printString , ' (' , orderFailures printString , ' differ)') displayNl.
@@ -315,10 +349,14 @@ left := Dictionary new.
 (cases at: 'tests') do: [:test |
   (test at: 'skipped') keysAndValuesDo: [:reason :n | left at: reason put: (left at: reason ifAbsent: [0]) + n]].
 c that: 'every call a listed test makes is recorded (no reason leaves one out)' is: left size equals: 0.
+nil].
 
 check := [:aLabel :anId |
-  | test |
+  | test mine |
   test := (cases at: 'tests') detect: [:each | (each at: 'id') = anId] ifNone: [nil].
+  mine := test isNil ifTrue: [#()] ifFalse: [(test at: 'calls') asArray select: [:i | inPart value: i]].
+  "A test missing from the recording, or without a call, fails in the first part."
+  (mine isEmpty not or: [mode ~= 'corpus' and: [part = 1 and: [test isNil or: [(test at: 'calls') isEmpty]]]]) ifTrue: [
   c that: aLabel
     is: (test isNil
       ifTrue: ['no recorded test ' , anId]
@@ -326,9 +364,9 @@ check := [:aLabel :anId |
         (test at: 'calls') isEmpty
           ifTrue: ['no call into the loading rule or the session']
           ifFalse: [
-            ((test at: 'calls') collect: [:i | results at: i]) detect: [:o | o notNil] ifNone: [
+            (mine collect: [:i | results at: i]) detect: [:o | o notNil] ifNone: [
               (test at: 'outcome') = 'passed' ifTrue: [nil] ifFalse: [test at: 'outcome']]]])
-    equals: nil].
+    equals: nil]].
 
 "test_semantic_catalog_store.py"
 check value: 'rc6 test_rc4_database_without_semantic_catalog' value: 'unit/test_semantic_catalog_store.py::test_rc4_database_without_semantic_catalog'.
@@ -388,13 +426,20 @@ check value: 'rc6 test_a_database_extended_by_data_loads_with_the_code_modules_o
 check value: 'rc6 test_verified_queries_lists_the_parameters' value: 'unit/test_semantic_agent_writes.py::test_verified_queries_lists_the_parameters'.
 
 "--- the corpus checks: F27 and the retire row ----------------------------------------------------------------"
+"A calls part ends here: the corpus checks are the corpus part's."
+mode = 'calls' ifTrue: [
+  c report displayNl.
+  Smalltalk exit: 0].
 "The venv is checked before the temporary directory exists, so a skip leaves nothing behind."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
   Smalltalk exit: 0].
 tree := (OSProcess command: 'mktemp -d') trimSeparators.
 spaces := Dictionary new.
-[made := OSProcess run: 'bash' arguments: { '../interop/rc6_semantic_corpus.sh'. tree , '/corpus' }.
+corpus := arguments size = 2 ifTrue: [arguments last] ifFalse: [tree , '/corpus'].
+[made := arguments size = 2
+  ifTrue: [OSProcess run: 'test' arguments: { '-f'. corpus , '/semantic_counts.json' }]
+  ifFalse: [OSProcess run: 'bash' arguments: { '../interop/rc6_semantic_corpus.sh'. corpus }].
 c that: 'rc6 recorded the corpus' is: made exitCode equals: 0.
 made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
 
@@ -402,14 +447,14 @@ made exitCode = 0 ifFalse: [made output displayNl. made errorOutput displayNl].
  erp.Opportunity's at the newest version and at the newest one that lists title."
 made := OSProcess run: 'bash' arguments: { '-c'.
   'source ../interop/env_rc6.sh && "$PY_RC6" -I ../interop/_rc6_loading_select.py "$1" "$2"'.
-  'select'. tree , '/corpus'. tree , '/selected.jsonl' }.
+  'select'. corpus. tree , '/selected.jsonl' }.
 c that: 'the corpus records read are selected' is: made exitCode equals: 0.
 lines := ((FileReference path: tree , '/selected.jsonl') contents subStrings: (String with: Character lf))
   collect: [:line | json parse: line].
 snapshotOf := [:aSpace :aRecord |
   | space |
   space := spaces at: aSpace
-    ifAbsent: [spaces at: aSpace put: (PBObjectSpace storage: (PBFileStorage path: tree , '/corpus/' , aSpace))].
+    ifAbsent: [spaces at: aSpace put: (PBObjectSpace storage: (PBFileStorage path: corpus , '/' , aSpace))].
   (space openDatabase: (aRecord at: 'database')) snapshotAt: (aRecord at: 'ref')].
 "What aBlock answers, or the error it signals."
 refusalOf := [:aBlock | [aBlock value] on: Error do: [:e | e return: e]].

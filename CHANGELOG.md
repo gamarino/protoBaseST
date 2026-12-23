@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed
+
+- **`semantic_loading` runs in three parts under the runner's cap** (phase 4, Task 4, decisions P4-15 and P4-23).
+  `tests/unit/semantic_loading_part1.sh` and `part2.sh` replay the 130 recorded calls, 65 each, with their checks;
+  `part3.sh` records the rc6 corpus and runs the corpus checks (9). `tests/unit/semantic_loading.st` still runs
+  whole by hand (65 checks); the runner no longer runs it directly. The calls parts no longer skip without the rc6
+  interop venv. `RUN_TIMEOUT` stays 600 s. `docs/not-done.md` lists the cost of `bench/semantic_read.st` query (b)
+  under phase 7.
+
 ### Added
 
 - **The concurrency contract vendored, with protoBaseST runners and exact pending lists** (phase 4, Task 3).
