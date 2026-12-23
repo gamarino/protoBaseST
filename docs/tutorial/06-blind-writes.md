@@ -174,7 +174,7 @@ what you expect from an assignment. A database shared by many processes is not a
 ## Where Python sees the same thing
 
 `proto_db` 2.0.0rc6 applies the same rules to `set_mutable`, `set_root_object`, `append_last` and
-the counted set's `add`. It removed "the last writer wins" for the same reason, and a Python and a
+the counted set's `add()`. It removed "the last writer wins" for the same reason, and a Python and a
 Smalltalk writer of one cell conflict with each other.
 
 ## Exercises
