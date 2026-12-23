@@ -13,6 +13,9 @@
                 permit, or the replicate's answer, is handed on only once it resolves),
                 holdBase, holdSend, holdAnswer (the base, the send or the answer withheld for
                 ever), pauseSend (the send deferred until the Future it holds resolves),
+                paused (a Future resolved with the permission of the replicate pauseSend
+                deferred, when it defers it: what that send would go out under, recorded at
+                the pause, so a test never reads the round's state after the round may end),
                 buildDelay (milliseconds a build sleeps first), poison (a TraceStorage poisoned
                 after that sleep), hideTier (the HidesTierFailure plant: the shell reports the
                 tier never failed), held (the permitHeld conflicts settled), settles (for each
@@ -78,7 +81,7 @@ TraceStorage >> _newSegmentWriter: aByteArray
   poison == true ifTrue: [^ FileSystemError signal: 'injected failure: the disk is gone'].
   ^ super _newSegmentWriter: aByteArray.
 
-Object subclass: #RoundSeam instanceVariableNames: 'trace permitGate answerGate holdBase holdSend holdAnswer pauseSend buildDelay poison hideTier held settles committing built'.
+Object subclass: #RoundSeam instanceVariableNames: 'trace permitGate answerGate holdBase holdSend holdAnswer pauseSend buildDelay poison hideTier held settles committing built paused'.
 
 RoundSeam class >> new
   ^ self basicNew setUp.
@@ -98,6 +101,7 @@ RoundSeam >> setUp
   settles := Atom on: #().
   committing := Atom on: nil.
   built := Atom on: #().
+  paused := Future new.
 
 RoundSeam >> trace ^ trace.
 RoundSeam >> permitGate ^ permitGate.
@@ -113,6 +117,7 @@ RoundSeam >> held ^ held.
 RoundSeam >> settles ^ settles.
 RoundSeam >> committing ^ committing.
 RoundSeam >> built ^ built.
+RoundSeam >> paused ^ paused.
 
 "Whether aLabeledRoot is one this node's round built (its key among built's)."
 RoundSeam >> hasBuilt: aLabeledRoot
@@ -221,6 +226,7 @@ SeamRound >> _send: aReplicate
   gate := self seam pauseSend value.
   gate isNil ifTrue: [^ super _send: aReplicate].
   self seam pauseSend swap: [:x | nil].
+  self seam paused resolve: aReplicate permission.
   self seam note: 'send paused'.
   gate thenDo: [:x | self _later: [self _pausedSend: aReplicate]].
 

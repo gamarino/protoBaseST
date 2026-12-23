@@ -141,7 +141,13 @@ workers := prefixes collect: [:p | Worker new asActor].
 results := (1 to: 6) collect: [:i |
   (workers at: i) increments: (kit db: 'db' on: (kit ids at: i + 1 // 2)) count: (i <= 4 ifTrue: [17] ifFalse: [16])
     prefix: (prefixes at: i) retries: 60].
-results := results collect: [:f | kit settle: f].
+"A worker that has not answered within settle:'s bound (CommitKit, 120 s) answers { #hung. aClassName };
+ it counts here as one other error naming that answer, so the check fails with it, never crashes on
+ a missing third element (Task 1 of phase 4, loop 2: SubscriptOutOfBounds at this check)."
+results := results collect: [:f | | x | x := kit settle: f.
+  (x size = 3 and: [x first isArray])
+    ifTrue: [x]
+    ifFalse: [{ #(). #(). { 'a worker of (5) answered ' , x printString } }]].
 c that: 'three nodes, six workers, 100 run: increments: every run: acknowledged, none unknown, no other error'
   is: { (results inject: 0 into: [:n :x | n + x first size]). (results inject: 0 into: [:n :x | n + (x at: 2) size]).
     (results inject: #() into: [:n :x | n , (x at: 3)]) }
@@ -172,7 +178,11 @@ c that: 'CC18: a build longer than the belief ends, after its retries, in PBConf
   equals: { #error. #PBConflictError. true. true }.
 seam buildDelay swap: [:x | nil].
 
-"(9) the send waits for a gate the test opens once the permission is no longer valid."
+"(9) the send waits for a gate the test opens once the permission is no longer valid. The
+ permission is the one the paused send would go out under, recorded by the seam when it pauses
+ the send (seam paused, a Future): never read from the round's state, which a round that ends
+ meanwhile (closed, or reset by its last resort) has already cleared (Task 1 of phase 4, loop-2
+ run 516: 'doesNotUnderstand: isValidAt: (receiver: nil)')."
 seam := SeamRound resetSeamOf: 'n2'.
 (kit storage: 'n2') trace: seam trace.
 seam pauseSend swap: [:x | Future new].
@@ -180,14 +190,14 @@ before := seam pauseSend value.
 w1 := Worker new asActor.
 out := w1 once: (kit db: 'db' on: 'n2') block: (CommitKit incr: 'paused' tag: 'paused') retries: 0.
 kit waitUntil: [(seam calls: #('send paused')) notEmpty].
-st := (SeamRound roundOf: 'n2') roundState permission.
-kit waitUntil: [(st isValidAt: (kit node: 'n2') _now) not].
+st := [seam paused waitWithin: 60000] on: Error do: [:e | e return: nil].
+kit waitUntil: [(st isKindOf: PBPermission) and: [(st isValidAt: (kit node: 'n2') _now) not]].
 before resolve: true.
 r := kit settle: out.
-c that: 'a holder paused past its lease never replicates: #none, a retryable conflict, nothing committed'
-  is: { r first. r at: 2. seam calls: #('send resumed' 'answered none' 'answered committed').
+c that: 'a holder paused past its lease never replicates: the paused send''s permission recorded; #none, a retryable conflict, nothing committed'
+  is: { st isKindOf: PBPermission. r first. r at: 2. seam calls: #('send resumed' 'answered none' 'answered committed').
     db run: [:t | (t getRootObject: 'tokens') has: 'paused'] }
-  equals: { #error. #PBConflictError. #('send resumed' 'answered none'). false }.
+  equals: { true. #error. #PBConflictError. #('send resumed' 'answered none'). false }.
 
 "(10)"
 (kit space: 'n2') close.

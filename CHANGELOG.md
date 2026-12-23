@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`tests/unit/cluster_commit_path.st`: the "PBFileStorage: a write is in progress on this storage" failure
+  is unreproduced on `main`** (phase 4, Task 1). With a075d2c (check (2) after `sync:`) and the 0.5.0
+  `unlockRoot` release, it failed 0 times in 820 runs: 200 beside 12 (`nproc`) CPU-bound protoST
+  processes, 6 runs at a time (load average 38-55 on 12 cores); 600 beside 24 (`2 x nproc`), 8 at a time
+  (load average 75-95); 20 beside 24, one at a time. No run's stderr named a write in progress or
+  `unlockRoot`. Every sender of a storage write runs on the space's round runner, except check (2)'s own
+  writes, which `sync:` orders after the persister's last write. No code change.
+- **Check (5) of `cluster_commit_path.st` crashed when a worker outlived `settle:`'s 120 s bound**
+  (`SubscriptOutOfBounds: Array>>at: index 3 out of range 1..2`, 38 of the 600 runs at `2 x nproc`):
+  `CommitKit >> settle:` answers `{ #hung. aClassName }`, and the check indexed a third element. Such an
+  answer now counts as an error naming it, so the check fails with
+  `'a worker of (5) answered #(''hung'' ''TimeoutError'')'`. The bound is unchanged (a liveness bound, the
+  maintainer's call). Red first with the kit's `limit:` seam forcing the timed-out answer.
+- **Check (9) of `cluster_commit_path.st` read the round's permission from the round's state after the
+  send paused**, and a round that ended meanwhile had cleared it (`doesNotUnderstand: isValidAt:
+  (receiver: nil)`, 1 of the 600 runs; reproduced deterministically by closing the round on its runner
+  after the pause). The seam now records the paused send's permission (`RoundSeam >> paused`, a Future
+  `SeamRound >> _send:` resolves with `aReplicate permission` when it defers the send), and (9) waits on
+  and asserts that record. Under the overload, a commit of (5) may still end unknown, or in a conflict that
+  outlives its 60 retries (4 of the 600 runs and 1 of the 200 below); (6) agrees with each outcome, and both
+  are specified results of a cluster commit whose lease window the scheduler takes.
+  After the two fixes: 199 of 200 runs beside 12 load processes, 6 at a time, passed; the failure
+  was one such conflict.
+
 ## 0.5.0 (2026-12-23)
 
 protoBaseST 0.5.0 is phases 1 to 3 of the
