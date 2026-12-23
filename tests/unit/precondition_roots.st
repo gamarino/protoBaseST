@@ -1,4 +1,4 @@
-"EXPECT: ok 62"
+"EXPECT: ok 56"
 "Object roots, absent roots and the root names under the precondition model (phase 4, Task 8; proto_db
  v2.0.0rc6 transactions.py get_root_object, set_root_object, remove_root_object, root_names,
  _record_root_read, _observe_root, _root_violation; ported from tests/unit/test_precondition_roots.py and the
@@ -138,7 +138,7 @@ t := db newTransaction.
 t rootNames.
 c that: 'rootNames records the base''s name tuple'
   is: (t _readLog expectedFor: (PBUnit kind: #rootNames root: nil key: nil index: nil) ifAbsent: ['none'])
-  equals: (PBTokens of: (PBTuple withAll: #('a' 'b' 'count' 'z'))).
+  equals: (PBTokens of: (PBTuple withAll: #('a' 'b' 'z'))).
 t abort.
 
 "test_non_mergeable_collection_replaces_and_compares_base (a collection built outside the transaction)"

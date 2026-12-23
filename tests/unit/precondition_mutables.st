@@ -1,4 +1,4 @@
-"EXPECT: ok 49"
+"EXPECT: ok 41"
 "Mutable cells under the precondition model (phase 4, Task 8; proto_db v2.0.0rc6 transactions.py
  _mutable_view, new_mutable, get_mutable, set_mutable, remove_mutable, mutable_names, snapshot_mutable,
  _cell_violation; ported from tests/unit/test_precondition_mutables.py, the conflict rows of

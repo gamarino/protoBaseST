@@ -49,6 +49,10 @@ ProtoBase's ObjectSpace, Database, Snapshot and HistoryEntry
             getMutable:                     names sorted; an absent name reads nil
   anEntry   version, committedAt, rootNames, mutableNames, getMutable: (no
             getRootObject:, as in ProtoBase: open the version with snapshotAt:)
+  aSnapshot or anEntry rootNamesAfter: aName, mutableNamesAfter: aName
+                                            the sorted names strictly after aName (rc6
+                                            iter_root_names(after=)); a transaction has
+                                            neither
   aSnapshot registryFrom: aModuleDirectory
                                             the PBRegistry of the module list the
                                             version lists, nil for none; built at
@@ -787,6 +791,21 @@ _PBVersionView >> rootNames
 "The names of the mutable cells of this version, sorted."
 _PBVersionView >> mutableNames
   ^ _PBNames sorted: root mutables keys.
+
+"The names of the roots of this version strictly after aName, sorted by code point (rc6
+ iter_root_names(after=): a cursor over the names; a transaction has none, pre-flight F16)."
+_PBVersionView >> rootNamesAfter: aName
+  ^ self _names: root objects after: aName.
+
+"The names of the mutable cells of this version strictly after aName, sorted (rc6
+ iter_mutable_names(after=))."
+_PBVersionView >> mutableNamesAfter: aName
+  ^ self _names: root mutables after: aName.
+
+_PBVersionView >> _names: aDictionary after: aName
+  (aName isString and: [aName isSymbol not]) ifFalse: [
+    ^ PBValidationError signal: 'A name to list after must be a String, not ' , aName printString].
+  ^ (_PBNames sorted: aDictionary keys) select: [:each | (PBKeys compare: each with: aName) > 0].
 
 "The value of the mutable cell aName in this version, nil when absent."
 _PBVersionView >> getMutable: aName

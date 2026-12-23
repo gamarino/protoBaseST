@@ -94,9 +94,9 @@ reads back included.
   addIndex: anIndex            a new version holding the index, built over the
                                elements now (anIndex empty build: self: only its
                                definition is used); a name already present is
-                               PBValidationError; logs ('@index_add' name anIndex)
+                               PBValidationError
   removeIndex: aName           a new version without it; an absent name is
-                               PBValidationError; logs ('@index_remove' aName)
+                               PBValidationError
   validate                     the placement of the content (PBMisfiledError for
                                an entry its own key does not place, D58), then
                                every index's validate: against the elements
@@ -105,79 +105,18 @@ What cannot be maintained keeps its collection read only (design spec 3.3 and
 5.4; ruling IQ5a): an index of a kind protoBaseST does not know (an opaque
 atom) makes every change PBNotSupportedError naming it. A PBVectorIndex is
 maintained like a key-group index (vectors phase V5, Addendum V 2.10): its hooks
-run in every mutator, a format-3 one is rebuilt at the first change, a replayed
-add in a merge can retrain an ivf_flat index (k-means inside the commit's
-build). An index on an extractor this process has not registered fails any
+run in every mutator, a format-3 one is rebuilt at the first change. An index on an extractor this process has not registered fails any
 change that evaluates the extractor (PBValidationError naming it, from PBKeySpec
 extract:), as in proto_db; a blind write, removeIndex: or an addIndex: of
 another index pass. Nothing is rebuilt or dropped silently, beyond the format-3
 rebuild (rebuiltStale:, D58).
 
-Operation logs (ProtoBase ConcurrentOptimized, D33; design spec 7.2). A
-PBDictionary, a PBHashDictionary, a PBSet and a PBCountedSet are
-ConcurrentOptimized: every version carries two runtime-only fields, never
-persisted, and a cell:
-
-  opLog          a PBFrozenList of PBTuples, the intents of the mutator calls
-                 that derived the version, ProtoBase's ops: ('set' k v) and
-                 ('remove' k) for the dictionaries, ('add' e) and ('remove' e)
-                 for a set and a counted set, ('transform' e removes adds) for a
-                 counted set's rebase, and the index-definition ops of every one
-                 of them, ('@index_add' name index) and ('@index_remove' name)
-                 (base.py _index_log: a PBList logs none). Every call logs, a blind write (one that changes
-                 nothing) included; a PBDictionary logs a large value in its
-                 stored form, the PBValueBox its node holds, so a replay reuses
-                 the box (ProtoBase D51)
-  logComplete    whether replaying the log onto an empty collection rebuilds
-                 the content: true for a version built by new and derived
-                 only by logged mutators, false for a loaded version and
-                 everything derived from it; isMergeable answers it
-  consumed       an Atom holding false; markConsumed (the publisher, after a
-                 commit) sets it to true. A version derived later reads its
-                 parent's cell at derivation time (its logComplete is the
-                 parent's logComplete, which is false once the parent is
-                 consumed), as ProtoBase copies _log_complete in _with after the
-                 commit cleared it on the parent; an earlier sibling keeps its
-                 own. The consumed version itself answers false from then on.
-
-  rebaseOnto: current          ProtoBase rebase_onto: current with the net
-                               effect of the log replayed through the public
-                               mutators. The net effect is the last op per key
-                               (element), keys compared by order key, in order
-                               of last occurrence; for a PBCountedSet, the
-                               composed counter transform per element (D26,
-                               see _netOps). The element ops are replayed
-                               first, through current's mutators, which keep
-                               its indexes (an extractor runs there, in the
-                               commit's build: its exception passes through
-                               unchanged and fails that commit, ruling IQ1);
-                               then the index-definition ops per name
-                               (base.py 615-631): an index the log created is
-                               added, built over the merged elements, and is
-                               PBConflictError naming it when current has one
-                               of that name already (created concurrently); an
-                               index the log removed is removed if current
-                               still has it; removed then added replaces
-                               current's; created then removed leaves current
-                               untouched. current must be of the receiver's
-                               exact class (PBValidationError otherwise), and
-                               writable (an index of an unknown kind:
-                               PBNotSupportedError; a vector index is
-                               maintained, ruling IQ5a). The
-                               answer's log is current's extended by the
-                               replay, so a rebase onto a loaded current (what
-                               a commit meets) is incomplete, and one onto a
-                               version built in memory keeps that version's
-                               completeness, as ProtoBase's.
-
-The log is a persistent chain (_PBOpLog): a mutator adds one link in O(1),
-and opLog builds the PBFrozenList on request. A PBList has no log (ProtoBase's
-List is not ConcurrentOptimized): it is never mergeable, rebaseOnto: is
-PBNotSupportedError, and markConsumed changes nothing that matters.
-PBRepeatedKeysDictionary is ConcurrentOptimized too, but it has no mutators
-here (its writes are a non-goal, design spec 'Non-goals'), so its log is
-always empty, a new one is mergeable, and its rebase answers current
-unchanged, as ProtoBase's.
+No operation log (phase 4, Task 8). The operation logs of rc4's
+ConcurrentOptimized classes (opLog, logComplete, isMergeable, consumed,
+markConsumed, rebaseOnto:, D33) are retired with the blind-write merge they
+served: proto_db v2.0.0rc6 publishes a collection assigned to a root as written,
+compared against the base (rc6 R11), and composes concurrent writers of one
+collection by the intentions of its linked versions (rc6 sections 5 and 9; Task 9).
 
 The trees are built by PBAvl, as ProtoBase's avl.py builds them, so one
 sequence of operations gives the same nodes in both implementations. A hash
@@ -337,66 +276,9 @@ PBIndexSet >> rebuiltStale: aCollection
   stale ifFalse: [^ self].
   ^ self _withRoot: (PBAvl keyFromSorted: pairs asArray nodeClass: PBKeyNode).
 
-"=== _PBOpLog ================================================================"
-
-"One link of an operation log: the op (a PBTuple) and the log before it (a
- _PBOpLog, or nil for the first op), with the number of ops up to it. A log
- is extended by a new link, never changed, so versions share their common
- prefix and a mutator logs in O(1)."
-Object subclass: #_PBOpLog instanceVariableNames: 'previous op size'.
-
-"The log aLog (a _PBOpLog, or nil when empty) followed by aTuple."
-_PBOpLog class >> after: aLog op: aTuple
-  ^ self basicNew _setPrevious: aLog op: aTuple.
-
-_PBOpLog >> _setPrevious: aLog op: aTuple
-  "Runs once, on a fresh instance."
-  size isNil ifFalse: [^ PBUserError signal: '_PBOpLog is immutable'].
-  previous := aLog.
-  op := aTuple.
-  size := aLog isNil ifTrue: [1] ifFalse: [aLog size + 1].
-  ^ self.
-
-_PBOpLog >> size
-  ^ size.
-
-"The ops of aLog (a _PBOpLog, or nil), oldest first, in a new Array."
-_PBOpLog class >> opsOf: aLog
-  | out link |
-  aLog isNil ifTrue: [^ Array new: 0].
-  out := Array new: aLog size.
-  link := aLog.
-  [link isNil] whileFalse: [
-    out at: link size put: link _op.
-    link := link _previous].
-  ^ out.
-
-_PBOpLog >> _op
-  ^ op.
-
-"The order key of the element (or key) each op of anOps touches, its second item: an
- Array parallel to anOps."
-_PBOpLog class >> orderKeysOf: anOps
-  ^ anOps collect: [:each | PBKeys orderKey: (each at: 2)].
-
-"Evaluates aBlock with each distinct key of aKeys (an Array of order keys, as
- orderKeysOf: answers) and the index of its last occurrence, in order of last occurrence
- (ProtoBase net_effect and counter_net_effect). O(n)."
-_PBOpLog class >> lastOccurrencesOf: aKeys do: aBlock
-  | last |
-  last := Dictionary new.
-  1 to: aKeys size do: [:i | last at: (aKeys at: i) put: i].
-  1 to: aKeys size do: [:i | (last at: (aKeys at: i)) = i ifTrue: [aBlock value: (aKeys at: i) value: i]].
-
-_PBOpLog >> _previous
-  ^ previous.
-
 "=== PBIndexedCollection ======================================================"
 
-"log, complete and consumed are the runtime-only fields of the operation log
- (see the module comment); every instance has them, set once by _setLog:complete:
- before the atom is initialised."
-PBAtom subclass: #PBIndexedCollection instanceVariableNames: 'log complete consumed'.
+PBAtom subclass: #PBIndexedCollection.
 
 PBIndexedCollection class >> typeName
   ^ 'proto_db.collections.IndexedCollection'.
@@ -503,172 +385,24 @@ PBIndexedCollection class >> new
   fields addLast: 'indexes' -> PBIndexSet new; addLast: 'count' -> 0.
   self persistedFields do: [:f |
     (f = 'count' or: [f = 'indexes']) ifFalse: [fields addLast: f -> (self _emptyValueOf: f)]].
-  "Built empty in this process: its (empty) log describes it all."
-  ^ self _unsavedWithState: (PBFrozenDict withAssociations: fields asArray) tag: nil
-    log: nil complete: self _logsOperations.
+  ^ self _unsavedWithState: (PBFrozenDict withAssociations: fields asArray) tag: nil.
 
 "The value of a field of an empty collection, other than count and indexes."
 PBIndexedCollection class >> _emptyValueOf: aField
   ^ nil.
 
-
-"=== the operation log ==="
-
-"Whether the class is ConcurrentOptimized in ProtoBase: PBDictionary,
- PBHashDictionary, PBSet, PBCountedSet and PBRepeatedKeysDictionary (the
- last has no mutators here: its log stays empty)."
-PBIndexedCollection class >> _logsOperations
-  ^ false.
-
-"An unsaved collection holding aPBFrozenDict whose operation log is aLog (a
- _PBOpLog, or nil when empty), complete or not."
-PBIndexedCollection class >> _unsavedWithState: aPBFrozenDict tag: aTag log: aLog complete: aBoolean
-  ^ self _unsaved: (self basicNew _setLog: aLog complete: aBoolean) withState: aPBFrozenDict tag: aTag.
-
-"Runs once, on a fresh instance, before the atom is initialised."
-PBIndexedCollection >> _setLog: aLog complete: aBoolean
-  consumed isNil ifFalse: [^ PBUserError signal: self class name , ': the operation log is set once'].
-  log := aLog.
-  complete := aBoolean.
-  consumed := Atom on: false.
-  ^ self.
-
-"Every constructor of an atom runs this once. A collection made without a log
- (a stub, a decoded twin: a loaded version) gets an empty, incomplete one."
-PBIndexedCollection >> _setOid: anOid pointer: aPointer storage: aStorage
-  consumed isNil ifTrue: [self _setLog: nil complete: false].
-  ^ super _setOid: anOid pointer: aPointer storage: aStorage.
-
-"The intents logged since the version was built or loaded: a PBFrozenList of
- PBTuples, oldest first."
-PBIndexedCollection >> opLog
-  ^ PBFrozenList withAll: (_PBOpLog opsOf: log).
-
-"Whether replaying opLog onto an empty collection rebuilds this version's
- content (ProtoBase log_is_complete, D33): false for a loaded version, for a
- version marked consumed and for everything derived from them."
-PBIndexedCollection >> logComplete
-  ^ complete and: [consumed value not].
-
-"Whether a commit may merge this version by replaying its log (D33)."
-PBIndexedCollection >> isMergeable
-  ^ self logComplete.
-
-"The Atom cell that markConsumed sets (holding false until then)."
-PBIndexedCollection >> consumed
-  ^ consumed.
-
-"Marks the log as replayed by a commit (D33): from now on this version and
- every version derived from it are not mergeable. The publisher calls it on
- every collection it committed."
-PBIndexedCollection >> markConsumed
-  consumed value: true ifCurrent: false.
-  ^ self.
-
-"current with the net effect of this version's log replayed through the
- public mutators (ProtoBase ConcurrentOptimized.rebase_onto, base.py 594-631).
- The element ops first: the net ops of _netOps replayed through current's
- mutators, which maintain its indexes (an extractor runs there, inside the
- commit's build: its exception passes through unwrapped, ruling IQ1). Then the
- index-definition ops, per index name (_replayIndexOps:onto:). The order of the
- checks is protoBaseST's own: a class without a log (PBList) is refused first,
- where ProtoBase's List has no rebase_onto at all (an AttributeError); then a
- current of another class (ProtoBase's type check), then a current that cannot
- be written (_checkWritable:: an index of an unknown kind)."
-PBIndexedCollection >> rebaseOnto: current
-  | ops target |
-  self class _logsOperations ifFalse: [
-    ^ PBNotSupportedError signal: self class name , ' has no operation log to rebase (ProtoBase''s '
-      , self class typeName , ' is not ConcurrentOptimized)'].
-  (current isClassObject not and: [current class == self class]) ifFalse: [
-    ^ PBValidationError signal: 'Cannot rebase a ' , self class name , ' onto ' , (PBKeys _preview: current)].
-  current _checkWritable: 'rebaseOnto:'.
-  ops := self _netOps.
-  target := current.
-  1 to: ops size do: [:i | target := self _replay: (ops at: i) onto: target].
-  ^ self _replayIndexOps: ((_PBOpLog opsOf: log) select: [:op | self class _isIndexOp: op]) onto: target.
-
-"Whether anOp is an index-definition op ('@index_add' or '@index_remove', base.py
- _INDEX_ADD and _INDEX_REMOVE); element ops never start with '@'."
-PBIndexedCollection class >> _isIndexOp: anOp
-  ^ (anOp at: 1) = '@index_add' or: [(anOp at: 1) = '@index_remove'].
-
-"aTarget after the index-definition ops anIndexOps (oldest first), replayed per index name as
- base.py rebase_onto does: the last op per name, in order of last occurrence (net_effect keyed
- by the name), each judged by the first op of its name in the log. A name whose last op is a
- removal is removed from aTarget when the log found the index there (its first op is a removal)
- and aTarget still has it; an index the log created and removed leaves aTarget as it is. A name
- whose last op is an addition: when aTarget has the name, an index the log did not find there
- (its first op is an addition) was created concurrently, PBConflictError naming it (base.py
- 627-628), and one it found is replaced; the index is then added from its definition, built
- over aTarget's elements (addIndex:)."
-PBIndexedCollection >> _replayIndexOps: anIndexOps onto: aTarget
-  | names firstKind target |
-  anIndexOps isEmpty ifTrue: [^ aTarget].
-  names := anIndexOps collect: [:op | op at: 2].
-  firstKind := Dictionary new.
-  anIndexOps do: [:op | (firstKind includesKey: (op at: 2)) ifFalse: [firstKind at: (op at: 2) put: (op at: 1)]].
-  target := aTarget.
-  _PBOpLog lastOccurrencesOf: names do: [:name :i |
-    | op preexisting present |
-    op := anIndexOps at: i.
-    preexisting := (firstKind at: name) = '@index_remove'.
-    present := (target getIndex: name) notNil.
-    (op at: 1) = '@index_remove'
-      ifTrue: [(preexisting and: [present]) ifTrue: [target := target removeIndex: name]]
-      ifFalse: [
-        present ifTrue: [
-          preexisting ifFalse: [
-            ^ PBConflictError signal: 'Index ' , (PBCodec repr: name) , ' was created concurrently by another transaction'].
-          target := target removeIndex: name].
-        target := target addIndex: (op at: 3)]].
-  ^ target.
-
-"The element ops of the log, oldest first: every op but the index-definition ones
- (base.py rebase_onto's split)."
-PBIndexedCollection >> _elementOps
-  ^ (_PBOpLog opsOf: log) reject: [:op | self class _isIndexOp: op].
-
-"The ops rebaseOnto: replays of the element ops (ProtoBase _net_ops: net_effect with
- the default op key): the last op per key, keys compared by order key, in order of
- last occurrence. O(n) in the length of the log."
-PBIndexedCollection >> _netOps
-  | ops out |
-  ops := self _elementOps.
-  out := OrderedCollection new.
-  _PBOpLog lastOccurrencesOf: (_PBOpLog orderKeysOf: ops) do: [:okey :i | out addLast: (ops at: i)].
-  ^ out asArray.
-
-"aTarget after one net op (a ConcurrentOptimized class answers it through
- its public mutators)."
-PBIndexedCollection >> _replay: anOp onto: aTarget
-  ^ PBValidationError signal: 'Unknown ' , self class name , ' op ' , anOp printString.
-
 "--- new versions ---"
 
-"A new version of this collection (ProtoBase IndexedCollection._with) with the
- fields of aChanges (field -> value Associations) changed, every other field
- carried over, in persistedFields order. Its log is the receiver's, and it is
- incomplete: a change the log does not describe (ProtoBase _with without an op).
- A PBList's writes come here, its index-definition changes included."
-PBIndexedCollection >> _withChanges: aChanges
-  ^ self _withChanges: aChanges log: log complete: false.
-
-"A new version with the fields of aChanges (field -> value Associations) changed and anOp
- logged: as complete as the receiver. A blind write passes no change (#()): the
- receiver's content and indexes, the log extended (ProtoBase base.py 513-519)."
-PBIndexedCollection >> _withChanges: aChanges op: anOp
-  ^ self _withChanges: aChanges log: (_PBOpLog after: log op: anOp) complete: self logComplete.
-
-"A new version with the receiver's content, indexes and log (ProtoBase _with())."
+"A new version with the receiver's content and indexes (ProtoBase _with())."
 PBIndexedCollection >> _newVersion
-  ^ self _withChanges: #() log: log complete: self logComplete.
+  ^ self _withChanges: #().
 
-"A new version whose persisted fields named in aChanges (an Array of field -> value
- Associations) take those values, every other field carried over, in persistedFields
- order; its log is aLog, complete or not. A change of a field the class does not persist
- is PBUserError (a misspelled field would otherwise be dropped)."
-PBIndexedCollection >> _withChanges: aChanges log: aLog complete: aBoolean
+"A new version of this collection (ProtoBase IndexedCollection._with) whose persisted fields named in
+ aChanges (an Array of field -> value Associations) take those values, every other field carried over, in
+ persistedFields order. A change of a field the class does not persist is PBUserError (a misspelled field
+ would otherwise be dropped). A change that changes nothing (a blind write: setAt:value: of the same
+ value, removeAt: of an absent key) passes #() and answers a new version of the same content."
+PBIndexedCollection >> _withChanges: aChanges
   | cls shape fields values |
   cls := self class.
   shape := cls _recordShape.
@@ -683,8 +417,7 @@ PBIndexedCollection >> _withChanges: aChanges log: aLog complete: aBoolean
     f := fields at: i.
     change := aChanges detect: [:each | each key = f] ifNone: [nil].
     values at: i put: (change isNil ifTrue: [self stateAt: f] ifFalse: [change value])].
-  ^ cls _unsavedWithState: (PBFrozenDict _keys: fields index: shape persistedIndex values: values) tag: nil
-    log: aLog complete: aBoolean.
+  ^ cls _unsavedWithState: (PBFrozenDict _keys: fields index: shape persistedIndex values: values) tag: nil.
 
 "The elements of aCollection (a collection of this module, or anything else
  answering do:, but not a String), read in full, in its order (Python's
@@ -740,10 +473,7 @@ PBIndexedCollection >> _indexSet
 "A new version holding anIndex built over the elements now (base.py add_index):
  only its definition is used, as anIndex empty build: self, never content it may
  hold. A name already present is PBValidationError, checked before the build; a
- build: that answers an index of another name is PBValidationError. A logged
- collection logs ('@index_add' name anIndex), anIndex as given, which a merge adds
- to the current version (rebaseOnto:); a PBList logs nothing (base.py
- _index_log)."
+ build: that answers an index of another name is PBValidationError."
 PBIndexedCollection >> addIndex: anIndex
   | set name built |
   self _checkWritable: 'addIndex:'.
@@ -755,22 +485,13 @@ PBIndexedCollection >> addIndex: anIndex
   ((built isClassObject not and: [built isKindOf: PBIndex]) and: [built name = name]) ifFalse: [
     ^ PBValidationError signal: 'Index ' , (PBCodec repr: name) , ' build: answered ' , (PBKeys _preview: built)
       , '; expected the same name'].
-  ^ self _withIndexChanges: { 'indexes' -> (set withIndex: built) }
-    op: (PBTuple _trustedOn: { '@index_add'. name. anIndex }).
+  ^ self _withChanges: { 'indexes' -> (set withIndex: built) }.
 
 "A new version without the index aName (base.py remove_index); an absent name is
- PBValidationError. A logged collection logs ('@index_remove' aName)."
+ PBValidationError."
 PBIndexedCollection >> removeIndex: aName
   self _checkWritable: 'removeIndex:'.
-  ^ self _withIndexChanges: { 'indexes' -> (self _indexSet without: aName) }
-    op: (PBTuple _trustedOn: { '@index_remove'. aName }).
-
-"An index-definition change (base.py _index_log): logged as anOp by a class that
- logs its operations, which keeps the log as complete as the receiver's; a plain
- change for any other (a PBList)."
-PBIndexedCollection >> _withIndexChanges: aChanges op: anOp
-  self class _logsOperations ifFalse: [^ self _withChanges: aChanges].
-  ^ self _withChanges: aChanges op: anOp.
+  ^ self _withChanges: { 'indexes' -> (self _indexSet without: aName) }.
 
 "Checks this version (base.py validate): the placement of its content
  (_checkPlacement: PBMisfiledError for an entry its own key does not place,
@@ -1006,7 +727,7 @@ PBList >> _sliceBound: aBound default: aDefault count: n
 "=== PBDictionary ============================================================="
 
 PBIndexedCollection subclass: #PBDictionary.
-PBDictionary comment: 'Every message answers a new version; the receiver never changes. ProtoBase''s Dictionary (proto_db.collections.Dictionary): a map over a keyed AVL tree ordered by the order key of the key, so 1, 1.0 and Decimal 1.00 are one key and true another. setAt:value: and removeAt: answer the new dictionary (removeAt: of an absent key a new version with the same content); a statement that discards the result changes nothing. Each version logs its intents (opLog) for rebaseOnto:.'.
+PBDictionary comment: 'Every message answers a new version; the receiver never changes. ProtoBase''s Dictionary (proto_db.collections.Dictionary): a map over a keyed AVL tree ordered by the order key of the key, so 1, 1.0 and Decimal 1.00 are one key and true another. setAt:value: and removeAt: answer the new dictionary (removeAt: of an absent key a new version with the same content); a statement that discards the result changes nothing.'.
 
 PBDictionary class >> typeName
   ^ 'proto_db.collections.Dictionary'.
@@ -1115,49 +836,35 @@ PBDictionary >> items
  orderable (a list, a map or a NaN is PBValidationError); an existing key keeps
  its stored key object."
 PBDictionary >> setAt: aKey value: aValue
-  | key stored value put op |
+  | key stored value put |
   self _checkWritable: 'setAt:value:'.
   key := self _canonical: aKey as: 'key'.
-  "The log keeps the stored form: a replay reuses the box (ProtoBase D51)."
   stored := _PBTree boxed: (self _canonical: aValue as: 'value').
   value := _PBTree unboxed: stored.
   put := PBAvl keyPut: (self stateAt: 'root') key: key value: stored nodeClass: PBKeyNode.
-  op := PBTuple _trustedOn: { 'set'. key. stored }.
   (put at: 2) ifTrue: [
-    ^ self _withChanges: { 'root' -> (put at: 1). 'indexes' -> (self _afterReplace: (put at: 3) with: value) } op: op].
-  ^ self _withChanges: { 'root' -> (put at: 1). 'count' -> (self count + 1). 'indexes' -> (self _afterAdd: value) } op: op.
+    ^ self _withChanges: { 'root' -> (put at: 1). 'indexes' -> (self _afterReplace: (put at: 3) with: value) }].
+  ^ self _withChanges: { 'root' -> (put at: 1). 'count' -> (self count + 1). 'indexes' -> (self _afterAdd: value) }.
 
 "A dictionary without aKey (a remove event); for an absent key, a new version
  with the same content and indexes (ProtoBase's remove_at)."
 PBDictionary >> removeAt: aKey
-  | key removed op |
+  | key removed |
   self _checkWritable: 'removeAt:'.
   key := self _canonical: aKey as: 'key'.
   removed := PBAvl keyRemove: (self stateAt: 'root') key: key.
-  op := PBTuple _trustedOn: { 'remove'. key }.
-  (removed at: 2) ifFalse: [^ self _withChanges: #() op: op].
+  (removed at: 2) ifFalse: [^ self _withChanges: #()].
   ^ self _withChanges: {
-      'root' -> (removed at: 1). 'count' -> (self count - 1). 'indexes' -> (self _afterRemove: (removed at: 3)) }
-    op: op.
-
-PBDictionary class >> _logsOperations
-  ^ true.
+      'root' -> (removed at: 1). 'count' -> (self count - 1). 'indexes' -> (self _afterRemove: (removed at: 3)) }.
 
 "dictionaries.py Dictionary._check_placement."
 PBDictionary >> _checkPlacement
   self _checkSortedKeys: (self stateAt: 'root').
 
-PBDictionary >> _replay: anOp onto: aTarget
-  | kind |
-  kind := anOp at: 1.
-  kind = 'set' ifTrue: [^ aTarget setAt: (anOp at: 2) value: (anOp at: 3)].
-  kind = 'remove' ifTrue: [^ aTarget removeAt: (anOp at: 2)].
-  ^ super _replay: anOp onto: aTarget.
-
 "=== PBHashDictionary ========================================================="
 
 PBIndexedCollection subclass: #PBHashDictionary.
-PBHashDictionary comment: 'Every message answers a new version; the receiver never changes. ProtoBase''s HashDictionary (proto_db.collections.HashDictionary): a map over a keyed AVL tree from the hash key of a key to a bucket tuple of (key, value) tuples; keys are equal by order key, so 1, 1.0 and Decimal 1.00 are one key and true another. setAt:value: and removeAt: answer the new dictionary (removeAt: of an absent key a new version with the same content); a statement that discards the result changes nothing. Each version logs its intents (opLog) for rebaseOnto:.'.
+PBHashDictionary comment: 'Every message answers a new version; the receiver never changes. ProtoBase''s HashDictionary (proto_db.collections.HashDictionary): a map over a keyed AVL tree from the hash key of a key to a bucket tuple of (key, value) tuples; keys are equal by order key, so 1, 1.0 and Decimal 1.00 are one key and true another. setAt:value: and removeAt: answer the new dictionary (removeAt: of an absent key a new version with the same content); a statement that discards the result changes nothing.'.
 
 PBHashDictionary class >> typeName
   ^ 'proto_db.collections.HashDictionary'.
@@ -1231,14 +938,13 @@ PBHashDictionary class >> wrapper
  orderable (a list, a map or a NaN is PBValidationError); an existing key
  keeps its stored key object and its place in the bucket."
 PBHashDictionary >> setAt: aKey value: aValue
-  | key value found entries position op old |
+  | key value found entries position old |
   self _checkWritable: 'setAt:value:'.
   key := self _canonical: aKey as: 'key' wrapping: self class entryWrapping by: self class wrapper.
   value := self _canonical: aValue as: 'value' wrapping: self class entryWrapping by: self class wrapper.
   found := _PBBuckets find: key in: (self stateAt: 'root') pairs: true owner: self.
   entries := found at: 2.
   position := found at: 3.
-  op := PBTuple _trustedOn: { 'set'. key. value }.
   position > 0 ifTrue: [
     old := (entries at: position) at: 2.
     entries := entries copy.
@@ -1246,31 +952,25 @@ PBHashDictionary >> setAt: aKey value: aValue
     ^ self _withChanges: {
         'root' -> ((PBAvl keyPut: (self stateAt: 'root') key: (found at: 1) value: (PBTuple withAll: entries) nodeClass: PBKeyNode) at: 1).
         'indexes' -> (self _afterReplace: old with: value) }
-      op: op].
+     ].
   ^ self _withChanges: {
       'root' -> ((PBAvl keyPut: (self stateAt: 'root') key: (found at: 1)
         value: (PBTuple withAll: (entries copyWith: (PBTuple _trustedOn: { key. value }))) nodeClass: PBKeyNode) at: 1).
       'count' -> (self count + 1).
-      'indexes' -> (self _afterAdd: value) }
-    op: op.
+      'indexes' -> (self _afterAdd: value) }.
 
 "A hash dictionary without aKey (a remove event); for an absent key, a new
  version with the same content and indexes (ProtoBase's remove_at)."
 PBHashDictionary >> removeAt: aKey
-  | key found op |
+  | key found |
   self _checkWritable: 'removeAt:'.
   key := self _canonical: aKey as: 'key'.
   found := _PBBuckets find: key in: (self stateAt: 'root') pairs: true owner: self.
-  op := PBTuple _trustedOn: { 'remove'. key }.
-  (found at: 3) = 0 ifTrue: [^ self _withChanges: #() op: op].
+  (found at: 3) = 0 ifTrue: [^ self _withChanges: #()].
   ^ self _withChanges: {
       'root' -> (_PBBuckets without: found in: (self stateAt: 'root')).
       'count' -> (self count - 1).
-      'indexes' -> (self _afterRemove: (((found at: 2) at: (found at: 3)) at: 2)) }
-    op: op.
-
-PBHashDictionary class >> _logsOperations
-  ^ true.
+      'indexes' -> (self _afterRemove: (((found at: 2) at: (found at: 3)) at: 2)) }.
 
 "hash_dictionaries.py _check_placement: every key in the bucket of its own hash,
  then the tree's invariants."
@@ -1281,13 +981,6 @@ PBHashDictionary >> _checkPlacement
         self _misfiled: 'the key ' , (PBKeys _preview: (entry at: 1)) , ' is in the bucket of another hash']]]
     over: (self stateAt: 'root').
   PBAvl check: (self stateAt: 'root').
-
-PBHashDictionary >> _replay: anOp onto: aTarget
-  | kind |
-  kind := anOp at: 1.
-  kind = 'set' ifTrue: [^ aTarget setAt: (anOp at: 2) value: (anOp at: 3)].
-  kind = 'remove' ifTrue: [^ aTarget removeAt: (anOp at: 2)].
-  ^ super _replay: anOp onto: aTarget.
 
 "=== the hash sets ==========================================================="
 
@@ -1395,7 +1088,7 @@ PBHashBuckets >> _checkPlacement
   PBAvl check: (self stateAt: 'root').
 
 PBHashBuckets subclass: #PBSet.
-PBSet comment: 'Every message answers a new version; the receiver never changes. ProtoBase''s Set (proto_db.collections.Set): a hash set over a keyed AVL tree from the hash key of an element to a bucket tuple of the elements of that hash; membership is by order key, so 1, 1.0 and Decimal 1.00 are one element and true another. add:, remove:, union:, intersection: and difference: answer the new set (unlike Pharo''s add: and remove:, which change the set in place and answer the element); a statement that discards the result changes nothing. Each version logs its intents (opLog) for rebaseOnto:.'.
+PBSet comment: 'Every message answers a new version; the receiver never changes. ProtoBase''s Set (proto_db.collections.Set): a hash set over a keyed AVL tree from the hash key of an element to a bucket tuple of the elements of that hash; membership is by order key, so 1, 1.0 and Decimal 1.00 are one element and true another. add:, remove:, union:, intersection: and difference: answer the new set (unlike Pharo''s add: and remove:, which change the set in place and answer the element); a statement that discards the result changes nothing.'.
 
 PBSet class >> typeName
   ^ 'proto_db.collections.Set'.
@@ -1404,9 +1097,6 @@ PBSet >> _pairs
   ^ false.
 
 "--- writes (ProtoBase Set add, remove, union, intersection, difference) ---"
-
-PBSet class >> _logsOperations
-  ^ true.
 
 "The MessagePack containers a bucket node value adds around an element: the
  bucket tuple, a @tup (ProtoBase Set.ELEMENT_WRAPPING)."
@@ -1420,37 +1110,33 @@ PBSet class >> wrapper
  version with the same content and indexes (a blind write). The element must be
  orderable (PBValidationError otherwise)."
 PBSet >> add: anElement
-  | element found op |
+  | element found |
   self _checkWritable: 'add:'.
   element := self _canonical: anElement as: 'element' wrapping: self class elementWrapping by: self class wrapper.
   found := _PBBuckets find: element in: (self stateAt: 'root') pairs: false owner: self.
-  op := PBTuple _trustedOn: { 'add'. element }.
-  (found at: 3) > 0 ifTrue: [^ self _withChanges: #() op: op].
+  (found at: 3) > 0 ifTrue: [^ self _withChanges: #()].
   ^ self _withChanges: {
       'root' -> ((PBAvl keyPut: (self stateAt: 'root') key: (found at: 1)
         value: (PBTuple withAll: ((found at: 2) copyWith: element)) nodeClass: PBKeyNode) at: 1).
       'count' -> (self count + 1).
-      'indexes' -> (self _afterAdd: element) }
-    op: op.
+      'indexes' -> (self _afterAdd: element) }.
 
 "A set without anElement (a remove event of the stored element); when it is
  absent, a new version with the same content and indexes (unlike Pharo's
  remove:, which signals)."
 PBSet >> remove: anElement
-  | element found op |
+  | element found |
   self _checkWritable: 'remove:'.
   element := self _canonical: anElement as: 'element'.
   found := _PBBuckets find: element in: (self stateAt: 'root') pairs: false owner: self.
-  op := PBTuple _trustedOn: { 'remove'. element }.
-  (found at: 3) = 0 ifTrue: [^ self _withChanges: #() op: op].
+  (found at: 3) = 0 ifTrue: [^ self _withChanges: #()].
   ^ self _withChanges: {
       'root' -> (_PBBuckets without: found in: (self stateAt: 'root')).
       'count' -> (self count - 1).
-      'indexes' -> (self _afterRemove: ((found at: 2) at: (found at: 3))) }
-    op: op.
+      'indexes' -> (self _afterRemove: ((found at: 2) at: (found at: 3))) }.
 
 "This set plus every element of aCollection (a set, or anything answering
- do:): add: of each element in aCollection's order, so each is logged."
+ do:): add: of each element in aCollection's order."
 PBSet >> union: aCollection
   | elements result |
   elements := self _elementsOf: aCollection for: 'union:'.
@@ -1491,15 +1177,8 @@ PBSet >> difference: aCollection
   1 to: elements size do: [:i | result := result remove: (elements at: i)].
   ^ result.
 
-PBSet >> _replay: anOp onto: aTarget
-  | kind |
-  kind := anOp at: 1.
-  kind = 'add' ifTrue: [^ aTarget add: (anOp at: 2)].
-  kind = 'remove' ifTrue: [^ aTarget remove: (anOp at: 2)].
-  ^ super _replay: anOp onto: aTarget.
-
 PBHashBuckets subclass: #PBCountedSet.
-PBCountedSet comment: 'Every message answers a new version; the receiver never changes. ProtoBase''s CountedSet (proto_db.collections.CountedSet): a hash set whose bucket entries are (element, count) pairs; count is the number of distinct elements and totalCount the sum of the counts. add: adds one occurrence and remove: removes one (an absent element: a new version with the same content), each answering the new set (unlike Pharo''s add: and remove:, which change the collection in place and answer the element); a statement that discards the result changes nothing. Each version logs its intents (opLog) for rebaseOnto:, which applies their composed counter transform per element (D26).'.
+PBCountedSet comment: 'Every message answers a new version; the receiver never changes. ProtoBase''s CountedSet (proto_db.collections.CountedSet): a hash set whose bucket entries are (element, count) pairs; count is the number of distinct elements and totalCount the sum of the counts. add: adds one occurrence and remove: removes one (an absent element: a new version with the same content), each answering the new set (unlike Pharo''s add: and remove:, which change the collection in place and answer the element); a statement that discards the result changes nothing.'.
 
 PBCountedSet class >> typeName
   ^ 'proto_db.collections.CountedSet'.
@@ -1515,10 +1194,6 @@ PBCountedSet class >> _emptyValueOf: aField
   ^ super _emptyValueOf: aField.
 
 PBCountedSet >> _pairs
-  ^ true.
-
-"ConcurrentOptimized, as ProtoBase's CountedSet."
-PBCountedSet class >> _logsOperations
   ^ true.
 
 "The sum of the counts."
@@ -1565,7 +1240,7 @@ PBCountedSet >> add: anElement
   | element |
   self _checkWritable: 'add:'.
   element := self _canonical: anElement as: 'element' wrapping: self class elementWrapping by: self class wrapper.
-  ^ self _step: element removes: 0 adds: 1 op: (PBTuple _trustedOn: { 'add'. element }).
+  ^ self _step: element removes: 0 adds: 1.
 
 "A counted set with one occurrence fewer of anElement (the last one takes
  the element out); when it is absent, a new version with the same content
@@ -1575,28 +1250,16 @@ PBCountedSet >> remove: anElement
   | element |
   self _checkWritable: 'remove:'.
   element := self _canonical: anElement as: 'element'.
-  ^ self _step: element removes: 1 adds: 0 op: (PBTuple _trustedOn: { 'remove'. element }).
-
-"The counter transform (removes, adds) applied to anElement as one
- adjustment, logged as ('transform' element removes adds) so that a rebased
- version can itself be rebased (ProtoBase CountedSet._transform). Only
- rebaseOnto: sends it, on the merge's target, whose indexes it maintains as
- add: and remove: do."
-PBCountedSet >> _transform: anElement removes: aRemoves adds: anAdds
-  | element |
-  self _checkWritable: 'rebaseOnto:'.
-  element := self _canonical: anElement as: 'element' wrapping: self class elementWrapping by: self class wrapper.
-  ^ self _step: element removes: aRemoves adds: anAdds
-    op: (PBTuple _trustedOn: { 'transform'. element. aRemoves. anAdds }).
+  ^ self _step: element removes: 1 adds: 0.
 
 "The version where aCanonical occurs as often as the counter transform
- (removes, adds) makes it, with anOp logged (ProtoBase CountedSet._step and
+ (removes, adds) makes it (ProtoBase CountedSet._step and
  _retarget_at): an unchanged count keeps the content and the indexes, a count
  that stays positive replaces the entry in place (no index event), a new element
  is appended to its bucket (an add event), and a count that drops to 0 takes the
  entry out (a remove event of the stored element; an emptied bucket leaves the
  tree). The indexes see each distinct element once, as ProtoBase's."
-PBCountedSet >> _step: aCanonical removes: aRemoves adds: anAdds op: anOp
+PBCountedSet >> _step: aCanonical removes: aRemoves adds: anAdds
   | root found entries position n final total |
   root := self stateAt: 'root'.
   found := _PBBuckets find: aCanonical in: root pairs: true owner: self.
@@ -1606,7 +1269,7 @@ PBCountedSet >> _step: aCanonical removes: aRemoves adds: anAdds op: anOp
     ifTrue: [0]
     ifFalse: [_PBTree integer: ((entries at: position) at: 2) field: 'count of an element' of: self].
   final := self class transform: n removes: aRemoves adds: anAdds.
-  final = n ifTrue: [^ self _withChanges: #() op: anOp].
+  final = n ifTrue: [^ self _withChanges: #()].
   total := self totalCount + final - n.
   (n > 0 and: [final > 0]) ifTrue: [
     entries := entries copy.
@@ -1614,7 +1277,7 @@ PBCountedSet >> _step: aCanonical removes: aRemoves adds: anAdds op: anOp
     ^ self _withChanges: {
         'root' -> ((PBAvl keyPut: root key: (found at: 1) value: (PBTuple withAll: entries) nodeClass: PBKeyNode) at: 1).
         'total_count' -> total }
-      op: anOp].
+     ].
   final > 0 ifTrue: [
     ^ self _withChanges: {
         'root' -> ((PBAvl keyPut: root key: (found at: 1)
@@ -1622,59 +1285,12 @@ PBCountedSet >> _step: aCanonical removes: aRemoves adds: anAdds op: anOp
         'count' -> (self count + 1).
         'total_count' -> total.
         'indexes' -> (self _afterAdd: aCanonical) }
-      op: anOp].
+     ].
   ^ self _withChanges: {
       'root' -> (_PBBuckets without: found in: root).
       'count' -> (self count - 1).
       'total_count' -> total.
-      'indexes' -> (self _afterRemove: ((entries at: position) at: 1)) }
-    op: anOp.
-
-"The ops rebaseOnto: replays of the element ops (ProtoBase CountedSet._net_ops and
- counter_net_effect, D26): per element, the composition of its ops as one
- counter transform (removes, adds). add is (0, 1), remove is (1, 0),
- transform its own pair, and (r1, a1) followed by (r2, a2) is
- (r1, a1 - r2 + a2) when a1 >= r2, otherwise (r1 + r2 - a1, a2), so applying
- the result to any count equals applying the ops one by one. Answers
- ('net' element removes adds) tuples in order of last occurrence, elements
- compared by order key (the first element object of each is kept); an
- identity transform (0, 0) is omitted. O(n) in the length of the log."
-PBCountedSet >> _netOps
-  | ops keys net out |
-  ops := self _elementOps.
-  keys := _PBOpLog orderKeysOf: ops.
-  net := Dictionary new.
-  1 to: ops size do: [:i |
-    | op kind r a entry |
-    op := ops at: i.
-    kind := op at: 1.
-    kind = 'add'
-      ifTrue: [r := 0. a := 1]
-      ifFalse: [
-        kind = 'remove'
-          ifTrue: [r := 1. a := 0]
-          ifFalse: [
-            kind = 'transform'
-              ifTrue: [r := op at: 3. a := op at: 4]
-              ifFalse: [^ PBValidationError signal: 'Unknown counter op kind ' , kind printString]]].
-    entry := net at: (keys at: i) ifAbsent: [net at: (keys at: i) put: { op at: 2. 0. 0 }].
-    (entry at: 3) >= r
-      ifTrue: [entry at: 3 put: (entry at: 3) + a - r]
-      ifFalse: [
-        entry at: 2 put: (entry at: 2) + r - (entry at: 3).
-        entry at: 3 put: a]].
-  out := OrderedCollection new.
-  _PBOpLog lastOccurrencesOf: keys do: [:okey :i |
-    | entry |
-    entry := net at: okey.
-    ((entry at: 2) = 0 and: [(entry at: 3) = 0]) ifFalse: [
-      out addLast: (PBTuple _trustedOn: { 'net'. entry at: 1. entry at: 2. entry at: 3 })]].
-  ^ out asArray.
-
-PBCountedSet >> _replay: anOp onto: aTarget
-  (anOp at: 1) = 'net' ifFalse: [
-    ^ PBValidationError signal: 'Unknown ' , self class name , ' net op ' , anOp printString].
-  ^ aTarget _transform: (anOp at: 2) removes: (anOp at: 3) adds: (anOp at: 4).
+      'indexes' -> (self _afterRemove: ((entries at: position) at: 1)) }.
 
 "=== PBRepeatedKeysDictionary ================================================="
 
@@ -1692,11 +1308,6 @@ PBRepeatedKeysDictionary class >> persistedFields
 PBRepeatedKeysDictionary class >> _emptyValueOf: aField
   aField = 'total_count' ifTrue: [^ 0].
   ^ super _emptyValueOf: aField.
-
-"ConcurrentOptimized, as ProtoBase's RepeatedKeysDictionary; it has no
- mutators here (its writes are a non-goal), so its log stays empty."
-PBRepeatedKeysDictionary class >> _logsOperations
-  ^ true.
 
 "dictionaries.py RepeatedKeysDictionary._check_placement: the keys in order, then
  each key's records."

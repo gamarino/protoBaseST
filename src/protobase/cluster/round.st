@@ -53,8 +53,7 @@ to the core after the step's other effects, never inside them):
                 before the next permit asks (R148, carry-over (h)); a commit that starts while a
                 kept permission ends waits, its wait counted against the permit's bound (the space's
                 permit timeout, PBObjectSpace >> _permitTimeout).
-  PBSettle      the PBCommitEntry's Future: true resolves it (the transaction's collections
-                marked consumed, D33, and its critical section recorded: critical_commits and
+  PBSettle      the PBCommitEntry's Future: true resolves it (its critical section recorded: critical_commits and
                 the build and replication seconds of stats), false (nothing to publish) too; an
                 error rejects it with a copy of the error (one per caller); anything else is
                 PBOutcomeUnknownError, never a success.
@@ -66,11 +65,12 @@ effect, proto_db _run_round's except BaseException): every commit of the round i
 PBUnexpectedError when nothing of it was built, PBOutcomeUnknownError otherwise, and a
 permission held is ended #unknown.
 
-Every PBCommitEntry's transaction is built with its own validation and merge. The one application
-code a build runs is an extractor, when a merge onto an indexed current evaluates it (indexed
-queries ruling IQ1): its exception reaches the core as that entry's PBBuildFailed, and the core
-fails that commit alone (PBCoordinatorCore >> roundBuildFailed:in:now:); the others of the round
-are built and replicated, as standalone and in a group commit. proto_db rc4's _permit_round fails
+Every PBCommitEntry's transaction is built with its own validation of its preconditions
+(PBTransaction >> _buildOn:stamp:, shared with the standalone publisher; phase 4, Task 8): engine
+code only, the blind-write merge that ran extractors here (indexed queries ruling IQ1) being retired.
+An unexpected error of a build reaches the core as that entry's PBBuildFailed, and the core fails
+that commit alone (PBCoordinatorCore >> roundBuildFailed:in:now:); the others of the round are
+built and replicated, as standalone and in a group commit. proto_db rc4's _permit_round fails
 the whole round on an error that is not a PBDBError: a deviation, by the maintainer's decision of
 2026-11-19 (docs/deviations.md). A cluster
 commit never writes space.root: the persisted root is the persister's (Task 25).
@@ -292,7 +292,6 @@ PBClusterRound >> applySettle: aSettle
   builds swap: [:d | | copy | copy := d copy. copy removeKey: entry ifAbsent: [nil]. copy].
   (outcome isKindOf: Exception) ifTrue: [^ self _reject: entry with: outcome].
   outcome == true ifTrue: [
-    entry transaction ifNotNil: [:t | [t _markConsumed] on: Error do: [:e | e return: nil]].
     coordinator _recordCritical: micros replication: (sentAt value isNil ifTrue: [0] ifFalse: [Time microsecondClockValue - sentAt value]).
     ^ entry future resolve: true].
   outcome == false ifTrue: [^ entry future resolve: true].

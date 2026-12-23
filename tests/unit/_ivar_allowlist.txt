@@ -64,7 +64,7 @@ PBObjectSpace>>_setStorage:lockTimeout:coordinator:tier:permitTimeout:moduleDire
 PBDatabase>>_setSpace:name:
 PBNotation class>>_setJSON:
 PBSemanticJson class>>_setJSON:
-PBTxState>>_setReads:writes:replaced:mreads:mwrites:mexpected:state:
+PBTxState>>_setLog:writes:mwrites:state:
 PBTransaction>>_setDatabase:record:spaceRoot:root:listed:key:origin:binding:
 PBTransaction>>_publishResolved:
 PBTxState class>>_initializeMarks
@@ -77,7 +77,6 @@ PBOrderKey class>>_initializeInfinities
 _PBLoadResolver>>_setStorage:chain:
 _PBNameMap>>_setEntries:
 _PBPlace>>_setPointer:storage:
-PBIndexedCollection>>_setLog:complete:
 _PBOpLog>>_setPrevious:op:
 PBPublisher>>_setSpace:
 PBCommitEntry>>_setTransaction:name:willRetry:caller:deadline:

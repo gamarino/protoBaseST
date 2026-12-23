@@ -1,25 +1,32 @@
 "-- transactions.st: PBTransaction --
 
-ProtoBase's Transaction (proto_db/transactions.py at v2.0.0rc2; design spec
-7.1 and 7.3). Reading:
+proto_db's Transaction (proto_db/transactions.py at v2.0.0rc6; design spec 7.1 and 7.3; the precondition
+model of phase 4, rc6 spec sections 4-6). A transaction declares what its logic depends on as
+preconditions, pairs (unit, expected token) in its read log (PBReadLog, preconditions.st), the expected
+token always the unit's in the transaction's base (R8, the first observation wins, R9). Reading:
 
   aDatabase newTransaction        a PBTransaction on the database's current
                                   version: the root record, the SpaceRoot and
                                   the DatabaseRoot are read once, here (a
                                   missing database is PBValidationError)
   aTransaction getRootObject: n   the root n (nil when absent): the
-                                  transaction's own write first, else the
-                                  snapshot's value, whose token the first read
-                                  records
+                                  transaction's own write first, recording
+                                  nothing (R9); else the base's value, whose read
+                                  records #root with its token (#absent for an
+                                  absent root), or #whole for a collection root
+                                  (until Task 9 links collections, which record
+                                  #rootPresence)
   aTransaction rootNames          the names as the transaction sees them,
-                                  sorted; records nothing
-  aTransaction getMutable: n      the mutable cell n (nil when absent), recorded
-                                  in mreads on the first read
-  aTransaction mutableNames       the cell names, sorted; records nothing
+                                  sorted; records #rootNames with the token of
+                                  the base's name tuple
+  aTransaction getMutable: n      the mutable cell n (nil when absent): its own
+                                  write, else the base's value, recording #cell
+  aTransaction mutableNames       the cell names, sorted; records #cellNames
+  aTransaction snapshotMutable: n the cell n in the base (nil when absent), never
+                                  the transaction's own write, and not recorded
+                                  (rc6 snapshot_mutable)
   aTransaction isActive           true until commit or abort
   aTransaction database           the PBDatabase
-  aTransaction readSet            root name -> token, a PBFrozenDict
-  aTransaction mutableReadSet     cell name -> token, a PBFrozenDict
   aTransaction registry           the registry it resolves through: its
                                   binding's, taken at the start (the space
                                   binding, binding.st), nil when the version
@@ -29,48 +36,56 @@ ProtoBase's Transaction (proto_db/transactions.py at v2.0.0rc2; design spec
   aMutableObject get: aTransaction
                                   aTransaction getMutable: its name
 
-Writing (ProtoBase set_root_object, remove_root_object, new_mutable,
-set_mutable, remove_mutable and the factories):
+Writing (proto_db set_root_object, remove_root_object, new_mutable, set_mutable, remove_mutable and the
+factories). Every write compares against the base: there is no blind write that lets the last writer
+win, and no merge (decision P4-7, rc6 R11).
 
   aTransaction setRootObject: n value: v
-  aTransaction setRootObject: n value: v replace: aBoolean
-                                  the root n is v at commit; a name starting
-                                  with '__' is PBValidationError (reserved for
-                                  the format); replace: true, or a set after a
-                                  removal of n, stores v as written (no merge)
+                                  the root n is v at commit, replacing it; records
+                                  #root with the base's token (absent included)
+                                  unless it is recorded; a name starting with
+                                  '__' is PBValidationError (reserved for the
+                                  format)
   aTransaction removeRootObject: n
-                                  n is removed at commit (absent then: no-op)
+                                  n is removed at commit; records #root as a
+                                  write does, so a concurrent change, removal or
+                                  creation conflicts
   aTransaction newMutable: n value: v
-                                  creates the cell n (absent in the view, which
-                                  is recorded; present: PBValidationError) and
-                                  answers its PBMutableObject
+                                  creates the cell n (present in the view:
+                                  PBValidationError) and answers its
+                                  PBMutableObject
   aTransaction setMutable: n value: v
                                   the existing cell n is v at commit (absent:
-                                  PBValidationError); without an earlier write
-                                  of n it is blind: n must exist at commit
+                                  PBValidationError); stored as written, never
+                                  merged
   aTransaction removeMutable: n   the existing cell n is removed at commit
   aMutableObject set: aTransaction value: v
                                   aTransaction setMutable: its name value: v
   newList, newDictionary, newHashDictionary, newSet, newCountedSet,
   newObject: { name -> value. ... }
-                                  new values built in this process (a new
-                                  collection's log is complete, so a blind
-                                  write of it merges)
+                                  new values built in this process; a collection
+                                  assigned to a root replaces it, compared against
+                                  the base (R11)
+Each cell operation observes the cell first (rc6 _mutable_view): unless the transaction wrote it, its
+first observation records #cell with the base's token, #absent for an absent cell, also when the
+operation is then refused. So a set without a read, a set of the base value (R10), a creation and a
+removal all compare against the base.
 
 A written value passes PBCodec canonical:for: at once, with the holder
-Root 'name' or Mutable 'name' (ProtoBase canonical_for), so a refusal (a
+Root 'name' or Mutable 'name' (proto_db canonical_for), so a refusal (a
 Symbol, a Dictionary, a value deeper than MAX_VALUE_DEPTH) names where the
 value was going and the transaction stays active. The checks run in
-ProtoBase's order: the name, then the value, then the state.
+proto_db's order: the name, then the value, then the state.
 
 Ending:
 
   aTransaction commit             queues the commit on the space's round
                                   runner (round.st) and waits for its
                                   outcome;
-                                  with no writes, publishes nothing (plan call
-                                  C16); the transaction ends either way:
-                                  committed, or aborted after a failure
+                                  with no writes, publishes nothing and never
+                                  conflicts (R23, plan call C16); the transaction
+                                  ends either way: committed, or aborted after a
+                                  failure
   aTransaction abort              ends the transaction; nothing is published
   aDatabase newTransactionDo: aBlock
                                   aBlock with a new transaction, committed when
@@ -80,52 +95,36 @@ Ending:
                                   enclosing handler does not end it); no
                                   retry; answers the block's value
 
-After the end, every message but isActive, database, readSet,
-mutableReadSet, registry and view: signals PBUserError (ProtoBase's properties is_active and
-database answer in any state; the two read sets are test-visible
-diagnostics). A name is checked before the state, as in ProtoBase: an
+After the end, every message but isActive, database, registry, view: and _readLog signals PBUserError
+(proto_db's properties is_active and database answer in any state; _readLog, the read log, is the
+test-visible diagnostic, rc6's tr._read_log). A name is checked before the state, as in proto_db: an
 invalid name is PBValidationError in any state.
 
-The commit (design spec 7.3; ProtoBase _build_root, _merged and
-_check_mutables), built by the publisher under the root lock with
-_buildOn:, on the root the previous commit of its group produced (group
-commit, proto_db D52). When the root read under the lock is the transaction's snapshot,
-nothing changed. Otherwise every read token must equal the token of the same
-name in the current version, every blindly set cell must still exist, and
-the database must still exist: PBConflictError otherwise. The new version
-starts from the current objects and mutables: a removed root or cell is
-removed if present; a root written but neither read nor replaced is merged
-(_merged:onto:: a collection with a complete log, onto a current value of the
-same class, is rebased, rebaseOnto:; anything else replaces); a root read or
-replaced is stored as written; a cell is stored as written, never merged.
-version + 1, previous the current version, origin carried, committedAt
-max(now, previous committedAt) in UTC. After the publish, every collection the
-transaction wrote is marked consumed (D33).
+The commit (rc6 _build_root and _applied_maps, without the pre-pass and the delta validation of Task 10),
+built by the publisher under the root lock with _buildOn:, on the root the previous commit of its group
+produced (group commit, proto_db D52). When the root read under the lock is the transaction's snapshot,
+nothing changed. Otherwise the database must still exist (PBConflictError naming no unit), and every
+precondition of the read log must hold against the current version: first the root units, in recording
+order (_rootViolation:expected:in:, rc6 _root_violation), then the cell units (_cellViolation:expected:in:,
+rc6 _cell_violation); the first that does not hold is the PBConflictError, naming its unit and the
+database (R36), with rc6's text. The new version starts from the current objects and mutables: each
+written root is set as written (a removed one removed if present), each written cell likewise; a leftover
+__intentLog is dropped (R55) and so is a __commitReport, since protoBaseST writes no commit report (D77),
+each unless the transaction itself wrote it. version + 1, previous the current version, origin carried,
+committedAt max(now, previous committedAt) in UTC.
 
-Tokens (design spec 7.1, ProtoBase _token): what a read remembers of a value,
-PBTokens of: (preconditions.st, phase 4 Task 6). An atom's token is its
-storage pointer (a PBAtomPointer); a plain value's is its exact token (PBKeys
-exactToken:, the bytes of its canonical encoding), so 1 and 1.0, or Decimal 1
-and Decimal 1.00, have different tokens; a plain value that holds atoms is
-PBTuple { its exact token. PBTuple of the atoms' pointers in encoding order };
-an absent name is #absent (unambiguous: every other token is a ByteArray, a
-PBAtomPointer or a PBTuple, never a String).
+Tokens (R6): PBTokens of: (preconditions.st). An atom's token is its storage pointer (never loaded); a
+plain value's is its exact token, so 1 and 1.0 differ; an absent name is #absent.
 
-Conflicts name their unit and database (PBConflictError >> unit and database,
-R36, decision P4-6): a read root that changed is its #root unit, or its #whole
-unit when its base value is a collection (the read compared the whole value);
-a read or blindly set cell its #cell unit; a database that no longer exists
-names no unit. Task 8 replaces this check by the precondition model.
-
-The bookkeeping is one immutable PBTxState in an Atom, replaced with swap:
-(design spec 7.1): reads, writes, replaced, mreads, mwrites, mexpected and
-state (#active, #committing, #committed, #aborted). Every map is persistent
-(_PBNameMap: a first read or a write costs O(log n), not a rebuild): reads and
-mreads are _PBReadMaps; writes, mwrites, and the sets replaced and mexpected
-(name -> true) are _PBWriteMaps. A read call reads the snapshot outside the
-swap (a read has no side effect) and records its token inside it; a write
-call checks and records inside one swap; so two actors misusing one
-transaction still see each call happen entirely before or after the other."
+The bookkeeping is one immutable PBTxState in an Atom, replaced with swap: (design spec 7.1): the read
+log, writes, mwrites and state (#active, #committing, #committed, #aborted). writes and mwrites are
+persistent _PBWriteMaps (a write costs O(log n)); the log is immutable too. A call reads the base outside
+the swap (the base is immutable, so a value or a token read there is exact) and checks, records and
+writes inside one swap; so two actors misusing one transaction still see each call happen entirely before
+or after the other. The units a root or cell operation records are never fine (R66): recording one never
+escalates, so no base read runs inside the swap. A fine unit (a linked collection's, from Task 9) is
+recorded with PBReadLog record:expected:in:reading:writing:, which computes an escalation's base token
+outside the compare-and-swap."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -139,7 +138,7 @@ Import from: 'protobase/space'.
 Import from: 'protobase/round'.
 Import from: 'protobase/binding'.
 
-"=== _PBNameMap, _PBReadMap, _PBWriteMap ======================================="
+"=== _PBNameMap, _PBWriteMap ==================================================="
 
 "A map from name to value, in first-insertion order, persistent. Adding a name
  answers a new map in O(log n) and leaves the receiver unchanged: the entries
@@ -150,10 +149,9 @@ Import from: 'protobase/binding'.
  as every value of this module). Each entry is { position. value }, so the
  order is rebuilt in O(n) when the map is walked or answered as a PBFrozenDict
  (review M5 of plan Task 13: a PBFrozenDict rebuilt on every insertion made n
- insertions cost O(n^2)). Two kinds: _PBReadMap (the read sets: a name is
- recorded once) and _PBWriteMap (the writes, the replaced names, the cell
- writes and the expected cells: a later write of a name replaces its value and
- keeps its place, as a Python dict does)."
+ insertions cost O(n^2)). _PBWriteMap holds the root writes and the cell
+ writes: a later write of a name replaces its value and keeps its place, as a
+ Python dict does."
 Object subclass: #_PBNameMap instanceVariableNames: 'entries'.
 
 _PBNameMap class >> empty
@@ -201,17 +199,7 @@ _PBNameMap >> keysAndValuesDo: aBlock
 _PBNameMap >> asFrozenDict
   ^ PBFrozenDict withAssociations: self associations.
 
-"A read set: name -> token, each name recorded once."
-_PBNameMap subclass: #_PBReadMap.
-
-"A map that also maps aName (absent here) to aToken, last in order."
-_PBReadMap >> with: aName token: aToken
-  (entries includesKey: aName) ifTrue: [
-    ^ PBUserError signal: '_PBReadMap: ' , (PBCodec repr: aName) , ' is recorded already'].
-  ^ self _with: aName value: aToken.
-
-"The writes of a transaction: name -> the value written (or PBTxState removed),
- and the sets of names (name -> true)."
+"The writes of a transaction: name -> the value written (or PBTxState removed)."
 _PBNameMap subclass: #_PBWriteMap.
 
 "A map that maps aName to aValue: last in order when aName is new, in its
@@ -222,8 +210,9 @@ _PBWriteMap >> with: aName value: aValue
 "=== PBTxState ================================================================"
 
 "The bookkeeping of a transaction at one moment: immutable; every change
- answers a new PBTxState."
-Object subclass: #PBTxState instanceVariableNames: 'reads writes replaced mreads mwrites mexpected state'
+ answers a new PBTxState. log is the read log (a PBReadLog), writes and
+ mwrites the root and cell writes (_PBWriteMaps)."
+Object subclass: #PBTxState instanceVariableNames: 'log writes mwrites state'
   classVariableNames: 'Removed'.
 
 "The removal mark, made once when the module loads. It is a private object,
@@ -241,52 +230,42 @@ PBTxState class >> missing
 PBTxState class >> removed
   ^ Removed.
 
-"The state of a new transaction: every map empty, #active."
-PBTxState class >> initial
+"The state of a new transaction whose read log is aLog: no write, #active."
+PBTxState class >> initialWithLog: aLog
   | empty |
   empty := _PBWriteMap empty.
-  ^ self basicNew _setReads: _PBReadMap empty writes: empty replaced: empty mreads: _PBReadMap empty mwrites: empty
-    mexpected: empty state: #active.
+  ^ self basicNew _setLog: aLog writes: empty mwrites: empty state: #active.
+
+"A new state with an empty read log."
+PBTxState class >> initial
+  ^ self initialWithLog: PBReadLog empty.
 
 PBTxState class >> states
   ^ #(#active #committing #committed #aborted).
 
-PBTxState >> _setReads: r writes: w replaced: rp mreads: mr mwrites: mw mexpected: me state: aSymbol
+PBTxState >> _setLog: aLog writes: w mwrites: mw state: aSymbol
   "Runs once, on a fresh instance."
   state isNil ifFalse: [^ PBUserError signal: 'PBTxState is immutable'].
   (PBTxState states includes: aSymbol) ifFalse: [
     ^ PBValidationError signal: 'PBTxState: the state is one of ' , PBTxState states printString , ', not '
       , aSymbol printString].
-  reads := r. writes := w. replaced := rp.
-  mreads := mr. mwrites := mw. mexpected := me.
+  log := aLog.
+  writes := w.
+  mwrites := mw.
   state := aSymbol.
   ^ self.
 
-"Root name -> token of the first read of each root (a _PBReadMap)."
-PBTxState >> reads
-  ^ reads.
+"The read log (a PBReadLog)."
+PBTxState >> log
+  ^ log.
 
 "Root name -> the value written, or PBTxState removed (a _PBWriteMap)."
 PBTxState >> writes
   ^ writes.
 
-"The root names written with replace: true or removed (name -> true, a
- _PBWriteMap)."
-PBTxState >> replaced
-  ^ replaced.
-
-"Cell name -> token of the first read of each mutable cell (a _PBReadMap)."
-PBTxState >> mreads
-  ^ mreads.
-
 "Cell name -> the value written, or PBTxState removed (a _PBWriteMap)."
 PBTxState >> mwrites
   ^ mwrites.
-
-"The cells set blindly, which must still exist at commit (name -> true, a
- _PBWriteMap)."
-PBTxState >> mexpected
-  ^ mexpected.
 
 PBTxState >> state
   ^ state.
@@ -294,53 +273,46 @@ PBTxState >> state
 PBTxState >> isActive
   ^ state == #active.
 
-"The receiver; PBUserError unless it is active (ProtoBase _check_active)."
+"The receiver; PBUserError unless it is active (proto_db _check_active)."
 PBTxState >> checkActive
   state == #active ifFalse: [
     ^ PBUserError signal: 'The transaction is ' , state asString , '; start a new one'].
   ^ self.
 
-"A copy whose reads also map aName to aToken."
-PBTxState >> withRead: aName token: aToken
-  ^ PBTxState basicNew _setReads: (reads with: aName token: aToken) writes: writes
-    replaced: replaced mreads: mreads mwrites: mwrites mexpected: mexpected state: state.
+"A copy whose read log is aLog."
+PBTxState >> withLog: aLog
+  ^ PBTxState basicNew _setLog: aLog writes: writes mwrites: mwrites state: state.
 
-"A copy whose mreads also map aName to aToken."
-PBTxState >> withMutableRead: aName token: aToken
-  ^ PBTxState basicNew _setReads: reads writes: writes replaced: replaced
-    mreads: (mreads with: aName token: aToken) mwrites: mwrites mexpected: mexpected state: state.
+"A copy whose log also holds the precondition (aUnit, aToken), unless aUnit is recorded (R9). aUnit is
+ never fine (a root, presence, names or cell unit): its record never escalates, so it computes no base
+ token here, inside a swap (module comment)."
+PBTxState >> recording: aUnit expected: aToken
+  aUnit isFine ifTrue: [
+    ^ PBUserError signal: 'PBTxState recording:expected: takes no fine unit (' , aUnit printString
+      , '); record it with PBReadLog record:expected:in:reading:writing:'].
+  (log includes: aUnit) ifTrue: [^ self].
+  ^ self withLog: (log record: aUnit expected: aToken).
 
-"A copy whose writes map aName to aValue (a value, or PBTxState removed). The
- name is marked replaced when aBoolean is true, or when its previous write in
- this transaction was a removal (ProtoBase set_root_object), or when aValue is
- a removal (remove_root_object); a mark is never cleared."
-PBTxState >> withWrite: aName value: aValue replace: aBoolean
-  | marked |
-  marked := (aBoolean or: [aValue == Removed])
-    or: [(writes includesKey: aName) and: [(writes at: aName) == Removed]].
-  ^ PBTxState basicNew _setReads: reads writes: (writes with: aName value: aValue)
-    replaced: (marked ifTrue: [replaced with: aName value: true] ifFalse: [replaced])
-    mreads: mreads mwrites: mwrites mexpected: mexpected state: state.
+"A copy whose writes map the root aName to aValue (a value, or PBTxState removed)."
+PBTxState >> withWrite: aName value: aValue
+  ^ PBTxState basicNew _setLog: log writes: (writes with: aName value: aValue) mwrites: mwrites state: state.
 
-"A copy whose mwrites map aName to aValue (a value, or PBTxState removed); a
- blind set (aBoolean true) also enters mexpected."
-PBTxState >> withMutableWrite: aName value: aValue expected: aBoolean
-  ^ PBTxState basicNew _setReads: reads writes: writes replaced: replaced mreads: mreads
-    mwrites: (mwrites with: aName value: aValue)
-    mexpected: (aBoolean ifTrue: [mexpected with: aName value: true] ifFalse: [mexpected]) state: state.
+"A copy whose mwrites map the cell aName to aValue (a value, or PBTxState removed)."
+PBTxState >> withMutableWrite: aName value: aValue
+  ^ PBTxState basicNew _setLog: log writes: writes mwrites: (mwrites with: aName value: aValue) state: state.
 
 "Whether the transaction has nothing to publish: no root and no cell written
- (ProtoBase _commit returns at once then, plan call C16)."
+ (proto_db _commit returns at once then, plan call C16)."
 PBTxState >> hasNoWrites
   ^ writes isEmpty and: [mwrites isEmpty].
 
 "A copy in the state aSymbol."
 PBTxState >> withState: aSymbol
-  ^ PBTxState basicNew _setReads: reads writes: writes replaced: replaced mreads: mreads mwrites: mwrites
-    mexpected: mexpected state: aSymbol.
+  ^ PBTxState basicNew _setLog: log writes: writes mwrites: mwrites state: aSymbol.
 
 PBTxState >> printOn: aStream
-  aStream nextPutAll: 'PBTxState('; print: state; nextPutAll: ', '; print: reads size; nextPutAll: ' reads)'.
+  aStream nextPutAll: 'PBTxState('; print: state; nextPutAll: ', '; print: log preconditions size;
+    nextPutAll: ' preconditions)'.
 
 PBTxState _initializeMarks.
 
@@ -387,7 +359,8 @@ PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRo
   dbRoot := aDatabaseRoot.
   objects := aDatabaseRoot objects.
   mutables := aDatabaseRoot mutables.
-  bookkeeping := Atom on: PBTxState initial.
+  "The read log's escalations expect the token of the root's base value (R8, rc6 _base_whole_token)."
+  bookkeeping := Atom on: (PBTxState initialWithLog: (PBReadLog wholeToken: [:aRoot | self _baseWholeToken: aRoot])).
   retry := Atom on: nil.
   ^ self.
 
@@ -476,50 +449,108 @@ PBTransaction >> isActive
 PBTransaction >> _activeState
   ^ bookkeeping value checkActive.
 
-"Root name -> token of every root read so far (module comment), a PBFrozenDict."
-PBTransaction >> readSet
-  ^ bookkeeping value reads asFrozenDict.
+"The read log (a PBReadLog, preconditions.st): its preconditions answer unit -> token in
+ first-observation order (rc6 tr._read_log). In any state: a test-visible diagnostic."
+PBTransaction >> _readLog
+  ^ bookkeeping value log.
 
-"Cell name -> token of every mutable cell read so far, a PBFrozenDict."
-PBTransaction >> mutableReadSet
-  ^ bookkeeping value mreads asFrozenDict.
+"=== units ===================================================================="
+
+PBTransaction >> _rootUnit: aName
+  ^ PBUnit kind: #root root: aName key: nil index: nil.
+
+PBTransaction >> _cellUnit: aName
+  ^ PBUnit kind: #cell root: nil key: aName index: nil.
+
+"The unit a read of the root aName records, whose base value is aValue (rc6 _record_root_read): a
+ collection root's whole value (#whole: coarser than rc6's #rootPresence of a linked collection, which
+ Task 9 brings, and safe, P-A), else #root (an absent root, an object or plain root, a reserved root,
+ R37)."
+PBTransaction >> _readUnitOf: aName value: aValue
+  ((aValue ~~ PBTxState missing and: [(aName beginsWith: '__') not]) and: [self _isCollection: aValue])
+    ifTrue: [^ PBUnit kind: #whole root: aName key: nil index: nil].
+  ^ self _rootUnit: aName.
+
+"Whether aValue is a collection root's value (rc6 R1: a Dictionary, HashDictionary, Set, CountedSet,
+ RepeatedKeysDictionary or List). Interim: a subclass counts too; rc6's rule that a subclass overriding a
+ listed operation is an object root (linking.py:316-342, N5) comes with the linked collections and their
+ closed list of operations (Task 9, PBLinking isFineGrained:). Either way the read compares the whole
+ value."
+PBTransaction >> _isCollection: aValue
+  ^ { PBDictionary. PBHashDictionary. PBSet. PBCountedSet. PBRepeatedKeysDictionary. PBList }
+    anySatisfy: [:cls | aValue isKindOf: cls].
+
+"The expected token of the #whole unit of aRootName: the token of its base value (R8, rc6
+ _base_whole_token). The read log's escalations ask it, outside any compare-and-swap."
+PBTransaction >> _baseWholeToken: aRootName
+  ^ PBTokens of: (objects getAt: aRootName default: PBTxState missing).
+
+"Records (aUnit, aToken) into the read log, unless aUnit is recorded, while the transaction is active:
+ the record of a fine unit (R66), whose escalation's base token PBReadLog computes outside the
+ compare-and-swap."
+PBTransaction >> _record: aUnit expected: aToken
+  PBReadLog record: aUnit expected: aToken in: bookkeeping
+    reading: [:st | st checkActive log] writing: [:st :aLog | st withLog: aLog].
+
+"Records the non-fine aUnit, unless recorded, with the token aTokenBlock answers (evaluated outside the
+ swap, only when the current state does not hold the unit), while the transaction is active."
+PBTransaction >> _observe: aUnit token: aTokenBlock
+  | token |
+  (bookkeeping value log includes: aUnit) ifTrue: [^ self].
+  token := aTokenBlock value.
+  bookkeeping swap: [:st | st checkActive recording: aUnit expected: token].
 
 "=== roots ===================================================================="
 
-"The value of the root aName (nil when absent). The transaction's own write
- comes first; otherwise the snapshot's value, and the first read of aName
- records its token (absence included)."
+"The value of the root aName (nil when absent). The transaction's own write comes first and records
+ nothing (R9); otherwise the base's value, whose read records its unit (_readUnitOf:value:) with the
+ token of that value, #absent for an absent root (rc6 get_root_object)."
 PBTransaction >> getRootObject: aName
   | st value |
   _PBNameCheck check: aName what: 'root'.
   st := self _activeState.
   (st writes includesKey: aName) ifTrue: [^ self _written: (st writes at: aName)].
   value := objects getAt: aName default: PBTxState missing.
-  (st reads includesKey: aName) ifFalse: [self _recordRead: aName token: (PBTokens of: value) in: #reads].
+  self _observe: (self _readUnitOf: aName value: value) token: [PBTokens of: value].
   ^ value == PBTxState missing ifTrue: [nil] ifFalse: [value].
 
-"The names of the roots as this transaction sees them, sorted. Nothing is
- recorded: to create a root only when it is absent, test getRootObject:,
- whose read is recorded (ProtoBase root_names)."
+"The names of the roots as this transaction sees them, sorted. Records #rootNames with the token of the
+ base's name tuple: a concurrent creation or removal of any root conflicts, a change of a root's value
+ does not (rc6 root_names)."
 PBTransaction >> rootNames
+  self _activeState.
+  self _observe: (PBUnit kind: #rootNames root: nil key: nil index: nil)
+    token: [PBTokens of: (PBTuple withAll: objects keys)].
   ^ self _namesOf: objects written: self _activeState writes.
 
 "=== mutable cells ============================================================"
 
-"The value of the mutable cell aName (nil when absent); the first read records
- its token in mreads (ProtoBase get_mutable)."
+"The value of the mutable cell aName (nil when absent): the transaction's own write, else the base's
+ value, whose first observation records #cell (rc6 get_mutable)."
 PBTransaction >> getMutable: aName
-  | st value |
+  | value seen |
   _PBNameCheck check: aName what: 'mutable'.
-  st := self _activeState.
-  (st mwrites includesKey: aName) ifTrue: [^ self _written: (st mwrites at: aName)].
-  value := mutables getAt: aName default: PBTxState missing.
-  (st mreads includesKey: aName) ifFalse: [self _recordRead: aName token: (PBTokens of: value) in: #mreads].
+  seen := self _cellObservation: aName.
+  bookkeeping swap: [:st | | current |
+    current := st checkActive.
+    value := self _mutableView: aName in: current base: seen first.
+    self _observeCell: aName in: current token: seen last].
   ^ value == PBTxState missing ifTrue: [nil] ifFalse: [value].
 
-"The names of the mutable cells as this transaction sees them, sorted; not
- recorded."
+"The value of the mutable cell aName in the base (nil when absent): never the transaction's own write,
+ and not recorded (rc6 snapshot_mutable). A caller that needs the read validated at commit reads the cell
+ with getMutable: too."
+PBTransaction >> snapshotMutable: aName
+  _PBNameCheck check: aName what: 'mutable'.
+  self _activeState.
+  ^ mutables getAt: aName.
+
+"The names of the mutable cells as this transaction sees them, sorted. Records #cellNames with the token
+ of the base's name tuple (rc6 mutable_names)."
 PBTransaction >> mutableNames
+  self _activeState.
+  self _observe: (PBUnit kind: #cellNames root: nil key: nil index: nil)
+    token: [PBTokens of: (PBTuple withAll: mutables keys)].
   ^ self _namesOf: mutables written: self _activeState mwrites.
 
 "=== writes ==================================================================="
@@ -531,92 +562,90 @@ PBTransaction >> _checkNotReserved: aName
   (aName beginsWith: '__') ifTrue: [
     ^ PBValidationError signal: 'Root names starting with ''__'' are reserved for the format, not ' , (PBCodec repr: aName)].
 
-"Sets the root aName to aValue at commit (ProtoBase set_root_object): merged
- into the current value when the root was neither read nor replaced and the
- value is a collection with a complete log (design spec 7.3 step 4)."
+"Sets the root aName to aValue at commit (rc6 set_root_object): the root is replaced, and its #root unit
+ records the base's token (absent included), also when the root was not read: at commit the root must
+ still hold its base value, or the commit conflicts (R11: no last writer wins, no merge). A collection
+ built separately replaces the root too. The checks come in proto_db's order: the name, the '__' prefix
+ the format reserves, the value (PBCodec canonical:for: with the holder Root 'name'), and only then the
+ state."
 PBTransaction >> setRootObject: aName value: aValue
-  ^ self setRootObject: aName value: aValue replace: false.
-
-"As setRootObject:value:; with aBoolean true the value is stored as written
- (last writer wins, no merge), and the name stays marked replaced for the rest
- of the transaction. The checks come in ProtoBase's order: the name, the '__'
- prefix the format reserves, replace:, the value (PBCodec canonical:for: with
- the holder Root 'name'), and only then the state."
-PBTransaction >> setRootObject: aName value: aValue replace: aBoolean
   | value |
   _PBNameCheck check: aName what: 'root'.
   self _checkNotReserved: aName.
-  (aBoolean == true or: [aBoolean == false]) ifFalse: [
-    ^ PBValidationError signal: 'replace must be a Boolean, not ' , aBoolean printString].
   value := PBCodec canonical: aValue for: ['Root ' , (PBCodec repr: aName)].
-  bookkeeping swap: [:st | st checkActive withWrite: aName value: value replace: aBoolean].
+  self _write: aName value: value.
 
-"Removes the root aName at commit (a no-op if it is absent then); a later set
- of the name in this transaction replaces (proto_db remove_root_object). As in
- proto_db 2.0.0rc4, the name is checked, then the '__' prefix the format
- reserves, then the state."
+"Removes the root aName at commit (rc6 remove_root_object): records #root with the base's token, so a
+ concurrent change, removal or creation (when absent in the base) conflicts. The name is checked, then
+ the '__' prefix the format reserves, then the state."
 PBTransaction >> removeRootObject: aName
   _PBNameCheck check: aName what: 'root'.
   self _checkNotReserved: aName.
-  bookkeeping swap: [:st | st checkActive withWrite: aName value: PBTxState removed replace: true].
+  self _write: aName value: PBTxState removed.
 
-"Creates the mutable cell aName holding aValue at commit and answers its
- PBMutableObject (ProtoBase new_mutable). The cell's absence in this
- transaction's view is recorded in mreads, so a concurrent creator makes one of
- the two commits conflict; an existing cell is PBValidationError, after its
- read is recorded, as in ProtoBase."
+"Records the #root unit of aName (rc6 _observe_root) and the write of aValue (a value or PBTxState
+ removed), in one swap."
+PBTransaction >> _write: aName value: aValue
+  | unit token |
+  unit := self _rootUnit: aName.
+  (bookkeeping value log includes: unit) ifFalse: [
+    token := PBTokens of: (objects getAt: aName default: PBTxState missing)].
+  bookkeeping swap: [:st | | current |
+    current := st checkActive.
+    (current log includes: unit) ifFalse: [current := current recording: unit expected: token].
+    current withWrite: aName value: aValue].
+
+"Creates the mutable cell aName holding aValue at commit and answers its PBMutableObject (rc6
+ new_mutable). The cell is observed first (its absence recorded, R8), so a concurrent creator makes one
+ of the two commits conflict; an existing cell is PBValidationError, after its observation is recorded."
 PBTransaction >> newMutable: aName value: aValue
-  | value exists |
+  | value exists seen |
   _PBNameCheck check: aName what: 'mutable'.
   value := PBCodec canonical: aValue for: ['Mutable ' , (PBCodec repr: aName)].
-  bookkeeping swap: [:st |
-    | current view |
+  seen := self _cellObservation: aName.
+  bookkeeping swap: [:st | | current |
     current := st checkActive.
-    view := self _mutableView: aName in: current.
-    ((current mwrites includesKey: aName) or: [current mreads includesKey: aName]) ifFalse: [
-      current := current withMutableRead: aName token: (PBTokens of: view)].
-    exists := view ~~ PBTxState missing.
-    exists ifTrue: [current] ifFalse: [current withMutableWrite: aName value: value expected: false]].
+    exists := (self _mutableView: aName in: current base: seen first) ~~ PBTxState missing.
+    current := self _observeCell: aName in: current token: seen last.
+    exists ifTrue: [current] ifFalse: [current withMutableWrite: aName value: value]].
   exists ifTrue: [^ PBValidationError signal: 'Mutable ' , (PBCodec repr: aName) , ' already exists'].
   ^ PBMutableObject name: aName.
 
-"Sets the existing mutable cell aName to aValue at commit (ProtoBase
- set_mutable): stored as written, never merged. An absent cell is
- PBValidationError. A set with no earlier write of the cell in this
- transaction is blind: the cell must still exist at commit (mexpected), but a
- concurrent set is not a conflict."
+"Sets the existing mutable cell aName to aValue at commit (rc6 set_mutable): stored as written, never
+ merged. An absent cell is PBValidationError. The precondition is the cell's base value: any concurrent
+ change or removal of the cell is a conflict, also for a set without a prior read, and also when aValue
+ is the base value (R10)."
 PBTransaction >> setMutable: aName value: aValue
-  | value absent |
+  | value absent seen |
   _PBNameCheck check: aName what: 'mutable'.
   value := PBCodec canonical: aValue for: ['Mutable ' , (PBCodec repr: aName)].
-  bookkeeping swap: [:st |
-    | current |
+  seen := self _cellObservation: aName.
+  bookkeeping swap: [:st | | current |
     current := st checkActive.
-    absent := (self _mutableView: aName in: current) == PBTxState missing.
-    absent
-      ifTrue: [current]
-      ifFalse: [current withMutableWrite: aName value: value expected: (current mwrites includesKey: aName) not]].
+    absent := (self _mutableView: aName in: current base: seen first) == PBTxState missing.
+    current := self _observeCell: aName in: current token: seen last.
+    absent ifTrue: [current] ifFalse: [current withMutableWrite: aName value: value]].
   absent ifTrue: [
     ^ PBValidationError signal: 'Mutable ' , (PBCodec repr: aName) , ' does not exist; create it with newMutable:value:'].
 
-"Removes the existing mutable cell aName at commit (ProtoBase remove_mutable);
- an absent cell is PBValidationError. A cell removed meanwhile by a concurrent
- commit makes the removal a no-op, not a conflict."
+"Removes the existing mutable cell aName at commit (rc6 remove_mutable); an absent cell is
+ PBValidationError. The precondition is the cell's base value: a cell changed or removed meanwhile by a
+ concurrent commit is a conflict."
 PBTransaction >> removeMutable: aName
-  | absent |
+  | absent seen |
   _PBNameCheck check: aName what: 'mutable'.
-  bookkeeping swap: [:st |
-    | current |
+  seen := self _cellObservation: aName.
+  bookkeeping swap: [:st | | current |
     current := st checkActive.
-    absent := (self _mutableView: aName in: current) == PBTxState missing.
-    absent ifTrue: [current] ifFalse: [current withMutableWrite: aName value: PBTxState removed expected: false]].
+    absent := (self _mutableView: aName in: current base: seen first) == PBTxState missing.
+    current := self _observeCell: aName in: current token: seen last.
+    absent ifTrue: [current] ifFalse: [current withMutableWrite: aName value: PBTxState removed]].
   absent ifTrue: [^ PBValidationError signal: 'Mutable ' , (PBCodec repr: aName) , ' does not exist'].
 
 "=== factories ================================================================"
 
-"A new empty collection of aClass, while the transaction is active. It is
- built empty in this process, so its log is complete: a blind write of it
- merges (design spec 7.2)."
+"A new empty collection of aClass, while the transaction is active. Assigned to a root, it replaces it,
+ compared against the base (R11)."
 PBTransaction >> _new: aClass
   self _activeState.
   ^ aClass new.
@@ -637,7 +666,7 @@ PBTransaction >> newCountedSet
   ^ self _new: PBCountedSet.
 
 "A new PBObject with the attributes anArray (name -> value Associations), as
- ProtoBase's new_object(**attributes)."
+ proto_db's new_object(**attributes)."
 PBTransaction >> newObject: anArray
   self _activeState.
   ^ PBObject withAll: anArray.
@@ -650,7 +679,7 @@ PBTransaction >> abort
   bookkeeping swap: [:st | st checkActive withState: #aborted].
 
 "Commits the writes (design spec 7.3): the space's publisher validates the
- reads against the newest root, merges, saves and publishes. This call queues
+ preconditions against the newest root, applies the writes, saves and publishes. This call queues
  the commit on the space's round runner as a PBCommitEntry (round.st) and
  waits for its Future (PBObjectSpace >> _commitEntry:): the runner decides
  the commits queued together as one group (proto_db D52) and, while the root
@@ -661,8 +690,8 @@ PBTransaction >> abort
  actor. willRetry is false, and the entry its own caller, unless the
  transaction is an attempt of run: (the cluster round's held retries,
  cluster/round.st; the standalone round reads neither). A transaction with no writes publishes
- nothing (plan call C16). PBConflictError when a root or cell it read
- changed, or a merge conflicts; PBTimeoutError when the root lock is not
+ nothing and never conflicts (R23, plan call C16). PBConflictError when a precondition does not hold
+ (the database removed included); PBTimeoutError when the root lock is not
  taken within the space's lockTimeout; PBOutcomeUnknownError when the
  publish failed and its outcome could not be decided. The transaction ends
  either way: committed, or aborted after a failure (proto_db commit)."
@@ -680,18 +709,26 @@ PBTransaction >> commit
 
 "=== the build (on the publisher, under the root lock) ========================"
 
+"The reserved root of an older release's intents mode, dropped by every commit (R55)."
+PBTransaction class >> intentLogRoot
+  ^ '__intentLog'.
+
+"The reserved root of a commit report (rc6 D77): protoBaseST writes none, so every commit drops it."
+PBTransaction class >> commitReportRoot
+  ^ '__commitReport'.
+
 "The new PBSpaceRoot of this transaction's commit on the root record
  aRootRecord, read under the root lock (nil: an empty space), unsaved, built
- after the validation of the reads (ProtoBase _build_root, design spec 7.3
- steps 3 and 4). PBConflictError when a root or cell read changed, a blindly
- set cell was removed, or the database no longer exists."
+ after the validation of the preconditions (rc6 _build_root). PBConflictError when a precondition does
+ not hold or the database no longer exists."
 PBTransaction >> _buildOn: aRootRecord
   ^ self _buildOn: aRootRecord stamp: nil.
 
 "As _buildOn:, with aStampOrNil: nil for a standalone commit (the same root, byte for byte),
  { term. epoch } for a cluster commit, whose space root carries the stamp and the root it was
  built on as its previous (PBSpaceRoot databases:stamp:previous:, proto_db _build_root with a
- _ClusterStamp)."
+ _ClusterStamp). Engine code only: the validation compares tokens, the application sets and removes
+ entries (P-C)."
 PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil
   | st space current root newObjects currentObjects cells newRoot |
   st := bookkeeping value.
@@ -708,17 +745,17 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil
       root := space _databaseRootNamed: database name in: current.
       root isNil ifTrue: [^ (PBConflictError text: 'Database ' , (PBCodec repr: database name) , ' no longer exists'
         unit: nil database: database name) signal].
-      self _checkReads: st reads in: root objects what: 'Root'.
-      (st mreads isEmpty and: [st mexpected isEmpty]) ifFalse: [self _checkMutables: root mutables in: st]].
+      self _checkPreconditions: st log roots: root objects cells: root mutables].
   currentObjects := root objects.
   newObjects := currentObjects.
   st writes keysAndValuesDo: [:name :value |
     value == PBTxState removed
       ifTrue: [(newObjects has: name) ifTrue: [newObjects := newObjects removeAt: name]]
-      ifFalse: [
-        newObjects := newObjects setAt: name value: (((st reads includesKey: name) or: [st replaced includesKey: name])
-          ifTrue: [value]
-          ifFalse: [self _merged: value onto: (currentObjects getAt: name default: PBTxState missing)])]].
+      ifFalse: [newObjects := newObjects setAt: name value: value]].
+  "R55 and D77: the leftovers of other writers, unless this transaction wrote them."
+  { PBTransaction intentLogRoot. PBTransaction commitReportRoot } do: [:name |
+    ((st writes includesKey: name) not and: [currentObjects has: name]) ifTrue: [
+      newObjects := newObjects removeAt: name]].
   cells := root mutables.
   st mwrites keysAndValuesDo: [:name :value |
     value == PBTxState removed
@@ -728,60 +765,62 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil
     committedAt: (PBDatabaseRoot committedAfter: root committedAt) origin: root origin previous: root.
   ^ PBSpaceRoot databases: (current databases setAt: database name value: newRoot) stamp: aStampOrNil previous: current.
 
-"PBConflictError unless every token of aReadMap is the token of the same name
- in aDictionary now (ProtoBase _same_token). The conflict names the unit of
- the name (module comment): aKind 'Root' or 'Mutable'."
-PBTransaction >> _checkReads: aReadMap in: aDictionary what: aKind
-  aReadMap keysAndValuesDo: [:name :token |
-    (PBTokens same: token as: (PBTokens of: (aDictionary getAt: name default: PBTxState missing))) ifFalse: [
-      ^ (PBConflictError text: aKind , ' ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
-          , ' was changed by a concurrent commit'
-        unit: (self _conflictUnitFor: name kind: aKind)
-        database: database name) signal]].
+"The full validation of aLog against the current root map anObjects and mutable table aCells (rc6
+ _check_roots, then _check_mutables): PBConflictError naming the first root unit, in recording order,
+ whose precondition does not hold, else the first cell unit. A range (Task 15) has no validation yet: a
+ log holding one is PBUnexpectedError, never a commit that skipped it."
+PBTransaction >> _checkPreconditions: aLog roots: anObjects cells: aCells
+  | pre |
+  pre := aLog preconditions.
+  pre do: [:each |
+    (self _isCellKind: each key kind) ifFalse: [
+      (self _rootViolation: each key expected: each value in: anObjects) ifNotNil: [:error | ^ error signal]]].
+  aLog ranges isEmpty ifFalse: [
+    ^ PBUnexpectedError signal: 'PBTransaction: the commit has no validation of a range precondition yet'].
+  pre do: [:each |
+    (self _isCellKind: each key kind) ifTrue: [
+      (self _cellViolation: each key expected: each value in: aCells) ifNotNil: [:error | ^ error signal]]].
 
-"The unit a changed read of aName names (module comment, P4-26): aKind 'Mutable' is its #cell unit;
- a root is its #whole unit when its base value is a collection, else its #root unit."
-PBTransaction >> _conflictUnitFor: aName kind: aKind
-  aKind = 'Mutable' ifTrue: [^ PBUnit kind: #cell root: nil key: aName index: nil].
-  ^ PBUnit kind: ((self _isCollection: (objects getAt: aName default: PBTxState missing)) ifTrue: [#whole] ifFalse: [#root])
-    root: aName key: nil index: nil.
+PBTransaction >> _isCellKind: aKind
+  ^ aKind == #cell or: [aKind == #cellNames].
 
-"Whether aValue is a collection root's value (rc6 R1: a Dictionary, HashDictionary, Set, CountedSet,
- RepeatedKeysDictionary or List). Interim (P4-26): a subclass counts too; rc6's rule that a subclass
- overriding a listed operation is an object root (linking.py:316-342, N5) is not applied here; Task 8's
- classification applies it."
-PBTransaction >> _isCollection: aValue
-  ^ { PBDictionary. PBHashDictionary. PBSet. PBCountedSet. PBRepeatedKeysDictionary. PBList }
-    anySatisfy: [:cls | aValue isKindOf: cls].
+"The PBConflictError naming aUnit when its precondition anExpected does not hold against the root map
+ anObjects, else nil (rc6 _root_violation, its texts): #root and #whole compare the token of the root's
+ current value, #rootNames the token of the current name tuple. A kind this commit cannot validate yet
+ is PBUnexpectedError: a precondition is never skipped."
+PBTransaction >> _rootViolation: aUnit expected: anExpected in: anObjects
+  | kind holds |
+  kind := aUnit kind.
+  (kind == #root or: [kind == #whole])
+    ifTrue: [holds := PBTokens same: anExpected as: (PBTokens of: (anObjects getAt: aUnit root default: PBTxState missing))]
+    ifFalse: [
+      kind == #rootNames ifFalse: [
+        ^ PBUnexpectedError signal: 'PBTransaction: the commit has no validation of a ' , aUnit kindName
+          , ' precondition yet (' , aUnit printString , ')'].
+      (PBTokens same: anExpected as: (PBTokens of: (PBTuple withAll: anObjects keys))) ifTrue: [^ nil].
+      ^ self _conflict: 'The root names of database ' , (PBCodec repr: database name)
+        , ' were changed by a concurrent commit' unit: aUnit].
+  holds ifTrue: [^ nil].
+  ^ self _conflict: 'Root ' , (PBCodec repr: aUnit root) , ' of database ' , (PBCodec repr: database name)
+    , ' was changed by a concurrent commit' unit: aUnit.
 
-"ProtoBase _check_mutables: a read cell that changed, or a blindly set cell
- that is gone, is PBConflictError naming the #cell unit."
-PBTransaction >> _checkMutables: aDictionary in: aState
-  self _checkReads: aState mreads in: aDictionary what: 'Mutable'.
-  aState mexpected keysAndValuesDo: [:name :ignored |
-    (aDictionary has: name) ifFalse: [
-      ^ (PBConflictError text: 'Mutable ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
-          , ' was removed by a concurrent commit'
-        unit: (PBUnit kind: #cell root: nil key: name index: nil) database: database name) signal]].
+"The PBConflictError naming the #cell or #cellNames aUnit when its precondition anExpected does not hold
+ against the mutable table aCells, else nil (rc6 _cell_violation, its texts)."
+PBTransaction >> _cellViolation: aUnit expected: anExpected in: aCells
+  aUnit kind == #cell ifTrue: [
+    (PBTokens same: anExpected as: (PBTokens of: (aCells getAt: aUnit key default: PBTxState missing))) ifTrue: [^ nil].
+    ^ self _conflict: 'Mutable ' , (PBCodec repr: aUnit key) , ' of database ' , (PBCodec repr: database name)
+      , ' was changed by a concurrent commit' unit: aUnit].
+  (PBTokens same: anExpected as: (PBTokens of: (PBTuple withAll: aCells keys))) ifTrue: [^ nil].
+  ^ self _conflict: 'The mutable cell names of database ' , (PBCodec repr: database name)
+    , ' were changed by a concurrent commit' unit: aUnit.
 
-"The value to store for a root written but neither read nor replaced
- (ProtoBase _merged): aValue rebased onto aCurrent when aValue is a collection
- with a complete log and aCurrent exists and is of the same class; aValue
- otherwise (last writer wins). An indexed aCurrent is merged as any other: the
- replay runs its mutators, which maintain its indexes, then the logged index
- definitions (PBIndexedCollection >> rebaseOnto:; an index created by this log
- and concurrently is PBConflictError). An extractor runs here, in the build, and
- its exception passes through unwrapped and fails only this commit, standalone, in a group commit
- and in a cluster round (ruling IQ1);
- a vector index or an index of an unknown kind on aCurrent is PBNotSupportedError."
-PBTransaction >> _merged: aValue onto: aCurrent
-  aCurrent == PBTxState missing ifTrue: [^ aValue].
-  ((aValue isKindOf: PBIndexedCollection) and: [aValue isMergeable and: [aCurrent class == aValue class]])
-    ifFalse: [^ aValue].
-  ^ aValue rebaseOnto: aCurrent.
+"A PBConflictError of aText, rc6's '(unit KIND)' appended, naming aUnit and the database."
+PBTransaction >> _conflict: aText unit: aUnit
+  ^ PBConflictError text: aText , ' (unit ' , aUnit enumName , ')' unit: aUnit database: database name.
 
 "The atoms written as roots or cells, which the publisher saves before it
- takes the root lock (ProtoBase _commit saves each written Atom before
+ takes the root lock (proto_db _commit saves each written Atom before
  _commit_root); atoms nested in a plain value are saved with the new root."
 PBTransaction >> _writtenAtoms
   | st out |
@@ -791,42 +830,39 @@ PBTransaction >> _writtenAtoms
     map keysAndValuesDo: [:name :value | (value isKindOf: PBAtom) ifTrue: [out addLast: value]]].
   ^ out asArray.
 
-"After a successful publish: every collection this transaction wrote has had
- its log replayed, so it and the versions derived from it are no longer
- mergeable (D33; ProtoBase clears _log_complete on each written value)."
-PBTransaction >> _markConsumed
-  | st |
-  st := bookkeeping value.
-  { st writes. st mwrites } do: [:map |
-    map keysAndValuesDo: [:name :value |
-      (value isKindOf: PBIndexedCollection) ifTrue: [value markConsumed]]].
-
 "=== helpers =================================================================="
 
 PBTransaction >> _written: aValue
   ^ aValue == PBTxState removed ifTrue: [nil] ifFalse: [aValue].
 
-"The cell aName as aState's transaction sees it: its own write, else the
- snapshot's value; PBTxState missing when absent (ProtoBase _mutable_view,
- without recording)."
-PBTransaction >> _mutableView: aName in: aState
+"{ the base value of the cell aName (PBTxState missing when absent). the token its #cell unit expects,
+ nil when the log holds the unit already }, read outside any swap: the base is immutable, so both are
+ exact in every attempt of the swap that uses them."
+PBTransaction >> _cellObservation: aName
+  | value |
+  value := mutables getAt: aName default: PBTxState missing.
+  ^ { value. (bookkeeping value log includes: (self _cellUnit: aName)) ifTrue: [nil] ifFalse: [PBTokens of: value] }.
+
+"The cell aName as aState's transaction sees it: its own write, else aBase, the base's value;
+ PBTxState missing when absent (proto_db _mutable_view, the value part)."
+PBTransaction >> _mutableView: aName in: aState base: aBase
   | value |
   (aState mwrites includesKey: aName) ifTrue: [
     value := aState mwrites at: aName.
     ^ value == PBTxState removed ifTrue: [PBTxState missing] ifFalse: [value]].
-  ^ mutables getAt: aName default: PBTxState missing.
+  ^ aBase.
 
-"Records aToken for aName in the map aSelector (#reads or #mreads), unless a
- read recorded it meanwhile, and only while the transaction is active."
-PBTransaction >> _recordRead: aName token: aToken in: aSelector
-  bookkeeping swap: [:st |
-    | current |
-    current := st checkActive.
-    ((current perform: aSelector) includesKey: aName)
-      ifTrue: [current]
-      ifFalse: [aSelector == #reads
-        ifTrue: [current withRead: aName token: aToken]
-        ifFalse: [current withMutableRead: aName token: aToken]]].
+"aState with the cell aName observed (proto_db _mutable_view, the record part): unless aState wrote the
+ cell, its #cell unit records aToken, the base's token (_cellObservation:), once (R8, R9)."
+PBTransaction >> _observeCell: aName in: aState token: aToken
+  | unit |
+  (aState mwrites includesKey: aName) ifTrue: [^ aState].
+  unit := self _cellUnit: aName.
+  (aState log includes: unit) ifTrue: [^ aState].
+  aToken isNil ifTrue: [
+    ^ PBUnexpectedError signal: 'PBTransaction: the #cell unit of ' , (PBCodec repr: aName)
+      , ' left the read log, which only grows by root and cell units'].
+  ^ aState recording: unit expected: aToken.
 
 "The sorted names of aDictionary (a PBDictionary) as changed by aWrites."
 PBTransaction >> _namesOf: aDictionary written: aWrites

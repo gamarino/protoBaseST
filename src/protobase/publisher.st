@@ -42,19 +42,18 @@ A round runs these steps in order:
      builds the new SpaceRoot on it (PBTransaction >> _buildOn:, proto_db
      _build_root), and saves it; the record of that saved root, with the
      epoch of step 2 plus one, is the next build's root. A build error (a
-     conflict, a failed merge, even an unexpected error) is that entry's
+     conflict, even an unexpected error) is that entry's
      alone: nothing of it is published and the others go on;
   5. when some entry was built, it saves nothing more and syncs the segments
-     once (flushSegment): the path copies, merged values and roots of every
-     build;
+     once (flushSegment): the path copies and roots of every build;
   6. it publishes the last build's root record once, with the epoch of the
      root read in step 2 plus one (1 for an empty space): replaceRoot: checks
      that epoch against the current root again. The storage epoch advances
      once per round; every commit keeps its own DatabaseRoot in the version
      chain;
-  7. after success it marks every collection each built transaction wrote as
-     consumed (D33). The spec also names a last-known root updated here; it
-     has no reader (proto_db reads one only in a cluster), so none is kept;
+  7. after success every built entry is published (the spec also names a
+     last-known root updated here; it has no reader, proto_db reads one only
+     in a cluster, so none is kept);
   8. when the publish fails, it reads space.root again, still under the lock:
      the round's own root means the round succeeded; the root it was built on
      (same epoch) proves that nothing was published, and the original error
@@ -72,16 +71,12 @@ lock in step 2, which is the root the validation of step 3 compared the first
 entry's reads with, as in proto_db's _standalone_round: a root that moved
 since the transaction started is validated, not overwritten.
 
-The builder is the library's validation and merge (rebaseOnto: replays a log
-through the collections' own mutators). The one application code it runs is an
-extractor (PBKeySpec registerExtractor:block:version:), when a merge onto an
-indexed current evaluates it (ruling IQ1, as proto_db, whose KeySpec.extract
-runs it in the commit): its exception, of whatever class, passes through
-unchanged (never wrapped) and is that entry's build error alone (steps 3 and 4),
-so only the commit whose merge ran it fails and the others of the round go on, as
-in a cluster round (cluster/round.st).
-An extractor must be pure and quick: a slow one delays the round, under the root
-lock."
+The builder is the library's validation of the preconditions and the application
+of the writes (PBTransaction >> _buildOn:, phase 4): engine code only, which
+compares tokens and sets entries. No application code runs under the root lock
+(rc6 P-C): the blind-write merge, whose replay ran extractors here (ruling IQ1),
+is retired (phase 4, Task 8). An unexpected error of a build is that entry's
+build error alone (steps 3 and 4), as in a cluster round (cluster/round.st)."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -181,10 +176,7 @@ PBPublisher >> _roundOf: entries at: aCollection into: results
   failure isNil ifFalse: [
     built do: [:i | results at: i put: failure].
     ^ self].
-  built do: [:i |
-    [(entries at: i) transaction ifNotNil: [:t | t _markConsumed].
-     results at: i put: true]
-      on: Error do: [:e | results at: i put: e. e return: nil]].
+  built do: [:i | results at: i put: true].
 
 "The new, unsaved PBSpaceRoot of anEntry built on the root record aRecord
  (nil: an empty space): the transaction's _buildOn:, or version 0 of a new

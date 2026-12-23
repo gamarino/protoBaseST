@@ -14,6 +14,7 @@ tokens are compared with the format's comparisons only (PBKeys orderKey:, PBKeys
                           #indexGroup, index names the index and key is the index key; for #range,
                           key is the PBKeyRange and index its index (nil: the Dictionary's own keys)
   aUnit kindName          rc6's string of the kind ('root_presence')
+  aUnit enumName          rc6's UnitKind name, as conflict texts spell it ('ROOT_PRESENCE')
   aUnit asDictionary      rc6's conformance notation (_unit): kind, root, key, index; no key for a
                           #range unit, no index when it is nil (pre-flight F26)
   aUnit isFine            whether the kind is one R66 counts (rc6 _FINE_KINDS)
@@ -31,6 +32,7 @@ tokens are compared with the format's comparisons only (PBKeys orderKey:, PBKeys
   aLog record: aUnit expected: aToken
   aLog recordRange: aRange, aLog recordRange: aRange covers: anOtherRange
   PBReadLog record: aUnit expected: aToken in: anAtom
+  PBReadLog record: aUnit expected: aToken in: anAtom reading: aReader writing: aWriter
   PBReadLog recordRange: aRange covers: anOtherOrNil in: anAtom
                           the same, into the log anAtom holds (by compare-and-swap; the base token of
                           an escalation computed once, outside it)
@@ -288,6 +290,10 @@ PBUnit >> _keyId
 PBUnit >> kindName
   ^ self class kindNames at: (self class kinds indexOf: kind).
 
+"rc6's UnitKind name, as its conflict texts spell it ('ROOT_PRESENCE')."
+PBUnit >> enumName
+  ^ self kindName collect: [:ch | ch asUppercase].
+
 PBUnit >> isFine
   ^ self class fineKinds includes: kind.
 
@@ -471,6 +477,15 @@ PBReadLog class >> record: aUnit expected: aToken in: anAtom
     escalates: [:log | log _escalatedBy: aUnit]
     with: [:log :token | log record: aUnit expected: aToken wholeToken: token].
 
+"Records (aUnit, aToken) into the log held by the object anAtom holds (a transaction's PBTxState): aReader
+ answers the log of a held object (and may refuse it, as a transaction no longer active), aWriter
+ answers the held object with a new log. Answers the log installed, computing an escalation's base
+ token as record:expected:in: does."
+PBReadLog class >> record: aUnit expected: aToken in: anAtom reading: aReader writing: aWriter
+  ^ self _update: anAtom reading: aReader writing: aWriter
+    escalates: [:log | log _escalatedBy: aUnit]
+    with: [:log :token | log record: aUnit expected: aToken wholeToken: token].
+
 "Records aRange (covering aCoveredOrNil) into the log anAtom holds and answers the log installed."
 PBReadLog class >> recordRange: aRange covers: aCoveredOrNil in: anAtom
   ^ self _update: anAtom
@@ -480,17 +495,24 @@ PBReadLog class >> recordRange: aRange covers: aCoveredOrNil in: anAtom
 "rc6 ReadLog.record's loop over a compare-and-swap: the base token is computed at most once, never
  between reading the log and installing the new one."
 PBReadLog class >> _update: anAtom escalates: anEscalationBlock with: aRecordBlock
-  | token log root new done |
+  ^ self _update: anAtom reading: [:held | held] writing: [:held :aLog | aLog]
+    escalates: anEscalationBlock with: aRecordBlock.
+
+"As _update:escalates:with:, for a log inside the object anAtom holds, read with aReader and put back with
+ aWriter."
+PBReadLog class >> _update: anAtom reading: aReader writing: aWriter escalates: anEscalationBlock with: aRecordBlock
+  | token held log root new done |
   token := NotComputed.
   done := false.
   [done] whileFalse: [
-    log := anAtom value.
+    held := anAtom value.
+    log := aReader value: held.
     root := anEscalationBlock value: log.
     (root notNil and: [token == NotComputed])
       ifTrue: [token := log _wholeTokenOf: root]
       ifFalse: [
         new := aRecordBlock value: log value: token.
-        done := new == log or: [anAtom value: new ifCurrent: log]]].
+        done := new == log or: [anAtom value: (aWriter value: held value: new) ifCurrent: held]]].
   ^ new.
 
 "The log where the recorded aUnit expects aToken (R69, module comment); KeyNotFound when aUnit is not
