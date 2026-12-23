@@ -191,8 +191,10 @@ CaseSide class >> apply: aStep to: t committed: aCommitted
   op = 'blind dict add index' ifTrue: [
     ^ t setRootObject: (aStep at: 2) value: ((t newDictionary setAt: (aStep at: 3) value: (aStep at: 4))
       addIndex: (PBEqualityIndex name: (aStep at: 5) path: 'v'))].
+  "proto_db rc6 removed replace= and protoBaseST setRootObject:value:replace: (R11, decision P4-22): a new
+   collection assigned to a root is the replacement, compared against the root's base value."
   op = 'replace' ifTrue: [
-    ^ t setRootObject: (aStep at: 2) value: (t newDictionary setAt: (aStep at: 3) value: (aStep at: 4)) replace: true].
+    ^ t setRootObject: (aStep at: 2) value: (t newDictionary setAt: (aStep at: 3) value: (aStep at: 4))].
   op = 'list set' ifTrue: [^ t setRootObject: (aStep at: 2) value: (t newList appendLast: (aStep at: 3))].
   op = 'set add' ifTrue: [^ t setRootObject: (aStep at: 2) value: (t newSet add: (aStep at: 3))].
   op = 'set remove' ifTrue: [^ t setRootObject: (aStep at: 2) value: (t newSet remove: (aStep at: 3))].
@@ -209,7 +211,8 @@ CaseSide class >> apply: aStep to: t committed: aCommitted
           kind = 'remove'
             ifTrue: [written := written remove: (aStep at: i + 1)]
             ifFalse: [^ Error signal: 'CaseSide: unknown counted set op ' , kind printString]]].
-    ^ t setRootObject: (aStep at: 2) value: written replace: mode = 'replace'].
+    "'replace' is 'blind' since rc6 (R11: no replace=): a new collection, compared against the base."
+    ^ t setRootObject: (aStep at: 2) value: written].
   op = 'new mutable' ifTrue: [^ t newMutable: (aStep at: 2) value: (aStep at: 3)].
   op = 'set mutable' ifTrue: [^ t setMutable: (aStep at: 2) value: (aStep at: 3)].
   op = 'remove mutable' ifTrue: [^ t removeMutable: (aStep at: 2)].

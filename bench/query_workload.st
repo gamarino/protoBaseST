@@ -48,11 +48,13 @@
  the plan PBPlanner chooses, compared with proto_db's like the rest; a MODEL line gives the model
  costs of the plans compared (thousandths), informative only.
 
- M3, a blind write merged onto an indexed current (plan Task 4b): M1's dictionary and plans (idx0,
+ M3, the writes of one key into an indexed current (plan Task 4b): M1's dictionary and plans (idx0,
  idx1, idx3; bench/_query_bench.st), then QUERY_M3_COMMITS (default 120) transactions, timed
- together, each committing a new dictionary that holds M1's change j alone, without reading the
- root: the commit rebases it onto the current version (rebaseOnto:), whose mutators maintain its
- indexes, so every commit is a merge. The 120 keys (7919 j) mod 600 are distinct, so the final
+ together, each setting M1's change j into the root it reads. Until phase 4, Task 8 each committed a
+ new dictionary holding the change alone, never reading the root, and the commit merged it onto the
+ current version; the blind-write merge is retired (rc6 R11: such a write would replace the root),
+ so M3 is a read-modify-write until linked collections (Task 9) make it a write whose intentions are
+ reapplied at commit. The 120 keys (7919 j) mod 600 are distinct, so the final
  content is M1's after 120 commits whatever the order of the commits; rows, queries and checksum
  are M1's. bench/cluster_workload.st runs the same 120 commits in a three-member cluster (profiles
  m3-idx0, m3-idx1, m3-idx3), verified against this unit's proto_db checksum.
@@ -103,9 +105,8 @@ emit := [:id :n :rows :queries :plan :checksum :us |
 report := [:index | QueryBench indexReport: index].
 
 "M1 and M3: the dictionary of n records with the indexes of plan committed once, untimed; then
- the transactions, timed together; then the read-back. aBlind false: each transaction reads the
- dictionary and commits it with change j (M1); true: each commits a new dictionary holding change j
- alone, never reading the root, so the commit merges it onto the current version (M3)."
+ the transactions, timed together; then the read-back. Each transaction reads the dictionary and
+ commits it with change j (M1, and M3 since phase 4, Task 8: aBlind names the unit only)."
 m1 := [:id :n :plan :count :aBlind |
   | data space db tx people us check |
   data := Smalltalk getenv: 'QUERY_DATA'.
@@ -124,8 +125,7 @@ m1 := [:id :n :plan :count :aBlind |
       | t change |
       change := QueryBench change: j size: n.
       t := db newTransaction.
-      t setRootObject: 'people' value: ((aBlind ifTrue: [t newDictionary] ifFalse: [t getRootObject: 'people'])
-        setAt: (change at: 1) value: (change at: 2)).
+      t setRootObject: 'people' value: ((t getRootObject: 'people') setAt: (change at: 1) value: (change at: 2)).
       t commit]].
   tx := db newTransaction.
   people := tx getRootObject: 'people'.

@@ -144,8 +144,12 @@ def batch():
 
 def concurrent(mode, writers):
     """writers threads share one Database and commit CONC tiny transactions in all (CONC / writers
-    each). disjoint: writer w reads and writes its own root 'kv-w'. merge: every writer blindly
-    writes a one-key Dictionary to the shared root 'shared' (merged at commit, never read).
+    each). disjoint: writer w reads and writes its own root 'kv-w'. blind: every writer blindly
+    writes a one-key Dictionary to the shared root 'shared', never read, which replaces the root
+    (replace=True: the closest ProtoBase rc4 has to protoBaseST's phase-4 rule, rc6 R11, where the
+    replacement is compared against the base and an overtaken commit conflicts and is retried; rc4's
+    replace=True lets the last writer win without a conflict). Either way 'shared' ends holding the
+    one key of the last commit, the last transaction of some writer.
     hot: every writer increments key 0 of the shared root 'hot' (read-modify-write, conflicts)."""
     each = CONC // writers
     name = f"{mode}-{writers}"
@@ -163,8 +167,8 @@ def concurrent(mode, writers):
             key = w * each + i
             if mode == "disjoint":
                 set_key(tr, f"kv-{w}", key, key % 1000)
-            elif mode == "merge":
-                tr.set_root_object("shared", tr.new_dictionary().set_at(key, key % 1000))
+            elif mode == "blind":
+                tr.set_root_object("shared", tr.new_dictionary().set_at(key, key % 1000), replace=True)
             else:
                 set_key(tr, "hot", 0, tr.get_root_object("hot").get_at(0) + 1)
         try:
@@ -193,22 +197,28 @@ def concurrent(mode, writers):
                 c, v = dict_sum(tr.get_root_object(f"kv-{w}")).split(":")
                 n, s = n + int(c), s + int(v)
             return f"{n}:{s}"
-        if mode == "merge":
-            return dict_sum(tr.get_root_object("shared"))
+        if mode == "blind":
+            d = tr.get_root_object("shared")
+            lasts = {w * each + each for w in range(writers)}
+            keys = [k for k, _ in d.items()]
+            if d.count == 1 and keys[0] in lasts and d.get_at(keys[0]) == keys[0] % 1000:
+                return "1:last"
+            return f"{d.count}:{keys}"
         return f"1:{tr.get_root_object('hot').get_at(0)}"
-    want = f"1:{total}" if mode == "hot" else f"{total}:{sum(k * (k % 1000) for k in range(1, total + 1))}"
+    want = (f"1:{total}" if mode == "hot" else "1:last" if mode == "blind"
+            else f"{total}:{sum(k * (k % 1000) for k in range(1, total + 1))}")
     retries = sum(attempts) - total
     report(f"conc-{name}", total, secs, retries, readback(name, check), want)
-    if mode != "hot":
+    if mode == "disjoint" or writers == 1:
         if retries:
-            raise SystemExit(f"conc-{name}: disjoint writers retried")
+            raise SystemExit(f"conc-{name}: disjoint writers or a single writer retried")
 
 
 def main():
     tiny()
     small_record()
     batch()
-    for mode in ("disjoint", "merge", "hot"):
+    for mode in ("disjoint", "blind", "hot"):
         for writers in (1, 2, 4):
             concurrent(mode, writers)
     print("tx_workload ok")

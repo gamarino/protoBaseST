@@ -144,7 +144,8 @@ def maintenance(id_: str, n: int, plan: str, dim: int, op: str, path: str):
         for j in range(commits):
             t = db.new_transaction()
             if blind:
-                t.set_root_object("vecs", t.new_dictionary().set_at(n + j, vectors[n + j]))
+                # A read-modify-write since protoBaseST's phase 4, Task 8 retired the blind-write merge.
+                t.set_root_object("vecs", t.get_root_object("vecs").set_at(n + j, vectors[n + j]))
             else:
                 t.set_root_object("vecs", t.get_root_object("vecs").append_last(vectors[n + j]))
             t.commit()

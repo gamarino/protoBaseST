@@ -35,17 +35,18 @@ same atoms with the same oids on both sides:
                verifier does not run on it.
 
 'replay' (and _st_vector_ops.st on a copy of the same spaces) runs each sequence from a new
-collection, validates it, then rebases a fixed blind write of a dictionary, a hash dictionary and a
-counted set (merge_log: element writes and removals, addIndex: of an ivf_flat index, a temporary
-index added and removed, a redefinition) onto the replayed collection of its kind, which holds
-vector indexes ('merged_<kind>'), and validates the answer. On legacy it changes 'vectors' by a
+collection, validates it, then applies a fixed change of a dictionary, a hash dictionary and a
+counted set (change_log: element writes and removals, addIndex: of an ivf_flat index, a temporary
+index added and removed, a redefinition) to the replayed collection of its kind, which holds vector
+indexes, through its mutators ('changed_<kind>'; it replaced the merges of a blind write when
+protoBaseST's phase 4, Task 8 retired the blind-write merge), and validates the answer. On legacy it changes 'vectors' by a
 blind extend of nothing (its format-3 index must stay the same object) and an append_last of its
 first element (the index must be rebuilt, current: rebuilt_stale), validated. It prints each
 resulting collection as 'collection <name>' and one line per atom reached from it that is not
 saved yet, breadth first in the order the encoder meets the references: '<number> <type name> <hex
 of the msgpack of the encoded state>' (py_index_replay.py's dump); then 'end'. Equal lines mean the
 same collection and index trees, node for node and byte for byte, centroids included. It commits
-the results as the roots 'out_<kind>' and 'merged_<kind>' of main, and the new 'vectors' of legacy.
+the results as the roots 'out_<kind>' and 'changed_<kind>' of main, and the new 'vectors' of legacy.
 
 'check' runs proto_db's verifier on main (every record decoded and canonical, validate() on every
 collection; its dump to <directory>/verify.json) and validate() on the committed 'vectors' of
@@ -56,11 +57,11 @@ a fixed formula) and the roots 'list', 'dict', 'hash', 'set' and 'bag', each the
 kind built through its mutators with the three indexes of BD_INDEXES (exact cosine, hnsw l2,
 ivf_flat l2 trained and retrained), committed. 'change' opens such a space (written by either
 implementation), runs every mutator of each kind on its root (bd_changes), adds and removes an
-index, commits, then makes two transactions blind-write 'dict' and 'bag' (new collections, the
-roots never read) and commits both: the second commit merges onto the vector-indexed current, and
-its four new members take each ivf index from 28 to 32, past 1.5 times its trained size of 21, so
-that merge retrains it over the other writer's centroids; 'change' refuses a merge that did not
-and prints each root's trained sizes before and after.
+index, commits, then two read-modify-writes of 'dict' and 'bag' in sequence (they replaced two blind
+writes merged by their commits when protoBaseST's phase 4, Task 8 retired the blind-write merge): the
+second one's four new members take each ivf index from 28 to 32, past 1.5 times its trained size of
+21, so its mutators retrain it over the first writer's centroids; 'change' refuses a change that did
+not retrain and prints each root's trained sizes before and after.
 'verify' validates every root and, for the exact index and for the ivf_flat index probed in full
 (nprobe = nlist, the exact answer), runs near queries and compares them with near_oracle; it
 prints one summary line per root.
@@ -261,17 +262,16 @@ def apply(kind, coll, op, records, defs):
     return coll.add(rec(1)) if code == 0 else coll.remove(rec(1))
 
 
-#: The kinds whose replayed collection is also the vector-indexed current of a merge.
-MERGE_KINDS = ["dict", "hash", "bag"]
+#: The kinds whose replayed collection is also the vector-indexed current of a change.
+CHANGE_KINDS = ["dict", "hash", "bag"]
 
 
-def merge_log(kind, records):
-    """A blind write of kind, built from new (a complete log), that 'replay' rebases onto the
-    replayed collection of that kind, which holds the indexes hnsw, ivf and ivf4: an ivf_flat index
-    'late' (nlist 2) added, element writes over several keys with removals, an index 'tmp' added,
-    'late' removed and added again as an exact index (a redefinition), 'tmp' removed (created then
-    removed: the current keeps nothing of it)."""
-    coll = CLASSES[kind]().add_index(VectorIndex("late", "vec", 3, "l2", "ivf_flat", nlist=2, seed=1))
+def change_log(kind, records, current):
+    """current, the replayed collection of kind (it holds the indexes hnsw, ivf and ivf4), changed
+    through its mutators: an ivf_flat index 'late' (nlist 2) added, element writes over several keys
+    with removals, an index 'tmp' added, 'late' removed and added again as an exact index (a
+    redefinition), 'tmp' removed."""
+    coll = current.add_index(VectorIndex("late", "vec", 3, "l2", "ivf_flat", nlist=2, seed=1))
     if kind in ("dict", "hash"):
         coll = coll.set_at(3, records[40]).set_at(17, records[41]).remove_at(5).set_at(3, records[42])
         coll = coll.remove_at(9).set_at(21, records[43]).set_at(30, records[44]).set_at(31, records[45])
@@ -330,11 +330,11 @@ def replay(directory):
             results.append((kind, coll))
             tx.set_root_object(f"out_{kind}", coll)
         currents = dict(results)
-        for kind in MERGE_KINDS:
-            merged = merge_log(kind, records).rebase_onto(currents[kind])
-            merged.validate()
-            results.append((f"merged_{kind}", merged))
-            tx.set_root_object(f"merged_{kind}", merged)
+        for kind in CHANGE_KINDS:
+            changed = change_log(kind, records, currents[kind])
+            changed.validate()
+            results.append((f"changed_{kind}", changed))
+            tx.set_root_object(f"changed_{kind}", changed)
         print_dumps(results)
         tx.commit()
     finally:
@@ -471,22 +471,21 @@ def change(directory):
             tx.set_root_object(kind, bd_changes(kind, tx.get_root_object(kind), records, extra))
         tx.commit()
         before = trained_sizes(db)
-        a, b = db.new_transaction(), db.new_transaction()
-        dict_a = a.new_dictionary()
-        for i in range(200, 204):
-            dict_a = dict_a.set_at(i, bd_record(i))
-        a.set_root_object("dict", dict_a)
-        a.set_root_object("bag", a.new_counted_set().add(bd_record(202)).add(bd_record(203))
-                          .add(bd_record(204)).add(bd_record(205)).add(records[10]))
-        b.set_root_object("dict", b.new_dictionary().set_at(210, bd_record(210)).remove_at(100))
-        b.set_root_object("bag", b.new_counted_set().add(bd_record(211)).remove(records[11]))
-        b.commit()
-        a.commit()
+        with db.new_transaction() as b:
+            b.set_root_object("dict", b.get_root_object("dict").set_at(210, bd_record(210)).remove_at(100))
+            b.set_root_object("bag", b.get_root_object("bag").add(bd_record(211)).remove(records[11]))
+        with db.new_transaction() as a:
+            dict_a = a.get_root_object("dict")
+            for i in range(200, 204):
+                dict_a = dict_a.set_at(i, bd_record(i))
+            a.set_root_object("dict", dict_a)
+            a.set_root_object("bag", a.get_root_object("bag").add(bd_record(202)).add(bd_record(203))
+                              .add(bd_record(204)).add(bd_record(205)).add(records[10]))
         after = trained_sizes(db)
         for kind in ("dict", "bag"):
             if after[kind] == before[kind]:
-                raise SystemExit(f"{kind}: the merge did not retrain the ivf index (trained size {before[kind]})")
-            print(f"merged {kind}: ivf trained size {before[kind]} -> {after[kind]}")
+                raise SystemExit(f"{kind}: the change did not retrain the ivf index (trained size {before[kind]})")
+            print(f"changed {kind}: ivf trained size {before[kind]} -> {after[kind]}")
     finally:
         space.close()
 

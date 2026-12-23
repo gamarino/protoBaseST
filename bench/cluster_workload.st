@@ -17,9 +17,10 @@
              the query workload M3 (bench/query_workload.st, plan Task 4b): the root 'people' is
              M1's dictionary of 600 records with the plan's indexes (bench/_query_bench.st); one
              writer per process; member j commits changes j * each to j * each + each - 1 (TOTAL
-             at most 600), each a blind write: a new dictionary holding the change alone, never
-             reading the root, merged by the commit onto the current version, which maintains its
-             indexes; a retryable conflict (a permission refused for its send reserve, a commit
+             at most 600), each a read-modify-write of 'people', whose mutators maintain its
+             indexes (until phase 4, Task 8 a blind write of a new dictionary holding the change
+             alone, merged by the commit; the merge is retired, rc6 R11, and linked collections
+             come with Task 9), so a commit of another member first conflicts; a retryable conflict (a permission refused for its send reserve, a commit
              of another member first) is retried by run:retries: 1000, counted as attempts. The keys are distinct, so the final content does not depend on the order of
              the commits. The verifier validates 'people', counts the records the changes wrote
              (id >= 600) and computes M1's checksum (QueryBench checksumOf:); the expected
@@ -31,18 +32,17 @@
              'vecs' is VB5's dictionary of 600 vectors of dim 8 (keys 0 to 599) with the plan's
              vector index (bench/_vector_bench.st), the vectors read from QUERY_VECTOR_DATA (600 +
              TOTAL of them, bench/py_vector_data.py); one writer per process; member j commits keys
-             600 + j * each to 600 + j * each + each - 1, each a blind write of a new dictionary
-             holding that key and its vector alone, merged by the commit onto the current version,
-             which maintains its vector index (the IVF one retrains inside a merge, in the round's
-             build); retried as M3's. The verifier validates 'vecs', requires the IVF index to have
+             600 + j * each to 600 + j * each + each - 1, each a read-modify-write of 'vecs' setting
+             that key and its vector, whose mutators maintain its vector index (the IVF one
+             retrains in the caller; until phase 4, Task 8 it retrained inside a merge, in the
+             round's build); retried as M3's. The verifier validates 'vecs', requires the IVF index to have
              retrained, counts the keys >= 600 and computes VectorBench checksumOf: without the
              centroids (which depend on the commit order); the caller passes proto_db's standalone
              '<rows>:<commits>:<checksum>' in CLUSTER_VB5_EXPECTED (bench/run_query.sh VB5 does).
-             A merge that retrains runs k-means in the round's build, under the write permission,
-             which is believed for a third of the lease: with the default lease (667 ms) a
-             retrain that takes longer outlasts the permission at every attempt (a truthful
-             retryable conflict, R121) and never commits, so vb5-ivf needs CLUSTER_LEASE_MS
-             (bench/run_query.sh passes it).
+             Until phase 4, Task 8 a merge that retrained ran k-means in the round's build, under
+             the write permission, believed for a third of the lease, so vb5-ivf needed
+             CLUSTER_LEASE_MS (bench/run_query.sh still passes it); the retrain now runs in the
+             caller, before the commit queues.
  A standalone run is one process with the TOTAL of the profile and the writers of one member.
 
  A node binds a PBTcpTransport on 127.0.0.1 (port 0), writes <out>/<id>.port, waits for
@@ -63,7 +63,7 @@
                 asked for a permission, and the number of commits it timed (BenchRound below)
    build_us, replication_us, critical
                 the deltas over the timed part of the coordinator's stats 'critical' ('build':
-                validation, merge, path copy and the new root; 'replication': from the send of
+                validation, path copy and the new root; 'replication': from the send of
                 the replicate to the commit settled) and 'critical_commits'
    reserve_refusals, permits
                 the deltas of 'sends_refused_reserve' and 'permit_requests_sent'
@@ -171,8 +171,7 @@ waitFor := [:aName |
 (#('tiny' 'conc-hot' 'm3-idx0' 'm3-idx1' 'm3-idx3' 'vb5-exact' 'vb5-ivf') includes: profile) ifFalse: [fail value: 'unknown profile ' , profile].
 vb5 := profile beginsWith: 'vb5-'.
 m3 := (profile beginsWith: 'm3-') | vb5.
-"Every member registers M3's extractor: a merge onto the indexed current runs it in whichever
- member's commit builds the merge."
+"Every member registers M3's extractor: the read-modify-write runs it in the member's caller."
 (m3 and: [vb5 not]) ifTrue: [QueryBench indexesOf: (profile copyFrom: 4 to: profile size)].
 (nodes notNil and: [nodes >= 1]) ifFalse: [fail value: 'nodes must be a positive Integer'].
 scale := ((Smalltalk getenv: 'CLUSTER_SCALE') ifNil: ['1']) asInteger.
@@ -224,7 +223,7 @@ checksumOf := [:tr |
         (tr getRootObject: 'kv-' , j printString) keysAndValuesDo: [:k :v | c := c + 1. s := s + (k * v)]].
       { c. c printString , ':' , s printString }]
     ifFalse: [| n | n := (tr getRootObject: 'hot') getAt: 0. { n. '1:' , n printString }]]]].
-"M3 and VB5: member j's blind writes; answers { block runs. commits }."
+"M3 and VB5: member j's read-modify-writes; answers { block runs. commits }."
 m3Run := [:aDb :j | | runs done |
   runs := 0. done := 0.
   0 to: each - 1 do: [:i | | change |
@@ -233,13 +232,13 @@ m3Run := [:aDb :j | | runs done |
         key := 600 + (j * each) + i.
         aDb run: [:tr |
           runs := runs + 1.
-          tr setRootObject: 'vecs' value: (tr newDictionary setAt: key value: (vectors at: key + 1))]
+          tr setRootObject: 'vecs' value: ((tr getRootObject: 'vecs') setAt: key value: (vectors at: key + 1))]
           retries: 1000]
       ifFalse: [
         change := QueryBench change: j * each + i size: 600.
         aDb run: [:tr |
           runs := runs + 1.
-          tr setRootObject: 'people' value: (tr newDictionary setAt: (change at: 1) value: (change at: 2))]
+          tr setRootObject: 'people' value: ((tr getRootObject: 'people') setAt: (change at: 1) value: (change at: 2))]
           retries: 1000].
     done := done + 1].
   { runs. done }].

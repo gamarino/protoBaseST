@@ -35,12 +35,13 @@
  requires an IVF index to have retrained past n (its trained size above n), and reports rows (the
  count), queries (the commits) and the checksum of VectorBench checksumOf: with the centroids,
  so the work verified includes every centroid proto_db computes.
- VB5, a blind write merged onto a vector-indexed current (task V5): units VB5:600:d8-exact and
+ VB5, the writes of one key into a vector-indexed current (task V5): units VB5:600:d8-exact and
  VB5:600:d8-ivf; a PBDictionary from i to vector i for the first 600, the plan's index added,
- committed once; then QUERY_VB5_COMMITS (default 120) commits, timed together, each committing a
- new dictionary holding key 600 + j alone (vector 600 + j), never reading the root, so the commit
- merges it onto the current version and the replayed add maintains its index (an IVF retrain in
- the commit's build). The read-back is VB3's, its checksum without the centroids (order-free, so
+ committed once; then QUERY_VB5_COMMITS (default 120) commits, timed together, each setting key
+ 600 + j (vector 600 + j) into the root it reads, whose mutators maintain its index (an IVF retrain
+ in the caller). Until phase 4, Task 8 each committed a new dictionary holding the key alone and the
+ commit merged it (the retrain ran in the commit's build); the blind-write merge is retired (rc6
+ R11), so VB5 is a read-modify-write until linked collections (Task 9). The read-back is VB3's, its checksum without the centroids (order-free, so
  bench/cluster_workload.st's vb5 profiles verify a three-member cluster against it).
 
  VB1, exact kNN (task V6): units VB1:<n>:d<dim>-<metric> for n 1000 and 10000, dim 8 and 32, metric
@@ -114,7 +115,7 @@ emit := [:rows :queries :aChecksum :micros |
     0 to: commits - 1 do: [:j | | t |
       t := db newTransaction.
       t setRootObject: 'vecs' value: (blind
-        ifTrue: [t newDictionary setAt: n + j value: (vectors at: n + j + 1)]
+        ifTrue: [(t getRootObject: 'vecs') setAt: n + j value: (vectors at: n + j + 1)]
         ifFalse: [(t getRootObject: 'vecs') appendLast: (vectors at: n + j + 1)]).
       t commit].
     us := Time microsecondClockValue - t0.

@@ -85,7 +85,9 @@ def m1(n, plan, id_="M1", count=COMMITS, blind=False):
         t0 = time.perf_counter_ns()
         for j in range(count):
             t = db.new_transaction()
-            base = t.new_dictionary() if blind else t.get_root_object("people")
+            # M3 is M1's read-modify-write since protoBaseST's phase 4, Task 8 retired the blind-write
+            # merge (bench/query_workload.st, M3); blind names the unit only.
+            base = t.get_root_object("people")
             t.set_root_object("people", base.set_at(
                 7919 * j % n, person(n + j, f"q{j}", j, 18 + (11 * j % 23))))
             t.commit()

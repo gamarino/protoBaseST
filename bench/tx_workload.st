@@ -16,8 +16,12 @@
    conc-<mode>-<N>  N actors (TxWriter asActor) share one PBDatabase and commit CONC tiny
                  transactions in all, CONC / N each, through run:retries: 1000:
                    disjoint  writer w reads and writes its own root 'kv-w'
-                   merge     every writer blindly writes a one-key PBDictionary to the shared root
-                             'shared' (never read: merged at commit, rebaseOnto:)
+                   blind     every writer blindly writes a one-key PBDictionary to the shared root
+                             'shared' (never read). Since phase 4, Task 8 the write replaces the root,
+                             compared against its base value (rc6 R11): a commit that another one
+                             overtook conflicts and run: retries it, so 'shared' ends holding the one
+                             key of the last commit, the last transaction of some writer. Until Task 8
+                             this profile was 'merge' (the blind write merged at commit)
                    hot       every writer increments key 0 of the shared root 'hot' (read-modify-
                              write: conflicts, retried)
 
@@ -25,10 +29,10 @@
    op <profile> <transactions> <seconds> <retries> <checksum>
  seconds is the wall time of the transactions only (not the setup, close or read-back); retries
  is the block runs beyond one per transaction. The checksum is '<count>:<sum of key * value>' (for
- small-record '<records>:<sum of balances>:<sum of hits>:<sum of stamps>', for hot '1:<counter>'),
- computed from the read-back and compared here with the expected value: a wrong result, or a
- retry where none can happen (one writer; disjoint roots; blind writes), signals an Error and the
- run exits non-zero. The last line is 'tx_workload ok'.
+ small-record '<records>:<sum of balances>:<sum of hits>:<sum of stamps>', for hot '1:<counter>',
+ for blind '1:last' once the read-back holds one key, the last key of one of the writers), computed
+ from the read-back and compared here with the expected value: a wrong result, or a retry where none
+ can happen (one writer; disjoint roots), signals an Error and the run exits non-zero. The last line is 'tx_workload ok'.
 
  Usage: TX_DIR=<empty directory> [TX_SCALE=n] protost tx_workload.st"
 Import from: 'protobase'.
@@ -46,7 +50,7 @@ TxWriter >> run: aMode writer: w each: each db: aDb
       aMode = 'disjoint' ifTrue: [
         d := tr getRootObject: 'kv-' , w printString.
         tr setRootObject: 'kv-' , w printString value: (d setAt: key value: key \\ 1000)].
-      aMode = 'merge' ifTrue: [
+      aMode = 'blind' ifTrue: [
         tr setRootObject: 'shared' value: (tr newDictionary setAt: key value: key \\ 1000)].
       aMode = 'hot' ifTrue: [
         d := tr getRootObject: 'hot'.
@@ -145,7 +149,7 @@ report value: 'batch-100' value: batch value: r first value: r last
 r last = 0 ifFalse: [Error signal: 'batch-100: a single writer retried'].
 
 "conc-<mode>-<N>"
-#('disjoint' 'merge' 'hot') do: [:mode |
+#('disjoint' 'blind' 'hot') do: [:mode |
   #(1 2 4) do: [:writers | | each name roots actors futures t0 us total retries check |
     each := conc // writers.
     total := each * writers.
@@ -168,13 +172,20 @@ r last = 0 ifFalse: [Error signal: 'batch-100: a single writer retried'].
           0 to: writers - 1 do: [:w |
             (tr getRootObject: 'kv-' , w printString) keysAndValuesDo: [:k :v | c := c + 1. s := s + (k * v)]].
           c printString , ':' , s printString]
-        ifFalse: [mode = 'merge'
-          ifTrue: [dictSum value: (tr getRootObject: 'shared')]
+        ifFalse: [mode = 'blind'
+          ifTrue: [| d lasts |
+            d := tr getRootObject: 'shared'.
+            lasts := (1 to: writers) collect: [:w | (w - 1) * each + each].
+            (d count = 1 and: [(lasts includes: d keys first) and: [(d getAt: d keys first) = (d keys first \\ 1000)]])
+              ifTrue: ['1:last'] ifFalse: [d count printString , ':' , d keys asArray printString]]
           ifFalse: ['1:' , ((tr getRootObject: 'hot') getAt: 0) printString]]].
     want := mode = 'hot'
       ifTrue: ['1:' , total printString]
-      ifFalse: [total printString , ':' , ((1 to: total) inject: 0 into: [:a :k | a + (k * (k \\ 1000))]) printString].
+      ifFalse: [mode = 'blind'
+        ifTrue: ['1:last']
+        ifFalse: [total printString , ':' , ((1 to: total) inject: 0 into: [:a :k | a + (k * (k \\ 1000))]) printString]].
     report value: 'conc-' , name value: total value: us value: retries value: check value: want.
-    (mode ~= 'hot' and: [retries ~= 0]) ifTrue: [Error signal: 'conc-' , name , ': disjoint writers retried']]].
+    ((mode = 'disjoint' or: [writers = 1]) and: [retries ~= 0]) ifTrue: [
+      Error signal: 'conc-' , name , ': disjoint writers or a single writer retried']]].
 
 'tx_workload ok' displayNl.

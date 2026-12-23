@@ -9,8 +9,9 @@
  'records' and the operation sequences 'ops'; <directory>/legacy: proto_db's format-3 space) and
  does what py_vector_replay.py replay does, in the same order: replays every sequence from a new
  collection of its kind (the element mutators and addIndex: / removeIndex: of the exact, hnsw and
- ivf_flat indexes), validates each result, rebases the blind write of py_vector_replay.py
- merge_log onto the replayed dictionary, hash dictionary and counted set, then changes the
+ ivf_flat indexes), validates each result, applies py_vector_replay.py change_log to the replayed
+ dictionary, hash dictionary and counted set through their mutators (it replaced the merges of a
+ blind write when phase 4, Task 8 retired the blind-write merge, decision P4-17), then changes the
  legacy root 'vectors' (a blind extend: of nothing keeps its format-3 index, the same object; an
  appendLast: of its first element rebuilds it). It prints each result in py_vector_replay.py's
  dump format ('collection <name>', then one line per atom reached from it that is not saved yet,
@@ -20,16 +21,15 @@
  write, change and verify are py_vector_replay.py's modes of the same names, in protoBaseST, for
  tests/interop/vector_both_directions.sh: write makes the database 'bd' (the records of bd_vec and
  the five collections with the exact, hnsw and ivf_flat indexes); change runs every mutator of
- each kind on its root, adds and removes an index, commits, then commits two blind writes of
- 'dict' and 'bag' (the second merged by its commit onto the vector-indexed current, where its
- four new members cross each ivf index's retrain threshold: the merge retrains, which change
- asserts and prints as py_vector_replay.py does); verify
+ each kind on its root, adds and removes an index, commits, then commits two read-modify-writes
+ of 'dict' and 'bag' in sequence (the second one's four new members cross each ivf index's retrain
+ threshold: its mutators retrain, which change asserts and prints as py_vector_replay.py does); verify
  validates every root and prints one line per root: its count, its index names, and each index's
  members and invalid occurrences (vector search, which py_vector_replay.py verify also runs, is
  the vectors phase's V6)."
 Import from: 'protobase'.
 
-| args mode dir segment dump print kinds classes records ops defs apply mergeLog results currents space
+| args mode dir segment dump print kinds classes records ops defs apply changeLog results currents space
   tx old before blind changed vec record bdIndexes bdBuild bdChanges db extra a b tup after dictA
   trainedSizes |
 args := Smalltalk arguments.
@@ -111,9 +111,9 @@ apply := [:kind :coll :op |
                         ifFalse: [coll difference: { rec value: 2. rec value: 3 }]]]]]
                     ifFalse: [code = 0 ifTrue: [coll add: (rec value: 2)] ifFalse: [coll remove: (rec value: 2)]]]]]]].
 
-"py_vector_replay.py merge_log: the blind write of aKind rebased onto the replayed collection."
-mergeLog := [:aKind | | coll |
-  coll := (classes at: aKind) new addIndex: (PBVectorIndex name: 'late' keySpec: (PBKeySpec path: 'vec') dim: 3
+"py_vector_replay.py change_log: aCollection, the replayed collection of aKind, changed through its mutators."
+changeLog := [:aKind :aCollection | | coll |
+  coll := aCollection addIndex: (PBVectorIndex name: 'late' keySpec: (PBKeySpec path: 'vec') dim: 3
     metric: 'l2' backend: 'ivf_flat' params: (Dictionary new at: 'nlist' put: 2; at: 'seed' put: 1; yourself)).
   (aKind = 'dict' or: [aKind = 'hash'])
     ifTrue: [
@@ -154,11 +154,11 @@ mode = 'replay' ifTrue: [
     tx setRootObject: 'out_' , kind value: coll].
   currents := Dictionary new.
   results do: [:each | currents at: each key put: each value].
-  #('dict' 'hash' 'bag') do: [:kind | | merged |
-    merged := (mergeLog value: kind) rebaseOnto: (currents at: kind).
-    merged validate.
-    results addLast: 'merged_' , kind -> merged.
-    tx setRootObject: 'merged_' , kind value: merged].
+  #('dict' 'hash' 'bag') do: [:kind | | changed |
+    changed := changeLog value: kind value: (currents at: kind).
+    changed validate.
+    results addLast: 'changed_' , kind -> changed.
+    tx setRootObject: 'changed_' , kind value: changed].
   print value: results.
   tx commit.
   space close.
@@ -269,22 +269,20 @@ mode = 'change' ifTrue: [
   kinds do: [:kind | tx setRootObject: kind value: (bdChanges value: kind value: (tx getRootObject: kind) value: records value: extra)].
   tx commit.
   before := trainedSizes value: db.
-  a := db newTransaction.
-  b := db newTransaction.
-  dictA := a newDictionary.
-  200 to: 203 do: [:i | dictA := dictA setAt: i value: (record value: i)].
-  a setRootObject: 'dict' value: dictA.
-  a setRootObject: 'bag' value: (((((a newCountedSet add: (record value: 202)) add: (record value: 203))
-    add: (record value: 204)) add: (record value: 205)) add: (records at: 11)).
-  b setRootObject: 'dict' value: ((b newDictionary setAt: 210 value: (record value: 210)) removeAt: 100).
-  b setRootObject: 'bag' value: ((b newCountedSet add: (record value: 211)) remove: (records at: 12)).
-  b commit.
-  a commit.
+  db newTransactionDo: [:t |
+    t setRootObject: 'dict' value: (((t getRootObject: 'dict') setAt: 210 value: (record value: 210)) removeAt: 100).
+    t setRootObject: 'bag' value: (((t getRootObject: 'bag') add: (record value: 211)) remove: (records at: 12))].
+  db newTransactionDo: [:t |
+    dictA := t getRootObject: 'dict'.
+    200 to: 203 do: [:i | dictA := dictA setAt: i value: (record value: i)].
+    t setRootObject: 'dict' value: dictA.
+    t setRootObject: 'bag' value: ((((((t getRootObject: 'bag') add: (record value: 202)) add: (record value: 203))
+      add: (record value: 204)) add: (record value: 205)) add: (records at: 11))].
   after := trainedSizes value: db.
   #('dict' 'bag') do: [:kind |
     (after at: kind) = (before at: kind) ifTrue: [
-      Error signal: kind , ': the merge did not retrain the ivf index (trained size ' , (before at: kind) printString , ')'].
-    ('merged ' , kind , ': ivf trained size ' , (before at: kind) printString , ' -> ' , (after at: kind) printString) displayNl].
+      Error signal: kind , ': the change did not retrain the ivf index (trained size ' , (before at: kind) printString , ')'].
+    ('changed ' , kind , ': ivf trained size ' , (before at: kind) printString , ' -> ' , (after at: kind) printString) displayNl].
   space close.
   Smalltalk exit: 0].
 

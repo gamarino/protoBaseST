@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Vectors phase V5 (Addendum V 2.10, 2.11 and 5.2): collections holding vector indexes are written
-# and merged node for node as proto_db's, at the collection level (as index_ops_identical.sh is
+# and changed node for node as proto_db's, at the collection level (as index_ops_identical.sh is
 # for key-group indexes). py_vector_replay.py writes the spaces with proto_db, numpy and hnswlib
 # blocked: main (60 records whose 'vec' is a 3-vector of every numeric form or not one, and a
 # seeded operation sequence per kind, PBList, PBDictionary, PBHashDictionary, PBSet and
@@ -9,10 +9,11 @@
 # addIndex: of an exact and an hnsw index after 25 operations and of a second ivf_flat index over
 # the elements held after 55 (build: trains it once), slices (which rebuild every index), and
 # removeIndex: of the exact one) and a copy of proto_db's format-3 conformance space (legacy). Each
-# side replays the sequences on its own copy of the spaces, rebases a blind write (element writes,
+# side replays the sequences on its own copy of the spaces, applies a change (element writes,
 # removals, addIndex: of a new ivf_flat index, a temporary index added and removed, a redefinition)
-# onto the replayed dictionary, hash dictionary and counted set (vector-indexed currents, the
-# replayed adds maintaining their indexes), changes the legacy root 'vectors' (a blind extend: of
+# to the replayed dictionary, hash dictionary and counted set (vector-indexed currents, the adds
+# maintaining their indexes; it replaced the merge of a blind write when phase 4, Task 8 retired the
+# blind-write merge), changes the legacy root 'vectors' (a blind extend: of
 # nothing keeps its format-3 index; the first change rebuilds it, rebuilt_stale), and prints every
 # resulting collection atom by atom (the content trees, the index set and every index tree, the
 # store and invalid trees, the centroids, the encoded bytes of every state): the two outputs must

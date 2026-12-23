@@ -53,7 +53,8 @@
 # bench/vector_workload.st states them, bench/_vector_bench.st their data and checksum): VB3:<n>:d8-
 # <plan> for n of QUERY_VB3_SIZES (default "600 5000") and plan none, exact, ivf, each committing
 # QUERY_VB3_COMMITS (default 200) appends; VB5:600:d8-exact and VB5:600:d8-ivf, QUERY_VB5_COMMITS
-# (default 120) blind writes merged onto the vector-indexed current, and VB5:600:d8-exact-c3 and
+# (default 120) writes of one key into the vector-indexed current (read-modify-writes since phase 4,
+# Task 8 retired the blind-write merge), and VB5:600:d8-exact-c3 and
 # VB5:600:d8-ivf-c3, the same 120 in a three-member cluster (profiles vb5-exact and vb5-ivf of
 # bench/cluster_workload.st, run as M3's cluster units below). Their data file holds n + the
 # commits vectors of dim 8. VB3's checksum covers the elements, the counts and every IVF centroid;
@@ -64,7 +65,8 @@
 # default 2000 ms: a retrain is k-means in the round's build, under the permission, and protoBaseST's
 # retrain over ~650 vectors of dim 8 takes about 1.6 to 1.9 s on protoST 0.16.0 (its `build:` about
 # 3 s on 0.15.0 and 8 s on 0.14.1; one fresh process each, indicative), beyond the 667 ms a default permission is
-# believed, so with the default lease a retraining merge cannot commit: its build outlasts the
+# believed, so with the default lease a retraining merge could not commit (before phase 4, Task 8, when the
+# retrain ran in the merge, in the round's build; it now runs in the caller): its build outlasted the
 # permission at every attempt (measured with retrain_growth 1.05: with the default lease no member finished its 40 commits
 # in 1700 s, against 15 s for the exact unit; docs/deviations.md, "Vectors").
 #

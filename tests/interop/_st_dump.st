@@ -29,7 +29,10 @@ json := [:d | (Import from: 'json') JSON stringify: d].
 check value: 'the transaction describes the snapshot''s database'
   value: (json value: (PBNotation describeDatabase: tx))
   value: (json value: (PBNotation describeDatabase: snapshot)).
-check value: 'every root is in the read set' value: tx readSet keys asArray value: tx rootNames asArray.
+check value: 'every root is in the read log'
+  value: ((tx _readLog preconditions select: [:each | #(#root #whole) includes: each key kind])
+    collect: [:each | each key root]) asSortedCollection asArray
+  value: tx rootNames asSortedCollection asArray.
 check value: 'the mutable cells' value: tx mutableNames asArray value: #('customer:acme' 'sequence').
 
 inv1001 := (tx getRootObject: 'invoices') getAt: 1001.
@@ -45,7 +48,8 @@ customer := inv1001 customer get: tx.
 check value: 'the customer through its cell' value: customer class value: Customer.
 check value: 'renamed' value: customer name value: 'ACME Argentina S.A.'.
 check value: 'tax id' value: customer taxId value: '30-12345678-9'.
-check value: 'the cell read is recorded' value: (tx mutableReadSet includesKey: 'customer:acme') value: true.
+check value: 'the cell read is recorded'
+  value: (tx _readLog includes: (PBUnit kind: #cell root: nil key: 'customer:acme' index: nil)) value: true.
 audit := tx getRootObject: 'audit'.
 check value: 'a Python-only type is opaque' value: audit class value: PBOpaqueAtom.
 check value: 'its type name' value: audit typeName value: 'demo.erp.AuditNote'.
