@@ -212,7 +212,7 @@ export PYTHONDONTWRITEBYTECODE=1
 **Units.** `PBUnit kind: aSymbol root: aNameOrNil key: aKeyOrNil index: anIndexNameOrNil`.
 - The kinds are `#root #rootPresence #rootNames #cell #cellNames #key #element #count #records #position #whole #indexDefs #indexGroup #range`.
 - `kindName` answers rc6's string (`'root_presence'`), and `asDictionary` answers `{kind, root, key, index}` as the scenario notation spells a conflict, without `key` for a `#range` unit and without `index` when it is nil (pre-flight F26).
-- Two units are equal when they have the same kind, root and index, and their keys have equal exact tokens (R6: `10` and `10.0` are two units).
+- Two units are equal when they have the same kind, root and index, and their keys have equal exact tokens (R6; corrected by P4-24: `10` and `10.0` are one unit, as rc6 keys compare by Python equality, and their different exact tokens make a change of form a conflict).
 
 **Tokens.** `PBTokens of: aValue` answers `#absent`, a `PBAtomPointer` for an atom (never loaded), or the exact token (`PBKeys exactToken:`, with the atom pointers of a plain value that holds atoms). This is today's `PBTransaction >> _tokenOf:`, moved.
 
@@ -361,7 +361,7 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
    - Test: `tests/unit/purity_under_root.st` with the P4-14 hook, in all three modes, an indexed and a vector-indexed collection included.
 4. **An exact form taken for an equal one.** `10` replaced by `10.0` (a key, an element, a counted member, an RKD key) treated as the same unit or member.
    - Owners: Tasks 6 (units), 11 (A-3) and 14.
-   - Tests: `tests/unit/precondition_units.st` ("10 and 10.0 are two units"), the scenarios `rkd_key_recreated_keeps_the_exact_form` (crossed) and the A-3 cases of `precondition_sets.st`.
+   - Tests: `tests/unit/precondition_units.st` ("10 and 10.0 are one unit with two tokens", P4-24), a key-form change in Tasks 9 and 10 (remove `10`, set `10.0`: the concurrent commit conflicts; dictionary_preconditions and the delta diff), the scenarios `rkd_key_recreated_keeps_the_exact_form` (crossed) and the A-3 cases of `precondition_sets.st`.
 5. **The version mark written wrong.** A root published below version 7, a segment raised to 7 when its records need 4, a v8 space's root lowered, a node logging a v7 root in an unversioned entry, or protoBaseST 0.5.0 able to write a 0.6.0 space.
    - Owner: Task 17 (standalone), Task 19 (log).
    - Tests: `tests/unit/root_format7.st` (root version = `max(7, previous, written segment version)`, `format.py:246-262`; segment headers unchanged at 4 for format-4 records) and `tests/interop/v050_refuses_v7.sh` (protoBaseST `v0.5.0`, extracted with `git archive v0.5.0 src` into `$WORK/scratch/`, refuses to commit to a space 0.6.0 wrote, with the text of the extracted v0.5.0 tree's `PBFormat writeRefusalFor: 7`; pre-flight F33).
@@ -635,7 +635,7 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 
 **Steps:**
 - [ ] **Step 1: Write the failing tests,** porting `test_preconditions_core.py` (13). They include:
-  - "10 and 10.0 are two units";
+  - "10 and 10.0 are one unit with two tokens" (P4-24);
   - "an atom's token is its pointer, never loaded" (a stub counts no load);
   - "first observation wins" (R9);
   - "the 1025th fine unit of one root replaces them all by `#whole` with the base's whole token", and 1024 does not;
