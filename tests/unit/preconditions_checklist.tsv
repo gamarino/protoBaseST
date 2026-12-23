@@ -1,0 +1,544 @@
+# proto_db v2.0.0rc6 tests of the precondition model, one row per test function (preconditions_checklist.sh).
+# Columns (tab-separated): file::function, status, then: ported <file> <check label, whole> | deferred <task> <reason> | n/a <category> <reason>.
+# test_preconditions_core.py
+test_preconditions_core.py::test_first_observation_wins	deferred	6	units, tokens and the read log: first observation wins
+test_preconditions_core.py::test_escalation_after_limit	deferred	6	units, tokens and the read log: escalation after limit
+test_preconditions_core.py::test_conflict_error_unit_survives_copy	deferred	6	units, tokens and the read log: conflict error unit survives copy
+test_preconditions_core.py::test_limit_value_and_no_escalation_at_the_limit	deferred	6	units, tokens and the read log: limit value and no escalation at the limit
+test_preconditions_core.py::test_escalation_is_per_root_and_keeps_other_roots	deferred	6	units, tokens and the read log: escalation is per root and keeps other roots
+test_preconditions_core.py::test_escalation_takes_the_base_token_of_the_root	deferred	6	units, tokens and the read log: escalation takes the base token of the root
+test_preconditions_core.py::test_escalation_computes_the_base_token_outside_the_log_lock	deferred	6	units, tokens and the read log: escalation computes the base token outside the log lock
+test_preconditions_core.py::test_fine_records_after_whole_are_covered	deferred	6	units, tokens and the read log: fine records after whole are covered
+test_preconditions_core.py::test_ranges_are_recorded_once_in_order	deferred	6	units, tokens and the read log: ranges are recorded once in order
+test_preconditions_core.py::test_absent_is_a_distinct_expected_value	deferred	6	units, tokens and the read log: absent is a distinct expected value
+test_preconditions_core.py::test_units_are_frozen_values	deferred	6	units, tokens and the read log: units are frozen values
+test_preconditions_core.py::test_concurrent_records_lose_nothing	deferred	6	units, tokens and the read log: concurrent records lose nothing
+test_preconditions_core.py::test_conflict_error_keeps_its_existing_interface	deferred	6	units, tokens and the read log: conflict error keeps its existing interface
+# test_precondition_roots.py
+test_precondition_roots.py::test_object_root_write_conflicts_with_concurrent_write	deferred	8	object roots, names and unlinked replacement: object root write conflicts with concurrent write
+test_precondition_roots.py::test_object_roots_different_names_no_conflict	deferred	8	object roots, names and unlinked replacement: object roots different names no conflict
+test_precondition_roots.py::test_object_root_attribute_writes_conflict	deferred	8	object roots, names and unlinked replacement: object root attribute writes conflict
+test_precondition_roots.py::test_absent_root_create_conflicts_with_concurrent_create	deferred	8	object roots, names and unlinked replacement: absent root create conflicts with concurrent create
+test_precondition_roots.py::test_remove_root_conflicts_with_concurrent_write	deferred	8	object roots, names and unlinked replacement: remove root conflicts with concurrent write
+test_precondition_roots.py::test_remove_of_an_absent_root_conflicts_with_a_concurrent_create	deferred	8	object roots, names and unlinked replacement: remove of an absent root conflicts with a concurrent create
+test_precondition_roots.py::test_root_names_conflicts_on_concurrent_create	deferred	8	object roots, names and unlinked replacement: root names conflicts on concurrent create
+test_precondition_roots.py::test_root_names_holds_when_only_values_change	deferred	8	object roots, names and unlinked replacement: root names holds when only values change
+test_precondition_roots.py::test_non_mergeable_collection_replaces_and_compares_base	deferred	8	object roots, names and unlinked replacement: non mergeable collection replaces and compares base
+test_precondition_roots.py::test_collection_over_a_concurrently_removed_root_conflicts	deferred	8	object roots, names and unlinked replacement: collection over a concurrently removed root conflicts
+test_precondition_roots.py::test_unlinked_collection_replaces_and_compares_base	deferred	8	object roots, names and unlinked replacement: unlinked collection replaces and compares base
+test_precondition_roots.py::test_set_root_object_rejects_replace_keyword	deferred	8	object roots, names and unlinked replacement: set root object rejects replace keyword
+test_precondition_roots.py::test_class_change_conflicts	deferred	9	linked collection roots and root_presence need linked copies
+test_precondition_roots.py::test_class_change_to_a_plain_value_conflicts	deferred	9	linked collection roots and root_presence need linked copies
+test_precondition_roots.py::test_blind_object_root_writes_conflict	deferred	8	object roots, names and unlinked replacement: blind object root writes conflict
+test_precondition_roots.py::test_removed_collection_root_conflicts_with_its_reader	deferred	9	linked collection roots and root_presence need linked copies
+test_precondition_roots.py::test_reads_record_their_units	deferred	9	linked collection roots and root_presence need linked copies
+test_precondition_roots.py::test_reading_a_root_it_wrote_records_nothing	deferred	8	object roots, names and unlinked replacement: reading a root it wrote records nothing
+test_precondition_roots.py::test_object_root_aba_by_value_holds	deferred	8	object roots, names and unlinked replacement: object root aba by value holds
+test_precondition_roots.py::test_reserved_roots_keep_their_merge	deferred	phase-5	module installs merge the reserved registry roots in phase 5
+# test_precondition_mutables.py
+test_precondition_mutables.py::test_blind_set_mutable_conflicts_with_concurrent_set	deferred	8	mutable cells under preconditions: blind set mutable conflicts with concurrent set
+test_precondition_mutables.py::test_set_mutable_other_cell_no_conflict	deferred	8	mutable cells under preconditions: set mutable other cell no conflict
+test_precondition_mutables.py::test_remove_mutable_of_cell_removed_by_other_conflicts	deferred	8	mutable cells under preconditions: remove mutable of cell removed by other conflicts
+test_precondition_mutables.py::test_new_mutable_conflicts_when_other_created_it	deferred	8	mutable cells under preconditions: new mutable conflicts when other created it
+test_precondition_mutables.py::test_mutable_names_conflicts_on_concurrent_create	deferred	8	mutable cells under preconditions: mutable names conflicts on concurrent create
+test_precondition_mutables.py::test_mutable_names_no_conflict_on_value_change	deferred	8	mutable cells under preconditions: mutable names no conflict on value change
+test_precondition_mutables.py::test_writing_base_value_keeps_precondition	deferred	8	mutable cells under preconditions: writing base value keeps precondition
+test_precondition_mutables.py::test_retry_starts_with_fresh_log	deferred	8	mutable cells under preconditions: retry starts with fresh log
+test_precondition_mutables.py::test_get_mutable_records_the_base_token	deferred	8	mutable cells under preconditions: get mutable records the base token
+test_precondition_mutables.py::test_read_of_own_write_adds_no_precondition	deferred	8	mutable cells under preconditions: read of own write adds no precondition
+test_precondition_mutables.py::test_set_after_remove_and_create_keeps_the_base_precondition	deferred	8	mutable cells under preconditions: set after remove and create keeps the base precondition
+test_precondition_mutables.py::test_aba_by_value_holds	deferred	8	mutable cells under preconditions: aba by value holds
+test_precondition_mutables.py::test_exact_token_distinguishes_equal_values	deferred	8	mutable cells under preconditions: exact token distinguishes equal values
+test_precondition_mutables.py::test_intentions_apply_on_the_current_map	deferred	8	mutable cells under preconditions: intentions apply on the current map
+# test_precondition_dictionary.py
+test_precondition_dictionary.py::test_set_at_other_key_no_conflict_both_present	deferred	9	linked Dictionary and HashDictionary reads and writes: set at other key no conflict both present
+test_precondition_dictionary.py::test_set_at_same_key_conflicts	deferred	9	linked Dictionary and HashDictionary reads and writes: set at same key conflicts
+test_precondition_dictionary.py::test_insert_same_new_key_conflicts_even_same_value	deferred	9	linked Dictionary and HashDictionary reads and writes: insert same new key conflicts even same value
+test_precondition_dictionary.py::test_remove_at_other_key_no_conflict	deferred	9	linked Dictionary and HashDictionary reads and writes: remove at other key no conflict
+test_precondition_dictionary.py::test_remove_at_same_key_conflicts	deferred	9	linked Dictionary and HashDictionary reads and writes: remove at same key conflicts
+test_precondition_dictionary.py::test_remove_at_absent_key_conflicts_with_concurrent_insert	deferred	9	linked Dictionary and HashDictionary reads and writes: remove at absent key conflicts with concurrent insert
+test_precondition_dictionary.py::test_get_at_then_other_key_change_no_conflict	deferred	9	linked Dictionary and HashDictionary reads and writes: get at then other key change no conflict
+test_precondition_dictionary.py::test_get_at_same_key_change_conflicts	deferred	9	linked Dictionary and HashDictionary reads and writes: get at same key change conflicts
+test_precondition_dictionary.py::test_get_at_absent_then_concurrent_insert_conflicts	deferred	9	linked Dictionary and HashDictionary reads and writes: get at absent then concurrent insert conflicts
+test_precondition_dictionary.py::test_get_is_get_at_with_the_same_key_unit	deferred	9	linked Dictionary and HashDictionary reads and writes: get is get at with the same key unit
+test_precondition_dictionary.py::test_has_same_pair	deferred	9	linked Dictionary and HashDictionary reads and writes: has same pair
+test_precondition_dictionary.py::test_iteration_conflicts_with_any_change	deferred	9	linked Dictionary and HashDictionary reads and writes: iteration conflicts with any change
+test_precondition_dictionary.py::test_key_at_position_conflicts_with_any_change	deferred	9	linked Dictionary and HashDictionary reads and writes: key at position conflicts with any change
+test_precondition_dictionary.py::test_boxed_value_compared_by_box_pointer	deferred	9	linked Dictionary and HashDictionary reads and writes: boxed value compared by box pointer
+test_precondition_dictionary.py::test_reapplied_dictionary_keeps_the_exact_key_form	deferred	9	linked Dictionary and HashDictionary reads and writes: reapplied dictionary keeps the exact key form
+test_precondition_dictionary.py::test_escalation_past_the_limit_makes_the_reads_one_whole_collection_unit	deferred	9	linked Dictionary and HashDictionary reads and writes: escalation past the limit makes the reads one whole collection unit
+# test_precondition_sets.py
+test_precondition_sets.py::test_sets_and_repeated_keys_dictionary_are_fine_grained	deferred	11	linked sets, counted sets and RKD reads: sets and repeated keys dictionary are fine grained
+test_precondition_sets.py::test_subclass_overriding_bucket_hash_is_an_object_root	deferred	11	linked sets, counted sets and RKD reads: subclass overriding bucket hash is an object root
+test_precondition_sets.py::test_set_add_concurrent_remove_leaves_present	deferred	11	linked sets, counted sets and RKD reads: set add concurrent remove leaves present
+test_precondition_sets.py::test_set_remove_present_conflicts_with_concurrent_remove	deferred	11	linked sets, counted sets and RKD reads: set remove present conflicts with concurrent remove
+test_precondition_sets.py::test_set_remove_absent_conflicts_with_concurrent_add	deferred	11	linked sets, counted sets and RKD reads: set remove absent conflicts with concurrent add
+test_precondition_sets.py::test_set_remove_other_element_no_conflict	deferred	11	linked sets, counted sets and RKD reads: set remove other element no conflict
+test_precondition_sets.py::test_set_add_different_elements_no_conflict	deferred	11	linked sets, counted sets and RKD reads: set add different elements no conflict
+test_precondition_sets.py::test_set_union_and_difference_are_adds_and_removes	deferred	11	linked sets, counted sets and RKD reads: set union and difference are adds and removes
+test_precondition_sets.py::test_set_difference_conflicts_with_concurrent_add_of_removed	deferred	11	linked sets, counted sets and RKD reads: set difference conflicts with concurrent add of removed
+test_precondition_sets.py::test_set_intersection_conflicts_with_any_change	deferred	11	linked sets, counted sets and RKD reads: set intersection conflicts with any change
+test_precondition_sets.py::test_set_intersection_without_concurrent_change_publishes	deferred	11	linked sets, counted sets and RKD reads: set intersection without concurrent change publishes
+test_precondition_sets.py::test_set_has_pair	deferred	11	linked sets, counted sets and RKD reads: set has pair
+test_precondition_sets.py::test_set_has_absent_records_absence	deferred	11	linked sets, counted sets and RKD reads: set has absent records absence
+test_precondition_sets.py::test_set_read_of_an_element_written_records_nothing	deferred	11	linked sets, counted sets and RKD reads: set read of an element written records nothing
+test_precondition_sets.py::test_set_other_branch_read_records_base	deferred	11	linked sets, counted sets and RKD reads: set other branch read records base
+test_precondition_sets.py::test_set_len_records_whole	deferred	11	linked sets, counted sets and RKD reads: set len records whole
+test_precondition_sets.py::test_counted_set_concurrent_increments_compose	deferred	11	linked sets, counted sets and RKD reads: counted set concurrent increments compose
+test_precondition_sets.py::test_counted_set_double_decrement_floor_zero	deferred	11	linked sets, counted sets and RKD reads: counted set double decrement floor zero
+test_precondition_sets.py::test_counted_set_count_of_conflicts_with_concurrent_increment	deferred	11	linked sets, counted sets and RKD reads: counted set count of conflicts with concurrent increment
+test_precondition_sets.py::test_counted_set_count_of_other_element_no_conflict	deferred	11	linked sets, counted sets and RKD reads: counted set count of other element no conflict
+test_precondition_sets.py::test_counted_set_count_after_own_add_records_base_count	deferred	11	linked sets, counted sets and RKD reads: counted set count after own add records base count
+test_precondition_sets.py::test_rkd_records_compose	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_precondition_sets.py::test_rkd_remove_key_is_a_precondition_free_clear	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_precondition_sets.py::test_rkd_get_at_conflicts_with_record_change_same_key	deferred	11	linked sets, counted sets and RKD reads: rkd get at conflicts with record change same key
+test_precondition_sets.py::test_rkd_get_at_other_key_no_conflict	deferred	11	linked sets, counted sets and RKD reads: rkd get at other key no conflict
+test_precondition_sets.py::test_rkd_nested_set_has_no_units	deferred	11	linked sets, counted sets and RKD reads: rkd nested set has no units
+test_precondition_sets.py::test_rkd_get_after_own_clear_records_nothing	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_precondition_sets.py::test_unlinked_collection_is_stored_as_written	deferred	11	linked sets, counted sets and RKD reads: unlinked collection is stored as written
+test_precondition_sets.py::test_unlinked_collection_conflicts_with_concurrent_change	deferred	11	linked sets, counted sets and RKD reads: unlinked collection conflicts with concurrent change
+test_precondition_sets.py::test_set_invalid_element_raises_validation_error	deferred	11	linked sets, counted sets and RKD reads: set invalid element raises validation error
+test_precondition_sets.py::test_counted_set_invalid_element_raises_validation_error	deferred	11	linked sets, counted sets and RKD reads: counted set invalid element raises validation error
+test_precondition_sets.py::test_rkd_invalid_key_raises_validation_error	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_precondition_sets.py::test_dictionary_invalid_key_raises_validation_error	deferred	9	the key validation of a linked Dictionary write
+test_precondition_sets.py::test_counted_set_linked_adds_from_many_transactions_compose	deferred	11	linked sets, counted sets and RKD reads: counted set linked adds from many transactions compose
+test_precondition_sets.py::test_reapplied_set_keeps_the_exact_form	deferred	14	A-3 declared removal units on an indexed set need the index maintenance
+test_precondition_sets.py::test_reapplied_counted_set_keeps_the_exact_form	deferred	14	A-3 declared removal units on an indexed set need the index maintenance
+test_precondition_sets.py::test_reapplied_counted_set_above_zero_keeps_the_current_form	deferred	11	linked sets, counted sets and RKD reads: reapplied counted set above zero keeps the current form
+test_precondition_sets.py::test_reapplied_rkd_keeps_the_exact_form	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_precondition_sets.py::test_reapplied_rkd_keeps_the_exact_key_form	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_precondition_sets.py::test_reapplied_rkd_key_kept_above_zero_by_a_concurrent_record	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+# test_precondition_list.py
+test_precondition_list.py::test_list_is_fine_grained_and_linked	deferred	12	linked lists and their position units: list is fine grained and linked
+test_precondition_list.py::test_subclass_overriding_a_listed_operation_is_an_object_root	deferred	12	linked lists and their position units: subclass overriding a listed operation is an object root
+test_precondition_list.py::test_unlogged_content_change_marks_the_version_whole	deferred	12	linked lists and their position units: unlogged content change marks the version whole
+test_precondition_list.py::test_append_last_concurrent_both_kept_commit_order	deferred	12	linked lists and their position units: append last concurrent both kept commit order
+test_precondition_list.py::test_extend_concurrent_both_kept	deferred	12	linked lists and their position units: extend concurrent both kept
+test_precondition_list.py::test_appends_compose_with_a_concurrent_set_at	deferred	12	linked lists and their position units: appends compose with a concurrent set at
+test_precondition_list.py::test_empty_extend_records_nothing_and_publishes_the_base	deferred	12	linked lists and their position units: empty extend records nothing and publishes the base
+test_precondition_list.py::test_set_at_other_position_no_conflict	deferred	12	linked lists and their position units: set at other position no conflict
+test_precondition_list.py::test_set_at_same_position_conflicts	deferred	12	linked lists and their position units: set at same position conflicts
+test_precondition_list.py::test_set_at_position_removed_concurrently_conflicts	deferred	12	linked lists and their position units: set at position removed concurrently conflicts
+test_precondition_list.py::test_set_at_aba_by_value_holds	deferred	12	linked lists and their position units: set at aba by value holds
+test_precondition_list.py::test_set_at_exact_token_tells_one_from_one_point_zero	deferred	12	linked lists and their position units: set at exact token tells one from one point zero
+test_precondition_list.py::test_set_at_twice_records_once_and_last_value_wins	deferred	12	linked lists and their position units: set at twice records once and last value wins
+test_precondition_list.py::test_set_at_on_own_append_conflicts_when_list_grew	deferred	12	linked lists and their position units: set at on own append conflicts when list grew
+test_precondition_list.py::test_set_at_on_one_of_several_own_appends	deferred	12	linked lists and their position units: set at on one of several own appends
+test_precondition_list.py::test_get_at_pair	deferred	12	linked lists and their position units: get at pair
+test_precondition_list.py::test_get_at_after_own_set_at_records_nothing	deferred	12	linked lists and their position units: get at after own set at records nothing
+test_precondition_list.py::test_get_at_on_own_append_records_whole	deferred	12	linked lists and their position units: get at on own append records whole
+test_precondition_list.py::test_negative_index_records_whole	deferred	12	linked lists and their position units: negative index records whole
+test_precondition_list.py::test_negative_set_at_records_whole	deferred	12	linked lists and their position units: negative set at records whole
+test_precondition_list.py::test_invalid_index_raises_before_recording	deferred	12	linked lists and their position units: invalid index raises before recording
+test_precondition_list.py::test_set_at_invalid_value_raises_before_recording	deferred	12	linked lists and their position units: set at invalid value raises before recording
+test_precondition_list.py::test_out_of_range_raises_and_records_the_length	deferred	12	linked lists and their position units: out of range raises and records the length
+test_precondition_list.py::test_insert_at_conflicts_with_concurrent_append	deferred	12	linked lists and their position units: insert at conflicts with concurrent append
+test_precondition_list.py::test_structural_operation_conflicts_with_concurrent_set_at	deferred	12	linked lists and their position units: structural operation conflicts with concurrent set at
+test_precondition_list.py::test_structural_operation_published_as_is_without_concurrent_change	deferred	12	linked lists and their position units: structural operation published as is without concurrent change
+test_precondition_list.py::test_reads_after_a_structural_operation_add_nothing	deferred	12	linked lists and their position units: reads after a structural operation add nothing
+test_precondition_list.py::test_whole_reads_conflict_with_any_change	deferred	12	linked lists and their position units: whole reads conflict with any change
+test_precondition_list.py::test_repr_records_nothing	deferred	12	linked lists and their position units: repr records nothing
+test_precondition_list.py::test_unassigned_branch_publishes_nothing_but_its_reads_stay	deferred	12	linked lists and their position units: unassigned branch publishes nothing but its reads stay
+test_precondition_list.py::test_list_committed_with_appends_links_with_a_fresh_record	deferred	12	linked lists and their position units: list committed with appends links with a fresh record
+test_precondition_list.py::test_set_root_object_of_another_root_replaces	deferred	12	linked lists and their position units: set root object of another root replaces
+test_precondition_list.py::test_reapplication_keeps_indexes_in_step	deferred	13	indexes kept in step by reapplied list intentions need precomputed keys
+# test_precondition_indexes.py
+test_precondition_indexes.py::test_concurrent_add_index_conflicts_with_write	deferred	13	indexed collections with precomputed keys and groups: concurrent add index conflicts with write
+test_precondition_indexes.py::test_write_records_index_definitions_and_composes_with_other_keys	deferred	13	indexed collections with precomputed keys and groups: write records index definitions and composes with other keys
+test_precondition_indexes.py::test_equality_lookup_conflicts_only_same_group	deferred	13	indexed collections with precomputed keys and groups: equality lookup conflicts only same group
+test_precondition_indexes.py::test_lookup_on_a_written_version_expects_the_base_group	deferred	13	indexed collections with precomputed keys and groups: lookup on a written version expects the base group
+test_precondition_indexes.py::test_range_index_eq_lookup_records_group	deferred	13	indexed collections with precomputed keys and groups: range index eq lookup records group
+test_precondition_indexes.py::test_unindexed_lookup_records_whole	deferred	13	indexed collections with precomputed keys and groups: unindexed lookup records whole
+test_precondition_indexes.py::test_get_index_records_whole	deferred	13	indexed collections with precomputed keys and groups: get index records whole
+test_precondition_indexes.py::test_stale_format3_index_rebuilt_in_preparation	deferred	13	indexed collections with precomputed keys and groups: stale format3 index rebuilt in preparation
+test_precondition_indexes.py::test_ivf_flat_write_takes_whole_collection	deferred	14	vector reapplication from the prepared vector, IVF-Flat takes whole
+test_precondition_indexes.py::test_hnsw_and_exact_reapply_from_vector	deferred	14	vector reapplication from the prepared vector, IVF-Flat takes whole
+test_precondition_indexes.py::test_indexed_rkd_remove_key_conflicts_on_records	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_precondition_indexes.py::test_unindexed_rkd_remove_key_composes	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_precondition_indexes.py::test_indexed_rkd_other_key_change_composes	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_precondition_indexes.py::test_counted_set_exact_form_concurrent_change	deferred	14	A-3 declared units of indexed counters and sets
+test_precondition_indexes.py::test_indexed_counted_set_concurrent_counts_compose	deferred	14	A-3 declared units of indexed counters and sets
+test_precondition_indexes.py::test_own_write_then_removal_against_exact_form_swap	deferred	14	A-3 declared units of indexed counters and sets
+test_precondition_indexes.py::test_unindexed_set_add_then_remove_keeps_r9	deferred	14	A-3 declared units of indexed counters and sets
+# test_precondition_ranges.py
+test_precondition_ranges.py::test_range_query_then_write_no_conflict_outside_range	deferred	15	range invariants of queries and windows: range query then write no conflict outside range
+test_precondition_ranges.py::test_range_query_conflicts_with_change_inside_range	deferred	15	range invariants of queries and windows: range query conflicts with change inside range
+test_precondition_ranges.py::test_range_bounds_inclusive_exclusive	deferred	15	range invariants of queries and windows: range bounds inclusive exclusive
+test_precondition_ranges.py::test_dictionary_window_conflicts_only_inside_window	deferred	15	range invariants of queries and windows: dictionary window conflicts only inside window
+test_precondition_ranges.py::test_exhausted_window_covers_to_end	deferred	15	range invariants of queries and windows: exhausted window covers to end
+test_precondition_ranges.py::test_window_on_own_writes_records_the_range_only	deferred	15	range invariants of queries and windows: window on own writes records the range only
+test_precondition_ranges.py::test_planner_window_records_range_from_the_start	deferred	15	range invariants of queries and windows: planner window records range from the start
+test_precondition_ranges.py::test_planner_window_to_the_end_is_whole	deferred	15	range invariants of queries and windows: planner window to the end is whole
+test_precondition_ranges.py::test_unbounded_scan_still_whole	deferred	15	range invariants of queries and windows: unbounded scan still whole
+test_precondition_ranges.py::test_range_violated_compares_by_order_key	deferred	15	range invariants of queries and windows: range violated compares by order key
+test_precondition_ranges.py::test_escalation_drops_the_ranges_of_that_root_only	deferred	15	range invariants of queries and windows: escalation drops the ranges of that root only
+test_precondition_ranges.py::test_ranges_count_toward_escalation	deferred	15	range invariants of queries and windows: ranges count toward escalation
+# test_linked_collections.py
+test_linked_collections.py::test_get_root_object_returns_linked_copy_not_cached_atom	deferred	9	links, intentions per version and persisted links: get root object returns linked copy not cached atom
+test_linked_collections.py::test_link_inherited_by_mutators	deferred	9	links, intentions per version and persisted links: link inherited by mutators
+test_linked_collections.py::test_link_invalid_after_commit_and_abort	deferred	9	links, intentions per version and persisted links: link invalid after commit and abort
+test_linked_collections.py::test_collection_from_other_root_is_unlinked	deferred	9	links, intentions per version and persisted links: collection from other root is unlinked
+test_linked_collections.py::test_collection_from_other_transaction_is_unlinked	deferred	9	links, intentions per version and persisted links: collection from other transaction is unlinked
+test_linked_collections.py::test_unassigned_version_reads_still_validated	deferred	9	links, intentions per version and persisted links: unassigned version reads still validated
+test_linked_collections.py::test_two_branches_only_assigned_published	deferred	9	links, intentions per version and persisted links: two branches only assigned published
+test_linked_collections.py::test_count_read_on_modified_version_records_whole	deferred	9	links, intentions per version and persisted links: count read on modified version records whole
+test_linked_collections.py::test_read_of_own_written_key_records_nothing	deferred	9	links, intentions per version and persisted links: read of own written key records nothing
+test_linked_collections.py::test_subclass_overriding_set_at_is_object_root	deferred	9	links, intentions per version and persisted links: subclass overriding set at is object root
+test_linked_collections.py::test_slice_result_assigned_takes_whole_collection	deferred	12	an unlisted List operation such as slice takes the whole list
+test_linked_collections.py::test_query_on_a_linked_collection_records_whole	deferred	15	queries over a linked collection record the whole collection
+test_linked_collections.py::test_unlogged_content_change_takes_whole_collection	deferred	9	links, intentions per version and persisted links: unlogged content change takes whole collection
+test_linked_collections.py::test_linked_collection_persisted_elsewhere_depends_on_its_whole_root	deferred	9	links, intentions per version and persisted links: linked collection persisted elsewhere depends on its whole root
+test_linked_collections.py::test_linked_collection_persisted_elsewhere_commits_without_a_concurrent_change	deferred	9	links, intentions per version and persisted links: linked collection persisted elsewhere commits without a concurrent change
+test_linked_collections.py::test_linked_collection_persisted_elsewhere_has_a_serial_order	deferred	9	links, intentions per version and persisted links: linked collection persisted elsewhere has a serial order
+test_linked_collections.py::test_own_root_linked_write_alone_stays_fine_grained	deferred	9	links, intentions per version and persisted links: own root linked write alone stays fine grained
+test_linked_collections.py::test_linked_collection_of_another_transaction_records_nothing_in_the_writer	deferred	9	links, intentions per version and persisted links: linked collection of another transaction records nothing in the writer
+test_linked_collections.py::test_classification_runs_no_code_of_the_class_or_its_metaclass	deferred	9	links, intentions per version and persisted links: classification runs no code of the class or its metaclass
+test_linked_collections.py::test_preparation_save_of_plain_values_leaves_removals_alone	deferred	9	links, intentions per version and persisted links: preparation save of plain values leaves removals alone
+# test_tree_diff.py
+test_tree_diff.py::test_diff_equal_trees_yields_nothing_without_loading	deferred	7	the structural diff of persistent trees: diff equal trees yields nothing without loading
+test_tree_diff.py::test_diff_of_one_change_loads_only_the_changed_paths	deferred	7	the structural diff of persistent trees: diff of one change loads only the changed paths
+test_tree_diff.py::test_diff_yields_exactly_changed_keys	deferred	7	the structural diff of persistent trees: diff yields exactly changed keys
+test_tree_diff.py::test_diff_yields_exactly_changed_positions	deferred	7	the structural diff of persistent trees: diff yields exactly changed positions
+test_tree_diff.py::test_changed_units_cover_every_changed_token	deferred	10	changed units per collection class belong to delta validation
+# test_prepass.py
+test_prepass.py::test_prepass_unchanged_root_no_storage_reads_under_lock	deferred	10	pre-pass, candidate and delta validation: prepass unchanged root no storage reads under lock
+test_prepass.py::test_prepass_changed_root_validates_and_reapplies_once	deferred	10	pre-pass, candidate and delta validation: prepass changed root validates and reapplies once
+test_prepass.py::test_prepass_changed_root_conflict_names_the_first_unit	deferred	10	pre-pass, candidate and delta validation: prepass changed root conflict names the first unit
+test_prepass.py::test_prepass_conflict_raised_without_taking_lock	deferred	10	pre-pass, candidate and delta validation: prepass conflict raised without taking lock
+test_prepass.py::test_delta_validation_cost_independent_of_read_set	deferred	10	pre-pass, candidate and delta validation: delta validation cost independent of read set
+test_prepass.py::test_group_commit_second_entry_builds_on_first	deferred	10	pre-pass, candidate and delta validation: group commit second entry builds on first
+test_prepass.py::test_read_only_transaction_never_conflicts	deferred	10	pre-pass, candidate and delta validation: read only transaction never conflicts
+test_prepass.py::test_delta_validation_of_root_and_cell_units	deferred	10	pre-pass, candidate and delta validation: delta validation of root and cell units
+test_prepass.py::test_stale_prepass_delta_validation_decides_under_the_lock	deferred	10	pre-pass, candidate and delta validation: stale prepass delta validation decides under the lock
+# test_extractor_purity.py
+test_extractor_purity.py::test_extractor_reading_transaction_fails_at_mutation	deferred	13	pure extractors and the purity guard: extractor reading transaction fails at mutation
+test_extractor_purity.py::test_extractor_resolving_mutable_fails	deferred	13	pure extractors and the purity guard: extractor resolving mutable fails
+test_extractor_purity.py::test_extractor_reading_transaction_fails_in_query	deferred	13	pure extractors and the purity guard: extractor reading transaction fails in query
+test_extractor_purity.py::test_pure_extractor_unaffected	deferred	13	pure extractors and the purity guard: pure extractor unaffected
+test_extractor_purity.py::test_extracting_nests_and_unwinds	deferred	13	pure extractors and the purity guard: extracting nests and unwinds
+test_extractor_purity.py::test_extractor_calling_load_or_snapshot_mutable_fails	deferred	13	pure extractors and the purity guard: extractor calling load or snapshot mutable fails
+test_extractor_purity.py::test_pure_extractor_walks_cold_nested_stub	deferred	13	pure extractors and the purity guard: pure extractor walks cold nested stub
+# test_index_catch_up.py
+test_index_catch_up.py::test_add_index_survives_concurrent_writes	deferred	14	the addIndex: catch-up in the pre-pass: add index survives concurrent writes
+test_index_catch_up.py::test_add_index_with_prior_read_does_not_catch_up	deferred	14	the addIndex: catch-up in the pre-pass: add index with prior read does not catch up
+test_index_catch_up.py::test_catch_up_round_limit_then_conflict	deferred	14	the addIndex: catch-up in the pre-pass: catch up round limit then conflict
+test_index_catch_up.py::test_catch_up_round_limit_not_reached_commits	deferred	14	the addIndex: catch-up in the pre-pass: catch up round limit not reached commits
+test_index_catch_up.py::test_add_index_with_prior_write_does_not_catch_up	deferred	14	the addIndex: catch-up in the pre-pass: add index with prior write does not catch up
+test_index_catch_up.py::test_read_after_add_index_does_not_catch_up	deferred	14	the addIndex: catch-up in the pre-pass: read after add index does not catch up
+test_index_catch_up.py::test_remove_index_survives_concurrent_writes	deferred	14	the addIndex: catch-up in the pre-pass: remove index survives concurrent writes
+test_index_catch_up.py::test_catch_up_keeps_other_indexes_of_the_newer_state	deferred	14	the addIndex: catch-up in the pre-pass: catch up keeps other indexes of the newer state
+test_index_catch_up.py::test_catch_up_conflicts_on_a_concurrent_index_definition_change	deferred	14	the addIndex: catch-up in the pre-pass: catch up conflicts on a concurrent index definition change
+test_index_catch_up.py::test_catch_up_root_changed_under_the_lock_conflicts	deferred	14	the addIndex: catch-up in the pre-pass: catch up root changed under the lock conflicts
+test_index_catch_up.py::test_catch_up_other_root_changed_under_the_lock_commits	deferred	14	the addIndex: catch-up in the pre-pass: catch up other root changed under the lock commits
+test_index_catch_up.py::test_finished_transaction_keeps_no_candidate	deferred	14	the addIndex: catch-up in the pre-pass: finished transaction keeps no candidate
+test_index_catch_up.py::test_catch_up_every_collection_kind	deferred	14	the addIndex: catch-up in the pre-pass: catch up every collection kind
+test_index_catch_up.py::test_catch_up_applies_the_diff_not_a_rebuild	deferred	14	the addIndex: catch-up in the pre-pass: catch up applies the diff not a rebuild
+test_index_catch_up.py::test_unique_index_catch_up_refuses_a_concurrent_duplicate	deferred	14	the addIndex: catch-up in the pre-pass: unique index catch up refuses a concurrent duplicate
+test_index_catch_up.py::test_unique_index_retry_succeeds_once_the_duplicate_is_gone	deferred	14	the addIndex: catch-up in the pre-pass: unique index retry succeeds once the duplicate is gone
+test_index_catch_up.py::test_unique_index_catch_up_over_a_swap	deferred	14	the addIndex: catch-up in the pre-pass: unique index catch up over a swap
+test_index_catch_up.py::test_vector_index_catch_up	deferred	14	the addIndex: catch-up in the pre-pass: vector index catch up
+# test_unique_index.py
+test_unique_index.py::test_unique_concurrent_same_value_one_commits	deferred	13	unique equality indexes and their groups: unique concurrent same value one commits
+test_unique_index.py::test_unique_violation_own_view_is_validation_error	deferred	13	unique equality indexes and their groups: unique violation own view is validation error
+test_unique_index.py::test_unique_retry_sees_duplicate_validation_error	deferred	13	unique equality indexes and their groups: unique retry sees duplicate validation error
+test_unique_index.py::test_unique_missing_and_none_allowed	deferred	13	unique equality indexes and their groups: unique missing and none allowed
+test_unique_index.py::test_unique_int_float_duplicate	deferred	13	unique equality indexes and their groups: unique int float duplicate
+test_unique_index.py::test_unique_unorderable_key_refused	deferred	13	unique equality indexes and their groups: unique unorderable key refused
+test_unique_index.py::test_unique_replace_same_dictionary_key_allowed	deferred	13	unique equality indexes and their groups: unique replace same dictionary key allowed
+test_unique_index.py::test_unique_checked_on_the_final_reapplied_state	deferred	13	unique equality indexes and their groups: unique checked on the final reapplied state
+test_unique_index.py::test_unique_attribute_persisted_and_old_index_reads_false	deferred	13	unique equality indexes and their groups: unique attribute persisted and old index reads false
+# test_transactions.py
+test_transactions.py::test_conflict_error_is_a_locking_error	deferred	6	the conflict error class and its place in the hierarchy
+test_transactions.py::test_untouched_keys_keep_their_values	deferred	8	root transaction behaviour under the model: untouched keys keep their values
+test_transactions.py::test_integer_write_stores_the_written_value	deferred	8	root transaction behaviour under the model: integer write stores the written value
+test_transactions.py::test_removal_is_persisted	deferred	8	root transaction behaviour under the model: removal is persisted
+test_transactions.py::test_blind_write_replaces_the_root	deferred	8	root transaction behaviour under the model: blind write replaces the root
+test_transactions.py::test_databases_are_created_listed_and_opened	deferred	8	root transaction behaviour under the model: databases are created listed and opened
+test_transactions.py::test_databases_are_independent	deferred	8	root transaction behaviour under the model: databases are independent
+test_transactions.py::test_commit_on_another_database_is_not_a_conflict	deferred	8	root transaction behaviour under the model: commit on another database is not a conflict
+test_transactions.py::test_closed_space_refuses_work	deferred	8	root transaction behaviour under the model: closed space refuses work
+test_transactions.py::test_roots_round_trip_with_every_factory	deferred	8	root transaction behaviour under the model: roots round trip with every factory
+test_transactions.py::test_atoms_created_in_a_transaction_carry_it_as_context	deferred	8	root transaction behaviour under the model: atoms created in a transaction carry it as context
+test_transactions.py::test_snapshot_isolation	deferred	8	root transaction behaviour under the model: snapshot isolation
+test_transactions.py::test_read_your_writes_and_remove	deferred	8	root transaction behaviour under the model: read your writes and remove
+test_transactions.py::test_invalid_root_names_and_values	deferred	8	root transaction behaviour under the model: invalid root names and values
+test_transactions.py::test_read_only_transaction_publishes_nothing	deferred	8	root transaction behaviour under the model: read only transaction publishes nothing
+test_transactions.py::test_transaction_unusable_after_commit_or_abort	deferred	8	root transaction behaviour under the model: transaction unusable after commit or abort
+test_transactions.py::test_failed_commit_leaves_the_transaction_aborted	deferred	8	root transaction behaviour under the model: failed commit leaves the transaction aborted
+test_transactions.py::test_context_manager_commits_on_success_and_aborts_on_exception	deferred	8	root transaction behaviour under the model: context manager commits on success and aborts on exception
+test_transactions.py::test_context_manager_tolerates_explicit_end	deferred	8	root transaction behaviour under the model: context manager tolerates explicit end
+test_transactions.py::test_atom_from_another_space_is_rejected	deferred	8	root transaction behaviour under the model: atom from another space is rejected
+test_transactions.py::test_values_survive_the_transaction_that_loaded_them	deferred	8	root transaction behaviour under the model: values survive the transaction that loaded them
+test_transactions.py::test_reading_a_root_and_checking_it_at_commit_do_not_load_it	deferred	8	root transaction behaviour under the model: reading a root and checking it at commit do not load it
+test_transactions.py::test_two_creators_of_the_same_absent_root	deferred	8	root transaction behaviour under the model: two creators of the same absent root
+test_transactions.py::test_read_then_concurrent_remove_is_a_conflict	deferred	8	root transaction behaviour under the model: read then concurrent remove is a conflict
+test_transactions.py::test_conflict_leaves_nothing_published	deferred	8	root transaction behaviour under the model: conflict leaves nothing published
+test_transactions.py::test_read_root_reapplies_its_changes_on_a_concurrent_replacement	deferred	9	writes through a linked dictionary root are reapplied per key
+test_transactions.py::test_read_root_conflicts_when_a_concurrent_replacement_changes_a_read_key	deferred	9	writes through a linked dictionary root are reapplied per key
+test_transactions.py::test_unchanged_read_root_written_back_wins_as_written	deferred	9	writes through a linked dictionary root are reapplied per key
+test_transactions.py::test_concurrent_reader_of_an_unrelated_root_does_not_conflict	deferred	8	root transaction behaviour under the model: concurrent reader of an unrelated root does not conflict
+test_transactions.py::test_blind_writes_of_two_transactions_conflict	deferred	8	root transaction behaviour under the model: blind writes of two transactions conflict
+test_transactions.py::test_linked_writes_of_two_transactions_both_survive	deferred	9	writes through a linked dictionary root are reapplied per key
+test_transactions.py::test_blind_write_over_a_concurrent_change_conflicts	deferred	8	root transaction behaviour under the model: blind write over a concurrent change conflicts
+test_transactions.py::test_set_and_counted_set_writes_compose_through_linked_roots	deferred	11	set and counted set writes composing through linked roots
+test_transactions.py::test_separately_built_sets_replace_and_conflict	deferred	11	set and counted set writes composing through linked roots
+test_transactions.py::test_blind_write_of_a_new_root_stores_it_as_written	deferred	8	root transaction behaviour under the model: blind write of a new root stores it as written
+test_transactions.py::test_blind_write_of_a_value_whose_log_is_incomplete_replaces	deferred	8	root transaction behaviour under the model: blind write of a value whose log is incomplete replaces
+test_transactions.py::test_blind_write_over_a_different_type_replaces	deferred	8	root transaction behaviour under the model: blind write over a different type replaces
+test_transactions.py::test_blind_writes_of_a_non_mergeable_type_conflict	deferred	8	root transaction behaviour under the model: blind writes of a non mergeable type conflict
+test_transactions.py::test_concurrent_replacements_conflict_and_publish_nothing	deferred	8	root transaction behaviour under the model: concurrent replacements conflict and publish nothing
+test_transactions.py::test_reapplication_applies_the_original_intentions_once	deferred	11	set and counted set writes composing through linked roots
+test_transactions.py::test_blind_remove_root_conflicts_with_a_concurrent_write	deferred	8	root transaction behaviour under the model: blind remove root conflicts with a concurrent write
+test_transactions.py::test_history_lists_versions_newest_first	deferred	8	root transaction behaviour under the model: history lists versions newest first
+test_transactions.py::test_version_names_iterate_lazily_in_name_order_after_a_name	deferred	8	root transaction behaviour under the model: version names iterate lazily in name order after a name
+test_transactions.py::test_run_returns_the_result_and_commits	deferred	8	root transaction behaviour under the model: run returns the result and commits
+test_transactions.py::test_run_retries_conflicts_then_succeeds	deferred	8	root transaction behaviour under the model: run retries conflicts then succeeds
+test_transactions.py::test_run_exhausts_retries_and_reraises_the_conflict	deferred	8	root transaction behaviour under the model: run exhausts retries and reraises the conflict
+test_transactions.py::test_run_retries_a_conflicting_blind_write	deferred	8	root transaction behaviour under the model: run retries a conflicting blind write
+test_transactions.py::test_run_does_not_retry_other_errors	deferred	8	root transaction behaviour under the model: run does not retry other errors
+test_transactions.py::test_run_backoff_is_bounded	deferred	8	root transaction behaviour under the model: run backoff is bounded
+test_transactions.py::test_run_validates_arguments	deferred	8	root transaction behaviour under the model: run validates arguments
+test_transactions.py::test_run_respects_a_transaction_ended_by_fn	deferred	8	root transaction behaviour under the model: run respects a transaction ended by fn
+test_transactions.py::test_root_lock_timeout_raises_and_publishes_nothing	deferred	8	root transaction behaviour under the model: root lock timeout raises and publishes nothing
+test_transactions.py::test_publish_failure_with_root_visible_is_a_successful_commit	deferred	8	root transaction behaviour under the model: publish failure with root visible is a successful commit
+test_transactions.py::test_publish_failure_with_root_not_visible_raises	deferred	8	root transaction behaviour under the model: publish failure with root not visible raises
+test_transactions.py::test_publish_failure_with_another_root_visible_is_a_conflict	deferred	8	root transaction behaviour under the model: publish failure with another root visible is a conflict
+test_transactions.py::test_raw_oserror_from_publish_surfaces_as_proto_error	deferred	8	root transaction behaviour under the model: raw oserror from publish surfaces as proto error
+test_transactions.py::test_publish_failure_with_unreadable_root_reports_an_unknown_outcome	deferred	8	root transaction behaviour under the model: publish failure with unreadable root reports an unknown outcome
+test_transactions.py::test_outcome_unknown_is_decided_by_the_storage_hook	deferred	8	root transaction behaviour under the model: outcome unknown is decided by the storage hook
+test_transactions.py::test_database_run_does_not_retry_outcome_unknown	deferred	8	root transaction behaviour under the model: database run does not retry outcome unknown
+test_transactions.py::test_in_process_lock_storage_other_errors_mean_not_applied	deferred	8	root transaction behaviour under the model: in process lock storage other errors mean not applied
+test_transactions.py::test_global_lock_storage_consults_the_hook_first	deferred	8	root transaction behaviour under the model: global lock storage consults the hook first
+test_transactions.py::test_unreadable_root_reports_outcome_unknown_type	deferred	8	root transaction behaviour under the model: unreadable root reports outcome unknown type
+test_transactions.py::test_builtin_storages_declare_a_global_root_lock	deferred	8	root transaction behaviour under the model: builtin storages declare a global root lock
+test_transactions.py::test_segment_write_failure_aborts_and_disables_storage	deferred	8	root transaction behaviour under the model: segment write failure aborts and disables storage
+test_transactions.py::test_rename_failure_is_not_a_commit	deferred	8	root transaction behaviour under the model: rename failure is not a commit
+test_transactions.py::test_directory_fsync_failure_after_rename_is_a_commit	deferred	8	root transaction behaviour under the model: directory fsync failure after rename is a commit
+test_transactions.py::test_failure_after_publish_does_not_fail_the_commit	deferred	8	root transaction behaviour under the model: failure after publish does not fail the commit
+test_transactions.py::test_concurrent_counters_lose_no_update	deferred	11	set and counted set writes composing through linked roots
+test_transactions.py::test_concurrent_creators_of_distinct_databases	deferred	8	root transaction behaviour under the model: concurrent creators of distinct databases
+test_transactions.py::test_transaction_class_is_a_persistence_context	n/a	Python-only API	AtomContext is a Python class relation that protoBaseST does not expose
+test_transactions.py::test_read_root_replaced_by_a_fresh_collection_is_stored_as_written	deferred	8	root transaction behaviour under the model: read root replaced by a fresh collection is stored as written
+test_transactions.py::test_exactly_different_plain_values_conflict	deferred	8	root transaction behaviour under the model: exactly different plain values conflict
+test_transactions.py::test_identical_plain_value_rewrite_is_not_a_conflict	deferred	8	root transaction behaviour under the model: identical plain value rewrite is not a conflict
+test_transactions.py::test_tuple_holding_atoms_compares_atoms_by_pointer	deferred	8	root transaction behaviour under the model: tuple holding atoms compares atoms by pointer
+test_transactions.py::test_remove_then_set_replaces	deferred	8	root transaction behaviour under the model: remove then set replaces
+test_transactions.py::test_unlinked_set_compares_against_the_base	deferred	8	root transaction behaviour under the model: unlinked set compares against the base
+test_transactions.py::test_second_set_of_a_root_in_one_transaction_wins	deferred	8	root transaction behaviour under the model: second set of a root in one transaction wins
+test_transactions.py::test_set_replaces_an_unlinked_dictionary	deferred	8	root transaction behaviour under the model: set replaces an unlinked dictionary
+test_transactions.py::test_committed_value_reused_later_does_not_replay_its_ops	deferred	8	root transaction behaviour under the model: committed value reused later does not replay its ops
+test_transactions.py::test_a_value_of_a_failed_commit_is_committed_by_a_later_transaction	deferred	8	root transaction behaviour under the model: a value of a failed commit is committed by a later transaction
+test_transactions.py::test_release_failure_does_not_mask_a_conflict	deferred	8	root transaction behaviour under the model: release failure does not mask a conflict
+test_transactions.py::test_a_group_commit_leader_building_another_threads_transaction_fails_fast_on_its_calls	deferred	10	a group round building another transaction is the commit protocol
+# test_mutable_object.py
+test_mutable_object.py::test_handle_equality_hash_and_immutability	deferred	8	mutable handles and cells under the model: handle equality hash and immutability
+test_mutable_object.py::test_handle_is_a_canonical_orderable_value	deferred	8	mutable handles and cells under the model: handle is a canonical orderable value
+test_mutable_object.py::test_handle_class_lives_in_the_value_model	n/a	Python-only API	it checks which Python module defines the handle class
+test_mutable_object.py::test_handle_is_orderable_for_the_term_model	deferred	8	mutable handles and cells under the model: handle is orderable for the term model
+test_mutable_object.py::test_exact_token_of_a_handle_subclass_is_its_canonical_encoding	n/a	Python-only API	it checks a Python str subclass token, protoST has none
+test_mutable_object.py::test_indexes_file_handles_in_the_ordered_tree	deferred	8	mutable handles and cells under the model: indexes file handles in the ordered tree
+test_mutable_object.py::test_handle_codec_round_trip	deferred	8	mutable handles and cells under the model: handle codec round trip
+test_mutable_object.py::test_malformed_handle_is_corruption	deferred	8	mutable handles and cells under the model: malformed handle is corruption
+test_mutable_object.py::test_handle_resolves_through_a_transaction	deferred	8	mutable handles and cells under the model: handle resolves through a transaction
+test_mutable_object.py::test_create_get_set_remove	deferred	8	mutable handles and cells under the model: create get set remove
+test_mutable_object.py::test_absent_mutable_reads_none	deferred	8	mutable handles and cells under the model: absent mutable reads none
+test_mutable_object.py::test_new_mutable_on_existing_name_raises	deferred	8	mutable handles and cells under the model: new mutable on existing name raises
+test_mutable_object.py::test_set_and_remove_of_absent_mutable_raise	deferred	8	mutable handles and cells under the model: set and remove of absent mutable raise
+test_mutable_object.py::test_remove_then_new_in_one_transaction	deferred	8	mutable handles and cells under the model: remove then new in one transaction
+test_mutable_object.py::test_values_are_canonical_and_validated	deferred	8	mutable handles and cells under the model: values are canonical and validated
+test_mutable_object.py::test_atoms_are_stored_by_pointer	deferred	8	mutable handles and cells under the model: atoms are stored by pointer
+test_mutable_object.py::test_mutables_and_roots_are_separate_namespaces	deferred	8	mutable handles and cells under the model: mutables and roots are separate namespaces
+test_mutable_object.py::test_ended_transaction_refuses_mutable_calls	deferred	8	mutable handles and cells under the model: ended transaction refuses mutable calls
+test_mutable_object.py::test_only_mutable_writes_publish_a_version	deferred	8	mutable handles and cells under the model: only mutable writes publish a version
+test_mutable_object.py::test_written_collection_is_never_merged	deferred	8	mutable handles and cells under the model: written collection is never merged
+test_mutable_object.py::test_mutables_survive_reopen	deferred	8	mutable handles and cells under the model: mutables survive reopen
+test_mutable_object.py::test_handle_inside_a_dbobject_resolves_after_reload	deferred	8	mutable handles and cells under the model: handle inside a dbobject resolves after reload
+test_mutable_object.py::test_database_written_before_the_mutable_table_is_reported_as_corrupt	deferred	8	mutable handles and cells under the model: database written before the mutable table is reported as corrupt
+test_mutable_object.py::test_history_shows_mutable_changes	deferred	8	mutable handles and cells under the model: history shows mutable changes
+test_mutable_object.py::test_concurrent_read_modify_write_conflicts	deferred	8	mutable handles and cells under the model: concurrent read modify write conflicts
+test_mutable_object.py::test_exact_token_rewrite_conflicts_for_a_reader	deferred	8	mutable handles and cells under the model: exact token rewrite conflicts for a reader
+test_mutable_object.py::test_blind_writes_conflict	deferred	8	mutable handles and cells under the model: blind writes conflict
+test_mutable_object.py::test_concurrent_creators_conflict	deferred	8	mutable handles and cells under the model: concurrent creators conflict
+test_mutable_object.py::test_blind_set_of_a_concurrently_removed_mutable_conflicts	deferred	8	mutable handles and cells under the model: blind set of a concurrently removed mutable conflicts
+test_mutable_object.py::test_blind_set_over_a_concurrently_recreated_mutable_conflicts	deferred	8	mutable handles and cells under the model: blind set over a concurrently recreated mutable conflicts
+test_mutable_object.py::test_blind_set_over_a_cell_recreated_with_the_base_value_holds	deferred	8	mutable handles and cells under the model: blind set over a cell recreated with the base value holds
+test_mutable_object.py::test_remove_of_a_concurrently_removed_mutable_conflicts	deferred	8	mutable handles and cells under the model: remove of a concurrently removed mutable conflicts
+test_mutable_object.py::test_read_then_concurrent_remove_conflicts	deferred	8	mutable handles and cells under the model: read then concurrent remove conflicts
+test_mutable_object.py::test_absent_read_then_concurrent_create_conflicts	deferred	8	mutable handles and cells under the model: absent read then concurrent create conflicts
+test_mutable_object.py::test_mutable_reads_do_not_conflict_with_root_writes	deferred	8	mutable handles and cells under the model: mutable reads do not conflict with root writes
+test_mutable_object.py::test_root_reads_do_not_conflict_with_mutable_writes	deferred	8	mutable handles and cells under the model: root reads do not conflict with mutable writes
+test_mutable_object.py::test_read_mutable_atom_check_does_not_load_it	deferred	8	mutable handles and cells under the model: read mutable atom check does not load it
+test_mutable_object.py::test_sixteen_threads_increment_a_mutable_counter_exactly	deferred	8	mutable handles and cells under the model: sixteen threads increment a mutable counter exactly
+# test_transaction_contract.py
+test_transaction_contract.py::test_a_transaction_started_in_one_thread_commits_in_another	deferred	8	the transaction contract under the model: a transaction started in one thread commits in another
+test_transaction_contract.py::test_transactions_are_used_from_asyncio_coroutines	n/a	Python-only API	asyncio coroutines are a Python runtime facility
+test_transaction_contract.py::test_one_thread_keeps_several_transactions_open	deferred	8	the transaction contract under the model: one thread keeps several transactions open
+test_transaction_contract.py::test_one_transaction_used_from_two_threads_keeps_every_write	deferred	8	the transaction contract under the model: one transaction used from two threads keeps every write
+test_transaction_contract.py::test_run_retries_in_a_fresh_transaction_after_a_conflict	deferred	8	the transaction contract under the model: run retries in a fresh transaction after a conflict
+test_transaction_contract.py::test_a_nested_run_restores_the_outer_runs_retry_state	deferred	8	the transaction contract under the model: a nested run restores the outer runs retry state
+# test_transactions_snapshot_mutable.py
+test_transactions_snapshot_mutable.py::test_snapshot_mutable_never_shows_the_transactions_own_writes	deferred	8	snapshot reads of cells outside the read log: snapshot mutable never shows the transactions own writes
+test_transactions_snapshot_mutable.py::test_snapshot_mutable_is_not_recorded_in_the_read_set	deferred	8	snapshot reads of cells outside the read log: snapshot mutable is not recorded in the read set
+test_transactions_snapshot_mutable.py::test_snapshot_mutable_on_a_finished_transaction_raises	deferred	8	snapshot reads of cells outside the read log: snapshot mutable on a finished transaction raises
+test_transactions_snapshot_mutable.py::test_semantic_field_version_compare_and_set	deferred	phase-5	the semantic field version slot belongs to semantic sessions
+# test_serializability.py
+test_serializability.py::test_serializability_over_the_closed_operation_set	deferred	16	the serializability checker and its plants: serializability over the closed operation set
+test_serializability.py::test_serializability_with_delta_verification	deferred	16	the serializability checker and its plants: serializability with delta verification
+test_serializability.py::test_serializability_of_collections_persisted_elsewhere	deferred	16	the serializability checker and its plants: serializability of collections persisted elsewhere
+test_serializability.py::test_checker_rejects_a_lost_update	deferred	16	the serializability checker and its plants: checker rejects a lost update
+test_serializability.py::test_random_program_rejects_undrawable_names	deferred	16	the serializability checker and its plants: random program rejects undrawable names
+# test_cluster_preconditions.py
+test_cluster_preconditions.py::test_cluster_dictionary_keys_no_conflict	deferred	19	validation on the building node in a cluster: cluster dictionary keys no conflict
+test_cluster_preconditions.py::test_cluster_same_key_conflicts	deferred	19	validation on the building node in a cluster: cluster same key conflicts
+test_cluster_preconditions.py::test_cluster_recommitted_base_is_not_a_conflict	deferred	19	validation on the building node in a cluster: cluster recommitted base is not a conflict
+test_cluster_preconditions.py::test_cluster_prepass_base_unavailable_validates_under_the_permission	deferred	19	validation on the building node in a cluster: cluster prepass base unavailable validates under the permission
+test_cluster_preconditions.py::test_cluster_prepass_conflict_takes_the_normal_backoff	deferred	19	validation on the building node in a cluster: cluster prepass conflict takes the normal backoff
+test_cluster_preconditions.py::test_cluster_persisted_root_and_acceptor_log_carry_version_7	deferred	19	validation on the building node in a cluster: cluster persisted root and acceptor log carry version 7
+# test_counters.py
+test_counters.py::test_plain_int_counter	deferred	11	composing counters under concurrent writers: plain int counter
+test_counters.py::test_dictionary_key_counter	deferred	11	composing counters under concurrent writers: dictionary key counter
+test_counters.py::test_counted_set_linked_adds_compose_without_conflicts	deferred	11	composing counters under concurrent writers: counted set linked adds compose without conflicts
+test_counters.py::test_repeated_keys_linked_adds_compose	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_counters.py::test_plain_int_counter_with_fsync_durability	deferred	11	composing counters under concurrent writers: plain int counter with fsync durability
+# test_cluster_contention.py
+test_cluster_contention.py::test_contending_peers_never_reach_the_storage	deferred	19	contention of cluster peers under the model: contending peers never reach the storage
+test_cluster_contention.py::test_a_read_before_the_release_is_handled_is_stale_never_lost	deferred	19	contention of cluster peers under the model: a read before the release is handled is stale never lost
+test_cluster_contention.py::test_throughput_with_1_2_4_peers	deferred	19	contention of cluster peers under the model: throughput with 1 2 4 peers
+test_cluster_contention.py::test_throughput_with_a_30ms_object_store	deferred	19	contention of cluster peers under the model: throughput with a 30ms object store
+test_cluster_contention.py::test_forced_replication_failures_surface_and_lose_nothing	deferred	19	contention of cluster peers under the model: forced replication failures surface and lose nothing
+# test_cluster_overlapped_append.py
+test_cluster_overlapped_append.py::test_the_records_leave_for_the_data_replica_while_the_holders_own_append_runs	deferred	19	overlapped append on the cluster commit path: the records leave for the data replica while the holders own append runs
+test_cluster_overlapped_append.py::test_the_root_alone_and_the_acknowledgement_wait_for_the_holders_own_sync	deferred	19	overlapped append on the cluster commit path: the root alone and the acknowledgement wait for the holders own sync
+test_cluster_overlapped_append.py::test_a_slow_own_sync_does_not_make_a_healthy_replica_a_suspect	deferred	19	overlapped append on the cluster commit path: a slow own sync does not make a healthy replica a suspect
+test_cluster_overlapped_append.py::test_a_write_refused_by_a_healthy_tier_refuses_only_that_acceptance	deferred	19	overlapped append on the cluster commit path: a write refused by a healthy tier refuses only that acceptance
+test_cluster_overlapped_append.py::test_when_every_data_replica_refuses_the_commit_is_unknown_and_every_tier_stays_healthy	deferred	19	overlapped append on the cluster commit path: when every data replica refuses the commit is unknown and every tier stays healthy
+test_cluster_overlapped_append.py::test_a_failed_own_sync_is_never_acknowledged_even_when_the_replica_accepted	deferred	19	overlapped append on the cluster commit path: a failed own sync is never acknowledged even when the replica accepted
+test_cluster_overlapped_append.py::test_a_holder_dying_inside_the_overlapped_window_loses_nothing	deferred	19	overlapped append on the cluster commit path: a holder dying inside the overlapped window loses nothing
+test_cluster_overlapped_append.py::test_after_a_death_in_the_window_f_disk_losses_lose_nothing	deferred	19	overlapped append on the cluster commit path: after a death in the window f disk losses lose nothing
+test_cluster_overlapped_append.py::test_a_data_replica_holds_the_recarried_records_of_its_own_segment	deferred	19	overlapped append on the cluster commit path: a data replica holds the recarried records of its own segment
+test_cluster_overlapped_append.py::test_a_data_replica_dying_during_the_holders_own_sync	deferred	19	overlapped append on the cluster commit path: a data replica dying during the holders own sync
+test_cluster_overlapped_append.py::test_a_delayed_stored_of_an_earlier_commit_is_never_a_copy_of_the_next_one	deferred	19	overlapped append on the cluster commit path: a delayed stored of an earlier commit is never a copy of the next one
+test_cluster_overlapped_append.py::test_a_stale_stored_of_a_previous_incarnation_arriving_during_the_own_append	deferred	19	overlapped append on the cluster commit path: a stale stored of a previous incarnation arriving during the own append
+test_cluster_overlapped_append.py::test_no_acknowledged_commit_is_lost_with_kills_inside_the_overlapped_window	deferred	19	overlapped append on the cluster commit path: no acknowledged commit is lost with kills inside the overlapped window
+# test_cluster_permit_hot_key.py
+test_cluster_permit_hot_key.py::test_each_usable_permit_of_a_delayed_holder_commits	deferred	19	permits on a hot key in a cluster: each usable permit of a delayed holder commits
+test_cluster_permit_hot_key.py::test_a_permission_kept_for_a_slow_retry_is_released_for_the_other_members	deferred	19	permits on a hot key in a cluster: a permission kept for a slow retry is released for the other members
+# test_cluster_records_with_roots.py
+test_cluster_records_with_roots.py::test_majority_power_loss_keeps_every_acknowledged_root_with_its_records	deferred	19	records travelling with cluster roots and their versions: majority power loss keeps every acknowledged root with its records
+test_cluster_records_with_roots.py::test_a_restart_redoes_the_records_and_checkpoints	deferred	19	records travelling with cluster roots and their versions: a restart redoes the records and checkpoints
+test_cluster_records_with_roots.py::test_a_torn_acceptor_log_tail_is_trimmed_and_the_rest_redone	deferred	19	records travelling with cluster roots and their versions: a torn acceptor log tail is trimmed and the rest redone
+test_cluster_records_with_roots.py::test_a_checkpoint_keeps_the_records_of_entries_appended_after_its_mark	deferred	19	records travelling with cluster roots and their versions: a checkpoint keeps the records of entries appended after its mark
+# test_cluster_safety.py
+test_cluster_safety.py::test_random_fault_schedules_keep_the_lease_and_the_data_safe	deferred	19	cluster safety schedules under the new validation: random fault schedules keep the lease and the data safe
+test_cluster_safety.py::test_a_schedule_without_a_voter_quorum_skips_the_final_commit	deferred	19	cluster safety schedules under the new validation: a schedule without a voter quorum skips the final commit
+test_cluster_safety.py::test_a_frozen_holder_overtaken_by_another_commit_is_fenced	deferred	19	cluster safety schedules under the new validation: a frozen holder overtaken by another commit is fenced
+test_cluster_safety.py::test_the_default_drift_margin_covers_timers_running_at_different_rates	deferred	19	cluster safety schedules under the new validation: the default drift margin covers timers running at different rates
+test_cluster_safety.py::test_the_lease_window_is_measured_from_the_send_not_the_win	deferred	19	cluster safety schedules under the new validation: the lease window is measured from the send not the win
+# test_concurrency_scenarios.py
+test_concurrency_scenarios.py::test_every_table_row_has_a_scenario	deferred	3	the vendored scenario data and its row coverage
+test_concurrency_scenarios.py::test_concurrency_scenarios	deferred	20	the scenario file in all three modes: concurrency scenarios
+# test_read_paths.py
+test_read_paths.py::test_query_read_then_concurrent_change_conflicts	deferred	15	what queries, pagers and windows record: query read then concurrent change conflicts
+test_read_paths.py::test_cached_query_result_registers_same_reads	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
+test_read_paths.py::test_cached_composite_plans_register_reads	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
+test_read_paths.py::test_record_served_reads_handles_every_cacheable_node	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
+test_read_paths.py::test_unknown_plan_node_records_whole_or_raises	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
+test_read_paths.py::test_cached_query_hit_outside_the_read_commits	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
+test_read_paths.py::test_plan_estimate_records_nothing	deferred	15	what queries, pagers and windows record: plan estimate records nothing
+test_read_paths.py::test_pager_read_then_concurrent_change_conflicts	deferred	15	what queries, pagers and windows record: pager read then concurrent change conflicts
+test_read_paths.py::test_transaction_pager_records_reads	deferred	15	what queries, pagers and windows record: transaction pager records reads
+test_read_paths.py::test_linq_pager_records_reads	deferred	15	what queries, pagers and windows record: linq pager records reads
+test_read_paths.py::test_semantic_query_read_then_concurrent_change_conflicts	deferred	phase-5	semantic sessions over transactions are refused until phase 5
+test_read_paths.py::test_semantic_root_query_records_the_whole_root	deferred	phase-5	semantic sessions over transactions are refused until phase 5
+test_read_paths.py::test_semantic_describe_from_snapshot_records_nothing	deferred	phase-5	semantic sessions over transactions are refused until phase 5
+test_read_paths.py::test_semantic_catalog_merge_runs_no_user_code	deferred	phase-5	semantic sessions over transactions are refused until phase 5
+test_read_paths.py::test_semantic_catalog_merge_under_the_root_runs_no_user_code	deferred	phase-5	semantic sessions over transactions are refused until phase 5
+test_read_paths.py::test_extension_item_never_deep_copies_a_module_value	n/a	Python-only API	it guards against a Python __deepcopy__ of a module value
+# test_format_v7.py
+test_format_v7.py::test_constants	deferred	17	the version 7 root mark: constants
+test_format_v7.py::test_new_root_is_version_7	deferred	17	the version 7 root mark: new root is version 7
+test_format_v7.py::test_root_version_is_never_lower_than_7	deferred	17	the version 7 root mark: root version is never lower than 7
+test_format_v7.py::test_frozen_v6_fixture_is_unchanged	deferred	17	the version 7 root mark: frozen v6 fixture is unchanged
+test_format_v7.py::test_space_written_by_rc4_opens_without_migration	deferred	17	the version 7 root mark: space written by rc4 opens without migration
+test_format_v7.py::test_writer_without_version_7_rejected	deferred	17	the version 7 root mark: writer without version 7 rejected
+test_format_v7.py::test_v7_root_round_trips_on_the_wire	deferred	19	the root version carried by the cluster wire form
+test_format_v7.py::test_protocol_version_17	deferred	20	cluster protocol 17 comes with rc6's vectors
+# test_no_user_code_under_lock.py
+test_no_user_code_under_lock.py::test_index_keys_precomputed_no_extractor_under_lock	deferred	13	no extractor runs while the root is held: index keys precomputed no extractor under lock
+test_no_user_code_under_lock.py::test_reapplication_without_a_concurrent_change_needs_no_extractor_under_lock	deferred	13	no extractor runs while the root is held: reapplication without a concurrent change needs no extractor under lock
+test_no_user_code_under_lock.py::test_element_without_precomputed_key_conflicts	deferred	14	an element without a prepared key conflicts, amendment A-3
+test_no_user_code_under_lock.py::test_user_code_entry_points_refuse_to_run_with_the_space_root_held	deferred	13	no extractor runs while the root is held: user code entry points refuse to run with the space root held
+test_no_user_code_under_lock.py::test_an_extractor_reached_under_the_root_fails_the_commit	deferred	13	no extractor runs while the root is held: an extractor reached under the root fails the commit
+test_no_user_code_under_lock.py::test_the_install_audit_of_an_invariant_refuses_to_run_with_the_space_root_held	deferred	phase-5	the invariant audit of a module install is phase 5
+# test_intents_removed.py
+test_intents_removed.py::test_new_transaction_has_no_intents_parameter	n/a	never had the intents mode	protoBaseST never had an intents parameter to remove
+test_intents_removed.py::test_run_has_no_intents_parameter	n/a	never had the intents mode	protoBaseST never had an intents parameter to remove
+test_intents_removed.py::test_space_with_intent_log_root_opens_and_reads	deferred	8	the leftover intent log of R55: space with intent log root opens and reads
+test_intents_removed.py::test_leftover_intent_log_dropped_on_next_commit	deferred	8	the leftover intent log of R55: leftover intent log dropped on next commit
+# test_standalone_group_commit.py
+test_standalone_group_commit.py::test_queued_commits_share_one_flush_and_one_publish	deferred	10	group commit rounds: queued commits share one flush and one publish
+test_standalone_group_commit.py::test_a_conflict_inside_a_group_is_detected_and_retried	deferred	10	group commit rounds: a conflict inside a group is detected and retried
+test_standalone_group_commit.py::test_a_failed_publish_fails_every_commit_of_the_group	deferred	10	group commit rounds: a failed publish fails every commit of the group
+test_standalone_group_commit.py::test_an_unexpected_error_of_one_commit_fails_only_that_commit	deferred	10	group commit rounds: an unexpected error of one commit fails only that commit
+# test_dictionary.py
+test_dictionary.py::test_every_call_is_logged	deferred	9	rc6 changes to Dictionary intentions: every call is logged
+test_dictionary.py::test_reapply_per_key	deferred	9	rc6 changes to Dictionary intentions: reapply per key
+test_dictionary.py::test_blind_remove_wins_over_concurrent_insert	deferred	9	rc6 changes to Dictionary intentions: blind remove wins over concurrent insert
+test_dictionary.py::test_reapply_keeps_indexes_consistent	deferred	13	index consistency under reapplication needs precomputed keys
+test_dictionary.py::test_keys_after_a_key_are_the_keys_strictly_after_it_in_order	deferred	15	keysAfter: and its range recording are ported with ranges
+# test_hash_dictionary.py
+test_hash_dictionary.py::test_reapply_per_key	deferred	9	rc6 changes to HashDictionary reapplication: reapply per key
+# test_list.py
+test_list.py::test_not_concurrent_optimized	n/a	Python-only API	it asserts a Python class hierarchy that protoST does not have
+# test_set.py
+test_set.py::test_algebra_logs_intent	deferred	11	rc6 changes to Set intentions: algebra logs intent
+test_set.py::test_reapply_per_element_last_intent	deferred	11	rc6 changes to Set intentions: reapply per element last intent
+test_set.py::test_from_iterable	deferred	11	rc6 changes to Set intentions: from iterable
+# test_counted_set.py
+test_counted_set.py::test_concurrent_increments_both_count	deferred	11	rc6 changes to CountedSet composition: concurrent increments both count
+test_counted_set.py::test_decrements_clamp_at_zero	deferred	11	rc6 changes to CountedSet composition: decrements clamp at zero
+test_counted_set.py::test_removes_beyond_zero_then_add	deferred	11	rc6 changes to CountedSet composition: removes beyond zero then add
+test_counted_set.py::test_reapply_matches_serial_replay	deferred	11	rc6 changes to CountedSet composition: reapply matches serial replay
+test_counted_set.py::test_from_iterable	deferred	11	rc6 changes to CountedSet composition: from iterable
+test_counted_set.py::test_replay_is_one_step_per_element	deferred	11	rc6 changes to CountedSet composition: replay is one step per element
+test_counted_set.py::test_random_replay_emits_no_events_for_survivors	deferred	11	rc6 changes to CountedSet composition: random replay emits no events for survivors
+# test_repeated_keys_dictionary.py
+test_repeated_keys_dictionary.py::test_get_at_returns_counted_set_without_log	deferred	11	rc6 changes to RKD reads: get at returns counted set without log
+test_repeated_keys_dictionary.py::test_reapply_nested_deltas	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_repeated_keys_dictionary.py::test_remove_key_then_add_in_mine	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_repeated_keys_dictionary.py::test_reapply_matches_serial_replay	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_repeated_keys_dictionary.py::test_from_items	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_repeated_keys_dictionary.py::test_remove_record_validates_record_on_absent_key	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+test_repeated_keys_dictionary.py::test_replay_does_not_churn_surviving_records	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
+# test_collection_base.py
+test_collection_base.py::test_index_change_is_whole_and_never_reapplied	deferred	13	index changes and index maintenance under reapplication
+test_collection_base.py::test_stub_has_no_changes_and_loads_lazily	deferred	9	rc6 changes to the collection intention record: stub has no changes and loads lazily
+test_collection_base.py::test_logged_is_immutable_extension	deferred	9	rc6 changes to the collection intention record: logged is immutable extension
+test_collection_base.py::test_blind_writes_log_intent_without_index_work	deferred	9	rc6 changes to the collection intention record: blind writes log intent without index work
+test_collection_base.py::test_blind_discard_wins_over_concurrent_add	deferred	9	rc6 changes to the collection intention record: blind discard wins over concurrent add
+test_collection_base.py::test_blind_add_wins_over_concurrent_discard	deferred	9	rc6 changes to the collection intention record: blind add wins over concurrent discard
+test_collection_base.py::test_reapply_replays_net_effect	deferred	9	rc6 changes to the collection intention record: reapply replays net effect
+test_collection_base.py::test_reapply_maintains_indexes	deferred	13	index changes and index maintenance under reapplication
+test_collection_base.py::test_reapply_on_other_type_raises	deferred	9	rc6 changes to the collection intention record: reapply on other type raises
+test_collection_base.py::test_index_changes_are_whole_not_reapplied	deferred	13	index changes and index maintenance under reapplication
+test_collection_base.py::test_reapply_random_against_model	deferred	9	rc6 changes to the collection intention record: reapply random against model
+# test_collection_contract.py
+test_collection_contract.py::test_intention_contract	deferred	9	the intention contract of every collection: intention contract
+# test_errors.py
+test_errors.py::test_default_codes	deferred	6	rc6 changes to the error code table: default codes
+test_errors.py::test_explicit_code_wins_including_zero	deferred	6	rc6 changes to the error code table: explicit code wins including zero
+# test_format.py
+test_format.py::test_constants	deferred	17	rc6 changes to the format constants: constants
+# test_format_features.py
+test_format_features.py::test_the_parents_feature_is_version_5_and_plain_data_stays_4	deferred	17	rc6 changes to record and root versions: the parents feature is version 5 and plain data stays 4
+test_format_features.py::test_the_registry_types_of_the_format_are_the_builtin_aliases	deferred	17	rc6 changes to record and root versions: the registry types of the format are the builtin aliases
+test_format_features.py::test_a_root_is_v4_until_the_space_writes_v5_and_stays_v5_after	deferred	17	rc6 changes to record and root versions: a root is v4 until the space writes v5 and stays v5 after
+test_format_features.py::test_a_replicated_copy_gets_the_header_version_of_its_segment	deferred	19	segment header versions of replicated copies belong to the cluster
+test_format_features.py::test_the_next_root_version_is_the_space_version	deferred	17	rc6 changes to record and root versions: the next root version is the space version
+test_format_features.py::test_a_record_holding_an_unknown_kind_uses_semantic_evolution	deferred	17	rc6 changes to record and root versions: a record holding an unknown kind uses semantic evolution
+test_format_features.py::test_only_a_top_level_attribute_value_counts_and_other_records_keep_their_version	deferred	17	rc6 changes to record and root versions: only a top level attribute value counts and other records keep their version
+test_format_features.py::test_an_attribute_record_that_opts_in_is_version_8	deferred	17	rc6 changes to record and root versions: an attribute record that opts in is version 8
+# test_verify.py
+test_verify.py::test_the_parents_space_verifies_and_walks_parents	deferred	17	rc6 changes to the space verifier: the parents space verifies and walks parents
+test_verify.py::test_the_dump_writer_keeps_the_whole_manifest_as_the_same_json_value	deferred	phase-7	the verifier command and its dump writer are phase 7
+test_verify.py::test_the_dump_writer_writes_what_json_dumps_writes	deferred	phase-7	the verifier command and its dump writer are phase 7

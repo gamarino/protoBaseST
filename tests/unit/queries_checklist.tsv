@@ -226,6 +226,7 @@ test_pager.py::test_a_token_resumes_the_same_pages_in_a_later_transaction	n/a	de
 test_pager.py::test_resuming_refuses_another_semantics_version	n/a	deferred: tokens	Portable pager tokens and snapshot references are deferred by spec 3.2 (IQ7).
 test_pager.py::test_a_pager_of_a_written_root_is_refused_and_plan_pagers_have_no_token	n/a	deferred: tokens	Portable pager tokens and snapshot references are deferred by spec 3.2 (IQ7).
 test_pager.py::test_snapshot_at_reads_a_past_version_and_refuses_writes	n/a	deferred: tokens	Portable pager tokens and snapshot references are deferred by spec 3.2 (IQ7).
+test_pager.py::test_snapshot_at_takes_the_text_form_of_a_reference	n/a	deferred: tokens	Portable pager tokens and snapshot references are deferred by spec 3.2 (IQ7).
 test_pager.py::test_snapshot_references_are_validated	n/a	deferred: tokens	Portable pager tokens and snapshot references are deferred by spec 3.2 (IQ7).
 test_pager.py::test_a_token_resumes_in_another_process	n/a	deferred: tokens	Portable pager tokens and snapshot references are deferred by spec 3.2 (IQ7).
 test_pager.py::test_queryable_conveniences_cached_and_pager	n/a	deferred: cache	The query result cache is deferred by spec 3.2, and this test relies on it.
@@ -297,9 +298,9 @@ test_index_rank.py::test_sorted_and_filtered_index_plans_window_by_rank	ported	t
 test_query_cache_soundness.py::test_cached_results_equal_fresh_execution_across_commits	n/a	deferred: cache	The cache soundness property is ported only with the deferred query result cache.
 test_query_cache_soundness.py::test_equal_keys_mean_equal_results	n/a	deferred: cache	The cache soundness property is ported only with the deferred query result cache.
 test_query_cache_soundness.py::test_plan_families_with_equal_keys_give_equal_results	n/a	deferred: cache	The cache soundness property is ported only with the deferred query result cache.
-test_index_weights_concurrency.py::test_weights_are_exact_after_concurrent_merges_and_retries	ported	tests/unit/idx_indexed_roots.st	index weights are exact, the indexes validate and rank windows equal execution on every snapshot after concurrent merges and retries; the blind writes merged
-test_indexed_roots.py::test_appends_to_an_indexed_list	ported	tests/unit/idx_indexed_roots.st	appends to an indexed List from 4 actors: each record once, in its writer's order; the indexes answer like a scan
-test_indexed_roots.py::test_blind_set_at_on_an_indexed_dictionary	ported	tests/unit/idx_indexed_roots.st	blind setAt: into an indexed Dictionary from 4 actors: every own key, a written value on each shared key, no conflict; the indexes answer like a scan
+test_index_weights_concurrency.py::test_weights_are_exact_after_concurrent_merges_and_retries	deferred	phase4:13	rc6 reapplies linked writes where rc4 merged blind writes into indexed collections
+test_indexed_roots.py::test_appends_to_an_indexed_list	deferred	phase4:13	rc6 appends through the linked list, reapplied with precomputed index keys
+test_indexed_roots.py::test_linked_set_at_on_an_indexed_dictionary	deferred	phase4:13	rc6 replaced the blind merge: linked setAt: conflicts per key on indexed roots
 test_pager_stability.py::test_pagers_and_cached_queries_stay_on_their_snapshot_under_writers	ported	tests/unit/qry_pager_stability.st	every reader saw exactly its snapshot's rows on every pager: none twice, none skipped
 
 # Vectors phase (Addendum V, section 5.4): the files with vector tests the list did not name, and (V0 fix round 1) the query-scope tests it never listed.

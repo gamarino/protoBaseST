@@ -361,10 +361,12 @@ It needs no code.
   The simulator families and the timer audit run again at the end of the phase.
 - **Open question for the maintainer:** the proposal's section 8 lists them. They are answered when
   phase 4's plan is written, not now (section 12).
+  *Note (2026-12-23): answered by decisions P4-1 to P4-7 (`docs/decisions.md`, section 6).*
 - **Acceptance:**
   - The cross-runtime scenarios R1 to R70 (proposal section 7) pass with both roles.
   - Spaces written by each side pass the other's verifier with identical dumps.
   - The 27 existing concurrent scenarios are re-recorded against rc6 and pass.
+    *Note (2026-12-23): these are today's 31 cases of `tests/interop/concurrency_cases.json`; all 31 are re-recorded (decision P4-9).*
   - The cluster soak and the audit pass.
 
 ### Phase 5: the registry and the semantic layer, write side

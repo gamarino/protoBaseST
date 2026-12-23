@@ -32,6 +32,13 @@
 #                                     under PHASE3_FINAL=1, which sets CHECKLIST_FINAL), and the n/a
 #                                     reasons 'Python-only API' plus 'deviation: P2-<n>' and
 #                                     'deviation: P3-<n>' for each row docs/decisions.md has
+#   checklist_phase4_ids              "phase4:<n>" for each task of the phase-4 plan (re-routed rows)
+#   checklist_run_phase4 <table> <sh check command>
+#                                     checklist_run over the phase-4 plan (tasks 3..25, strict), the
+#                                     named tasks phase-5 and phase-7 (both exempt under
+#                                     PHASE4_FINAL=1), and the n/a reasons 'Python-only API',
+#                                     'never had the intents mode', 'deviation: IQ3', 'deviation: DV1'
+#                                     and 'deviation: P<2|3|4>-<n>' for each row docs/decisions.md has
 # and reads REPO (the repository root) and PB (the protoBase checkout).
 
 checklist_prepare() {
@@ -217,7 +224,24 @@ checklist_run_phase3() {
     for row in $(grep -o -E '^\| *P[23]-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null | grep -o -E 'P[23]-[0-9]+' | sort -u); do
         na="$na|deviation: $row"
     done
-    CHECKLIST_FINAL="${PHASE3_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-5 phase-6" \
+    CHECKLIST_FINAL="${PHASE3_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-5 phase-6 ${CHECKLIST_EXTRA_EXEMPT:-}" \
         checklist_run "$table" "$REPO/docs/superpowers/plans/2026-12-20-phase3-semantic-read.md" 2 22 1 \
-        "$na" "$shcheck" "phase-5 phase-6"
+        "$na" "$shcheck" "phase-5 phase-6 ${CHECKLIST_EXTRA_NAMED:-}"
+}
+
+CHECKLIST_PHASE4_PLAN="docs/superpowers/plans/2026-12-23-phase4-preconditions-v7-writes.md"
+
+# The phase-4 task ids as the older checklists spell them in a re-routed row, "phase4:<n>": a bare
+# number would name a task of the checklist's own plan. One id per '### Task <n>:' heading.
+checklist_phase4_ids() {
+    sed -n -E 's/^### Task ([0-9]+):.*/phase4:\1/p' "$REPO/$CHECKLIST_PHASE4_PLAN" | tr '\n' ' '
+}
+
+checklist_run_phase4() {
+    local table="$1" shcheck="$2" na="Python-only API|never had the intents mode|deviation: IQ3|deviation: DV1" row
+    for row in $(grep -o -E '^\| *P[234]-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null | grep -o -E 'P[234]-[0-9]+' | sort -u); do
+        na="$na|deviation: $row"
+    done
+    CHECKLIST_FINAL="${PHASE4_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-5 phase-7" \
+        checklist_run "$table" "$REPO/$CHECKLIST_PHASE4_PLAN" 3 25 1 "$na" "$shcheck" "phase-5 phase-7"
 }

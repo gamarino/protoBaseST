@@ -17,6 +17,8 @@
 #   deferred  <phase-5 | phase-6>  <reason>          a later phase of the programme ports it: phase 5
 #                                                    intents run in a session and the other writes,
 #                                                    phase 6 the agent beyond the step-6 subset
+#   deferred  <phase4:n>  <reason>                   a row phase 4 re-routes to a task of its plan
+#                                                    (PHASE4_FINAL=1 makes it an error)
 #   n/a       <Python-only API | deviation: P2-<n> | deviation: P3-<n>>  <reason>   it does not apply to
 #                                                    the port (Python callables, functools, str
 #                                                    subclasses, inspect signatures, Python class
@@ -51,6 +53,11 @@ checklist_list \
     tests/unit/test_semantic_classes.py tests/unit/test_semantic_compose.py
 
 TABLE="$HERE/declarations_checklist.tsv"
+# A row whose subject phase 4 replaces is re-routed to a task of the phase-4 plan ("phase4:<n>"); it is
+# an error only under PHASE4_FINAL=1 (none is re-routed today).
+CHECKLIST_EXTRA_NAMED="$(checklist_phase4_ids)"
+CHECKLIST_EXTRA_EXEMPT="$CHECKLIST_EXTRA_NAMED"
+if [[ "${PHASE4_FINAL:-0}" == 1 ]]; then CHECKLIST_EXTRA_EXEMPT=""; PHASE3_FINAL=1; fi
 checklist_run_phase3 "$TABLE" declarations_check || exit 1
 
 CASES="$REPO/tests/conformance/vectors-expression-text/cases.json"
