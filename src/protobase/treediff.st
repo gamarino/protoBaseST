@@ -145,36 +145,41 @@ PBTreeDiff class >> changedEntriesFrom: oldRoot to: newRoot
   ^ out asArray.
 
 PBTreeDiff class >> changedBucketMembersFrom: oldRoot to: newRoot elementOf: aBlock
-  | out missing |
+  | out |
   out := OrderedCollection new.
-  missing := PBTokens missing.
   self _keyedFrom: oldRoot to: newRoot do: [:hash :oldBucket :newBucket |
     | olds news |
     olds := self _bucketEntries: oldBucket elementOf: aBlock.
     news := self _bucketEntries: newBucket elementOf: aBlock.
-    olds do: [:each |
-      | other |
-      other := news detect: [:x | (x at: 1) = (each at: 1)] ifNone: [nil].
-      (other isNil or: [(PBTokens same: (PBTokens of: (other at: 2)) as: (PBTokens of: (each at: 2))) not])
-        ifTrue: [out addLast: (aBlock value: (each at: 2))]].
-    news do: [:each |
-      (olds anySatisfy: [:x | (x at: 1) = (each at: 1)]) ifFalse: [out addLast: (aBlock value: (each at: 2))]]].
+    (olds at: 1) do: [:okey |
+      | entry other |
+      entry := (olds at: 2) at: okey.
+      other := (news at: 2) at: okey ifAbsent: [nil].
+      (other isNil or: [(PBTokens same: (PBTokens of: other) as: (PBTokens of: entry)) not])
+        ifTrue: [out addLast: (aBlock value: entry)]].
+    (news at: 1) do: [:okey |
+      ((olds at: 2) includesKey: okey) ifFalse: [out addLast: (aBlock value: ((news at: 2) at: okey))]]].
   ^ out asArray.
 
-"The entries of a stored bucket as { order key of the member. entry } pairs, in bucket order (a bucket
- holds each order key once; rc6 builds a dict by order key); none for PBTokens missing."
+"The entries of a stored bucket by the order key of their member, as rc6's dict comprehension builds
+ them: { the order keys, in bucket order. a Dictionary order key -> entry }, a later entry of one order
+ key replacing an earlier one in its place (a valid bucket holds each order key once). A keyed lookup,
+ so comparing two buckets of m members costs O(m), as rc6's; empty for PBTokens missing. The Dictionary
+ belongs to one comparison and is never shared."
 PBTreeDiff class >> _bucketEntries: aBucket elementOf: aBlock
-  | out |
-  out := OrderedCollection new.
-  aBucket == PBTokens missing ifTrue: [^ out].
+  | order map |
+  order := OrderedCollection new.
+  map := Dictionary new.
+  aBucket == PBTokens missing ifTrue: [^ { order. map }].
   (aBucket isKindOf: PBTuple) ifFalse: [
     ^ PBCorruptionError signal: 'PBTreeDiff: a hash collection holds a bucket that is not a tuple: '
       , (PBKeys _preview: aBucket)].
   aBucket asArray do: [:entry |
     | okey |
     okey := PBKeys orderKey: (aBlock value: entry).
-    (out anySatisfy: [:x | (x at: 1) = okey]) ifFalse: [out addLast: { okey. entry }]].
-  ^ out.
+    (map includesKey: okey) ifFalse: [order addLast: okey].
+    map at: okey put: entry].
+  ^ { order. map }.
 
 PBTreeDiff class >> changedPositionsFrom: oldRoot to: newRoot stop: anInteger
   | out old new position a b |

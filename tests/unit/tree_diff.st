@@ -267,8 +267,8 @@ c that: 'one bucket: the added and the removed member only' is: ((members value:
   equals: #(2 4).
 set2 := (set1 remove: 3) add: 3.0.
 changed := members value: set1 value: set2 value: [:e | e].
-c that: 'an exact-form change of a member (3 then 3.0) is a changed member' is: (changed collect: [:e | e = 3]) asArray
-  equals: { true }.
+c that: 'an exact-form change of a member (3 then 3.0) is a changed member, the old exact form 3' is:
+  (changed collect: [:e | PBTokens same: (PBTokens of: e) as: (PBTokens of: 3)]) asArray equals: { true }.
 counted1 := ((PBCountedSet new add: 'x') add: 'y') add: 'y'.
 counted2 := counted1 add: 'x'.
 c that: 'a changed count is a changed member' is: (members value: counted1 value: counted2 value: [:e | e at: 1]) equals: #('x').

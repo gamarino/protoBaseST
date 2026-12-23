@@ -930,22 +930,22 @@ v2.0.0rc6). Nothing here runs user code (P-C).
 | `kindName` | `proto_db`'s string of the kind (`'root_presence'`). |
 | `asDictionary` | A new Dictionary of `kind` (the `kindName`), `root`, `key` and `index`, as the conformance scenarios spell a conflict: no `key` for a `#range` unit, no `index` when it is `nil`. |
 | `isFine` | Whether the kind counts toward the escalation (`#key #element #count #records #position #indexGroup`). |
-| `PBKeyRange root: r index: i low: l high: h lowInclusive: a highInclusive: b` | A range invariant (R67) over the Dictionary's own keys (`index` nil) or a range index. `l` and `h` are `PBOrderKey`s, `nil` when unbounded. A value. |
+| `PBKeyRange root: r index: i low: l high: h lowInclusive: a highInclusive: b` | A range invariant (R67) over the Dictionary's own keys (`index` nil) or a range index. l and h are `PBOrderKey`s, `nil` when unbounded. A value. |
 | `includesOrderKey: anOrderKey` | Whether the order key lies inside the range. |
 | `PBTokens of: aValue` | The token (R6): `#absent` for `PBTokens missing`, an atom's `PBAtomPointer` (never loaded), else the exact token, with the atoms' pointers when the value holds atoms. |
 | `PBTokens same: a as: b`, `PBTokens absent`, `PBTokens missing` | Whether two tokens denote one value (by value: R7); the absent token; the value an absent name reads as (`PBTxState missing`). |
 | `PBReadLog empty`, `PBReadLog wholeToken: aBlock` | An empty log. `aBlock value: aRootName` answers the expected token of a root's `#whole` unit when it escalates (`nil` without a block). |
 | `record: aUnit expected: aToken` | A new log with the precondition, unless the unit is recorded (the first observation wins, R8 and R9) or covered by its root's `#whole` unit. The `escalationLimit` + 1-th fine unit or range of a root replaces them all by the root's `#whole` unit (R66); recording a `#whole` unit does the same. |
 | `recordRange: aRange`, `recordRange: aRange covers: anOther` | A new log with the range, once, in order; a recorded range it covers is replaced by it. A range counts toward the limit. |
-| `PBReadLog record: aUnit expected: aToken in: anAtom`, `PBReadLog recordRange: aRange covers: anOtherOrNil in: anAtom` | The same records into the log `anAtom` holds, by compare-and-swap; answers the log installed. An escalation's base token is computed once, outside any compare-and-swap (`proto_db`'s `ReadLog.record` loop); a lost compare-and-swap installs again without computing it again, and a root another record made whole meanwhile keeps its earlier `#whole` unit. |
+| `PBReadLog record: aUnit expected: aToken in: anAtom`, `PBReadLog recordRange: aRange covers: anOtherOrNil in: anAtom` | The same records into the log anAtom holds, by compare-and-swap; answers the log installed. An escalation's base token is computed once, outside any compare-and-swap (`proto_db`'s `ReadLog.record` loop); a lost compare-and-swap installs again without computing it again, and a root another record made whole meanwhile keeps its earlier `#whole` unit. |
 | `caughtUp: aUnit expected: aToken` | A new log where the recorded unit expects the token (R69); `KeyNotFound` otherwise. |
 | `includes: aUnit`, `isWhole: aRootName`, `expectedFor: aUnit ifAbsent: aBlock`, `isEmpty` | Queries. |
 | `preconditions`, `ranges` | Fresh Arrays in recording order: unit -> token Associations (P4-25), and the ranges. |
 | `PBReadLog escalationLimit`, `PBReadLog indexCatchUpRounds` | 1024 and 3. |
 
 A log is immutable: each record answers a new log. A log several actors share is held in an Atom and
-changed with the class-side `...in:` messages, never with `swap:` around `record:expected:` (whose
-retry would run the `wholeToken` block again).
+changed with the class-side `...in:` messages, never by swapping the Atom around `record:expected:` (whose
+retry would run the `wholeToken:` block again).
 
 ### The structural diff of trees: PBTreeDiff
 
@@ -958,7 +958,7 @@ without loading it; subtrees equal by value but not the same subtree are walked.
 | `PBTreeDiff sameSubtree: a as: b` | The same object (`nil` and `nil` included), or two saved atoms with equal `PBAtomPointer`s (a stub is compared by its pointer, never loaded). |
 | `PBTreeDiff changedKeysFrom: oldRoot to: newRoot` | The keys present in one keyed tree only, or whose stored value differs by token (a `PBValueBox` by its pointer, so an equal large value put again is a change; `1` and `1.0` differ): an Array in key order. |
 | `PBTreeDiff changedEntriesFrom: oldRoot to: newRoot` | The same walk: an Array of `{ key. old stored value. new stored value }`, `PBTokens missing` for the side that lacks the key (never `#absent`, which a String `'absent'` equals). |
-| `PBTreeDiff changedBucketMembersFrom: oldRoot to: newRoot elementOf: aBlock` | The members of a hash collection (a tree from bucket hash to bucket tuple) whose entry differs: added, removed, or stored with another token (the exact member, its count, its value). Only the changed buckets are compared; `aBlock` answers an entry's member. |
+| `PBTreeDiff changedBucketMembersFrom: oldRoot to: newRoot elementOf: aBlock` | The members of a hash collection (a tree from bucket hash to bucket tuple) whose entry differs: added, removed, or stored with another token (the exact member, its count, its value). Only the changed buckets are compared; aBlock answers an entry's member. |
 | `PBTreeDiff changedPositionsFrom: oldRoot to: newRoot stop: n` | The positions below `n` whose stored item differs by token between two positional trees that both hold at least `n` items. |
 
 ## Lower layers

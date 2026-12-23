@@ -16,7 +16,11 @@ R13	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.
 R14	planned:12	tests/unit/precondition_list.st
 R15	planned:12	tests/unit/precondition_list.st
 R16	planned:12	tests/unit/precondition_list.st
-R17	covered	tests/unit/dict_positions.st
+# R17: the positional reads themselves are covered by tests/unit/dict_positions.st (Task 7); their recording ("they are
+# reads", #whole on a linked version, row 6.linked.key_at_position_position_of) is Task 9's, and the scenarios
+# key_at_position_takes_the_whole_collection and position_of_takes_the_whole_collection pass today only through the
+# old whole-root recording.
+R17	planned:9	tests/unit/dict_positions.st,tests/unit/precondition_dictionary.st
 R18	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R19	planned:12	tests/unit/precondition_list.st
 R20	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
