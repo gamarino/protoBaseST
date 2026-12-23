@@ -166,13 +166,13 @@ protoCore 3.7.1, a subset passed (177, 0 failed): the unit tests phases 1 to 3 a
 conformance files, the rc6 comparisons, and the model, query and tutorial examples. The full suite was not run
 on 0.17.0, and nothing was run on protoCore 3.6.1.
 
-**Recommended: protoST 0.17.5**, the current release (0.17.2 fixed S51; no runtime change since
-0.17.3). S51: on arm64, notably
+**Recommended: protoST 0.17.6**, the current release (0.17.2 fixed S51; no runtime change since
+0.17.3; 0.17.6 is a documentation release). S51: on arm64, notably
 macOS on Apple silicon, a message sent to an actor could be left in its mailbox unscheduled, so a
 program waiting on the reply hung (measured on loaded macOS runners: about 1 run in 7,500 before
 the fix, none in 183,271 runs after it). Every protoBaseST write goes through the space's round
 runner, an actor (and the cluster roles and transports are actors too), so it is exposed to that
-hang. The floor stays protoST 0.17.0, since 0.17.2 to 0.17.5 change no API used here.
+hang. The floor stays protoST 0.17.0, since 0.17.2 to 0.17.6 change no API used here.
 protoCore 3.7.0 (2026-12-11, SOVERSION 5, no API change) also works: on 2026-12-12 a subset ran on
 protoST 0.17.5 built against protoCore 3.7.0 and passed (the tutorial lessons including both Python
 interop lessons, the floor and immutability checks, the README quick start, three conformance
