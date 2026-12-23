@@ -31,6 +31,48 @@ The format-7 mark is switched on only once the whole closed list of operations i
 
 ---
 
+## Pre-flight rulings (2026-12-23)
+
+The pre-flight scan is `.superpowers/sdd/2026-12-23-phase4-preconditions-v7-writes/preflight.md`. The controller adopted every ruling. Each edit below is marked "(pre-flight F<n>)".
+
+| F | Ruling | Changed |
+|---|---|---|
+| F1 | The interim hold of the crossed runs is keyed on `PBFormat rootWriteVersion`, and Task 17 removes it. | Tasks 3, 17 |
+| F2 | Task 8 rewrites every sender of the removed API. | Task 8 |
+| F3 | `readSet` and `mutableReadSet` are retired under P4-22. | Tasks 2, 8 |
+| F4 | Task 8 re-pends the rows that the merge removal breaks, routed to Task 9. | Tasks 8, 9 |
+| F5 | The merge and opLog deviation entries are retired in Task 8. | Tasks 8, 13 |
+| F6 | Task 17 also changes `store.st` and `framing.st`. | Task 17 |
+| F7 | Cluster files and regressions in Tasks 8 and 10; cluster roots stay version 4 until Task 19, which owns the wire version and the cluster refusals. | Tasks 8, 10, 17, 19 |
+| F8 | The rc4 message frames become decode-only history in Task 19. | Tasks 19, 20 |
+| F9 | The checklist adds five rc6 model files and the rc4-to-rc6 test changes. | Tasks 2, 6, 8-15, 17, 19 |
+| F10 | One owner per cluster test function; the file counts are corrected. | Tasks 2, 19 |
+| F11 | The state notation is ported exactly, with rc6's extra assertions. | Tasks 3, 20 |
+| F12 | A not-yet-understood operation counts as failing; the exactness rule is shown red. | Task 3 |
+| F13 | The scenario pending list has a mode column. | Tasks 3, 8, 10, 20 |
+| F14 | Test seams are per space; the fine-grained table is a constant. | Tasks 9, 10, 16 |
+| F15 | Extractors are wrapped and guarded in `keyspec.st`. | Task 13 |
+| F16 | `rootNamesAfter:` and `mutableNamesAfter:` are on the snapshot only. | Tasks 8, 15 |
+| F17 | The positional reads are on `PBDictionary` only. | Tasks 7, 9, 15 |
+| F18 | The unique-index change-by-the-other round trip moves to Task 17. | Tasks 13, 17 |
+| F19 | Every unlisted read is `#whole`; per-class `changedUnits` and `changedIndexGroups` have owners. | Tasks 9-13 |
+| F20 | The A-3 cases go in `precondition_sets.st`, written by Task 14. | Tasks 11, 14 |
+| F21 | Task 8 defers the linked root tests to Task 9. | Tasks 8, 9 |
+| F22 | The Task 6 regression glob is `tx_*.st`. | Task 6 |
+| F23 | The workspace path is corrected; the controller writes `context-common.md` before Task 2. | Durability |
+| F24 | The purity cost is measured in Task 13, Step 4. | Not-confirmed item 3, Task 13 |
+| F25 | The constructor is `name:keySpec:unique:`. | Task 13 |
+| F26 | `asDictionary` omits `key` for a range and a nil `index`. | Task 6 |
+| F27 | The query-cache path of R22 is `n/a` (IQ3). | Tasks 2, 15 |
+| F28 | A plain write of a value needing a format feature above 4 has a pinned outcome. | Task 17 |
+| F29 | Task 5 records the drafts' paths for the maintainer. | Task 5 |
+| F30 | The spec gets dated notes only; Task 24 keeps the phase-3 precedent. | Tasks 2, 24 |
+| F31 | Task 10 takes the two carried questions and the generic no-candidate path; Task 19 adds the cluster cause. | Tasks 10, 19 |
+| F32 | Task 8 updates the ivar allowlist and amends decision 11. | Task 8 |
+| F33 | The v0.5.0 refusal is compared with the v0.5.0 text; unused `writeRefusalFor:` is retired. | Tasks 17, 19, Review Focus 5 |
+
+---
+
 ## What the reference says (read while planning; cite these, do not paraphrase from memory)
 
 Every path is in the ProtoBase checkout at the tag. Read it with `git -C ../ProtoBase show v2.0.0rc6:<path>`.
@@ -80,7 +122,7 @@ Every path is in the ProtoBase checkout at the tag. Read it with `git -C ../Prot
 - **Cluster:**
   - `proto_db/cluster/protocol.py:170-196`: protocol 16 is the model, every node validating alike (R38, R51, R63); 17 lets records be format 8. "The two versions must not exchange messages." `PROTOCOL_VERSION = 17` :196.
   - `proto_db/cluster/rootlog.py:70-75`, `:157-168`, `:255-294`: a root above `WRITE_FORMAT_VERSION` is logged in a versioned entry, and the first one raises the log header to log format 3 (`VERSIONED_LOG_VERSION = 3`).
-  - Fourteen rc6 cluster test files changed since rc4, one was removed (`tests/concurrency/test_cluster_fairness.py`) and one added (`tests/concurrency/test_cluster_preconditions.py`): `git diff --name-status v2.0.0rc4 v2.0.0rc6 -- 'tests/unit/test_cluster_*' 'tests/concurrency/test_cluster_*'`.
+  - The rc4..rc6 diff of the cluster tests has 14 entries: 12 modified, 1 deleted (`tests/concurrency/test_cluster_fairness.py`) and 1 added (`tests/concurrency/test_cluster_preconditions.py`). Five of the modified files and the deleted and added ones are in `tests/concurrency/`, so 7 modified files are in `tests/unit/` (pre-flight F10): `git diff --name-status v2.0.0rc4 v2.0.0rc6 -- 'tests/unit/test_cluster_*' 'tests/concurrency/test_cluster_*'`.
 - **Contract data** (`tests/conformance/concurrency_scenarios.json`, 4662 lines):
   - 96 scenarios (the proposal's "86" was rc5), 37 rows, 56 expecting a conflict and 40 a state;
   - the `notation` entry defines the base, the operations, the order and the expectation;
@@ -113,6 +155,8 @@ Every path is in the ProtoBase checkout at the tag. Read it with `git -C ../Prot
   | `tests/concurrency/test_serializability.py` | 5 |
   | `tests/concurrency/test_cluster_preconditions.py` | 6 |
   | `tests/concurrency/test_counters.py` | 5 |
+
+  Model tests the table leaves out, added or changed since rc4 (pre-flight F9): `test_read_paths.py` (16), `test_format_v7.py` (8), `test_no_user_code_under_lock.py` (6), `test_intents_removed.py` (4) and `tests/concurrency/test_standalone_group_commit.py` (4, modified).
 
   The support code is `tests/support/stale_prepass.py`, `serial_model.py` and `modes.py`.
 - **The data-file read** (Task 21): `proto_db/modules/base.py:153-200`, open then verify.
@@ -156,7 +200,7 @@ export PYTHONDONTWRITEBYTECODE=1
 2. **What rc6 enforces on a plain write to a database that holds a semantic catalog.** A raw `setMutable:value:` of an entity cell, or a root write of a typed record: anything `check_commit`, `_check_semantic_commit` (`transactions.py:3580`) or the entity layer checks.
    - Task 17, Step 1 reads rc6 and lists each check.
    - A write rc6 checks semantically is refused by protoBaseST with `PBNotSupportedError` naming phase 5 (anti-goal 3, P4-19), and pinned by a test. Everything else commits.
-3. **The cost of the purity check** (P4-13): a resumable notification per transaction read. Task 13, Step 5 measures it with `bench/run_tx.sh` (`perf stat -r 3`).
+3. **The cost of the purity check** (P4-13): a resumable notification per transaction read. Task 13, Step 4 measures it (pre-flight F24) with `bench/run_tx.sh` (`perf stat -r 3`).
    - A cost over 5 % of the read-heavy workload's cycles is a finding for the maintainer, recorded as a P4 row.
    - Global mutable state is never the fix (spec 4).
 4. **The group-commit seam.** Task 10 forces two queued commits into one round, as rc6's `_grouped_round` does (`tests/support/modes.py`). It reuses `tests/unit/_round.st`'s seam if it has one, else adds one to the test-seam list in `_ivar_allowlist.txt`.
@@ -167,7 +211,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 **Units.** `PBUnit kind: aSymbol root: aNameOrNil key: aKeyOrNil index: anIndexNameOrNil`.
 - The kinds are `#root #rootPresence #rootNames #cell #cellNames #key #element #count #records #position #whole #indexDefs #indexGroup #range`.
-- `kindName` answers rc6's string (`'root_presence'`), and `asDictionary` answers `{kind, root, key, index}` as the scenario notation spells a conflict.
+- `kindName` answers rc6's string (`'root_presence'`), and `asDictionary` answers `{kind, root, key, index}` as the scenario notation spells a conflict, without `key` for a `#range` unit and without `index` when it is nil (pre-flight F26).
 - Two units are equal when they have the same kind, root and index, and their keys have equal exact tokens (R6: `10` and `10.0` are two units).
 
 **Tokens.** `PBTokens of: aValue` answers `#absent`, a `PBAtomPointer` for an atom (never loaded), or the exact token (`PBKeys exactToken:`, with the atom pointers of a plain value that holds atoms). This is today's `PBTransaction >> _tokenOf:`, moved.
@@ -208,23 +252,25 @@ It then queues a `PBCommitEntry` that carries the candidate (`PBCandidate`: R0's
 Engine code only. A test hook proves that no extractor runs while the runner is in a round (P4-14).
 
 **Purity (P4-2, P4-13).**
+- Every extractor call in `PBKeySpec >> extract:` also runs rc6's production guard: `PBPurity checkNotHoldingRoot:` then `PBPurity extracting:` (pre-flight F15).
 - `PBPurity class >> extracting: aBlock` evaluates aBlock inside a handler for `PBExtractionProbe`, a resumable Notification.
 - Every transaction read entry point (`getRootObject:`, `rootNames`, `getMutable:`, `mutableNames`, a linked collection's recorded reads) first sends `PBPurity checkNotExtracting: 'getRootObject:'`. It signals the probe: unhandled, it answers false; handled inside `extracting:`, it raises `PBUserError` with rc6's text (`purity.py:55-60`), the selector in place of the Python name.
 - The scope is dynamic, and there is no process-wide state.
 
 **The new reads.**
-- `PBDictionary` and `PBHashDictionary >> keyAtPosition: i` are 0-based, as `PBList` (P4-8). A negative i counts from the end, and out of range is `PBValidationError` with rc6's text. It records `#whole`.
+- `PBDictionary >> keyAtPosition: i` (Dictionary only, as rc6; pre-flight F17) is 0-based, as `PBList` (P4-8). A negative i counts from the end, and out of range is `PBValidationError` with rc6's text. It records `#whole`.
 - `positionOf: aKey` answers the 0-based position. An absent key is `PBValidationError` (A-4). It records `#whole`.
 - `keysAfter: aKey` answers the keys strictly after aKey, by order key, and records the range to the end. `keysAfter: aKey do: aBlock` records the widening range before each key it gives, so leaving the block early records only up to the last key given (R68).
-- `PBTransaction` and `PBSnapshot >> rootNamesAfter: aName` and `mutableNamesAfter: aName` answer the sorted names strictly after aName. On a transaction they record `#rootNames` or `#cellNames`, as `rootNames` does (`transactions.py:3332-3355`, `iter_root_names` :636).
+- `PBSnapshot` (and the version view) `>> rootNamesAfter: aName` and `mutableNamesAfter: aName` answer the sorted names strictly after aName, as rc6's `iter_root_names(after=)` (:636, :810). A transaction has neither, as in rc6 (pre-flight F16).
 
 **`unique`.**
-- `PBEqualityIndex named: n keySpec: k unique: true` is the new constructor.
+- `PBEqualityIndex name: n keySpec: k unique: true` is the new constructor (pre-flight F25).
 - `unique` is persisted only when true, as `equality.py:25-69`. An index written without it reads as not unique.
 - A duplicate in one transaction is `PBValidationError`. A concurrent duplicate is a conflict on the key's `#indexGroup`, and its retry fails with `PBValidationError` (R29). Under catch-up the conflict is `#whole` (A-5).
 
 **Removed API (P4-22).**
 - `setRootObject:value:replace:` is gone, so a sender gets `doesNotUnderstand:`.
+- `PBTransaction >> readSet` and `mutableReadSet` are gone (pre-flight F3).
 - `isMergeable`, `rebaseOnto:`, `opLog`, `logComplete`, `consumed`, `markConsumed` and `_merged:onto:` are gone.
 - The CHANGELOG lists each under "Changed (incompatible)".
 
@@ -242,10 +288,10 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 | P4-8 | `keyAtPosition:` and `positionOf:` are 0-based, as `PBList` and `proto_db`. |
 | P4-9 | The "27 existing concurrent scenarios" of spec phase 4 are today's 31 cases of `concurrency_cases.json` (27 at 0.1.0, plus 2 `addIndex:` and 2 vector cases). All 31 are re-recorded against rc6, and the spec line gets a dated note. |
 | P4-10 | `PBRepeatedKeysDictionary` stays read only (R58, phase 7 item A9). The five scenarios where protoBaseST would write one are not applicable in the protoBaseST-only modes. In the crossed runs, a role where protoBaseST only reads it runs. Pinned by count in Task 3. |
-| P4-11 | Interim holds are counted. Until Task 17 publishes version-7 roots, the crossed runs of `concurrency.sh` are held (31 cases, two roles, pinned). The scenario runner and the case table run in protoBaseST against rc6's outcomes, and every case not yet passing is listed with the task that makes it pass. A listed case that passes fails the run, so the list is exact. Strict at Task 24. |
+| P4-11 | Interim holds are counted. Until Task 17 publishes version-7 roots, the crossed runs of `concurrency.sh` are held (31 cases, two roles, pinned). The scenario runner and the case table run in protoBaseST against rc6's outcomes, and every case not yet passing is listed with the task that makes it pass. A listed case that passes fails the run, so the list is exact. Rows that the retired merge passed are listed again by Task 8 until Task 9 (pre-flight F4). Strict at Task 24. |
 | P4-12 | Conflict texts are rc6's. A text naming a Python spelling is mapped through `rc6_refusal_texts.tsv`. A conflict is compared by unit (kind, root, key, index) always, and by text where a scenario or test asserts it. |
 | P4-13 | The purity check is a resumable notification probed by every transaction read (dynamic scope, no global state). Its cost is measured in Task 13. |
-| P4-14 | The "no user code under the root" hook: the runner keeps a round flag in its own `Atom`, set only on its actor during a round. The test extractor of `tests/unit/purity_under_root.st` reads it through a listed seam (`PBRoundRunner >> _inRound`). |
+| P4-14 | The "no user code under the root" hook: the runner keeps a round flag in its own `Atom`, set only on its actor during a round. The production guard of rc6 is separate (Task 13, pre-flight F15). The test extractor of `tests/unit/purity_under_root.st` reads it through a listed seam (`PBRoundRunner >> _inRound`). |
 | P4-15 | Bench follow-up. `bench/semantic_read.st` query (b) (about 919 M cycles, about 100x an entity read, cause not isolated) goes to phase 7 as a `not-done.md` entry. Speed is not a goal (spec 3.2), the read path it measures is untouched here, and isolating it needs serial profiling that would compete with this phase's suites. Task 24 re-runs the bench to show this phase did not change it. `tests/unit/semantic_loading.st` (9m34 under load against the 600 s `RUN_TIMEOUT`) is fixed now, in Task 4. A test near the cap makes this phase's own final suite unreliable, and the cap is not raised. |
 | P4-16 | The protoST floor. Task 21 runs only when a protoST release with `BinaryFile >> stat`, `realPath`, `isSameFileAs:` and the open option `#nonBlocking` (branch `feat/binaryfile-identity`, with `fix/string-lines-linear`; protoIO 0.8.0) exists. It blocks nothing. Without that release by Task 24, the five `protost-fd` rows stay deferred and 0.6.0 keeps the floor 0.17.0 with protoIO 0.7.1. |
 | P4-17 | No deletion commands. A test whose subject ends (the merge, `replace:`, the opLog) is rewritten in place to test the rule that replaces it (rc6 spec section 12, "Existing tests to rewrite": no test without a replacement). A file that should disappear is listed under "Deletions owed" in `RESUME.md` and the phase report, for the maintainer. |
@@ -253,7 +299,7 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 | P4-19 | Writes to spaces of format 5 to 8 are allowed for plain writes. A write rc6 checks semantically (Not-confirmed item 2) is refused with `PBNotSupportedError` naming phase 5 (anti-goal 3). Reserved roots stay refused (`__` names, R37). |
 | P4-20 | The interop venv. From Task 17, `tests/interop/env.sh` exports the rc6 interpreter. `setup_venv.sh` (rc4) is kept only for harnesses that read spaces rc4 wrote (legacy reads), each listed in Task 17's commit. |
 | P4-21 | The model holds in cluster mode unchanged (R38): validation and reapplication on the building node under its write permission, with the pre-pass outside it. |
-| P4-22 | Removed API: `setRootObject:value:replace:` and the opLog and merge selectors. No compatibility shim. |
+| P4-22 | Removed API: `setRootObject:value:replace:`, `readSet`, `mutableReadSet` (pre-flight F3) and the opLog and merge selectors. No compatibility shim. |
 
 ## Global Constraints (every task, every subagent)
 
@@ -309,7 +355,7 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
    - The Task 16 checker rerun over every operation.
 2. **Delta validation misses a change.** A subtree skipped as shared that is not shared (equal by value, another pointer), or a change that lands only in a bucket or a count.
    - Owners: Tasks 7 and 10.
-   - Tests: `tests/unit/tree_diff.st` (shared subtrees by pointer only, equal-by-value subtrees walked; checked against a full comparison) and `tests/unit/delta_equivalence.st`. That test re-validates fully after every delta check (`PBTransaction verifyDelta: true`, the test seam of rc6's `_VERIFY_DELTA`) and demands 0 mismatches over at least 10 000 delta checks (rc6 measured 11 492).
+   - Tests: `tests/unit/tree_diff.st` (shared subtrees by pointer only, equal-by-value subtrees walked; checked against a full comparison) and `tests/unit/delta_equivalence.st`. That test re-validates fully after every delta check (`PBDatabase >> verifyDelta: true`, a per-space seam for rc6's `_VERIFY_DELTA`; pre-flight F14) and demands 0 mismatches over at least 10 000 delta checks (rc6 measured 11 492).
 3. **User code under the root.** An extractor, a key block or a computed value running on the round runner or in a cluster build: in a reapplication, a catch-up or a vector index.
    - Owners: Tasks 13 and 14 (standalone and group), 19 (cluster).
    - Test: `tests/unit/purity_under_root.st` with the P4-14 hook, in all three modes, an indexed and a vector-indexed collection included.
@@ -318,7 +364,7 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
    - Tests: `tests/unit/precondition_units.st` ("10 and 10.0 are two units"), the scenarios `rkd_key_recreated_keeps_the_exact_form` (crossed) and the A-3 cases of `precondition_sets.st`.
 5. **The version mark written wrong.** A root published below version 7, a segment raised to 7 when its records need 4, a v8 space's root lowered, a node logging a v7 root in an unversioned entry, or protoBaseST 0.5.0 able to write a 0.6.0 space.
    - Owner: Task 17 (standalone), Task 19 (log).
-   - Tests: `tests/unit/root_format7.st` (root version = `max(7, previous, written segment version)`, `format.py:246-262`; segment headers unchanged at 4 for format-4 records) and `tests/interop/v050_refuses_v7.sh` (protoBaseST `v0.5.0`, extracted with `git archive v0.5.0 src` into `$WORK/scratch/`, refuses to commit to a space 0.6.0 wrote, with `PBFormat writeRefusalFor: 7`'s text).
+   - Tests: `tests/unit/root_format7.st` (root version = `max(7, previous, written segment version)`, `format.py:246-262`; segment headers unchanged at 4 for format-4 records) and `tests/interop/v050_refuses_v7.sh` (protoBaseST `v0.5.0`, extracted with `git archive v0.5.0 src` into `$WORK/scratch/`, refuses to commit to a space 0.6.0 wrote, with the text of the extracted v0.5.0 tree's `PBFormat writeRefusalFor: 7`; pre-flight F33).
 
 ## File Structure
 
@@ -326,7 +372,7 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 |---|---|---|
 | `tests/unit/preconditions_checklist.{tsv,sh}` | one row per rc6 test function of the model (the table above, counted at collection) | 2; rows ported 6-20 |
 | `tests/conformance/precondition_rules.{tsv,sh}` | R1-R70 and A-1 to A-7, each mapped to its tests or `n/a` with a reason | 2; filled 6-20 |
-| `tests/unit/cluster_checklist.{tsv,sh}` | re-pinned to `v2.0.0rc6` for the 14 changed, 1 removed and 1 added cluster files | 19 |
+| `tests/unit/cluster_checklist.{tsv,sh}` | re-pinned to `v2.0.0rc6` for the 7 modified `tests/unit` cluster files; `test_cluster_transactions.py` rows kept (pre-flight F10) | 19 |
 | `tests/conformance/fetch_concurrency_scenarios.sh`, `vectors-concurrency/scenarios.json` | the 96 scenarios, pinned by count and SHA-256 | 3 |
 | `tests/conformance/concurrency_scenarios.st`, `_scenario_ops.st`, `concurrency_scenarios_pending.tsv` | the protoBaseST scenario runner (standalone; `group` from 10; `cluster` from 20) and its exact pending list | 3; 10, 20 |
 | `tests/interop/concurrency_cases.json`, `py_case.py`, `concurrency_pending.tsv` | the 31 cases re-recorded against rc6; the pending list of `concurrency_actors.st` | 3 |
@@ -334,12 +380,14 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 | `tests/interop/concurrency_scenarios_crossed.sh`, `py_scenario.py`, `_st_scenario.st` | the 96 scenarios, Python A / protoBaseST B and swapped, one directory | 18 |
 | `src/protobase/preconditions.st` | `PBUnit`, `PBKeyRange`, `PBTokens`, `PBReadLog`, `PBPurity`, `PBExtractionProbe` | 6; `PBPurity` 13 |
 | `src/protobase/treediff.st` | `PBTreeDiff` | 7 |
-| `src/protobase/linking.st` | `PBLink`, the fine-grained registry | 9 |
+| `src/protobase/linking.st` | `PBLink`, `PBLinking` with its constant fine-grained table (pre-flight F14) | 9 |
 | `src/protobase/commitplan.st` | `PBCandidate`, `PBDeltaPlan`, the delta check | 10 |
 | `src/protobase/transactions.st` | the read log, the linked writes, preparation, pre-pass, R55/D77 | 8-15 |
 | `src/protobase/collections.st` | linked versions, intentions, reapplication; opLog retired | 8-12 |
 | `src/protobase/indexes.st`, `keygroups.st`, `vectors.st` | precomputed keys, `unique`, groups, catch-up, IVF whole | 13, 14 |
 | `src/protobase/avl.st` | positional access on keyed trees | 7 |
+| `src/protobase/keyspec.st` | extractor purity wrap and guard (pre-flight F15) | 13 |
+| `src/protobase/store.st`, `framing.st` | the v7 root can be replaced and written (pre-flight F6) | 17 |
 | `src/protobase/round.st`, `publisher.st` | the runner keeps the publication step; the round flag | 10 |
 | `src/protobase/format.st`, `space.st`, `publisher.st` | root version 7, the refusal lifted, the write gate | 17 |
 | `src/protobase/cluster/*.st` | protocol 16 then 17, R38, log format 3 | 19, 20 |
@@ -352,10 +400,10 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 
 ## Durability (the executing controller; the run must survive a machine interruption)
 
-- **The workspace** is `$WORK` = `/home/gamarino/Documentos/proyectos/protoBaseST/.superpowers/sdd/2026-12-23-phase4/`. It is persistent and git-ignored. It holds:
+- **The workspace** is `$WORK` = `/home/gamarino/Documentos/proyectos/protoBaseST/.superpowers/sdd/2026-12-23-phase4-preconditions-v7-writes/` (pre-flight F23). It is persistent and git-ignored. It holds:
   - `RESUME.md`: how to resume, the "Deletions owed" list, the leftovers;
   - `progress.md`: the ledger, one line per dispatch, completion, review and fix round, with the base commit;
-  - `context-common.md`: this plan's Global Constraints, Testing rules and Review Focus, given to every subagent;
+  - `context-common.md`: this plan's Global Constraints, Testing rules and Review Focus, given to every subagent; the controller writes it before Task 2 is dispatched (pre-flight F23);
   - the briefs, reports and reviews;
   - `scratch/`.
 - **Scratch.** Every recording, corpus (`RC6_CORPUS`), extracted rc6 tree, harness output or log worth keeping goes under `$WORK/scratch/<task>/`. `/tmp` is tmpfs on this machine and is lost on reboot. `mktemp -d` trees go under `$WORK/scratch/` too.
@@ -377,6 +425,8 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 ## Tasks before the model (1-5)
 
 ### Task 1: The intermittent failure of `tests/unit/cluster_commit_path.st` (Opus; superpowers:systematic-debugging)
+
+**Done:** commit 5aecabe (the reported failure is unreproduced; checks (5) and (9) fixed). Two questions are carried to Task 10: why all 60 retries conflicted in run 8, and which event ended round 516.
 
 **Files:**
 - Test: `tests/unit/cluster_commit_path.st` and a new deterministic reproduction, `tests/unit/cluster_commit_path_interleaving.st`, if Step 2 finds an interleaving.
@@ -418,6 +468,7 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 - Create: `tests/unit/preconditions_checklist.{tsv,sh}`, `tests/conformance/precondition_rules.{tsv,sh}`.
 - Modify:
   - `tests/lib/checklist_rows.sh` (`checklist_run_phase4`);
+  - `tests/unit/queries_checklist.sh` and `declarations_checklist.sh`: they accept the phase-4 task ids for re-routed rows (pre-flight F9);
   - `tests/unit/queries_checklist.tsv` and `declarations_checklist.tsv`: rows whose rc4 subject rc6 replaced (merge, `replace=`) are re-routed to this plan's tasks;
   - `docs/decisions.md` (P4-1 to P4-22);
   - `docs/superpowers/specs/2026-12-18-rc6-parity-design.md` (a dated note at line 367, P4-9; "answered by P4-1..P4-7" at line 362).
@@ -426,7 +477,17 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 - Produces `preconditions_checklist.sh`:
   - `TAG=v2.0.0rc6`, plan = this file, task range 3..25;
   - final mode `PHASE4_FINAL=1`, under which rows deferred to a task of this plan are errors, and `deferred phase-5` and `phase-7` rows stay;
-  - areas: the 22 files of the table in "What the reference says", the rc6 cluster files Task 19 does not take, and `tests/conformance/test_concurrency_scenarios.py`.
+  - areas (pre-flight F9, F10):
+    - 21 of the 22 files of the table in "What the reference says". `test_cluster_transactions.py` is left out: `cluster_checklist` owns it;
+    - `tests/concurrency/test_cluster_preconditions.py` (6) and the 5 modified `tests/concurrency/test_cluster_*` files, all deferred to 19 (the deleted concurrency file had no rows);
+    - `tests/conformance/test_concurrency_scenarios.py`;
+    - `test_read_paths.py` (16), routed to 15;
+    - `test_format_v7.py` (8), routed to 17;
+    - `test_no_user_code_under_lock.py` (6), routed to 13, 14 and 19;
+    - `test_intents_removed.py` (4): routed to 8 for R55, `n/a` for R53 and R54;
+    - `tests/concurrency/test_standalone_group_commit.py` (4), routed to 10;
+    - the functions added or changed rc4..rc6 (`git diff`) in `test_dictionary`, `test_hash_dictionary`, `test_list`, `test_set`, `test_counted_set`, `test_repeated_keys_dictionary`, `test_collection_base`, `test_collection_contract`, `test_errors`, `test_format`, `test_format_features` and `test_verify`, routed by subject;
+  - re-pins to rc6 of the rc4-pinned `queries_checklist` rows of `test_pager`, `test_indexed_roots` and `test_format_neutral` where rc6 changed them (pre-flight F9).
 - Produces `precondition_rules.sh`. Each row is `<rule> <status> <tests>`:
   - status `planned:<task>`, `covered`, or `n/a <reason>`;
   - covered means `<tests>` names existing test files or scenario names;
@@ -456,14 +517,15 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 - **Known `n/a` rules:**
   - R53 and R54: protoBaseST never had the intents mode;
   - R62: superseded by this port;
-  - R57's file list: informative.
+  - R57's file list: informative;
+  - the query-cache path of R22 (rc6 required test 5): `n/a deviation: IQ3`, protoBaseST has no query result cache, in both the rule map and the checklist (pre-flight F27).
 - R55's `__intentLog` drop is ported (Task 8).
 
 **Steps:**
 - [ ] **Step 1: Write both checkers.** Run each with an empty TSV. Expected: FAIL, listing every function or rule as missing.
 - [ ] **Step 2: Fill both TSVs** by reading each rc6 test body at the tag. Run them. Expected: PASS, with the counts printed per status.
 - [ ] **Step 3: Re-route** the rc4 rows of `queries_checklist.tsv` and `declarations_checklist.tsv` that assert the merge or `replace=`. Run those checkers. Expected: PASS.
-- [ ] **Step 4: Write P4-1 to P4-22** from the table above, with their sources. P4-1 to P4-3 and P4-5 to P4-7 (the proposal's 8.1, 8.2, 8.3, 8.5, 8.6, 8.7) carry "accepted by the maintainer 2026-12-23". Add the spec notes.
+- [ ] **Step 4: Write P4-1 to P4-22** from the table above, with their sources. P4-1 to P4-3 and P4-5 to P4-7 (the proposal's 8.1, 8.2, 8.3, 8.5, 8.6, 8.7) carry "accepted by the maintainer 2026-12-23". P4-22 lists `readSet` and `mutableReadSet` with the other removed selectors (pre-flight F3). Add the spec notes: dated notes only, the acceptance text stays unchanged (pre-flight F30).
 - [ ] **Step 5: Commit** `Phase 4: model checklists, the rule map, rulings P4-1..P4-22`. The body gives the measured counts per checklist and status.
 
 ### Task 3: The contract data and the protoBaseST runners, with exact pending lists (Opus)
@@ -472,6 +534,7 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 - Create:
   - `tests/conformance/fetch_concurrency_scenarios.sh`, `tests/conformance/vectors-concurrency/scenarios.json`, `SHA256SUMS`;
   - `tests/conformance/concurrency_scenarios.st`, `_scenario_ops.st`, `concurrency_scenarios_pending.tsv`;
+  - `tests/conformance/vectors-concurrency/state_texts.tsv`: rc6's text of every expected state (pre-flight F11);
   - `tests/interop/concurrency_pending.tsv`.
 - Modify:
   - `tests/interop/py_case.py`, which runs under rc6: the `replace` mode becomes "assign a new collection", which rc6 compares against the base (R11), and the `blind` and `replace` modes now differ only in the case's name;
@@ -481,21 +544,26 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 **Interfaces:**
 - Produces:
   - `fetch_concurrency_scenarios.sh`: `git show v2.0.0rc6:tests/conformance/concurrency_scenarios.json`, with 96 scenarios and 37 rows pinned and the SHA-256 written. A second run must be byte-identical.
+  - `state_texts.tsv`: written by the fetch script with rc6's `_text` under `$PY_RC6` from the test-extraction recipe (the rc6 tests extracted with `git archive v2.0.0rc6 tests` into `$WORK/scratch/`), pinned by count (the 40 state scenarios) and SHA-256 (pre-flight F11).
   - `concurrency_scenarios.st [--mode standalone|group|cluster]`. For each scenario it:
     1. builds the base in protoBaseST (`_scenario_ops.st`, ported from rc6's `build` :43);
     2. opens A and B on the base;
     3. runs A's operations, then B's;
     4. commits in `order`;
-    5. compares the state as exact JSON text (rc6's `json.dumps(sort_keys=True)` notation, written by `PBSemanticJson` with sorted keys) or the conflict's `{kind, root, key[, index]}` from `PBConflictError >> unit asDictionary`.
+    5. compares the state as exact JSON text or the conflict's `{kind, root, key[, index]}` from `PBConflictError >> unit asDictionary`. `PBSemanticJson` is compact and keeps the Dictionary's order, so `_scenario_ops.st` ports rc6's `describe`, `_pairs` and `_text` (`test_concurrency_scenarios.py:81-129`) exactly: `json.dumps(sort_keys=True)` with the `", "` and `": "` separators, `ensure_ascii`, Python float repr, `_pairs` sorted by the key's `_text`, and the sorts of sets, counted sets and RepeatedKeysDictionaries. The writer is self-tested against `state_texts.tsv` before the scenarios run (pre-flight F11);
+    6. on a conflict, also asserts rc6's `database` `'db'` and that the state is unchanged after the failed commit (rc6 :262-284; the cluster assertion "no recovery round ran" is Task 20's) (pre-flight F11).
+
+    A scenario whose operation or `unit` is not yet understood (`keyAtPosition:`, `positionOf:`, `keysAfter:`, `unique`, `nest`, `PBConflictError >> unit`, produced by Tasks 6-15) counts as failing: it is pending and never crashes the run (pre-flight F12).
 
     Every row of the 37 must have a scenario (rc6 :237). It prints `ran N, pending P, n/a 5 of 96`.
-  - `concurrency_scenarios_pending.tsv`, one row per scenario not passing: `<name> <task> <reason>`. A pending scenario that passes, or a failing one not listed, fails the run. The `n/a` rows are the five P4-10 scenarios.
+  - `concurrency_scenarios_pending.tsv`, one row per scenario not passing: `<mode> <name> <task> <reason>` (pre-flight F13). This task writes the `standalone` rows; Task 10 adds `group` rows and Task 20 `cluster` rows. A pending scenario that passes, or a failing one not listed, fails the run. The `n/a` rows are the five P4-10 scenarios.
   - `concurrency_cases.json`: the 31 cases with rc6's outcomes, recorded by `py_case.py both` under `$PY_RC6`, pinned by count (31) and the SHA-256 of the outcomes in `concurrency.sh`.
-  - `concurrency.sh`: run 1 (the rc6 reference) runs. Runs 2 and 3 (crossed) print `NOTE: held until Task 17: 62 crossed runs (31 cases x 2 roles)` while `PBFormat writeVersion < 7`, and fail if the held count differs. Task 17 ends the hold.
+  - `concurrency.sh`: run 1 (the rc6 reference) runs. Runs 2 and 3 (crossed) print `NOTE: held until Task 17: 62 crossed runs (31 cases x 2 roles)` until protoBaseST publishes version-7 roots, that is until `PBFormat respondsTo: #rootWriteVersion` and `PBFormat rootWriteVersion >= 7` (`writeVersion` stays 4, so it cannot key the hold; pre-flight F1), and fail if the held count differs. Task 17 removes the hold.
   - `concurrency_actors.st`: the 31 cases against rc6's outcomes, with `concurrency_pending.tsv` as the exact pending list.
 
 **Steps:**
 - [ ] **Step 1: Write the fetch script and the runners** with every scenario and case pending. Run them. Expected: PASS, listing 91 pending and 5 n/a for the scenarios and 31 pending for the cases, so the lists are exact.
+  - Red run of the exactness rule (pre-flight F12): in copies of the lists under `$WORK/scratch/task-3/`, plant a pending row for a scenario that passes, and remove the row of a failing one. Expected: each fails the run. Paste the output.
 - [ ] **Step 2: Remove from the pending lists, by editing rows, every case that already passes under the old code** (the table rows the old code got right, such as `set_root_other_root_composes`). Their outcome is unchanged by the model. Run again. Expected: PASS. Record which rows passed, with the reason.
 - [ ] **Step 3: Assign each remaining pending row to its task** by the routing of Task 2.
 - [ ] **Step 4: Commit** `Phase 4: the concurrency contract vendored; runners with exact pending lists; 31 cases re-recorded against rc6`.
@@ -543,6 +611,7 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 - [ ] **Step 1: Write** the page and the two chapters, then the programs, which self-check and are guarded pending.
 - [ ] **Step 2: Run** `tests/docs/model_glossary_order.sh`, `tutorial_chapters_sync.sh`, `markdown_anchors.sh` and `reference_selectors.sh`. Expected: PASS, with the programs reporting SKIP (pending).
 - [ ] **Step 3: Commit** `docs: draft of the precondition model concept page and chapters 5 and 6`.
+- [ ] **Step 4: Record the drafts for the maintainer** (spec 7.6, pre-flight F29): write their paths in `.superpowers/sdd/2026-12-23-phase4-preconditions-v7-writes/RESUME.md` and in the task report, which the phase report carries.
 
 ---
 
@@ -556,7 +625,7 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 
 **Interfaces:**
 - Produces:
-  - `PBUnit kind:root:key:index:`, `kindName`, `asDictionary`, `=`, `hash`;
+  - `PBUnit kind:root:key:index:`, `kindName`, `asDictionary`, `=`, `hash`. `asDictionary` follows rc6's `_unit`: no `key` for a `#range` unit, no `index` when it is nil (pre-flight F26);
   - `PBKeyRange root:index:low:high:lowInclusive:highInclusive:`, `includesOrderKey:`;
   - `PBTokens of:`, `same:as:`;
   - `PBReadLog empty`, `record:expected:`, `recordRange:`, `caughtUp:expected:`, `includes:`, `isWhole:`, `preconditions`, `ranges`;
@@ -571,17 +640,18 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
   - "first observation wins" (R9);
   - "the 1025th fine unit of one root replaces them all by `#whole` with the base's whole token", and 1024 does not;
   - "ranges widen";
-  - "a unit's `asDictionary` is rc6's `{kind, root, key, index}`" (cluster units: `root` nil, `key` the cell name).
+  - "a unit's `asDictionary` is rc6's `{kind, root, key, index}`" (cluster units: `root` nil, `key` the cell name);
+  - "a `#range` unit's `asDictionary` has no `key`" and "a unit with a nil index has no `index`", one test each (pre-flight F26).
 
   Run them. Expected: FAIL (no class), pasted.
-- [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/transactions_*.st` and `concurrency_actors.st`. Expected: unchanged results, since `PBTokens` is the same token.
-- [ ] **Step 3: Update** the checklist rows (13 ported) and the rule rows R6-R9 and R66 (the escalation itself). Commit `Task 6: units, tokens, the read log, the conflict's unit`.
+- [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/tx_*.st` (pre-flight F22) and `concurrency_actors.st`. Expected: unchanged results, since `PBTokens` is the same token.
+- [ ] **Step 3: Update** the checklist rows (13 ported, plus the `test_errors` rows Task 2 routed here from the rc4..rc6 changes; pre-flight F9) and the rule rows R6-R9 and R66 (the escalation itself). Commit `Task 6: units, tokens, the read log, the conflict's unit`.
 
 ### Task 7: Positional access on keyed trees and the structural diff (Opus)
 
 **Files:**
 - Create: `src/protobase/treediff.st`, `tests/unit/tree_diff.st`, `tests/unit/dict_positions.st`, `tests/interop/tree_diff_identical.sh`, `tests/interop/py_tree_diff.py`.
-- Modify: `src/protobase/avl.st` (`keyAtPosition:`, `countBelow:` on `_PBTree` from the node counts), `src/protobase/collections.st` (`PBDictionary`/`PBHashDictionary >> keyAtPosition:`, `positionOf:`, with no recording yet).
+- Modify: `src/protobase/avl.st` (`keyAtPosition:`, `countBelow:` on `_PBTree` from the node counts), `src/protobase/collections.st` (`PBDictionary >> keyAtPosition:`, `positionOf:`, with no recording yet; Dictionary only, as rc6, because a hash order has no reference; pre-flight F17).
 
 **Interfaces:**
 - Produces:
@@ -597,7 +667,7 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 - [ ] **Step 1: Write the failing tests.**
   - Port `test_tree_diff.py` (5).
   - Add the Review Focus 2 cases: two trees equal by value with no shared node give every key; a tree and its path-copied successor give exactly the changed keys; a changed count, a changed bucket member and a `PBValueBox` change appear; the empty tree; `#absent` on both sides.
-  - `dict_positions.st`: 0-based, negative from the end, out of range with rc6's text (`dictionaries.py:222-234`), `positionOf:` of an absent key with A-4's text.
+  - `dict_positions.st` (`PBDictionary` only; "`PBHashDictionary` does not understand `keyAtPosition:`", pre-flight F17): 0-based, negative from the end, out of range with rc6's text (`dictionaries.py:222-234`), `positionOf:` of an absent key with A-4's text.
   - `tree_diff_identical.sh`: 200 seeded pairs of trees built in Python with rc6 and written to a space; protoBaseST's changed keys equal rc6's `changed_keys` on the same pairs, pinned by count.
 
   Run. Expected: FAIL.
@@ -608,22 +678,34 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 
 **Files:**
 - Modify:
-  - `src/protobase/transactions.st`: the read log in `PBTxState` in place of `reads`, `mreads`, `replaced` and `mexpected`; `rootNamesAfter:` and `mutableNamesAfter:`; `_merged:onto:` and `replace:` removed;
-  - `src/protobase/space.st` (`PBSnapshot` names after);
+  - `src/protobase/transactions.st`: the read log in `PBTxState` in place of `reads`, `mreads`, `replaced` and `mexpected`; `_merged:onto:` and `replace:` removed; `readSet` and `mutableReadSet` removed (pre-flight F3);
+  - `src/protobase/space.st` (`PBSnapshot` and the version view: `rootNamesAfter:` and `mutableNamesAfter:`, pre-flight F16);
   - `src/protobase/collections.st` (the opLog machinery removed);
-  - `src/protobase/publisher.st` (no merge).
+  - `src/protobase/publisher.st` (no merge);
+  - `src/protobase/cluster/round.st`: the cluster build shares `_buildOn:stamp:` and sends `_markConsumed` (:295), removed here (pre-flight F7);
+  - `tests/unit/_ivar_allowlist.txt`: the `log complete consumed` instance variables go (pre-flight F32).
 - Rewrite in place (P4-17):
   - `tests/unit/rebase_{dictionary,hashdict,set,counted_set,counters}.st`, `oplog_complete.st`, `consumed_d33.st`;
   - `idx_merge.st`, `idx_merge_extractor.st`: each to the rule that replaces it (an unlinked collection assigned to a root replaces it, compared against the base, R11), with the rc6 test it matches named in its header.
+- Rewrite in place also every other sender of the removed API (pre-flight F2):
+  - unit tests: `tx_blind_merge.st`, `tx_replace.st`, `tx_refusals.st` (:27, :100-102), `tx_after_end.st` (:53), `tx_commit_basic.st` (:60, :71), `counted_set_ops.st` (:20, :41), `hashdict_set_ops.st` (:18, :67), `bucket_collisions.st` (:56), `indexed_refusal.st` (:77-78; the unknown-kind case moves to a write onto it), `vec_collections.st` (:348, :356);
+  - interop helpers: `tests/interop/_case_ops.st` (:195), `_st_index_ops.st` (:136-139), `_st_vector_ops.st` (:158);
+  - benches: `bench/tx_workload.st` (:20) and `query_workload.st` (:54). A blind write now conflicts, so their self-reported work is re-pinned in their runners;
+  - `docs/tutorial/erp.md`: the blocks that taught the merge and the opLog are rewritten, and `tests/docs/tutorial_snippets.st` (:159-162) is regenerated with them. The rest of `erp.md` stays Task 22's.
+- Readers of `readSet` and `mutableReadSet` move to the read log's `preconditions` (unit -> token) (pre-flight F3): `tx_read_set.st`, `tx_atom_depth.st`, `tx_commit_basic.st`, `tx_mutables.st`, `tx_states.st`, `tests/interop/_st_dump.st`. No shim (P4-22).
+- A rewritten test keeps the check labels that checklist rows cite, or this task edits those rows: `queries_checklist.tsv:359-360` (`vec_collections.st`), `registry_checklist.tsv:155` (`tx_refusals.st`) (pre-flight F2).
 - Create: `tests/unit/precondition_roots.st`, `tests/unit/precondition_mutables.st`.
-- Docs: `docs/reference.md` (transactions), CHANGELOG "Changed (incompatible)".
+- Docs: `docs/reference.md` (transactions; `readSet` and `mutableReadSet` removed), CHANGELOG "Changed (incompatible)" (including both, pre-flight F3).
+- Docs, moved with the behaviour (pre-flight F5): `docs/deviations.md:125-167` ("Indexed collections are ... merged", "A mergeable log", "Counted-set logs") are retired, each with a line saying why (R58).
+- Docs (pre-flight F32): a P4 row in `docs/decisions.md` amending decision 11's note on the `consumed` Atom.
 
 **Interfaces:**
 - Produces, rc6's `transactions.py:3224-3700` in Smalltalk:
   - an object root's read or write records `#root` with the base value (R2, R8);
   - an absent root records `#root` `#absent`;
   - a collection root's read records `#rootPresence` (linked copies come in Task 9; until then a collection root read records `#whole`, coarser and safe, P-A);
-  - `rootNames` and `rootNamesAfter:` record `#rootNames` with the base's name tuple; `mutableNames` records `#cellNames`;
+  - `rootNames` records `#rootNames` with the base's name tuple; `mutableNames` records `#cellNames`;
+  - `rootNamesAfter:` and `mutableNamesAfter:` exist on the snapshot and the version view only; a transaction has neither (rc6 `iter_root_names(after=)` :636, :810; pre-flight F16);
   - `getMutable:` records `#cell`;
   - `newMutable:value:` records `#cell` `#absent`;
   - `setMutable:value:` and `removeMutable:` record `#cell` with the base value. A blind write is compared too.
@@ -632,7 +714,9 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 
 **Steps:**
 - [ ] **Step 1: Write the failing tests:**
-  - port `test_precondition_roots.py` (20) and `test_precondition_mutables.py` (14);
+  - port the object, absent, names and mutables tests of `test_precondition_roots.py` (20), and `test_precondition_mutables.py` (14). Its tests that assert `root_presence` or linked behaviour need Task 9: mark their rows `deferred 9` (pre-flight F21);
+  - port `test_intents_removed.py`'s rows for R55 (its R53 and R54 rows are `n/a`: protoBaseST never had the intents mode) (pre-flight F9);
+  - add the snapshot and version-view cases of `rootNamesAfter:` and `mutableNamesAfter:` (strictly after, sorted) (pre-flight F16);
   - port the rows of `test_transactions.py` and `test_mutable_object.py` that Task 2 routed here;
   - add "a blind `setMutable:value:` over a concurrent change conflicts naming `#cell`";
   - add "removing a cell another transaction removed conflicts";
@@ -641,7 +725,11 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 
   Run. Expected: FAIL.
 - [ ] **Step 2: Implement.** Run. Expected: PASS.
-- [ ] **Step 3: Rewrite the old-behaviour tests** listed under Files. Run them. Expected: PASS. Run the scenario runner and `concurrency_actors.st`, and edit out the pending rows this task fixed. Expected: PASS with the exact lists.
+- [ ] **Step 3: Rewrite the old-behaviour tests, helpers and benches** listed under Files. Run them (the benches through their runners, with the re-pinned work), and `tests/docs/tutorial_snippets.st`. Expected: PASS. Run the scenario runner and `concurrency_actors.st`, and edit out the pending rows this task fixed.
+  - The removal of the merge breaks cases that Task 3 removed from the lists because the old merge passed them (two writers of different keys), until Task 9 links collections. Add those rows back to `concurrency_scenarios_pending.tsv` (`<mode> <name> 9 <reason>`, pre-flight F13) and to `concurrency_pending.tsv`, with the reason "merge retired, linked copies in Task 9". P4-11 counts them (pre-flight F4).
+
+  Expected: PASS with the exact lists.
+  - Run `tests/unit/cluster_*.st` in slices, each under 10 minutes and the `_one_worker.sh` variants serially. Expected: PASS (pre-flight F7).
 - [ ] **Step 4: Update rows** (R1-R3, R5, R10, R13, R23, R55, the roots and mutables table rows). Commit `Task 8: roots and mutables under the precondition model; the blind-write merge retired`.
 
 ### Task 9: Linked Dictionary and HashDictionary; persisted links (Opus)
@@ -653,36 +741,41 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 **Interfaces:**
 - Produces:
   - `PBLink transaction: aTx root: aName`;
-  - `PBLinking class >> registerFineGrained: aClass operations: anArray` and `isFineGrained: aClass` (`linking.py:316-342`);
+  - `PBLinking class >> isFineGrained: aClass` (`linking.py:316-342`). The fine-grained table is a constant set at class initialization (the six collection classes), with no run-time registration selector: no mutable process-wide state (pre-flight F14);
   - `recordRead: aCollection unit: aUnit expected: aToken`, `recordWhole:` and `recordPersisted: aLink`;
   - `PBDictionary >> getAt:`, `has:`, `getAt:default:` record `#key` on a linked version (with the R18 rule: a key the version wrote reads its own value and adds none);
   - `setAt:value:` and `removeAt:` add an intention;
-  - `size`, `do:`, `keys`, `items` and `keyAtPosition:` record `#whole`.
+  - `size`, `do:`, `keys`, `items` and `keyAtPosition:` record `#whole`;
+  - every read of a linked Dictionary or HashDictionary that is not in the closed list records `#whole` (P-B): `values`, `keysAndValuesDo:`, `count`, `isEmpty`, `notEmpty`, `elements`, `positionOf:` (Dictionary only, pre-flight F17), `asQueryPlan`, and any other (pre-flight F19).
 - Reapplication per key on the current collection (R34) after `#rootPresence` (R12). A class change recorded as a conflict on `#rootPresence`.
 
 **Steps:**
 - [ ] **Step 1: Write the failing tests:**
   - port `test_precondition_dictionary.py` (16) and `test_linked_collections.py` (20);
+  - port the `test_precondition_roots.py` rows marked `deferred 9` (`root_presence` and linked roots; pre-flight F21), and the rows Task 2 routed here from the rc4..rc6 changes to `test_dictionary`, `test_hash_dictionary`, `test_collection_base` and `test_collection_contract` (pre-flight F9);
+  - one case per unlisted read above: it records `#whole` (pre-flight F19);
   - "two derived branches, one assigned: only its intentions publish" (rc6 required test 6);
   - "a linked version written to another root, a cell, a record field and inside a tuple records `#whole` of its source" (A-7, Review Focus 1);
   - "a linked copy of another transaction stored here records `#root` only".
 
   Run. Expected: FAIL.
-- [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/dict_ops.st`, `hashdict_set_ops.st` and the scenario and case runners, editing their pending lists. Expected: PASS.
+- [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/dict_ops.st`, `hashdict_set_ops.st` and the scenario and case runners, editing their pending lists. The rows Task 8 added back with the reason "merge retired, linked copies in Task 9" are removed (pre-flight F4). Expected: PASS.
 - [ ] **Step 3: Update rows** (R11, R12, R18, R40-R47, A-7, the dictionary rows). Commit `Task 9: linked dictionaries, intentions per version, persisted links`.
 
 ### Task 10: The commit protocol: preparation and pre-pass in the caller, delta validation, group commit (Opus)
 
 **Files:**
 - Create: `src/protobase/commitplan.st`, `tests/unit/prepass.st`, `tests/unit/delta_equivalence.st`.
-- Modify: `src/protobase/transactions.st` (`commit`: close, prepare, pre-pass, `enqueue:`), `src/protobase/round.st` (`PBCommitEntry` carries the candidate; the round flag P4-14), `src/protobase/publisher.st` (`publishGroup:` keeps only step 4), `tests/conformance/concurrency_scenarios.st` (`--mode group`).
+- Modify: `src/protobase/transactions.st` (`commit`: close, prepare, pre-pass, `enqueue:`), `src/protobase/round.st` (`PBCommitEntry` carries the candidate; the round flag P4-14), `src/protobase/publisher.st` (`publishGroup:` keeps only step 4), `src/protobase/cluster/round.st` (the cluster build shares the path; pre-flight F7), `tests/conformance/concurrency_scenarios.st` (`--mode group`), `tests/conformance/concurrency_scenarios_pending.tsv` (the `group` rows, pre-flight F13), `tests/unit/_ivar_allowlist.txt` (the seams, pre-flight F14).
 
 **Interfaces:**
 - Produces:
   - `PBCandidate pointer:space:root:objects:mutables:plan:`;
   - `PBDeltaPlan preconditions:ranges:` with `checkFrom: r0 to: r1` (answers nil or a `PBConflictError`);
   - `PBTransaction >> _prepass` (answers a `PBCandidate` or nil);
-  - `PBTransaction verifyDelta: aBoolean`, a class-side test seam, off by default (rc6's `_VERIFY_DELTA`);
+  - `PBDatabase >> verifyDelta: aBoolean`, a per-space test seam, off by default (rc6's `_VERIFY_DELTA`): an `Atom` held by the space's round runner or `PBDatabase`, set by the test on its own space, in the manner of P4-14. There is no class-side switch (pre-flight F14);
+  - `changedUnits` for `PBDictionary` and `PBHashDictionary`, the units the delta check compares (rc6 `changed_units`, `base.py:734`, called by `_delta_check_collection`, `transactions.py:5003-5029`). The default is `#whole` (pre-flight F19);
+  - no candidate (no published root, or any other cause the pre-pass cannot read R0) means the full check against R1, implemented generically. Task 19 adds the cluster cause (`_prepassUnavailable`) (pre-flight F31);
   - `PBRoundRunner >> _inRound`, the listed seam.
 - In a round, each entry after the first is validated against the round's current root (R32, R65). The candidate serves any entry whose current is still its R0 by pointer (A-6).
 
@@ -692,12 +785,19 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
   - "with the root unchanged, the round does no storage read and no reapplication" (rc6 required test 8; a storage read counter seam);
   - "with the root changed, it validates by diff and reapplies once";
   - "a pre-pass conflict never enqueues" (the runner's queue stays empty);
-  - `delta_equivalence.st`: 2 000 seeded transaction pairs over the operations Tasks 8-9 implement, with `verifyDelta: true`, 0 mismatches, the checks counted (Task 16 raises it to at least 10 000);
-  - the scenario runner in `group` mode.
+  - `delta_equivalence.st`: 2 000 seeded transaction pairs over the operations Tasks 8-9 implement, with the space's `verifyDelta: true`, 0 mismatches, the checks counted (Task 16 raises it to at least 10 000);
+  - the scenario runner in `group` mode, with its `group` pending rows (`group <name> <task> <reason>`, pre-flight F13);
+  - port `tests/concurrency/test_standalone_group_commit.py` (4) (pre-flight F9);
+  - "with no candidate, the full check runs against R1" (pre-flight F31).
 
   Run. Expected: FAIL.
-- [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/round_*.st`, `concurrency_actors.st` and both scenario modes. Expected: PASS.
-- [ ] **Step 3: Update rows** (R31-R36, R39, R64, R65, A-6). Commit `Task 10: preparation and pre-pass in the caller, delta validation, group commit`.
+- [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/round_*.st`, `concurrency_actors.st` and both scenario modes. Expected: PASS. Run `tests/unit/cluster_*.st` in slices, each under 10 minutes and the `_one_worker.sh` variants serially. Expected: PASS (pre-flight F7).
+- [ ] **Step 3: Investigate the two questions carried from Task 1** (pre-flight F31; `task-1-report.md` in `$WORK`, evidence under `$WORK/scratch/task-1/`). Record each answer in the task report, or state that it was not reproduced and what was tried:
+  - run 8 of the loaded loop after the fix (`scratch/task-1/loop4/`): why did all 60 retries of one commit to root `counter` conflict (`b2-1: PBConflictError ... was changed by a concurrent commit`)? It is not a lease-window refusal. Nothing was lost or applied twice;
+  - run 516 (`scratch/task-1/loop2/`): which event ended n2's round between the noted `'send paused'` and the test's read? It was not the lease timer (`repro9/`); a close of the round or its last resort is the suspect.
+
+  Also re-check, on the rewritten path, Task 1's finding that no sender writes to a storage beside the round runner (`task-1-review.md`).
+- [ ] **Step 4: Update rows** (R31-R36, R39, R64, R65, A-6). Commit `Task 10: preparation and pre-pass in the caller, delta validation, group commit`.
 
 ### Task 11: Sets, counted sets and RepeatedKeysDictionary reads (Opus)
 
@@ -710,10 +810,11 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
   - `PBSet add:` (no precondition), `remove:` (`#element` present, or still absent), `union:` and `difference:` (one per element), `intersection:` (`#whole`), `has:` (`#element`);
   - `PBCountedSet add:` and `remove:` compose per element (`c -> max(c - removes, 0) + adds`, D26), and `countOf:` and `has:` record `#count`;
   - `PBRepeatedKeysDictionary getAt:` and `has:` record `#records` (reads only, P4-10).
-- On an indexed collection, a removal records its declared fine unit at the write (A-3; the indexes come in Task 13, and this task leaves the hook).
+- On an indexed collection, a removal records its declared fine unit at the write (A-3; the indexes come in Task 13, and this task leaves the hook). The A-3 rows stay `deferred 14`: Task 14 writes their cases into `precondition_sets.st` (pre-flight F20).
+- `changedUnits` for `PBSet`, `PBCountedSet` and `PBRepeatedKeysDictionary`, the units the delta check compares (rc6 `changed_units`, `base.py:734`); the default is `#whole` (pre-flight F19).
 
 **Steps:**
-- [ ] **Step 1: Write the failing tests:** port `test_precondition_sets.py` (40) and `tests/concurrency/test_counters.py` (5) as seeded actor runs. Run. Expected: FAIL.
+- [ ] **Step 1: Write the failing tests:** port `test_precondition_sets.py` (40) and `tests/concurrency/test_counters.py` (5) as seeded actor runs, the A-3 rows marked `deferred 14` (pre-flight F20). Port the rows Task 2 routed here from the rc4..rc6 changes to `test_set`, `test_counted_set` and `test_repeated_keys_dictionary` (pre-flight F9). Run. Expected: FAIL.
 - [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/counted_set_ops.st`, `hashdict_set_ops.st` and the runners, editing the pending lists. Expected: PASS.
 - [ ] **Step 3: Update rows. Commit** `Task 11: sets, counted sets and RepeatedKeysDictionary reads under the model`.
 
@@ -728,10 +829,11 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 - `setAt:value:` of a base position records `#position` with its base value. `getAt:` of a base position records `#position`.
 - A position at or past the base length, or a negative one, records `#whole` (A-1).
 - `insertAt:value:`, `removeAt:`, `appendFirst:`, `sliceFrom:to:`, `head:` and `tail:` record `#whole`, and after them every operation reads the list as already whole (R14, R19).
+- `changedUnits` for `PBList`, the units the delta check compares (rc6 `changed_units`, `base.py:734`); the default is `#whole` (pre-flight F19).
 
 **Steps:**
 - [ ] **Step 1: Write the failing tests:**
-  - port `test_precondition_list.py` (33);
+  - port `test_precondition_list.py` (33), and the rows Task 2 routed here from the rc4..rc6 changes to `test_list` (pre-flight F9);
   - A-1's case: base `#(1 2 3)`; A appends 7 and sets position 3 to 8; B appends 9 and commits first. A's commit conflicts on `#whole`, and the published state is a serial one.
 
   Run. Expected: FAIL.
@@ -741,8 +843,8 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 ### Task 13: Indexes I: precomputed keys, pure extractors, equality groups, `unique` (Opus)
 
 **Files:**
-- Create: `tests/unit/precondition_indexes.st`, `tests/unit/extractor_purity.st`, `tests/unit/unique_index.st`, `tests/unit/purity_under_root.st`.
-- Modify: `src/protobase/indexes.st` (maintenance from prepared keys; `unique`), `src/protobase/keygroups.st` (group units), `src/protobase/preconditions.st` (`PBPurity`, `PBExtractionProbe`), `src/protobase/transactions.st` (`_prepareWrites`), `docs/queries.md` ("Extractors and their purity contract").
+- Create: `tests/unit/precondition_indexes.st`, `tests/unit/extractor_purity.st`, `tests/unit/unique_index.st`, `tests/unit/purity_under_root.st`, `tests/interop/unique_index_bytes.sh` (pre-flight F18).
+- Modify: `src/protobase/indexes.st` (maintenance from prepared keys; `unique`), `src/protobase/keygroups.st` (group units), `src/protobase/preconditions.st` (`PBPurity`, `PBExtractionProbe`), `src/protobase/keyspec.st` (the guard around every extractor call, pre-flight F15), `src/protobase/transactions.st` (`_prepareWrites`), `docs/queries.md` ("Extractors and their purity contract").
 
 **Interfaces:**
 - Produces:
@@ -750,27 +852,34 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
   - `#indexDefs` is recorded for every transaction with intentions on an indexed collection (R25);
   - `addIndex:` and `removeIndex:` record `#whole` (R26);
   - an equality lookup through a query records `#indexGroup` (R28);
-  - `PBEqualityIndex named:keySpec:unique:` and `isUnique` (R29).
-- Bytes: a unique index's state carries `unique` true. Its bytes equal rc6's, checked by a round trip in both directions (`tests/interop/index_both_directions.sh` gains a unique index).
+  - `PBEqualityIndex name:keySpec:unique:` (after `PBIndex class >> name:keySpec:`, pre-flight F25) and `isUnique` (R29);
+  - every extractor call in `PBKeySpec >> extract:` (`keyspec.st:242`) is preceded by `PBPurity class >> checkNotHoldingRoot: 'The key extractor <name>'` and runs under `PBPurity extracting:`, as rc6's `KeySpec.extract` (`keyspec.py:236-237`, `purity.py:89-100`). The check is a resumable notification answered by the round runner's round (dynamic scope, no global state). It raises `PBUnexpectedError` with rc6's text (P4-12 mapping). The `_inRound` hook of P4-14 stays for the tests (pre-flight F15);
+  - `#indexDefs` is recorded for `indexNames`, and `#whole` plus `#indexDefs` for `getIndex:` (pre-flight F19);
+  - `changedIndexGroups`, the groups the delta check compares, with rc6's `EVERYTHING` (`base.py:742-753`) (pre-flight F19).
+- Bytes: a unique index's state carries `unique` true. Its bytes equal rc6's, proved two ways by `tests/interop/unique_index_bytes.sh`: rc6 reads a protoBaseST-written (version-4 root) space holding a unique index, and protoBaseST reads an rc6-written one. The change-by-the-other round trip of `index_both_directions.sh` needs writes to format-7 spaces and is Task 17's (pre-flight F18).
 
 **Steps:**
 - [ ] **Step 1: Write the failing tests:**
   - port `test_precondition_indexes.py` (17), `test_extractor_purity.py` (7) and `test_unique_index.py` (9);
   - `purity_under_root.st`, in standalone and group modes: an extractor that fails the test when `_inRound` is true, over an indexed collection's reapplication (rc6 required test 3);
   - "an extractor that reads through a transaction fails with `PBUserError`" (required test 4);
+  - "an extractor called while the root is held raises `PBUnexpectedError` with rc6's text" (pre-flight F15);
+  - port `test_no_user_code_under_lock.py`'s rows routed here (pre-flight F9);
+  - "`indexNames` records `#indexDefs`; `getIndex:` records `#whole` and `#indexDefs`" (pre-flight F19);
   - "two transactions insert different keys with one indexed value into a unique index: one commits, the retry fails with `PBValidationError`" (required test 7).
+  - `unique_index_bytes.sh`, both directions (pre-flight F18).
 
   Run. Expected: FAIL.
 - [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/idx_*.st`, `qry_*.st` and the runners. Expected: PASS.
-- [ ] **Step 3: Write the rewritten deviations.** These are the extractor's cost inside the commit, the extractor's exception as a build error and the "Worth knowing" note (`deviations.md:139`, `:243`, `:1348-1361`, `:1569`): each entry is retired with a line saying why (R58). The opLog lines of `:127-167` get the same treatment.
-- [ ] **Step 4: Measure** the purity probe (Not-confirmed item 3) with `bench/run_tx.sh`, serially, `perf stat -r 3`, before and after. Record it in the report and, if over 5 %, as a P4 row.
+- [ ] **Step 3: Write the rewritten deviations.** These are the extractor's cost inside the commit, the extractor's exception as a build error and the "Worth knowing" note (`deviations.md:139`, `:243`, `:1348-1361`, `:1569`): each entry is retired with a line saying why (R58). Keep to these extractor entries: the merge and opLog entries of `:125-167` were retired by Task 8 (pre-flight F5).
+- [ ] **Step 4: Measure** the purity probe (Not-confirmed item 3, settled in this step; pre-flight F24) with `bench/run_tx.sh`, serially, `perf stat -r 3`, before and after. Record it in the report and, if over 5 %, as a P4 row.
 - [ ] **Step 5: Update rows** (R24-R29, P-C). Commit `Task 13: indexes from precomputed keys, pure extractors, unique equality indexes`.
 
 ### Task 14: Indexes II: the `addIndex:` catch-up, vector indexes, indexed counters (Opus)
 
 **Files:**
 - Create: `tests/unit/index_catch_up.st`.
-- Modify: `src/protobase/transactions.st` (`_catchUp:`, at most 3 rounds), `src/protobase/vectors.st` (exact and hnsw from the precomputed vector; IVF-Flat takes `#whole`, R30), `src/protobase/collections.st` (A-3 declared units), `tests/unit/purity_under_root.st` (a vector-indexed case).
+- Modify: `src/protobase/transactions.st` (`_catchUp:`, at most 3 rounds), `src/protobase/vectors.st` (exact and hnsw from the precomputed vector; IVF-Flat takes `#whole`, R30), `src/protobase/collections.st` (A-3 declared units), `tests/unit/purity_under_root.st` (a vector-indexed case), `tests/unit/precondition_sets.st` (the A-3 cases, pre-flight F20).
 
 **Interfaces:**
 - A transaction whose only operations on a collection are `addIndex:` or `removeIndex:`, with no other read, catches up: the changed elements from the base to R0 by diff, applied to the index under construction outside the lock, at most `PBReadLog indexCatchUpRounds` times (R69). Removals come before additions.
@@ -779,7 +888,8 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 **Steps:**
 - [ ] **Step 1: Write the failing tests:**
   - port `test_index_catch_up.py` (18);
-  - the A-3 cases ("10 replaced by 10.0 under an index: two removals of that element conflict");
+  - the A-3 cases ("10 replaced by 10.0 under an index: two removals of that element conflict"), in `tests/unit/precondition_sets.st`, turning the rows Task 11 left `deferred 14` to ported (pre-flight F20);
+  - port `test_no_user_code_under_lock.py`'s rows routed here (pre-flight F9);
   - "an ivf_flat collection's write takes `#whole`";
   - the vector case of the root hook.
 
@@ -791,7 +901,7 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 
 **Files:**
 - Create: `tests/unit/precondition_ranges.st`, `tests/unit/precondition_read_paths.st`.
-- Modify: `src/protobase/query.st`, `planner.st`, `plans.st`, `pager.st` (record what the plan read), `src/protobase/collections.st` (`keysAfter:`, `keysAfter:do:`).
+- Modify: `src/protobase/query.st`, `planner.st`, `plans.st`, `pager.st` (record what the plan read), `src/protobase/collections.st` (`keysAfter:`, `keysAfter:do:`, on `PBDictionary` only, as rc6; pre-flight F17).
 
 **Interfaces:**
 - What each read records (R22, R67, R68, A-2):
@@ -801,12 +911,14 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
   - an offset window records from the first key (A-2);
   - an unindexed query, a vector search and a pager record `#whole`.
 - The delta check fails a range when a changed key of the diff lies inside it.
+- protoBaseST has no query result cache (ruling IQ3): the query-cache path of R22 is `n/a deviation: IQ3` in its rule-map and checklist rows (pre-flight F27).
+- A transaction has no `rootNamesAfter:`; its root-name read path is `rootNames`, which already records `#rootNames` (pre-flight F16).
 - The semantic layer's path is `deferred phase-5` (sessions over transactions are refused, `semsession.st:107`).
 
 **Steps:**
 - [ ] **Step 1: Write the failing tests:**
-  - port `test_precondition_ranges.py` (12);
-  - `precondition_read_paths.st`, one case per path: query, pager, planner window, `keysAfter:`, `keysAfter:do:` left early, `rootNamesAfter:`. Each case: a transaction reads, a concurrent commit changes what was read, and the first commit conflicts naming the unit or range (rc6 required test 5, Review Focus 1).
+  - port `test_precondition_ranges.py` (12) and `test_read_paths.py` (16), the latter in `precondition_read_paths.st` (pre-flight F9);
+  - `precondition_read_paths.st`, one case per path: query, pager, planner window, `keysAfter:`, `keysAfter:do:` left early, `rootNames` (no `rootNamesAfter:` case, pre-flight F16). Each case: a transaction reads, a concurrent commit changes what was read, and the first commit conflicts naming the unit or range (rc6 required test 5, Review Focus 1).
   - The same paths with the concurrent change outside what was read commit.
 
   Run. Expected: FAIL.
@@ -817,7 +929,7 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 
 **Files:**
 - Create: `tests/unit/serializability.st`, `tests/unit/_serial_model.st`.
-- Modify: `tests/unit/delta_equivalence.st` (all operations, at least 10 000 delta checks).
+- Modify: `tests/unit/delta_equivalence.st` (all operations, at least 10 000 delta checks, with the space's `verifyDelta: true`), `tests/unit/_ivar_allowlist.txt` (the plant seam, pre-flight F14), `src/protobase/transactions.st` (the plant seam).
 
 **Interfaces:**
 - The port of `tests/concurrency/test_serializability.py` (5 functions), built on `tests/support/serial_model.py`'s model:
@@ -825,10 +937,11 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
   - the commit order and each program are recorded;
   - the committed transactions are re-run serially, in commit order, on an in-memory model;
   - every value each read and the final state must match.
+- The planted-defect seam is per space, never process-wide: an `Atom` held by the space's round runner or `PBDatabase`, set by the test on its own space. Port the plants of rc6's `tests/support/plant_defects.py` (pre-flight F14).
 - Pinned seeds, with the counts printed (`transactions committed`, `conflicts`, `reads checked`).
 
 **Steps:**
-- [ ] **Step 1: Write the checker against a planted defect** (a seam that skips one unit's recording). Expected: FAIL, naming the seed and the mismatch. This is the checker's own red run.
+- [ ] **Step 1: Write the checker against a planted defect** (the per-space seam, for example one that skips one unit's recording, and each of rc6's plants; pre-flight F14). Expected: FAIL, naming the seed and the mismatch. This is the checker's own red run.
 - [ ] **Step 2: Run without the plant.** Expected: PASS over the pinned seeds. Run `delta_equivalence.st`. Expected: 0 mismatches over at least 10 000 checks, with the count printed.
 - [ ] **Step 3: Commit** `Task 16: the serializability checker and delta equivalence over every operation`.
 
@@ -840,10 +953,13 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 
 **Files:**
 - Modify:
-  - `src/protobase/format.st`: `rootWriteVersion` 7, `rootVersionOver: anArrayOfVersions` (`format.py:246-262`), `writeRefusalFor:` kept for the read-only paths that remain;
-  - `src/protobase/publisher.st`, `space.st`: the refusal of 5-8 lifted, the P4-19 gate;
+  - `src/protobase/format.st`: `rootWriteVersion` 7, `rootVersionOver: anArrayOfVersions` (`format.py:246-262`), `writeRefusalFor:` kept only while a sender remains (the cluster refusals until Task 19); retired if none does (pre-flight F33);
+  - `src/protobase/publisher.st`, `space.st`: the refusal of 5-8 lifted, the P4-19 gate; `publisher.st:168` writes the root record with the new constructor;
+  - `src/protobase/store.st`: `replaceRoot:` (:1017) refuses a current root above `writeVersion`, which would refuse the second commit on a v7 space; the check becomes "above `PBFormat readableVersions` max", or follows the P4-19 gate (pre-flight F6);
+  - `src/protobase/framing.st`: `PBRootRecord class >> version:segment:offset:epoch:`, because `segment:offset:epoch:` (:221) writes version 4 (pre-flight F6);
   - `tests/interop/env.sh` (P4-20) and the harnesses Step 4 lists;
-  - `tests/interop/concurrency.sh` (the hold ended);
+  - `tests/interop/concurrency.sh`: remove the hold explicitly (it is keyed on `PBFormat rootWriteVersion >= 7`; pre-flight F1);
+  - `tests/interop/index_both_directions.sh`: gains a unique index, for the change-by-the-other round trip (pre-flight F18);
   - the conformance tests that compared a root record protoBaseST wrote with an rc4 vector (they compare with rc6's).
 - Create: `tests/unit/root_format7.st`, `tests/interop/v050_refuses_v7.sh`, `tests/unit/semantic_write_gate.st`.
 
@@ -851,24 +967,27 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 - Every root protoBaseST publishes is version `max(7, the replaced root's version, the highest segment version it wrote)`.
 - Segments keep the lowest version their records need: format-4 records are still written as 4 (Review Focus 5).
 - The upgrade is one-way.
+- Cluster roots stay version 4 until Task 19: leave `cluster/round.st:340` and `cluster/tier.st:196` alone (they keep `segment:offset:epoch:`), and keep the cluster refusals (pre-flight F7).
+- A plain write never writes, at version 4, a value whose encoding needs a format feature above 4: it is kept by pointer, or refused with `PBNotSupportedError` naming phase 5 (G2, anti-goal 3; pre-flight F28).
 - A write the P4-19 gate refuses answers `PBNotSupportedError` with the text "This write is checked by the semantic layer in proto_db (<rc6 check>); protoBaseST writes the semantic layer from phase 5 (0.7.0)".
 
 **Steps:**
-- [ ] **Step 1: Settle Not-confirmed item 2.** Read rc6's write-time semantic checks (`transactions.py:3580` `_check_semantic_commit`, `semantic/constraints.py` `check_commit`, and the entity layer's raw-write rules) and list each in the task report with its paths:lines. Then write `semantic_write_gate.st`: each listed write is refused by protoBaseST with the gate text, and a plain write to the same database commits and reads back in rc6.
+- [ ] **Step 1: Settle Not-confirmed item 2.** Read rc6's write-time semantic checks (`transactions.py:3580` `_check_semantic_commit`, `semantic/constraints.py` `check_commit`, and the entity layer's raw-write rules) and list each in the task report with its paths:lines. Then write `semantic_write_gate.st`: each listed write is refused by protoBaseST with the gate text, and a plain write to the same database commits and reads back in rc6. Add the case of a plain write of a value whose encoding needs a format feature above 4, and pin its outcome: kept by pointer, or `PBNotSupportedError` naming phase 5, never written at version 4 (pre-flight F28).
 - [ ] **Step 2: Write the failing format tests:**
-  - `root_format7.st`: new space, v4 space, v7 space and v8 space; root version, segment headers and the one-way rule;
-  - `v050_refuses_v7.sh`;
+  - `root_format7.st`: new space, v4 space, v7 space and v8 space; root version, segment headers and the one-way rule; "a second commit on a v7 space is accepted" (pre-flight F6); "a cluster root stays version 4" (pre-flight F7);
+  - port `test_format_v7.py` (8) and the rows Task 2 routed here from the rc4..rc6 changes to `test_format`, `test_format_features` and `test_verify` (pre-flight F9);
+  - `v050_refuses_v7.sh`, comparing the refusal with the text of the extracted v0.5.0 tree's `PBFormat writeRefusalFor: 7` (pre-flight F33);
   - a v4 space written by rc4 Python, opened by protoBaseST, committed and read back by rc6 with an identical dump (R52).
 
   Run. Expected: FAIL.
-- [ ] **Step 3: Implement.** Run. Expected: PASS.
+- [ ] **Step 3: Implement.** Run. Expected: PASS. Retire `writeRefusalFor:` if no sender remains (pre-flight F33). Run `tests/unit/cluster_*.st` in slices (each under 10 minutes; the `_one_worker.sh` variants serially) and `tests/interop/standalone_into_cluster.sh`. Expected: PASS (pre-flight F7).
 - [ ] **Step 4: Move the interop harnesses to rc6 (P4-20).** Run each script that sources `env.sh` under rc6, one at a time (Not-confirmed item 5), and classify it in the commit body:
   - moved and passing;
   - kept on rc4 as a legacy read;
   - a difference found and fixed in its owner, or recorded in `deviations.md` with the rc6 source.
 
-  Every protoBaseST-written space passes rc6's verifier (`tests/interop/_verify_space.sh`) with an identical dump.
-- [ ] **Step 5: End the hold in `concurrency.sh`.** Run it. Expected: PASS, with the 31 cases in both roles against rc6's outcomes. Run `concurrency_actors.st`. Expected: PASS, with `concurrency_pending.tsv` empty of task rows.
+  Run `index_both_directions.sh` with its unique index: each side changes the space the other wrote (pre-flight F18). Every protoBaseST-written space passes rc6's verifier (`tests/interop/_verify_space.sh`) with an identical dump.
+- [ ] **Step 5: End the hold in `concurrency.sh`** by removing it (pre-flight F1). Run it. Expected: PASS, with the 31 cases in both roles against rc6's outcomes. Run `concurrency_actors.st`. Expected: PASS, with `concurrency_pending.tsv` empty of task rows.
 - [ ] **Step 6: Update rows** (R50, R52, R59, R63). Commit `Task 17: format-7 roots on publish; writes to rc6 spaces; interop on rc6`.
 
 ### Task 18: The scenarios across runtimes, both roles (Opus)
@@ -898,33 +1017,38 @@ GemStone is compared as the proposal does: "in the tradition GemStone opened", r
 
 **Files:**
 - Modify:
-  - `src/protobase/cluster/protocol.st` (`protocolVersion` 16);
+  - `src/protobase/cluster/protocol.st` (`protocolVersion` 16; the wire root version: `readableRootVersions` 2 to 8, today `#(2 3 4)`, and `rootFrom:` / `rootValue:` carry rc6's 5-element root form with the root version, `encode_root` / `decode_root`, `protocol.py:385-416`; pre-flight F7);
+  - the version-7 mark at `cluster/round.st:340` and `cluster/tier.st:196`, with `PBRootRecord version:segment:offset:epoch:` (pre-flight F7);
+  - the format-4 write refusals lifted at `cluster/round.st:329`, `cluster/tier.st:88-95`, `cluster/rootlog.st:300`, `cluster/log.st:313` and `cluster/coordinator.st` `_refuseWrites:`; `PBFormat writeRefusalFor:` retired if no sender remains (pre-flight F7, F33);
+  - `tests/conformance/messages.st` and `cluster.st`: at protocol 16 `messages.st:51` fails on the rc4 frames (`v` 14), so they become decode-only history, compared against their recorded `v` (pre-flight F8);
   - `cluster/round.st` and `coordinator.st` (the pre-pass in the caller, validation and reapplication under the write permission, R38; `_prepassUnavailable`: in cluster mode only, a `PBUnexpectedError` reading R0 means the full check under the permit, `transactions.py:4449-4462`);
   - `cluster/rootlog.st` and `log.st` (versioned entries; the header raised to log format 3 before the first, synced, `rootlog.py:70-75`, `:157-168`, `:255-294`);
-  - `cluster/tier.st` (the format-3 refusal lifted);
-  - `tests/unit/cluster_checklist.{tsv,sh}` (TAG `v2.0.0rc6`: re-pin the rows of the 14 changed files, mark the removed file's rows by editing them, add the new file's 6);
+  - `tests/unit/cluster_checklist.{tsv,sh}` (TAG `v2.0.0rc6`): re-pin the rows of the 7 modified `tests/unit/test_cluster_*.py` files and keep `test_cluster_transactions.py`'s 15 rows (unchanged rc4..rc6). `test_cluster_preconditions.py` and the 5 modified `tests/concurrency/test_cluster_*` files have their rows in `preconditions_checklist`, deferred to 19; the deleted concurrency file had no rows. One owner per function (pre-flight F10);
   - `tests/unit/purity_under_root.st` (cluster mode).
 - Create: `tests/unit/cluster_preconditions.st`, `tests/interop/rootlog_v3_both_ways.sh`.
 
 **Steps:**
 - [ ] **Step 1: Write the failing tests:**
-  - port `test_cluster_transactions.py` (15) and `test_cluster_preconditions.py` (6);
+  - port `test_cluster_preconditions.py` (6) and the `preconditions_checklist` rows of the 5 modified `tests/concurrency/test_cluster_*` files; assert that `test_cluster_transactions.py`'s 15 rows in `cluster_checklist` still hold under the model (pre-flight F10);
+  - port `test_no_user_code_under_lock.py`'s rows routed here (pre-flight F9);
+  - "a root's version crosses the wire in rc6's 5-element form", "the cluster publishes version-7 roots", and "a cluster node commits to a version 5-8 space" (pre-flight F7);
+  - "with R0 unreadable, the full check runs under the permit" (the cluster cause `_prepassUnavailable` of Task 10's generic no-candidate path; pre-flight F31);
   - "a node of protocol 15 or 14 is refused by its version, both ways";
   - "the first v7 root raises the log header to 3, synced before the entry";
   - `rootlog_v3_both_ways.sh`: rc6 reads protoBaseST's log and the reverse, entry for entry;
   - the root hook in a 3-node in-process cluster.
 
   Run. Expected: FAIL.
-- [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/cluster_*.st` in slices (each under 10 minutes; the `_one_worker.sh` variants serially) and `sim_round_rules.st`. Expected: PASS.
+- [ ] **Step 2: Implement.** Run. Expected: PASS. Run `tests/unit/cluster_*.st` in slices (each under 10 minutes; the `_one_worker.sh` variants serially) and `sim_round_rules.st`. Expected: PASS. Run `tests/conformance/messages.st` and `cluster.st`. Expected: PASS, the rc4 frames decode-only (pre-flight F8).
 - [ ] **Step 3: Update rows** (R38, R51, P4-21). Commit `Task 19: cluster protocol 16 under the precondition model; acceptor log format 3`.
 
 ### Task 20: Protocol 17, rc6's cluster vectors, the cluster scenario mode (Opus)
 
 **Files:**
-- Modify: `src/protobase/cluster/protocol.st` (17: records may be format 8; a receiver writing records into a segment it did not create writes the header version of the segment's first record, as for 14), `tests/conformance/messages.st` and `cluster.st` (Not-confirmed item 6), `tests/conformance/concurrency_scenarios.st` (`--mode cluster`, 3 in-process nodes over one directory, a frozen clock seam as rc6's `FakeClock`).
+- Modify: `src/protobase/cluster/protocol.st` (17: records may be format 8; a receiver writing records into a segment it did not create writes the header version of the segment's first record, as for 14), `tests/conformance/messages.st` and `cluster.st` (Not-confirmed item 6: the rc4 frames are already decode-only history since Task 19; this task adds rc6's frames at 17 as byte vectors; pre-flight F8), `tests/conformance/concurrency_scenarios_pending.tsv` (`cluster` rows, `cluster <name> <task> <reason>`; pre-flight F13), `tests/conformance/concurrency_scenarios.st` (`--mode cluster`, 3 in-process nodes over one directory, a frozen clock seam as rc6's `FakeClock`; on a conflict it also asserts that no recovery round ran, as rc6 `test_concurrency_scenarios.py:262-284`, pre-flight F11).
 
 **Steps:**
-- [ ] **Step 1: Settle Not-confirmed item 6.** Write the failing vector checks: every rc6 frame decodes, and re-encodes byte for byte at 17. Expected: FAIL at protocol 16.
+- [ ] **Step 1: Settle Not-confirmed item 6.** Write the failing vector checks: every rc6 frame (`rc6/cluster/messages/*.frame`, `"v": 17`) decodes, and re-encodes byte for byte at 17; the rc4 frames stay decode-only, compared against their recorded `v` (pre-flight F8). Expected: FAIL at protocol 16.
 - [ ] **Step 2: Implement.** Run the vectors, `cluster_*` in slices and the scenario runner in `cluster` mode. Expected: PASS, with the cluster pending list empty (`ran 91, n/a 5`).
 - [ ] **Step 3: Run the deterministic simulator families** (`tests/unit/sim_*.st` and `sim_soak_seeds.sh`, one process each, in parallel). Expected: PASS. The timer audit waits for Task 24.
 - [ ] **Step 4: Commit** `Task 20: cluster protocol 17; rc6's cluster vectors; the scenarios in cluster mode`.
@@ -992,7 +1116,7 @@ The acceptance: both can say why two clerks writing different keys no longer con
   - the closed phases' checklists in their final modes;
   - `cluster_checklist.sh`.
 
-  Expected: PASS. Only `phase-5` and `phase-7` rows are deferred, and the commit body says spec 8's "0 deferred" is read as "0 deferred to this phase" (the F26 precedent). Both pending lists hold only the P4-10 `n/a` rows.
+  Expected: PASS. Only `phase-5` and `phase-7` rows are deferred, and the commit body says spec 8's "0 deferred" is read as "0 deferred to this phase" (the F26 precedent of phase 3, kept and stated in the commit body; pre-flight F30). Both pending lists hold only the P4-10 `n/a` rows.
 - [ ] **Step 2: Run the suite in slices with both venvs:** `tests/run_tests.sh tests/unit`, `tests/conformance`, `tests/interop` and `examples`, each in the background with its log under `$WORK/scratch/task-24/`. Expected: 0 failed. Record the totals and the skips.
 - [ ] **Step 3: Run the acceptance list:**
   - the scenarios in three modes;
@@ -1083,8 +1207,8 @@ Run the floor tests and `tests/docs/*`. Expected: PASS. Commit `Release 0.6.0: t
   - `PBCandidate`, `PBDeltaPlan` (10, 19);
   - `PBPurity`, `PBExtractionProbe` (13, 14, 19);
   - `PBRoundRunner >> _inRound` (10, 13, 14, 19);
-  - `PBTransaction verifyDelta:` (10, 16);
-  - `PBEqualityIndex named:keySpec:unique:` (13, 14);
+  - `PBDatabase >> verifyDelta:` (10, 16; pre-flight F14);
+  - `PBEqualityIndex name:keySpec:unique:` (13, 14; pre-flight F25);
   - `PBFormat rootWriteVersion`, `rootVersionOver:` (17, 19);
   - decision numbers: P4-1 to P4-22 in Task 2, the next free number afterwards.
 - **Review Focus:** 1 in Tasks 9, 15 and 16; 2 in Tasks 7, 10 and 16; 3 in Tasks 13, 14 and 19; 4 in Tasks 6, 11, 14 and 18; 5 in Tasks 17 and 19.
