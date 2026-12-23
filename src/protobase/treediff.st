@@ -153,9 +153,10 @@ PBTreeDiff class >> changedBucketMembersFrom: oldRoot to: newRoot elementOf: aBl
     news := self _bucketEntries: newBucket elementOf: aBlock.
     (olds at: 1) do: [:okey |
       | entry other |
+      "An entry may be nil (a nil member of a set): absence is PBTokens missing, never nil (P4-27)."
       entry := (olds at: 2) at: okey.
-      other := (news at: 2) at: okey ifAbsent: [nil].
-      (other isNil or: [(PBTokens same: (PBTokens of: other) as: (PBTokens of: entry)) not])
+      other := (news at: 2) at: okey ifAbsent: [PBTokens missing].
+      (other == PBTokens missing or: [(PBTokens same: (PBTokens of: other) as: (PBTokens of: entry)) not])
         ifTrue: [out addLast: (aBlock value: entry)]].
     (news at: 1) do: [:okey |
       ((olds at: 2) includesKey: okey) ifFalse: [out addLast: (aBlock value: ((news at: 2) at: okey))]]].
