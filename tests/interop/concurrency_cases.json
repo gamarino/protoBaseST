@@ -2,10 +2,10 @@
   "comment": [
     "The concurrency table of design spec 10.4, one entry per row (plan Task 21), plus row 7 with its",
     "roles swapped (set-remove-add, Task 21 fix round 1), the counted set blind adds (counted-set-",
-    "blind-adds, plan Task 22: the counter-transform merge, D26) and 12 further counted set cases",
-    "(cs-*, Task 22 review: clamping, removes, replace, read-modify, mixed numbers), and the two concurrent",
-    "addIndex: cases of indexed queries plan Task 4b (index-add-*), and the two blind writes onto a",
-    "vector-indexed root of the vectors phase V5 (vector-indexed-root*). Every case runs two",
+    "blind-adds, plan Task 22) and 12 further counted set cases (cs-*, Task 22 review: clamping,",
+    "removes, replace, read-modify, mixed numbers), and the two concurrent addIndex: cases of indexed",
+    "queries plan Task 4b (index-add-*), and the two blind writes onto a vector-indexed root of the",
+    "vectors phase V5 (vector-indexed-root*): 31 cases (decision P4-9). Every case runs two",
     "transactions, A and B, interleaved as plan call C12 orders them: start A, start B, commit B,",
     "commit A. A side runs its steps when it starts and commits later; its outcome is 'committed' or",
     "the class of the error its steps or its commit signalled, with protoBaseST's names (PB...).",
@@ -17,36 +17,40 @@
     "                                       {'counted set': [e]} or {'vector dict': {k: v}} (a",
     "                                       Dictionary with an exact and an ivf_flat index on the",
     "                                       element, py_case.py vector_indexes)",
-    "  ['blind dict set root', r, k, v]     set r to a new Dictionary {k: v}, r unread (merges)",
+    "  ['blind dict set root', r, k, v]     set r to a new Dictionary {k: v}, r unread",
     "  ['blind dict add index', r, k, v, i] set r to a new Dictionary {k: v} with an EqualityIndex named",
-    "                                       i on the path 'v', r unread (merges: the index is added",
-    "                                       to the current value, PBConflictError when it has one)",
-    "  ['replace', r, k, v]                 set r to a new Dictionary {k: v} with replace: true",
+    "                                       i on the path 'v', r unread",
+    "  ['replace', r, k, v]                 set r to a new Dictionary {k: v}: under proto_db v2.0.0rc6,",
+    "                                       which removed replace= (R11), the same step as 'blind dict",
+    "                                       set root'; the cases differ only in their names",
     "  ['list set', r, v]                   set r to a new List [v], r unread",
     "  ['set add', r, e], ['set remove', r, e]",
     "                                       set r to a new Set with e added (removed), r unread",
     "  ['counted set ops', r, mode, op1, e1, op2, e2, ...]",
     "                                       apply add (or remove) of e1, then op2 of e2, ..., to a",
     "                                       CountedSet and set r to it: mode 'blind' starts from a",
-    "                                       new one, r unread (merges by the counter transform, D26);",
-    "                                       'read' from the value of r (a read-modify-write); 'replace'",
-    "                                       from a new one, written with replace: true",
+    "                                       new one, r unread; 'read' from the value of r (a",
+    "                                       read-modify-write); 'replace' from a new one, as 'blind'",
+    "                                       under rc6 (R11)",
     "  ['new mutable', m, v], ['set mutable', m, v], ['remove mutable', m]",
-    "                                       the mutable-cell operations (set and remove blind)",
+    "                                       the mutable-cell operations",
     "  ['reuse committed', r, k1, v1, k2, v2]",
     "                                       before the side's transaction starts, commit r as a new",
-    "                                       Dictionary {k1: v1} (a blind write); then, in the",
-    "                                       transaction, set r to that committed value with k2 -> v2",
-    "expected holds ProtoBase's outcome (the reference) and the final contents of the roots and",
-    "cells listed in roots and mutables, and the index names of the roots listed in indexes (sorted,",
-    "comma-separated), and for the roots listed in vectors one line: validate's outcome, the keys,",
-    "and per index its members, invalid occurrences, trained size and centroids (Python's repr), in",
-    "the dump notation of py_case.py and _case_ops.st:",
+    "                                       Dictionary {k1: v1}; then, in the transaction, set r to",
+    "                                       that committed value with k2 -> v2",
+    "expected holds proto_db v2.0.0rc6's outcome (the reference: py_case.py both under the rc6 interop",
+    "venv, phase 4 Task 3) and the final contents of the roots and cells listed in roots and",
+    "mutables, and the index names of the roots listed in indexes (sorted, comma-separated), and for",
+    "the roots listed in vectors one line: validate's outcome, the keys, and per index its members,",
+    "invalid occurrences, trained size and centroids (Python's repr), in the dump notation of",
+    "py_case.py and _case_ops.st:",
     "absent, 1, 'text', {'k': v} (sorted keys), [v], #{e} (sorted), #{e: n} for a CountedSet (element",
-    "and count, sorted), <object> for a DBObject.",
-    "Every case must give the reference with protoST as A, with Python as A and with two protoST",
-    "actors: no case records a difference (the runners refuse a 'protobasest' entry; the last one,",
-    "indexed-root, was removed when plan Task 4b made merges onto indexed currents as ProtoBase's)."
+    "and count, sorted), <object> for a DBObject. Under rc6 a write of a new collection replaces the",
+    "root and is compared against its base (no last writer wins, R11): every blind write here",
+    "conflicts when the other side changed the root first. tests/interop/concurrency.sh pins the",
+    "outcomes by count and SHA-256. Every case must give the reference with protoST as A, with Python",
+    "as A and with two protoST actors (tests/unit/concurrency_actors.st, whose exact pending list is",
+    "concurrency_pending.tsv); no case records a difference (the runners refuse a 'protobasest' entry)."
   ],
   "cases": [
     {
@@ -74,7 +78,7 @@
       "a": [["blind dict set root", "d", "ka", 1]],
       "b": [["blind dict set root", "d", "kb", 2]],
       "roots": ["d"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root d = {'ka': 1, 'kb': 2, 's': 0}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root d = {'kb': 2}"]}
     },
     {
       "id": "blind-dict-same-key",
@@ -83,7 +87,7 @@
       "a": [["blind dict set root", "d", "k", "A"]],
       "b": [["blind dict set root", "d", "k", "B"]],
       "roots": ["d"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root d = {'k': 'A', 's': 0}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root d = {'k': 'B'}"]}
     },
     {
       "id": "blind-replace",
@@ -92,7 +96,7 @@
       "a": [["replace", "d", "ka", 1]],
       "b": [["blind dict set root", "d", "kb", 2]],
       "roots": ["d"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root d = {'ka': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root d = {'kb': 2}"]}
     },
     {
       "id": "blind-list",
@@ -101,7 +105,7 @@
       "a": [["list set", "l", "A"]],
       "b": [["list set", "l", "B"]],
       "roots": ["l"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root l = ['A']"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root l = ['B']"]}
     },
     {
       "id": "set-add-remove",
@@ -110,7 +114,7 @@
       "a": [["set add", "s", "e"]],
       "b": [["set remove", "s", "e"]],
       "roots": ["s"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root s = #{'e', 'f'}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root s = #{}"]}
     },
     {
       "id": "set-remove-add",
@@ -119,7 +123,7 @@
       "a": [["set remove", "s", "e"]],
       "b": [["set add", "s", "e"]],
       "roots": ["s"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root s = #{'f'}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root s = #{'e'}"]}
     },
     {
       "id": "counted-set-blind-adds",
@@ -128,7 +132,7 @@
       "a": [["counted set ops", "c", "blind", "add", "e", "add", "e"]],
       "b": [["counted set ops", "c", "blind", "add", "e", "add", "g"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 5, 'f': 1, 'g': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{'e': 1, 'g': 1}"]}
     },
     {
       "id": "cs-clamp-before-adds",
@@ -137,7 +141,7 @@
       "a": [["counted set ops", "c", "blind", "remove", "e", "remove", "e", "remove", "e", "add", "e"]],
       "b": [["counted set ops", "c", "read", "add", "e", "add", "e"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 2, 'f': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{'e': 4, 'f': 1}"]}
     },
     {
       "id": "cs-clamp-onto-blind",
@@ -146,7 +150,7 @@
       "a": [["counted set ops", "c", "blind", "remove", "e", "remove", "e", "remove", "e", "add", "e"]],
       "b": [["counted set ops", "c", "blind", "add", "e"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 1, 'f': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{'e': 1}"]}
     },
     {
       "id": "cs-concurrent-removes",
@@ -155,7 +159,7 @@
       "a": [["counted set ops", "c", "blind", "remove", "e"]],
       "b": [["counted set ops", "c", "blind", "remove", "e", "remove", "e"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'f': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{}"]}
     },
     {
       "id": "cs-remove-absent-vs-add",
@@ -164,7 +168,7 @@
       "a": [["counted set ops", "c", "blind", "remove", "z"]],
       "b": [["counted set ops", "c", "blind", "add", "z"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 2, 'f': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{'z': 1}"]}
     },
     {
       "id": "cs-add-vs-remove-absent",
@@ -173,7 +177,7 @@
       "a": [["counted set ops", "c", "blind", "add", "z"]],
       "b": [["counted set ops", "c", "blind", "remove", "z"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 2, 'f': 1, 'z': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{}"]}
     },
     {
       "id": "cs-replace-vs-blind",
@@ -182,7 +186,7 @@
       "a": [["counted set ops", "c", "replace", "add", "x"]],
       "b": [["counted set ops", "c", "blind", "add", "e"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'x': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{'e': 1}"]}
     },
     {
       "id": "cs-blind-vs-replace",
@@ -191,7 +195,7 @@
       "a": [["counted set ops", "c", "blind", "add", "e"]],
       "b": [["counted set ops", "c", "replace", "add", "x"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 1, 'x': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{'x': 1}"]}
     },
     {
       "id": "cs-read-vs-blind",
@@ -200,7 +204,7 @@
       "a": [["counted set ops", "c", "read", "add", "g"]],
       "b": [["counted set ops", "c", "blind", "add", "e"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{'e': 3, 'f': 1}"]}
+      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 1, 'g': 1}"]}
     },
     {
       "id": "cs-mixed-numbers",
@@ -209,7 +213,7 @@
       "a": [["counted set ops", "c", "blind", "add", 1.0, "remove", 1, "add", 1, "add", "f", "remove", "f", "remove", "f"]],
       "b": [["counted set ops", "c", "blind", "add", 1, "add", 1, "remove", "f"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{1: 5, true: 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{1: 2}"]}
     },
     {
       "id": "cs-identity-net",
@@ -218,7 +222,7 @@
       "a": [["counted set ops", "c", "blind", "add", "z", "remove", "z"]],
       "b": [["counted set ops", "c", "blind", "add", "z"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 2, 'f': 1, 'z': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{'z': 1}"]}
     },
     {
       "id": "cs-remove-to-zero-then-add",
@@ -227,7 +231,7 @@
       "a": [["counted set ops", "c", "blind", "remove", "f", "remove", "f", "add", "f"]],
       "b": [["counted set ops", "c", "blind", "remove", "f"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 2, 'f': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{}"]}
     },
     {
       "id": "cs-empty-root-absent",
@@ -236,7 +240,7 @@
       "a": [["counted set ops", "c", "blind", "add", "e", "add", "e"]],
       "b": [["counted set ops", "c", "blind", "remove", "e", "add", "h"]],
       "roots": ["c"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root c = #{'e': 2, 'h': 1}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root c = #{'h': 1}"]}
     },
     {
       "id": "read-absent-created",
@@ -272,7 +276,7 @@
       "a": [["remove mutable", "m"]],
       "b": [["remove mutable", "m"]],
       "roots": [], "mutables": ["m"],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["mutable m = absent"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["mutable m = absent"]}
     },
     {
       "id": "reuse-committed",
@@ -281,7 +285,7 @@
       "a": [["reuse committed", "d", "ka", 1, "kb", 2]],
       "b": [["blind dict set root", "d", "kc", 3]],
       "roots": ["d"], "mutables": [],
-      "expected": {"outcome": "A=committed B=committed", "dump": ["root d = {'ka': 1, 'kb': 2}"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root d = {'kc': 3}"]}
     },
     {
       "id": "indexed-root",
@@ -290,9 +294,9 @@
       "a": [["blind dict set root", "people", "ka", "A"]],
       "b": [["blind dict set root", "people", "kb", "B"]],
       "roots": ["people"], "mutables": [], "indexes": ["people"],
-      "expected": {"outcome": "A=committed B=committed",
-                   "dump": ["root people = {'ann': <object>, 'bob': <object>, 'cid': <object>, 'ka': 'A', 'kb': 'B'}",
-                            "indexes people = by_age,by_city"]}
+      "expected": {"outcome": "A=PBConflictError B=committed",
+                   "dump": ["root people = {'kb': 'B'}",
+                            "indexes people = "]}
     },
     {
       "id": "index-add-same-name",
@@ -301,8 +305,7 @@
       "a": [["blind dict add index", "d", "ka", 1, "by_v"]],
       "b": [["blind dict add index", "d", "kb", 2, "by_v"]],
       "roots": ["d"], "mutables": [], "indexes": ["d"],
-      "expected": {"outcome": "A=PBConflictError B=committed",
-                   "dump": ["root d = {'kb': 2, 's': 0}", "indexes d = by_v"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root d = {'kb': 2}", "indexes d = by_v"]}
     },
     {
       "id": "index-add-different-names",
@@ -311,30 +314,29 @@
       "a": [["blind dict add index", "d", "ka", 1, "by_a"]],
       "b": [["blind dict add index", "d", "kb", 2, "by_b"]],
       "roots": ["d"], "mutables": [], "indexes": ["d"],
-      "expected": {"outcome": "A=committed B=committed",
-                   "dump": ["root d = {'ka': 1, 'kb': 2, 's': 0}", "indexes d = by_a,by_b"]}
+      "expected": {"outcome": "A=PBConflictError B=committed", "dump": ["root d = {'kb': 2}", "indexes d = by_b"]}
     },
     {
       "id": "vector-indexed-root",
-      "row": "Blind writes onto a Dictionary root holding vector indexes (an exact and an ivf_flat index on the element): both merge; B's merge trains the ivf index, A's retrains it (vectors phase V5)",
+      "row": "Blind writes onto a Dictionary root holding vector indexes (an exact and an ivf_flat index on the element; vectors phase V5, where both merged): under rc6 each replaces the root against its base, so A conflicts",
       "setup": [["set root", "d", {"vector dict": {"s": [1.0, 0.0]}}]],
       "a": [["blind dict set root", "d", "ka", [0.6, 0.8]]],
       "b": [["blind dict set root", "d", "kb", [0.0, 1.0]]],
       "roots": [], "mutables": [], "indexes": ["d"], "vectors": ["d"],
-      "expected": {"outcome": "A=committed B=committed",
-                   "dump": ["indexes d = exact,ivf",
-                            "vectors d = validate ok; keys 'ka', 'kb', 's'; exact members 3 invalid 0 trained 0 centroids (); ivf members 3 invalid 0 trained 3 centroids ((0.3, 0.9), (1.0, 0.0))"]}
+      "expected": {"outcome": "A=PBConflictError B=committed",
+                   "dump": ["indexes d = ",
+                            "vectors d = validate ok; keys 'kb'"]}
     },
     {
       "id": "vector-indexed-root-invalid",
-      "row": "Blind writes onto a Dictionary root holding vector indexes, one of them a value that is not a vector: B's merge retrains the ivf index, A's files its value in the invalid group (vectors phase V5)",
+      "row": "Blind writes onto a Dictionary root holding vector indexes, one of them a value that is not a vector (vectors phase V5, where both merged): under rc6 each replaces the root against its base, so A conflicts",
       "setup": [["set root", "d", {"vector dict": {"s": [1.0, 0.0], "t": [0.0, 1.0]}}]],
       "a": [["blind dict set root", "d", "ka", "text"]],
       "b": [["blind dict set root", "d", "kb", [2, 3]]],
       "roots": [], "mutables": [], "indexes": ["d"], "vectors": ["d"],
-      "expected": {"outcome": "A=committed B=committed",
-                   "dump": ["indexes d = exact,ivf",
-                            "vectors d = validate ok; keys 'ka', 'kb', 's', 't'; exact members 3 invalid 1 trained 0 centroids (); ivf members 3 invalid 1 trained 3 centroids ((0.5, 0.5), (2.0, 3.0))"]}
+      "expected": {"outcome": "A=PBConflictError B=committed",
+                   "dump": ["indexes d = ",
+                            "vectors d = validate ok; keys 'kb'"]}
     }
   ]
 }

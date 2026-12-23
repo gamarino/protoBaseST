@@ -1,0 +1,50 @@
+state	set_root_other_root_composes	{"mutables": {}, "roots": {"o": {"value": 2}, "p": {"value": 3}}}
+state	remove_root_other_root_composes	{"mutables": {}, "roots": {"p": {"value": 2}}}
+state	new_mutable_other_cells_compose	{"mutables": {"m": 1, "n": 2}, "roots": {}}
+state	set_mutable_other_cell_composes	{"mutables": {"m": 1, "n": 2}, "roots": {}}
+state	remove_mutable_other_cell_composes	{"mutables": {"n": 5}, "roots": {}}
+state	dictionary_set_at_other_keys_compose	{"mutables": {}, "roots": {"d": {"dictionary": {"a": 0, "j": 2, "k": 1}}}}
+state	dictionary_remove_at_other_key_composes	{"mutables": {}, "roots": {"d": {"dictionary": {"b": 5}}}}
+state	hash_dictionary_set_at_other_keys_compose	{"mutables": {}, "roots": {"d": {"hash_dictionary": {"a": 0, "j": 2, "k": 1}}}}
+state	hash_dictionary_remove_at_other_key_composes	{"mutables": {}, "roots": {"d": {"hash_dictionary": {"b": 5}}}}
+state	dictionary_remove_then_set_keeps_the_exact_key_form	{"mutables": {}, "roots": {"d": {"dictionary_items": [["o", 0], [10.0, "b"]]}, "p": {"value": 1}}}
+state	dictionary_set_on_a_present_key_keeps_the_stored_form	{"mutables": {}, "roots": {"d": {"dictionary_items": [["o", 0], [10, "b"]]}, "p": {"value": 1}}}
+state	hash_dictionary_remove_then_set_keeps_the_exact_key_form	{"mutables": {}, "roots": {"d": {"hash_dictionary_items": [["o", 0], [10.0, "b"]]}, "p": {"value": 1}}}
+state	hash_dictionary_set_on_a_present_key_keeps_the_stored_form	{"mutables": {}, "roots": {"d": {"hash_dictionary_items": [["o", 0], [10, "b"]]}, "p": {"value": 1}}}
+state	set_remove_then_add_keeps_the_exact_form	{"mutables": {}, "roots": {"s": {"set": [10.0, 20, 30]}}}
+state	rkd_key_recreated_keeps_the_exact_form	{"mutables": {}, "roots": {"p": {"value": 1}, "r": {"rkd": [[10.0, ["x"]]]}}}
+state	set_add_survives_concurrent_remove	{"mutables": {}, "roots": {"s": {"set": [10, 20]}}}
+state	set_add_both_add_compose	{"mutables": {}, "roots": {"s": {"set": [10, 30]}}}
+state	set_remove_present_other_element_composes	{"mutables": {}, "roots": {"s": {"set": [20, 30]}}}
+state	set_remove_absent_other_element_composes	{"mutables": {}, "roots": {"s": {"set": [10, 40]}}}
+state	set_union_composes_with_concurrent_add	{"mutables": {}, "roots": {"s": {"set": [30, 40]}}}
+state	set_difference_other_element_composes	{"mutables": {}, "roots": {"s": {"set": [20, 30]}}}
+state	counted_set_increments_compose	{"mutables": {}, "roots": {"c": {"counted_set": [[10, 3], [20, 1]]}}}
+state	counted_set_decrements_floor_at_zero	{"mutables": {}, "roots": {"c": {"counted_set": []}}}
+state	rkd_records_compose	{"mutables": {}, "roots": {"r": {"rkd": [["k", [2, 3]]]}}}
+state	list_append_last_commit_order	{"mutables": {}, "roots": {"l": {"list": [1, 2, 4, 5, 3]}}}
+state	list_set_at_other_positions_compose	{"mutables": {}, "roots": {"l": {"list": [10, 20]}}}
+state	add_index_alone_catches_up	{"mutables": {}, "roots": {"d": {"dictionary": {"a": 1, "b": 2}, "indexes": ["equality"]}}}
+state	get_root_object_other_root_composes	{"mutables": {}, "roots": {"o": {"value": 1}, "p": {"value": 2}, "w": {"value": 1}}}
+state	get_root_collection_does_not_record_content	{"mutables": {}, "roots": {"d": {"dictionary": {"a": 1}}, "w": {"value": 1}}}
+state	root_names_composes_with_value_change	{"mutables": {}, "roots": {"o": {"value": 2}, "w": {"value": 1}}}
+state	mutable_names_composes_with_value_change	{"mutables": {"m": 1}, "roots": {"w": {"value": 1}}}
+state	hash_dictionary_get_at_other_key_composes	{"mutables": {}, "roots": {"d": {"hash_dictionary": {"a": 0, "b": 1}}, "w": {"value": 1}}}
+state	set_has_other_element_composes	{"mutables": {}, "roots": {"s": {"set": [10]}, "w": {"value": 1}}}
+state	counted_set_has_other_element_composes	{"mutables": {}, "roots": {"c": {"counted_set": [[10, 1], [20, 1]]}, "w": {"value": 1}}}
+state	rkd_has_other_key_composes	{"mutables": {}, "roots": {"r": {"rkd": [["j", [2]], ["k", [1]]]}, "w": {"value": 1}}}
+state	list_get_at_composes_with_append	{"mutables": {}, "roots": {"l": {"list": [1, 2, 3]}, "w": {"value": 1}}}
+state	equality_lookup_other_group_composes	{"mutables": {}, "roots": {"d": {"dictionary": {"a": 5, "b": 6, "c": 7}, "indexes": ["equality"]}, "w": {"value": 1}}}
+state	range_scan_composes_outside_its_range	{"mutables": {}, "roots": {"d": {"dictionary": {"a": 5, "b": 6, "z": 1}, "indexes": ["range"]}, "w": {"value": 1}}}
+state	copy_without_a_concurrent_source_change_commits	{"mutables": {}, "roots": {"d": {"dictionary": {"a": 1}}, "e": {"dictionary": {"a": 1, "z": 3}}, "p": {"value": 2}}}
+state	hash_dictionary_get_composes_other_key	{"mutables": {}, "roots": {"d": {"hash_dictionary": {"j": 2, "k": 1}}, "w": {"value": 1}}}
+probe	float_exponent_forms	[1e+16, 1e+22, 1e-05, 0.1, 123.456, 2.5, 10.0, -7.25]
+probe	integers_and_constants	[0, -1, 12345678901234567890, true, false, null]
+probe	past_ascii	["\u00e9", "\u2603", "\ud83d\ude00", "a\u00e9b"]
+probe	escapes	["q\"b\\s/", "\n\r\t\b\f", "\u0001\u001f\u007f"]
+probe	key_order_by_code_point	{"": 6, "A": 7, "Z": 3, "a": 2, "aa": 5, "b": 1, "\u00e9": 4}
+probe	nested_containers	{"x": [[1, [2, {"k": [3]}]], {}], "y": [], "z": {"n": null}}
+probe	int_and_float_keys_as_pairs	[[10, "a"], [10.0, "b"]]
+probe	empty_object	{}
+probe	empty_list	[]
+probe	plain_string	"o"

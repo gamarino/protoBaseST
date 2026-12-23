@@ -1,4 +1,6 @@
-"""ProtoBase's side of the concurrency table (design spec 10.4, plan Task 21 and call C12).
+"""proto_db's side of the concurrency table (design spec 10.4, plan Task 21 and call C12). It runs under
+proto_db v2.0.0rc6 (the rc6 interop venv, tests/interop/env_rc6.sh; phase 4, Task 3), whose outcomes
+concurrency_cases.json records.
 
 Usage: python py_case.py setup <case> <directory>
        python py_case.py both  <case> <directory>
@@ -130,7 +132,10 @@ def apply(tr, step, committed, in_setup=False):
     elif op == "blind dict add index":
         tr.set_root_object(args[0], tr.new_dictionary().set_at(args[1], args[2]).add_index(EqualityIndex(args[3], "v")))
     elif op == "replace":
-        tr.set_root_object(args[0], tr.new_dictionary().set_at(args[1], args[2]), replace=True)
+        # rc6 removed replace= (R11): assigning a new collection is the replacement, compared
+        # against the base like any write. The step now differs from 'blind dict set root' only
+        # in the case's name.
+        tr.set_root_object(args[0], tr.new_dictionary().set_at(args[1], args[2]))
     elif op == "list set":
         tr.set_root_object(args[0], tr.new_list().append_last(args[1]))
     elif op == "set add":
@@ -146,7 +151,9 @@ def apply(tr, step, committed, in_setup=False):
             if kind not in ("add", "remove"):
                 raise SystemExit(f"py_case.py: unknown counted set op {kind!r}")
             written = written.add(element) if kind == "add" else written.remove(element)
-        tr.set_root_object(root, written, replace=(mode == "replace"))
+        # 'replace' is 'blind' under rc6 (R11: no replace=): a new collection, compared against
+        # the base; the two modes differ only in the case's name.
+        tr.set_root_object(root, written)
     elif op == "new mutable":
         tr.new_mutable(args[0], args[1])
     elif op == "set mutable":

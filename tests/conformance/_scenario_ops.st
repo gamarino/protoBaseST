@@ -1,0 +1,432 @@
+"_scenario_ops.st: protoBaseST's interpreter of proto_db v2.0.0rc6's concurrency scenarios (phase 4, Task 3;
+ rc6 spec R60 and R62), shared by concurrency_scenarios.st (a helper: the runner never runs files whose name
+ starts with _). It ports rc6's runner, tests/conformance/test_concurrency_scenarios.py, function by function:
+
+  ScenarioOps build: aDesc in: t            the value a root notation describes, built in t (build :43)
+  ScenarioOps seed: aBase in: aDatabase     the base: its roots and cells, in one transaction (seed)
+  ScenarioOps run: anOp in: t               one operation of A or B (run_op, WRITES, READS)
+  ScenarioOps describe: aValue              the root notation of a committed value (describe, _pairs)
+  ScenarioOps stateOf: aDatabase            {roots, mutables} read in a new transaction (state)
+  ScenarioOps text: aValue                  rc6's _text: json.dumps(value, sort_keys=True), that is the ', ' and
+                                            ': ' separators, ensure_ascii (every character outside ' '..'~'
+                                            escaped, surrogate pairs past U+FFFF), Python's float repr (1e+16,
+                                            1e-05, 10.0), keys sorted by code point
+  ScenarioOps pySort: anArray               Python's sorted: numbers by value (true and false are 1 and 0),
+                                            texts by code point, lists item by item; stable, so 10 and 10.0
+                                            keep their order; anything else cannot be ordered (an error, as
+                                            Python's TypeError)
+  ScenarioOps writesRepeatedKeys: aScenario whether protoBaseST would have to write a RepeatedKeysDictionary
+                                            to run the scenario (P4-10: it stays read only, R58)
+
+ The notation is the scenario file's 'notation' entry. A value comes from the JSON as a protoST value: an
+ object is a Dictionary, a list an Array, 10 an Integer and 10.0 a Float. An operation or a method that
+ protoBaseST does not understand yet signals MessageNotUnderstood, which the runner counts as the scenario
+ failing (pre-flight F12)."
+Import from: 'protobase'.
+
+Object subclass: #ScenarioOps.
+
+"=== build (:43) and seed ========================================================================="
+
+"The index of a kind (rc6 _index): 'equality' is EqualityIndex('e', KeySpec.element()), 'range' is
+ RangeIndex('r', KeySpec.element())."
+ScenarioOps class >> index: aKind
+  aKind = 'equality' ifTrue: [^ PBEqualityIndex name: 'e' keySpec: PBKeySpec element].
+  aKind = 'range' ifTrue: [^ PBRangeIndex name: 'r' keySpec: PBKeySpec element].
+  ^ Error signal: 'ScenarioOps: unknown index kind ' , aKind printString.
+
+ScenarioOps class >> indexName: aKind
+  aKind = 'equality' ifTrue: [^ 'e'].
+  aKind = 'range' ifTrue: [^ 'r'].
+  ^ Error signal: 'ScenarioOps: unknown index kind ' , aKind printString.
+
+ScenarioOps class >> build: aDesc in: t
+  | kind value |
+  (aDesc includesKey: 'value') ifTrue: [^ aDesc at: 'value'].
+  kind := #('dictionary' 'hash_dictionary' 'dictionary_items' 'hash_dictionary_items')
+    detect: [:each | aDesc includesKey: each] ifNone: [nil].
+  kind notNil
+    ifTrue: [ | pairs |
+      value := (kind beginsWith: 'hash') ifTrue: [t newHashDictionary] ifFalse: [t newDictionary].
+      pairs := (kind endsWith: '_items')
+        ifTrue: [aDesc at: kind]
+        ifFalse: [ | out |
+          "A JSON object of the notation: its keys are texts, and their order is not part of it."
+          out := OrderedCollection new.
+          (aDesc at: kind) keysAndValuesDo: [:k :v | out add: { k. v }].
+          out asArray].
+      pairs do: [:pair | value := value setAt: (pair at: 1) value: (pair at: 2)]]
+    ifFalse: [
+      (aDesc includesKey: 'set')
+        ifTrue: [
+          value := t newSet.
+          (aDesc at: 'set') do: [:e | value := value add: e]]
+        ifFalse: [
+          (aDesc includesKey: 'counted_set')
+            ifTrue: [
+              value := t newCountedSet.
+              (aDesc at: 'counted_set') do: [:pair |
+                (pair at: 2) timesRepeat: [value := value add: (pair at: 1)]]]
+            ifFalse: [
+              (aDesc includesKey: 'rkd') ifTrue: [
+                ^ PBNotSupportedError signal: 'ScenarioOps: a RepeatedKeysDictionary is read only in protoBaseST (P4-10, R58)'].
+              (aDesc includesKey: 'list')
+                ifTrue: [value := t newList extend: (aDesc at: 'list')]
+                ifFalse: [^ Error signal: 'ScenarioOps: unknown root notation ' , (self text: aDesc)]]]].
+  (aDesc at: 'indexes' ifAbsent: [#()]) do: [:each | value := value addIndex: (self index: each)].
+  ^ value.
+
+ScenarioOps class >> seed: aBase in: aDatabase
+  aDatabase newTransactionDo: [:t |
+    (aBase at: 'roots' ifAbsent: [Dictionary new]) keysAndValuesDo: [:name :desc |
+      t setRootObject: name value: (self build: desc in: t)].
+    (aBase at: 'mutables' ifAbsent: [Dictionary new]) keysAndValuesDo: [:name :value |
+      t newMutable: name value: value]].
+
+"Whether the scenario needs a RepeatedKeysDictionary written: its base holds one (every scenario that writes
+ one builds it in its base; none creates one in A or B)."
+ScenarioOps class >> writesRepeatedKeys: aScenario
+  | roots |
+  roots := (aScenario at: 'base') at: 'roots' ifAbsent: [Dictionary new].
+  ^ roots values anySatisfy: [:desc | desc includesKey: 'rkd'].
+
+"=== the operations (run_op, WRITES, READS) ======================================================="
+
+"The version aMethod answers on aCollection with anArgs (WRITES): the version a write returns."
+ScenarioOps class >> write: aMethod on: c args: anArgs
+  | arg |
+  arg := [:i | anArgs at: i].
+  aMethod = 'set_at' ifTrue: [^ c setAt: (arg value: 1) value: (arg value: 2)].
+  aMethod = 'remove_at' ifTrue: [^ c removeAt: (arg value: 1)].
+  aMethod = 'add' ifTrue: [^ c add: (arg value: 1)].
+  aMethod = 'remove' ifTrue: [^ c remove: (arg value: 1)].
+  aMethod = 'union' ifTrue: [^ c union: (arg value: 1)].
+  aMethod = 'difference' ifTrue: [^ c difference: (arg value: 1)].
+  aMethod = 'intersection' ifTrue: [^ c intersection: (arg value: 1)].
+  aMethod = 'remove_record' ifTrue: [^ c removeRecord: (arg value: 1) value: (arg value: 2)].
+  aMethod = 'remove_key' ifTrue: [^ c removeKey: (arg value: 1)].
+  aMethod = 'append_last' ifTrue: [^ c appendLast: (arg value: 1)].
+  aMethod = 'append_first' ifTrue: [^ c appendFirst: (arg value: 1)].
+  aMethod = 'extend' ifTrue: [^ c extend: (arg value: 1)].
+  aMethod = 'insert_at' ifTrue: [^ c insertAt: (arg value: 1) value: (arg value: 2)].
+  aMethod = 'slice' ifTrue: [^ c sliceFrom: (arg value: 1) to: (arg value: 2)].
+  aMethod = 'add_index' ifTrue: [^ c addIndex: (self index: (arg value: 1))].
+  aMethod = 'remove_index' ifTrue: [^ c removeIndex: (self indexName: (arg value: 1))].
+  ^ Error signal: 'ScenarioOps: unknown write ' , aMethod printString.
+
+"A query on c (rc6 _plan): planned, executed and its answer discarded; what it records is the point."
+ScenarioOps class >> query: c where: aTermOrNil
+  ^ (PBPlanner plan: c where: aTermOrNil orderBy: nil limit: nil offset: 0) execute.
+
+"A read of aMethod on aCollection (READS): its answer is discarded; what it records is the point."
+ScenarioOps class >> read: aMethod on: c args: anArgs
+  | arg |
+  arg := [:i | anArgs at: i].
+  aMethod = 'get_at' ifTrue: [^ c getAt: (arg value: 1)].
+  aMethod = 'get' ifTrue: [^ c getAt: (arg value: 1) default: nil].
+  aMethod = 'has' ifTrue: [^ c has: (arg value: 1)].
+  aMethod = 'count_of' ifTrue: [^ c countOf: (arg value: 1)].
+  aMethod = 'len' ifTrue: [^ c size].
+  aMethod = 'count' ifTrue: [^ c count].
+  aMethod = 'items' ifTrue: [^ c items].
+  aMethod = 'elements' ifTrue: [^ c elements].
+  aMethod = 'keys' ifTrue: [^ c keys].
+  aMethod = 'key_at_position' ifTrue: [^ c keyAtPosition: (arg value: 1)].
+  aMethod = 'position_of' ifTrue: [^ c positionOf: (arg value: 1)].
+  aMethod = 'index_names' ifTrue: [^ c indexNames].
+  aMethod = 'get_index' ifTrue: [^ c getIndex: (self indexName: (arg value: 1))].
+  aMethod = 'lookup' ifTrue: [^ self query: c where: (PBTerm path: nil op: '==' value: (arg value: 1))].
+  aMethod = 'greater_than' ifTrue: [^ self query: c where: (PBTerm path: nil op: '>' value: (arg value: 1))].
+  aMethod = 'scan' ifTrue: [^ self query: c where: nil].
+  ^ Error signal: 'ScenarioOps: unknown read ' , aMethod printString.
+
+ScenarioOps class >> run: anOp in: t
+  | kind args |
+  kind := anOp first.
+  args := anOp allButFirst.
+  kind = 'set_root' ifTrue: [^ t setRootObject: (args at: 1) value: (self build: (args at: 2) in: t)].
+  kind = 'remove_root' ifTrue: [^ t removeRootObject: (args at: 1)].
+  kind = 'get_root' ifTrue: [^ t getRootObject: (args at: 1)].
+  kind = 'root_names' ifTrue: [^ t rootNames].
+  kind = 'new_mutable' ifTrue: [^ t newMutable: (args at: 1) value: (args at: 2)].
+  kind = 'set_mutable' ifTrue: [^ t setMutable: (args at: 1) value: (args at: 2)].
+  kind = 'remove_mutable' ifTrue: [^ t removeMutable: (args at: 1)].
+  kind = 'get_mutable' ifTrue: [^ t getMutable: (args at: 1)].
+  kind = 'mutable_names' ifTrue: [^ t mutableNames].
+  kind = 'write' ifTrue: [
+    ^ t setRootObject: (args at: 1)
+      value: (self write: (args at: 2) on: (t getRootObject: (args at: 1)) args: (args allButFirst: 2))].
+  kind = 'copy' ifTrue: [ | value |
+    value := t getRootObject: (args at: 1).
+    args size > 2 ifTrue: [value := self write: (args at: 3) on: value args: (args allButFirst: 3)].
+    ^ t setRootObject: (args at: 2) value: value].
+  kind = 'nest' ifTrue: [
+    ^ t setRootObject: (args at: 2) value: (t newObject: { (args at: 3) -> (t getRootObject: (args at: 1)) })].
+  kind = 'copy_to_mutable' ifTrue: [^ t newMutable: (args at: 2) value: (t getRootObject: (args at: 1))].
+  kind = 'wrap' ifTrue: [^ t setRootObject: (args at: 2) value: (PBTuple withAll: { t getRootObject: (args at: 1) })].
+  kind = 'wrap_to_mutable' ifTrue: [^ t newMutable: (args at: 2) value: (PBTuple withAll: { t getRootObject: (args at: 1) })].
+  kind = 'read' ifTrue: [
+    ^ self read: (args at: 2) on: (t getRootObject: (args at: 1)) args: (args allButFirst: 2)].
+  ^ Error signal: 'ScenarioOps: unknown scenario operation ' , (self text: anOp).
+
+"=== describe, _pairs and state ==================================================================="
+
+"A dictionary's notation (rc6 _pairs): a JSON object when every key is a text, else the pairs [k, v] sorted by
+ the exact JSON text of the key (10 and 10.0 are one key of two forms)."
+ScenarioOps class >> pairs: aCollection named: aName
+  | items desc |
+  items := aCollection items collect: [:each | { each key. each value }].
+  (items allSatisfy: [:pair | self isText: (pair at: 1)])
+    ifTrue: [ | object |
+      object := Dictionary new.
+      items do: [:pair | object at: (pair at: 1) put: (pair at: 2)].
+      desc := Dictionary new.
+      desc at: aName put: object.
+      ^ desc].
+  desc := Dictionary new.
+  desc at: aName , '_items' put: (self stableSort: items by: [:x :y |
+    (self compareText: (self text: (x at: 1)) with: (self text: (y at: 1))) <= 0]).
+  ^ desc.
+
+ScenarioOps class >> isText: aValue
+  ^ aValue isString.
+
+"The root notation of a committed value (rc6 describe; the classes compared exactly, as type(value) is)."
+ScenarioOps class >> describe: aValue
+  | kind desc names |
+  aValue isNil ifFalse: [kind := aValue class].
+  kind == PBDictionary
+    ifTrue: [desc := self pairs: aValue named: 'dictionary']
+    ifFalse: [
+  kind == PBHashDictionary
+    ifTrue: [desc := self pairs: aValue named: 'hash_dictionary']
+    ifFalse: [
+  kind == PBSet
+    ifTrue: [desc := Dictionary new. desc at: 'set' put: (self pySort: aValue elements asArray)]
+    ifFalse: [
+  kind == PBCountedSet
+    ifTrue: [
+      desc := Dictionary new.
+      desc at: 'counted_set' put: (self pySort: (aValue items collect: [:each | { each key. each value }]))]
+    ifFalse: [
+  kind == PBRepeatedKeysDictionary
+    ifTrue: [
+      desc := Dictionary new.
+      desc at: 'rkd' put: (self pySort: (aValue items collect: [:each | | records |
+        records := OrderedCollection new.
+        each value items do: [:r | r value timesRepeat: [records add: r key]].
+        { each key. self pySort: records asArray }]))]
+    ifFalse: [
+  kind == PBList
+    ifTrue: [desc := Dictionary new. desc at: 'list' put: aValue elements asArray]
+    ifFalse: [
+      desc := Dictionary new.
+      desc at: 'value' put: aValue.
+      ^ desc]]]]]].
+  names := aValue indexNames.
+  names isEmpty ifFalse: [
+    desc at: 'indexes' put: (self pySort: (names asArray collect: [:n |
+      n = 'e' ifTrue: ['equality'] ifFalse: [
+        n = 'r' ifTrue: ['range'] ifFalse: [^ Error signal: 'ScenarioOps: an index the notation does not name: ' , n printString]]]))].
+  ^ desc.
+
+"{roots, mutables} of aDatabase, read in a new transaction (rc6 state): every root described, every cell's
+ value, both by sorted name."
+ScenarioOps class >> stateOf: aDatabase
+  | t roots mutables state |
+  t := aDatabase newTransaction.
+  [roots := Dictionary new.
+   (self pySort: t rootNames asArray) do: [:n | roots at: n put: (self describe: (t getRootObject: n))].
+   mutables := Dictionary new.
+   (self pySort: t mutableNames asArray) do: [:n | mutables at: n put: (t getMutable: n)]]
+    ensure: [t isActive ifTrue: [t abort]].
+  state := Dictionary new.
+  state at: 'roots' put: roots; at: 'mutables' put: mutables.
+  ^ state.
+
+"=== rc6's _text: json.dumps(value, sort_keys=True) ================================================"
+
+ScenarioOps class >> text: aValue
+  | out |
+  out := WriteStream on: String new.
+  self write: aValue on: out.
+  ^ out contents.
+
+ScenarioOps class >> write: v on: out
+  v isNil ifTrue: [^ out nextPutAll: 'null'].
+  v == true ifTrue: [^ out nextPutAll: 'true'].
+  v == false ifTrue: [^ out nextPutAll: 'false'].
+  v isString ifTrue: [^ self writeString: v on: out].
+  v isInteger ifTrue: [^ out nextPutAll: v printString].
+  v isFloat ifTrue: [
+    "json.dumps writes a float with float.__repr__, and NaN, Infinity and -Infinity (allow_nan)."
+    v isNaN ifTrue: [^ out nextPutAll: 'NaN'].
+    v isInfinite ifTrue: [^ out nextPutAll: (v > 0 ifTrue: ['Infinity'] ifFalse: ['-Infinity'])].
+    ^ out nextPutAll: (PBCodec pyStr: v)].
+  (v isKindOf: Dictionary) ifTrue: [ | keys |
+    keys := v keys asArray.
+    (keys allSatisfy: [:k | self isText: k]) ifFalse: [
+      ^ Error signal: 'ScenarioOps text: a key that is not a text cannot be sorted with the others'].
+    keys := self stableSort: keys by: [:x :y | (self compareText: x with: y) <= 0].
+    out nextPut: ${.
+    keys doWithIndex: [:k :i |
+      i > 1 ifTrue: [out nextPutAll: ', '].
+      self writeString: k on: out.
+      out nextPutAll: ': '.
+      self write: (v at: k) on: out].
+    ^ out nextPut: $}].
+  ((v isKindOf: Array) or: [(v isKindOf: OrderedCollection) or: [v isKindOf: PBTuple]]) ifTrue: [
+    out nextPut: $[.
+    v asArray doWithIndex: [:each :i |
+      i > 1 ifTrue: [out nextPutAll: ', '].
+      self write: each on: out].
+    ^ out nextPut: $]].
+  ^ Error signal: 'ScenarioOps text: ' , v class name , ' is not JSON serializable'.
+
+"A text as json.dumps writes it with ensure_ascii (json.encoder py_encode_basestring_ascii): in double quotes;
+ a double quote and a backslash after a backslash; the escapes n r t b f; every other character outside
+ ' '..'~' as uXXXX after a backslash, past U+FFFF as a surrogate pair."
+ScenarioOps class >> writeString: aString on: out
+  out nextPut: $".
+  aString do: [:ch | | code |
+    code := ch asInteger.
+    code = 34 ifTrue: [out nextPutAll: '\"'] ifFalse: [
+    code = 92 ifTrue: [out nextPutAll: '\\'] ifFalse: [
+    code = 10 ifTrue: [out nextPutAll: '\n'] ifFalse: [
+    code = 13 ifTrue: [out nextPutAll: '\r'] ifFalse: [
+    code = 9 ifTrue: [out nextPutAll: '\t'] ifFalse: [
+    code = 8 ifTrue: [out nextPutAll: '\b'] ifFalse: [
+    code = 12 ifTrue: [out nextPutAll: '\f'] ifFalse: [
+    (code between: 32 and: 126)
+      ifTrue: [out nextPut: ch]
+      ifFalse: [
+        code > 16rFFFF
+          ifTrue: [ | v |
+            v := code - 16r10000.
+            self writeEscape: 16rD800 + (v bitShift: -10) on: out.
+            self writeEscape: 16rDC00 + (v bitAnd: 16r3FF) on: out]
+          ifFalse: [self writeEscape: code on: out]]]]]]]]]].
+  out nextPut: $".
+
+ScenarioOps class >> writeEscape: aCode on: out
+  | hex |
+  hex := (aCode printString: 16) asLowercase.
+  out nextPutAll: '\u'; nextPutAll: (String new: 4 - hex size withAll: $0); nextPutAll: hex.
+
+"=== Python's ordering ============================================================================"
+
+"-1, 0 or 1: aText against anotherText by code point (Python's str comparison)."
+ScenarioOps class >> compareText: aText with: anotherText
+  | n |
+  n := aText size min: anotherText size.
+  1 to: n do: [:i | | a b |
+    a := (aText at: i) asInteger.
+    b := (anotherText at: i) asInteger.
+    a = b ifFalse: [^ a < b ifTrue: [-1] ifFalse: [1]]].
+  aText size = anotherText size ifTrue: [^ 0].
+  ^ aText size < anotherText size ifTrue: [-1] ifFalse: [1].
+
+ScenarioOps class >> numberOf: aValue
+  aValue == true ifTrue: [^ 1].
+  aValue == false ifTrue: [^ 0].
+  (aValue isInteger or: [aValue isFloat]) ifTrue: [^ aValue].
+  ^ nil.
+
+ScenarioOps class >> isSequence: aValue
+  ^ (aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: PBTuple]].
+
+"-1, 0 or 1 as Python's < and == order a and b (numbers, texts, lists); an error for kinds Python cannot
+ order (its TypeError)."
+ScenarioOps class >> pyCompare: a with: b
+  | x y |
+  x := self numberOf: a.
+  y := self numberOf: b.
+  (x notNil and: [y notNil]) ifTrue: [
+    x < y ifTrue: [^ -1].
+    y < x ifTrue: [^ 1].
+    ^ 0].
+  (a isString and: [b isString]) ifTrue: [^ self compareText: a with: b].
+  ((self isSequence: a) and: [self isSequence: b]) ifTrue: [ | p q |
+    p := a asArray.
+    q := b asArray.
+    1 to: (p size min: q size) do: [:i | | c |
+      c := self pyCompare: (p at: i) with: (q at: i).
+      c = 0 ifFalse: [^ c]].
+    p size = q size ifTrue: [^ 0].
+    ^ p size < q size ifTrue: [-1] ifFalse: [1]].
+  ^ Error signal: 'ScenarioOps: Python cannot order ' , (self text: a) , ' and ' , (self text: b).
+
+ScenarioOps class >> pySort: anArray
+  ^ self stableSort: anArray by: [:x :y | (self pyCompare: x with: y) <= 0].
+
+"anArray sorted by aBlock (x before or with y), stably: an insertion sort (the scenarios' collections are
+ small), so that equal items, 10 and 10.0, keep their order as Python's sorted keeps it."
+ScenarioOps class >> stableSort: anArray by: aBlock
+  | out |
+  out := OrderedCollection new.
+  anArray do: [:each | | i |
+    i := out size.
+    [i > 0 and: [(aBlock value: (out at: i) value: each) not]] whileTrue: [i := i - 1].
+    out add: each beforeIndex: i + 1].
+  ^ out asArray.
+
+"=== the repository ==============================================================================="
+
+"The repository's root: the parent of the $STPATH directory that holds protobase.st (every run of protoBaseST
+ sets STPATH to <repo>/src)."
+ScenarioOps class >> repo
+  | stpath |
+  stpath := (Smalltalk getenv: 'STPATH') ifNil: [''].
+  (stpath subStrings: ':') do: [:each |
+    (each asFileReference / 'protobase.st') exists ifTrue: [^ each asFileReference parent]].
+  ^ Error signal: 'ScenarioOps: no directory of STPATH (' , stpath printString , ') holds protobase.st'.
+
+"=== one scenario (rc6 test_concurrency_scenarios, standalone) ====================================="
+
+Object subclass: #ScenarioRun.
+
+"Runs aScenario on a new space in aDirectory: nil when it passes, else the reason it fails. Every error,
+ MessageNotUnderstood included, is a reason (pre-flight F12): the run goes on."
+ScenarioRun >> runScenario: aScenario in: aDirectory
+  | space |
+  ^ [space := PBObjectSpace storage: (PBFileStorage path: aDirectory pathString).
+     [self run: aScenario on: (space newDatabase: 'db')] ensure: [space close]]
+    on: Error do: [:e | e return: e class name , ': ' , e messageText printString].
+
+ScenarioRun >> run: aScenario on: db
+  | txs order expect afterFirst outcome |
+  ScenarioOps seed: (aScenario at: 'base') in: db.
+  txs := Dictionary new.
+  txs at: 'a' put: db newTransaction; at: 'b' put: db newTransaction.
+  #('a' 'b') do: [:side |
+    (aScenario at: side) do: [:op | ScenarioOps run: op in: (txs at: side)]].
+  order := aScenario at: 'order'.
+  (txs at: (order at: 1)) commit.
+  expect := aScenario at: 'expect'.
+  (expect includesKey: 'conflict')
+    ifTrue: [
+      afterFirst := ScenarioOps text: (ScenarioOps stateOf: db).
+      outcome := [(txs at: (order at: 2)) commit. nil]
+        on: PBConflictError do: [:e | e return: e].
+      outcome isNil ifTrue: [^ 'the second commit published; a conflict was expected'].
+      (outcome respondsTo: #unit) ifFalse: [^ 'PBConflictError >> unit is not understood: ' , outcome messageText printString].
+      (self unitOf: outcome unit asDictionary matches: (expect at: 'conflict')) ifFalse: [
+        ^ 'the conflict unit is ' , (ScenarioOps text: outcome unit asDictionary)
+          , ', expected ' , (ScenarioOps text: (expect at: 'conflict'))].
+      (outcome respondsTo: #database) ifFalse: [^ 'PBConflictError >> database is not understood'].
+      outcome database = 'db' ifFalse: [^ 'the conflict names the database ' , outcome database printString , ', not ''db'''].
+      (ScenarioOps text: (ScenarioOps stateOf: db)) = afterFirst ifFalse: [
+        ^ 'the failed commit changed the state: ' , (ScenarioOps text: (ScenarioOps stateOf: db))]]
+    ifFalse: [(txs at: (order at: 2)) commit].
+  (expect includesKey: 'state') ifTrue: [ | got wanted |
+    got := ScenarioOps text: (ScenarioOps stateOf: db).
+    wanted := ScenarioOps text: (expect at: 'state').
+    got = wanted ifFalse: [^ 'the state is ' , got , ', expected ' , wanted]].
+  ^ nil.
+
+"rc6: {k: got.get(k) for k in wanted} == wanted, as exact JSON text (a missing field is null)."
+ScenarioRun >> unitOf: aDictionary matches: aWanted
+  | picked |
+  picked := Dictionary new.
+  aWanted keysAndValuesDo: [:k :v | picked at: k put: (aDictionary at: k ifAbsent: [nil])].
+  ^ (ScenarioOps text: picked) = (ScenarioOps text: aWanted).

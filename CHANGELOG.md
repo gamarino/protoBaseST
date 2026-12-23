@@ -4,6 +4,21 @@
 
 ### Added
 
+- **The concurrency contract vendored, with protoBaseST runners and exact pending lists** (phase 4, Task 3).
+  `tests/conformance/fetch_concurrency_scenarios.sh` vendors `proto_db` `v2.0.0rc6`'s
+  `concurrency_scenarios.json` (96 scenarios, 37 rows) into `tests/conformance/vectors-concurrency/`, with
+  rc6's own text of the 40 expected states and of 10 probes (`state_texts.tsv`, written by rc6's runner code
+  through the extraction recipe), pinned by count and SHA-256; a second run is byte-identical.
+  `tests/conformance/concurrency_scenarios.st` runs the scenarios in protoBaseST (standalone mode;
+  `_scenario_ops.st` ports rc6's `build`, operations, `describe` and `_text`, self-tested against rc6's texts
+  first). It ran 91 scenarios, 78 pending, 5 not applicable (P4-10). `concurrency_scenarios_pending.tsv`
+  lists the pending ones by mode, each routed to the task that makes it pass. `tests/interop/py_case.py` runs
+  under rc6: its `replace` steps assign a new collection (R11). `concurrency_cases.json` holds rc6's
+  re-recorded outcomes, pinned by count and SHA-256 in `concurrency.sh`. That script reproduces them, and
+  holds its 62 crossed runs until protoBaseST publishes version-7 roots (Task 17). `concurrency_actors.st`
+  checks the 31 cases against rc6's outcomes, 5 passing, with `tests/interop/concurrency_pending.tsv` as the
+  exact list of the 26 others. In both lists, a listed entry that passes fails the run, and so does an
+  unlisted failing one.
 - **Phase 4 checklists, rule map and rulings** (phase 4, Task 2). `tests/unit/preconditions_checklist.{tsv,sh}`
   lists the 498 `proto_db` `v2.0.0rc6` test functions of the precondition model (468 deferred to tasks of the
   plan or to phases 5 and 7, 30 not applicable, 0 ported yet); `tests/conformance/precondition_rules.{tsv,sh}`

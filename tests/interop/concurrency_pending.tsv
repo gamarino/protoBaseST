@@ -1,0 +1,29 @@
+# The cases of concurrency_cases.json that tests/unit/concurrency_actors.st does not pass yet (P4-11). Columns
+# (tab-separated): case id, the task that makes it pass, the reason. The list is exact: a listed case that passes
+# fails the run, and so does an unlisted failing one. Written by Task 3 against rc6's re-recorded outcomes.
+blind-dict-different-keys	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+blind-dict-same-key	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+blind-replace	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+blind-list	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+set-add-remove	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+set-remove-add	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+counted-set-blind-adds	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-clamp-before-adds	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-clamp-onto-blind	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-concurrent-removes	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-remove-absent-vs-add	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-add-vs-remove-absent	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-replace-vs-blind	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-blind-vs-replace	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-read-vs-blind	11	A's read-modify-write is a linked CountedSet: rc6 reapplies its add on B's commit (R34), the old code conflicts on the root
+cs-mixed-numbers	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-identity-net	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-remove-to-zero-then-add	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+cs-empty-root-absent	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+remove-mutable-removed	8	rc6 conflicts on the cell B removed first (the cell unit); the old code commits A's blind remove
+reuse-committed	8	A assigns a version committed by another transaction, so rc6 replaces the root against A's base (R11) and conflicts; the old code merges it
+indexed-root	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+index-add-same-name	8	rc6 replaces the root with B's new Dictionary, dropping the base's keys; the old code merges B's key onto the base (dump {kb, s})
+index-add-different-names	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+vector-indexed-root	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
+vector-indexed-root-invalid	8	a new collection assigned to the root replaces it against its base under rc6 (R11), so A conflicts; the old code merges it (retired by Task 8)
