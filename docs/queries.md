@@ -1096,7 +1096,11 @@ rest the store walk and rebuild (indicative), against 0.2 s for `proto_db`'s pur
 dictionary of 600 (before Task 8; VB5 is now a read-modify-write) (the same run, 120 commits over the minimum time): 15.4 and 4.3 commits per
 second standalone with an exact and an IVF index (`proto_db` 131.0 and 49.6, with numpy 114.3 and
 72.1), 7.7 and 3.4 in a three-member cluster
-([deviations.md](deviations.md#vectors)). In a cluster the retrain runs under the write
+([deviations.md](deviations.md#vectors)). Before Task 8 a blind write was merged in the round's
+build, so in a cluster the retrain ran under the write permission; since Task 8 a write goes
+through the mutators and retrains in the transaction, before its commit, and the rest of this
+paragraph describes the retired in-build retrain (its lease rule is kept until Task 14 re-measures
+it). The retrain ran under the write
 permission, which `proto_db`'s default 2000 ms lease lets a member believe for 667 ms: a retrain
 that takes longer never commits (every attempt outlasts its permission and is refused as a
 retryable conflict), so an IVF index retrained in a cluster needs a longer lease
@@ -1108,7 +1112,8 @@ to about 4 ms per member: a lease above 16 ms per member, about 11 s for 700 mem
 no margin (a retrain of a quarter of the lease leaves nothing over, and retrains slow by about half
 as a process ages, [deviations.md](deviations.md#vectors)): size the lease at twice it, 32 ms per
 member (22 s for 700 members, 160 s for 5000). Only liveness is at stake: a refused commit is a
-retryable conflict that writes nothing (`tests/unit/cluster_vector_retrain.st`). The longer lease
+retryable conflict that writes nothing (`tests/unit/cluster_vector_retrain.st`, where a build made
+long by a test seam is refused). The longer lease
 costs availability: when the permission's holder dies, no member writes until its lease and
 drift margin have passed. A
 format-3 vector index (written before member tokens existed) is rebuilt at the first change of its
