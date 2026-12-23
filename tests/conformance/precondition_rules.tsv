@@ -1,5 +1,5 @@
 # The rule map of proto_db's precondition model at v2.0.0rc6 (precondition_rules.sh).
-# Columns (tab-separated): rule, status (planned:<task> | covered | n/a <reason>), tests.
+# Columns (tab-separated): rule, status (planned:<task> | covered | deferred phase-5 <reason> | n/a <reason>), tests.
 R1	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
 R2	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
 R3	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
@@ -23,7 +23,7 @@ R20	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_pa
 R21	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R22	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R22.cache	n/a deviation: IQ3 protoBaseST has no query result cache	-
-R22.semantic	n/a phase-5: semantic sessions over transactions are refused	-
+R22.semantic	deferred phase-5 semantic sessions over transactions are refused until then	-
 R23	planned:8	tests/unit/precondition_roots.st,tests/unit/precondition_mutables.st
 R24	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 R25	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
@@ -38,7 +38,7 @@ R33	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R34	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R35	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R36	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
-R37	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
+R37	deferred phase-5 reserved roots merge with semantic writes; Task 17 only refuses them (P4-19)	-
 R38	planned:19	tests/unit/cluster_preconditions.st
 R39	planned:10	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R40	planned:9	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st

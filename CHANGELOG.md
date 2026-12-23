@@ -7,7 +7,8 @@
 - **Phase 4 checklists, rule map and rulings** (phase 4, Task 2). `tests/unit/preconditions_checklist.{tsv,sh}`
   lists the 498 `proto_db` `v2.0.0rc6` test functions of the precondition model (468 deferred to tasks of the
   plan or to phases 5 and 7, 30 not applicable, 0 ported yet); `tests/conformance/precondition_rules.{tsv,sh}`
-  maps its 123 rules (116 planned, 7 not applicable). `queries_checklist` lists the files rc6 changed at
+  maps its 123 rules (115 planned, 2 deferred to phase 5, 6 not applicable), and is strict only under
+  `PHASE4_FINAL=1`. `queries_checklist` lists the files rc6 changed at
   `v2.0.0rc6` and re-routes three rows about the retired merge to Task 13. Rulings P4-1 to P4-22 are in
   `docs/decisions.md`. `cluster_checklist.tsv` names the check label Task 1 had renamed.
 

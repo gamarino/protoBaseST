@@ -11,10 +11,14 @@
 #                    column names the tests that task writes, or '-'
 #   covered          the tests column names, comma-separated, existing test files (repo-relative) or
 #                    scenario names of concurrency_scenarios.json
-#   n/a <reason>     it does not apply to the port; a reason of at least three words; tests is '-'
-# STRICT=1 refuses "planned:" rows (the check of the last task of the phase; tests/run_tests.sh sets
-# STRICT=1 unless its caller sets it). The checkout is only read; without one at the default path, and
-# none named, the check is skipped (exit 77).
+#   deferred phase-5 <reason>   a later phase of the programme maps it; a reason of at least six words;
+#                    tests is '-'
+#   n/a <reason>     it does not apply to the port; a reason of at least six words; tests is '-'
+# PHASE4_FINAL=1 (default 0) also refuses "planned:" rows: the check of the last task of the phase.
+# STRICT, which tests/run_tests.sh sets, is not read, so the map passes in the suite while planned rows
+# remain. A real map error (an unknown task, a malformed row, a missing rule) fails in every mode.
+# The checkout is only read; without one at the default path, and none named, the check is skipped
+# (exit 77).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -28,7 +32,7 @@ SCENARIOS="$(git -C "$PB" show "$TAG:tests/conformance/concurrency_scenarios.jso
 exec python3 -I -c '
 import json, os, re, sys
 repo, plan, strict = sys.argv[1:4]
-strict = strict not in ("", "0")
+strict = strict == "1"
 data = json.load(sys.stdin)
 names = {s["name"] for s in data["scenarios"]}
 rules = (["R%d" % n for n in range(1, 71)] + ["A-%d" % n for n in range(1, 8)]
@@ -36,7 +40,7 @@ rules = (["R%d" % n for n in range(1, 71)] + ["A-%d" % n for n in range(1, 8)]
 tasks = set(re.findall(r"^### Task ([0-9]+):", open(plan, encoding="utf-8").read(), re.M))
 table = os.path.join(repo, "tests", "conformance", "precondition_rules.tsv")
 errors, rows = [], {}
-counts = {"planned": 0, "covered": 0, "n/a": 0}
+counts = {"planned": 0, "covered": 0, "deferred phase-5": 0, "n/a": 0}
 by_task = {}
 if not os.path.exists(table):
     errors.append("no table: %s" % table)
@@ -64,18 +68,19 @@ else:
                 continue
             by_task.setdefault(int(task), []).append(rule)
             if strict:
-                errors.append("line %d: %s is still %s (STRICT=1)" % (n, rule, status))
+                errors.append("line %d: %s is still %s (PHASE4_FINAL=1)" % (n, rule, status))
             counts["planned"] += 1
         elif status == "covered":
             for name in [t.strip() for t in tests.split(",")]:
                 if name not in names and not os.path.isfile(os.path.join(repo, name)):
                     errors.append("line %d: %s: %r is neither a test file nor a scenario" % (n, rule, name))
             counts["covered"] += 1
-        elif status.startswith("n/a "):
-            if len(status.split()) < 4 or tests != "-":
-                errors.append("line %d: %s: n/a needs a reason of three words and tests \"-\"" % (n, rule))
+        elif status.startswith(("n/a ", "deferred phase-5 ")):
+            kind = "n/a" if status.startswith("n/a ") else "deferred phase-5"
+            if len(status[len(kind):].split()) < 6 or tests != "-":
+                errors.append("line %d: %s: %s needs a reason of six words and tests \"-\"" % (n, rule, kind))
                 continue
-            counts["n/a"] += 1
+            counts[kind] += 1
         else:
             errors.append("line %d: %s: unknown status %r" % (n, rule, status))
 for rule in rules:
@@ -84,11 +89,11 @@ for rule in rules:
 for e in errors:
     print("FAIL: " + e)
 print("%d rules, %d rows" % (len(rules), len(rows)))
-print("planned %d, covered %d, n/a %d" % (counts["planned"], counts["covered"], counts["n/a"]))
+print(", ".join("%s %d" % item for item in counts.items()))
 for task in sorted(by_task):
     print("planned for Task %d (%d): %s" % (task, len(by_task[task]), " ".join(by_task[task])))
 if errors:
     print("FAIL: %d rule map errors" % len(errors))
     sys.exit(1)
 print("ok")
-' "$REPO" "$REPO/$CHECKLIST_PHASE4_PLAN" "${STRICT:-}" <<<"$SCENARIOS"
+' "$REPO" "$REPO/$CHECKLIST_PHASE4_PLAN" "${PHASE4_FINAL:-0}" <<<"$SCENARIOS"

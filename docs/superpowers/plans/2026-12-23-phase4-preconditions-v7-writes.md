@@ -489,10 +489,10 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
     - the functions added or changed rc4..rc6 (`git diff`) in `test_dictionary`, `test_hash_dictionary`, `test_list`, `test_set`, `test_counted_set`, `test_repeated_keys_dictionary`, `test_collection_base`, `test_collection_contract`, `test_errors`, `test_format`, `test_format_features` and `test_verify`, routed by subject;
   - re-pins to rc6 of the rc4-pinned `queries_checklist` rows of `test_pager`, `test_indexed_roots` and `test_format_neutral` where rc6 changed them (pre-flight F9).
 - Produces `precondition_rules.sh`. Each row is `<rule> <status> <tests>`:
-  - status `planned:<task>`, `covered`, or `n/a <reason>`;
+  - status `planned:<task>`, `covered`, `deferred phase-5 <reason>`, or `n/a <reason>`;
   - covered means `<tests>` names existing test files or scenario names;
   - rules R1-R70, A-1 to A-7, P-A to P-G;
-  - under `STRICT=1` no row is `planned`.
+  - under `PHASE4_FINAL=1` (default 0) no row is `planned` (controller ruling, Task 2 review I3).
 - **Routing:**
 
   | Subject | Task |
@@ -1112,7 +1112,7 @@ The acceptance: both can say why two clerks writing different keys no longer con
 **Steps:**
 - [ ] **Step 1: Run the strict checks.**
   - `PHASE4_FINAL=1 tests/unit/preconditions_checklist.sh`;
-  - `STRICT=1 tests/conformance/precondition_rules.sh`;
+  - `PHASE4_FINAL=1 tests/conformance/precondition_rules.sh` (controller ruling, Task 2 review I3);
   - the closed phases' checklists in their final modes;
   - `cluster_checklist.sh`.
 
