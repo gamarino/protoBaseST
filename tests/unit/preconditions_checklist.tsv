@@ -62,6 +62,8 @@ test_precondition_dictionary.py::test_get_at_same_key_change_conflicts	ported	te
 test_precondition_dictionary.py::test_get_at_absent_then_concurrent_insert_conflicts	ported	tests/unit/precondition_dictionary.st	rc6 test_get_at_absent_then_concurrent_insert_conflicts
 test_precondition_dictionary.py::test_get_is_get_at_with_the_same_key_unit	ported	tests/unit/precondition_dictionary.st	rc6 test_get_is_get_at_with_the_same_key_unit
 test_precondition_dictionary.py::test_has_same_pair	ported	tests/unit/precondition_dictionary.st	rc6 test_has_same_pair
+# Note: rc6 also reads through content_equals, which protoBaseST has no counterpart of; the iterations,
+# state and stateAt: are checked (Task 9 fix round 1).
 test_precondition_dictionary.py::test_iteration_conflicts_with_any_change	ported	tests/unit/precondition_dictionary.st	rc6 test_iteration_conflicts_with_any_change
 test_precondition_dictionary.py::test_key_at_position_conflicts_with_any_change	ported	tests/unit/precondition_dictionary.st	rc6 test_key_at_position_conflicts_with_any_change
 test_precondition_dictionary.py::test_boxed_value_compared_by_box_pointer	ported	tests/unit/precondition_dictionary.st	rc6 test_boxed_value_compared_by_box_pointer
@@ -187,6 +189,8 @@ test_linked_collections.py::test_subclass_overriding_set_at_is_object_root	porte
 test_linked_collections.py::test_slice_result_assigned_takes_whole_collection	deferred	12	a list slice and a rebuilt dictionary take #whole; needs linked List
 test_linked_collections.py::test_query_on_a_linked_collection_records_whole	deferred	15	a cached query records #whole; needs query recording
 test_linked_collections.py::test_unlogged_content_change_takes_whole_collection	ported	tests/unit/linked_collections.st	rc6 test_unlogged_content_change_takes_whole_collection
+# Note: rc6's "saved early" variant needs a transaction save, which protoBaseST has not (P4-44); every
+# other variant is ported.
 test_linked_collections.py::test_linked_collection_persisted_elsewhere_depends_on_its_whole_root	ported	tests/unit/linked_collections.st	rc6 test_linked_collection_persisted_elsewhere_depends_on_its_whole_root
 test_linked_collections.py::test_linked_collection_persisted_elsewhere_commits_without_a_concurrent_change	ported	tests/unit/linked_collections.st	rc6 test_linked_collection_persisted_elsewhere_commits_without_a_concurrent_change
 test_linked_collections.py::test_linked_collection_persisted_elsewhere_has_a_serial_order	ported	tests/unit/linked_collections.st	rc6 test_linked_collection_persisted_elsewhere_has_a_serial_order
