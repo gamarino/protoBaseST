@@ -229,6 +229,11 @@ intentions as data, and under the root the indexes are updated from those keys a
   **catch-up** in the pre-pass applies the changed elements to the index under construction
   (extractors run there, outside the lock), at most three rounds (R69).
 
+*Correction (2026-12-23).* The last bullet omits a condition. In `proto_db` 2.0.0rc6 the catch-up
+applies only to a transaction whose only operations on the collection are index definition changes
+and that read nothing else of it (reading `indexNames` is allowed). With any other read or write of
+that collection, a concurrent change is a conflict on the whole collection.
+
 ### 3.7 The commit protocol
 
 1. **Close.** A transaction without intentions ends without publishing; a read-only transaction

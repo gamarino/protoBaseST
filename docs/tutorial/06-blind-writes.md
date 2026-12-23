@@ -18,7 +18,7 @@ nobody is told. That is a **lost update**.
 
 ## The idea
 
-A write is compared with the writer's base, read or not. Bob's precondition is "the cell still
+A write that sets a value is compared with the writer's base, read or not. Bob's precondition is "the cell still
 holds what it held when I started". Ann changed it, so Bob's commit is refused. There is no rule
 that says "the last writer wins".
 
@@ -118,6 +118,9 @@ queue := db newTransaction getRootObject: 'queue'.
 lesson check: 'in commit order' is: (queue getAt: 1) equals: 'from bob'.
 ```
 
+The queue already held `'q1'`, and `PBList` positions start at 0, so position 1 is the first entry
+appended after it.
+
 ## Edge: a lock made of a cell
 
 The model has no locks built in. When a job must be done by one worker at a time, make the lock a
@@ -171,7 +174,7 @@ what you expect from an assignment. A database shared by many processes is not a
 ## Where Python sees the same thing
 
 `proto_db` 2.0.0rc6 applies the same rules to `set_mutable`, `set_root_object`, `append_last` and
-the counted set's `add:`. It removed "the last writer wins" for the same reason, and a Python and a
+the counted set's `add`. It removed "the last writer wins" for the same reason, and a Python and a
 Smalltalk writer of one cell conflict with each other.
 
 ## Exercises
@@ -203,8 +206,9 @@ lesson check: 'exercise 2: an insertion takes the whole list' is: (outcome value
 - A collection with an equality or range index is coarser than a plain one in some cases, and a
   collection with an IVF-Flat vector index takes the whole collection for every write.
 - A cell per writer moves the work to the reader, who must combine the cells.
-- A counted set counts; it does not keep the balance above zero. A rule about the total needs a
-  read of the total, and so a conflict.
+- A counted set's count never goes below zero: a removal that finds nothing left is absorbed
+  without a message. So it cannot enforce a rule such as "never take more than there is". That
+  needs a read of the count, and so a conflict.
 - The lock cell is a convention between programs that follow it. The database does not stop a
   program that never reads it.
 

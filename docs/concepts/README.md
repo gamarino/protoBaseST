@@ -9,7 +9,7 @@ in a small ERP (the software a company runs its business on: users, groups, pers
 quotes), says the idea in plain words, and only then gives it its
 name. Read it before the model tutorial, or alongside it.
 
-> **Status:** the pages have no code. Of the model tutorial's programs, those of chapters M0 to M6 and M8 run,
+> **Status:** pages 1 to 7 have no code; page 8 names messages and shows fragments of Smalltalk. Of the model tutorial's programs, those of chapters M0 to M6 and M8 run,
 > against databases Python wrote (protoBaseST reads the model from 0.5.0); the others wait for protoBaseST to
 > write the model (planned for 0.7.0), or to serve an assistant and reports (planned for 0.8.0). Those release
 > numbers are plans and may move.
@@ -56,8 +56,8 @@ Read the pages in order; each builds on the one before.
    may change at the same time, and what is refused. It names messages, and belongs to chapters 5 and 6 of
    the storage tutorial.
 
-Each page has one diagram and ends with "Where it runs": the chapter of the model tutorial that makes the
-idea run. A status note at the top of each page says what of it runs today.
+Pages 1 to 7 have one diagram each and end with "Where it runs": the chapter of the model tutorial that
+makes the idea run. Page 8 has two diagrams, and its "Where it runs" points to the storage tutorial. A status note at the top of each page says what of it runs today.
 
 ## From idea to chapter
 

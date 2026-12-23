@@ -113,7 +113,9 @@ lesson check: 'the count is stale' is: (outcome value: ann) equals: 'conflict on
 ```
 
 `size` can only be right if no customer was added or removed, so it declares the whole dictionary.
-The same holds for `do:`, `keys`, `isEmpty` and every other read that is not about one key.
+The same holds for `do:`, `keys`, `isEmpty` and every read that the
+[table](../concepts/08-preconditions.md#reads) does not give a smaller unit. Some reads that are not
+about one key do have one: a range of keys, or the group of an index key.
 
 An object root (a number, a string, a record) is one unit:
 

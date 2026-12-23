@@ -17,8 +17,9 @@ thing, one of them is refused and must redo the work, although nothing they did 
 busy dictionary, every writer waits for every other.
 
 **A counter.** The screen of a customer counts visits. Two clerks record a visit at once, each
-reading 7 and writing 8. One visit is gone. Refusing one of them is correct but wasteful: the two
-additions could both be applied, in any order, with the same result.
+reading 7 and writing 8. If both are stored, one visit is gone, so one of the two must be refused:
+each wrote a number computed from the 7 it read. Yet what each clerk meant was "one more", and two
+of those can be applied in any order, with the same result.
 
 **A blind write.** Ann blocks a customer's credit by setting a mutable cell. Bob, whose transaction
 started before Ann's commit, sets the same cell to "30 days". He never read it. If the database
@@ -38,14 +39,19 @@ At commit, the notes are checked against the version that is current then. If ev
 true, the changes are applied to the current version. If one is false, nothing is published and the
 program is told which one.
 
-So the two clerks both commit: their notes are about different keys. The two visits both count:
-adding one to a counter needs no note. Bob's blind write is refused: his note about the cell is
-false.
+So the two clerks both commit: their notes are about different keys. Bob's blind write is refused:
+his note about the cell is false.
+
+The counter depends on what the clerks ask. Reading 7 and writing 8 is still refused for the second
+one, and so is reading the count and then adding one: a count that was read is a note, "it was 7".
+The two visits both count only when the counter is a counted set (here one with no index) and each
+clerk says `add:` **without reading the count**. That message needs no note.
 
 ## Their names
 
 - The version a transaction started from is its **base**. It never changes.
-- The version the commit is applied to is the **current** one: the last one published.
+- The version the commit is applied to is the **current** one: the last one published or, inside a
+  group of commits published together, the one the previous commit of the group produced.
 - A note is a **precondition**: "this unit holds, at commit, what it held in the base".
 - A change is an **intention**: "this unit becomes this value", or an adjustment such as "one more".
 - The portion of state a precondition protects is a **unit**: a dictionary key, a set element, a
@@ -118,12 +124,14 @@ same result.
 | `appendLast:`, `extend:` (`PBList`) | - | appended, in commit order |
 | `setAt:value:` at a position the list had in the base | that position holds its base value | the value |
 | `insertAt:value:`, `removeAt:`, `appendFirst:`, a position the transaction appended, a negative position (`PBList`) | the whole list | |
-| `addIndex:`, `removeIndex:` | the whole collection, with a catch-up (below) | |
+| `addIndex:`, `removeIndex:` | the whole collection; a catch-up applies only if the transaction does nothing else with it (below) | |
 | any other mutator | the whole collection | |
 
-`PBRepeatedKeysDictionary` is read only in protoBaseST. On an **indexed** collection, removing an
-element from a counted set or a set also records that element, so two such removals of one element
-conflict.
+`PBRepeatedKeysDictionary` is read only in protoBaseST. On an **indexed** counted set, a removal
+also records the element's count, so it conflicts with any concurrent change of that count, an
+`add:` included. Two removals of one element of a set conflict with or without an index (that is
+`remove:`'s own precondition); with an index the element is also recorded from the base when the
+transaction had already written it.
 
 ### Reads
 
@@ -149,8 +157,10 @@ A value you reached from a recorded read needs no further record, because values
 The exception is a mutable object: reading it is a `getMutable:`.
 
 A range covers what the answer depended on: `keysAfter:do:` left early covers only up to the last
-key it gave, and a window that skips rows covers from the first key. One root keeps at most 1024
-fine preconditions; the next one replaces them with the whole collection.
+key it gave, and a window that skips rows covers from the first key. `keysAfter:` also covers the
+key it starts from, so a change of that key conflicts although it was not returned (stricter than
+needed, and safe). One transaction records at most 1024 fine preconditions and ranges for one
+collection root; the next one replaces them all with the whole collection.
 
 ## The snapshot is the escape
 
@@ -196,12 +206,19 @@ computes the index keys of the elements the transaction changed, with the collec
 under the lock it uses only those keys. So an extractor must be pure: one that reads through a
 transaction fails. A write to an indexed collection also declares that its set of indexes is
 unchanged. An IVF-Flat vector index cannot be kept from single keys, so writes to a collection that
-has one take the whole collection. `addIndex:` on a busy collection catches up with the changes made
-while it was building, at most three times, and then conflicts.
+has one take the whole collection.
+
+`addIndex:` takes the whole collection, so on a busy one it would rarely commit. There is one help,
+with a condition: when the transaction does **nothing else** with that collection (no other read and
+no other write of it; asking for `indexNames` is allowed), the database catches up with the changes
+made while the index was being built, at most three times, and then conflicts. A transaction that
+adds an index and also reads or writes the collection conflicts on the whole collection if anyone
+changed it. So add an index in a transaction of its own.
 
 ## The commit, step by step
 
-1. A transaction that changed nothing ends there. It never conflicts.
+1. A transaction that wrote nothing ends there. It never conflicts. (Writing the value something
+   already had is still a write.)
 2. **Preparation**, without the lock: index keys, and the new values are written to storage.
 3. **Pre-pass**, without the lock: every precondition is checked against the last published
    version and the intentions are applied to it. A conflict is found before taking the lock.
@@ -221,10 +238,11 @@ to the whole collection.
 
 ## Why it matters
 
-Unrelated writers stop colliding, additions compose, and no write is silently lost. The same rules,
+Unrelated writers stop colliding, additions compose, and no value is silently overwritten. The same rules,
 with the same unit names, are applied by Python and by Smalltalk on one database, so neither can
-break what the other relied on. For that reason a space committed to under this model is marked,
-and software without the model cannot write it: the upgrade is one-way.
+break what the other relied on. For that reason a space committed to under this model is marked, and
+the upgrade is one-way: `proto_db` software older than the model can neither read nor write it, and
+protoBaseST 0.5.0 reads it but refuses to write it, with `PBNotSupportedError`.
 
 ## What the model leaves to you
 

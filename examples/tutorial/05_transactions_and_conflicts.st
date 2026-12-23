@@ -153,7 +153,7 @@ bob setRootObject: 'lines' value: ((bob getRootObject: 'lines') removeAt: 'l2').
 ann commit.
 lesson check: 'exercise 1: two keys, no conflict' is: (outcome value: bob) equals: 'committed'.
 
-"Exercise 2: the same, but Bob first asks how many lines there are."
+"Exercise 2: the same, but Bob first asks whether there are any lines."
 ann := db newTransaction.
 bob := db newTransaction.
 ann setRootObject: 'lines' value: ((ann getRootObject: 'lines') setAt: 'l3' value: 1).
