@@ -1607,6 +1607,19 @@ The detail:
 | Benchmark sizes (Task 8) | Bench Q1 measures 10^2 to 10^4 records by default, not the spec's 10^2 to 10^5 (spec 7.3); Q5 (Task 9) measures 2000 and 10^4. | At Task 8 a 10^5 process with only the one index Q1 uses took 336 s and peaked at 5.4 GB in protoST (the budget is about 5 GB), and a run needs ten per size ([Q1-Q4](#q1-q4-queries-indexed-against-a-forced-scan)). Since the atom weight work (Tasks 11 and 12) one run at 10^5 is feasible: at Task 10 both implementations' index and scan units together took 6 minutes and verified ([the final comparison](#the-final-comparison-plan-task-10)); five interleaved runs would add about half an hour to Q1. | The default largest size is 10^4; `QUERY_Q1_SIZES` adds 10^5, measured once at Task 10. |
 | Deferred | No query result cache, and so no `extractor_generation` (the registration generation that keys it); no `GroupBy`, `Agg`, `Join`, `Unnest` (`select_many`) or `ValuesScan`; no computed values, `startswith` / `endswith` or field-to-field comparisons; no collection `rebuilt` (misfiled format-3 repair) (ruling IQ3, spec 3.2). | Each is either not portable today or not an optimisation; a block condition covers computed values meanwhile. | Programs that need them wait, or use a block. |
 
+**The purity and root-held probes are resumable notifications (phase 4, Task 13, decision P4-73).** rc6 keeps
+the extractor purity scope and the root-held flag in thread-locals (`purity.py`, R27, P-C), which no `except`
+clause sees. protoST has no process-local variable, so protoBaseST keeps them on the stack: every
+`getRootObject:`, `rootNames`, `getMutable:`, `snapshotMutable:` and `mutableNames` signals the resumable
+`PBExtractionProbe` (answered true inside `PBPurity extracting:`, nil elsewhere), and every extractor call in
+`PBKeySpec >> extract:` signals `PBRootHeld`. *Cost:* an application's catch-all handler (`on: Exception do:`)
+around one of those reads, or around a mutation or query of a collection with an extractor index, receives the
+notification; a handler that does not resume or pass it ends the read there and answers its own value. Handle
+`on: Error do:`, or resume (`e resume`) or pass resumable exceptions in a catch-all, as protoBaseST's own
+`newTransactionDo:` does. The loads (a stub's first read) signal nothing (review C1), nor does the
+reapplication from prepared keys (its table travels with the index set, P4-66). A protoST dynamic variable
+would remove the difference (proposal to protoST in decisions.md, P4-73).
+
 *Retired (phase 4, Task 13):* the note "Worth knowing: an extractor runs in the caller, in the mutator
 that changes the collection, and never inside a commit". It is no difference from `proto_db` any more:
 rc6 runs extractors in the caller too, in the mutator and in the commit's preparation (R24), refuses a

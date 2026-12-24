@@ -1,4 +1,4 @@
-"EXPECT: ok 158"
+"EXPECT: ok 154"
 "Dictionary and HashDictionary under the precondition model (phase 4, Task 9; proto_db v2.0.0rc6 spec
  sections 5 and 6, D51, R17, R34, R66; ported from tests/unit/test_precondition_dictionary.py, with the
  dictionary rows of test_precondition_sets.py, test_dictionary.py and test_transactions.py).
@@ -192,12 +192,13 @@ classes do: [:cls | | sel lbl |
     is: (conflict value: a) equals: { key value: 'absent'. 'db' }.
 
   "test_iteration_conflicts_with_any_change, with every read the spec does not list (F19): keysAndValuesDo:,
-   isEmpty, notEmpty, indexes, indexNames, getIndex:, asQueryPlan, validate."
+   isEmpty, notEmpty, indexes, getIndex:, asQueryPlan, validate. indexNames records #indexDefs only since Task 13
+   (rc6 B5), checked in precondition_indexes.st."
   readers := {
     'items' -> [:x | x items]. 'keys' -> [:x | x keys]. 'values' -> [:x | x values]. 'elements' -> [:x | x elements].
     'do:' -> [:x | x do: [:v | v]]. 'size' -> [:x | x size]. 'count' -> [:x | x count].
     'keysAndValuesDo:' -> [:x | x keysAndValuesDo: [:k :v | k]]. 'isEmpty' -> [:x | x isEmpty].
-    'notEmpty' -> [:x | x notEmpty]. 'indexes' -> [:x | x indexes]. 'indexNames' -> [:x | x indexNames].
+    'notEmpty' -> [:x | x notEmpty]. 'indexes' -> [:x | x indexes].
     'getIndex:' -> [:x | x getIndex: 'none']. 'asQueryPlan' -> [:x | x asQueryPlan].
     'validate' -> [:x | x validate]. 'state' -> [:x | x state]. 'stateAt: count' -> [:x | x stateAt: 'count'].
     'stateAt: root' -> [:x | x stateAt: 'root'] }.
@@ -393,14 +394,16 @@ a commit.
 c that: 'rc6 test_linked_writes_of_two_transactions_both_survive'
   is: { conflict value: b. content value } equals: { 'no conflict'. #('''a''=1' '''x''=1' '''y''=2') }.
 
-"A linked write whose current collection holds an index cannot be reapplied before Task 13's index keys:
- it conflicts on #whole (decision P4-41)."
+"A linked write over a concurrent addIndex: conflicts on #indexDefs, the definitions of its base (phase 4,
+ Task 13, rc6 R25; until Task 13 it conflicted on #whole, decision P4-41)."
 seed value: #newDictionary value: { 'a' -> 1 }.
 a := db newTransaction.
 write value: a value: [:x | x setAt: 'b' value: 2].
 db newTransactionDo: [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') addIndex: (PBEqualityIndex name: 'by' keySpec: PBKeySpec element))].
 e := [a commit. nil] on: PBConflictError do: [:err | err return: err].
-c that: 'a reapplication on an indexed collection conflicts on #whole'
-  is: { e unit. (e messageText includesSubstring: 'cannot take this transaction''s changes') } equals: { whole. true }.
+c that: 'a linked write over a concurrent addIndex: conflicts on #indexDefs'
+  is: { e unit. e messageText }
+  equals: { PBUnit kind: #indexDefs root: 'd' key: nil index: nil.
+    'The index definitions of root ''d'' of database ''db'' was changed by a concurrent commit (unit INDEX_DEFS)' }.
 
 c report.

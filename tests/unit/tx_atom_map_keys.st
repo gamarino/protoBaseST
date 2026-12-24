@@ -1,4 +1,4 @@
-"EXPECT: ok 28"
+"EXPECT: ok 29"
 "Atom map keys read through a transaction and the storage's real resolver (plan Task 13,
  keeping Task 10 fix round 1): a map whose keys are references is decoded with the
  storage's resolver, and its stub keys are identified by their oids (PBKeys _keyId:mode:
@@ -68,15 +68,24 @@ c that: 'includesKey: by an unsaved atom' is: (m includesKey: fresh) equals: fal
 c that: 'a tuple holding an unsaved atom' is: (m includesKey: (PBTuple withAll: { 1. fresh })) equals: false.
 c that: 'the unsaved atom has drawn its oid' is: fresh knownOid size equals: 16.
 
-"A first read inside an application's catch-all handler answers the data: loading
- signals nothing a handler could catch (review C1)."
+"A first load inside an application's catch-all handler answers the data: loading
+ signals nothing a handler could catch (review C1). The root read stays outside the
+ handler: since phase 4, Task 13 a transaction read probes the extractor purity scope
+ with the resumable PBExtractionProbe, which a catch-all sees (rc6 R27, decision P4-73);
+ resumed, it answers the data."
 other := PBObjectSpace storage: (PBFileStorage path: base / 'keys').
 otherTx := (other openDatabase: 'keys') newTransaction.
-c that: 'a first load inside on: Exception do:' is: ([((otherTx getRootObject: 'good') at: 'm') size]
+good := otherTx getRootObject: 'good'.
+c that: 'a first load inside on: Exception do:' is: ([(good at: 'm') size]
   on: Exception do: [:e | 'caught ' , e class name]) equals: 2.
-c that: 'whose stub keys are found' is: (((otherTx getRootObject: 'good') at: 'm') at: ((otherTx getRootObject: 'good') at: 'm') keys first) equals: 'seven'.
-c that: 'N3 still refuses inside on: Exception do:' is: ([(otherTx getRootObject: 'self') at: 'm']
+c that: 'whose stub keys are found' is: ((good at: 'm') at: (good at: 'm') keys first) equals: 'seven'.
+selfRef := otherTx getRootObject: 'self'.
+c that: 'N3 still refuses inside on: Exception do:' is: ([selfRef at: 'm']
   on: Exception do: [:e | e class name]) equals: 'PBCorruptionError'.
+c that: 'a catch-all around a root read sees the purity probe, which resumed answers the data (P4-73)'
+  is: { [(otherTx getRootObject: 'good') notNil] on: Exception do: [:e | e class name].
+    [(otherTx getRootObject: 'good') notNil] on: Exception do: [:e | e resume: nil] }
+  equals: #('PBExtractionProbe' true).
 otherTx abort.
 other close.
 

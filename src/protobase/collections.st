@@ -160,21 +160,12 @@ Import from: 'protobase/keygroups'.
  A commit's preparation (PBTransaction >> _prepareWrites, in the caller, outside the space root) computes,
  with the extractors, the key of every element a linked version's intentions may add, remove or replace,
  in every index of the base collection (PBIndexedCollection >> _preparedKeysOn:): a _PBPreparedKeys. Under
- the root the reapplication (_reappliedOn:keys:) runs inside _PBReapplying keys:during:, and the hooks of
- PBIndexSet take every key from there: no extractor runs under the root (P-C). What the table cannot
- answer is an _PBIntentionConflict, which the commit turns into a PBConflictError on its unit."
-
-"The resumable notification of the reapplication scope: answered with the table inside _PBReapplying
- keys:during:, unhandled (nil) elsewhere (rc6 _key_table). A dynamic scope on the stack of the process
- that builds the root: nothing shared between actors."
-Notification subclass: #_PBReapplying.
-
-_PBReapplying class >> keys: aPreparedKeys during: aBlock
-  ^ aBlock on: _PBReapplying do: [:e | e resume: aPreparedKeys].
-
-"The prepared keys of the reapplication running in this process, or nil."
-_PBReapplying class >> current
-  ^ self new signal.
+ the root the reapplication (_reappliedOn:keys:) runs on a copy of the current collection whose index set
+ carries the table (PBIndexSet >> _withPrepared:; rc6 _Reapplying), and the hooks of PBIndexSet take every
+ key from there: no extractor runs under the root (P-C). The table travels with the index sets the
+ reapplication derives, is taken off the result, and is never signalled: an application's catch-all
+ handler around a mutation sees nothing (review C1). What the table cannot answer is an
+ _PBIntentionConflict, which the commit turns into a PBConflictError on its unit."
 
 "An intention of a version cannot be reapplied on the current collection (rc6 IntentionConflict): kind is
  #whole or #indexGroup (then index and key name the group); detail is a block that, given a block
@@ -277,7 +268,7 @@ _PBPreparedKeys >> checkUniqueAfter: aCollection
 
 "=== PBIndexSet ==============================================================="
 
-PBAtom subclass: #PBIndexSet.
+PBAtom subclass: #PBIndexSet instanceVariableNames: 'prepared'.
 
 PBIndexSet class >> typeName
   ^ 'proto_db.collections.IndexSet'.
@@ -314,9 +305,35 @@ PBIndexSet >> isEmpty
 
 "--- writes (proto_db collections/base.py IndexSet, plan Task 3): each answers a new set ---"
 
-"A new index set whose tree is aRoot (IndexSet._new)."
+"A new index set whose tree is aRoot (IndexSet._new); during a reapplication it carries the prepared keys on."
 PBIndexSet >> _withRoot: aRoot
-  ^ self class _unsavedWithState: (PBFrozenDict withAssociations: { 'root' -> aRoot }).
+  | set |
+  set := self class _unsavedWithState: (PBFrozenDict withAssociations: { 'root' -> aRoot }).
+  prepared isNil ifFalse: [set _setPrepared: prepared].
+  ^ set.
+
+"--- the prepared keys of a reapplication (rc6 _Reapplying, R49): a runtime field, never persisted ---"
+
+"A new index set of the same tree that carries aPreparedKeys: its hooks, and those of every set derived from
+ it, take each key from the table and run no extractor (_reappliedOn:keys:)."
+PBIndexSet >> _withPrepared: aPreparedKeys
+  ^ (self class _unsavedWithState: (PBFrozenDict withAssociations: { 'root' -> (self _stateAt: 'root') }))
+    _setPrepared: aPreparedKeys.
+
+PBIndexSet >> _setPrepared: aPreparedKeys
+  prepared isNil ifFalse: [^ PBUserError signal: 'PBIndexSet: the prepared keys of a set are set once'].
+  prepared := aPreparedKeys.
+  ^ self.
+
+"The prepared keys this set carries (a reapplication is running on it), or nil."
+PBIndexSet >> _prepared
+  ^ prepared.
+
+"This set without the prepared keys: anOriginal (the set the reapplication started from) when the tree is
+ its own, so an untouched set keeps its stored record; otherwise a new set of the same tree."
+PBIndexSet >> _withoutPreparedFrom: anOriginal
+  (self _stateAt: 'root') == (anOriginal _stateAt: 'root') ifTrue: [^ anOriginal].
+  ^ self class _unsavedWithState: (PBFrozenDict withAssociations: { 'root' -> (self _stateAt: 'root') }).
 
 "The name of anIndex (base.py _index_name): a non-empty String; PBValidationError otherwise."
 PBIndexSet >> _nameOf: anIndex
@@ -374,7 +391,7 @@ PBIndexSet >> _known: anIndex name: aName
 PBIndexSet >> onAdd: anElement
   | table |
   self isEmpty ifTrue: [^ self].
-  table := _PBReapplying current.
+  table := prepared.
   table isNil ifTrue: [^ self _map: [:index | index withAdded: anElement]].
   ^ self _keyedMap: [:index :name |
     index withAdded: anElement key: (table keyOf: anElement index: name) checkUnique: false].
@@ -384,7 +401,7 @@ PBIndexSet >> onAdd: anElement
 PBIndexSet >> onRemove: anElement
   | table |
   self isEmpty ifTrue: [^ self].
-  table := _PBReapplying current.
+  table := prepared.
   table isNil ifTrue: [^ self _map: [:index | index withRemoved: anElement]].
   ^ self _keyedMap: [:index :name | index withRemoved: anElement key: (table keyOf: anElement index: name)].
 
@@ -393,7 +410,7 @@ PBIndexSet >> onRemove: anElement
 PBIndexSet >> onReplace: anOld with: aNew
   | table |
   self isEmpty ifTrue: [^ self].
-  table := _PBReapplying current.
+  table := prepared.
   table isNil ifTrue: [^ self _map: [:index | index withReplaced: anOld with: aNew]].
   ^ self _keyedMap: [:index :name |
     index withReplaced: anOld key: (table keyOf: anOld index: name)
@@ -472,7 +489,7 @@ PBIndexSet >> rebuiltStale: aCollection
       ifTrue: [
         "During a reapplication from prepared keys a stale index is never rebuilt (that runs extractors):
          the preparation takes such a collection whole (B8)."
-        _PBReapplying current isNil ifFalse: [
+        prepared isNil ifFalse: [
           _PBIntentionConflict signalWhole: [:repr | 'the index ' , (repr value: name) , ' must be rebuilt']].
         stale := true.
         pairs addLast: { name. index empty build: aCollection }]
@@ -680,13 +697,18 @@ PBIndexedCollection >> _preparedKeysOn: aBase
   ^ _PBPreparedKeys entries: triples asArray.
 
 "aCurrent with this version's intentions reapplied (_reappliedOn:) with every index key taken from
- aPreparedKeys (_PBReapplying keys:during:: no extractor runs, R49), then the uniqueness of every unique
+ aPreparedKeys (carried by the index set, PBIndexSet >> _withPrepared:: no extractor runs, R49), then the uniqueness of every unique
  index checked on the final state (R29). An intention the keys cannot serve is an _PBIntentionConflict.
  aPreparedKeys nil: _reappliedOn: itself, the hooks computing the keys."
 PBIndexedCollection >> _reappliedOn: aCurrent keys: aPreparedKeys
-  | target |
+  | set target final |
   aPreparedKeys isNil ifTrue: [^ self _reappliedOn: aCurrent].
-  target := _PBReapplying keys: aPreparedKeys during: [self _reappliedOn: aCurrent].
+  set := aCurrent _indexes.
+  (set isNil or: [set isEmpty]) ifTrue: [^ self _reappliedOn: aCurrent].
+  target := self _reappliedOn: (aCurrent _versionWith: { 'indexes' -> (set _withPrepared: aPreparedKeys) }).
+  final := target _indexes.
+  (final notNil and: [final _prepared notNil]) ifTrue: [
+    target := target _versionWith: { 'indexes' -> (final _withoutPreparedFrom: set) }].
   aPreparedKeys checkUniqueAfter: target.
   ^ target.
 

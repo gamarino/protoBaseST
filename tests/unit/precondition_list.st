@@ -1,4 +1,4 @@
-"EXPECT: ok 100"
+"EXPECT: ok 98"
 "List under the precondition model (phase 4, Task 12; proto_db v2.0.0rc6 spec sections 5 and 6, R9, R14-R16,
  R19, R48, A-1; ported from tests/unit/test_precondition_list.py, with the List part of
  test_precondition_roots.py test_reads_record_their_units).
@@ -349,13 +349,14 @@ c that: 'rc6 test_reads_after_a_structural_operation_add_nothing'
 a abort.
 
 "Python's len, list(), count, `in` and content_equals; `in` and content_equals are read through do: and
- elements (decision P4-61); then every other read the spec does not list (F19)."
+ elements (decision P4-61); then every other read the spec does not list (F19), but indexNames, which records
+ #indexDefs only since Task 13 (rc6 B5; precondition_indexes.st)."
 readers := {
   'size' -> [:x | x size]. 'elements' -> [:x | x elements]. 'count' -> [:x | x count].
   'contains' -> [:x | | found | found := false. x do: [:v | v = 2 ifTrue: [found := true]]. found].
   'content_equals' -> [:x | x elements = #(1 2 3)].
   'do:' -> [:x | x do: [:v | v]]. 'isEmpty' -> [:x | x isEmpty]. 'notEmpty' -> [:x | x notEmpty].
-  'indexes' -> [:x | x indexes]. 'indexNames' -> [:x | x indexNames]. 'getIndex:' -> [:x | x getIndex: 'none'].
+  'indexes' -> [:x | x indexes]. 'getIndex:' -> [:x | x getIndex: 'none'].
   'asQueryPlan' -> [:x | x asQueryPlan]. 'validate' -> [:x | x validate]. 'state' -> [:x | x state].
   'stateAt: root' -> [:x | x stateAt: 'root'] }.
 readers do: [:reader |

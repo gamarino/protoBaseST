@@ -28,7 +28,9 @@
   `PBConflictError` on the group over a concurrent commit; `unique` is persisted only when true, after
   `member_tokens`, as rc6), and `PBPurity` (`extracting:`, `isExtracting`, `checkNotExtracting:`,
   `checkNotHoldingRoot:`): a transaction read from inside an extractor is `PBUserError`, an extractor reached with
-  the root held is `PBUnexpectedError`. A base holding a `PBVectorIndex`, an application index class or a
+  the root held is `PBUnexpectedError`. Both scopes are resumable notifications (`PBExtractionProbe`,
+  `PBRootHeld`): a catch-all `on: Exception do:` around a transaction read, or around a mutation of a
+  collection with an extractor index, now receives one and must resume or pass it (P4-73). A base holding a `PBVectorIndex`, an application index class or a
   format-3 index still takes `#whole` (the format-3 index rebuilt in the caller; the vector index until Task 14).
   `examples/queries/merge_indexed.st` now shows the two writers composing. New tests
   `tests/unit/precondition_indexes.st`, `extractor_purity.st`, `unique_index.st`, `purity_under_root.st` and
