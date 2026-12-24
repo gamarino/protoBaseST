@@ -1,4 +1,4 @@
-"EXPECT: ok 90"
+"EXPECT: ok 101"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -99,7 +99,8 @@ LinkedProbedDictionary >> _pbIsLargeNodeValue
   self class validating ifTrue: [^ self error: '_pbIsLargeNodeValue ran in the validation, under the space root'].
   ^ false.
 
-"An object root (it redefines pointer, a listed operation: N5) whose pointer and tag fail under the root:
+"An object root (it redefines pointer, a listed operation: N5) whose pointer, tag, isKindOf:, isClassObject,
+ respondsTo: and isPBReference fail under the root:
  the save of a root map that refers to it, under the root, must read neither (P-C)."
 PBDictionary subclass: #LinkedProbedRoot.
 LinkedProbedRoot class >> typeName
@@ -110,6 +111,18 @@ LinkedProbedRoot >> pointer
 LinkedProbedRoot >> tag
   LinkedProbedDictionary validating ifTrue: [^ self error: 'tag ran under the space root'].
   ^ super tag.
+LinkedProbedRoot >> isKindOf: aClass
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'isKindOf: ran under the space root'].
+  ^ super isKindOf: aClass.
+LinkedProbedRoot >> isClassObject
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'isClassObject ran under the space root'].
+  ^ super isClassObject.
+LinkedProbedRoot >> respondsTo: aSelector
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'respondsTo: ran under the space root'].
+  ^ super respondsTo: aSelector.
+LinkedProbedRoot >> isPBReference
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'isPBReference ran under the space root'].
+  ^ super isPBReference.
 
 "The probe's space: before: aBlock runs aBlock once, after the next commit's pre-pass and before the commit
  is queued (rc6 before_lock_step; tests/unit/prepass.st), so the commit is decided on a root that moved:
@@ -490,6 +503,69 @@ pspace _traceCommits: true.
 c that: 'a replacement by another class conflicts on #rootPresence by the diff, running no subclass code'
   is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta }
   equals: { PBUnit kind: #rootPresence root: 'pd' key: nil index: nil. 1 }.
+"P-C, atoms held inside values: an atom nested in a PBTuple, a PBFrozenList or a PBFrozenDict is read by the
+ engine (class identity, instance variables, the class-to-tag map) in the canonical and wire walks, both in
+ the save of a reapplied node holding the value and in the validation token of a root or cell holding it.
+ LinkedProbedRoot's tag and pointer fail under the root."
+pdb newTransactionDo: [:y | y setRootObject: 'np' value: (y newDictionary setAt: 'j' value: 1)].
+{ 'tuple' -> [:atom | PBTuple withAll: { atom. 1 }].
+  'frozen list' -> [:atom | PBFrozenList withAll: { 1. atom }].
+  'frozen dict' -> [:atom | PBFrozenDict withAssociations: { 'a' -> (PBTuple withAll: { atom }) }].
+  'frozen dict key' -> [:atom | PBFrozenDict withAssociations: { (PBTuple withAll: { atom. 1 }) -> 2 }] } do: [:form |
+  a := pdb newTransaction.
+  a setRootObject: 'np' value: ((a getRootObject: 'np') setAt: form key value: (form value value: (a getRootObject: 'pr'))).
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'np' value: ((y getRootObject: 'np') setAt: 'j' value: form key size)]].
+  pspace _traceCommits: true.
+  c that: 'reapplying a value whose ' , form key , ' holds an atom, and saving it under the root, sends the atom nothing'
+    is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta. held value: #reapplied.
+      pdb newTransactionDo: [:y | (y getRootObject: 'np') ifNotNil: [:np |
+        { (PBTokens of: (np getAt: form key)) = (PBTokens of: (form value value: (y getRootObject: 'pr'))). np getAt: 'j' }]] }
+    equals: { 'no conflict'. 1. 1. { true. form key size } }].
+"An atom as a key of the reapplied dictionary: its order key is computed under the root, from its oid."
+a := pdb newTransaction.
+a setRootObject: 'np' value: ((a getRootObject: 'np') setAt: (a getRootObject: 'pr') value: 'by atom').
+pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'np' value: ((y getRootObject: 'np') setAt: 'j' value: 20)]].
+pspace _traceCommits: true.
+c that: 'reapplying a write under an atom key, and saving it under the root, sends the atom nothing'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta. held value: #reapplied.
+    pdb newTransactionDo: [:y | (y getRootObject: 'np') ifNotNil: [:np | { np getAt: (y getRootObject: 'pr'). np getAt: 'j' }]] }
+  equals: #('no conflict' 1 1 #('by atom' 20)).
+"An atom, and a tuple holding one, added to a set saved under the root after the diff (a set is validated
+ whole, so another root changes concurrently): their hash keys and the set's encoding meet the atom there."
+pdb newTransactionDo: [:y | y setRootObject: 'ns' value: (y newSet add: 0)].
+{ 'atom' -> [:atom | atom]. 'tuple' -> [:atom | PBTuple withAll: { atom. 1 }] } do: [:form |
+  a := pdb newTransaction.
+  a setRootObject: 'ns' value: ((a getRootObject: 'ns') add: (form value value: (a getRootObject: 'pr'))).
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'nso' value: form key size]].
+  pspace _traceCommits: true.
+  c that: 'saving a set holding an element that is or holds an atom (' , form key , ') under the root, after the diff, sends the atom nothing'
+    is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta.
+      pdb newTransactionDo: [:y | (y getRootObject: 'ns') ifNotNil: [:ns |
+        { ns has: (form value value: (y getRootObject: 'pr')). ns has: 0. y getRootObject: 'nso' }]] }
+    equals: { 'no conflict'. 1. { true. true. form key size } }].
+"A read root, and a read cell, whose value is a tuple holding the atom, changed after the pre-pass: their
+ validation tokens are computed under the root."
+pdb newTransactionDo: [:y | y setRootObject: 'nt' value: (PBTuple withAll: { y getRootObject: 'pr'. 1 }).
+  y newMutable: 'ncell' value: (PBTuple withAll: { y getRootObject: 'pr'. 1 })].
+#(#('the same tuple' 1 'no conflict') #('another tuple' 2 #conflict)) do: [:shape |
+  a := pdb newTransaction.
+  a getRootObject: 'nt'.
+  a setRootObject: 'w' value: shape second.
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'nt' value: (PBTuple withAll: { y getRootObject: 'pr'. shape second })]].
+  pspace _traceCommits: true.
+  c that: 'validating a read root holding a tuple with an atom, changed to ' , shape first , ', sends the atom nothing'
+    is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [#conflict] ifFalse: [r]].
+      held value: #delta }
+    equals: { shape at: 3. 1 }.
+  a := pdb newTransaction.
+  a getMutable: 'ncell'.
+  a setRootObject: 'w' value: shape second + 2.
+  pspace before: [pdb newTransactionDo: [:y | y setMutable: 'ncell' value: (PBTuple withAll: { y getRootObject: 'pr'. shape second })]].
+  pspace _traceCommits: true.
+  c that: 'validating a read cell holding a tuple with an atom, changed to ' , shape first , ', sends the atom nothing'
+    is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [#conflict] ifFalse: [r]].
+      held value: #delta }
+    equals: { shape at: 3. 1 }].
 pspace close.
 
 "R47: a read through a linked version after its transaction ended records nothing and signals nothing."

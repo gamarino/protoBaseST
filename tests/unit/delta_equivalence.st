@@ -59,7 +59,7 @@ DeltaCommitter >> commit: aTransaction
     on: PBUnexpectedError do: [:e | e return: { #mismatch. e messageText }].
 
 | c base space db rng pick any reads writes pairs mismatches deltas verified conflicts clean t t2 outcome
-  focus key keys values modes stale grouped settle record |
+  focus key keys values modes stale grouped settle record atoms atomic nested value keyed |
 c := Check new.
 base := FileSystem temp / ('pbst-delta-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 space := DeltaSpace storage: (PBFileStorage path: (base / 'pairs') pathString) lockTimeout: 600000.
@@ -74,6 +74,22 @@ any := [:anArray | anArray at: (pick value: 1 value: anArray size)].
 keys := { 'k0'. 'k1'. 'k2'. 'k3'. 'k4'. 'k5'. 10. 10.0. 11. 11.0. 'ab'. #ab. 'long-key-1' }.
 values := { 0. 1. 1.0. 2. 2.0. 'ab'. #ab. 'xy'. String new: 300 withAll: $x. String new: 300 withAll: $y.
   PBTuple withAll: #(1 2). PBTuple withAll: { 1. 'ab' } }.
+"Atoms held inside values, and atoms as keys: two stored atoms, nested in a PBTuple, a PBFrozenList and a
+ PBFrozenDict (as a value and inside a key), so the tokens, the diff and the reapplied saves meet references
+ at depth."
+db newTransactionDo: [:x | x setRootObject: 'a0' value: (x newDictionary setAt: 'z' value: 0).
+  x setRootObject: 'a1' value: (x newDictionary setAt: 'z' value: 1)].
+atoms := db newTransactionDo: [:x | { x getRootObject: 'a0'. x getRootObject: 'a1' }].
+keys := keys , { atoms first. PBTuple withAll: { atoms last. 1 } }.
+atomic := OrderedCollection new.
+atomic addAll: (keys copyFrom: keys size - 1 to: keys size).
+values := values , {
+  PBTuple withAll: { atoms first. 1 }. PBTuple withAll: { atoms last. 1 }.
+  PBFrozenList withAll: { atoms first }. PBFrozenList withAll: { 2. atoms last }.
+  PBFrozenDict withAssociations: { 'a' -> (PBTuple withAll: { atoms first }) }.
+  PBFrozenDict withAssociations: { (PBTuple withAll: { atoms last. 2 }) -> 'b' } }.
+atomic addAll: (values copyFrom: values size - 5 to: values size).
+nested := 0.
 db newTransactionDo: [:x | | d h l |
   d := x newDictionary. h := x newHashDictionary. l := x newList.
   keys do: [:k | d := d setAt: k value: (any value: values). h := h setAt: k value: (any value: values)].
@@ -82,47 +98,50 @@ db newTransactionDo: [:x | | d h l |
   x setRootObject: 'n' value: (x newDictionary setAt: 'inner' value: 1).
   x setRootObject: 'r' value: x newDictionary.
   0 to: 2 do: [:i | x setRootObject: 'o' , i printString value: i. x newMutable: 'c' , i printString value: i]].
+"A value and a key drawn; those holding an atom are counted."
+value := [| v | v := any value: values. ((atomic detect: [:e | e == v] ifNone: [nil]) notNil) ifTrue: [nested := nested + 1]. v].
+keyed := [| k | k := any value: keys. ((atomic detect: [:e | e == k] ifNone: [nil]) notNil) ifTrue: [nested := nested + 1]. k].
 "A collection root of a class drawn: a Dictionary, a HashDictionary, a List or a plain value (the root
  replaced by another class)."
 record := [:x | | k |
   k := pick value: 1 value: 4.
-  k = 1 ifTrue: [x newDictionary setAt: (any value: keys) value: (any value: values)] ifFalse: [
-  k = 2 ifTrue: [x newHashDictionary setAt: (any value: keys) value: (any value: values)] ifFalse: [
-  k = 3 ifTrue: [x newList appendLast: (any value: values)] ifFalse: [any value: values]]]].
+  k = 1 ifTrue: [x newDictionary setAt: (keyed value) value: (value value)] ifFalse: [
+  k = 2 ifTrue: [x newHashDictionary setAt: (keyed value) value: (value value)] ifFalse: [
+  k = 3 ifTrue: [x newList appendLast: (value value)] ifFalse: [any value: values]]]].
 "A read, drawn."
 reads := {
-  [:x | (x getRootObject: 'd') getAt: (any value: keys) default: nil].
-  [:x | (x getRootObject: 'd') has: (any value: keys)].
+  [:x | (x getRootObject: 'd') getAt: (keyed value) default: nil].
+  [:x | (x getRootObject: 'd') has: (keyed value)].
   [:x | | d | d := x getRootObject: 'd'. d size > 2 ifTrue: [d keyAtPosition: (pick value: 0 value: 2)]].
   [:x | | d | d := x getRootObject: 'd'. d size > 0 ifTrue: [d positionOf: (d keyAtPosition: 0)]].
-  [:x | (x getRootObject: 'h') ifNotNil: [:h | h getAt: (any value: keys) default: nil]].
-  [:x | (x getRootObject: 'h') ifNotNil: [:h | h has: (any value: keys)]].
+  [:x | (x getRootObject: 'h') ifNotNil: [:h | h getAt: (keyed value) default: nil]].
+  [:x | (x getRootObject: 'h') ifNotNil: [:h | h has: (keyed value)]].
   [:x | (x getRootObject: 'l') ifNotNil: [:l | l size]].
   [:x | (x getRootObject: 'n') ifNotNil: [:n | n getAt: 'inner' default: nil]].
-  [:x | | r | r := x getRootObject: 'r'. ((PBAtom _isAtom: r) and: [r class == PBDictionary]) ifTrue: [r getAt: (any value: keys) default: nil]].
+  [:x | | r | r := x getRootObject: 'r'. ((PBAtom _isAtom: r) and: [r class == PBDictionary]) ifTrue: [r getAt: (keyed value) default: nil]].
   [:x | x getRootObject: 'o' , (pick value: 0 value: 3) printString].
   [:x | x getMutable: 'c' , (pick value: 0 value: 3) printString].
   [:x | x rootNames].
   [:x | x mutableNames] }.
 "A write, drawn: as the transaction's own write and as the concurrent one; each writes something."
 writes := {
-  [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: (any value: keys) value: (any value: values))].
+  [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: (keyed value) value: (value value))].
   [:x | | d k | d := x getRootObject: 'd'. k := any value: keys.
-    x setRootObject: 'd' value: ((d has: k) ifTrue: [d removeAt: k] ifFalse: [d setAt: k value: (any value: values)])].
+    x setRootObject: 'd' value: ((d has: k) ifTrue: [d removeAt: k] ifFalse: [d setAt: k value: (value value)])].
   [:x | x setRootObject: 'h' value: (((x getRootObject: 'h') ifNil: [x newHashDictionary])
-    setAt: (any value: keys) value: (any value: values))].
+    setAt: (keyed value) value: (value value))].
   [:x | | h k | h := (x getRootObject: 'h') ifNil: [x newHashDictionary]. k := any value: keys.
-    x setRootObject: 'h' value: ((h has: k) ifTrue: [h removeAt: k] ifFalse: [h setAt: k value: (any value: values)])].
-  [:x | x setRootObject: 'l' value: (((x getRootObject: 'l') ifNil: [x newList]) appendLast: (any value: values))].
-  [:x | x setRootObject: 'n' value: (((x getRootObject: 'n') ifNil: [x newDictionary]) setAt: 'inner' value: (any value: values))].
+    x setRootObject: 'h' value: ((h has: k) ifTrue: [h removeAt: k] ifFalse: [h setAt: k value: (value value)])].
+  [:x | x setRootObject: 'l' value: (((x getRootObject: 'l') ifNil: [x newList]) appendLast: (value value))].
+  [:x | x setRootObject: 'n' value: (((x getRootObject: 'n') ifNil: [x newDictionary]) setAt: 'inner' value: (value value))].
   [:x | x setRootObject: 'r' value: (record value: x)].
-  [:x | x setRootObject: 'o' , (pick value: 0 value: 3) printString value: (any value: values)].
+  [:x | x setRootObject: 'o' , (pick value: 0 value: 3) printString value: (value value)].
   [:x | | n | n := 'o' , (pick value: 0 value: 3) printString.
     (x getRootObject: n) isNil ifTrue: [x setRootObject: n value: 0] ifFalse: [x removeRootObject: n]].
   [:x | | n | n := 'c' , (pick value: 0 value: 3) printString.
     (x getMutable: n) isNil
-      ifTrue: [x newMutable: n value: (any value: values)]
-      ifFalse: [x setMutable: n value: (any value: values)]].
+      ifTrue: [x newMutable: n value: (value value)]
+      ifFalse: [x setMutable: n value: (value value)]].
   [:x | | n | n := 'c' , (pick value: 0 value: 3) printString.
     (x getMutable: n) isNil ifTrue: [x newMutable: n value: 0] ifFalse: [x removeMutable: n]].
   [:x | x setRootObject: 'w' , (pick value: 0 value: 5) printString value: 1].
@@ -174,11 +193,12 @@ deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0
   space _traceCommits: false].
 ('pairs ' , pairs printString , ': delta validations ' , deltas printString , ', verified ' , verified printString
   , ', stale pre-passes ' , stale printString , ', two-entry rounds ' , grouped printString , ', conflicts '
-  , conflicts printString , ', clean ' , clean printString , ', mismatches ' , mismatches size printString) displayNl.
+  , conflicts printString , ', clean ' , clean printString , ', atoms drawn inside values or keys ' , nested printString
+  , ', mismatches ' , mismatches size printString) displayNl.
 c that: '2000 seeded pairs, delta validation verified against the full one: no mismatch'
   is: mismatches asArray equals: #().
 c that: 'every delta validation was verified, and the pairs reached the delta path'
-  is: { verified = deltas. deltas > 1500. stale > 200. grouped > 200 } equals: #(true true true true).
+  is: { verified = deltas. deltas > 1500. stale > 200. grouped > 200. nested > 500 } equals: #(true true true true true).
 c that: 'the pairs reach both outcomes'
   is: { conflicts > 100. clean > 100 } equals: #(true true).
 space close.

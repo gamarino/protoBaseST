@@ -146,7 +146,7 @@ PBCodec class >> _instantHigh
 PBCodec class >> canonical: aValue
   | stack result |
   result := self _canonicalOpen: aValue depth: 0 on: nil.
-  (result isKindOf: _PBValueFrame) ifFalse: [^ result].
+  (result class == _PBValueFrame) ifFalse: [^ result].
   stack := OrderedCollection with: result.
   [stack isEmpty] whileFalse: [
     | frame r |
@@ -156,7 +156,7 @@ PBCodec class >> canonical: aValue
         stack removeLast.
         r := self _canonicalClose: frame]
       ifFalse: [r := self _canonicalOpen: frame next depth: frame depth on: stack].
-    (r isKindOf: _PBValueFrame) ifFalse: [
+    (r class == _PBValueFrame) ifFalse: [
       stack isEmpty ifTrue: [result := r] ifFalse: [stack last add: r]]].
   ^ result.
 
@@ -234,11 +234,11 @@ PBCodec class >> valueDepth: aValue
     v := entry key.
     d := entry value.
     items := nil.
-    (v isClassObject not and: [v isKindOf: _PBSequence])
+    ((PBAtom _isAtom: v) not and: [v isClassObject not and: [v isKindOf: _PBSequence]])
       ifTrue: [
         d := d + ((v isKindOf: PBTuple) ifTrue: [2] ifFalse: [1]).
         items := self _field: 'items' of: v base: _PBSequence]
-      ifFalse: [(v isClassObject not and: [v isKindOf: PBFrozenDict])
+      ifFalse: [((PBAtom _isAtom: v) not and: [v isClassObject not and: [v isKindOf: PBFrozenDict]])
         ifTrue: [
           (self _field: 'keys' of: v base: PBFrozenDict) isEmpty
             ifTrue: [d := d + 2]
@@ -293,6 +293,7 @@ PBCodec class >> _tooDeepData
  (@date, @td, @ref, a naive @time or @dt), 3 for an aware @time or @dt (its
  time zone, or its instant form, is an array inside the body)."
 PBCodec class >> _leafContainers: v
+  (PBAtom _isAtom: v) ifTrue: [^ 2].
   v isNil ifTrue: [^ 0].
   (v == true or: [v == false]) ifTrue: [^ 0].
   v isInteger ifTrue: [^ (v between: self _intMin and: self _intMax) ifTrue: [0] ifFalse: [1]].
@@ -307,6 +308,11 @@ PBCodec class >> _leafContainers: v
  whose items the walk of canonical: makes canonical in turn."
 PBCodec class >> _canonicalOpen: v depth: d on: aStack
   | frame kind items inner result |
+  "An atom first, by class identity: the walk runs under the space root when a commit's build is saved and
+   when a validation token is computed, where no message goes to an application atom (P-C, P4-46)."
+  (PBAtom _isAtom: v) ifTrue: [
+    d + 2 > self maxValueDepth ifTrue: [^ self _tooDeep].
+    ^ self _checkReference: v].
   v isClassObject ifFalse: [
     (v isKindOf: PBTuple) ifTrue: [kind := #tuple. inner := d + 2. items := self _field: 'items' of: v base: _PBSequence].
     (kind isNil and: [v isKindOf: PBFrozenList]) ifTrue: [
@@ -370,6 +376,7 @@ PBCodec class >> _canonicalClose: aFrame
 "The canonical form of the scalar v (anything canonical:'s walk does not
  open as a container)."
 PBCodec class >> _canonicalLeaf: v
+  (PBAtom _isAtom: v) ifTrue: [^ self _checkReference: v].
   v isNil ifTrue: [^ v].
   (v == true or: [v == false]) ifTrue: [^ v].
   v isClassObject ifTrue: [^ self _refuse: v because: 'a class is not a value'].
@@ -412,7 +419,12 @@ PBCodec class >> _canonicalLeaf: v
  String one, must be valid UTF-8 (_checkUTF8:). Shared by _canonicalLeaf: and the atom token of
  PBKeys exactToken:, which answers without encoding."
 PBCodec class >> _checkReference: v
-  ((v respondsTo: #tag) and: [v tag isString]) ifTrue: [self _checkUTF8: v tag].
+  | tag |
+  "An atom's tag through the engine's read (PBAtom _tagOf:, P-C); a PBUnresolvedRef is the engine's own."
+  tag := (PBAtom _isAtom: v)
+    ifTrue: [PBAtom _tagOf: v]
+    ifFalse: [(v respondsTo: #tag) ifTrue: [v tag] ifFalse: [nil]].
+  tag isString ifTrue: [self _checkUTF8: tag].
   ^ v.
 
 PBCodec class >> _refuse: v because: aString
@@ -428,6 +440,7 @@ PBCodec class >> _checkUTF8: aString
   ^ aString.
 
 PBCodec class >> _isReference: v
+  (PBAtom _isAtom: v) ifTrue: [^ true].
   ^ v isClassObject not and: [(v respondsTo: #isPBReference) and: [v isPBReference == true]].
 
 "The instance variable aName of v as aBaseClass declares it: a subclass's
@@ -554,6 +567,10 @@ PBCodec class >> toWire: aValue atomRef: aBlock for: aHolder
  tree node rebuilt around a stored value): a decoded value is not writable by
  construction."
 PBCodec class >> wireOf: aValue atomRef: aBlock for: aHolder
+  "An atom, by class identity (PBAtom _isAtom:, _isOpaque:): a build's references are encoded under the
+   space root, where no message goes to an application atom (P-C)."
+  ((PBAtom _isAtom: aValue) and: [(PBAtom _isOpaque: aValue) not]) ifTrue: [
+    ^ aBlock value: aValue].
   aValue isNil ifTrue: [^ aValue].
   (self _isAbsence: aValue) ifTrue: [
     ^ PBNotSupportedError signal: (aHolder isString ifTrue: [aHolder] ifFalse: [aHolder value]) , ': '
@@ -562,10 +579,6 @@ PBCodec class >> wireOf: aValue atomRef: aBlock for: aHolder
   (aValue == true or: [aValue == false]) ifTrue: [^ aValue].
   (aValue isInteger and: [aValue between: self _intMin and: self _intMax]) ifTrue: [^ aValue].
   aValue isFloat ifTrue: [^ aValue].
-  "An atom, by class identity (PBAtom _isAtom:, _isOpaque:): a build's references are encoded under the
-   space root, where no message goes to an application atom (P-C)."
-  ((PBAtom _isAtom: aValue) and: [(PBAtom _isOpaque: aValue) not]) ifTrue: [
-    ^ aBlock value: aValue].
   ^ self toWire: aValue atomRef: aBlock for: aHolder.
 
 "The block that writes a reference as its pointer: {'@ref': [segment, offset,
@@ -598,7 +611,7 @@ PBCodec class >> _tagged: aTag body: aBody
 PBCodec class >> _wire: aValue ref: aBlock
   | stack result |
   result := self _wireOpen: aValue ref: aBlock on: nil.
-  (result isKindOf: _PBValueFrame) ifFalse: [^ result].
+  (result class == _PBValueFrame) ifFalse: [^ result].
   stack := OrderedCollection with: result.
   [stack isEmpty] whileFalse: [
     | frame r |
@@ -608,7 +621,7 @@ PBCodec class >> _wire: aValue ref: aBlock
         stack removeLast.
         r := self _wireClose: frame]
       ifFalse: [r := self _wireOpen: frame next ref: aBlock on: stack].
-    (r isKindOf: _PBValueFrame) ifFalse: [
+    (r class == _PBValueFrame) ifFalse: [
       stack isEmpty ifTrue: [result := r] ifFalse: [stack last add: r]]].
   ^ result.
 
@@ -616,6 +629,7 @@ PBCodec class >> _wire: aValue ref: aBlock
  on aStack (nil for the first value)."
 PBCodec class >> _wireOpen: v ref: aBlock on: aStack
   | frame |
+  (PBAtom _isAtom: v) ifTrue: [^ aBlock value: v].
   (v isKindOf: _PBSequence) ifTrue: [
     frame := _PBValueFrame kind: ((v isKindOf: PBTuple) ifTrue: [#tuple] ifFalse: [#list])
       source: v items: (self _field: 'items' of: v base: _PBSequence) depth: 0].
@@ -733,7 +747,7 @@ PBCodec class >> _allWireScalars: anArray
 PBCodec class >> fromWire: aTree resolver: aResolver
   | stack result |
   result := self _fromWireOpen: aTree depth: 0 resolver: aResolver on: nil.
-  (result isKindOf: _PBValueFrame) ifFalse: [^ result].
+  (result class == _PBValueFrame) ifFalse: [^ result].
   stack := OrderedCollection with: result.
   [stack isEmpty] whileFalse: [
     | frame r |
@@ -743,7 +757,7 @@ PBCodec class >> fromWire: aTree resolver: aResolver
         stack removeLast.
         r := self _fromWireClose: frame]
       ifFalse: [r := self _fromWireOpen: frame next depth: frame depth resolver: aResolver on: stack].
-    (r isKindOf: _PBValueFrame) ifFalse: [
+    (r class == _PBValueFrame) ifFalse: [
       stack isEmpty
         ifTrue: [result := r]
         ifFalse: [self _fromWireAdd: r to: stack last resolver: aResolver]]].
@@ -764,7 +778,7 @@ PBCodec class >> _fromWireOpen: aTree depth: d resolver: aResolver on: aStack
     frame := _PBValueFrame kind: #list source: aTree items: aTree depth: d + 1].
   (aTree isKindOf: MessagePackMap) ifTrue: [
     frame := self _fromTagged: aTree depth: d resolver: aResolver.
-    (frame isKindOf: _PBValueFrame) ifFalse: [^ frame]].
+    (frame class == _PBValueFrame) ifFalse: [^ frame]].
   (aTree isKindOf: MessagePackExt) ifTrue: [
     ^ PBCorruptionError signal: 'PBCodec: a msgpack ext value (type ' , aTree type printString
       , ') is never a canonical value'].
@@ -1019,8 +1033,10 @@ PBCodec class >> _loadKeyAtoms: k resolver: aResolver
   [stack isEmpty] whileFalse: [
     | each |
     each := stack removeLast.
-    (each isKindOf: PBAtom) ifTrue: [aResolver loadKey: each].
-    (each isKindOf: PBTuple) ifTrue: [each asArray reverseDo: [:item | stack addLast: item]]].
+    "An atom by class identity: a node holding key atoms is decoded under the space root (P-C)."
+    (PBAtom _isAtom: each)
+      ifTrue: [aResolver loadKey: each]
+      ifFalse: [(each isKindOf: PBTuple) ifTrue: [each asArray reverseDo: [:item | stack addLast: item]]]].
 
 PBCodec class >> _decodeRef: aBody resolver: aResolver
   | f segment offset tag bytes |

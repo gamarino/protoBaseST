@@ -1356,7 +1356,8 @@ _PBLoadResolver >> refTo: aSegmentBytes offset: anOffset tag: aTag
 "Loads anAtom, a map key just decoded, within the chain (PBCorruptionError
  when its record is one being decoded)."
 _PBLoadResolver >> loadKey: anAtom
-  anAtom pointer isNil ifFalse: [anAtom _loadedWithin: chain].
+  "The pointer by the engine's read: a key is decoded under the space root (P-C)."
+  (PBAtom _pointerOf: anAtom) isNil ifFalse: [anAtom _loadedWithin: chain].
 
 "The records of the segment aUUID (a UUID, its 16 bytes or its 32 hexadecimal
  digits), walked from offset 26: an Array of { offset. PBRecordHeader. payload }.

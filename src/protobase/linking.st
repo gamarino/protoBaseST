@@ -252,10 +252,10 @@ PBLinking class >> linkedVersionsIn: aValue do: aBlock
   pending := OrderedCollection with: aValue.
   [pending isEmpty] whileFalse: [ | v |
     v := pending removeLast.
-    (v isClassObject not and: [v isKindOf: PBAtom])
+    (PBAtom _isAtom: v)
       ifTrue: [
         v _link isNil ifFalse: [aBlock value: v].
-        v pointer isNil ifTrue: [
+        (PBAtom _pointerOf: v) isNil ifTrue: [
           v _state keysAndValuesDo: [:name :field | pending addLast: field]]]
       ifFalse: [
         (v isClassObject not and: [(v isKindOf: PBTuple) or: [v isKindOf: PBFrozenList]]) ifTrue: [

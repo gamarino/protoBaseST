@@ -71,13 +71,9 @@ Object subclass: #BehaviourCommitter.
 BehaviourCommitter >> commit: aTransaction
   ^ [aTransaction commit. 'ok'] on: Error do: [:e | e class name].
 
-| c base n storage space db reader write conflict t t1 t2 results |
+| c base storage space db reader write conflict t t1 t2 results |
 c := Check new.
 base := FileSystem temp / ('pbst-prepass-behaviour-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
-n := 0.
-"A new space whose root 'd' holds k0..k999."
-storage := nil. space := nil. db := nil.
-(n := 0).
 "A transaction that read the 1000 keys and writes aKey."
 reader := [:aKey | | x d |
   x := db newTransaction.
@@ -90,6 +86,7 @@ conflict := [:aTx | [aTx commit. 'no conflict'] on: PBConflictError do: [:e | e 
 storage := BehaviourStorage path: (base / 'space') pathString atomCacheEntries: 0.
 space := BehaviourSpace storage: storage lockTimeout: 600000.
 db := space newDatabase: 'db'.
+"The root 'd' holds k0..k999."
 db newTransactionDo: [:x | | d | d := x newDictionary. 0 to: 999 do: [:i | d := d setAt: 'k' , i printString value: i].
   x setRootObject: 'd' value: d].
 

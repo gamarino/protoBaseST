@@ -31,13 +31,17 @@
   off by default: `PBDatabase >> verifyDelta:` (every delta validation checked against the full one), the
   commit trace, the round flag (P4-14) and `PBRootHeld`. The conformance scenarios run in the group mode too
   (`tests/conformance/concurrency_scenarios_group.sh`). Fix round 1: the diff and the save under the root read
-  atoms through the engine (`PBAtom _isAtom:`, `_pointerOf:`, `_tagOf:`), so an application atom's `tag`,
-  `pointer`, `oid` and `isKindOf:` are never sent there (P4-46); the P-C probe takes the delta path. A commit
+  a top-level atom through the engine (`PBAtom _isAtom:`, `_pointerOf:`, `_tagOf:`); fix round 2 extends this
+  to an atom at any depth of a value or a key (the canonical, wire, key and decode walks recognise it first, by
+  class identity), so `tag`, `pointer`, `isKindOf:`, `isClassObject`, `respondsTo:` and `isPBReference` are
+  not sent to it on the paths the probe drives (P4-46 lists them); the P-C probe takes the delta path and has
+  nested-atom and atom-key cases. A commit
   over a `space.root` of version 5 or above is refused before its pre-pass, so a stale read reports
   `PBNotSupportedError`, never `PBConflictError` (P4-53). `tests/unit/prepass_behaviour.st` measures the
   protocol through the storage alone (queued commits, root locks, loads under the lock), and
   `delta_equivalence.st` draws wider pairs: key and value forms, boxed values, nested tuples, positional
-  reads, roots replaced by another class, stale pre-passes and two-entry rounds.
+  reads, roots replaced by another class, stale pre-passes, two-entry rounds, and atoms held inside values and
+  keys.
 
 - **Linked collections: nothing of the application under the root; `state` records** (phase 4, Task 9 fix
   round 1; `proto_db` rc6 P-C, base.py `__getattr__`, R47). The commit's validation and reapplication send no

@@ -268,12 +268,21 @@ PBKeys class >> _preview: anObject
 PBKeys class >> _orderKey: aValue
   "A tuple's key is the tuple of its items' keys, folded with an explicit stack."
   ^ _PBValueFrame fold: aValue
-    children: [:v | (v isClassObject not and: [v isKindOf: PBTuple]) ifTrue: [v asArray] ifFalse: [nil]]
+    children: [:v | self _tupleItems: v]
     leaf: [:v | self _orderKeyLeaf: v]
     node: [:v :keys | self _key: 13 payload: keys].
 
+"The items of v when it is a tuple, else nil. An atom is recognised first, by class identity (PBAtom
+ _isAtom:): keys are computed under the space root when a commit is reapplied and saved, where no message
+ goes to an application atom (P-C, P4-46)."
+PBKeys class >> _tupleItems: v
+  (PBAtom _isAtom: v) ifTrue: [^ nil].
+  (v isClassObject not and: [v isKindOf: PBTuple]) ifTrue: [^ v asArray].
+  ^ nil.
+
 "The order key of v, which is not a tuple."
 PBKeys class >> _orderKeyLeaf: v
+  (PBAtom _isAtom: v) ifTrue: [^ self _key: 14 payload: (self _unsignedBigEndian: (self _oidBytes: (self _oidOf: v)))].
   v isNil ifTrue: [^ self _key: 1 payload: 0].
   v == false ifTrue: [^ self _key: 2 payload: 0].
   v == true ifTrue: [^ self _key: 2 payload: 1].
@@ -317,7 +326,7 @@ PBKeys class >> _orderKeyLeaf: v
 "The oid of anAtom: its record's (a stub loads it), or, for an atom that is
  not stored, the one it draws on first need (PBAtom >> oid, ProtoBase D21)."
 PBKeys class >> _oidOf: anAtom
-  ^ anAtom oid.
+  ^ anAtom _oid.
 
 PBKeys class >> _oidBytes: anOid
   (anOid isKindOf: ByteArray) ifTrue: [^ anOid].
@@ -513,7 +522,7 @@ PBKeys class >> exactToken: aValue
   "An atom's token is a constant: answered without encoding, after the one check canonical:
    makes of a reference (PBCodec _checkReference:, the UTF-8 of its tag). PBMutableObject is
    not an atom; a PBUnresolvedRef takes the general path."
-  ((aValue isClassObject not and: [aValue isKindOf: PBAtom]) and: [aValue isPBReference == true]) ifTrue: [
+  (PBAtom _isAtom: aValue) ifTrue: [
     PBCodec _checkReference: aValue.
     ^ self atomToken].
   ^ MessagePack encode: (PBCodec toWire: aValue atomRef: PBCodec tokenRef).
@@ -568,12 +577,13 @@ PBKeys class >> _keyId: aKey mode: aMode
     reason isNil ifFalse: [^ PBValidationError signal: 'PBCodec: ' , reason]].
   "A tuple is { 'tuple' } and its items' ids, folded with an explicit stack."
   ^ _PBValueFrame fold: aKey
-    children: [:k | (k isClassObject not and: [k isKindOf: PBTuple]) ifTrue: [k asArray] ifFalse: [nil]]
+    children: [:k | self _tupleItems: k]
     leaf: [:k | self _scalarKeyId: k mode: aMode]
     node: [:k :ids | { 'tuple' } , ids].
 
 "The map-key id of k, which is not a tuple (_keyId:mode:)."
 PBKeys class >> _scalarKeyId: k mode: aMode
+  (PBAtom _isAtom: k) ifTrue: [^ self _orderKeyLeaf: k].
   k isClassObject ifTrue: [^ { 'other'. k }].
   k == true ifTrue: [^ self _key: 3 payload: 1].
   k == false ifTrue: [^ self _key: 3 payload: 0].
@@ -603,7 +613,7 @@ PBKeys class >> _unkeyableReason: aKey legacyAllowed: aBoolean
     entry := stack removeLast.
     k := entry at: 1.
     n := entry at: 2.
-    (k isClassObject not and: [k isKindOf: PBTuple])
+    (self _tupleItems: k) notNil
       ifTrue: [
         | items |
         items := k asArray.
@@ -617,6 +627,7 @@ PBKeys class >> _unkeyableReason: aKey legacyAllowed: aBoolean
 
 "Why k, which is not a tuple, can never be a map key, or nil."
 PBKeys class >> _scalarUnkeyableReason: k legacyAllowed: aBoolean
+  (PBAtom _isAtom: k) ifTrue: [^ nil].
   k isClassObject ifTrue: [^ nil].
   ((k isKindOf: PBFrozenList) or: [(k isKindOf: Array) or: [k isKindOf: OrderedCollection]]) ifTrue: [
     ^ 'a list cannot be a map key'].
@@ -670,7 +681,8 @@ PBKeys class >> _holds: k satisfying: aBlock
   [stack isEmpty] whileFalse: [
     | each |
     each := stack removeLast.
-    each isClassObject ifFalse: [
+    "An atom is never a datetime and never a tuple: skipped by class identity (P-C)."
+    ((PBAtom _isAtom: each) or: [each isClassObject]) ifFalse: [
       (each isKindOf: PBTuple)
         ifTrue: [
           | items |
@@ -683,10 +695,11 @@ PBKeys class >> _holds: k satisfying: aBlock
  allocation: most keys hold none)."
 PBKeys class >> _holdsZoned: k
   (self _isZoned: k) ifTrue: [^ true].
-  (k isClassObject not and: [k isKindOf: PBTuple]) ifFalse: [^ false].
+  (self _tupleItems: k) isNil ifTrue: [^ false].
   ^ self _holds: k satisfying: [:each | self _isZoned: each].
 
 PBKeys class >> _isZoned: k
+  (PBAtom _isAtom: k) ifTrue: [^ false].
   ^ k isClassObject not and: [(k isKindOf: DateTime) and: [k isNaive not]].
 
 "The index paths, within k, of its aware and format-3 datetimes."
@@ -702,7 +715,7 @@ PBKeys class >> _zonedPathsOf: k prefix: anArray
     path := entry at: 2.
     (self _isZoned: each)
       ifTrue: [out add: path]
-      ifFalse: [(each isClassObject not and: [each isKindOf: PBTuple]) ifTrue: [
+      ifFalse: [(self _tupleItems: each) notNil ifTrue: [
         | items |
         items := each asArray.
         items size to: 1 by: -1 do: [:i | stack addLast: (Array with: (items at: i) with: path , { i })]]]].

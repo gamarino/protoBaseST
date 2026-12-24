@@ -281,3 +281,8 @@ PBLink>>_setTransaction:root:basePointer:
 _PBIntentions>>_setOp:previous:size:
 PBLinking class>>_initializeFineGrained:
 PBIndexedCollection>>_setLink:intentions:whole:
+# The indexes of the instance variables the engine reads of an atom under the space root (P4-46, Task 10
+# fix round 2), computed once when the module loads.
+PBAtom class>>_initializeFieldIndexes
+PBOpaqueAtom class>>_initializeFieldIndexes
+PBEntityRecord class>>_initializeFieldIndexes

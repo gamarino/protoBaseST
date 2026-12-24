@@ -114,7 +114,16 @@ Import from: 'protobase/migrations'.
 Import from: 'protobase/semsession'.
 Import from: 'protobase/validtime'.
 
-PBAtom subclass: #PBEntityRecord instanceVariableNames: 'recordTypeName'.
+PBAtom subclass: #PBEntityRecord instanceVariableNames: 'recordTypeName' classVariableNames: 'RecordTypeNameIndex'.
+
+"The index of recordTypeName, computed once when the module loads (PBAtom _tagOf: reads it)."
+PBEntityRecord class >> _recordTypeNameIndex
+  ^ RecordTypeNameIndex.
+
+PBEntityRecord class >> _initializeFieldIndexes
+  RecordTypeNameIndex isNil ifTrue: [RecordTypeNameIndex := PBEntityRecord allInstVarNames indexOf: 'recordTypeName'].
+
+PBEntityRecord _initializeFieldIndexes.
 PBOpaqueAtom subclass: #PBStoredEntityRecord.
 Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.

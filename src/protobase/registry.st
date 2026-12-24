@@ -410,7 +410,8 @@ PBTypeRegistry class >> unloadedAtomFor: aTag at: aPointer storage: aStorage
  reader's PBCorruptionError for a record that needs itself stays as a defence
  against damaged data). Atoms are immutable and built from atoms that exist
  already, so the references of unsaved atoms form no cycle."
-Object subclass: #PBAtom instanceVariableNames: 'oid pointer storage saved memo slots'.
+Object subclass: #PBAtom instanceVariableNames: 'oid pointer storage saved memo slots'
+  classVariableNames: 'PointerIndex SavedIndex'.
 
 "The declared type name, two or more dotted ASCII identifiers; nil for an
  abstract class (never registered)."
@@ -720,17 +721,19 @@ PBAtom class >> _isOpaque: aValue
     cls := cls superclass].
   ^ false.
 
-"The instance variable aName of anAtom as aClass (PBAtom or an engine subclass) declares it."
-PBAtom class >> _field: aName of: anAtom in: aClass
-  ^ anAtom instVarAt: (aClass allInstVarNames indexOf: aName).
+"The indexes of the instance variables the engine reads (pointer, saved), computed once when the module
+ loads (_initializeFieldIndexes) and never changed: a subclass appends its own variables after them."
+PBAtom class >> _initializeFieldIndexes
+  PointerIndex isNil ifTrue: [PointerIndex := PBAtom allInstVarNames indexOf: 'pointer'].
+  SavedIndex isNil ifTrue: [SavedIndex := PBAtom allInstVarNames indexOf: 'saved'].
 
 "pointer, read by the engine: the stub's pointer, else the place its save recorded (a _PBPlace, engine
  class), else nil."
 PBAtom class >> _pointerOf: anAtom
   | p place |
-  p := self _field: 'pointer' of: anAtom in: PBAtom.
+  p := anAtom instVarAt: PointerIndex.
   p isNil ifFalse: [^ p].
-  place := self _field: 'saved' of: anAtom in: PBAtom.
+  place := anAtom instVarAt: SavedIndex.
   place isNil ifTrue: [^ nil].
   ^ place pointer.
 
@@ -743,8 +746,8 @@ PBAtom class >> _tagOf: anAtom
   entity := Smalltalk at: #PBEntityRecord ifAbsent: [nil].
   cls := anAtom class.
   [cls isNil] whileFalse: [
-    cls == PBOpaqueAtom ifTrue: [^ self _field: 'referencedName' of: anAtom in: PBOpaqueAtom].
-    (entity notNil and: [cls == entity]) ifTrue: [^ self _field: 'recordTypeName' of: anAtom in: entity].
+    cls == PBOpaqueAtom ifTrue: [^ anAtom instVarAt: PBOpaqueAtom _referencedNameIndex].
+    (entity notNil and: [cls == entity]) ifTrue: [^ anAtom instVarAt: entity _recordTypeNameIndex].
     cls == PBAtom ifTrue: [^ PBTypeRegistry tagFor: anAtom class].
     cls := cls superclass].
   ^ PBTypeRegistry tagFor: anAtom class.
@@ -972,16 +975,18 @@ _PBOidPool class >> _initializePool
   Pool := Atom on: ByteArray new.
 
 _PBOidPool _initializePool.
+PBAtom _initializeFieldIndexes.
 
 "ProtoBase Atom.__eq__: the same object, or another atom of the same oid."
 PBAtom >> = anObject
   self == anObject ifTrue: [^ true].
-  (anObject isClassObject not and: [anObject isKindOf: PBAtom]) ifFalse: [^ false].
-  ^ self oid = anObject oid.
+  "The argument by class identity and its oid by the engine's read (P-C: keys are compared under the root)."
+  (PBAtom _isAtom: anObject) ifFalse: [^ false].
+  ^ self _oid = anObject _oid.
 
 "ProtoBase Atom.__hash__: the hash of the oid."
 PBAtom >> hash
-  ^ self oid hash.
+  ^ self _oid hash.
 
 PBAtom >> printOn: aStream
   aStream nextPutAll: self class name; nextPutAll: '('; print: self pointer; nextPut: $).
@@ -1479,7 +1484,14 @@ _PBRecordShape _initializeTable.
  references), its pointer and its decoded fields; anything that needs the
  type's behaviour, a field it does not hold included, is PBNotSupportedError
  naming the type. It is never registered and never written."
-PBAtom subclass: #PBOpaqueAtom instanceVariableNames: 'referencedName'.
+PBAtom subclass: #PBOpaqueAtom instanceVariableNames: 'referencedName' classVariableNames: 'ReferencedNameIndex'.
+
+"The index of referencedName, computed once when the module loads (PBAtom _tagOf: reads it)."
+PBOpaqueAtom class >> _referencedNameIndex
+  ^ ReferencedNameIndex.
+
+PBOpaqueAtom class >> _initializeFieldIndexes
+  ReferencedNameIndex isNil ifTrue: [ReferencedNameIndex := PBOpaqueAtom allInstVarNames indexOf: 'referencedName'].
 
 "Another implementation's record may carry parents; they are kept, never resolved here."
 PBOpaqueAtom class >> isParented
@@ -1549,6 +1561,7 @@ PBOpaqueAtom >> _decodedTwin
     , ' atom has no class registered in this process: protoBaseST never writes it, so it has no decoded twin'.
 
 PBTypeRegistry _initializeRegistry.
+PBOpaqueAtom _initializeFieldIndexes.
 
 "Attribute names sorted by code point (the order key of a str)."
 Object subclass: #_PBNames.
