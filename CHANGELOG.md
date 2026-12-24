@@ -14,7 +14,7 @@
 ### Changed (incompatible)
 
 - **Sets and counted sets compose under the precondition model; multimap reads record their key** (phase 4,
-  Task 11; `proto_db` rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; decisions P4-54 to P4-58). On a
+  Task 11; `proto_db` rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; decisions P4-54 to P4-59). On a
   linked `PBSet`, `has:` records the element's `#element` unit (its presence in the base) unless the version
   itself added or removed it (R9); `remove:` records it too ("still present" or "still absent"); `add:` records
   nothing; `union:` and `difference:` are folds of `add:` and `remove:`; `intersection:` takes `#whole`. On a
@@ -32,8 +32,14 @@
   conflict on a unit whose key is, or holds, an atom no longer sends the atom a message under the root (its
   unit's key id and its text are built by class identity, P4-58). New tests `tests/unit/precondition_sets.st`
   (with rc6-written multimap seeds, `tests/conformance/fetch_rkd_seeds.sh`, pinned) and
-  `tests/unit/precondition_counters.st` (seeded actors); 16 scenarios left the pending list in both modes,
-  and `cs-read-vs-blind` the actors' one.
+  `tests/unit/precondition_counters.st` (actors); 16 scenarios left the pending list in both modes,
+  and `cs-read-vs-blind` the actors' one. Fix round 1: the `#records` unit is checked by real commits, before
+  the commit, after its pre-pass, with no pre-pass and in the group mode, on multimaps proto_db v2.0.0rc4
+  wrote (format 4, committed over; `tests/conformance/fetch_rkd_v4_seeds.sh`, pinned; P4-56), and probed for
+  P-C; the probe found that the load of a stored atom's record, which the diff can run under the root, sent
+  the atom `tag`: the load now names the expected tag through `PBAtom _tagOf:` (P4-59). The counters run
+  with equal shares (32 actors x 10, the fsync test 8 x 50) and `test_concurrent_counters_lose_no_update`
+  interleaves its two increments within each round, as rc6 does (P4-57).
 
 - **The commit protocol: preparation and pre-pass in the caller, delta validation, group commit** (phase 4,
   Task 10; `proto_db` rc6 spec section 8, R31-R36, R39, R64, R65, A-6, P-D, P-F; decisions P4-46 to P4-52).

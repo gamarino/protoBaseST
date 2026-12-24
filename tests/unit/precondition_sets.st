@@ -1,4 +1,4 @@
-"EXPECT: ok 90"
+"EXPECT: ok 107"
 "Set, CountedSet and RepeatedKeysDictionary under the precondition model (phase 4, Task 11; proto_db
  v2.0.0rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; ported from tests/unit/test_precondition_sets.py,
  with the set, counted set and multimap rows of test_set.py, test_counted_set.py,
@@ -15,9 +15,17 @@
 
  PBRepeatedKeysDictionary stays read only (decision P4-10): its reads run on a space proto_db v2.0.0rc6
  wrote, vendored by tests/conformance/fetch_rkd_seeds.sh (pinned by count and SHA-256, checked here, opened
- on a copy): getAt: and has: record #records with the token of the key's records in the base. The rc6
- functions that write a multimap are n/a (P4-10); so is the RepeatedKeysDictionary case of the unlinked
- collection functions.
+ on a copy): getAt: and has: record #records with the token of the key's records in the base. Those rc6
+ seeds have a version-7 space root, which protoBaseST never commits over (P4-53), so the #records unit is
+ validated in real commits on a space proto_db v2.0.0rc4 wrote (format 4; fetch_rkd_v4_seeds.sh, pinned
+ the same way), in four modes: before the commit, after its pre-pass, with no pre-pass, and in the group
+ mode (review I1). The rc6 functions that write a multimap are n/a (P4-10); so is the
+ RepeatedKeysDictionary case of the unlinked collection functions.
+
+ Two expectations differ in form from rc6's: test_reapply_matches_serial_replay draws its 200 logs from
+ protoST's Random (seed 7), not Python's, and compares the counts of the elements 0 to 3 (its whole domain)
+ rather than the dictionaries; the expected #records token of the read rows is taken from the base multimap
+ the test opens (PBTokens of: its records of k), which proto_db wrote, not from a value rc6 records.
 
  The A-3 cases (an indexed collection's removal records its declared fine unit) are Task 14's (pre-flight
  F20): test_reapplied_set_keeps_the_exact_form and test_reapplied_counted_set_keeps_the_exact_form are
@@ -45,9 +53,53 @@ SetsCollidingCounted >> _bucketHash: anElement
   ^ 0.
 { SetsColliding. SetsCollidingHash. SetsCollidingCounted } do: [:each | PBTypeRegistry register: each].
 
+"The spaces of the #records commits (review I1 of Task 11), one class per mode, none changed once built.
+ SetsRecordsSpace: before: aBlock runs aBlock once, after the next commit's pre-pass and before the commit is
+ queued (rc6 before_lock_step; as tests/unit/prepass.st), so the commit is validated by the diff R0 -> R1
+ under the root (R65). SetsRecordsFullSpace answers no published record to the pre-pass (pre-flight F31), so
+ the commit is validated fully against R1 under the root. SetsRecordsGroupSpace holds a filler commit first in
+ every round, so the commit is the round's second entry and validated by the diff (rc6 tests/support/modes.py
+ group mode; as GroupModeSpace in tests/conformance/_scenario_ops.st)."
+PBObjectSpace subclass: #SetsRecordsSpace instanceVariableNames: 'pending'.
+SetsRecordsSpace >> before: aBlock
+  pending isNil ifTrue: [pending := Atom on: nil].
+  pending swap: [:old | aBlock].
+SetsRecordsSpace >> _commitEntry: anEntry
+  | action |
+  (anEntry transaction notNil and: [pending notNil]) ifTrue: [
+    action := nil.
+    pending swap: [:old | action := old. nil].
+    action isNil ifFalse: [action value]].
+  ^ super _commitEntry: anEntry.
+SetsRecordsSpace subclass: #SetsRecordsFullSpace.
+SetsRecordsFullSpace >> _publishedRecordFor: aTransaction
+  ^ nil.
+SetsRecordsSpace subclass: #SetsRecordsGroupSpace instanceVariableNames: 'fillers'.
+SetsRecordsGroupSpace >> _newRunner
+  fillers := Atom on: 0.
+  ^ PBRoundRunner space: self publisher: (SetsRecordsGroupPublisher space: self).
+SetsRecordsGroupSpace >> fillers
+  ^ fillers value.
+SetsRecordsGroupSpace >> _nextFiller
+  | n |
+  fillers swap: [:old | n := old + 1. n].
+  ^ n.
+PBPublisher subclass: #SetsRecordsGroupPublisher.
+SetsRecordsGroupPublisher >> publishGroup: entries
+  | filler results |
+  (entries anySatisfy: [:e | e transaction notNil]) ifFalse: [^ super publishGroup: entries].
+  filler := (space openDatabase: 'filler') newTransaction.
+  filler setRootObject: 'n' value: space _nextFiller.
+  filler _commitThrough: [:entry |
+    results := super publishGroup: { entry } , entries.
+    (results first == true or: [results first == #locked]) ifFalse: [
+      ^ (Array new: entries size) atAllPut: (PBUnexpectedError new messageText:
+        'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
+  ^ results allButFirst.
+
 | c base space db element count records whole seedSet write members counts conflict pre a b s r tr before
   typed rkdDir rkdSpace rkdDb sums nested unlinked fresh bulk expected txs mine theirs snapshot rng start
-  model ok merged idx loaded again hits |
+  model ok merged idx loaded again hits v4Dir v4Open outcome decided rkdRead |
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-sets-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -290,7 +342,7 @@ c that: 'the text of a #count conflict is rc6''s'
 
 "--- RepeatedKeysDictionary: reads of a multimap proto_db wrote (P4-10) ---"
 
-rkdDir := (FileSystem workingDirectory / '..' / 'conformance' / 'vectors-rkd').
+rkdDir := '../conformance/vectors-rkd' asFileReference.
 sums := ((rkdDir / 'SHA256SUMS') contents lines reject: [:l | l isEmpty]) collect: [:l | { l copyFrom: 1 to: 64. l copyFrom: 67 to: l size }].
 c that: 'the vendored multimap space: two files, each matching its pinned SHA-256'
   is: { sums size. ((rkdDir / 'SHA256SUMS') binaryContents sha256 hex asLowercase).
@@ -333,6 +385,66 @@ c that: 'the records of k differ between the two multimaps: the delta check sees
   equals: { records value: 'k' }.
 tr abort.
 rkdSpace close.
+
+"--- RepeatedKeysDictionary #records in real commits (review I1 of Task 11; P4-56). The rc6 seeds above have a
+ space root of version 7, which protoBaseST reads but never commits over (P4-53); these are written by proto_db
+ v2.0.0rc4 (format 4), vendored by tests/conformance/fetch_rkd_v4_seeds.sh (pinned by count and SHA-256, checked
+ here, opened on a copy): 'r' = {k: r0}, 'm' = {k: 1}, and 'r2' = r set_at: j, derived from r in a later
+ commit, so its records of k are r's (one stored CountedSet, one pointer). A transaction reads r and writes
+ another root; a concurrent commit replaces r by another stored multimap (protoBaseST writes no multimap,
+ P4-10: it sets a root to a multimap proto_db stored). Each case runs on a new copy, in four modes: the
+ concurrent commit lands before the commit (the pre-pass validates against R0 in the caller), or after its
+ pre-pass (SetsRecordsSpace: the diff under the root), with no pre-pass record (SetsRecordsFullSpace: the full
+ validation under the root), or in the group mode (SetsRecordsGroupSpace: the diff, after a filler); the delta
+ verification is on in every mode, so a diff that disagrees with the full validation fails the commit. ---"
+
+v4Dir := '../conformance/vectors-rkd-v4' asFileReference.
+sums := ((v4Dir / 'SHA256SUMS') contents lines reject: [:l | l isEmpty]) collect: [:l | { l copyFrom: 1 to: 64. l copyFrom: 67 to: l size }].
+c that: 'the vendored writable multimap space: two files, each matching its pinned SHA-256'
+  is: { sums size. ((v4Dir / 'SHA256SUMS') binaryContents sha256 hex asLowercase).
+    sums allSatisfy: [:each | (v4Dir / each last) binaryContents sha256 hex asLowercase = each first] }
+  equals: #(2 'd6ea5d1379de3f716f7c4d92cbc1c8972916f9e9162d63ebc0c7d9ef11b82c0c' true).
+"A new space of aClass over a new copy of the vendored files (the database 'filler' created for the group
+ mode, the delta verification and the trace on)."
+v4Open := [:aClass :name | | dir sp |
+  dir := base / name.
+  dir ensureCreateDirectory.
+  (v4Dir / 'space') children do: [:f | (dir / f basename) binaryContents: f binaryContents].
+  sp := aClass storage: (PBFileStorage path: dir pathString).
+  aClass == SetsRecordsGroupSpace ifTrue: [sp newDatabase: 'filler'].
+  (sp openDatabase: 'db') verifyDelta: true.
+  sp].
+outcome := [:t | [t commit. 'no conflict'] on: Error do: [:err | err return: err messageText]].
+"The validation events of aTransaction in the space's trace."
+decided := [:sp :t | ((sp _commitTrace ifNil: [#()]) select: [:e | (e at: 2) == t and: [#(#full #delta #verified #candidate) includes: e first]])
+  collect: [:e | e first]].
+rkdRead := Dictionary new.
+rkdRead at: #getAt: put: [:m :k | m getAt: k]; at: #has: put: [:m :k | m has: k].
+{ 'before the commit' -> { SetsRecordsSpace. false. #(#candidate) }.
+  'after the pre-pass' -> { SetsRecordsSpace. true. #(#delta #verified) }.
+  'with no pre-pass' -> { SetsRecordsFullSpace. true. #(#full) }.
+  'in the group mode' -> { SetsRecordsGroupSpace. true. #(#delta #verified) } } doWithIndex: [:mode :i |
+  { { #getAt:. 'k'. 'm'. 'The records of key ''k'' of root ''r'' of database ''db'' was changed by a concurrent commit (unit RECORDS)' }.
+    { #getAt:. 'k'. 'r2'. 'no conflict' }.
+    { #has:. 'j'. 'r2'. 'The records of key ''j'' of root ''r'' of database ''db'' was changed by a concurrent commit (unit RECORDS)' }.
+    { #has:. 'k'. 'r2'. 'no conflict' } } doWithIndex: [:row :j | | sp d t change |
+    sp := v4Open value: mode value first value: 'rkd-v4-' , i printString , '-' , j printString.
+    d := sp openDatabase: 'db'.
+    t := d newTransaction.
+    (rkdRead at: row first) value: (t getRootObject: 'r') value: (row at: 2).
+    t setRootObject: 'w' value: j.
+    change := [d newTransactionDo: [:y | y setRootObject: 'r' value: (y getRootObject: (row at: 3))]].
+    (mode value at: 2) ifTrue: [sp before: change] ifFalse: [change value].
+    sp _traceCommits: true.
+    c that: 'a read of a stored multimap, ' , row first , ' ' , (row at: 2) , ', against r replaced by ' , (row at: 3)
+        , ' ' , mode key , ': rc6''s #records outcome, decided where the mode decides'
+      is: { outcome value: t.
+        decided value: sp value: t.
+        d newTransactionDo: [:y | { y getRootObject: 'w'. (y getRootObject: 'r') has: 'j' }] }
+      equals: ((row at: 4) = 'no conflict'
+        ifTrue: [{ 'no conflict'. mode value at: 3. { j. true } }]
+        ifFalse: [{ row at: 4. (mode value at: 2) ifTrue: [mode value at: 3] ifFalse: [#()]. { nil. (row at: 3) = 'r2' } }]).
+    sp close]].
 
 "--- an unlinked value replaces (R11): Set, CountedSet, Dictionary, HashDictionary; the RepeatedKeysDictionary
  case is n/a (P4-10). A bulk value is built by fromIterable: for the sets; protoBaseST has no from_items for the

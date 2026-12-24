@@ -6,8 +6,9 @@
  PBDatabase >> run:retries:backoff: increments; every actor counts its own attempts and commits and
  answers them, and the driver waits on every actor's Future (no shared mutable state, no clock: the
  commits are ordered by the space's round runner and the conflicts they meet; a bound of 300 s on each
- Future is a failure report, never an ordering). The shares come from a seeded Random (seed 11), so a run
- is reproducible in its totals, not in its interleaving, which the operating system decides.
+ Future is a failure report, never an ordering). Every actor runs the same share, as rc6's threads do
+ (PER_THREAD), so a run is reproducible in its totals, not in its interleaving, which the operating system
+ decides.
 
  The workloads are rc6's: a plain Integer root read and rewritten (its #root precondition conflicts and
  retries), the key 'n' of a PBDictionary root read and rewritten (the key's precondition), a
@@ -17,10 +18,11 @@
 
  Differences from rc6, recorded (decision P4-57): protoBaseST has no MemoryStorage and no durability
  choice (its PBFileStorage always syncs, rc6's default 'fsync'), so every workload runs once, on a
- PBFileStorage, and the 32 threads x 200 increments of rc6 are 6 actors with 300 increments in all (rc6's
- fsync test runs 8 x 50: here 8 actors with 400 in all); the RepeatedKeysDictionary workload is n/a
- (P4-10: a multimap stays read only). rc6 test_transactions.py test_concurrent_counters_lose_no_update runs here
- too, at rc6's size: 8 actors x 15 rounds of an Integer increment and a counted set add."
+ PBFileStorage, and the 32 threads x 200 increments of rc6 are 32 actors x 10 (rc6's thread count, a
+ smaller share: every commit syncs); rc6's fsync test runs at its own size, 8 actors x 50. The
+ RepeatedKeysDictionary workload is n/a (P4-10: a multimap stays read only). rc6 test_transactions.py
+ test_concurrent_counters_lose_no_update runs here too, at rc6's size and in its shape: 8 actors x 15 rounds,
+ each round an Integer increment run then a counted set add run."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -46,42 +48,45 @@ CounterActor >> dictionary: tr
   tr setRootObject: 'c' value: (d setAt: 'n' value: (d getAt: 'n') + 1).
 CounterActor >> hit: tr
   tr setRootObject: 'hits' value: ((tr getRootObject: 'hits') add: 'hit').
-"rc6 test_transactions.py test_concurrent_counters_lose_no_update: each round increments the Integer root 'n'
- and adds to the counted set 'c', two runs."
-CounterActor >> both: tr
-  tr setRootObject: 'n' value: (tr getRootObject: 'n') + 1.
 CounterActor >> hitC: tr
   tr setRootObject: 'c' value: ((tr getRootObject: 'c') add: 'hit').
-"anInteger rounds of both: then hitC:, each its own run:, answering { commits. attempts }."
+"rc6 test_transactions.py test_concurrent_counters_lose_no_update: anInteger rounds, each an increment of the
+ Integer root 'n' (int:) then an add to the counted set 'c' (hitC:), each its own run:, interleaved within the
+ round as rc6's worker does; answers { commits. attempts }."
 CounterActor >> rounds: anInteger in: aDatabase
-  | a b |
-  a := self run: anInteger of: #both: in: aDatabase.
-  b := self run: anInteger of: #hitC: in: aDatabase.
-  ^ { a first + b first. a last + b last }.
+  | commits attempts |
+  commits := 0.
+  attempts := 0.
+  anInteger timesRepeat: [
+    #(#int: #hitC:) do: [:workload | | r |
+      r := self run: 1 of: workload in: aDatabase.
+      commits := commits + r first.
+      attempts := attempts + r last]].
+  ^ { commits. attempts }.
 
-| c base rng space db hammer total results commits attempts read |
+| c base space db hammer actors share total results commits attempts read |
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-counters-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
-rng := Random seed: 11.
-"Runs aWorkload from anActors actors sharing aTotal increments (the shares drawn from rng, each at least
- one), answering { total. commits. attempts }."
-hammer := [:aWorkload :anActors :aTotal | | shares futures answers |
-  shares := (1 to: anActors) collect: [:i | 1].
-  aTotal - anActors timesRepeat: [| i | i := (rng next * anActors) truncated + 1. shares at: i put: (shares at: i) + 1].
+"Runs aWorkload from anActors actors, each running aShare increments (rc6's PER_THREAD), answering
+ { total. commits. attempts }."
+hammer := [:aWorkload :anActors :aShare | | shares futures answers |
+  shares := (1 to: anActors) collect: [:i | aShare].
   futures := shares collect: [:n | CounterActor new asActor run: n of: aWorkload in: db].
   answers := futures collect: [:f | [f waitWithin: 300000] on: TimeoutError do: [:e | e return: #(0 0)]].
   { shares inject: 0 into: [:a :b | a + b].
     answers inject: 0 into: [:a :b | a + b first].
     answers inject: 0 into: [:a :b | a + b last] }].
 read := [:aBlock | db newTransactionDo: aBlock].
-total := 300.
+actors := 32.
+share := 10.
+total := actors * share.
 
 "rc6 test_plain_int_counter"
 space := PBObjectSpace storage: (PBFileStorage path: (base / 'int') pathString).
 db := space newDatabase: 'db'.
 db newTransactionDo: [:tr | tr setRootObject: 'n' value: 0].
-results := hammer value: #int: value: 6 value: total.
+results := hammer value: #int: value: actors value: share.
 c that: 'rc6 test_plain_int_counter: the shares add up' is: results first equals: total.
 c that: 'rc6 test_plain_int_counter' is: (read value: [:tr | tr getRootObject: 'n']) equals: total.
 c that: 'rc6 test_plain_int_counter: one commit per increment' is: (results at: 2) equals: total.
@@ -92,7 +97,7 @@ space close.
 space := PBObjectSpace storage: (PBFileStorage path: (base / 'dictionary') pathString).
 db := space newDatabase: 'db'.
 db newTransactionDo: [:tr | tr setRootObject: 'c' value: ((tr newDictionary setAt: 'n' value: 0) setAt: 'other' value: 'kept')].
-results := hammer value: #dictionary: value: 6 value: total.
+results := hammer value: #dictionary: value: actors value: share.
 c that: 'rc6 test_dictionary_key_counter'
   is: (read value: [:tr | ((tr getRootObject: 'c') items collect: [:p | p key -> p value]) asSortedCollection: [:p :q | p key <= q key]]) asArray
   equals: { 'n' -> total. 'other' -> 'kept' }.
@@ -104,7 +109,7 @@ space close.
 space := PBObjectSpace storage: (PBFileStorage path: (base / 'counted') pathString).
 db := space newDatabase: 'db'.
 db newTransactionDo: [:tr | tr setRootObject: 'hits' value: (tr newCountedSet add: 'seed')].
-results := hammer value: #hit: value: 6 value: total.
+results := hammer value: #hit: value: actors value: share.
 c that: 'rc6 test_counted_set_linked_adds_compose_without_conflicts'
   is: (read value: [:tr | | hits | hits := tr getRootObject: 'hits'.
     { hits countOf: 'hit'. hits countOf: 'seed'. hits totalCount. hits count }])
@@ -116,11 +121,11 @@ c that: 'rc6 test_counted_set_linked_adds_compose_without_conflicts: one version
   is: db history first version equals: 1 + total.
 space close.
 
-"rc6 test_plain_int_counter_with_fsync_durability (8 actors, 400 increments)"
+"rc6 test_plain_int_counter_with_fsync_durability (8 actors x 50, as rc6)"
 space := PBObjectSpace storage: (PBFileStorage path: (base / 'fsync') pathString).
 db := space newDatabase: 'db'.
 db newTransactionDo: [:tr | tr setRootObject: 'n' value: 0].
-results := hammer value: #int: value: 8 value: 400.
+results := hammer value: #int: value: 8 value: 50.
 c that: 'rc6 test_plain_int_counter_with_fsync_durability' is: (read value: [:tr | tr getRootObject: 'n']) equals: 400.
 c that: 'rc6 test_plain_int_counter_with_fsync_durability: one commit per increment' is: (results at: 2) equals: 400.
 c that: 'rc6 test_plain_int_counter_with_fsync_durability: one version per commit' is: db history first version equals: 401.

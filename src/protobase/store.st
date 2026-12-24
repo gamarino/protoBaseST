@@ -514,8 +514,9 @@ PBFileStorage >> atomCacheMisses
   ^ atomCache isEnabled ifTrue: [atomCache misses] ifFalse: [nil].
 
 "Loads the record at aPointer into anAtom (PBAtom >> _loadedWithin:): the
- record as the atom cache holds it, or else decoded (loadAt:expecting:within:),
- then checked against anAtom's class, which fills anAtom (PBAtom class >>
+ record as the atom cache holds it, or else decoded (loadAt:expecting:within:,
+ expecting the tag the engine reads, PBAtom _tagOf:: a load can run under the
+ space root, P-C), then checked against anAtom's class, which fills anAtom (PBAtom class >>
  _load:at:into:), on every load, cached or not; answers anAtom's memo. A cached
  record is rebuilt with new stubs for its references (_pbOwnValues:), so every
  load answers references of its own, unloaded, as a decode does. A decoded
@@ -532,7 +533,7 @@ PBFileStorage >> _pbLoad: aPointer into: anAtom within: aChain
       at: aPointer into: anAtom.
     self _checkOpen.
     ^ installed].
-  decoded := self loadAt: aPointer expecting: anAtom tag within: aChain.
+  decoded := self loadAt: aPointer expecting: (PBAtom _tagOf: anAtom) within: aChain.
   installed := cls _load: decoded at: aPointer into: anAtom.
   ((cls == PBOpaqueAtom or: [cls inheritsFrom: PBOpaqueAtom]) not and: [decoded state _pbHoldsNestedReference not]) ifTrue: [
     self _pbCacheState: decoded state oid: decoded oid tag: decoded tag weight: decoded payloadSize

@@ -498,7 +498,7 @@ PBAtom class >> _load: anEnvelope at: aPointer into: anAtom
   (shape holdsRequiredFields: state) ifFalse: [
     missing := self requiredFields reject: [:field | state includesKey: field].
     missing isEmpty ifFalse: [
-      ^ PBCorruptionError signal: 'the atom at ' , aPointer printString , ' (' , (PBTypeRegistry nameOfTag: anAtom tag)
+      ^ PBCorruptionError signal: 'the atom at ' , aPointer printString , ' (' , (PBTypeRegistry nameOfTag: (PBAtom _tagOf: anAtom))
         , ') lacks the required fields ' , missing printString]].
   self _checkPersistedNames: state at: aPointer.
   recordSlots := shape check: (shape slotsOf: state) of: anAtom.
@@ -791,7 +791,7 @@ PBAtom >> _loadedWithin: aChain
   (storage isNil or: [pointer isNil]) ifTrue: [
     ^ PBUserError signal: self class name , ': an atom with no stored record has no state to load'].
   (aChain includes: pointer) ifTrue: [
-    ^ PBCorruptionError signal: 'the record at ' , pointer printString , ' (' , (PBTypeRegistry nameOfTag: self tag)
+    ^ PBCorruptionError signal: 'the record at ' , pointer printString , ' (' , (PBTypeRegistry nameOfTag: (PBAtom _tagOf: self))
       , ') cannot be loaded: decoding its state needs the record itself (a map key refers back to it: damaged data, or a writer that broke the save-dependents-first invariant)'].
   ^ storage _pbLoad: pointer into: self within: (aChain copyWith: pointer).
 
@@ -1113,12 +1113,13 @@ PBAtom >> _push: aState into: aStorage
 "=== loading through a storage, and the stored form of a saved state =========="
 
 "Loads the record at aPointer into anAtom, a stub of this storage (PBAtom >>
- _loadedWithin:): the record decoded, expecting anAtom's tag, within aChain,
- then checked against anAtom's class, which fills anAtom (PBAtom class >>
+ _loadedWithin:): the record decoded, expecting anAtom's tag (the engine's read,
+ PBAtom _tagOf:, never a message to the atom: a load can run under the space root,
+ P-C), within aChain, then checked against anAtom's class, which fills anAtom (PBAtom class >>
  _load:at:into:); answers anAtom's memo. A storage may rebuild the record from
  what it holds already (PBFileStorage's atom cache)."
 Object >> _pbLoad: aPointer into: anAtom within: aChain
-  ^ anAtom class _load: (self loadAt: aPointer expecting: anAtom tag within: aChain) at: aPointer into: anAtom.
+  ^ anAtom class _load: (self loadAt: aPointer expecting: (PBAtom _tagOf: anAtom) within: aChain) at: aPointer into: anAtom.
 
 "Told by a save that anAtom's record, of the state aState, is now at aPointer
  in this storage (a storage may keep what a decode of it would give)."

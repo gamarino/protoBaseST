@@ -1062,7 +1062,7 @@ PBTransaction >> _rootViolation: aUnit expected: anExpected in: anObjects
   database space _traceComparison: aUnit.
   kind := aUnit kind.
   kind == #rootPresence ifTrue: [^ self _presenceViolation: aUnit expected: anExpected in: anObjects].
-  (PBTransaction collectionUnitNouns includesKey: kind) ifTrue: [
+  (PBTransaction collectionUnitNounOf: kind) isNil ifFalse: [
     ^ self _keyViolation: aUnit expected: anExpected in: anObjects].
   (kind == #root or: [kind == #whole])
     ifTrue: [holds := PBTokens same: anExpected as: (PBTokens of: (anObjects getAt: aUnit root default: PBTxState missing))]
@@ -1090,15 +1090,15 @@ PBTransaction >> _presenceViolation: aUnit expected: anExpected in: anObjects
   ^ self _conflict: 'Root ' , (PBCodec repr: aUnit root) , ' of database ' , (PBCodec repr: database name)
     , ' was changed by a concurrent commit' unit: aUnit.
 
-"The nouns of the collection units in a conflict's text (rc6 _UNIT_NOUNS): #key of a Dictionary or a
- HashDictionary, #element of a Set, #count of a CountedSet, #records of a RepeatedKeysDictionary."
-PBTransaction class >> collectionUnitNouns
-  ^ Dictionary new
-    at: #key put: 'Key';
-    at: #element put: 'Element';
-    at: #count put: 'The count of element';
-    at: #records put: 'The records of key';
-    yourself.
+"The noun of the collection unit kind aKind in a conflict's text (rc6 _UNIT_NOUNS), nil for a kind that is
+ not a collection unit: #key of a Dictionary or a HashDictionary, #element of a Set, #count of a CountedSet,
+ #records of a RepeatedKeysDictionary. Literal comparisons: nothing is built under the root."
+PBTransaction class >> collectionUnitNounOf: aKind
+  aKind == #key ifTrue: [^ 'Key'].
+  aKind == #element ifTrue: [^ 'Element'].
+  aKind == #count ifTrue: [^ 'The count of element'].
+  aKind == #records ifTrue: [^ 'The records of key'].
+  ^ nil.
 
 "A collection unit, #key, #element, #count or #records (rc6 _root_violation): the root holds a collection
  of the class of the transaction's base value (class identity: a fine-grained class, classified when read,
@@ -1111,7 +1111,7 @@ PBTransaction >> _keyViolation: aUnit expected: anExpected in: anObjects
   base := objects getAt: aUnit root default: PBTxState missing.
   (base ~~ PBTxState missing and: [current class == base class])
     ifTrue: [(PBTokens same: anExpected as: (current _unitToken: kind key: aUnit key)) ifTrue: [^ nil]].
-  ^ self _conflict: (PBTransaction collectionUnitNouns at: kind) , ' ' , (self _unitKeyText: aUnit key) , ' of root '
+  ^ self _conflict: (PBTransaction collectionUnitNounOf: kind) , ' ' , (self _unitKeyText: aUnit key) , ' of root '
     , (PBCodec repr: aUnit root) , ' of database ' , (PBCodec repr: database name)
     , ' was changed by a concurrent commit' unit: aUnit.
 

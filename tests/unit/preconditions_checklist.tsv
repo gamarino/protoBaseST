@@ -93,8 +93,8 @@ test_precondition_sets.py::test_counted_set_count_of_other_element_no_conflict	p
 test_precondition_sets.py::test_counted_set_count_after_own_add_records_base_count	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_count_after_own_add_records_base_count
 test_precondition_sets.py::test_rkd_records_compose	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_precondition_sets.py::test_rkd_remove_key_is_a_precondition_free_clear	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
-test_precondition_sets.py::test_rkd_get_at_conflicts_with_record_change_same_key	n/a	deviation: P4-10	both sides write an RKD; the crossed scenario covers the read role
-test_precondition_sets.py::test_rkd_get_at_other_key_no_conflict	n/a	deviation: P4-10	both sides write an RKD; the crossed scenario covers the read role
+test_precondition_sets.py::test_rkd_get_at_conflicts_with_record_change_same_key	n/a	deviation: P4-10	both sides write an RKD; its read role (getAt: and has: against a concurrent change of the records) is checked by real commits on proto_db-written multimaps (P4-56)
+test_precondition_sets.py::test_rkd_get_at_other_key_no_conflict	n/a	deviation: P4-10	both sides write an RKD; its read role (getAt: and has: against a concurrent change of the records) is checked by real commits on proto_db-written multimaps (P4-56)
 test_precondition_sets.py::test_rkd_nested_set_has_no_units	ported	tests/unit/precondition_sets.st	rc6 test_rkd_nested_set_has_no_units
 test_precondition_sets.py::test_rkd_get_after_own_clear_records_nothing	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_precondition_sets.py::test_unlinked_collection_is_stored_as_written	ported	tests/unit/precondition_sets.st	rc6 test_unlinked_collection_is_stored_as_written

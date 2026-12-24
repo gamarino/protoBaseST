@@ -1,4 +1,4 @@
-"EXPECT: ok 114"
+"EXPECT: ok 119"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -139,11 +139,75 @@ LinkedProbeSpace >> _commitEntry: anEntry
     action isNil ifFalse: [action value]].
   ^ super _commitEntry: anEntry.
 
+"The probe of the #records path (review I1 of Task 11): a stored multimap and its records are engine classes
+ (PBRepeatedKeysDictionary, PBCountedSet; P4-10), so they are watched by guards on the messages the engine
+ must not send to an atom under the root. Each guard answers super's answer (none of these classes defines
+ the selector itself) unless the atom's own storage is a probe storage in its window: the state watched is
+ the atom's storage, not a variable of the process."
+PBAtom >> linkedProbeWindow
+  | s |
+  s := self _storage.
+  ^ s class == LinkedProbeStorage and: [s building].
+PBRepeatedKeysDictionary >> isKindOf: aClass
+  self linkedProbeWindow ifTrue: [^ self error: 'isKindOf: ran under the space root'].
+  ^ super isKindOf: aClass.
+PBRepeatedKeysDictionary >> isClassObject
+  self linkedProbeWindow ifTrue: [^ self error: 'isClassObject ran under the space root'].
+  ^ super isClassObject.
+PBRepeatedKeysDictionary >> respondsTo: aSelector
+  self linkedProbeWindow ifTrue: [^ self error: 'respondsTo: ran under the space root'].
+  ^ super respondsTo: aSelector.
+PBRepeatedKeysDictionary >> isPBReference
+  self linkedProbeWindow ifTrue: [^ self error: 'isPBReference ran under the space root'].
+  ^ super isPBReference.
+PBRepeatedKeysDictionary >> tag
+  self linkedProbeWindow ifTrue: [^ self error: 'tag ran under the space root'].
+  ^ super tag.
+PBRepeatedKeysDictionary >> pointer
+  self linkedProbeWindow ifTrue: [^ self error: 'pointer ran under the space root'].
+  ^ super pointer.
+PBRepeatedKeysDictionary >> = anObject
+  self linkedProbeWindow ifTrue: [^ self error: '= ran under the space root'].
+  ^ super = anObject.
+PBRepeatedKeysDictionary >> hash
+  self linkedProbeWindow ifTrue: [^ self error: 'hash ran under the space root'].
+  ^ super hash.
+PBRepeatedKeysDictionary >> printOn: aStream
+  self linkedProbeWindow ifTrue: [^ self error: 'printOn: ran under the space root'].
+  ^ super printOn: aStream.
+PBCountedSet >> isKindOf: aClass
+  self linkedProbeWindow ifTrue: [^ self error: 'isKindOf: ran under the space root'].
+  ^ super isKindOf: aClass.
+PBCountedSet >> isClassObject
+  self linkedProbeWindow ifTrue: [^ self error: 'isClassObject ran under the space root'].
+  ^ super isClassObject.
+PBCountedSet >> respondsTo: aSelector
+  self linkedProbeWindow ifTrue: [^ self error: 'respondsTo: ran under the space root'].
+  ^ super respondsTo: aSelector.
+PBCountedSet >> isPBReference
+  self linkedProbeWindow ifTrue: [^ self error: 'isPBReference ran under the space root'].
+  ^ super isPBReference.
+PBCountedSet >> tag
+  self linkedProbeWindow ifTrue: [^ self error: 'tag ran under the space root'].
+  ^ super tag.
+PBCountedSet >> pointer
+  self linkedProbeWindow ifTrue: [^ self error: 'pointer ran under the space root'].
+  ^ super pointer.
+PBCountedSet >> = anObject
+  self linkedProbeWindow ifTrue: [^ self error: '= ran under the space root'].
+  ^ super = anObject.
+PBCountedSet >> hash
+  self linkedProbeWindow ifTrue: [^ self error: 'hash ran under the space root'].
+  ^ super hash.
+PBCountedSet >> printOn: aStream
+  self linkedProbeWindow ifTrue: [^ self error: 'printOn: ran under the space root'].
+  ^ super printOn: aStream.
+
 { LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary. LinkedProbedDictionary. LinkedProbedRoot } do: [:each |
   PBTypeRegistry register: each].
 
 | c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3
-  before d cleared persist variants seedA tr2 pspace pdb held |
+  before d cleared persist variants seedA tr2 pspace pdb held rkdDir |
 c := Check new.
 base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -643,6 +707,46 @@ pdb newTransactionDo: [:y | y setRootObject: 'nt' value: (PBTuple withAll: { y g
       held value: #delta }
     equals: { shape at: 3. 1 }].
 pspace close.
+
+"P-C on the #records path (review I1 of Task 11): a transaction reads a stored multimap (written by proto_db
+ v2.0.0rc4, tests/conformance/fetch_rkd_v4_seeds.sh, pinned; P4-10), and a concurrent commit after its pre-pass
+ replaces it by another stored multimap, so the #records unit is validated by the diff under the root, and the
+ reapplication and the save of the new root map meet the multimaps and their records there. The guards above
+ fail when the engine sends the multimap or its records a message it must not."
+rkdDir := '../conformance/vectors-rkd-v4' asFileReference.
+c that: 'the vendored writable multimap space matches its pinned SHA-256'
+  is: { (rkdDir / 'SHA256SUMS') binaryContents sha256 hex asLowercase.
+    ((rkdDir / 'SHA256SUMS') contents lines reject: [:l | l isEmpty]) allSatisfy: [:l |
+      (rkdDir / (l copyFrom: 67 to: l size)) binaryContents sha256 hex asLowercase = (l copyFrom: 1 to: 64)] }
+  equals: #('d6ea5d1379de3f716f7c4d92cbc1c8972916f9e9162d63ebc0c7d9ef11b82c0c' true).
+{ { #getAt:. 'k'. 'r2'. 'no conflict' }. { #has:. 'k'. 'r2'. 'no conflict' }.
+  { #getAt:. 'k'. 'm'. #records }. { #has:. 'j'. 'r2'. #records } } doWithIndex: [:row :i | | dir |
+  "a new copy of the vendored space for each row"
+  dir := base / ('probe-rkd-' , i printString).
+  dir ensureCreateDirectory.
+  (rkdDir / 'space') children do: [:f | (dir / f basename) binaryContents: f binaryContents].
+  pspace := LinkedProbeSpace storage: (LinkedProbeStorage path: dir pathString).
+  pdb := pspace openDatabase: 'db'.
+  a := pdb newTransaction.
+  row first == #getAt:
+    ifTrue: [(a getRootObject: 'r') getAt: (row at: 2)]
+    ifFalse: [(a getRootObject: 'r') has: (row at: 2)].
+  a setRootObject: 'w' value: row first.
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'r' value: (y getRootObject: (row at: 3))]].
+  pspace _traceCommits: true.
+  c that: 'validating #records of a read multimap (' , row first , ' ' , (row at: 2) , ', r replaced by ' , (row at: 3)
+      , ') by the diff, and saving the new root map under the root, sends the multimap and its records nothing'
+    is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
+      held value: #delta.
+      pdb newTransactionDo: [:y | | r |
+        r := y getRootObject: 'r'.
+        { (y getRootObject: 'w') ifNotNil: [:w | w asSymbol]. r has: 'j'. (r getAt: 'k') items }].
+      { pspace storage sawWindow. pspace storage building } }
+    equals: { row at: 4. 1.
+      { (row at: 4) = 'no conflict' ifTrue: [row first] ifFalse: [nil]. (row at: 3) = 'r2'.
+        (row at: 3) = 'r2' ifTrue: [{ 'r0' -> 1 }] ifFalse: [{ 1 -> 1 }] }.
+      #(true false) }.
+  pspace close].
 
 "R47: a read through a linked version after its transaction ended records nothing and signals nothing."
 #(#commit #abort) do: [:end | | logged |
