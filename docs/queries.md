@@ -1150,8 +1150,9 @@ second standalone with an exact and an IVF index (`proto_db` 131.0 and 49.6, wit
 ([deviations.md](deviations.md#vectors)). Before Task 8 a blind write was merged in the round's
 build, so in a cluster the retrain ran under the write permission; since Task 8 a write goes
 through the mutators and retrains in the transaction, before its commit, and the rest of this
-paragraph describes the retired in-build retrain (its lease rule is kept until Task 14 re-measures
-it). The retrain ran under the write
+paragraph describes the retired in-build retrain (phase 4, Task 14 re-measured it: the build of a commit
+to an IVF-indexed collection now takes milliseconds whatever the retrain costs, so the lease rule below no
+longer applies; [not-done.md](not-done.md)). The retrain ran under the write
 permission, which `proto_db`'s default 2000 ms lease lets a member believe for 667 ms: a retrain
 that takes longer never commits (every attempt outlasts its permission and is refused as a
 retryable conflict), so an IVF index retrained in a cluster needs a longer lease
