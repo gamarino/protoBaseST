@@ -30,8 +30,9 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_cluster_commit'.
 
-"gate: n, the number of distinct dictionaries step 0 must have saved before the root lock can be
- taken; saved, how many it has seen; replaces, the publishes."
+"gate: n, the number of distinct indexed dictionaries step 0 must have saved before the root lock can be
+ taken (step 0 also saves each commit's pre-pass maps, unindexed dictionaries, phase 4 Task 10); saved, how
+ many it has seen; replaces, the publishes."
 PBFileStorage subclass: #GroupGate instanceVariableNames: 'gate seen replaces'.
 GroupGate >> gate: n
   gate := n.
@@ -41,7 +42,7 @@ GroupGate >> saved
 GroupGate >> replaces
   ^ replaces ifNil: [0].
 GroupGate >> save: anAtom
-  ((anAtom isKindOf: PBDictionary) and: [seen notNil])
+  ((anAtom isKindOf: PBDictionary) and: [seen notNil and: [anAtom indexNames notEmpty]])
     ifTrue: [seen swap: [:old | (old anySatisfy: [:each | each == anAtom]) ifTrue: [old] ifFalse: [old copyWith: anAtom]]].
   ^ super save: anAtom.
 GroupGate >> tryLockRoot

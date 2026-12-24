@@ -43,8 +43,8 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-"A storage that refuses the root lock until gate distinct PBDictionary atoms are saved (the
- writers' blind writes), and counts the publishes (tests/unit/idx_merge_extractor.st's GroupGate)."
+"A storage that refuses the root lock until gate distinct indexed PBDictionary atoms are saved (the
+ writers' blind writes; step 0 also saves each commit's pre-pass maps, unindexed, phase 4 Task 10), and counts the publishes (tests/unit/idx_merge_extractor.st's GroupGate)."
 PBFileStorage subclass: #VecGate instanceVariableNames: 'gate seen replaces'.
 VecGate >> gate: n
   gate := n.
@@ -54,7 +54,7 @@ VecGate >> saved
 VecGate >> replaces
   ^ replaces ifNil: [0].
 VecGate >> save: anAtom
-  ((anAtom isKindOf: PBDictionary) and: [seen notNil])
+  ((anAtom isKindOf: PBDictionary) and: [seen notNil and: [anAtom indexNames notEmpty]])
     ifTrue: [seen swap: [:old | (old anySatisfy: [:each | each == anAtom]) ifTrue: [old] ifFalse: [old copyWith: anAtom]]].
   ^ super save: anAtom.
 VecGate >> tryLockRoot

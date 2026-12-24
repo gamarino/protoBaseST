@@ -195,12 +195,11 @@ PBTypeRegistry class >> _register: aClass readOnlyBuiltin: aBoolean
   [ | old new additions |
     old := self _table.
     additions := OrderedCollection new.
-    "The writer's tag of aClass (tagFor:), kept under its identity hash with the class (a PBTuple of
-     { class. tag } pairs, one per class of that hash): a writer under the space root finds it with no
-     message to the class but identityHash (P-C)."
-    (self _tagEntryOf: aClass in: old) isNil ifTrue: [ | pairs |
-      pairs := (old at: aClass identityHash ifAbsent: [PBTuple _trustedOn: #()]) asArray.
-      additions add: aClass identityHash -> (PBTuple _trustedOn: (pairs copyWith: (PBTuple _trustedOn: { aClass. self canonicalTag: name })))].
+    "The writer's tag of aClass (tagFor:), kept as a { class. tag } PBTuple under the first free key
+     { #tag. identity hash. n } (n from 1: classes of one identity hash take the next n): a writer under
+     the space root finds it with no message to the class but identityHash (P-C)."
+    (self _tagEntryOf: aClass in: old) isNil ifTrue: [
+      additions add: (self _freeTagKeyOf: aClass in: old) -> (PBTuple _trustedOn: { aClass. self canonicalTag: name })].
     ({ name } , aliases) do: [:key |
       | entry |
       entry := old at: key ifAbsent: [nil].
@@ -330,14 +329,26 @@ PBTypeRegistry class >> tagFor: aClass
     ^ PBValidationError signal: 'PBTypeRegistry tagFor: ' , aClass printString , ' is not registered under its typeName'].
   ^ entry at: 2.
 
-"The { class. tag } pair register: kept for aClass in aTable, or nil: found by aClass's identity hash,
- then by identity."
+"The { class. tag } PBTuple register: kept for aClass in aTable, or nil: the keys { #tag. identity hash.
+ n } are probed from n = 1 while present, the class compared by identity. These keys are never a type name
+ nor a persisted tag (an alias Integer)."
 PBTypeRegistry class >> _tagEntryOf: aClass in: aTable
-  | pairs |
-  pairs := aTable at: aClass identityHash ifAbsent: [nil].
-  pairs isNil ifTrue: [^ nil].
-  pairs asArray do: [:pair | (pair at: 1) == aClass ifTrue: [^ pair]].
+  | hash n entry |
+  hash := aClass identityHash.
+  n := 1.
+  [entry := aTable at: { #tag. hash. n } ifAbsent: [nil].
+   entry isNil] whileFalse: [
+    (entry at: 1) == aClass ifTrue: [^ entry].
+    n := n + 1].
   ^ nil.
+
+"The first key { #tag. identity hash. n } of aTable that holds nothing."
+PBTypeRegistry class >> _freeTagKeyOf: aClass in: aTable
+  | hash n |
+  hash := aClass identityHash.
+  n := 1.
+  [aTable includesKey: { #tag. hash. n }] whileTrue: [n := n + 1].
+  ^ { #tag. hash. n }.
 
 "An unloaded atom for a reference: the class of aTag at aPointer of
  aStorage; for an unknown application name, a PBOpaqueAtom that keeps the
