@@ -242,7 +242,7 @@ LinkedProbedList >> _pbIsLargeNodeValue
   LinkedRebuildingDictionary. LinkedProbedList } do: [:each |
   PBTypeRegistry register: each].
 
-| c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3 heldCalls indexCase
+| c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3 heldCalls indexCase vecCase catchCase
   before d cleared persist variants seedA tr2 pspace pdb held rkdDir listCase rebuilt |
 c := Check new.
 base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
@@ -875,8 +875,96 @@ indexCase := [:row :verify | | out |
     [:y | y setRootObject: 'pi' value: ((y getRootObject: 'pi') setAt: 'q' value: (y getRootObject: 'pr'))].
     'no conflict'. true. nil } } do: [:row |
   #(false true) do: [:verify | indexCase value: row value: verify]].
-PBKeySpec unregisterExtractor: 'tests.linked.held'.
 c that: 'the window closed with the lock, after the index cases' is: pspace storage building equals: false.
+
+"P-C on the vector-indexed reapplication (Task 14, R30): a LinkedProbedDictionary holding an exact and an hnsw
+ PBVectorIndex on an extractor that records whether the root is held at each call (it answers a tuple as it is
+ and the vector (1.0, 1.0) for an atom, so an application atom is an indexed element), changed concurrently
+ after the pre-pass, so the commit is decided under the root by the diff and its intentions reapplied there
+ from the vectors its preparation computed. vecCase: { label. A's step. B's step (after A's pre-pass). the
+ outcome expected. whether A is reapplied }; with the delta verification off and on."
+PBKeySpec registerExtractor: 'tests.linked.vec' block: [:v | heldCalls swap: [:old | old copyWith: PBRootHeld isHeld].
+  (PBAtom _isAtom: v) ifTrue: [PBTuple withAll: #(1.0 1.0)] ifFalse: [v]] version: nil.
+vecCase := [:row :verify | | out |
+  pdb verifyDelta: verify.
+  pdb newTransactionDo: [:y | y setRootObject: 'pv' value: (((((y _new: LinkedProbedDictionary)
+      setAt: 'a' value: (PBTuple withAll: #(1.0 0.0))) setAt: 'b' value: (y getRootObject: 'pr'))
+    addIndex: (PBVectorIndex name: 'x' keySpec: (PBKeySpec extractor: 'tests.linked.vec') dim: 2 metric: 'cosine' backend: 'exact' params: nil))
+    addIndex: (PBVectorIndex name: 'h' keySpec: (PBKeySpec extractor: 'tests.linked.vec') dim: 2 metric: 'l2' backend: 'hnsw' params: nil))].
+  a := pdb newTransaction.
+  (row at: 2) value: a.
+  pspace before: [pdb newTransactionDo: [:y | (row at: 3) value: y]].
+  heldCalls swap: [:old | #()].
+  pspace _traceCommits: true.
+  out := ([conflict value: a] on: Error do: [:err | err return: err messageText])
+    ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
+  c that: 'P-C, vector indexes (' , (row at: 1) , ', verifyDelta: ' , verify printString , '): decided under the root by the diff, no extractor there'
+    is: { out. held value: #delta. held value: #reapplied. held value: #verified. heldCalls value includes: true.
+      pdb newTransactionDo: [:y | | d |
+        d := y getRootObject: 'pv'.
+        [(d getIndex: 'x') validate: d elements. (d getIndex: 'h') validate: d elements. true]
+          on: Error do: [:err | err return: err messageText]] }
+    equals: { row at: 4. 1. (row at: 5) ifTrue: [1] ifFalse: [0]. verify ifTrue: [1] ifFalse: [0]. false. true }.
+  pdb verifyDelta: false].
+{ { 'writers of two keys compose, an atom element included, the vectors prepared'.
+    [:x | x setRootObject: 'pv' value: (((x getRootObject: 'pv') setAt: 'a' value: (PBTuple withAll: #(2.0 0.0)))
+      setAt: 'n' value: (x getRootObject: 'pr'))].
+    [:y | y setRootObject: 'pv' value: ((y getRootObject: 'pv') setAt: 'c' value: (y getRootObject: 'pr'))].
+    'no conflict'. true }.
+  { 'a removal of the atom element composes with a write of another key'.
+    [:x | x setRootObject: 'pv' value: ((x getRootObject: 'pv') removeAt: 'b')].
+    [:y | y setRootObject: 'pv' value: ((y getRootObject: 'pv') setAt: 'c' value: 'not a vector')].
+    'no conflict'. true }.
+  { 'a write of a key changed concurrently conflicts on #key'.
+    [:x | x setRootObject: 'pv' value: ((x getRootObject: 'pv') setAt: 'b' value: (PBTuple withAll: #(0.0 2.0)))].
+    [:y | y setRootObject: 'pv' value: ((y getRootObject: 'pv') setAt: 'b' value: (PBTuple withAll: #(0.0 5.0)))].
+    #key. false } } do: [:row |
+  #(false true) do: [:verify | vecCase value: row value: verify]].
+c that: 'the window closed with the lock, after the vector cases' is: pspace storage building equals: false.
+
+"P-C on the index catch-up (Task 14, R69): A only adds an index on the extractor that records whether the root
+ is held, over a LinkedProbedDictionary holding application atoms; a concurrent commit changes the root before
+ A commits, so A's pre-pass catches the index up (the trace's #catchUp, with the root not held), and a second
+ commit after the pre-pass changes another root (A composes, decided by the diff under the root) or the same
+ one (A conflicts on #whole: no catch-up under the root). catchCase: { label. the concurrent step before the
+ commit. the step after its pre-pass. the outcome expected }; with the delta verification off and on."
+catchCase := [:row :verify | | out |
+  pdb verifyDelta: verify.
+  pdb newTransactionDo: [:y | y setRootObject: 'pc' value: (((y _new: LinkedProbedDictionary) setAt: 'a' value: 5)
+    setAt: 'b' value: (y getRootObject: 'pr'))].
+  a := pdb newTransaction.
+  a setRootObject: 'pc' value: ((a getRootObject: 'pc') addIndex: (PBEqualityIndex name: 'h' keySpec: (PBKeySpec extractor: 'tests.linked.held'))).
+  pdb newTransactionDo: [:y | (row at: 2) value: y].
+  pspace before: [pdb newTransactionDo: [:y | (row at: 3) value: y]].
+  heldCalls swap: [:old | #()].
+  pspace _traceCommits: true.
+  out := ([conflict value: a] on: Error do: [:err | err return: err messageText])
+    ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
+  "A pre-pass that failed left its step unrun: it must not run at a later commit."
+  pspace before: nil.
+  c that: 'P-C, catch-up (' , (row at: 1) , ', verifyDelta: ' , verify printString , '): caught up outside the root, decided under it by the diff'
+    is: { out. ((pspace _commitTrace ifNil: [#()]) select: [:t | t first == #catchUp]) collect: [:t | t last].
+      held value: #delta. held value: #verified. heldCalls value notEmpty. heldCalls value includes: true.
+      pdb newTransactionDo: [:y | | d |
+        d := y getRootObject: 'pc'.
+        { d indexNames. (d getIndex: 'h') isNil
+          ifTrue: [nil]
+          ifFalse: [[(d getIndex: 'h') validate: d elements. true] on: Error do: [:err | err return: err messageText]] }] }
+    equals: { row at: 4. #(false). 1. verify ifTrue: [1] ifFalse: [0]. true. false.
+      (row at: 4) = 'no conflict' ifTrue: [#(#('h') true)] ifFalse: [#(#() nil)] }.
+  pdb verifyDelta: false].
+{ { 'an addIndex: catches up with a write of an atom element, then composes with another root'.
+    [:y | y setRootObject: 'pc' value: (((y getRootObject: 'pc') setAt: 'c' value: (y getRootObject: 'pr')) removeAt: 'a')].
+    [:y | y setRootObject: 'w' value: 3].
+    'no conflict' }.
+  { 'a caught-up root changed after the pre-pass conflicts on #whole'.
+    [:y | y setRootObject: 'pc' value: ((y getRootObject: 'pc') setAt: 'c' value: 7)].
+    [:y | y setRootObject: 'pc' value: ((y getRootObject: 'pc') setAt: 'd' value: (y getRootObject: 'pr'))].
+    #whole } } do: [:row |
+  #(false true) do: [:verify | catchCase value: row value: verify]].
+PBKeySpec unregisterExtractor: 'tests.linked.vec'.
+PBKeySpec unregisterExtractor: 'tests.linked.held'.
+c that: 'the window closed with the lock, after the catch-up cases' is: pspace storage building equals: false.
 pspace close.
 
 "P-C on the #records path (review I1 of Task 11): a transaction reads a stored multimap (written by proto_db

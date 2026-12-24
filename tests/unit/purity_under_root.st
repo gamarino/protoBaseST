@@ -12,9 +12,13 @@
  holds. Every case runs standalone (PBObjectSpace) and in the group mode (PurityGroupSpace: a filler commit
  first in every round, so A's commit is decided by the diff and reapplied under the root).
  protoBaseST's RepeatedKeysDictionary is no mergeable collection (P4-10): its rc6 case has no counterpart.
- test_element_without_precomputed_key_conflicts is Task 14's (A-3); test_user_code_entry_points_refuse_to_run
- _with_the_space_root_held asserts the semantic layer's entry points (phase 5) and its extractor half is in
- tests/unit/extractor_purity.st.
+ test_user_code_entry_points_refuse_to_run_with_the_space_root_held asserts the semantic layer's entry points
+ (phase 5) and its extractor half is in tests/unit/extractor_purity.st.
+ Task 14 adds, in both modes: test_element_without_precomputed_key_conflicts (A-3); a vector-indexed case
+ (exact and hnsw indexes reapplied from the vectors the preparation computed, R30); an index catch-up case (the
+ extractor of the index under construction runs in the pre-pass, never in the round nor under the root,
+ R69); and the engine's row identity of the set plans (_PBSetPlan keyOf:) sends nothing to an application
+ atom, even with the space root held.
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function."
 Import from: 'protobase'.
 Import from: '_check'.
@@ -48,7 +52,36 @@ RegressedTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCan
   (PBKeySpec extractor: 'tests.purity_under_root.guard') extract: 'under the root'.
   ^ super _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateOrNil.
 
-| c base n newSpace modes space db calls current cases tr a b trace content ok guard |
+"An application atom whose messages the engine must not send under the root record when they are sent with
+ the space root held (PurityProbed sends)."
+PBObject subclass: #PurityProbed classVariableNames: 'Sends'.
+PurityProbed class >> typeName
+  ^ 'tests.purity_under_root.Probed'.
+PurityProbed class >> sends
+  ^ Sends isNil ifTrue: [#()] ifFalse: [Sends value].
+PurityProbed class >> reset
+  Sends isNil ifTrue: [Sends := Atom on: #()].
+  Sends swap: [:old | #()].
+PurityProbed class >> sent: aSelector
+  (Sends notNil and: [PBRootHeld isHeld]) ifTrue: [Sends swap: [:old | old copyWith: aSelector]].
+PurityProbed >> isKindOf: aClass
+  PurityProbed sent: #isKindOf:.
+  ^ super isKindOf: aClass.
+PurityProbed >> isClassObject
+  PurityProbed sent: #isClassObject.
+  ^ super isClassObject.
+PurityProbed >> isPBReference
+  PurityProbed sent: #isPBReference.
+  ^ super isPBReference.
+PurityProbed >> oid
+  PurityProbed sent: #oid.
+  ^ super oid.
+PurityProbed >> respondsTo: aSelector
+  PurityProbed sent: #respondsTo:.
+  ^ super respondsTo: aSelector.
+PBTypeRegistry register: PurityProbed.
+
+| c base n newSpace modes space db calls current cases tr a b trace content ok guard outcome probed keys |
 c := Check new.
 base := FileSystem temp / ('pbst-purity-under-root-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -142,5 +175,117 @@ modes do: [:m |
     is: { guard value. db run: [:x | x getRootObject: 'r'] } equals: #(#() nil).
   space close].
 PBKeySpec unregisterExtractor: 'tests.purity_under_root.guard'.
+
+"test_element_without_precomputed_key_conflicts (A-3): a concurrent commit replaced a Set member by an equal
+ member of another exact value (10 by 10.0): A's removal would take the stored 10.0 out of the index, whose key
+ A never computed. On an indexed set the #element token holds the exact stored member, so the commit conflicts
+ on the declared unit before any reapplication, and the retry succeeds."
+modes do: [:m |
+  space := newSpace value: m key. db := space newDatabase: 'db'.
+  db verifyDelta: true.
+  current swap: [:old | space].
+  db run: [:x | x setRootObject: 's' value: (((x newSet add: 10) add: 20)
+    addIndex: (PBEqualityIndex name: 'e' keySpec: (PBKeySpec extractor: 'tests.purity_under_root.tens')))].
+  a := db newTransaction. b := db newTransaction.
+  a setRootObject: 's' value: ((a getRootObject: 's') remove: 10).
+  b setRootObject: 's' value: (((b getRootObject: 's') remove: 10) add: 10.0).
+  b commit.
+  calls swap: [:old | #()].
+  outcome := [a commit. 'no conflict'] on: PBConflictError do: [:err | err return: err unit].
+  c that: 'rc6 test_element_without_precomputed_key_conflicts [' , m key , ']: the declared #element unit, no extractor under the root'
+    is: { outcome. calls value anySatisfy: [:call | call first or: [call last]] }
+    equals: { PBUnit kind: #element root: 's' key: 10 index: nil. false }.
+  db run: [:x | x setRootObject: 's' value: ((x getRootObject: 's') remove: 10)].
+  c that: 'rc6 test_element_without_precomputed_key_conflicts [' , m key , ']: the retry lands, the index rebuilt equal'
+    is: (db newTransactionDo: [:x | | s | s := x getRootObject: 's'.
+      { s elements. [(s getIndex: 'e') validate: s elements. true] on: Error do: [:err | err return: err messageText] }])
+    equals: #(#(20) true).
+  space close].
+
+"The vector-indexed case (R30): A and B write other keys of a root holding an exact and an hnsw index on an
+ extractor that records its calls; A's intentions are reapplied over B's root (under the root in the group
+ mode) from the vectors its preparation computed: the extractor ran in the caller, never in the round nor
+ with the root held, and both indexes hold what a fresh build holds."
+PBKeySpec registerExtractor: 'tests.purity_under_root.vec' block: [:e |
+  calls swap: [:old | old copyWith: { current value _inRound. PBRootHeld isHeld }].
+  e] version: nil.
+modes do: [:m |
+  space := newSpace value: m key. db := space newDatabase: 'db'.
+  db verifyDelta: true.
+  current swap: [:old | space].
+  db run: [:x | x setRootObject: 'r' value: ((((x newDictionary setAt: 'a' value: (PBTuple withAll: #(1.0 0.0)))
+    setAt: 'b' value: (PBTuple withAll: #(0.0 1.0)))
+    addIndex: (PBVectorIndex name: 'exact' keySpec: (PBKeySpec extractor: 'tests.purity_under_root.vec') dim: 2
+      metric: 'cosine' backend: 'exact' params: nil))
+    addIndex: (PBVectorIndex name: 'hnsw' keySpec: (PBKeySpec extractor: 'tests.purity_under_root.vec') dim: 2
+      metric: 'l2' backend: 'hnsw' params: nil))].
+  a := db newTransaction. b := db newTransaction.
+  a setRootObject: 'r' value: (((a getRootObject: 'r') setAt: 'a' value: (PBTuple withAll: #(2.0 0.0)))
+    setAt: 'n' value: 'not a vector').
+  b setRootObject: 'r' value: ((b getRootObject: 'r') setAt: 'b' value: (PBTuple withAll: #(0.0 3.0))).
+  b commit.
+  calls swap: [:old | #()].
+  space _traceCommits: true.
+  ok := [a commit. true] on: Error do: [:err | err return: err messageText].
+  trace := space _commitTrace.
+  space _traceCommits: false.
+  c that: 'vector-indexed reapplication [' , m key , ']: A commits, reapplied (under the root in the group mode)'
+    is: { ok. trace anySatisfy: [:t | t first == #reapplied].
+      trace anySatisfy: [:t | t first == #reapplied and: [t last == true]] }
+    equals: { true. true. m key = 'group' }.
+  c that: 'vector-indexed reapplication [' , m key , ']: the preparation ran the extractor, never in the round nor under the root'
+    is: { calls value notEmpty. calls value anySatisfy: [:call | call first or: [call last]] } equals: #(true false).
+  c that: 'vector-indexed reapplication [' , m key , ']: both indexes hold what a build holds'
+    is: (db newTransactionDo: [:x | | r | r := x getRootObject: 'r'.
+      #('exact' 'hnsw') collect: [:name | | ix | ix := r getIndex: name.
+        [ix validate: r elements. { ix totalCount. ix memberCount. ix invalidCount }] on: Error do: [:err | err return: err messageText]]])
+    equals: #(#(3 2 1) #(3 2 1)).
+  space close].
+PBKeySpec unregisterExtractor: 'tests.purity_under_root.vec'.
+
+"The catch-up case (R69): a transaction that only adds an index on an extractor, over three concurrent
+ writes: its pre-pass catches the index up, running the extractor there, in the caller; nothing runs in the
+ round or under the root."
+modes do: [:m |
+  space := newSpace value: m key. db := space newDatabase: 'db'.
+  db verifyDelta: true.
+  current swap: [:old | space].
+  db run: [:x | x setRootObject: 'r' value: ((x newDictionary setAt: 'a' value: 11) setAt: 'b' value: 21)].
+  a := db newTransaction.
+  a setRootObject: 'r' value: ((a getRootObject: 'r')
+    addIndex: (PBEqualityIndex name: 'e' keySpec: (PBKeySpec extractor: 'tests.purity_under_root.tens'))).
+  db run: [:x | x setRootObject: 'r' value: ((x getRootObject: 'r') setAt: 'n' value: 45)].
+  db run: [:x | x setRootObject: 'r' value: ((x getRootObject: 'r') setAt: 'a' value: 12)].
+  db run: [:x | x setRootObject: 'r' value: ((x getRootObject: 'r') removeAt: 'b')].
+  calls swap: [:old | #()].
+  space _traceCommits: true.
+  ok := [a commit. true] on: Error do: [:err | err return: err messageText].
+  trace := space _commitTrace.
+  space _traceCommits: false.
+  c that: 'index catch-up [' , m key , ']: A commits, caught up in the pre-pass with the root not held'
+    is: { ok. (trace select: [:t | t first == #catchUp]) collect: [:t | t last] } equals: #(true #(false)).
+  c that: 'index catch-up [' , m key , ']: the extractor ran, never in the round nor under the root'
+    is: { calls value notEmpty. calls value anySatisfy: [:call | call first or: [call last]] } equals: #(true false).
+  c that: 'index catch-up [' , m key , ']: content and index'
+    is: (db newTransactionDo: [:x | | coll | coll := x getRootObject: 'r'.
+      { content value: coll. [(coll getIndex: 'e') validate: coll elements. true] on: Error do: [:err | err return: err messageText] }])
+    equals: { { 'a' -> 12. 'n' -> 45 }. true }.
+  space close].
 PBKeySpec unregisterExtractor: 'tests.purity_under_root.tens'.
+
+"The row identity of the set plans (_PBSetPlan keyOf:, plans.st; Union, Intersect, Distinct): an application
+ atom is identified by the engine's reads (class identity, its oid by the engine's selector), so nothing is sent
+ to it, even with the space root held (P-C; carried from the reviews of Tasks 9 and 10)."
+PurityProbed reset.
+probed := PurityProbed withAll: { 'n' -> 1 }.
+keys := PBRootHeld during: [{ _PBSetPlan keyOf: probed. _PBSetPlan keyOf: probed }].
+c that: '_PBSetPlan keyOf: an application atom sends it nothing under the root'
+  is: { PurityProbed sends. keys first = keys last. keys first = (PBKeys _oidBytes: probed _oid) } equals: #(#() true true).
+PurityProbed reset.
+outcome := { PBCollectionScan on: (PBList new extend: { probed. 1 }). PBCollectionScan on: (PBList new extend: { probed. 2 }) }.
+PurityProbed reset.
+outcome := PBRootHeld during: [| out | out := OrderedCollection new.
+  (PBUnion withAll: outcome) do: [:row | out add: row]. out size].
+c that: 'a Union over application atoms sends them nothing under the root'
+  is: { outcome. PurityProbed sends } equals: #(3 #()).
 c report.

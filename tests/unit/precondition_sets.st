@@ -99,7 +99,8 @@ SetsRecordsGroupPublisher >> publishGroup: entries
 
 | c base space db element count records whole seedSet write members counts conflict pre a b s r tr before
   typed rkdDir rkdSpace rkdDb sums nested unlinked fresh bulk expected txs mine theirs snapshot rng start
-  model ok merged idx loaded again hits v4Dir v4Open outcome decided rkdRead |
+  model ok merged idx loaded again hits v4Dir v4Open outcome decided rkdRead
+  a3Spaces a3Db a3Write a3Moved a3Conflict a3Typed a3Valid a3Index |
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-sets-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -663,4 +664,134 @@ c that: 'rc6 test_reapply_on_other_type_raises'
   signals: PBValidationError during: [(PBSet new add: 1) _reappliedOn: PBIndexSet new].
 
 space close.
+
+"--- A-3 (Task 14, pre-flight F20): indexed removals and the exact form ---
+ The cases run in the standalone and the group mode (a filler commit first in every round, so the commit is
+ decided by the diff under the root and reapplied there; rc6 runs them in its group mode too). a3Db answers a
+ fresh database 'db' in a new space of the mode; a3Write sets the root x (or s) of aTr to aBlock of its value;
+ a3Moved commits another root (rc6 _moved), so the reapplication runs on a root that moved. The two
+ RepeatedKeysDictionary rows of test_own_write_then_removal_against_exact_form_swap write a multimap and are n/a
+ here (P4-10)."
+a3Spaces := Atom on: 0.
+a3Db := [:aMode | | i dir s |
+  a3Spaces swap: [:old | i := old + 1. i].
+  dir := base / ('a3-' , aMode , '-' , i printString).
+  aMode = 'group'
+    ifTrue: [s := SetsRecordsGroupSpace storage: (PBFileStorage path: dir pathString). s newDatabase: 'filler']
+    ifFalse: [s := PBObjectSpace storage: (PBFileStorage path: dir pathString)].
+  s newDatabase: 'db'].
+a3Write := [:aTr :aName :aBlock | aTr setRootObject: aName value: (aBlock value: (aTr getRootObject: aName))].
+a3Moved := [:aDb | aDb newTransactionDo: [:t | t setRootObject: 'other' value: ((t getRootObject: 'other') ifNil: [0]) + 1]].
+a3Conflict := [:aTr | [aTr commit. 'no conflict'] on: PBConflictError do: [:err | err return: { err unit. err messageText }]].
+"{ is a Float. the value } of each element, sorted by printString; the same with the count for items."
+a3Typed := [:anArray | (anArray collect: [:e | { e class == Float. e }]) asSortedCollection: [:p :q | p printString <= q printString]].
+a3Valid := [:aColl | [(aColl getIndex: 'e') validate: aColl elements. true] on: Error do: [:err | err return: err messageText]].
+a3Index := [PBEqualityIndex name: 'e' keySpec: PBKeySpec element].
+#('standalone' 'group') do: [:aMode |
+  "test_reapplied_set_keeps_the_exact_form (R34): the exact form the transaction's own sequence leaves."
+  { { 'remove_then_add'. #(10 20). [:v | (v remove: 10) add: 10.0]. #(#(false 20) #(true 10.0)) }.
+    { 'first_add_wins'. #(20). [:v | (v add: 10.0) add: 10]. #(#(false 20) #(true 10.0)) }.
+    { 'add_remove_add'. #(20). [:v | ((v add: 10) remove: 10) add: 10.0]. #(#(false 20) #(true 10.0)) }.
+    { 'present_add_keeps'. #(10 20). [:v | v add: 10.0]. #(#(false 10) #(false 20)) } } do: [:case |
+    #(false true) do: [:indexed | | adb outcome |
+      adb := a3Db value: aMode.
+      adb newTransactionDo: [:t | | coll |
+        coll := t newSet.
+        (case at: 2) do: [:each | coll := coll add: each].
+        t setRootObject: 's' value: (indexed ifTrue: [coll addIndex: a3Index value] ifFalse: [coll])].
+      a := adb newTransaction.
+      a3Write value: a value: 's' value: (case at: 3).
+      a3Moved value: adb.
+      outcome := a3Conflict value: a.
+      c that: 'rc6 test_reapplied_set_keeps_the_exact_form[' , (case at: 1) , '-' , (indexed ifTrue: ['indexed'] ifFalse: ['plain'])
+          , '] [' , aMode , ']'
+        is: { outcome. adb newTransactionDo: [:t | | v | v := t getRootObject: 's'.
+          { (a3Typed value: v elements) asArray. indexed ifTrue: [a3Valid value: v] ifFalse: [true] }] }
+        equals: { 'no conflict'. { case at: 4. true } }.
+      adb space close]].
+  "test_reapplied_counted_set_keeps_the_exact_form: through zero, the re-adding member's form; above zero,
+   the stored one."
+  #(false true) do: [:indexed | | adb outcome |
+    adb := a3Db value: aMode.
+    adb newTransactionDo: [:t | | coll |
+      coll := (((t newCountedSet add: 10) add: 20) add: 30) add: 30.
+      t setRootObject: 's' value: (indexed ifTrue: [coll addIndex: a3Index value] ifFalse: [coll])].
+    a := adb newTransaction.
+    a3Write value: a value: 's' value: [:v | ((((v remove: 10) add: 10.0) add: 20.0) remove: 30) add: 30.0].
+    a3Moved value: adb.
+    outcome := a3Conflict value: a.
+    c that: 'rc6 test_reapplied_counted_set_keeps_the_exact_form[' , (indexed ifTrue: ['indexed'] ifFalse: ['plain']) , '] [' , aMode , ']'
+      is: { outcome. adb newTransactionDo: [:t | | v | v := t getRootObject: 's'.
+        { (typed value: v items) asArray. indexed ifTrue: [a3Valid value: v] ifFalse: [true] }] }
+      equals: { 'no conflict'. { #(#(false 20 2) #(false 30 2) #(true 10.0 1)). true } }.
+    adb space close].
+  "test_counted_set_exact_form_concurrent_change (test_precondition_indexes.py): a concurrent commit replaced
+   the stored 10 by an equal 10.0 with the same count. Indexed: A's decrement would take 10.0 out of the
+   index with a key never computed, so remove: recorded the #count unit whose token holds the exact stored
+   member, a declared conflict. Unindexed: the decrement composes (D26)."
+  #(true false) do: [:indexed | | adb outcome |
+    adb := a3Db value: aMode.
+    adb newTransactionDo: [:t | | coll |
+      coll := (t newCountedSet add: 10) add: 20.
+      t setRootObject: 'c' value: (indexed ifTrue: [coll addIndex: a3Index value] ifFalse: [coll])].
+    a := adb newTransaction. b := adb newTransaction.
+    a3Write value: a value: 'c' value: [:v | v remove: 10].
+    a3Write value: b value: 'c' value: [:v | (v remove: 10) add: 10.0].
+    b commit.
+    outcome := a3Conflict value: a.
+    c that: 'rc6 test_counted_set_exact_form_concurrent_change[' , (indexed ifTrue: ['indexed'] ifFalse: ['unindexed']) , '] [' , aMode , ']'
+      is: { outcome isString ifTrue: [outcome] ifFalse: [outcome first].
+        adb newTransactionDo: [:t | (typed value: (t getRootObject: 'c') items) asArray] }
+      equals: (indexed
+        ifTrue: [{ PBUnit kind: #count root: 'c' key: 10 index: nil. #(#(false 20 1) #(true 10.0 1)) }]
+        ifFalse: [{ 'no conflict'. #(#(false 20 1)) }]).
+    adb space close].
+  "test_indexed_counted_set_concurrent_counts_compose: increments take no precondition and a decrement
+   composes with concurrent changes of other elements; a concurrent change of the decremented element's count
+   conflicts on its #count unit."
+  [| adb outcome |
+    adb := a3Db value: aMode.
+    adb newTransactionDo: [:t | t setRootObject: 'c' value: ((((t newCountedSet add: 10) add: 10) add: 20) addIndex: a3Index value)].
+    a := adb newTransaction. b := adb newTransaction.
+    a3Write value: a value: 'c' value: [:v | (v remove: 10) add: 30].
+    a3Write value: b value: 'c' value: [:v | (v add: 20) add: 30].
+    b commit.
+    outcome := a3Conflict value: a.
+    c that: 'rc6 test_indexed_counted_set_concurrent_counts_compose: counts compose [' , aMode , ']'
+      is: { outcome. adb newTransactionDo: [:t | | v | v := t getRootObject: 'c'. { (typed value: v items) asArray. a3Valid value: v }] }
+      equals: { 'no conflict'. { #(#(false 10 1) #(false 20 2) #(false 30 2)). true } }.
+    a := adb newTransaction. b := adb newTransaction.
+    a3Write value: a value: 'c' value: [:v | v remove: 10].
+    a3Write value: b value: 'c' value: [:v | v add: 10].
+    b commit.
+    outcome := a3Conflict value: a.
+    c that: 'rc6 test_indexed_counted_set_concurrent_counts_compose: a decrement over a concurrent change of its count conflicts [' , aMode , ']'
+      is: (outcome isString ifTrue: [outcome] ifFalse: [outcome first])
+      equals: (PBUnit kind: #count root: 'c' key: 10 index: nil).
+    adb space close] value.
+  "test_own_write_then_removal_against_exact_form_swap: A writes a key or an element, then removes or replaces
+   it (R9 would skip the second recording); B swaps the stored 10 for 10.0 (or adds an equal member of another
+   form). The conflict is declared on the unit before any reapplication, never the reapplication's fail-closed
+   #whole."
+  { { 'Set'. [:t | (t newSet add: 10) add: 20]. [:v | (v add: 10) remove: 10]. [:v | (v remove: 10) add: 10.0]. #element. 10 }.
+    { 'Set-union'. [:t | (t newSet add: 10) add: 20]. [:v | (v union: #(10)) remove: 10]. [:v | (v remove: 10) add: 10.0]. #element. 10 }.
+    { 'Set-absent'. [:t | (t newSet add: 10) add: 20]. [:v | (v add: 30) remove: 30]. [:v | v add: 30.0]. #element. 30 }.
+    { 'CountedSet'. [:t | (t newCountedSet add: 10) add: 20]. [:v | ((v add: 10) remove: 10) remove: 10]. [:v | (v remove: 10) add: 10.0]. #count. 10 }.
+    { 'Dictionary'. [:t | t newDictionary setAt: 'a' value: 10]. [:v | (v setAt: 'a' value: 11) removeAt: 'a']. [:v | v setAt: 'a' value: 10.0]. #key. 'a' }.
+    { 'Dictionary-replace'. [:t | t newDictionary setAt: 'a' value: 10]. [:v | (v setAt: 'a' value: 11) setAt: 'a' value: 12]. [:v | v setAt: 'a' value: 10.0]. #key. 'a' }.
+    { 'HashDictionary'. [:t | t newHashDictionary setAt: 'a' value: 10]. [:v | (v setAt: 'a' value: 11) removeAt: 'a']. [:v | v setAt: 'a' value: 10.0]. #key. 'a' }.
+    { 'HashDictionary-replace'. [:t | t newHashDictionary setAt: 'a' value: 10]. [:v | (v setAt: 'a' value: 11) setAt: 'a' value: 12]. [:v | v setAt: 'a' value: 10.0]. #key. 'a' }.
+    { 'List'. [:t | t newList extend: #(10 20)]. [:v | (v setAt: 0 value: 11) setAt: 0 value: 12]. [:v | v setAt: 0 value: 10.0]. #position. 0 } } do: [:case |
+    | adb outcome |
+    adb := a3Db value: aMode.
+    adb newTransactionDo: [:t | t setRootObject: 'x' value: (((case at: 2) value: t) addIndex: a3Index value)].
+    a := adb newTransaction. b := adb newTransaction.
+    a3Write value: a value: 'x' value: (case at: 3).
+    a3Write value: b value: 'x' value: (case at: 4).
+    b commit.
+    outcome := a3Conflict value: a.
+    c that: 'rc6 test_own_write_then_removal_against_exact_form_swap[' , (case at: 1) , '] [' , aMode , ']'
+      is: (outcome isString ifTrue: [outcome] ifFalse: [{ outcome first. (outcome last includesSubstring: 'cannot take this transaction') }])
+      equals: { PBUnit kind: (case at: 5) root: 'x' key: (case at: 6) index: nil. false }.
+    adb space close]].
 c report.

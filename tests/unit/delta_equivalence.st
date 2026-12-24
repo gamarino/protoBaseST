@@ -1,4 +1,4 @@
-"EXPECT: ok 11"
+"EXPECT: ok 13"
 "The delta validation decides as the full validation does (phase 4, Task 10; rc6 _verify_delta, R65): with
  the space's verifyDelta on (PBDatabase >> verifyDelta:), every delta validation is checked against a full
  validation of the same root under the root, and a difference (a conflict against none, or another unit or
@@ -28,7 +28,12 @@
  over small numbers): reads by the planner (== and in lookups, recording #indexGroup and #indexDefs),
  indexNames and getIndex:; writes setAt:value: and removeAt: (reapplied from prepared keys) and, now and
  then, addIndex: or removeIndex: of a third index (the whole root); more than 200 transactions hold an
- #indexGroup or #indexDefs unit."
+ #indexGroup or #indexDefs unit.
+ Task 14 adds a vector-indexed root 'vx' (a Dictionary with an exact and an hnsw PBVectorIndex on the element,
+ values drawn among four vectors and a non-vector), written by setAt:value: and removeAt: (reapplied from the
+ vectors the preparation computed), and catch-up transactions: one in ten reads nothing but writes an addIndex:
+ or removeIndex: of 'q' on 'ix' alone, so a concurrent commit before its pre-pass makes the pre-pass catch the
+ new index up (the trace's #catchUp); more than 100 transactions write 'vx' and more than 20 catch-ups ran."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -71,7 +76,7 @@ DeltaCommitter >> commit: aTransaction
 
 | c base space db rng pick any reads writes pairs mismatches deltas verified conflicts clean t t2 outcome
   focus key keys values modes stale grouped settle record atoms atomic nested value keyed setUnits listUnits
-  listed position indexUnits small lookup indexed |
+  listed position indexUnits small lookup indexed vectors vexed vecWrites catchUps catchUp |
 c := Check new.
 base := FileSystem temp / ('pbst-delta-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 space := DeltaSpace storage: (PBFileStorage path: (base / 'pairs') pathString) lockTimeout: 600000.
@@ -107,6 +112,11 @@ listUnits := 0.
 indexUnits := 0.
 "The indexed root 'ix': its values and lookups draw small numbers (10 and 10.0 are one key)."
 small := #(0 1 2 3 4 1.0 2.0).
+"The vector-indexed root 'vx': its values are four vectors and a non-vector (filed as invalid)."
+vectors := { PBTuple withAll: #(1.0 0.0). PBTuple withAll: #(0.0 1.0). PBTuple withAll: #(1.0 1.0). PBTuple withAll: #(2.0 0.5). 'nv' }.
+vexed := [:x | | v | v := x getRootObject: 'vx'. ((PBAtom _isAtom: v) and: [v class == PBDictionary]) ifTrue: [v] ifFalse: [nil]].
+vecWrites := 0.
+catchUps := 0.
 indexed := [:x | | v | v := x getRootObject: 'ix'. ((PBAtom _isAtom: v) and: [v class == PBDictionary]) ifTrue: [v] ifFalse: [nil]].
 lookup := [:x :aTerm | (indexed value: x) ifNotNil: [:v |
   (PBPlanner plan: v where: aTerm orderBy: nil limit: nil offset: 0) execute]].
@@ -126,6 +136,9 @@ db newTransactionDo: [:x | | d h l |
   x setRootObject: 'cs' value: ((keys copyFrom: 1 to: 6) inject: x newCountedSet into: [:acc :k | acc add: k]).
   x setRootObject: 'ix' value: ((((keys copyFrom: 1 to: 6) inject: x newDictionary into: [:acc :k | acc setAt: k value: (any value: small)])
     addIndex: (PBEqualityIndex name: 'e' keySpec: PBKeySpec element)) addIndex: (PBRangeIndex name: 'r' keySpec: PBKeySpec element)).
+  x setRootObject: 'vx' value: ((((keys copyFrom: 1 to: 6) inject: x newDictionary into: [:acc :k | acc setAt: k value: (any value: vectors)])
+    addIndex: (PBVectorIndex name: 'x' keySpec: PBKeySpec element dim: 2 metric: 'cosine' backend: 'exact' params: nil))
+    addIndex: (PBVectorIndex name: 'h' keySpec: PBKeySpec element dim: 2 metric: 'l2' backend: 'hnsw' params: nil)).
   0 to: 2 do: [:i | x setRootObject: 'o' , i printString value: i. x newMutable: 'c' , i printString value: i]].
 "A value and a key drawn; those holding an atom are counted."
 value := [| v | v := any value: values. ((atomic detect: [:e | e == v] ifNone: [nil]) notNil) ifTrue: [nested := nested + 1]. v].
@@ -161,7 +174,8 @@ reads := {
   [:x | lookup value: x value: (PBTerm path: nil op: 'in' value: { any value: small. any value: small })].
   [:x | lookup value: x value: (PBTerm path: nil op: '>=' value: (any value: small))].
   [:x | (indexed value: x) ifNotNil: [:v | v indexNames]].
-  [:x | (indexed value: x) ifNotNil: [:v | v getIndex: 'e']] }.
+  [:x | (indexed value: x) ifNotNil: [:v | v getIndex: 'e']].
+  [:x | (vexed value: x) ifNotNil: [:v | v getAt: (any value: (keys copyFrom: 1 to: 8)) default: nil]] }.
 "A write, drawn: as the transaction's own write and as the concurrent one; each writes something."
 writes := {
   [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: (keyed value) value: (value value))].
@@ -222,12 +236,23 @@ writes := {
     ifTrue: [(v indexNames includes: 'q')
       ifTrue: [v removeIndex: 'q']
       ifFalse: [v addIndex: (PBEqualityIndex name: 'q' keySpec: PBKeySpec element)]]
-    ifFalse: [v setAt: (any value: (keys copyFrom: 1 to: 8)) value: (any value: small)])]] }.
+    ifFalse: [v setAt: (any value: (keys copyFrom: 1 to: 8)) value: (any value: small)])]].
+  [:x | (vexed value: x) ifNotNil: [:v | vecWrites := vecWrites + 1.
+    x setRootObject: 'vx' value: (v setAt: (any value: (keys copyFrom: 1 to: 8)) value: (any value: vectors))]].
+  [:x | (vexed value: x) ifNotNil: [:v | vecWrites := vecWrites + 1.
+    x setRootObject: 'vx' value: (v removeAt: (any value: (keys copyFrom: 1 to: 8)))]] }.
+"A catch-up transaction: no read, an addIndex: or removeIndex: of 'q' on 'ix' alone."
+catchUp := [:x | (indexed value: x) ifNotNil: [:v | x setRootObject: 'ix' value: ((v _indexes names includes: 'q')
+    ifTrue: [v removeIndex: 'q']
+    ifFalse: [v addIndex: (PBEqualityIndex name: 'q' keySpec: PBKeySpec element)])]].
 "A transaction drawn: 1 to 4 reads, then one write."
 modes := [| x |
   x := db newTransaction.
-  (pick value: 1 value: 4) timesRepeat: [(any value: reads) value: x].
-  (any value: writes) value: x.
+  (pick value: 1 value: 10) = 1
+    ifTrue: [catchUp value: x]
+    ifFalse: [
+      (pick value: 1 value: 4) timesRepeat: [(any value: reads) value: x].
+      (any value: writes) value: x].
   (x _readLog preconditions anySatisfy: [:p | #(#element #count) includes: p key kind]) ifTrue: [setUnits := setUnits + 1].
   (x _readLog preconditions anySatisfy: [:p | p key kind == #position]) ifTrue: [listUnits := listUnits + 1].
   (x _readLog preconditions anySatisfy: [:p | #(#indexGroup #indexDefs) includes: p key kind]) ifTrue: [indexUnits := indexUnits + 1].
@@ -267,6 +292,7 @@ deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0
     o isArray ifTrue: [mismatches add: { i. o last }]].
   deltas := deltas + (space _commitTrace count: [:ev | ev first == #delta and: [(ev at: 2) == t or: [(ev at: 2) == t2]]]).
   verified := verified + (space _commitTrace count: [:ev | ev first == #verified and: [(ev at: 2) == t or: [(ev at: 2) == t2]]]).
+  catchUps := catchUps + (space _commitTrace count: [:ev | ev first == #catchUp]).
   space before: nil.
   space _traceCommits: false].
 ('pairs ' , pairs printString , ': delta validations ' , deltas printString , ', verified ' , verified printString
@@ -275,6 +301,8 @@ deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0
   , ', transactions holding a set or counted set unit ' , setUnits printString
   , ', transactions holding a list position unit ' , listUnits printString
   , ', transactions holding an index unit ' , indexUnits printString
+  , ', transactions writing the vector-indexed root ' , vecWrites printString
+  , ', catch-up rounds ' , catchUps printString
   , ', mismatches ' , mismatches size printString) displayNl.
 c that: '2000 seeded pairs, delta validation verified against the full one: no mismatch'
   is: mismatches asArray equals: #().
@@ -286,6 +314,12 @@ c that: 'the pairs read and write the positions of a list (#position): more than
   is: listUnits > 200 equals: true.
 c that: 'the pairs read the index definitions and groups of an indexed root (#indexDefs, #indexGroup): more than 200 transactions'
   is: indexUnits > 200 equals: true.
+c that: 'the pairs write the vector-indexed root (more than 100 transactions) and catch indexes up (more than 20 rounds)'
+  is: { vecWrites > 100. catchUps > 20 } equals: #(true true).
+c that: 'the vector-indexed root validates against its elements'
+  is: (db newTransactionDo: [:x | | v | v := x getRootObject: 'vx'.
+    [(v getIndex: 'x') validate: v elements. (v getIndex: 'h') validate: v elements. true] on: Error do: [:err | err return: err messageText]])
+  equals: true.
 c that: 'the pairs reach both outcomes'
   is: { conflicts > 100. clean > 100 } equals: #(true true).
 space close.

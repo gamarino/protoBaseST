@@ -368,7 +368,64 @@ modes do: [:m |
       c that: 'a windowed PBCollectionScan on: over a linked ' , row first , ' records #whole (' , path key , ') [' , mode , ']'
         is: (e value: [a commit]) equals: (whole value: row first).
       db newTransactionDo: [:x | (row at: 2) value: x]]].
-  space close].
+  space close.
+
+  "--- B7, R30 (Task 14): vector indexes ---
+   test_ivf_flat_write_takes_whole_collection: an ivf_flat index files an element under the current centroids
+   and may retrain on an add, so it is never maintained under the space root: a write to a collection holding
+   one takes the whole collection."
+  space := newSpace value: mode. db := space newDatabase: 'db'.
+  db verifyDelta: true.
+  db run: [:x | | dd |
+    dd := x newDictionary.
+    0 to: 5 do: [:i | dd := dd setAt: 'k' , i printString value: (PBTuple withAll: { i asFloat. 1.0 })].
+    x setRootObject: 'd' value: (dd addIndex: (PBVectorIndex name: 'v' keySpec: PBKeySpec element dim: 2 metric: 'l2'
+      backend: 'ivf_flat' params: (Dictionary new at: 'nlist' put: 2; yourself)))].
+  a := db newTransaction. b := db newTransaction.
+  a setRootObject: 'd' value: ((a getRootObject: 'd') setAt: 'n' value: (PBTuple withAll: #(9.0 1.0))).
+  b setRootObject: 'd' value: ((b getRootObject: 'd') setAt: 'm' value: (PBTuple withAll: #(8.0 1.0))).
+  b commit.
+  c that: 'rc6 test_ivf_flat_write_takes_whole_collection [' , mode , ']: the write conflicts on #whole'
+    is: { e value: [a commit]. a _readLog includes: (whole value: 'd') } equals: { whole value: 'd'. true }.
+  db run: [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: 'n' value: (PBTuple withAll: #(9.0 1.0)))].
+  c that: 'rc6 test_ivf_flat_write_takes_whole_collection [' , mode , ']: the retry lands, the index validates'
+    is: (db newTransactionDo: [:x | | dd | dd := x getRootObject: 'd'.
+      { dd size. [(dd getIndex: 'v') validate: dd elements. true] on: Error do: [:err | err return: err messageText] }])
+    equals: #(8 true).
+  space close.
+
+  "test_hnsw_and_exact_reapply_from_vector: exact and hnsw file an element by its vector alone, so a write is
+   reapplied over a concurrent one from the vectors its preparation computed (R30): the extractor ran in the
+   caller, never in the round nor with the space root held, and #whole is not recorded."
+  #('exact' 'hnsw') do: [:backend |
+    calls := Atom on: #().
+    PBKeySpec registerExtractor: 'tests.precondition_indexes.vec' block: [:x |
+      calls swap: [:old | old copyWith: { space _inRound. PBRootHeld isHeld }]. x] version: nil.
+    space := newSpace value: mode. db := space newDatabase: 'db'.
+    db verifyDelta: true.
+    db run: [:x | x setRootObject: 'd' value: (((x newDictionary setAt: 'a' value: (PBTuple withAll: #(1.0 0.0)))
+      setAt: 'b' value: (PBTuple withAll: #(0.0 1.0)))
+      addIndex: (PBVectorIndex name: 'v' keySpec: (PBKeySpec extractor: 'tests.precondition_indexes.vec') dim: 2 metric: 'cosine'
+        backend: backend params: nil))].
+    a := db newTransaction. b := db newTransaction.
+    a setRootObject: 'd' value: (((a getRootObject: 'd') setAt: 'a' value: (PBTuple withAll: #(2.0 0.0)))
+      setAt: 'n' value: (PBTuple withAll: #(1.0 1.0))).
+    b setRootObject: 'd' value: (((b getRootObject: 'd') setAt: 'b' value: (PBTuple withAll: #(0.0 3.0)))
+      setAt: 'm' value: 'not a vector').
+    b commit.
+    calls swap: [:old | #()].
+    c that: 'rc6 test_hnsw_and_exact_reapply_from_vector[' , backend , '] [' , mode , ']: reapplied over B, the extractor never under the root'
+      is: { e value: [a commit]. calls value notEmpty. calls value anySatisfy: [:call | call first or: [call last]].
+        a _readLog includes: (whole value: 'd') }
+      equals: #(nil true false false).
+    c that: 'rc6 test_hnsw_and_exact_reapply_from_vector[' , backend , '] [' , mode , ']: content and index'
+      is: { content value: db. db newTransactionDo: [:x | | dd ix | dd := x getRootObject: 'd'. ix := dd getIndex: 'v'.
+        { [ix validate: dd elements. true] on: Error do: [:err | err return: err messageText].
+          ix explain at: 'invalid'. ix explain at: 'vectors' }] }
+      equals: { { 'a' -> (PBTuple withAll: #(2.0 0.0)). 'b' -> (PBTuple withAll: #(0.0 3.0)). 'm' -> 'not a vector'.
+        'n' -> (PBTuple withAll: #(1.0 1.0)) }. #(true 1 3) }.
+    PBKeySpec unregisterExtractor: 'tests.precondition_indexes.vec'.
+    space close]].
 
 "=== the collection rows: _reappliedOn: with indexes (no transaction) ==="
 "A version as loaded: the receiver's content without its record of intentions (rc6 reload)."
