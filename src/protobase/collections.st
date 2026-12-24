@@ -286,6 +286,13 @@ PBIndexSet >> names
   _PBTree nodesOf: (self _stateAt: 'root') kind: PBKeyNode in: self do: [:node | out add: node key].
   ^ out asArray.
 
+"The indexes by name, a fresh Dictionary (an engine read, for the catch-up of R69)."
+PBIndexSet >> _byName
+  | out |
+  out := Dictionary new.
+  _PBTree nodesOf: (self _stateAt: 'root') kind: PBKeyNode in: self do: [:node | out at: node key put: node value].
+  ^ out.
+
 "The index named aName, or nil."
 PBIndexSet >> get: aName
   | node |
@@ -431,11 +438,15 @@ PBIndexSet >> _keyedMap: aBlock
   ^ self _withRoot: (PBAvl keyFromSorted: pairs asArray nodeClass: PBKeyNode).
 
 "Whether anIndex is maintained from precomputed keys with current member tokens (rc6 IndexSet.keyed, for one
- index): its class is PBEqualityIndex or PBRangeIndex (identity, never a send to the index's class) and it
- holds format-4 member tokens."
+ index): its class is PBEqualityIndex or PBRangeIndex, or PBVectorIndex with a backend that files an element
+ by its vector alone (exact and hnsw: PBVectorBackend reappliesFromKeys; an ivf_flat index files under the
+ current centroids and may retrain, R30, B7), by identity, never a send to the index's class; and it holds
+ format-4 member tokens."
 PBIndexSet class >> _isKeyed: anIndex
   | cls |
   cls := anIndex class.
+  cls == PBVectorIndex ifTrue: [
+    ^ (PBVectorBackend named: (anIndex _stateAt: 'backend')) reappliesFromKeys and: [anIndex hasMemberTokens]].
   (cls == PBEqualityIndex or: [cls == PBRangeIndex]) ifFalse: [^ false].
   ^ anIndex hasMemberTokens.
 
@@ -499,7 +510,7 @@ PBIndexSet >> rebuiltStale: aCollection
 
 "=== PBIndexedCollection ======================================================"
 
-PBAtom subclass: #PBIndexedCollection instanceVariableNames: 'link intentions whole'.
+PBAtom subclass: #PBIndexedCollection instanceVariableNames: 'link intentions whole definitionsOnly'.
 
 PBIndexedCollection class >> typeName
   ^ 'proto_db.collections.IndexedCollection'.
@@ -524,13 +535,21 @@ PBIndexedCollection class >> persistedFields
  record nothing; the public state and stateAt: are unlisted reads (rc6 base.py __getattr__: a read of a
  persisted field by user code records #whole)."
 
-"Sets the runtime fields of a fresh version before it is shared: once."
+"Sets the runtime fields of a fresh version before it is shared: once; the version is not marked
+ definitions only."
 PBIndexedCollection >> _setLink: aLinkOrNil intentions: aChainOrNil whole: aBoolean
-  (link isNil and: [intentions isNil and: [whole isNil]]) ifFalse: [
+  ^ self _setLink: aLinkOrNil intentions: aChainOrNil whole: aBoolean definitionsOnly: false.
+
+"Sets the runtime fields of a fresh version before it is shared, once: its link, its record of intentions,
+ whether it is whole, and whether it is definitions only (rc6 _definitions_only, R69: a linked version that
+ addIndex: and removeIndex: alone derived from its root; _onlyDefinitionsSoFar)."
+PBIndexedCollection >> _setLink: aLinkOrNil intentions: aChainOrNil whole: aBoolean definitionsOnly: aDefinitionsOnly
+  (link isNil and: [intentions isNil and: [whole isNil and: [definitionsOnly isNil]]]) ifFalse: [
     ^ PBUserError signal: self class name , ': the runtime fields of a version are set once'].
   link := aLinkOrNil.
   intentions := aChainOrNil.
   whole := aBoolean.
+  definitionsOnly := aDefinitionsOnly == true.
   ^ self.
 
 "The PBLink this version carries (nil: unlinked), valid or not (PBLinking linkOf: answers a valid one)."
@@ -548,6 +567,20 @@ PBIndexedCollection >> _changes
 "Whether the version is marked whole (P-B)."
 PBIndexedCollection >> _isWhole
   ^ whole == true.
+
+"Whether the version is definitions only (rc6 _definitions_only, R69): marked whole, but by index definition
+ changes alone, so its commit records the #whole unit at its preparation and may catch the new indexes up
+ with concurrent commits instead of conflicting (PBTransaction >> _prepareWrites)."
+PBIndexedCollection >> _isDefinitionsOnly
+  ^ definitionsOnly == true.
+
+"Whether this version is a linked version with no operation but index definition changes so far (rc6
+ _only_definitions_so_far): the first version a transaction derives from a root, or one that only addIndex:
+ and removeIndex: produced since."
+PBIndexedCollection >> _onlyDefinitionsSoFar
+  link isNil ifTrue: [^ false].
+  self _changes isEmpty ifFalse: [^ false].
+  ^ self _isDefinitionsOnly or: [self _isWhole not].
 
 "Whether the mutators of this class log their intentions (rc6 ConcurrentOptimized with a listed
  _replay_op, and List's own record): Dictionary and HashDictionary (Task 9), Set and CountedSet (Task 11),
@@ -680,8 +713,9 @@ PBIndexedCollection >> _reappliesFromKeysOn: aBase
 
 "The preparation of a commit (spec section 8, R24), in the caller, outside the space root: the key of every
  element _intentionElementsOn: aBase names in every index of aBase (the root's base collection), computed
- now with the extractors (PBKeySpec extract:, inside PBPurity extracting:), as a _PBPreparedKeys. Under the
- space root the reapplication takes every key from there and runs no extractor (R49)."
+ now with the extractors (PBIndex >> preparedKeyOf:, through PBKeySpec extract: and its PBPurity guards;
+ a vector index's key is the canonical vector, R30), as a _PBPreparedKeys. Under the space root the
+ reapplication takes every key from there and runs no extractor (R49)."
 PBIndexedCollection >> _preparedKeysOn: aBase
   | set elements triples |
   set := aBase _indexes.
@@ -692,7 +726,7 @@ PBIndexedCollection >> _preparedKeysOn: aBase
     ^ PBValidationError signal: 'A ' , self class name , ' cannot precompute its index keys'].
   PBAvl keysAndValuesDo: [:name :index |
     elements do: [:element |
-      triples addLast: { name. PBMemberKeys memberOrderKeyOf: element. index keySpecObject extract: element }]]
+      triples addLast: { name. PBMemberKeys memberOrderKeyOf: element. index preparedKeyOf: element }]]
     over: (set _stateAt: 'root').
   ^ _PBPreparedKeys entries: triples asArray.
 
@@ -715,7 +749,7 @@ PBIndexedCollection >> _reappliedOn: aCurrent keys: aPreparedKeys
 "A new version of this collection whose persisted fields take aChanges, marked whole (rc6 _with(_whole=
  True)): published as is (P-B)."
 PBIndexedCollection >> _wholeWithChanges: aChanges
-  ^ (self _versionWith: aChanges) _setLink: link intentions: intentions whole: true.
+  ^ (self _versionWith: aChanges) _setLink: link intentions: intentions whole: true definitionsOnly: definitionsOnly.
 
 "The whole version the preparation publishes when the intentions cannot be reapplied from keys (rc6
  _prepare_writes): this version with every index written by format 3 rebuilt now, in the caller (D58,
@@ -730,6 +764,111 @@ PBIndexedCollection >> _wholeRebuilt
  the content, for a rebuild in the caller)."
 PBIndexedCollection >> _engineElements
   ^ (self _versionWith: #()) elements.
+
+"--- the index catch-up (rc6 base.py _definition_changes, _caught_up, _changed_element_units,
+ _unit_elements; R69), in the commit's pre-pass, outside the space root: the extractors of the indexes under
+ construction run there, never under the root (P-C) ---"
+
+"{ added. removed } when this version is aBase (the root's base collection) with index definition changes
+ only (rc6 _definition_changes): the names of the indexes it built (absent from aBase, or present there
+ with another index) and of the indexes of aBase it dropped, each an Array sorted by name. nil when it is
+ not: it is not definitions only, another operation ran (_changes), a persisted field other than the
+ indexes is not the same value as aBase's (an operation outside the listed ones changed the content), or
+ the class differs. Engine reads only: an index of aBase is saved, a new one unsaved, so the two are never
+ the same."
+PBIndexedCollection >> _definitionChanges: aBase
+  | before after added removed |
+  (self _isDefinitionsOnly and: [self _changes isEmpty and: [aBase class == self class]]) ifFalse: [^ nil].
+  self class _recordShape persisted do: [:field |
+    field = 'indexes' ifFalse: [
+      (PBIndexedCollection _identical: (self _stateAt: field) to: (aBase _stateAt: field)) ifFalse: [^ nil]]].
+  before := aBase _indexSet _byName.
+  after := self _indexSet _byName.
+  added := (after keys select: [:name |
+    (before includesKey: name) not or: [(PBIndexedCollection _identical: (after at: name) to: (before at: name)) not]]) asArray.
+  removed := (before keys reject: [:name | after includesKey: name]) asArray.
+  ^ { added sort: [:a :b | a <= b]. removed sort: [:a :b | a <= b] }.
+
+"Whether two persisted field values are the same value (rc6 _identical): the same object, the same saved
+ atom (by storage pointer: an unsaved atom is the same only as itself), or equal plain values by token.
+ Engine reads only."
+PBIndexedCollection class >> _identical: aValue to: anotherValue
+  | a b |
+  aValue == anotherValue ifTrue: [^ true].
+  ((PBAtom _isAtom: aValue) or: [PBAtom _isAtom: anotherValue]) ifTrue: [
+    ((PBAtom _isAtom: aValue) and: [PBAtom _isAtom: anotherValue]) ifFalse: [^ false].
+    a := PBAtom _pointerOf: aValue.
+    b := PBAtom _pointerOf: anotherValue.
+    ^ a notNil and: [a = b]].
+  ^ PBTokens same: (PBTokens of: aValue) as: (PBTokens of: anotherValue).
+
+"The catch-up of R69 (rc6 _caught_up), in the pre-pass, outside the space root: this version holds
+ aPrevious's content with the indexes named in anAdded built over it; answers aCurrent's content (a newer
+ committed version of the root aRootName, of the same class and index definitions as aPrevious) with
+ aCurrent's indexes, those named in anAdded and aRemoved taken out, and each index of anAdded brought from
+ aPrevious's elements to aCurrent's: the elements of every unit the diff aPrevious -> aCurrent reports
+ changed (_changedElementUnitsTo:root:) are removed (as aPrevious holds them) and added (as aCurrent does).
+ Every removal runs before any addition (A-5): an element that moved between units (two keys swapping their
+ values) never meets itself in a unique index. When the diff cannot name the units (#whole) or the class
+ cannot list a unit's elements (_unitElements:key: nil), the index is rebuilt from aCurrent's elements.
+ A unique index that refuses aCurrent's elements (a concurrent commit stored a duplicate key) is an
+ _PBIntentionConflict on the whole collection (R29): the commit conflicts, and its retry's addIndex: meets
+ the duplicate itself (PBValidationError). The answer is whole, definitions only, and keeps this version's
+ link and record of intentions (none)."
+PBIndexedCollection >> _caughtUp: aPrevious current: aCurrent added: anAdded removed: aRemoved root: aRootName
+  | own built removals additions indexes |
+  own := self _indexSet.
+  built := anAdded collect: [:name | name -> (own get: name)].
+  built isEmpty ifFalse: [
+    removals := OrderedCollection new.
+    additions := OrderedCollection new.
+    (aPrevious _changedElementUnitsTo: aCurrent root: aRootName) do: [:unit | | old new |
+      removals isNil ifFalse: [
+        unit kind == #whole
+          ifTrue: [removals := nil]
+          ifFalse: [
+            old := aPrevious _unitElements: unit kind key: unit key.
+            new := aCurrent _unitElements: unit kind key: unit key.
+            (old isNil or: [new isNil])
+              ifTrue: [removals := nil]
+              ifFalse: [removals addAll: old. additions addAll: new]]]].
+    built := built collect: [:pair | | index |
+      index := pair value.
+      removals isNil
+        ifTrue: [index := PBIndexedCollection _unique: index name: pair key during: [index empty build: aCurrent _engineElements]]
+        ifFalse: [
+          removals do: [:element | index := index withRemoved: element].
+          index := PBIndexedCollection _unique: index name: pair key during: [
+            additions inject: index into: [:acc :element | acc withAdded: element]]].
+      pair key -> index]].
+  indexes := aCurrent _indexSet.
+  (anAdded , aRemoved) do: [:name | (indexes get: name) isNil ifFalse: [indexes := indexes without: name]].
+  built do: [:pair | indexes := indexes withIndex: pair value].
+  ^ (aCurrent _versionWith: { 'indexes' -> indexes }) _setLink: link intentions: intentions whole: true definitionsOnly: true.
+
+"aBlock (a change of anIndex, the index named aName), with a PBValidationError of a unique index turned
+ into an _PBIntentionConflict on the whole collection (rc6 _unique_conflict, R29); any other index's error
+ passes."
+PBIndexedCollection class >> _unique: anIndex name: aName during: aBlock
+  | failure result |
+  anIndex isUnique ifFalse: [^ aBlock value].
+  failure := nil.
+  result := aBlock on: PBValidationError do: [:e | failure := e messageText. e return: nil].
+  failure isNil ifTrue: [^ result].
+  ^ _PBIntentionConflict signalWhole: [:repr |
+    'the unique index ' , (repr value: aName) , ' cannot take a concurrent commit''s elements: ' , failure].
+
+"The units of the root aRootName whose elements may differ between this version and anOther (rc6
+ _changed_element_units, R69): changedUnitsTo:root: by default, which covers every element of a keyed
+ class."
+PBIndexedCollection >> _changedElementUnitsTo: anOther root: aRootName
+  ^ self changedUnitsTo: anOther root: aRootName.
+
+"The elements (as elements yields them) that the unit aKind of the canonical collection key aKey holds in
+ this version, for the catch-up of R69 (rc6 _unit_elements); nil when the class cannot tell (the default:
+ the index is rebuilt instead). Engine reads only."
+PBIndexedCollection >> _unitElements: aKind key: aKey
+  ^ nil.
 
 "Evaluates aBlock with each element (what the indexes see), in order."
 PBIndexedCollection >> do: aBlock
@@ -842,7 +981,7 @@ PBIndexedCollection >> _withChanges: aChanges logging: anOpOrNil writing: anElem
       ifTrue: [_PBIntentions with: anOpOrNil after: intentions]
       ifFalse: [_PBIntentions with: anOpOrNil after: intentions
         written: ((PBAvl keyPut: self _written key: anElementOrNil value: true nodeClass: PBKeyNode) at: 1)]].
-  ^ version _setLink: link intentions: chain whole: newWhole.
+  ^ version _setLink: link intentions: chain whole: newWhole definitionsOnly: definitionsOnly.
 
 "The written tree of the version (rc6 _written): a runtime PBKeyNode tree of the elements its own add: and
  remove: named, nil when none."
@@ -860,7 +999,7 @@ PBIndexedCollection >> _wrote: aKey
 "A new version of the same content marked whole (rc6 _with(_whole=True)): an operation that takes the
  whole collection (a Set's intersection:, P-B)."
 PBIndexedCollection >> _wholeVersion
-  ^ (self _versionWith: #()) _setLink: link intentions: intentions whole: true.
+  ^ (self _versionWith: #()) _setLink: link intentions: intentions whole: true definitionsOnly: definitionsOnly.
 
 "Whether the collection holds at least one index (recording nothing: the engine's _indexes)."
 PBIndexedCollection >> _holdsIndexes
@@ -872,7 +1011,7 @@ PBIndexedCollection >> _holdsIndexes
  (an unlinked engine map, PBDictionary >> _engineAt:put:). PBUserError on a linked version."
 PBIndexedCollection >> _withoutIntentions
   link isNil ifFalse: [^ PBUserError signal: self class name , ': a linked version keeps its intentions'].
-  (intentions isNil and: [whole isNil]) ifTrue: [^ self].
+  (intentions isNil and: [whole isNil and: [definitionsOnly isNil]]) ifTrue: [^ self].
   ^ self _versionWith: #().
 
 "The new atom of _withChanges:, without its runtime fields."
@@ -948,7 +1087,12 @@ PBIndexedCollection >> _indexSet
 "A new version holding anIndex built over the elements now (base.py add_index):
  only its definition is used, as anIndex empty build: self, never content it may
  hold. A name already present is PBValidationError, checked before the build; a
- build: that answers an index of another name is PBValidationError."
+ build: that answers an index of another name is PBValidationError. The version is
+ whole (R26, P-B); on a linked version it records the #indexDefs unit and nothing
+ else, and is definitions only while no other operation produced it
+ (_onlyDefinitionsSoFar): unless the transaction also reads or writes the
+ collection, its commit catches the index up with concurrent commits instead of
+ conflicting (R69, PBTransaction >> _prepareWrites)."
 PBIndexedCollection >> addIndex: anIndex
   | set name built |
   self _checkWritable: 'addIndex:'.
@@ -958,18 +1102,29 @@ PBIndexedCollection >> addIndex: anIndex
   name := set _nameOf: anIndex.
   (set get: name) isNil ifFalse: [
     ^ PBValidationError signal: 'An index named ' , (PBCodec repr: name) , ' already exists'].
-  built := self _markInterceptionDuring: [anIndex empty build: self].
+  "rc6 add_index builds over elements() under engine_reads: the build records no read of the content."
+  built := self _markInterceptionDuring: [anIndex empty build: self _engineElements].
   ((built isClassObject not and: [built isKindOf: PBIndex]) and: [built name = name]) ifFalse: [
     ^ PBValidationError signal: 'Index ' , (PBCodec repr: name) , ' build: answered ' , (PBKeys _preview: built)
       , '; expected the same name'].
-  ^ self _withChanges: { 'indexes' -> (set withIndex: built) }.
+  ^ self _definitionVersionWith: { 'indexes' -> (set withIndex: built) }.
 
 "A new version without the index aName (base.py remove_index); an absent name is
- PBValidationError."
+ PBValidationError. Whole and, on a linked version, definitions only as addIndex: is (R25,
+ R69)."
 PBIndexedCollection >> removeIndex: aName
   self _checkWritable: 'removeIndex:'.
   self _recordIndexDefinitions.
-  ^ self _withChanges: { 'indexes' -> (self _indexSet without: aName) }.
+  ^ self _definitionVersionWith: { 'indexes' -> (self _indexSet without: aName) }.
+
+"The version of an index definition change (rc6 add_index and remove_index's _with): aChanges applied,
+ marked whole, the receiver's link and intentions carried, definitions only when this version is
+ (_onlyDefinitionsSoFar)."
+PBIndexedCollection >> _definitionVersionWith: aChanges
+  | only |
+  only := self _onlyDefinitionsSoFar.
+  (link isNil and: [intentions isNil]) ifTrue: [^ (self _versionWith: aChanges) _setLink: nil intentions: nil whole: true].
+  ^ (self _versionWith: aChanges) _setLink: link intentions: intentions whole: true definitionsOnly: only.
 
 "Checks this version (base.py validate): the placement of its content
  (_checkPlacement: PBMisfiledError for an entry its own key does not place,
@@ -1166,6 +1321,22 @@ PBList >> _unitToken: aKind key: aKey
   aKind = #position ifFalse: [^ PBUserError signal: self class name , ' has no ' , aKind printString , ' unit'].
   (aKey between: 0 and: self _count - 1) ifFalse: [^ PBTokens absent].
   ^ PBTokens of: (PBAvl posAt: (self _stateAt: 'root') index: aKey).
+
+"The #position units of changedUnitsTo:root:, then those of the positions anOther appended past this
+ version's end (rc6 lists.py _changed_element_units, R69): no precondition names them, but their items are
+ new elements."
+PBList >> _changedElementUnitsTo: anOther root: aRootName
+  | units |
+  units := self changedUnitsTo: anOther root: aRootName.
+  (units anySatisfy: [:unit | unit kind == #whole]) ifTrue: [^ units].
+  ^ units , ((self _count to: anOther _count - 1) asArray collect: [:p | PBUnit kind: #position root: aRootName key: p index: nil]).
+
+"The item at the position aKey, for the catch-up of R69 (rc6 lists.py _unit_elements): an Array of it, empty
+ past the end; nil for a unit of another kind. Records nothing."
+PBList >> _unitElements: aKind key: aKey
+  aKind == #position ifFalse: [^ nil].
+  (aKey between: 0 and: self _count - 1) ifFalse: [^ #()].
+  ^ { (_PBTree nodeAt: aKey of: (self _stateAt: 'root') in: self) value }.
 
 "--- writes (ProtoBase List mutators, lists.py: content and indexes in one step) ---"
 
@@ -1414,6 +1585,14 @@ PBDictionary >> _storedAt: aKey
   | node |
   node := self _storedNodeAt: aKey.
   ^ node isNil ifTrue: [PBTokens missing] ifFalse: [node storedValue].
+
+"The value under the canonical aKey, for the catch-up of R69 (rc6 dictionaries.py _unit_elements): an
+ Array of it, empty when absent; nil for a unit of another kind. Records nothing."
+PBDictionary >> _unitElements: aKind key: aKey
+  | node |
+  aKind == #key ifFalse: [^ nil].
+  node := self _storedNodeAt: aKey.
+  ^ node isNil ifTrue: [#()] ifFalse: [{ node value }].
 
 "The token the #key unit of the canonical aKey compares (rc6 _unit_token): the token of the stored
  value (a box by its pointer, never loaded), PBTokens absent for an absent key. Records nothing."
@@ -1703,6 +1882,14 @@ PBHashDictionary >> _unitToken: aKind key: aKey
   aKind = #key ifFalse: [^ PBUserError signal: self class name , ' has no ' , aKind printString , ' unit'].
   ^ PBTokens of: (self _storedAt: aKey).
 
+"The value under the canonical aKey, for the catch-up of R69 (rc6 hash_dictionaries.py _unit_elements): an
+ Array of it, empty when absent; nil for a unit of another kind. Records nothing."
+PBHashDictionary >> _unitElements: aKind key: aKey
+  | entry |
+  aKind == #key ifFalse: [^ nil].
+  entry := self _storedEntryAt: aKey.
+  ^ entry isNil ifTrue: [#()] ifFalse: [{ entry at: 2 }].
+
 "The value of the canonical aKey as its bucket stores it, or PBTokens missing (rc6 _stored_at). Records
  nothing."
 PBHashDictionary >> _storedAt: aKey
@@ -1922,6 +2109,15 @@ PBHashBuckets >> do: aBlock
  but it must stay a pure function of the element's value."
 PBHashBuckets >> _bucketHash: aCanonical
   ^ PBKeys hashKey: aCanonical.
+
+"The stored member equal to the canonical aKey, once (an index holds each distinct member once), for the
+ catch-up of R69 (rc6 sets.py _unit_elements): an Array of it, empty when absent; nil for a unit other than
+ the class's member unit (_memberUnitKind). Records nothing."
+PBHashBuckets >> _unitElements: aKind key: aKey
+  | found |
+  aKind == self _memberUnitKind ifFalse: [^ nil].
+  found := _PBBuckets find: aKey in: (self _stateAt: 'root') pairs: self _pairs owner: self.
+  ^ (found at: 3) = 0 ifTrue: [#()] ifFalse: [{ self _elementOf: ((found at: 2) at: (found at: 3)) }].
 
 "The entry of anElement, or nil."
 PBHashBuckets >> _entryAt: anElement
@@ -2494,7 +2690,9 @@ PBIndexedCollection class >> _commonOperations
       #pointer #validate #_checkPlacement #changedUnitsTo:root:
       #_recordIndexDefinitions #_indexDefinitionsToken #_indexGroupToken:key: #changedIndexGroups:index:
       #_intentionElementsOn: #_reappliesFromKeysOn: #_preparedKeysOn: #_reappliedOn:keys: #_wholeWithChanges:
-      #_wholeRebuilt #_engineElements).
+      #_wholeRebuilt #_engineElements #_setLink:intentions:whole:definitionsOnly: #_isDefinitionsOnly
+      #_onlyDefinitionsSoFar #_definitionVersionWith: #_definitionChanges: #_caughtUp:current:added:removed:root:
+      #_changedElementUnitsTo:root: #_unitElements:key:).
 
 PBLinking _initializeFineGrained: {
   { PBDictionary. PBIndexedCollection _commonOperations , #(#_nodeAt: #_storedNodeAt: #keyAtPosition: #positionOf: #_window:from: #_engineAt:put: #_engineRemoveKey:) }.

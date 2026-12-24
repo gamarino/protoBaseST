@@ -104,8 +104,8 @@ test_precondition_sets.py::test_counted_set_invalid_element_raises_validation_er
 test_precondition_sets.py::test_rkd_invalid_key_raises_validation_error	ported	tests/unit/precondition_sets.st	rc6 test_rkd_invalid_key_raises_validation_error
 test_precondition_sets.py::test_dictionary_invalid_key_raises_validation_error	ported	tests/unit/precondition_dictionary.st	rc6 test_dictionary_invalid_key_raises_validation_error
 test_precondition_sets.py::test_counted_set_linked_adds_from_many_transactions_compose	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_linked_adds_from_many_transactions_compose
-test_precondition_sets.py::test_reapplied_set_keeps_the_exact_form	deferred	14	exact element form, plain and indexed (A-3)
-test_precondition_sets.py::test_reapplied_counted_set_keeps_the_exact_form	deferred	14	exact counted element form, plain and indexed (A-3)
+test_precondition_sets.py::test_reapplied_set_keeps_the_exact_form	ported	tests/unit/precondition_sets.st	rc6 test_reapplied_set_keeps_the_exact_form[
+test_precondition_sets.py::test_reapplied_counted_set_keeps_the_exact_form	ported	tests/unit/precondition_sets.st	rc6 test_reapplied_counted_set_keeps_the_exact_form[
 test_precondition_sets.py::test_reapplied_counted_set_above_zero_keeps_the_current_form	ported	tests/unit/precondition_sets.st	rc6 test_reapplied_counted_set_above_zero_keeps_the_current_form
 test_precondition_sets.py::test_reapplied_rkd_keeps_the_exact_form	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_precondition_sets.py::test_reapplied_rkd_keeps_the_exact_key_form	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
@@ -153,14 +153,14 @@ test_precondition_indexes.py::test_range_index_eq_lookup_records_group	deferred	
 test_precondition_indexes.py::test_unindexed_lookup_records_whole	ported	tests/unit/precondition_indexes.st	rc6 test_unindexed_lookup_records_whole [
 test_precondition_indexes.py::test_get_index_records_whole	ported	tests/unit/precondition_indexes.st	rc6 test_get_index_records_whole [
 test_precondition_indexes.py::test_stale_format3_index_rebuilt_in_preparation	ported	tests/unit/precondition_indexes.st	rc6 test_stale_format3_index_rebuilt_in_preparation [
-test_precondition_indexes.py::test_ivf_flat_write_takes_whole_collection	deferred	14	preconditions of indexed collections: an ivf_flat write takes #whole
-test_precondition_indexes.py::test_hnsw_and_exact_reapply_from_vector	deferred	14	exact and hnsw reapply from the prepared vector
+test_precondition_indexes.py::test_ivf_flat_write_takes_whole_collection	ported	tests/unit/precondition_indexes.st	rc6 test_ivf_flat_write_takes_whole_collection [
+test_precondition_indexes.py::test_hnsw_and_exact_reapply_from_vector	ported	tests/unit/precondition_indexes.st	rc6 test_hnsw_and_exact_reapply_from_vector[
 test_precondition_indexes.py::test_indexed_rkd_remove_key_conflicts_on_records	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_precondition_indexes.py::test_unindexed_rkd_remove_key_composes	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_precondition_indexes.py::test_indexed_rkd_other_key_change_composes	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
-test_precondition_indexes.py::test_counted_set_exact_form_concurrent_change	deferred	14	an indexed removal compares the exact form (A-3)
-test_precondition_indexes.py::test_indexed_counted_set_concurrent_counts_compose	deferred	14	indexed counts compose, removals compare (A-3)
-test_precondition_indexes.py::test_own_write_then_removal_against_exact_form_swap	deferred	14	removal after an own write against a form swap (A-3)
+test_precondition_indexes.py::test_counted_set_exact_form_concurrent_change	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_exact_form_concurrent_change[
+test_precondition_indexes.py::test_indexed_counted_set_concurrent_counts_compose	ported	tests/unit/precondition_sets.st	rc6 test_indexed_counted_set_concurrent_counts_compose: counts compose [
+test_precondition_indexes.py::test_own_write_then_removal_against_exact_form_swap	ported	tests/unit/precondition_sets.st	rc6 test_own_write_then_removal_against_exact_form_swap[
 test_precondition_indexes.py::test_unindexed_set_add_then_remove_keeps_r9	ported	tests/unit/precondition_sets.st	rc6 test_unindexed_set_add_then_remove_keeps_r9
 # test_precondition_ranges.py
 test_precondition_ranges.py::test_range_query_then_write_no_conflict_outside_range	deferred	15	a change outside a queried range commits
@@ -223,24 +223,24 @@ test_extractor_purity.py::test_extracting_nests_and_unwinds	ported	tests/unit/ex
 test_extractor_purity.py::test_extractor_calling_load_or_snapshot_mutable_fails	ported	tests/unit/extractor_purity.st	rc6 test_extractor_calling_load_or_snapshot_mutable_fails: snapshotMutable: signals PBUserError
 test_extractor_purity.py::test_pure_extractor_walks_cold_nested_stub	ported	tests/unit/extractor_purity.st	rc6 test_pure_extractor_walks_cold_nested_stub
 # test_index_catch_up.py
-test_index_catch_up.py::test_add_index_survives_concurrent_writes	deferred	14	add_index catches up with concurrent writes
-test_index_catch_up.py::test_add_index_with_prior_read_does_not_catch_up	deferred	14	index catch-up before the commit: a prior read forbids catch-up
-test_index_catch_up.py::test_catch_up_round_limit_then_conflict	deferred	14	three catch-up rounds, then a conflict
-test_index_catch_up.py::test_catch_up_round_limit_not_reached_commits	deferred	14	index catch-up before the commit: catch-up within the limit commits
-test_index_catch_up.py::test_add_index_with_prior_write_does_not_catch_up	deferred	14	index catch-up before the commit: a prior write forbids catch-up
-test_index_catch_up.py::test_read_after_add_index_does_not_catch_up	deferred	14	index catch-up before the commit: a later read forbids catch-up
-test_index_catch_up.py::test_remove_index_survives_concurrent_writes	deferred	14	index catch-up before the commit: remove_index survives concurrent writes
-test_index_catch_up.py::test_catch_up_keeps_other_indexes_of_the_newer_state	deferred	14	index catch-up before the commit: catch-up keeps the other indexes
-test_index_catch_up.py::test_catch_up_conflicts_on_a_concurrent_index_definition_change	deferred	14	index catch-up before the commit: a concurrent definition change conflicts
-test_index_catch_up.py::test_catch_up_root_changed_under_the_lock_conflicts	deferred	14	a change under the lock step conflicts
-test_index_catch_up.py::test_catch_up_other_root_changed_under_the_lock_commits	deferred	14	another root's change under the lock step commits
-test_index_catch_up.py::test_finished_transaction_keeps_no_candidate	deferred	14	an ended transaction keeps no candidate
-test_index_catch_up.py::test_catch_up_every_collection_kind	deferred	14	catch-up of every collection kind, extractor outside the lock
-test_index_catch_up.py::test_catch_up_applies_the_diff_not_a_rebuild	deferred	14	index catch-up before the commit: catch-up extracts only changed elements
-test_index_catch_up.py::test_unique_index_catch_up_refuses_a_concurrent_duplicate	deferred	14	a concurrent duplicate is refused (A-5)
-test_index_catch_up.py::test_unique_index_retry_succeeds_once_the_duplicate_is_gone	deferred	14	the retry commits once the duplicate is gone
-test_index_catch_up.py::test_unique_index_catch_up_over_a_swap	deferred	14	catch-up over a swap of values
-test_index_catch_up.py::test_vector_index_catch_up	deferred	14	index catch-up before the commit: vector index catch-up per backend
+test_index_catch_up.py::test_add_index_survives_concurrent_writes	ported	tests/unit/index_catch_up.st	rc6 test_add_index_survives_concurrent_writes: the commit catches up
+test_index_catch_up.py::test_add_index_with_prior_read_does_not_catch_up	ported	tests/unit/index_catch_up.st	rc6 test_add_index_with_prior_read_does_not_catch_up: the whole collection conflicts
+test_index_catch_up.py::test_catch_up_round_limit_then_conflict	ported	tests/unit/index_catch_up.st	rc6 test_catch_up_round_limit_then_conflict: the whole collection conflicts, rc6's text
+test_index_catch_up.py::test_catch_up_round_limit_not_reached_commits	ported	tests/unit/index_catch_up.st	rc6 test_catch_up_round_limit_not_reached_commits: the commit catches up
+test_index_catch_up.py::test_add_index_with_prior_write_does_not_catch_up	ported	tests/unit/index_catch_up.st	rc6 test_add_index_with_prior_write_does_not_catch_up
+test_index_catch_up.py::test_read_after_add_index_does_not_catch_up	ported	tests/unit/index_catch_up.st	rc6 test_read_after_add_index_does_not_catch_up
+test_index_catch_up.py::test_remove_index_survives_concurrent_writes	ported	tests/unit/index_catch_up.st	rc6 test_remove_index_survives_concurrent_writes
+test_index_catch_up.py::test_catch_up_keeps_other_indexes_of_the_newer_state	ported	tests/unit/index_catch_up.st	rc6 test_catch_up_keeps_other_indexes_of_the_newer_state
+test_index_catch_up.py::test_catch_up_conflicts_on_a_concurrent_index_definition_change	ported	tests/unit/index_catch_up.st	rc6 test_catch_up_conflicts_on_a_concurrent_index_definition_change
+test_index_catch_up.py::test_catch_up_root_changed_under_the_lock_conflicts	ported	tests/unit/index_catch_up.st	rc6 test_catch_up_root_changed_under_the_lock_conflicts
+test_index_catch_up.py::test_catch_up_other_root_changed_under_the_lock_commits	ported	tests/unit/index_catch_up.st	rc6 test_catch_up_other_root_changed_under_the_lock_commits
+test_index_catch_up.py::test_finished_transaction_keeps_no_candidate	ported	tests/unit/index_catch_up.st	rc6 test_finished_transaction_keeps_no_candidate: after a catch-up
+test_index_catch_up.py::test_catch_up_every_collection_kind	ported	tests/unit/index_catch_up.st	rc6 test_catch_up_every_collection_kind[
+test_index_catch_up.py::test_catch_up_applies_the_diff_not_a_rebuild	ported	tests/unit/index_catch_up.st	rc6 test_catch_up_applies_the_diff_not_a_rebuild: two extractor calls, none under the root
+test_index_catch_up.py::test_unique_index_catch_up_refuses_a_concurrent_duplicate	ported	tests/unit/index_catch_up.st	rc6 test_unique_index_catch_up_refuses_a_concurrent_duplicate: the conflict names the unique index
+test_index_catch_up.py::test_unique_index_retry_succeeds_once_the_duplicate_is_gone	ported	tests/unit/index_catch_up.st	rc6 test_unique_index_retry_succeeds_once_the_duplicate_is_gone
+test_index_catch_up.py::test_unique_index_catch_up_over_a_swap	ported	tests/unit/index_catch_up.st	rc6 test_unique_index_catch_up_over_a_swap[
+test_index_catch_up.py::test_vector_index_catch_up	ported	tests/unit/index_catch_up.st	rc6 test_vector_index_catch_up[
 # test_unique_index.py
 test_unique_index.py::test_unique_concurrent_same_value_one_commits	ported	tests/unit/unique_index.st	rc6 test_unique_concurrent_same_value_one_commits: the content
 test_unique_index.py::test_unique_violation_own_view_is_validation_error	ported	tests/unit/unique_index.st	rc6 test_unique_violation_own_view_is_validation_error: a duplicate in the own view
@@ -470,7 +470,7 @@ test_format_v7.py::test_protocol_version_17	deferred	20	root format version 7: p
 # test_no_user_code_under_lock.py
 test_no_user_code_under_lock.py::test_index_keys_precomputed_no_extractor_under_lock	ported	tests/unit/purity_under_root.st	rc6 test_index_keys_precomputed_no_extractor_under_lock[
 test_no_user_code_under_lock.py::test_reapplication_without_a_concurrent_change_needs_no_extractor_under_lock	ported	tests/unit/purity_under_root.st	rc6 test_reapplication_without_a_concurrent_change_needs_no_extractor_under_lock [
-test_no_user_code_under_lock.py::test_element_without_precomputed_key_conflicts	deferred	14	a removal without a prepared key conflicts (A-3)
+test_no_user_code_under_lock.py::test_element_without_precomputed_key_conflicts	ported	tests/unit/purity_under_root.st	rc6 test_element_without_precomputed_key_conflicts [
 test_no_user_code_under_lock.py::test_user_code_entry_points_refuse_to_run_with_the_space_root_held	deferred	phase-5	asserts the guard of computed, intent, policy and rule entry points of the semantic layer
 test_no_user_code_under_lock.py::test_an_extractor_reached_under_the_root_fails_the_commit	ported	tests/unit/purity_under_root.st	rc6 test_an_extractor_reached_under_the_root_fails_the_commit [
 test_no_user_code_under_lock.py::test_the_install_audit_of_an_invariant_refuses_to_run_with_the_space_root_held	deferred	phase-5	an install audit is semantic layer work

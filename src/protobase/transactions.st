@@ -661,9 +661,11 @@ PBTransaction >> _isLinkedWrite: aValue root: aName
 
 "The linked write of aValue to the root aName (R45, R46): no #root unit (its intentions are reapplied on
  the current collection at commit, R34); a version marked whole (an unlisted operation, P-B) records the
- #whole unit of aName instead, expecting the base's token, and is published as is."
+ #whole unit of aName instead, expecting the base's token, and is published as is. A version that index
+ definition changes alone made (definitions only, R69) records nothing here: its commit's preparation
+ records the #whole unit and may catch it up (_prepareWrites)."
 PBTransaction >> _linkedWrite: aName value: aValue
-  aValue _isWhole ifTrue: [
+  (aValue _isWhole and: [aValue _isDefinitionsOnly not]) ifTrue: [
     self _activeState.
     (self _readLog isWhole: aName) ifFalse: [
       self _record: (PBLinking wholeUnitOf: aName) expected: (self _baseWholeToken: aName)]].
@@ -810,14 +812,15 @@ PBTransaction >> _commitThrough: aBlock
   bookkeeping swap: [:current | st := current checkActive. current withState: #preparing].
   committed := false.
   space := database space.
-  [PBRootHeld notHeldDuring: [self _prepareCommit.
+  [PBRootHeld notHeldDuring: [| catchUps |
+   catchUps := self _prepareCommit.
    bookkeeping swap: [:current | st := current. current withState: #committing].
    "R23: no intention, nothing validated, nothing published."
    st hasNoWrites ifFalse: [
      "A space.root this port cannot write is refused before anything is validated (P4-53)."
      space _checkWritableForCommit.
      "R31: the pre-pass, in the caller; a conflict here never takes the space root."
-     candidate := self _prepass.
+     candidate := self _prepass: catchUps.
      aBlock value: (PBCommitEntry transaction: self
        willRetry: (retry value isNil ifTrue: [false] ifFalse: [retry value last])
        caller: (retry value isNil ifTrue: [nil] ifFalse: [retry value first])
@@ -826,6 +829,39 @@ PBTransaction >> _commitThrough: aBlock
     ensure: [bookkeeping swap: [:current | current withState: (committed ifTrue: [#committed] ifFalse: [#aborted])]].
 
 "=== the pre-pass (in the caller) =============================================="
+
+"The catch-up state of one collection root whose only operations in the transaction are index definition
+ changes (rc6 _CatchUp, R69): the committed collection its written version was last brought to (the base,
+ then each caught-up R0), that version, and the names of the indexes it adds (built over that collection's
+ elements) and removes relative to the base. A value: a round answers a new one (previous:version:). It
+ lives in one commit's pre-pass only (PBTransaction >> _commitThrough:)."
+Object subclass: #_PBCatchUp instanceVariableNames: 'previous version added removed'.
+
+_PBCatchUp class >> previous: aPrevious version: aVersion added: anAdded removed: aRemoved
+  ^ self basicNew _setPrevious: aPrevious version: aVersion added: anAdded removed: aRemoved.
+
+_PBCatchUp >> _setPrevious: aPrevious version: aVersion added: anAdded removed: aRemoved
+  previous := aPrevious.
+  version := aVersion.
+  added := anAdded.
+  removed := aRemoved.
+  ^ self.
+
+_PBCatchUp >> previous
+  ^ previous.
+
+_PBCatchUp >> version
+  ^ version.
+
+_PBCatchUp >> added
+  ^ added.
+
+_PBCatchUp >> removed
+  ^ removed.
+
+"The state after a round that brought the version to aPrevious, as aVersion."
+_PBCatchUp >> previous: aPrevious version: aVersion
+  ^ self class previous: aPrevious version: aVersion added: added removed: removed.
 
 "Loads, here in the caller, what publishing a candidate on aSpaceRoot reads beyond what the pre-pass
  already walked: the round writes the new database root into the space root's database map, whose index
@@ -847,24 +883,112 @@ PBTransaction >> _preloadForCandidate: aSpaceRoot
  (the space answers no record: a cluster space, until Task 19): the round then validates fully against
  R1 (rc6 F31). The database removed in R0 is PBConflictError naming no unit."
 PBTransaction >> _prepass
-  | st record space r0space r0root maps |
-  st := bookkeeping value.
+  ^ self _prepass: nil.
+
+"_prepass, with the catch-up states aCatchUps (a Dictionary from root name to _PBCatchUp, nil or empty for
+ none; _prepareWrites): when there is one, the index catch-up of R69 runs first, here (_catchUp:from:), and
+ the published root it ends on is R0."
+PBTransaction >> _prepass: aCatchUps
+  | st record space pair r0space r0root maps |
   space := database space.
   record := space _publishedRecordFor: self.
   record isNil ifTrue: [^ nil].
-  record pointer = snapshotPointer
-    ifTrue: [r0space := spaceRoot. r0root := dbRoot]
-    ifFalse: [
-      r0space := space _spaceRootAt: record.
-      r0root := space _databaseRootNamed: database name in: r0space.
-      r0root isNil ifTrue: [^ (PBConflictError text: 'Database ' , (PBCodec repr: database name) , ' no longer exists'
-        unit: nil database: database name) signal].
-      self _checkPreconditions: st log roots: r0root objects cells: r0root mutables].
+  (aCatchUps notNil and: [aCatchUps notEmpty]) ifTrue: [record := self _catchUp: aCatchUps from: record].
+  st := bookkeeping value.
+  pair := self _publishedDatabase: record.
+  r0space := pair first.
+  r0root := pair last.
+  record pointer = snapshotPointer ifFalse: [
+    self _checkPreconditions: st log roots: r0root objects cells: r0root mutables].
   maps := self _appliedOn: r0root log: st log.
   self _preloadForCandidate: r0space.
   space _traceCommit: { #prepass. self. record pointer }.
   ^ PBCandidate pointer: record pointer space: r0space root: r0root objects: maps first mutables: maps last
     plan: (PBDeltaPlan preconditions: st log preconditions ranges: st log ranges).
+
+"{ space root. database root } of the published root aRecord (rc6 _published_database): the snapshot's own
+ when it is the snapshot; PBConflictError naming no unit when the database no longer exists there."
+PBTransaction >> _publishedDatabase: aRecord
+  | space r0space r0root |
+  aRecord pointer = snapshotPointer ifTrue: [^ { spaceRoot. dbRoot }].
+  space := database space.
+  r0space := space _spaceRootAt: aRecord.
+  r0root := space _databaseRootNamed: database name in: r0space.
+  r0root isNil ifTrue: [^ (PBConflictError text: 'Database ' , (PBCodec repr: database name) , ' no longer exists'
+    unit: nil database: database name) signal].
+  ^ { r0space. r0root }.
+
+"=== the index catch-up (rc6 _catch_up, R69), in the pre-pass ================
+
+ A transaction whose only operations on a collection root are addIndex: and removeIndex: (its version is
+ definitions only, and it recorded no other read of the root than its presence and its index definitions)
+ does not conflict with concurrent commits of that root: its pre-pass brings the indexes it built to the
+ root's newest committed collection, outside the space root, applying the elements the diff from the
+ collection it last caught up with reports changed (PBIndexedCollection >> _caughtUp:current:added:removed:
+ root:), at most PBReadLog indexCatchUpRounds rounds. Each round writes the caught-up version and moves the
+ #whole precondition to the collection it caught up with (PBReadLog >> caughtUp:expected:), so a commit
+ landing after the pre-pass still conflicts, under the root, by the delta validation. The states are local
+ to one commit (_commitThrough:): the transaction keeps none."
+
+"Runs the catch-up of R69 from the published root aRecord: while a root of aCatchUps differs in that root from
+ the collection its #whole precondition expects (_catchUpDue:state:root:), a round (_catchUpRound:states:root:)
+ then the published root read again; answers the published root to validate against (R0). A commit that would
+ need more than PBReadLog indexCatchUpRounds rounds is PBConflictError on the whole collection, rc6's text
+ (PBDatabase >> run: retries it)."
+PBTransaction >> _catchUp: aCatchUps from: aRecord
+  | record rounds names space limit |
+  space := database space.
+  limit := PBReadLog indexCatchUpRounds.
+  names := aCatchUps keys asArray sort: [:a :b | a <= b].
+  record := aRecord.
+  rounds := 0.
+  [true] whileTrue: [| r0root due newer |
+    r0root := (self _publishedDatabase: record) last.
+    due := names select: [:name | self _catchUpDue: name state: (aCatchUps at: name) root: r0root].
+    due isEmpty ifTrue: [^ record].
+    rounds >= limit ifTrue: [
+      ^ (self _conflict: 'Root ' , (PBCodec repr: due first) , ' of database ' , (PBCodec repr: database name)
+        , ' was changed by concurrent commits through ' , limit printString
+        , ' catch-up rounds of its index definition change' unit: (PBLinking wholeUnitOf: due first)) signal].
+    rounds := rounds + 1.
+    self _catchUpRound: due states: aCatchUps root: r0root.
+    newer := space _publishedRecordFor: self.
+    (newer isNil or: [newer pointer = record pointer]) ifTrue: [^ record].
+    record := newer].
+
+"Whether the root aName needs a catch-up round against the database root aRoot (rc6 _catch_up_due): its
+ collection there is of the caught-up version's class (identity), has the index definitions of the
+ collection last caught up with, and is not the collection the #whole precondition expects. Otherwise the
+ validation reports the conflict, if any. Engine reads only."
+PBTransaction >> _catchUpDue: aName state: aCatchUp root: aRoot
+  | current expected |
+  current := aRoot objects getAt: aName default: PBTxState missing.
+  ((PBAtom _isAtom: current) and: [current class == aCatchUp version class]) ifFalse: [^ false].
+  expected := self _readLog expectedFor: (PBLinking wholeUnitOf: aName) ifAbsent: [nil].
+  (PBTokens same: expected as: (PBTokens of: current)) ifTrue: [^ false].
+  ^ PBTokens same: aCatchUp previous _indexDefinitionsToken as: current _indexDefinitionsToken.
+
+"One catch-up round (rc6 _catch_up_round, R69): each root of aNames brought to its collection in aRoot
+ (the extractors of the indexes it built run here, in the caller, with the space root not held), that
+ version written, the #whole precondition moved to that collection, and the state in aCatchUps advanced. A
+ unique index that a concurrent commit's elements break (_PBIntentionConflict) is PBConflictError on the
+ whole collection, rc6's text: the retry's addIndex: meets the duplicate (A-5). Traced as { #catchUp. the
+ transaction. aNames. whether the space root is held } (PBObjectSpace >> _traceCommit:)."
+PBTransaction >> _catchUpRound: aNames states: aCatchUps root: aRoot
+  aNames do: [:name | | state current failure version unit token |
+    state := aCatchUps at: name.
+    current := aRoot objects getAt: name default: PBTxState missing.
+    unit := PBLinking wholeUnitOf: name.
+    failure := nil.
+    version := [state version _caughtUp: state previous current: current added: state added removed: state removed root: name]
+      on: _PBIntentionConflict do: [:e | failure := e. e return: nil].
+    failure isNil ifFalse: [
+      ^ (self _conflict: 'Root ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
+        , ' was changed by a concurrent commit: ' , (failure detailWith: [:v | self _unitKeyText: v]) unit: unit) signal].
+    token := PBTokens of: current.
+    aCatchUps at: name put: (state previous: current version: version).
+    bookkeeping swap: [:st | (st withWrite: name value: version) withLog: (st log caughtUp: unit expected: token)]].
+  database space _traceCommit: { #catchUp. self. aNames. PBRootHeld isHeld }.
 
 "The commit's preparation, in the caller, before the commit is queued (rc6 _prepare_writes and
  _record_linked_values; the state is #preparing, so nothing else changes the transaction):
@@ -885,7 +1009,7 @@ PBTransaction >> _prepareCommit
     value == PBTxState removed ifFalse: [
       PBLinking linkedVersionsIn: value do: [:each |
         each _link transaction == self ifTrue: [PBLinking recordPersisted: each _link]]]].
-  self _prepareWrites.
+  ^ self _prepareWrites.
 
 "The preparation of the linked writes (rc6 _prepare_writes, spec section 8 phase 2), in the caller, before
  the space root is taken, in root name order:
@@ -899,17 +1023,18 @@ PBTransaction >> _prepareCommit
     maintained from keys, a vector index or a kind of the application's, an index written by format 3:
     R30, B7, B8) the write is replaced by its whole version, every format-3 index rebuilt now, and the
     #whole unit is recorded: it is published as is.
- The catch-up of an index change (R69) is Task 14's."
+ Answers the catch-up states of R69 (_prepareWholeWrite:value:into:), a Dictionary from root name to
+ _PBCatchUp, for the pre-pass: local to this commit."
 PBTransaction >> _prepareWrites
-  | writes names |
+  | writes names catchUps |
   writes := bookkeeping value writes.
   names := OrderedCollection new.
   writes keysAndValuesDo: [:name :value | (self _isLinkedWrite: value root: name) ifTrue: [names addLast: name]].
   names := names asArray sort: [:a :b | a <= b].
+  catchUps := Dictionary new.
   names do: [:name | | value |
     value := writes at: name.
-    value _isWhole ifTrue: [
-      self _recordPersisted: (PBLinking wholeUnitOf: name) expected: (self _baseWholeToken: name)]].
+    value _isWhole ifTrue: [self _prepareWholeWrite: name value: value into: catchUps]].
   names do: [:name | | value base unit |
     value := writes at: name.
     ((value _isWhole or: [self _readLog isWhole: name]) or: [value _changes isEmpty]) ifFalse: [
@@ -925,6 +1050,26 @@ PBTransaction >> _prepareWrites
           whole := value _wholeRebuilt.
           bookkeeping swap: [:st | st withWrite: name value: whole].
           self _recordPersisted: (PBLinking wholeUnitOf: name) expected: (self _baseWholeToken: name)]]].
+  ^ catchUps.
+
+"The preparation of the linked write aValue of the root aName, marked whole (rc6 _prepare_whole_write): the
+ #whole unit recorded with the base's token, unless recorded (P-B, R26); and when the version is the base
+ with index definition changes only (_definitionChanges:) and the transaction recorded no other read of the
+ root (no #whole unit, no range, no unit of it but #rootPresence and #indexDefs), its _PBCatchUp put in
+ aCatchUps for the catch-up of R69."
+PBTransaction >> _prepareWholeWrite: aName value: aValue into: aCatchUps
+  | log unit otherReads base changes |
+  log := self _readLog.
+  otherReads := (log isWhole: aName)
+    or: [(log ranges anySatisfy: [:range | range root = aName])
+    or: [log preconditions anySatisfy: [:p | p key root = aName and: [(#(#rootPresence #indexDefs) includes: p key kind) not]]]].
+  unit := PBLinking wholeUnitOf: aName.
+  (log includes: unit) ifFalse: [self _recordPersisted: unit expected: (self _baseWholeToken: aName)].
+  (otherReads or: [aValue _isDefinitionsOnly not]) ifTrue: [^ self].
+  base := self _baseRootValue: aName.
+  changes := aValue _definitionChanges: base.
+  changes isNil ifFalse: [
+    aCatchUps at: aName put: (_PBCatchUp previous: base version: aValue added: changes first removed: changes last)].
 
 "=== the build (on the publisher, under the root lock) ========================"
 

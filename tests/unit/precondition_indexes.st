@@ -1,4 +1,4 @@
-"EXPECT: ok 81"
+"EXPECT: ok 93"
 "Indexes under the precondition model (phase 4, Task 13; proto_db v2.0.0rc6 spec section 7, R24-R26, R28,
  R29, R34, R49, B4, B5, B8; ported from tests/unit/test_precondition_indexes.py, with the rows of
  test_precondition_list.py, test_dictionary.py, test_hash_dictionary.py, test_set.py, test_counted_set.py,

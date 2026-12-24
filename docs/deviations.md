@@ -184,9 +184,9 @@ explicit.
   since Task 11, lists their positions since Task 12, P4-60.)
   (2) *Retired (phase 4, Task 13):* "a linked write over a collection that holds an index records or
   conflicts on `#whole`". Its intentions are now reapplied from index keys prepared in the caller, as rc6's
-  (R24, R49); what still takes `#whole` (a vector index, an index class of the application's, a format-3
-  index) is rc6's own rule (R30, B7, B8), except the vector index, which rc6 maintains from keys and
-  protoBaseST does not yet (Task 14, P4-65). (3) The engine's own maps (a database root's roots and cells) keep no record of
+  (R24, R49); what still takes `#whole` (an `ivf_flat` vector index, an index class of the application's, a
+  format-3 index) is rc6's own rule (R30, B7, B8); an `exact` or `hnsw` vector index is reapplied from the
+  vectors the preparation computed, as rc6's (phase 4, Task 14, P4-80). (3) The engine's own maps (a database root's roots and cells) keep no record of
   intentions (P4-36): rc6 keeps one, which here would grow with every commit. (4) A-7 runs in the commit's
   preparation, in the caller, walking the written values, not in the encoder (the saves stay on the round
   runner, P4-47), and only the committing transaction's links record (P4-42); rc6's "saved early"

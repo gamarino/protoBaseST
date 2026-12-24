@@ -1,4 +1,4 @@
-"EXPECT: ok 152"
+"EXPECT: ok 164"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 

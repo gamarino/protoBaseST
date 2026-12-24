@@ -300,10 +300,16 @@ PBIndex >> _definitionDefault: aField
 
 "Whether the index is maintained from precomputed keys alone (base.py reapplies_from_keys, read from
  the index's own class only: _keyed_reapplication): PBEqualityIndex and PBRangeIndex, not a subclass
- of theirs, nor a vector index (Task 14), nor any other kind. Engine code reads it by class identity
- (PBIndexSet _isKeyed:), never by a send."
+ of theirs, nor any other kind. A PBVectorIndex is maintained from its precomputed vectors when its
+ backend is (PBVectorBackend reappliesFromKeys: exact and hnsw, not ivf_flat; R30), which this class-side
+ test does not see. Engine code reads both by class identity (PBIndexSet _isKeyed:), never by a send."
 PBIndex class >> reappliesFromKeys
   ^ self == PBEqualityIndex or: [self == PBRangeIndex].
+
+"The key a commit's preparation computes for anElement (rc6 key_of), in the caller: the extracted key
+ (PBKeySpec extract:, which refuses to run with the space root held, PBPurity)."
+PBIndex >> preparedKeyOf: anElement
+  ^ self keySpecObject extract: anElement.
 
 "An empty index of the same definition (base.py empty)."
 PBIndex >> empty
@@ -1190,6 +1196,11 @@ PBVectorIndex >> _vector: anElement
 PBVectorIndex class >> _storeOrderKey: aListNumber memberOrderKey: anOrderKey
   ^ PBOrderKey rank: PBMemberKeys _tupleRank payload: { PBKeys orderKey: aListNumber. anOrderKey }.
 
+"The key a commit's preparation computes for anElement (vector.py key_of): its canonical vector, or nil
+ when its key is not a vector (_vector:, through PBKeySpec extract: and its PBPurity guards)."
+PBVectorIndex >> preparedKeyOf: anElement
+  ^ self _vector: anElement.
+
 "--- element hooks (vector.py:183-268) ---"
 
 "The index after one more occurrence of anElement (vector.py with_added): an element whose key is
@@ -1198,8 +1209,14 @@ PBVectorIndex class >> _storeOrderKey: aListNumber memberOrderKey: anOrderKey
  PBVectorIvfFlat needsTraining:, then _retrained). An element whose member key would nest too deep
  is PBValidationError naming the index."
 PBVectorIndex >> withAdded: anElement
+  ^ self withAdded: anElement key: (self _vector: anElement) checkUnique: true.
+
+"withAdded: with the canonical vector aVectorOrNil computed already (vector.py with_added_key; nil files
+ the element as invalid): what a reapplication under the space root runs, from the vector the preparation
+ computed (R30, R49). A vector index is never unique: aBoolean is not read."
+PBVectorIndex >> withAdded: anElement key: aVectorOrNil checkUnique: aBoolean
   | vector pair member mokey backend listNo okey node old value grown |
-  vector := self _vector: anElement.
+  vector := aVectorOrNil.
   pair := PBMemberKeys memberKeyAndOrderKeyOf: anElement.
   member := pair at: 1.
   mokey := pair at: 2.
@@ -1229,8 +1246,12 @@ PBVectorIndex >> withAdded: anElement
  store key is (the list of its vector, its member key) is taken, never an equal member with another
  token (D58). An element the index does not hold is PBValidationError."
 PBVectorIndex >> withRemoved: anElement
+  ^ self withRemoved: anElement key: (self _vector: anElement).
+
+"withRemoved: with the canonical vector aVectorOrNil computed already (vector.py with_removed_key)."
+PBVectorIndex >> withRemoved: anElement key: aVectorOrNil
   | vector invalid pair okey node entry store |
-  vector := self _vector: anElement.
+  vector := aVectorOrNil.
   vector isNil ifTrue: [
     invalid := PBKeyGroups group: self invalid without: anElement.
     invalid isNil ifTrue: [^ self _notHeld: anElement].
@@ -1245,6 +1266,11 @@ PBVectorIndex >> withRemoved: anElement
     ifFalse: [(PBAvl keyPut: self store key: node key orderKey: okey
       value: (PBTuple _trustedOn: { entry at: 1. (entry at: 2) - 1. entry at: 3 }) nodeClass: PBKeyNode) at: 1].
   ^ self _with: { 'store' -> store. 'total_count' -> (self totalCount - 1) }.
+
+"withReplaced:with: with both vectors computed already (vector.py with_replaced_keys): the removal, then
+ the addition."
+PBVectorIndex >> withReplaced: anOld key: anOldVector with: aNew key: aNewVector checkUnique: aBoolean
+  ^ (self withRemoved: anOld key: anOldVector) withAdded: aNew key: aNewVector checkUnique: aBoolean.
 
 PBVectorIndex >> _notHeld: anElement
   ^ PBValidationError signal: self _subject , ' does not hold ' , (PBCodec _pyRepr: anElement)

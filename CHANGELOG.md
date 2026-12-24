@@ -13,6 +13,25 @@
 
 ### Changed (incompatible)
 
+- **`addIndex:` catches up with concurrent writes; exact and hnsw vector indexes compose** (phase 4, Task 14;
+  `proto_db` rc6 R30, R69, A-3, A-5; decisions P4-76 to P4-82). A transaction whose only operations on a
+  collection root are `addIndex:` and `removeIndex:` (asking `indexNames` is allowed) no longer conflicts when
+  another commit changed the root: its pre-pass, in the caller and outside the space root, brings the indexes it
+  built to the newest committed collection by the diff (every removal before any addition, a rebuild when the
+  diff names the whole collection), at most 3 rounds (`PBReadLog indexCatchUpRounds`), then `PBConflictError`
+  on `#whole` (`... was changed by concurrent commits through 3 catch-up rounds of its index definition change
+  (unit WHOLE)`). A concurrent duplicate under a new unique index is `PBConflictError` on `#whole`, and the
+  retry's `addIndex:` is `PBValidationError`. A transaction that also reads or writes the collection still
+  conflicts on `#whole`. `addIndex:` now builds over the elements read by the engine: an index's `build:`
+  receives an Array of the elements, and the build records no read. A linked write over a collection holding an
+  `exact` or `hnsw` `PBVectorIndex` is reapplied from the vectors its preparation computed (no extractor under
+  the root); one holding an `ivf_flat` index takes `#whole`, as rc6's. The set plans (Union, Intersect,
+  Distinct) identify an atom row by the engine's reads, sending it nothing. New test
+  `tests/unit/index_catch_up.st` (rc6 `test_index_catch_up.py`, 18 functions); A-3 rows in
+  `precondition_sets.st`, vector rows in `precondition_indexes.st`, vector-indexed and catch-up P-C probes in
+  `purity_under_root.st` and `linked_collections.st`, a vector-indexed root and catch-up transactions in
+  `delta_equivalence.st`; the scenario `add_index_alone_catches_up` left the pending list in both modes.
+
 - **Indexed collections compose: index keys are computed in the caller, extractors are pure, unique equality
   indexes** (phase 4, Task 13; `proto_db` rc6 spec section 7, R24-R29, R49, P-C; decisions P4-64 to P4-72). A
   linked write over an indexed collection no longer conflicts on `#whole`: the commit's preparation computes, in

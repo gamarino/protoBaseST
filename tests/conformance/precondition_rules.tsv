@@ -35,7 +35,7 @@ R26	covered	tests/unit/precondition_indexes.st
 R27	covered	tests/unit/extractor_purity.st
 R28	covered	tests/unit/precondition_indexes.st,tests/unit/linked_collections.st,tests/unit/delta_equivalence.st
 R29	covered	tests/unit/unique_index.st,tests/interop/unique_index_bytes.sh
-R30	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
+R30	covered	tests/unit/precondition_indexes.st,tests/unit/purity_under_root.st,tests/unit/linked_collections.st,tests/unit/index_catch_up.st
 R31	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/unit/prepass_behaviour.st
 R32	covered	tests/unit/prepass.st,tests/unit/group_commit_standalone.st,tests/conformance/concurrency_scenarios_group.sh,tests/unit/prepass_behaviour.st
 R33	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st
@@ -74,13 +74,13 @@ R65	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/conforma
 R66	covered	tests/unit/read_log.st
 R67	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R68	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
-R69	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
+R69	covered	tests/unit/index_catch_up.st,tests/unit/purity_under_root.st,tests/unit/linked_collections.st,tests/unit/delta_equivalence.st
 R70	planned:22	-
 A-1	covered	tests/unit/precondition_list.st,tests/unit/delta_equivalence.st
 A-2	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
-A-3	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
+A-3	covered	tests/unit/precondition_sets.st,tests/unit/purity_under_root.st
 A-4	covered	tests/unit/dict_positions.st
-A-5	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
+A-5	covered	tests/unit/index_catch_up.st
 A-6	covered	tests/unit/prepass.st
 A-7	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 P-A	planned:16	tests/unit/serializability.st
@@ -94,7 +94,7 @@ P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,test
 5.counted.repeated_keys_dictionary	n/a deviation: P4-10 RepeatedKeysDictionary writes are phase 7	-
 5.dictionary.remove_at	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 5.dictionary.set_at	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-5.indexes.add_remove_index	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
+5.indexes.add_remove_index	covered	tests/unit/index_catch_up.st,add_index_alone_catches_up
 5.list.append_last_extend	covered	tests/unit/precondition_list.st,list_append_last_commit_order
 5.list.set_at	covered	tests/unit/precondition_list.st,list_set_at_other_positions_compose,list_set_at_same_position_conflicts
 5.list.structural	covered	tests/unit/precondition_list.st,list_insert_at_takes_the_whole_list,list_append_first_takes_the_whole_list

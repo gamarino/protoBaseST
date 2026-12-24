@@ -987,10 +987,12 @@ PBDistinct >> _explainWith: aMemo
  exact_token)). An atom answers its oid's bytes: every atom has the same exact token and its order
  key is its oid alone, so the oid is the whole identity, and a ByteArray never equals the
  PBOrderKey any other row answers. Any other row answers the order key of its member key, ((0,
- element) or (1, surrogate), exact token), built without the member tuple itself."
+ element) or (1, surrogate), exact token), built without the member tuple itself. An atom is told by
+ the engine's reads (PBAtom _isAtom:, class identity; its oid by PBKeys _oidOf:, which an application
+ class does not redefine): no message of an application class runs, so the identity is safe with the
+ space root held (P-C)."
 _PBSetPlan class >> keyOf: anElement
-  ((anElement isClassObject not and: [anElement isKindOf: PBAtom]) and: [anElement isPBReference == true])
-    ifTrue: [^ PBKeys _oidBytes: anElement oid].
+  (PBAtom _isAtom: anElement) ifTrue: [^ PBKeys _oidBytes: (PBKeys _oidOf: anElement)].
   ^ PBMemberKeys memberOrderKeyOf: anElement.
 
 "A node over anArray's plans (two or more; PBValidationError otherwise)."

@@ -1,4 +1,4 @@
-"EXPECT: ok 36"
+"EXPECT: ok 54"
 "No user code under the space root (phase 4, Task 13; proto_db v2.0.0rc6 spec P-C, R24, R49, section 12 item
  3; ported from tests/unit/test_no_user_code_under_lock.py).
 

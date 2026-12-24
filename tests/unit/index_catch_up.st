@@ -1,4 +1,4 @@
-"EXPECT: ok 70"
+"EXPECT: ok 68"
 "The catch-up of an index definition change (phase 4, Task 14; proto_db v2.0.0rc6 spec R69, R26, R29, A-5,
  R64, R65, P-C; ported from tests/unit/test_index_catch_up.py).
 

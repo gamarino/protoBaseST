@@ -977,8 +977,19 @@ concurrent commit (unit RECORDS)`. A linked write's
 index keys are computed in the commit's preparation, in the caller, for every element its intentions touch,
 and the replay under the root takes them from there (R24, R49; a unique index is checked on the replayed
 state, R29); the write records `#indexDefs`, expecting the base's index definitions (R25). A base that holds an
-index not maintained from keys (a `PBVectorIndex` until Task 14, an index class of the application's, a format-3
-index) makes the write take `#whole`, a format-3 index rebuilt in the preparation (R30, B8). The
+index not maintained from keys (an `ivf_flat` `PBVectorIndex`, which files under the current centroids and may
+retrain; an index class of the application's; a format-3 index) makes the write take `#whole`, a format-3 index
+rebuilt in the preparation (R30, B7, B8); an `exact` or `hnsw` `PBVectorIndex` is maintained from the canonical
+vectors the preparation computed (`PBVectorIndex >> preparedKeyOf:`, P4-80). A transaction whose only operations on
+a collection root are `addIndex:` and `removeIndex:` (no other read of that root than its presence and its index
+definitions) does not conflict with concurrent commits of the root: its pre-pass, in the caller, catches the
+indexes it built up with the root's newest committed collection, removing then adding the elements of every unit
+the diff reports changed (a rebuild when the diff names `#whole`), at most `PBReadLog indexCatchUpRounds` (3)
+rounds; a fourth is `PBConflictError` on `#whole` (`Root 'd' of database 'db' was changed by concurrent commits
+through 3 catch-up rounds of its index definition change (unit WHOLE)`), and so is a unique index a concurrent
+commit's elements break (`... was changed by a concurrent commit: the unique index 'u' cannot take a concurrent
+commit's elements: ... (unit WHOLE)`), whose retry's `addIndex:` is `PBValidationError` (R69, A-5; decisions P4-76
+to P4-79). The caught-up root still conflicts on `#whole` when a commit lands after the pre-pass. The
 validation and the replay send nothing to an application value or class: `#rootPresence` and `#key` compare the
 current value's class with the base's by identity, and the replay stores the canonical key and stored form the
 version logged (P4-39); a unit's key that is or holds an atom is identified and shown from the engine's reads of
@@ -2081,8 +2092,14 @@ Associations in `proto_db`'s order), `listFor: anIndex vector: aVector`, `needsT
 `probeOrder: anIndex query: aVector` (`proto_db`'s `_probe_order`: -1, then every list by
 descending centroid score, ties by number; task V4) and `untrained` (-1); and, since task V6,
 `search: anIndex query: aVector k: k threshold: t eligible: aBlockOrNil` (the `{ element. count }`
-pairs, nearest first) and `estimate: anIndex k: k threshold: t filtered: aBoolean`. They serve the
-index; an application names a backend by its String.
+pairs, nearest first) and `estimate: anIndex k: k threshold: t filtered: aBoolean`; and, since phase 4
+Task 14, `reappliesFromKeys` (`proto_db`'s `reapplies_from_keys`: `true` for `PBVectorExact` and `PBVectorHnsw`,
+whose index a commit reapplies from the vectors its preparation computed, `false` for `PBVectorIvfFlat`, whose
+index takes the whole collection, R30, P4-80). They serve the index; an application names a backend by its
+String. `PBVectorIndex` adds the keyed hooks `withAdded: anElement key: aVectorOrNil checkUnique: aBoolean`,
+`withRemoved: anElement key: aVectorOrNil` and `withReplaced: anOld key: v1 with: aNew key: v2 checkUnique:
+aBoolean` (`proto_db`'s `with_added_key` and peers; `nil` files the element as invalid), and `preparedKeyOf:
+anElement` (the canonical vector or `nil`, `key_of`; for every other `PBIndex` the extracted key).
 
 ### Near queries
 

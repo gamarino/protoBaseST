@@ -56,6 +56,9 @@ on them. PBNearQuery is the public value of a near[] term (terms.st).
                                     the completed parameters (Associations)
     normalize: params backend: name normalize_params: the PBTuple of (name, value) PBTuples a
                                     vector index stores, sorted by name in code-point order
+    reappliesFromKeys               whether a commit reapplies an index of the backend from the vectors
+                                    its preparation computed (vector.py reapplies_from_keys, R30):
+                                    exact and hnsw true, ivf_flat false (its writes take #whole)
     listFor: index vector: v, needsTraining: index, train: index vectors: vs, explainOf: index
                                     the list of a vector (0 for exact and hnsw; for ivf_flat the
                                     nearest centroid's number, -1 untrained), the retrain test,
@@ -905,6 +908,12 @@ PBVectorBackend class >> defaults
 PBVectorBackend class >> check: aDictionary
   ^ self _subclassResponsibility: 'check:'.
 
+"Whether an index of this backend is maintained from the vectors a commit's preparation computed
+ (vector.py reapplies_from_keys, R30): true for a backend without lists, whose list of a vector never
+ depends on the index's state (exact, hnsw)."
+PBVectorBackend class >> reappliesFromKeys
+  ^ true.
+
 "The list number of aVector in anIndex's store: 0 for a backend without lists (_Backend.list_for)."
 PBVectorBackend class >> listFor: anIndex vector: aVector
   ^ 0.
@@ -1078,6 +1087,12 @@ PBVectorIvfFlat class >> listFor: anIndex vector: aVector
     s := query value: (centroids at: j).
     (bestScore isNil or: [s > bestScore]) ifTrue: [best := j - 1. bestScore := s]].
   ^ best.
+
+"An ivf_flat index files an element under the current centroids and may retrain on an add, so it is never
+ maintained from precomputed vectors: a write to a collection holding one takes the whole collection (R30,
+ B7)."
+PBVectorIvfFlat class >> reappliesFromKeys
+  ^ false.
 
 "needs_training (vector_backends.py:636-642): untrained, whether anIndex holds at least nlist
  members; trained, whether its members reach retrain_growth times trained_size. Python compares

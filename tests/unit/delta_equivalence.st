@@ -31,9 +31,10 @@
  #indexGroup or #indexDefs unit.
  Task 14 adds a vector-indexed root 'vx' (a Dictionary with an exact and an hnsw PBVectorIndex on the element,
  values drawn among four vectors and a non-vector), written by setAt:value: and removeAt: (reapplied from the
- vectors the preparation computed), and catch-up transactions: one in ten reads nothing but writes an addIndex:
- or removeIndex: of 'q' on 'ix' alone, so a concurrent commit before its pre-pass makes the pre-pass catch the
- new index up (the trace's #catchUp); more than 100 transactions write 'vx' and more than 20 catch-ups ran."
+ vectors the preparation computed), and catch-up transactions: one in six reads nothing but writes an
+ addIndex: or removeIndex: of 'q' on 'ix' alone; in a stale pre-pass pair a concurrent write of 'ix' lands
+ before its pre-pass, which catches the new index up (the trace's #catchUp); more than 100 transactions write
+ 'vx' and more than 20 catch-up rounds ran."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -76,7 +77,7 @@ DeltaCommitter >> commit: aTransaction
 
 | c base space db rng pick any reads writes pairs mismatches deltas verified conflicts clean t t2 outcome
   focus key keys values modes stale grouped settle record atoms atomic nested value keyed setUnits listUnits
-  listed position indexUnits small lookup indexed vectors vexed vecWrites catchUps catchUp |
+  listed position indexUnits small lookup indexed vectors vexed vecWrites catchUps catchUp caught |
 c := Check new.
 base := FileSystem temp / ('pbst-delta-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 space := DeltaSpace storage: (PBFileStorage path: (base / 'pairs') pathString) lockTimeout: 600000.
@@ -117,6 +118,7 @@ vectors := { PBTuple withAll: #(1.0 0.0). PBTuple withAll: #(0.0 1.0). PBTuple w
 vexed := [:x | | v | v := x getRootObject: 'vx'. ((PBAtom _isAtom: v) and: [v class == PBDictionary]) ifTrue: [v] ifFalse: [nil]].
 vecWrites := 0.
 catchUps := 0.
+caught := false.
 indexed := [:x | | v | v := x getRootObject: 'ix'. ((PBAtom _isAtom: v) and: [v class == PBDictionary]) ifTrue: [v] ifFalse: [nil]].
 lookup := [:x :aTerm | (indexed value: x) ifNotNil: [:v |
   (PBPlanner plan: v where: aTerm orderBy: nil limit: nil offset: 0) execute]].
@@ -248,7 +250,8 @@ catchUp := [:x | (indexed value: x) ifNotNil: [:v | x setRootObject: 'ix' value:
 "A transaction drawn: 1 to 4 reads, then one write."
 modes := [| x |
   x := db newTransaction.
-  (pick value: 1 value: 10) = 1
+  caught := (pick value: 1 value: 6) = 1.
+  caught
     ifTrue: [catchUp value: x]
     ifFalse: [
       (pick value: 1 value: 4) timesRepeat: [(any value: reads) value: x].
@@ -275,6 +278,9 @@ deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0
     "A stale pre-pass: one concurrent commit before t's pre-pass (R0 is not t's snapshot: the pre-pass
      validates and reapplies in the caller), one after it (the round decides by the diff R0 -> R1)."
     stale := stale + 1.
+    "A catch-up transaction meets a concurrent write of its root before its pre-pass (R69)."
+    caught ifTrue: [db newTransactionDo: [:x | (indexed value: x) ifNotNil: [:v |
+      x setRootObject: 'ix' value: (v setAt: (any value: (keys copyFrom: 1 to: 8)) value: (any value: small))]]].
     settle value.
     space before: settle.
     outcomes := { [t commit. #clean] on: PBConflictError do: [:e | e return: #conflict]

@@ -1,4 +1,4 @@
-"EXPECT: ok 107"
+"EXPECT: ok 153"
 "Set, CountedSet and RepeatedKeysDictionary under the precondition model (phase 4, Task 11; proto_db
  v2.0.0rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; ported from tests/unit/test_precondition_sets.py,
  with the set, counted set and multimap rows of test_set.py, test_counted_set.py,
@@ -27,10 +27,13 @@
  rather than the dictionaries; the expected #records token of the read rows is taken from the base multimap
  the test opens (PBTokens of: its records of k), which proto_db wrote, not from a value rc6 records.
 
- The A-3 cases (an indexed collection's removal records its declared fine unit) are Task 14's (pre-flight
- F20): test_reapplied_set_keeps_the_exact_form and test_reapplied_counted_set_keeps_the_exact_form are
- deferred to it. Each check labelled 'rc6 <function>' is the assertion of that rc6 test function, in the
- standalone mode (rc6 runs them in its group and cluster modes too)."
+ The A-3 cases (an indexed collection's removal records its declared fine unit; phase 4, Task 14, pre-flight
+ F20) are at the end, in the standalone and the group mode: test_reapplied_set_keeps_the_exact_form and
+ test_reapplied_counted_set_keeps_the_exact_form, and test_precondition_indexes.py's
+ counted_set_exact_form_concurrent_change, indexed_counted_set_concurrent_counts_compose and
+ own_write_then_removal_against_exact_form_swap. Each check labelled 'rc6 <function>' is the assertion of that
+ rc6 test function, in the standalone mode unless its label names the mode (rc6 runs them in its group and
+ cluster modes too)."
 Import from: 'protobase'.
 Import from: '_check'.
 
