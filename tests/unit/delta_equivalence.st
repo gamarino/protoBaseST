@@ -1,4 +1,4 @@
-"EXPECT: ok 8"
+"EXPECT: ok 9"
 "The delta validation decides as the full validation does (phase 4, Task 10; rc6 _verify_delta, R65): with
  the space's verifyDelta on (PBDatabase >> verifyDelta:), every delta validation is checked against a full
  validation of the same root under the root, and a difference (a conflict against none, or another unit or
@@ -59,7 +59,7 @@ DeltaCommitter >> commit: aTransaction
     on: PBUnexpectedError do: [:e | e return: { #mismatch. e messageText }].
 
 | c base space db rng pick any reads writes pairs mismatches deltas verified conflicts clean t t2 outcome
-  focus key keys values modes stale grouped settle record atoms atomic nested value keyed |
+  focus key keys values modes stale grouped settle record atoms atomic nested value keyed setUnits |
 c := Check new.
 base := FileSystem temp / ('pbst-delta-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 space := DeltaSpace storage: (PBFileStorage path: (base / 'pairs') pathString) lockTimeout: 600000.
@@ -90,6 +90,7 @@ values := values , {
   PBFrozenDict withAssociations: { (PBTuple withAll: { atoms last. 2 }) -> 'b' } }.
 atomic addAll: (values copyFrom: values size - 5 to: values size).
 nested := 0.
+setUnits := 0.
 db newTransactionDo: [:x | | d h l |
   d := x newDictionary. h := x newHashDictionary. l := x newList.
   keys do: [:k | d := d setAt: k value: (any value: values). h := h setAt: k value: (any value: values)].
@@ -97,6 +98,8 @@ db newTransactionDo: [:x | | d h l |
   x setRootObject: 'd' value: d. x setRootObject: 'h' value: h. x setRootObject: 'l' value: l.
   x setRootObject: 'n' value: (x newDictionary setAt: 'inner' value: 1).
   x setRootObject: 'r' value: x newDictionary.
+  x setRootObject: 's' value: ((keys copyFrom: 1 to: 6) inject: x newSet into: [:acc :k | acc add: k]).
+  x setRootObject: 'cs' value: ((keys copyFrom: 1 to: 6) inject: x newCountedSet into: [:acc :k | acc add: k]).
   0 to: 2 do: [:i | x setRootObject: 'o' , i printString value: i. x newMutable: 'c' , i printString value: i]].
 "A value and a key drawn; those holding an atom are counted."
 value := [| v | v := any value: values. ((atomic detect: [:e | e == v] ifNone: [nil]) notNil) ifTrue: [nested := nested + 1]. v].
@@ -122,7 +125,10 @@ reads := {
   [:x | x getRootObject: 'o' , (pick value: 0 value: 3) printString].
   [:x | x getMutable: 'c' , (pick value: 0 value: 3) printString].
   [:x | x rootNames].
-  [:x | x mutableNames] }.
+  [:x | x mutableNames].
+  [:x | (x getRootObject: 's') ifNotNil: [:s | s has: (keyed value)]].
+  [:x | | cs | cs := x getRootObject: 'cs'. ((PBAtom _isAtom: cs) and: [cs class == PBCountedSet]) ifTrue: [cs countOf: (keyed value)]].
+  [:x | | cs | cs := x getRootObject: 'cs'. ((PBAtom _isAtom: cs) and: [cs class == PBCountedSet]) ifTrue: [cs has: (keyed value)]] }.
 "A write, drawn: as the transaction's own write and as the concurrent one; each writes something."
 writes := {
   [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: (keyed value) value: (value value))].
@@ -147,12 +153,25 @@ writes := {
   [:x | x setRootObject: 'w' , (pick value: 0 value: 5) printString value: 1].
   [:x | (x getRootObject: 'h') isNil
       ifTrue: [x setRootObject: 'h' value: (x newHashDictionary setAt: 'k1' value: 1)]
-      ifFalse: [x removeRootObject: 'h']] }.
+      ifFalse: [x removeRootObject: 'h']].
+  [:x | x setRootObject: 's' value: (((x getRootObject: 's') ifNil: [x newSet]) add: (keyed value))].
+  [:x | x setRootObject: 's' value: (((x getRootObject: 's') ifNil: [x newSet]) remove: (keyed value))].
+  [:x | x setRootObject: 's' value: ((((x getRootObject: 's') ifNil: [x newSet]) union: { keyed value })
+    difference: { keyed value })].
+  [:x | (pick value: 1 value: 4) = 1
+    ifTrue: [x setRootObject: 's' value: (x newSet add: (keyed value))]
+    ifFalse: [x setRootObject: 's' value: (((x getRootObject: 's') ifNil: [x newSet]) intersection: (keys copyFrom: 1 to: 8))]].
+  [:x | | cs | cs := x getRootObject: 'cs'. ((PBAtom _isAtom: cs) and: [cs class == PBCountedSet]) ifFalse: [cs := x newCountedSet].
+    x setRootObject: 'cs' value: (cs add: (keyed value))].
+  [:x | | cs | cs := x getRootObject: 'cs'. ((PBAtom _isAtom: cs) and: [cs class == PBCountedSet]) ifFalse: [cs := x newCountedSet].
+    x setRootObject: 'cs' value: ((cs remove: (keyed value)) remove: (keyed value))].
+  [:x | x setRootObject: 'cs' value: ((pick value: 1 value: 3) = 1 ifTrue: [x newSet add: 1] ifFalse: [x newCountedSet add: (keyed value)])] }.
 "A transaction drawn: 1 to 4 reads, then one write."
 modes := [| x |
   x := db newTransaction.
   (pick value: 1 value: 4) timesRepeat: [(any value: reads) value: x].
   (any value: writes) value: x.
+  (x _readLog preconditions anySatisfy: [:p | #(#element #count) includes: p key kind]) ifTrue: [setUnits := setUnits + 1].
   x].
 "A concurrent commit of 1 to 3 writes."
 settle := [db newTransactionDo: [:x | (pick value: 1 value: 3) timesRepeat: [(any value: writes) value: x]]].
@@ -194,11 +213,14 @@ deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0
 ('pairs ' , pairs printString , ': delta validations ' , deltas printString , ', verified ' , verified printString
   , ', stale pre-passes ' , stale printString , ', two-entry rounds ' , grouped printString , ', conflicts '
   , conflicts printString , ', clean ' , clean printString , ', atoms drawn inside values or keys ' , nested printString
+  , ', transactions holding a set or counted set unit ' , setUnits printString
   , ', mismatches ' , mismatches size printString) displayNl.
 c that: '2000 seeded pairs, delta validation verified against the full one: no mismatch'
   is: mismatches asArray equals: #().
 c that: 'every delta validation was verified, and the pairs reached the delta path'
   is: { verified = deltas. deltas > 1500. stale > 200. grouped > 200. nested > 500 } equals: #(true true true true true).
+c that: 'the pairs read the units of a set and a counted set (#element, #count): more than 200 transactions'
+  is: setUnits > 200 equals: true.
 c that: 'the pairs reach both outcomes'
   is: { conflicts > 100. clean > 100 } equals: #(true true).
 space close.

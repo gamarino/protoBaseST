@@ -1,4 +1,4 @@
-"EXPECT: ok 101"
+"EXPECT: ok 113"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -543,6 +543,70 @@ pdb newTransactionDo: [:y | y setRootObject: 'ns' value: (y newSet add: 0)].
       pdb newTransactionDo: [:y | (y getRootObject: 'ns') ifNotNil: [:ns |
         { ns has: (form value value: (y getRootObject: 'pr')). ns has: 0. y getRootObject: 'nso' }]] }
     equals: { 'no conflict'. 1. { true. true. form key size } }].
+"P-C on the reapplication path of the sets (Task 11): a Set and a CountedSet whose elements are, or hold, the
+ object root, changed concurrently after the pre-pass, so that the commit is validated by the diff (#element,
+ #count) and its record of intentions reapplied per element under the root. Element equality there is by
+ order key (an atom's comes from its oid), never a message to the element."
+{ 'atom' -> [:atom | atom]. 'tuple' -> [:atom | PBTuple withAll: { atom. 1 }] } do: [:form | | elementOf |
+  elementOf := [:t | form value value: (t getRootObject: 'pr')].
+  "an add composes with a concurrent add of another element: reapplied under the root"
+  pdb newTransactionDo: [:y | y setRootObject: 'ns' value: (y newSet add: 0)].
+  a := pdb newTransaction.
+  a setRootObject: 'ns' value: ((a getRootObject: 'ns') add: (elementOf value: a)).
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'ns' value: ((y getRootObject: 'ns') add: 5)]].
+  pspace _traceCommits: true.
+  c that: 'reapplying an add of an element that is or holds an atom (' , form key , ') under the root sends the atom nothing'
+    is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta. held value: #reapplied.
+      pdb newTransactionDo: [:y | | ns | ns := y getRootObject: 'ns'. { ns has: (elementOf value: y). ns has: 5. ns size }] }
+    equals: #('no conflict' 1 1 #(true true 3)).
+  "the removal of a present element records #element: a concurrent change of another element composes"
+  a := pdb newTransaction.
+  a setRootObject: 'ns' value: ((a getRootObject: 'ns') remove: (elementOf value: a)).
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'ns' value: ((y getRootObject: 'ns') remove: 5)]].
+  pspace _traceCommits: true.
+  c that: 'validating #element of an element that is or holds an atom (' , form key , ') by the diff, and reapplying its removal, sends the atom nothing'
+    is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta. held value: #reapplied.
+      pdb newTransactionDo: [:y | | ns | ns := y getRootObject: 'ns'. { ns has: (elementOf value: y). ns size }] }
+    equals: #('no conflict' 1 1 #(false 1)).
+  "the removal of an absent element records its absence: a concurrent add of it conflicts on #element"
+  a := pdb newTransaction.
+  a setRootObject: 'ns' value: ((a getRootObject: 'ns') remove: (elementOf value: a)).
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'ns' value: ((y getRootObject: 'ns') add: (elementOf value: y))]].
+  pspace _traceCommits: true.
+  c that: 'a concurrent add of the removed element (' , form key , ') conflicts on #element by the diff, sending the atom nothing'
+    is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
+      held value: #delta. held value: #reapplied }
+    equals: #(#element 1 0).
+  "counted adds and removes compose per element (D26), reapplied under the root"
+  pdb newTransactionDo: [:y | y setRootObject: 'ncs' value: ((y newCountedSet add: 0) add: (elementOf value: y))].
+  a := pdb newTransaction.
+  a setRootObject: 'ncs' value: (((a getRootObject: 'ncs') add: (elementOf value: a)) add: (elementOf value: a)).
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'ncs' value: ((y getRootObject: 'ncs') add: (elementOf value: y))]].
+  pspace _traceCommits: true.
+  c that: 'reapplying counted adds of an element that is or holds an atom (' , form key , ') under the root sends the atom nothing'
+    is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta. held value: #reapplied.
+      pdb newTransactionDo: [:y | | cs | cs := y getRootObject: 'ncs'. { cs countOf: (elementOf value: y). cs totalCount }] }
+    equals: #('no conflict' 1 1 #(4 5)).
+  a := pdb newTransaction.
+  a setRootObject: 'ncs' value: (((((a getRootObject: 'ncs') remove: (elementOf value: a)) remove: (elementOf value: a))
+    remove: (elementOf value: a)) add: (elementOf value: a)).
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'ncs' value: (((((y getRootObject: 'ncs') remove: (elementOf value: y))
+    remove: (elementOf value: y)) remove: (elementOf value: y)) remove: (elementOf value: y))]].
+  pspace _traceCommits: true.
+  c that: 'reapplying counted removes then an add of an element (' , form key , ') on a count that reached zero recreates it, sending the atom nothing'
+    is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta. held value: #reapplied.
+      pdb newTransactionDo: [:y | | cs | cs := y getRootObject: 'ncs'. { cs countOf: (elementOf value: y). cs count. cs totalCount }] }
+    equals: #('no conflict' 1 1 #(1 2 2)).
+  "countOf: records #count with the base count: a concurrent increment conflicts, by the diff"
+  a := pdb newTransaction.
+  (a getRootObject: 'ncs') countOf: (elementOf value: a).
+  a setRootObject: 'w' value: form key.
+  pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'ncs' value: ((y getRootObject: 'ncs') add: (elementOf value: y))]].
+  pspace _traceCommits: true.
+  c that: 'validating #count of an element that is or holds an atom (' , form key , ') by the diff sends the atom nothing'
+    is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
+      held value: #delta }
+    equals: #(#count 1)].
 "A read root, and a read cell, whose value is a tuple holding the atom, changed after the pre-pass: their
  validation tokens are computed under the root."
 pdb newTransactionDo: [:y | y setRootObject: 'nt' value: (PBTuple withAll: { y getRootObject: 'pr'. 1 }).
