@@ -1,4 +1,4 @@
-"EXPECT: ok 87"
+"EXPECT: ok 90"
 "Set, CountedSet and RepeatedKeysDictionary under the precondition model (phase 4, Task 11; proto_db
  v2.0.0rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; ported from tests/unit/test_precondition_sets.py,
  with the set, counted set and multimap rows of test_set.py, test_counted_set.py,
@@ -178,7 +178,7 @@ c that: 'rc6 test_set_intersection_without_concurrent_change_publishes'
   a newMutable: 'm' , same printString value: 1.
   write value: b value: [:x | x remove: (same ifTrue: ['e'] ifFalse: ['x'])].
   b commit.
-  c that: 'rc6 test_set_has_pair[' , (same ifTrue: ['same'] ifFalse: ['other']) , ']'
+  c that: 'rc6 test_set_has_pair' , '[' , (same ifTrue: ['same'] ifFalse: ['other']) , ']'
     is: (conflict value: a) equals: (same ifTrue: [{ element value: 'e'. 'db' }] ifFalse: ['no conflict'])].
 
 seedSet value: PBSet value: #('x').
@@ -244,7 +244,7 @@ c that: 'rc6 test_counted_set_double_decrement_floor_zero'
   a setRootObject: 's' value: (s add: 'y').
   write value: b value: [:x | x add: 'e'].
   b commit.
-  c that: 'rc6 test_counted_set_count_of_conflicts_with_concurrent_increment[' , read , ']'
+  c that: 'rc6 test_counted_set_count_of_conflicts_with_concurrent_increment' , '[' , read , ']'
     is: (conflict value: a) equals: { count value: 'e'. 'db' }].
 
 seedSet value: PBCountedSet value: #('e').
@@ -267,6 +267,26 @@ write value: b value: [:x | x add: 'e'].
 b commit.
 c that: 'rc6 test_counted_set_count_after_own_add_records_base_count'
   is: (conflict value: a) equals: { count value: 'e'. 'db' }.
+
+"--- the conflict texts of the collection units (rc6 _root_violation, _UNIT_NOUNS) ---"
+
+seedSet value: PBSet value: #('e').
+a := db newTransaction. b := db newTransaction.
+write value: a value: [:x | x remove: 'e'].
+write value: b value: [:x | x remove: 'e'].
+b commit.
+c that: 'the text of an #element conflict is rc6''s'
+  is: ([a commit. 'no conflict'] on: PBConflictError do: [:err | err return: err messageText])
+  equals: 'Element ''e'' of root ''s'' of database ''db'' was changed by a concurrent commit (unit ELEMENT)'.
+seedSet value: PBCountedSet value: #('e').
+a := db newTransaction. b := db newTransaction.
+(a getRootObject: 's') countOf: 'e'.
+a setRootObject: 'o' value: 1.
+write value: b value: [:x | x add: 'e'].
+b commit.
+c that: 'the text of a #count conflict is rc6''s'
+  is: ([a commit. 'no conflict'] on: PBConflictError do: [:err | err return: err messageText])
+  equals: 'The count of element ''e'' of root ''s'' of database ''db'' was changed by a concurrent commit (unit COUNT)'.
 
 "--- RepeatedKeysDictionary: reads of a multimap proto_db wrote (P4-10) ---"
 
@@ -293,10 +313,14 @@ c that: 'getAt: and has: record #records of the key read, with the token of its 
   equals: { PBTokens of: ((tr _root objects getAt: 'r' default: nil) getAt: 'k'). false. #absent }.
 c that: 'a multimap read records #rootPresence and its key units, nothing whole'
   is: (tr _readLog preconditions collect: [:each | each key kind]) asArray equals: #(#rootPresence #records #records).
+c that: 'a #records precondition holds against the base, and its conflict text is rc6''s'
+  is: { tr _rootViolation: (records value: 'k') expected: (pre value: tr value: (records value: 'k')) in: tr _root objects.
+    (tr _rootViolation: (records value: 'k') expected: #absent in: tr _root objects) messageText }
+  equals: { nil. 'The records of key ''k'' of root ''r'' of database ''db'' was changed by a concurrent commit (unit RECORDS)' }.
 tr abort.
 #(#getAt: #has:) do: [:read |
   tr := rkdDb newTransaction.
-  c that: 'rc6 test_rkd_invalid_key_raises_validation_error[' , read , ']'
+  c that: 'rc6 test_rkd_invalid_key_raises_validation_error' , '[' , read , ']'
     signals: PBValidationError during: [(tr getRootObject: 'r') perform: read with: #(1)].
   tr abort].
 tr := rkdDb newTransaction.
@@ -326,7 +350,7 @@ unlinked do: [:entry |
     source = 'other_root' ifTrue: [db newTransactionDo: [:t | t setRootObject: 'src' value: bulk value]].
     expected := (entry value last value: bulk value) collect: [:e | e printString].
     db newTransactionDo: [:t | t setRootObject: 'x' value: (source = 'other_root' ifTrue: [t getRootObject: 'src'] ifFalse: [bulk value])].
-    c that: 'rc6 test_unlinked_collection_is_stored_as_written[' , entry key , '-' , source , ']'
+    c that: 'rc6 test_unlinked_collection_is_stored_as_written' , '[' , entry key , '-' , source , ']'
       is: (db newTransactionDo: [:t | (entry value last value: (t getRootObject: 'x')) collect: [:e | e printString]])
       equals: expected].
   db newTransactionDo: [:t | t setRootObject: 'x' value: (fresh value: t)].
@@ -334,7 +358,7 @@ unlinked do: [:entry |
   a setRootObject: 'x' value: (fresh value: a).
   b setRootObject: 'x' value: bulk value.
   b commit.
-  c that: 'rc6 test_unlinked_collection_conflicts_with_concurrent_change[' , entry key , ']'
+  c that: 'rc6 test_unlinked_collection_conflicts_with_concurrent_change' , '[' , entry key , ']'
     is: (conflict value: a) equals: { PBUnit kind: #root root: 'x' key: nil index: nil. 'db' }].
 
 "--- validation before recording ---"
@@ -342,13 +366,13 @@ unlinked do: [:entry |
 seedSet value: PBSet value: #('a').
 #(#has: #remove:) do: [:call |
   tr := db newTransaction.
-  c that: 'rc6 test_set_invalid_element_raises_validation_error[' , call , ']'
+  c that: 'rc6 test_set_invalid_element_raises_validation_error' , '[' , call , ']'
     signals: PBValidationError during: [(tr getRootObject: 's') perform: call with: #(1)].
   tr abort].
 seedSet value: PBCountedSet value: #('a').
 #(#countOf: #has:) do: [:call |
   tr := db newTransaction.
-  c that: 'rc6 test_counted_set_invalid_element_raises_validation_error[' , call , ']'
+  c that: 'rc6 test_counted_set_invalid_element_raises_validation_error' , '[' , call , ']'
     signals: PBValidationError during: [(tr getRootObject: 's') perform: call with: #(1)].
   tr abort].
 
@@ -430,21 +454,21 @@ c that: 'rc6 test_algebra_logs_intent'
 { PBSet. SetsColliding } do: [:aClass | | made |
   s := aClass fromIterable: { 3. 1. 1.0. true. 'a'. 3 }.
   made := (((aClass new add: 1) add: 3) add: true) add: 'a'.
-  c that: 'rc6 test_from_iterable[' , aClass name , ']'
+  c that: 'rc6 test_from_iterable' , '[' , aClass name , ']'
     is: { s class == aClass. s count. (made elements allSatisfy: [:e | s has: e]). s _changes.
       [PBAvl check: (s _stateAt: 'root'). true] on: Error do: [:e | e return: e messageText].
       (aClass fromIterable: #()) count. (s has: 1.0). (s has: false) }
     equals: { true. 4. true. #(). true. 0. true. false }.
-  c that: 'rc6 test_from_iterable[' , aClass name , ']: an unorderable element is refused'
+  c that: 'rc6 test_from_iterable' , '[' , aClass name , ']: an unorderable element is refused'
     signals: PBValidationError during: [aClass fromIterable: { #(1) }]].
 
 { PBCountedSet. SetsCollidingCounted } do: [:aClass |
   snapshot := ((aClass new add: 'a') add: 'a') _withoutIntentions.
   theirs := (snapshot remove: 'a') remove: 'a'.
   mine := snapshot remove: 'a'.
-  c that: 'rc6 test_decrements_clamp_at_zero[' , aClass name , ']' is: ((mine _reappliedOn: theirs) countOf: 'a') equals: 0.
+  c that: 'rc6 test_decrements_clamp_at_zero' , '[' , aClass name , ']' is: ((mine _reappliedOn: theirs) countOf: 'a') equals: 0.
   s := aClass fromIterable: { 'a'. 'b'. 'a'. 1. 1.0. true }.
-  c that: 'rc6 test_from_iterable[' , aClass name , ']'
+  c that: 'rc6 test_from_iterable' , '[' , aClass name , ']'
     is: { s count. s totalCount. s _changes. s countOf: 'a'. s countOf: 1. s countOf: true.
       [PBAvl check: (s _stateAt: 'root'). true] on: Error do: [:e | e return: e messageText]. (aClass fromIterable: #()) count }
     equals: { 4. 6. #(). 2. 2. 1. true. 0 }].
@@ -504,7 +528,7 @@ c that: 'rc6 test_logged_is_immutable_extension'
 s := (PBSet new addIndex: (PBEqualityIndex name: 'i' keySpec: PBKeySpec element)) add: 1.
 { (s add: 1) -> #('add' 1). (s remove: 9) -> #('remove' 9) } do: [:pair | | new |
   new := pair key.
-  c that: 'rc6 test_blind_writes_log_intent_without_index_work[' , pair value first , ']'
+  c that: 'rc6 test_blind_writes_log_intent_without_index_work' , '[' , pair value first , ']'
     is: { new ~~ s. new _changes = (s _changes copyWith: pair value). new _indexes == s _indexes.
       (new _stateAt: 'root') == (s _stateAt: 'root'). new elements }
     equals: #(true true true true #(1))].

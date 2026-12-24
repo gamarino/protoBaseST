@@ -30,7 +30,7 @@ test_precondition_roots.py::test_set_root_object_rejects_replace_keyword	ported	
 test_precondition_roots.py::test_class_change_conflicts	ported	tests/unit/precondition_roots.st	rc6 test_class_change_conflicts
 test_precondition_roots.py::test_class_change_to_a_plain_value_conflicts	ported	tests/unit/precondition_roots.st	rc6 test_class_change_to_a_plain_value_conflicts
 test_precondition_roots.py::test_blind_object_root_writes_conflict	ported	tests/unit/precondition_roots.st	rc6 test_blind_object_root_writes_conflict
-test_precondition_roots.py::test_removed_collection_root_conflicts_with_its_reader	deferred	11	#rootPresence of a Set root: needs linked Set
+test_precondition_roots.py::test_removed_collection_root_conflicts_with_its_reader	ported	tests/unit/precondition_sets.st	rc6 test_removed_collection_root_conflicts_with_its_reader
 test_precondition_roots.py::test_reads_record_their_units	deferred	12	asserts the units of object, plain, Dictionary, Set and List roots; List links in Task 12
 test_precondition_roots.py::test_reading_a_root_it_wrote_records_nothing	ported	tests/unit/precondition_roots.st	rc6 test_reading_a_root_it_wrote_records_nothing
 test_precondition_roots.py::test_object_root_aba_by_value_holds	ported	tests/unit/precondition_roots.st	rc6 test_object_root_aba_by_value_holds
@@ -70,43 +70,43 @@ test_precondition_dictionary.py::test_boxed_value_compared_by_box_pointer	ported
 test_precondition_dictionary.py::test_reapplied_dictionary_keeps_the_exact_key_form	ported	tests/unit/precondition_dictionary.st	rc6 test_reapplied_dictionary_keeps_the_exact_key_form
 test_precondition_dictionary.py::test_escalation_past_the_limit_makes_the_reads_one_whole_collection_unit	ported	tests/unit/precondition_dictionary.st	rc6 test_escalation_past_the_limit_makes_the_reads_one_whole_collection_unit
 # test_precondition_sets.py
-test_precondition_sets.py::test_sets_and_repeated_keys_dictionary_are_fine_grained	deferred	11	Set, CountedSet and RKD are fine-grained and linked
-test_precondition_sets.py::test_subclass_overriding_bucket_hash_is_an_object_root	deferred	11	an overriding bucket hash is an object root
-test_precondition_sets.py::test_set_add_concurrent_remove_leaves_present	deferred	11	preconditions of linked sets: add needs no precondition
-test_precondition_sets.py::test_set_remove_present_conflicts_with_concurrent_remove	deferred	11	preconditions of linked sets: a removal compares the element
-test_precondition_sets.py::test_set_remove_absent_conflicts_with_concurrent_add	deferred	11	removing an absent element compares its absence
-test_precondition_sets.py::test_set_remove_other_element_no_conflict	deferred	11	preconditions of linked sets: removals of different elements commit
-test_precondition_sets.py::test_set_add_different_elements_no_conflict	deferred	11	preconditions of linked sets: adds of different elements commit
-test_precondition_sets.py::test_set_union_and_difference_are_adds_and_removes	deferred	11	union and difference record per element
-test_precondition_sets.py::test_set_difference_conflicts_with_concurrent_add_of_removed	deferred	11	preconditions of linked sets: difference compares each removed element
-test_precondition_sets.py::test_set_intersection_conflicts_with_any_change	deferred	11	preconditions of linked sets: intersection takes #whole
-test_precondition_sets.py::test_set_intersection_without_concurrent_change_publishes	deferred	11	preconditions of linked sets: intersection alone publishes
-test_precondition_sets.py::test_set_has_pair	deferred	11	has and in record the element
-test_precondition_sets.py::test_set_has_absent_records_absence	deferred	11	an absent element's absence is recorded
-test_precondition_sets.py::test_set_read_of_an_element_written_records_nothing	deferred	11	reading an own written element records nothing
-test_precondition_sets.py::test_set_other_branch_read_records_base	deferred	11	another branch's read records the base
-test_precondition_sets.py::test_set_len_records_whole	deferred	11	preconditions of linked sets: len records #whole
-test_precondition_sets.py::test_counted_set_concurrent_increments_compose	deferred	11	preconditions of linked sets: increments compose
-test_precondition_sets.py::test_counted_set_double_decrement_floor_zero	deferred	11	preconditions of linked sets: two decrements clamp at zero
-test_precondition_sets.py::test_counted_set_count_of_conflicts_with_concurrent_increment	deferred	11	preconditions of linked sets: count_of records #count
-test_precondition_sets.py::test_counted_set_count_of_other_element_no_conflict	deferred	11	another element's count does not conflict
-test_precondition_sets.py::test_counted_set_count_after_own_add_records_base_count	deferred	11	count after an own add expects the base count
+test_precondition_sets.py::test_sets_and_repeated_keys_dictionary_are_fine_grained	ported	tests/unit/precondition_sets.st	rc6 test_sets_and_repeated_keys_dictionary_are_fine_grained
+test_precondition_sets.py::test_subclass_overriding_bucket_hash_is_an_object_root	ported	tests/unit/precondition_sets.st	rc6 test_subclass_overriding_bucket_hash_is_an_object_root
+test_precondition_sets.py::test_set_add_concurrent_remove_leaves_present	ported	tests/unit/precondition_sets.st	rc6 test_set_add_concurrent_remove_leaves_present
+test_precondition_sets.py::test_set_remove_present_conflicts_with_concurrent_remove	ported	tests/unit/precondition_sets.st	rc6 test_set_remove_present_conflicts_with_concurrent_remove
+test_precondition_sets.py::test_set_remove_absent_conflicts_with_concurrent_add	ported	tests/unit/precondition_sets.st	rc6 test_set_remove_absent_conflicts_with_concurrent_add
+test_precondition_sets.py::test_set_remove_other_element_no_conflict	ported	tests/unit/precondition_sets.st	rc6 test_set_remove_other_element_no_conflict
+test_precondition_sets.py::test_set_add_different_elements_no_conflict	ported	tests/unit/precondition_sets.st	rc6 test_set_add_different_elements_no_conflict
+test_precondition_sets.py::test_set_union_and_difference_are_adds_and_removes	ported	tests/unit/precondition_sets.st	rc6 test_set_union_and_difference_are_adds_and_removes
+test_precondition_sets.py::test_set_difference_conflicts_with_concurrent_add_of_removed	ported	tests/unit/precondition_sets.st	rc6 test_set_difference_conflicts_with_concurrent_add_of_removed
+test_precondition_sets.py::test_set_intersection_conflicts_with_any_change	ported	tests/unit/precondition_sets.st	rc6 test_set_intersection_conflicts_with_any_change
+test_precondition_sets.py::test_set_intersection_without_concurrent_change_publishes	ported	tests/unit/precondition_sets.st	rc6 test_set_intersection_without_concurrent_change_publishes
+test_precondition_sets.py::test_set_has_pair	ported	tests/unit/precondition_sets.st	rc6 test_set_has_pair
+test_precondition_sets.py::test_set_has_absent_records_absence	ported	tests/unit/precondition_sets.st	rc6 test_set_has_absent_records_absence
+test_precondition_sets.py::test_set_read_of_an_element_written_records_nothing	ported	tests/unit/precondition_sets.st	rc6 test_set_read_of_an_element_written_records_nothing
+test_precondition_sets.py::test_set_other_branch_read_records_base	ported	tests/unit/precondition_sets.st	rc6 test_set_other_branch_read_records_base
+test_precondition_sets.py::test_set_len_records_whole	ported	tests/unit/precondition_sets.st	rc6 test_set_len_records_whole
+test_precondition_sets.py::test_counted_set_concurrent_increments_compose	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_concurrent_increments_compose
+test_precondition_sets.py::test_counted_set_double_decrement_floor_zero	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_double_decrement_floor_zero
+test_precondition_sets.py::test_counted_set_count_of_conflicts_with_concurrent_increment	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_count_of_conflicts_with_concurrent_increment
+test_precondition_sets.py::test_counted_set_count_of_other_element_no_conflict	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_count_of_other_element_no_conflict
+test_precondition_sets.py::test_counted_set_count_after_own_add_records_base_count	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_count_after_own_add_records_base_count
 test_precondition_sets.py::test_rkd_records_compose	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_precondition_sets.py::test_rkd_remove_key_is_a_precondition_free_clear	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_precondition_sets.py::test_rkd_get_at_conflicts_with_record_change_same_key	n/a	deviation: P4-10	both sides write an RKD; the crossed scenario covers the read role
 test_precondition_sets.py::test_rkd_get_at_other_key_no_conflict	n/a	deviation: P4-10	both sides write an RKD; the crossed scenario covers the read role
-test_precondition_sets.py::test_rkd_nested_set_has_no_units	deferred	11	reads only; needs an RKD written by proto_db as the seed
+test_precondition_sets.py::test_rkd_nested_set_has_no_units	ported	tests/unit/precondition_sets.st	rc6 test_rkd_nested_set_has_no_units
 test_precondition_sets.py::test_rkd_get_after_own_clear_records_nothing	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
-test_precondition_sets.py::test_unlinked_collection_is_stored_as_written	deferred	11	an unlinked collection replaces; the RKD case is outside P4-10
-test_precondition_sets.py::test_unlinked_collection_conflicts_with_concurrent_change	deferred	11	an unlinked replacement compares the root; the RKD case is outside P4-10
-test_precondition_sets.py::test_set_invalid_element_raises_validation_error	deferred	11	invalid elements are refused by set reads and removals
-test_precondition_sets.py::test_counted_set_invalid_element_raises_validation_error	deferred	11	invalid elements are refused by counted set reads
-test_precondition_sets.py::test_rkd_invalid_key_raises_validation_error	deferred	11	a read: an invalid key is refused by get_at and has of an RKD
+test_precondition_sets.py::test_unlinked_collection_is_stored_as_written	ported	tests/unit/precondition_sets.st	rc6 test_unlinked_collection_is_stored_as_written
+test_precondition_sets.py::test_unlinked_collection_conflicts_with_concurrent_change	ported	tests/unit/precondition_sets.st	rc6 test_unlinked_collection_conflicts_with_concurrent_change
+test_precondition_sets.py::test_set_invalid_element_raises_validation_error	ported	tests/unit/precondition_sets.st	rc6 test_set_invalid_element_raises_validation_error
+test_precondition_sets.py::test_counted_set_invalid_element_raises_validation_error	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_invalid_element_raises_validation_error
+test_precondition_sets.py::test_rkd_invalid_key_raises_validation_error	ported	tests/unit/precondition_sets.st	rc6 test_rkd_invalid_key_raises_validation_error
 test_precondition_sets.py::test_dictionary_invalid_key_raises_validation_error	ported	tests/unit/precondition_dictionary.st	rc6 test_dictionary_invalid_key_raises_validation_error
-test_precondition_sets.py::test_counted_set_linked_adds_from_many_transactions_compose	deferred	11	preconditions of linked sets: five transactions' adds compose
+test_precondition_sets.py::test_counted_set_linked_adds_from_many_transactions_compose	ported	tests/unit/precondition_sets.st	rc6 test_counted_set_linked_adds_from_many_transactions_compose
 test_precondition_sets.py::test_reapplied_set_keeps_the_exact_form	deferred	14	exact element form, plain and indexed (A-3)
 test_precondition_sets.py::test_reapplied_counted_set_keeps_the_exact_form	deferred	14	exact counted element form, plain and indexed (A-3)
-test_precondition_sets.py::test_reapplied_counted_set_above_zero_keeps_the_current_form	deferred	11	a count above zero keeps the current form
+test_precondition_sets.py::test_reapplied_counted_set_above_zero_keeps_the_current_form	ported	tests/unit/precondition_sets.st	rc6 test_reapplied_counted_set_above_zero_keeps_the_current_form
 test_precondition_sets.py::test_reapplied_rkd_keeps_the_exact_form	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_precondition_sets.py::test_reapplied_rkd_keeps_the_exact_key_form	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_precondition_sets.py::test_reapplied_rkd_key_kept_above_zero_by_a_concurrent_record	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
@@ -161,7 +161,7 @@ test_precondition_indexes.py::test_indexed_rkd_other_key_change_composes	n/a	dev
 test_precondition_indexes.py::test_counted_set_exact_form_concurrent_change	deferred	14	an indexed removal compares the exact form (A-3)
 test_precondition_indexes.py::test_indexed_counted_set_concurrent_counts_compose	deferred	14	indexed counts compose, removals compare (A-3)
 test_precondition_indexes.py::test_own_write_then_removal_against_exact_form_swap	deferred	14	removal after an own write against a form swap (A-3)
-test_precondition_indexes.py::test_unindexed_set_add_then_remove_keeps_r9	deferred	11	R9 on a plain Set, no index; needs linked Set
+test_precondition_indexes.py::test_unindexed_set_add_then_remove_keeps_r9	ported	tests/unit/precondition_sets.st	rc6 test_unindexed_set_add_then_remove_keeps_r9
 # test_precondition_ranges.py
 test_precondition_ranges.py::test_range_query_then_write_no_conflict_outside_range	deferred	15	a change outside a queried range commits
 test_precondition_ranges.py::test_range_query_conflicts_with_change_inside_range	deferred	15	a change inside a queried range conflicts
@@ -284,14 +284,14 @@ test_transactions.py::test_concurrent_reader_of_an_unrelated_root_does_not_confl
 test_transactions.py::test_blind_writes_of_two_transactions_conflict	ported	tests/unit/precondition_roots.st	rc6 test_blind_writes_of_two_transactions_conflict
 test_transactions.py::test_linked_writes_of_two_transactions_both_survive	ported	tests/unit/precondition_dictionary.st	rc6 test_linked_writes_of_two_transactions_both_survive
 test_transactions.py::test_blind_write_over_a_concurrent_change_conflicts	ported	tests/unit/precondition_roots.st	rc6 test_blind_write_over_a_concurrent_change_conflicts
-test_transactions.py::test_set_and_counted_set_writes_compose_through_linked_roots	deferred	11	set and counted set intentions compose; needs linked sets
-test_transactions.py::test_separately_built_sets_replace_and_conflict	deferred	11	two separately built counted sets conflict
+test_transactions.py::test_set_and_counted_set_writes_compose_through_linked_roots	ported	tests/unit/precondition_sets.st	rc6 test_set_and_counted_set_writes_compose_through_linked_roots
+test_transactions.py::test_separately_built_sets_replace_and_conflict	ported	tests/unit/precondition_sets.st	rc6 test_separately_built_sets_replace_and_conflict
 test_transactions.py::test_blind_write_of_a_new_root_stores_it_as_written	ported	tests/unit/precondition_transactions.st	rc6 test_blind_write_of_a_new_root_stores_it_as_written
 test_transactions.py::test_blind_write_of_a_value_whose_log_is_incomplete_replaces	ported	tests/unit/precondition_transactions.st	rc6 test_blind_write_of_a_value_whose_log_is_incomplete_replaces
 test_transactions.py::test_blind_write_over_a_different_type_replaces	ported	tests/unit/precondition_transactions.st	rc6 test_blind_write_over_a_different_type_replaces
 test_transactions.py::test_blind_writes_of_a_non_mergeable_type_conflict	ported	tests/unit/precondition_roots.st	rc6 test_blind_writes_of_a_non_mergeable_type_conflict
 test_transactions.py::test_concurrent_replacements_conflict_and_publish_nothing	ported	tests/unit/idx_merge.st	rc6 test_concurrent_replacements_conflict_and_publish_nothing
-test_transactions.py::test_reapplication_applies_the_original_intentions_once	deferred	11	a counted set intention is applied once over three commits
+test_transactions.py::test_reapplication_applies_the_original_intentions_once	ported	tests/unit/precondition_sets.st	rc6 test_reapplication_applies_the_original_intentions_once
 test_transactions.py::test_blind_remove_root_conflicts_with_a_concurrent_write	ported	tests/unit/precondition_roots.st	rc6 test_blind_remove_root_conflicts_with_a_concurrent_write
 test_transactions.py::test_history_lists_versions_newest_first	ported	tests/unit/precondition_transactions.st	rc6 test_history_lists_versions_newest_first
 test_transactions.py::test_version_names_iterate_lazily_in_name_order_after_a_name	ported	tests/unit/precondition_roots.st	rc6 test_version_names_iterate_lazily_in_name_order_after_a_name
@@ -319,7 +319,7 @@ test_transactions.py::test_segment_write_failure_aborts_and_disables_storage	por
 test_transactions.py::test_rename_failure_is_not_a_commit	ported	tests/unit/precondition_transactions.st	rc6 test_rename_failure_is_not_a_commit
 test_transactions.py::test_directory_fsync_failure_after_rename_is_a_commit	ported	tests/unit/precondition_transactions.st	rc6 test_directory_fsync_failure_after_rename_is_a_commit
 test_transactions.py::test_failure_after_publish_does_not_fail_the_commit	n/a	Python-only API	rc6 raises from a root_lock context manager; protoBaseST unlockRoot never signals by contract
-test_transactions.py::test_concurrent_counters_lose_no_update	deferred	11	threaded int and counted set counters lose nothing; needs linked CountedSet
+test_transactions.py::test_concurrent_counters_lose_no_update	ported	tests/unit/precondition_counters.st	rc6 test_concurrent_counters_lose_no_update
 test_transactions.py::test_concurrent_creators_of_distinct_databases	ported	tests/unit/precondition_transactions.st	rc6 test_concurrent_creators_of_distinct_databases
 test_transactions.py::test_transaction_class_is_a_persistence_context	n/a	Python-only API	AtomContext is a Python class relation that protoBaseST does not expose
 test_transactions.py::test_read_root_replaced_by_a_fresh_collection_is_stored_as_written	ported	tests/unit/precondition_transactions.st	rc6 test_read_root_replaced_by_a_fresh_collection_is_stored_as_written
@@ -399,11 +399,11 @@ test_cluster_preconditions.py::test_cluster_prepass_base_unavailable_validates_u
 test_cluster_preconditions.py::test_cluster_prepass_conflict_takes_the_normal_backoff	deferred	19	a pre-pass conflict takes no permission
 test_cluster_preconditions.py::test_cluster_persisted_root_and_acceptor_log_carry_version_7	deferred	19	cluster roots and logs carry version 7
 # test_counters.py
-test_counters.py::test_plain_int_counter	deferred	11	32 threads increment an int root without loss
-test_counters.py::test_dictionary_key_counter	deferred	11	32 threads increment one dictionary key without loss
-test_counters.py::test_counted_set_linked_adds_compose_without_conflicts	deferred	11	counted set adds compose with zero conflicts
+test_counters.py::test_plain_int_counter	ported	tests/unit/precondition_counters.st	rc6 test_plain_int_counter
+test_counters.py::test_dictionary_key_counter	ported	tests/unit/precondition_counters.st	rc6 test_dictionary_key_counter
+test_counters.py::test_counted_set_linked_adds_compose_without_conflicts	ported	tests/unit/precondition_counters.st	rc6 test_counted_set_linked_adds_compose_without_conflicts
 test_counters.py::test_repeated_keys_linked_adds_compose	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
-test_counters.py::test_plain_int_counter_with_fsync_durability	deferred	11	int root counter under fsync durability
+test_counters.py::test_plain_int_counter_with_fsync_durability	ported	tests/unit/precondition_counters.st	rc6 test_plain_int_counter_with_fsync_durability
 # test_cluster_contention.py
 test_cluster_contention.py::test_contending_peers_never_reach_the_storage	deferred	19	contending peers never write the storage root
 test_cluster_contention.py::test_a_read_before_the_release_is_handled_is_stale_never_lost	deferred	19	a read before release is stale, not lost
@@ -495,19 +495,19 @@ test_hash_dictionary.py::test_reapply_per_key	deferred	13	reapplies keys and che
 # test_list.py
 test_list.py::test_not_concurrent_optimized	n/a	Python-only API	it asserts a Python class hierarchy that protoST does not have
 # test_set.py
-test_set.py::test_algebra_logs_intent	deferred	11	set algebra logs add and remove intentions
+test_set.py::test_algebra_logs_intent	ported	tests/unit/precondition_sets.st	rc6 test_algebra_logs_intent
 test_set.py::test_reapply_per_element_last_intent	deferred	13	last intent per element, with the index's live view; needs indexed reapplication
-test_set.py::test_from_iterable	deferred	11	set intentions and bulk construction: bulk construction without intentions
+test_set.py::test_from_iterable	ported	tests/unit/precondition_sets.st	rc6 test_from_iterable
 # test_counted_set.py
 test_counted_set.py::test_concurrent_increments_both_count	deferred	13	increments reapply and the index's live view is checked; needs indexed reapplication
-test_counted_set.py::test_decrements_clamp_at_zero	deferred	11	counted set intentions and reapplication: reapplied removals clamp at zero
-test_counted_set.py::test_removes_beyond_zero_then_add	deferred	11	removals beyond zero then an add
-test_counted_set.py::test_reapply_matches_serial_replay	deferred	11	200 random cases equal a serial replay
-test_counted_set.py::test_from_iterable	deferred	11	counted set intentions and reapplication: bulk construction with counts
+test_counted_set.py::test_decrements_clamp_at_zero	ported	tests/unit/precondition_sets.st	rc6 test_decrements_clamp_at_zero
+test_counted_set.py::test_removes_beyond_zero_then_add	ported	tests/unit/precondition_sets.st	rc6 test_removes_beyond_zero_then_add
+test_counted_set.py::test_reapply_matches_serial_replay	ported	tests/unit/precondition_sets.st	rc6 test_reapply_matches_serial_replay
+test_counted_set.py::test_from_iterable	ported	tests/unit/precondition_sets.st	rc6 test_from_iterable
 test_counted_set.py::test_replay_is_one_step_per_element	deferred	13	one step per element, checked through index events
 test_counted_set.py::test_random_replay_emits_no_events_for_survivors	deferred	13	index events of reapplication; needs indexed reapplication
 # test_repeated_keys_dictionary.py
-test_repeated_keys_dictionary.py::test_get_at_returns_counted_set_without_log	deferred	11	get_at answers a counted set without intentions; needs a proto_db-written seed
+test_repeated_keys_dictionary.py::test_get_at_returns_counted_set_without_log	ported	tests/unit/precondition_sets.st	rc6 test_get_at_returns_counted_set_without_log
 test_repeated_keys_dictionary.py::test_reapply_nested_deltas	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_repeated_keys_dictionary.py::test_remove_key_then_add_in_mine	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_repeated_keys_dictionary.py::test_reapply_matches_serial_replay	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
@@ -516,14 +516,14 @@ test_repeated_keys_dictionary.py::test_remove_record_validates_record_on_absent_
 test_repeated_keys_dictionary.py::test_replay_does_not_churn_surviving_records	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 # test_collection_base.py
 test_collection_base.py::test_index_change_is_whole_and_never_reapplied	deferred	13	add_index on a linked set marks the version whole; reapplying it raises
-test_collection_base.py::test_stub_has_no_changes_and_loads_lazily	deferred	11	a loaded set has no intentions and keeps its index; needs linked Set
-test_collection_base.py::test_logged_is_immutable_extension	deferred	11	each add extends the intention list of a set version; needs linked Set
-test_collection_base.py::test_blind_writes_log_intent_without_index_work	deferred	11	a no-op add or discard logs an intention and touches no index; needs linked Set
-test_collection_base.py::test_blind_discard_wins_over_concurrent_add	deferred	11	reapplying a discard over a concurrent add removes it; needs linked Set
+test_collection_base.py::test_stub_has_no_changes_and_loads_lazily	ported	tests/unit/precondition_sets.st	rc6 test_stub_has_no_changes_and_loads_lazily: a loaded version has no intentions and keeps its index
+test_collection_base.py::test_logged_is_immutable_extension	ported	tests/unit/precondition_sets.st	rc6 test_logged_is_immutable_extension
+test_collection_base.py::test_blind_writes_log_intent_without_index_work	ported	tests/unit/precondition_sets.st	rc6 test_blind_writes_log_intent_without_index_work
+test_collection_base.py::test_blind_discard_wins_over_concurrent_add	ported	tests/unit/precondition_sets.st	rc6 test_blind_discard_wins_over_concurrent_add
 test_collection_base.py::test_blind_add_wins_over_concurrent_discard	deferred	13	reapplies a set add and checks the index's live view; needs indexed reapplication
-test_collection_base.py::test_reapply_replays_net_effect	deferred	11	reapplication replays the net effect per element on a set
+test_collection_base.py::test_reapply_replays_net_effect	ported	tests/unit/precondition_sets.st	rc6 test_reapply_replays_net_effect
 test_collection_base.py::test_reapply_maintains_indexes	deferred	13	reapplication leaves the index equal to one built from the result
-test_collection_base.py::test_reapply_on_other_type_raises	deferred	11	reapplying set intentions on another collection type raises
+test_collection_base.py::test_reapply_on_other_type_raises	ported	tests/unit/precondition_sets.st	rc6 test_reapply_on_other_type_raises
 test_collection_base.py::test_index_changes_are_whole_not_reapplied	deferred	13	every index definition change makes the version whole
 test_collection_base.py::test_reapply_random_against_model	deferred	13	twenty seeds compare reapplied content and index with a model
 # test_collection_contract.py

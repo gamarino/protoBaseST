@@ -1,4 +1,4 @@
-"EXPECT: ok 15"
+"EXPECT: ok 16"
 "Counters from concurrent actors: no lost update (phase 4, Task 11; ported from proto_db v2.0.0rc6
  tests/concurrency/test_counters.py, Task 5.2 of rc6; D26, R34).
 
@@ -17,9 +17,10 @@
 
  Differences from rc6, recorded (decision P4-57): protoBaseST has no MemoryStorage and no durability
  choice (its PBFileStorage always syncs, rc6's default 'fsync'), so every workload runs once, on a
- PBFileStorage, and the 32 threads x 200 increments of rc6 are 6 actors with 120 increments in all (rc6's
+ PBFileStorage, and the 32 threads x 200 increments of rc6 are 6 actors with 300 increments in all (rc6's
  fsync test runs 8 x 50: here 8 actors with 400 in all); the RepeatedKeysDictionary workload is n/a
- (P4-10: a multimap stays read only)."
+ (P4-10: a multimap stays read only). rc6 test_transactions.py test_concurrent_counters_lose_no_update runs here
+ too, at rc6's size: 8 actors x 15 rounds of an Integer increment and a counted set add."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -45,6 +46,18 @@ CounterActor >> dictionary: tr
   tr setRootObject: 'c' value: (d setAt: 'n' value: (d getAt: 'n') + 1).
 CounterActor >> hit: tr
   tr setRootObject: 'hits' value: ((tr getRootObject: 'hits') add: 'hit').
+"rc6 test_transactions.py test_concurrent_counters_lose_no_update: each round increments the Integer root 'n'
+ and adds to the counted set 'c', two runs."
+CounterActor >> both: tr
+  tr setRootObject: 'n' value: (tr getRootObject: 'n') + 1.
+CounterActor >> hitC: tr
+  tr setRootObject: 'c' value: ((tr getRootObject: 'c') add: 'hit').
+"anInteger rounds of both: then hitC:, each its own run:, answering { commits. attempts }."
+CounterActor >> rounds: anInteger in: aDatabase
+  | a b |
+  a := self run: anInteger of: #both: in: aDatabase.
+  b := self run: anInteger of: #hitC: in: aDatabase.
+  ^ { a first + b first. a last + b last }.
 
 | c base rng space db hammer total results commits attempts read |
 c := Check new.
@@ -112,6 +125,18 @@ c that: 'rc6 test_plain_int_counter_with_fsync_durability' is: (read value: [:tr
 c that: 'rc6 test_plain_int_counter_with_fsync_durability: one commit per increment' is: (results at: 2) equals: 400.
 c that: 'rc6 test_plain_int_counter_with_fsync_durability: one version per commit' is: db history first version equals: 401.
 c that: 'rc6 test_plain_int_counter_with_fsync_durability: the shares add up' is: results first equals: 400.
+space close.
+
+"rc6 test_transactions.py test_concurrent_counters_lose_no_update (8 actors x 15 rounds, as rc6)"
+space := PBObjectSpace storage: (PBFileStorage path: (base / 'both') pathString).
+db := space newDatabase: 'db'.
+db newTransactionDo: [:tr | tr setRootObject: 'n' value: 0. tr setRootObject: 'c' value: tr newCountedSet].
+results := ((1 to: 8) collect: [:i | CounterActor new asActor rounds: 15 in: db])
+  collect: [:f | [f waitWithin: 300000] on: TimeoutError do: [:e | e return: #(0 0)]].
+c that: 'rc6 test_concurrent_counters_lose_no_update'
+  is: { read value: [:tr | tr getRootObject: 'n']. read value: [:tr | (tr getRootObject: 'c') countOf: 'hit'].
+    results inject: 0 into: [:a :b | a + b first]. db history first version }
+  equals: { 120. 120. 240. 241 }.
 space close.
 
 c report displayNl.

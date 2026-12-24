@@ -6,9 +6,9 @@
 > 0.5.0 conflicts on the whole of every root a transaction read, merges some writes made without
 > reading, and otherwise lets the last writer win. On the development branch of 0.6.0, roots,
 > cells and their name sets are already checked as this page says (the merge and the last writer
-> wins are retired); a collection read from a root is still one unit, its whole value, until the
-> linked collections that record its keys, elements and positions. The model is the one of
-> `proto_db` 2.0.0rc6.
+> wins are retired), and so are the keys of dictionaries and the elements and counts of sets and
+> counted sets; a list read from a root is still one unit, its whole value, until its positions are
+> recorded. The model is the one of `proto_db` 2.0.0rc6.
 
 Unlike the other pages of this guide, this one is about storage, not about the business model, and
 it names messages: its table is the reference for which message protects what.
