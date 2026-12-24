@@ -1,10 +1,11 @@
-"EXPECT: ok 22"
+"EXPECT: ok 21"
 "Extractor purity (phase 4, Task 13; proto_db v2.0.0rc6 spec R27, N4, P-C; ported from
  tests/unit/test_extractor_purity.py, with the brief's cases).
 
  A key extractor is a pure function of the value it is given. While one runs (PBPurity extracting:, the
  scope PBKeySpec >> extract: opens around every extractor call), every read of a transaction
- (getRootObject:, rootNames, getMutable:, snapshotMutable:, mutableNames, PBMutableObject >> get:)
+ (getRootObject:, rootNames, getMutable:, snapshotMutable:, mutableNames; PBMutableObject >> get: reads
+ through getMutable:)
  signals PBUserError naming the read (PBPurity checkNotExtracting:, rc6 check_not_extracting). The scope
  is a resumable notification (PBExtractionProbe) answered by the handler PBPurity extracting: installs:
  dynamic scope, no state shared between actors, nothing left behind when an extractor signals. And no
@@ -49,8 +50,8 @@ db newTransactionDo: [:x | x newMutable: 'c' value: 1].
 PBKeySpec registerExtractor: 'tests.purity.mut' block: [:e | (PBMutableObject name: 'c') get: box value] version: nil.
 tx := db newTransaction.
 box swap: [:old | tx].
-c that: 'rc6 test_extractor_resolving_mutable_fails: PBMutableObject get: signals PBUserError'
-  signals: PBUserError containing: (purityText value: 'PBMutableObject get:')
+c that: 'rc6 test_extractor_resolving_mutable_fails: PBMutableObject get: signals PBUserError (it reads through getMutable:)'
+  signals: PBUserError containing: (purityText value: 'getMutable:')
   during: [(PBKeySpec extractor: 'tests.purity.mut') extract: (PBFrozenDict withAssociations: { 'k' -> 1 })].
 tx abort.
 { 'rootNames' -> [:x | x rootNames]. 'mutableNames' -> [:x | x mutableNames] } do: [:pair |

@@ -27,11 +27,14 @@ nothing is held across an allocation. An extractor block must be pure and thread
 element always gives the same key, whatever the time, the actor or any state outside the
 element, because indexes store the keys it computed. With its name, the optional version
 declared when it is registered is its identity across processes (proto_db R101): changing what
-it answers for some element needs a new name or a new version. During a merge it runs in the
-commit's build (the publisher, or the cluster round), and an exception it raises passes through
-extract: unwrapped (ruling IQ1, plan call IP2: exactly as proto_db's KeySpec.extract, which does
-not wrap it): it fails only that commit, standalone, in a group commit and in a cluster round
-(in the cluster a deviation from proto_db rc4, docs/deviations.md).
+it answers for some element needs a new name or a new version. Since phase 4 (rc6 R24, R27, P-C)
+an extractor never runs with the space root held: the keys a commit's reapplication needs are
+computed in the caller before the commit (PBIndexedCollection >> _preparedKeysOn:), and every
+extractor call here is preceded by PBPurity checkNotHoldingRoot:, which signals PBUnexpectedError
+if a defect of the engine reaches one under the root. It runs inside PBPurity extracting:, so a
+read through a transaction from inside it signals PBUserError (the purity contract). An exception
+it raises passes through extract: unwrapped, as proto_db's KeySpec.extract: it fails the write or
+the commit preparation that computed the key, in the caller.
 
 Messages follow proto_db's, with protoST's names (String for str, nil for None, a block for a
 function); a value is quoted as Python's repr does for a String (PBCodec repr:)."
@@ -39,6 +42,7 @@ function); a value is quoted as Python's repr does for a String (PBCodec repr:).
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
 Import from: 'protobase/codec'.
+Import from: 'protobase/preconditions'.
 
 Object subclass: #PBKeySpec instanceVariableNames: 'kind arg segments recordNames' classVariableNames: 'Extractors'.
 
@@ -238,12 +242,16 @@ PBKeySpec >> arg
   ^ arg.
 
 "The key of anElement, or PBMissing default when it has none (keyspec.py KeySpec.extract). An
- extractor block's exception passes through unwrapped."
+ extractor is user code: it is refused with the space root held (PBPurity checkNotHoldingRoot:,
+ before it is resolved or run), and runs inside PBPurity extracting: (no transaction read). Its
+ exception passes through unwrapped."
 PBKeySpec >> extract: anElement
-  | value |
+  | value block |
   kind = 'element' ifTrue: [^ anElement].
   kind = 'extractor' ifTrue: [
-    ^ self class _noAbsence: (PBCodec canonical: (((self class _entry: arg) at: 1) value: anElement))].
+    PBPurity checkNotHoldingRoot: 'The key extractor ' , (PBCodec repr: arg).
+    block := (self class _entry: arg) at: 1.
+    ^ self class _noAbsence: (PBCodec canonical: (PBPurity extracting: [block value: anElement]))].
   value := anElement.
   1 to: segments size do: [:i |
     value := self _step: value name: (segments at: i) recordName: (recordNames at: i).

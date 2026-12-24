@@ -13,6 +13,28 @@
 
 ### Changed (incompatible)
 
+- **Indexed collections compose: index keys are computed in the caller, extractors are pure, unique equality
+  indexes** (phase 4, Task 13; `proto_db` rc6 spec section 7, R24-R29, R49, P-C; decisions P4-64 to P4-72). A
+  linked write over an indexed collection no longer conflicts on `#whole`: the commit's preparation computes, in
+  the caller, the key of every element its intentions touch for every index maintained from keys
+  (`PBEqualityIndex`, `PBRangeIndex`), and the reapplication under the space root takes them from there, so no
+  extractor runs with the root held. A write records `#indexDefs` (the index definitions of its base): a
+  concurrent `addIndex:` or `removeIndex:` conflicts (`The index definitions of root 'd' of database 'db' was
+  changed by a concurrent commit (unit INDEX_DEFS)`), and `addIndex:`/`removeIndex:` record `#indexDefs` then
+  `#whole`. An equality lookup the planner answers from one of those indexes records `#indexGroup` of each key it
+  looks up, so a concurrent change of another group composes (`The group of key 5 in index 'e' ...
+  (unit INDEX_GROUP)`); `indexNames` records `#indexDefs` only, `getIndex:` `#whole` and `#indexDefs`. New:
+  `PBEqualityIndex name:keySpec:unique:` and `isUnique` (a duplicate is `PBValidationError` in the own view and
+  `PBConflictError` on the group over a concurrent commit; `unique` is persisted only when true, after
+  `member_tokens`, as rc6), and `PBPurity` (`extracting:`, `isExtracting`, `checkNotExtracting:`,
+  `checkNotHoldingRoot:`): a transaction read from inside an extractor is `PBUserError`, an extractor reached with
+  the root held is `PBUnexpectedError`. A base holding a `PBVectorIndex`, an application index class or a
+  format-3 index still takes `#whole` (the format-3 index rebuilt in the caller; the vector index until Task 14).
+  `examples/queries/merge_indexed.st` now shows the two writers composing. New tests
+  `tests/unit/precondition_indexes.st`, `extractor_purity.st`, `unique_index.st`, `purity_under_root.st` and
+  `tests/interop/unique_index_bytes.sh`; an indexed P-C probe in `linked_collections.st` and an indexed root in
+  `delta_equivalence.st`; 4 scenarios left the pending list in both modes (one routed to Task 14).
+
 - **Lists compose under the precondition model** (phase 4, Task 12; `proto_db` rc6 spec sections 5 and 6, R14-R16,
   R19, R34, R48, A-1; decisions P4-60 to P4-62). On a linked `PBList`, `appendLast:` and `extend:` record
   nothing: concurrent appends **compose**, appended at commit after the concurrent ones (commit order).

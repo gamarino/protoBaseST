@@ -289,3 +289,5 @@ PBList>>_setAppended:
 PBAtom class>>_initializeFieldIndexes
 PBOpaqueAtom class>>_initializeFieldIndexes
 PBEntityRecord class>>_initializeFieldIndexes
+_PBIntentionConflict>>_setKind:index:key:detail:
+_PBPreparedKeys>>_setKeys:entries:

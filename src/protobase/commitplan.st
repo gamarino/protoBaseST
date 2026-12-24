@@ -49,7 +49,10 @@ preconditions the changes cover:
   - a changed root with fine units (#key, ...) is diffed itself: the two collections, of one class, answer
     changedUnitsTo:root:, and the fine units recorded under each changed key are checked; a root that is
     absent on one side, holds another class on each, answers #whole, or holds a fine unit of a kind no
-    diff answers yet (one outside diffedKinds: index groups, Task 13) has every unit of it checked;
+    diff answers (one outside diffedKinds) has every unit of it checked;
+  - a changed root with #indexGroup units: per index they name, the two collections answer
+    changedIndexGroups:index: (the keys whose group changed, nil when they cannot tell: then every
+    #indexGroup unit of that index is checked);
   - a changed cell entry checks its #cell unit, and #cellNames when the name appeared or disappeared.
 Each check is the full validation's own method on R1 (aTransaction's violations), so delta and full
 validation agree by construction on every unit checked; the diff decides which ones. A range (Task 15) has
@@ -70,17 +73,7 @@ Import from: 'protobase/avl'.
 Import from: 'protobase/treediff'.
 Import from: 'protobase/collections'.
 
-"=== PBRootHeld ================================================================"
-
-"The resumable notification of the root-held scope (rc6 _HOLDING_ROOT): answered true inside
- PBRootHeld during:, unhandled (nil) elsewhere."
-Notification subclass: #PBRootHeld.
-
-PBRootHeld class >> during: aBlock
-  ^ aBlock on: PBRootHeld do: [:e | e resume: true].
-
-PBRootHeld class >> isHeld
-  ^ self new signal == true.
+"PBRootHeld, the root-held scope, is in preconditions.st (beside PBPurity, which consults it)."
 
 "=== PBCandidate ================================================================"
 
@@ -139,15 +132,17 @@ PBCandidate >> printOn: aStream
  byRoot: root -> its units in recording order; rootLevel: root -> its #root #whole #rootPresence
  #indexDefs units; keyed: { kind. root. index. key id } -> units; fineRoots: the roots with a fine unit;
  otherFine: the roots with a fine unit no structural diff answers yet (a kind not in diffedKinds: their every
- unit is checked when they change, as the full validation would); rootNames, cellNames: the name units or nil; cells: cell name -> its #cell unit."
+ unit is checked when they change, as the full validation would); groupIndexes: root -> the names of the
+ indexes its #indexGroup units name (rc6 group_indexes); rootNames, cellNames: the name units or nil; cells:
+ cell name -> its #cell unit."
 Object subclass: #PBDeltaPlan
-  instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots otherFine rootNames cellNames cells'.
+  instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots otherFine groupIndexes rootNames cellNames cells'.
 
-"The fine kinds a structural diff answers (changedUnitsTo:root:): the units of a Dictionary, a
- HashDictionary, a Set, a CountedSet and a RepeatedKeysDictionary (Tasks 10 and 11), and a List's
- positions (Task 12)."
+"The fine kinds a structural diff answers: the units of a Dictionary, a HashDictionary, a Set, a CountedSet
+ and a RepeatedKeysDictionary (Tasks 10 and 11), and a List's positions (Task 12), by changedUnitsTo:root:;
+ the index groups (Task 13) by changedIndexGroups:index:."
 PBDeltaPlan class >> diffedKinds
-  ^ #(#key #element #count #records #position).
+  ^ #(#key #element #count #records #position #indexGroup).
 
 "The kinds checked once per changed root, whatever changed inside it (rc6 _ROOT_LEVEL_KINDS)."
 PBDeltaPlan class >> rootLevelKinds
@@ -158,10 +153,10 @@ PBDeltaPlan class >> preconditions: anArray ranges: aRanges
 
 PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
   "Runs once, on a fresh instance."
-  | e r br rl k fr of cl |
+  | e r br rl k fr of cl gi |
   expected isNil ifFalse: [^ PBUserError signal: 'PBDeltaPlan is immutable'].
   e := Dictionary new. r := Dictionary new. br := Dictionary new. rl := Dictionary new.
-  k := Dictionary new. fr := Set new. of := Set new. cl := Dictionary new.
+  k := Dictionary new. fr := Set new. of := Set new. cl := Dictionary new. gi := Dictionary new.
   anArray doWithIndex: [:assoc :i | | unit kind |
     unit := assoc key.
     kind := unit kind.
@@ -181,6 +176,7 @@ PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
               ifFalse: [
                 fr add: unit root.
                 (PBDeltaPlan diffedKinds includes: kind) ifFalse: [of add: unit root].
+                kind == #indexGroup ifTrue: [(gi at: unit root ifAbsentPut: [Set new]) add: unit index].
                 (k at: { kind. unit root. unit index. unit _keyId } ifAbsentPut: [OrderedCollection new])
                   addLast: unit]]]].
   preconditions := anArray.
@@ -192,6 +188,7 @@ PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
   keyed := k.
   fineRoots := fr.
   otherFine := of.
+  groupIndexes := gi.
   cells := cl.
   ^ self.
 
@@ -250,7 +247,18 @@ PBDeltaPlan >> _checkCollection: aName from: anOld to: aNew with: aCheck
         unit kind == #whole
           ifTrue: [whole := true]
           ifFalse: [
-            (keyed at: { unit kind. aName. unit index. unit _keyId } ifAbsent: [#()]) do: aCheck]]]].
+            (keyed at: { unit kind. aName. unit index. unit _keyId } ifAbsent: [#()]) do: aCheck]]].
+    "The #indexGroup units (rc6 _delta_check_collection): per index they name, the keys whose group
+     changed (changedIndexGroups:index:), or every #indexGroup unit of that index when the two cannot be
+     diffed (nil, rc6 EVERYTHING)."
+    whole ifFalse: [
+      (groupIndexes at: aName ifAbsent: [#()]) do: [:index | | groups |
+        groups := old changedIndexGroups: new index: index.
+        groups isNil
+          ifTrue: [(byRoot at: aName ifAbsent: [#()]) do: [:unit |
+            (unit kind == #indexGroup and: [unit index = index]) ifTrue: [aCheck value: unit]]]
+          ifFalse: [groups do: [:k |
+            (keyed at: { #indexGroup. aName. index. PBUnit _idOf: k } ifAbsent: [#()]) do: aCheck]]]]].
   whole ifTrue: [(byRoot at: aName ifAbsent: [#()]) do: aCheck].
 
 "Whether the rank aPosition comes before anOther: the class (roots 0, cells 2), then the position."

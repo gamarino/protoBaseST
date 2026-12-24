@@ -247,474 +247,32 @@ is never rebuilt or dropped silently (spec 5.4).
 runs the extractors of its indexes at the call, in the transaction's own thread, and an exception
 an extractor raises appears there, unwrapped: there is no protoBaseST error class for it, because
 `proto_db`'s `KeySpec.extract` does not wrap either (plan call IP2). So an extractor that can fail
-should say in its own message what it was extracting. *Retired (phase 4, Task 8):* until then the
-merge of a blind write also ran extractors in the commit's build (ruling IQ1), where an exception
-failed only that commit, standalone, in a group commit and in a cluster round; `proto_db` rc6
-retired the merge (R11), and no application code runs in a commit any more (P-C).
-
-## The expression language
-
-<!-- example: examples/queries/expressions.st -->
-
-The program of this section is [examples/queries/expressions.st](../examples/queries/expressions.st);
-the block on the list syntax comes from [reading_plans.st](../examples/queries/reading_plans.st).
-
-A condition is a *term* `(path, op, value)` or a combination of conditions. The operators are
-`proto_db`'s strings, so a condition, its list form and its `explain` read the same in both
-languages (call IC3):
-
-| Builder (ruling IQ2) | Operator | Notes |
-|---|---|---|
-| `f eq: v`, `f ne: v` | `==`, `!=` | `=` is not overridden on a field: `=` must stay an equality for collections and tests (IC4). `f = v` answers a Boolean, and `where:` refuses it as a malformed query. |
-| `f < v`, `f <= v`, `f > v`, `f >= v` | `<` `<=` `>` `>=` | The field must be the receiver: `30 < f` sends `<` to an Integer. |
-| `f between: a and: b`, `betweenOpen:and:` and the two half-open forms | `between[]`, `between()`, `between(]`, `between[)` | Both bounds share a type rank. |
-| `f in: #(...)` | `'in'` | |
-| `f isNone`, `f notNone` | `?N`, `?!N` | |
-| `f isTrue`, `f notTrue`, `f contains: v` | `?T`, `?!T`, `'contains'` | Truthiness of a present key; substring, item or key membership. |
-| `a & b`, `a \| b`, `a not` | `And`, `Or`, `Not` | n-ary and flattened; `a not not` is the original condition. Binary messages have no precedence between them: use parentheses. |
-
-A field is `PBField path: 'city'`, `PBField element` or `PBField extractor: 'name_length'`.
-
-```smalltalk
-city := PBField path: 'city'.
-age := PBField path: 'age'.
-lesson check: 'eq: builds a term' is: (city eq: 'Oslo') equals: (PBTerm path: 'city' op: '==' value: 'Oslo').
-lesson check: 'between:and: includes both bounds' is: (age between: 30 and: 35) op equals: 'between[]'.
-lesson check: '& builds a PBAnd' is: ((city eq: 'Oslo') & (age > 70)) class equals: PBAnd.
-lesson check: 'not not is the condition itself' is: (age > 70) not not equals: age > 70.
-lesson check: 'a field compared with = is a Boolean, not a condition' is: city = 'Oslo' equals: false.
-```
-
-**The list syntax.** `proto_db`'s 0.1 prefix syntax is accepted by `PBPlanner` (and by
-`PBExpression class >> compile:`), from an `Array`: `{ 'city'. '=='. 'Oslo' }`; several terms in one
-array are joined by an implicit AND; `'&'`, `'|'` (binary, prefix) and `'!'` (unary) combine them
-(`proto_db/query/expressions.py`, module docstring). It is language neutral, which is why the query
-vectors of spec 6.2 are written in it.
-
-```smalltalk
-lesson check: 'the list syntax compiles to the same condition'
-    is: (PBExpression compile: { 'city'. '=='. 'Oslo'. 'age'. '>'. 70 })
-    equals: (city eq: 'Oslo') & (age > 70).
-lesson check: 'asList answers the list syntax' is: (city eq: 'Oslo') asList equals: #('city' '==' 'Oslo').
-```
-
-```smalltalk
-lesson check: 'PBPlanner with the list syntax plans the same tree'
-    is: (PBPlanner plan: people where: { 'city'. '=='. 'Oslo' } orderBy: nil limit: nil offset: 0) explain
-    equals: plan.
-```
-
-**Evaluation** is two-valued: every term answers true or false on an element, by the table of the
-previous section; `&` and `|` short-circuit left to right; `not` is the logical negation. So
-`(age < 5) not` is **true** for an element without an age. Ask for presence explicitly (`notNone`)
-when that matters.
-
-```smalltalk
-lesson check: 'age < 5 is false for an element without an age' is: ((age < 5) evaluate: ageless) equals: false.
-lesson check: 'so (age < 5) not is true for it' is: ((age < 5) not evaluate: ageless) equals: true.
-lesson check: 'notNone asks for presence' is: (age notNone evaluate: ageless) equals: false.
-```
-
-**Blocks.** A plain block enters a query only through `where:`
-(`q where: [:p | (p at: 'age') \\ 7 = 0]`); `&`, `|` and `not` take expressions only, and chained
-`where:` calls combine with AND (ruling CR5). `where:` given anything else, a Boolean included,
-signals `PBValidationError` with the text
-`where: expects a PBExpression or a one-argument block, got a <class name>` (ruling CR6). A block
-is opaque: no index answers it, and `explain` shows it as a `BlockFilter` node (`proto_db`'s
-`PythonFilter`, named after the language that runs it; a listed deviation, call IC6). The mixing
-rule is `proto_db`'s (`linq.py:48-61`): in a top-level conjunction the conditions built from fields
-go to the planner and each block becomes its own filter on top; an `|` or a `not` holding a
-`PBBlockPredicate` (a block with a description, itself an expression) is one block filter for the
-whole condition.
-
-```smalltalk
-q := PBQuery from: people.
-lesson check: 'where: refuses a Boolean'
-    signals: PBValidationError containing: 'where: expects a PBExpression or a one-argument block, got a Boolean'
-    during: [q where: city = 'Oslo'].
-sevens := q where: [:p | (p at: 'age') \\ 7 = 0].
-lesson check: 'a block is a BlockFilter over a scan' is: (planOf value: sevens) equals: 'BlockFilter <- CollectionScan'.
-oldSevens := (q where: age > 70) where: [:p | (p at: 'age') \\ 7 = 0].
-lesson check: 'chained where: is AND: the block filters on top' is: (planOf value: oldSevens) equals: 'BlockFilter <- IndexRange'.
-inOslo := PBBlockPredicate block: [:p | (p at: 'city') = 'Oslo'] description: 'city is Oslo'.
-lesson check: 'an OR holding a block is one BlockFilter for the whole condition'
-    is: ((q where: (age > 70) | inOslo) explain at: 'description') equals: '(age > 70) | (city is Oslo)'.
-```
-
-**Selection blocks are not in the first release** (ruling IQ2). Translating
-`[:p | (p at: 'city') = 'Oslo']` into a term by running it on a recording object reads like
-GemStone's selection blocks, but it fails silently: `30 < (p at: 'age')` sends `<` to an Integer,
-`ifTrue:` and `==` are inlined by the compiler, and a block that calls a method of the element
-records nothing.
-
-## How the planner chooses
-
-`PBPlanner plan: source where: condition orderBy: keys limit: n offset: m` is a line for line port
-of `proto_db`'s `plan_query` (`proto_db/query/planner.py`; `src/protobase/planner.st`, plan Task 7);
-`PBQuery` (Task 8) builds its arguments. It is a pure function of its arguments and of the
-collection version: nothing is cached between calls, and the plan it answers is the plan that runs.
-Its argument errors are `proto_db`'s (`planner.py:278-343`): a source that is neither an indexed
-collection nor a plan, a condition that is not an expression or the list syntax, sort keys that are
-not a non-empty list of `PBSortKey`s, and a limit or an offset that is not an Integer >= 0 are each
-`PBValidationError`. An index of a kind protoBaseST does not know (loaded as an opaque atom) is
-never consulted; another index or a scan answers the query instead, exactly. A `PBVectorIndex` is
-consulted since the vectors phase's V7, for `near[]` terms only, which nothing else answers
-([Vector search](#vector-search)). Three properties are tested: the 38 behaviours of `proto_db`'s
-`test_planner.py` (`tests/unit/qry_planner.st`) and its four `near[]` behaviours
-(`tests/unit/vec_planner.st`); a planned query answers what a scan answers, as a
-multiset, and in the order of its keys, over random collections of every kind, random index sets
-and random conditions of every operator, read back from a file and by concurrent actors
-(`tests/unit/qry_prop_equals_scan.st`); and the plans of 415 recorded queries (101 of them `near[]` queries over vector indexes,
-refusals included), node for node and cost for cost, are `proto_db`'s own (`tests/conformance/queries.st`, vectors written by
-`tests/interop/py_query_vectors.py`; 0 near ties).
-
-**1. Normalise** (`planner.py:98-126`). `&` and `|` are flattened; negations are pushed inward by De
-Morgan's laws, which is exact because evaluation is two-valued. A negated term stays a residual
-`not` filter, with one exception: `not isNone` becomes `notNone` and `not notNone` becomes
-`isNone`, the one exact rewrite. `not (x = 5)` is never rewritten to `x ne: 5`: an element without an
-x satisfies the first and not the second.
-
-**2. Candidates for a conjunction** (`planner.py:195-218`). Duplicate conjuncts are dropped, order
-kept. The candidates are: a full scan with every conjunct as a residual `Filter`; and, for each
-conjunct some index answers, the cheapest such index plan with the other conjuncts as a residual
-filter. Indexes are consulted in sorted name order. No conjunct is ever dropped: each is answered by
-the access path or by the filter.
-
-**3. The cost model** (decisions D30, D36). One unit per row produced, per key group visited and per
-tree level descended. The estimate of each plan node:
-
-| Node | rows | cost | Source |
-|---|---|---|---|
-| `CollectionScan` | n | n | `plans.py`, `CollectionScanPlan.estimate` |
-| `IndexLookup` (`==`, `'in'`, `?N`) | the sizes of the groups looked up | rows + (groups looked up) × log2 (G + 2) | `keyed.py:596-622` |
-| `IndexRange` for `?!N` | total − (`MISSING` and `nil` groups) | rows + log2 (G + 2) + groups visited | same |
-| `IndexComplement` (`!=`) | total − `MISSING` group − the excluded group | total + G + 1 (a full pass) | same |
-| `IndexRange` for a comparison | keys in the range × (total − side) / G | rows + log2 (G + 2) + keys in the range | same |
-| `IndexOrderedScan` | total | total + G + 1 | `keyed.py:626-647` |
-| `Filter` | source rows × selectivity | source cost + source rows | `plans.py`, `Filter.estimate` |
-| `BlockFilter` | source rows × 0.5 | source cost + source rows | `PythonFilter.estimate` |
-| `Union` | sum of source rows | sum of source costs + sum of source rows | `Union.estimate` |
-| `Intersect` | smallest source rows | sum of (source cost + source rows) | `Intersect.estimate` |
-| `Sort` | source rows | source cost + n log2 n | `Sort.estimate` |
-| `Limit` | min (limit, source rows − offset) | source cost | `Limit.estimate` |
-| `Project`, `Distinct` | source rows | source cost + source rows | `Project.estimate`, `Distinct.estimate` |
-| `Count` | 1 | source cost | `Count.estimate` |
-
-G is the number of key groups of the index. A filter keeps 0.5 of its input per term
-(`FILTER_SELECTIVITY`); `&` multiplies, `|` is `1 − Π(1 − s)`, `not` is `1 − s`. The planner keeps
-no statistics of values; the only exact figures are the group sizes the index records.
-
-**4. Ranking and ties** (`planner.py:148-175`). The cheapest candidate wins. On equal cost, a plan
-without a full scan wins, then the plan whose sorted tuple of index names is smaller, so the choice
-is deterministic.
-
-**5. Disjunctions** (`planner.py:250-261`). A `|` gets a `Union` candidate only when every branch has
-an index-only plan; otherwise the only plan is the scan filtered by the whole `|`, because a union
-that includes a scan always costs more than the scan alone. A union keeps each element with its
-largest multiplicity over its branches, so it equals the scan's multiset.
-
-<!-- example: examples/queries/compound.st -->
-
-Compound conditions over chapter 18's 600 people, indexed by city and by age, from
-[examples/queries/compound.st](../examples/queries/compound.st):
-
-```smalltalk
-both := q where: (city eq: 'Oslo') & (age > 70).
-lesson check: 'AND: one access path, the other conjunct a residual filter' is: (planOf value: both) equals: 'Filter <- IndexRange'.
-lesson check: 'the filter holds the city term' is: ((both explain at: 'predicate') at: 'path') equals: 'city'.
-either := q where: (city eq: 'Oslo') | (age > 70).
-lesson check: 'OR of two indexed branches: a union' is: (planOf value: either) equals: 'Union <- IndexLookup'.
-lesson check: 'the union keeps each person once' is: either count equals: 200.
-unindexed := q where: (city eq: 'Oslo') | ((PBField path: 'name') contains: '7').
-lesson check: 'OR with an unindexed branch: one scan for the whole condition' is: (planOf value: unindexed) equals: 'Filter <- CollectionScan'.
-notOslo := q where: (city eq: 'Oslo') not.
-lesson check: 'NOT of a term: a residual filter over a scan' is: (planOf value: notOslo) equals: 'Filter <- CollectionScan'.
-```
-
-**6. Order** (`planner.py:263-275`). For an order on one key, each index that yields that key in
-order contributes an ordered scan with the whole condition as a residual filter, competing with a
-`Sort` over the planned condition. A selective condition is planned by index and sorted; an
-unselective one streams the ordered index. With several keys the plan uses `Sort`. A limit and
-an offset add a `Limit` on top.
-
-**Why there is no intersection.** Two indexed conjuncts invite the plan "ask both indexes and
-intersect". Under this model `Intersect(a, b)` costs `cost(a) + rows(a) + cost(b) + rows(b)`, never
-less than `Filter(a, b)` at `cost(a) + rows(a)`, so `proto_db` does not enumerate intersections at all
-(`planner.py`, module docstring, "Access paths and cost"; `query-planner.rst`). That is a claim of
-the model; measured (bench P3, one size and one selectivity: 2000 records, 29 rows, 5 runs): the
-hand-built intersection took 3.7x the filter plan's time in `proto_db`, so the claim holds there; in
-protoBaseST it took 13.2x at T7, and since Task 8's fix round 1 made identity keys cheap it takes
-1.10x (59.4 against 54.2 ms, the minimum, in the final comparison), within noise, so the run is
-inconclusive at protoST's speed; the planner still chooses the filter, as `proto_db`'s does ([deviations.md](deviations.md#the-final-comparison-plan-task-10)).
-
-**The crossover where scanning wins.** For a tiny collection the scan and its filter (two units per
-element) are cheaper than any descent. With one element, a matching lookup costs 1 + log2 3 ≈ 2.58
-against the scan's 2 (model estimates), and the planner scans; with two elements in two groups the
-lookup costs 3 and the scan 4, and it looks up. In the model, then, the switch in collection size
-comes at once, so size is not what bench P2 sweeps (ruling CR2: "P2 measures whether real timings cross where the cost model says; the model's crossover for a tiny collection is only one or two elements."). Whether the timings cross where the
-model says is a measurement: measured in the final comparison (bench P2, 2000 records, both plans forced): the model switches to the scan only
-between 99 % and 100 % of a unique range key, and for `ne:` on an index of n groups. In `proto_db`
-it switches early: the forced index plan is still faster at both points (by 37 % and 21 %). In
-protoBaseST the `ne:` complement is 22 % faster than the scan it rejects, early too, while on the
-range key the two plans cross between 90 % and 99 %, so there the model switches late by under
-10 %, within the run's noise. Below the switch the index wins in proportion to the rows. The
-model is slightly off about the index near the switch, never wrong about the answer
-([deviations.md](deviations.md#the-final-comparison-plan-task-10)).
-
-**`!=` and the complement.** An `IndexComplement` is charged a full pass over the index (total + G
-+ 1), yet it is still cheaper than a scan with a filter (2n) whenever the index has fewer than
-n − 1 groups, so a lone `ne:` uses the index (`proto_db`'s test
-test_ne_term_alone_prefers_the_index_complement_over_scan_plus_filter). Combined with a selective
-indexed conjunct, it becomes a residual filter instead.
-
-**Known limits of the model**, as `proto_db` states them (`query-planner.rst`, "The invariant and
-the cost of a wrong estimate"): a `Limit` is charged its whole source, so a top-k query may sort
-where streaming an ordered index would stop early; and the selectivity of a filter is a constant.
-The planner can only be slow by choosing badly, never wrong, because of the exactness invariant.
-
-**Floating-point parity (deviation R2, ruling IQ4).** Costs are Floats computed by the same formulas
-in the same order as `proto_db`'s. The descent term `log2 (G + 2)` is computed in protoST as
-`ln x / ln 2`, which can differ from C's log2 in the last bit, so two candidates whose costs differ
-by one unit in the last place could rank differently in the two implementations: the same answer
-by another plan. The query vectors compare plans and report such near ties by name; results must
-always be equal.
-
-**No fallback.** Nothing in the query path catches an error to answer something else. A malformed
-query is `PBValidationError`; an unsupported one `PBNotSupportedError`.
-
-Measured in the final comparison (bench P1): `plan` and `explain` alone take 0.04 to 4.1 ms a query in `proto_db`
-and 0.68 to 38 ms in protoBaseST, from one conjunct without an index to 32 conjuncts over 8 indexes;
-the cost grows with conjuncts times indexes ([deviations.md](deviations.md#the-final-comparison-plan-task-10)).
-
-## Reading a plan
-
-`explain` answers the plan that `execute` runs, never a description of another one. It is a
-`PBFrozenDict` of Strings, Numbers, `nil`, Booleans and `PBFrozenList`s (what a decoded
-MessagePack list is), in `proto_db`'s shape (`plans.py`, `QueryPlan._explain`), so
-`PBNotation describe:` prints it and the conformance runner compares it with `proto_db`'s. The
-nodes and `explain` exist since plan Task 6 (`src/protobase/plans.st`), the planner that chooses
-among them since Task 7 (`tests/conformance/queries.st` compares the whole explain of every
-recorded query with `proto_db`'s). For every term of the conformance vector, an index plan's explain,
-less its estimate, is byte for byte `proto_db`'s, and its estimate equal within 1e-12 relative
-(`tests/unit/qry_index_plans.st`):
-
-```
-{ 'plan' -> <node name>.  <the node's own fields>.
-  'estimate' -> { 'rows' -> r. 'cost' -> c }.
-  'children' -> { <the explain of each source, in order> } }
-```
-
-### The nodes and their fields
-
-| Node | Fields besides `'plan'`, `'estimate'`, `'children'` | Children |
-|---|---|---|
-| `CollectionScan` | `'collection'` (`proto_db`'s class name of the collection, `'Dictionary'`, `'List'`, `'HashDictionary'`, `'Set'`, `'CountedSet'` or `'RepeatedKeysDictionary'`, never the protoST class name, so the explain of both languages compares equal), `'rows'` (its count), `'indexes'` (its index names) | none |
-| `IndexLookup`, `IndexRange`, `IndexComplement` | `'index'` (the index's own explain, below), `'term'` (the term's description) | none |
-| `IndexOrderedScan` | `'index'`, `'term'` (`nil`), `'descending'` | none |
-| `Filter` | `'predicate'`: the residual condition's description | its source |
-| `BlockFilter` | `'description'`: the block's description (protoBaseST; `proto_db`'s `PythonFilter`) | its source |
-| `Union`, `Intersect` | none | two or more sources |
-| `Project` | `'fields'` (output name to path) or `'function'` (a block's description) | its source |
-| `Sort` | `'keys'`: an Array of `{ 'key' -> path or description. 'descending' -> aBoolean }` | its source |
-| `Limit` | `'limit'` (`nil` when unbounded), `'offset'`, and `'by_rank'`: true when the window is sought by rank | its source |
-| `Count` | `'by_rank'`: true when the count is read from the source's exact row count | its source |
-| `Distinct` | none | its source |
-
-An index explains itself as a `PBFrozenDict` with `'index'` (its name), `'kind'` (`proto_db`'s class
-name, `'EqualityIndex'` or `'RangeIndex'`, ruling CR4), `'key'` (the key spec's description),
-`'entries'` (occurrences), `'keys'` (distinct orderable keys) and `'unorderable'` (occurrences in
-the side group) (`indexing/base.py:309-311`, `keyed.py`, `explain`). A term
-describes itself as `{ 'path' -> path. 'op' -> operator. 'value' -> operand }`; an `&` as
-`{ 'and' -> { ... } }`, an `|` as `{ 'or' -> { ... } }`, a `not` as `{ 'not' -> ... }`.
-
-`'by_rank'` appears only when it is true. When it does, the subtree under that `Limit` or `Count` is
-not executed row by row: it is sought (`plans.py`, `Limit.explain`).
-
-### What the estimate means
-
-`rows` is how many rows the planner expects the node to produce; `cost` is an abstract number of
-units of work for the node **and everything under it**. Neither is a time or a promise. Costs are
-comparable only between plans of the same query on the same collection version; their purpose is
-to rank candidates. `rows` is exact for an index lookup (the group records its size) and an
-estimate everywhere else: a filter guesses half per term.
-
-To see **why the planner chose** a plan, compare it with the candidate it rejected. The rejected
-candidates are not in `explain`, but each can be made the cheapest by removing the index the winner
-used (`removeIndex:` answers a new version; the stored collection is unchanged) and explaining the
-same query again. Plan 2 below does exactly that.
-
-### Plan 1: a lookup
-
-The data, here and in the next two plans: 600 people, cities Lima, Oslo, Paris and Rome in turn
-(150 each), ages 18 to 77 (ten each), with a `PBEqualityIndex` `'by_city'` and a `PBRangeIndex`
-`'by_age'`. **Every figure in these three plans is a model estimate**: the output of the cost model
-above, never a measurement and never a promise of time. Ruling CR10 requires each to equal
-`proto_db`'s own planner output for the same data, generated from `proto_db` by a script
-(`tests/interop/py_guide_plans.py`); `tests/docs/guide_plans.sh` checks every figure below against
-that output, and the program checks that protoBaseST's planner computes the same. Costs are
-compared within 1e-9 because of R2. Built node by node (Task 6, before the planner), the plans below
-give these figures exactly, model estimate for model estimate, including the rejected candidates'
-(`tests/unit/qry_plans.st`, check 'the three plans of the guide give its model estimates exactly').
-
-```smalltalk
-oslo := q where: (city eq: 'Oslo').
-plan := oslo explain.
-index := plan at: 'index'.
-lesson check: 'plan 1 is an index lookup' is: (plan at: 'plan') equals: 'IndexLookup'.
-lesson check: 'the index explains itself' is: { index at: 'index'. index at: 'kind'. index at: 'key' } equals: #('by_city' 'EqualityIndex' 'city').
-lesson check: 'its size: entries, keys, unorderable' is: { index at: 'entries'. index at: 'keys'. index at: 'unorderable' } equals: #(600 4 0).
-lesson check: 'the term' is: { (plan at: 'term') at: 'path'. (plan at: 'term') at: 'op'. (plan at: 'term') at: 'value' } equals: #('city' '==' 'Oslo').
-lesson check: 'rows: the size of the Oslo group' is: ((plan at: 'estimate') at: 'rows') equals: 150.
-lesson check: 'cost: rows plus one descent, log2 (4 + 2)' isTrue: (close value: ((plan at: 'estimate') at: 'cost') value: 152.58496250072116).
-lesson check: 'a leaf has no children' isTrue: (plan at: 'children') isEmpty.
-```
-
-Reading it (model estimates): one node, an `IndexLookup` of `'by_city'` for `city == 'Oslo'`. The
-index has 600 entries in 4 key groups. The lookup produces the Oslo group, 150 rows, exactly; its
-cost is those 150 rows plus one descent of `log2 (4 + 2)` ≈ 2.585. The rejected candidate, a scan
-with a filter, costs 600 + 600 = 1200 and would produce an estimated 300 rows.
-
-### Plan 2: two conditions
-
-```smalltalk
-old := q where: ((city eq: 'Oslo') & (age > 70)).
-filter := old explain.
-range := (filter at: 'children') at: 1.
-lesson check: 'plan 2 is a filter over the age range' is: { filter at: 'plan'. range at: 'plan' } equals: #('Filter' 'IndexRange').
-lesson check: 'the range: 7 keys of 10 rows' is: ((range at: 'estimate') at: 'rows') equals: 70.
-lesson check: 'its cost: rows + log2 (60 + 2) + keys' isTrue: (close value: ((range at: 'estimate') at: 'cost') value: 82.95419631038688).
-lesson check: 'the filter halves the rows, per term' is: ((filter at: 'estimate') at: 'rows') equals: 35.
-lesson check: 'and pays one unit per row it reads' isTrue: (close value: ((filter at: 'estimate') at: 'cost') value: 152.95419631038686).
-withoutAge := (PBQuery from: (people removeIndex: 'by_age')) where: ((city eq: 'Oslo') & (age > 70)).
-lesson check: 'the rejected candidate, made visible: the city lookup and a filter'
-    isTrue: (close value: ((withoutAge explain at: 'estimate') at: 'cost') value: 302.5849625007212).
-scanOnly := (PBQuery from: ((people removeIndex: 'by_age') removeIndex: 'by_city')) where: ((city eq: 'Oslo') & (age > 70)).
-lesson check: 'and the scan: two units per element' is: ((scanOnly explain at: 'estimate') at: 'cost') equals: 1200.
-```
-
-Reading it from the leaf up (model estimates). The `IndexRange` of `'by_age'` for `age > 70` covers the keys 71 to 77,
-7 of the 60 groups; with 600 entries in 60 groups it estimates 10 rows per key, 70 rows, at a cost
-of 70 + `log2 (60 + 2)` + 7 ≈ 82.95. The `Filter` above it tests `city == 'Oslo'` on those 70 rows:
-it pays one unit per row read (cost ≈ 152.95) and is estimated to keep half (35 rows).
-
-The three candidates were:
-
-| Candidate | Estimated cost (model estimate) |
-|---|---|
-| `Filter (city) <- IndexRange (age > 70)` | ≈ 152.95, chosen |
-| `Filter (age) <- IndexLookup (city == 'Oslo')` | ≈ 302.58 |
-| `Filter (both) <- CollectionScan` | 1200 |
-
-The query really answers 20 rows, not 35: in this data the city and the age are correlated, and the
-model assumes nothing about correlations. The estimate only had to rank the candidates, and the
-ranking is right: the age range reads 70 rows, the city lookup 150.
-
-### Plan 3: an ordered window
-
-```smalltalk
-window := (((q where: (age between: 30 and: 35)) orderBy: 'age') take: 5) explain.
-sort := (window at: 'children') at: 1.
-lesson check: 'plan 3: a limit over a sort over the range' is: { window at: 'plan'. sort at: 'plan'. ((sort at: 'children') at: 1) at: 'plan' } equals: #('Limit' 'Sort' 'IndexRange').
-lesson check: 'the limit: its window, read by rank' is: { window at: 'limit'. window at: 'offset'. window at: 'by_rank' } equals: #(5 0 true).
-lesson check: 'the sort key' is: ((sort at: 'keys') at: 1) equals: (PBFrozenDict withAssociations: { 'key' -> 'age'. 'descending' -> false }).
-lesson check: 'the sort pays n log2 n on 60 rows'
-    isTrue: (close value: ((sort at: 'estimate') at: 'cost') value: 426.367632046898).
-lesson check: 'the limit is charged its whole source' isTrue: (close value: ((window at: 'estimate') at: 'cost') value: 426.367632046898).
-```
-
-Reading it from the leaf up (model estimates). The `IndexRange` for `between[] 30 35` covers 6 keys, 60 rows, at
-60 + `log2 62` + 6 ≈ 71.95. The `Sort` by `'age'` adds 60 × `log2 60` ≈ 354.41, for ≈ 426.37. The
-`Limit` keeps 5 rows from offset 0 and is charged its whole source, ≈ 426.37 (the model's known
-limit).
-
-The rejected candidate streams the ordered index and filters every element:
-`Filter <- IndexOrderedScan`, at a model estimate of (600 + 60 + 1) + 600 = 1261. A selective condition is found by its
-index and sorted; without the condition the ordered scan (661) would beat sorting all 600 rows
-(600 + 600 × `log2 600` ≈ 6137), and the plan would be `Limit <- IndexOrderedScan`
-([chapter 19](tutorial/19-ordered-reads-and-pages.md#an-order-on-an-indexed-key)).
-
-`'by_rank'` is true although there is a `Sort`: the source of the sort is an index plan of the sort's
-only key, and an index range is already in key order, so the sort can serve rows 0 to 4 by rank
-without sorting (`plans.py`, `Sort._rank`; the plan's `execute` still describes a sort, and its rows
-are identical to a sort's).
-
-## Ordered reads, windows and pages
-
-**Rank access** (`proto_db` D56; `keyed.py`, "Rank access"; `plans.py`, its window and exact_rows methods).
-A plan may offer `windowFrom:to:`, rows `start` to `stop − 1` without producing the rows before
-`start`, and `exactRows`, its row count without producing it. These are offered by:
-
-- an index lookup, range or ordered scan of a weighted index;
-- a scan of a `PBList` or a `PBDictionary` (positional and keyed trees count their nodes);
-- a `Limit` over a plan that offers it;
-- a `Filter` of a single term over an ordered scan of the index that answers that term;
-- a `Sort` on one key over an index plan of that key.
-
-Anything else (a block key, two sort keys, a filter of several terms, a union) has no rank access.
-
-<!-- example: examples/queries/ranges.st -->
-
-Ranges and ordered reads over a range index on the age of chapter 18's 600 people (ten of each age,
-18 to 77), from [examples/queries/ranges.st](../examples/queries/ranges.st):
-
-```smalltalk
-lesson check: 'a comparison is a range of the index' is: (planOf value: (q where: age > 70)) equals: 'IndexRange'.
-lesson check: 'seven ages of ten people' is: (q where: age > 70) count equals: 70.
-lesson check: 'counted by rank' is: ((PBCountPlan source: (q where: age > 70) plan) explain at: 'by_rank') equals: true.
-youngest := (q orderBy: 'age') take: 5.
-lesson check: 'an ordered read streams the index' is: (planOf value: youngest) equals: 'Limit <- IndexOrderedScan'.
-lesson check: 'and seeks its window by rank' is: (youngest explain at: 'by_rank') equals: true.
-lesson check: 'the five youngest' is: (youngest asArray collect: [:p | p at: 'age']) equals: #(18 18 18 18 18).
-oldest := (q orderBy: 'age' descending: true) take: 3.
-lesson check: 'descending reads the index backwards' is: (oldest asArray collect: [:p | p at: 'age']) equals: #(77 77 77).
-lesson check: 'a window of any plan with rank access'
-    is: (((q orderBy: 'age') plan windowFrom: 100 to: 103) collect: [:p | p at: 'age']) equals: #(28 28 28).
-```
-
-**Windows.** A `Limit` over a plan with rank access seeks its window in O(log n + its size)
-(`'by_rank'` in `explain`). A `Count` over one reads the count.
-
-**Pagers** (spec 5.7; `proto_db`'s `query/pager.py`, `Pager`). `PBPager on: aSource pageSize: n`,
-or `aQuery pagerSize: n`, holds one plan built on one snapshot; the source is a query, a plan or a
-collection (its scan). With rank access page k costs O(log n + page size); otherwise the plan runs
-once, when a page, `rows` or `pages` first needs it, and its result is kept and sliced. A pager never shows a row
-twice and never skips one, whatever commits meanwhile, because the snapshot's versions do not
-change. Pages are numbered from 0; past the last page, `page:` answers a new empty `Array`.
-
-<!-- example: examples/queries/paging.st -->
-
-The same 600 people, from [examples/queries/paging.st](../examples/queries/paging.st):
-
-```smalltalk
-pager := (q orderBy: 'age') pagerSize: 50.
-lesson check: 'an ordered index scan is paged by rank' isTrue: pager byRank.
-lesson check: 'twelve pages of fifty, numbered from 0' is: { pager rows. pager pages } equals: #(600 12).
-lesson check: 'page 0 is the fifty youngest' is: ((pager page: 0) collect: [:p | p at: 'age']) asSet asSortedCollection asArray equals: #(18 19 20 21 22).
-lesson check: 'past the last page: an empty page' is: (pager page: 12) equals: #().
-lesson check: 'explain: the pager, then the plan it pages'
-    is: (pager explain at: 'pager') equals: (PBFrozenDict withAssociations: { 'page_size' -> 50. 'by_rank' -> true }).
-byAgeThenName := ((q orderBy: 'age') thenBy: 'name') pagerSize: 50.
-lesson check: 'two sort keys have no rank: the result is materialised once' isTrue: byAgeThenName byRank not.
-lesson check: 'and sliced: its pages are the query''s rows'
-    is: (byAgeThenName page: 3) equals: ((((q orderBy: 'age') thenBy: 'name') asArray) copyFrom: 151 to: 200).
-```
-
-A pager lives in one process: `proto_db`'s portable pager tokens are deferred (spec 3.2), because
-the token's plan digest is computed over Python's `repr` of the plan. So is `proto_db`'s query result
-cache (`query-planner.rst`, "Results, caching and pages"): every query is planned and run, and a
-pager materialises a plan without rank access once per pager, not once per space
-([not-done.md](not-done.md#the-cuts)).
-
-Measured in the final comparison (bench Q5, every page of 50 of 2000 and 10^4 records ordered by an indexed key, the
-minimum; [deviations.md](deviations.md#the-final-comparison-plan-task-10)): a
-pager by rank served a page in 1.9 and 1.6 ms, a pager over a sort without rank in 3.6 and 4.3 ms
-(the sort once, then slices), and skipping to each page took 35 and 147 ms per page on average, so
-reading every page by skipping cost 18x and 92x the pager's time; a count by rank took 1.6 and
-2.2 ms against 104 and 439 ms for counting a filtered scan. `proto_db`: 0.13 and 0.12 ms per page by
-rank, 0.13 and 0.15 materialised, 1.3 and 7.1 by skipping; 0.10 against 5.8 and 29 ms per count.
-Bench Q4 (2000 elements, 20 queries of `take: 5`, the minimum): the ordered index scan answered in 0.81 ms per query against 130 ms for a
-`Sort` over a scan; with a condition the planner sorts over a lookup, 2.1 ms per query for ten
-rows and 45 ms for 500. `proto_db`: 0.10, 4.2, 0.21 and 1.5 ms.
+should say in its own message what it was extracting. When a commit must reapply its intentions
+over a concurrent commit (two writers of different keys of one indexed root compose, `proto_db` rc6
+R34), the keys the reapplication needs are computed before the commit, in the caller too: the
+commit's preparation runs the extractors over every element the intentions add, remove or replace
+(rc6 R24), and the reapplication under the space root takes the keys from there (R49). An exception
+raised then fails the commit in the caller, before anything is queued.
+
+**An extractor may not read through a transaction** (rc6 R27). It runs inside `PBPurity
+extracting:`, a dynamic scope (a resumable notification on the stack of the process that runs it, so
+nothing is shared between actors and nothing is left behind when it raises). Inside it every read of
+a transaction (`getRootObject:`, `rootNames`, `getMutable:`, `snapshotMutable:`, `mutableNames`, and
+`PBMutableObject >> get:`, which reads through `getMutable:`) signals `PBUserError`: "getRootObject:
+was called from inside a key extractor: extractors must be pure functions of the value they are given
+and may not read through a transaction". The element the extractor was given may be walked freely:
+resolving the atoms it references is the engine's decoding, not a transaction read.
+
+**No extractor runs with the space root held** (P-C). Every extractor call is preceded by `PBPurity
+checkNotHoldingRoot:`: an extractor reached inside the root's region (`PBRootHeld during:`, where the
+publisher builds and saves a root) signals `PBUnexpectedError` before it runs ("The key extractor
+'name' was reached with the space root held: no user code runs there (P-C); this is a defect of
+proto_db, please report it"). Only a defect of the engine can reach it: the test
+`tests/unit/purity_under_root.st` plants one and checks that the commit fails and publishes nothing.
+*Retired (phase 4, Task 8):* until then the merge of a blind write also ran extractors in the commit's
+build (ruling IQ1), where an exception failed only that commit; `proto_db` rc6 retired the merge (R11).
+*Retired (phase 4, Task 13):* until then a commit whose root held an index over a concurrent change
+conflicted on the whole root, since its reapplication would have computed keys under the root.
 
 ## Index maintenance under immutability and the commit
 
@@ -749,10 +307,29 @@ are new dependents of the collection, saved by the writer's existing dependents-
 
 Every mutator of an indexed collection maintains its indexes in the caller, so a transaction that
 reads the root and writes the changed version commits a version whose indexes are already right.
-Two such transactions conflict on the whole root (until the linked collections of `proto_db` rc6
-land, which compose writers of different keys), and `run:` does the work again on the new version.
-A collection built from new and assigned to the root replaces it, compared with the base (rc6
-R11).
+Two such transactions that write different keys compose (`proto_db` rc6 sections 7 and 8): the
+second commit's intentions are reapplied on the version the first published, every index maintained
+from keys its preparation computed in the caller (R24, R49). The commit records the `#indexDefs` unit
+of the root, expecting the base's index definitions (R25): a concurrent `addIndex:` or `removeIndex:`
+conflicts on it, and `run:` does the work again over the new definitions. An index change itself
+(`addIndex:`, `removeIndex:`) takes the whole root (R26). A collection whose base holds an index that
+cannot be maintained from precomputed keys (a `PBVectorIndex`, an index class of the application's, an
+index written by format 3: R30, B7, B8) takes the whole root too, a format-3 index rebuilt in the
+preparation. A collection built from new and assigned to the root replaces it, compared with the base
+(rc6 R11).
+
+**Lookups read groups.** An equality lookup the planner answers with a `PBEqualityIndex` or a
+`PBRangeIndex` of the collection (`==` or `in`, under any filter, sort, limit, union or intersection)
+records the `#indexGroup` unit of each key it looks up, expecting the group the base holds (R28, B4),
+and `#indexDefs`; any other plan records the whole root. `indexNames` records `#indexDefs` only;
+`getIndex:` records the whole root and `#indexDefs` (B5).
+
+**Unique indexes** (`PBEqualityIndex name:keySpec:unique: true`, R29) refuse a second element under
+one key: in the transaction's own view at the write (`PBValidationError`), and over a concurrent commit
+at the commit, on the reapplied state (`PBConflictError` on the `#indexGroup` unit of the key); the
+retry then sees the duplicate and fails with `PBValidationError`. `PBMissing` and `nil` never count; a
+key without an order (a list, a map, NaN) is refused. `unique` is persisted only when true, as the last
+field of the index state, so an older index reads as not unique.
 
 <!-- example: examples/queries/merge_indexed.st -->
 
@@ -765,10 +342,8 @@ mine setRootObject: 'people' value: ((mine getRootObject: 'people')
 theirs setRootObject: 'people' value: ((theirs getRootObject: 'people')
     setAt: 701 value: (theirs newObject: { 'name' -> 'person701'. 'city' -> 'Oslo' })).
 mine commit.
-lesson check: 'the second writer conflicts on the whole root'
-    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'whole'.
-db run: [:t | t setRootObject: 'people' value: ((t getRootObject: 'people')
-    setAt: 701 value: (t newObject: { 'name' -> 'person701'. 'city' -> 'Oslo' }))].
+lesson check: 'the second writer composes: its intentions are reapplied'
+    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'committed'.
 people := db newTransaction getRootObject: 'people'.
 lesson check: 'both people are there, and the index counts them' is: (inOslo value: people) equals: 152.
 lesson check: 'the new version keeps its index' is: people indexNames equals: #('by_city').

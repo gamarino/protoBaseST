@@ -125,7 +125,54 @@ PBPlanner class >> plan: aSource where: aCondition orderBy: aKeys limit: aLimit 
     ifFalse: [planner plan: expr].
   plan := planner order: candidate where: expr keys: keys.
   (aLimit notNil or: [anOffset ~= 0]) ifTrue: [plan := PBLimit source: plan limit: aLimit offset: anOffset].
+  (pair at: 3) isNil ifFalse: [self _recordReads: plan of: (pair at: 3)].
   ^ plan.
+
+"=== the reads of a linked collection (rc6 planner.py _record_reads, _fine_reads; spec sections 6 and 7, B4) ===
+
+ Planning a query over a collection a transaction got from a root is a read of it, recorded once the plan
+ is built; planning itself (estimates, index lookups) records nothing. The planner consults the index
+ definitions: the #indexDefs unit. A plan whose every access path is a key-group lookup -- a
+ PBEqualityIndex or PBRangeIndex of the collection's own (identity, and of exactly those engine classes:
+ the group token is the engine's) answering == or in, under any PBFilter, PBBlockFilter, PBSort, PBLimit,
+ PBUnion or PBIntersect -- reads only those groups: one #indexGroup unit per key, expecting the group the
+ base collection holds (R18, R28). Any other plan (a scan, !=, a presence term, a range scan or a window,
+ which Task 15 makes fine, an ordered or a vector scan) records the whole collection."
+
+PBPlanner class >> _recordReads: aPlan of: aCollection
+  | link reads base |
+  link := PBLinking linkOf: aCollection.
+  link isNil ifTrue: [^ self].
+  aCollection _recordIndexDefinitions.
+  reads := OrderedCollection new.
+  (aCollection _isWhole not and: [self _fineReads: aPlan of: aCollection into: reads]) ifFalse: [
+    ^ PBLinking recordWhole: aCollection].
+  base := link transaction _baseRootValue: link root.
+  reads do: [:read | | unit |
+    unit := PBUnit kind: #indexGroup root: link root key: (read at: 2) index: (read at: 1).
+    (link transaction _readLog includes: unit) ifFalse: [
+      PBLinking recordRead: aCollection unit: unit expected: (base _indexGroupToken: (read at: 1) key: (read at: 2))]].
+
+"Whether every access path of aPlan is a key-group lookup on aCollection's own index (rc6 _fine_reads),
+ its { index name. key } reads added to aReads."
+PBPlanner class >> _fineReads: aPlan of: aCollection into: aReads
+  | term index cls |
+  (aPlan isKindOf: PBIndexPlan) ifTrue: [
+    term := aPlan term.
+    index := aPlan index.
+    term isNil ifTrue: [^ false].
+    (aCollection _indexes isNil or: [(aCollection _indexes get: index name) ~~ index]) ifTrue: [^ false].
+    cls := index class.
+    ((cls == PBEqualityIndex or: [cls == PBRangeIndex]) and: [term op = '==' or: [term op = 'in']])
+      ifFalse: [^ false].
+    (term op = '==' ifTrue: [{ term value }] ifFalse: [term value asArray]) do: [:k |
+      aReads addLast: { index name. k }].
+    ^ true].
+  ((aPlan isKindOf: PBFilter) or: [(aPlan isKindOf: PBBlockFilter) or: [(aPlan isKindOf: PBSort)
+      or: [aPlan isKindOf: PBLimit]]]) ifTrue: [^ self _fineReads: aPlan source of: aCollection into: aReads].
+  ((aPlan isKindOf: PBUnion) or: [aPlan isKindOf: PBIntersect]) ifTrue: [
+    ^ aPlan sources allSatisfy: [:each | self _fineReads: each of: aCollection into: aReads]].
+  ^ false.
 
 "anExpression with negations pushed through PBAnd and PBOr and junctions flattened (planner.py
  normalize); PBValidationError for anything that is not a PBExpression, PBNotSupportedError for a
@@ -157,19 +204,27 @@ PBPlanner class >> _normalize: anExpression negate: aBoolean
     ^ junction withAll: operands].
   ^ PBValidationError signal: 'Cannot normalise ' , (PBKeySpec _repr: anExpression).
 
-"{ base plan. Array of { name. index } } of a planner source (planner.py _source): the indexes in
- sorted name order, less those that cannot answer a term (the class comment)."
+"{ base plan. Array of { name. index }. the collection whose reads the plan records, or nil } of a planner
+ source (planner.py _source): the indexes in sorted name order, less those that cannot answer a term (the
+ class comment). The indexes are the engine's reads (_indexes): what the query reads of a linked
+ collection is recorded once the plan is built (_recordReads:of:). A PBCollectionScan source was made by
+ asQueryPlan, which recorded the whole collection; a collection source is scanned by a PBCollectionScan
+ made here, which records nothing."
 PBPlanner class >> _source: aSource
-  | collection base |
+  | collection base set recorded |
+  recorded := nil.
   aSource isClassObject ifFalse: [
-    (aSource isKindOf: PBIndexedCollection) ifTrue: [collection := aSource. base := aSource asQueryPlan].
+    (aSource isKindOf: PBIndexedCollection) ifTrue: [
+      collection := aSource. recorded := aSource. base := PBCollectionScan on: aSource].
     (aSource isKindOf: PBCollectionScan) ifTrue: [collection := aSource collection. base := aSource].
-    (collection isNil and: [aSource isKindOf: PBQueryPlan]) ifTrue: [^ { aSource. #() }]].
+    (collection isNil and: [aSource isKindOf: PBQueryPlan]) ifTrue: [^ { aSource. #(). nil }]].
   collection isNil ifTrue: [
     ^ PBValidationError signal: 'PBPlanner needs a PBIndexedCollection or a PBQueryPlan source, not '
       , (aSource isClassObject ifTrue: ['a class'] ifFalse: [aSource class name])].
-  ^ { base. ((self sortNames: collection indexNames) collect: [:name | { name. collection getIndex: name }])
-      select: [:pair | self _consults: (pair at: 2)] }.
+  set := collection _indexes.
+  set isNil ifTrue: [^ { base. #(). recorded }].
+  ^ { base. ((self sortNames: set names) collect: [:name | { name. set get: name }])
+      select: [:pair | self _consults: (pair at: 2)]. recorded }.
 
 "Whether the planner consults anIndex: a PBIndex (an opaque atom of an unknown kind is not one)."
 PBPlanner class >> _consults: anIndex

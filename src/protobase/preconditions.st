@@ -566,3 +566,58 @@ PBReadLog _initializeMarks.
 PBReadLog >> printOn: aStream
   aStream nextPutAll: 'PBReadLog('; print: entries size; nextPutAll: ' preconditions, '; print: ranges size;
     nextPutAll: ' ranges)'.
+
+"=== PBRootHeld ================================================================"
+
+"The resumable notification of the root-held scope (rc6 purity.py HOLDING_ROOT): answered true inside
+ PBRootHeld during:, unhandled (nil) elsewhere. The publisher builds and saves every root inside it
+ (publisher.st), so engine code can tell whether it runs with the space root held."
+Notification subclass: #PBRootHeld.
+
+PBRootHeld class >> during: aBlock
+  ^ aBlock on: PBRootHeld do: [:e | e resume: true].
+
+PBRootHeld class >> isHeld
+  ^ self new signal == true.
+
+"=== PBExtractionProbe, PBPurity ==============================================="
+
+"The resumable notification of the extractor scope (rc6 purity.py _EXTRACTING): answered true inside
+ PBPurity extracting:, unhandled (nil) elsewhere. A dynamic scope: it lives on the stack of the
+ process that runs the extractor, so no state is shared between actors and nothing is left behind
+ when an extractor signals."
+Notification subclass: #PBExtractionProbe.
+
+"The purity contract of user code the engine calls (rc6 proto_db/purity.py; spec R27, P-C):
+
+  extracting: aBlock           runs aBlock as a key extractor: inside it, every read of a
+                               transaction is refused (checkNotExtracting:)
+  isExtracting                 whether the caller runs inside an extractor
+  checkNotExtracting: aString  PBUserError naming aString when called from inside an extractor
+                               (rc6 check_not_extracting): an extractor is a pure function of the value
+                               it is given and may not read through a transaction
+  checkNotHoldingRoot: aString PBUnexpectedError naming aString when called with the space root held
+                               (rc6 check_not_holding_root): no user code runs there (P-C); reaching
+                               it is a defect of the engine
+
+ The transaction reads that call checkNotExtracting: are getRootObject:, rootNames, getMutable:,
+ snapshotMutable: and mutableNames (PBMutableObject >> get: reads through getMutable:; rc6 guards
+ the same five and load, which protoBaseST has no public counterpart of). A recorded read of a linked collection
+ is not guarded (as in rc6): it reads the value the extractor was given."
+Object subclass: #PBPurity.
+
+PBPurity class >> extracting: aBlock
+  ^ aBlock on: PBExtractionProbe do: [:e | e resume: true].
+
+PBPurity class >> isExtracting
+  ^ PBExtractionProbe new signal == true.
+
+PBPurity class >> checkNotExtracting: aString
+  self isExtracting ifTrue: [
+    ^ PBUserError signal: aString , ' was called from inside a key extractor: extractors must be pure '
+      , 'functions of the value they are given and may not read through a transaction'].
+
+PBPurity class >> checkNotHoldingRoot: aString
+  PBRootHeld isHeld ifTrue: [
+    ^ PBUnexpectedError signal: aString , ' was reached with the space root held: no user code runs '
+      , 'there (P-C); this is a defect of proto_db, please report it'].

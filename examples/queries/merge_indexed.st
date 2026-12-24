@@ -2,10 +2,12 @@
 "Two writers of an indexed root. Quoted by docs/queries.md, 'Writes onto an indexed root'.
 
  Two transactions each read the root 'people', which holds 600 people indexed by city, and add one
- person. The mutators maintain each version's index in the caller. The second commit conflicts on
- the whole root (its base changed), and run: does its work again on the new version, so both people
- are there and the index equals a scan. Until protoBaseST's phase 4 the example wrote both people
- blind and the commit merged them; proto_db rc6 retired that merge (R11), and so did protoBaseST.
+ person. The mutators maintain each version's index in the caller. The two writers wrote different
+ keys, so they compose (proto_db rc6 R34): the second commit's intentions are reapplied on the version
+ the first published, its index maintained from the keys its preparation computed in the caller (R24),
+ so both people are there and the index equals a scan. Until protoBaseST's phase 4 the example wrote
+ both people blind and the commit merged them; proto_db rc6 retired that merge (R11), and so did
+ protoBaseST; until its Task 13 the second commit conflicted on the whole root.
  Two transactions that each create the same root with an index are two creations of one root: the
  second commit is PBConflictError.
 
@@ -36,10 +38,8 @@ mine setRootObject: 'people' value: ((mine getRootObject: 'people')
 theirs setRootObject: 'people' value: ((theirs getRootObject: 'people')
     setAt: 701 value: (theirs newObject: { 'name' -> 'person701'. 'city' -> 'Oslo' })).
 mine commit.
-lesson check: 'the second writer conflicts on the whole root'
-    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'whole'.
-db run: [:t | t setRootObject: 'people' value: ((t getRootObject: 'people')
-    setAt: 701 value: (t newObject: { 'name' -> 'person701'. 'city' -> 'Oslo' }))].
+lesson check: 'the second writer composes: its intentions are reapplied'
+    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'committed'.
 people := db newTransaction getRootObject: 'people'.
 lesson check: 'both people are there, and the index counts them' is: (inOslo value: people) equals: 152.
 lesson check: 'the new version keeps its index' is: people indexNames equals: #('by_city').

@@ -754,6 +754,8 @@ naming it; ruling IQ5a). An index on an unregistered extractor fails any change 
 | `count`, `size`, `isEmpty`, `notEmpty` | The persisted count (`size` is a synonym). |
 | `do: aBlock`, `elements` | The elements in the collection's own order; `elements` as an Array. |
 | `indexNames`, `getIndex: aName`, `indexes` | The indexes, sorted; `nil` when absent. |
+| `PBEqualityIndex name: aString keySpec: aPBKeySpec unique: aBoolean`, `anIndex isUnique` | A unique equality index (phase 4, Task 13; rc6 R29, B6): a second element under one key is `PBValidationError` in the own view and `PBConflictError` on the `#indexGroup` unit over a concurrent commit; `PBMissing` and `nil` never count; an unorderable key is refused. `unique` is persisted only when true, after `member_tokens`; `isUnique` is false for every other index. |
+| `PBPurity extracting: aBlock`, `isExtracting`, `checkNotExtracting: aString`, `checkNotHoldingRoot: aString` | The purity contract (phase 4, Task 13; rc6 `purity.py`, R27, P-C): inside `extracting:` (where every extractor runs) a transaction read is `PBUserError`; an extractor reached with the space root held is `PBUnexpectedError`. `PBRootHeld during:`, `isHeld` is the root-held scope. |
 
 A collection version keeps no operation log (phase 4, Task 8): its selectors (opLog, logComplete,
 isMergeable, rebaseOnto:, markConsumed, consumed) are gone, with the blind-write merge they served
@@ -958,7 +960,10 @@ What a linked version's reads record:
 | unit reads | `getAt:`, `getAt:default:`, `has:`, `setAt:value:`, `removeAt:`: `#key` of the key, with the token of its stored value in the base (`#absent` when absent); a key the version wrote records nothing more (R9, R18) | `has:`, `remove:`: `#element` of the element, with its presence in the base (on an indexed set, `remove:` with the stored member too, from the base); an element the version added or removed records nothing (R9); `add:` records nothing; `union:` and `difference:` are folds of `add:` and `remove:` | `countOf:`, `has:`: `#count` of the element, with its count in the base (R18); `add:` and `remove:` record nothing (D26; an indexed counted set's `remove:` records `#count` from the base) | `getAt:`, `has:`: `#records` of the key, with the token (the storage pointer) of its records in the base; the answered `PBCountedSet` has no units (R5) | `getAt:`, `setAt:value:` of a base position (0 to the base length less one): `#position` of it, with the token of the base's item there; a position the version set records nothing more (R9); `appendLast:`, `extend:` record nothing |
 | `intersection:` | | `#whole` of the root | | | |
 | a negative position, one the version appended, one outside the list (`getAt:`, `setAt:value:`); `insertAt:value:`, `removeAt:`, `appendFirst:`, `sliceFrom:to:`, `head:`, `tail:` | | | | | `#whole` of the root (A-1, R14); the structural operations mark the version whole, so it is published as is and later reads record nothing (R19) |
-| every other read: `size`, `count`, `isEmpty`, `notEmpty`, `do:`, `elements`, `keys`, `values`, `items`, `keysAndValuesDo:`, `totalCount`, `indexes`, `indexNames`, `getIndex:`, `asQueryPlan`, `validate`, `keyAtPosition:`, `positionOf:`, and the atom protocol's `state` and `stateAt:` | `#whole` of the root (P-B) | `#whole` | `#whole` | `#whole` | `#whole` |
+| `indexNames` (phase 4, Task 13) | `#indexDefs` of the root, with the token of the base's index definitions (R25, B5) | the same | the same | the same | the same |
+| a planned query (`PBPlanner plan:...`, `PBQuery`) | `#indexDefs`; then an equality lookup (`==`, `in`) a `PBEqualityIndex` or `PBRangeIndex` of the collection answers, under any filter, sort, limit, union or intersection: `#indexGroup` of each key looked up, with the token of the base's group (R28, B4); any other plan: `#whole` | the same | the same | the same | the same |
+| `addIndex:`, `removeIndex:` | `#indexDefs`, then `#whole` (the version is whole, R26) | the same | the same | the same | the same |
+| every other read: `size`, `count`, `isEmpty`, `notEmpty`, `do:`, `elements`, `keys`, `values`, `items`, `keysAndValuesDo:`, `totalCount`, `indexes`, `getIndex:` (also `#indexDefs`), `asQueryPlan`, `validate`, `keyAtPosition:`, `positionOf:`, and the atom protocol's `state` and `stateAt:` | `#whole` of the root (P-B) | `#whole` | `#whole` | `#whole` | `#whole` |
 
 At commit, a linked write is published as written when the transaction's snapshot is still current, when the
 version is whole, or when its root is whole in the read log; otherwise its net intentions are replayed per key on
@@ -967,8 +972,12 @@ counter transform, `max(c - removes, 0) + adds`, D26; for a List, each base posi
 at the end in one append, after the concurrent appends, R48), after every precondition (`#rootPresence` first)
 held (R12, R34). The conflict of a collection unit names it as rc6 does: `Key 'k' ...`, `Element 'e' ...`, `The
 count of element 'e' ...`, `Position 2 ...`, `The records of key 'k' of root 'r' of database 'db' was changed by a
-concurrent commit (unit RECORDS)`. A linked write whose
-base or current collection holds an index records or conflicts on `#whole` until Task 13 (P4-41). The
+concurrent commit (unit RECORDS)`. A linked write's
+index keys are computed in the commit's preparation, in the caller, for every element its intentions touch,
+and the replay under the root takes them from there (R24, R49; a unique index is checked on the replayed
+state, R29); the write records `#indexDefs`, expecting the base's index definitions (R25). A base that holds an
+index not maintained from keys (a `PBVectorIndex` until Task 14, an index class of the application's, a format-3
+index) makes the write take `#whole`, a format-3 index rebuilt in the preparation (R30, B8). The
 validation and the replay send nothing to an application value or class: `#rootPresence` and `#key` compare the
 current value's class with the base's by identity, and the replay stores the canonical key and stored form the
 version logged (P4-39); a unit's key that is or holds an atom is identified and shown from the engine's reads of

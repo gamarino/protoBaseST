@@ -4,10 +4,10 @@
 # attribute after member_tokens, and an index without it reads as not unique).
 #   1. protoBaseST writes a version-4 root space holding the Dictionary d, with the unique index u and the
 #      plain index p on the element; rc6 reads it: u is unique, p is not, a duplicate of u is refused
-#      (ProtoValidationError), a new key is committed.
-#   2. rc6 writes the same space; protoBaseST reads it: u is unique and holds unique as its last state
-#      field, p holds none, a duplicate is refused (PBValidationError), a new key is committed; rc6 reads
-#      protoBaseST's commit back and u is still unique.
+#      (ProtoValidationError), a new key is committed and read back.
+#   2. rc6 writes the same space (rc6 writes a version-7 root, which protoBaseST reads but does not commit
+#      over, P4-53); protoBaseST reads it: u is unique and holds unique as its last state field, p holds
+#      none, a duplicate is refused (PBValidationError) in its own view.
 # Needs the rc6 venv, env_rc6.sh: exit 77 without the venv. The work directory is a new mktemp -d under
 # $WORK/scratch when WORK is set (the phase workspace), else under tests/interop/out; it is kept.
 set -u
@@ -34,13 +34,13 @@ step = 'write' ifTrue: [
     addIndex: (PBEqualityIndex name: 'u' keySpec: PBKeySpec element unique: true))
     addIndex: (PBEqualityIndex name: 'p' keySpec: PBKeySpec element))].
   out := 'written version ' , space storage readRoot version printString].
-step = 'read' ifTrue: [
+(step = 'read' or: [step = 'view']) ifTrue: [
   db := space openDatabase: 'db'.
   out := db newTransactionDo: [:x | | d u p refused |
     d := x getRootObject: 'd'.
     u := d getIndex: 'u'. p := d getIndex: 'p'.
     refused := [d setAt: 'z' value: 1. 'accepted'] on: PBValidationError do: [:e | e return: 'refused'].
-    x setRootObject: 'd' value: (d setAt: 'c' value: 3).
+    step = 'read' ifTrue: [x setRootObject: 'd' value: (d setAt: 'c' value: 3)].
     'u ' , u isUnique printString , ' ' , (u _state keys asArray inject: '' into: [:acc :k | acc , k , ',']) ,
     ' p ' , p isUnique printString , ' ' , (p _state includesKey: 'unique') printString , ' duplicate ' , refused].
   out := out , ' version ' , space storage readRoot version printString].
@@ -90,16 +90,16 @@ py() { PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$TMP/py.py" "$2" "$1" 2> "$TMP/py
 got="$(st "$TMP/st-space" write)"
 [[ "$got" == "written version 4" ]] || fail "protoBaseST wrote '$got', not a version-4 root: $(head -c 600 "$TMP/st-write.err")"
 got="$(py "$TMP/st-space" read)"
-[[ "$got" == "u True p False duplicate refused keys a,b,c" ]] \
+[[ "$got" == "u True p False duplicate refused keys a,b" ]] \
     || fail "rc6 reads protoBaseST's unique index as '$got': $(head -c 600 "$TMP/py-read.err")"
+got="$(py "$TMP/st-space" check)"
+[[ "$got" == "u True p False duplicate refused keys a,b,c" ]] \
+    || fail "rc6 reads its commit over protoBaseST's space as '$got': $(head -c 600 "$TMP/py-check.err")"
 
-# 2. rc6 writes, protoBaseST reads and commits, rc6 reads protoBaseST's commit back.
+# 2. rc6 writes, protoBaseST reads (a version-7 root: read, not committed over).
 got="$(py "$TMP/py-space" write)"
 [[ "$got" == "written" ]] || fail "rc6 could not write: $(head -c 600 "$TMP/py-write.err")"
-got="$(st "$TMP/py-space" read)"
-[[ "$got" == "u true name,key_spec,groups,side,total_count,member_tokens,unique, p false false duplicate refused version 4" ]] \
-    || fail "protoBaseST reads rc6's unique index as '$got': $(head -c 600 "$TMP/st-read.err")"
-got="$(py "$TMP/py-space" check)"
-[[ "$got" == "u True p False duplicate refused keys a,b,c" ]] \
-    || fail "rc6 reads protoBaseST's commit back as '$got': $(head -c 600 "$TMP/py-check.err")"
-echo "a unique equality index crosses rc6 and protoBaseST in both directions (version-4 roots, unique persisted only when true)"
+got="$(st "$TMP/py-space" view)"
+[[ "$got" == "u true name,key_spec,groups,side,total_count,member_tokens,unique, p false false duplicate refused version 7" ]] \
+    || fail "protoBaseST reads rc6's unique index as '$got': $(head -c 600 "$TMP/st-view.err")"
+echo "a unique equality index crosses rc6 and protoBaseST in both directions (unique persisted only when true)"

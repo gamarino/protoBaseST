@@ -152,6 +152,128 @@ Import from: 'protobase/keys'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/avl'.
 Import from: 'protobase/linking'.
+Import from: 'protobase/preconditions'.
+Import from: 'protobase/keygroups'.
+
+"=== the reapplication from prepared keys (rc6 base.py _Reapplying, IntentionConflict, R24, R49) ===
+
+ A commit's preparation (PBTransaction >> _prepareWrites, in the caller, outside the space root) computes,
+ with the extractors, the key of every element a linked version's intentions may add, remove or replace,
+ in every index of the base collection (PBIndexedCollection >> _preparedKeysOn:): a _PBPreparedKeys. Under
+ the root the reapplication (_reappliedOn:keys:) runs inside _PBReapplying keys:during:, and the hooks of
+ PBIndexSet take every key from there: no extractor runs under the root (P-C). What the table cannot
+ answer is an _PBIntentionConflict, which the commit turns into a PBConflictError on its unit."
+
+"The resumable notification of the reapplication scope: answered with the table inside _PBReapplying
+ keys:during:, unhandled (nil) elsewhere (rc6 _key_table). A dynamic scope on the stack of the process
+ that builds the root: nothing shared between actors."
+Notification subclass: #_PBReapplying.
+
+_PBReapplying class >> keys: aPreparedKeys during: aBlock
+  ^ aBlock on: _PBReapplying do: [:e | e resume: aPreparedKeys].
+
+"The prepared keys of the reapplication running in this process, or nil."
+_PBReapplying class >> current
+  ^ self new signal.
+
+"An intention of a version cannot be reapplied on the current collection (rc6 IntentionConflict): kind is
+ #whole or #indexGroup (then index and key name the group); detail is a block that, given a block
+ answering the engine's Python repr of a value, answers the text (the repr is the transaction's, which
+ reads no application object, P-C). Internal: the commit converts it (PBTransaction >> _published:...)."
+Error subclass: #_PBIntentionConflict instanceVariableNames: 'kind index key detail'.
+
+_PBIntentionConflict class >> kind: aKind index: anIndexName key: aKey detail: aBlock
+  ^ self new _setKind: aKind index: anIndexName key: aKey detail: aBlock.
+
+_PBIntentionConflict class >> signalWhole: aBlock
+  ^ (self kind: #whole index: nil key: nil detail: aBlock) signal.
+
+_PBIntentionConflict >> _setKind: aKind index: anIndexName key: aKey detail: aBlock
+  kind := aKind.
+  index := anIndexName.
+  key := aKey.
+  detail := aBlock.
+  ^ self.
+
+_PBIntentionConflict >> kind
+  ^ kind.
+
+_PBIntentionConflict >> index
+  ^ index.
+
+_PBIntentionConflict >> key
+  ^ key.
+
+"The text, values quoted by aReprBlock."
+_PBIntentionConflict >> detailWith: aReprBlock
+  ^ detail value: aReprBlock.
+
+_PBIntentionConflict >> messageText
+  ^ self detailWith: [:v | v printString].
+
+"The keys a commit's preparation computed (rc6 prepare_changes' table): for each index name of the base,
+ the key of each element the intentions touch, by element identity (the order key of its member key,
+ PBMemberKeys memberOrderKeyOf:: two elements an index stores as one member share their keys). keys is a
+ Dictionary from index name to a Dictionary from identity to key, entries the (name, identity, key)
+ triples in preparation order. Built once in the caller (_PBPreparedKeys entries:), read only afterwards,
+ by the commit's build under the root."
+Object subclass: #_PBPreparedKeys instanceVariableNames: 'keys entries'.
+
+"A table of the triples anArray ({ name. identity. key }, in order; a repeated (name, identity) keeps the
+ first)."
+_PBPreparedKeys class >> entries: anArray
+  | byName kept |
+  byName := Dictionary new.
+  kept := OrderedCollection new.
+  anArray do: [:triple | | perIndex |
+    perIndex := byName at: (triple at: 1) ifAbsent: [byName at: (triple at: 1) put: Dictionary new].
+    (perIndex includesKey: (triple at: 2)) ifFalse: [
+      perIndex at: (triple at: 2) put: (triple at: 3).
+      kept addLast: triple]].
+  ^ self basicNew _setKeys: byName entries: kept asArray.
+
+_PBPreparedKeys >> _setKeys: aDictionary entries: anArray
+  keys := aDictionary.
+  entries := anArray.
+  ^ self.
+
+_PBPreparedKeys >> size
+  ^ entries size.
+
+"The prepared key of anElement in the index aName (rc6 _prepared_key): an element the preparation did not
+ see (a concurrent commit stored it) is an _PBIntentionConflict on the whole collection."
+_PBPreparedKeys >> keyOf: anElement index: aName
+  | perIndex identity |
+  perIndex := keys at: aName ifAbsent: [nil].
+  identity := PBMemberKeys memberOrderKeyOf: anElement.
+  (perIndex notNil and: [perIndex includesKey: identity]) ifTrue: [^ perIndex at: identity].
+  ^ _PBIntentionConflict signalWhole: [:repr |
+    'the element ' , (repr value: anElement) , ' of the current collection has no precomputed key for the index '
+      , (repr value: aName) , ' (a concurrent commit stored an element this transaction did not prepare)'].
+
+"After a reapplication (rc6 check_unique_after, R29): an _PBIntentionConflict on the #indexGroup unit when
+ a unique index of aCollection holds two elements under a key this table names, in preparation order.
+ Engine data only: the keys are the prepared ones, the index an engine class (identity)."
+_PBPreparedKeys >> checkUniqueAfter: aCollection
+  | indexes seen |
+  entries isEmpty ifTrue: [^ self].
+  indexes := aCollection _indexes.
+  indexes isNil ifTrue: [^ self].
+  seen := Set new.
+  entries do: [:triple | | name key index okey |
+    name := triple at: 1.
+    key := triple at: 3.
+    index := indexes get: name.
+    ((index notNil and: [index class == PBEqualityIndex]) and: [index isUnique and: [PBKeyGroupIndex _countsForUniqueness: key]])
+      ifTrue: [
+        okey := PBMemberKeys orderKeyOrNil: key.
+        (okey notNil and: [(seen includes: { name. okey }) not]) ifTrue: [
+          seen add: { name. okey }.
+          (index countOfKey: key) > 1 ifTrue: [
+            ^ (_PBIntentionConflict kind: #indexGroup index: name key: key detail: [:repr |
+              'a concurrent commit added an element with the key ' , (repr value: key) , ' to the unique index '
+                , (repr value: name)]) signal]]]].
+  ^ self.
 
 "=== PBIndexSet ==============================================================="
 
@@ -247,17 +369,94 @@ PBIndexSet >> _known: anIndex name: aName
     , ((anIndex isKindOf: PBOpaqueAtom) ifTrue: [anIndex typeName] ifFalse: [anIndex class name])
     , ', which protoBaseST does not know: a collection holding it is read only (design spec 3.3)'.
 
-"The set after withAdded: anElement on every index (on_add)."
+"The set after withAdded: anElement on every index (on_add); during a reapplication withAdded:key:
+ checkUnique: false with the prepared key (uniqueness checked on the final state, R29, R49)."
 PBIndexSet >> onAdd: anElement
-  ^ self _map: [:index | index withAdded: anElement].
+  | table |
+  self isEmpty ifTrue: [^ self].
+  table := _PBReapplying current.
+  table isNil ifTrue: [^ self _map: [:index | index withAdded: anElement]].
+  ^ self _keyedMap: [:index :name |
+    index withAdded: anElement key: (table keyOf: anElement index: name) checkUnique: false].
 
-"The set after withRemoved: anElement on every index (on_remove)."
+"The set after withRemoved: anElement on every index (on_remove; withRemoved:key: during a
+ reapplication)."
 PBIndexSet >> onRemove: anElement
-  ^ self _map: [:index | index withRemoved: anElement].
+  | table |
+  self isEmpty ifTrue: [^ self].
+  table := _PBReapplying current.
+  table isNil ifTrue: [^ self _map: [:index | index withRemoved: anElement]].
+  ^ self _keyedMap: [:index :name | index withRemoved: anElement key: (table keyOf: anElement index: name)].
 
-"The set after withReplaced: anOld with: aNew on every index (on_replace)."
+"The set after withReplaced: anOld with: aNew on every index (on_replace; withReplaced:key:with:key:
+ checkUnique: false during a reapplication)."
 PBIndexSet >> onReplace: anOld with: aNew
-  ^ self _map: [:index | index withReplaced: anOld with: aNew].
+  | table |
+  self isEmpty ifTrue: [^ self].
+  table := _PBReapplying current.
+  table isNil ifTrue: [^ self _map: [:index | index withReplaced: anOld with: aNew]].
+  ^ self _keyedMap: [:index :name |
+    index withReplaced: anOld key: (table keyOf: anOld index: name)
+      with: aNew key: (table keyOf: aNew index: name) checkUnique: false].
+
+"_map: under the space root, for a reapplication from prepared keys: aBlock (index, name -> new index) on
+ every index, each of an engine class that is maintained from keys (PBIndex class >> reappliesFromKeys, by
+ identity) with current member tokens; any other is an _PBIntentionConflict on the whole collection (the
+ preparation took such a collection whole, so only a concurrent change of the definitions, which the
+ #indexDefs precondition refuses first, could bring one here). No message goes to another index."
+PBIndexSet >> _keyedMap: aBlock
+  | pairs |
+  pairs := OrderedCollection new.
+  PBAvl keysAndValuesDo: [:name :index |
+    (PBIndexSet _isKeyed: index) ifFalse: [
+      _PBIntentionConflict signalWhole: [:repr | 'the index ' , (repr value: name) , ' must be rebuilt']].
+    pairs addLast: { name. aBlock value: index value: name }] over: (self _stateAt: 'root').
+  ^ self _withRoot: (PBAvl keyFromSorted: pairs asArray nodeClass: PBKeyNode).
+
+"Whether anIndex is maintained from precomputed keys with current member tokens (rc6 IndexSet.keyed, for one
+ index): its class is PBEqualityIndex or PBRangeIndex (identity, never a send to the index's class) and it
+ holds format-4 member tokens."
+PBIndexSet class >> _isKeyed: anIndex
+  | cls |
+  cls := anIndex class.
+  (cls == PBEqualityIndex or: [cls == PBRangeIndex]) ifFalse: [^ false].
+  ^ anIndex hasMemberTokens.
+
+"Whether every index of the set is maintained from precomputed keys (rc6 keyed): what a reapplication under
+ the space root needs (R30, B7, B8)."
+PBIndexSet >> isKeyed
+  PBAvl keysAndValuesDo: [:name :index | (PBIndexSet _isKeyed: index) ifFalse: [^ false]] over: (self _stateAt: 'root').
+  ^ true.
+
+"--- the precondition units of the definitions and of the groups (rc6 base.py definitions_token,
+ changed_index_groups; R25, R28) ---"
+
+"The token of the set's index definitions, by name (rc6 definitions_token): what the #indexDefs unit
+ compares. An index of an engine class (PBEqualityIndex, PBRangeIndex, PBVectorIndex, by identity)
+ contributes its _definitionData; any other its type tag (PBAtom _tagOf:), so adding, removing or
+ replacing it by another kind is seen, and nothing of an application class runs (P-C)."
+PBIndexSet >> definitionsToken
+  | defs |
+  defs := OrderedCollection new.
+  PBAvl keysAndValuesDo: [:name :index | | cls |
+    cls := index class.
+    defs addLast: (PBTuple withAll: { name.
+      ((cls == PBEqualityIndex or: [cls == PBRangeIndex]) or: [cls == PBVectorIndex])
+        ifTrue: [index _definitionData]
+        ifFalse: [PBTuple withAll: { PBAtom _tagOf: index }] })] over: (self _stateAt: 'root').
+  ^ PBTokens of: (PBTuple withAll: defs asArray).
+
+"The token of the group of aKey in the index aName (rc6 group token): the token of the group's data
+ (PBKeyGroupIndex >> groupTokenData:) for an orderable key of a PBEqualityIndex or PBRangeIndex (identity);
+ nil when the set holds no such index under aName, or the key has no group (NOT_A_UNIT: never equal)."
+PBIndexSet >> groupToken: aName key: aKey
+  | index cls |
+  index := self get: aName.
+  index isNil ifTrue: [^ nil].
+  cls := index class.
+  (cls == PBEqualityIndex or: [cls == PBRangeIndex]) ifFalse: [^ nil].
+  (PBMemberKeys orderKeyOrNil: aKey) isNil ifTrue: [^ nil].
+  ^ PBTokens of: (index groupTokenData: aKey).
 
 "The set with every index written by format 3 (hasMemberTokens false) rebuilt as empty build: over
  the elements of aCollection (D58), the others kept; the set itself when there is none
@@ -271,6 +470,10 @@ PBIndexSet >> rebuiltStale: aCollection
   PBAvl keysAndValuesDo: [:name :index |
     ((index isClassObject not and: [index isKindOf: PBIndex]) and: [index hasMemberTokens not])
       ifTrue: [
+        "During a reapplication from prepared keys a stale index is never rebuilt (that runs extractors):
+         the preparation takes such a collection whole (B8)."
+        _PBReapplying current isNil ifFalse: [
+          _PBIntentionConflict signalWhole: [:repr | 'the index ' , (repr value: name) , ' must be rebuilt']].
         stale := true.
         pairs addLast: { name. index empty build: aCollection }]
       ifFalse: [pairs addLast: { name. index }]] over: (self _stateAt: 'root').
@@ -383,16 +586,128 @@ PBIndexedCollection >> _indexes
   (set isKindOf: PBIndexSet) ifTrue: [^ set].
   ^ _PBTree node: set kind: PBIndexSet in: self.
 
+"The names of the indexes, sorted. On a linked version it records the #indexDefs unit only (rc6
+ index_names, B5): a concurrent change of the definitions conflicts, a change of the content does not."
 PBIndexedCollection >> indexNames
   | set |
-  set := self indexes.
+  self _recordIndexDefinitions.
+  set := self _indexes.
   ^ set isNil ifTrue: [#()] ifFalse: [set names].
 
-"The index named aName, or nil."
+"The index named aName, or nil. On a linked version it records the #whole unit (an index reveals every
+ element) and the #indexDefs unit (rc6 get_index, B5)."
 PBIndexedCollection >> getIndex: aName
   | set |
-  set := self indexes.
+  self _recordWhole.
+  self _recordIndexDefinitions.
+  set := self _indexes.
   ^ set isNil ifTrue: [nil] ifFalse: [set get: aName].
+
+"--- the index units (rc6 base.py _record_index_definitions, _index_definitions_token, _index_group_token,
+ changed_index_groups; R25, R28) ---"
+
+"On a linked version: records the #indexDefs unit of its root, expecting the base's index definitions
+ (R25, R8), once; nothing on an unlinked version or after the transaction ended."
+PBIndexedCollection >> _recordIndexDefinitions
+  | l tx unit |
+  l := PBLinking linkOf: self.
+  l isNil ifTrue: [^ self].
+  tx := l transaction.
+  unit := PBUnit kind: #indexDefs root: l root key: nil index: nil.
+  (tx _readLog includes: unit) ifTrue: [^ self].
+  PBLinking recordRead: self unit: unit expected: (tx _baseRootValue: l root) _indexDefinitionsToken.
+
+"The token of this version's index definitions (PBIndexSet >> definitionsToken; an engine read)."
+PBIndexedCollection >> _indexDefinitionsToken
+  ^ self _indexSet definitionsToken.
+
+"The token of the group of aKey in the index aName, nil when it is no unit (PBIndexSet >> groupToken:key:;
+ an engine read)."
+PBIndexedCollection >> _indexGroupToken: aName key: aKey
+  ^ self _indexSet groupToken: aName key: aKey.
+
+"The keys whose group of the index aName differs between the receiver and anOther (rc6
+ changed_index_groups): the changed keys of the two group trees (PBTreeDiff changedKeysFrom:to:), or nil
+ (EVERYTHING) when either version holds no key-group index of an engine class under aName. Engine code."
+PBIndexedCollection >> changedIndexGroups: anOther index: aName
+  | old new |
+  old := self _indexSet get: aName.
+  new := anOther _indexSet get: aName.
+  ((PBIndexedCollection _hasGroups: old) and: [PBIndexedCollection _hasGroups: new]) ifFalse: [^ nil].
+  ^ PBTreeDiff changedKeysFrom: (old _stateAt: 'groups') to: (new _stateAt: 'groups').
+
+PBIndexedCollection class >> _hasGroups: anIndexOrNil
+  | cls |
+  anIndexOrNil isNil ifTrue: [^ false].
+  cls := anIndexOrNil class.
+  ^ cls == PBEqualityIndex or: [cls == PBRangeIndex].
+
+"--- the commit's preparation (rc6 base.py _intention_elements, prepare_changes, _reapplies_from_keys,
+ _reapplied_on; R24, R30, R49) ---"
+
+"Every element reapplying this version's intentions may add, remove or replace on a current collection
+ that the preconditions keep equal to aBase where they constrain it: the elements the operations name and
+ the stored elements of aBase they touch. nil when the class cannot tell (the default): such a collection
+ with indexes takes the whole collection at commit. Engine reads only."
+PBIndexedCollection >> _intentionElementsOn: aBase
+  ^ nil.
+
+"Whether this version's intentions can be reapplied under the space root from the keys _preparedKeysOn:
+ computes against aBase: aBase holds no index, or every index of aBase is maintained from precomputed keys
+ with current member tokens (R30, B7, B8) and the class enumerates the elements its intentions touch."
+PBIndexedCollection >> _reappliesFromKeysOn: aBase
+  | set |
+  set := aBase _indexes.
+  (set isNil or: [set isEmpty]) ifTrue: [^ true].
+  ^ set isKeyed and: [(self _intentionElementsOn: aBase) notNil].
+
+"The preparation of a commit (spec section 8, R24), in the caller, outside the space root: the key of every
+ element _intentionElementsOn: aBase names in every index of aBase (the root's base collection), computed
+ now with the extractors (PBKeySpec extract:, inside PBPurity extracting:), as a _PBPreparedKeys. Under the
+ space root the reapplication takes every key from there and runs no extractor (R49)."
+PBIndexedCollection >> _preparedKeysOn: aBase
+  | set elements triples |
+  set := aBase _indexes.
+  triples := OrderedCollection new.
+  (set isNil or: [set isEmpty]) ifTrue: [^ _PBPreparedKeys entries: #()].
+  elements := self _intentionElementsOn: aBase.
+  elements isNil ifTrue: [
+    ^ PBValidationError signal: 'A ' , self class name , ' cannot precompute its index keys'].
+  PBAvl keysAndValuesDo: [:name :index |
+    elements do: [:element |
+      triples addLast: { name. PBMemberKeys memberOrderKeyOf: element. index keySpecObject extract: element }]]
+    over: (set _stateAt: 'root').
+  ^ _PBPreparedKeys entries: triples asArray.
+
+"aCurrent with this version's intentions reapplied (_reappliedOn:) with every index key taken from
+ aPreparedKeys (_PBReapplying keys:during:: no extractor runs, R49), then the uniqueness of every unique
+ index checked on the final state (R29). An intention the keys cannot serve is an _PBIntentionConflict.
+ aPreparedKeys nil: _reappliedOn: itself, the hooks computing the keys."
+PBIndexedCollection >> _reappliedOn: aCurrent keys: aPreparedKeys
+  | target |
+  aPreparedKeys isNil ifTrue: [^ self _reappliedOn: aCurrent].
+  target := _PBReapplying keys: aPreparedKeys during: [self _reappliedOn: aCurrent].
+  aPreparedKeys checkUniqueAfter: target.
+  ^ target.
+
+"A new version of this collection whose persisted fields take aChanges, marked whole (rc6 _with(_whole=
+ True)): published as is (P-B)."
+PBIndexedCollection >> _wholeWithChanges: aChanges
+  ^ (self _versionWith: aChanges) _setLink: link intentions: intentions whole: true.
+
+"The whole version the preparation publishes when the intentions cannot be reapplied from keys (rc6
+ _prepare_writes): this version with every index written by format 3 rebuilt now, in the caller (D58,
+ B8), marked whole."
+PBIndexedCollection >> _wholeRebuilt
+  | set |
+  set := self _indexes.
+  set isNil ifTrue: [^ self _wholeWithChanges: #()].
+  ^ self _wholeWithChanges: { 'indexes' -> (set rebuiltStale: self _engineElements) }.
+
+"The elements, recording nothing: those of the unlinked version of the same state (the engine's read of
+ the content, for a rebuild in the caller)."
+PBIndexedCollection >> _engineElements
+  ^ (self _versionWith: #()) elements.
 
 "Evaluates aBlock with each element (what the indexes see), in order."
 PBIndexedCollection >> do: aBlock
@@ -615,6 +930,8 @@ PBIndexedCollection >> _indexSet
 PBIndexedCollection >> addIndex: anIndex
   | set name built |
   self _checkWritable: 'addIndex:'.
+  "rc6 add_index: the #indexDefs unit first, then the whole collection (R25, R26)."
+  self _recordIndexDefinitions.
   set := self _indexSet.
   name := set _nameOf: anIndex.
   (set get: name) isNil ifFalse: [
@@ -629,6 +946,7 @@ PBIndexedCollection >> addIndex: anIndex
  PBValidationError."
 PBIndexedCollection >> removeIndex: aName
   self _checkWritable: 'removeIndex:'.
+  self _recordIndexDefinitions.
   ^ self _withChanges: { 'indexes' -> (self _indexSet without: aName) }.
 
 "Checks this version (base.py validate): the placement of its content
@@ -757,7 +1075,7 @@ PBList >> do: aBlock
 PBList >> _scanWindowFrom: aStart to: aStop
   | stop out left |
   (self _redefinesDoBelow: PBList) ifTrue: [^ nil].
-  stop := aStop isNil ifTrue: [self count] ifFalse: [aStop min: self count].
+  stop := aStop isNil ifTrue: [self _count] ifFalse: [aStop min: self _count].
   aStart >= stop ifTrue: [^ Array new: 0].
   out := OrderedCollection new.
   left := stop - aStart.
@@ -843,11 +1161,6 @@ PBList >> _setPosition: aPosition value: aValue
       logging: { 'set'. aPosition. aValue })
     _setAppended: self _appended.
 
-"A new version of this list whose persisted fields take aChanges, marked whole (rc6 _with(_whole=True)): a
- structural operation, published as is (R14)."
-PBList >> _wholeWithChanges: aChanges
-  ^ (self _versionWith: aChanges) _setLink: link intentions: intentions whole: true.
-
 "The position of a structural operation, in 0 .. anUpper (rc6 _structural): the type checked first, then
  the #whole unit recorded (R14), then the range."
 PBList >> _structural: anIndex upper: anUpper
@@ -927,6 +1240,22 @@ PBList >> _appendValues: anArray
           indexes]) }
       logging: { 'append'. values })
     _setAppended: self _appended + values size.
+
+"rc6 lists.py _intention_elements: each value set or appended, and the item aBase holds at each base
+ position set (the item a #position precondition keeps)."
+PBList >> _intentionElementsOn: aBase
+  | out count |
+  out := OrderedCollection new.
+  count := aBase _count.
+  self _changes do: [:op |
+    (op at: 1) = 'append'
+      ifTrue: [out addAll: (op at: 2)]
+      ifFalse: [
+        (op at: 1) = 'set' ifTrue: [
+          out addLast: (op at: 3).
+          ((op at: 2) >= 0 and: [(op at: 2) < count]) ifTrue: [
+            out addLast: (PBAvl posAt: (aBase _stateAt: 'root') index: (op at: 2))]]]].
+  ^ out asArray.
 
 "--- reapplication (rc6 List._net_ops, _reapplied_on; R34, R48) ---"
 
@@ -1089,7 +1418,7 @@ PBDictionary >> do: aBlock
 PBDictionary >> _scanWindowFrom: aStart to: aStop
   | stop out left |
   (self _redefinesDoBelow: PBDictionary) ifTrue: [^ nil].
-  stop := aStop isNil ifTrue: [self count] ifFalse: [aStop min: self count].
+  stop := aStop isNil ifTrue: [self _count] ifFalse: [aStop min: self _count].
   aStart >= stop ifTrue: [^ Array new: 0].
   out := OrderedCollection new.
   left := stop - aStart.
@@ -1207,6 +1536,17 @@ PBDictionary >> _removeAt: key
   ^ self _withChanges: {
       'root' -> (removed at: 1). 'count' -> (self _count - 1). 'indexes' -> (self _afterRemove: (removed at: 3)) }
     logging: op.
+
+"rc6 dictionaries.py _intention_elements: each value set, and the value aBase holds under each key set or
+ removed (the value a #key precondition keeps)."
+PBDictionary >> _intentionElementsOn: aBase
+  | out |
+  out := OrderedCollection new.
+  self _changes do: [:op | | node |
+    (op at: 1) = 'set' ifTrue: [out addLast: (_PBTree unboxed: (op at: 3))].
+    node := aBase _storedNodeAt: (op at: 2).
+    node isNil ifFalse: [out addLast: node value]].
+  ^ out asArray.
 
 "--- reapplication (rc6 ConcurrentOptimized._reapplied_on, keyed_net_ops; R34, R46) ---"
 
@@ -1339,6 +1679,17 @@ PBHashDictionary >> _storedAt: aKey
   | entry |
   entry := self _storedEntryAt: aKey.
   ^ entry isNil ifTrue: [PBTokens missing] ifFalse: [entry at: 2].
+
+"rc6 hash_dictionaries.py _intention_elements: each value set, and the value aBase holds under each key
+ set or removed."
+PBHashDictionary >> _intentionElementsOn: aBase
+  | out |
+  out := OrderedCollection new.
+  self _changes do: [:op | | entry |
+    (op at: 1) = 'set' ifTrue: [out addLast: (op at: 3)].
+    entry := aBase _storedEntryAt: (op at: 2).
+    entry isNil ifFalse: [out addLast: (entry at: 2)]].
+  ^ out asArray.
 
 PBHashDictionary >> getAt: aKey
   ^ self getAt: aKey default: nil.
@@ -1547,6 +1898,18 @@ PBHashBuckets >> _entryAt: anElement
   | found |
   found := _PBBuckets find: (self _probe: anElement) in: (self _stateAt: 'root') pairs: self _pairs owner: self.
   ^ (found at: 3) = 0 ifTrue: [nil] ifFalse: [(found at: 2) at: (found at: 3)].
+
+"rc6 sets.py _intention_elements (Set and CountedSet): each element an operation names, and the stored
+ element aBase holds for it (which a removal on the current collection takes; a concurrent commit that
+ stored another equal element leaves it without a prepared key, and the reapplication then conflicts)."
+PBHashBuckets >> _intentionElementsOn: aBase
+  | out |
+  out := OrderedCollection new.
+  self _changes do: [:op | | found |
+    out addLast: (op at: 2).
+    found := _PBBuckets find: (op at: 2) in: (aBase _stateAt: 'root') pairs: aBase _pairs owner: aBase.
+    (found at: 3) = 0 ifFalse: [out addLast: (aBase _elementOf: ((found at: 2) at: (found at: 3)))]].
+  ^ out asArray.
 
 PBHashBuckets >> has: anElement
   self _recordWhole.
@@ -2098,7 +2461,10 @@ PBIndexedCollection class >> _commonOperations
       #_currentIndexesThen: #addIndex: #removeIndex: #_indexSet #_probe: #_canonical:as:
       #_canonical:as:wrapping:by: #_unitToken:key: #_storedAt: #keysAndValuesDo: #keys #values #items #getAt: #getAt:default:
       #has: #setAt:value: #removeAt: #_setAt:value: #_setAt:stored: #_removeAt: #state #stateAt: #_state #_stateAt:
-      #pointer #validate #_checkPlacement #changedUnitsTo:root:).
+      #pointer #validate #_checkPlacement #changedUnitsTo:root:
+      #_recordIndexDefinitions #_indexDefinitionsToken #_indexGroupToken:key: #changedIndexGroups:index:
+      #_intentionElementsOn: #_reappliesFromKeysOn: #_preparedKeysOn: #_reappliedOn:keys: #_wholeWithChanges:
+      #_wholeRebuilt #_engineElements).
 
 PBLinking _initializeFineGrained: {
   { PBDictionary. PBIndexedCollection _commonOperations , #(#_nodeAt: #_storedNodeAt: #keyAtPosition: #positionOf: #_window:from: #_engineAt:put: #_engineRemoveKey:) }.
@@ -2107,5 +2473,5 @@ PBLinking _initializeFineGrained: {
   { PBCountedSet. PBIndexedCollection _commonOperations , #(#add: #remove: #countOf: #totalCount #_totalCount #_step:removes:adds:op: #_transform:removes:adds: #_entryAt: #_bucketHash: #_pairs #_elementOf: #entriesDo: #_memberUnitKind) }.
   { PBRepeatedKeysDictionary. PBIndexedCollection _commonOperations , #(#totalCount #_recordsOf: #_nodeAt: #_recordedKey:) }.
   { PBList. PBIndexedCollection _commonOperations , #(#insertAt:value: #appendFirst: #appendLast: #extend: #sliceFrom:to: #head: #tail: #_position:upper:
-    #_checkPositionType: #_recordedPosition: #_structural:upper: #_wholeWithChanges: #_setPosition:value: #_appendValues:
+    #_checkPositionType: #_recordedPosition: #_structural:upper: #_setPosition:value: #_appendValues:
     #_appended #_setAppended: #_window:from: #_sliceBound:default:count:) } }.

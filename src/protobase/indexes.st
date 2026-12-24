@@ -277,6 +277,34 @@ PBIndex >> validate: aCollection
 PBIndex >> withReplaced: anOld with: aNew
   ^ (self withRemoved: anOld) withAdded: aNew.
 
+"Whether this index refuses two occurrences under one key: false but for a unique PBEqualityIndex."
+PBIndex >> isUnique
+  ^ false.
+
+"--- the definition (rc6 base.py Index.definition_data, spec R25) ---"
+
+"The fields of the definition (base.py _definition): name and key_spec; a kind adds its own."
+PBIndex class >> definitionFields
+  ^ #('name' 'key_spec').
+
+"The persisted definition of this index as plain data, the PBTuple (type name, ((field, value)...)),
+ for the precondition on a collection's index definitions (R25): the key spec as its data tuple (an
+ extractor by its name only); a field the index does not hold reads as _definitionDefault:."
+PBIndex >> _definitionData
+  ^ PBTuple withAll: { self class typeName.
+    PBTuple withAll: (self class definitionFields collect: [:f |
+      PBTuple withAll: { f. self _stateAt: f ifAbsent: [self _definitionDefault: f] }]) }.
+
+PBIndex >> _definitionDefault: aField
+  ^ nil.
+
+"Whether the index is maintained from precomputed keys alone (base.py reapplies_from_keys, read from
+ the index's own class only: _keyed_reapplication): PBEqualityIndex and PBRangeIndex, not a subclass
+ of theirs, nor a vector index (Task 14), nor any other kind. Engine code reads it by class identity
+ (PBIndexSet _isKeyed:), never by a send."
+PBIndex class >> reappliesFromKeys
+  ^ self == PBEqualityIndex or: [self == PBRangeIndex].
+
 "An empty index of the same definition (base.py empty)."
 PBIndex >> empty
   ^ self class name: self name keySpec: self keySpecObject.
@@ -426,17 +454,42 @@ PBKeyGroupIndex >> membersDo: aBlock
 
 "The index after one more occurrence of anElement, filed under its key (PBMissing included);
  an unorderable key files it in the side group. An element whose member key would nest too deep
- is PBValidationError naming the index (check_member_key)."
+ is PBValidationError naming the index (check_member_key). A unique index refuses a second element
+ under one key (keyed.py with_added)."
 PBKeyGroupIndex >> withAdded: anElement
-  | pair member mokey key okey groups node group |
+  ^ self withAdded: anElement key: (self keySpecObject extract: anElement) checkUnique: true.
+
+"The index after one occurrence of anElement fewer: the member whose member key is anElement's
+ (never an equal member with another token, D58). An element the index does not hold is
+ PBValidationError (keyed.py with_removed)."
+PBKeyGroupIndex >> withRemoved: anElement
+  ^ self withRemoved: anElement key: (self keySpecObject extract: anElement).
+
+"The index after replacing one occurrence of anOld by aNew: the keys of both are extracted, old
+ first, then the removal and the addition (keyed.py with_replaced)."
+PBKeyGroupIndex >> withReplaced: anOld with: aNew
+  | oldKey |
+  oldKey := self keySpecObject extract: anOld.
+  ^ self withReplaced: anOld key: oldKey with: aNew key: (self keySpecObject extract: aNew) checkUnique: true.
+
+"--- the hooks with keys computed already (keyed.py with_added_key, with_removed_key,
+ with_replaced_keys; rc6 R24, R49) ---
+
+ A commit's reapplication files the elements under the keys the preparation computed in the caller
+ (PBIndexSet keyed hooks): no extractor runs under the space root. aBoolean false skips the duplicate
+ check of a unique index (the reapplication checks uniqueness on the final state, _PBPreparedKeys)."
+
+PBKeyGroupIndex >> withAdded: anElement key: aKey checkUnique: aBoolean
+  | unique pair member mokey okey groups node group |
   "Each order key is computed once (the member key's and the key's) and handed to the tree
    operations, which would otherwise compute each again (keyAt:, then keyPut:)."
+  unique := self isUnique.
+  unique ifTrue: [self _checkUniqueKey: aKey].
   pair := PBMemberKeys memberKeyAndOrderKeyOf: anElement.
   member := pair at: 1.
   mokey := pair at: 2.
   PBMemberKeys checkDepth: anElement memberKey: member index: self.
-  key := self keySpecObject extract: anElement.
-  okey := PBMemberKeys orderKeyOrNil: key.
+  okey := PBMemberKeys orderKeyOrNil: aKey.
   okey isNil ifTrue: [
     ^ self _with: {
       'side' -> (PBKeyGroups group: self side with: anElement memberKey: member orderKey: mokey).
@@ -444,30 +497,55 @@ PBKeyGroupIndex >> withAdded: anElement
   groups := self groups.
   node := PBAvl keyAt: groups orderKey: okey.
   group := node isNil ifTrue: [PBKeyGroups empty] ifFalse: [node value].
-  groups := (PBAvl keyPut: groups key: key orderKey: okey
-    value: (PBKeyGroups group: group with: anElement memberKey: member orderKey: mokey)
-    nodeClass: PBCountedKeyNode) at: 1.
+  group := PBKeyGroups group: group with: anElement memberKey: member orderKey: mokey.
+  ((unique and: [aBoolean]) and: [(group at: 2) > 1 and: [(self class _countsForUniqueness: aKey)]])
+    ifTrue: [^ self _duplicate: aKey].
+  groups := (PBAvl keyPut: groups key: aKey orderKey: okey value: group nodeClass: PBCountedKeyNode) at: 1.
   ^ self _with: { 'groups' -> groups. 'total_count' -> (self totalCount + 1) }.
 
-"The index after one occurrence of anElement fewer: the member whose member key is anElement's
- (never an equal member with another token, D58). An element the index does not hold is
- PBValidationError (keyed.py with_removed)."
-PBKeyGroupIndex >> withRemoved: anElement
-  | key okey side groups node group |
-  key := self keySpecObject extract: anElement.
-  okey := PBMemberKeys orderKeyOrNil: key.
+PBKeyGroupIndex >> withRemoved: anElement key: aKey
+  | okey side groups node group |
+  okey := PBMemberKeys orderKeyOrNil: aKey.
   okey isNil ifTrue: [
     side := PBKeyGroups group: self side without: anElement.
-    side isNil ifTrue: [^ self _notHeld: anElement key: key].
+    side isNil ifTrue: [^ self _notHeld: anElement key: aKey].
     ^ self _with: { 'side' -> side. 'total_count' -> (self totalCount - 1) }].
   groups := self groups.
   node := PBAvl keyAt: groups orderKey: okey.
   group := node isNil ifTrue: [nil] ifFalse: [PBKeyGroups group: node value without: anElement].
-  group isNil ifTrue: [^ self _notHeld: anElement key: key].
+  group isNil ifTrue: [^ self _notHeld: anElement key: aKey].
   groups := (group at: 2) = 0
     ifTrue: [(PBAvl keyRemove: groups orderKey: okey) at: 1]
-    ifFalse: [(PBAvl keyPut: groups key: key orderKey: okey value: group nodeClass: PBCountedKeyNode) at: 1].
+    ifFalse: [(PBAvl keyPut: groups key: aKey orderKey: okey value: group nodeClass: PBCountedKeyNode) at: 1].
   ^ self _with: { 'groups' -> groups. 'total_count' -> (self totalCount - 1) }.
+
+PBKeyGroupIndex >> withReplaced: anOld key: anOldKey with: aNew key: aNewKey checkUnique: aBoolean
+  ^ (self withRemoved: anOld key: anOldKey) withAdded: aNew key: aNewKey checkUnique: aBoolean.
+
+"--- uniqueness (rc6 R29, B6; a unique PBEqualityIndex) ---"
+
+"Whether aKey counts for uniqueness: PBMissing and nil never do (keyed.py: key is not MISSING and
+ key is not None)."
+PBKeyGroupIndex class >> _countsForUniqueness: aKey
+  ^ aKey ~~ PBMissing default and: [aKey notNil].
+
+"A unique index files only orderable keys (keyed.py _check_unique_key): PBValidationError otherwise."
+PBKeyGroupIndex >> _checkUniqueKey: aKey
+  (PBMemberKeys orderKeyOrNil: aKey) isNil ifTrue: [
+    ^ PBValidationError signal: self _subject , ' is unique and cannot hold the key ' , (PBCodec _pyRepr: aKey)
+      , ': a key of a unique index must have an order (a list, a dict or NaN has none)'].
+
+PBKeyGroupIndex >> _duplicate: aKey
+  ^ PBValidationError signal: self _subject , ' is unique and already holds an element with the key '
+    , (PBCodec _pyRepr: aKey).
+
+"The group of the orderable aKey, the PBTuple (members, total), the empty group when absent (keyed.py
+ group_token_data): what a lookup by aKey reads, compared by token in a precondition (R28)."
+PBKeyGroupIndex >> groupTokenData: aKey
+  | okey |
+  okey := PBMemberKeys orderKeyOrNil: aKey.
+  okey isNil ifTrue: [^ PBKeyGroups empty].
+  ^ self _lookupKey: okey.
 
 PBKeyGroupIndex >> _notHeld: anElement key: aKey
   ^ PBValidationError signal: self _subject , ' does not hold ' , (PBKeys _preview: anElement) , ' under the key '
@@ -872,6 +950,55 @@ PBKeyGroupIndex subclass: #PBEqualityIndex.
 PBEqualityIndex class >> typeName
   ^ 'proto_db.indexing.EqualityIndex'.
 
+"An empty unique (aBoolean true) or plain equality index (equality.py EqualityIndex(name, key_spec,
+ unique)): aBoolean must be true or false. unique is part of the definition and persisted only when
+ true, as the state field after member_tokens (equality.py sets it after the key-group fields); an
+ index without it, an older one included, reads as not unique (spec R29, B6)."
+PBEqualityIndex class >> name: aString keySpec: aPBKeySpec unique: aBoolean
+  | fields |
+  (aBoolean == true or: [aBoolean == false]) ifFalse: [
+    ^ PBValidationError signal: 'PBEqualityIndex unique must be a Boolean, not ' , (PBCodec _pyRepr: aBoolean)].
+  self _checkName: aString keySpec: aPBKeySpec.
+  fields := self _emptyFieldsName: aString keySpec: aPBKeySpec.
+  aBoolean ifTrue: [fields := fields , { 'unique' -> true }].
+  ^ self _newWithFields: fields keySpec: aPBKeySpec.
+
+"The definition adds unique (equality.py _definition), false when it is not persisted."
+PBEqualityIndex class >> definitionFields
+  ^ #('name' 'key_spec' 'unique').
+
+PBEqualityIndex >> _definitionDefault: aField
+  ^ aField = 'unique' ifTrue: [false] ifFalse: [nil].
+
+"Whether the index is unique: its persisted unique is true (equality.py _is_unique: unique is True)."
+PBEqualityIndex >> isUnique
+  ^ (self _stateAt: 'unique') == true.
+
+"An empty index of the same definition, unique included."
+PBEqualityIndex >> empty
+  ^ self class name: self name keySpec: self keySpecObject unique: self isUnique.
+
+"See PBKeyGroupIndex >> build:; a unique index refuses duplicate and unorderable keys (equality.py
+ build): an element of the side group (its key has no order), then a group of more than one occurrence
+ under a key other than PBMissing and nil, in key order."
+PBEqualityIndex >> build: aCollection
+  | built |
+  built := super build: aCollection.
+  self isUnique ifFalse: [^ built].
+  PBKeyGroups group: built side do: [:element :count |
+    ^ self _checkUniqueKey: (self keySpecObject extract: element)].
+  PBAvl keysAndValuesDo: [:key :group |
+    ((group at: 2) > 1 and: [self class _countsForUniqueness: key]) ifTrue: [^ self _duplicate: key]]
+    over: built groups.
+  ^ built.
+
+"A unique index adds unique: true (equality.py explain)."
+PBEqualityIndex >> _explained
+  | info |
+  info := super _explained.
+  self isUnique ifTrue: [info := info , { 'unique' -> true }].
+  ^ info.
+
 "equality.py SUPPORTED_OPS: equality and presence; no ordered iteration."
 PBEqualityIndex class >> supportedOperators
   ^ #('==' 'in' '!=' '?N' '?!N').
@@ -923,6 +1050,10 @@ PBVectorIndex class >> typeName
 
 PBVectorIndex class >> requiredFields
   ^ #('name' 'key_spec' 'dim' 'metric' 'backend' 'params' 'store' 'invalid' 'total_count' 'centroids' 'trained_size').
+
+"The definition adds dim, metric, backend and params (vector.py _definition)."
+PBVectorIndex class >> definitionFields
+  ^ #('name' 'key_spec' 'dim' 'metric' 'backend' 'params').
 
 PBVectorIndex class >> persistedFields
   ^ #('name' 'key_spec' 'dim' 'metric' 'backend' 'params' 'store' 'invalid' 'total_count' 'centroids'

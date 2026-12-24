@@ -1,11 +1,12 @@
-"EXPECT: ok 33"
+"EXPECT: ok 36"
 "No user code under the space root (phase 4, Task 13; proto_db v2.0.0rc6 spec P-C, R24, R49, section 12 item
  3; ported from tests/unit/test_no_user_code_under_lock.py).
 
  A key extractor (PurityRecorder) records, at every call, whether the commit's round is running
  (space _inRound) and whether the space root is held (PBRootHeld isHeld). Each case runs an explicit
  interleaving -- open A, open B, B writes another unit of the same indexed root and commits, A commits --
- so A's intentions are reapplied over a changed current root (the commit trace shows #reapplied): the
+ so A's intentions are reapplied over a changed current root (the commit trace shows #reapplied, under the
+ root in the group mode): the
  extractor must have run (the preparation computed A's keys in the caller, R24) and never inside the round
  nor with the root held. The reapplied index must hold exactly what a fresh build over the final elements
  holds. Every case runs standalone (PBObjectSpace) and in the group mode (PurityGroupSpace: a filler commit
@@ -102,8 +103,12 @@ modes do: [:m |
     ok := [a commit. true] on: Error do: [:err | err return: err messageText].
     trace := space _commitTrace.
     space _traceCommits: false.
+    "Reapplied: in the caller by the pre-pass (standalone: the round then publishes the candidate), and
+     in the group mode under the space root too, over the filler's root."
     c that: 'rc6 test_index_keys_precomputed_no_extractor_under_lock[' , (case at: 1) , '] [' , m key , ']: A commits, reapplied'
-      is: { ok. trace includes: #reapplied } equals: #(true true).
+      is: { ok. trace anySatisfy: [:t | t first == #reapplied].
+        trace anySatisfy: [:t | t first == #reapplied and: [t last == true]] }
+      equals: { true. true. m key = 'group' }.
     c that: 'rc6 test_index_keys_precomputed_no_extractor_under_lock[' , (case at: 1) , '] [' , m key , ']: the preparation ran the extractor, never in the round nor under the root'
       is: { calls value notEmpty. calls value anySatisfy: [:call | call first or: [call last]] } equals: #(true false).
     c that: 'rc6 test_index_keys_precomputed_no_extractor_under_lock[' , (case at: 1) , '] [' , m key , ']: content and index'

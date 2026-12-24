@@ -29,12 +29,12 @@ R22	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_pa
 R22.cache	n/a deviation: IQ3 protoBaseST has no query result cache	-
 R22.semantic	deferred phase-5 semantic sessions over transactions are refused until then	-
 R23	covered	tests/unit/precondition_transactions.st,tests/unit/precondition_mutables.st
-R24	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
-R25	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
-R26	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
-R27	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
-R28	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
-R29	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
+R24	covered	tests/unit/precondition_indexes.st,tests/unit/purity_under_root.st,tests/unit/linked_collections.st,tests/unit/delta_equivalence.st
+R25	covered	tests/unit/precondition_indexes.st,tests/unit/delta_equivalence.st
+R26	covered	tests/unit/precondition_indexes.st
+R27	covered	tests/unit/extractor_purity.st
+R28	covered	tests/unit/precondition_indexes.st,tests/unit/linked_collections.st,tests/unit/delta_equivalence.st
+R29	covered	tests/unit/unique_index.st,tests/interop/unique_index_bytes.sh
 R30	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
 R31	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/unit/prepass_behaviour.st
 R32	covered	tests/unit/prepass.st,tests/unit/group_commit_standalone.st,tests/conformance/concurrency_scenarios_group.sh,tests/unit/prepass_behaviour.st
@@ -54,7 +54,7 @@ R45	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.
 R46	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R47	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R48	covered	tests/unit/precondition_list.st,tests/unit/linked_collections.st,tests/unit/tree_diff.st,tests/unit/delta_equivalence.st
-R49	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
+R49	covered	tests/unit/precondition_indexes.st,tests/unit/purity_under_root.st,tests/unit/unique_index.st
 R50	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
 R51	planned:19	tests/unit/cluster_preconditions.st
 R52	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
@@ -63,7 +63,7 @@ R54	n/a protoBaseST never had the intents mode	-
 R55	covered	tests/unit/precondition_leftovers.st,tests/interop/leftover_reserved_rc6.sh
 R56	planned:18	tests/interop/concurrency_scenarios_crossed.sh
 R57	n/a informative list of files, not a rule	-
-R58	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
+R58	covered	tests/unit/purity_under_root.st,tests/unit/idx_merge_extractor.st,tests/unit/precondition_sets.st
 R59	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
 R60	planned:18	tests/interop/concurrency_scenarios_crossed.sh
 R61	planned:18	tests/interop/concurrency_scenarios_crossed.sh
@@ -85,7 +85,7 @@ A-6	covered	tests/unit/prepass.st
 A-7	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 P-A	planned:16	tests/unit/serializability.st
 P-B	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-P-C	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
+P-C	covered	tests/unit/purity_under_root.st,tests/unit/extractor_purity.st,tests/unit/linked_collections.st
 P-D	covered	tests/unit/prepass.st
 P-E	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 P-F	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st
@@ -113,8 +113,8 @@ P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,test
 6.linked.count_len_iteration	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 6.linked.counted_set_has_count_of	covered	tests/unit/precondition_sets.st
 6.linked.dictionary_get_at_get_has	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-6.linked.equality_lookup	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
-6.linked.index_names_get_index	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
+6.linked.equality_lookup	covered	tests/unit/precondition_indexes.st,equality_lookup_conflicts_same_group,equality_lookup_other_group_composes
+6.linked.index_names_get_index	covered	tests/unit/precondition_indexes.st,index_names_conflicts_with_new_index
 6.linked.key_at_position_position_of	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 6.linked.list_get_at	covered	tests/unit/precondition_list.st,list_get_at_conflicts_with_set_at,list_get_at_composes_with_append
 6.linked.persisted_elsewhere	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st

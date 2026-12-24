@@ -143,16 +143,16 @@ test_precondition_list.py::test_repr_records_nothing	ported	tests/unit/precondit
 test_precondition_list.py::test_unassigned_branch_publishes_nothing_but_its_reads_stay	ported	tests/unit/precondition_list.st	rc6 test_unassigned_branch_publishes_nothing_but_its_reads_stay
 test_precondition_list.py::test_list_committed_with_appends_links_with_a_fresh_record	ported	tests/unit/precondition_list.st	rc6 test_list_committed_with_appends_links_with_a_fresh_record
 test_precondition_list.py::test_set_root_object_of_another_root_replaces	ported	tests/unit/precondition_list.st	rc6 test_set_root_object_of_another_root_replaces
-test_precondition_list.py::test_reapplication_keeps_indexes_in_step	deferred	13	reapplied appends and set_at keep the index; needs indexes
+test_precondition_list.py::test_reapplication_keeps_indexes_in_step	ported	tests/unit/precondition_indexes.st	rc6 test_reapplication_keeps_indexes_in_step [
 # test_precondition_indexes.py
-test_precondition_indexes.py::test_concurrent_add_index_conflicts_with_write	deferred	13	index definition changes conflict with writes
-test_precondition_indexes.py::test_write_records_index_definitions_and_composes_with_other_keys	deferred	13	an indexed write records #indexDefs and composes
-test_precondition_indexes.py::test_equality_lookup_conflicts_only_same_group	deferred	13	an equality lookup records its group
-test_precondition_indexes.py::test_lookup_on_a_written_version_expects_the_base_group	deferred	13	a lookup on own writes expects the base group
+test_precondition_indexes.py::test_concurrent_add_index_conflicts_with_write	ported	tests/unit/precondition_indexes.st	rc6 test_concurrent_add_index_conflicts_with_write [
+test_precondition_indexes.py::test_write_records_index_definitions_and_composes_with_other_keys	ported	tests/unit/precondition_indexes.st	rc6 test_write_records_index_definitions_and_composes_with_other_keys [
+test_precondition_indexes.py::test_equality_lookup_conflicts_only_same_group	ported	tests/unit/precondition_indexes.st	rc6 test_equality_lookup_conflicts_only_same_group [
+test_precondition_indexes.py::test_lookup_on_a_written_version_expects_the_base_group	ported	tests/unit/precondition_indexes.st	rc6 test_lookup_on_a_written_version_expects_the_base_group [
 test_precondition_indexes.py::test_range_index_eq_lookup_records_group	deferred	15	also asserts the key range of a greater-than query; needs range recording
-test_precondition_indexes.py::test_unindexed_lookup_records_whole	deferred	13	preconditions of indexed collections: an unindexed lookup records #whole
-test_precondition_indexes.py::test_get_index_records_whole	deferred	13	get_index records #whole, index_names only the definitions
-test_precondition_indexes.py::test_stale_format3_index_rebuilt_in_preparation	deferred	13	a format-3 index is rebuilt outside the lock
+test_precondition_indexes.py::test_unindexed_lookup_records_whole	ported	tests/unit/precondition_indexes.st	rc6 test_unindexed_lookup_records_whole [
+test_precondition_indexes.py::test_get_index_records_whole	ported	tests/unit/precondition_indexes.st	rc6 test_get_index_records_whole [
+test_precondition_indexes.py::test_stale_format3_index_rebuilt_in_preparation	ported	tests/unit/precondition_indexes.st	rc6 test_stale_format3_index_rebuilt_in_preparation [
 test_precondition_indexes.py::test_ivf_flat_write_takes_whole_collection	deferred	14	preconditions of indexed collections: an ivf_flat write takes #whole
 test_precondition_indexes.py::test_hnsw_and_exact_reapply_from_vector	deferred	14	exact and hnsw reapply from the prepared vector
 test_precondition_indexes.py::test_indexed_rkd_remove_key_conflicts_on_records	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
@@ -215,13 +215,13 @@ test_prepass.py::test_read_only_transaction_never_conflicts	ported	tests/unit/pr
 test_prepass.py::test_delta_validation_of_root_and_cell_units	ported	tests/unit/prepass.st	rc6 test_delta_validation_of_root_and_cell_units
 test_prepass.py::test_stale_prepass_delta_validation_decides_under_the_lock	ported	tests/unit/prepass.st	rc6 test_stale_prepass_delta_validation_decides_under_the_lock[conflicts]
 # test_extractor_purity.py
-test_extractor_purity.py::test_extractor_reading_transaction_fails_at_mutation	deferred	13	an extractor reading a root fails the mutation
-test_extractor_purity.py::test_extractor_resolving_mutable_fails	deferred	13	an extractor resolving a cell or listing names fails
-test_extractor_purity.py::test_extractor_reading_transaction_fails_in_query	deferred	13	an extractor reading in a query fails
-test_extractor_purity.py::test_pure_extractor_unaffected	deferred	13	a pure extractor works in queries and writes
-test_extractor_purity.py::test_extracting_nests_and_unwinds	deferred	13	the extracting guard nests and unwinds
-test_extractor_purity.py::test_extractor_calling_load_or_snapshot_mutable_fails	deferred	13	an extractor calling load or snapshot_mutable fails
-test_extractor_purity.py::test_pure_extractor_walks_cold_nested_stub	deferred	13	a pure extractor may load nested objects
+test_extractor_purity.py::test_extractor_reading_transaction_fails_at_mutation	ported	tests/unit/extractor_purity.st	rc6 test_extractor_reading_transaction_fails_at_mutation: the mutation signals PBUserError naming getRootObject:
+test_extractor_purity.py::test_extractor_resolving_mutable_fails	ported	tests/unit/extractor_purity.st	rc6 test_extractor_resolving_mutable_fails: 
+test_extractor_purity.py::test_extractor_reading_transaction_fails_in_query	ported	tests/unit/extractor_purity.st	rc6 test_extractor_reading_transaction_fails_in_query: a term matching through the extractor signals PBUserError
+test_extractor_purity.py::test_pure_extractor_unaffected	ported	tests/unit/extractor_purity.st	rc6 test_pure_extractor_unaffected: a pure extractor matches
+test_extractor_purity.py::test_extracting_nests_and_unwinds	ported	tests/unit/extractor_purity.st	rc6 test_extracting_nests_and_unwinds: inside, after a nested scope ended, a read is refused
+test_extractor_purity.py::test_extractor_calling_load_or_snapshot_mutable_fails	ported	tests/unit/extractor_purity.st	rc6 test_extractor_calling_load_or_snapshot_mutable_fails: snapshotMutable: signals PBUserError
+test_extractor_purity.py::test_pure_extractor_walks_cold_nested_stub	ported	tests/unit/extractor_purity.st	rc6 test_pure_extractor_walks_cold_nested_stub
 # test_index_catch_up.py
 test_index_catch_up.py::test_add_index_survives_concurrent_writes	deferred	14	add_index catches up with concurrent writes
 test_index_catch_up.py::test_add_index_with_prior_read_does_not_catch_up	deferred	14	index catch-up before the commit: a prior read forbids catch-up
@@ -242,15 +242,15 @@ test_index_catch_up.py::test_unique_index_retry_succeeds_once_the_duplicate_is_g
 test_index_catch_up.py::test_unique_index_catch_up_over_a_swap	deferred	14	catch-up over a swap of values
 test_index_catch_up.py::test_vector_index_catch_up	deferred	14	index catch-up before the commit: vector index catch-up per backend
 # test_unique_index.py
-test_unique_index.py::test_unique_concurrent_same_value_one_commits	deferred	13	two inserts of one value: one commits
-test_unique_index.py::test_unique_violation_own_view_is_validation_error	deferred	13	a duplicate in the own view is refused
-test_unique_index.py::test_unique_retry_sees_duplicate_validation_error	deferred	13	unique equality index under concurrency: the retry sees the duplicate
-test_unique_index.py::test_unique_missing_and_none_allowed	deferred	13	missing and nil keys may repeat
-test_unique_index.py::test_unique_int_float_duplicate	deferred	13	1 and 1.0 are one unique key
-test_unique_index.py::test_unique_unorderable_key_refused	deferred	13	unique equality index under concurrency: unorderable keys are refused
-test_unique_index.py::test_unique_replace_same_dictionary_key_allowed	deferred	13	replacing the same entry is allowed
-test_unique_index.py::test_unique_checked_on_the_final_reapplied_state	deferred	13	uniqueness is checked on the reapplied state
-test_unique_index.py::test_unique_attribute_persisted_and_old_index_reads_false	deferred	13	unique equality index under concurrency: the unique attribute persists
+test_unique_index.py::test_unique_concurrent_same_value_one_commits	ported	tests/unit/unique_index.st	rc6 test_unique_concurrent_same_value_one_commits: the content
+test_unique_index.py::test_unique_violation_own_view_is_validation_error	ported	tests/unit/unique_index.st	rc6 test_unique_violation_own_view_is_validation_error: a duplicate in the own view
+test_unique_index.py::test_unique_retry_sees_duplicate_validation_error	ported	tests/unit/unique_index.st	rc6 test_unique_retry_sees_duplicate_validation_error: the content
+test_unique_index.py::test_unique_missing_and_none_allowed	ported	tests/unit/unique_index.st	rc6 test_unique_missing_and_none_allowed
+test_unique_index.py::test_unique_int_float_duplicate	ported	tests/unit/unique_index.st	rc6 test_unique_int_float_duplicate: 1.0 duplicates 1 in the own view
+test_unique_index.py::test_unique_unorderable_key_refused	ported	tests/unit/unique_index.st	rc6 test_unique_unorderable_key_refused[
+test_unique_index.py::test_unique_replace_same_dictionary_key_allowed	ported	tests/unit/unique_index.st	rc6 test_unique_replace_same_dictionary_key_allowed: reapplied over a concurrent commit
+test_unique_index.py::test_unique_checked_on_the_final_reapplied_state	ported	tests/unit/unique_index.st	rc6 test_unique_checked_on_the_final_reapplied_state: A commits
+test_unique_index.py::test_unique_attribute_persisted_and_old_index_reads_false	ported	tests/unit/unique_index.st	rc6 test_unique_attribute_persisted_and_old_index_reads_false: a plain index is not unique, holds no unique field
 # test_transactions.py
 test_transactions.py::test_conflict_error_is_a_locking_error	ported	tests/unit/precondition_units.st	rc6 test_conflict_error_is_a_locking_error
 test_transactions.py::test_untouched_keys_keep_their_values	ported	tests/unit/precondition_transactions.st	rc6 test_untouched_keys_keep_their_values
@@ -468,11 +468,11 @@ test_format_v7.py::test_writer_without_version_7_rejected	deferred	17	a reader w
 test_format_v7.py::test_v7_root_round_trips_on_the_wire	deferred	19	a version-7 root on the cluster wire
 test_format_v7.py::test_protocol_version_17	deferred	20	root format version 7: protocol 17 refuses older messages
 # test_no_user_code_under_lock.py
-test_no_user_code_under_lock.py::test_index_keys_precomputed_no_extractor_under_lock	deferred	13	no extractor runs under the root, every collection kind
-test_no_user_code_under_lock.py::test_reapplication_without_a_concurrent_change_needs_no_extractor_under_lock	deferred	13	the unchanged case runs no extractor under the root
+test_no_user_code_under_lock.py::test_index_keys_precomputed_no_extractor_under_lock	ported	tests/unit/purity_under_root.st	rc6 test_index_keys_precomputed_no_extractor_under_lock[
+test_no_user_code_under_lock.py::test_reapplication_without_a_concurrent_change_needs_no_extractor_under_lock	ported	tests/unit/purity_under_root.st	rc6 test_reapplication_without_a_concurrent_change_needs_no_extractor_under_lock [
 test_no_user_code_under_lock.py::test_element_without_precomputed_key_conflicts	deferred	14	a removal without a prepared key conflicts (A-3)
 test_no_user_code_under_lock.py::test_user_code_entry_points_refuse_to_run_with_the_space_root_held	deferred	phase-5	asserts the guard of computed, intent, policy and rule entry points of the semantic layer
-test_no_user_code_under_lock.py::test_an_extractor_reached_under_the_root_fails_the_commit	deferred	13	an extractor reached under the root fails the commit
+test_no_user_code_under_lock.py::test_an_extractor_reached_under_the_root_fails_the_commit	ported	tests/unit/purity_under_root.st	rc6 test_an_extractor_reached_under_the_root_fails_the_commit [
 test_no_user_code_under_lock.py::test_the_install_audit_of_an_invariant_refuses_to_run_with_the_space_root_held	deferred	phase-5	an install audit is semantic layer work
 # test_intents_removed.py
 test_intents_removed.py::test_new_transaction_has_no_intents_parameter	n/a	never had the intents mode	protoBaseST never had an intents parameter to remove
@@ -488,24 +488,24 @@ test_standalone_group_commit.py::test_an_unexpected_error_of_one_commit_fails_on
 test_dictionary.py::test_every_call_is_logged	ported	tests/unit/precondition_dictionary.st	rc6 test_every_call_is_logged
 test_dictionary.py::test_reapply_per_key	ported	tests/unit/precondition_dictionary.st	rc6 test_reapply_per_key
 test_dictionary.py::test_blind_remove_wins_over_concurrent_insert	ported	tests/unit/precondition_dictionary.st	rc6 test_blind_remove_wins_over_concurrent_insert
-test_dictionary.py::test_reapply_keeps_indexes_consistent	deferred	13	reapplication keeps the index equal to the content
+test_dictionary.py::test_reapply_keeps_indexes_consistent	ported	tests/unit/precondition_indexes.st	rc6 test_dictionary.py test_reapply_keeps_indexes_consistent
 test_dictionary.py::test_keys_after_a_key_are_the_keys_strictly_after_it_in_order	deferred	15	keys after a key; needs keysAfter:
 # test_hash_dictionary.py
-test_hash_dictionary.py::test_reapply_per_key	deferred	13	reapplies keys and checks the index's live view; needs indexed reapplication
+test_hash_dictionary.py::test_reapply_per_key	ported	tests/unit/precondition_indexes.st	rc6 test_hash_dictionary.py test_reapply_per_key
 # test_list.py
 test_list.py::test_not_concurrent_optimized	n/a	Python-only API	it asserts a Python class hierarchy that protoST does not have
 # test_set.py
 test_set.py::test_algebra_logs_intent	ported	tests/unit/precondition_sets.st	rc6 test_algebra_logs_intent
-test_set.py::test_reapply_per_element_last_intent	deferred	13	last intent per element, with the index's live view; needs indexed reapplication
+test_set.py::test_reapply_per_element_last_intent	ported	tests/unit/precondition_indexes.st	rc6 test_set.py test_reapply_per_element_last_intent
 test_set.py::test_from_iterable	ported	tests/unit/precondition_sets.st	rc6 test_from_iterable
 # test_counted_set.py
-test_counted_set.py::test_concurrent_increments_both_count	deferred	13	increments reapply and the index's live view is checked; needs indexed reapplication
+test_counted_set.py::test_concurrent_increments_both_count	ported	tests/unit/precondition_indexes.st	rc6 test_counted_set.py test_concurrent_increments_both_count
 test_counted_set.py::test_decrements_clamp_at_zero	ported	tests/unit/precondition_sets.st	rc6 test_decrements_clamp_at_zero
 test_counted_set.py::test_removes_beyond_zero_then_add	ported	tests/unit/precondition_sets.st	rc6 test_removes_beyond_zero_then_add
 test_counted_set.py::test_reapply_matches_serial_replay	ported	tests/unit/precondition_sets.st	rc6 test_reapply_matches_serial_replay
 test_counted_set.py::test_from_iterable	ported	tests/unit/precondition_sets.st	rc6 test_from_iterable
-test_counted_set.py::test_replay_is_one_step_per_element	deferred	13	one step per element, checked through index events
-test_counted_set.py::test_random_replay_emits_no_events_for_survivors	deferred	13	index events of reapplication; needs indexed reapplication
+test_counted_set.py::test_replay_is_one_step_per_element	ported	tests/unit/precondition_indexes.st	rc6 test_counted_set.py test_replay_is_one_step_per_element
+test_counted_set.py::test_random_replay_emits_no_events_for_survivors	ported	tests/unit/precondition_indexes.st	rc6 test_counted_set.py test_random_replay_emits_no_events_for_survivors
 # test_repeated_keys_dictionary.py
 test_repeated_keys_dictionary.py::test_get_at_returns_counted_set_without_log	ported	tests/unit/precondition_sets.st	rc6 test_get_at_returns_counted_set_without_log
 test_repeated_keys_dictionary.py::test_reapply_nested_deltas	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
@@ -515,19 +515,19 @@ test_repeated_keys_dictionary.py::test_from_items	n/a	deviation: P4-10	PBRepeate
 test_repeated_keys_dictionary.py::test_remove_record_validates_record_on_absent_key	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_repeated_keys_dictionary.py::test_replay_does_not_churn_surviving_records	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 # test_collection_base.py
-test_collection_base.py::test_index_change_is_whole_and_never_reapplied	deferred	13	add_index on a linked set marks the version whole; reapplying it raises
+test_collection_base.py::test_index_change_is_whole_and_never_reapplied	ported	tests/unit/precondition_indexes.st	rc6 test_collection_base.py test_index_change_is_whole_and_never_reapplied
 test_collection_base.py::test_stub_has_no_changes_and_loads_lazily	ported	tests/unit/precondition_sets.st	rc6 test_stub_has_no_changes_and_loads_lazily: a loaded version has no intentions and keeps its index
 test_collection_base.py::test_logged_is_immutable_extension	ported	tests/unit/precondition_sets.st	rc6 test_logged_is_immutable_extension
 test_collection_base.py::test_blind_writes_log_intent_without_index_work	ported	tests/unit/precondition_sets.st	rc6 test_blind_writes_log_intent_without_index_work
 test_collection_base.py::test_blind_discard_wins_over_concurrent_add	ported	tests/unit/precondition_sets.st	rc6 test_blind_discard_wins_over_concurrent_add
-test_collection_base.py::test_blind_add_wins_over_concurrent_discard	deferred	13	reapplies a set add and checks the index's live view; needs indexed reapplication
+test_collection_base.py::test_blind_add_wins_over_concurrent_discard	ported	tests/unit/precondition_indexes.st	rc6 test_collection_base.py test_blind_add_wins_over_concurrent_discard
 test_collection_base.py::test_reapply_replays_net_effect	ported	tests/unit/precondition_sets.st	rc6 test_reapply_replays_net_effect
-test_collection_base.py::test_reapply_maintains_indexes	deferred	13	reapplication leaves the index equal to one built from the result
+test_collection_base.py::test_reapply_maintains_indexes	ported	tests/unit/precondition_indexes.st	rc6 test_collection_base.py test_reapply_maintains_indexes
 test_collection_base.py::test_reapply_on_other_type_raises	ported	tests/unit/precondition_sets.st	rc6 test_reapply_on_other_type_raises
-test_collection_base.py::test_index_changes_are_whole_not_reapplied	deferred	13	every index definition change makes the version whole
-test_collection_base.py::test_reapply_random_against_model	deferred	13	twenty seeds compare reapplied content and index with a model
+test_collection_base.py::test_index_changes_are_whole_not_reapplied	ported	tests/unit/precondition_indexes.st	rc6 test_collection_base.py test_index_changes_are_whole_not_reapplied[
+test_collection_base.py::test_reapply_random_against_model	ported	tests/unit/precondition_indexes.st	rc6 test_collection_base.py test_reapply_random_against_model (20 seeds)
 # test_collection_contract.py
-test_collection_contract.py::test_intention_contract	deferred	13	every mergeable factory, sets and counted sets included, is reapplied with indexes attached
+test_collection_contract.py::test_intention_contract	ported	tests/unit/precondition_indexes.st	rc6 test_collection_contract.py test_intention_contract[
 # test_errors.py
 test_errors.py::test_default_codes	ported	tests/unit/precondition_units.st	rc6 test_default_codes (9 of its 12 classes; ProtoConstraintError, ProtoNotAuthorizedError and ProtoWriteRefusedError have no counterpart)
 test_errors.py::test_explicit_code_wins_including_zero	ported	tests/unit/precondition_units.st	rc6 test_explicit_code_wins_including_zero

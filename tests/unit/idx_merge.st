@@ -13,7 +13,9 @@
  is PBConflictError naming the root, and it publishes nothing (rc6
  test_concurrent_replacements_conflict_and_publish_nothing). (6) A read-modify-write keeps the root's
  indexes, maintained by the mutators, every index equal to build: over the elements and validate
- passing; a concurrent read-modify-write conflicts naming #whole until linked collections (Task 9).
+ passing; a concurrent read-modify-write of another key composes: its intentions are reapplied, every
+ index maintained from keys computed in the caller (phase 4, Task 13; rc6 R24, R34; until Task 13 it
+ conflicted naming #whole).
  (7) A dictionary holding a vector index, written over an indexed root, replaces it with its own index
  (ruling IQ5a: the mutators maintain it as build:). (8) addIndex: and removeIndex: answer new versions
  and keep no log (the '@index_add' and '@index_remove' ops are retired with the merge). Spaces go to
@@ -111,7 +113,7 @@ c that: 'rc6 test_concurrent_replacements_conflict_and_publish_nothing'
   is: { err isNil ifTrue: [nil] ifFalse: [err unit]. space storage readRoot pointer = before }
   equals: { root value: 'r'. true }.
 
-"(6) A read-modify-write keeps the indexes; a concurrent one conflicts naming #whole."
+"(6) A read-modify-write keeps the indexes; a concurrent one of another key composes."
 db newTransactionDo: [:tr | tr setRootObject: 'p' value: (((seed inject: PBDictionary new into: [:acc :p |
   acc setAt: (p at: 'id') value: p]) addIndex: city) addIndex: age)].
 db newTransactionDo: [:tr | tr setRootObject: 'p' value: (((tr getRootObject: 'p') setAt: 200 value: (person value: 200 value: 'Rome' value: 30)) removeAt: 1)].
@@ -125,9 +127,10 @@ a setRootObject: 'p' value: ((a getRootObject: 'p') setAt: 300 value: (person va
 b setRootObject: 'p' value: ((b getRootObject: 'p') removeAt: 2).
 b commit.
 err := [a commit. nil] on: PBConflictError do: [:e | e return: e].
-c that: 'a concurrent read-modify-write of an indexed root conflicts naming #whole (until Task 9)'
-  is: { err isNil ifTrue: [nil] ifFalse: [err unit]. (db newTransaction getRootObject: 'p') count }
-  equals: { whole value: 'p'. 11 }.
+c that: 'a concurrent read-modify-write of another key of an indexed root composes, the indexes in step (Task 13)'
+  is: { err isNil ifTrue: [nil] ifFalse: [err unit]. (db newTransaction getRootObject: 'p') count.
+    agree value: (db newTransaction getRootObject: 'p') }
+  equals: { nil. 12. true }.
 
 "(7) A Dictionary indexed by the vector index of the conformance vector's 'hnsw' (its definition:
  addIndex: builds it over the dictionary's elements), written over the indexed root 'p'."

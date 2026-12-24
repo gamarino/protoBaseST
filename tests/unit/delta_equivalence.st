@@ -1,4 +1,4 @@
-"EXPECT: ok 10"
+"EXPECT: ok 11"
 "The delta validation decides as the full validation does (phase 4, Task 10; rc6 _verify_delta, R65): with
  the space's verifyDelta on (PBDatabase >> verifyDelta:), every delta validation is checked against a full
  validation of the same root under the root, and a difference (a conflict against none, or another unit or
@@ -23,7 +23,12 @@
  outcomes occurred; and the
  key-form change of review focus 4: a key read as 10, then removed and set again as 10.0 by a concurrent commit, is no conflict
  when the value is the same and a conflict on the read key when it is not, with the delta and the full
- validation alike (probed on rc6: tests/conformance rows R65; the stored key is 10.0 afterwards)."
+ validation alike (probed on rc6: tests/conformance rows R65; the stored key is 10.0 afterwards).
+ Task 13 adds an indexed root 'ix' (a Dictionary with a PBEqualityIndex and a PBRangeIndex on the element
+ over small numbers): reads by the planner (== and in lookups, recording #indexGroup and #indexDefs),
+ indexNames and getIndex:; writes setAt:value: and removeAt: (reapplied from prepared keys) and, now and
+ then, addIndex: or removeIndex: of a third index (the whole root); more than 200 transactions hold an
+ #indexGroup or #indexDefs unit."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -66,7 +71,7 @@ DeltaCommitter >> commit: aTransaction
 
 | c base space db rng pick any reads writes pairs mismatches deltas verified conflicts clean t t2 outcome
   focus key keys values modes stale grouped settle record atoms atomic nested value keyed setUnits listUnits
-  listed position |
+  listed position indexUnits small lookup indexed |
 c := Check new.
 base := FileSystem temp / ('pbst-delta-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 space := DeltaSpace storage: (PBFileStorage path: (base / 'pairs') pathString) lockTimeout: 600000.
@@ -99,6 +104,12 @@ atomic addAll: (values copyFrom: values size - 5 to: values size).
 nested := 0.
 setUnits := 0.
 listUnits := 0.
+indexUnits := 0.
+"The indexed root 'ix': its values and lookups draw small numbers (10 and 10.0 are one key)."
+small := #(0 1 2 3 4 1.0 2.0).
+indexed := [:x | | v | v := x getRootObject: 'ix'. ((PBAtom _isAtom: v) and: [v class == PBDictionary]) ifTrue: [v] ifFalse: [nil]].
+lookup := [:x :aTerm | (indexed value: x) ifNotNil: [:v |
+  (PBPlanner plan: v where: aTerm orderBy: nil limit: nil offset: 0) execute]].
 "The list root 'l', or nil when it holds another value; a position of it drawn: a base one mostly, else -1,
  the count (one past the end) or a position past it (a read records #whole, an out-of-range one raises)."
 listed := [:x | | l | l := x getRootObject: 'l'. ((PBAtom _isAtom: l) and: [l class == PBList]) ifTrue: [l] ifFalse: [nil]].
@@ -113,6 +124,8 @@ db newTransactionDo: [:x | | d h l |
   x setRootObject: 'r' value: x newDictionary.
   x setRootObject: 's' value: ((keys copyFrom: 1 to: 6) inject: x newSet into: [:acc :k | acc add: k]).
   x setRootObject: 'cs' value: ((keys copyFrom: 1 to: 6) inject: x newCountedSet into: [:acc :k | acc add: k]).
+  x setRootObject: 'ix' value: ((((keys copyFrom: 1 to: 6) inject: x newDictionary into: [:acc :k | acc setAt: k value: (any value: small)])
+    addIndex: (PBEqualityIndex name: 'e' keySpec: PBKeySpec element)) addIndex: (PBRangeIndex name: 'r' keySpec: PBKeySpec element)).
   0 to: 2 do: [:i | x setRootObject: 'o' , i printString value: i. x newMutable: 'c' , i printString value: i]].
 "A value and a key drawn; those holding an atom are counted."
 value := [| v | v := any value: values. ((atomic detect: [:e | e == v] ifNone: [nil]) notNil) ifTrue: [nested := nested + 1]. v].
@@ -143,7 +156,12 @@ reads := {
   [:x | x mutableNames].
   [:x | (x getRootObject: 's') ifNotNil: [:s | s has: (keyed value)]].
   [:x | | cs | cs := x getRootObject: 'cs'. ((PBAtom _isAtom: cs) and: [cs class == PBCountedSet]) ifTrue: [cs countOf: (keyed value)]].
-  [:x | | cs | cs := x getRootObject: 'cs'. ((PBAtom _isAtom: cs) and: [cs class == PBCountedSet]) ifTrue: [cs has: (keyed value)]] }.
+  [:x | | cs | cs := x getRootObject: 'cs'. ((PBAtom _isAtom: cs) and: [cs class == PBCountedSet]) ifTrue: [cs has: (keyed value)]].
+  [:x | lookup value: x value: (PBTerm path: nil op: '==' value: (any value: small))].
+  [:x | lookup value: x value: (PBTerm path: nil op: 'in' value: { any value: small. any value: small })].
+  [:x | lookup value: x value: (PBTerm path: nil op: '>=' value: (any value: small))].
+  [:x | (indexed value: x) ifNotNil: [:v | v indexNames]].
+  [:x | (indexed value: x) ifNotNil: [:v | v getIndex: 'e']] }.
 "A write, drawn: as the transaction's own write and as the concurrent one; each writes something."
 writes := {
   [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: (keyed value) value: (value value))].
@@ -197,7 +215,14 @@ writes := {
     x setRootObject: 'cs' value: (cs add: (keyed value))].
   [:x | | cs | cs := x getRootObject: 'cs'. ((PBAtom _isAtom: cs) and: [cs class == PBCountedSet]) ifFalse: [cs := x newCountedSet].
     x setRootObject: 'cs' value: ((cs remove: (keyed value)) remove: (keyed value))].
-  [:x | x setRootObject: 'cs' value: ((pick value: 1 value: 3) = 1 ifTrue: [x newSet add: 1] ifFalse: [x newCountedSet add: (keyed value)])] }.
+  [:x | x setRootObject: 'cs' value: ((pick value: 1 value: 3) = 1 ifTrue: [x newSet add: 1] ifFalse: [x newCountedSet add: (keyed value)])].
+  [:x | (indexed value: x) ifNotNil: [:v | x setRootObject: 'ix' value: (v setAt: (any value: (keys copyFrom: 1 to: 8)) value: (any value: small))]].
+  [:x | (indexed value: x) ifNotNil: [:v | x setRootObject: 'ix' value: (v removeAt: (any value: (keys copyFrom: 1 to: 8)))]].
+  [:x | (indexed value: x) ifNotNil: [:v | x setRootObject: 'ix' value: ((pick value: 1 value: 4) = 1
+    ifTrue: [(v indexNames includes: 'q')
+      ifTrue: [v removeIndex: 'q']
+      ifFalse: [v addIndex: (PBEqualityIndex name: 'q' keySpec: PBKeySpec element)]]
+    ifFalse: [v setAt: (any value: (keys copyFrom: 1 to: 8)) value: (any value: small)])]] }.
 "A transaction drawn: 1 to 4 reads, then one write."
 modes := [| x |
   x := db newTransaction.
@@ -205,6 +230,7 @@ modes := [| x |
   (any value: writes) value: x.
   (x _readLog preconditions anySatisfy: [:p | #(#element #count) includes: p key kind]) ifTrue: [setUnits := setUnits + 1].
   (x _readLog preconditions anySatisfy: [:p | p key kind == #position]) ifTrue: [listUnits := listUnits + 1].
+  (x _readLog preconditions anySatisfy: [:p | #(#indexGroup #indexDefs) includes: p key kind]) ifTrue: [indexUnits := indexUnits + 1].
   x].
 "A concurrent commit of 1 to 3 writes."
 settle := [db newTransactionDo: [:x | (pick value: 1 value: 3) timesRepeat: [(any value: writes) value: x]]].
@@ -248,6 +274,7 @@ deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0
   , conflicts printString , ', clean ' , clean printString , ', atoms drawn inside values or keys ' , nested printString
   , ', transactions holding a set or counted set unit ' , setUnits printString
   , ', transactions holding a list position unit ' , listUnits printString
+  , ', transactions holding an index unit ' , indexUnits printString
   , ', mismatches ' , mismatches size printString) displayNl.
 c that: '2000 seeded pairs, delta validation verified against the full one: no mismatch'
   is: mismatches asArray equals: #().
@@ -257,6 +284,8 @@ c that: 'the pairs read the units of a set and a counted set (#element, #count):
   is: setUnits > 200 equals: true.
 c that: 'the pairs read and write the positions of a list (#position): more than 200 transactions'
   is: listUnits > 200 equals: true.
+c that: 'the pairs read the index definitions and groups of an indexed root (#indexDefs, #indexGroup): more than 200 transactions'
+  is: indexUnits > 200 equals: true.
 c that: 'the pairs reach both outcomes'
   is: { conflicts > 100. clean > 100 } equals: #(true true).
 space close.

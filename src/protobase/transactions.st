@@ -328,7 +328,7 @@ PBTxState _initializeMarks.
 "=== PBTransaction ============================================================="
 
 Object subclass: #PBTransaction
-  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links'.
+  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared'.
 
 "A transaction on aDatabase's current version (PBDatabase >> newTransaction)."
 PBTransaction class >> _on: aDatabase
@@ -373,6 +373,9 @@ PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRo
   retry := Atom on: nil.
   "The linked copies of the collection roots read (PBLinking; rc6 _linked): root name -> copy."
   links := Atom on: _PBNameMap empty.
+  "The index keys the commit's preparation computed for each linked write (_prepareWrites, R24): root
+   name -> _PBPreparedKeys."
+  prepared := Atom on: _PBNameMap empty.
   ^ self.
 
 "Database.run's attempt this transaction is (cluster/round.st's held retries): aCaller, the one
@@ -549,6 +552,7 @@ PBTransaction >> _observe: aUnit token: aTokenBlock
  root records #root with the token of its base value, #absent for an absent root (R37)."
 PBTransaction >> getRootObject: aName
   | st value |
+  PBPurity checkNotExtracting: 'getRootObject:'.
   _PBNameCheck check: aName what: 'root'.
   st := self _activeState.
   (st writes includesKey: aName) ifTrue: [^ self _written: (st writes at: aName)].
@@ -564,6 +568,7 @@ PBTransaction >> getRootObject: aName
  does not (rc6 root_names)."
 PBTransaction >> rootNames
   self _activeState.
+  PBPurity checkNotExtracting: 'rootNames'.
   self _observe: (PBUnit kind: #rootNames root: nil key: nil index: nil)
     token: [PBTokens of: (PBTuple withAll: objects keys)].
   ^ self _namesOf: objects written: self _activeState writes.
@@ -574,6 +579,7 @@ PBTransaction >> rootNames
  value, whose first observation records #cell (rc6 get_mutable)."
 PBTransaction >> getMutable: aName
   | value seen |
+  PBPurity checkNotExtracting: 'getMutable:'.
   _PBNameCheck check: aName what: 'mutable'.
   seen := self _cellObservation: aName.
   bookkeeping swap: [:st | | current |
@@ -586,6 +592,7 @@ PBTransaction >> getMutable: aName
  and not recorded (rc6 snapshot_mutable). A caller that needs the read validated at commit reads the cell
  with getMutable: too."
 PBTransaction >> snapshotMutable: aName
+  PBPurity checkNotExtracting: 'snapshotMutable:'.
   _PBNameCheck check: aName what: 'mutable'.
   self _activeState.
   ^ mutables getAt: aName.
@@ -594,6 +601,7 @@ PBTransaction >> snapshotMutable: aName
  of the base's name tuple (rc6 mutable_names)."
 PBTransaction >> mutableNames
   self _activeState.
+  PBPurity checkNotExtracting: 'mutableNames'.
   self _observe: (PBUnit kind: #cellNames root: nil key: nil index: nil)
     token: [PBTokens of: (PBTuple withAll: mutables keys)].
   ^ self _namesOf: mutables written: self _activeState mwrites.
@@ -846,9 +854,7 @@ PBTransaction >> _prepass
   - A-7: every linked version of this transaction that a written root or cell holds, at any depth
     (PBLinking linkedVersionsIn:do:), other than the top-level linked write of its own root, publishes
     its whole content: the #whole unit of its source root is recorded (PBLinking recordPersisted:).
-  - A linked write of a root whose base collection holds an index cannot be reapplied before the
-    commit carries index keys (Task 13): it records the #whole unit of the root, so it is published as
-    is (R46)."
+  - the linked writes of the roots: _prepareWrites (R24, R25, R26)."
 PBTransaction >> _prepareCommit
   | st |
   st := bookkeeping value.
@@ -857,27 +863,51 @@ PBTransaction >> _prepareCommit
       PBLinking linkedVersionsIn: value do: [:each | | link |
         link := each _link.
         (link transaction == self and: [(each == value and: [link root = name]) not]) ifTrue: [
-          PBLinking recordPersisted: link]].
-      ((self _isLinkedWrite: value root: name) and: [(self _readLog isWhole: name) not]) ifTrue: [
-        (self _hasIndexes: (objects getAt: name default: PBTxState missing)) ifTrue: [
-          self _recordPersisted: (PBLinking wholeUnitOf: name) expected: (self _baseWholeToken: name)]]]].
+          PBLinking recordPersisted: link]]]].
   st mwrites keysAndValuesDo: [:name :value |
     value == PBTxState removed ifFalse: [
       PBLinking linkedVersionsIn: value do: [:each |
         each _link transaction == self ifTrue: [PBLinking recordPersisted: each _link]]]].
+  self _prepareWrites.
 
-"Whether aValue is a collection holding at least one index (recording nothing). Outside the root only:
- the type test is a message to the value."
-PBTransaction >> _hasIndexes: aValue
-  (aValue isClassObject not and: [aValue isKindOf: PBIndexedCollection]) ifFalse: [^ false].
-  ^ self _holdsIndexes: aValue.
-
-"Whether the collection aCollection holds at least one index (recording nothing): the engine's _indexes,
- no type test (the build asks it under the root of a value of a class it already compared by identity)."
-PBTransaction >> _holdsIndexes: aCollection
-  | set |
-  set := aCollection _indexes.
-  ^ set notNil and: [set isEmpty not].
+"The preparation of the linked writes (rc6 _prepare_writes, spec section 8 phase 2), in the caller, before
+ the space root is taken, in root name order:
+  - a linked write marked whole (an index change, an unlisted operation) records the #whole unit of its
+    root, expecting the base's token (P-B, R26);
+  - a linked write with intentions whose root the transaction does not read whole: when its intentions can
+    be reapplied from precomputed keys (_reappliesFromKeysOn: its base), the key of every element they
+    touch in every index of the base is computed now, with the extractors, and kept for the commit's build
+    (prepared; R24), and the #indexDefs unit is recorded, expecting the base's definitions, so a
+    concurrent change of the index definitions conflicts (R25); otherwise (an index that cannot be
+    maintained from keys, a vector index or a kind of the application's, an index written by format 3:
+    R30, B7, B8) the write is replaced by its whole version, every format-3 index rebuilt now, and the
+    #whole unit is recorded: it is published as is.
+ The catch-up of an index change (R69) is Task 14's."
+PBTransaction >> _prepareWrites
+  | writes names |
+  writes := bookkeeping value writes.
+  names := OrderedCollection new.
+  writes keysAndValuesDo: [:name :value | (self _isLinkedWrite: value root: name) ifTrue: [names addLast: name]].
+  names := names asArray sort: [:a :b | a <= b].
+  names do: [:name | | value |
+    value := writes at: name.
+    value _isWhole ifTrue: [
+      self _recordPersisted: (PBLinking wholeUnitOf: name) expected: (self _baseWholeToken: name)]].
+  names do: [:name | | value base unit |
+    value := writes at: name.
+    ((value _isWhole or: [self _readLog isWhole: name]) or: [value _changes isEmpty]) ifFalse: [
+      base := self _baseRootValue: name.
+      (value _reappliesFromKeysOn: base)
+        ifTrue: [| keys |
+          keys := value _preparedKeysOn: base.
+          prepared swap: [:map | map _with: name value: keys].
+          unit := PBUnit kind: #indexDefs root: name key: nil index: nil.
+          (self _readLog includes: unit) ifFalse: [
+            self _recordPersisted: unit expected: base _indexDefinitionsToken]]
+        ifFalse: [| whole |
+          whole := value _wholeRebuilt.
+          bookkeeping swap: [:st | st withWrite: name value: whole].
+          self _recordPersisted: (PBLinking wholeUnitOf: name) expected: (self _baseWholeToken: name)]]].
 
 "=== the build (on the publisher, under the root lock) ========================"
 
@@ -1004,26 +1034,31 @@ PBTransaction >> _describe: aConflictOrNil
 "What the write of aValue to the root aName publishes (rc6 _write_plan, _applied_maps): a linked write
  that is not whole (neither its version nor its root in aLog) and whose base is not the current version
  (aBoolean false) is reapplied on the current collection (R34, R46): the net operations of its record of
- intentions, replayed with the collection's own mutators. Any other value is published as written. The
- preconditions were checked first (R12: #rootPresence holds, so the current value is a collection of the
- type the transaction read). A current collection holding an index cannot take the reapplication before
- Task 13's index keys: the commit conflicts on the #whole unit of the root (the extractors would run under
- the root, P-C)."
+ intentions, replayed with the collection's own mutators, every index key taken from the keys its
+ preparation computed (_reappliedOn:keys:, R24, R49: no extractor runs under the root), and every unique
+ index checked on the final state (R29). Any other value is published as written. The preconditions were
+ checked first (R12: #rootPresence holds, so the current value is a collection of the type the transaction
+ read; R25: #indexDefs holds, so the current indexes are those the keys were prepared for). An intention
+ the keys cannot serve (_PBIntentionConflict) is a PBConflictError on its unit, rc6's text."
 PBTransaction >> _published: aValue root: aName current: aCurrentObjects log: aLog fresh: aBoolean
-  | current unit |
+  | current keys |
   (self _isLinkedWrite: aValue root: aName) ifFalse: [^ aValue].
   (aBoolean or: [aValue _isWhole or: [aLog isWhole: aName]]) ifTrue: [^ aValue].
   current := aCurrentObjects getAt: aName default: PBTxState missing.
-  unit := PBLinking wholeUnitOf: aName.
   current class == aValue class ifFalse: [
     ^ (self _conflict: 'Root ' , (PBCodec repr: aName) , ' of database ' , (PBCodec repr: database name)
-      , ' cannot take this transaction''s changes: it holds another type now' unit: unit) signal].
-  (self _holdsIndexes: current) ifTrue: [
-    ^ (self _conflict: 'Root ' , (PBCodec repr: aName) , ' of database ' , (PBCodec repr: database name)
-      , ' cannot take this transaction''s changes: it holds an index, whose keys a reapplication would compute under the root'
-      unit: unit) signal].
+      , ' cannot take this transaction''s changes: it holds another type now' unit: (PBLinking wholeUnitOf: aName)) signal].
   database space _traceReapplication: self.
-  ^ aValue _reappliedOn: current.
+  keys := (prepared value includesKey: aName)
+    ifTrue: [prepared value at: aName]
+    ifFalse: [_PBPreparedKeys entries: #()].
+  ^ [aValue _reappliedOn: current keys: keys]
+    on: _PBIntentionConflict do: [:e | | unit |
+      unit := e kind == #indexGroup
+        ifTrue: [PBUnit kind: #indexGroup root: aName key: e key index: e index]
+        ifFalse: [PBLinking wholeUnitOf: aName].
+      e return: (self _conflict: 'Root ' , (PBCodec repr: aName) , ' of database ' , (PBCodec repr: database name)
+        , ' cannot take this transaction''s changes: ' , (e detailWith: [:v | self _unitKeyText: v]) unit: unit) signal].
 
 "The full validation of aLog against the current root map anObjects and mutable table aCells (rc6
  _check_roots, then _check_mutables): PBConflictError naming the first root unit, in recording order,
@@ -1064,6 +1099,8 @@ PBTransaction >> _rootViolation: aUnit expected: anExpected in: anObjects
   kind == #rootPresence ifTrue: [^ self _presenceViolation: aUnit expected: anExpected in: anObjects].
   (PBTransaction collectionUnitNounOf: kind) isNil ifFalse: [
     ^ self _keyViolation: aUnit expected: anExpected in: anObjects].
+  (kind == #indexDefs or: [kind == #indexGroup]) ifTrue: [
+    ^ self _indexViolation: aUnit expected: anExpected in: anObjects].
   (kind == #root or: [kind == #whole])
     ifTrue: [holds := PBTokens same: anExpected as: (PBTokens of: (anObjects getAt: aUnit root default: PBTxState missing))]
     ifFalse: [
@@ -1088,6 +1125,27 @@ PBTransaction >> _presenceViolation: aUnit expected: anExpected in: anObjects
   base := objects getAt: aUnit root default: PBTxState missing.
   (base ~~ PBTxState missing and: [current class == base class]) ifTrue: [^ nil].
   ^ self _conflict: 'Root ' , (PBCodec repr: aUnit root) , ' of database ' , (PBCodec repr: database name)
+    , ' was changed by a concurrent commit' unit: aUnit.
+
+"The #indexDefs or #indexGroup unit (rc6 _root_violation): the root holds a collection of a fine-grained
+ class (PBLinking isFineGrained:, which sends nothing to the value: its listed engine reads cannot be
+ redefined) whose definitions token (_indexDefinitionsToken) or token of the group of the unit's key in the
+ unit's index (_indexGroupToken:key:) is anExpected; an absent root, another value, or a group that is no
+ unit (nil) conflicts."
+PBTransaction >> _indexViolation: aUnit expected: anExpected in: anObjects
+  | current actual |
+  current := anObjects getAt: aUnit root default: PBTxState missing.
+  actual := nil.
+  ((PBAtom _isAtom: current) and: [PBLinking isFineGrained: current class]) ifTrue: [
+    actual := aUnit kind == #indexDefs
+      ifTrue: [current _indexDefinitionsToken]
+      ifFalse: [current _indexGroupToken: aUnit index key: aUnit key]].
+  (actual notNil and: [anExpected notNil and: [PBTokens same: anExpected as: actual]]) ifTrue: [^ nil].
+  aUnit kind == #indexDefs ifTrue: [
+    ^ self _conflict: 'The index definitions of root ' , (PBCodec repr: aUnit root) , ' of database '
+      , (PBCodec repr: database name) , ' was changed by a concurrent commit' unit: aUnit].
+  ^ self _conflict: 'The group of key ' , (self _unitKeyText: aUnit key) , ' in index ' , (PBCodec repr: aUnit index)
+    , ' of root ' , (PBCodec repr: aUnit root) , ' of database ' , (PBCodec repr: database name)
     , ' was changed by a concurrent commit' unit: aUnit.
 
 "The noun of the collection unit kind aKind in a conflict's text (rc6 _UNIT_NOUNS), nil for a kind that is

@@ -1,4 +1,4 @@
-"EXPECT: ok 31"
+"EXPECT: ok 26"
 "Unique equality indexes (phase 4, Task 13; proto_db v2.0.0rc6 spec R29, B6, section 12 item 7; ported from
  tests/unit/test_unique_index.py, with the brief's cases).
 
@@ -59,7 +59,7 @@ outcome := db newTransactionDo: [:x | | dict r |
   x setRootObject: 'd' value: (dict setAt: 'b' value: 7).
   r].
 c that: 'rc6 test_unique_violation_own_view_is_validation_error: a duplicate in the own view'
-  is: outcome first equals: 'Index ''u'' (EqualityIndex on element) is unique and already holds an element with the key 5'.
+  is: outcome first equals: 'Index ''u'' (EqualityIndex on <element>) is unique and already holds an element with the key 5'.
 c that: 'rc6 test_unique_violation_own_view_is_validation_error: a duplicate of the own write'
   is: (outcome last notNil and: [outcome last includesSubstring: 'unique']) equals: true.
 c that: 'rc6 test_unique_violation_own_view_is_validation_error: the content' is: (content value: db) equals: { 'a' -> 5. 'b' -> 7 }.

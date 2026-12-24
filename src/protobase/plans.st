@@ -423,9 +423,10 @@ PBCollectionScan >> collection
 PBCollectionScan >> do: aBlock
   collection do: aBlock.
 
-"A scan produces and touches every element: rows = cost = count."
+"A scan produces and touches every element: rows = cost = count (the engine's read: planning records
+ nothing, rc6 B4)."
 PBCollectionScan >> _estimateWith: aMemo
-  ^ PBEstimate rows: collection count cost: collection count.
+  ^ PBEstimate rows: collection _count cost: collection _count.
 
 "'collection' is proto_db's class name of the collection (type(c).__name__: the last segment of
  its typeName, 'List', 'Dictionary', ...; ruling 2026-11-19), 'rows' its count, 'indexes' its
@@ -441,9 +442,9 @@ PBCollectionScan >> _explainWith: aMemo
 PBCollectionScan >> _rankWindowFrom: aStart to: aStop
   ^ collection _scanWindowFrom: aStart to: aStop.
 
-"The count when the collection can seek (its count is then its number of elements)."
+"The count when the collection can seek (its count is then its number of elements; the engine's read)."
 PBCollectionScan >> exactRows
-  ^ (collection _scanWindowFrom: 0 to: 0) isNil ifTrue: [nil] ifFalse: [collection count].
+  ^ (collection _scanWindowFrom: 0 to: 0) isNil ifTrue: [nil] ifFalse: [collection _count].
 
 "=== PBIndexPlan (plans.py IndexPlan) ========================================"
 

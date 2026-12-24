@@ -1,4 +1,4 @@
-"EXPECT: ok 141"
+"EXPECT: ok 150"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -242,7 +242,7 @@ LinkedProbedList >> _pbIsLargeNodeValue
   LinkedRebuildingDictionary. LinkedProbedList } do: [:each |
   PBTypeRegistry register: each].
 
-| c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3
+| c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3 heldCalls indexCase
   before d cleared persist variants seedA tr2 pspace pdb held rkdDir listCase rebuilt |
 c := Check new.
 base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
@@ -821,6 +821,58 @@ c that: 'the probed list subclass is fine-grained' is: (PBLinking isFineGrained:
     'no conflict'. true. [:y | { y getRootObject: 'pr'. y getRootObject: 'pr'. 'x' }] } } do: [:row |
   #(false true) do: [:verify | listCase value: row value: verify]].
 c that: 'the window closed with the lock, after the list cases' is: pspace storage building equals: false.
+"P-C on the indexed reapplication (Task 13): a LinkedProbedDictionary holding a PBEqualityIndex on the element
+ and one on an extractor that records whether the root is held at each call, changed concurrently after the
+ pre-pass, so the commit is decided under the root by the diff (#indexDefs, #indexGroup, #key) and its
+ intentions reapplied there from the keys its preparation computed (R24, R49). Each case runs with the
+ delta verification off and on. indexCase: { label. A's step. B's step (after A's pre-pass). the outcome
+ expected. whether A is reapplied. the content expected (key -> value, sorted) or nil }."
+heldCalls := Atom on: #().
+PBKeySpec registerExtractor: 'tests.linked.held' block: [:v | heldCalls swap: [:old | old copyWith: PBRootHeld isHeld]. v] version: nil.
+indexCase := [:row :verify | | out |
+  pdb verifyDelta: verify.
+  pdb newTransactionDo: [:y | y setRootObject: 'pi' value: (((((y _new: LinkedProbedDictionary) setAt: 'a' value: 5)
+    setAt: 'b' value: 6) addIndex: (PBEqualityIndex name: 'e' keySpec: PBKeySpec element))
+    addIndex: (PBEqualityIndex name: 'h' keySpec: (PBKeySpec extractor: 'tests.linked.held')))].
+  a := pdb newTransaction.
+  (row at: 2) value: a.
+  pspace before: [pdb newTransactionDo: [:y | (row at: 3) value: y]].
+  heldCalls swap: [:old | #()].
+  pspace _traceCommits: true.
+  out := ([conflict value: a] on: Error do: [:err | err return: err messageText])
+    ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
+  c that: 'P-C, indexes (' , (row at: 1) , ', verifyDelta: ' , verify printString , '): decided under the root by the diff, no extractor there'
+    is: { out. held value: #delta. held value: #reapplied. held value: #verified. heldCalls value includes: true.
+      (row at: 6) isNil ifTrue: [nil] ifFalse: [pdb newTransactionDo: [:y | | d pairs |
+        d := y getRootObject: 'pi'.
+        pairs := OrderedCollection new.
+        d keysAndValuesDo: [:k :v | pairs add: k -> v].
+        { pairs asArray. [(d getIndex: 'e') validate: d elements. (d getIndex: 'h') validate: d elements. true]
+          on: Error do: [:err | err return: err messageText] }]] }
+    equals: { row at: 4. 1. (row at: 5) ifTrue: [1] ifFalse: [0]. verify ifTrue: [1] ifFalse: [0]. false.
+      (row at: 6) isNil ifTrue: [nil] ifFalse: [{ row at: 6. true }] }.
+  pdb verifyDelta: false].
+{ { 'writers of two keys compose, the indexes from prepared keys'.
+    [:x | x setRootObject: 'pi' value: (((x getRootObject: 'pi') setAt: 'a' value: 7) setAt: 'n' value: 8)].
+    [:y | y setRootObject: 'pi' value: ((y getRootObject: 'pi') setAt: 'b' value: 9)].
+    'no conflict'. true. { 'a' -> 7. 'b' -> 9. 'n' -> 8 } }.
+  { 'a lookup of another group composes'.
+    [:x | (PBPlanner plan: (x getRootObject: 'pi') where: (PBTerm path: nil op: '==' value: 5) orderBy: nil limit: nil offset: 0) execute.
+      x setRootObject: 'w' value: 1].
+    [:y | y setRootObject: 'pi' value: ((y getRootObject: 'pi') setAt: 'c' value: 7)].
+    'no conflict'. false. nil }.
+  { 'a lookup of a changed group conflicts on #indexGroup'.
+    [:x | (PBPlanner plan: (x getRootObject: 'pi') where: (PBTerm path: nil op: '==' value: 5) orderBy: nil limit: nil offset: 0) execute.
+      x setRootObject: 'w' value: 2].
+    [:y | y setRootObject: 'pi' value: ((y getRootObject: 'pi') setAt: 'c' value: 5)].
+    #indexGroup. false. nil }.
+  { 'a write over a concurrent addIndex: conflicts on #indexDefs'.
+    [:x | x setRootObject: 'pi' value: ((x getRootObject: 'pi') setAt: 'n' value: 1)].
+    [:y | y setRootObject: 'pi' value: ((y getRootObject: 'pi') addIndex: (PBRangeIndex name: 'r' keySpec: PBKeySpec element))].
+    #indexDefs. false. nil } } do: [:row |
+  #(false true) do: [:verify | indexCase value: row value: verify]].
+PBKeySpec unregisterExtractor: 'tests.linked.held'.
+c that: 'the window closed with the lock, after the index cases' is: pspace storage building equals: false.
 pspace close.
 
 "P-C on the #records path (review I1 of Task 11): a transaction reads a stored multimap (written by proto_db

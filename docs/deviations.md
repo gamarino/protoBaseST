@@ -9,8 +9,8 @@ cluster) say so where the release matters.
 The rule behind the whole list is the design spec's: **refuse, never diverge**. A value, type,
 version or operation the prototype cannot handle exactly signals an explicit error naming it. It
 never stores something else in its place, and it never lets a commit through where `proto_db` would
-refuse it. Until a collection's fine units land (ranges in phase 4's Task 15, index keys in Task 13;
-sets, counted sets and repeated-keys dictionary reads landed in Task 11, list positions in Task 12) it may conflict
+refuse it. Until a collection's fine units land (ranges in phase 4's Task 15; sets, counted sets and
+repeated-keys dictionary reads landed in Task 11, list positions in Task 12, index keys and groups in Task 13) it may conflict
 where `proto_db` composes (a coarser unit, rule P-A of `proto_db`'s precondition model: an extra conflict,
 never a lost update).
 
@@ -181,8 +181,11 @@ explicit.
   is rc6's (R40-R47, A-7); these differ. (1) A repeated-keys dictionary stays read only (P4-10): its reads
   record `#records`, and no linked version of one is written. (Sets and counted sets have their own units
   since Task 11, lists their positions since Task 12, P4-60.)
-  (2) A linked write over a collection that holds an index records or conflicts on `#whole` until Task 13
-  (P4-41): *cost*, the same. (3) The engine's own maps (a database root's roots and cells) keep no record of
+  (2) *Retired (phase 4, Task 13):* "a linked write over a collection that holds an index records or
+  conflicts on `#whole`". Its intentions are now reapplied from index keys prepared in the caller, as rc6's
+  (R24, R49); what still takes `#whole` (a vector index, an index class of the application's, a format-3
+  index) is rc6's own rule (R30, B7, B8), except the vector index, which rc6 maintains from keys and
+  protoBaseST does not yet (Task 14, P4-65). (3) The engine's own maps (a database root's roots and cells) keep no record of
   intentions (P4-36): rc6 keeps one, which here would grow with every commit. (4) A-7 runs in the commit's
   preparation, in the caller, walking the written values, not in the encoder (the saves stay on the round
   runner, P4-47), and only the committing transaction's links record (P4-42); rc6's "saved early"
@@ -1380,8 +1383,7 @@ The detail:
     error sent nothing; any other error, a failed flush included, leaves the outcome unknown.
   - **An entry's build error in a cluster round fails only that commit** (indexed queries
     ruling IQ1; the maintainer's decision of 2026-11-19). An error that one entry's build raises,
-    of any class, even one that is not a `PBDBError` (until Task 8, an extractor's exception in a merge onto an
-    indexed current), fails that commit alone, and the round builds the next entry
+    of any class, even one that is not a `PBDBError`, fails that commit alone, and the round builds the next entry
     (`PBCoordinatorCore >> roundBuildFailed:in:now:`). `proto_db` rc4's `_permit_round`
     (`transactions.py:1660-1717`) catches only `ProtoConflictError` and `ProtoDBError` per entry
     and fails the whole round on any other error. *Why:* the maintainer's decision, for one rule in
@@ -1393,8 +1395,12 @@ The detail:
     Unchanged: a base read that failed with `PBUnexpectedError` after the permission expired is
     still a retryable conflict (R212), and the re-commit's error still ends the round. *Cost:* a
     commit whose round-mate's build failed with, say, a `ZeroDivide` commits here where `proto_db`
-    rc4 would fail it with that error (`tests/unit/idx_merge_extractor.st` case (c),
-    `tests/unit/cluster_round_rules.st` case 30).
+    rc4 would fail it with that error (`tests/unit/cluster_round_rules.st` case 30). *Retired (phase 4,
+    Task 13):* "an extractor's exception in a build" as an example of such an error. No extractor runs in a
+    build any more (rc6 R24, P-C): the commit's preparation computes the keys in the caller, where an
+    exception fails that commit before it is queued, and an extractor reached under the root is
+    `PBUnexpectedError` (`tests/unit/purity_under_root.st`); `tests/unit/idx_merge_extractor.st` case (c)
+    keeps the round rule with a non-extractor error.
   - A permission that arrives after the round closed is ended `#none` at once; `proto_db`'s
     closing thread never asked for one.
   - rc4's R148 texts ('its kept permission is still being ended', '... s of it spent waiting
@@ -1601,11 +1607,14 @@ The detail:
 | Benchmark sizes (Task 8) | Bench Q1 measures 10^2 to 10^4 records by default, not the spec's 10^2 to 10^5 (spec 7.3); Q5 (Task 9) measures 2000 and 10^4. | At Task 8 a 10^5 process with only the one index Q1 uses took 336 s and peaked at 5.4 GB in protoST (the budget is about 5 GB), and a run needs ten per size ([Q1-Q4](#q1-q4-queries-indexed-against-a-forced-scan)). Since the atom weight work (Tasks 11 and 12) one run at 10^5 is feasible: at Task 10 both implementations' index and scan units together took 6 minutes and verified ([the final comparison](#the-final-comparison-plan-task-10)); five interleaved runs would add about half an hour to Q1. | The default largest size is 10^4; `QUERY_Q1_SIZES` adds 10^5, measured once at Task 10. |
 | Deferred | No query result cache, and so no `extractor_generation` (the registration generation that keys it); no `GroupBy`, `Agg`, `Join`, `Unnest` (`select_many`) or `ValuesScan`; no computed values, `startswith` / `endswith` or field-to-field comparisons; no collection `rebuilt` (misfiled format-3 repair) (ruling IQ3, spec 3.2). | Each is either not portable today or not an optimisation; a block condition covers computed values meanwhile. | Programs that need them wait, or use a block. |
 
-Worth knowing: an extractor runs in the caller, in the mutator that changes the collection, and
-never inside a commit (P-C). *Retired (phase 4, Task 8):* until then it also ran inside the commit
-when a blind write was merged onto a collection with an extractor index, and an exception it raised
-failed only that commit (ruling IQ1; plan call IP2); the merge is gone (R11).
-Purity is a documented contract ([queries.md](queries.md#extractors-and-their-purity-contract)).
+*Retired (phase 4, Task 13):* the note "Worth knowing: an extractor runs in the caller, in the mutator
+that changes the collection, and never inside a commit". It is no difference from `proto_db` any more:
+rc6 runs extractors in the caller too, in the mutator and in the commit's preparation (R24), refuses a
+transaction read from inside one (R27, `PBUserError`) and an extractor reached with the space root held
+(P-C, `PBUnexpectedError`), as protoBaseST now does
+([queries.md](queries.md#extractors-and-their-purity-contract)). *Retired earlier (phase 4, Task 8):*
+the merge of a blind write, which ran extractors inside the commit and failed only that commit on their
+exception (ruling IQ1; plan call IP2); rc6 retired it (R11).
 
 ## Errors and messages
 
