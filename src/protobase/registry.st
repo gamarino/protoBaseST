@@ -695,6 +695,60 @@ PBAtom >> knownOid
 PBAtom >> tag
   ^ PBTypeRegistry tagFor: self class.
 
+"=== the engine's reads of an atom (P-C) ======================================
+
+ The engine reads an atom under the space root (the validation, the reapplication and the save of a
+ commit) without a message an application class could redefine: the class by class identity, the
+ instance variables PBAtom declares by instVarAt:, the tag from the registry's class-to-tag map (P4-46).
+ class, superclass, identityHash, instVarAt: and allInstVarNames are taken as primitives."
+
+"Whether aValue is an atom, by its class's superclass chain (class identity)."
+PBAtom class >> _isAtom: aValue
+  | cls |
+  cls := aValue class.
+  [cls isNil] whileFalse: [
+    cls == PBAtom ifTrue: [^ true].
+    cls := cls superclass].
+  ^ false.
+
+"Whether aValue is an opaque atom (PBOpaqueAtom or a subclass), by class identity."
+PBAtom class >> _isOpaque: aValue
+  | cls |
+  cls := aValue class.
+  [cls isNil] whileFalse: [
+    cls == PBOpaqueAtom ifTrue: [^ true].
+    cls := cls superclass].
+  ^ false.
+
+"The instance variable aName of anAtom as aClass (PBAtom or an engine subclass) declares it."
+PBAtom class >> _field: aName of: anAtom in: aClass
+  ^ anAtom instVarAt: (aClass allInstVarNames indexOf: aName).
+
+"pointer, read by the engine: the stub's pointer, else the place its save recorded (a _PBPlace, engine
+ class), else nil."
+PBAtom class >> _pointerOf: anAtom
+  | p place |
+  p := self _field: 'pointer' of: anAtom in: PBAtom.
+  p isNil ifFalse: [^ p].
+  place := self _field: 'saved' of: anAtom in: PBAtom.
+  place isNil ifTrue: [^ nil].
+  ^ place pointer.
+
+"tag, read by the engine: an atom whose tag is its own (an opaque atom's referenced name, an entity
+ record's type name: engine classes, found on the superclass chain by identity) reads it from its instance
+ variable; any other atom's class gives it through the class-to-tag map (PBTypeRegistry tagFor:, which
+ refuses a class not registered under its typeName)."
+PBAtom class >> _tagOf: anAtom
+  | cls entity |
+  entity := Smalltalk at: #PBEntityRecord ifAbsent: [nil].
+  cls := anAtom class.
+  [cls isNil] whileFalse: [
+    cls == PBOpaqueAtom ifTrue: [^ self _field: 'referencedName' of: anAtom in: PBOpaqueAtom].
+    (entity notNil and: [cls == entity]) ifTrue: [^ self _field: 'recordTypeName' of: anAtom in: entity].
+    cls == PBAtom ifTrue: [^ PBTypeRegistry tagFor: anAtom class].
+    cls := cls superclass].
+  ^ PBTypeRegistry tagFor: anAtom class.
+
 PBAtom >> isLoaded
   ^ memo notNil.
 
@@ -836,6 +890,10 @@ PBAtom >> _stateAt: aName ifAbsent: aBlock
 "The atom's oid (16 bytes): the record's for a stored atom (a stub loads it);
  for an atom that is not stored, the one drawn on first need (ProtoBase D21)."
 PBAtom >> oid
+  ^ self _oid.
+
+"oid, for the engine: the save sends this one, never oid, which an application class may redefine (P-C)."
+PBAtom >> _oid
   | m |
   oid isNil ifFalse: [^ oid].
   pointer isNil ifTrue: [^ self _publishOid: self _newOid].
@@ -994,7 +1052,7 @@ PBAtom >> _saveInto: aStorage
             "The class is checked before any dependent is written or bound to
              aStorage, as ProtoBase's _save checks the declared type name before
              it encodes the state."
-            atom tag.
+            PBAtom _tagOf: atom.
             atom _refuseParentsOnSave.
             st := atom _state.
             refs := OrderedCollection new.
@@ -1007,7 +1065,7 @@ PBAtom >> _saveInto: aStorage
         atom := stack removeLast.
         "A dependent met twice is saved once: the second visit finds it saved."
         (atom _pointerIn: aStorage) isNil ifTrue: [atom _push: st into: aStorage]]].
-  ^ self pointer.
+  ^ self _pointerIn: aStorage.
 
 "The pointer of this atom in aStorage, or nil while it is not saved; an atom
  that belongs to another storage (stored there, or made by a transaction of
@@ -1040,7 +1098,7 @@ PBAtom >> _storedElsewhere: aStorage
  second save meets (_pointerIn:)."
 PBAtom >> _push: aState into: aStorage
   | ptr place |
-  ptr := aStorage pushAtom: (PBAtomEnvelope _ofAtomTag: self tag oid: self oid state: aState).
+  ptr := aStorage pushAtom: (PBAtomEnvelope _ofAtomTag: (PBAtom _tagOf: self) oid: self _oid state: aState).
   place := _PBPlace pointer: ptr storage: aStorage.
   (self _publishSaved: place) == place ifTrue: [
     aStorage _pbSaved: self state: aState at: ptr.

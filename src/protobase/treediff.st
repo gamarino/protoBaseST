@@ -128,9 +128,10 @@ Object subclass: #PBTreeDiff.
 PBTreeDiff class >> sameSubtree: a as: b
   | pointer |
   a == b ifTrue: [^ true].
-  ((a isKindOf: PBAtom) and: [b isKindOf: PBAtom]) ifFalse: [^ false].
-  pointer := a pointer.
-  ^ pointer notNil and: [pointer = b pointer].
+  "Engine reads, no message to a or b (P-C: the commit diffs root maps under the space root)."
+  ((PBAtom _isAtom: a) and: [PBAtom _isAtom: b]) ifFalse: [^ false].
+  pointer := PBAtom _pointerOf: a.
+  ^ pointer notNil and: [pointer = (PBAtom _pointerOf: b)].
 
 PBTreeDiff class >> changedKeysFrom: oldRoot to: newRoot
   | out |

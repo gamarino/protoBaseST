@@ -338,7 +338,8 @@ PBObjectSpace >> _deadline
  its outcome: true when published; the entry's error otherwise
  (PBTimeoutError when the root lock was not taken by its deadline). Without a
  coordinator, a commit or a new database over a space.root of version 5 or
- above is refused before the entry is queued (_checkWritable:). A cluster
+ above is refused before the entry is queued (_checkWritable:; a transaction's commit before its
+ pre-pass, _checkWritableForCommit). A cluster
  node reads the committed root, never space.root, per commit (proto_db
  current_root; tests/unit/cluster_reads.st counts the storage reads): its
  tier and its round refuse such a root instead. The
@@ -348,9 +349,17 @@ PBObjectSpace >> _deadline
  other actors meanwhile. A failure of the enqueue itself rejects the entry's
  Future, so this wait always ends."
 PBObjectSpace >> _commitEntry: anEntry
-  coordinator isNil ifTrue: [self _checkWritable: storage readRoot].
+  "A transaction's commit was checked before its pre-pass (_checkWritableForCommit)."
+  (coordinator isNil and: [anEntry transaction isNil]) ifTrue: [self _checkWritable: storage readRoot].
   (runner enqueue: anEntry) catch: [:e | anEntry future rejectWith: e].
   ^ anEntry future wait.
+
+"The refusal of a commit over a space.root of version 5 or above (_checkWritable:), before the commit's
+ pre-pass: the format refuses the write whatever the transaction read, so a refused commit never
+ validates (a stale read reports PBNotSupportedError, not PBConflictError; phase 4 Task 10, decision
+ P4-53). Nothing for a cluster node (its tier and round refuse such a root)."
+PBObjectSpace >> _checkWritableForCommit
+  coordinator isNil ifTrue: [self _checkWritable: storage readRoot].
 
 "The last published root a commit's pre-pass validates against (R0; rc6 _published_record), for
  aTransaction: the storage's root record, nil for an empty space. A space with a coordinator answers

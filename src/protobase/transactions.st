@@ -783,6 +783,8 @@ PBTransaction >> _commitThrough: aBlock
    bookkeeping swap: [:current | st := current. current withState: #committing].
    "R23: no intention, nothing validated, nothing published."
    st hasNoWrites ifFalse: [
+     "A space.root this port cannot write is refused before anything is validated (P4-53)."
+     space _checkWritableForCommit.
      "R31: the pre-pass, in the caller; a conflict here never takes the space root."
      candidate := self _prepass.
      aBlock value: (PBCommitEntry transaction: self
@@ -793,6 +795,16 @@ PBTransaction >> _commitThrough: aBlock
     ensure: [bookkeeping swap: [:current | current withState: (committed ifTrue: [#committed] ifFalse: [#aborted])]].
 
 "=== the pre-pass (in the caller) =============================================="
+
+"Loads, here in the caller, what publishing a candidate on aSpaceRoot reads beyond what the pre-pass
+ already walked: the round writes the new database root into the space root's database map, whose index
+ set (empty: an engine map holds no index) that write consults. Loaded now, the round that publishes the
+ candidate reads nothing from the storage (R64, R39)."
+PBTransaction >> _preloadForCandidate: aSpaceRoot
+  | set |
+  set := aSpaceRoot databases _indexes.
+  (set notNil and: [set isSaved]) ifTrue: [set _loaded].
+  ^ self.
 
 "The pre-pass (rc6 _prepass, R31, R64; commitplan.st), in the caller, without the space root: the last
  published root R0 (PBObjectSpace >> _publishedRecordFor:), every precondition validated against it (a
@@ -818,10 +830,7 @@ PBTransaction >> _prepass
         unit: nil database: database name) signal].
       self _checkPreconditions: st log roots: r0root objects cells: r0root mutables].
   maps := self _appliedOn: r0root log: st log.
-  "The round that publishes the candidate writes the new database root into R0's database map, whose
-   index set (empty: an engine map holds no index) that write consults: read here, outside the root, so
-   that round reads nothing from the storage (R64)."
-  r0space databases _indexes isEmpty.
+  self _preloadForCandidate: r0space.
   space _traceCommit: { #prepass. self. record pointer }.
   ^ PBCandidate pointer: record pointer space: r0space root: r0root objects: maps first mutables: maps last
     plan: (PBDeltaPlan preconditions: st log preconditions ranges: st log ranges).

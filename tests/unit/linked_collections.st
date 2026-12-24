@@ -1,4 +1,4 @@
-"EXPECT: ok 89"
+"EXPECT: ok 90"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -92,15 +92,45 @@ LinkedProbedDictionary >> isKindOf: aClass
 LinkedProbedDictionary >> isClassObject
   self class validating ifTrue: [^ self error: 'isClassObject ran in the validation, under the space root'].
   ^ super isClassObject.
+LinkedProbedDictionary >> tag
+  self class validating ifTrue: [^ self error: 'tag ran in the validation, under the space root'].
+  ^ super tag.
 LinkedProbedDictionary >> _pbIsLargeNodeValue
   self class validating ifTrue: [^ self error: '_pbIsLargeNodeValue ran in the validation, under the space root'].
   ^ false.
 
-{ LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary. LinkedProbedDictionary } do: [:each |
+"An object root (it redefines pointer, a listed operation: N5) whose pointer and tag fail under the root:
+ the save of a root map that refers to it, under the root, must read neither (P-C)."
+PBDictionary subclass: #LinkedProbedRoot.
+LinkedProbedRoot class >> typeName
+  ^ 'tests.linked.ProbedRoot'.
+LinkedProbedRoot >> pointer
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'pointer ran under the space root'].
+  ^ super pointer.
+LinkedProbedRoot >> tag
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'tag ran under the space root'].
+  ^ super tag.
+
+"The probe's space: before: aBlock runs aBlock once, after the next commit's pre-pass and before the commit
+ is queued (rc6 before_lock_step; tests/unit/prepass.st), so the commit is decided on a root that moved:
+ validated by the diff, reapplied and saved under the root (phase 4 Task 10)."
+PBObjectSpace subclass: #LinkedProbeSpace instanceVariableNames: 'pending'.
+LinkedProbeSpace >> before: aBlock
+  pending isNil ifTrue: [pending := Atom on: nil].
+  pending swap: [:old | aBlock].
+LinkedProbeSpace >> _commitEntry: anEntry
+  | action |
+  (anEntry transaction notNil and: [pending notNil]) ifTrue: [
+    action := nil.
+    pending swap: [:old | action := old. nil].
+    action isNil ifFalse: [action value]].
+  ^ super _commitEntry: anEntry.
+
+{ LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary. LinkedProbedDictionary. LinkedProbedRoot } do: [:each |
   PBTypeRegistry register: each].
 
 | c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3
-  before d cleared persist variants seedA tr2 pspace pdb |
+  before d cleared persist variants seedA tr2 pspace pdb held |
 c := Check new.
 base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -398,53 +428,69 @@ c that: 'rc6 test_preparation_save_of_plain_values_leaves_removals_alone'
   is: { db newTransaction getRootObject: 'b'. db newTransaction getMutable: 'cell'. content value: 'a' }
   equals: { nil. nil. { 'x' -> 1 } }.
 
-"P-C: the validation of #rootPresence and #key, and the reapplication, run no code of a fine-grained
- subclass (its class-side typeName, its isKindOf:) while the root is held."
-pspace := PBObjectSpace storage: (LinkedProbeStorage path: (base / 'probe') pathString).
+"P-C: the validation of #rootPresence and #key, the reapplication and the save of what it built run no code
+ of a fine-grained subclass (its class-side typeName, its isKindOf:, isClassObject, tag, pointer) while the
+ root is held. Each concurrent change lands after the commit's pre-pass (LinkedProbeSpace before:), so the
+ commit is decided under the root: the space's trace shows #delta, and #reapplied with the root held (Task 10;
+ before it, a change committed first made the pre-pass decide in the caller)."
+pspace := LinkedProbeSpace storage: (LinkedProbeStorage path: (base / 'probe') pathString).
 pdb := pspace newDatabase: 'db'.
 LinkedProbedDictionary probe: pspace storage.
+held := [:kind | (pspace _commitTrace ifNil: [#()]) count: [:e | e first == kind and: [kind ~~ #reapplied or: [e last == true]]]].
 c that: 'the probed subclass is fine-grained' is: (PBLinking isFineGrained: LinkedProbedDictionary) equals: true.
 pdb newTransactionDo: [:y | y setRootObject: 'pd' value: (((y _new: LinkedProbedDictionary) setAt: 'k' value: 1) setAt: 'j' value: 1)].
-a := pdb newTransaction. b := pdb newTransaction.
+a := pdb newTransaction.
 c that: 'a reads a key of the probed root' is: ((a getRootObject: 'pd') getAt: 'k') equals: 1.
 a setRootObject: 'o' value: 1.
-b setRootObject: 'pd' value: ((b getRootObject: 'pd') setAt: 'j' value: 2).
-b commit.
-c that: 'validating #rootPresence and #key runs no subclass code under the root'
-  is: ([conflict value: a] on: Error do: [:err | err return: err messageText]) equals: 'no conflict'.
+pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'j' value: 2)]].
+pspace _traceCommits: true.
+c that: 'validating #rootPresence and #key by the diff runs no subclass code under the root'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta }
+  equals: #('no conflict' 1).
 a := pdb newTransaction.
 a setRootObject: 'pd' value: ((a getRootObject: 'pd') setAt: 'x' value: 3).
-pdb newTransactionDo: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'j' value: 5)].
-c that: 'reapplying on the probed subclass runs no subclass code under the root'
-  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. ((pdb newTransaction getRootObject: 'pd') getAt: 'x') }
-  equals: #('no conflict' 3).
+pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'j' value: 5)]].
+pspace _traceCommits: true.
+c that: 'reapplying on the probed subclass and saving it under the root runs no subclass code'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta. held value: #reapplied.
+    pdb newTransactionDo: [:y | { (y getRootObject: 'pd') getAt: 'x'. (y getRootObject: 'pd') getAt: 'j' }] }
+  equals: #('no conflict' 1 1 #(3 5)).
 c that: 'the probe saw a validation window, now closed' is: { pspace storage sawWindow. pspace storage building } equals: #(true false).
-"Task 10: the window holds the saves. A probed root written by a commit decided on a root that moved
- (validated by the diff, reapplied under the root, its records encoded by the save) and one decided on its
- pre-pass root (the candidate's maps saved before the lock): no subclass code runs under the root."
-a := pdb newTransaction.
-a setRootObject: 'pd' value: ((a getRootObject: 'pd') setAt: 'y' value: 4).
-pdb newTransactionDo: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'z' value: 6)].
-c that: 'saving a reapplied probed root runs no subclass code under the root'
-  is: { [conflict value: a] on: Error do: [:err | err return: err messageText].
-    pdb newTransactionDo: [:y | { (y getRootObject: 'pd') getAt: 'y'. (y getRootObject: 'pd') getAt: 'z' }] }
-  equals: #('no conflict' #(4 6)).
 a := pdb newTransaction.
 a setRootObject: 'pe' value: ((a _new: LinkedProbedDictionary) setAt: 'k' value: 7).
-c that: 'publishing a new probed root runs no subclass code under the root'
-  is: { [conflict value: a] on: Error do: [:err | err return: err messageText].
-    pdb newTransactionDo: [:y | (y getRootObject: 'pe') getAt: 'k'] }
-  equals: #('no conflict' 7).
+pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'other' value: 1]].
+pspace _traceCommits: true.
+c that: 'saving a new probed root under the root, after the diff, runs no subclass code'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta.
+    pdb newTransactionDo: [:y | (y getRootObject: 'pe') ifNotNil: [:pd | pd getAt: 'k']] }
+  equals: #('no conflict' 1 7).
+a := pdb newTransaction.
+a setRootObject: 'pf' value: ((a _new: LinkedProbedDictionary) setAt: 'k' value: 8).
+pspace _traceCommits: true.
+c that: 'publishing a new probed root as its candidate runs no subclass code under the root'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #candidate.
+    pdb newTransactionDo: [:y | (y getRootObject: 'pf') ifNotNil: [:pd | pd getAt: 'k']] }
+  equals: #('no conflict' 1 8).
+a := pdb newTransaction.
+a getRootObject: 'other'.
+a setRootObject: 'pr' value: ((a _new: LinkedProbedRoot) setAt: 'k' value: 9).
+pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'more' value: 1]].
+pspace _traceCommits: true.
+c that: 'saving a root map that refers to an object root under the root reads neither its pointer nor its tag'
+  is: { (PBLinking isFineGrained: LinkedProbedRoot). [conflict value: a] on: Error do: [:err | err return: err messageText].
+    held value: #delta. pdb newTransactionDo: [:y | (y getRootObject: 'pr') ifNotNil: [:pd | pd getAt: 'k']] }
+  equals: #(false 'no conflict' 1 9).
 c that: 'the window closed with the lock' is: pspace storage building equals: false.
 pdb newTransactionDo: [:y | y setRootObject: 'pd' value: (y newDictionary setAt: 'k' value: 1)].
-a := pdb newTransaction. b := pdb newTransaction.
+a := pdb newTransaction.
 a getRootObject: 'pd'.
 a setRootObject: 'o' value: 2.
-b setRootObject: 'pd' value: ((b _new: LinkedProbedDictionary) setAt: 'k' value: 1).
-b commit.
-c that: 'a replacement by another class conflicts on #rootPresence, running no subclass code'
-  is: ([conflict value: a] on: Error do: [:err | err return: err messageText])
-  equals: (PBUnit kind: #rootPresence root: 'pd' key: nil index: nil).
+pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'pd' value: ((y _new: LinkedProbedDictionary) setAt: 'k' value: 1)]].
+pspace _traceCommits: true.
+c that: 'a replacement by another class conflicts on #rootPresence by the diff, running no subclass code'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta }
+  equals: { PBUnit kind: #rootPresence root: 'pd' key: nil index: nil. 1 }.
+pspace close.
 
 "R47: a read through a linked version after its transaction ended records nothing and signals nothing."
 #(#commit #abort) do: [:end | | logged |

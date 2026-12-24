@@ -1,4 +1,4 @@
-"EXPECT: ok 24"
+"EXPECT: ok 26"
 "A space whose root is version 5 or above is read, never written (phase 1 of the rc6 parity
  programme; docs/deviations.md, Transactions and storage). On a copy of the rc6 vector spaces
  attribution (root version 8) and registry (root version 7): a transaction that sets a root fails at
@@ -10,6 +10,13 @@
  a root upgraded between the check and the publish is write_refused_race.st."
 Import from: 'protobase'.
 Import from: '_check'.
+
+"A space whose commit pre-pass would conflict (phase 4 Task 10, review M6): its published-root seam signals
+ PBConflictError, so a commit that reached the pre-pass would end in a conflict; the refusal of a version 5
+ to 8 root comes first."
+PBObjectSpace subclass: #PrepassConflictSpace.
+PrepassConflictSpace >> _publishedRecordFor: aTransaction
+  ^ (PBConflictError text: 'the pre-pass ran' unit: nil database: aTransaction database name) signal.
 
 | c base copy digests refusal dir before space db tr name v4 |
 c := Check new.
@@ -54,6 +61,13 @@ refusal := [:aBlock |
    tr := db newTransaction.
    tr rootNames.
    c that: label , ': a transaction that wrote nothing commits' is: (tr commit; isActive) equals: false.
+   c that: label , ': the refusal comes before the pre-pass (no conflict reported)'
+     is: ([| s2 t2 | s2 := PrepassConflictSpace storage: (PBFileStorage path: dir pathString).
+         [t2 := (s2 openDatabase: name) newTransaction.
+          t2 rootNames.
+          t2 setRootObject: 'written' value: 1.
+          refusal value: [t2 commit]] ensure: [s2 close]] value)
+     equals: (PBFormat writeRefusalFor: version).
    c that: label , ': nothing was committed' is: (space listDatabases includes: 'x') equals: false]
     ensure: [space close].
   c that: label , ': every file is byte-identical' is: (digests value: dir) equals: before.

@@ -30,7 +30,11 @@
   large-value box test and the reapplication send no message to the value (P4-46). Test seams, per space and
   off by default: `PBDatabase >> verifyDelta:` (every delta validation checked against the full one), the
   commit trace, the round flag (P4-14) and `PBRootHeld`. The conformance scenarios run in the group mode too
-  (`tests/conformance/concurrency_scenarios_group.sh`).
+  (`tests/conformance/concurrency_scenarios_group.sh`). Fix round 1: the diff and the save under the root read
+  atoms through the engine (`PBAtom _isAtom:`, `_pointerOf:`, `_tagOf:`), so an application atom's `tag`,
+  `pointer`, `oid` and `isKindOf:` are never sent there (P4-46); the P-C probe takes the delta path. A commit
+  over a `space.root` of version 5 or above is refused before its pre-pass, so a stale read reports
+  `PBNotSupportedError`, never `PBConflictError` (P4-53).
 
 - **Linked collections: nothing of the application under the root; `state` records** (phase 4, Task 9 fix
   round 1; `proto_db` rc6 P-C, base.py `__getattr__`, R47). The commit's validation and reapplication send no

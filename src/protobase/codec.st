@@ -562,7 +562,9 @@ PBCodec class >> wireOf: aValue atomRef: aBlock for: aHolder
   (aValue == true or: [aValue == false]) ifTrue: [^ aValue].
   (aValue isInteger and: [aValue between: self _intMin and: self _intMax]) ifTrue: [^ aValue].
   aValue isFloat ifTrue: [^ aValue].
-  ((aValue isKindOf: PBAtom) and: [(aValue isKindOf: PBOpaqueAtom) not and: [aValue isPBReference == true]]) ifTrue: [
+  "An atom, by class identity (PBAtom _isAtom:, _isOpaque:): a build's references are encoded under the
+   space root, where no message goes to an application atom (P-C)."
+  ((PBAtom _isAtom: aValue) and: [(PBAtom _isOpaque: aValue) not]) ifTrue: [
     ^ aBlock value: aValue].
   ^ self toWire: aValue atomRef: aBlock for: aHolder.
 
@@ -576,14 +578,18 @@ PBCodec class >> tokenRef
   ^ [:anAtom | self _tagged: '@ref' body: nil].
 
 PBCodec class >> _pointerRefOf: anAtom
-  | ptr |
-  ptr := anAtom pointer.
+  | ptr atom |
+  "An atom through the engine's reads (PBAtom _pointerOf:, _tagOf:): a reference is encoded under the space
+   root when a commit's build is saved, so no message goes to it (P-C). Another reference (a
+   PBUnresolvedRef, values.st) is the engine's own and answers pointer and tag."
+  atom := PBAtom _isAtom: anAtom.
+  ptr := atom ifTrue: [PBAtom _pointerOf: anAtom] ifFalse: [anAtom pointer].
   ptr isNil ifTrue: [
     ^ PBValidationError signal: 'PBCodec: ' , anAtom printString , ' is not saved: it has no pointer to refer to'].
   "The canonical spelling (format spec, 'The name a writer puts in a reference'),
    whatever was registered when the reference was read; a name every reader
    refuses is PBValidationError."
-  ^ self _tagged: '@ref' body: { ptr segmentBytes. ptr offset. PBTypeRegistry writerTag: anAtom tag }.
+  ^ self _tagged: '@ref' body: { ptr segmentBytes. ptr offset. PBTypeRegistry writerTag: (atom ifTrue: [PBAtom _tagOf: anAtom] ifFalse: [anAtom tag]) }.
 
 PBCodec class >> _tagged: aTag body: aBody
   ^ MessagePackMap withAll: { aTag -> aBody }.
