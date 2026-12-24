@@ -279,7 +279,7 @@ c that: 'rc6 test_negative_set_at_records_whole, serial' is: (content value: 'l'
   seed value: #(1 2 3).
   a := db newTransaction.
   l := a getRootObject: 'l'.
-  c that: 'rc6 test_invalid_index_raises_before_recording[' , bad printString , ']'
+  c that: 'rc6 test_invalid_index_raises_before_recording' , '[' , bad printString , ']'
     is: { [l getAt: bad. 'no error'] on: PBValidationError do: [:err | err return: 'raised'].
       [l setAt: bad value: 1. 'no error'] on: PBValidationError do: [:err | err return: 'raised'].
       fine value: a }
@@ -300,12 +300,12 @@ a abort.
   l := a getRootObject: 'l'.
   e := [op == #get ifTrue: [l getAt: 3] ifFalse: [l setAt: 3 value: 'x']. 'no error']
     on: PBValidationError do: [:err | err return: ((err messageText includesSubstring: 'out of range') ifTrue: ['out of range'] ifFalse: [err messageText])].
-  c that: 'rc6 test_out_of_range_raises_and_records_the_length[' , op , '], the read'
+  c that: 'rc6 test_out_of_range_raises_and_records_the_length' , '[' , op , '], the read'
     is: { e. a _readLog includes: whole } equals: #('out of range' true).
   a setRootObject: 'l' value: (l appendLast: 'a').
   write value: b value: [:x | x appendLast: 'b'].
   b commit.
-  c that: 'rc6 test_out_of_range_raises_and_records_the_length[' , op , ']'
+  c that: 'rc6 test_out_of_range_raises_and_records_the_length' , '[' , op , ']'
     is: (conflict value: a) equals: { whole. 'db' }].
 
 "--- structural operations: the whole list (R14, R16, R19) ---"
@@ -326,11 +326,11 @@ structurals do: [:op |
   seed value: #(1 2 3).
   a := db newTransaction. b := db newTransaction.
   write value: a value: op value.
-  c that: 'rc6 test_structural_operation_conflicts_with_concurrent_set_at[' , op key , '], #whole'
+  c that: 'rc6 test_structural_operation_conflicts_with_concurrent_set_at' , '[' , op key , '], #whole'
     is: (a _readLog includes: whole) equals: true.
   write value: b value: [:x | x setAt: 2 value: 'b'].
   b commit.
-  c that: 'rc6 test_structural_operation_conflicts_with_concurrent_set_at[' , op key , ']'
+  c that: 'rc6 test_structural_operation_conflicts_with_concurrent_set_at' , '[' , op key , ']'
     is: (conflict value: a) equals: { whole. 'db' }].
 
 seed value: #(1 2 3).
@@ -363,12 +363,12 @@ readers do: [:reader |
   a := db newTransaction. b := db newTransaction.
   l := a getRootObject: 'l'.
   reader value value: l.
-  c that: 'rc6 test_whole_reads_conflict_with_any_change[' , reader key , '], #whole'
+  c that: 'rc6 test_whole_reads_conflict_with_any_change' , '[' , reader key , '], #whole'
     is: (a _readLog includes: whole) equals: true.
   a setRootObject: 'l' value: (l appendLast: 'a').
   write value: b value: [:x | x setAt: 0 value: 'b'].
   b commit.
-  c that: 'rc6 test_whole_reads_conflict_with_any_change[' , reader key , ']'
+  c that: 'rc6 test_whole_reads_conflict_with_any_change' , '[' , reader key , ']'
     is: (conflict value: a) equals: { whole. 'db' }].
 
 seed value: #(1 2 3).

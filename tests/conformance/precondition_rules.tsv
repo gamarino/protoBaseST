@@ -13,16 +13,16 @@ R10	covered	tests/unit/precondition_mutables.st,tests/unit/precondition_roots.st
 R11	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R12	covered	tests/unit/precondition_roots.st,tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R13	covered	tests/unit/precondition_transactions.st,tests/unit/precondition_mutables.st,tests/unit/precondition_mutable_object.st
-R14	planned:12	tests/unit/precondition_list.st
-R15	planned:12	tests/unit/precondition_list.st
-R16	planned:12	tests/unit/precondition_list.st
+R14	covered	tests/unit/precondition_list.st,tests/unit/linked_collections.st,list_insert_at_takes_the_whole_list,list_append_first_takes_the_whole_list
+R15	covered	tests/unit/precondition_list.st,tests/unit/delta_equivalence.st,list_set_at_same_position_conflicts,list_set_at_other_positions_compose
+R16	covered	tests/unit/precondition_list.st,list_insert_at_takes_the_whole_list
 # R17: the positional reads themselves are covered by tests/unit/dict_positions.st (Task 7); their recording ("they are
 # reads", #whole on a linked version, row 6.linked.key_at_position_position_of) is Task 9's, and the scenarios
 # key_at_position_takes_the_whole_collection and position_of_takes_the_whole_collection pass today only through the
 # old whole-root recording.
 R17	covered	tests/unit/dict_positions.st,tests/unit/precondition_dictionary.st
 R18	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R19	planned:12	tests/unit/precondition_list.st
+R19	covered	tests/unit/precondition_list.st
 R20	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R21	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R22	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
@@ -53,7 +53,7 @@ R44	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.
 R45	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R46	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R47	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-R48	planned:12	tests/unit/precondition_list.st
+R48	covered	tests/unit/precondition_list.st,tests/unit/linked_collections.st,tests/unit/tree_diff.st,tests/unit/delta_equivalence.st
 R49	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 R50	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
 R51	planned:19	tests/unit/cluster_preconditions.st
@@ -76,7 +76,7 @@ R67	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_pa
 R68	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R69	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
 R70	planned:22	-
-A-1	planned:12	tests/unit/precondition_list.st
+A-1	covered	tests/unit/precondition_list.st,tests/unit/delta_equivalence.st
 A-2	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 A-3	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
 A-4	covered	tests/unit/dict_positions.st
@@ -95,10 +95,10 @@ P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,test
 5.dictionary.remove_at	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 5.dictionary.set_at	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 5.indexes.add_remove_index	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
-5.list.append_last_extend	planned:12	tests/unit/precondition_list.st
-5.list.set_at	planned:12	tests/unit/precondition_list.st
-5.list.structural	planned:12	tests/unit/precondition_list.st
-5.other.any_other_write	planned:12	tests/unit/precondition_list.st
+5.list.append_last_extend	covered	tests/unit/precondition_list.st,list_append_last_commit_order
+5.list.set_at	covered	tests/unit/precondition_list.st,list_set_at_other_positions_compose,list_set_at_same_position_conflicts
+5.list.structural	covered	tests/unit/precondition_list.st,list_insert_at_takes_the_whole_list,list_append_first_takes_the_whole_list
+5.other.any_other_write	covered	tests/unit/precondition_list.st,tests/unit/linked_collections.st,slice_assigned_takes_the_whole_list
 5.roots.new_mutable	covered	tests/unit/precondition_mutables.st,new_mutable_both_create_conflicts
 5.roots.remove_mutable	covered	tests/unit/precondition_mutables.st,remove_mutable_removed_by_other_conflicts
 5.roots.remove_root_object	covered	tests/unit/precondition_roots.st,remove_root_conflicts_with_concurrent_set
@@ -116,7 +116,7 @@ P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,test
 6.linked.equality_lookup	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 6.linked.index_names_get_index	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 6.linked.key_at_position_position_of	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-6.linked.list_get_at	planned:12	tests/unit/precondition_list.st
+6.linked.list_get_at	covered	tests/unit/precondition_list.st,list_get_at_conflicts_with_set_at,list_get_at_composes_with_append
 6.linked.persisted_elsewhere	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 6.linked.queries	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 6.linked.rkd_get_at_has	covered	tests/unit/precondition_sets.st

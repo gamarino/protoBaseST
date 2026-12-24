@@ -13,6 +13,22 @@
 
 ### Changed (incompatible)
 
+- **Lists compose under the precondition model** (phase 4, Task 12; `proto_db` rc6 spec sections 5 and 6, R14-R16,
+  R19, R34, R48, A-1; decisions P4-60 to P4-62). On a linked `PBList`, `appendLast:` and `extend:` record
+  nothing: concurrent appends **compose**, appended at commit after the concurrent ones (commit order).
+  `getAt:` and `setAt:value:` of a base position record its `#position` unit with the base's item, so writes
+  of other positions compose and a change of that position conflicts (`Position 2 of root 'l' of database
+  'db' was changed by a concurrent commit (unit POSITION)`); a negative position, a position the transaction
+  appended and one outside the list record `#whole` (A-1), and so do `insertAt:value:`, `removeAt:`,
+  `appendFirst:`, `sliceFrom:to:`, `head:` and `tail:`, whose version is published as is (R14, R19). The
+  commit reapplies a linked list's intentions on the current list (each base position set, then the appended
+  values, R48), and the delta validation diffs lists by position (`changedUnitsTo:root:`, `#whole` when the
+  list got shorter). As rc6: `extend:` of one value inserts it (node shapes of rc6, not rc4's concatenation),
+  and `setAt:value:` checks its value before its position. New test `tests/unit/precondition_list.st`; the
+  changed-units coverage of every collection class in `tree_diff.st`, a list P-C probe (verifyDelta off and
+  on) and rc6's slice row in `linked_collections.st`, list pairs in `delta_equivalence.st`; 5 scenarios left
+  the pending list in both modes.
+
 - **Sets and counted sets compose under the precondition model; multimap reads record their key** (phase 4,
   Task 11; `proto_db` rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; decisions P4-54 to P4-59). On a
   linked `PBSet`, `has:` records the element's `#element` unit (its presence in the base) unless the version

@@ -6,9 +6,8 @@
 > 0.5.0 conflicts on the whole of every root a transaction read, merges some writes made without
 > reading, and otherwise lets the last writer win. On the development branch of 0.6.0, roots,
 > cells and their name sets are already checked as this page says (the merge and the last writer
-> wins are retired), and so are the keys of dictionaries and the elements and counts of sets and
-> counted sets; a list read from a root is still one unit, its whole value, until its positions are
-> recorded. The model is the one of `proto_db` 2.0.0rc6.
+> wins are retired), and so are the keys of dictionaries, the elements and counts of sets and
+> counted sets, and the positions and appends of lists. The model is the one of `proto_db` 2.0.0rc6.
 
 Unlike the other pages of this guide, this one is about storage, not about the business model, and
 it names messages: its table is the reference for which message protects what.
@@ -127,7 +126,7 @@ same result.
 | `add:`, `remove:` (`PBCountedSet`) | - (counts compose) | one adjustment per element |
 | `appendLast:`, `extend:` (`PBList`) | - | appended, in commit order |
 | `setAt:value:` at a position the list had in the base | that position holds its base value | the value |
-| `insertAt:value:`, `removeAt:`, `appendFirst:`, a position the transaction appended, a negative position (`PBList`) | the whole list | |
+| `insertAt:value:`, `removeAt:`, `appendFirst:`, `sliceFrom:to:`, `head:`, `tail:`, `setAt:value:` at a position the transaction appended, a negative position or one outside the list (`PBList`) | the whole list | |
 | `addIndex:`, `removeIndex:` | the whole collection; a catch-up applies only if the transaction does nothing else with it (below) | |
 | any other mutator | the whole collection | |
 
@@ -155,7 +154,7 @@ transaction had already written it.
 | `getIndex:` | the whole collection and the index definitions |
 | a query answered by an equality-index lookup | the group of that key |
 | a query answered by a range-index scan; `keysAfter:`, `keysAfter:do:`; a window of dictionary keys | a range: no key inside it changed |
-| `size`, `count`, `do:`, `keys`, `isEmpty`, `keyAtPosition:`, `positionOf:`, a query without an index, a vector search, a pager | the whole collection |
+| `size`, `count`, `do:`, `keys`, `isEmpty`, `keyAtPosition:`, `positionOf:`, `getAt:` of a list at a position the transaction appended, a negative position or one outside the list, a query without an index, a vector search, a pager | the whole collection |
 
 A value you reached from a recorded read needs no further record, because values do not change.
 The exception is a mutable object: reading it is a `getMutable:`.

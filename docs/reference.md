@@ -189,7 +189,8 @@ root (by pointer; only a round's first commit can find it, R32) is published as 
 reapplication, no storage read (R64, A-6). Otherwise its preconditions are checked over the diff R0 -> R1
 only (`PBDeltaPlan`, R65: the root map's changed entries, then, for each changed collection the log read
 finely, the units `changedUnitsTo:root:` answers, `#key` units for `PBDictionary` and `PBHashDictionary`,
-then the cell map's changed entries), with the same texts and the same first unit as the full validation
+`#element` for `PBSet`, `#count` for `PBCountedSet`, `#records` for `PBRepeatedKeysDictionary`, `#position`
+for `PBList` (`#whole` when the list got shorter), then the cell map's changed entries), with the same texts and the same first unit as the full validation
 (`PBConflictError` for that commit alone: conflicts inside a group are those of sequential commits; see
 [Units, tokens and the read log](#units-tokens-and-the-read-log)). A cluster commit has no candidate yet
 (Task 19): its preconditions are checked fully against the base. It builds each new version from the
@@ -946,25 +947,27 @@ mutator derives from a linked version inherits the link and carries its own reco
 | `PBLink transaction: aTransaction root: aName [basePointer: p]`, `transaction`, `root`, `basePointer`, `isValid` | A link; valid while its transaction is active (R47): a read of the version afterwards records nothing and signals nothing. |
 | `PBLinking isFineGrained: aClass` | Whether a root holding an instance of the class is a collection root: one of the six collection classes, or a subclass that defines none of its listed operations (N5) and whose class side does not redefine the reflection the check uses (includesSelector: and superclass, both Smalltalk's own). Runs no code of the class. |
 | `PBLinking linkOf: aValue`, `linkOf: aValue in: aTransaction` | The valid link of a linked version (of the transaction), else `nil`. |
-| `PBLinking recordRead: aCollection unit: aUnit expected: aToken`, `recordWhole: aCollection`, `recordKey: aCollection key: aKey`, `recordKey: aCollection key: aKey kind: aKind fromBase: aBoolean`, `recordPersisted: aLink` | The records a linked version's reads make (R44): a unit with its token; the `#whole` unit of the link's root with the base's token; a collection unit (`#key`, `#element`, `#count`, `#records`; validated first, nothing when recorded already, R9), with the version's own token or, with `fromBase: true`, the base collection's (R18); A-7's `#whole` unit of a linked version persisted elsewhere. |
-| `aCollection _changes` | The record of intentions, in order: `{ 'set'. key. stored }` and `{ 'remove'. key }` for a Dictionary or HashDictionary; `{ 'add'. e }` and `{ 'remove'. e }` for a Set or CountedSet (`{ 'transform'. e. removes. adds }` from a counted set's reapplication). Every call logs, linked or not. |
+| `PBLinking recordRead: aCollection unit: aUnit expected: aToken`, `recordWhole: aCollection`, `recordKey: aCollection key: aKey`, `recordKey: aCollection key: aKey kind: aKind fromBase: aBoolean`, `recordPersisted: aLink` | The records a linked version's reads make (R44): a unit with its token; the `#whole` unit of the link's root with the base's token; a collection unit (`#key`, `#element`, `#count`, `#records`, `#position`; validated first, nothing when recorded already, R9), with the version's own token or, with `fromBase: true`, the base collection's (R18); A-7's `#whole` unit of a linked version persisted elsewhere. |
+| `aCollection _changes` | The record of intentions, in order: `{ 'set'. key. stored }` and `{ 'remove'. key }` for a Dictionary or HashDictionary; `{ 'add'. e }` and `{ 'remove'. e }` for a Set or CountedSet (`{ 'transform'. e. removes. adds }` from a counted set's reapplication); `{ 'append'. values }` and `{ 'set'. position. value }` for a List. Every call logs, linked or not. |
 | `PBSet class >> fromIterable: aCollection`, `PBCountedSet class >> fromIterable: aCollection` | A set holding each element once (a counted set each as often as it occurs), the first of equal elements kept: unlinked, no intentions, so assigned to a root it replaces it (R11). |
 
 What a linked version's reads record:
 
-| Read | `PBDictionary`, `PBHashDictionary` | `PBSet` | `PBCountedSet` | `PBRepeatedKeysDictionary` | `PBList` (until Task 12) |
+| Read | `PBDictionary`, `PBHashDictionary` | `PBSet` | `PBCountedSet` | `PBRepeatedKeysDictionary` | `PBList` |
 |---|---|---|---|---|---|
-| unit reads | `getAt:`, `getAt:default:`, `has:`, `setAt:value:`, `removeAt:`: `#key` of the key, with the token of its stored value in the base (`#absent` when absent); a key the version wrote records nothing more (R9, R18) | `has:`, `remove:`: `#element` of the element, with its presence in the base (on an indexed set, `remove:` with the stored member too, from the base); an element the version added or removed records nothing (R9); `add:` records nothing; `union:` and `difference:` are folds of `add:` and `remove:` | `countOf:`, `has:`: `#count` of the element, with its count in the base (R18); `add:` and `remove:` record nothing (D26; an indexed counted set's `remove:` records `#count` from the base) | `getAt:`, `has:`: `#records` of the key, with the token (the storage pointer) of its records in the base; the answered `PBCountedSet` has no units (R5) | (none) |
+| unit reads | `getAt:`, `getAt:default:`, `has:`, `setAt:value:`, `removeAt:`: `#key` of the key, with the token of its stored value in the base (`#absent` when absent); a key the version wrote records nothing more (R9, R18) | `has:`, `remove:`: `#element` of the element, with its presence in the base (on an indexed set, `remove:` with the stored member too, from the base); an element the version added or removed records nothing (R9); `add:` records nothing; `union:` and `difference:` are folds of `add:` and `remove:` | `countOf:`, `has:`: `#count` of the element, with its count in the base (R18); `add:` and `remove:` record nothing (D26; an indexed counted set's `remove:` records `#count` from the base) | `getAt:`, `has:`: `#records` of the key, with the token (the storage pointer) of its records in the base; the answered `PBCountedSet` has no units (R5) | `getAt:`, `setAt:value:` of a base position (0 to the base length less one): `#position` of it, with the token of the base's item there; a position the version set records nothing more (R9); `appendLast:`, `extend:` record nothing |
 | `intersection:` | | `#whole` of the root | | | |
+| a negative position, one the version appended, one outside the list (`getAt:`, `setAt:value:`); `insertAt:value:`, `removeAt:`, `appendFirst:`, `sliceFrom:to:`, `head:`, `tail:` | | | | | `#whole` of the root (A-1, R14); the structural operations mark the version whole, so it is published as is and later reads record nothing (R19) |
 | every other read: `size`, `count`, `isEmpty`, `notEmpty`, `do:`, `elements`, `keys`, `values`, `items`, `keysAndValuesDo:`, `totalCount`, `indexes`, `indexNames`, `getIndex:`, `asQueryPlan`, `validate`, `keyAtPosition:`, `positionOf:`, and the atom protocol's `state` and `stateAt:` | `#whole` of the root (P-B) | `#whole` | `#whole` | `#whole` | `#whole` |
 
 At commit, a linked write is published as written when the transaction's snapshot is still current, when the
 version is whole, or when its root is whole in the read log; otherwise its net intentions are replayed per key on
 the current collection (per element for a Set; for a CountedSet, each element's operations composed into one
-counter transform, `max(c - removes, 0) + adds`, D26), after every precondition (`#rootPresence` first) held (R12,
-R34). The conflict of a collection unit names it as rc6 does: `Key 'k' ...`, `Element 'e' ...`, `The count of
-element 'e' ...`, `The records of key 'k' of root 'r' of database 'db' was changed by a concurrent commit (unit
-RECORDS)`. A linked write whose
+counter transform, `max(c - removes, 0) + adds`, D26; for a List, each base position set, then the appended values
+at the end in one append, after the concurrent appends, R48), after every precondition (`#rootPresence` first)
+held (R12, R34). The conflict of a collection unit names it as rc6 does: `Key 'k' ...`, `Element 'e' ...`, `The
+count of element 'e' ...`, `Position 2 ...`, `The records of key 'k' of root 'r' of database 'db' was changed by a
+concurrent commit (unit RECORDS)`. A linked write whose
 base or current collection holds an index records or conflicts on `#whole` until Task 13 (P4-41). The
 validation and the replay send nothing to an application value or class: `#rootPresence` and `#key` compare the
 current value's class with the base's by identity, and the replay stores the canonical key and stored form the

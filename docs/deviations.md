@@ -9,8 +9,8 @@ cluster) say so where the release matters.
 The rule behind the whole list is the design spec's: **refuse, never diverge**. A value, type,
 version or operation the prototype cannot handle exactly signals an explicit error naming it. It
 never stores something else in its place, and it never lets a commit through where `proto_db` would
-refuse it. Until a collection's fine units land (lists in phase 4's Task 12, ranges in Task 15, index
-keys in Task 13; sets, counted sets and repeated-keys dictionary reads landed in Task 11) it may conflict
+refuse it. Until a collection's fine units land (ranges in phase 4's Task 15, index keys in Task 13;
+sets, counted sets and repeated-keys dictionary reads landed in Task 11, list positions in Task 12) it may conflict
 where `proto_db` composes (a coarser unit, rule P-A of `proto_db`'s precondition model: an extra conflict,
 never a lost update).
 
@@ -178,10 +178,9 @@ explicit.
 ## Transactions and storage
 
 - **Linked collections: what differs from rc6** (phase 4, Task 9; decisions P4-35 to P4-45). The model
-  is rc6's (R40-R47, A-7); these differ. (1) A list is linked, but until Task 12 every read of it records
-  `#whole` and every version derived from it is whole, so it is published as is: *cost*, a read-modify-write
-  of one conflicts with any concurrent change of its root. (Sets, counted sets and repeated-keys dictionary
-  reads have their own units since Task 11; a repeated-keys dictionary stays read only, P4-10.)
+  is rc6's (R40-R47, A-7); these differ. (1) A repeated-keys dictionary stays read only (P4-10): its reads
+  record `#records`, and no linked version of one is written. (Sets and counted sets have their own units
+  since Task 11, lists their positions since Task 12, P4-60.)
   (2) A linked write over a collection that holds an index records or conflicts on `#whole` until Task 13
   (P4-41): *cost*, the same. (3) The engine's own maps (a database root's roots and cells) keep no record of
   intentions (P4-36): rc6 keeps one, which here would grow with every commit. (4) A-7 runs in the commit's

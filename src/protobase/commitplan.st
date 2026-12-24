@@ -30,7 +30,9 @@ writes on R1 (R34).
                           the units of the root aName whose token may differ between aCollection and
                           anOther, a saved version of the same class (rc6 changed_units): the #whole
                           unit for a class without a structural diff; PBDictionary and PBHashDictionary
-                          answer the #key unit of every key whose stored entry differs (PBTreeDiff)
+                          answer the #key unit of every key whose stored entry differs (PBTreeDiff), the
+                          sets their members' #element or #count, PBList the #position of every position
+                          whose item differs (#whole when the list got shorter)
   PBRootHeld during: aBlock
                           aBlock, inside which PBRootHeld isHeld answers true: the round runner's lock
                           region (PBPublisher) and the cluster round's build run inside it
@@ -47,7 +49,7 @@ preconditions the changes cover:
   - a changed root with fine units (#key, ...) is diffed itself: the two collections, of one class, answer
     changedUnitsTo:root:, and the fine units recorded under each changed key are checked; a root that is
     absent on one side, holds another class on each, answers #whole, or holds a fine unit of a kind no
-    diff answers yet (any but #key: index groups, Task 13) has every unit of it checked;
+    diff answers yet (one outside diffedKinds: index groups, Task 13) has every unit of it checked;
   - a changed cell entry checks its #cell unit, and #cellNames when the name appeared or disappeared.
 Each check is the full validation's own method on R1 (aTransaction's violations), so delta and full
 validation agree by construction on every unit checked; the diff decides which ones. A range (Task 15) has
