@@ -13,11 +13,14 @@
 # (KeyNode) and keyFromSortedOrderKeys: (CountedKeyNode), which ProtoBase rebuilds with
 # key_from_sorted and key_from_sorted_okeys: every node line identical. avl_ops_identical_large.sh does the same at
 # about 2000 nodes. Exit 77 without the interop venv.
+# It runs against proto_db v2.0.0rc6 (env_rc6.sh) since phase 4's Task 12 (decision P4-63): rc6's List
+# appends one value with pos_insert where rc4 concatenated it (rc6 lists.py _appended_with), and these
+# are pure tree operations, which read no space, so rc6 is the reference before Task 17 moves the rest.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-# shellcheck source=env.sh
-source "$HERE/env.sh"
+# shellcheck source=env_rc6.sh
+source "$HERE/env_rc6.sh"
 export STPATH="$REPO/src:$REPO/tests/unit${STPATH:+:$STPATH}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -25,6 +28,6 @@ fail() { echo "FAIL: $*"; exit 1; }
 
 for kind in pos key counted list bulk; do
     (cd "$HERE" && "$PROTOST" _st_avl_ops.st "$kind" > "$TMP/$kind.txt") || fail "_st_avl_ops.st $kind exited $?"
-    "$PY" "$HERE/py_avl_replay.py" "$kind" "$TMP/$kind.txt" || fail "py_avl_replay.py $kind"
+    PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$HERE/py_avl_replay.py" "$kind" "$TMP/$kind.txt" || fail "py_avl_replay.py $kind"
 done
 echo "AVL trees identical to ProtoBase"

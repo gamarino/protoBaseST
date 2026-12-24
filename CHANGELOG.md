@@ -24,7 +24,8 @@
   commit reapplies a linked list's intentions on the current list (each base position set, then the appended
   values, R48), and the delta validation diffs lists by position (`changedUnitsTo:root:`, `#whole` when the
   list got shorter). As rc6: `extend:` of one value inserts it (node shapes of rc6, not rc4's concatenation),
-  and `setAt:value:` checks its value before its position. New test `tests/unit/precondition_list.st`; the
+  and `setAt:value:` checks its value before its position; `tests/interop/avl_ops_identical.sh` now compares
+  the trees with rc6's (P4-63). New test `tests/unit/precondition_list.st`; the
   changed-units coverage of every collection class in `tree_diff.st`, a list P-C probe (verifyDelta off and
   on) and rc6's slice row in `linked_collections.st`, list pairs in `delta_equivalence.st`; 5 scenarios left
   the pending list in both modes.
