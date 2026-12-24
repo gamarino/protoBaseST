@@ -1,13 +1,16 @@
-"EXPECT: ok 9"
+"EXPECT: ok 10"
 "The delta validation decides as the full validation does (phase 4, Task 10; rc6 _verify_delta, R65): with
  the space's verifyDelta on (PBDatabase >> verifyDelta:), every delta validation is checked against a full
  validation of the same root under the root, and a difference (a conflict against none, or another unit or
  text) fails the commit with PBUnexpectedError. 2000 seeded pairs: a transaction reads (getAt:, has:,
  keyAtPosition:, positionOf: of a Dictionary; getAt:, has: of a HashDictionary; a list's size; a nested
- dictionary's key; has: of a Set, countOf: and has: of a CountedSet (Task 11); scalar roots, cells, the root
- and cell names) and writes at random (setAt:, removeAt: of both dictionaries, appendLast:, add:, remove:,
- union:, difference: and intersection: of a Set, add: and remove: of a CountedSet, roots and cells set, added
- and removed, a collection root replaced by one of another class or a plain value, a root removed). Keys mix the forms that are one key (10 and 10.0, 'ab' and
+ dictionary's key; has: of a Set, countOf: and has: of a CountedSet (Task 11); getAt: of a list's base,
+ negative, own-appended and out-of-range positions (Task 12); scalar roots, cells, the root and cell names) and
+ writes at random (setAt:, removeAt: of both dictionaries, appendLast:, add:, remove:, union:, difference: and
+ intersection: of a Set, add: and remove: of a CountedSet, setAt:value: of a list's base, negative and
+ own-appended positions, extend:, insertAt:value:, removeAt:, appendFirst: and sliceFrom:to: of a list (Task
+ 12), roots and cells set, added and removed, a collection root replaced by one of another class or a plain
+ value, a root removed). Keys mix the forms that are one key (10 and 10.0, 'ab' and
  #ab); values mix 1 and 1.0, short Strings and Symbols, 300-byte Strings (boxed) and nested PBTuples. Each
  pair is one of three shapes: (a) a concurrent commit lands after the transaction's pre-pass and before its
  commit is queued (DeltaSpace before:, rc6 before_lock_step), so R0 is its snapshot and the round decides by
@@ -16,7 +19,8 @@
  transactions queued together, DeltaPublisher gate:), the second decided by the diff of the root the first
  built. Checks: no mismatch; every delta validation verified (the space's trace counts both, per pair), and
  more than 1500 of them, more than 200 pairs of each of (b) and (c); more than 200 transactions holding a
- Set's #element or a CountedSet's #count unit; both outcomes occurred; and the
+ Set's #element or a CountedSet's #count unit, and more than 200 holding a List's #position unit; both
+ outcomes occurred; and the
  key-form change of review focus 4: a key read as 10, then removed and set again as 10.0 by a concurrent commit, is no conflict
  when the value is the same and a conflict on the read key when it is not, with the delta and the full
  validation alike (probed on rc6: tests/conformance rows R65; the stored key is 10.0 afterwards)."
@@ -61,7 +65,8 @@ DeltaCommitter >> commit: aTransaction
     on: PBUnexpectedError do: [:e | e return: { #mismatch. e messageText }].
 
 | c base space db rng pick any reads writes pairs mismatches deltas verified conflicts clean t t2 outcome
-  focus key keys values modes stale grouped settle record atoms atomic nested value keyed setUnits |
+  focus key keys values modes stale grouped settle record atoms atomic nested value keyed setUnits listUnits
+  listed position |
 c := Check new.
 base := FileSystem temp / ('pbst-delta-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 space := DeltaSpace storage: (PBFileStorage path: (base / 'pairs') pathString) lockTimeout: 600000.
@@ -93,6 +98,12 @@ values := values , {
 atomic addAll: (values copyFrom: values size - 5 to: values size).
 nested := 0.
 setUnits := 0.
+listUnits := 0.
+"The list root 'l', or nil when it holds another value; a position of it drawn: a base one mostly, else -1,
+ the count (one past the end) or a position past it (a read records #whole, an out-of-range one raises)."
+listed := [:x | | l | l := x getRootObject: 'l'. ((PBAtom _isAtom: l) and: [l class == PBList]) ifTrue: [l] ifFalse: [nil]].
+position := [:l | | n | n := l _count.
+  (n > 0 and: [(pick value: 1 value: 5) > 1]) ifTrue: [pick value: 0 value: n - 1] ifFalse: [any value: { -1. n. n + 1 }]].
 db newTransactionDo: [:x | | d h l |
   d := x newDictionary. h := x newHashDictionary. l := x newList.
   keys do: [:k | d := d setAt: k value: (any value: values). h := h setAt: k value: (any value: values)].
@@ -122,6 +133,8 @@ reads := {
   [:x | (x getRootObject: 'h') ifNotNil: [:h | h getAt: (keyed value) default: nil]].
   [:x | (x getRootObject: 'h') ifNotNil: [:h | h has: (keyed value)]].
   [:x | (x getRootObject: 'l') ifNotNil: [:l | l size]].
+  [:x | (listed value: x) ifNotNil: [:l | [l getAt: (position value: l)] on: PBValidationError do: [:e | e return: nil]]].
+  [:x | (listed value: x) ifNotNil: [:l | [(l appendLast: (value value)) getAt: l _count] on: PBValidationError do: [:e | e return: nil]]].
   [:x | (x getRootObject: 'n') ifNotNil: [:n | n getAt: 'inner' default: nil]].
   [:x | | r | r := x getRootObject: 'r'. ((PBAtom _isAtom: r) and: [r class == PBDictionary]) ifTrue: [r getAt: (keyed value) default: nil]].
   [:x | x getRootObject: 'o' , (pick value: 0 value: 3) printString].
@@ -141,6 +154,23 @@ writes := {
   [:x | | h k | h := (x getRootObject: 'h') ifNil: [x newHashDictionary]. k := any value: keys.
     x setRootObject: 'h' value: ((h has: k) ifTrue: [h removeAt: k] ifFalse: [h setAt: k value: (value value)])].
   [:x | x setRootObject: 'l' value: (((x getRootObject: 'l') ifNil: [x newList]) appendLast: (value value))].
+  [:x | (listed value: x) ifNotNil: [:l |
+    x setRootObject: 'l' value: ([l setAt: (position value: l) value: (value value)] on: PBValidationError do: [:e | e return: l])]].
+  [:x | (listed value: x) ifNotNil: [:l | | v |
+    v := ([l getAt: 0] on: PBValidationError do: [:e | e return: nil]).
+    x setRootObject: 'l' value: ((l setAt: (l _count > 0 ifTrue: [pick value: 0 value: l _count - 1] ifFalse: [0])
+      value: (value value)) extend: { value value. v })]].
+  [:x | (listed value: x) ifNotNil: [:l | | own |
+    own := (l appendLast: (value value)) extend: { value value }.
+    x setRootObject: 'l' value: (own setAt: own _count - 1 value: (value value))]].
+  [:x | (listed value: x) ifNotNil: [:l | | k |
+    k := pick value: 1 value: 5.
+    x setRootObject: 'l' value: (l _count > 30
+      ifTrue: [l sliceFrom: 0 to: 12]
+      ifFalse: [k = 1 ifTrue: [l insertAt: (pick value: 0 value: l _count) value: (value value)] ifFalse: [
+        k = 2 ifTrue: [l _count > 0 ifTrue: [l removeAt: (pick value: 0 value: l _count - 1)] ifFalse: [l appendFirst: 0]] ifFalse: [
+        k = 3 ifTrue: [l appendFirst: (value value)] ifFalse: [
+        k = 4 ifTrue: [l sliceFrom: 1 to: nil] ifFalse: [l tail: -3]]]]])]].
   [:x | x setRootObject: 'n' value: (((x getRootObject: 'n') ifNil: [x newDictionary]) setAt: 'inner' value: (value value))].
   [:x | x setRootObject: 'r' value: (record value: x)].
   [:x | x setRootObject: 'o' , (pick value: 0 value: 3) printString value: (value value)].
@@ -174,6 +204,7 @@ modes := [| x |
   (pick value: 1 value: 4) timesRepeat: [(any value: reads) value: x].
   (any value: writes) value: x.
   (x _readLog preconditions anySatisfy: [:p | #(#element #count) includes: p key kind]) ifTrue: [setUnits := setUnits + 1].
+  (x _readLog preconditions anySatisfy: [:p | p key kind == #position]) ifTrue: [listUnits := listUnits + 1].
   x].
 "A concurrent commit of 1 to 3 writes."
 settle := [db newTransactionDo: [:x | (pick value: 1 value: 3) timesRepeat: [(any value: writes) value: x]]].
@@ -216,6 +247,7 @@ deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0
   , ', stale pre-passes ' , stale printString , ', two-entry rounds ' , grouped printString , ', conflicts '
   , conflicts printString , ', clean ' , clean printString , ', atoms drawn inside values or keys ' , nested printString
   , ', transactions holding a set or counted set unit ' , setUnits printString
+  , ', transactions holding a list position unit ' , listUnits printString
   , ', mismatches ' , mismatches size printString) displayNl.
 c that: '2000 seeded pairs, delta validation verified against the full one: no mismatch'
   is: mismatches asArray equals: #().
@@ -223,6 +255,8 @@ c that: 'every delta validation was verified, and the pairs reached the delta pa
   is: { verified = deltas. deltas > 1500. stale > 200. grouped > 200. nested > 500 } equals: #(true true true true true).
 c that: 'the pairs read the units of a set and a counted set (#element, #count): more than 200 transactions'
   is: setUnits > 200 equals: true.
+c that: 'the pairs read and write the positions of a list (#position): more than 200 transactions'
+  is: listUnits > 200 equals: true.
 c that: 'the pairs reach both outcomes'
   is: { conflicts > 100. clean > 100 } equals: #(true true).
 space close.

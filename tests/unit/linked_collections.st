@@ -1,4 +1,4 @@
-"EXPECT: ok 119"
+"EXPECT: ok 141"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -203,11 +203,47 @@ PBCountedSet >> printOn: aStream
   self linkedProbeWindow ifTrue: [^ self error: 'printOn: ran under the space root'].
   ^ super printOn: aStream.
 
-{ LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary. LinkedProbedDictionary. LinkedProbedRoot } do: [:each |
+"A fine-grained subclass whose own method answers a version of the same content without logging an
+ operation: the port of rc6's Dictionary.rebuilt (protoBaseST has no rebuilt, docs/not-done.md; decision
+ P4-62), for test_slice_result_assigned_takes_whole_collection."
+PBDictionary subclass: #LinkedRebuildingDictionary.
+LinkedRebuildingDictionary class >> typeName
+  ^ 'tests.linked.RebuildingDictionary'.
+LinkedRebuildingDictionary >> rebuilt
+  ^ self _withChanges: { 'root' -> (self _stateAt: 'root') }.
+
+"The List of the P-C probe (Task 12): a fine-grained subclass (it defines none of the listed operations)
+ whose class-side typeName and instance-side isKindOf:, isClassObject, tag, respondsTo:, isPBReference and
+ _pbIsLargeNodeValue fail while the probe's storage is validating."
+PBList subclass: #LinkedProbedList.
+LinkedProbedList class >> typeName
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'typeName ran in the validation, under the space root'].
+  ^ 'tests.linked.ProbedList'.
+LinkedProbedList >> isKindOf: aClass
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'isKindOf: ran in the validation, under the space root'].
+  ^ super isKindOf: aClass.
+LinkedProbedList >> isClassObject
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'isClassObject ran in the validation, under the space root'].
+  ^ super isClassObject.
+LinkedProbedList >> tag
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'tag ran in the validation, under the space root'].
+  ^ super tag.
+LinkedProbedList >> respondsTo: aSelector
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'respondsTo: ran in the validation, under the space root'].
+  ^ super respondsTo: aSelector.
+LinkedProbedList >> isPBReference
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'isPBReference ran in the validation, under the space root'].
+  ^ super isPBReference.
+LinkedProbedList >> _pbIsLargeNodeValue
+  LinkedProbedDictionary validating ifTrue: [^ self error: '_pbIsLargeNodeValue ran in the validation, under the space root'].
+  ^ false.
+
+{ LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary. LinkedProbedDictionary. LinkedProbedRoot.
+  LinkedRebuildingDictionary. LinkedProbedList } do: [:each |
   PBTypeRegistry register: each].
 
 | c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3
-  before d cleared persist variants seedA tr2 pspace pdb held rkdDir |
+  before d cleared persist variants seedA tr2 pspace pdb held rkdDir listCase rebuilt |
 c := Check new.
 base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -505,6 +541,25 @@ c that: 'rc6 test_preparation_save_of_plain_values_leaves_removals_alone'
   is: { db newTransaction getRootObject: 'b'. db newTransaction getMutable: 'cell'. content value: 'a' }
   equals: { nil. nil. { 'x' -> 1 } }.
 
+"test_slice_result_assigned_takes_whole_collection (P-B): a version from an unlisted operation (a List's
+ slice, which records #whole as it reads the whole list, R14; a Dictionary's rebuilt, here the subclass method
+ LinkedRebuildingDictionary >> rebuilt, P4-62) is published under the #whole unit of its root."
+db newTransactionDo: [:y | y setRootObject: 'l' value: (y newList extend: #(1 2 3)).
+  y setRootObject: 'd' value: ((y _new: LinkedRebuildingDictionary) setAt: 'a' value: 1)].
+a := db newTransaction. b := db newTransaction.
+a setRootObject: 'l' value: ((a getRootObject: 'l') sliceFrom: 0 to: 2).
+rebuilt := (a getRootObject: 'd') rebuilt.
+c that: 'rc6 test_slice_result_assigned_takes_whole_collection, the rebuilt version'
+  is: { rebuilt _isWhole. (PBLinking linkOf: rebuilt) notNil } equals: #(true true).
+a setRootObject: 'd' value: rebuilt.
+c that: 'rc6 test_slice_result_assigned_takes_whole_collection, the units'
+  is: { a _readLog includes: (whole value: 'd'). a _readLog includes: (whole value: 'l') } equals: #(true true).
+b setRootObject: 'd' value: ((b getRootObject: 'd') setAt: 'z' value: 1).
+b commit.
+c that: 'rc6 test_slice_result_assigned_takes_whole_collection' is: (conflict value: a) equals: (whole value: 'd').
+db newTransactionDo: [:y | y setRootObject: 'd' value: (((y getRootObject: 'd') removeAt: 'z') rebuilt)].
+c that: 'rc6 test_slice_result_assigned_takes_whole_collection, published as is' is: (content value: 'd') equals: { 'a' -> 1 }.
+
 "P-C: the validation of #rootPresence and #key, the reapplication and the save of what it built run no code
  of a fine-grained subclass (its class-side typeName, its isKindOf:, isClassObject, tag, pointer) while the
  root is held. Each concurrent change lands after the commit's pre-pass (LinkedProbeSpace before:), so the
@@ -706,6 +761,66 @@ pdb newTransactionDo: [:y | y setRootObject: 'nt' value: (PBTuple withAll: { y g
     is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [#conflict] ifFalse: [r]].
       held value: #delta }
     equals: { shape at: 3. 1 }].
+"P-C on the reapplication path of the lists (Task 12): a LinkedProbedList, and lists whose items are or hold
+ the object root, changed concurrently after the pre-pass, so that the commit is validated under the root by
+ the diff (#position, and #whole when the list got shorter) and its record of intentions reapplied there by
+ position and by append. Each case runs with the delta verification off and on (verifyDelta: true: the full
+ validation runs under the root too, and the trace shows #verified). listCase: { label. the base items. A's
+ step. B's step (after A's pre-pass). the outcome expected (a unit kind or 'no conflict'). whether A is
+ reapplied. the content expected (as tokens, nil: not checked) }."
+listCase := [:row :verify | | out |
+  pdb verifyDelta: verify.
+  pdb newTransactionDo: [:y | y setRootObject: 'pl' value: ((y _new: LinkedProbedList) extend: ((row at: 2) value: y))].
+  a := pdb newTransaction.
+  (row at: 3) value: a.
+  pspace before: [pdb newTransactionDo: [:y | (row at: 4) value: y]].
+  pspace _traceCommits: true.
+  out := ([conflict value: a] on: Error do: [:err | err return: err messageText])
+    ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
+  c that: 'P-C, lists (' , (row at: 1) , ', verifyDelta: ' , verify printString , '): decided under the root by the diff, sending the list and its items nothing'
+    is: { out. held value: #delta. held value: #reapplied. held value: #verified.
+      (row at: 7) isNil ifTrue: [nil] ifFalse: [pdb newTransactionDo: [:y |
+        (y getRootObject: 'pl') elements asArray collect: [:v | PBTokens of: v]]] }
+    equals: { row at: 5. 1. (row at: 6) ifTrue: [1] ifFalse: [0]. verify ifTrue: [1] ifFalse: [0].
+      (row at: 7) isNil ifTrue: [nil] ifFalse: [pdb newTransactionDo: [:y | ((row at: 7) value: y) collect: [:v | PBTokens of: v]]] }.
+  pdb verifyDelta: false].
+c that: 'the probed list subclass is fine-grained' is: (PBLinking isFineGrained: LinkedProbedList) equals: true.
+{ { 'setAt:value: of two positions compose'. [:y | #(1 2 3)].
+    [:x | x setRootObject: 'pl' value: ((x getRootObject: 'pl') setAt: 0 value: 'a')].
+    [:y | y setRootObject: 'pl' value: ((y getRootObject: 'pl') setAt: 1 value: 'b')].
+    'no conflict'. true. [:y | #('a' 'b' 3)] }.
+  { 'appends compose in commit order'. [:y | #(1 2 3)].
+    [:x | x setRootObject: 'pl' value: ((x getRootObject: 'pl') appendLast: 'x')].
+    [:y | y setRootObject: 'pl' value: ((y getRootObject: 'pl') extend: #('y' 'z'))].
+    'no conflict'. true. [:y | #(1 2 3 'y' 'z' 'x')] }.
+  { 'a read position changed conflicts on #position'. [:y | #(1 2 3)].
+    [:x | (x getRootObject: 'pl') getAt: 0. x setRootObject: 'w' value: 1].
+    [:y | y setRootObject: 'pl' value: ((y getRootObject: 'pl') setAt: 0 value: 9)].
+    #position. false. nil }.
+  { 'a set position removed concurrently conflicts on #position'. [:y | #(1 2 3)].
+    [:x | x setRootObject: 'pl' value: ((x getRootObject: 'pl') setAt: 2 value: 'a')].
+    [:y | y setRootObject: 'pl' value: ((y getRootObject: 'pl') removeAt: 0)].
+    #position. false. nil }.
+  { 'a structural write conflicts on #whole'. [:y | #(1 2 3)].
+    [:x | x setRootObject: 'pl' value: ((x getRootObject: 'pl') insertAt: 0 value: 0)].
+    [:y | y setRootObject: 'pl' value: ((y getRootObject: 'pl') appendLast: 4)].
+    #whole. false. nil }.
+  { 'items that are or hold an atom, set and appended, reapplied'. [:y | #(1 2 3)].
+    [:x | x setRootObject: 'pl' value: (((x getRootObject: 'pl') setAt: 0 value: (x getRootObject: 'pr'))
+      appendLast: (PBTuple withAll: { x getRootObject: 'pr'. 1 }))].
+    [:y | y setRootObject: 'pl' value: ((y getRootObject: 'pl') setAt: 1 value: (PBFrozenList withAll: { y getRootObject: 'pr' }))].
+    'no conflict'. true.
+    [:y | { y getRootObject: 'pr'. PBFrozenList withAll: { y getRootObject: 'pr' }. 3. PBTuple withAll: { y getRootObject: 'pr'. 1 } }] }.
+  { 'a read atom item changed conflicts on #position'. [:y | { y getRootObject: 'pr'. 2 }].
+    [:x | (x getRootObject: 'pl') getAt: 0. x setRootObject: 'w' value: 2].
+    [:y | y setRootObject: 'pl' value: ((y getRootObject: 'pl') setAt: 0 value: (PBTuple withAll: { y getRootObject: 'pr' }))].
+    #position. false. nil }.
+  { 'a read atom item kept composes with another position'. [:y | { y getRootObject: 'pr'. 2 }].
+    [:x | (x getRootObject: 'pl') getAt: 0. x setRootObject: 'pl' value: ((x getRootObject: 'pl') appendLast: 'x')].
+    [:y | y setRootObject: 'pl' value: ((y getRootObject: 'pl') setAt: 1 value: (y getRootObject: 'pr'))].
+    'no conflict'. true. [:y | { y getRootObject: 'pr'. y getRootObject: 'pr'. 'x' }] } } do: [:row |
+  #(false true) do: [:verify | listCase value: row value: verify]].
+c that: 'the window closed with the lock, after the list cases' is: pspace storage building equals: false.
 pspace close.
 
 "P-C on the #records path (review I1 of Task 11): a transaction reads a stored multimap (written by proto_db
