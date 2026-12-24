@@ -358,8 +358,10 @@ db run: [:tr | tr setRootObject: 'tags' value: ((tr getRootObject: 'tags') setAt
 ```
 
 `proto_db` 2.0.0rc6 composes two such writers of different keys without a retry, through the
-linked copies a transaction keeps of the collections it changes; protoBaseST does not have them
-yet, so for now the second writer retries. Through protoBaseST 0.5.x a blind write *merged* (the
+linked copies a transaction keeps of the collections it changes, and so does protoBaseST since its
+phase 4 (linked dictionaries in Task 9, indexed ones in Task 13): the second commit reapplies its
+`setAt:value:` on the new version, and `run:` retries only a real conflict (`3_tag.st` shows it
+against a Python writer). Through protoBaseST 0.5.x a blind write *merged* (the
 commit replayed the collection's operation log onto the current version) and
 `setRootObject:value:replace: true` said "last writer wins"; both are retired, as in `proto_db`
 rc6 (see the CHANGELOG).

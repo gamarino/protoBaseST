@@ -32,7 +32,7 @@
   `PBRootHeld`): a catch-all `on: Exception do:` around a transaction read, or around a mutation of a
   collection with an extractor index, now receives one and must resume or pass it (P4-73). A base holding a `PBVectorIndex`, an application index class or a
   format-3 index still takes `#whole` (the format-3 index rebuilt in the caller; the vector index until Task 14).
-  `examples/queries/merge_indexed.st` now shows the two writers composing. New tests
+  `examples/queries/merge_indexed.st` and tutorial chapter 17 now show the two writers composing. New tests
   `tests/unit/precondition_indexes.st`, `extractor_purity.st`, `unique_index.st`, `purity_under_root.st` and
   `tests/interop/unique_index_bytes.sh`; an indexed P-C probe in `linked_collections.st` and an indexed root in
   `delta_equivalence.st`; 4 scenarios left the pending list in both modes (one routed to Task 14).

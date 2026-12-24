@@ -93,7 +93,7 @@ lesson check: 'the snapshot taken before keeps its own index' is: (inCity value:
 lesson check: 'validate: every index equals a scan'
     is: ([after validate. 'clean'] on: PBCorruptionError do: [:e | e messageText]) equals: 'clean'.
 
-"Two writers of an indexed root: the second conflicts and run: does its work again."
+"Two writers of different keys of an indexed root: both commit, the second reapplied."
 mine := db newTransaction.
 theirs := db newTransaction.
 mine setRootObject: 'people' value: ((mine getRootObject: 'people')
@@ -101,10 +101,8 @@ mine setRootObject: 'people' value: ((mine getRootObject: 'people')
 theirs setRootObject: 'people' value: ((theirs getRootObject: 'people')
     setAt: 701 value: (theirs newObject: { 'name' -> 'person701'. 'city' -> 'Oslo'. 'age' -> 31 })).
 mine commit.
-lesson check: 'the second writer conflicts on the whole root'
-    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'whole'.
-db run: [:t | t setRootObject: 'people' value: ((t getRootObject: 'people')
-    setAt: 701 value: (t newObject: { 'name' -> 'person701'. 'city' -> 'Oslo'. 'age' -> 31 }))].
+lesson check: 'the second writer composes: its intentions are reapplied'
+    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'committed'.
 after := db newTransaction getRootObject: 'people'.
 lesson check: 'both writes are there, the index counts them' is: (inCity value: after value: 'Oslo') equals: 153.
 lesson check: 'and the new version keeps its indexes' is: after indexNames equals: #('by_age' 'by_city').

@@ -143,10 +143,8 @@ mine setRootObject: 'people' value: ((mine getRootObject: 'people')
 theirs setRootObject: 'people' value: ((theirs getRootObject: 'people')
     setAt: 701 value: (theirs newObject: { 'name' -> 'person701'. 'city' -> 'Oslo'. 'age' -> 31 })).
 mine commit.
-lesson check: 'the second writer conflicts on the whole root'
-    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'whole'.
-db run: [:t | t setRootObject: 'people' value: ((t getRootObject: 'people')
-    setAt: 701 value: (t newObject: { 'name' -> 'person701'. 'city' -> 'Oslo'. 'age' -> 31 }))].
+lesson check: 'the second writer composes: its intentions are reapplied'
+    is: ([theirs commit. 'committed'] on: PBConflictError do: [:e | e unit kindName]) equals: 'committed'.
 after := db newTransaction getRootObject: 'people'.
 lesson check: 'both writes are there, the index counts them' is: (inCity value: after value: 'Oslo') equals: 153.
 lesson check: 'and the new version keeps its indexes' is: after indexNames equals: #('by_age' 'by_city').
@@ -154,15 +152,18 @@ lesson check: 'and the new version keeps its indexes' is: after indexNames equal
 
 Each transaction reads `'people'` and writes the changed version; the mutator `setAt:value:`
 maintains both indexes in the caller, before the commit. The second commit finds that its base
-changed and conflicts on the whole root, and `run:` does its work again on the new version: both
-people are there, and the indexes count them. The commit runs no index work (the guide:
-[Writes onto an indexed root](../queries.md#writes-onto-an-indexed-root)).
+changed, but the two wrote different keys and changed no index definition, so its intentions (one
+`setAt:value:`) are reapplied on the new version: both people are there, and the indexes count
+them. The keys the reapplication needs were computed before the commit, in the caller, so the
+commit runs no extractor (`proto_db` rc6 R24; the guide:
+[Writes onto an indexed root](../queries.md#writes-onto-an-indexed-root)). Two writers of the same
+key still conflict, on that key, and so does a write over a concurrent `addIndex:`.
 
 Until protoBaseST's phase 4 both writes here were blind (a new dictionary holding one person) and
 the commit merged them, replaying each transaction's intents through the current version's
 mutators inside the commit. `proto_db` rc6 retired that merge (R11: a collection assigned to a root
-replaces it, compared with its base), and protoBaseST did too. Writers of different keys of one
-collection will compose without a retry when the linked collections land.
+replaces it, compared with its base), and protoBaseST did too; since phase 4's Task 13 the
+reapplication of a linked write takes its index keys from the commit's preparation instead.
 
 ## What an index costs on every write
 
