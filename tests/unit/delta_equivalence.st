@@ -2,20 +2,40 @@
 "The delta validation decides as the full validation does (phase 4, Task 10; rc6 _verify_delta, R65): with
  the space's verifyDelta on (PBDatabase >> verifyDelta:), every delta validation is checked against a full
  validation of the same root under the root, and a difference (a conflict against none, or another unit or
- text) fails the commit with PBUnexpectedError. 2000 seeded pairs: a transaction reads and writes at random
- (keys of a Dictionary, a HashDictionary, a list's elements, scalar roots, cells, the root and cell names;
- roots and cells added and removed, a collection root replaced and removed),
- then, after its pre-pass and before its commit is queued (DeltaSpace before:, rc6 before_lock_step), a
- concurrent transaction commits random writes; the first commit is then validated by the diff R0 -> R1.
- Checks: no mismatch, every pair checked (the space's trace counts the verified delta validations), both
- outcomes occurred (so the generator reaches conflicts and clean commits alike), and the key-form change of
- review focus 4: a key read as 10, then removed and set again as 10.0 by a concurrent commit, is no conflict
+ text) fails the commit with PBUnexpectedError. 2000 seeded pairs: a transaction reads (getAt:, has:,
+ keyAtPosition:, positionOf: of a Dictionary; getAt:, has: of a HashDictionary; a list's size; a nested
+ dictionary's key; scalar roots, cells, the root and cell names) and writes at random (setAt:, removeAt: of
+ both dictionaries, appendLast:, roots and cells set, added and removed, a collection root replaced by one of
+ another class or a plain value, a root removed). Keys mix the forms that are one key (10 and 10.0, 'ab' and
+ #ab); values mix 1 and 1.0, short Strings and Symbols, 300-byte Strings (boxed) and nested PBTuples. Each
+ pair is one of three shapes: (a) a concurrent commit lands after the transaction's pre-pass and before its
+ commit is queued (DeltaSpace before:, rc6 before_lock_step), so R0 is its snapshot and the round decides by
+ the diff R0 -> R1; (b) a stale pre-pass: one concurrent commit before the pre-pass (R0 is not the snapshot:
+ the pre-pass validates and reapplies in the caller) and one after it; (c) a round of two entries (two
+ transactions queued together, DeltaPublisher gate:), the second decided by the diff of the root the first
+ built. Checks: no mismatch; every delta validation verified (the space's trace counts both, per pair), and
+ more than 1500 of them, more than 200 pairs of each of (b) and (c); both outcomes occurred; and the
+ key-form change of review focus 4: a key read as 10, then removed and set again as 10.0 by a concurrent commit, is no conflict
  when the value is the same and a conflict on the read key when it is not, with the delta and the full
  validation alike (probed on rc6: tests/conformance rows R65; the stored key is 10.0 afterwards)."
 Import from: 'protobase'.
 Import from: '_check'.
 
-PBObjectSpace subclass: #DeltaSpace instanceVariableNames: 'pending'.
+PBPublisher subclass: #DeltaPublisher instanceVariableNames: 'gate'.
+DeltaPublisher >> gate: n
+  gate := n.
+DeltaPublisher >> publishGroup: entries
+  (gate notNil and: [(entries count: [:e | e transaction notNil]) < gate]) ifTrue: [
+    ^ Array new: entries size withAll: #locked].
+  gate := nil.
+  ^ super publishGroup: entries.
+
+PBObjectSpace subclass: #DeltaSpace instanceVariableNames: 'pending gatePublisher'.
+DeltaSpace >> _newRunner
+  gatePublisher := DeltaPublisher space: self.
+  ^ PBRoundRunner space: self publisher: gatePublisher.
+DeltaSpace >> publisher
+  ^ gatePublisher.
 DeltaSpace >> before: aBlock
   pending isNil ifTrue: [pending := Atom on: nil].
   pending swap: [:old | aBlock].
@@ -31,80 +51,136 @@ Object subclass: #Draw.
 Draw class >> from: aRandom between: lo and: hi
   ^ lo + (aRandom next * (hi - lo + 1)) truncated.
 
-| c base space db rng pick reads writes pairs mismatches checked conflicts clean other t outcome verified
-  focus key |
+"Commits a transaction from an actor (the group pairs): #clean, #conflict, or { #mismatch. text }."
+Object subclass: #DeltaCommitter.
+DeltaCommitter >> commit: aTransaction
+  ^ [aTransaction commit. #clean]
+    on: PBConflictError do: [:e | e return: #conflict]
+    on: PBUnexpectedError do: [:e | e return: { #mismatch. e messageText }].
+
+| c base space db rng pick any reads writes pairs mismatches deltas verified conflicts clean t t2 outcome
+  focus key keys values modes stale grouped settle record |
 c := Check new.
 base := FileSystem temp / ('pbst-delta-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 space := DeltaSpace storage: (PBFileStorage path: (base / 'pairs') pathString) lockTimeout: 600000.
 db := space newDatabase: 'db'.
 db verifyDelta: true.
-db newTransactionDo: [:x | | d h l |
-  d := x newDictionary. h := x newHashDictionary. l := x newList.
-  0 to: 9 do: [:i | d := d setAt: 'k' , i printString value: i. h := h setAt: 'h' , i printString value: i].
-  0 to: 4 do: [:i | l := l appendLast: i].
-  x setRootObject: 'd' value: d. x setRootObject: 'h' value: h. x setRootObject: 'l' value: l.
-  0 to: 2 do: [:i | x setRootObject: 'o' , i printString value: i. x newMutable: 'c' , i printString value: i]].
 rng := Random seed: 20261223.
 pick := [:lo :hi | Draw from: rng between: lo and: hi].
-"A read of the transaction aTx, drawn."
+any := [:anArray | anArray at: (pick value: 1 value: anArray size)].
+"The key forms (an Integer and the Float of the same value are one key, a String of 6 bytes or less is
+ the Symbol of its bytes) and the values: Integers and Floats of one value, short Strings and Symbols, a
+ String large enough to be boxed (300 bytes), a nested PBTuple."
+keys := { 'k0'. 'k1'. 'k2'. 'k3'. 'k4'. 'k5'. 10. 10.0. 11. 11.0. 'ab'. #ab. 'long-key-1' }.
+values := { 0. 1. 1.0. 2. 2.0. 'ab'. #ab. 'xy'. String new: 300 withAll: $x. String new: 300 withAll: $y.
+  PBTuple withAll: #(1 2). PBTuple withAll: { 1. 'ab' } }.
+db newTransactionDo: [:x | | d h l |
+  d := x newDictionary. h := x newHashDictionary. l := x newList.
+  keys do: [:k | d := d setAt: k value: (any value: values). h := h setAt: k value: (any value: values)].
+  0 to: 4 do: [:i | l := l appendLast: i].
+  x setRootObject: 'd' value: d. x setRootObject: 'h' value: h. x setRootObject: 'l' value: l.
+  x setRootObject: 'n' value: (x newDictionary setAt: 'inner' value: 1).
+  x setRootObject: 'r' value: x newDictionary.
+  0 to: 2 do: [:i | x setRootObject: 'o' , i printString value: i. x newMutable: 'c' , i printString value: i]].
+"A collection root of a class drawn: a Dictionary, a HashDictionary, a List or a plain value (the root
+ replaced by another class)."
+record := [:x | | k |
+  k := pick value: 1 value: 4.
+  k = 1 ifTrue: [x newDictionary setAt: (any value: keys) value: (any value: values)] ifFalse: [
+  k = 2 ifTrue: [x newHashDictionary setAt: (any value: keys) value: (any value: values)] ifFalse: [
+  k = 3 ifTrue: [x newList appendLast: (any value: values)] ifFalse: [any value: values]]]].
+"A read, drawn."
 reads := {
-  [:x | (x getRootObject: 'd') getAt: 'k' , (pick value: 0 value: 11) printString default: nil].
-  [:x | (x getRootObject: 'd') has: 'k' , (pick value: 0 value: 11) printString].
-  [:x | (x getRootObject: 'h') ifNotNil: [:h | h getAt: 'h' , (pick value: 0 value: 11) printString default: nil]].
-  [:x | (x getRootObject: 'l') size].
+  [:x | (x getRootObject: 'd') getAt: (any value: keys) default: nil].
+  [:x | (x getRootObject: 'd') has: (any value: keys)].
+  [:x | | d | d := x getRootObject: 'd'. d size > 2 ifTrue: [d keyAtPosition: (pick value: 0 value: 2)]].
+  [:x | | d | d := x getRootObject: 'd'. d size > 0 ifTrue: [d positionOf: (d keyAtPosition: 0)]].
+  [:x | (x getRootObject: 'h') ifNotNil: [:h | h getAt: (any value: keys) default: nil]].
+  [:x | (x getRootObject: 'h') ifNotNil: [:h | h has: (any value: keys)]].
+  [:x | (x getRootObject: 'l') ifNotNil: [:l | l size]].
+  [:x | (x getRootObject: 'n') ifNotNil: [:n | n getAt: 'inner' default: nil]].
+  [:x | | r | r := x getRootObject: 'r'. ((PBAtom _isAtom: r) and: [r class == PBDictionary]) ifTrue: [r getAt: (any value: keys) default: nil]].
   [:x | x getRootObject: 'o' , (pick value: 0 value: 3) printString].
   [:x | x getMutable: 'c' , (pick value: 0 value: 3) printString].
   [:x | x rootNames].
   [:x | x mutableNames] }.
-"A write, drawn: as the transaction's own write and as the concurrent one."
+"A write, drawn: as the transaction's own write and as the concurrent one; each writes something."
 writes := {
-  [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: 'k' , (pick value: 0 value: 11) printString value: (pick value: 0 value: 3))].
-  [:x | | d k | d := x getRootObject: 'd'. k := 'k' , (pick value: 0 value: 11) printString.
-    x setRootObject: 'd' value: ((d has: k) ifTrue: [d removeAt: k] ifFalse: [d setAt: k value: 0])].
+  [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: (any value: keys) value: (any value: values))].
+  [:x | | d k | d := x getRootObject: 'd'. k := any value: keys.
+    x setRootObject: 'd' value: ((d has: k) ifTrue: [d removeAt: k] ifFalse: [d setAt: k value: (any value: values)])].
   [:x | x setRootObject: 'h' value: (((x getRootObject: 'h') ifNil: [x newHashDictionary])
-    setAt: 'h' , (pick value: 0 value: 11) printString value: (pick value: 0 value: 3))].
-  [:x | x setRootObject: 'l' value: ((x getRootObject: 'l') appendLast: (pick value: 0 value: 3))].
-  [:x | x setRootObject: 'o' , (pick value: 0 value: 3) printString value: (pick value: 0 value: 3)].
-  [:x | | n | n := 'c' , (pick value: 0 value: 3) printString.
-    (x getMutable: n) isNil
-      ifTrue: [x newMutable: n value: (pick value: 0 value: 3)]
-      ifFalse: [x setMutable: n value: (pick value: 0 value: 3)]].
-  [:x | x setRootObject: 'w' , (pick value: 0 value: 5) printString value: 1].
+    setAt: (any value: keys) value: (any value: values))].
+  [:x | | h k | h := (x getRootObject: 'h') ifNil: [x newHashDictionary]. k := any value: keys.
+    x setRootObject: 'h' value: ((h has: k) ifTrue: [h removeAt: k] ifFalse: [h setAt: k value: (any value: values)])].
+  [:x | x setRootObject: 'l' value: (((x getRootObject: 'l') ifNil: [x newList]) appendLast: (any value: values))].
+  [:x | x setRootObject: 'n' value: (((x getRootObject: 'n') ifNil: [x newDictionary]) setAt: 'inner' value: (any value: values))].
+  [:x | x setRootObject: 'r' value: (record value: x)].
+  [:x | x setRootObject: 'o' , (pick value: 0 value: 3) printString value: (any value: values)].
   [:x | | n | n := 'o' , (pick value: 0 value: 3) printString.
-    (x getRootObject: n) isNil
-      ifTrue: [x setRootObject: n value: 0]
-      ifFalse: [x removeRootObject: n]].
+    (x getRootObject: n) isNil ifTrue: [x setRootObject: n value: 0] ifFalse: [x removeRootObject: n]].
   [:x | | n | n := 'c' , (pick value: 0 value: 3) printString.
     (x getMutable: n) isNil
-      ifTrue: [x newMutable: n value: 0]
-      ifFalse: [x removeMutable: n]].
+      ifTrue: [x newMutable: n value: (any value: values)]
+      ifFalse: [x setMutable: n value: (any value: values)]].
+  [:x | | n | n := 'c' , (pick value: 0 value: 3) printString.
+    (x getMutable: n) isNil ifTrue: [x newMutable: n value: 0] ifFalse: [x removeMutable: n]].
+  [:x | x setRootObject: 'w' , (pick value: 0 value: 5) printString value: 1].
   [:x | (x getRootObject: 'h') isNil
-      ifTrue: [x setRootObject: 'h' value: (x newHashDictionary setAt: 'h1' value: 1)]
+      ifTrue: [x setRootObject: 'h' value: (x newHashDictionary setAt: 'k1' value: 1)]
       ifFalse: [x removeRootObject: 'h']] }.
+"A transaction drawn: 1 to 4 reads, then one write."
+modes := [| x |
+  x := db newTransaction.
+  (pick value: 1 value: 4) timesRepeat: [(any value: reads) value: x].
+  (any value: writes) value: x.
+  x].
+"A concurrent commit of 1 to 3 writes."
+settle := [db newTransactionDo: [:x | (pick value: 1 value: 3) timesRepeat: [(any value: writes) value: x]]].
 pairs := 2000.
 mismatches := OrderedCollection new.
-checked := 0. conflicts := 0. clean := 0. other := OrderedCollection new.
-1 to: pairs do: [:i |
-  t := db newTransaction.
-  (pick value: 1 value: 4) timesRepeat: [(reads at: (pick value: 1 value: reads size)) value: t].
-  (writes at: (pick value: 1 value: writes size)) value: t.
-  space before: [db newTransactionDo: [:x |
-    (pick value: 1 value: 3) timesRepeat: [(writes at: (pick value: 1 value: writes size)) value: x]]].
+deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0.
+1 to: pairs do: [:i | | mode outcomes |
+  mode := pick value: 1 value: 10.
+  t := modes value.
   space _traceCommits: true.
-  outcome := [t commit. #clean]
-    on: PBConflictError do: [:e | e return: #conflict]
-    on: PBUnexpectedError do: [:e | e return: { i. e messageText }].
-  outcome == #clean ifTrue: [clean := clean + 1].
-  outcome == #conflict ifTrue: [conflicts := conflicts + 1].
-  outcome isArray ifTrue: [mismatches add: outcome].
-  verified := space _commitTrace count: [:ev | ev first == #verified].
-  checked := checked + verified.
+  mode <= 6 ifTrue: [
+    "The concurrent commit lands after t's pre-pass: R0 is t's snapshot, R1 is not."
+    space before: settle.
+    outcomes := { [t commit. #clean] on: PBConflictError do: [:e | e return: #conflict]
+      on: PBUnexpectedError do: [:e | e return: { #mismatch. e messageText }] }].
+  (mode between: 7 and: 8) ifTrue: [
+    "A stale pre-pass: one concurrent commit before t's pre-pass (R0 is not t's snapshot: the pre-pass
+     validates and reapplies in the caller), one after it (the round decides by the diff R0 -> R1)."
+    stale := stale + 1.
+    settle value.
+    space before: settle.
+    outcomes := { [t commit. #clean] on: PBConflictError do: [:e | e return: #conflict]
+      on: PBUnexpectedError do: [:e | e return: { #mismatch. e messageText }] }].
+  mode >= 9 ifTrue: [
+    "A round of two entries: t and another transaction t2 queued together; the second built is decided by
+     the diff of the root the first built."
+    grouped := grouped + 1.
+    t2 := modes value.
+    space publisher gate: 2.
+    outcomes := ({ t. t2 } collect: [:x | DeltaCommitter new asActor commit: x]) collect: [:f | f waitWithin: 120000]].
+  outcomes do: [:o |
+    o == #clean ifTrue: [clean := clean + 1].
+    o == #conflict ifTrue: [conflicts := conflicts + 1].
+    o isArray ifTrue: [mismatches add: { i. o last }]].
+  deltas := deltas + (space _commitTrace count: [:ev | ev first == #delta and: [(ev at: 2) == t or: [(ev at: 2) == t2]]]).
+  verified := verified + (space _commitTrace count: [:ev | ev first == #verified and: [(ev at: 2) == t or: [(ev at: 2) == t2]]]).
+  space before: nil.
   space _traceCommits: false].
+('pairs ' , pairs printString , ': delta validations ' , deltas printString , ', verified ' , verified printString
+  , ', stale pre-passes ' , stale printString , ', two-entry rounds ' , grouped printString , ', conflicts '
+  , conflicts printString , ', clean ' , clean printString , ', mismatches ' , mismatches size printString) displayNl.
 c that: '2000 seeded pairs, delta validation verified against the full one: no mismatch'
   is: mismatches asArray equals: #().
-c that: 'every pair was validated by the diff and verified' is: checked equals: pairs.
+c that: 'every delta validation was verified, and the pairs reached the delta path'
+  is: { verified = deltas. deltas > 1500. stale > 200. grouped > 200 } equals: #(true true true true).
 c that: 'the pairs reach both outcomes'
-  is: { conflicts > 100. clean > 100. conflicts + clean } equals: { true. true. pairs }.
+  is: { conflicts > 100. clean > 100 } equals: #(true true).
 space close.
 
 "Review focus 4: { the case. where the concurrent commit lands } -> outcome (nil: no conflict), and the

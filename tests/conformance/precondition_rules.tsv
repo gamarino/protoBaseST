@@ -36,15 +36,15 @@ R27	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st
 R28	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 R29	planned:13	tests/unit/precondition_indexes.st,tests/unit/extractor_purity.st,tests/unit/unique_index.st,tests/unit/purity_under_root.st
 R30	planned:14	tests/unit/index_catch_up.st,tests/unit/precondition_sets.st
-R31	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st
-R32	covered	tests/unit/prepass.st,tests/unit/group_commit_standalone.st,tests/conformance/concurrency_scenarios_group.sh
+R31	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/unit/prepass_behaviour.st
+R32	covered	tests/unit/prepass.st,tests/unit/group_commit_standalone.st,tests/conformance/concurrency_scenarios_group.sh,tests/unit/prepass_behaviour.st
 R33	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R34	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/unit/linked_collections.st
 R35	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R36	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/unit/group_commit_standalone.st
 R37	deferred phase-5 reserved roots merge with semantic writes; Task 17 only refuses them (P4-19)	-
 R38	planned:19	tests/unit/cluster_preconditions.st
-R39	covered	tests/unit/prepass.st
+R39	covered	tests/unit/prepass.st,tests/unit/prepass_behaviour.st
 R40	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R41	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R42	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
@@ -69,8 +69,8 @@ R60	planned:18	tests/interop/concurrency_scenarios_crossed.sh
 R61	planned:18	tests/interop/concurrency_scenarios_crossed.sh
 R62	n/a superseded by this port of the model	-
 R63	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
-R64	covered	tests/unit/prepass.st
-R65	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/conformance/concurrency_scenarios_group.sh
+R64	covered	tests/unit/prepass.st,tests/unit/prepass_behaviour.st
+R65	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/conformance/concurrency_scenarios_group.sh,tests/unit/prepass_behaviour.st
 R66	covered	tests/unit/read_log.st
 R67	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 R68	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st

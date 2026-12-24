@@ -34,7 +34,10 @@
   atoms through the engine (`PBAtom _isAtom:`, `_pointerOf:`, `_tagOf:`), so an application atom's `tag`,
   `pointer`, `oid` and `isKindOf:` are never sent there (P4-46); the P-C probe takes the delta path. A commit
   over a `space.root` of version 5 or above is refused before its pre-pass, so a stale read reports
-  `PBNotSupportedError`, never `PBConflictError` (P4-53).
+  `PBNotSupportedError`, never `PBConflictError` (P4-53). `tests/unit/prepass_behaviour.st` measures the
+  protocol through the storage alone (queued commits, root locks, loads under the lock), and
+  `delta_equivalence.st` draws wider pairs: key and value forms, boxed values, nested tuples, positional
+  reads, roots replaced by another class, stale pre-passes and two-entry rounds.
 
 - **Linked collections: nothing of the application under the root; `state` records** (phase 4, Task 9 fix
   round 1; `proto_db` rc6 P-C, base.py `__getattr__`, R47). The commit's validation and reapplication send no
