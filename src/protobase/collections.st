@@ -330,9 +330,9 @@ PBIndexedCollection >> _isWhole
   ^ whole == true.
 
 "Whether the mutators of this class log their intentions (rc6 ConcurrentOptimized with a listed
- _replay_op): Dictionary and HashDictionary (Task 9), Set and CountedSet (Task 11). For the other classes
- every change of a linked version marks it whole, so it is published as is under its root's #whole unit,
- until their task lists their operations (Task 12)."
+ _replay_op, and List's own record): Dictionary and HashDictionary (Task 9), Set and CountedSet (Task 11),
+ List (Task 12). For the other class, RepeatedKeysDictionary, which protoBaseST keeps read only (P4-10),
+ every change of a linked version marks it whole, so it is published as is under its root's #whole unit."
 PBIndexedCollection class >> _logsIntentions
   ^ false.
 
@@ -698,7 +698,7 @@ PBIndexedCollection >> _currentIndexesThen: aBlock
 
 "=== PBList ==================================================================="
 
-PBIndexedCollection subclass: #PBList.
+PBIndexedCollection subclass: #PBList instanceVariableNames: 'appended'.
 PBList comment: 'Every message answers a new version; the receiver never changes. Positions are zero-based, as in ProtoBase. getAt: 0 is the first element, and a negative position counts from the end. ProtoBase''s List (proto_db.collections.List): a sequence over a positional AVL tree. setAt:value:, insertAt:value:, removeAt:, appendFirst:, appendLast:, extend:, sliceFrom:to:, head: and tail: answer the new list; a statement that discards the result changes nothing.'.
 
 PBList class >> typeName
@@ -709,6 +709,45 @@ PBList class >> requiredFields
 
 PBList class >> persistedFields
   ^ #('root' 'count' 'indexes').
+
+"--- linked versions (rc6 lists.py; spec sections 5, 6 and 9, R14-R16, R19, R34, R48, A-1; phase 4, Task 12) ---
+
+ A linked version (one a transaction got from a root, or derived from one) records its reads and logs its
+ intentions:
+   - appendLast: and extend: record nothing and log { 'append'. values }: at commit the values are appended
+     at the end of the current list, after the concurrent appends (commit order);
+   - setAt:value: of a base position (0 <= i < the base length, the version's count less its own appends)
+     records the #position unit of i, expecting the base's item there, and logs { 'set'. i. value }: at
+     commit position i must exist in the current list and hold that item (R15), then takes the value;
+   - getAt: of a base position records the same #position unit;
+   - a getAt: or setAt:value: whose position depends on the length records the #whole unit of the root (A-1;
+     P-A over folding by R9): a negative position (normalized against the version's own view), a position
+     at or past the base length (one this version appended: 'its own' only while no concurrent append
+     moved it) and a position outside the view (the error reveals the length); the version is then
+     published as is, or the commit conflicts;
+   - insertAt:value:, removeAt:, appendFirst:, sliceFrom:to:, head: and tail: record the #whole unit and
+     mark the version whole (R14, R16: insertions are not relocated), so it is published as is and later
+     reads add nothing (R19);
+   - every other read (count, size, do:, elements, ...) records #whole (P-B).
+ appended is the number of items the version's own appends added since it was linked or created (rc6
+ _appended): a runtime field, never persisted, set once on a new version (nil: 0). A linked copy starts
+ with none (R41), so its base length is its count. The intentions are reapplied on the current list at
+ commit (_reappliedOn:, R34): each base position set, then the appended values in one append."
+
+"Its mutators log their intentions (appendLast:, extend:, setAt:value:): a linked version is reapplied by
+ position and by append (R48)."
+PBList class >> _logsIntentions
+  ^ true.
+
+"Sets the appended count of a fresh version before it is shared: once."
+PBList >> _setAppended: anInteger
+  appended isNil ifFalse: [^ PBUserError signal: 'PBList: the appended count of a version is set once'].
+  appended := anInteger.
+  ^ self.
+
+"The number of items this version's own appends added since it was linked or created (rc6 _appended)."
+PBList >> _appended
+  ^ appended isNil ifTrue: [0] ifFalse: [appended].
 
 PBList >> do: aBlock
   self _recordWhole.
@@ -734,75 +773,129 @@ PBList >> _window: aBlock from: aStart
   PBAvl posDo: [:v | (aBlock value: v) ifTrue: [^ self]]
     over: (_PBTree node: (self _stateAt: 'root') kind: PBPosNode in: self) from: aStart.
 
-"The position anIndex stands for, in 0 .. anUpper (ProtoBase List._position,
- plan call C15): a negative index counts from the end; an index that is not an
- Integer (a Boolean included), or outside, is PBValidationError."
-PBList >> _position: anIndex upper: anUpper
-  | position |
+"PBValidationError unless anIndex is an Integer (a Boolean is not): checked before anything is recorded."
+PBList >> _checkPositionType: anIndex
   (anIndex isInteger and: [anIndex ~~ true and: [anIndex ~~ false]]) ifFalse: [
     ^ PBValidationError signal: 'A list position must be an Integer, not ' , (PBKeys _preview: anIndex)].
+
+"The position anIndex stands for, in 0 .. anUpper (ProtoBase List._position,
+ plan call C15): a negative index counts from the end; an index that is not an
+ Integer (a Boolean included), or outside, is PBValidationError. Records nothing."
+PBList >> _position: anIndex upper: anUpper
+  | position |
+  self _checkPositionType: anIndex.
   position := anIndex < 0 ifTrue: [anIndex + self _count] ifFalse: [anIndex].
   (position between: 0 and: anUpper) ifFalse: [
     ^ PBValidationError signal: 'List position ' , anIndex printString , ' out of range for a list of '
       , self _count printString].
   ^ position.
 
+"The position of the existing item anIndex, its read recorded on a linked version (rc6 _recorded_position):
+ the #position unit for a base position; the #whole unit for a negative index, a position this version
+ appended or a position outside the view (each depends on the length, R15, A-1), or on a version marked
+ whole. The type is checked before anything is recorded."
+PBList >> _recordedPosition: anIndex
+  | count |
+  self _checkPositionType: anIndex.
+  link isNil ifTrue: [^ self _position: anIndex upper: self _count - 1].
+  count := self _count.
+  (self _isWhole or: [anIndex < 0 or: [anIndex >= (count - self _appended)]]) ifTrue: [
+    PBLinking recordWhole: self.
+    ^ self _position: anIndex upper: count - 1].
+  PBLinking recordKey: self key: anIndex kind: #position fromBase: false.
+  ^ anIndex.
+
 "The element at anIndex: 0-based, a negative index counts from the end."
 PBList >> getAt: anIndex
   | position |
-  self _recordWhole.
-  position := self _position: anIndex upper: self _count - 1.
+  position := self _recordedPosition: anIndex.
   ^ (_PBTree nodeAt: position of: (self _stateAt: 'root') in: self) value.
+
+"The token the #position unit of aKey compares (rc6 List._unit_token): the token of the item at that
+ position (unboxed, as rc6's pos_get answers it), PBTokens absent when the position does not exist.
+ Records nothing; engine reads only (P-C)."
+PBList >> _unitToken: aKind key: aKey
+  aKind = #position ifFalse: [^ PBUserError signal: self class name , ' has no ' , aKind printString , ' unit'].
+  (aKey between: 0 and: self _count - 1) ifFalse: [^ PBTokens absent].
+  ^ PBTokens of: (PBAvl posAt: (self _stateAt: 'root') index: aKey).
 
 "--- writes (ProtoBase List mutators, lists.py: content and indexes in one step) ---"
 
-"A list whose element at anIndex is aValue (one replace event)."
+"A list whose element at anIndex is aValue (one replace event). The value is made canonical before the
+ position is recorded (rc6 set_at): an invalid value records nothing."
 PBList >> setAt: anIndex value: aValue
-  | position value old |
+  | value position |
   self _checkWritable: 'setAt:value:'.
-  position := self _position: anIndex upper: self _count - 1.
   value := self _canonical: aValue as: 'element'.
-  old := PBAvl posAt: (self _stateAt: 'root') index: position.
-  ^ self _withChanges: {
-      'root' -> (PBAvl posSet: (self _stateAt: 'root') at: position value: value).
-      'indexes' -> (self _afterReplace: old with: value) }.
+  position := self _recordedPosition: anIndex.
+  ^ self _setPosition: position value: value.
+
+"The write of the canonical aValue at aPosition (0 <= aPosition < count), logged { 'set'. aPosition. aValue };
+ it records nothing and makes nothing canonical: the reapplication's replay under the root (P-C) runs it
+ too."
+PBList >> _setPosition: aPosition value: aValue
+  | root old |
+  root := self _stateAt: 'root'.
+  old := PBAvl posAt: root index: aPosition.
+  ^ (self _withChanges: {
+        'root' -> (PBAvl posSet: root at: aPosition value: aValue).
+        'indexes' -> (self _afterReplace: old with: aValue) }
+      logging: { 'set'. aPosition. aValue })
+    _setAppended: self _appended.
+
+"A new version of this list whose persisted fields take aChanges, marked whole (rc6 _with(_whole=True)): a
+ structural operation, published as is (R14)."
+PBList >> _wholeWithChanges: aChanges
+  ^ (self _versionWith: aChanges) _setLink: link intentions: intentions whole: true.
+
+"The position of a structural operation, in 0 .. anUpper (rc6 _structural): the type checked first, then
+ the #whole unit recorded (R14), then the range."
+PBList >> _structural: anIndex upper: anUpper
+  self _checkPositionType: anIndex.
+  self _recordWhole.
+  ^ self _position: anIndex upper: anUpper.
 
 "A list with aValue inserted before position anIndex (insertAt: count appends; one
- add event)."
+ add event). A structural operation: the whole list (R14)."
 PBList >> insertAt: anIndex value: aValue
-  | position value |
+  | value position |
   self _checkWritable: 'insertAt:value:'.
-  position := self _position: anIndex upper: self _count.
   value := self _canonical: aValue as: 'element'.
-  ^ self _withChanges: {
+  position := self _structural: anIndex upper: self _count.
+  ^ self _wholeWithChanges: {
       'root' -> (PBAvl posInsert: (self _stateAt: 'root') at: position value: value).
       'count' -> (self _count + 1).
       'indexes' -> (self _afterAdd: value) }.
 
 "A list without the element at anIndex (a new list, unlike Pharo's
- removeAt:, which removes in place and answers the element; one remove event)."
+ removeAt:, which removes in place and answers the element; one remove event). A structural operation: the
+ whole list (R14)."
 PBList >> removeAt: anIndex
   | position old |
   self _checkWritable: 'removeAt:'.
-  position := self _position: anIndex upper: self _count - 1.
+  position := self _structural: anIndex upper: self _count - 1.
   old := PBAvl posAt: (self _stateAt: 'root') index: position.
-  ^ self _withChanges: {
+  ^ self _wholeWithChanges: {
       'root' -> (PBAvl posRemove: (self _stateAt: 'root') at: position).
       'count' -> (self _count - 1).
       'indexes' -> (self _afterRemove: old) }.
 
-"A list with aValue before the first element."
+"A list with aValue before the first element. A structural operation (R14)."
 PBList >> appendFirst: aValue
   ^ self insertAt: 0 value: aValue.
 
-"A list with aValue after the last element."
+"A list with aValue after the last element. No precondition: at commit it is appended after the
+ concurrent appends (section 5)."
 PBList >> appendLast: aValue
-  ^ self insertAt: self _count value: aValue.
+  | value |
+  self _checkWritable: 'appendLast:'.
+  value := self _canonical: aValue as: 'element'.
+  ^ self _appendValues: { value }.
 
 "A list with the elements of aCollection (anything answering do:, a PBList
  included, but not a String or Symbol) appended in order (one add event per
  element); read in full before anything is built. An empty aCollection answers
- the receiver, as ProtoBase's extend, an indexed list included."
+ the receiver, as ProtoBase's extend, an indexed list included. No precondition, as appendLast:."
 PBList >> extend: aCollection
   | values |
   "A String is refused (_elementsOf:for:)."
@@ -812,14 +905,73 @@ PBList >> extend: aCollection
    looked at, so an indexed list answers itself too."
   values isEmpty ifTrue: [^ self].
   self _checkWritable: 'extend:'.
-  ^ self _withChanges: {
-      'root' -> (PBAvl posConcat: (self _stateAt: 'root') with: (PBAvl posFromArray: values)).
-      'count' -> (self _count + values size).
-      'indexes' -> (self _currentIndexesThen: [:set |
-        | indexes |
-        indexes := set.
-        values do: [:v | indexes := indexes onAdd: v].
-        indexes]) }.
+  ^ self _appendValues: values.
+
+"The version with the canonical values anArray appended, logged as one intention { 'append'. values } (rc6
+ _appended_with): one value is inserted at the end and several are concatenated as a balanced tree, the
+ tree operations (and so the node shapes) rc6's append_last and extend use. It records nothing and makes
+ nothing canonical (the reapplication's replay, P-C)."
+PBList >> _appendValues: anArray
+  | root values |
+  root := self _stateAt: 'root'.
+  values := Array withAll: anArray.
+  ^ (self _withChanges: {
+        'root' -> (values size = 1
+          ifTrue: [PBAvl posInsert: root at: self _count value: values first]
+          ifFalse: [PBAvl posConcat: root with: (PBAvl posFromArray: values)]).
+        'count' -> (self _count + values size).
+        'indexes' -> (self _currentIndexesThen: [:set |
+          | indexes |
+          indexes := set.
+          values do: [:v | indexes := indexes onAdd: v].
+          indexes]) }
+      logging: { 'append'. values })
+    _setAppended: self _appended + values size.
+
+"--- reapplication (rc6 List._net_ops, _reapplied_on; R34, R48) ---"
+
+"The record of intentions reduced to what is reapplied (rc6 _net_ops): { the base positions set, as
+ position -> value Associations in order of first set, the last value of each. the appended values in
+ order, each changed by the setAt:value: calls on it }. (In a transaction a setAt:value: on an appended
+ position records the whole list, so such a version is published as is, not reapplied.)"
+PBList >> _netOps
+  | baseCount sets order appendedValues |
+  baseCount := self _count - self _appended.
+  sets := Dictionary new.
+  order := OrderedCollection new.
+  appendedValues := OrderedCollection new.
+  self _changes do: [:op |
+    (op at: 1) = 'append'
+      ifTrue: [appendedValues addAll: (op at: 2)]
+      ifFalse: [
+        (op at: 1) = 'set' ifFalse: [
+          ^ PBValidationError signal: 'A PBList version with the operation ' , (op at: 1) printString
+            , ' is whole; it is not reapplied'].
+        (op at: 2) < baseCount
+          ifTrue: [
+            (sets includesKey: (op at: 2)) ifFalse: [order addLast: (op at: 2)].
+            sets at: (op at: 2) put: (op at: 3)]
+          ifFalse: [appendedValues at: (op at: 2) - baseCount + 1 put: (op at: 3)]]].
+  ^ { (order collect: [:p | p -> (sets at: p)]) asArray. appendedValues asArray }.
+
+"aCurrent, the list the root holds now, with this version's intentions applied (rc6 _reapplied_on, R34):
+ each base position set (its #position precondition proved it present and unchanged), then the appended
+ values at the end, in one append, through the engine writes (_setPosition:value:, _appendValues:):
+ nothing is made canonical again and nothing is recorded, as it runs under the root (P-C). Only a version
+ that is not whole is reapplied."
+PBList >> _reappliedOn: aCurrent
+  | net target |
+  aCurrent class == self class ifFalse: [
+    ^ PBValidationError signal: 'Cannot reapply a ' , self class name , ' on a ' , aCurrent class name].
+  self _isWhole ifTrue: [
+    ^ PBValidationError signal: 'A whole PBList version is published as is; it is not reapplied'].
+  net := self _netOps.
+  target := aCurrent.
+  (net at: 1) do: [:each | target := target _setPosition: each key value: each value].
+  (net at: 2) isEmpty ifFalse: [target := target _appendValues: (net at: 2)].
+  ^ target _withoutIntentions.
+
+"--- derived lists ---"
 
 "The list of the elements at aStart .. aStop - 1, with Python slice rules
  (ProtoBase List.slice): a bound may be nil (the start or the end), a negative
@@ -827,20 +979,22 @@ PBList >> extend: aCollection
  start gives an empty list. A new collection, not an edit of this one: its
  indexes are the same definitions rebuilt (empty build:) over the slice, as
  ProtoBase's (a list without indexes keeps its index set). Built in O(log n) plus
- the index rebuilds."
+ the index rebuilds. On a linked version it reads the whole list (R14), and the result is marked whole
+ (P-B): published as is."
 PBList >> sliceFrom: aStart to: aStop
   | n lo hi root set items |
   self _checkWritable: 'sliceFrom:to:'.
+  self _recordWhole.
   n := self _count.
   lo := self _sliceBound: aStart default: 0 count: n.
   hi := (self _sliceBound: aStop default: n count: n) max: lo.
   root := PBAvl posSlice: (self _stateAt: 'root') from: lo to: hi.
   set := self _indexes.
-  (set isNil or: [set isEmpty]) ifTrue: [^ self _withChanges: { 'root' -> root. 'count' -> (hi - lo) }].
+  (set isNil or: [set isEmpty]) ifTrue: [^ self _wholeWithChanges: { 'root' -> root. 'count' -> (hi - lo) }].
   items := OrderedCollection new.
   PBAvl posDo: [:v | items addLast: v] over: root.
   items := items asArray.
-  ^ self _withChanges: {
+  ^ self _wholeWithChanges: {
       'root' -> root. 'count' -> (hi - lo). 'indexes' -> (set _map: [:index | index empty build: items]) }.
 
 "The first anInteger elements (sliceFrom: nil to: anInteger: a negative
@@ -1952,4 +2106,6 @@ PBLinking _initializeFineGrained: {
   { PBSet. PBIndexedCollection _commonOperations , #(#add: #remove: #_add: #_remove: #union: #intersection: #difference: #_entryAt: #_bucketHash: #_pairs #_elementOf: #entriesDo: #_memberUnitKind) }.
   { PBCountedSet. PBIndexedCollection _commonOperations , #(#add: #remove: #countOf: #totalCount #_totalCount #_step:removes:adds:op: #_transform:removes:adds: #_entryAt: #_bucketHash: #_pairs #_elementOf: #entriesDo: #_memberUnitKind) }.
   { PBRepeatedKeysDictionary. PBIndexedCollection _commonOperations , #(#totalCount #_recordsOf: #_nodeAt: #_recordedKey:) }.
-  { PBList. PBIndexedCollection _commonOperations , #(#insertAt:value: #appendFirst: #appendLast: #extend: #sliceFrom:to: #head: #tail: #_position:upper:) } }.
+  { PBList. PBIndexedCollection _commonOperations , #(#insertAt:value: #appendFirst: #appendLast: #extend: #sliceFrom:to: #head: #tail: #_position:upper:
+    #_checkPositionType: #_recordedPosition: #_structural:upper: #_wholeWithChanges: #_setPosition:value: #_appendValues:
+    #_appended #_setAppended: #_window:from: #_sliceBound:default:count:) } }.

@@ -1055,7 +1055,7 @@ PBTransaction >> _isCellKind: aKind
 "The PBConflictError naming aUnit when its precondition anExpected does not hold against the root map
  anObjects, else nil (rc6 _root_violation, its texts): #root and #whole compare the token of the root's
  current value, #rootNames the token of the current name tuple, #rootPresence and the collection units
- (#key, #element, #count, #records) as their own methods say. A kind this commit cannot validate yet
+ (#key, #element, #count, #records, #position) as their own methods say. A kind this commit cannot validate yet
  is PBUnexpectedError: a precondition is never skipped."
 PBTransaction >> _rootViolation: aUnit expected: anExpected in: anObjects
   | kind holds |
@@ -1092,15 +1092,16 @@ PBTransaction >> _presenceViolation: aUnit expected: anExpected in: anObjects
 
 "The noun of the collection unit kind aKind in a conflict's text (rc6 _UNIT_NOUNS), nil for a kind that is
  not a collection unit: #key of a Dictionary or a HashDictionary, #element of a Set, #count of a CountedSet,
- #records of a RepeatedKeysDictionary. Literal comparisons: nothing is built under the root."
+ #records of a RepeatedKeysDictionary, #position of a List. Literal comparisons: nothing is built under the root."
 PBTransaction class >> collectionUnitNounOf: aKind
   aKind == #key ifTrue: [^ 'Key'].
   aKind == #element ifTrue: [^ 'Element'].
   aKind == #count ifTrue: [^ 'The count of element'].
   aKind == #records ifTrue: [^ 'The records of key'].
+  aKind == #position ifTrue: [^ 'Position'].
   ^ nil.
 
-"A collection unit, #key, #element, #count or #records (rc6 _root_violation): the root holds a collection
+"A collection unit, #key, #element, #count, #records or #position (rc6 _root_violation): the root holds a collection
  of the class of the transaction's base value (class identity: a fine-grained class, classified when read,
  so no classification and no type test runs under the root) whose token for the unit is anExpected (the
  engine's _unitToken:key:; R12: another class, the root absent included, conflicts)."

@@ -1,8 +1,9 @@
-"EXPECT: ok 30"
+"EXPECT: ok 31"
 "The structural diff of persistent AVL trees (phase 4, Task 7; proto_db v2.0.0rc6
  proto_db/collections/diff.py :48-228; rc6 spec R65; Review Focus 2; decision P4-27). Ported from
- rc6 tests/unit/test_tree_diff.py (4 of its 5 functions; test_changed_units_cover_every_changed_token
- is Task 12's).
+ rc6 tests/unit/test_tree_diff.py (its 5 functions; test_changed_units_cover_every_changed_token since
+ Task 12, for Dictionary, HashDictionary, Set, CountedSet and List: its RepeatedKeysDictionary case needs a
+ multimap written, which protoBaseST keeps read only, P4-10).
 
  - PBTreeDiff sameSubtree: a as: b is true only for the same object, or two saved atoms with equal
    storage pointers: a stub is compared by its pointer, never loaded; two unsaved nodes equal by
@@ -16,6 +17,10 @@
  - changedPositionsFrom:to:stop: answers the positions below stop whose stored item differs.
  - changedBucketMembersFrom:to:elementOf: answers the members of a hash collection whose entry
    differs: an added or removed member, a changed count, an exact-form change (7 and 7.0).
+ - changedUnitsTo:root: of every collection class names every unit whose token (_unitToken:key:)
+   differs between a saved version and an edited one, and #whole only for a List that got shorter (rc6
+   test_changed_units_cover_every_changed_token: 40 trials per class, drawn from protoST's Random seed 7,
+   not Python's).
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function; every other
  check is a Review Focus 2 case. The random checks compare the diff with a full comparison of the
  two trees, key by key (rc6's _expected_changed)."
@@ -49,7 +54,7 @@ Draw class >> from: aRandom between: lo and: hi
 
 | c base n storages storage keyed pos ptr a b p q old new oldPtr newPtr rng failures keysOf
   stored expected got root newRoot model newModel items newItems trial put tree1 tree2 big
-  entries set1 set2 counted1 counted2 members d1 d2 changed loads |
+  entries set1 set2 counted1 counted2 members d1 d2 changed loads cases |
 c := Check new.
 PBTypeRegistry register: OneBucketSet.
 base := FileSystem temp / ('pbst-tree-diff-' , Smalltalk pid printString).
@@ -291,6 +296,87 @@ c that: 'positions: an exact-form change is a change, an equal value put again i
   (PBTreeDiff changedPositionsFrom: old to: new stop: 4) asArray equals: #(1).
 new := PBAvl posInsert: old at: 4 value: 9.
 c that: 'positions: an append changes nothing below stop' is: (PBTreeDiff changedPositionsFrom: old to: new stop: 4) asArray equals: #().
+
+"--- rc6 test_changed_units_cover_every_changed_token ---"
+"{ label. class. unit kind. build: rng -> collection. edit: rng, collection -> collection. units of: collection
+ -> its unit keys } (rc6 CASES, its RepeatedKeysDictionary case left out: P4-10)."
+cases := {
+  { 'Dictionary'. PBDictionary. #key.
+    [:r :cls | | d | d := cls new.
+      (Draw from: r between: 0 and: 119) timesRepeat: [ | k v |
+        k := Draw from: r between: 0 and: 149.
+        v := { Draw from: r between: 0 and: 4. 1.0. 's' } at: (Draw from: r between: 1 and: 3).
+        d := d setAt: k value: v].
+      d].
+    [:r :d0 | | d | d := d0.
+      (Draw from: r between: 0 and: 14) timesRepeat: [ | k v |
+        k := Draw from: r between: 0 and: 149.
+        (r next < 0.3 and: [d has: k])
+          ifTrue: [d := d removeAt: k]
+          ifFalse: [
+            v := { Draw from: r between: 0 and: 4. 1.0 } at: (Draw from: r between: 1 and: 2).
+            d := d setAt: k value: v]].
+      d].
+    [:x | x keys] }.
+  { 'HashDictionary'. PBHashDictionary. #key. nil. nil. [:x | x keys] }.
+  { 'Set'. PBSet. #element.
+    [:r :cls | | s | s := cls new.
+      (Draw from: r between: 0 and: 119) timesRepeat: [
+        s := s add: ({ Draw from: r between: 0 and: 149. 7.0 } at: (Draw from: r between: 1 and: 2))].
+      s].
+    [:r :s0 | | s | s := s0.
+      (Draw from: r between: 0 and: 14) timesRepeat: [ | el |
+        el := { Draw from: r between: 0 and: 149. 7. 7.0 } at: (Draw from: r between: 1 and: 3).
+        s := r next < 0.4 ifTrue: [s remove: el] ifFalse: [s add: el]].
+      s].
+    [:x | x elements] }.
+  { 'CountedSet'. PBCountedSet. #count. nil. nil. [:x | x elements] }.
+  { 'List'. PBList. #position.
+    [:r :cls | cls new extend: ((1 to: (Draw from: r between: 1 and: 119)) collect: [:i | Draw from: r between: 0 and: 8]) asArray].
+    [:r :l0 | | l | l := l0.
+      (Draw from: r between: 0 and: 9) timesRepeat: [
+        l := r next < 0.5
+          ifTrue: [l setAt: (Draw from: r between: 0 and: l count - 1) value: (Draw from: r between: 0 and: 8)]
+          ifFalse: [l appendLast: (Draw from: r between: 0 and: 8)]].
+      r next < 0.1 ifTrue: [l := l removeAt: 0].
+      l].
+    [:x | (0 to: x count - 1) asArray] } }.
+"The HashDictionary and CountedSet cases use the Dictionary's and the Set's builders (rc6 CASES)."
+cases at: 2 put: { 'HashDictionary'. PBHashDictionary. #key. (cases at: 1) at: 4. (cases at: 1) at: 5. [:x | x keys] }.
+cases at: 4 put: { 'CountedSet'. PBCountedSet. #count. (cases at: 3) at: 4. (cases at: 3) at: 5. [:x | x elements] }.
+failures := OrderedCollection new.
+cases do: [:case | | kind cls unitsOf wholes |
+  cls := case at: 2.
+  kind := case at: 3.
+  unitsOf := case at: 6.
+  rng := Random seed: 7.
+  a := storage value.
+  wholes := 0.
+  0 to: 39 do: [:t | | units named oldCount |
+    ptr := a save: ((case at: 4) value: rng value: cls).
+    a flushSegment.
+    old := cls unloadedAt: ptr storage: a.
+    new := (case at: 5) value: rng value: old.
+    a save: new.
+    a flushSegment.
+    units := old changedUnitsTo: new root: 'r'.
+    oldCount := old count.
+    (units anySatisfy: [:u | u kind == #whole])
+      ifTrue: [
+        wholes := wholes + 1.
+        (cls == PBList and: [new count < oldCount]) ifFalse: [failures addLast: { case first. t. 'a #whole unit' }]]
+      ifFalse: [
+        (units allSatisfy: [:u | u kind == kind and: [u root = 'r']]) ifFalse: [failures addLast: { case first. t. 'a unit of another kind' }].
+        named := Set new.
+        units do: [:u | named add: (PBKeys orderKey: u key)].
+        ((unitsOf value: old) , (unitsOf value: new)) do: [:k |
+          (cls == PBList and: [k >= oldCount]) ifFalse: [
+            ((PBTokens same: (old _unitToken: kind key: k) as: (new _unitToken: kind key: k))
+                or: [named includes: (PBKeys orderKey: k)])
+              ifFalse: [failures addLast: { case first. t. k }]]]]].
+  "A trial whose List lost its first item answers #whole (rc6: about one trial in ten)."
+  (cls == PBList and: [wholes = 0]) ifTrue: [failures addLast: { case first. 'no shorter list drawn' }]].
+c that: 'rc6 test_changed_units_cover_every_changed_token' is: failures asArray equals: #().
 
 storages do: [:each | each close].
 c report displayNl.

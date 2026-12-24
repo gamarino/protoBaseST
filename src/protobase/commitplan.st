@@ -142,9 +142,10 @@ Object subclass: #PBDeltaPlan
   instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots otherFine rootNames cellNames cells'.
 
 "The fine kinds a structural diff answers (changedUnitsTo:root:): the units of a Dictionary, a
- HashDictionary, a Set, a CountedSet and a RepeatedKeysDictionary (Tasks 10 and 11)."
+ HashDictionary, a Set, a CountedSet and a RepeatedKeysDictionary (Tasks 10 and 11), and a List's
+ positions (Task 12)."
 PBDeltaPlan class >> diffedKinds
-  ^ #(#key #element #count #records).
+  ^ #(#key #element #count #records #position).
 
 "The kinds checked once per changed root, whatever changed inside it (rc6 _ROOT_LEVEL_KINDS)."
 PBDeltaPlan class >> rootLevelKinds
@@ -300,3 +301,16 @@ PBRepeatedKeysDictionary >> changedUnitsTo: anOther root: aName
   anOther class == self class ifFalse: [^ { PBLinking wholeUnitOf: aName }].
   ^ (PBTreeDiff changedKeysFrom: (self _stateAt: 'root') to: (anOther _stateAt: 'root')) asArray
     collect: [:k | PBUnit kind: #records root: aName key: k index: nil].
+
+"The #position unit of every position of this version whose stored item differs in anOther when anOther is
+ at least as long (appends, replacements: the shared prefix is skipped unloaded, PBTreeDiff
+ changedPositionsFrom:to:stop:); the #whole unit when anOther is shorter (an item was removed: positions
+ moved, R14) or of another class (rc6 List.changed_units). The positions anOther appended past this
+ version's end name no unit: no precondition holds there (R65)."
+PBList >> changedUnitsTo: anOther root: aName
+  | count |
+  anOther class == self class ifFalse: [^ { PBLinking wholeUnitOf: aName }].
+  count := self _count.
+  anOther _count < count ifTrue: [^ { PBLinking wholeUnitOf: aName }].
+  ^ (PBTreeDiff changedPositionsFrom: (self _stateAt: 'root') to: (anOther _stateAt: 'root') stop: count) asArray
+    collect: [:p | PBUnit kind: #position root: aName key: p index: nil].
