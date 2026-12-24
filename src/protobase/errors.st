@@ -91,9 +91,6 @@ PBClosedError comment: 'An operation on a closed database or storage, or a read 
 PBDBError subclass: #PBUserError.
 PBUserError comment: 'An error caused by incorrect use of the API. Counterpart of ProtoBase ProtoUserError.'.
 
-PBUserError subclass: #PBInterceptionError.
-PBInterceptionError comment: 'A handler of the application that catches every signal (on: Exception do:) ended, or retried, one of the engine''s resumable probes (PBExtractionProbe, PBRootHeld) instead of resuming or passing it (decisions P4-73, P4-74). protoBaseST only: proto_db keeps those scopes in thread-locals, which no handler sees.'.
-
 PBDBError subclass: #PBCorruptionError.
 PBCorruptionError comment: 'Stored data failed an integrity check. Counterpart of ProtoBase ProtoCorruptionError.'.
 

@@ -582,6 +582,12 @@ PBReadLog >> printOn: aStream
  probe signalled that error already, so the unwind that follows does not signal it a second time."
 Notification subclass: #PBEngineProbe instanceVariableNames: 'reported'.
 
+"The PBUserError of an intercepted probe: a handler of the application that catches every signal (on:
+ Exception do:) ended, or retried, PBExtractionProbe or PBRootHeld instead of resuming or passing it (decisions
+ P4-73, P4-74). protoBaseST only, with no proto_db counterpart (proto_db keeps those scopes in thread-locals,
+ which no handler sees), so it is defined here and not in errors.st, whose classes each name one."
+PBUserError subclass: #PBInterceptionError.
+
 PBEngineProbe class >> new
   ^ self basicNew _setReported: (Atom on: false).
 
