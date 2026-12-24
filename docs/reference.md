@@ -170,7 +170,7 @@ read of a linked version once the transaction is not active records nothing (R47
 | `newObject: anArray` | A `PBObject` from `{ 'name' -> 'Ada'. 'born' -> 1815 }`, bound to the space's storage as the collections are. |
 | `commit` | Publishes. See below. In a space whose root is version 5 to 8, a commit that writes is `PBNotSupportedError` with the text of `PBFormat writeRefusalFor:` and nothing is written; a transaction that wrote nothing still commits. |
 | `snapshotRef` | A reference (bytes) to the version this transaction reads: `PBDatabase >> snapshotAt:` opens it. |
-| `abort` | Ends the transaction without publishing. |
+| `abort` | Ends the transaction without publishing. An intercepted transaction (a catch-all ended the purity probe of one of its reads, P4-74), which refuses every other message with `PBUserError`, may still be aborted. |
 | `registry` | The registry the transaction resolves through (`proto_db`'s `Transaction.registry`): `nil` when its version lists no module; the registry of the binding it kept at the start when that binding is for its list (built at the first call, shared by every transaction on the binding); otherwise the mismatch `PBValidationError` when the space never adopted its list (see [The space binding](#the-space-binding)). A `__currentModules` that is not registry state is `PBCorruptionError` here, at the first resolution, never at the start. The registry found is kept for the transaction's life; a refusal is not. Usable after the end. |
 | `view: aRecord` | A `PBObjectView` of aRecord read through `registry`: `proto_db`'s `o.name` of an object of the transaction. The registry is asked for at the first lookup that needs it. Usable after the end. |
 
@@ -755,7 +755,7 @@ naming it; ruling IQ5a). An index on an unregistered extractor fails any change 
 | `do: aBlock`, `elements` | The elements in the collection's own order; `elements` as an Array. |
 | `indexNames`, `getIndex: aName`, `indexes` | The indexes, sorted; `nil` when absent. |
 | `PBEqualityIndex name: aString keySpec: aPBKeySpec unique: aBoolean`, `anIndex isUnique` | A unique equality index (phase 4, Task 13; rc6 R29, B6): a second element under one key is `PBValidationError` in the own view and `PBConflictError` on the `#indexGroup` unit over a concurrent commit; `PBMissing` and `nil` never count; an unorderable key is refused. the field 'unique' is persisted only when true, after 'member_tokens'; `isUnique` is false for every other index. |
-| `PBPurity extracting: aBlock`, `isExtracting`, `checkNotExtracting: aString`, `checkNotHoldingRoot: aString` | The purity contract (phase 4, Task 13; rc6 `purity.py`, R27, P-C): inside `extracting:` (where every extractor runs) a transaction read is `PBUserError`; an extractor reached with the space root held is `PBUnexpectedError`. `PBRootHeld during:`, `isHeld` is the root-held scope. |
+| `PBPurity extracting: aBlock`, `isExtracting`, `checkNotExtracting: aString`, `checkNotHoldingRoot: aString` | The purity contract (phase 4, Task 13; rc6 `purity.py`, R27, P-C): inside `extracting:` (where every extractor runs) a transaction read is `PBUserError`; an extractor reached with the space root held is `PBUnexpectedError`. `PBRootHeld during:`, `isHeld` is the root-held scope; `PBRootHeld notHeldDuring: aBlock` answers `false` to the root-held probe inside the block (the scope of `commit` and of `newTransactionDo:`'s block, P4-74). `checkNotExtracting: aString onIntercept: aBlockOrNil` runs the block when a handler ends the probe instead of resuming it, before the `PBUserError` with `interceptionText: aProbeClass` the intercepted probe signals (P4-74). |
 
 A collection version keeps no operation log (phase 4, Task 8): its selectors (opLog, logComplete,
 isMergeable, rebaseOnto:, markConsumed, consumed) are gone, with the blind-write merge they served
@@ -1962,7 +1962,7 @@ argument is `PBValidationError`:
 
 | Constructor | Meaning |
 |---|---|
-| `PBCollectionScan on: aCollection`, `aCollection asQueryPlan` | Every element, in the collection's order. A `PBList` and a `PBDictionary` window by position (rank access); the hash collections do not. |
+| `PBCollectionScan on: aCollection`, `aCollection asQueryPlan` | Every element, in the collection's order. Both record `#whole` on a linked collection (the scan's window and `exactRows` read it; Task 13 fix round 1, P4-69). A `PBList` and a `PBDictionary` window by position (rank access); the hash collections do not. |
 | `anIndex plan: aTerm`, `anIndex orderedPlan: aKeySpec descending: aBoolean` | A `PBIndexPlan`; `PBIndexPlan index:term:part:` builds one from a `PBIndexPart` (`kind:producer:`, `kind:producer:estimate:details:`), which a plan without a term needs an estimate for. A weighted index's plans have rank access. |
 | `PBFilter source: aPlan terms: anArray` | The rows for which the conjunction of the expressions holds (`PBExpression compile:`; the 0.1 list syntax works). One term over an index's ordered scan that the index answers windows by rank. |
 | `PBBlockFilter source: aPlan predicate: aPBBlockPredicate` | The rows the block accepts. |

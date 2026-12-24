@@ -146,7 +146,8 @@ explicit.
   blind write onto an indexed current merged, running the index work and the extractors in the
   commit's build. `proto_db` rc6 retired the blind-write merge (R11: a collection assigned to a root
   replaces it, compared with the base), so protoBaseST did too; an extractor now runs only in the
-  caller's mutator (P-C). Coverage: `tests/unit/idx_merge.st` and `idx_merge_extractor.st`.
+  caller (P-C). *Updated (phase 4, Task 13):* in the caller's mutator and in the commit's preparation, which
+  computes the keys the reapplication under the root takes (R24, R49; P4-64 to P4-66). Coverage: `tests/unit/idx_merge.st` and `idx_merge_extractor.st`.
 - **`PBRepeatedKeysDictionary` is read only.** Its writes are a non-goal (R58, P4-10). The sentence
   about its merge (a new empty one was mergeable, its rebase answering `current` unchanged) is
   retired with the merge (phase 4, Task 8).
@@ -1612,13 +1613,22 @@ the extractor purity scope and the root-held flag in thread-locals (`purity.py`,
 clause sees. protoST has no process-local variable, so protoBaseST keeps them on the stack: every
 `getRootObject:`, `rootNames`, `getMutable:`, `snapshotMutable:` and `mutableNames` signals the resumable
 `PBExtractionProbe` (answered true inside `PBPurity extracting:`, nil elsewhere), and every extractor call in
-`PBKeySpec >> extract:` signals `PBRootHeld`. *Cost:* an application's catch-all handler (`on: Exception do:`)
-around one of those reads, or around a mutation or query of a collection with an extractor index, receives the
-notification; a handler that does not resume or pass it ends the read there and answers its own value. Handle
-`on: Error do:`, or resume (`e resume`) or pass resumable exceptions in a catch-all, as protoBaseST's own
-`newTransactionDo:` does. The loads (a stub's first read) signal nothing (review C1), nor does the
-reapplication from prepared keys (its table travels with the index set, P4-66). A protoST dynamic variable
-would remove the difference (proposal to protoST in decisions.md, P4-73).
+`PBKeySpec >> extract:` signals `PBRootHeld`. *Scope:* an application's catch-all handler (`on: Exception do:`)
+receives one around any of those reads, and so around a `run:`, a `newTransactionDo:` or a retrying handler
+whose block reads; around a mutation of a collection with an index (every maintained index extracts keys);
+around an index build (`addIndex:`) and around a query that extracts keys. *Mitigation (P4-74):* the
+interception is loud: a handler that ends the probe instead of resuming or passing it receives `PBUserError`
+right after it, naming the catch-all and the safe idiom, and a transaction whose read was intercepted is
+`#intercepted`: its every later operation, the commit included, is that `PBUserError` (`abort` still ends it),
+so the handler's value never feeds a commit. `commit`, and the block of `newTransactionDo:` and `run:`, answer
+the root-held probe themselves, so a commit inside a catch-all lands. *Residue:* the read or mutation the
+catch-all surrounds is still abandoned, and an unconditional `[:e | e retry]` catch-all around a block that
+reads re-runs it for ever, every attempt loud. *The safe idiom:* in a catch-all, let resumable signals through
+first, `[:e | e isResumable ifTrue: [e pass]. ...]` (verified by `tests/unit/catchall_probes.st`), or handle
+`on: Error do:`. The loads (a stub's first read) signal nothing (review C1), nor does the reapplication from
+prepared keys (its table travels with the index set, P4-66). A protoST dynamic scope would remove the
+difference (decisions.md, [Proposals to protoST](decisions.md#proposals-to-protost); shipping 0.6.0 with the
+residue awaits the maintainer's ruling, P4-73).
 
 *Retired (phase 4, Task 13):* the note "Worth knowing: an extractor runs in the caller, in the mutator
 that changes the collection, and never inside a commit". It is no difference from `proto_db` any more:

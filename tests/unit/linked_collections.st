@@ -1,4 +1,4 @@
-"EXPECT: ok 150"
+"EXPECT: ok 152"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -869,7 +869,11 @@ indexCase := [:row :verify | | out |
   { 'a write over a concurrent addIndex: conflicts on #indexDefs'.
     [:x | x setRootObject: 'pi' value: ((x getRootObject: 'pi') setAt: 'n' value: 1)].
     [:y | y setRootObject: 'pi' value: ((y getRootObject: 'pi') addIndex: (PBRangeIndex name: 'r' keySpec: PBKeySpec element))].
-    #indexDefs. false. nil } } do: [:row |
+    #indexDefs. false. nil }.
+  { 'writers of atom-valued elements compose, the atoms sent nothing under the root'.
+    [:x | x setRootObject: 'pi' value: ((x getRootObject: 'pi') setAt: 'p' value: (x getRootObject: 'pr'))].
+    [:y | y setRootObject: 'pi' value: ((y getRootObject: 'pi') setAt: 'q' value: (y getRootObject: 'pr'))].
+    'no conflict'. true. nil } } do: [:row |
   #(false true) do: [:verify | indexCase value: row value: verify]].
 PBKeySpec unregisterExtractor: 'tests.linked.held'.
 c that: 'the window closed with the lock, after the index cases' is: pspace storage building equals: false.

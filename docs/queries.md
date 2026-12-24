@@ -270,9 +270,14 @@ publisher builds and saves a root) signals `PBUnexpectedError` before it runs ("
 proto_db, please report it"). Only a defect of the engine can reach it: the test
 `tests/unit/purity_under_root.st` plants one and checks that the commit fails and publishes nothing.
 Both checks are resumable notifications (`PBExtractionProbe`, `PBRootHeld`) signalled by every guarded read
-and every extractor call, so a catch-all `on: Exception do:` around such a read, or around a mutation of a
-collection with an extractor index, receives one: resume or pass resumable exceptions there, or handle
-`on: Error do:` ([deviations.md](deviations.md#indexed-queries), decision P4-73).
+and every extractor call, so a catch-all `on: Exception do:` receives one around such a read (and so around a
+`run:` or `newTransactionDo:` whose block reads, retrying handlers included), around a mutation of an indexed
+collection, around `addIndex:` and around a query that extracts keys. A catch-all that ends the probe receives
+`PBUserError` right after it, naming the cause, and a transaction whose read it intercepted refuses every later
+operation, its commit included; `commit` itself answers the root-held probe, so it lands inside a catch-all
+(decision P4-74). An unconditional `[:e | e retry]` around a block that reads loops, each attempt loud. Write
+catch-alls as `[:e | e isResumable ifTrue: [e pass]. ...]`, or handle `on: Error do:`
+([deviations.md](deviations.md#indexed-queries), decisions P4-73 and P4-74).
 *Retired (phase 4, Task 8):* until then the merge of a blind write also ran extractors in the commit's
 build (ruling IQ1), where an exception failed only that commit; `proto_db` rc6 retired the merge (R11).
 *Retired (phase 4, Task 13):* until then a commit whose root held an index over a concurrent change

@@ -1,4 +1,4 @@
-"EXPECT: ok 73"
+"EXPECT: ok 81"
 "Indexes under the precondition model (phase 4, Task 13; proto_db v2.0.0rc6 spec section 7, R24-R26, R28,
  R29, R34, R49, B4, B5, B8; ported from tests/unit/test_precondition_indexes.py, with the rows of
  test_precondition_list.py, test_dictionary.py, test_hash_dictionary.py, test_set.py, test_counted_set.py,
@@ -348,6 +348,26 @@ modes do: [:m |
       { l elements collect: [:o | o at: 'v']. [(l getIndex: 'by_v') validate: l elements. true] on: Error do: [:err | err return: err messageText] }]]
       on: Error do: [:err | err return: err messageText])
     equals: #(#(9 2 4 3) true).
+  space close.
+
+  "--- read paths of a public PBCollectionScan (fix round 1 of Task 13, review I1): a scan built with
+   PBCollectionScan on: over a linked version, windowed through PBLimit (by rank, no do:), reads the
+   collection and records #whole, as rc6's _scan_window and exact_rows read count; a concurrent change of a
+   key the window read conflicts. One case per seekable class and per path (execute, exactRows). ---"
+  space := newSpace value: mode. db := space newDatabase: 'db'.
+  db verifyDelta: true.
+  db newTransactionDo: [:x | x setRootObject: 'd' value: ((x newDictionary setAt: 'a' value: 1) setAt: 'b' value: 2).
+    x setRootObject: 'l' value: (x newList extend: #(1 2))].
+  { { 'd'. [:x | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: 'a' value: 9)] }.
+    { 'l'. [:x | x setRootObject: 'l' value: ((x getRootObject: 'l') setAt: 0 value: 9)] } } do: [:row |
+    { 'execute' -> [:plan | plan execute asArray]. 'exactRows' -> [:plan | plan exactRows] } do: [:path | | read |
+      a := db newTransaction.
+      read := path value value: (PBLimit source: (PBCollectionScan on: (a getRootObject: row first)) limit: 1 offset: 0).
+      a setRootObject: 'w' value: (PBTuple withAll: { read }).
+      db newTransactionDo: [:x | (row at: 2) value: x].
+      c that: 'a windowed PBCollectionScan on: over a linked ' , row first , ' records #whole (' , path key , ') [' , mode , ']'
+        is: (e value: [a commit]) equals: (whole value: row first).
+      db newTransactionDo: [:x | (row at: 2) value: x]]].
   space close].
 
 "=== the collection rows: _reappliedOn: with indexes (no transaction) ==="

@@ -207,16 +207,17 @@ PBPlanner class >> _normalize: anExpression negate: aBoolean
 "{ base plan. Array of { name. index }. the collection whose reads the plan records, or nil } of a planner
  source (planner.py _source): the indexes in sorted name order, less those that cannot answer a term (the
  class comment). The indexes are the engine's reads (_indexes): what the query reads of a linked
- collection is recorded once the plan is built (_recordReads:of:). A PBCollectionScan source was made by
- asQueryPlan, which recorded the whole collection; a collection source is scanned by a PBCollectionScan
- made here, which records nothing."
+ collection is recorded once the plan is built (_recordReads:of:), for a collection source and for a
+ PBCollectionScan source alike (PBCollectionScan on: and asQueryPlan have recorded the whole collection
+ already, so the recording adds nothing there). A collection source is scanned by a PBCollectionScan made
+ here with _engineOn:, which records nothing itself."
 PBPlanner class >> _source: aSource
   | collection base set recorded |
   recorded := nil.
   aSource isClassObject ifFalse: [
     (aSource isKindOf: PBIndexedCollection) ifTrue: [
-      collection := aSource. recorded := aSource. base := PBCollectionScan on: aSource].
-    (aSource isKindOf: PBCollectionScan) ifTrue: [collection := aSource collection. base := aSource].
+      collection := aSource. recorded := aSource. base := PBCollectionScan _engineOn: aSource].
+    (aSource isKindOf: PBCollectionScan) ifTrue: [collection := aSource collection. recorded := collection. base := aSource].
     (collection isNil and: [aSource isKindOf: PBQueryPlan]) ifTrue: [^ { aSource. #(). nil }]].
   collection isNil ifTrue: [
     ^ PBValidationError signal: 'PBPlanner needs a PBIndexedCollection or a PBQueryPlan source, not '

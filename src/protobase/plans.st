@@ -405,7 +405,18 @@ PBQueryPlan >> _checkWindowFrom: aStart to: aStop
 
 "A full scan of aCollection (a PBIndexedCollection, else PBValidationError); it carries the
  collection so the planner can consult its indexes."
+"A full scan of aCollection. On a linked version it records the #whole unit of the root, as asQueryPlan
+ does (rc6 R22: a scan reads the whole collection; fix round 1 of Task 13, review I1: its window and
+ exactRows read by rank, without do:)."
 PBCollectionScan class >> on: aCollection
+  | scan |
+  scan := self _engineOn: aCollection.
+  aCollection _recordWhole.
+  ^ scan.
+
+"A full scan of aCollection that records nothing: the planner's own scan, whose reads it records once the
+ plan is built (PBPlanner class >> _recordReads:of:). Engine only."
+PBCollectionScan class >> _engineOn: aCollection
   (aCollection isClassObject not and: [aCollection isKindOf: PBIndexedCollection]) ifFalse: [
     ^ PBValidationError signal: 'PBCollectionScan needs a collection (a PBIndexedCollection), not ' , (PBKeySpec _repr: aCollection)].
   ^ self basicNew _setCollection: aCollection.
@@ -442,9 +453,10 @@ PBCollectionScan >> _explainWith: aMemo
 PBCollectionScan >> _rankWindowFrom: aStart to: aStop
   ^ collection _scanWindowFrom: aStart to: aStop.
 
-"The count when the collection can seek (its count is then its number of elements; the engine's read)."
+"The count when the collection can seek (its count is then its number of elements). A read of the
+ collection, as rc6's exact_rows: on a linked version count records #whole, and so does the window."
 PBCollectionScan >> exactRows
-  ^ (collection _scanWindowFrom: 0 to: 0) isNil ifTrue: [nil] ifFalse: [collection _count].
+  ^ (collection _scanWindowFrom: 0 to: 0) isNil ifTrue: [nil] ifFalse: [collection count].
 
 "=== PBIndexPlan (plans.py IndexPlan) ========================================"
 

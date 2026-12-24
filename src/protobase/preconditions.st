@@ -578,7 +578,14 @@ PBRootHeld class >> during: aBlock
   ^ aBlock on: PBRootHeld do: [:e | e resume: true].
 
 PBRootHeld class >> isHeld
-  ^ self new signal == true.
+  ^ PBPurity _probe: self.
+
+"aBlock, with every PBRootHeld it signals that no nearer scope answers answered false (decision P4-74): the
+ scope of commit and of newTransactionDo:, which only user code enters, and user code never runs with the
+ space root held (P-C). A probe signalled under the root meets the publisher's during: scope first, so this
+ scope hides nothing there; it keeps the caller-side probe from reaching a catch-all of the application."
+PBRootHeld class >> notHeldDuring: aBlock
+  ^ aBlock on: PBRootHeld do: [:e | e resume: false].
 
 "=== PBExtractionProbe, PBPurity ==============================================="
 
@@ -610,10 +617,37 @@ PBPurity class >> extracting: aBlock
   ^ aBlock on: PBExtractionProbe do: [:e | e resume: true].
 
 PBPurity class >> isExtracting
-  ^ PBExtractionProbe new signal == true.
+  ^ self _probe: PBExtractionProbe.
+
+"Whether the probe aClass (PBExtractionProbe, PBRootHeld) is answered true. The probe is a resumable
+ notification, and an application handler that catches every signal (on: Exception do:, protoST matches
+ natively and has no handles:) can catch it and end it instead of resuming it (decision P4-73). That unwind
+ is detected here (ifCurtailed:) and made loud (P4-74): aBlockOrNil runs (the caller's transaction marks
+ itself intercepted), then PBUserError is signalled from the unwind, naming the cause and the safe idiom; the
+ intercepting handler receives it after the probe."
+PBPurity class >> _probe: aClass
+  ^ self _probe: aClass onIntercept: nil.
+
+PBPurity class >> _probe: aClass onIntercept: aBlockOrNil
+  | answer |
+  answer := [aClass new signal] ifCurtailed: [
+    aBlockOrNil isNil ifFalse: [aBlockOrNil value].
+    PBUserError signal: (self interceptionText: aClass)].
+  ^ answer == true.
+
+"The text of the PBUserError an intercepted probe aClass signals (P4-74)."
+PBPurity class >> interceptionText: aClass
+  ^ 'A handler that catches every signal (on: Exception do:) intercepted the engine notification '
+    , aClass name , ' instead of resuming it: the operation in progress was abandoned and, inside a transaction, '
+    , 'the transaction cannot commit. Let resumable signals through: [:e | e isResumable ifTrue: [e pass]. ...] '
+    , '(decision P4-73)'.
 
 PBPurity class >> checkNotExtracting: aString
-  self isExtracting ifTrue: [
+  ^ self checkNotExtracting: aString onIntercept: nil.
+
+"checkNotExtracting: aString, with aBlockOrNil run if a catch-all intercepts the probe (_probe:onIntercept:)."
+PBPurity class >> checkNotExtracting: aString onIntercept: aBlockOrNil
+  (self _probe: PBExtractionProbe onIntercept: aBlockOrNil) ifTrue: [
     ^ PBUserError signal: aString , ' was called from inside a key extractor: extractors must be pure '
       , 'functions of the value they are given and may not read through a transaction'].
 

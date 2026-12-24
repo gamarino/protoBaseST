@@ -548,11 +548,12 @@ subagent, and each row says so. The maintainer may overrule any row.
 | P4-66 | **The prepared keys are a `_PBPreparedKeys` per linked write (index name -> member order key -> key, plus the triples in preparation order for the uniqueness check), kept in the transaction's `prepared` map, not appended to the record of intentions as rc6's `("@index_keys", table)` entry.** The reapplication scope (rc6's thread-local `_reapply.table`) is a runtime field of the index set, not a notification: `_reappliedOn:keys:` runs the reapplication on a copy of the current collection whose index set carries the table (`PBIndexSet >> _withPrepared:`), every set derived from it carries it on (`_withRoot:`), and the result gets back the original set when its tree is unchanged, else a set without the table; `PBIndexSet >> onAdd:`, `onRemove:`, `onReplace:with:` read the field and, when set, run `_keyedMap:`, which reads every index by class identity. A notification was tried first and dropped: signalled from every indexed mutation, it reached an application's `on: Exception do:` around the mutation (review C1). `_published:...` always passes a table (an empty one when the write prepared none), so no hook under the root ever computes a key; `_reappliedOn:` without keys keeps the computing hooks (the collection unit tests). | rc6 `collections/base.py` `prepare_changes`, `_Reapplying`, `_prepared_key`. | None. |
 | P4-67 | **`_PBIntentionConflict` (rc6 `IntentionConflict`) is an internal `Error` whose detail is a block over a repr block: `_published:...` renders it with `_unitKeyText:` (the engine's Python repr, no message to an atom, P4-58) into rc6's text "Root 'd' of database 'db' cannot take this transaction's changes: <detail> (unit KIND)" on `#indexGroup` (index, key) or `#whole`.** | rc6 `transactions.py` `_applied_maps` 4705-4725. | None. |
 | P4-68 | **The `#indexDefs` token is the token of the tuple of (name, definition) pairs in name order, the definition of an engine index class (`PBEqualityIndex`, `PBRangeIndex`, `PBVectorIndex`, identity) its `_definitionData` (type name, ((field, value) ...)) over `definitionFields` (name and key_spec; unique, false when absent, for an equality index; dim, metric, backend and params for a vector index), any other index its type tag (`PBAtom _tagOf:`).** rc6 asks every index for `definition_data` under the root; protoBaseST does not send to an application index class there, so a redefinition of an application index under the same name and class is not seen by this unit (its removal or a change of class is). The `#indexGroup` token is that of the group tuple (members, total) of an orderable key in an engine key-group index, else nil (no unit: never equal, rc6 NOT_A_UNIT). | rc6 `collections/base.py` `definitions_token`, `indexing/base.py` `definition_data`, `keyed.py` `group_token_data`. | None. |
-| P4-69 | **The planner reads a linked collection's indexes with the engine's reads (`_indexes`, `PBCollectionScan on:` for a collection source, `_count` in estimates and windows) and records once the plan is built (`PBPlanner class >> _recordReads:of:`): `#indexDefs`, then `#indexGroup` per key when every access path is an `==`/`in` lookup on the collection's own `PBEqualityIndex` or `PBRangeIndex` under `PBFilter`, `PBBlockFilter`, `PBSort`, `PBLimit`, `PBUnion` or `PBIntersect`, else `#whole`.** rc6 accepts any index with `group_token_data`; protoBaseST accepts the two engine classes (P4-68: the group token is the engine's). `PBBlockFilter` is protoBaseST's form of rc6's `Filter` over an opaque predicate. Ranges and windows stay `#whole` until Task 15. A `PBCollectionScan` given as the source was made by `asQueryPlan`, which records `#whole`. | rc6 `planner.py` `_record_reads`, `_fine_reads`. | Task 15 (ranges, windows). |
+| P4-69 | **The planner reads a linked collection's indexes with the engine's reads (`_indexes`, `PBCollectionScan on:` for a collection source, `_count` in estimates and windows) and records once the plan is built (`PBPlanner class >> _recordReads:of:`): `#indexDefs`, then `#indexGroup` per key when every access path is an `==`/`in` lookup on the collection's own `PBEqualityIndex` or `PBRangeIndex` under `PBFilter`, `PBBlockFilter`, `PBSort`, `PBLimit`, `PBUnion` or `PBIntersect`, else `#whole`.** rc6 accepts any index with `group_token_data`; protoBaseST accepts the two engine classes (P4-68: the group token is the engine's). `PBBlockFilter` is protoBaseST's form of rc6's `Filter` over an opaque predicate. Ranges and windows stay `#whole` until Task 15. *Corrected (Task 13 fix round 1, review I1):* the assumption that a `PBCollectionScan` given as the source always comes from `asQueryPlan` was wrong: `PBCollectionScan on:` is public, and a window over it (`PBLimit`, by rank, without `do:`) read the collection with `_count` and recorded nothing, so a commit built on it was lost to a concurrent change (`tests/unit/precondition_indexes.st`, the read-path cases). Now `PBCollectionScan on:` records `#whole` on a linked collection, as `asQueryPlan` does; the planner scans a collection source with the engine-only `PBCollectionScan _engineOn:` and records once the plan is built, for a scan source too. The window (`_scanWindowFrom:to:`) and `exactRows` read `count` again, as rc6's `_scan_window` and `exact_rows` read `self.count`; only `_estimateWith:` keeps `_count` (rc6 `estimate` reads through `engine_reads`), and `_explainWith:` sends `count` and `indexNames`, recording, as rc6's `explain` does. | rc6 `planner.py` `_record_reads`, `_fine_reads`. | Task 15 (ranges, windows). |
 | P4-70 | **`unique` is persisted only when true, as the last state field after `member_tokens`, and is not one of `PBEqualityIndex`'s `persistedFields`: a unique index's record carries one field more than the class's shape, as an older index carries one fewer in rc6.** `isUnique` is `(self _stateAt: 'unique') == true` (rc6 `unique is True`), `empty` keeps it, `build:` refuses an unorderable key (the side group) then a duplicate in key order, `explain` adds `unique -> true`. The texts are rc6's; "a Boolean" stands for Python's "a bool". `tests/interop/unique_index_bytes.sh` reads both directions (rc6 writes version-7 roots, which protoBaseST reads and does not commit over, P4-53). | rc6 `indexing/equality.py`, `keyed.py` 419-460. | None. |
 | P4-71 | **The commit's preparation (`PBTransaction >> _prepareWrites`, rc6 `_prepare_writes`) replaces Task 9's rule "a linked write over an indexed base records `#whole`" (P4-41).** In root name order it records `#whole` for every linked write marked whole, then for each linked write with intentions whose root is not read whole: when `_reappliesFromKeysOn:` its base, it keeps `_preparedKeysOn:` and records `#indexDefs` (every reapplicable linked write, indexed or not, as rc6's); otherwise it replaces the write by `_wholeRebuilt` (format-3 indexes rebuilt now) and records `#whole`. rc6's catch-up of an index change (R69, `_catch_ups`) is Task 14's. The `#indexGroup` units of the delta plan are found by `changedIndexGroups:index:` per index (nil: every unit of that index), as rc6's `group_indexes`. | rc6 `transactions.py` `_prepare_writes`, `_delta_check_collection`. | Task 14 (R69). |
 | P4-72 | **`indexNames` records `#indexDefs` only, `getIndex:` `#whole` and `#indexDefs`, `addIndex:` and `removeIndex:` `#indexDefs` before the whole collection (rc6 B5, R25, R26).** `indexes` keeps recording `#whole` (rc6's `indexes` attribute is a persisted field read by user code). | rc6 `collections/base.py` `index_names`, `get_index`, `add_index`. | None. |
-| P4-73 | **The extractor purity scope (rc6 R27) and the root-held flag (P-C) stay resumable notifications, `PBExtractionProbe` and `PBRootHeld`, signalled by every guarded transaction read and by every extractor call, although an application's `on: Exception do:` around such a read sees them (deviations.md, "The purity and root-held probes").** Found by `tests/unit/tx_atom_map_keys.st`, whose review-C1 check read a root inside a catch-all. The alternatives were worse: a process-wide counter of the extractions in flight would let one actor's extraction make another actor's catch-all see the probe, a difference that depends on timing; enforcing R27 only on the transaction a linked collection names would let an extractor read any other transaction, and a bare `extract:` (rc6 `test_extractor_resolving_mutable_fails`) none would be caught. The deterministic form is kept: the first read of every catch-all sees it, every time. C1's subject, a stub's first load, still signals nothing (the check keeps the load inside the handler and the root read outside it), and a new check states the cost. The avoidable notification is gone: the reapplication's prepared keys travel with the index set (P4-66). *Proposal to protoST (not filed):* a dynamic (process-local) variable whose binding a block scopes, read without a signal; protoBaseST would move both scopes to it. | rc6 `proto_db/indexing/purity.py`; review C1 of plan Task 13 (366fa72, `_PBLoadResolver`); LANGUAGE.md section 8 (handlers match by class, `on: Exception do:` catches every exception). | The protoST proposal. |
+| P4-73 | **The extractor purity scope (rc6 R27) and the root-held flag (P-C) stay resumable notifications, `PBExtractionProbe` and `PBRootHeld`, signalled by every guarded transaction read and by every extractor call, although an application's `on: Exception do:` around such a read sees them (deviations.md, "The purity and root-held probes").** Found by `tests/unit/tx_atom_map_keys.st`, whose review-C1 check read a root inside a catch-all. The alternatives were worse: a process-wide counter of the extractions in flight would let one actor's extraction make another actor's catch-all see the probe, a difference that depends on timing; enforcing R27 only on the transaction a linked collection names would let an extractor read any other transaction, and a bare `extract:` (rc6 `test_extractor_resolving_mutable_fails`) none would be caught. The deterministic form is kept: the first read of every catch-all sees it, every time. C1's subject, a stub's first load, still signals nothing (the check keeps the load inside the handler and the root read outside it), and a new check states the cost. The avoidable notification is gone: the reapplication's prepared keys travel with the index set (P4-66). *Scope (Task 13 fix round 1, review I2):* wider than first written. A catch-all intercepts the probe around a guarded read, and so around every `run:`, `newTransactionDo:` or retrying handler whose block reads, around a mutation of a collection with an index (every maintained index calls `extract:`), around an index build and around a query that extracts keys; before P4-74 it also intercepted `commit` of a write to such a collection, aborting the transaction with nothing published and no error, and an unconditional `e retry` catch-all re-ran such an attempt for ever. *Mitigation:* P4-74 makes every interception loud and keeps `commit` out of it. *Residue:* a catch-all still ends the read or the mutation it surrounds (now with `PBUserError`), and an unconditional `[:e | e retry]` catch-all still re-runs an attempt whose block reads for ever, each attempt loud: the retried attempt must raise nothing to end, so the engine would have to stop asking the scope in it, and the only state the attempts share is the database or the space, where switching the probe off would change other actors' purity checks depending on the interleaving (timing) and silently. The safe idiom, verified by `tests/unit/catchall_probes.st`, is `[:e | e isResumable ifTrue: [e pass]. ...]`. *Shipping 0.6.0 with this residue awaits the maintainer's ruling*, as does filing the request to protoST written below ([Proposals to protoST](#proposals-to-protost)), which removes it. | rc6 `proto_db/indexing/purity.py`; review C1 of plan Task 13 (366fa72, `_PBLoadResolver`); review I2 of Task 13; LANGUAGE.md section 8 (handlers match by class, `on: Exception do:` catches every exception). | The maintainer's ruling on 0.6.0; the protoST proposal. |
+| P4-74 | **An intercepted probe is loud, and the caller side of `commit` and of `newTransactionDo:` answers the root-held probe itself (Task 13 fix round 1, review I2).** (1) `PBPurity _probe:onIntercept:` signals each probe inside `ifCurtailed:`: when a handler ends the probe instead of resuming it (falls off, `return:`, `retry`, `^`), the unwind signals `PBUserError` naming the catch-all and the safe idiom, which the intercepting handler receives after the probe; nothing depends on timing, and a resumed or passed probe completes the block and runs nothing. (2) A guarded read whose probe is intercepted marks its transaction `#intercepted` (a new `PBTxState` state): every later operation, the commit included, is `PBUserError` naming the cause, so a read that answered the handler's value never feeds a commit; `abort` still ends it. (3) `PBRootHeld notHeldDuring:` answers `false` to a root-held probe that reaches the scope of `_commitThrough:` or of `newTransactionDo:`'s block: only user code enters them, and user code never runs with the space root held (P-C); under the root the publisher's `during:` scope is nearer, so the check of an engine defect there is unchanged. The commit of a write to an extractor-indexed collection inside a catch-all therefore lands. Rejected: a flag on the database or the space that switches the probes off after an interception (it would end an unconditional retry loop, but changes other actors' checks depending on the interleaving, and silently). | Review I2 of Task 13; `tests/unit/catchall_probes.st`. | The protoST proposal, which retires (1) and (2). |
 
 ## Proposals to `proto_db`
 
@@ -618,6 +619,82 @@ Still open (checked against `v2.0.0rc4`):
 A note, not a proposal: `proto_db`'s format spec says a non-string map key drops the connection,
 while `protocol.py` admits bin keys (`strict_map_key=True`); the two should say the same thing
 ([deviations.md](deviations.md#cluster-wire-messages)).
+
+## Proposals to protoST
+
+Text for the maintainer to file in the protoST repository, in the form of
+[the open-file identity request](proposals/2026-12-19-protost-open-file-identity.md). Not filed: filing it, and
+whether 0.6.0 ships with the residue it removes, are the maintainer's decisions (P4-73).
+
+### Request to protoST: a dynamic scope that handlers do not see
+
+**Status:** a request from protoBaseST, 2026-12-24 (phase 4, Task 13 fix round 1, review I2), for the
+maintainer to file in protoST. protoBaseST ships the mitigation of decision P4-74 meanwhile.
+
+**What protoBaseST needs, in one paragraph.** A library must be able to ask "am I running inside a scope that
+my own caller opened on this thread?" without any handler of the application seeing the question. `proto_db`
+(v2.0.0rc6, `proto_db/indexing/purity.py`) keeps two such scopes in Python context variables: whether a key
+extractor is running (a transaction read inside one is refused, R27) and whether the space root is held (no
+user code may run there, P-C). protoST has no process-local variable, so the only block-scoped, thread-local
+state is a resumable notification answered by a handler, and protoST's `on: Exception do:` catches every signal
+(LANGUAGE.md section 8: handlers match natively, there is no `handles:`). An application's catch-all therefore
+receives the library's private question, and if it ends it instead of resuming it, the library operation is
+abandoned without an error; a retrying catch-all re-runs it for ever.
+
+**Reproduction (protoST alone, no protoBaseST).** Run with `protost repro.st`; it prints
+`#('worked' 'handler saw InScope' 'gave up' 5)`:
+
+```smalltalk
+"A library keeps a dynamic scope with a resumable notification, the only block-scoped thread-local state protoST
+ offers: the scope's handler resumes it with true, and outside any scope it is unhandled and resumes with nil."
+Notification subclass: #InScope.
+Object subclass: #Library.
+Library class >> during: aBlock
+  ^ aBlock on: InScope do: [:e | e resume: true].
+Library class >> inScope
+  ^ InScope new signal == true.
+"A library operation that asks the scope (as a guarded read asks whether it runs inside an extractor)."
+Library class >> work
+  self inScope ifTrue: [^ self error: 'refused inside the scope'].
+  ^ 'worked'.
+
+| r1 r2 r3 attempts |
+"1. Outside any scope the answer is nil, as intended."
+r1 := Library work.
+"2. An application's catch-all around the operation receives the library's private notification and ends it:
+ the operation is abandoned without any error, and the handler's value is answered in its place."
+r2 := [Library work] on: Exception do: [:e | 'handler saw ' , e class name].
+"3. A retrying catch-all re-runs the operation for every notification: it never ends (bounded here to 5)."
+attempts := 0.
+r3 := [attempts := attempts + 1. Library work] on: Exception do: [:e | attempts < 5 ifTrue: [e retry]. 'gave up'].
+{ r1. r2. r3. attempts } printNl.
+```
+
+**The requested addition: either design, both deterministic.**
+
+1. **A block-scoped thread-local binding, read without a signal.** For example a class `DynamicVariable` with
+   `DynamicVariable new` (a key), `aVariable value: anObject during: aBlock` (binds it for the dynamic extent
+   of `aBlock` on the current thread, restored on every exit of the block, a non-local return and an unwind
+   included) and `aVariable value` (the innermost binding on the current thread, or `nil`). It is read without
+   signalling, so no handler sees it; a new thread, actor message or ProtoThread starts with no binding (no
+   inheritance, so nothing depends on which thread created which). It is not process-wide mutable state: each
+   binding lives on its own thread's stack. Pharo's `DynamicVariable` and Python's `contextvars` are the
+   models.
+2. **A primitive that answers whether an enabled handler for a class is on the current thread's handler
+   stack.** For example `aClass hasEnabledHandler` (`true` when a handler installed by `on: aClass do:`, with
+   exactly that class as its guard, not a superclass, is on the current thread's handler stack and is not
+   disabled because its own handler block is running). The library's scope would be `[...] on: InScope do:
+   [:e | e resume: true]` as today, and the question `InScope hasEnabledHandler`, asked without a signal: an
+   `on: Exception do:` handler does not count, because its guard is not identical.
+
+**What protoBaseST would move to it.** `PBPurity class >> extracting:`, `isExtracting`, `_probe:` and
+`_probe:onIntercept:`, and `PBRootHeld class >> during:`, `notHeldDuring:` and `isHeld`
+(`src/protobase/preconditions.st`) would read the binding (design 1) or ask for the handler (design 2) instead
+of signalling `PBExtractionProbe` and `PBRootHeld`; both notifications would be removed. The loud interception
+(P4-74: the `ifCurtailed:` signal, the `#intercepted` transaction state in `src/protobase/transactions.st`,
+`PBTransaction >> _checkNotExtracting:` and `_intercepted`) would be retired, and deviations.md would drop the
+entry "The purity and root-held probes are resumable notifications". `tests/unit/catchall_probes.st` would
+then expect every catch-all case to land unseen.
 
 ## What is still open
 

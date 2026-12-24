@@ -240,6 +240,9 @@ PBMemberKeys class >> checkDepth: anElement memberKey: aKeyOrNil index: anIndex
  invalid one under its member key alone (0)."
 PBMemberKeys class >> checkDepth: anElement memberKey: aKeyOrNil index: anIndex outer: anOuter
   | max depth wrapping limits |
+  "An atom nests nothing; it is told by class identity alone, as the reapplication under the space root
+   runs this (P-C: an application atom is sent nothing there; Task 13 fix round 1, review M3)."
+  (PBAtom _isAtom: anElement) ifTrue: [^ anElement].
   (anElement isClassObject not and: [
       (anElement isKindOf: _PBSequence) or: [anElement isKindOf: PBFrozenDict]]) ifFalse: [^ anElement].
   max := PBCodec maxValueDepth.

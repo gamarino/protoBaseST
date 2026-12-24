@@ -178,6 +178,16 @@ lesson check: 'the exception goes on'
 
 A transaction is used once. After `commit` or `abort`, every message to it is a `PBUserError`.
 
+**A catch-all lets resumable signals through.** protoST's `on: Exception do:` catches every signal, the
+engine's own resumable notifications included: a transaction read asks, by a notification, whether it runs
+inside a key extractor, and a mutation of an indexed collection asks whether the space root is held. A
+catch-all that ends one of them (its block falls off the end, returns or retries) abandons the read or the mutation; protoBaseST
+then signals `PBUserError` naming the cause, which the same handler receives, and a transaction whose read was
+cut off refuses every later operation, its commit included (`abort` still ends it). The commit itself is never
+cut off. An unconditional `[:e | e retry]` around a block that reads loops for ever. Write catch-alls around
+`run:`, `newTransactionDo:`, reads, mutations and queries as
+`[:e | e isResumable ifTrue: [e pass]. ...]`, or handle `on: Error do:` (decisions P4-73 and P4-74).
+
 ## Ask the database
 
 When a commit fails, ask what failed. `unit` on the error answers the unit: its kind (`'key'`,

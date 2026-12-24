@@ -1097,7 +1097,7 @@ PBList >> do: aBlock
 PBList >> _scanWindowFrom: aStart to: aStop
   | stop out left |
   (self _redefinesDoBelow: PBList) ifTrue: [^ nil].
-  stop := aStop isNil ifTrue: [self _count] ifFalse: [aStop min: self _count].
+  stop := aStop isNil ifTrue: [self count] ifFalse: [aStop min: self count].
   aStart >= stop ifTrue: [^ Array new: 0].
   out := OrderedCollection new.
   left := stop - aStart.
@@ -1440,7 +1440,7 @@ PBDictionary >> do: aBlock
 PBDictionary >> _scanWindowFrom: aStart to: aStop
   | stop out left |
   (self _redefinesDoBelow: PBDictionary) ifTrue: [^ nil].
-  stop := aStop isNil ifTrue: [self _count] ifFalse: [aStop min: self _count].
+  stop := aStop isNil ifTrue: [self count] ifFalse: [aStop min: self count].
   aStart >= stop ifTrue: [^ Array new: 0].
   out := OrderedCollection new.
   left := stop - aStart.

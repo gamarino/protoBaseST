@@ -29,12 +29,21 @@
   `member_tokens`, as rc6), and `PBPurity` (`extracting:`, `isExtracting`, `checkNotExtracting:`,
   `checkNotHoldingRoot:`): a transaction read from inside an extractor is `PBUserError`, an extractor reached with
   the root held is `PBUnexpectedError`. Both scopes are resumable notifications (`PBExtractionProbe`,
-  `PBRootHeld`): a catch-all `on: Exception do:` around a transaction read, or around a mutation of a
-  collection with an extractor index, now receives one and must resume or pass it (P4-73). A base holding a `PBVectorIndex`, an application index class or a
+  `PBRootHeld`): a catch-all `on: Exception do:` receives one around a transaction read (and so around a
+  `run:`, `newTransactionDo:` or retrying handler whose block reads), a mutation of an indexed collection,
+  `addIndex:` or a query that extracts keys. A catch-all that ends one receives `PBUserError` right after it,
+  naming the cause, and a transaction whose read it intercepted is `#intercepted`: every later operation, the
+  commit included, is that `PBUserError` (`abort` still ends it). `commit`, `newTransactionDo:` and `run:`
+  answer the root-held probe themselves, so a commit inside a catch-all lands; an unconditional `e retry`
+  catch-all around a block that reads still loops. Write catch-alls as
+  `[:e | e isResumable ifTrue: [e pass]. ...]` (P4-73, P4-74; a request to protoST for a dynamic scope is in
+  decisions.md, not filed). `PBCollectionScan on:` records `#whole` on a linked collection, so a window over it
+  (`PBLimit`, `exactRows`) is a declared read (review I1 of Task 13; the planner uses `_engineOn:`). A base holding a `PBVectorIndex`, an application index class or a
   format-3 index still takes `#whole` (the format-3 index rebuilt in the caller; the vector index until Task 14).
   `examples/queries/merge_indexed.st` and tutorial chapter 17 now show the two writers composing. New tests
   `tests/unit/precondition_indexes.st`, `extractor_purity.st`, `unique_index.st`, `purity_under_root.st` and
-  `tests/interop/unique_index_bytes.sh`; an indexed P-C probe in `linked_collections.st` and an indexed root in
+  `tests/interop/unique_index_bytes.sh`, `catchall_probes.st`; an indexed P-C probe in `linked_collections.st`
+  (atom-valued elements included: the depth check no longer sends an atom `isClassObject` under the root) and an indexed root in
   `delta_equivalence.st`; 4 scenarios left the pending list in both modes (one routed to Task 14).
 
 - **Lists compose under the precondition model** (phase 4, Task 12; `proto_db` rc6 spec sections 5 and 6, R14-R16,
