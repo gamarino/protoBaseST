@@ -273,9 +273,12 @@ Both checks are resumable notifications (`PBExtractionProbe`, `PBRootHeld`) sign
 and every extractor call, so a catch-all `on: Exception do:` receives one around such a read (and so around a
 `run:` or `newTransactionDo:` whose block reads, retrying handlers included), around a mutation of an indexed
 collection, around `addIndex:` and around a query that extracts keys. A catch-all that ends the probe receives
-`PBUserError` right after it, naming the cause, and a transaction whose read it intercepted refuses every later
-operation, its commit included; `commit` itself answers the root-held probe, so it lands inside a catch-all
-(decision P4-74). An unconditional `[:e | e retry]` around a block that reads loops, each attempt loud. Write
+`PBInterceptionError` (a `PBUserError`) right after it, naming the cause; one that retries it gets that error from
+`retry`, outside the handler, so an unconditional `[:e | e retry]` stops at its first attempt. A transaction whose
+read or linked mutation was intercepted refuses every later operation, its commit included, and
+`newTransactionDo:` and `run:` raise the error to their caller even when the block's own catch-all swallowed it;
+an intercepted query does not mark the transaction. `commit` itself answers the root-held probe, so it lands
+inside a catch-all (decision P4-74). Write
 catch-alls as `[:e | e isResumable ifTrue: [e pass]. ...]`, or handle `on: Error do:`
 ([deviations.md](deviations.md#indexed-queries), decisions P4-73 and P4-74).
 *Retired (phase 4, Task 8):* until then the merge of a blind write also ran extractors in the commit's

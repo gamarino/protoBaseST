@@ -572,7 +572,36 @@ PBReadLog >> printOn: aStream
 "The resumable notification of the root-held scope (rc6 purity.py HOLDING_ROOT): answered true inside
  PBRootHeld during:, unhandled (nil) elsewhere. The publisher builds and saves every root inside it
  (publisher.st), so engine code can tell whether it runs with the space root held."
-Notification subclass: #PBRootHeld.
+"The common class of the engine's resumable probes, PBRootHeld and PBExtractionProbe (decisions P4-73, P4-74).
+ A probe is resumed by the engine's own scope, or unhandled (nil). An application handler that catches every
+ signal may end it instead: PBPurity _probe:onIntercept: makes that loud. It may also retry its protected
+ block, which would re-run the read and meet the probe again, for ever: retry and retryUsing:, the two
+ selectors of protoST that re-enter a protected block (lib/kernel/exception.st, exception_prims.cpp), are
+ refused here with PBInterceptionError, which leaves the retrying handler (a handler does not catch what its
+ own block signals) and so ends the loop at its first attempt. reported, an Atom set by new, says whether the
+ probe signalled that error already, so the unwind that follows does not signal it a second time."
+Notification subclass: #PBEngineProbe instanceVariableNames: 'reported'.
+
+PBEngineProbe class >> new
+  ^ self basicNew _setReported: (Atom on: false).
+
+PBEngineProbe >> _setReported: anAtom
+  reported := anAtom.
+
+"Whether the probe has signalled its PBInterceptionError; answers the old value and sets it."
+PBEngineProbe >> _report
+  | old |
+  reported swap: [:was | old := was. true].
+  ^ old.
+
+PBEngineProbe >> retry
+  self _report.
+  ^ PBInterceptionError signal: (PBPurity interceptionText: self class retrying: true).
+
+PBEngineProbe >> retryUsing: aBlock
+  ^ self retry.
+
+PBEngineProbe subclass: #PBRootHeld.
 
 PBRootHeld class >> during: aBlock
   ^ aBlock on: PBRootHeld do: [:e | e resume: true].
@@ -593,7 +622,7 @@ PBRootHeld class >> notHeldDuring: aBlock
  PBPurity extracting:, unhandled (nil) elsewhere. A dynamic scope: it lives on the stack of the
  process that runs the extractor, so no state is shared between actors and nothing is left behind
  when an extractor signals."
-Notification subclass: #PBExtractionProbe.
+PBEngineProbe subclass: #PBExtractionProbe.
 
 "The purity contract of user code the engine calls (rc6 proto_db/purity.py; spec R27, P-C):
 
@@ -623,24 +652,33 @@ PBPurity class >> isExtracting
  notification, and an application handler that catches every signal (on: Exception do:, protoST matches
  natively and has no handles:) can catch it and end it instead of resuming it (decision P4-73). That unwind
  is detected here (ifCurtailed:) and made loud (P4-74): aBlockOrNil runs (the caller's transaction marks
- itself intercepted), then PBUserError is signalled from the unwind, naming the cause and the safe idiom; the
- intercepting handler receives it after the probe."
+ itself intercepted), then PBInterceptionError (a PBUserError) is signalled from the unwind, naming the cause and
+ the safe idiom; the intercepting handler receives it after the probe. A handler that retries instead has had
+ PBInterceptionError from the probe's retry (PBEngineProbe), outside itself; the unwind then signals nothing
+ more. A linked collection's mutation and index build mark their transaction when the error passes them
+ (PBIndexedCollection >> _markInterceptionDuring:)."
 PBPurity class >> _probe: aClass
   ^ self _probe: aClass onIntercept: nil.
 
 PBPurity class >> _probe: aClass onIntercept: aBlockOrNil
-  | answer |
-  answer := [aClass new signal] ifCurtailed: [
+  | probe answer |
+  probe := aClass new.
+  answer := [probe signal] ifCurtailed: [
     aBlockOrNil isNil ifFalse: [aBlockOrNil value].
-    PBUserError signal: (self interceptionText: aClass)].
+    probe _report ifFalse: [PBInterceptionError signal: (self interceptionText: aClass retrying: false)]].
   ^ answer == true.
 
-"The text of the PBUserError an intercepted probe aClass signals (P4-74)."
+"The text of the PBInterceptionError of an intercepted probe aClass (P4-74): ended, or retried when aBoolean."
+PBPurity class >> interceptionText: aClass retrying: aBoolean
+  ^ 'A handler that catches every signal (on: Exception do:) '
+    , (aBoolean ifTrue: ['retried'] ifFalse: ['intercepted'])
+    , ' the engine notification ' , aClass name , ' instead of resuming it: the operation in progress was '
+    , 'abandoned and, inside a transaction, the transaction cannot commit. Let resumable signals through: '
+    , '[:e | e isResumable ifTrue: [e pass]. ...] (decision P4-73)'.
+
+"The text of the PBInterceptionError of an intercepted probe aClass that was ended (P4-74)."
 PBPurity class >> interceptionText: aClass
-  ^ 'A handler that catches every signal (on: Exception do:) intercepted the engine notification '
-    , aClass name , ' instead of resuming it: the operation in progress was abandoned and, inside a transaction, '
-    , 'the transaction cannot commit. Let resumable signals through: [:e | e isResumable ifTrue: [e pass]. ...] '
-    , '(decision P4-73)'.
+  ^ self interceptionText: aClass retrying: false.
 
 PBPurity class >> checkNotExtracting: aString
   ^ self checkNotExtracting: aString onIntercept: nil.

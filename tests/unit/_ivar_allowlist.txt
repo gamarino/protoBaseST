@@ -292,3 +292,5 @@ PBEntityRecord class>>_initializeFieldIndexes
 _PBIntentionConflict>>_setKind:index:key:detail:
 _PBPreparedKeys>>_setKeys:entries:
 PBIndexSet>>_setPrepared:
+# An engine probe's reported Atom (phase 4 Task 13 fix round 2, P4-74), set once by PBEngineProbe class >> new.
+PBEngineProbe>>_setReported:

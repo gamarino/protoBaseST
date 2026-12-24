@@ -263,8 +263,8 @@ throughput.
 - **Two transactions are two.** Reading in one and writing in another is not detected.
 - **Catch-alls let resumable signals through.** A read, a mutation of an indexed collection and a query
   ask the engine's scopes by resumable notifications, which protoST's `on: Exception do:` catches. A
-  catch-all that ends one abandons the operation; protoBaseST makes that loud (`PBUserError`, and the
-  transaction refuses to commit), but cannot stop an unconditional `e retry` from looping. Write
+  catch-all that ends or retries one abandons the operation; protoBaseST makes that loud
+  (`PBInterceptionError`, and the transaction refuses to commit), and a retry stops at its first attempt. Write
   `[:e | e isResumable ifTrue: [e pass]. ...]` (decisions P4-73 and P4-74).
 
 ## Where it runs

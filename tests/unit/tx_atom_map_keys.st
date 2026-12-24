@@ -86,11 +86,11 @@ otherTx abort.
 otherTx := (other openDatabase: 'keys') newTransaction.
 c that: 'a catch-all around a root read sees the purity probe, which resumed answers the data (P4-73)'
   is: ([(otherTx getRootObject: 'good') notNil] on: Exception do: [:e | e resume: nil]) equals: true.
-c that: 'a catch-all that ends the probe instead receives PBUserError after it, and the transaction is intercepted (P4-74)'
+c that: 'a catch-all that ends the probe instead receives PBInterceptionError after it, and the transaction is intercepted (P4-74)'
   is: [| seen | seen := OrderedCollection new.
     [(otherTx getRootObject: 'good') notNil] on: Exception do: [:e | seen add: e class name. nil].
     { seen asArray. [otherTx getRootObject: 'good'. 'read'] on: PBUserError do: [:e | e messageText includesSubstring: 'intercepted'] }] value
-  equals: #(#('PBExtractionProbe' 'PBUserError') true).
+  equals: #(#('PBExtractionProbe' 'PBInterceptionError') true).
 c that: 'an intercepted transaction may still be aborted' is: [otherTx abort. 'aborted'] value equals: 'aborted'.
 other close.
 

@@ -1617,18 +1617,33 @@ clause sees. protoST has no process-local variable, so protoBaseST keeps them on
 receives one around any of those reads, and so around a `run:`, a `newTransactionDo:` or a retrying handler
 whose block reads; around a mutation of a collection with an index (every maintained index extracts keys);
 around an index build (`addIndex:`) and around a query that extracts keys. *Mitigation (P4-74):* the
-interception is loud: a handler that ends the probe instead of resuming or passing it receives `PBUserError`
-right after it, naming the catch-all and the safe idiom, and a transaction whose read was intercepted is
-`#intercepted`: its every later operation, the commit included, is that `PBUserError` (`abort` still ends it),
-so the handler's value never feeds a commit. `commit`, and the block of `newTransactionDo:` and `run:`, answer
-the root-held probe themselves, so a commit inside a catch-all lands. *Residue:* the read or mutation the
-catch-all surrounds is still abandoned, and an unconditional `[:e | e retry]` catch-all around a block that
-reads re-runs it for ever, every attempt loud. *The safe idiom:* in a catch-all, let resumable signals through
+interception is loud: a handler that ends the probe instead of resuming or passing it receives
+`PBInterceptionError` (a `PBUserError`) right after it, naming the catch-all and the safe idiom, and a handler
+that retries it gets that error from `retry` itself, outside the handler, so an unconditional retrying
+catch-all stops at its first attempt. A transaction whose read, or linked mutation, was intercepted is
+`#intercepted`: its every later operation, the commit included, is that error (`abort` still ends it), and
+`newTransactionDo:` and `run:` raise it to their caller when the block's own catch-all swallowed it.
+`commit`, and the block of `newTransactionDo:` and `run:`, answer the root-held probe themselves, so a commit
+inside a catch-all lands. *Residue:* the read, mutation or query the catch-all surrounds is still abandoned,
+and a query intercepted on the root-held path does not mark the transaction. *The safe idiom:* in a catch-all, let resumable signals through
 first, `[:e | e isResumable ifTrue: [e pass]. ...]` (verified by `tests/unit/catchall_probes.st`), or handle
 `on: Error do:`. The loads (a stub's first read) signal nothing (review C1), nor does the reapplication from
 prepared keys (its table travels with the index set, P4-66). A protoST dynamic scope would remove the
 difference (decisions.md, [Proposals to protoST](decisions.md#proposals-to-protost); shipping 0.6.0 with the
 residue awaits the maintainer's ruling, P4-73).
+
+**`PBCollectionScan on:` records `#whole` when it is built (phase 4, Task 13 fix round 2; P4-69).** rc6's
+`CollectionScanPlan` records nothing when it is made: its `window` and `exact_rows` record when they read
+`count`, its `do:` when it iterates, and its `estimate` reads through `engine_reads`. protoBaseST records the
+linked collection's `#whole` unit in `PBCollectionScan on:`, as `asQueryPlan` does, so a scan built and then only
+estimated or explained has declared the whole collection where rc6 declares nothing (`explain` records in rc6 as
+well). *Cost:* a safe over-record: such a transaction may conflict on a change rc6 would let it commit through,
+and never commits through a change rc6 would refuse. The planner's own scan (`_engineOn:`) records nothing, so
+planned queries record as in rc6.
+
+**`PBInterceptionError` has no `proto_db` counterpart (phase 4, Task 13; P4-74).** It is the `PBUserError` the
+loud interception of the probes signals (the entry above); rc6 needs none, since no handler sees its
+thread-local scopes. Python peers never see it: it never crosses the wire or the storage.
 
 *Retired (phase 4, Task 13):* the note "Worth knowing: an extractor runs in the caller, in the mutator
 that changes the collection, and never inside a commit". It is no difference from `proto_db` any more:

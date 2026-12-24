@@ -278,7 +278,7 @@ PBTxState >> isActive
 
 "The receiver; PBUserError unless it is active (proto_db _check_active)."
 PBTxState >> checkActive
-  state == #intercepted ifTrue: [^ PBUserError signal: 'The transaction is intercepted: '
+  state == #intercepted ifTrue: [^ PBInterceptionError signal: 'The transaction is intercepted: '
     , (PBPurity interceptionText: PBExtractionProbe) , '; start a new one'].
   state == #active ifFalse: [
     ^ PBUserError signal: 'The transaction is ' , state asString , '; start a new one'].
@@ -585,6 +585,10 @@ PBTransaction >> _checkNotExtracting: aString
 "Marks the receiver #intercepted (P4-74), unless it already ended."
 PBTransaction >> _intercepted
   bookkeeping swap: [:st | st isActive ifTrue: [st withState: #intercepted] ifFalse: [st]].
+
+"Whether the receiver is #intercepted (P4-74)."
+PBTransaction >> _isIntercepted
+  ^ bookkeeping value state == #intercepted.
 
 "=== mutable cells ============================================================"
 
@@ -1307,19 +1311,27 @@ PBDatabase >> newTransactionDo: aBlock
 "newTransactionDo: aBlock as an attempt of run: by aCaller (nil: not one) that retries a conflict
  when aBoolean (PBTransaction >> _runAs:willRetry:)."
 PBDatabase >> _transactionDo: aBlock caller: aCaller willRetry: aBoolean
-  | tr inFlight |
+  | tr inFlight failing |
   tr := self newTransaction.
   aCaller isNil ifFalse: [tr _runAs: aCaller willRetry: aBoolean].
   inFlight := false.
+  failing := false.
   ^ [[PBRootHeld notHeldDuring: [aBlock value: tr]] on: Exception do: [:e | | answer |
        e isResumable ifFalse: [
+         failing := true.
          tr isActive ifTrue: [tr abort].
          e pass].
        inFlight := true.
        answer := e outer.
        inFlight := false.
        e resume: answer]]
-    ensure: [tr isActive ifTrue: [inFlight ifTrue: [tr abort] ifFalse: [tr commit]]].
+    ensure: [
+      tr isActive
+        ifTrue: [inFlight ifTrue: [tr abort] ifFalse: [tr commit]]
+        ifFalse: [
+          "An intercepted transaction (P4-74) that ends without an exception in flight: the block's
+           own catch-all swallowed the interception, so the commit signals it to the caller (checkActive)."
+          (inFlight not and: [failing not and: [tr _isIntercepted]]) ifTrue: [tr commit]]].
 
 "The milliseconds to wait after the failed attempt number anAttempt (from 0) of run:retries:backoff:
  (ProtoBase Database.run: uniform(d/2, d) seconds with d = min(high, low * 2^attempt)): d * (0.5 + r / 2)

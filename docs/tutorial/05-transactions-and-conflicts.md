@@ -182,9 +182,11 @@ A transaction is used once. After `commit` or `abort`, every message to it is a 
 engine's own resumable notifications included: a transaction read asks, by a notification, whether it runs
 inside a key extractor, and a mutation of an indexed collection asks whether the space root is held. A
 catch-all that ends one of them (its block falls off the end, returns or retries) abandons the read or the mutation; protoBaseST
-then signals `PBUserError` naming the cause, which the same handler receives, and a transaction whose read was
-cut off refuses every later operation, its commit included (`abort` still ends it). The commit itself is never
-cut off. An unconditional `[:e | e retry]` around a block that reads loops for ever. Write catch-alls around
+then signals `PBInterceptionError` (a `PBUserError`) naming the cause, which the same handler receives; a
+handler that retries gets that error from `retry` itself, so even an unconditional `[:e | e retry]` stops at its
+first attempt. A transaction whose read or mutation was cut off refuses every later operation, its commit
+included (`abort` still ends it), and `newTransactionDo:` and `run:` raise the error to their caller even when
+a catch-all inside the block swallowed it. The commit itself is never cut off. Write catch-alls around
 `run:`, `newTransactionDo:`, reads, mutations and queries as
 `[:e | e isResumable ifTrue: [e pass]. ...]`, or handle `on: Error do:` (decisions P4-73 and P4-74).
 

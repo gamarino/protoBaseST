@@ -208,8 +208,10 @@ PBPlanner class >> _normalize: anExpression negate: aBoolean
  source (planner.py _source): the indexes in sorted name order, less those that cannot answer a term (the
  class comment). The indexes are the engine's reads (_indexes): what the query reads of a linked
  collection is recorded once the plan is built (_recordReads:of:), for a collection source and for a
- PBCollectionScan source alike (PBCollectionScan on: and asQueryPlan have recorded the whole collection
- already, so the recording adds nothing there). A collection source is scanned by a PBCollectionScan made
+ PBCollectionScan source alike. For a scan source, PBCollectionScan on: (or asQueryPlan) has recorded #whole
+ already; the recording here still adds #indexDefs, and the #indexGroup units of a fine plan or #whole again
+ (a unit the read log holds is not recorded twice). Those units decide no commit the #whole unit does not:
+ any change they detect changes the whole collection too. A collection source is scanned by a PBCollectionScan made
  here with _engineOn:, which records nothing itself."
 PBPlanner class >> _source: aSource
   | collection base set recorded |
