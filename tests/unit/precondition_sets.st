@@ -1,4 +1,4 @@
-"EXPECT: ok 132"
+"EXPECT: ok 87"
 "Set, CountedSet and RepeatedKeysDictionary under the precondition model (phase 4, Task 11; proto_db
  v2.0.0rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; ported from tests/unit/test_precondition_sets.py,
  with the set, counted set and multimap rows of test_set.py, test_counted_set.py,

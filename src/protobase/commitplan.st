@@ -136,10 +136,15 @@ PBCandidate >> printOn: aStream
 "expected: unit -> token; rank: unit -> { 0 (a root unit) or 2 (a cell unit). its recording position };
  byRoot: root -> its units in recording order; rootLevel: root -> its #root #whole #rootPresence
  #indexDefs units; keyed: { kind. root. index. key id } -> units; fineRoots: the roots with a fine unit;
- otherFine: the roots with a fine unit no structural diff answers yet (any kind but #key: their every unit is
- checked when they change, as the full validation would); rootNames, cellNames: the name units or nil; cells: cell name -> its #cell unit."
+ otherFine: the roots with a fine unit no structural diff answers yet (a kind not in diffedKinds: their every
+ unit is checked when they change, as the full validation would); rootNames, cellNames: the name units or nil; cells: cell name -> its #cell unit."
 Object subclass: #PBDeltaPlan
   instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots otherFine rootNames cellNames cells'.
+
+"The fine kinds a structural diff answers (changedUnitsTo:root:): the units of a Dictionary, a
+ HashDictionary, a Set, a CountedSet and a RepeatedKeysDictionary (Tasks 10 and 11)."
+PBDeltaPlan class >> diffedKinds
+  ^ #(#key #element #count #records).
 
 "The kinds checked once per changed root, whatever changed inside it (rc6 _ROOT_LEVEL_KINDS)."
 PBDeltaPlan class >> rootLevelKinds
@@ -172,7 +177,7 @@ PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
               ifTrue: [(rl at: unit root ifAbsentPut: [OrderedCollection new]) addLast: unit]
               ifFalse: [
                 fr add: unit root.
-                kind == #key ifFalse: [of add: unit root].
+                (PBDeltaPlan diffedKinds includes: kind) ifFalse: [of add: unit root].
                 (k at: { kind. unit root. unit index. unit _keyId } ifAbsentPut: [OrderedCollection new])
                   addLast: unit]]]].
   preconditions := anArray.
@@ -274,3 +279,24 @@ PBHashDictionary >> changedUnitsTo: anOther root: aName
   ^ (PBTreeDiff changedBucketMembersFrom: (self _stateAt: 'root') to: (anOther _stateAt: 'root')
       elementOf: [:entry | entry at: 1]) asArray
     collect: [:k | PBUnit kind: #key root: aName key: k index: nil].
+
+"The member unit (#element of a Set, #count of a CountedSet: _memberUnitKind) of every member whose entry
+ (the exact member, and its count) differs in a bucket that changed between the two bucket trees (rc6
+ _HashBuckets.changed_units, R65); #whole for anOther of another class, or when one version holds an index
+ and the other does not (a member's token has another form then: the stored member is part of it only on
+ an indexed collection)."
+PBHashBuckets >> changedUnitsTo: anOther root: aName
+  | kind |
+  (anOther class == self class and: [self _holdsIndexes == anOther _holdsIndexes]) ifFalse: [
+    ^ { PBLinking wholeUnitOf: aName }].
+  kind := self _memberUnitKind.
+  ^ (PBTreeDiff changedBucketMembersFrom: (self _stateAt: 'root') to: (anOther _stateAt: 'root')
+      elementOf: [:entry | self _elementOf: entry]) asArray
+    collect: [:e | PBUnit kind: kind root: aName key: e index: nil].
+
+"The #records unit of every key whose records (the pointer of its PBCountedSet) differ between the two key
+ trees (rc6 RepeatedKeysDictionary.changed_units); #whole for anOther of another class."
+PBRepeatedKeysDictionary >> changedUnitsTo: anOther root: aName
+  anOther class == self class ifFalse: [^ { PBLinking wholeUnitOf: aName }].
+  ^ (PBTreeDiff changedKeysFrom: (self _stateAt: 'root') to: (anOther _stateAt: 'root')) asArray
+    collect: [:k | PBUnit kind: #records root: aName key: k index: nil].

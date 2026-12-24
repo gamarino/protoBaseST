@@ -4,9 +4,10 @@
  validation of the same root under the root, and a difference (a conflict against none, or another unit or
  text) fails the commit with PBUnexpectedError. 2000 seeded pairs: a transaction reads (getAt:, has:,
  keyAtPosition:, positionOf: of a Dictionary; getAt:, has: of a HashDictionary; a list's size; a nested
- dictionary's key; scalar roots, cells, the root and cell names) and writes at random (setAt:, removeAt: of
- both dictionaries, appendLast:, roots and cells set, added and removed, a collection root replaced by one of
- another class or a plain value, a root removed). Keys mix the forms that are one key (10 and 10.0, 'ab' and
+ dictionary's key; has: of a Set, countOf: and has: of a CountedSet (Task 11); scalar roots, cells, the root
+ and cell names) and writes at random (setAt:, removeAt: of both dictionaries, appendLast:, add:, remove:,
+ union:, difference: and intersection: of a Set, add: and remove: of a CountedSet, roots and cells set, added
+ and removed, a collection root replaced by one of another class or a plain value, a root removed). Keys mix the forms that are one key (10 and 10.0, 'ab' and
  #ab); values mix 1 and 1.0, short Strings and Symbols, 300-byte Strings (boxed) and nested PBTuples. Each
  pair is one of three shapes: (a) a concurrent commit lands after the transaction's pre-pass and before its
  commit is queued (DeltaSpace before:, rc6 before_lock_step), so R0 is its snapshot and the round decides by
@@ -14,7 +15,8 @@
  the pre-pass validates and reapplies in the caller) and one after it; (c) a round of two entries (two
  transactions queued together, DeltaPublisher gate:), the second decided by the diff of the root the first
  built. Checks: no mismatch; every delta validation verified (the space's trace counts both, per pair), and
- more than 1500 of them, more than 200 pairs of each of (b) and (c); both outcomes occurred; and the
+ more than 1500 of them, more than 200 pairs of each of (b) and (c); more than 200 transactions holding a
+ Set's #element or a CountedSet's #count unit; both outcomes occurred; and the
  key-form change of review focus 4: a key read as 10, then removed and set again as 10.0 by a concurrent commit, is no conflict
  when the value is the same and a conflict on the read key when it is not, with the delta and the full
  validation alike (probed on rc6: tests/conformance rows R65; the stored key is 10.0 afterwards)."

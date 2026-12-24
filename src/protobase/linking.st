@@ -102,27 +102,38 @@ PBLink >> printOn: aStream
 
 "=== _PBIntentions ============================================================"
 
-"A record of intentions (rc6 _changes): the last operation, the chain before it (nil: none) and the
- number of operations. Immutable; a version's record is the chain of the version it derives from with
- its own operation appended."
-Object subclass: #_PBIntentions instanceVariableNames: 'op previous size'.
+"A record of intentions (rc6 _changes): the last operation, the chain before it (nil: none), the
+ number of operations and the elements the version wrote (rc6 _written, R9: a runtime keyed tree from
+ each element a Set's add: or remove: named to true, nil when none; a read of such an element reveals
+ nothing of the base and records nothing). Immutable; a version's record is the chain of the version it
+ derives from with its own operation appended."
+Object subclass: #_PBIntentions instanceVariableNames: 'op previous size written'.
 
-"The chain aChainOrNil (nil: no operation) with anOp appended."
+"The chain aChainOrNil (nil: no operation) with anOp appended, the written tree carried over."
 _PBIntentions class >> with: anOp after: aChainOrNil
+  ^ self with: anOp after: aChainOrNil written: (aChainOrNil isNil ifTrue: [nil] ifFalse: [aChainOrNil written]).
+
+"The chain aChainOrNil with anOp appended, aTreeOrNil its written tree."
+_PBIntentions class >> with: anOp after: aChainOrNil written: aTreeOrNil
   ^ self basicNew _setOp: anOp previous: aChainOrNil
-    size: (aChainOrNil isNil ifTrue: [1] ifFalse: [aChainOrNil size + 1]).
+    size: (aChainOrNil isNil ifTrue: [1] ifFalse: [aChainOrNil size + 1]) written: aTreeOrNil.
 
 "The operations of aChainOrNil in order, a fresh Array (empty for nil)."
 _PBIntentions class >> operationsOf: aChainOrNil
   ^ aChainOrNil isNil ifTrue: [Array new: 0] ifFalse: [aChainOrNil asArray].
 
-_PBIntentions >> _setOp: anOp previous: aChainOrNil size: anInteger
+_PBIntentions >> _setOp: anOp previous: aChainOrNil size: anInteger written: aTreeOrNil
   "Runs once, on a fresh instance."
   size isNil ifFalse: [^ PBUserError signal: '_PBIntentions is immutable'].
   op := anOp.
   previous := aChainOrNil.
   size := anInteger.
+  written := aTreeOrNil.
   ^ self.
+
+"The written tree (a PBKeyNode tree keyed by element, nil: none)."
+_PBIntentions >> written
+  ^ written.
 
 _PBIntentions >> size
   ^ size.
@@ -224,7 +235,16 @@ PBLinking class >> wholeUnitOf: aRootName
 "The #key unit of aKey (a canonical key) of the root of aCollection's link, recorded (rc6 record_key, module
  comment)."
 PBLinking class >> recordKey: aCollection key: aKey
-  | link tx log unit |
+  ^ self recordKey: aCollection key: aKey kind: #key fromBase: false.
+
+"The unit aKind (#key, #element, #count, #records) of aKey (canonical) of the root of aCollection's link,
+ recorded (rc6 record_key): aKey is validated first (an order key); a whole version records #whole; nothing
+ when the unit or the root's #whole is recorded. The expected token is aCollection's own _unitToken:key:
+ (the caller knows that this version did not write the unit), or with aBoolean the base collection's, the
+ root's value in the transaction's base (a CountedSet count, the records of a RepeatedKeysDictionary key,
+ an indexed Set's element: the version's value composes the base's with its own changes, R18)."
+PBLinking class >> recordKey: aCollection key: aKey kind: aKind fromBase: aBoolean
+  | link tx log unit source |
   link := self linkOf: aCollection.
   link isNil ifTrue: [^ self].
   PBKeys orderKey: aKey.
@@ -232,9 +252,10 @@ PBLinking class >> recordKey: aCollection key: aKey
   tx := link transaction.
   log := tx _readLog.
   (log isWhole: link root) ifTrue: [^ self].
-  unit := PBUnit kind: #key root: link root key: aKey index: nil.
+  unit := PBUnit kind: aKind root: link root key: aKey index: nil.
   (log includes: unit) ifTrue: [^ self].
-  tx _record: unit expected: (aCollection _unitToken: #key key: aKey).
+  source := aBoolean ifTrue: [tx _baseRootValue: link root] ifFalse: [aCollection].
+  tx _record: unit expected: (source _unitToken: aKind key: aKey).
 
 "A-7 (module comment): the #whole unit of aLink's root, in its transaction, while it is active or
  preparing its commit (rc6 record_persisted)."

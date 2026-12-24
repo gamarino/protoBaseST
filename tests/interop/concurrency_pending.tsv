@@ -2,5 +2,4 @@
 # (tab-separated): case id, the task that makes it pass, the reason. The list is exact: a listed case that passes
 # fails the run, and so does an unlisted failing one. Written by Task 3 against rc6's re-recorded outcomes.
 # Task 8, which retires the blind-write merge and puts roots and mutables under the precondition model,
-# removed its 25.
-cs-read-vs-blind	11	A's read-modify-write is a linked CountedSet: rc6 reapplies its add on B's commit (R34), the old code conflicts on the root
+# removed its 25; Task 11, linked counted sets reapplied per element (D26, R34), removed the last one.

@@ -13,6 +13,28 @@
 
 ### Changed (incompatible)
 
+- **Sets and counted sets compose under the precondition model; multimap reads record their key** (phase 4,
+  Task 11; `proto_db` rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; decisions P4-54 to P4-58). On a
+  linked `PBSet`, `has:` records the element's `#element` unit (its presence in the base) unless the version
+  itself added or removed it (R9); `remove:` records it too ("still present" or "still absent"); `add:` records
+  nothing; `union:` and `difference:` are folds of `add:` and `remove:`; `intersection:` takes `#whole`. On a
+  linked `PBCountedSet`, `countOf:` and `has:` record `#count` with the base's count (R18), and `add:` and
+  `remove:` record nothing: concurrent increments and decrements **compose** per element, decrements floored at
+  zero (`max(c - removes, 0) + adds`, D26). Both log their intentions, which the commit reapplies per element
+  on the current collection (R34, exact form kept: a count taken through zero is recreated with the form that
+  recreated it). `PBRepeatedKeysDictionary >> getAt:` and `has:` record `#records` with the token of the key's
+  records in the base (it stays read only, P4-10). The delta validation diffs the three classes
+  (`changedUnitsTo:root:`: `#element`, `#count`, `#records`), and the conflict texts are rc6's (`Element 'e' of
+  root 's' of database 'db' was changed by a concurrent commit (unit ELEMENT)`, `The count of element ...
+  (unit COUNT)`, `The records of key ... (unit RECORDS)`). A removal from an indexed set or counted set records
+  its unit from the base (the A-3 hook; such a commit still takes `#whole` until Task 13). New:
+  `PBSet class >> fromIterable:` and `PBCountedSet class >> fromIterable:` (unlinked, no intentions, P4-55). A
+  conflict on a unit whose key is, or holds, an atom no longer sends the atom a message under the root (its
+  unit's key id and its text are built by class identity, P4-58). New tests `tests/unit/precondition_sets.st`
+  (with rc6-written multimap seeds, `tests/conformance/fetch_rkd_seeds.sh`, pinned) and
+  `tests/unit/precondition_counters.st` (seeded actors); 16 scenarios left the pending list in both modes,
+  and `cs-read-vs-blind` the actors' one.
+
 - **The commit protocol: preparation and pre-pass in the caller, delta validation, group commit** (phase 4,
   Task 10; `proto_db` rc6 spec section 8, R31-R36, R39, R64, R65, A-6, P-D, P-F; decisions P4-46 to P4-52).
   `commit` closes the transaction, then runs the pre-pass in the caller, without the space root: the
@@ -66,7 +88,7 @@
   persisted anywhere but as its own root's linked write records its source root's `#whole` unit (A-7). A
   subclass that defines a listed operation (a `_bucketHash:` override included) is an object root
   (`PBLinking isFineGrained:`). Sets, counted sets, lists and repeated-keys dictionaries are linked but record
-  `#whole` until Tasks 11 and 12; a linked write over an indexed collection records or conflicts on `#whole`
+  `#whole` until Tasks 11 and 12 (Task 11 lifted it for all but lists); a linked write over an indexed collection records or conflicts on `#whole`
   until Task 13. New module `src/protobase/linking.st` (`PBLink`, `PBLinking`); a transaction has the new state
   `#preparing` during its commit's preparation. New tests `tests/unit/precondition_dictionary.st` and
   `tests/unit/linked_collections.st`; 16 standalone scenarios left the pending list. The ERP demo's step 3

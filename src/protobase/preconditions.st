@@ -249,13 +249,18 @@ PBUnit class >> kind: aKind root: aRootNameOrNil key: aKeyOrNil index: anIndexNa
  a value outside the format is no key."
 PBUnit class >> _idOf: aKey
   aKey isNil ifTrue: [^ nil].
+  "An atom (a Set's element, a dictionary's key) first, by class identity: its order key comes from its
+   oid, and a unit is built under the space root by the delta validation, where no message goes to an
+   application object (P-C)."
+  (PBAtom _isAtom: aKey) ifTrue: [^ PBKeys orderKey: aKey].
   (aKey isClassObject not and: [aKey class == PBKeyRange]) ifTrue: [^ aKey].
   (self _isUnorderable: aKey) ifTrue: [^ PBTokens of: aKey].
   ^ PBKeys orderKey: aKey.
 
 "Whether aValue is a canonical value the format orders by no order key (FS 'Order keys'): a NaN, a
- list, a map, or a tuple holding one."
+ list, a map, or a tuple holding one. An atom, at any depth, is tested by class identity (P-C)."
 PBUnit class >> _isUnorderable: aValue
+  (PBAtom _isAtom: aValue) ifTrue: [^ false].
   aValue isClassObject ifTrue: [^ false].
   ((aValue isFloat or: [aValue isKindOf: Decimal]) and: [aValue isNaN]) ifTrue: [^ true].
   ((aValue isKindOf: PBFrozenList) or: [aValue isKindOf: PBFrozenDict]) ifTrue: [^ true].

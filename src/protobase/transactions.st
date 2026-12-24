@@ -504,6 +504,12 @@ PBTransaction >> _linkedCopyOf: aValue root: aName
       ifFalse: [current _with: aName value: copy]].
   ^ copy.
 
+"The value of the root aRootName in the transaction's base (rc6 _base_root_value), PBTxState missing when
+ absent: the source of a fine unit's expected token when the version's own value composes the base's with
+ its changes (PBLinking recordKey:key:kind:fromBase:, R18)."
+PBTransaction >> _baseRootValue: aRootName
+  ^ objects getAt: aRootName default: PBTxState missing.
+
 "The expected token of the #whole unit of aRootName: the token of its base value (R8, rc6
  _base_whole_token). The read log's escalations ask it, outside any compare-and-swap."
 PBTransaction >> _baseWholeToken: aRootName
@@ -1048,15 +1054,16 @@ PBTransaction >> _isCellKind: aKind
 
 "The PBConflictError naming aUnit when its precondition anExpected does not hold against the root map
  anObjects, else nil (rc6 _root_violation, its texts): #root and #whole compare the token of the root's
- current value, #rootNames the token of the current name tuple, #rootPresence and #key as their own
- methods say. A kind this commit cannot validate yet
+ current value, #rootNames the token of the current name tuple, #rootPresence and the collection units
+ (#key, #element, #count, #records) as their own methods say. A kind this commit cannot validate yet
  is PBUnexpectedError: a precondition is never skipped."
 PBTransaction >> _rootViolation: aUnit expected: anExpected in: anObjects
   | kind holds |
   database space _traceComparison: aUnit.
   kind := aUnit kind.
   kind == #rootPresence ifTrue: [^ self _presenceViolation: aUnit expected: anExpected in: anObjects].
-  kind == #key ifTrue: [^ self _keyViolation: aUnit expected: anExpected in: anObjects].
+  (PBTransaction collectionUnitNouns includesKey: kind) ifTrue: [
+    ^ self _keyViolation: aUnit expected: anExpected in: anObjects].
   (kind == #root or: [kind == #whole])
     ifTrue: [holds := PBTokens same: anExpected as: (PBTokens of: (anObjects getAt: aUnit root default: PBTxState missing))]
     ifFalse: [
@@ -1083,17 +1090,42 @@ PBTransaction >> _presenceViolation: aUnit expected: anExpected in: anObjects
   ^ self _conflict: 'Root ' , (PBCodec repr: aUnit root) , ' of database ' , (PBCodec repr: database name)
     , ' was changed by a concurrent commit' unit: aUnit.
 
-"The #key unit (rc6 _root_violation): the root holds a collection of the class of the transaction's base
- value (class identity: a fine-grained class, classified when read, so no classification and no type test
- runs under the root) whose token for the key is anExpected (the engine's _unitToken:key:)."
+"The nouns of the collection units in a conflict's text (rc6 _UNIT_NOUNS): #key of a Dictionary or a
+ HashDictionary, #element of a Set, #count of a CountedSet, #records of a RepeatedKeysDictionary."
+PBTransaction class >> collectionUnitNouns
+  ^ Dictionary new
+    at: #key put: 'Key';
+    at: #element put: 'Element';
+    at: #count put: 'The count of element';
+    at: #records put: 'The records of key';
+    yourself.
+
+"A collection unit, #key, #element, #count or #records (rc6 _root_violation): the root holds a collection
+ of the class of the transaction's base value (class identity: a fine-grained class, classified when read,
+ so no classification and no type test runs under the root) whose token for the unit is anExpected (the
+ engine's _unitToken:key:; R12: another class, the root absent included, conflicts)."
 PBTransaction >> _keyViolation: aUnit expected: anExpected in: anObjects
-  | current base |
+  | current base kind |
+  kind := aUnit kind.
   current := anObjects getAt: aUnit root default: PBTxState missing.
   base := objects getAt: aUnit root default: PBTxState missing.
   (base ~~ PBTxState missing and: [current class == base class])
-    ifTrue: [(PBTokens same: anExpected as: (current _unitToken: #key key: aUnit key)) ifTrue: [^ nil]].
-  ^ self _conflict: 'Key ' , (PBCodec _pyRepr: aUnit key) , ' of root ' , (PBCodec repr: aUnit root)
-    , ' of database ' , (PBCodec repr: database name) , ' was changed by a concurrent commit' unit: aUnit.
+    ifTrue: [(PBTokens same: anExpected as: (current _unitToken: kind key: aUnit key)) ifTrue: [^ nil]].
+  ^ self _conflict: (PBTransaction collectionUnitNouns at: kind) , ' ' , (self _unitKeyText: aUnit key) , ' of root '
+    , (PBCodec repr: aUnit root) , ' of database ' , (PBCodec repr: database name)
+    , ' was changed by a concurrent commit' unit: aUnit.
+
+"Python's repr of the canonical key aKey of a collection unit, as PBCodec _pyRepr: shows it, built under the
+ root (P-C): an atom, at any depth, is shown as _pyLeafRepr: shows one, <type name oid=...>, from the
+ engine's reads of it (its tag, named by the registry, and its oid), and nothing is sent to it; the
+ containers around it are engine values."
+PBTransaction >> _unitKeyText: aKey
+  ^ _PBValueFrame fold: aKey
+    children: [:v | (PBAtom _isAtom: v) ifTrue: [nil] ifFalse: [PBCodec _pyReprItems: v]]
+    leaf: [:v | (PBAtom _isAtom: v)
+      ifTrue: ['<' , (PBTypeRegistry nameOfTag: (PBAtom _tagOf: v)) , ' oid=' , (PBCodec _pyUuidText: v _oid) , '>']
+      ifFalse: [PBCodec _pyLeaf: v]]
+    node: [:v :texts | PBCodec _pyContainer: v texts: texts].
 
 "The PBConflictError naming the #cell or #cellNames aUnit when its precondition anExpected does not hold
  against the mutable table aCells, else nil (rc6 _cell_violation, its texts)."

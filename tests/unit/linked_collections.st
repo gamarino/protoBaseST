@@ -1,4 +1,4 @@
-"EXPECT: ok 113"
+"EXPECT: ok 114"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -530,6 +530,18 @@ c that: 'reapplying a write under an atom key, and saving it under the root, sen
   is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta. held value: #reapplied.
     pdb newTransactionDo: [:y | (y getRootObject: 'np') ifNotNil: [:np | { np getAt: (y getRootObject: 'pr'). np getAt: 'j' }]] }
   equals: #('no conflict' 1 1 #('by atom' 20)).
+"A read of an atom key, its value changed concurrently after the pre-pass: the diff builds the #key unit of
+ the atom under the root, and the conflict's text shows it, sending it nothing (Task 11: the unit's key id
+ and the text are taken by class identity and the engine's reads of the atom)."
+a := pdb newTransaction.
+(a getRootObject: 'np') getAt: (a getRootObject: 'pr').
+a setRootObject: 'w' value: 'atom key'.
+pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'np' value: ((y getRootObject: 'np') setAt: (y getRootObject: 'pr') value: 'changed')]].
+pspace _traceCommits: true.
+c that: 'a concurrent change of a read atom key conflicts on #key by the diff, sending the atom nothing'
+  is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
+    held value: #delta }
+  equals: #(#key 1).
 "An atom, and a tuple holding one, added to a set saved under the root after the diff (a set is validated
  whole, so another root changes concurrently): their hash keys and the set's encoding meet the atom there."
 pdb newTransactionDo: [:y | y setRootObject: 'ns' value: (y newSet add: 0)].

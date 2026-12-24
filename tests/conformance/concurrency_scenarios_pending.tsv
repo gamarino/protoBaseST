@@ -6,32 +6,17 @@
 # positionOf:, removed the 2 that then passed; Task 8, roots and mutables under the precondition model,
 # removed its 8, and the retirement of the blind-write merge broke none; Task 9, linked dictionaries,
 # removed its 16); Task 10 added the group rows, the standalone rows again, since the group mode fails exactly
-# where the standalone mode does (each later task removes both rows of a scenario it makes pass); Task 20 adds
+# where the standalone mode does (each later task removes both rows of a scenario it makes pass; Task 11, sets
+# and counted sets, removed its 16 scenarios, 32 rows); Task 20 adds
 # the cluster rows. The n/a rows are the five scenarios that need a
 # RepeatedKeysDictionary written (P4-10).
-standalone	set_remove_then_add_keeps_the_exact_form	11	5.set.add: the old code conflicts on the whole root where rc6 composes
 standalone	rkd_key_recreated_keeps_the_exact_form	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
-standalone	set_add_survives_concurrent_remove	11	5.set.add: the old code conflicts on the whole root where rc6 composes
-standalone	set_add_both_add_compose	11	5.set.add: the old code conflicts on the whole root where rc6 composes
-standalone	set_remove_present_conflicts_with_concurrent_remove	11	5.set.remove_present: the old code conflicts naming {"key": null, "kind": "whole", "root": "s"} where rc6 names {"key": 10, "kind": "element", "root": "s"}
-standalone	set_remove_present_other_element_composes	11	5.set.remove_present: the old code conflicts on the whole root where rc6 composes
-standalone	set_remove_absent_conflicts_with_concurrent_add	11	5.set.remove_absent: the old code conflicts naming {"key": null, "kind": "whole", "root": "s"} where rc6 names {"key": 30, "kind": "element", "root": "s"}
-standalone	set_remove_absent_other_element_composes	11	5.set.remove_absent: the old code conflicts on the whole root where rc6 composes
-standalone	set_union_composes_with_concurrent_add	11	5.set.union: the old code conflicts on the whole root where rc6 composes
-standalone	set_difference_conflicts_like_remove	11	5.set.difference: the old code conflicts naming {"key": null, "kind": "whole", "root": "s"} where rc6 names {"key": 10, "kind": "element", "root": "s"}
-standalone	set_difference_other_element_composes	11	5.set.difference: the old code conflicts on the whole root where rc6 composes
-standalone	counted_set_increments_compose	11	5.counted.counted_set: the old code conflicts on the whole root where rc6 composes
-standalone	counted_set_decrements_floor_at_zero	11	5.counted.counted_set: the old code conflicts on the whole root where rc6 composes
 standalone	rkd_records_compose	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 standalone	list_append_last_commit_order	12	5.list.append_last_extend: the old code conflicts on the whole root where rc6 composes
 standalone	list_set_at_other_positions_compose	12	5.list.set_at: the old code conflicts on the whole root where rc6 composes
 standalone	list_set_at_same_position_conflicts	12	5.list.set_at: the old code conflicts naming {"key": null, "kind": "whole", "root": "l"} where rc6 names {"key": 0, "kind": "position", "root": "l"}
 standalone	add_index_alone_catches_up	14	5.indexes.add_remove_index: the old code conflicts on the whole root where rc6 composes
 standalone	write_conflicts_with_concurrent_add_index	14	5.indexes.add_remove_index: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": null, "kind": "index_defs", "root": "d"}
-standalone	set_has_conflicts_with_removal	11	6.linked.set_has: the old code conflicts naming {"key": null, "kind": "whole", "root": "s"} where rc6 names {"key": 10, "kind": "element", "root": "s"}
-standalone	set_has_other_element_composes	11	6.linked.set_has: the old code conflicts on the whole root where rc6 composes
-standalone	counted_set_count_of_conflicts_with_increment	11	6.linked.counted_set_has_count_of: the old code conflicts naming {"key": null, "kind": "whole", "root": "c"} where rc6 names {"key": 10, "kind": "count", "root": "c"}
-standalone	counted_set_has_other_element_composes	11	6.linked.counted_set_has_count_of: the old code conflicts on the whole root where rc6 composes
 standalone	rkd_get_at_conflicts_with_record_change	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 standalone	rkd_get_conflicts_with_record_removal	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 standalone	rkd_has_other_key_composes	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
@@ -42,29 +27,13 @@ standalone	equality_lookup_other_group_composes	13	6.linked.equality_lookup: the
 standalone	range_scan_conflicts_inside_its_range	15	6.linked.queries: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"index": "r", "kind": "range", "root": "d"}
 standalone	range_scan_composes_outside_its_range	15	6.linked.queries: the old code conflicts on the whole root where rc6 composes
 standalone	index_names_conflicts_with_new_index	13	6.linked.index_names_get_index: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": null, "kind": "index_defs", "root": "d"}
-group	set_remove_then_add_keeps_the_exact_form	11	5.set.add: the old code conflicts on the whole root where rc6 composes
 group	rkd_key_recreated_keeps_the_exact_form	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
-group	set_add_survives_concurrent_remove	11	5.set.add: the old code conflicts on the whole root where rc6 composes
-group	set_add_both_add_compose	11	5.set.add: the old code conflicts on the whole root where rc6 composes
-group	set_remove_present_conflicts_with_concurrent_remove	11	5.set.remove_present: the old code conflicts naming {"key": null, "kind": "whole", "root": "s"} where rc6 names {"key": 10, "kind": "element", "root": "s"}
-group	set_remove_present_other_element_composes	11	5.set.remove_present: the old code conflicts on the whole root where rc6 composes
-group	set_remove_absent_conflicts_with_concurrent_add	11	5.set.remove_absent: the old code conflicts naming {"key": null, "kind": "whole", "root": "s"} where rc6 names {"key": 30, "kind": "element", "root": "s"}
-group	set_remove_absent_other_element_composes	11	5.set.remove_absent: the old code conflicts on the whole root where rc6 composes
-group	set_union_composes_with_concurrent_add	11	5.set.union: the old code conflicts on the whole root where rc6 composes
-group	set_difference_conflicts_like_remove	11	5.set.difference: the old code conflicts naming {"key": null, "kind": "whole", "root": "s"} where rc6 names {"key": 10, "kind": "element", "root": "s"}
-group	set_difference_other_element_composes	11	5.set.difference: the old code conflicts on the whole root where rc6 composes
-group	counted_set_increments_compose	11	5.counted.counted_set: the old code conflicts on the whole root where rc6 composes
-group	counted_set_decrements_floor_at_zero	11	5.counted.counted_set: the old code conflicts on the whole root where rc6 composes
 group	rkd_records_compose	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 group	list_append_last_commit_order	12	5.list.append_last_extend: the old code conflicts on the whole root where rc6 composes
 group	list_set_at_other_positions_compose	12	5.list.set_at: the old code conflicts on the whole root where rc6 composes
 group	list_set_at_same_position_conflicts	12	5.list.set_at: the old code conflicts naming {"key": null, "kind": "whole", "root": "l"} where rc6 names {"key": 0, "kind": "position", "root": "l"}
 group	add_index_alone_catches_up	14	5.indexes.add_remove_index: the old code conflicts on the whole root where rc6 composes
 group	write_conflicts_with_concurrent_add_index	14	5.indexes.add_remove_index: the old code conflicts naming {"key": null, "kind": "whole", "root": "d"} where rc6 names {"key": null, "kind": "index_defs", "root": "d"}
-group	set_has_conflicts_with_removal	11	6.linked.set_has: the old code conflicts naming {"key": null, "kind": "whole", "root": "s"} where rc6 names {"key": 10, "kind": "element", "root": "s"}
-group	set_has_other_element_composes	11	6.linked.set_has: the old code conflicts on the whole root where rc6 composes
-group	counted_set_count_of_conflicts_with_increment	11	6.linked.counted_set_has_count_of: the old code conflicts naming {"key": null, "kind": "whole", "root": "c"} where rc6 names {"key": 10, "kind": "count", "root": "c"}
-group	counted_set_has_other_element_composes	11	6.linked.counted_set_has_count_of: the old code conflicts on the whole root where rc6 composes
 group	rkd_get_at_conflicts_with_record_change	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 group	rkd_get_conflicts_with_record_removal	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 group	rkd_has_other_key_composes	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
