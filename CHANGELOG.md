@@ -30,7 +30,9 @@
   `tests/unit/index_catch_up.st` (rc6 `test_index_catch_up.py`, 18 functions); A-3 rows in
   `precondition_sets.st`, vector rows in `precondition_indexes.st`, vector-indexed and catch-up P-C probes in
   `purity_under_root.st` and `linked_collections.st`, a vector-indexed root and catch-up transactions in
-  `delta_equivalence.st`; the scenario `add_index_alone_catches_up` left the pending list in both modes.
+  `delta_equivalence.st`; the scenario `add_index_alone_catches_up` left the pending list in both modes (the concurrency scenarios now
+  report "ran 91, pending 2, n/a 5 of 96"). The lease-sizing rule for an IVF index in a cluster is retired: the
+  build of such a commit does no index work, measured at 5 to 9 ms whatever the retrain costs.
 
 - **Indexed collections compose: index keys are computed in the caller, extractors are pure, unique equality
   indexes** (phase 4, Task 13; `proto_db` rc6 spec section 7, R24-R29, R49, P-C; decisions P4-64 to P4-72). A

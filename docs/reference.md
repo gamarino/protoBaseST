@@ -977,9 +977,9 @@ concurrent commit (unit RECORDS)`. A linked write's
 index keys are computed in the commit's preparation, in the caller, for every element its intentions touch,
 and the replay under the root takes them from there (R24, R49; a unique index is checked on the replayed
 state, R29); the write records `#indexDefs`, expecting the base's index definitions (R25). A base that holds an
-index not maintained from keys (an `ivf_flat` `PBVectorIndex`, which files under the current centroids and may
+index not maintained from keys (a `PBVectorIndex` of backend `'ivf_flat'`, which files under the current centroids and may
 retrain; an index class of the application's; a format-3 index) makes the write take `#whole`, a format-3 index
-rebuilt in the preparation (R30, B7, B8); an `exact` or `hnsw` `PBVectorIndex` is maintained from the canonical
+rebuilt in the preparation (R30, B7, B8); a `PBVectorIndex` of backend `'exact'` or `'hnsw'` is maintained from the canonical
 vectors the preparation computed (`PBVectorIndex >> preparedKeyOf:`, P4-80). A transaction whose only operations on
 a collection root are `addIndex:` and `removeIndex:` (no other read of that root than its presence and its index
 definitions) does not conflict with concurrent commits of the root: its pre-pass, in the caller, catches the
@@ -2093,7 +2093,7 @@ Associations in `proto_db`'s order), `listFor: anIndex vector: aVector`, `needsT
 descending centroid score, ties by number; task V4) and `untrained` (-1); and, since task V6,
 `search: anIndex query: aVector k: k threshold: t eligible: aBlockOrNil` (the `{ element. count }`
 pairs, nearest first) and `estimate: anIndex k: k threshold: t filtered: aBoolean`; and, since phase 4
-Task 14, `reappliesFromKeys` (`proto_db`'s `reapplies_from_keys`: `true` for `PBVectorExact` and `PBVectorHnsw`,
+Task 14, `reappliesFromKeys` (`proto_db`'s reapplies_from_keys: `true` for `PBVectorExact` and `PBVectorHnsw`,
 whose index a commit reapplies from the vectors its preparation computed, `false` for `PBVectorIvfFlat`, whose
 index takes the whole collection, R30, P4-80). They serve the index; an application names a backend by its
 String. `PBVectorIndex` adds the keyed hooks `withAdded: anElement key: aVectorOrNil checkUnique: aBoolean`,

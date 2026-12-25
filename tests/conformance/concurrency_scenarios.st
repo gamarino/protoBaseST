@@ -1,4 +1,4 @@
-"EXPECT: concurrency scenarios standalone: ran 91, pending 3, n/a 5 of 96"
+"EXPECT: concurrency scenarios standalone: ran 91, pending 2, n/a 5 of 96"
 "proto_db v2.0.0rc6's concurrency scenarios run in protoBaseST (phase 4, Task 3; rc6 spec R60 and R62; the
  plan's P4-11). The scenarios are rc6's data, vendored by fetch_concurrency_scenarios.sh into
  vectors-concurrency/ and pinned there (96 scenarios over 37 rows, SHA256SUMS); the interpreter is
