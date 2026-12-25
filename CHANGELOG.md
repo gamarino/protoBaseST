@@ -11,6 +11,11 @@
   scopes. The floor check (`src/protobase/floor.st`) probes the five; its refusal reads "protoBaseST 0.5.0
   requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks ...". On protoST 0.17.6 it names all
   five.
+- **Tested on:** the full suite on Task 21's code (commit 6abd1c0), in slices, on protoST 0.19.0 built from its
+  tag against protoIO 0.8.0, with protoCore 3.7.1: 496 test files passed, 0 failed, 0 skipped. Two passed on a
+  serial rerun: `examples/cluster/14_three_nodes.st` failed one of its nine checks once, with four slices running at once,
+  and passed seven runs after, and `concurrency_scenarios_crossed_summary.sh` ran before two of its parts had
+  finished in other slices. On protoST 0.17.6 every `floor_*` test fails with the refusal above.
 
 ### Changed
 
