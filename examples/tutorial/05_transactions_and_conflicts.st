@@ -1,4 +1,4 @@
-"EXPECT: 05 transactions and conflicts ok (20 checks)"
+"EXPECT: 05 transactions and conflicts ok (23 checks)"
 "Lesson 05: transactions, preconditions and conflicts.
  Tutorial chapter: docs/tutorial/05-transactions-and-conflicts.md
 
@@ -18,7 +18,7 @@ Import from: 'protobase'.
 Import from: 'uuid'.
 Import from: '_lesson'.
 
-| lesson dir space db outcome ann bob early t customers orders attempts latest register id |
+| lesson dir space db outcome ann bob early t customers orders attempts latest register id old |
 lesson := Lesson named: '05 transactions and conflicts'.
 dir := FileSystem temp / ('pbst-tutorial-05-' , Smalltalk pid printString).
 dir deleteAll.
@@ -66,6 +66,22 @@ t := db newTransaction.
 t commit.
 lesson check: 'the change was never assigned'
     isTrue: ((db newTransaction getRootObject: 'customers') has: 'c3') not.
+
+"Two changes in one transaction: derive the second from the answer of the first."
+t := db newTransaction.
+customers := t getRootObject: 'customers'.
+customers := customers setAt: 'c5' value: 'Stark'.
+customers := customers setAt: 'c6' value: 'Wayne'.
+t setRootObject: 'customers' value: customers.
+lesson check: 'chained: both changes' isTrue: ((t getRootObject: 'customers') has: 'c5').
+t abort.
+t := db newTransaction.
+customers := t getRootObject: 'customers'.
+t setRootObject: 'customers' value: (customers setAt: 'c5' value: 'Stark').
+t setRootObject: 'customers' value: (customers setAt: 'c6' value: 'Wayne').
+lesson check: 'both derived from the older version: the first change is gone'
+    is: ((t getRootObject: 'customers') has: 'c5') equals: false.
+t abort.
 
 "Realistic: add a customer only if the code is free (verify and add)."
 register := [:aTransaction :code :aName | | all |
@@ -158,6 +174,15 @@ ann setRootObject: 'lines' value: ((ann getRootObject: 'lines') setAt: 'l3' valu
 bob setRootObject: 'audit' value: 'checked'.
 ann commit.
 lesson check: 'exercise 2: isEmpty read the whole dictionary' is: (outcome value: bob) equals: 'conflict on whole'.
+"The pitfall: a collection kept from an ended transaction is not linked to a new one."
+db newTransactionDo: [:s | s setRootObject: 'phones' value: (s newDictionary setAt: 'c1' value: '100')].
+t := db newTransaction.
+old := t getRootObject: 'phones'.
+t abort.
+db newTransactionDo: [:s | s setRootObject: 'phones' value: ((s getRootObject: 'phones') setAt: 'c2' value: '200')].
+db newTransactionDo: [:s | s setRootObject: 'phones' value: (old setAt: 'c3' value: '300')].
+lesson check: 'an old collection replaced the root: c2 is gone'
+    is: ((db newTransaction getRootObject: 'phones') has: 'c2') equals: false.
 space close.
 dir deleteAll.
 lesson finish.

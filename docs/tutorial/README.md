@@ -5,10 +5,12 @@ A chaptered tutorial: twelve chapters, one concept each, each walking one progra
 programs of [examples/cluster/](../../examples/cluster/README.md); and two orientation chapters for
 readers who know an object database already.
 
-protoBaseST is a Smalltalk implementation, on protoST, of the Python object database `proto_db`
+protoBaseST is a Smalltalk implementation, on protoST (a Smalltalk that runs on the protoCore object
+kernel), of the Python object database `proto_db`
 (developed in the [protoBase repository](https://github.com/gamarino/ProtoDB)); it reads and writes
-the same files. It stands in the tradition GemStone opened: objects persist as objects, reachable
-from named roots. **It is a proposal prototype for the FAST Smalltalk workshop (2026-12-03), not a
+the same files. It stands in the tradition GemStone opened: it is an object database, which keeps
+a program's objects rather than rows in tables, and objects persist as objects, reachable from named
+entry points called roots. **It is a proposal prototype for the FAST Smalltalk workshop (2026-12-03), not a
 product.** It is small, meant to be correct, and slow (the measured figures are in
 [deviations.md](../deviations.md#performance)). Read [not-done.md](../not-done.md) before you
 judge it.
@@ -22,7 +24,9 @@ alongside it. The track is drafted (chapters M0-M6 and M8): their programs run o
 (M8's example 2 included), against databases `proto_db` 2.0.0rc6 writes, so they need the rc6 venv; the
 model is read, not yet written.
 
-For storage, concurrency, the cluster and queries, the chapters below are the tutorial to read.
+For storage, concurrency, the cluster and queries, the chapters below are the tutorial to read. If you
+have not read Smalltalk before, [Reading the Smalltalk](model/reading-smalltalk.md) is a short key to
+the syntax.
 
 ## If you come from another object database
 
@@ -105,18 +109,27 @@ Chapter 11's section "Indexes, from both sides" covers a vector index too (`11_i
 
 ## Running the programs
 
-You need protoST 0.17.0 or newer and this repository's `src/` on the module path (README,
-"Requirements"):
+You need protoST 0.17.0 or newer and this repository's `src/` on the module path (the repository
+README, [Requirements](../../README.md#requirements)). From the repository's root, with protoST
+built in a sibling directory (if `protost` is installed, set `PROTOST=protost` instead):
 
 ```sh
-export PROTOST=../protoST/build_release/protost
+export PROTOST="$PWD/../protoST/build_release/protost"
 cd examples/tutorial
-STPATH=$PWD/../../src $PROTOST 01_first_commit.st
+STPATH="$PWD/../../src" "$PROTOST" 01_first_commit.st
 ```
 
 Each program prints `ok - ...` per check and ends with `<lesson> ok (N checks)`; a failed check
 prints `FAIL - ...` and exits with status 1. Chapter 11 also needs the Python venv
 (`tests/interop/setup_venv_rc6.sh`).
+
+## How chapters 5 and 6 were reviewed
+
+Chapters 5 and 6 and the concept page [Preconditions](../concepts/08-preconditions.md) were read by two
+independent reviewers playing readers who had not seen them: a Smalltalker who knows GemStone or Soil,
+and a programmer who knows some Python. Their reports and what was done about each finding are in
+[the review of the precondition chapters](reviews/2026-12-phase4.md). The maintainer has not reviewed
+these chapters, and no outside reader has.
 
 ## Two rules to read first
 

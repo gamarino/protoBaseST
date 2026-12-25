@@ -6,7 +6,10 @@ Previous: [4. Collections and queries](04-collections-and-queries.md). Next: [6.
 
 > This chapter describes protoBaseST 0.6.0, the version in development (not released yet); its
 > program runs on it. The released 0.5.0 conflicts on the whole of every root a transaction read.
-> The model is explained on one page, [Preconditions](../concepts/08-preconditions.md).
+> The model is explained on one page, [Preconditions](../concepts/08-preconditions.md), which also
+> defines the words used here (root, mutable cell, counted set). If Smalltalk is new to you, read
+> [Reading the Smalltalk](model/reading-smalltalk.md) first. To run the program, see
+> [Running the programs](README.md#running-the-programs).
 
 ## The problem
 
@@ -32,6 +35,39 @@ The portion of state one precondition protects is its **unit**: one key of a dic
 element of a set, a whole collection, one object root. You do not choose the unit. It follows from
 the message you sent.
 
+## The starting point
+
+The program opens a space and a database as [chapter 1](01-first-commit.md) does, and commits the
+data this chapter works on:
+
+```smalltalk
+dir := FileSystem temp / ('pbst-tutorial-05-' , Smalltalk pid printString).
+space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
+db := space newDatabase: 'erp'.
+```
+
+```smalltalk
+db newTransactionDo: [:s |
+    s setRootObject: 'customers' value: ((s newDictionary setAt: 'c1' value: 'Acme') setAt: 'c2' value: 'Globex').
+    s setRootObject: 'orders' value: s newDictionary.
+    s setRootObject: 'rate' value: 5].
+```
+
+`newTransactionDo:` runs its block with a new transaction and commits when the block ends. It never
+retries. In the examples it plays "somebody else commits in between".
+
+To show what each commit answered, the program defines `outcome`, a block that commits the
+transaction it is given and answers either `'committed'` or the kind of unit that failed:
+
+```smalltalk
+outcome := [:aTransaction |
+    [aTransaction commit. 'committed']
+        on: PBConflictError do: [:e | 'conflict on ' , e unit kindName]].
+```
+
+So `outcome value: ann` **commits** Ann's transaction. `lesson check: ... is: ... equals: ...` is
+the program's assertion.
+
 ## Simple: two keys, then one key
 
 A collection that is the value of a root is changed in three steps: read it from the root, derive a
@@ -46,10 +82,19 @@ lesson check: 'Ann commits' is: (outcome value: ann) equals: 'committed'.
 lesson check: 'Bob commits too: another key' is: (outcome value: bob) equals: 'committed'.
 ```
 
+Ann's long line reads, inside the parentheses first: get the root, derive a version with 'c1'
+changed, then assign it back. In Python, with `proto_db`, the same three steps are:
+
+```text
+all = ann.get_root_object('customers')
+all = all.set_at('c1', 'Acme SA')
+ann.set_root_object('customers', all)
+```
+
 The dictionary that `getRootObject:` answers is **linked** to the transaction: it notes which keys
-you read, and each new version derived from it remembers what you changed. `outcome` is a small
-block of the program that commits and answers either `'committed'` or the kind of unit that failed.
-On the same key, the second commit is refused:
+you read, and each new version derived from it remembers what you changed. The assignment adds no
+precondition of its own on the content: that is why Ann's and Bob's changes both land, each applied
+to the current dictionary. On the same key, the second commit is refused:
 
 ```smalltalk
 ann setRootObject: 'customers' value: ((ann getRootObject: 'customers') setAt: 'c1' value: 'Acme Ltd').
@@ -68,6 +113,33 @@ lesson check: 'the change was never assigned'
     isTrue: ((db newTransaction getRootObject: 'customers') has: 'c3') not.
 ```
 
+After the assignment, `getRootObject:` in the same transaction answers the version you assigned.
+
+**Two changes in one transaction** are chained: the second is derived from the answer of the first.
+
+```smalltalk
+t := db newTransaction.
+customers := t getRootObject: 'customers'.
+customers := customers setAt: 'c5' value: 'Stark'.
+customers := customers setAt: 'c6' value: 'Wayne'.
+t setRootObject: 'customers' value: customers.
+lesson check: 'chained: both changes' isTrue: ((t getRootObject: 'customers') has: 'c5').
+t abort.
+```
+
+Two versions derived from the same one do not add up. The last one assigned wins, without any error,
+because this is one program changing its own mind, not two transactions:
+
+```smalltalk
+t := db newTransaction.
+customers := t getRootObject: 'customers'.
+t setRootObject: 'customers' value: (customers setAt: 'c5' value: 'Stark').
+t setRootObject: 'customers' value: (customers setAt: 'c6' value: 'Wayne').
+lesson check: 'both derived from the older version: the first change is gone'
+    is: ((t getRootObject: 'customers') has: 'c5') equals: false.
+t abort.
+```
+
 ## Realistic: verify before you write
 
 **Verify and add.** "Add this customer only if the code is free" must read before it writes:
@@ -79,12 +151,16 @@ register := [:aTransaction :code :aName | | all |
         aTransaction setRootObject: 'customers' value: (all setAt: code value: aName)]].
 ```
 
-`has:` notes "that code was absent". Two clerks that take the same free code cannot both commit.
+The register variable holds a block (a function without a name): the names with a colon in front
+are its three parameters, `| all |` declares a local variable, and `ifFalse:` runs the inner block
+when the answer is false. `register value: s value: 'c4' value: 'Hooli'` calls it. `has:` notes "that
+code was absent". Two clerks that take the same free code cannot both commit.
 
 **Verify a reference.** An order that names a customer is right only while the customer exists. So
 the transaction that writes the order reads the customer:
 
 ```smalltalk
+id := UUID new printString.
 ((ann getRootObject: 'customers') has: 'c2') ifTrue: [
     orders := ann getRootObject: 'orders'.
     ann setRootObject: 'orders' value: (orders setAt: id value: 'c2')].
@@ -113,8 +189,9 @@ lesson check: 'the count is stale' is: (outcome value: ann) equals: 'conflict on
 
 `size` can only be right if no customer was added or removed, so it declares the whole dictionary.
 The same holds for `do:`, `keys`, `isEmpty` and every read that the
-[table](../concepts/08-preconditions.md#reads) does not give a smaller unit. Some reads that are not
-about one key do have one: a range of keys, or the group of an index key.
+[table](../concepts/08-preconditions.md#reads) does not give a smaller unit. A few reads that are not
+about one key still declare less than the whole collection: a range of keys, or the group of an index
+key.
 
 An object root (a number, a string, a record) is one unit:
 
@@ -141,7 +218,8 @@ lesson check: 'so the report holds the older rate'
     is: (db newTransaction getRootObject: 'rateReport') equals: 7.
 ```
 
-`history` lists the committed versions, newest first. Relational databases offer a similar
+`db history first` is the newest committed version (`history` lists them newest first), and
+`snapshotAt:` opens that one. Relational databases offer a similar
 escape, the isolation level called READ COMMITTED. It is your decision, and you write it down by
 using a snapshot: the guarantee does not cover what you read this way.
 
@@ -158,7 +236,8 @@ lesson check: 'the block ran twice' is: attempts equals: 2.
 lesson check: 'the second run built on the rival' is: (db newTransaction getRootObject: 'rate') equals: 21.
 ```
 
-On `PBConflictError`, `run:` starts a new transaction with a new base and runs the block again,
+Here `=` compares and `:=` assigns: the block makes a rival commit on its first run only. On
+`PBConflictError`, `run:` starts a new transaction with a new base and runs the block again,
 after a short random wait, up to ten retries (`run:retries:` changes the number). So send the
 e-mail, call the other system or print the receipt **after** `run:` returns, never inside the
 block. `PBOutcomeUnknownError` (the commit may or may not have happened) is never retried.
@@ -175,7 +254,10 @@ lesson check: 'the exception goes on'
         db newTransactionDo: [:s | s setRootObject: 'rate' value: 0. 1 / 0]].
 ```
 
-A transaction is used once. After `commit` or `abort`, every message to it is a `PBUserError`.
+The last check expects the block to signal `ZeroDivide`: `1 / 0` is there only to raise an error
+inside `newTransactionDo:`, which then aborts and lets the error through (`containing: ''` accepts any
+message text). A transaction is used once. After `commit` or `abort`, every message to it is a
+`PBUserError`.
 
 **A catch-all lets resumable signals through.** protoST's `on: Exception do:` catches every signal, the
 engine's own resumable notifications included: a transaction read asks, by a notification, whether it runs
@@ -211,6 +293,25 @@ reduced-conflict classes for busy collections. Here there is no class to choose:
 from the **message**. `has:` on a key declares a key; `size` on the same dictionary declares all of
 it. And a message such as `setAt:value:` or `add:` answers a new version: if you do not assign it
 back to the root, you changed nothing.
+
+Three more habits to check. **Your reads count**, not only your writes: walking a collection and then
+writing elsewhere conflicts if the collection changed. **Only a root's own collection is
+fine-grained**: a dictionary inside a record is one unit with the record. And **do not carry a
+collection from one transaction into another**. It is not linked to the new one, so assigning it
+replaces the whole root with old content, and nothing complains unless the root changes while the new
+transaction runs:
+
+```smalltalk
+t := db newTransaction.
+old := t getRootObject: 'phones'.
+t abort.
+db newTransactionDo: [:s | s setRootObject: 'phones' value: ((s getRootObject: 'phones') setAt: 'c2' value: '200')].
+db newTransactionDo: [:s | s setRootObject: 'phones' value: (old setAt: 'c3' value: '300')].
+lesson check: 'an old collection replaced the root: c2 is gone'
+    is: ((db newTransaction getRootObject: 'phones') has: 'c2') equals: false.
+```
+
+Read the collection again from the root, in the transaction that changes it.
 
 ## Where Python sees the same thing
 

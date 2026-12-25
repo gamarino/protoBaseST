@@ -5,8 +5,11 @@ Program: [examples/tutorial/06_blind_writes.st](../../examples/tutorial/06_blind
 Previous: [5. Transactions and conflicts](05-transactions-and-conflicts.md). Next: [7. Mutable objects and history](07-mutables-and-history.md).
 
 > This chapter describes protoBaseST 0.6.0, the version in development (not released yet); its
-> program runs on it. The released 0.5.0 lets some writes made without reading replace a concurrent
-> one. The model is explained on one page, [Preconditions](../concepts/08-preconditions.md).
+> program runs on it. The released 0.5.0 does not compare a write the transaction did not read: a
+> concurrent change of a mutable cell, or of a root holding a plain value or a list, is silently
+> replaced or removed, and two dictionaries built from new are merged, the later value of a key
+> winning. The model is explained on one page, [Preconditions](../concepts/08-preconditions.md). To
+> run the program, see [Running the programs](README.md#running-the-programs).
 
 ## The problem
 
@@ -17,9 +20,24 @@ nobody is told. That is a **lost update**. A write made without reading is calle
 
 ## The idea
 
-A write that sets a value is compared with the writer's base, read or not. Bob's precondition is "the cell still
-holds what it held when I started". Ann changed it, so Bob's commit is refused. There is no rule
-that says "the last writer wins".
+A write that **sets** a value is compared with the writer's base, read or not. Bob's precondition is
+"the cell still holds what it held when I started". Ann changed it, so Bob's commit is refused. No
+write is accepted merely because it arrived last. Writes that only **add** (to a set, a counted set,
+the end of a list) are different, and are shown below.
+
+## The starting point
+
+The program opens a database as chapter 5 does, uses the same `outcome` block (commit, and answer
+what happened), and commits this data:
+
+```smalltalk
+db newTransactionDo: [:s |
+    s newMutable: 'discount' value: 0.
+    s setRootObject: 'phones' value: (s newDictionary setAt: 'c1' value: '100').
+    s setRootObject: 'visits' value: s newCountedSet.
+    s setRootObject: 'tagged' value: s newSet.
+    s setRootObject: 'queue' value: (s newList appendLast: 'q1')].
+```
 
 ## Simple: a blind write is refused
 
@@ -36,6 +54,7 @@ Now be exact about what this protects. With `run:`, Bob's block runs again on a 
 already holds Ann's value, and the same blind write succeeds:
 
 ```smalltalk
+attempts := 0.
 db run: [:s |
     attempts := attempts + 1.
     attempts = 1 ifTrue: [db newTransactionDo: [:rival | rival setMutable: 'discount' value: 15]].
@@ -106,7 +125,16 @@ db newTransactionDo: [:s | s setRootObject: 'visits' value: ((s getRootObject: '
 lesson check: 'a counter that was read is checked' is: (outcome value: ann) equals: 'conflict on count'.
 ```
 
-The same reason lets two transactions add one element to a set, or append to a list:
+The same reason lets two transactions add one element to a set:
+
+```smalltalk
+ann setRootObject: 'tagged' value: ((ann getRootObject: 'tagged') add: 'urgent').
+bob setRootObject: 'tagged' value: ((bob getRootObject: 'tagged') add: 'urgent').
+ann commit.
+lesson check: 'two adds of one element' is: (outcome value: bob) equals: 'committed'.
+```
+
+And it lets two transactions append to a list:
 
 ```smalltalk
 ann setRootObject: 'queue' value: ((ann getRootObject: 'queue') appendLast: 'from ann').
@@ -123,7 +151,8 @@ appended after it.
 ## Edge: a lock made of a cell
 
 The model has no locks built in. When a job must be done by one worker at a time, make the lock a
-cell with an agreed name. Taking it is `newMutable:value:`, which only one can do:
+cell with an agreed name. Taking it is `newMutable:value:`, which requires that the cell does not
+exist yet, so of two concurrent takers only one commits:
 
 ```smalltalk
 ann newMutable: 'lock-invoicing' value: ((ann newDictionary setAt: 'owner' value: 'ann') setAt: 'expiry' value: 1000).
@@ -138,11 +167,16 @@ only decides when another worker may try to take over. It is not what keeps the 
 clocks differ and a slow worker may still be running. Safety comes from this: the holder reads the
 lock **in the transaction that publishes its work**.
 
+In the next program, "now" is 1500: Ann's lock, which expires at 1000, is out of date, so Bob takes it
+over while Ann's transaction is still open. (In `'Ann''s'`, two quotes stand for one quote inside a
+string.)
+
 ```smalltalk
 ann := db newTransaction.
 lock := ann getMutable: 'lock-invoicing'.
 lesson check: 'Ann still holds it' is: (lock getAt: 'owner') equals: 'ann'.
 ann setRootObject: 'invoice' value: 'INV-1'.
+"Later (the time is 1500 here) Bob finds the lock expired and takes it over."
 db newTransactionDo: [:s |
     ((s getMutable: 'lock-invoicing') getAt: 'expiry') < 1500 ifTrue: [
         s setMutable: 'lock-invoicing' value: ((s newDictionary setAt: 'owner' value: 'bob') setAt: 'expiry' value: 2500)]].
