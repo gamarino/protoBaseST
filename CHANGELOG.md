@@ -35,6 +35,13 @@
 
 ### Added
 
+- **`tests/unit/scoped_isolation.st`: the purity and root-held bindings do not cross a concurrency boundary**
+  (phase 4, Task 24, decision P4-100). Neither `PBPurity extracting:` nor `PBRootHeld during:` is seen by an
+  actor message sent from inside its block, a `thenDo:` or timer callback, or a message waited for while it is
+  live; a reader actor asked from inside an extractor reads through the same transaction unrefused; a reader
+  actor asked while a commit round holds the space root does not see `isHeld`. A deliberately process-wide
+  variant, defined in the test, is seen leaking on every run; `scoped_isolation_one_worker.sh` runs the file
+  with `PROTOST_WORKERS=1`. 25 checks.
 - **`read_data_file` reads the file, by open-then-verify** (phase 4, Task 21; `proto_db` rc6
   `modules/base.py:153-200`; decision P4-99, retiring P2-4's refusal). After the path checks the file is opened
   with `#(#read #nonBlocking)`, so a FIFO cannot hold up the open; an open file that is not a regular file is
