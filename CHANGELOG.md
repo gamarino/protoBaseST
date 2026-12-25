@@ -14,7 +14,7 @@
 ### Changed (incompatible)
 
 - **Range scans and key windows record the range they read** (phase 4, Task 15; `proto_db` rc6 R20-R22, R67,
-  R68, A-2; decisions P4-83 to P4-87). A scan of a `PBRangeIndex` by `<`, `<=`, `>`, `>=` or a `between`
+  R68, A-2; decisions P4-83 to P4-87). A scan of a `PBRangeIndex` by `<`, `<=`, `>`, `>=` or a between operator
   records a `PBKeyRange` over the index keys it scanned, and a limit over the scan of a `PBDictionary` (a
   planner or `PBQuery` window) records the range from the first key to the last it gives; such a transaction
   now commits through a concurrent change outside what it read, where it conflicted on `#whole`, and a change

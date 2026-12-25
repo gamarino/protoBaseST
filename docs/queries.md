@@ -802,10 +802,10 @@ and `#indexDefs`. `indexNames` records `#indexDefs` only; `getIndex:` records th
 
 **Scans and windows read ranges** (phase 4, Task 15; rc6 R67, R68, A-2). Reading is declaring (P-E): a
 transaction declares what its reads saw, so a concurrent change outside that conflicts with nothing. A scan of a
-`PBRangeIndex` by `<`, `<=`, `>`, `>=` or a `between` records a `PBKeyRange` over the index keys it scanned,
+`PBRangeIndex` by `<`, `<=`, `>`, `>=` or a between operator (`'between[]'` and its three other forms) records a `PBKeyRange` over the index keys it scanned,
 and conflicts only with a change of an element whose key lies inside the range. A limit directly over the
-scan of a `PBDictionary` (`PBPlanner plan:where: nil ... limit:offset:`, a `PBQuery` with `skip:` and
-`take:`) records the range of the dictionary's keys from its first key to the last key the window gives: a
+scan of a `PBDictionary` (`PBPlanner plan:where:orderBy:limit:offset:` with no condition, a `PBQuery`
+with `skip:` and `take:`) records the range of the dictionary's keys from its first key to the last key the window gives: a
 window by offset depends on every key before it, so its range starts at the first key (A-2); an empty window
 records nothing, and a window that reaches the end the whole root. `keysAfter:` and `keysAfter:do:` record
 the range from the key given (included) to the last key they gave, or to the end when the walk ran out; a
