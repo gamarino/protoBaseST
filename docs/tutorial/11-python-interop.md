@@ -63,7 +63,7 @@ class Book(DBObject):
 
 Each value arrives as the Python value of its kind: a `Decimal` with its scale, a `date`, `bytes`,
 a `MutableObject` that reads the same cell. Python then adds a book, renames the author through
-the cell and replaces the dictionary `tags` with a new one, without reading it (a blind write), in one
+the cell and replaces the dictionary of tags with a new one, without reading it (a blind write), in one
 commit:
 
 ```python
