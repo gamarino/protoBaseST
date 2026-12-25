@@ -1,0 +1,96 @@
+"""The rc6 half of tests/unit/semantic_write_gate.st (phase 4, Task 17; decision P4-19).
+
+Usage (the rc6 venv: PY_RC6, PYTHONPATH the archive root and its examples/tutorial directory, as
+_rc6_gate_space.sh sets them):
+    python py_rc6_gate_space.py write DIR    proto_db v2.0.0rc6 writes a file-storage space in DIR: database
+                                             'erp', the tutorial module erp_model installed (its semantic
+                                             catalog), a user, a person and an opportunity created through the semantic
+                                             session (rc6's semantic(tr).create), and the root 'plain' = 1.
+                                             Prints one JSON line: {"opportunity": its cell name, "user": its
+                                             cell name}.
+    python py_rc6_gate_space.py read DIR     reads the space back through proto_db's public API and prints one
+                                             JSON line: the root version, the roots 'plain', 'copied' (the
+                                             stored record it holds, described as proto_db's notation does)
+                                             and the cell 'plain_cell' as their repr (null when absent), the
+                                             opportunity's stage and title read through the semantic session,
+                                             and the verifier's exit status over DIR (proto_db.tools.verify,
+                                             the tutorial module imported so that its records decode as their
+                                             classes).
+"""
+import contextlib
+import io
+import json
+import sys
+
+sys.dont_write_bytecode = True
+
+from decimal import Decimal  # noqa: E402
+
+import msgpack  # noqa: E402
+
+from proto_db import FileStorage, ObjectSpace  # noqa: E402
+from proto_db.semantic import semantic  # noqa: E402
+from proto_db.tools import notation, verify  # noqa: E402
+
+
+def write(directory: str) -> int:
+    space = ObjectSpace(FileStorage(directory))
+    try:
+        db = space.new_database("erp")
+        db.run(lambda tr: tr.install_module("erp_model"))
+
+        def load(tr):
+            s = semantic(tr)
+            ann = s.create("erp.User", login="ann", name="Ann Lee")
+            pat = s.create("erp.Person", name="Pat Doe", company="Globex")
+            deal = s.create("erp.Opportunity", number=1, title="ERP licences", amount=Decimal("12000"), owner=ann,
+                            contact=pat)
+            tr.set_root_object("plain", 1)
+            return ann, deal
+        ann, deal = db.run(load)
+    finally:
+        space.close()
+    print(json.dumps({"opportunity": deal.name, "user": ann.name}))
+    return 0
+
+
+def read(directory: str, cell: str) -> int:
+    import erp_model  # noqa: F401  (the tutorial module: its records decode as their classes)
+    with open(f"{directory}/space.root", "rb") as f:
+        version = msgpack.unpackb(f.read()[4:])["version"]
+    space = ObjectSpace(FileStorage(directory))
+    try:
+        db = space.open_database("erp")
+        tr = db.new_transaction()
+        try:
+            names = tr.root_names()
+            copied = tr.get_root_object("copied") if "copied" in names else None
+            deal = semantic(tr).get(_handle(cell))
+            out = {"root_version": version,
+                   "plain": repr(tr.get_root_object("plain")) if "plain" in names else None,
+                   "copied": None if copied is None else notation.describe(copied),
+                   "copied_is_the_stored_record": None if copied is None else (
+                       copied.atom_pointer == tr.get_mutable(cell).atom_pointer),
+                   "plain_cell": repr(tr.get_mutable("plain_cell")) if "plain_cell" in tr.mutable_names() else None,
+                   "stage": deal.stage, "title": deal.title}
+        finally:
+            tr.abort()
+    finally:
+        space.close()
+    with contextlib.redirect_stdout(io.StringIO()):
+        out["verify"] = verify.main([directory])
+    print(json.dumps(out, sort_keys=True))
+    return 0
+
+
+def _handle(cell: str):
+    from proto_db import MutableObject
+    return MutableObject(cell)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "write":
+        sys.exit(write(sys.argv[2]))
+    if len(sys.argv) == 4 and sys.argv[1] == "read":
+        sys.exit(read(sys.argv[2], sys.argv[3]))
+    sys.exit("usage: py_rc6_gate_space.py write DIR | read DIR CELL")

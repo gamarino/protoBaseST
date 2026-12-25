@@ -1,0 +1,109 @@
+"EXPECT: ok 22"
+"The P4-19 gate (phase 4, Task 17, Step 1; Not-confirmed item 2; pre-flight F28). proto_db v2.0.0rc6 checks a write
+ semantically only when its semantic layer makes it (semantic/constraints.py:46-47: 'Raw writes (set_mutable and
+ its peers) keep today's rules: the semantic layer checks what it writes'); the checks run at commit when the
+ transaction holds semantic writes or statement changes (transactions.py:4303-4304, _check_semantic_commit at :3580,
+ constraints.py:211 check_commit) and at each semantic operation (transactions.py semantic_operation). protoBaseST
+ reaches two of those writes, and refuses each with PBNotSupportedError and the gate text, PBNotSupportedError
+ semanticGateText: (P4-92): a semantic session over a transaction (rc6's semantic(tr), whose create, update, relate
+ and intents are the semantic operations) and the invocation of an intent (rc6 constraints.py:621 requires_error
+ and the operation's checks). The others have no protoBaseST API (the task report lists them; P4-92).
+
+ Over a space proto_db v2.0.0rc6 wrote (../interop/_rc6_gate_space.sh write: database erp, erp_model installed, a
+ user, a person and an opportunity created through rc6's semantic session; its root is version 8): both writes are
+ refused with the gate text, and plain writes to the same database commit (a root, a new cell, and a root holding the
+ stored opportunity record, kept by pointer); the root stays version 8; then rc6 reads every one back
+ (../interop/_rc6_gate_space.sh read), the opportunity still reads through rc6's semantic session, and rc6's
+ verifier accepts the space. A plain write of a value whose encoding needs a format feature above 4 is refused with
+ PBNotSupportedError naming phase 5, and nothing of it is written (pre-flight F28): a record with parents (format 5)
+ and a record holding UNKNOWN or NO_VALUE (format 8). SKIP without the rc6 interop venv (the count is the same)."
+Import from: 'protobase'.
+Import from: '_check'.
+Import from: 'protobase/modules/erp_model'.
+
+| c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes |
+c := Check new.
+json := (Import from: 'json') JSON.
+"The class and text of what aBlock signals, or 'no error'."
+refusal := [:aBlock | [aBlock value. 'no error'] on: Error do: [:e | e return: { e class name. e messageText }]].
+gate := [:aCheck | PBNotSupportedError semanticGateText: aCheck].
+c that: 'the gate text is the brief''s, verbatim'
+  is: (gate value: 'a check') equals: 'This write is checked by the semantic layer in proto_db (a check); protoBaseST writes the semantic layer from phase 5 (0.7.0)'.
+
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
+  21 timesRepeat: [c that: 'skipped' isTrue: true].
+  c report displayNl.
+  Smalltalk exit: 0].
+tree := (OSProcess command: 'mktemp -d') trimSeparators.
+made := OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'write'. tree , '/space' }.
+c that: 'rc6 wrote the gate space' is: made exitCode equals: 0.
+made exitCode = 0 ifFalse: [made errorOutput displayNl. c report displayNl. Smalltalk exit: 1].
+written := json parse: made output trimSeparators.
+cell := written at: 'opportunity'.
+rootBytes := [(PBRootRecord decode: (FileReference path: tree , '/space/space.root') binaryContents) version].
+c that: 'the rc6 space is version 8 (its catalog uses semantic_evolution)' is: rootBytes value equals: 8.
+
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
+[db := space openDatabase: 'erp'.
+ "=== the writes rc6 checks semantically: refused with the gate text ==="
+ tr := db newTransaction.
+ c that: 'a semantic session over a transaction (rc6 semantic(tr): its operations and check_commit) is refused by the gate'
+   is: (refusal value: [PBSemanticSession on: tr])
+   equals: { #PBNotSupportedError. gate value: PBSemanticSession gatedSessionCheck }.
+ tr abort.
+ snap := db snapshotAt: db history first.
+ deal := snap model entityAt: cell.
+ c that: 'the opportunity reads through a session over a snapshot' is: { deal stage. deal title } equals: #('lead' 'ERP licences').
+ c that: 'invoking an intent (rc6 requires_error and the operation''s checks) is refused by the gate'
+   is: (refusal value: [deal move_to invoke: (PBCall selector: #value: arguments: #('won'))])
+   equals: { #PBNotSupportedError. gate value: PBBoundIntent gatedInvokeCheck }.
+ c that: 'the gated checks name rc6''s paths'
+   isTrue: ((PBSemanticSession gatedSessionCheck includesSubstring: 'transactions.py:3580')
+     and: [PBBoundIntent gatedInvokeCheck includesSubstring: 'constraints.py:621']).
+
+ "=== a plain write of a value whose encoding needs a format feature above 4 (pre-flight F28) ==="
+ tr := db newTransaction.
+ tr setRootObject: 'parented' value: (PBObject withAll: { 'n' -> 1 } parents: { 'erp.Person' }).
+ outcome := refusal value: [tr commit].
+ c that: 'a record with parents (format 5) is refused naming phase 5'
+   isTrue: (outcome first = #PBNotSupportedError and: [outcome last includesSubstring: 'phase 5']).
+ tr := db newTransaction.
+ tr setRootObject: 'unknown' value: (PBObject withAll: { 'n' -> PBUnknown default }).
+ outcome := refusal value: [tr commit].
+ c that: 'a record holding UNKNOWN (format 8) is refused naming phase 5'
+   isTrue: (outcome first = #PBNotSupportedError and: [outcome last includesSubstring: 'phase 5']).
+ tr := db newTransaction.
+ tr setRootObject: 'novalue' value: (PBObject withAll: { 'n' -> PBNoValue default }).
+ outcome := refusal value: [tr commit].
+ c that: 'a record holding NO_VALUE (format 8) is refused naming phase 5'
+   isTrue: (outcome first = #PBNotSupportedError and: [outcome last includesSubstring: 'phase 5']).
+ tr := db newTransaction.
+ c that: 'nothing of the refused writes was published' is: ((tr rootNames select: [:n | #('parented' 'unknown' 'novalue') includes: n]) asArray) equals: #().
+ tr abort.
+
+ "=== plain writes to the same database commit ==="
+ tr := db newTransaction.
+ tr setRootObject: 'plain' value: 2.
+ tr newMutable: 'plain_cell' value: 'written by protoBaseST'.
+ tr setRootObject: 'copied' value: (tr getMutable: cell).
+ c that: 'plain writes to a database rc6 checks semantically commit' is: (refusal value: [tr commit]) equals: 'no error'.
+ c that: 'the root stays version 8 (never lowered)' is: rootBytes value equals: 8.
+ tr := db newTransaction.
+ c that: 'they read back in protoBaseST' is: { tr getRootObject: 'plain'. tr getMutable: 'plain_cell'.
+   (tr getRootObject: 'copied') pointer = (tr getMutable: cell) pointer } equals: #(2 'written by protoBaseST' true).
+ tr abort]
+  ensure: [space close].
+
+"=== rc6 reads everything back ==="
+readBack := OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'read'. tree , '/space'. cell }.
+c that: 'rc6 reads the space back' is: readBack exitCode equals: 0.
+readBack exitCode = 0 ifFalse: [readBack errorOutput displayNl. c report displayNl. Smalltalk exit: 1].
+read := json parse: (readBack output lines detect: [:l | l beginsWith: '{']).
+c that: 'rc6 reads the root version 8' is: (read at: 'root_version') equals: 8.
+c that: 'rc6 reads the plain root and the plain cell' is: { read at: 'plain'. read at: 'plain_cell' } equals: #('2' '''written by protoBaseST''').
+c that: 'rc6 reads the copied root as the stored record, by pointer' is: (read at: 'copied_is_the_stored_record') equals: true.
+c that: 'the opportunity still reads through rc6''s semantic session' is: { read at: 'stage'. read at: 'title' } equals: #('lead' 'ERP licences').
+c that: 'rc6''s verifier accepts the space' is: (read at: 'verify') equals: 0.
+c that: 'the space keeps rc6''s semantic data unchanged' is: (read at: 'copied') isNil equals: false.
+c report displayNl.
