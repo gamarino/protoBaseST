@@ -13,6 +13,23 @@
 
 ### Added
 
+- **Cluster protocol 17, rc6's message vectors, the concurrency scenarios in cluster mode** (phase 4, Task 20;
+  `proto_db` rc6 D75, R51, R60; decision P4-97). `PBClusterMessage protocolVersion` is 17, rc6's: the records a
+  message carries may be format 8 (at DEPTH 0 no record bytes are shipped, so rc6's rule for a receiver that
+  writes records into a segment it did not create has no receiver here; Phase D). A node of 17 and an rc6 node
+  read each other's messages, and both refuse 14, 15 and 16 by their version, both ways, with real readers
+  (`tests/interop/protocol_refusal_both_ways.sh`: proto_db rc4, rc5 and rc6, protoBaseST 0.5.0 and protoBaseST at
+  protocol 16). `tests/conformance/messages.st` decodes every rc6 frame as a receiver does and re-encodes it
+  byte for byte, and refuses each rc6 `invalid` message vector for its own fault with rc6's text; the rc4 frames
+  stay decode-only history (`decodeRecorded:protocol:` reads 14, 15 or 16); `cluster.st` checks both editions.
+  rc6's `message-version` expected difference is removed (`rc6_invalid.st`: 70 of 71, one expected). Fixed,
+  found by the rc6 vector `message-not-a-map`: a body that is not a map is refused naming the Python type, as
+  `proto_db` does (`got list`, not `got Array`). `tests/conformance/concurrency_scenarios.st --mode cluster`
+  (`concurrency_scenarios_cluster.sh`) runs rc6's 96 scenarios on node n0 of three in-process coordinators over
+  one directory, on a frozen clock (the coordinator's `#clock` option, rc6's `FakeClock`), and checks that no
+  scenario step ran a recovery round: ran 91, pending 0, n/a 5 (P4-10). The checklist row
+  `test_replicate_no_longer_carries_pred_committed` is ported (`cluster_messages.st`).
+
 - **The cluster under the precondition model: protocol 16, version-7 roots, acceptor log format 3** (phase 4,
   Task 19; `proto_db` rc6 R38, R51, R63, R65; decisions P4-94, P4-95). A cluster commit's pre-pass runs in the
   caller, against the newest committed root the node knows (`PBObjectSpace >> _publishedRecordFor:` answers
@@ -30,10 +47,10 @@
   protoBaseST-written or rc6-written, is brought into a cluster as it is again. A conflict a round answers with its
   permission kept keeps its unit and database (`PBConflictError >> asHeld`). `run:retries:backoff:` records each
   conflicted attempt while the space traces its commits (`#attempt`). The rc4 message vectors are decode-only
-  history (`PBClusterMessage decodeRecorded:protocol:`); rc6's `message-version` vector is an expected difference
-  until Task 20; a reader of 14 (proto_db rc4, protoBaseST 0.5.0) or 17 (proto_db rc6) refuses a message of 16,
-  and protoBaseST refuses theirs (`tests/interop/protocol_refusal_both_ways.sh`). The cluster checklist is pinned
-  at rc6 (299 rows; `test_replicate_no_longer_carries_pred_committed`, which asserts 17, deferred to Task 20).
+  history (`PBClusterMessage decodeRecorded:protocol:`); at 16, rc6's `message-version` vector was an expected
+  difference and a reader of 14 or 17 refused a message of 16, both ways (Task 20 moved the cluster to 17, below).
+  The cluster checklist is pinned at rc6 (299 rows; `test_replicate_no_longer_carries_pred_committed`, which
+  asserts 17, was deferred to Task 20 and is ported there).
   rc6's cluster concurrency tests are ported where the shared-tier cluster has the property (P4-95): concurrent
   adds to one existing CountedSet from three nodes compose, rc6's contention workload, a stale read before the
   release, blind adds on one, two and four nodes, blind adds from three nodes under seeded drops, duplicates
@@ -41,7 +58,7 @@
   durable across a restart of every node), rc6's drift ratios 1.5 and 2.9; the overlapped append, the records kept with their roots, the
   object store and pipelined permits stay n/a (Phase D). A recovery's acceptor learning stays asynchronous,
   by choice (P4-96). A protoBaseST 0.6.0 node does not form a
-  cluster with a 0.5.0 node (protocol 14) nor, until Task 20, with an rc6 node (protocol 17). New tests:
+  cluster with a 0.5.0 node (protocol 14). New tests:
   `tests/unit/cluster_preconditions.st` (rc6 `test_cluster_preconditions.py` on the shared tier, and the wire,
   protocol and log-format rows), `tests/unit/cluster_counted_set_faults.st` (rc6
   `test_random_fault_schedules_keep_the_lease_and_the_data_safe`), `tests/interop/rootlog_v3_both_ways.sh`, `tests/interop/protocol_refusal_both_ways.sh`; cluster modes in

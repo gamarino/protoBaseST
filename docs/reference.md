@@ -916,7 +916,7 @@ means the same in both languages. `PBTimeoutError` is not protoST's `TimeoutErro
 | `PBUserError` | Misuse: a transaction used after its end, a lock not held |
 | `PBInterceptionError` (under `PBUserError`) | An application handler that catches every signal ended or retried one of the engine's resumable probes (`PBExtractionProbe`, `PBRootHeld`); protoBaseST only, no `proto_db` counterpart (decisions P4-73, P4-74) |
 | `PBCorruptionError` | Stored data is damaged or malformed |
-| `PBClusterProtocolError` (under `PBCorruptionError`) | Bytes received on a cluster connection are not a valid protocol-16 frame or message (14 before phase 4, Task 19), or fail frame authentication |
+| `PBClusterProtocolError` (under `PBCorruptionError`) | Bytes received on a cluster connection are not a valid protocol-17 frame or message (16 in phase 4 between Tasks 19 and 20, 14 before), or fail frame authentication |
 | `PBNotSupportedError` | Valid, but outside what the prototype handles |
 | `PBUnexpectedError` | The file system failed |
 | `PBOutcomeUnknownError` (under `PBUnexpectedError`) | The commit may or may not have been applied; never retried |
@@ -1518,14 +1518,14 @@ For tests, tools and readers of the format. An application does not need them.
   Malformed entries and two different roots of one kind with equal label and epoch are
   `PBCorruptionError`.
 - **Wire messages** (`cluster/protocol.st`): `PBClusterMessage`, the 22 message types of
-  `proto_db`'s cluster protocol, at version 16 (`protocol.py` at `v2.0.0rc6`, the precondition model; rc6 itself
-  speaks 17, phase 4 Task 20). Class side: `protocolVersion` (16), `schema`
+  `proto_db`'s cluster protocol, at version 17 (`protocol.py` at `v2.0.0rc6`: the precondition model, and records
+  that may be format 8; phase 4 Task 20, 16 since Task 19 before it). Class side: `protocolVersion` (17), `schema`
   (a fresh `Dictionary` from each type to its `name -> kind` Associations in the order of the
   format spec's table; kinds `#int #number #str #bool #root #records #uuid #optBytes #optStr
   #ranges #strs #after`), `type:from:fields:` (a message to send: exactly the fields of the type,
   as `name -> wire value`; anything else is `PBValidationError`), `decode:` (the body of one
-  frame; another protocol version is refused), `decodeRecorded:protocol:` (a body recorded at protocol 14 or
-  15, read for the record only: the rc4 conformance vectors), `rootFrom:` / `rootValue:` (a wire root and a
+  frame; another protocol version is refused), `decodeRecorded:protocol:` (a body recorded at protocol 14,
+  15 or 16, read for the record only: the rc4 conformance vectors), `rootFrom:` / `rootValue:` (a wire root and a
   `PBLabeledRoot` or `nil`: `[0, nil, nil, label]` is the empty space, the 3-item form reads with label 0 and
   is never written; a root above version 4 carries its version as a fifth item, written so and read at it,
   `readableRootVersions` being `PBFormat readableVersions`, 2 to 8; a fifth item of 4 or less is malformed),
@@ -1535,7 +1535,8 @@ For tests, tools and readers of the format. An application does not need them.
   reads `false` when absent), `includesField:` (whether an optional field is carried) and
   `encode` (the msgpack map `v type from`, the fields in table order, then the optional fields
   carried). `type:from:fields:` takes the optional fields too. `decode:` signals `PBClusterProtocolError` (a `PBCorruptionError`) for
-  bytes that are not one msgpack map, a map key that is not a str or bin, a missing `v`, `type`
+  bytes that are not one msgpack map (the text names the Python type msgpack-python decodes, as `proto_db`'s
+  does: "got list" for an array, "got int" for an integer, and so on), a map key that is not a str or bin, a missing `v`, `type`
   or `from`, another version, an unknown type, a missing or ill-typed field, an ill-typed optional field, or a timestamp ext
   msgpack-python would refuse (extra fields included); extra fields are ignored and never
   re-encoded. `type:from:fields:` also refuses integers of 2^64 or more and the 3-item root
@@ -1546,7 +1547,7 @@ For tests, tools and readers of the format. An application does not need them.
   key: aKeyOrNil` answers the 4-byte big-endian length then the body; `lengthFrom:` reads the
   length from the first 4 bytes alone and refuses one above `maxFrameBytes`;
   `decodeBody:to:key:` answers the message of a body; `decode:to:key:` that of a whole frame
-  (its length must be the size of its body). Without a key (`nil`) the frame is protocol 16 byte
+  (its length must be the size of its body). Without a key (`nil`) the frame is protocol 17 byte
   for byte. The receiver is a non-empty String without NUL, else `PBValidationError`. With a key
   (a `ByteArray` of at least 32 bytes, else `PBValidationError`) the body
   is the msgpack bytes followed by the tag HMAC-SHA-256(key, UTF-8(receiver id) ‖ 0x00 ‖

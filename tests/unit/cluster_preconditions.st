@@ -19,7 +19,7 @@
  node).
 
  Then the version mark of the cluster (R63, pre-flight F7): a root's version on the wire (rc6's 5-element form),
- the protocol version (16; 15 and 14 refused), and the acceptor log raised to log format 3, synced, before its
+ the protocol version (17, rc6's; 16, 15 and 14 refused both ways), and the acceptor log raised to log format 3, synced, before its
  first versioned entry (rc6 rootlog.py _write).
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function."
 Import from: 'protobase'.
@@ -498,21 +498,23 @@ outcome := #(1 2 4) collect: [:size | | ids ok row |
 c that: 'rc6 test_throughput_with_1_2_4_peers[file]: with one, two and four nodes every blind add is acknowledged and none is lost, on every node'
   is: outcome equals: #(#(true 8 #() true) #(true 16 #() true) #(true 32 #() true)).
 
-"=== the protocol version (R51: every node validates alike; 16 and 15 must not exchange messages) ==="
+"=== the protocol version (R51: every node validates alike; 17 and 16 must not exchange messages, D75) ==="
 msg := PBClusterMessage type: 'want' from: 'n0' fields: #().
-c that: 'the protocol is 16 and a message carries it'
+c that: 'the protocol is 17 and a message carries it'
   is: { PBClusterMessage protocolVersion. (PBClusterMessage decode: msg encode) type }
-  equals: #(16 'want').
+  equals: #(17 'want').
 refusal := [:v | [PBClusterMessage decode: (MessagePack encode: (MessagePackMap withAll: { 'v' -> v. 'type' -> 'want'. 'from' -> 'n9' })). nil]
   on: PBClusterProtocolError do: [:e | e return: e messageText]].
-c that: 'a message of protocol 15 or 14 is refused by its version'
-  is: { refusal value: 15. refusal value: 14 }
-  equals: { 'Unsupported protocol version 15 (this node speaks version 16)'. 'Unsupported protocol version 14 (this node speaks version 16)' }.
+c that: 'a message of protocol 16, 15 or 14 is refused by its version'
+  is: { refusal value: 16. refusal value: 15. refusal value: 14 }
+  equals: { 'Unsupported protocol version 16 (this node speaks version 17)'. 'Unsupported protocol version 15 (this node speaks version 17)'.
+    'Unsupported protocol version 14 (this node speaks version 17)' }.
 refusal := [:v | [PBClusterMessage decodeRecorded: msg encode protocol: v. nil]
   on: PBClusterProtocolError do: [:e | e return: e messageText]].
-c that: 'the other way: a reader of protocol 15 or 14 refuses a message of protocol 16 by its version (the real 14 and 17 readers: tests/interop/protocol_refusal_both_ways.sh)'
-  is: { refusal value: 15. refusal value: 14 }
-  equals: { 'Unsupported protocol version 16 (this node speaks version 15)'. 'Unsupported protocol version 16 (this node speaks version 14)' }.
+c that: 'the other way: a reader of protocol 16, 15 or 14 refuses a message of protocol 17 by its version (the real readers: tests/interop/protocol_refusal_both_ways.sh)'
+  is: { refusal value: 16. refusal value: 15. refusal value: 14 }
+  equals: { 'Unsupported protocol version 17 (this node speaks version 16)'. 'Unsupported protocol version 17 (this node speaks version 15)'.
+    'Unsupported protocol version 17 (this node speaks version 14)' }.
 
 "=== the acceptor log: versioned entries and log format 3 (rc6 rootlog.py _versioned, _write) ==="
 PrecFramedLog reset.

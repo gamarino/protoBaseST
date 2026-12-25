@@ -14,7 +14,7 @@ difference from `proto_db` is in [deviations.md](../deviations.md#cluster-mode).
 
 `PBClusterCoordinator nodeId:peers:options:` takes a `Dictionary` of options, named as
 `proto_db`'s keyword arguments in camelCase, with two exceptions: `#authKey` is a protoBaseST
-addition (a keyed cluster is not plain protocol 16 and cannot mix with `proto_db` nodes), and `#seed`
+addition (a keyed cluster is not plain protocol 17 and cannot mix with `proto_db` nodes), and `#seed`
 seeds the node's incarnation rather than `proto_db`'s back-off jitter. A configuration is validated
 when it is built: a bad value, a rule broken or an unknown name is refused then, except the
 startup grace over a used log, which is checked when the space attaches (rule 5 below).
@@ -325,9 +325,9 @@ That route is not tested here, and it is safe only when every member is stopped 
   feature, and **refuses format 5** with `PBNotSupportedError` rather than misread it. The registry
   gets its own plan after the cluster work merges.
 - **Mixed clusters** of protoBaseST and `proto_db` nodes are a non-goal (maintainer ruling): the
-  on-disk format is shared, the frames are protocol 16 (the precondition model; `proto_db` 2.0.0rc6 speaks
-  17, so the versions refuse each other's messages until phase 4, Task 20), the behaviour is not tested across
-  implementations, and a cluster with `#authKey` cannot mix at all.
+  on-disk format is shared, the frames are protocol 17, the protocol of `proto_db` 2.0.0rc6 (since phase 4,
+  Task 20: each side reads the other's messages, and both refuse 14, 15 and 16 by their version), the
+  behaviour is not tested across implementations, and a cluster with `#authKey` cannot mix at all.
 - **No encryption.** Frames are plaintext; `#authKey` authenticates them. Run on a trusted network.
 - **Static membership**, at most 4096 members, and in practice about 16 (a planning estimate, not
   measured): every connection has its own reader actor.

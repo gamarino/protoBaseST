@@ -73,7 +73,7 @@ root publishes the candidate's maps as they are, and a build on another base (R1
 R1 and reapplies there (R65); with no candidate (R0 unavailable, PBTransaction >> _prepassUnavailable:) the
 full validation runs here. Engine code only (P-C, P4-14): the blind-write merge that ran extractors here
 (indexed queries ruling IQ1) is retired. Every root is marked: version rootVersionOver: { the base's
-version. 4 } (_versionOver:, R63), carried on the wire and into the acceptor logs (protocol 16).
+version. 4 } (_versionOver:, R63), carried on the wire and into the acceptor logs (since protocol 16; 17 now).
 An unexpected error of a build reaches the core as that entry's PBBuildFailed, and the core fails
 that commit alone (PBCoordinatorCore >> roundBuildFailed:in:now:); the others of the round are
 built and replicated, as standalone and in a group commit. proto_db rc4's _permit_round fails

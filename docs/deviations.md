@@ -2,7 +2,7 @@
 
 Current as of protoBaseST 0.5.0. Where protoBaseST differs from `proto_db`, and everything it refuses.
 It writes as `proto_db` `v2.0.0rc6` does without a semantic write: segments of format 4 and roots of
-version 7 (phase 4, Task 17), standalone and in its cluster, which speaks protocol 16 (Task 19; rc6 speaks 17, Task 20). It reads the
+version 7 (phase 4, Task 17), standalone and in its cluster, which speaks rc6's protocol 17 (Task 20; 16 from Task 19). It reads the
 spaces of `v2.0.0rc6` (formats 2 to 8), the runtime registry and the semantic layer included (see
 [Reading](#reading)); those entries are stated against `v2.0.0rc6`. Entries first written against an
 earlier release candidate (`v2.0.0rc2` for the single process, `v2.0.0rc3` for parts of the
@@ -459,7 +459,7 @@ collections with writes, and `PBCountedSet` since Task 22.
   through the object view in the Smalltalk module spelling (Task 9), and a transaction resolves through
   its space's binding (Task 9a, below); the registry of
   record classes is process-wide, as `proto_db`'s. The cluster wire
-  carries a root of format 5 to 8 with its version, as a fifth item (protocol 16, Task 19). Tests:
+  carries a root of format 5 to 8 with its version, as a fifth item (protocol 16, Task 19; 17 since Task 20). Tests:
   `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
   `rc6_framing.st`, `rc6_parents.st`, `tests/unit/envelope_parents.st`. *Contents:* `PBNotation` dumps the ten
   database sections and the frozen space as the manifest's `contents` (kinds `registry`, `catalog`, `parents`
@@ -731,9 +731,11 @@ what protoBaseST writes: format 4) and, beside them, those of `v2.0.0rc6` (`test
 `dbba65a2...`, 250 listed files: formats 5 to 8, protocol 17), vendored by `tests/conformance/fetch_vectors.sh rc6`.
 They are two copies because rc6 changed the bytes of `cluster/messages`, `database/`, `legacy/`, `parents/`,
 `polyglot/`, `registry/` and several `invalid/` files, so the rc4 copy cannot be replaced in place. rc4 stays for
-the format-4 writes and as decode-only history of protocol 14: since Task 19 (protocol 16) its message frames are
-read at their recorded version (`PBClusterMessage decodeRecorded:protocol:`, `tests/conformance/messages.st`), and rc6's
-`message-version` vector (a message at 16) is an expected difference until Task 20. A test selects the edition with
+the format-4 writes and as decode-only history of protocol 14: since Task 19 its message frames are
+read at their recorded version (`PBClusterMessage decodeRecorded:protocol:`, `tests/conformance/messages.st`). Since
+Task 20 (protocol 17) rc6's frames are the message vectors: each decodes as a receiver decodes and re-encodes byte for
+byte, and each invalid `message-*` vector is refused for its own fault with rc6's text (`messages.st`,
+`rc6_invalid.st`). A test selects the edition with
 `Vectors edition: 'rc6'` (tests of rc6 sections are `tests/conformance/rc6_*.st`); `tests/conformance/rc6_sections.tsv`
 assigns every rc6 manifest section to a phase and to the test that checks it. The seven `*_model.json` files rc6's
 canonical-form vectors take as input are not listed by `vectors.sha256`; their digests are pinned in
@@ -879,8 +881,8 @@ differences (decision P3-35):
 ## Cluster wire messages
 
 `PBClusterMessage` (`cluster/protocol.st`) decodes what `proto_db`'s `protocol.py` at
-`v2.0.0rc6` decodes and refuses what it refuses, at protocol 16 (the precondition model; rc6 speaks 17, whose
-format-8 records are Task 20). Nodes of different protocol versions (14, 16, 17) never
+`v2.0.0rc6` decodes and refuses what it refuses, at rc6's protocol 17 (phase 4, Task 20; the precondition model of
+16, and records that may be format 8). Nodes of different protocol versions (14, 16, 17) never
 exchange messages: every message carries `v`, and another version drops the connection. Where `proto_db`'s format spec (and so the
 cluster plan's brief and design spec 1.11, which quote it) words a rule differently from its
 code, the code is followed (controller ruling, cluster Task 5 review), because a peer is judged
@@ -893,8 +895,13 @@ by the bytes `proto_db` accepts. Pinned by `tests/unit/cluster_messages.st`:
   is ignored. No honest peer writes bin keys (`packb(use_bin_type=True)`); the two readings
   differ only on garbage. The disagreement between `format-spec.rst` and `protocol.py` is a note
   for `proto_db` upstream.
-- **Version.** `proto_db` refuses `msg.get('v') != 14`, and Python's `14.0 == 14`: a `v` written
-  as the Float 14.0 (float64 or float32) is version 14. `true` is not (Python's `True == 1`).
+- **Version.** `proto_db` refuses `msg.get('v') != 17` (rc6), and Python's `17.0 == 17`: a `v` written
+  as the Float 17.0 (float64 or float32) is version 17. `true` is not (Python's `True == 1`).
+- **A body that is not a map.** `proto_db`'s refusal names the Python type of what msgpack-python
+  decoded (`A message must be a map, got list`); protoBaseST names the same type (`list`, `int`,
+  `str`, `bytes`, `float`, `bool`, `NoneType`, `ExtType`, `Timestamp`), not its own class (phase 4,
+  Task 20: the rc6 vector `message-not-a-map` found the difference; it said `got Array` before), and
+  refuses an invalid timestamp ext first, as msgpack-python does while decoding.
 - **Optional `unknown` (R240L).** `fetched` and `commit_info` may carry `unknown`, a Boolean:
   absent reads `false`, present and not a Boolean is refused, present is carried and re-encoded
   (`at:`, `includesField:`). On any other type it is an extra field, ignored. At DEPTH = 0 the
@@ -945,7 +952,7 @@ first:
   wait for the next permission. `proto_db` builds the whole batch and refuses it whole when the
   last build crosses the reserve.
 - **HMAC frame authentication (Q5, CC4).** Optional (`#authKey`); with it the frames are not
-  protocol 16 and cannot mix with `proto_db` nodes. Without it the bytes are protocol 16. Either
+  protocol 17 and cannot mix with `proto_db` nodes. Without it the bytes are protocol 17. Either
   way the transport is plaintext: run on a trusted network (entries below).
 - **Each valid frame is delivered as it is read (CC5).** `proto_db` loses, with a bad frame, the
   other messages decoded from the same 64 KiB read; protoBaseST delivers them. The connection is
@@ -1018,10 +1025,10 @@ The detail:
 - **Frame authentication (divergence, design spec 8.4 Q5, CC4).** `proto_db`'s cluster has no
   authentication: a frame is a 4-byte length and a msgpack map. protoBaseST offers optional HMAC
   frame authentication with a shared key (`PBClusterFrame`, a `ByteArray` of at least 32
-  bytes). **Disabled** (no key), the frames are protocol 16 byte for byte and the message
+  bytes). **Disabled** (no key), the frames are protocol 17 byte for byte and the message
   vectors are the test. **Enabled**, every frame body is the msgpack bytes followed by a 32-byte
   tag, HMAC-SHA-256(key, UTF-8(receiver id) ‖ 0x00 ‖ msgpack bytes), and the 4-byte length
-  covers both: such frames are not protocol 16, and a `proto_db` node (or a protoBaseST node
+  covers both: such frames are not protocol 17, and a `proto_db` node (or a protoBaseST node
   without the key) refuses them as undecodable, as protoBaseST with a key refuses an unkeyed
   frame. A missing or wrong tag drops the connection like an invalid message. The receiver id in
   the tag stops a frame from being delivered to another member; there is no replay counter,
@@ -1251,8 +1258,8 @@ The detail:
   `v2.0.0rc6`'s `tests/unit/test_cluster_*.py` a row: ported (the protoBaseST file and the
   check that covers it) or not applicable (32 tiered storage, 32 DEPTH = 1, 10 a Python-only API
   such as `FencingToken`, which the port does not have: the fencing token is the term). After
-  phase 4 Task 19, 224 rows are ported, 74 are n/a and one is deferred to Task 20
-  (`test_replicate_no_longer_carries_pred_committed` asserts protocol 17); rc6 added the round-robin
+  phase 4 Task 20, 225 rows are ported and 74 are n/a (Task 20 ported
+  `test_replicate_no_longer_carries_pred_committed`, which asserts protocol 17, in `cluster_messages.st`); rc6 added the round-robin
   fairness test, `sim_leases.st`, and renamed a renewal test that no longer needs tiered storage,
   `sim_grants.st` (decision P4-94). `tests/unit/cluster_checklist.sh`
   checks the table against the tag (it needs the protoBase checkout, `PROTOBASE_REPO`); the final

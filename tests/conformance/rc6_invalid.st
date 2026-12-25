@@ -1,4 +1,4 @@
-"EXPECT: rc6 invalid 69/71 expected 2"
+"EXPECT: rc6 invalid 70/71 expected 1"
 "The invalid section of the rc6 edition (proto_db 2.0.0rc6), every vector of every layer, read at
  its layer as proto_db's tests/conformance/test_conformance.py reads it (_read_layer) and refused
  with the listed error (corruption: PBCorruptionError, not_supported: PBNotSupportedError,
@@ -17,16 +17,14 @@
               refuses a length over 64 MiB), then the body (PBClusterMessage decode:)
  proto_db checks the class only. Where the refusal's text carries a fact of the vector, it is pinned
  as well: the version of root-version-9, segment-version-9 and log-version-4, and
- the reason of each roots_log vector (the reasons of rootlog.py, as rootlog.st pins them). The
- message vectors message-unknown-type, message-ill-typed and message-missing-field are written at
- protocol 17, which protoBaseST does not speak until Task 20 of phase 4 (it speaks 16): they are refused
- with the listed class, but by their version, before their own fault is reached; their own faults are
- checked over the rc4 vectors recorded at 14 by messages.st (decodeRecorded:protocol:), and at 17 by
- Task 20 (docs/not-done.md lists it). message-version, a message at version 16 (which rc6 refuses), is
- read as protoBaseST's own until Task 20 (_expected_differences.st). A refusal with another
+ the reason of each roots_log vector (the reasons of rootlog.py, as rootlog.st pins them), and the
+ fault of each message vector: they are written at protocol 17, the protocol protoBaseST speaks since
+ phase 4 Task 20, so message-unknown-type, message-ill-typed, message-missing-field and message-not-a-map
+ are refused for their own fault, and message-version, a message at 16, by its version (messages.st pins
+ rc6's whole texts). A refusal with another
  class or without the pinned text is a FAIL, and so is a file that is accepted, unless it is an
  expected difference of the rc6 edition (_expected_differences.st): value-instant-wall-out-of-range
- (design 4.3) and message-version (Task 20). A layer this runner does not know is a FAIL. The checks of the rc4 runners and of
+ (design 4.3). A layer this runner does not know is a FAIL. The checks of the rc4 runners and of
  rc6_values.st, rc6_framing.st and rc6_rootlog.st over parts of this section are kept: this file
  holds the section as a whole."
 Import from: 'protobase'.
@@ -83,7 +81,12 @@ texts
   at: 'rootlog-range-reversed' put: 'inverted range';
   at: 'rootlog-same-label-epoch' put: 'two different roots carry label 7 and epoch 3';
   at: 'rootlog-short-entry' put: 'an entry of 40 bytes';
-  at: 'rootlog-unknown-kind' put: 'unknown kind 9'.
+  at: 'rootlog-unknown-kind' put: 'unknown kind 9';
+  at: 'message-version' put: 'Unsupported protocol version 16 (this node speaks version 17)';
+  at: 'message-unknown-type' put: 'Unknown message type';
+  at: 'message-ill-typed' put: 'must be a valid int';
+  at: 'message-missing-field' put: 'lacks the field';
+  at: 'message-not-a-map' put: 'must be a map, got list'.
 (texts keys reject: [:id | entries anySatisfy: [:e | (e at: 'id') = id]]) do: [:id |
   ('FAIL ' , id , ': a pinned text names an id the manifest does not list') displayNl. Smalltalk exit: 1].
 

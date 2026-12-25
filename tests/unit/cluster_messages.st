@@ -1,5 +1,5 @@
-"EXPECT: ok 39"
-"PBClusterMessage (cluster/protocol.st): the protocol-16 messages of proto_db
+"EXPECT: ok 41"
+"PBClusterMessage (cluster/protocol.st): the protocol-17 messages of proto_db
  cluster/protocol.py at v2.0.0rc6 (validate_message, _check_field, OPTIONAL_FIELDS,
  encode_root, decode_labeled_root; the layout of protocol 14 at v2.0.0rc4). A received map
  is validated against the field table of its type: extra fields are ignored and never
@@ -16,7 +16,7 @@
  PBValidationError (a bug of ours, not a peer's).
  Pinned where proto_db's code is followed over its format spec's wording (docs/deviations.md,
  'Cluster wire messages'): a bin key is accepted by the decoder, so a bin v is a missing v and
- an extra bin key is ignored; v written as the Float 16.0 is version 16 (Python's 16.0 == 16),
+ an extra bin key is ignored; v written as the Float 17.0 is version 17 (Python's 17.0 == 17),
  true is not; a timestamp ext (type -1) anywhere in the map, extra fields included, is refused
  when msgpack-python's Timestamp would refuse it (data of 4, 8 or 12 bytes, nanoseconds below
  10^9). A message built with an integer outside msgpack's range (2^64 or more) or with the
@@ -26,7 +26,7 @@ Import from: '_check'.
 | c raw head seg request fields root rejectFields refuses done permit release sample fetched |
 c := Check new.
 raw := [:assocs | MessagePack encode: (MessagePackMap withAll: assocs)].
-head := [:type | { 'v' -> 16. 'type' -> type. 'from' -> 'n1' }].
+head := [:type | { 'v' -> 17. 'type' -> type. 'from' -> 'n1' }].
 seg := Check bytes: '5eed0000000040008000000000001004'.
 fields := { 'term' -> 7. 'rid' -> 1. 'inc' -> 41. 'vs' -> 3 }.
 request := PBClusterMessage type: 'request' from: 'n1' fields: fields.
@@ -72,10 +72,10 @@ c that: 'building a message with a field of another type is refused' signals: PB
 
 "proto_db's code over its format spec's wording."
 c that: 'a bin v is a missing v' signals: PBClusterProtocolError containing: 'version'
-  during: [PBClusterMessage decode: (raw value: { #[118] -> 16. 'type' -> 'want'. 'from' -> 'n1' })].
+  during: [PBClusterMessage decode: (raw value: { #[118] -> 17. 'type' -> 'want'. 'from' -> 'n1' })].
 c that: 'an extra bin key is ignored' is: (PBClusterMessage decode: (raw value: (head value: 'want') , { #[120] -> 1 })) encode
   equals: (raw value: (head value: 'want')).
-c that: 'v as the Float 16.0 is version 16' is: (PBClusterMessage decode: (raw value: { 'v' -> 16.0. 'type' -> 'want'. 'from' -> 'n1' })) type
+c that: 'v as the Float 17.0 is version 17' is: (PBClusterMessage decode: (raw value: { 'v' -> 17.0. 'type' -> 'want'. 'from' -> 'n1' })) type
   equals: 'want'.
 c that: 'v as true is refused' signals: PBClusterProtocolError containing: 'version'
   during: [PBClusterMessage decode: (raw value: { 'v' -> true. 'type' -> 'want'. 'from' -> 'n1' })].
@@ -124,22 +124,37 @@ c that: 'garbage bytes and a map that is not one are refused' is:
   ({ #[193 193 193]. MessagePack encode: #(1 2 3) } collect: [:bytes |
     [PBClusterMessage decode: bytes. 'decoded'] on: PBClusterProtocolError do: [:e | 'refused']])
   equals: #('refused' 'refused').
+"proto_db's text for a body that is not a map names the Python type msgpack-python decodes (validate_message,
+ type(msg).__name__); the bodies are msgpack.packb of [1, 2, 3], 5, 'x', b'x', 1.5, True, None, ExtType(5, b'')
+ and Timestamp(1, 0), and the texts those of proto_db v2.0.0rc6's decode_message (recorded with the rc6 venv)."
+c that: 'a body that is not a map is refused naming its Python type, as proto_db does'
+  is: (#('93010203' '05' 'a178' 'c40178' 'cb3ff8000000000000' 'c3' 'c0' 'c70005' 'd6ff00000001') collect: [:hex |
+    [PBClusterMessage decode: (Check bytes: hex). 'decoded'] on: PBClusterProtocolError do: [:e | e return: e messageText]])
+  equals: #('A message must be a map, got list' 'A message must be a map, got int' 'A message must be a map, got str'
+    'A message must be a map, got bytes' 'A message must be a map, got float' 'A message must be a map, got bool'
+    'A message must be a map, got NoneType' 'A message must be a map, got ExtType' 'A message must be a map, got Timestamp').
+"proto_db test_replicate_no_longer_carries_pred_committed (rc6 tests/unit/test_cluster_protocol.py:102): the
+ replicate message has no pred_committed field (protocol 13, D55), and the protocol version is 17 (16: the
+ precondition model, R51; 17: format-8 records, D75)."
+c that: 'rc6 test_replicate_no_longer_carries_pred_committed'
+  is: { (PBClusterMessage schema at: 'replicate') anySatisfy: [:f | f key = 'pred_committed']. PBClusterMessage protocolVersion }
+  equals: #(false 17).
 c that: 'records and segments are validated; replicate has no pred_committed' is:
   { refuses value: 'records' value: { 'term' -> 1. 'rid' -> 1. 'inc' -> 1. 'index' -> 0. 'records' -> { { #[1 2 3 4 5]. 1. nil } } }.
     refuses value: 'records' value: { 'term' -> 1. 'rid' -> 1. 'inc' -> 1. 'index' -> 0. 'records' -> { { seg. 1. nil } } }.
     refuses value: 'fetch' value: { 'rid' -> 1. 'inc' -> 1. 'segment' -> #[120]. 'offset' -> 0 }.
     ((PBClusterMessage schema at: 'replicate') anySatisfy: [:f | f key = 'pred_committed']).
     PBClusterMessage protocolVersion }
-  equals: { 'refused'. 'decoded'. 'refused'. false. 16 }.
+  equals: { 'refused'. 'decoded'. 'refused'. false. 17 }.
 "proto_db test_every_message_carries_the_protocol_version_and_sender and
- test_message_roundtrip_through_a_frame: the map of a built message holds v 16, its type and
+ test_message_roundtrip_through_a_frame: the map of a built message holds v 17, its type and
  its sender; one message of every type of the table, with every optional field set and with
  every one of them nil, comes back from a frame equal, byte for byte."
 c that: 'every message carries the protocol version, its type and its sender'
   is: [ | map | map := MessagePack decode: request encode.
     { (map associations detect: [:a | a key = 'v']) value. (map associations detect: [:a | a key = 'type']) value.
       (map associations detect: [:a | a key = 'from']) value. request type. request from } ] value
-  equals: #(16 'request' 'n1' 'request' 'n1').
+  equals: #(17 'request' 'n1' 'request' 'n1').
 sample := [:kind :full | kind = #int ifTrue: [3] ifFalse: [
   kind = #number ifTrue: [0.25] ifFalse: [
   kind = #str ifTrue: ['busy'] ifFalse: [

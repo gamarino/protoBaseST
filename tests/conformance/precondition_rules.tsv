@@ -56,7 +56,7 @@ R47	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.
 R48	covered	tests/unit/precondition_list.st,tests/unit/linked_collections.st,tests/unit/tree_diff.st,tests/unit/delta_equivalence.st
 R49	covered	tests/unit/precondition_indexes.st,tests/unit/purity_under_root.st,tests/unit/unique_index.st
 R50	covered	tests/unit/root_format7.st,tests/interop/v050_refuses_v7.sh,tests/unit/write_refused.st
-R51	covered	tests/unit/cluster_preconditions.st,tests/interop/protocol_refusal_both_ways.sh,tests/unit/cluster_messages.st
+R51	covered	tests/unit/cluster_preconditions.st,tests/interop/protocol_refusal_both_ways.sh,tests/unit/cluster_messages.st,tests/conformance/messages.st
 R52	covered	tests/unit/root_format7.st,tests/interop/rc4_space_to_rc6.sh,tests/unit/write_refused.st
 R53	n/a protoBaseST never had the intents mode	-
 R54	n/a protoBaseST never had the intents mode	-
@@ -65,7 +65,7 @@ R56	covered	tests/conformance/concurrency_scenarios.st,tests/conformance/concurr
 R57	n/a informative list of files, not a rule	-
 R58	covered	tests/unit/purity_under_root.st,tests/unit/idx_merge_extractor.st,tests/unit/precondition_sets.st
 R59	covered	tests/unit/root_format7.st,tests/interop/v050_refuses_v7.sh,tests/interop/concurrency.sh
-R60	covered	tests/conformance/concurrency_scenarios.st,tests/conformance/concurrency_scenarios_group.sh,tests/interop/concurrency_scenarios_crossed_part1.sh,tests/interop/concurrency_scenarios_crossed_part2.sh,tests/interop/concurrency_scenarios_crossed_part3.sh,tests/interop/concurrency_scenarios_crossed_part4.sh,tests/interop/concurrency_scenarios_crossed_summary.sh
+R60	covered	tests/conformance/concurrency_scenarios.st,tests/conformance/concurrency_scenarios_group.sh,tests/conformance/concurrency_scenarios_cluster.sh,tests/interop/concurrency_scenarios_crossed_part1.sh,tests/interop/concurrency_scenarios_crossed_part2.sh,tests/interop/concurrency_scenarios_crossed_part3.sh,tests/interop/concurrency_scenarios_crossed_part4.sh,tests/interop/concurrency_scenarios_crossed_summary.sh
 R61	covered	tests/interop/concurrency.sh,tests/interop/concurrency_scenarios_crossed_part1.sh,tests/interop/concurrency_scenarios_crossed_part2.sh,tests/interop/concurrency_scenarios_crossed_part3.sh,tests/interop/concurrency_scenarios_crossed_part4.sh,tests/interop/concurrency_scenarios_crossed_summary.sh
 R62	n/a superseded by this port of the model	-
 R63	covered	tests/unit/root_format7.st,tests/unit/write_refused.st,tests/unit/write_refused_race.st,tests/unit/store_replace_root_refused.st,tests/unit/bytes_pinned.st,tests/unit/cluster_preconditions.st,tests/unit/cluster_tier.st,tests/unit/round_build_refused.st,tests/interop/rootlog_v3_both_ways.sh

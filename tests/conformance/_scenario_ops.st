@@ -423,9 +423,64 @@ GroupModePublisher >> publishGroup: entries
         'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
   ^ results allButFirst.
 
+"The cluster mode (phase 4, Task 20; rc6 tests/support/modes.py 'cluster'): three in-process coordinators,
+ n0, n1 and n2, over one PBInProcessNetwork, each node opening the scenario's directory with its own
+ storage (PBFileStorage clusterPath:), as the cluster tests of tests/unit do (_cluster_commit.st's CommitKit);
+ rc6 runs its tiered cluster, which protoBaseST does not have (A12, Phase D), so the shared tier stands in.
+ The scenario's space is n0's, so every commit is built under n0's write permission (R38). Every coordinator
+ decides leases on one frozen clock, the coordinator's #clock option (rc6's FakeClock through the
+ coordinator's clock seam): a block answering the same microseconds for ever, so no lease, grant or
+ permission ever ends and a commit never ends unknown or refused because a lease ran out under load. The
+ clock is the kit's own, per cluster instance (no process-wide state). The startup grace is 0, as rc6's
+ TieredCluster sets it (FAST startup_grace=0.0): on a frozen clock a grace would never end, and every log is
+ new. A frozen clock also freezes the request waits (rc6 keeps them on the real clock): on one in-process
+ network every request is answered, so a wait ends with its answer; a scenario that hung would fail the
+ file by the runner's RUN_TIMEOUT, never pass."
+Object subclass: #ScenarioCluster instanceVariableNames: 'network peers nodes spaces frozen'.
+
+ScenarioCluster class >> in: aDirectory
+  ^ self basicNew setUpIn: aDirectory.
+
+ScenarioCluster >> setUpIn: aDirectory
+  frozen := Time microsecondClockValue.
+  network := PBInProcessNetwork new.
+  peers := (1 to: 3) asArray collect: [:i | PBPeer nodeId: 'n' , (i - 1) printString host: '127.0.0.1' port: 7300 + i].
+  nodes := peers collect: [:p | PBClusterCoordinator nodeId: p nodeId peers: peers options: (Dictionary new
+    at: #clock put: [frozen]; at: #startupGrace put: 0; at: #transport put: network endpoint;
+    at: #seed put: (peers indexOf: p) + 11; yourself)].
+  nodes do: [:n | n start].
+  spaces := nodes collect: [:n | PBObjectSpace storage: (PBFileStorage clusterPath: aDirectory pathString) coordinator: n].
+
+"n0's space: the scenario's."
+ScenarioCluster >> space
+  ^ spaces first.
+
+ScenarioCluster >> coordinator
+  ^ nodes first.
+
+"The clock every node reads (microseconds): one value, for ever."
+ScenarioCluster >> now
+  ^ frozen.
+
+"Whether every node finished its first rejoin within 60 s (rc6 TieredCluster _await_first_rejoins), polled
+ every 10 ms: a deadline on a condition, never a duration the scenario relies on."
+ScenarioCluster >> awaitRejoins
+  | deadline |
+  deadline := Time millisecondClockValue + 60000.
+  [nodes allSatisfy: [:n | (n stats at: 'rejoining') not]] whileFalse: [
+    Time millisecondClockValue > deadline ifTrue: [^ false].
+    (Future after: 10) wait].
+  ^ true.
+
+"Every space closed and every node stopped (waited, 60 s each at most); never signals."
+ScenarioCluster >> shutdown
+  spaces do: [:s | [s close] on: Error do: [:e | e return: nil]].
+  nodes do: [:n | [n stop waitWithin: 60000] on: Error do: [:e | e return: nil]].
+
 Object subclass: #ScenarioRun instanceVariableNames: 'mode'.
 
-"The mode the scenarios run in: 'standalone' (the default) or 'group' (GroupModeSpace)."
+"The mode the scenarios run in: 'standalone' (the default), 'group' (GroupModeSpace) or 'cluster'
+ (ScenarioCluster)."
 ScenarioRun >> mode: aString
   mode := aString.
 
@@ -454,17 +509,75 @@ ScenarioRun >> groupModeHeldIn: aSpace
 
 "Runs aScenario on a new space in aDirectory: nil when it passes, else the reason it fails. Every error,
  MessageNotUnderstood included, is a reason (pre-flight F12): the run goes on. In the group mode, the
- filler commits must have landed: one per commit of the scenario that wrote something, at least."
+ filler commits must have landed: one per commit of the scenario that wrote something, at least. The
+ cluster mode runs it on n0 of a ScenarioCluster (runClusterScenario:in:)."
 ScenarioRun >> runScenario: aScenario in: aDirectory
   | space |
+  mode = 'cluster' ifTrue: [^ self runClusterScenario: aScenario in: aDirectory].
   ^ [space := self spaceIn: aDirectory.
      [(self run: aScenario on: (space newDatabase: 'db')) ifNil: [self groupModeHeldIn: space]]
        ensure: [space close]]
     on: Error do: [:e | e return: e class name , ': ' , e messageText printString].
 
-ScenarioRun >> run: aScenario on: db
-  | txs order expect afterFirst outcome |
+"The cluster mode (rc6 test_concurrency_scenarios, :262-284): the database 'db' made once (rc6
+ new_database_once), the base seeded, then the coordinator's recovery count read; the scenario runs as in the
+ other modes, and the count must not have moved: the commits under test ran on certain leases, so no
+ recovery round ran (on the frozen clock no grant ends and no term becomes suspect). The cluster is stopped
+ after it, whatever its outcome."
+ScenarioRun >> runClusterScenario: aScenario in: aDirectory
+  | kit |
+  ^ [kit := ScenarioCluster in: aDirectory.
+     [kit awaitRejoins
+        ifFalse: ['cluster mode: a node did not finish its first rejoin within 60 s']
+        ifTrue: [self runInCluster: aScenario kit: kit]]
+       ensure: [kit shutdown]]
+    on: Error do: [:e | e return: e class name , ': ' , e messageText printString].
+
+ScenarioRun >> runInCluster: aScenario kit: kit
+  | db recoveries outcome |
+  db := self newDatabaseOnceIn: kit space.
+  db isString ifTrue: [^ db].
   ScenarioOps seed: (aScenario at: 'base') in: db.
+  recoveries := kit coordinator stats at: 'recoveries'.
+  outcome := self runSteps: aScenario on: db.
+  outcome isNil ifFalse: [^ outcome].
+  (kit coordinator stats at: 'recoveries') = recoveries ifFalse: [
+    ^ 'a scenario step ran a recovery round (recoveries ' , recoveries printString , ' -> '
+      , (kit coordinator stats at: 'recoveries') printString , ')'].
+  (kit coordinator stats at: 'replications') > 0 ifFalse: [^ 'cluster mode: no commit was replicated'].
+  ^ nil.
+
+"rc6 tests/support/outcomes.py new_database_once: the database 'db' of aSpace created exactly once, whatever
+ its attempts report, in at most 10 attempts. A conflict or a timeout applied nothing, so the step is tried
+ again; after an unknown outcome the next attempt decides (it finds the database, the unknown commit took
+ effect, or creates it); 'already exists' without an earlier unknown outcome is a real error. Answers the
+ database, or the reason it was not made (a String)."
+ScenarioRun >> newDatabaseOnceIn: aSpace
+  | unknown |
+  unknown := 0.
+  10 timesRepeat: [ | db |
+    db := [aSpace newDatabase: 'db']
+      on: PBDBError do: [:e |
+        ((e isKindOf: PBConflictError) or: [e isKindOf: PBTimeoutError])
+          ifTrue: [e return: nil]
+          ifFalse: [
+            (e isKindOf: PBOutcomeUnknownError)
+              ifTrue: [unknown := unknown + 1. e return: nil]
+              ifFalse: [
+                ((e isKindOf: PBValidationError) and: [unknown > 0 and: [e messageText includesSubstring: 'already exists']])
+                  ifTrue: [e return: (aSpace openDatabase: 'db')]
+                  ifFalse: [e pass]]]].
+    db isNil ifFalse: [^ db]].
+  ^ 'cluster mode: the database db was not created in 10 attempts'.
+
+ScenarioRun >> run: aScenario on: db
+  ScenarioOps seed: (aScenario at: 'base') in: db.
+  ^ self runSteps: aScenario on: db.
+
+"A and B opened on the seeded base, their operations run, the two commits in the scenario's order, and the
+ expected outcome checked (rc6 test_concurrency_scenarios): nil when it holds, else the reason."
+ScenarioRun >> runSteps: aScenario on: db
+  | txs order expect afterFirst outcome |
   txs := Dictionary new.
   txs at: 'a' put: db newTransaction; at: 'b' put: db newTransaction.
   #('a' 'b') do: [:side |

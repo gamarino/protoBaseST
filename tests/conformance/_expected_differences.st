@@ -55,10 +55,7 @@ ExpectedDifferences class >> all
       'permanent, rc6 reads versions 5 to 8'. #('rc4') }.
     { 'invalid'. 'segment-version-6'. #(#('accepted' nil)).
       'rc4''s vector of an unknown segment version names 6, which protoBaseST reads since the rc6 parity programme (versions 2 to 8); rc6''s equivalent, version 9, is refused (rc6_framing.st)'.
-      'permanent, rc6 reads versions 5 to 8'. #('rc4') }.
-    { 'invalid'. 'message-version'. #(#('accepted' nil)).
-      'rc6''s vector of an unsupported protocol version is a message at version 16, which rc6 (protocol 17) refuses; protoBaseST speaks 16 between Tasks 19 and 20 (the precondition model before the format-8 records), so it reads the vector as its own'.
-      'Task 20'. #('rc6') } }.
+      'permanent, rc6 reads versions 5 to 8'. #('rc4') } }.
 
 "The entries of one section, as an OrderedCollection."
 ExpectedDifferences class >> forSection: aSection

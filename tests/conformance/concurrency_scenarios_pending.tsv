@@ -11,9 +11,9 @@
 # precomputed keys, removed its 3 and the Task-14 row write_conflicts_with_concurrent_add_index, which its
 # #indexDefs unit makes pass, 8 rows; Task 14, the addIndex: catch-up, removed add_index_alone_catches_up, 2
 # rows; Task 15, ranges, removed range_scan_conflicts_inside_its_range and range_scan_composes_outside_its_range,
-# 4 rows); Task 20 adds
-# the cluster rows. The n/a rows are the five scenarios that need a
-# RepeatedKeysDictionary written (P4-10).
+# 4 rows); Task 20 added the cluster rows: the cluster mode (three in-process nodes over one directory, on a
+# frozen clock) fails nowhere the other modes pass, so its only rows are the five n/a ones. The n/a rows are the
+# five scenarios that need a RepeatedKeysDictionary written (P4-10).
 standalone	rkd_key_recreated_keeps_the_exact_form	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 standalone	rkd_records_compose	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 standalone	rkd_get_at_conflicts_with_record_change	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
@@ -24,3 +24,8 @@ group	rkd_records_compose	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R
 group	rkd_get_at_conflicts_with_record_change	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 group	rkd_get_conflicts_with_record_removal	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
 group	rkd_has_other_key_composes	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
+cluster	rkd_key_recreated_keeps_the_exact_form	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
+cluster	rkd_records_compose	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
+cluster	rkd_get_at_conflicts_with_record_change	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
+cluster	rkd_get_conflicts_with_record_removal	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base
+cluster	rkd_has_other_key_composes	n/a	P4-10: PBRepeatedKeysDictionary stays read only (R58), so protoBaseST cannot build the base

@@ -7,8 +7,10 @@
  Usage: protost concurrency_scenarios.st [--mode standalone|group|cluster] [--pending <file>] [--verbose]
  The runner runs it with no arguments: the standalone mode and concurrency_scenarios_pending.tsv;
  concurrency_scenarios_group.sh runs the group mode (GroupModeSpace, _scenario_ops.st: every commit of a
- scenario is the second entry of its round, validated by the diff R0 -> R1). The cluster mode arrives with
- Task 20; until then it is refused.
+ scenario is the second entry of its round, validated by the diff R0 -> R1), and concurrency_scenarios_cluster.sh
+ the cluster mode (phase 4, Task 20; ScenarioCluster, _scenario_ops.st: three in-process nodes over one
+ directory, on a frozen clock, the scenario on n0; after the scenario, n0's coordinator must have run no
+ recovery round since the base was seeded, rc6 test_concurrency_scenarios.py:262-284).
 
  Before any scenario runs:
    - the vendored files match their SHA256SUMS, and the counts are the pinned ones;
@@ -60,7 +62,6 @@ n := 1.
             ifFalse: [Error signal: 'concurrency_scenarios: unknown argument ' , a printString]]]].
 (#('standalone' 'group' 'cluster') includes: mode) ifFalse: [
   Error signal: 'concurrency_scenarios: unknown mode ' , mode printString].
-mode = 'cluster' ifTrue: [Error signal: 'concurrency_scenarios: the cluster mode arrives with Task 20'].
 
 "The files are found from this file's directory (the runner's working directory) or from $STPATH's repo."
 here := ScenarioOps repo / 'tests' / 'conformance'.

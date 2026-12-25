@@ -177,8 +177,8 @@ nodes := (1 to: 3) collect: [:i |
     yourself)].
 ```
 
-Everything else is the first program. Frames are a 4-byte length and a msgpack map, protocol 16
-of `proto_db`'s cluster protocol (the precondition model of `v2.0.0rc6`), byte for byte. Connections are one-way: a member writes only on the connections it
+Everything else is the first program. Frames are a 4-byte length and a msgpack map, protocol 17
+of `proto_db`'s cluster protocol (the precondition model of `v2.0.0rc6`, rc6's own protocol), byte for byte. Connections are one-way: a member writes only on the connections it
 opened and reads only from those it accepted, with one sender actor per peer, so a dead peer
 delays nobody else. The transport counts its frames:
 

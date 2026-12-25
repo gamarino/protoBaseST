@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
-# The cluster protocol version is refused by its version, both ways (phase 4, Task 19; proto_db v2.0.0rc6 spec
-# R51, R63: every node of a cluster must apply the same validation, so nodes of different protocol versions must
-# not exchange messages). The readers are real ones, never simulated:
-#   - protoBaseST at this tree speaks 16: it writes a 'want' message, and refuses the 'want' messages that
-#     proto_db v2.0.0rc4 (protocol 14) and proto_db v2.0.0rc6 (protocol 17) write, by their version;
-#   - proto_db v2.0.0rc4 (protocol 14, the rc4 venv: env_rc4.sh) and v2.0.0rc6 (protocol 17, env.sh) each refuse
-#     protoBaseST's message of 16 with their ClusterProtocolError, naming 16 and the version they speak;
-#   - protoBaseST v0.5.0 (protocol 14), extracted with `git archive v0.5.0 src`, refuses it too.
-# A reader of protocol 15 has no released implementation; tests/unit/cluster_preconditions.st checks that a
-# decode at 15 (PBClusterMessage decodeRecorded:protocol: 15) refuses 16. The work directory is a new
-# mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under tests/interop/out; it is
-# kept (nothing is deleted; the end-of-phase cleanup lists it). Every step is a process run
-# to completion; nothing depends on timing. Exit 77 without a venv, the tag v0.5.0 or git.
+# The cluster protocol version is accepted between nodes of one version and refused by its version between
+# nodes of different versions, both ways (phase 4, Tasks 19 and 20; proto_db v2.0.0rc6 spec R51, R63 and D75:
+# every node of a cluster must apply the same validation and read the same records, so nodes of different
+# protocol versions must not exchange messages). The readers and writers are real ones, never simulated:
+#   - protoBaseST at this tree speaks 17, as proto_db v2.0.0rc6 (env.sh): each reads the other's 'want'
+#     message (and its own);
+#   - protoBaseST refuses, by their version, the 'want' messages of proto_db v2.0.0rc4 (14, the rc4 venv:
+#     env_rc4.sh), of proto_db v2.0.0rc5 (16, its proto_db package extracted with `git archive v2.0.0rc5
+#     proto_db` from $PROTOBASE_REPO and run with the rc6 venv's interpreter) and of protoBaseST at commit
+#     8425931 (16, phase 4 Task 19, extracted with `git archive 8425931 src`);
+#   - each of those (rc4, rc5, protoBaseST at 8425931) and protoBaseST v0.5.0 (14, `git archive v0.5.0 src`)
+#     refuses protoBaseST's message of 17 with its own error text, naming 17 and the version it speaks.
+# A reader or writer of protocol 15 has no released implementation; tests/unit/cluster_preconditions.st checks
+# that a decode at 15 (PBClusterMessage decodeRecorded:protocol: 15) refuses 17, and that 15 is refused. The
+# work directory is a new mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
+# tests/interop/out; it is kept (nothing is deleted; the end-of-phase cleanup lists it). Every step is a
+# process run to completion; nothing depends on timing. Exit 77 without a venv, the tag v0.5.0, the commit
+# 8425931, the ProtoBase checkout or git.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -19,6 +24,10 @@ PROTOST="${PROTOST:-protost}"
 fail() { echo "FAIL: $*"; exit 1; }
 command -v git > /dev/null 2>&1 || { echo "SKIP: git not found"; exit 77; }
 git -C "$REPO" rev-parse -q --verify refs/tags/v0.5.0 > /dev/null 2>&1 || { echo "SKIP: no tag v0.5.0"; exit 77; }
+git -C "$REPO" cat-file -e 8425931^{commit} 2> /dev/null || { echo "SKIP: no commit 8425931 (protoBaseST at protocol 16)"; exit 77; }
+PROTOBASE_REPO="${PROTOBASE_REPO:-$REPO/../ProtoBase}"
+git -C "$PROTOBASE_REPO" rev-parse -q --verify refs/tags/v2.0.0rc5 > /dev/null 2>&1 \
+    || { echo "SKIP: no ProtoBase checkout with the tag v2.0.0rc5 at $PROTOBASE_REPO"; exit 77; }
 # The two venvs: env_rc4.sh and env.sh each set PY and PYTHONPATH (or skip, exit 77).
 saved_pythonpath="${PYTHONPATH:-}"
 # shellcheck source=env_rc4.sh
@@ -32,8 +41,10 @@ ROOT="${WORK:+$WORK/scratch}"
 ROOT="${ROOT:-$HERE/out}"
 mkdir -p "$ROOT" || fail "cannot create $ROOT"
 WORKDIR="$(mktemp -d "$ROOT/protocol-refusal.XXXXXX")" || fail "cannot create a work directory under $ROOT"
-mkdir -p "$WORKDIR/v050" "$WORKDIR/run" || fail "cannot make $WORKDIR"
+mkdir -p "$WORKDIR/v050" "$WORKDIR/st16" "$WORKDIR/rc5" "$WORKDIR/run" || fail "cannot make $WORKDIR"
 git -C "$REPO" archive v0.5.0 src | tar -x -C "$WORKDIR/v050" || fail "cannot extract v0.5.0 src"
+git -C "$REPO" archive 8425931 src | tar -x -C "$WORKDIR/st16" || fail "cannot extract protoBaseST 8425931 src"
+git -C "$PROTOBASE_REPO" archive v2.0.0rc5 proto_db | tar -x -C "$WORKDIR/rc5" || fail "cannot extract proto_db v2.0.0rc5"
 
 cat > "$WORKDIR/run/st.st" <<'ST'
 Import from: 'protobase'.
@@ -69,30 +80,44 @@ PY
 st() { (cd "$WORKDIR/run" && STPATH="$1" "$PROTOST" st.st "${@:2}" 2>&1); }
 py4() { (cd "$WORKDIR/run" && PYTHONPATH="$PP4" "$PY4" py.py "$@" 2>&1); }
 py6() { (cd "$WORKDIR/run" && PYTHONPATH="$PP6" "$PY6" py.py "$@" 2>&1); }
+py5() { (cd "$WORKDIR/run" && PYTHONPATH="$WORKDIR/rc5" PYTHONDONTWRITEBYTECODE=1 "$PY6" py.py "$@" 2>&1); }
 
-# The three writers.
-out="$(st "$REPO/src" write "$WORKDIR/st16.bin")"; [[ "$out" == "wrote protocol 16" ]] || fail "protoBaseST's write: $out"
+# The five writers.
+out="$(st "$REPO/src" write "$WORKDIR/st17.bin")"; [[ "$out" == "wrote protocol 17" ]] || fail "protoBaseST's write: $out"
+out="$(st "$WORKDIR/st16/src" write "$WORKDIR/st16.bin")"; [[ "$out" == "wrote protocol 16" ]] || fail "protoBaseST 8425931's write: $out"
 out="$(py4 write "$WORKDIR/py14.bin")"; [[ "$out" == "wrote protocol 14" ]] || fail "proto_db rc4's write: $out"
+out="$(py5 write "$WORKDIR/py16.bin")"; [[ "$out" == "wrote protocol 16" ]] || fail "proto_db rc5's write: $out"
 out="$(py6 write "$WORKDIR/py17.bin")"; [[ "$out" == "wrote protocol 17" ]] || fail "proto_db rc6's write: $out"
 
-# protoBaseST (16) refuses 14 and 17, and reads its own.
-out="$(st "$REPO/src" read "$WORKDIR/st16.bin" "$WORKDIR/py14.bin" "$WORKDIR/py17.bin")"
+# protoBaseST (17) reads its own and rc6's, and refuses 14 and 16.
+out="$(st "$REPO/src" read "$WORKDIR/st17.bin" "$WORKDIR/py17.bin" "$WORKDIR/py14.bin" "$WORKDIR/py16.bin" "$WORKDIR/st16.bin")"
 expected="read want
-refused PBClusterProtocolError: Unsupported protocol version 14 (this node speaks version 16)
-refused PBClusterProtocolError: Unsupported protocol version 17 (this node speaks version 16)"
-[[ "$out" == "$expected" ]] || fail "protoBaseST 16 reads: $(tr '\n' '|' <<< "$out")"
+read want
+refused PBClusterProtocolError: Unsupported protocol version 14 (this node speaks version 17)
+refused PBClusterProtocolError: Unsupported protocol version 16 (this node speaks version 17)
+refused PBClusterProtocolError: Unsupported protocol version 16 (this node speaks version 17)"
+[[ "$out" == "$expected" ]] || fail "protoBaseST 17 reads: $(tr '\n' '|' <<< "$out")"
 
-# The readers of 14 and 17 refuse 16 (and read their own).
-out="$(py4 read "$WORKDIR/py14.bin")"; [[ "$out" == "read want" ]] || fail "proto_db rc4 reads its own: $out"
-out="$(py4 read "$WORKDIR/st16.bin")"
-[[ "$out" == "refused ClusterProtocolError: Unsupported protocol version 16 (this node speaks version 14)" ]] \
-    || fail "proto_db rc4 (14) reads protoBaseST's 16: $out"
+# proto_db rc6 (17) reads its own and protoBaseST's.
 out="$(py6 read "$WORKDIR/py17.bin")"; [[ "$out" == "read want" ]] || fail "proto_db rc6 reads its own: $out"
-out="$(py6 read "$WORKDIR/st16.bin")"
-[[ "$out" == "refused ClusterProtocolError: Unsupported protocol version 16 (this node speaks version 17)" ]] \
-    || fail "proto_db rc6 (17) reads protoBaseST's 16: $out"
-out="$(st "$WORKDIR/v050/src" read "$WORKDIR/py14.bin" "$WORKDIR/st16.bin")"
+out="$(py6 read "$WORKDIR/st17.bin")"; [[ "$out" == "read want" ]] || fail "proto_db rc6 (17) reads protoBaseST's 17: $out"
+
+# The readers of 14 and 16 read their own and refuse 17.
+out="$(py4 read "$WORKDIR/py14.bin")"; [[ "$out" == "read want" ]] || fail "proto_db rc4 reads its own: $out"
+out="$(py4 read "$WORKDIR/st17.bin")"
+[[ "$out" == "refused ClusterProtocolError: Unsupported protocol version 17 (this node speaks version 14)" ]] \
+    || fail "proto_db rc4 (14) reads protoBaseST's 17: $out"
+out="$(py5 read "$WORKDIR/py16.bin")"; [[ "$out" == "read want" ]] || fail "proto_db rc5 reads its own: $out"
+out="$(py5 read "$WORKDIR/st17.bin")"
+[[ "$out" == "refused ClusterProtocolError: Unsupported protocol version 17 (this node speaks version 16)" ]] \
+    || fail "proto_db rc5 (16) reads protoBaseST's 17: $out"
+out="$(st "$WORKDIR/st16/src" read "$WORKDIR/st16.bin" "$WORKDIR/py16.bin" "$WORKDIR/st17.bin")"
 expected="read want
-refused PBClusterProtocolError: Unsupported protocol version 16 (this node speaks version 14)"
+read want
+refused PBClusterProtocolError: Unsupported protocol version 17 (this node speaks version 16)"
+[[ "$out" == "$expected" ]] || fail "protoBaseST 8425931 (16) reads: $(tr '\n' '|' <<< "$out")"
+out="$(st "$WORKDIR/v050/src" read "$WORKDIR/py14.bin" "$WORKDIR/st17.bin")"
+expected="read want
+refused PBClusterProtocolError: Unsupported protocol version 17 (this node speaks version 14)"
 [[ "$out" == "$expected" ]] || fail "protoBaseST v0.5.0 (14) reads: $(tr '\n' '|' <<< "$out")"
-echo "protocol refusal both ways ok"
+echo "protocol acceptance at 17 and refusal both ways ok"

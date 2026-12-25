@@ -1,8 +1,8 @@
-"-- cluster/protocol.st: the wire messages of cluster protocol 16 --
+"-- cluster/protocol.st: the wire messages of cluster protocol 17 --
 
 The messages of proto_db cluster/protocol.py at v2.0.0rc6 (MESSAGE_TYPES, OPTIONAL_FIELDS,
 _check_field, validate_message, encode_root, decode_labeled_root; format spec, 'Cluster wire
-protocol'), at protocol 16. Every message is a msgpack map: v (the protocol version, 16), type,
+protocol'), at protocol 17. Every message is a msgpack map: v (the protocol version, 17), type,
 from (the sender's node id, a String), then the fields of its type in the order of the table,
 which is proto_db's MESSAGE_TYPES copied verbatim (unchanged from 14 to 17), then the optional
 fields it carries (OPTIONAL_FIELDS: unknown, a Boolean, on fetched and commit_info, R240L; checked
@@ -10,10 +10,18 @@ when present, absent reads false). Protocol 14 let the records a message carries
 a root carry its format version as a fifth item; 15 let them be format 6; 16 is the precondition
 model (R38, R51, R63): every node validates the commits it builds with the same rules, and every
 root a committer builds is version 7 or above, so it travels in the 5-item form. A node of 15 or
-14 would build roots under the previous rules and refuse the version-7 roots it is sent: the
-versions never exchange messages (decode: refuses another version). protoBaseST writes format-4
-records only (protocol 17's format-8 records are Task 20). PBClusterFrame puts a message in a
-frame (the 4-byte length) and optionally authenticates it (CC4).
+14 would build roots under the previous rules and refuse the version-7 roots it is sent. 17 (rc6
+D75) lets the records a message carries be format 8 (the feature semantic_evolution, built-in
+types from alias 35): a node of 16 would derive a lower header version for a segment opened by
+such a record. The layout of every message is the same from 14 to 17, and the versions never
+exchange messages (decode: refuses another version). At DEPTH 0 (the shared tier) a node ships
+no record bytes: the records a commit writes are in the storage every node shares before the
+round replicates, so no receiver writes records into a segment it did not create, and rc6's rule
+for one (write the header version of the segment's first record, protocol 14) has no receiver
+here; it belongs to tiered storage (Phase D). protoBaseST writes format-4 records (a semantic
+write, which needs format 8, is refused, P4-19) and reads records of formats 2 to 8.
+PBClusterFrame puts a message in a frame (the 4-byte length) and optionally authenticates it
+(CC4).
 
   PBClusterMessage  a validated message: type, from, at: aFieldName, encode. Class side:
                     protocolVersion, schema, type:from:fields: (a message protoBaseST sends:
@@ -25,7 +33,7 @@ frame (the 4-byte length) and optionally authenticates it (CC4).
                     big-endian length, then the body, at most maxFrameBytes (64 MiB). With a key
                     (CC4, design spec 8.4 Q5) the body is the msgpack bytes then a tagSize-byte
                     tag, HMAC-SHA-256(key, UTF-8(receiver id) || 0x00 || msgpack bytes); without
-                    one the frame is protocol 16 byte for byte. Class side only: encode:to:key:,
+                    one the frame is protocol 17 byte for byte. Class side only: encode:to:key:,
                     lengthFrom:, decodeBody:to:key:, decode:to:key:.
 
 Field kinds (format spec, 'Field types'; proto_db _check_field):
@@ -47,7 +55,7 @@ Field kinds (format spec, 'Field types'; proto_db _check_field):
 Received maps are read as proto_db reads them (msgpack-python unpackb, strict_map_key): a map
 key that is not a str or a bin is refused, a repeated key keeps its last value, extra fields
 are ignored and never re-encoded; an optional field is carried and re-encoded. As Python's
-16.0 == 16, a version written as the Float 16.0 is protocol 16. A timestamp ext (type -1) anywhere in the map, extra fields included, is refused
+17.0 == 17, a version written as the Float 17.0 is protocol 17. A timestamp ext (type -1) anywhere in the map, extra fields included, is refused
 where msgpack-python's Timestamp refuses it. A message protoBaseST builds holds no integer
 outside msgpack's range and never the 3-item root form. A message holds its own copies of the field values and at: answers a fresh
 copy: every value here is immutable."
@@ -107,7 +115,7 @@ PBClusterMessage class >> _initializeSchema
   OptionalSchema at: 'fetched' put: { 'unknown' -> #bool }; at: 'commit_info' put: { 'unknown' -> #bool }.
 
 PBClusterMessage class >> protocolVersion
-  ^ 16.
+  ^ 17.
 
 "A fresh Dictionary from each type to an Array of (field name -> kind), in the order of the
  table (format spec, 'Message types')."
@@ -189,15 +197,15 @@ PBClusterMessage class >> _isWritable: aValue kind: aKind
 PBClusterMessage class >> decode: aByteArray
   ^ self _decode: aByteArray speaking: self protocolVersion.
 
-"A message recorded at the earlier protocol anInteger (14 or 15), decoded for the record only (the
+"A message recorded at the earlier protocol anInteger (14, 15 or 16), decoded for the record only (the
  conformance vectors of proto_db v2.0.0rc4, recorded at 14, are kept as decode-only history; pre-flight
  F8): the same checks as decode:, with anInteger as the version the map must carry. The layout of every
- message is the same from 14 to 16; what changed is what a record may hold and how a node validates.
+ message is the same from 14 to 17; what changed is what a record may hold and how a node validates.
  Never a receiver's path: a node receives through decode:, which refuses every other version.
- PBValidationError for a version other than 14 or 15."
+ PBValidationError for a version other than 14, 15 or 16."
 PBClusterMessage class >> decodeRecorded: aByteArray protocol: anInteger
-  (#(14 15) includes: anInteger) ifFalse: [
-    ^ PBValidationError signal: 'PBClusterMessage decodeRecorded:protocol: reads a frame recorded at protocol 14 or 15, not '
+  (#(14 15 16) includes: anInteger) ifFalse: [
+    ^ PBValidationError signal: 'PBClusterMessage decodeRecorded:protocol: reads a frame recorded at protocol 14, 15 or 16, not '
       , anInteger printString].
   ^ self _decode: aByteArray speaking: anInteger.
 
@@ -209,9 +217,10 @@ PBClusterMessage class >> _decode: aByteArray speaking: aVersion
     on: Error do: [:e |
       (e isKindOf: MessageNotUnderstood) ifTrue: [e pass].
       PBClusterProtocolError signal: 'Undecodable message: ' , e messageText].
-  (map isKindOf: MessagePackMap) ifFalse: [
-    ^ PBClusterProtocolError signal: 'A message must be a map, got ' , map class name].
+  "msgpack-python refuses an invalid timestamp while decoding, before validate_message sees the value."
   self _checkTimestampsIn: map.
+  (map isKindOf: MessagePackMap) ifFalse: [
+    ^ PBClusterProtocolError signal: 'A message must be a map, got ' , (self _pythonTypeNameOf: map)].
   version := map at: 'v' ifAbsent: [nil].
   (((_PBFrame isInt: version) or: [version isFloat])
       and: [version = aVersion or: [version = aVersion asFloat]]) ifFalse: [
@@ -242,6 +251,20 @@ PBClusterMessage class >> _decode: aByteArray speaking: aVersion
             (self _is: value kind: field value) ifFalse: [
               ^ PBClusterProtocolError signal: (self _field: field of: kind refusing: value)].
             value]]).
+
+"The name proto_db's validate_message gives the type of a decoded value that is not a map
+ (type(msg).__name__ of what msgpack-python's unpackb answers): list, int, float, str, bytes, bool,
+ NoneType, Timestamp (a valid ext of type -1) or ExtType (any other ext)."
+PBClusterMessage class >> _pythonTypeNameOf: aValue
+  aValue isNil ifTrue: [^ 'NoneType'].
+  (aValue == true or: [aValue == false]) ifTrue: [^ 'bool'].
+  aValue isInteger ifTrue: [^ 'int'].
+  aValue isFloat ifTrue: [^ 'float'].
+  aValue isString ifTrue: [^ 'str'].
+  (aValue isKindOf: ByteArray) ifTrue: [^ 'bytes'].
+  aValue isArray ifTrue: [^ 'list'].
+  (aValue isKindOf: MessagePackExt) ifTrue: [^ aValue type = -1 ifTrue: ['Timestamp'] ifFalse: ['ExtType']].
+  ^ aValue class name.
 
 "Refuses (PBClusterProtocolError) a timestamp ext (type -1) anywhere in aTree that
  msgpack-python's unpackb refuses while decoding, before proto_db looks at any field: data of 4
@@ -354,7 +377,7 @@ PBClusterMessage class >> rootFrom: aWireValue
 
 "The wire root of aLabeledRootOrNil (proto_db encode_root): nil (unknown), { 0. nil. nil.
  label } for the empty space, else { epoch. segment bytes. offset. label }, and the root's format
- version as a fifth item when it is above 4 (every root a committer builds since protocol 16, so the
+ version as a fifth item when it is above 4 (every root a committer builds since protocol 16 and at 17, so the
  version reaches every acceptor and the persisted root). The 3-item form is never written."
 PBClusterMessage class >> rootValue: aLabeledRootOrNil
   | record |

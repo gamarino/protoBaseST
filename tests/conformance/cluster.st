@@ -1,5 +1,7 @@
 "EXPECT: cluster vectors ok"
-"The cluster section (README, 'Using the vectors', 8) and the invalid vectors of the
+"The cluster section (README, 'Using the vectors', 8) of both vendored editions (proto_db v2.0.0rc4,
+ protocol 14, decode-only history; v2.0.0rc6, protocol 17, the protocol protoBaseST speaks since phase 4
+ Task 20) and the invalid vectors of the
  layers roots_log (an acceptor log) and message (bytes received on a cluster
  connection). The framed log files (roots-torn.log, ranges.log, segments.log and the
  invalid vectors of layer log) are verified by framing_logs.st (PBFramedLog), the acceptor
@@ -14,20 +16,23 @@
 Import from: 'protobase'.
 Import from: '_vectors'.
 | manifest cluster base refused oversized |
-manifest := Vectors manifest.
-cluster := manifest at: 'cluster'.
-oversized := (manifest at: 'invalid') select: [:e | (e at: 'id') = 'message-oversized'].
-oversized size = 1 ifFalse: [('FAIL the manifest lists ' , oversized size printString , ' message-oversized vectors') displayNl. Smalltalk exit: 1].
-oversized do: [:e |
-  | outcome |
-  ((e at: 'layer') = 'message' and: [(e at: 'error') = 'protocol']) ifFalse: [
-    ('FAIL message-oversized is listed as ' , (e at: 'layer') , '/' , (e at: 'error')) displayNl. Smalltalk exit: 1].
-  outcome := [PBClusterFrame lengthFrom: (Vectors bytesOf: (e at: 'file')). 'accepted']
-    on: PBDBError do: [:x | (x isKindOf: PBClusterProtocolError) ifTrue: [nil] ifFalse: [x class name , ': ' , x messageText]].
-  outcome isNil ifFalse: [('FAIL message-oversized: ' , outcome) displayNl. Smalltalk exit: 1]].
-"The section must hold exactly the items verified elsewhere (the files listed above)."
-(cluster keys asSortedCollection asArray = #('messages' 'ranges_log' 'roots_log' 'roots_log_torn' 'roots_log_v5' 'segment' 'segments_log'))
-  ifFalse: [('FAIL the cluster section holds ' , cluster keys asSortedCollection asArray printString) displayNl. Smalltalk exit: 1].
+#('rc4' 'rc6') do: [:edition |
+  Vectors edition: edition.
+  manifest := Vectors manifest.
+  cluster := manifest at: 'cluster'.
+  oversized := (manifest at: 'invalid') select: [:e | (e at: 'id') = 'message-oversized'].
+  oversized size = 1 ifFalse: [('FAIL ' , edition , ': the manifest lists ' , oversized size printString , ' message-oversized vectors') displayNl. Smalltalk exit: 1].
+  oversized do: [:e |
+    | outcome |
+    ((e at: 'layer') = 'message' and: [(e at: 'error') = 'protocol']) ifFalse: [
+      ('FAIL ' , edition , ': message-oversized is listed as ' , (e at: 'layer') , '/' , (e at: 'error')) displayNl. Smalltalk exit: 1].
+    outcome := [PBClusterFrame lengthFrom: (Vectors bytesOf: (e at: 'file')). 'accepted']
+      on: PBDBError do: [:x | (x isKindOf: PBClusterProtocolError) ifTrue: [nil] ifFalse: [x class name , ': ' , x messageText]].
+    outcome isNil ifFalse: [('FAIL ' , edition , ': message-oversized: ' , outcome) displayNl. Smalltalk exit: 1]].
+  "The section must hold exactly the items verified elsewhere (the files listed above)."
+  (cluster keys asSortedCollection asArray = #('messages' 'ranges_log' 'roots_log' 'roots_log_torn' 'roots_log_v5' 'segment' 'segments_log'))
+    ifFalse: [('FAIL ' , edition , ': the cluster section holds ' , cluster keys asSortedCollection asArray printString) displayNl. Smalltalk exit: 1]].
+Vectors edition: 'rc4'.
 base := FileSystem temp / ('pbst-cluster-' , Smalltalk pid printString).
 base deleteAll.
 (base / 'cluster') ensureCreateDirectory.
