@@ -1,4 +1,4 @@
-"EXPECT: 06 writing without reading ok (18 checks)"
+"EXPECT: 06 writing without reading ok (20 checks)"
 "Lesson 06: writing without reading is compared against the base.
  Tutorial chapter: docs/tutorial/06-blind-writes.md
 
@@ -15,7 +15,7 @@
 Import from: 'protobase'.
 Import from: '_lesson'.
 
-| lesson dir space db outcome ann bob attempts visits queue lock |
+| lesson dir space db outcome ann bob attempts visits queue lock long |
 lesson := Lesson named: '06 writing without reading'.
 dir := FileSystem temp / ('pbst-tutorial-06-' , Smalltalk pid printString).
 dir deleteAll.
@@ -48,6 +48,22 @@ db run: [:s |
     s setMutable: 'discount' value: 10].
 lesson check: 'two attempts' is: attempts equals: 2.
 lesson check: 'the retried write came after the rival' is: (db newTransaction getMutable: 'discount') equals: 10.
+
+"Changed and changed back: a short value compares by value; a long String under a PBDictionary key
+ is stored as a record of its own, and is compared by identity."
+long := ''.
+1 to: 256 do: [:i | long := long , 'x'].
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s newDictionary setAt: 'short' value: 'ok') setAt: 'long' value: long)].
+ann := db newTransaction.
+ann setRootObject: 'notes' value: ((ann getRootObject: 'notes') setAt: 'short' value: 'mine').
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'short' value: 'no')].
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'short' value: 'ok')].
+lesson check: 'a short value changed back: the precondition holds' is: (outcome value: ann) equals: 'committed'.
+ann := db newTransaction.
+ann setRootObject: 'notes' value: ((ann getRootObject: 'notes') setAt: 'long' value: 'mine').
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'long' value: 'no')].
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'long' value: long)].
+lesson check: 'a long string changed back: a conflict' is: (outcome value: ann) equals: 'conflict on key'.
 
 "A collection built from new replaces the root, and is compared with the base."
 ann := db newTransaction.

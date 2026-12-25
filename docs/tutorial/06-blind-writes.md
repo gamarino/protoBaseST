@@ -7,8 +7,8 @@ Previous: [5. Transactions and conflicts](05-transactions-and-conflicts.md). Nex
 > This chapter describes protoBaseST 0.6.0, the version in development (not released yet); its
 > program runs on it. The released 0.5.0 does not compare a write the transaction did not read: a
 > concurrent change of a mutable cell, or of a root holding a plain value or a list, is silently
-> replaced or removed, and two dictionaries built from new are merged, the later value of a key
-> winning. The model is explained on one page, [Preconditions](../concepts/08-preconditions.md). To
+> replaced or removed, and two dictionaries or two sets built from new are merged (in a dictionary
+> the later value of a key wins). The model is explained on one page, [Preconditions](../concepts/08-preconditions.md). To
 > run the program, see [Running the programs](README.md#running-the-programs).
 
 ## The problem
@@ -66,6 +66,36 @@ lesson check: 'the retried write came after the rival' is: (db newTransaction ge
 That is a correct order: first the rival, then this write. The database told the program that
 someone got there first. If the new value depends on the old one, **read it inside the block**;
 then the second run computes from the new value.
+
+## Changed and changed back
+
+The precondition is about the value, not about whether somebody wrote in between. Ann's key is
+changed by others and then restored, and Ann commits:
+
+```smalltalk
+long := ''.
+1 to: 256 do: [:i | long := long , 'x'].
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s newDictionary setAt: 'short' value: 'ok') setAt: 'long' value: long)].
+ann := db newTransaction.
+ann setRootObject: 'notes' value: ((ann getRootObject: 'notes') setAt: 'short' value: 'mine').
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'short' value: 'no')].
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'short' value: 'ok')].
+lesson check: 'a short value changed back: the precondition holds' is: (outcome value: ann) equals: 'committed'.
+```
+
+A string of 256 characters or more under a `PBDictionary` key is different. The database stores it as
+a separate record and compares which record it is, so the restored, equal string is a change:
+
+```smalltalk
+ann := db newTransaction.
+ann setRootObject: 'notes' value: ((ann getRootObject: 'notes') setAt: 'long' value: 'mine').
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'long' value: 'no')].
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'long' value: long)].
+lesson check: 'a long string changed back: a conflict' is: (outcome value: ann) equals: 'conflict on key'.
+```
+
+The same holds for a byte array of 256 bytes or more there, and for a record or a collection
+anywhere. The error is always on the safe side: a conflict you might not expect, never a lost write.
 
 ## Replacing a collection is a blind write of a root
 

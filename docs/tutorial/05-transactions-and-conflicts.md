@@ -123,7 +123,8 @@ customers := t getRootObject: 'customers'.
 customers := customers setAt: 'c5' value: 'Stark'.
 customers := customers setAt: 'c6' value: 'Wayne'.
 t setRootObject: 'customers' value: customers.
-lesson check: 'chained: both changes' isTrue: ((t getRootObject: 'customers') has: 'c5').
+lesson check: 'chained: both changes'
+    isTrue: (((t getRootObject: 'customers') has: 'c5') and: [(t getRootObject: 'customers') has: 'c6']).
 t abort.
 ```
 
@@ -302,6 +303,7 @@ replaces the whole root with old content, and nothing complains unless the root 
 transaction runs:
 
 ```smalltalk
+db newTransactionDo: [:s | s setRootObject: 'phones' value: (s newDictionary setAt: 'c1' value: '100')].
 t := db newTransaction.
 old := t getRootObject: 'phones'.
 t abort.

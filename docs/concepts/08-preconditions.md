@@ -22,6 +22,9 @@ it names messages: its table is the reference for which message protects what.
   set and removed by name ([chapter 7](../tutorial/07-mutables-and-history.md)).
 - A **collection root** is a root whose value is one of the collections; an **object root** is a root
   holding anything else.
+- A **tuple** (`PBTuple`) is a fixed sequence of values, stored as one value.
+- To **publish** a commit is to make its new version the current one. The database does it holding a
+  **lock**, so that one commit (or one group) is published at a time.
 - A `PBDictionary` iterates its keys in order and a `PBHashDictionary` in the order of their hashes;
   for conflicts they behave alike.
 - A **mutator** is a message that answers a changed version of a collection, such as `add:` or
@@ -105,9 +108,12 @@ Three rules make this exact:
 
 - Values are compared by their **exact form**, the bytes they are stored as, not by `=`: `10`
   replaced by `10.0` is a change, although `10 = 10.0` answers true.
-- Values, not version numbers: a plain value (a number, a string) that changed and changed back
-  holds the precondition. A stored object (a record, a collection) is known by where it is stored:
-  written again, even with equal content, it is a change.
+- Values, not version numbers: a value the database stores in place (a number, a short string) is
+  compared by value, so one that changed and changed back holds the precondition. A value it stores
+  as a **separate record** is compared by identity, so writing an equal one again is still a change.
+  That is a record or a collection, wherever it is, and, as the value of a `PBDictionary` key, a
+  string of 256 characters or more or a byte array of 256 bytes or more
+  ([chapter 6](../tutorial/06-blind-writes.md#changed-and-changed-back) runs it).
 - The expected value is always the base's, and the first operation that observes a unit records it.
 
 The result of the committed transactions is the one you would get by running them one at a time, in

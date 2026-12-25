@@ -7,8 +7,9 @@
 - **Learner review of the precondition chapters** (phase 4, Task 23, decision P4-98). Two subagent
   personas reviewed the concept page and storage chapters 5 and 6; the maintainer has not. The pages
   gain a words list, the Writes row for a linked collection, the pitfalls of reads, nested values and
-  collections carried across transactions, and each chapter's setup; "changed and changed back" is
-  limited to plain values; chapter 5's program has 23 checks. Reports and dispositions:
+  collections carried across transactions, and each chapter's setup; "changed and changed back"
+  holds for values stored in place, not for a record, a collection, or a string or byte array of 256
+  or more under a `PBDictionary` key (as in `proto_db`); chapter 6's program has 20 checks; chapter 5's program has 23 checks. Reports and dispositions:
   `docs/tutorial/reviews/2026-12-phase4.md`.
 - **The precondition model, final pass** (phase 4, Task 22). The concept page and storage chapters 5 and 6
   are no longer drafts: their programs run (the pending guards are removed). Every page that still taught
