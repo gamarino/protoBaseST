@@ -5,7 +5,8 @@
 # run the same steps; py_index_both.py's docstring states them.
 #   1. ProtoBase writes the space (make); protoBaseST changes it (change); ProtoBase's check
 #      (validate() on every root, then every index lookup against a scan) and protoBaseST's (validate,
-#      then every key's countOfKey: against a scan) both pass.
+#      then every key's countOfKey: against a scan) both pass, and in both a unique index ('uq_n' on
+#      'dict', pre-flight F18, phase 4 Task 17) refuses a duplicate.
 #   2. The reverse: protoBaseST writes, ProtoBase changes, both checks pass.
 #   3. The content of every root (kind, count, index names, the elements) printed by both
 #      implementations is the same in each direction, and the same in both directions.
@@ -49,4 +50,7 @@ direction st-writes-py-changes st py
 cmp -s "$OUT/py-writes-st-changes.content" "$OUT/st-writes-py-changes.content" || {
     diff "$OUT/py-writes-st-changes.content" "$OUT/st-writes-py-changes.content" | head -n 6 | cut -c1-300
     fail "the two directions end with different contents"; }
-echo "indexed collections changed by the other implementation in both directions: 5 roots each, both checks pass, contents equal"
+for f in "$OUT"/*/py-check.txt "$OUT"/*/st-check.txt; do
+    grep -q '^checked dict: .*, unique uq_n refuses a duplicate$' "$f" || fail "the unique index of 'dict' was not checked ($f)"
+done
+echo "indexed collections changed by the other implementation in both directions: 5 roots each, both checks pass (a unique index included), contents equal"

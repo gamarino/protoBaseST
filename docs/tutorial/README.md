@@ -116,7 +116,7 @@ STPATH=$PWD/../../src $PROTOST 01_first_commit.st
 
 Each program prints `ok - ...` per check and ends with `<lesson> ok (N checks)`; a failed check
 prints `FAIL - ...` and exits with status 1. Chapter 11 also needs the Python venv
-(`tests/interop/setup_venv.sh`).
+(`tests/interop/setup_venv_rc6.sh`).
 
 ## Two rules to read first
 

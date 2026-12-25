@@ -1,7 +1,8 @@
 "_st_write_space.st <mode> <directory> [<out.json>]: protoST's side of st_write_to_py.sh and
  crash_states_to_py.sh (a helper, never run as a test), writing through PBFileStorage's write
  side (plan Task 17): records saved into the storage's own segments, the root published under
- the root lock, each commit at the epoch of the root it was built on plus one.
+ the root lock, each commit at the epoch of the root it was built on plus one, at the version the
+ publisher writes (PBFormat rootVersionOver:, 7 or above since phase 4 Task 17).
 
   create <dir> <out.json>   creates database 'st' (version 0: a PBList of 300 integers, a
                             PBObject, a PBDictionary and an empty mutable dictionary;
@@ -50,7 +51,11 @@ publish := [:aStorage :aDatabases :aStartEpoch |
   ptr := aStorage save: sr.
   aStorage flushSegment.
   aStorage tryLockRoot ifFalse: [Error signal: 'the root lock is held by another process'].
-  [aStorage replaceRoot: (PBRootRecord segment: ptr segmentBytes offset: ptr offset epoch: aStartEpoch + 1)]
+  [| current |
+   current := aStorage readRoot.
+   aStorage replaceRoot: (PBRootRecord
+     version: (PBFormat rootVersionOver: { current isNil ifTrue: [0] ifFalse: [current version]. PBFormat writeVersion })
+     segment: ptr segmentBytes offset: ptr offset epoch: aStartEpoch + 1)]
     ensure: [aStorage unlockRoot]].
 "Not before aTime: committed_at never goes back (ProtoBase _build_root)."
 stamp := [:aTime | | now |
@@ -83,7 +88,8 @@ mode = 'hold-lock' ifTrue: [
     sp := st save: (PBSpaceRoot _unsavedWithState: (PBFrozenDict withAssociations: { 'databases' -> spaceRoot databases })).
     st tearRootTempAt: 6.
     st tryLockRoot.
-    [st replaceRoot: (PBRootRecord segment: sp segmentBytes offset: sp offset epoch: root epoch + 1)]
+    [st replaceRoot: (PBRootRecord version: (PBFormat rootVersionOver: { root version. PBFormat writeVersion })
+       segment: sp segmentBytes offset: sp offset epoch: root epoch + 1)]
       on: PBUnexpectedError do: [:e | nil].
     st unlockRoot].
   mode = 'crash-tail' ifTrue: [

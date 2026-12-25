@@ -1,4 +1,5 @@
-"""The guide's worked plans, planned by proto_db at v2.0.0rc4 (ruling CR10, plan Task 7 Step 5b).
+"""The guide's worked plans, planned by proto_db at v2.0.0rc6 (ruling CR10, plan Task 7 Step 5b; v2.0.0rc4
+until phase 4 Task 17, whose output was identical, decision P4-92).
 
 Usage: python py_guide_plans.py
 
@@ -11,7 +12,7 @@ model estimate the guide quotes: the costs and rows of the nodes of proto_db's o
 removed, or the candidate built from proto_db's plan classes), and the differences the text quotes
 (a descent, a sort's increment). Floats are printed with repr, so a figure can be compared within
 plan call IP8. tests/docs/guide_plans.sh compares the guide's text with this output. Refuses to
-run unless the imported proto_db is the commit tests/interop/setup_venv.sh pins.
+run unless the imported proto_db is the commit tests/interop/setup_venv_rc6.sh pins (tests/interop/env.sh).
 """
 import sys
 from pathlib import Path
@@ -29,14 +30,14 @@ HERE = Path(__file__).resolve().parent
 
 def check_pinned() -> None:
     import proto_db
-    setup = HERE / "setup_venv.sh"
+    setup = HERE / "setup_venv_rc6.sh"
     pinned = next((line.split('"')[1] for line in setup.read_text().splitlines()
                    if line.startswith('TAG_COMMIT="')), None)
     held_file = Path(proto_db.__file__).resolve().parent.parent / ".commit"
     held = held_file.read_text().strip() if held_file.is_file() else None
     if not pinned or not held or not held.startswith(pinned):
         sys.exit(f"py_guide_plans: proto_db at {Path(proto_db.__file__).parent} is commit {held or 'unknown'}, "
-                 f"not the pinned {pinned} of setup_venv.sh; run it through the interop venv")
+                 f"not the pinned {pinned} of setup_venv_rc6.sh; run it through the interop venv")
 
 
 def people(n):

@@ -8,7 +8,7 @@ to collect criticism, not a finished product.
 ## Run it
 
 ```bash
-tests/interop/setup_venv.sh                 # once: the pinned `proto_db` and msgpack, in a venv
+tests/interop/setup_venv_rc6.sh             # once: the pinned `proto_db` v2.0.0rc6 and msgpack, in a venv
 PROTOST=/path/to/protost examples/erp/run_demo.sh
 ```
 

@@ -1,7 +1,7 @@
 """Lesson 11, Python's step: read what protoST wrote, then commit to the same directory.
 
 Usage: python 11_python_side.py <directory>
-Run by 11_python_interop.sh with the pinned proto_db (tests/interop/setup_venv.sh).
+Run by 11_python_interop.sh with the pinned proto_db v2.0.0rc6 (tests/interop/setup_venv_rc6.sh, env.sh).
 
 The record type is declared under the same language-neutral name as in protoST
 (``tutorial.interop.Book``); that name is what the file holds. Every read is asserted, so a

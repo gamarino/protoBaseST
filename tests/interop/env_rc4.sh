@@ -1,6 +1,10 @@
-# Sourced by the interop tests kept on proto_db v2.0.0rc4 (P4-20: a harness that reads a space rc4 wrote, each
-# listed in the Task 17 commit). Sets PY, PYTHONPATH and PROTOST, or skips (exit 77) without the venv;
-# a venv that holds another ProtoBase than setup_venv.sh pins fails (exit 1).
+# Sourced by what stays on proto_db v2.0.0rc4 after phase 4 Task 17 moved the interop harnesses to v2.0.0rc6
+# (env.sh; P4-20, decision P4-92), each a legacy read or write of a version-4 space: rc4_space_to_rc6.sh (rc4
+# writes the space rc6 reads), standalone_into_cluster.sh (rc4 writes the standalone space a cluster converts,
+# until Task 19 brings version-7 spaces into a cluster), and the recorders of rc4 vectors
+# (tests/conformance/fetch_query_vectors.sh, fetch_vector_math_vectors.sh, fetch_rkd_v4_seeds.sh). Sets PY,
+# PYTHONPATH and PROTOST, or skips (exit 77) without the venv; a venv that holds another ProtoBase than
+# setup_venv.sh pins fails (exit 1).
 _interop_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ ! -x "$_interop_dir/.venv/bin/python" || ! -d "$_interop_dir/.venv/protobase/proto_db" ]]; then
     echo "SKIP: venv missing (run tests/interop/setup_venv.sh)"

@@ -69,21 +69,21 @@ lesson check: 'a cluster directory (no cluster mode here)'
     signals: PBNotSupportedError containing: 'cluster' during: [PBFileStorage path: dir pathString].
 ```
 
-A space written by `proto_db` 2.0.0rc6 at format 5 to 8 opens and reads, but protoBaseST 0.5.0
-writes format 4 only: every commit that writes to it, and every `newDatabase:`, is refused, with a
-text that names the space's format and the phase that will write it. Nothing is published; nothing
-is saved either, unless `proto_db` upgrades the space while the commit is in flight (see
-[the deviations](../deviations.md)):
+A space written by `proto_db` 2.0.0rc6 at format 5 to 8 opens, reads and takes commits (protoBaseST
+0.6.0 marks every root it publishes version 7, as rc6 does). What it refuses there is a write that
+`proto_db` checks in its semantic layer, such as a semantic session over a transaction: the text names
+the rc6 check and phase 5, which ports those checks (see [the deviations](../deviations.md)):
 
 ```smalltalk
 space := PBObjectSpace storage: (PBFileStorage path: v7 pathString).
 lesson check: 'a space of format 7 is read' isTrue: space listDatabases notEmpty.
-lesson check: 'a write to a space of format 7 (format 4 is the one written)'
-    signals: PBNotSupportedError containing: 'phase 4 of the rc6 parity programme' during: [space newDatabase: 'mine'].
+lesson check: 'a write proto_db''s semantic layer checks (a semantic session over a transaction)'
+    signals: PBNotSupportedError containing: 'phase 5' during: [
+      PBSemanticSession on: (space openDatabase: space listDatabases first) newTransaction].
 ```
 
 `PBNotSupportedError` means valid data or a valid operation outside what the prototype handles:
-a cluster directory, a write to a space of format 5 to 8, a write to a collection holding an index of an unknown kind (equality,
+a cluster directory, a write the semantic layer checks, a write to a collection holding an index of an unknown kind (equality,
 range and vector indexes are maintained, [chapter 17](17-indexes.md)), a wall clock in an IANA time
 zone (protoST has no time-zone database), a record of a type with no class here beyond reading its
 attributes. Data that is damaged is `PBCorruptionError`. The complete list, with the cost of each

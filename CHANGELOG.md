@@ -28,6 +28,25 @@
 
 ### Changed (incompatible)
 
+- **Spaces of format 5 to 8 are written; every root is published at version 7 or above** (phase 4, Task 17;
+  `proto_db` rc6 R50, R52, R59, R63, P-G; decision P4-92). A commit and `newDatabase:` over a space whose root is
+  version 5 to 8 are published, where they were `PBNotSupportedError` (P4-53, lifted). Every root a space without
+  a coordinator publishes takes `PBFormat rootVersionOver:` (the highest of 7, the replaced root's version and the
+  segment version 4), so the upgrade is one way: `proto_db` rc4 and earlier refuse such a space, and protoBaseST
+  0.5.0 reads it and refuses to write it. Segments stay format 4; a value needing a later feature is kept by pointer
+  or refused naming phase 5, as before. `PBFileStorage >> replaceRoot:` refuses a record below the current root's
+  version (`PBValidationError`). A semantic session over a transaction and `PBBoundIntent >> invoke:` are refused
+  with a new text, `PBNotSupportedError semanticGateText:`, naming the rc6 check (the semantic layer's write-time
+  checks are phase 5). New: `PBFormat rootWriteVersion` and `rootVersionOver:`, `PBRootRecord class >>
+  version:segment:offset:epoch:`, `PBNotSupportedError class >> semanticGateText:`. A cluster still writes
+  version-4 roots and refuses a base above 4 until Task 19, so it no longer takes a standalone space this version
+  wrote; `PBFormat writeRefusalFor:` is now the cluster's text. The parents of a record decoded under the space
+  root are recognised by class identity (P-C, probed). The interop harnesses run against `proto_db` v2.0.0rc6
+  (`tests/interop/env.sh`); the legacy rc4 reads and writes use `env_rc4.sh`. The concurrency table runs its 31
+  cases in both roles; `index_both_directions.sh` carries a unique index. New tests: `root_format7.st` (the
+  format-7 rows of rc6 `test_format_v7.py`, `test_format.py` and `test_format_features.py`),
+  `semantic_write_gate.st`, `tests/interop/v050_refuses_v7.sh`, `tests/interop/rc4_space_to_rc6.sh`.
+
 - **Range scans and key windows record the range they read** (phase 4, Task 15; `proto_db` rc6 R20-R22, R67,
   R68, A-2; decisions P4-83 to P4-87). A scan of a `PBRangeIndex` by `<`, `<=`, `>`, `>=` or a between operator
   records a `PBKeyRange` over the index keys it scanned, and a limit over the scan of a `PBDictionary` (a

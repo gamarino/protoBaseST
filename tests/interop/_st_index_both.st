@@ -8,11 +8,12 @@
  read-modify-writes change runs, and the content lines), in protoBaseST. check runs validate on every root (its structure
  and every index against the elements), then, for every index and every orderable key among the
  elements, compares countOfKey: with the occurrences a scan of the elements finds under that key
- (order keys compared, so 1, 1.0 and Decimal 1 are one key); it prints one summary line per root.
+ (order keys compared, so 1, 1.0 and Decimal 1 are one key), and checks that a unique index refuses a
+ duplicate (PBValidationError); it prints one summary line per root.
  Any failure is an error (a non-zero exit)."
 Import from: 'protobase'.
 
-| mode dir extractor record definitions withIndexes space db tr roots find eqw r a b n key okey sorted render |
+| mode dir extractor record definitions withIndexes space db tr roots find eqw r a b n key okey sorted render unique |
 mode := Smalltalk arguments first.
 dir := Smalltalk arguments at: 2.
 extractor := 'interop.both.w'.
@@ -61,6 +62,7 @@ mode = 'make' ifTrue: [
       s := s add: x.
       bag := bag add: x.
       i \\ 2 = 0 ifTrue: [bag := bag add: x]].
+    d := d addIndex: (PBEqualityIndex name: 'uq_n' keySpec: (PBKeySpec path: 'n') unique: true).
     roots with: { lst. d. h. s. bag } do: [:name :coll | t setRootObject: name value: (withIndexes value: coll)]]].
 
 mode = 'change' ifTrue: [
@@ -120,9 +122,14 @@ mode = 'check' ifTrue: [
           ^ Error signal: name , '.' , indexName , ': countOfKey: ' , k printString , ' answers '
             , (index countOfKey: k) printString , ', a scan finds ' , scanned printString].
         lookups := lookups + 1]].
+    unique := coll indexNames select: [:x | (coll getIndex: x) isUnique].
+    unique do: [:x |
+      ([coll setAt: 1000 value: elements first. true] on: PBValidationError do: [:e | e return: false])
+        ifTrue: [^ Error signal: name , '.' , x , ': a duplicate was accepted']].
     ('checked ' , name , ': ' , coll count printString , ' elements, indexes '
       , (coll indexNames inject: '' into: [:acc :x | acc isEmpty ifTrue: [x] ifFalse: [acc , ',' , x]])
-      , ', ' , lookups printString , ' key counts equal to scans') displayNl].
+      , ', ' , lookups printString , ' key counts equal to scans'
+      , (unique isEmpty ifTrue: [''] ifFalse: [', unique ' , (unique inject: '' into: [:acc :x | acc isEmpty ifTrue: [x] ifFalse: [acc , ',' , x]]) , ' refuses a duplicate'])) displayNl].
   tr abort].
 
 mode = 'content' ifTrue: [

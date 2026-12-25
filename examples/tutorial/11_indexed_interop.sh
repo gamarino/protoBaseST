@@ -9,7 +9,7 @@
 # proto_db then validates every index against a scan, plans the same queries with the same indexes
 # (a VectorSearch answering what a brute force answers), and its verifier accepts the directory.
 #
-# Needs the pinned proto_db in tests/interop/.venv (tests/interop/setup_venv.sh). Without it
+# Needs the pinned proto_db v2.0.0rc6 in tests/interop/.venv-rc6 (tests/interop/setup_venv_rc6.sh, through env.sh). Without it
 # the lesson is skipped (exit 77), as the interop tests are.
 # Run it: PROTOST=<the protost binary> examples/tutorial/11_indexed_interop.sh
 set -eu

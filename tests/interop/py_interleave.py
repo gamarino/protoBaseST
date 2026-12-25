@@ -7,9 +7,10 @@ commit    one-shot, for _st_interleave.st st-first: x = 'py' and 'py' added to t
           read-modify-write)
 py-first  transaction A reads x and B adds 'py2' to tags (a read-modify-write); protoST
           commits in between (_st_interleave.st commit, run as a subprocess: x = 'st2' and
-          'st2' added to tags); then A's commit is ProtoConflictError, and so is B's: the
-          proto_db the venv holds (setup_venv.sh's pin) validates a read root as a whole, and
-          protoST changed tags (rc6 composes the two keys, as protoBaseST does in st-first)
+          'st2' added to tags); then A's commit is ProtoConflictError, and B's commits: proto_db
+          v2.0.0rc6 (the interop reference since phase 4 Task 17, env.sh) validates the key B read
+          and wrote, which protoST did not change, and composes the two keys (R34), as protoBaseST
+          does in st-first. Under v2.0.0rc4 B conflicted (it validated the read root as a whole).
 
 The writes to tags read it first: a blind write replaces a root in protoBaseST and rc6 (R11, the
 blind-write merge retired).
@@ -68,10 +69,10 @@ def py_first(directory):
             outcome = "committed"
         except ProtoConflictError:
             outcome = "conflict"
-        check("B read tags, which protoST changed (the venv's proto_db validates the whole root)", outcome, "conflict")
+        check("B read tags, which protoST changed at another key (rc6 composes the keys, R34)", outcome, "committed")
         tr = db.new_transaction()
         check("x is protoST's", tr.get_root_object("x"), "st2")
-        check("tags hold protoST's key, not B's", sorted(tr.get_root_object("tags").keys()), ["a", "py", "st", "st2"])
+        check("tags hold protoST's key and B's", sorted(tr.get_root_object("tags").keys()), ["a", "py", "py2", "st", "st2"])
         tr.abort()
     finally:
         space.close()

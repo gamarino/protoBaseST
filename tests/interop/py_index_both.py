@@ -10,8 +10,9 @@ Usage: python py_index_both.py make <directory>      a new space with the indexe
 The records: record(i) is a DBObject with n = i, w = i % 4 and v = i % 5 (i % 4 = 0), 's<i % 3>'
 (i % 4 = 1), None (i % 4 = 2), absent (i % 4 = 3). The index definitions: 'eq_v' (EqualityIndex
 on the path 'v'), 'rg_w' (RangeIndex on the extractor 'interop.both.w', the path 'w'), 'rg_n'
-(RangeIndex on the path 'n'); the changes add 'eq_w' (EqualityIndex on 'w') and 'eq_v2'
-(EqualityIndex on 'v'), and remove 'rg_n'.
+(RangeIndex on the path 'n'), and on 'dict' only 'uq_n' (a unique EqualityIndex on the path 'n': every
+value of 'dict' is a record of its own n; pre-flight F18, phase 4 Task 17); the changes add 'eq_w'
+(EqualityIndex on 'w') and 'eq_v2' (EqualityIndex on 'v'), and remove 'rg_n'.
 
 make: one transaction on a new database 'both' writes the roots 'list' (List of records 0..19),
 'dict' and 'hash' (Dictionary and HashDictionary, key i -> record i), 'set' (Set of the records)
@@ -31,7 +32,8 @@ check: validate() on every root (structure and every index against the elements)
 index answers like a scan: for every key among the elements, the plan of Term(path, '==', key)
 returns exactly the elements whose key equals it, and for a range index the plan of
 Term(path, '>=', k) too for every orderable key k (tests/concurrency/test_indexed_roots.py
-assert_index_matches_scan). Prints one summary line per root.
+assert_index_matches_scan). A unique index must refuse a duplicate: setting a new key of 'dict' to an
+element already there is ProtoValidationError. Prints one summary line per root.
 
 content: per root, its kind, count, index names and the sorted (n, occurrences) of its elements
 (by key for the dictionaries): what both implementations and both directions must agree on.
@@ -44,6 +46,7 @@ from proto_db.collections.hash_dictionaries import HashDictionary
 from proto_db.collections.lists import List
 from proto_db.collections.sets import CountedSet, Set
 from proto_db.core.dbobject import DBObject
+from proto_db.errors import ProtoValidationError
 from proto_db.indexing import EqualityIndex, KeySpec, RangeIndex, register_extractor
 from proto_db.values import MISSING
 from proto_db.query.terms import Term, is_orderable
@@ -94,6 +97,7 @@ def make(directory):
             bag = bag.add(r)
             if r.n % 2 == 0:
                 bag = bag.add(r)
+        d = d.add_index(EqualityIndex("uq_n", KeySpec.path("n"), unique=True))
         for name, coll in zip(ROOTS, [lst, d, h, s, bag]):
             tr.set_root_object(name, with_indexes(coll))
         tr.commit()
@@ -181,7 +185,15 @@ def check(directory):
                     if planned != scanned:
                         raise SystemExit(f"py_index_both.py: {name}.{index_name}: {term} planned {planned}, scanned {scanned}")
                     lookups += 1
-            print(f"checked {name}: {coll.count} elements, indexes {','.join(coll.index_names())}, {lookups} lookups equal to scans")
+            unique = [n for n in coll.index_names() if getattr(coll.get_index(n), "_is_unique", lambda: False)()]
+            for index_name in unique:
+                try:
+                    coll.set_at(1000, elements[0])
+                    raise SystemExit(f"py_index_both.py: {name}.{index_name}: a duplicate was accepted")
+                except ProtoValidationError:
+                    pass
+            refused = f", unique {','.join(unique)} refuses a duplicate" if unique else ""
+            print(f"checked {name}: {coll.count} elements, indexes {','.join(coll.index_names())}, {lookups} lookups equal to scans{refused}")
         tr.abort()
     finally:
         space.close()

@@ -5,8 +5,9 @@
 # the side owning transaction A starts A (which reads x) and B (a read-modify-write of 'tags'),
 # runs the other language's one-shot commit as a subprocess (it changes x and adds its own key to
 # 'tags'), then commits A, which must conflict, and B, whose outcome is its own engine's: protoST
-# composes the two keys (rc6 R34), the proto_db the venv holds conflicts (it validates the read
-# root as a whole). Both assignments run: protoST first, then ProtoBase first, on one space. Exit 77 without the interop venv.
+# composes the two keys (rc6 R34), and so does proto_db v2.0.0rc6, the interop reference since phase 4
+# Task 17 (env.sh; under v2.0.0rc4 B conflicted, as rc4 validated the read root as a whole). Both
+# assignments run: protoST first, then ProtoBase first, on one space. Exit 77 without the interop venv.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"

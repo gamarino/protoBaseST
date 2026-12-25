@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The guide's worked plans equal proto_db's (ruling CR10; indexed queries, plan Task 7 Step 5b).
 # Every model estimate the guide quotes for a worked plan must be proto_db's own planner output for
-# the same data: tests/interop/py_guide_plans.py builds that data with proto_db v2.0.0rc4 and prints
+# the same data: tests/interop/py_guide_plans.py builds that data with proto_db v2.0.0rc6 (v2.0.0rc4 until
+# phase 4 Task 17, the same output) and prints
 # '<key> <value>' for each figure (the costs and rows of its plans, of the rejected candidates, and
 # the differences the text quotes). The table below ties each quoted figure to its key: an entry is
 # a file, the keys, and the text around the figure(s), each figure written {} (whitespace, line
@@ -27,7 +28,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-[[ -x "$REPO/tests/interop/.venv/bin/python" && -d "$REPO/tests/interop/.venv/protobase/proto_db" ]] || {
+[[ -x "$REPO/tests/interop/.venv-rc6/bin/python" && -d "$REPO/tests/interop/.venv-rc6/protobase/proto_db" ]] || {
     echo "SKIP: no interop venv"; exit 77; }
 # shellcheck source=../interop/env.sh
 source "$REPO/tests/interop/env.sh"

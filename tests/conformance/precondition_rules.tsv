@@ -55,20 +55,20 @@ R46	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.
 R47	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R48	covered	tests/unit/precondition_list.st,tests/unit/linked_collections.st,tests/unit/tree_diff.st,tests/unit/delta_equivalence.st
 R49	covered	tests/unit/precondition_indexes.st,tests/unit/purity_under_root.st,tests/unit/unique_index.st
-R50	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
+R50	covered	tests/unit/root_format7.st,tests/interop/v050_refuses_v7.sh,tests/unit/write_refused.st
 R51	planned:19	tests/unit/cluster_preconditions.st
-R52	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
+R52	covered	tests/unit/root_format7.st,tests/interop/rc4_space_to_rc6.sh,tests/unit/write_refused.st
 R53	n/a protoBaseST never had the intents mode	-
 R54	n/a protoBaseST never had the intents mode	-
 R55	covered	tests/unit/precondition_leftovers.st,tests/interop/leftover_reserved_rc6.sh
 R56	planned:18	tests/interop/concurrency_scenarios_crossed.sh
 R57	n/a informative list of files, not a rule	-
 R58	covered	tests/unit/purity_under_root.st,tests/unit/idx_merge_extractor.st,tests/unit/precondition_sets.st
-R59	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
+R59	covered	tests/unit/root_format7.st,tests/interop/v050_refuses_v7.sh,tests/interop/concurrency.sh
 R60	planned:18	tests/interop/concurrency_scenarios_crossed.sh
 R61	planned:18	tests/interop/concurrency_scenarios_crossed.sh
 R62	n/a superseded by this port of the model	-
-R63	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
+R63	covered	tests/unit/root_format7.st,tests/unit/write_refused.st,tests/unit/write_refused_race.st,tests/unit/store_replace_root_refused.st,tests/unit/bytes_pinned.st
 R64	covered	tests/unit/prepass.st,tests/unit/prepass_behaviour.st
 R65	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/conformance/concurrency_scenarios_group.sh,tests/unit/prepass_behaviour.st
 R66	covered	tests/unit/read_log.st
@@ -89,7 +89,7 @@ P-C	covered	tests/unit/purity_under_root.st,tests/unit/extractor_purity.st,tests
 P-D	covered	tests/unit/prepass.st
 P-E	covered	tests/unit/precondition_read_paths.st,tests/unit/precondition_ranges.st
 P-F	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st
-P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
+P-G	covered	tests/unit/bytes_pinned.st,tests/interop/rc4_space_to_rc6.sh,tests/interop/unique_index_bytes.sh,tests/unit/semantic_write_gate.st
 5.counted.counted_set	covered	tests/unit/precondition_sets.st,tests/unit/precondition_counters.st
 5.counted.repeated_keys_dictionary	n/a deviation: P4-10 RepeatedKeysDictionary writes are phase 7	-
 5.dictionary.remove_at	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st

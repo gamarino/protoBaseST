@@ -448,7 +448,7 @@ accepts what protoBaseST writes:
 python -m proto_db.tools.verify DIR
 ```
 
-Its prerequisites: `proto_db` at `v2.0.0rc4` importable (`v2.0.0rc2` before the cluster branch; `tests/interop/setup_venv.sh` builds a venv
+Its prerequisites: `proto_db` at `v2.0.0rc6` importable (`v2.0.0rc4` until phase 4 Task 17, `v2.0.0rc2` before the cluster branch; `tests/interop/setup_venv_rc6.sh` builds a venv
 with it), `msgpack` 1.2.0 or newer, and `DIR` the path the script's `dir` holds
 (`dir pathString`, under `FileSystem temp`). Run it **before the last block of section 15**: that
 block closes the space and deletes the directory.

@@ -217,7 +217,7 @@ seeded operations in both languages and compare the dumps, and by this lesson's 
 The lesson needs the pinned `proto_db` in a venv; without it, it is skipped (exit 77):
 
 ```sh
-PYTHON=python3.14 tests/interop/setup_venv.sh
+PYTHON=python3.14 tests/interop/setup_venv_rc6.sh
 PROTOST=../protoST/build_release/protost examples/tutorial/11_python_interop.sh
 ```
 

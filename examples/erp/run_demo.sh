@@ -2,7 +2,7 @@
 # The ERP demo: Python and protoST on one database directory (design spec 10.8).
 # Runs the four steps in order on a fresh temporary directory, checks that both languages
 # print the report in expected_report.txt, and prints 'demo ok'. Skipped (exit 77) without
-# the interop venv (tests/interop/setup_venv.sh). Environment: PROTOST (default: protost).
+# the interop venv (tests/interop/setup_venv_rc6.sh, through env.sh). Environment: PROTOST (default: protost).
 set -eu
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
