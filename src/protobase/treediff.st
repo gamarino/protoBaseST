@@ -27,6 +27,9 @@ node visits), not by the size of the trees.
                           buckets that changed are compared, member by member; aBlock answers the
                           member an entry holds, and members are identified by order key, as the
                           collection's own lookup identifies them; rc6 changed_bucket_members
+  PBTreeDiff changedKeysIn: aRange from: oldRoot to: newRoot
+                          the keys inside the PBKeyRange aRange whose entry differs between the two keyed
+                          trees, each walked over the range only; rc6 range_holds
   PBTreeDiff changedPositionsFrom: oldRoot to: newRoot stop: anInteger
                           the positions 0 <= p < anInteger whose stored item differs by token
                           between two positional trees that both hold at least anInteger items,
@@ -182,6 +185,40 @@ PBTreeDiff class >> _bucketEntries: aBucket elementOf: aBlock
     (map includesKey: okey) ifFalse: [order addLast: okey].
     map at: okey put: entry].
   ^ { order. map }.
+
+"The keys inside aRange (a PBKeyRange) whose entry differs between the keyed trees oldRoot and newRoot: present
+ in one only, or stored with another token (rc6 range_holds over changed_keys), an Array in key order. The same
+ subtree (sameSubtree:as:) answers none at once; otherwise each tree is walked over the range only (PBAvl
+ nodeDo:over:fromOrderKey:..., O(log n + k) nodes, k the entries inside the range) and the two key-ordered
+ streams are merged by order key. The stored values are compared by token, never loaded (a PBValueBox or a
+ members tree by its pointer)."
+PBTreeDiff class >> changedKeysIn: aRange from: oldRoot to: newRoot
+  | olds news out i j a b c |
+  (self sameSubtree: oldRoot as: newRoot) ifTrue: [^ #()].
+  olds := self _entriesOf: oldRoot in: aRange.
+  news := self _entriesOf: newRoot in: aRange.
+  out := OrderedCollection new.
+  i := 1. j := 1.
+  [i <= olds size or: [j <= news size]] whileTrue: [
+    a := i <= olds size ifTrue: [olds at: i] ifFalse: [nil].
+    b := j <= news size ifTrue: [news at: j] ifFalse: [nil].
+    c := a isNil ifTrue: [1] ifFalse: [b isNil ifTrue: [-1] ifFalse: [(a at: 1) compareWith: (b at: 1)]].
+    c < 0 ifTrue: [out addLast: (a at: 2). i := i + 1].
+    c > 0 ifTrue: [out addLast: (b at: 2). j := j + 1].
+    c = 0 ifTrue: [
+      (PBTokens same: (a at: 3) as: (b at: 3)) ifFalse: [out addLast: (b at: 2)].
+      i := i + 1. j := j + 1]].
+  ^ out asArray.
+
+"{ order key. key. token of the stored value } of every entry of the keyed tree aRoot inside aRange, in key
+ order."
+PBTreeDiff class >> _entriesOf: aRoot in: aRange
+  | out |
+  out := OrderedCollection new.
+  PBAvl nodeDo: [:node | out addLast: { node orderKey. node key. PBTokens of: node storedValue }]
+    over: (aRoot _pbKeyNodeIn: self) fromOrderKey: aRange low inclusive: aRange lowInclusive
+    toOrderKey: aRange high inclusive: aRange highInclusive.
+  ^ out asArray.
 
 PBTreeDiff class >> changedPositionsFrom: oldRoot to: newRoot stop: anInteger
   | out old new position a b |

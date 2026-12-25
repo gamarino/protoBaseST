@@ -128,16 +128,22 @@ PBPlanner class >> plan: aSource where: aCondition orderBy: aKeys limit: aLimit 
   (pair at: 3) isNil ifFalse: [self _recordReads: plan of: (pair at: 3)].
   ^ plan.
 
-"=== the reads of a linked collection (rc6 planner.py _record_reads, _fine_reads; spec sections 6 and 7, B4) ===
+"=== the reads of a linked collection (rc6 planner.py _record_reads, _fine_reads; spec sections 6 and 7, B4, R67, R68) ===
 
  Planning a query over a collection a transaction got from a root is a read of it, recorded once the plan
  is built; planning itself (estimates, index lookups) records nothing. The planner consults the index
- definitions: the #indexDefs unit. A plan whose every access path is a key-group lookup -- a
- PBEqualityIndex or PBRangeIndex of the collection's own (identity, and of exactly those engine classes:
- the group token is the engine's) answering == or in, under any PBFilter, PBBlockFilter, PBSort, PBLimit,
- PBUnion or PBIntersect -- reads only those groups: one #indexGroup unit per key, expecting the group the
- base collection holds (R18, R28). Any other plan (a scan, !=, a presence term, a range scan or a window,
- which Task 15 makes fine, an ordered or a vector scan) records the whole collection."
+ definitions: the #indexDefs unit. A plan whose every access path is fine reads only what those paths read,
+ under any PBFilter, PBBlockFilter, PBSort, PBLimit, PBUnion or PBIntersect:
+  - a key-group lookup -- a PBEqualityIndex or PBRangeIndex of the collection's own (identity, and of exactly
+    those engine classes: the group token is the engine's) answering == or in: one #indexGroup unit per key,
+    expecting the group the base collection holds (R18, R28);
+  - a PBRangeIndex range scan (<, <=, >, >= and the between operators): the range of index keys it scans, one
+    PBKeyRange naming the index, its bounds the order keys of the scan within the operand's type rank (R68);
+  - a positional window over the collection's own scan (a PBLimit directly over it) when the collection is a
+    PBDictionary: the range from the first key to the window's last one, or the whole collection when the
+    window reaches the end (PBDictionary >> _recordWindowFrom:to:; R68, A-2).
+ Any other plan (a scan, !=, a presence term, an ordered or a vector scan, a window over another class)
+ records the whole collection."
 
 PBPlanner class >> _recordReads: aPlan of: aCollection
   | link reads base |
@@ -147,26 +153,47 @@ PBPlanner class >> _recordReads: aPlan of: aCollection
   reads := OrderedCollection new.
   (aCollection _isWhole not and: [self _fineReads: aPlan of: aCollection into: reads]) ifFalse: [
     ^ PBLinking recordWhole: aCollection].
-  base := link transaction _baseRootValue: link root.
-  reads do: [:read | | unit |
-    unit := PBUnit kind: #indexGroup root: link root key: (read at: 2) index: (read at: 1).
-    (link transaction _readLog includes: unit) ifFalse: [
-      PBLinking recordRead: aCollection unit: unit expected: (base _indexGroupToken: (read at: 1) key: (read at: 2))]].
+  reads do: [:read | | kind |
+    kind := read at: 1.
+    kind = 'group' ifTrue: [ | unit |
+      unit := PBUnit kind: #indexGroup root: link root key: (read at: 3) index: (read at: 2).
+      (link transaction _readLog includes: unit) ifFalse: [
+        base isNil ifTrue: [base := link transaction _baseRootValue: link root].
+        PBLinking recordRead: aCollection unit: unit
+          expected: (base _indexGroupToken: (read at: 2) key: (read at: 3))]].
+    kind = 'range' ifTrue: [
+      PBLinking recordRange: aCollection index: (read at: 2) low: (read at: 3) high: (read at: 4)
+        lowInclusive: (read at: 5) highInclusive: (read at: 6) covers: nil].
+    kind = 'window' ifTrue: [aCollection _recordWindowFrom: (read at: 2) to: (read at: 3)]].
 
-"Whether every access path of aPlan is a key-group lookup on aCollection's own index (rc6 _fine_reads),
- its { index name. key } reads added to aReads."
+"The operators a PBRangeIndex answers by a scan of one range of its key groups (rc6 keyed.py _RANGE_OPS)."
+PBPlanner class >> rangeOperators
+  ^ #('<' '<=' '>' '>=' 'between[]' 'between()' 'between(]' 'between[)').
+
+"Whether every access path of aPlan is fine on aCollection (rc6 _fine_reads, the section comment), its reads
+ added to aReads: { 'group'. index name. key }, { 'range'. index name. low. high. include low. include high }
+ (order keys) or { 'window'. start. stop or nil }."
 PBPlanner class >> _fineReads: aPlan of: aCollection into: aReads
-  | term index cls |
+  | term index cls range stop |
   (aPlan isKindOf: PBIndexPlan) ifTrue: [
     term := aPlan term.
     index := aPlan index.
     term isNil ifTrue: [^ false].
     (aCollection _indexes isNil or: [(aCollection _indexes get: index name) ~~ index]) ifTrue: [^ false].
     cls := index class.
-    ((cls == PBEqualityIndex or: [cls == PBRangeIndex]) and: [term op = '==' or: [term op = 'in']])
-      ifFalse: [^ false].
-    (term op = '==' ifTrue: [{ term value }] ifFalse: [term value asArray]) do: [:k |
-      aReads addLast: { index name. k }].
+    ((cls == PBEqualityIndex or: [cls == PBRangeIndex]) and: [term op = '==' or: [term op = 'in']]) ifTrue: [
+      (term op = '==' ifTrue: [{ term value }] ifFalse: [term value asArray]) do: [:k |
+        aReads addLast: { 'group'. index name. k }].
+      ^ true].
+    (cls == PBRangeIndex and: [self rangeOperators includes: term op]) ifTrue: [
+      range := index _rangeOf: term.
+      aReads addLast: { 'range'. index name } , range.
+      ^ true].
+    ^ false].
+  ((aPlan isKindOf: PBLimit) and: [(aPlan source isKindOf: PBCollectionScan)
+      and: [aPlan source collection == aCollection and: [aCollection isKindOf: PBDictionary]]]) ifTrue: [
+    stop := aPlan limit isNil ifTrue: [nil] ifFalse: [aPlan offset + aPlan limit].
+    aReads addLast: { 'window'. aPlan offset. stop }.
     ^ true].
   ((aPlan isKindOf: PBFilter) or: [(aPlan isKindOf: PBBlockFilter) or: [(aPlan isKindOf: PBSort)
       or: [aPlan isKindOf: PBLimit]]]) ifTrue: [^ self _fineReads: aPlan source of: aCollection into: aReads].

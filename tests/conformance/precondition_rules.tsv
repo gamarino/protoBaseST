@@ -23,9 +23,9 @@ R16	covered	tests/unit/precondition_list.st,list_insert_at_takes_the_whole_list
 R17	covered	tests/unit/dict_positions.st,tests/unit/precondition_dictionary.st
 R18	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R19	covered	tests/unit/precondition_list.st
-R20	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
-R21	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
-R22	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
+R20	covered	tests/unit/precondition_read_paths.st,tests/unit/precondition_mutable_object.st
+R21	covered	tests/unit/precondition_read_paths.st,tests/unit/precondition_mutables.st
+R22	covered	tests/unit/precondition_read_paths.st,tests/unit/precondition_indexes.st
 R22.cache	n/a deviation: IQ3 protoBaseST has no query result cache	-
 R22.semantic	deferred phase-5 semantic sessions over transactions are refused until then	-
 R23	covered	tests/unit/precondition_transactions.st,tests/unit/precondition_mutables.st
@@ -72,12 +72,12 @@ R63	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,test
 R64	covered	tests/unit/prepass.st,tests/unit/prepass_behaviour.st
 R65	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/conformance/concurrency_scenarios_group.sh,tests/unit/prepass_behaviour.st
 R66	covered	tests/unit/read_log.st
-R67	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
-R68	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
+R67	covered	tests/unit/precondition_ranges.st,tests/unit/delta_equivalence.st,tests/unit/linked_collections.st,range_scan_conflicts_inside_its_range,range_scan_composes_outside_its_range
+R68	covered	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st,range_scan_conflicts_inside_its_range,range_scan_composes_outside_its_range
 R69	covered	tests/unit/index_catch_up.st,tests/unit/purity_under_root.st,tests/unit/linked_collections.st,tests/unit/delta_equivalence.st
 R70	planned:22	-
 A-1	covered	tests/unit/precondition_list.st,tests/unit/delta_equivalence.st
-A-2	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
+A-2	covered	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 A-3	covered	tests/unit/precondition_sets.st,tests/unit/purity_under_root.st
 A-4	covered	tests/unit/dict_positions.st
 A-5	covered	tests/unit/index_catch_up.st
@@ -87,7 +87,7 @@ P-A	planned:16	tests/unit/serializability.st
 P-B	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 P-C	covered	tests/unit/purity_under_root.st,tests/unit/extractor_purity.st,tests/unit/linked_collections.st
 P-D	covered	tests/unit/prepass.st
-P-E	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
+P-E	covered	tests/unit/precondition_read_paths.st,tests/unit/precondition_ranges.st
 P-F	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,tests/interop/v050_refuses_v7.sh
 5.counted.counted_set	covered	tests/unit/precondition_sets.st,tests/unit/precondition_counters.st
@@ -118,7 +118,7 @@ P-G	planned:17	tests/unit/root_format7.st,tests/unit/semantic_write_gate.st,test
 6.linked.key_at_position_position_of	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 6.linked.list_get_at	covered	tests/unit/precondition_list.st,list_get_at_conflicts_with_set_at,list_get_at_composes_with_append
 6.linked.persisted_elsewhere	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-6.linked.queries	planned:15	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
+6.linked.queries	covered	tests/unit/precondition_read_paths.st,tests/unit/precondition_ranges.st,tests/unit/precondition_indexes.st,range_scan_conflicts_inside_its_range,range_scan_composes_outside_its_range
 6.linked.rkd_get_at_has	covered	tests/unit/precondition_sets.st
 6.linked.set_has	covered	tests/unit/precondition_sets.st
 6.transaction.get_mutable	covered	tests/unit/precondition_mutables.st,get_mutable_conflicts_with_change,get_mutable_absent_conflicts_with_creation

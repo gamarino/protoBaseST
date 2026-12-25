@@ -22,6 +22,10 @@ tokens are compared with the format's comparisons only (PBKeys orderKey:, PBKeys
                           a range invariant (R67): l and h are PBOrderKeys, nil when unbounded
   aRange includesOrderKey: anOrderKey
                           whether anOrderKey lies inside the range (rc6 _in_range)
+  aRange isViolatedBy: aCollectionOfKeys
+                          whether a key of the collection lies inside the range, by order key (rc6
+                          range_violated)
+  aRange unit             the #range unit naming the range in a conflict
   PBTokens of: aValue     the token of a value (R6)
   PBTokens same: a as: b  whether two tokens denote the same value
   PBTokens absent         the token of an absent unit (#absent)
@@ -34,6 +38,7 @@ tokens are compared with the format's comparisons only (PBKeys orderKey:, PBKeys
   PBReadLog record: aUnit expected: aToken in: anAtom
   PBReadLog record: aUnit expected: aToken in: anAtom reading: aReader writing: aWriter
   PBReadLog recordRange: aRange covers: anOtherOrNil in: anAtom
+  PBReadLog recordRange: aRange covers: anOtherOrNil in: anAtom reading: aReader writing: aWriter
                           the same, into the log anAtom holds (by compare-and-swap; the base token of
                           an escalation computed once, outside it)
   aLog caughtUp: aUnit expected: aToken
@@ -200,6 +205,17 @@ PBKeyRange >> includesOrderKey: anOrderKey
     order := anOrderKey compareWith: high.
     (order > 0 or: [order = 0 and: [highInclusive not]]) ifTrue: [^ false]].
   ^ true.
+
+"Whether any key of aCollection (keys whose entry differs between the base and the current state: PBDictionary
+ keys, or index keys for a range of an index) lies inside the range, by order key only (rc6 range_violated;
+ R68, P-C). An atom key is ordered by its oid (PBKeys orderKey:), no message to it."
+PBKeyRange >> isViolatedBy: aCollection
+  aCollection do: [:key | (self includesOrderKey: (PBKeys orderKey: key)) ifTrue: [^ true]].
+  ^ false.
+
+"The #range unit that names the range in a conflict (rc6 Unit(RANGE, root, key=r, index=r.index))."
+PBKeyRange >> unit
+  ^ PBUnit kind: #range root: root key: self index: index.
 
 PBKeyRange >> = anObject
   (anObject isClassObject not and: [anObject class == PBKeyRange]) ifFalse: [^ false].
@@ -494,6 +510,13 @@ PBReadLog class >> record: aUnit expected: aToken in: anAtom reading: aReader wr
 "Records aRange (covering aCoveredOrNil) into the log anAtom holds and answers the log installed."
 PBReadLog class >> recordRange: aRange covers: aCoveredOrNil in: anAtom
   ^ self _update: anAtom
+    escalates: [:log | log _escalatedByRange: aRange covers: aCoveredOrNil]
+    with: [:log :token | log recordRange: aRange covers: aCoveredOrNil wholeToken: token].
+
+"Records aRange (covering aCoveredOrNil) into the log held by the object anAtom holds, read with aReader and
+ put back with aWriter, as record:expected:in:reading:writing: does (a reader answering nil records nothing)."
+PBReadLog class >> recordRange: aRange covers: aCoveredOrNil in: anAtom reading: aReader writing: aWriter
+  ^ self _update: anAtom reading: aReader writing: aWriter
     escalates: [:log | log _escalatedByRange: aRange covers: aCoveredOrNil]
     with: [:log :token | log recordRange: aRange covers: aCoveredOrNil wholeToken: token].
 

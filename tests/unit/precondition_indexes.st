@@ -1,4 +1,4 @@
-"EXPECT: ok 93"
+"EXPECT: ok 95"
 "Indexes under the precondition model (phase 4, Task 13; proto_db v2.0.0rc6 spec section 7, R24-R26, R28,
  R29, R34, R49, B4, B5, B8; ported from tests/unit/test_precondition_indexes.py, with the rows of
  test_precondition_list.py, test_dictionary.py, test_hash_dictionary.py, test_set.py, test_counted_set.py,
@@ -252,7 +252,7 @@ modes do: [:m |
     is: (e value: [a commit]) equals: (group value: 'd' value: 'e' value: 5).
   space close.
 
-  "--- test_range_index_eq_lookup_records_group (its == half; the range scan half is Task 15's) ---"
+  "--- test_range_index_eq_lookup_records_group ---"
   space := newSpace value: mode. db := space newDatabase: 'db'.
   seed value: db value: (PBRangeIndex name: 'r' keySpec: PBKeySpec element) value: { 'a' -> 5. 'b' -> 6 }.
   tr := db newTransaction.
@@ -260,6 +260,11 @@ modes do: [:m |
     is: { lookup value: (tr getRootObject: 'd') value: #(5). tr _readLog includes: (group value: 'd' value: 'r' value: 5).
       tr _readLog includes: (whole value: 'd'). tr _readLog includes: (defs value: 'd') }
     equals: #(#(5) true false true).
+  c that: 'rc6 test_range_index_eq_lookup_records_group [' , mode , ']: a range scan reads the range it scanned (R68), not the whole collection'
+    is: { (PBPlanner plan: (tr getRootObject: 'd') where: (PBTerm path: nil op: '>' value: 5) orderBy: nil limit: nil offset: 0)
+        execute asArray.
+      tr _readLog includes: (whole value: 'd'). tr _readLog ranges collect: [:each | { each root. each index }] }
+    equals: { #(6). false. { { 'd'. 'r' } } }.
   tr abort.
   tr := db newTransaction.
   c that: 'rc6 test_range_index_eq_lookup_records_group [' , mode , ']: a scan reads the whole collection'
@@ -350,10 +355,11 @@ modes do: [:m |
     equals: #(#(9 2 4 3) true).
   space close.
 
-  "--- read paths of a public PBCollectionScan (fix round 1 of Task 13, review I1): a scan built with
-   PBCollectionScan on: over a linked version, windowed through PBLimit (by rank, no do:), reads the
-   collection and records #whole, as rc6's _scan_window and exact_rows read count; a concurrent change of a
-   key the window read conflicts. One case per seekable class and per path (execute, exactRows). ---"
+  "--- read paths of a public PBCollectionScan (fix round 1 of Task 13, review I1; Task 15): a scan built with
+   PBCollectionScan on: over a linked version, windowed through PBLimit (by rank, no do:), records what it
+   reads: a PBDictionary window the range from its first key to the window's last one (rc6 _scan_window,
+   _record_window, R68), a PBList window and exactRows #whole (rc6 _scan_window and exact_rows read count); a
+   concurrent change of a key the window read conflicts. One case per seekable class and per path. ---"
   space := newSpace value: mode. db := space newDatabase: 'db'.
   db verifyDelta: true.
   db newTransactionDo: [:x | x setRootObject: 'd' value: ((x newDictionary setAt: 'a' value: 1) setAt: 'b' value: 2).
@@ -365,8 +371,14 @@ modes do: [:m |
       read := path value value: (PBLimit source: (PBCollectionScan on: (a getRootObject: row first)) limit: 1 offset: 0).
       a setRootObject: 'w' value: (PBTuple withAll: { read }).
       db newTransactionDo: [:x | (row at: 2) value: x].
-      c that: 'a windowed PBCollectionScan on: over a linked ' , row first , ' records #whole (' , path key , ') [' , mode , ']'
-        is: (e value: [a commit]) equals: (whole value: row first).
+      (row first = 'd' and: [path key = 'execute'])
+        ifTrue: [
+          c that: 'a windowed PBCollectionScan on: over a linked d records the range to its last key (execute) [' , mode , ']'
+            is: (e value: [a commit]) equals: (PBKeyRange root: 'd' index: nil low: nil high: (PBKeys orderKey: 'a')
+              lowInclusive: true highInclusive: true) unit]
+        ifFalse: [
+          c that: 'a windowed PBCollectionScan on: over a linked ' , row first , ' records #whole (' , path key , ') [' , mode , ']'
+            is: (e value: [a commit]) equals: (whole value: row first)].
       db newTransactionDo: [:x | (row at: 2) value: x]]].
   space close.
 

@@ -686,6 +686,18 @@ PBIndexedCollection >> changedIndexGroups: anOther index: aName
   ((PBIndexedCollection _hasGroups: old) and: [PBIndexedCollection _hasGroups: new]) ifFalse: [^ nil].
   ^ PBTreeDiff changedKeysFrom: (old _stateAt: 'groups') to: (new _stateAt: 'groups').
 
+"The keyed tree a range precondition on the source anIndexNameOrNil compares (rc6 _range_tree; R67, R68), as
+ a one-element Array { the tree's root, nil when empty }: the groups tree of the key-group index of an engine
+ class (PBEqualityIndex, PBRangeIndex, by identity) named anIndexNameOrNil; nil (rc6 NOT_A_UNIT) when the
+ collection holds no such index, or has no key tree of its own (anIndexNameOrNil nil here). An engine read:
+ it records nothing and sends nothing to an application class (P-C)."
+PBIndexedCollection >> _rangeTree: anIndexNameOrNil
+  | index |
+  anIndexNameOrNil isNil ifTrue: [^ nil].
+  index := self _indexSet get: anIndexNameOrNil.
+  (PBIndexedCollection _hasGroups: index) ifFalse: [^ nil].
+  ^ { index _stateAt: 'groups' }.
+
 PBIndexedCollection class >> _hasGroups: anIndexOrNil
   | cls |
   anIndexOrNil isNil ifTrue: [^ false].
@@ -1623,11 +1635,14 @@ PBDictionary >> do: aBlock
   self keysAndValuesDo: [:k :v | aBlock value: v].
 
 "Values aStart .. aStop - 1 in key order, by the node counts, in O(log n + k) (dictionaries.py
- _scan_window, D56)."
+ _scan_window, D56). On a linked version it records what the window reveals (_recordWindowFrom:to:, R68);
+ the count it bounds the window by is the engine's read."
 PBDictionary >> _scanWindowFrom: aStart to: aStop
-  | stop out left |
+  | stop out left count |
   (self _redefinesDoBelow: PBDictionary) ifTrue: [^ nil].
-  stop := aStop isNil ifTrue: [self count] ifFalse: [aStop min: self count].
+  self _recordWindowFrom: aStart to: aStop.
+  count := self _count.
+  stop := aStop isNil ifTrue: [count] ifFalse: [aStop min: count].
   aStart >= stop ifTrue: [^ Array new: 0].
   out := OrderedCollection new.
   left := stop - aStart.
@@ -1642,6 +1657,58 @@ PBDictionary >> _scanWindowFrom: aStart to: aStop
 PBDictionary >> _window: aBlock from: aStart
   PBAvl keyDo: [:k :v | (aBlock value: v) ifTrue: [^ self]]
     over: (_PBTree node: (self _stateAt: 'root') kind: PBKeyNode in: self) from: aStart.
+
+"On a linked version, records what the positional window aStart .. aStop - 1 reveals (rc6 _record_window;
+ R68, A-2: the planner's ordered window): a position depends on every key before it, so the range from the
+ first key to the window's last one; the whole collection when the window reaches the end (aStop nil or past
+ the count), or when a subclass redefines do:. An empty request reveals nothing. O(log n), no value loaded."
+PBDictionary >> _recordWindowFrom: aStart to: aStop
+  | count last |
+  link isNil ifTrue: [^ self].
+  (aStop notNil and: [aStart >= aStop]) ifTrue: [^ self].
+  (self _redefinesDoBelow: PBDictionary) ifTrue: [^ self _recordWhole].
+  count := self _count.
+  (aStop isNil or: [aStop >= count]) ifTrue: [^ self _recordWhole].
+  last := _PBTree keyNodeAt: aStop - 1 of: (self _stateAt: 'root') in: self.
+  PBLinking recordRange: self index: nil low: nil high: last orderKey lowInclusive: true highInclusive: true covers: nil.
+
+"--- windows of keys (rc6 Dictionary keys(after=); R67, R68) ---"
+
+"The keys strictly after aKey in key order (by order key, so 1 and 1.0 are one key), a new Array. aKey must
+ have an order key (PBValidationError otherwise). On a linked version it is a window read that reaches the
+ end: the range from aKey to the end (keysAfter:do:)."
+PBDictionary >> keysAfter: aKey
+  | out |
+  out := OrderedCollection new.
+  self keysAfter: aKey do: [:k | out addLast: k].
+  ^ out asArray.
+
+"Evaluates aBlock with each key strictly after aKey, in key order, lazily: O(log n) to start and O(1) per key
+ (rc6 keys(after=)); a non-local return from aBlock ends the walk. On a linked version it is a window read
+ (R68): before it gives each key it records the range from aKey (inclusive) to that key, each record widening
+ the last one in place (one range per walk, PBReadLog recordRange:covers:), and when the walk reaches the end
+ the range from aKey to the end. So a walk left early records the keys it gave, and a key inserted after the
+ last one given commits. A whole version records the #whole unit instead."
+PBDictionary >> keysAfter: aKey do: aBlock
+  | low tree recorded |
+  low := PBKeys orderKey: aKey.
+  tree := _PBTree node: (self _stateAt: 'root') kind: PBKeyNode in: self.
+  (PBLinking linkOf: self) isNil ifTrue: [
+    ^ PBAvl nodeDo: [:node | aBlock value: node key]
+      over: tree fromOrderKey: low inclusive: false toOrderKey: nil inclusive: true].
+  recorded := nil.
+  PBAvl nodeDo: [:node |
+      recorded := PBLinking recordRange: self index: nil low: low high: node orderKey lowInclusive: true
+        highInclusive: true covers: recorded.
+      aBlock value: node key]
+    over: tree fromOrderKey: low inclusive: false toOrderKey: nil inclusive: true.
+  PBLinking recordRange: self index: nil low: low high: nil lowInclusive: true highInclusive: true covers: recorded.
+
+"The keyed tree a range on the source anIndexNameOrNil compares (rc6 _range_tree): nil names the
+ dictionary's own key tree. An engine read."
+PBDictionary >> _rangeTree: anIndexNameOrNil
+  anIndexNameOrNil isNil ifTrue: [^ { self _stateAt: 'root' }].
+  ^ super _rangeTree: anIndexNameOrNil.
 
 "--- positional reads (rc6 Dictionary key_at_position, position_of; spec R17, A-4) ---"
 
@@ -2692,10 +2759,10 @@ PBIndexedCollection class >> _commonOperations
       #_intentionElementsOn: #_reappliesFromKeysOn: #_preparedKeysOn: #_reappliedOn:keys: #_wholeWithChanges:
       #_wholeRebuilt #_engineElements #_setLink:intentions:whole:definitionsOnly: #_isDefinitionsOnly
       #_onlyDefinitionsSoFar #_definitionVersionWith: #_definitionChanges: #_caughtUp:current:added:removed:root:
-      #_changedElementUnitsTo:root: #_unitElements:key:).
+      #_changedElementUnitsTo:root: #_unitElements:key: #_rangeTree:).
 
 PBLinking _initializeFineGrained: {
-  { PBDictionary. PBIndexedCollection _commonOperations , #(#_nodeAt: #_storedNodeAt: #keyAtPosition: #positionOf: #_window:from: #_engineAt:put: #_engineRemoveKey:) }.
+  { PBDictionary. PBIndexedCollection _commonOperations , #(#_nodeAt: #_storedNodeAt: #keyAtPosition: #positionOf: #_window:from: #_engineAt:put: #_engineRemoveKey: #_recordWindowFrom:to: #keysAfter: #keysAfter:do:) }.
   { PBHashDictionary. PBIndexedCollection _commonOperations , #(#_entryAt: #_storedEntryAt: #_bucketHash:) }.
   { PBSet. PBIndexedCollection _commonOperations , #(#add: #remove: #_add: #_remove: #union: #intersection: #difference: #_entryAt: #_bucketHash: #_pairs #_elementOf: #entriesDo: #_memberUnitKind) }.
   { PBCountedSet. PBIndexedCollection _commonOperations , #(#add: #remove: #countOf: #totalCount #_totalCount #_step:removes:adds:op: #_transform:removes:adds: #_entryAt: #_bucketHash: #_pairs #_elementOf: #entriesDo: #_memberUnitKind) }.

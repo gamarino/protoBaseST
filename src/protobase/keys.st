@@ -221,7 +221,9 @@ PBOrderKey >> hash
         h := hashes size.
         1 to: hashes size do: [:i | h := (h * 31 + (hashes at: i)) \\ 1073741824].
         (h bitXor: 13) \\ 1073741824]].
-  ^ (payload hash bitXor: rank) \\ 1073741824.
+  "A rank bound (PBKeyGroupIndex class >> _rankBoundsOf:, a rank between two integers) hashes its doubled rank,
+   an odd Integer that no rank of a value doubled gives; a value's rank hashes as itself."
+  ^ (payload hash bitXor: (rank isInteger ifTrue: [rank] ifFalse: [(rank * 2) truncated])) \\ 1073741824.
 
 PBOrderKey >> printOn: aStream
   aStream nextPutAll: 'PBOrderKey('; print: rank; nextPutAll: ', '; print: payload; nextPut: $).

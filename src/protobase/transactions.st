@@ -136,6 +136,7 @@ Import from: 'protobase/registry'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/linking'.
 Import from: 'protobase/commitplan'.
+Import from: 'protobase/treediff'.
 Import from: 'protobase/roots'.
 Import from: 'protobase/space'.
 Import from: 'protobase/round'.
@@ -529,6 +530,14 @@ PBTransaction >> _baseWholeToken: aRootName
  before the record, and this state test closes the race between the two)."
 PBTransaction >> _record: aUnit expected: aToken
   PBReadLog record: aUnit expected: aToken in: bookkeeping
+    reading: [:st | st state == #active ifTrue: [st log] ifFalse: [nil]]
+    writing: [:st :aLog | st withLog: aLog].
+
+"Records the range aRange (covering aCoveredOrNil, a range it contains: a window that grew) into the read log
+ while the transaction is active, as _record:expected: records a unit (R47: nothing once it is not active;
+ R66: a range counts toward the escalation of its root)."
+PBTransaction >> _recordRange: aRange covers: aCoveredOrNil
+  PBReadLog recordRange: aRange covers: aCoveredOrNil in: bookkeeping
     reading: [:st | st state == #active ifTrue: [st log] ifFalse: [nil]]
     writing: [:st :aLog | st withLog: aLog].
 
@@ -1224,8 +1233,8 @@ PBTransaction >> _published: aValue root: aName current: aCurrentObjects log: aL
 
 "The full validation of aLog against the current root map anObjects and mutable table aCells (rc6
  _check_roots, then _check_mutables): PBConflictError naming the first root unit, in recording order,
- whose precondition does not hold, else the first cell unit. A range (Task 15) has no validation yet: a
- log holding one is PBUnexpectedError, never a commit that skipped it."
+ whose precondition does not hold, then the first range that does not hold (_rangeViolation:in:), else the
+ first cell unit."
 PBTransaction >> _checkPreconditions: aLog roots: anObjects cells: aCells
   (self _violationIn: anObjects cells: aCells log: aLog) ifNotNil: [:error | ^ error signal].
 
@@ -1239,12 +1248,45 @@ PBTransaction >> _violationIn: anObjects cells: aCells log: aLog
   pre do: [:each |
     (self _isCellKind: each key kind) ifFalse: [
       (self _rootViolation: each key expected: each value in: anObjects) ifNotNil: [:error | ^ error]]].
-  aLog ranges isEmpty ifFalse: [
-    ^ PBUnexpectedError signal: 'PBTransaction: the commit has no validation of a range precondition yet'].
+  aLog ranges do: [:range |
+    (self _rangeViolation: range in: anObjects) ifNotNil: [:error | ^ error]].
   pre do: [:each |
     (self _isCellKind: each key kind) ifTrue: [
       (self _cellViolation: each key expected: each value in: aCells) ifNotNil: [:error | ^ error]]].
   ^ nil.
+
+"The full validation of the range precondition aRange (rc6 _range_violation; R67, R68): nil when the keys
+ inside it (the dictionary's own keys, or the groups of the index aRange names) and their stored values are
+ the same in the root map anObjects as in the transaction's base, else the PBConflictError naming the
+ range's #range unit. A root absent now, holding another class than the base's (class identity), or without
+ the source (_rangeTree: nil) conflicts (R12). Engine data only (P-C): the two keyed trees are compared by
+ pointer, then walked over the range only (PBTreeDiff changedKeysIn:from:to:: O(log n + k) nodes each, the
+ stored values by token, never loaded); no message goes to an application object."
+PBTransaction >> _rangeViolation: aRange in: anObjects
+  | current base currentTree baseTree |
+  database space _traceComparison: aRange unit.
+  current := anObjects getAt: aRange root default: PBTxState missing.
+  base := self _baseRootValue: aRange root.
+  ((PBAtom _isAtom: current) and: [base ~~ PBTxState missing and: [current class == base class
+      and: [PBLinking isFineGrained: current class]]]) ifTrue: [
+    currentTree := current _rangeTree: aRange index.
+    baseTree := base _rangeTree: aRange index.
+    (currentTree notNil and: [baseTree notNil and: [
+        (PBTreeDiff changedKeysIn: aRange from: baseTree first to: currentTree first) isEmpty]]) ifTrue: [^ nil]].
+  ^ self _rangeError: aRange.
+
+"The delta check of the range aRange (rc6 _delta_check check_range): the keys (or index keys) aKeys are exactly
+ those whose entry differs between R0 and R1; the PBConflictError naming the range when one of them lies inside
+ it (PBKeyRange >> isViolatedBy:, by order key), else nil."
+PBTransaction >> _rangeViolation: aRange changedKeys: aKeys
+  database space _traceComparison: aRange unit.
+  ^ (aRange isViolatedBy: aKeys) ifTrue: [self _rangeError: aRange] ifFalse: [nil].
+
+"The PBConflictError of the range aRange (rc6 _range_error, its text)."
+PBTransaction >> _rangeError: aRange
+  ^ self _conflict: 'The ' , (aRange index isNil ifTrue: ['keys'] ifFalse: ['keys of index ' , (PBCodec repr: aRange index)])
+    , ' of root ' , (PBCodec repr: aRange root) , ' of database ' , (PBCodec repr: database name)
+    , ' in the range read were changed by a concurrent commit' unit: aRange unit.
 
 PBTransaction >> _isCellKind: aKind
   ^ aKind == #cell or: [aKind == #cellNames].

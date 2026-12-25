@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROTOST="${PROTOST:-protost}"
 export STPATH="$HERE/../../src:$HERE${STPATH:+:$STPATH}"
 cd "$HERE" || exit 1
-want="concurrency scenarios group: ran 91, pending 2, n/a 5 of 96"
+want="concurrency scenarios group: ran 91, pending 0, n/a 5 of 96"
 out="$("$PROTOST" --print-last concurrency_scenarios.st --mode group </dev/null 2>&1)"
 status=$?
 last="$(printf '%s\n' "$out" | tail -n 1)"

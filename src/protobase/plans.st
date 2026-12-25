@@ -403,18 +403,15 @@ PBQueryPlan >> _checkWindowFrom: aStart to: aStop
 
 "=== PBCollectionScan (plans.py CollectionScanPlan) ========================="
 
-"A full scan of aCollection (a PBIndexedCollection, else PBValidationError); it carries the
- collection so the planner can consult its indexes."
-"A full scan of aCollection. On a linked version it records the #whole unit of the root, as asQueryPlan
- does (rc6 R22: a scan reads the whole collection; fix round 1 of Task 13, review I1: its window and
- exactRows read by rank, without do:)."
+"A full scan of aCollection (a PBIndexedCollection, else PBValidationError); it carries the collection so
+ the planner can consult its indexes. Making it records nothing (rc6 CollectionScanPlan, decision P4-83): what
+ a scan reads is recorded when it is planned or run. Every path that reads the collection through it records:
+ do: (the collection's do:, #whole), a window (PBDictionary records the range it reveals, R68; PBList reads
+ count, #whole), exactRows and explain (count, #whole); its estimate is an engine read, as rc6's."
 PBCollectionScan class >> on: aCollection
-  | scan |
-  scan := self _engineOn: aCollection.
-  aCollection _recordWhole.
-  ^ scan.
+  ^ self _engineOn: aCollection.
 
-"A full scan of aCollection that records nothing: the planner's own scan, whose reads it records once the
+"A full scan of aCollection; the planner's own (PBPlanner class >> _source:), whose reads it records once the
  plan is built (PBPlanner class >> _recordReads:of:). Engine only."
 PBCollectionScan class >> _engineOn: aCollection
   (aCollection isClassObject not and: [aCollection isKindOf: PBIndexedCollection]) ifFalse: [
@@ -449,7 +446,8 @@ PBCollectionScan >> _explainWith: aMemo
       'indexes' -> collection indexNames asArray }
     children: #() memo: aMemo.
 
-"Rows by position when the collection can seek (PBList, PBDictionary)."
+"Rows by position when the collection can seek (PBList, PBDictionary). On a linked version the collection
+ records what the window reads (PBDictionary: the range it reveals; PBList: #whole, through count)."
 PBCollectionScan >> _rankWindowFrom: aStart to: aStop
   ^ collection _scanWindowFrom: aStart to: aStop.
 

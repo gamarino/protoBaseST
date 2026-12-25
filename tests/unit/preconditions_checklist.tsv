@@ -149,7 +149,7 @@ test_precondition_indexes.py::test_concurrent_add_index_conflicts_with_write	por
 test_precondition_indexes.py::test_write_records_index_definitions_and_composes_with_other_keys	ported	tests/unit/precondition_indexes.st	rc6 test_write_records_index_definitions_and_composes_with_other_keys [
 test_precondition_indexes.py::test_equality_lookup_conflicts_only_same_group	ported	tests/unit/precondition_indexes.st	rc6 test_equality_lookup_conflicts_only_same_group [
 test_precondition_indexes.py::test_lookup_on_a_written_version_expects_the_base_group	ported	tests/unit/precondition_indexes.st	rc6 test_lookup_on_a_written_version_expects_the_base_group [
-test_precondition_indexes.py::test_range_index_eq_lookup_records_group	deferred	15	also asserts the key range of a greater-than query; needs range recording
+test_precondition_indexes.py::test_range_index_eq_lookup_records_group	ported	tests/unit/precondition_indexes.st	rc6 test_range_index_eq_lookup_records_group [
 test_precondition_indexes.py::test_unindexed_lookup_records_whole	ported	tests/unit/precondition_indexes.st	rc6 test_unindexed_lookup_records_whole [
 test_precondition_indexes.py::test_get_index_records_whole	ported	tests/unit/precondition_indexes.st	rc6 test_get_index_records_whole [
 test_precondition_indexes.py::test_stale_format3_index_rebuilt_in_preparation	ported	tests/unit/precondition_indexes.st	rc6 test_stale_format3_index_rebuilt_in_preparation [
@@ -163,18 +163,18 @@ test_precondition_indexes.py::test_indexed_counted_set_concurrent_counts_compose
 test_precondition_indexes.py::test_own_write_then_removal_against_exact_form_swap	ported	tests/unit/precondition_sets.st	rc6 test_own_write_then_removal_against_exact_form_swap[
 test_precondition_indexes.py::test_unindexed_set_add_then_remove_keeps_r9	ported	tests/unit/precondition_sets.st	rc6 test_unindexed_set_add_then_remove_keeps_r9
 # test_precondition_ranges.py
-test_precondition_ranges.py::test_range_query_then_write_no_conflict_outside_range	deferred	15	a change outside a queried range commits
-test_precondition_ranges.py::test_range_query_conflicts_with_change_inside_range	deferred	15	a change inside a queried range conflicts
-test_precondition_ranges.py::test_range_bounds_inclusive_exclusive	deferred	15	key ranges read by queries: range bounds per operator
-test_precondition_ranges.py::test_dictionary_window_conflicts_only_inside_window	deferred	15	a key window records its range
-test_precondition_ranges.py::test_exhausted_window_covers_to_end	deferred	15	an exhausted window covers to the end
-test_precondition_ranges.py::test_window_on_own_writes_records_the_range_only	deferred	15	a window over own writes records the range
-test_precondition_ranges.py::test_planner_window_records_range_from_the_start	deferred	15	an offset window records from the first key
-test_precondition_ranges.py::test_planner_window_to_the_end_is_whole	deferred	15	a window reaching the end is #whole
-test_precondition_ranges.py::test_unbounded_scan_still_whole	deferred	15	key ranges read by queries: unbounded scans are #whole
-test_precondition_ranges.py::test_range_violated_compares_by_order_key	deferred	15	key ranges read by queries: range membership by order key
-test_precondition_ranges.py::test_escalation_drops_the_ranges_of_that_root_only	deferred	15	key ranges read by queries: escalation drops that root's ranges
-test_precondition_ranges.py::test_ranges_count_toward_escalation	deferred	15	key ranges read by queries: ranges count toward escalation
+test_precondition_ranges.py::test_range_query_then_write_no_conflict_outside_range	ported	tests/unit/precondition_ranges.st	rc6 test_range_query_then_write_no_conflict_outside_range [
+test_precondition_ranges.py::test_range_query_conflicts_with_change_inside_range	ported	tests/unit/precondition_ranges.st	rc6 test_range_query_conflicts_with_change_inside_range [
+test_precondition_ranges.py::test_range_bounds_inclusive_exclusive	ported	tests/unit/precondition_ranges.st	rc6 test_range_bounds_inclusive_exclusive [
+test_precondition_ranges.py::test_dictionary_window_conflicts_only_inside_window	ported	tests/unit/precondition_ranges.st	rc6 test_dictionary_window_conflicts_only_inside_window [
+test_precondition_ranges.py::test_exhausted_window_covers_to_end	ported	tests/unit/precondition_ranges.st	rc6 test_exhausted_window_covers_to_end [
+test_precondition_ranges.py::test_window_on_own_writes_records_the_range_only	ported	tests/unit/precondition_ranges.st	rc6 test_window_on_own_writes_records_the_range_only [
+test_precondition_ranges.py::test_planner_window_records_range_from_the_start	ported	tests/unit/precondition_ranges.st	rc6 test_planner_window_records_range_from_the_start [
+test_precondition_ranges.py::test_planner_window_to_the_end_is_whole	ported	tests/unit/precondition_ranges.st	rc6 test_planner_window_to_the_end_is_whole [
+test_precondition_ranges.py::test_unbounded_scan_still_whole	ported	tests/unit/precondition_ranges.st	rc6 test_unbounded_scan_still_whole [
+test_precondition_ranges.py::test_range_violated_compares_by_order_key	ported	tests/unit/precondition_ranges.st	rc6 test_range_violated_compares_by_order_key: no key
+test_precondition_ranges.py::test_escalation_drops_the_ranges_of_that_root_only	ported	tests/unit/precondition_ranges.st	rc6 test_escalation_drops_the_ranges_of_that_root_only: d whole, e not
+test_precondition_ranges.py::test_ranges_count_toward_escalation	ported	tests/unit/precondition_ranges.st	rc6 test_ranges_count_toward_escalation: one window growing is one range
 # test_linked_collections.py
 test_linked_collections.py::test_get_root_object_returns_linked_copy_not_cached_atom	ported	tests/unit/linked_collections.st	rc6 test_get_root_object_returns_linked_copy_not_cached_atom
 test_linked_collections.py::test_link_inherited_by_mutators	ported	tests/unit/linked_collections.st	rc6 test_link_inherited_by_mutators
@@ -187,7 +187,7 @@ test_linked_collections.py::test_count_read_on_modified_version_records_whole	po
 test_linked_collections.py::test_read_of_own_written_key_records_nothing	ported	tests/unit/linked_collections.st	rc6 test_read_of_own_written_key_records_nothing
 test_linked_collections.py::test_subclass_overriding_set_at_is_object_root	ported	tests/unit/linked_collections.st	rc6 test_subclass_overriding_set_at_is_object_root
 test_linked_collections.py::test_slice_result_assigned_takes_whole_collection	ported	tests/unit/linked_collections.st	rc6 test_slice_result_assigned_takes_whole_collection
-test_linked_collections.py::test_query_on_a_linked_collection_records_whole	deferred	15	a cached query records #whole; needs query recording
+test_linked_collections.py::test_query_on_a_linked_collection_records_whole	ported	tests/unit/precondition_read_paths.st	rc6 test_query_on_a_linked_collection_records_whole [
 test_linked_collections.py::test_unlogged_content_change_takes_whole_collection	ported	tests/unit/linked_collections.st	rc6 test_unlogged_content_change_takes_whole_collection
 # Note: rc6's "saved early" variant needs a transaction save, which protoBaseST has not (P4-44); every
 # other variant is ported.
@@ -442,16 +442,16 @@ test_cluster_safety.py::test_the_lease_window_is_measured_from_the_send_not_the_
 test_concurrency_scenarios.py::test_every_table_row_has_a_scenario	deferred	3	every specification table row has a scenario
 test_concurrency_scenarios.py::test_concurrency_scenarios	deferred	20	every scenario in every mode, the cluster mode last
 # test_read_paths.py
-test_read_paths.py::test_query_read_then_concurrent_change_conflicts	deferred	15	a query records its group or #whole
+test_read_paths.py::test_query_read_then_concurrent_change_conflicts	ported	tests/unit/precondition_read_paths.st	rc6 test_query_read_then_concurrent_change_conflicts [
 test_read_paths.py::test_cached_query_result_registers_same_reads	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
 test_read_paths.py::test_cached_composite_plans_register_reads	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
 test_read_paths.py::test_record_served_reads_handles_every_cacheable_node	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
 test_read_paths.py::test_unknown_plan_node_records_whole_or_raises	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
 test_read_paths.py::test_cached_query_hit_outside_the_read_commits	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
-test_read_paths.py::test_plan_estimate_records_nothing	deferred	15	reads recorded through upper layers: estimate records nothing, explain does
-test_read_paths.py::test_pager_read_then_concurrent_change_conflicts	deferred	15	a pager records #whole; its cache half is IQ3
-test_read_paths.py::test_transaction_pager_records_reads	deferred	15	the transaction pager records its reads
-test_read_paths.py::test_linq_pager_records_reads	deferred	15	the query pager records its group
+test_read_paths.py::test_plan_estimate_records_nothing	ported	tests/unit/precondition_read_paths.st	rc6 test_plan_estimate_records_nothing [
+test_read_paths.py::test_pager_read_then_concurrent_change_conflicts	ported	tests/unit/precondition_read_paths.st	rc6 test_pager_read_then_concurrent_change_conflicts [
+test_read_paths.py::test_transaction_pager_records_reads	n/a	deviation: IQ3	protoBaseST has no Transaction pager: portable pager tokens are deferred
+test_read_paths.py::test_linq_pager_records_reads	ported	tests/unit/precondition_read_paths.st	rc6 test_linq_pager_records_reads [
 test_read_paths.py::test_semantic_query_read_then_concurrent_change_conflicts	deferred	phase-5	semantic query reads need sessions over transactions
 test_read_paths.py::test_semantic_root_query_records_the_whole_root	deferred	phase-5	semantic root query needs sessions over transactions
 test_read_paths.py::test_semantic_describe_from_snapshot_records_nothing	deferred	phase-5	semantic describe needs sessions over transactions
@@ -489,7 +489,7 @@ test_dictionary.py::test_every_call_is_logged	ported	tests/unit/precondition_dic
 test_dictionary.py::test_reapply_per_key	ported	tests/unit/precondition_dictionary.st	rc6 test_reapply_per_key
 test_dictionary.py::test_blind_remove_wins_over_concurrent_insert	ported	tests/unit/precondition_dictionary.st	rc6 test_blind_remove_wins_over_concurrent_insert
 test_dictionary.py::test_reapply_keeps_indexes_consistent	ported	tests/unit/precondition_indexes.st	rc6 test_dictionary.py test_reapply_keeps_indexes_consistent
-test_dictionary.py::test_keys_after_a_key_are_the_keys_strictly_after_it_in_order	deferred	15	keys after a key; needs keysAfter:
+test_dictionary.py::test_keys_after_a_key_are_the_keys_strictly_after_it_in_order	ported	tests/unit/precondition_ranges.st	rc6 test_keys_after_a_key_are_the_keys_strictly_after_it_in_order: keys
 # test_hash_dictionary.py
 test_hash_dictionary.py::test_reapply_per_key	ported	tests/unit/precondition_indexes.st	rc6 test_hash_dictionary.py test_reapply_per_key
 # test_list.py

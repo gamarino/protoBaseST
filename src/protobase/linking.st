@@ -228,6 +228,24 @@ PBLinking class >> recordWhole: aCollection
   (tx _readLog isWhole: link root) ifTrue: [^ self].
   tx _record: (self wholeUnitOf: link root) expected: (tx _baseWholeToken: link root).
 
+"Records the range invariant PBKeyRange(root, anIndexNameOrNil, aLow, aHigh, ...) (bounds are PBOrderKeys, nil
+ an open side) for a range read of the linked aCollection (rc6 record_range; R67, R68) and answers it, or nil
+ where recordRead:unit:expected: records nothing. A version marked whole records the #whole unit instead
+ (P-B) and answers nil. aCoveredOrNil is the range this read recorded before, which the new one contains (a
+ window that grew): it is replaced in place (PBReadLog recordRange:covers:)."
+PBLinking class >> recordRange: aCollection index: anIndexNameOrNil low: aLow high: aHigh lowInclusive: aBoolean
+    highInclusive: anotherBoolean covers: aCoveredOrNil
+  | link range |
+  link := self linkOf: aCollection.
+  link isNil ifTrue: [^ nil].
+  aCollection _isWhole ifTrue: [
+    self recordWhole: aCollection.
+    ^ nil].
+  range := PBKeyRange root: link root index: anIndexNameOrNil low: aLow high: aHigh lowInclusive: aBoolean
+    highInclusive: anotherBoolean.
+  link transaction _recordRange: range covers: aCoveredOrNil.
+  ^ range.
+
 "The #whole unit of aRootName."
 PBLinking class >> wholeUnitOf: aRootName
   ^ PBUnit kind: #whole root: aRootName key: nil index: nil.
