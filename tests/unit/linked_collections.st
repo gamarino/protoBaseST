@@ -1,4 +1,4 @@
-"EXPECT: ok 177"
+"EXPECT: ok 185"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -12,6 +12,7 @@
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_spaces'.
+Import from: '_cluster_commit'.
 
 "An application subclass that defines a listed operation (N5): an object root."
 PBDictionary subclass: #LinkedOverridingDictionary.
@@ -172,6 +173,43 @@ LinkedProbeSpace >> _commitEntry: anEntry
     action isNil ifFalse: [action value]].
   ^ super _commitEntry: anEntry.
 
+"P-C in a cluster (phase 4, Task 19): n0's storage of a three-node in-process cluster (CommitKit,
+ _cluster_commit.st). A cluster round builds and saves every root inside PBRootHeld during: (round.st), with
+ no root lock of the storage, so the window watched is PBRootHeld isHeld; sawWindow records that a save
+ (pushAtom:) ran inside it, so the probes below did watch a window."
+PBFileStorage subclass: #LinkedClusterProbeStorage instanceVariableNames: 'saw'.
+LinkedClusterProbeStorage >> building
+  ^ PBRootHeld isHeld.
+LinkedClusterProbeStorage >> sawWindow
+  ^ saw notNil and: [saw value].
+LinkedClusterProbeStorage >> pushAtom: anEnvelope
+  PBRootHeld isHeld ifTrue: [
+    saw isNil ifTrue: [saw := Atom on: false].
+    saw swap: [:old | true]].
+  ^ super pushAtom: anEnvelope.
+"n0's space: before: aBlock runs aBlock once, after the next commit's pre-pass and before the commit is
+ queued, as LinkedProbeSpace's; the blocks the cluster section gives it commit on n1."
+SeamSpace subclass: #LinkedClusterSpace instanceVariableNames: 'pending'.
+LinkedClusterSpace >> before: aBlock
+  pending isNil ifTrue: [pending := Atom on: nil].
+  pending swap: [:old | aBlock].
+LinkedClusterSpace >> _commitEntry: anEntry
+  | action |
+  (anEntry transaction notNil and: [pending notNil]) ifTrue: [
+    action := nil.
+    pending swap: [:old | action := old. nil].
+    action isNil ifFalse: [action value]].
+  ^ super _commitEntry: anEntry.
+CommitKit subclass: #LinkedClusterKit.
+LinkedClusterKit >> open: anId
+  | st space |
+  anId = 'n0' ifFalse: [^ super open: anId].
+  st := LinkedClusterProbeStorage clusterPath: dir pathString segmentMaxBytes: PBFileStorage defaultSegmentMaxBytes.
+  storages at: anId put: st.
+  space := LinkedClusterSpace storage: st coordinator: (self node: anId).
+  spaces at: (ids indexOf: anId) put: space.
+  ^ space.
+
 "The probe of the #records path (review I1 of Task 11): a stored multimap and its records are engine classes
  (PBRepeatedKeysDictionary, PBCountedSet; P4-10), so they are watched by guards on the messages the engine
  must not send to an atom under the root. Each guard answers super's answer (none of these classes defines
@@ -180,7 +218,7 @@ LinkedProbeSpace >> _commitEntry: anEntry
 PBAtom >> linkedProbeWindow
   | s |
   s := self _storage.
-  ^ s class == LinkedProbeStorage and: [s building].
+  ^ (s class == LinkedProbeStorage or: [s class == LinkedClusterProbeStorage]) and: [s building].
 PBRepeatedKeysDictionary >> isKindOf: aClass
   self linkedProbeWindow ifTrue: [^ self error: 'isKindOf: ran under the space root'].
   ^ super isKindOf: aClass.
@@ -286,7 +324,8 @@ LinkedRangeReads class >> first: anInteger of: aDictionary after: aKey
   PBTypeRegistry register: each].
 
 | c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3 heldCalls indexCase vecCase catchCase
-  before d cleared persist variants seedA tr2 pspace pdb held rkdDir listCase rebuilt rangeCase atomNames |
+  before d cleared persist variants seedA tr2 pspace pdb held rkdDir listCase rebuilt rangeCase atomNames
+  ckit cspace cdb ndb cheld learnt onPeer outcome |
 c := Check new.
 base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -1153,6 +1192,110 @@ c that: 'the vendored writable multimap space matches its pinned SHA-256'
         (row at: 3) = 'r2' ifTrue: [{ 'r0' -> 1 }] ifFalse: [{ 1 -> 1 }] }.
       #(true false) }.
   pspace close].
+
+"P-C in a cluster (phase 4, Task 19; R38, R65): the delta validation, the reapplication, the save and the index
+ catch-up of a commit on n0 of a three-node in-process cluster, each concurrent change committed on n1 after
+ n0's pre-pass (LinkedClusterSpace before:), so n0's round validates by the diff and reapplies on a base n1
+ built, with the space root held (PBRootHeld). The guards are the standalone probes' (LinkedProbedDictionary,
+ LinkedProbedRoot, the engine-class guards of PBAtom >> linkedProbeWindow), watching n0's storage. Before each
+ step n1 has learnt n0's last root, and after it n0 has learnt n1's (learnt: conditions waited with
+ CommitKit's deadline), so every step runs on the newest root and nothing depends on time."
+ckit := LinkedClusterKit ids: #('n0' 'n1' 'n2') dir: FileSystem temp / ('pbst-linked-collections-cluster-' , Smalltalk pid printString , '-'
+    , Time microsecondClockValue printString)
+  options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+ckit openAll.
+cspace := ckit space: 'n0'.
+cdb := cspace newDatabase: 'db'.
+LinkedProbedDictionary probe: cspace storage.
+cheld := [:kind | (cspace _commitTrace ifNil: [#()]) count: [:e | e first == kind and: [kind ~~ #reapplied or: [e last == true]]]].
+learnt := [ckit waitUntil: [| r0 r1 | r0 := (ckit node: 'n0') committedRoot. r1 := (ckit node: 'n1') committedRoot.
+  r0 notNil and: [r1 notNil and: [r0 key = r1 key]]]].
+ndb := ckit db: 'db' on: 'n1'.
+"aBlock committed on n1 (run: with retries), n1 having learnt n0's root first and n0 learning n1's after."
+onPeer := [:aBlock | learnt value. ndb run: aBlock retries: 50. learnt value].
+cdb newTransactionDo: [:y | y setRootObject: 'pd' value: (((y _new: LinkedProbedDictionary) setAt: 'k' value: 1) setAt: 'j' value: 1).
+  y setRootObject: 'pr' value: ((y _new: LinkedProbedRoot) setAt: 'k' value: 9)].
+cdb newTransactionDo: [:y | y setRootObject: 'np' value: (y newDictionary setAt: 'j' value: 1).
+  y setRootObject: 'ncs' value: ((y newCountedSet add: 0) add: (y getRootObject: 'pr'))].
+learnt value.
+a := cdb newTransaction.
+(a getRootObject: 'pd') getAt: 'k'.
+a setRootObject: 'o' value: 1.
+cspace before: [onPeer value: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'j' value: 2)]].
+cspace _traceCommits: true.
+c that: 'cluster: validating #rootPresence and #key by the diff, on a base n1 built, runs no subclass code under the root'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. cheld value: #delta }
+  equals: #('no conflict' 1).
+learnt value.
+a := cdb newTransaction.
+a setRootObject: 'pd' value: ((a getRootObject: 'pd') setAt: 'x' value: 3).
+cspace before: [onPeer value: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'j' value: 5)]].
+cspace _traceCommits: true.
+c that: 'cluster: reapplying on the probed subclass over n1''s root and saving it under the root runs no subclass code'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. cheld value: #delta. cheld value: #reapplied.
+    cdb newTransactionDo: [:y | { (y getRootObject: 'pd') getAt: 'x'. (y getRootObject: 'pd') getAt: 'j' }] }
+  equals: #('no conflict' 1 1 #(3 5)).
+c that: 'cluster: the probe saw saves inside the root-held window, now closed'
+  is: { cspace storage sawWindow. cspace storage building } equals: #(true false).
+learnt value.
+a := cdb newTransaction.
+a setRootObject: 'np' value: ((a getRootObject: 'np') setAt: (a getRootObject: 'pr') value: 'by atom').
+cspace before: [onPeer value: [:y | y setRootObject: 'np' value: ((y getRootObject: 'np') setAt: 'j' value: 20)]].
+cspace _traceCommits: true.
+c that: 'cluster: reapplying a write under an atom key over n1''s root, and saving it under the root, sends the atom nothing'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. cheld value: #delta. cheld value: #reapplied.
+    cdb newTransactionDo: [:y | (y getRootObject: 'np') ifNotNil: [:np | { np getAt: (y getRootObject: 'pr'). np getAt: 'j' }]] }
+  equals: #('no conflict' 1 1 #('by atom' 20)).
+learnt value.
+a := cdb newTransaction.
+a setRootObject: 'ncs' value: (((a getRootObject: 'ncs') add: (a getRootObject: 'pr')) add: (a getRootObject: 'pr')).
+cspace before: [onPeer value: [:y | y setRootObject: 'ncs' value: ((y getRootObject: 'ncs') add: (y getRootObject: 'pr'))]].
+cspace _traceCommits: true.
+c that: 'cluster: counted adds of an atom compose with n1''s add, reapplied under the root sending the atom nothing'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. cheld value: #delta. cheld value: #reapplied.
+    cdb newTransactionDo: [:y | | cs | cs := y getRootObject: 'ncs'. { cs countOf: (y getRootObject: 'pr'). cs totalCount }] }
+  equals: #('no conflict' 1 1 #(4 5)).
+"The indexed reapplication (the first indexCase row) and the index catch-up (the first catchCase row), in the cluster."
+PBKeySpec registerExtractor: 'tests.linked.cheld' block: [:v | heldCalls swap: [:old | old copyWith: PBRootHeld isHeld]. v] version: nil.
+cdb newTransactionDo: [:y | y setRootObject: 'pi' value: (((((y _new: LinkedProbedDictionary) setAt: 'a' value: 5)
+  setAt: 'b' value: 6) addIndex: (PBEqualityIndex name: 'e' keySpec: PBKeySpec element))
+  addIndex: (PBEqualityIndex name: 'h' keySpec: (PBKeySpec extractor: 'tests.linked.cheld')))].
+learnt value.
+a := cdb newTransaction.
+a setRootObject: 'pi' value: (((a getRootObject: 'pi') setAt: 'a' value: 7) setAt: 'n' value: 8).
+cspace before: [onPeer value: [:y | y setRootObject: 'pi' value: ((y getRootObject: 'pi') setAt: 'b' value: 9)]].
+heldCalls swap: [:old | #()].
+cspace _traceCommits: true.
+c that: 'cluster: indexed writers of two keys compose over n1''s root, the indexes reapplied from prepared keys, no extractor under the root'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. cheld value: #delta. cheld value: #reapplied.
+    heldCalls value includes: true.
+    cdb newTransactionDo: [:y | | dd pairs |
+      dd := y getRootObject: 'pi'.
+      pairs := OrderedCollection new.
+      dd keysAndValuesDo: [:k :v | pairs add: k -> v].
+      { pairs asArray. [(dd getIndex: 'e') validate: dd elements. (dd getIndex: 'h') validate: dd elements. true]
+        on: Error do: [:err | err return: err messageText] }] }
+  equals: { 'no conflict'. 1. 1. false. { { 'a' -> 7. 'b' -> 9. 'n' -> 8 }. true } }.
+cdb newTransactionDo: [:y | y setRootObject: 'pc' value: (((y _new: LinkedProbedDictionary) setAt: 'a' value: 5)
+  setAt: 'b' value: (y getRootObject: 'pr'))].
+learnt value.
+a := cdb newTransaction.
+a setRootObject: 'pc' value: ((a getRootObject: 'pc') addIndex: (PBEqualityIndex name: 'h' keySpec: (PBKeySpec extractor: 'tests.linked.cheld'))).
+onPeer value: [:y | y setRootObject: 'pc' value: (((y getRootObject: 'pc') setAt: 'c' value: (y getRootObject: 'pr')) removeAt: 'a')].
+cspace before: [onPeer value: [:y | y setRootObject: 'w' value: 3]].
+heldCalls swap: [:old | #()].
+cspace _traceCommits: true.
+outcome := [conflict value: a] on: Error do: [:err | err return: err messageText].
+c that: 'cluster: an addIndex: over n1''s write of an atom element is caught up in the pre-pass, outside the root, and composes by the diff'
+  is: { outcome. ((cspace _commitTrace ifNil: [#()]) select: [:t | t first == #catchUp]) collect: [:t | t last].
+    cheld value: #delta. heldCalls value notEmpty. heldCalls value includes: true.
+    cdb newTransactionDo: [:y | | dd |
+      dd := y getRootObject: 'pc'.
+      { dd indexNames. [(dd getIndex: 'h') validate: dd elements. true] on: Error do: [:err | err return: err messageText] }] }
+  equals: { 'no conflict'. #(false). 1. true. false. #(#('h') true) }.
+PBKeySpec unregisterExtractor: 'tests.linked.cheld'.
+c that: 'cluster: the window closed' is: cspace storage building equals: false.
+ckit shutdown.
 
 "R47: a read through a linked version after its transaction ended records nothing and signals nothing."
 #(#commit #abort) do: [:end | | logged |

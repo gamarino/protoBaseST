@@ -25,6 +25,7 @@
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_cluster_commit'.
 
 "=== the group mode ==="
 PBObjectSpace subclass: #PurityGroupSpace instanceVariableNames: 'fillers'.
@@ -49,34 +50,59 @@ PurityGroupPublisher >> publishGroup: entries
   ^ results allButFirst.
 
 "=== the cluster mode ===
- A one-node cluster space (an in-process coordinator over its own PBInProcessNetwork): every commit of
- database 'db' is preceded, after its pre-pass and before its lock step, by a commit to database 'filler'
- (PurityClusterSpace >> _commitEntry:), so the round builds it on a base (R1) other than the root its
- pre-pass read (R0) and validates and reapplies it there, under the write permission with the space root
- held (phase 4, Task 19; R38, R65)."
-PBObjectSpace subclass: #PurityClusterSpace instanceVariableNames: 'node fillers'.
+ A three-node in-process cluster (CommitKit, _cluster_commit.st: three coordinators over one
+ PBInProcessNetwork and one space directory, each node over its own storage); the space under test is n0's.
+ B, the concurrent commit of each case, runs on n1 (PurityClusterSpace >> peerDatabase:), and every commit of
+ database 'db' on n0 is preceded, after its pre-pass and before its lock step, by a commit to database 'filler'
+ on n1 (PurityClusterSpace >> _commitEntry:), so n0's round builds it on a base (R1) another node built, other
+ than the root its pre-pass read (R0), and validates and reapplies it there, under its write permission with
+ the space root held (phase 4, Task 19; R38, R65). Before A commits, n0 has learnt B (learnPeer: a condition,
+ waited with CommitKit's deadline), so its pre-pass reapplies over B and the round over the filler."
+SeamSpace subclass: #PurityClusterSpace instanceVariableNames: 'kit fillers'.
 PurityClusterSpace class >> in: aDirectory
-  | coordinator space |
-  coordinator := PBClusterCoordinator nodeId: 'n0' peers: { PBPeer nodeId: 'n0' host: '127.0.0.1' port: 7700 }
-    options: (Dictionary new at: #leaseDuration put: 3000; at: #requestTimeout put: 100;
-      at: #transport put: PBInProcessNetwork new endpoint; yourself).
-  coordinator start.
-  space := self storage: (PBFileStorage clusterPath: aDirectory pathString) coordinator: coordinator.
-  space _setNode: coordinator.
+  | k space |
+  k := PurityKit ids: #('n0' 'n1' 'n2') dir: aDirectory
+    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  k openAll.
+  space := k space: 'n0'.
+  space _setKit: k.
   space newDatabase: 'filler'.
   ^ space.
-PurityClusterSpace >> _setNode: aCoordinator
-  node := aCoordinator.
+PurityClusterSpace >> _setKit: aKit
+  kit := aKit.
   fillers := Atom on: 0.
+"The database aName on n1, once n1 knows it and has learnt n0's committed root."
+PurityClusterSpace >> peerDatabase: aName
+  | db |
+  db := kit db: aName on: 'n1'.
+  self learnPeer.
+  ^ db.
+"Whether n0 and n1 know the same committed root (waited with the kit's deadline)."
+PurityClusterSpace >> learnPeer
+  ^ kit waitUntil: [| r0 r1 | r0 := (kit node: 'n0') committedRoot. r1 := (kit node: 'n1') committedRoot.
+    r0 notNil and: [r1 notNil and: [r0 key = r1 key]]].
 PurityClusterSpace >> _commitEntry: anEntry
   | k |
-  (anEntry transaction notNil and: [anEntry transaction database name = 'db']) ifTrue: [
+  (kit notNil and: [anEntry transaction notNil and: [anEntry transaction database name = 'db']]) ifTrue: [
     fillers swap: [:old | k := old + 1. k].
-    (self openDatabase: 'filler') run: [:x | x setRootObject: 'n' value: k]].
+    (kit db: 'filler' on: 'n1') run: [:x | x setRootObject: 'n' value: k] retries: 50].
   ^ super _commitEntry: anEntry.
+"Closing n0's space shuts the whole kit down (every space closed, every node stopped, waited)."
 PurityClusterSpace >> close
-  super close.
-  node stop waitWithin: 60000.
+  | k |
+  kit isNil ifTrue: [^ super close].
+  k := kit.
+  kit := nil.
+  ^ k shutdown.
+CommitKit subclass: #PurityKit.
+PurityKit >> open: anId
+  | st space |
+  anId = 'n0' ifFalse: [^ super open: anId].
+  st := TraceStorage clusterPath: dir pathString segmentMaxBytes: PBFileStorage defaultSegmentMaxBytes.
+  storages at: anId put: st.
+  space := PurityClusterSpace storage: st coordinator: (self node: anId).
+  spaces at: (ids indexOf: anId) put: space.
+  ^ space.
 
 "=== a simulated regression: the build calls an extractor with the space root held ==="
 PBTransaction subclass: #RegressedTransaction.
@@ -114,7 +140,7 @@ PurityProbed >> respondsTo: aSelector
   ^ super respondsTo: aSelector.
 PBTypeRegistry register: PurityProbed.
 
-| c base n newSpace modes space db calls current cases tr a b trace content ok guard outcome probed keys |
+| c base n newSpace modes space db calls current cases tr a b trace content ok guard outcome probed keys peerDb learn |
 c := Check new.
 base := FileSystem temp / ('pbst-purity-under-root-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -123,6 +149,10 @@ modes := { 'standalone' -> [:dir | PBObjectSpace storage: (PBFileStorage path: d
   'group' -> [:dir | | s | s := PurityGroupSpace storage: (PBFileStorage path: dir pathString).
     s newDatabase: 'filler'. s].
   'cluster' -> [:dir | PurityClusterSpace in: dir] }.
+"The database B commits through: n1's in the cluster mode, the space's own otherwise; learn: n0 has learnt
+ n1's last commit (the cluster mode only)."
+peerDb := [:aSpace :aDb | (aSpace isKindOf: PurityClusterSpace) ifTrue: [aSpace peerDatabase: aDb name] ifFalse: [aDb]].
+learn := [:aSpace | (aSpace isKindOf: PurityClusterSpace) ifTrue: [aSpace learnPeer] ifFalse: [true]].
 newSpace := [:aMode | | i | n swap: [:old | i := old + 1. i].
   (modes detect: [:m | m key = aMode]) value value: base / (aMode , '-' , i printString)].
 "The calls of the extractor: { inRound. rootHeld } per call (a test-local holder)."
@@ -161,10 +191,11 @@ modes do: [:m |
     current swap: [:old | space].
     db run: [:x | x setRootObject: 'r' value: (((case at: 2) value: x)
       addIndex: (PBEqualityIndex name: 'e' keySpec: (PBKeySpec extractor: 'tests.purity_under_root.tens')))].
-    a := db newTransaction. b := db newTransaction.
+    a := db newTransaction. b := (peerDb value: space value: db) newTransaction.
     a setRootObject: 'r' value: ((case at: 3) value: (a getRootObject: 'r')).
     b setRootObject: 'r' value: ((case at: 4) value: (b getRootObject: 'r')).
     b commit.
+    learn value: space.
     calls swap: [:old | #()].
     space _traceCommits: true.
     ok := [a commit. true] on: Error do: [:err | err return: err messageText].
@@ -220,10 +251,11 @@ modes do: [:m |
   current swap: [:old | space].
   db run: [:x | x setRootObject: 's' value: (((x newSet add: 10) add: 20)
     addIndex: (PBEqualityIndex name: 'e' keySpec: (PBKeySpec extractor: 'tests.purity_under_root.tens')))].
-  a := db newTransaction. b := db newTransaction.
+  a := db newTransaction. b := (peerDb value: space value: db) newTransaction.
   a setRootObject: 's' value: ((a getRootObject: 's') remove: 10).
   b setRootObject: 's' value: (((b getRootObject: 's') remove: 10) add: 10.0).
   b commit.
+  learn value: space.
   calls swap: [:old | #()].
   outcome := [a commit. 'no conflict'] on: PBConflictError do: [:err | err return: err unit].
   c that: 'rc6 test_element_without_precomputed_key_conflicts [' , m key , ']: the declared #element unit, no extractor under the root'
@@ -253,11 +285,12 @@ modes do: [:m |
       metric: 'cosine' backend: 'exact' params: nil))
     addIndex: (PBVectorIndex name: 'hnsw' keySpec: (PBKeySpec extractor: 'tests.purity_under_root.vec') dim: 2
       metric: 'l2' backend: 'hnsw' params: nil))].
-  a := db newTransaction. b := db newTransaction.
+  a := db newTransaction. b := (peerDb value: space value: db) newTransaction.
   a setRootObject: 'r' value: (((a getRootObject: 'r') setAt: 'a' value: (PBTuple withAll: #(2.0 0.0)))
     setAt: 'n' value: 'not a vector').
   b setRootObject: 'r' value: ((b getRootObject: 'r') setAt: 'b' value: (PBTuple withAll: #(0.0 3.0))).
   b commit.
+  learn value: space.
   calls swap: [:old | #()].
   space _traceCommits: true.
   ok := [a commit. true] on: Error do: [:err | err return: err messageText].
@@ -288,9 +321,10 @@ modes do: [:m |
   a := db newTransaction.
   a setRootObject: 'r' value: ((a getRootObject: 'r')
     addIndex: (PBEqualityIndex name: 'e' keySpec: (PBKeySpec extractor: 'tests.purity_under_root.tens'))).
-  db run: [:x | x setRootObject: 'r' value: ((x getRootObject: 'r') setAt: 'n' value: 45)].
-  db run: [:x | x setRootObject: 'r' value: ((x getRootObject: 'r') setAt: 'a' value: 12)].
-  db run: [:x | x setRootObject: 'r' value: ((x getRootObject: 'r') removeAt: 'b')].
+  (peerDb value: space value: db) run: [:x | x setRootObject: 'r' value: ((x getRootObject: 'r') setAt: 'n' value: 45)].
+  (peerDb value: space value: db) run: [:x | x setRootObject: 'r' value: ((x getRootObject: 'r') setAt: 'a' value: 12)].
+  (peerDb value: space value: db) run: [:x | x setRootObject: 'r' value: ((x getRootObject: 'r') removeAt: 'b')].
+  learn value: space.
   calls swap: [:old | #()].
   space _traceCommits: true.
   ok := [a commit. true] on: Error do: [:err | err return: err messageText].

@@ -1,4 +1,4 @@
-"EXPECT: ok 38"
+"EXPECT: ok 48"
 "The precondition model in a cluster (phase 4, Task 19; proto_db v2.0.0rc6 spec R38, R51, R63, R65; ported from
  tests/concurrency/test_cluster_preconditions.py and test_format_v7.py's wire test).
 
@@ -126,8 +126,25 @@ FailingHeaderLog >> _raiseHeaderTo: aVersion
   ^ FileSystemError new messageText: 'injected header write failure'; signal.
 PBAcceptorLog subclass: #FailingHeaderAcceptorLog.
 FailingHeaderAcceptorLog class >> framedLogClass ^ FailingHeaderLog.
+"An actor client of the CountedSet sections: adds: runs one run: per token, each adding the token to the
+ root 'ids' (its linked CountedSet, or a new one when the root is absent: rc6 tests/support/roots.py
+ counted_set_root) and, with counting true, incrementing the root 'n' (rc6's workload); it answers
+ { acknowledged tokens. { token. error class. text } of every other outcome }."
+Object subclass: #AddWorker.
+AddWorker >> adds: aDatabase tokens: anArray counting: aBoolean retries: r
+  | acked other |
+  acked := OrderedCollection new.
+  other := OrderedCollection new.
+  anArray do: [:token |
+    [aDatabase run: [:t |
+        aBoolean ifTrue: [t setRootObject: 'n' value: ((t getRootObject: 'n') ifNil: [0]) + 1].
+        t setRootObject: 'ids' value: (((t getRootObject: 'ids') ifNil: [t newCountedSet]) add: token)] retries: r.
+     acked add: token]
+      on: Error do: [:e | other add: { token. e class name. e messageText }. e return: nil]].
+  ^ { acked asArray. other asArray }.
 | try c base n kit newKit seed content setKey validations conflict a t steps outcome lock root logs carrying
-  record wire back msg refusal events logDir alog tlog bytes reopened seg unavailable |
+  record wire back msg refusal events logDir alog tlog bytes reopened seg unavailable
+  countedSet workers results tokensOf idsOn units acked |
 c := Check new.
 base := FileSystem temp / ('pbst-cluster-preconditions-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 base ensureCreateDirectory.
@@ -303,6 +320,98 @@ c that: 'a five-element root of version 9 is refused'
 c that: 'a five-element root of version 4 is malformed'
   signals: PBClusterProtocolError containing: 'Malformed root format version' during: [PBClusterMessage rootFrom: { 9. seg. 26. 3. 4 }].
 
+"=== rc6 test_cluster_contention.py and test_cluster_safety.py: concurrent adds to one existing CountedSet ===
+ What rc6 changed in these files (v2.0.0rc4 -> v2.0.0rc6): every commit adds its token to the one CountedSet
+ 'ids' (tests/support/roots.py counted_set_root: the root's linked version, or a new set when it is absent),
+ where rc4 replaced the root by a new set each time. Adds to a linked CountedSet carry no precondition (spec
+ section 5, D26), so concurrent adds from several nodes compose; only the first creation of the root
+ compares against its absence. (1) forced: n0's add is decided after n1 and n2 each committed an add, from
+ n0's lock step: validated by the diff under its permission, no conflict. (2) contending: six actors, two per
+ node, adding their own tokens to the existing set; the per-attempt record of every space (#attempt, run:)
+ shows no conflict naming a unit, every token is acknowledged, and every node's committed root holds each
+ token once. (3) rc6's own workload (test_contending_peers_never_reach_the_storage[file], and the token root
+ of test_random_fault_schedules_keep_the_lease_and_the_data_safe): each commit also increments 'n', a read
+ that does conflict, which run: retries; the set is created by the first commit. Every commit is
+ acknowledged, 'n' equals the number of tokens and the set holds each once on every node, every node
+ acknowledged some commit, and no committing caller published space.root (only the persister did). The
+ actors run concurrently; nothing asserted depends on their order or on time."
+countedSet := [:x | (x getRootObject: 'ids') ifNil: [x newCountedSet]].
+tokensOf := [:prefixes :k | prefixes collect: [:p | (1 to: k) asArray collect: [:i | p , '-' , i printString]]].
+"The CountedSet 'ids' of database 'db' in the committed root anId's node knows (nil when none)."
+idsOn := [:k :anId | | r | r := k committedSpaceRoot: anId. r isNil ifTrue: [nil] ifFalse: [k root: 'ids' of: 'db' in: r]].
+"The units named by the conflicted attempts of run: recorded on every space of k."
+units := [:k | k spaces inject: #() into: [:all :sp | all , (((sp _commitTrace ifNil: [#()])
+  select: [:e | e first == #attempt and: [(e at: 5) notNil]]) collect: [:e | e at: 5])]].
+
+"(1)"
+kit := newKit value.
+(kit space: 'n0') newDatabase: 'db'.
+((kit space: 'n0') openDatabase: 'db') run: [:x | x setRootObject: 'ids' value: (x newCountedSet add: '0')].
+(kit space: 'n0') _traceCommits: true.
+a := (kit db: 'db' on: 'n0') newTransaction.
+a setRootObject: 'ids' value: ((countedSet value: a) add: 'n0').
+outcome := conflict value: [a _commitThrough: [:entry |
+  (kit db: 'db' on: 'n1') run: [:x | x setRootObject: 'ids' value: ((countedSet value: x) add: 'n1')] retries: 50.
+  (kit db: 'db' on: 'n2') run: [:x | x setRootObject: 'ids' value: ((countedSet value: x) add: 'n2')] retries: 50.
+  (kit space: 'n0') _commitEntry: entry]].
+c that: 'rc6 counted_set_root across nodes: an add decided after two other nodes'' adds composes, by the diff under the permission'
+  is: { outcome. validations value: (kit space: 'n0') value: a } equals: { nil. { { #delta. true } } }.
+c that: 'rc6 counted_set_root across nodes: every node''s committed root holds the four adds, each once'
+  is: (kit waitUntil: [kit ids allSatisfy: [:id | (idsOn value: kit value: id) ifNil: [false] ifNotNil: [:ids |
+      ids totalCount = 4 and: [#('0' 'n0' 'n1' 'n2') allSatisfy: [:tk | (ids countOf: tk) = 1]]]]])
+  equals: true.
+kit shutdown.
+
+"(2)"
+kit := newKit value.
+(kit space: 'n0') newDatabase: 'db'.
+((kit space: 'n0') openDatabase: 'db') run: [:x | x setRootObject: 'ids' value: (x newCountedSet add: '0')].
+kit ids do: [:id | (kit db: 'db' on: id) isNil ifTrue: [c that: id , ' knows the database' is: false equals: true]].
+kit waitUntil: [kit ids allSatisfy: [:id | (idsOn value: kit value: id) notNil]].
+kit spaces do: [:sp | sp _traceCommits: true].
+t := tokensOf value: #('a0' 'b0' 'a1' 'b1' 'a2' 'b2') value: 8.
+workers := (1 to: 6) collect: [:i | AddWorker new asActor].
+results := (1 to: 6) collect: [:i |
+  (workers at: i) adds: (kit db: 'db' on: (kit ids at: i + 1 // 2)) tokens: (t at: i) counting: false retries: 60].
+results := results collect: [:f | | x | x := kit settle: f.
+  (x size = 2 and: [x first isArray]) ifTrue: [x] ifFalse: [{ #(). { { 'a worker answered'. x printString } } }]].
+acked := results inject: #() into: [:all :x | all , x first].
+c that: 'concurrent adds to one existing CountedSet from three nodes: every add acknowledged, no other outcome'
+  is: { acked size. results inject: #() into: [:all :x | all , x last] } equals: { 48. #() }.
+c that: 'concurrent adds to one existing CountedSet from three nodes: no attempt conflicted on a unit (they compose)'
+  is: (units value: kit) equals: #().
+c that: 'concurrent adds to one existing CountedSet from three nodes: every node''s committed root holds each add once'
+  is: (kit waitUntil: [kit ids allSatisfy: [:id | (idsOn value: kit value: id) ifNil: [false] ifNotNil: [:ids |
+      ids totalCount = 49 and: [(ids countOf: '0') = 1 and: [acked allSatisfy: [:tk | (ids countOf: tk) = 1]]]]]])
+  equals: true.
+kit shutdown.
+
+"(3)"
+kit := newKit value.
+(kit space: 'n0') newDatabase: 'db'.
+kit ids do: [:id | (kit db: 'db' on: id) isNil ifTrue: [c that: id , ' knows the database' is: false equals: true]].
+t := tokensOf value: #('a0' 'b0' 'a1' 'b1' 'a2' 'b2') value: 8.
+workers := (1 to: 6) collect: [:i | AddWorker new asActor].
+results := (1 to: 6) collect: [:i |
+  (workers at: i) adds: (kit db: 'db' on: (kit ids at: i + 1 // 2)) tokens: (t at: i) counting: true retries: 60].
+results := results collect: [:f | | x | x := kit settle: f.
+  (x size = 2 and: [x first isArray]) ifTrue: [x] ifFalse: [{ #(). { { 'a worker answered'. x printString } } }]].
+acked := results inject: #() into: [:all :x | all , x first].
+c that: 'rc6 test_contending_peers_never_reach_the_storage[file]: every commit acknowledged, none lost or unknown'
+  is: { acked size. results inject: #() into: [:all :x | all , x last] } equals: { 48. #() }.
+c that: 'rc6 test_contending_peers_never_reach_the_storage[file]: every node acknowledged a commit (progress)'
+  is: ((1 to: 3) collect: [:j | ((results at: 2 * j - 1) first size + (results at: 2 * j) first size) > 0]) equals: #(true true true).
+c that: 'rc6 test_contending_peers_never_reach_the_storage[file]: on every node the count moved with the tokens, each token once'
+  is: (kit waitUntil: [kit ids allSatisfy: [:id | | r |
+      r := kit committedSpaceRoot: id.
+      r notNil and: [(kit root: 'n' of: 'db' in: r) = 48 and: [(kit root: 'ids' of: 'db' in: r) ifNil: [false] ifNotNil: [:ids |
+        ids totalCount = 48 and: [acked allSatisfy: [:tk | (ids countOf: tk) = 1]]]]]]])
+  equals: true.
+c that: 'rc6 test_contending_peers_never_reach_the_storage[file]: no committing caller published space.root, only the persister'
+  is: (kit waitUntil: [kit ids allSatisfy: [:id | (kit storage: id) publishes = ((kit space: id) _persister stats at: 'roots_written')]])
+  equals: true.
+kit shutdown.
+
 "=== the protocol version (R51: every node validates alike; 16 and 15 must not exchange messages) ==="
 msg := PBClusterMessage type: 'want' from: 'n0' fields: #().
 c that: 'the protocol is 16 and a message carries it'
@@ -313,6 +422,11 @@ refusal := [:v | [PBClusterMessage decode: (MessagePack encode: (MessagePackMap 
 c that: 'a message of protocol 15 or 14 is refused by its version'
   is: { refusal value: 15. refusal value: 14 }
   equals: { 'Unsupported protocol version 15 (this node speaks version 16)'. 'Unsupported protocol version 14 (this node speaks version 16)' }.
+refusal := [:v | [PBClusterMessage decodeRecorded: msg encode protocol: v. nil]
+  on: PBClusterProtocolError do: [:e | e return: e messageText]].
+c that: 'the other way: a reader of protocol 15 or 14 refuses a message of protocol 16 by its version (the real 14 and 17 readers: tests/interop/protocol_refusal_both_ways.sh)'
+  is: { refusal value: 15. refusal value: 14 }
+  equals: { 'Unsupported protocol version 16 (this node speaks version 15)'. 'Unsupported protocol version 16 (this node speaks version 14)' }.
 
 "=== the acceptor log: versioned entries and log format 3 (rc6 rootlog.py _versioned, _write) ==="
 PrecFramedLog reset.
