@@ -27,8 +27,9 @@ Writer >> commit: n as: aName on: aDatabase
 ```
 
 Each transaction does two things: a read-modify-write of `'counter'`, which conflicts when another
-writer got there first and is retried by `run:`, and a read-modify-write that adds one entry to
-`'log'` (a blind write of a new dictionary would replace the log, compared with its base: chapter 6).
+writer got there first and is retried by `run:`, and one new entry in `'log'`, set on the dictionary
+read from the root and assigned back (a blind write of a new dictionary would replace the log,
+compared with its base: chapter 6). Each entry has its own key, so two writers' entries compose.
 Both happen in one commit or neither does. The last line of the loop is for
 the probe, below.
 
@@ -44,8 +45,8 @@ runs := futures inject: 0 into: [:sum :f | sum + f wait].
 The database object is shared by all of them; there is no lock in the program. Commits of one
 space are serialised by its publisher, an actor, and readers do not involve it at all. In one run
 on the machine where this was written, the 40 commits ran their blocks 78 times: the counter is a
-hot spot, and every conflict is a retry. The log is one more read of the same
-commits, so it adds no retries the counter does not already cause. The program prints its own
+hot spot, and every conflict is a retry. All of them come from the counter: the log entries are
+different keys, so the log causes no conflict at all. The program prints its own
 count; it varies from run to run.
 
 ## Consistent snapshots, proved in the middle of the run

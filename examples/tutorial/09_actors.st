@@ -6,8 +6,8 @@
  - one PBDatabase is shared by any number of actors; each actor runs its own transactions,
    on its own worker thread, with no lock in the Smalltalk code. Commits are serialised by
    the space's publisher actor;
- - a transaction that read a contended root (the counter, the log) conflicts and is retried
-   by run:;
+ - a transaction that read a contended root (the counter) conflicts and is retried by run:;
+   the log entries are different keys of one dictionary, so they compose and never conflict;
  - every snapshot is consistent: counter = size of the log, because both change in one commit.
    A probe proves it in the middle of the run, without depending on timing: the first writer
    asks the probe for a snapshot after its own fifth commit and waits for the answer before

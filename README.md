@@ -6,8 +6,9 @@ protoBaseST is a Smalltalk implementation, on protoST, of the Python object data
 (developed in the [protoBase repository](https://github.com/gamarino/ProtoDB)). It reads and
 writes the **same on-disk format**, so one database directory can be shared by Python and Smalltalk programs. From
 0.6.0 (the version in development on this branch, not released yet) protoBaseST writes as `proto_db`
-`v2.0.0rc6` does without a semantic write (records of format 4 under roots of version 7), and reads and
-writes the spaces rc6 writes (formats 2 to 8). The released 0.5.0 reads them and does not write them. In
+`v2.0.0rc6` does without a semantic write (records of format 4 under roots of version 7), and reads formats
+2 to 8, and so reads and writes the spaces rc6 writes (formats 5 to 8). The released 0.5.0 reads them and
+does not write them. In
 them it reads the runtime registry, resolving records through the registry modules a database lists, whose
 Smalltalk versions ship in `src/protobase/modules/` (installing a module waits for 0.7.0, phase 5 of the
 rc6 parity programme). It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
@@ -39,8 +40,9 @@ changed one of those things: two writers of different keys both commit, two incr
 both count, and no write, read or not, silently replaces another's. A standalone space and a cluster
 publish roots of version 7, so `proto_db` rc6 reads and writes what protoBaseST wrote, and protoBaseST
 what rc6 wrote. The upgrade of a space is one way: `proto_db` rc4 and earlier refuse a version-7 root, and
-protoBaseST 0.5.0 reads it and refuses to write it. What `proto_db`'s semantic layer checks at commit is
-refused until phase 5 ([docs/deviations.md](docs/deviations.md)). Start with
+protoBaseST 0.5.0 reads it and refuses to write it. The writes that need the commit checks of
+`proto_db`'s semantic layer (a semantic session over a transaction, invoking a bound intent) are refused
+until phase 5 ([docs/deviations.md](docs/deviations.md)). Start with
 [chapter 5](docs/tutorial/05-transactions-and-conflicts.md) and
 [chapter 6](docs/tutorial/06-blind-writes.md).
 

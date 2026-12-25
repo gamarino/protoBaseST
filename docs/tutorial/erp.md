@@ -350,8 +350,8 @@ seen.                                         "=> #('urgent')"
 ```
 
 The conflict names its unit: the root `tags` as a whole value. To add a tag beside the others,
-read the dictionary and write the changed version; `run:` retries the block on a new base when
-another commit got there first:
+read the dictionary and write the changed version, inside `run:`, which retries the block on a new
+base only if another commit wrote the same key first:
 
 ```smalltalk
 db run: [:tr | tr setRootObject: 'tags' value: ((tr getRootObject: 'tags') setAt: 'paid' value: false)].

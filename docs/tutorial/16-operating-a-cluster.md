@@ -318,8 +318,8 @@ That route is not tested here, and it is safe only when every member is stopped 
 - **Pipelined permissions** (`proto_db`'s DEPTH 1) are not ported: one permission at a time, the
   limit measured above.
 - **Installing registry modules and the semantic layer's writes.** A cluster reads and writes the data
-  of formats 2 to 8 as a standalone space does; what `proto_db`'s semantic layer checks at commit is
-  refused until phase 5 ([not-done.md](../not-done.md)).
+  of formats 2 to 8 as a standalone space does; the writes that need the commit checks of `proto_db`'s
+  semantic layer are refused until phase 5 ([not-done.md](../not-done.md)).
 - **Mixed clusters** of protoBaseST and `proto_db` nodes are a non-goal (maintainer ruling): the
   on-disk format is shared, the frames are protocol 17, the protocol of `proto_db` 2.0.0rc6 (each side reads the other's messages, and both refuse 14, 15 and 16 by their version), the
   behaviour is not tested across implementations, and a cluster with `#authKey` cannot mix at all.

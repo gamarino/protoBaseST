@@ -26,7 +26,7 @@ Each program was written by the plan task named (the indexed-queries plan,
 | [lookups.st](lookups.st) | what an equality index answers, by which plan | "Equality and range indexes" | Task 8 |
 | [compound.st](compound.st) | AND, OR and NOT, with `explain` | "How the planner chooses" | Task 8 |
 | [ranges.st](ranges.st) | ranges, ordered reads and windows by rank | "Ordered reads, windows and pages" | Task 8 |
-| [merge_indexed.st](merge_indexed.st) | two writers of an indexed root (the second conflicts and retries); a concurrent creation of one indexed root (the second conflicts) | "Writes onto an indexed root" | Task 8 |
+| [merge_indexed.st](merge_indexed.st) | two writers of different keys of an indexed root (they compose: the second's intentions are reapplied, the index maintained); a concurrent creation of one indexed root (the second conflicts) | "Writes onto an indexed root" | Task 8 |
 | [paging.st](paging.st) | pagers, by rank and materialised | "Ordered reads, windows and pages" | Task 9 |
 | [vector_search.st](vector_search.st) | vector indexes, near queries alone and with a condition, checked against a brute force | "Vector search" | vectors task V7 (moved from `pending/`) |
 | [vector_plans.st](vector_plans.st) | the worked vector plan: two vector indexes on one path, the planner's choice and its model estimates equal to `proto_db`'s | "A worked vector plan" | vectors task V9 |

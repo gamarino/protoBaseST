@@ -1591,7 +1591,7 @@ PBDatabase >> run: aBlock retries: aCount
   ^ self run: aBlock retries: aCount backoff: #(1 200).
 
 "Runs aBlock with a new transaction, as newTransactionDo: does, and answers its value (ProtoBase
- Database.run). A PBConflictError, signalled by the commit, by a merge or by aBlock itself, aborts the
+ Database.run). A PBConflictError, signalled by the commit or by aBlock itself, aborts the
  attempt (newTransactionDo: aborts whenever an exception unwinds the block) and the block runs again with a
  fresh transaction, at most aCount more times, after waiting backoffFor:low:high:random: milliseconds
  ((Future after: d) wait; aBackoff is any two-element sequenceable collection (low high) in milliseconds, ProtoBase's seconds pair scaled). After

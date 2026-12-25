@@ -1148,8 +1148,8 @@ retrain (k-means over every member, then the members rebuilt with their lists) t
 1.6 to 1.9 s for 630 to 700 members on protoST 0.16.0, about half of it k-means and most of the
 rest the store walk and rebuild (indicative), against 0.2 s for `proto_db`'s pure-path k-means and about 4 ms with numpy (indicative single timings,
 [deviations.md](deviations.md#vectors)). In a cluster the write runs through the mutators too, so a
-retrain happens in the writer's transaction, before its commit; the round's build takes milliseconds
-whatever the retrain costs, and a retrain needs no longer lease. A write to a collection with an IVF
+retrain happens in the writer's transaction, before its commit; the round's build does no index work
+and runs no application code (P-C), so a retrain needs no longer lease. A write to a collection with an IVF
 index takes the whole collection, so of two concurrent writers of it one conflicts and retries.
 (Bench VB5's figures, measured before phase 4 on an earlier workload, are in
 [deviations.md](deviations.md#vectors).) A
