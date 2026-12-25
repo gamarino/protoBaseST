@@ -159,12 +159,6 @@ commit runs no extractor (`proto_db` rc6 R24; the guide:
 [Writes onto an indexed root](../queries.md#writes-onto-an-indexed-root)). Two writers of the same
 key still conflict, on that key, and so does a write over a concurrent `addIndex:`.
 
-Until protoBaseST's phase 4 both writes here were blind (a new dictionary holding one person) and
-the commit merged them, replaying each transaction's intents through the current version's
-mutators inside the commit. `proto_db` rc6 retired that merge (R11: a collection assigned to a root
-replaces it, compared with its base), and protoBaseST did too; since phase 4's Task 13 the
-reapplication of a linked write takes its index keys from the commit's preparation instead.
-
 ## What an index costs on every write
 
 Nothing is free. Each index adds, per write, a new version of two trees (the key groups and the
@@ -294,10 +288,7 @@ lesson check: 'and the failed one left nothing behind' isTrue: (people has: 800)
 ```
 
 The nameless person never reaches the root: `setAt:value:` on the indexed collection ran
-`'name_length'`, which failed, and the transaction is aborted with nothing written. *Retired (phase
-4, Task 8):* until then a blind write of a new, unindexed dictionary passed every check in its own
-transaction and failed only in the commit, when the merge ran the extractor there (ruling IQ1); no
-application code runs in a commit any more.
+`'name_length'`, which failed, and the transaction is aborted with nothing written. No application code runs inside a commit.
 
 The check names the program's own class, `NamelessPerson` (an `Error` subclass the program
 defines), not `Error`: the commit signals exactly the block's exception, neither wrapped in a

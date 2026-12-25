@@ -338,21 +338,11 @@ lesson check: 'its search is refused' signals: PBNotSupportedError containing: '
   appending to a list of 600 vectors commits 34.5 times per second with no index, 15.2 with an
   exact index and 4.6 with an IVF index retraining at every 3 % of growth (5000 vectors: 30.2,
   13.8 and 4.6; bench VB3 in the full comparison of 2026-11-22, protoST 0.16.0, where `proto_db`
-  commits 152.5, 130.2 and 49.3 times, 139.0, 116.4 and 66.7 with numpy). In a cluster, that k-means
-  runs in the round's build, under the cluster-wide write permission: 120 blind writes onto a
-  vector-indexed dictionary commit 7.7 times per second with an exact index and 3.4 with an IVF
-  index in a three-member cluster (15.4 and 4.3 standalone; bench VB5, the same run). A retrain takes about 1.6 to 1.9 s for 630 to 700 members on
-  protoST 0.16.0, longer than the 667 ms a write permission lasts under the default lease, so an
-  IVF index retrained in a cluster needs a longer `leaseDuration`, more than four times the
-  measured retrain for its size; the cost per member grows, 2.5 ms at 631 to 3.7 ms at 5150, so
-  count up to about 4 ms per member: about 11 s for 700 members, 80 s for 5000 (VB5 used 90 s). That
-  is the break-even point, not a safe size: a retrain that takes a quarter of the lease leaves
-  nothing of the permission over, and retrains slow by about half as a process ages, so size the
-  lease at twice it, eight times the measured retrain (22 s for 700 members, 160 s for 5000). With the
-  default lease such a commit never succeeds: it is refused, retryably, naming `leaseDuration`,
-  and writes nothing. The longer lease has a cost: if the member holding
-  the permission dies, nobody writes until its lease and drift margin have passed
-  ([deviations.md](../deviations.md#vectors)).
+  commits 152.5, 130.2 and 49.3 times, 139.0, 116.4 and 66.7 with numpy). In a cluster the same holds: the write runs through the
+  mutators, so a retrain happens in the writer's transaction, before its commit, and the round that
+  publishes it only takes the collection as it is. A retrain therefore does not have to fit in a write
+  permission, and needs no longer lease. A write to a collection that has an IVF index takes the whole
+  collection, so of two concurrent writers of it one conflicts and retries.
 - **A dedicated vector database** is the better tool when vector search is the whole workload: such
   systems offer more index kinds, quantisation and GPU execution (general knowledge, not measured
   here). The point of a vector index in protoBaseST is the one `proto_db` makes: the vectors live in

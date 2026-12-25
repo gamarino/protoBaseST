@@ -13,7 +13,7 @@ indexed section, [examples/tutorial/11_indexed_interop.sh](../../examples/tutori
 Previous: [10. Crashes and reopening](10-crash-recovery.md). Next: [12. What is refused, and why](12-refusals.md).
 
 This is the reason protoBaseST exists. It is not a Smalltalk database with an export format: its
-files *are* `proto_db`'s files (format 4, `proto_db` at `v2.0.0rc2`), so a Python program and a
+files *are* `proto_db`'s files (records of format 4 under roots of version 7, the format of `proto_db` 2.0.0rc6), so a Python program and a
 protoST program open the same directory, read the same versions and commit on top of each other.
 
 ## protoST writes
@@ -63,7 +63,8 @@ class Book(DBObject):
 
 Each value arrives as the Python value of its kind: a `Decimal` with its scale, a `date`, `bytes`,
 a `MutableObject` that reads the same cell. Python then adds a book, renames the author through
-the cell and writes a tag blindly, in one commit:
+the cell and replaces the dictionary `tags` with a new one, without reading it (a blind write), in one
+commit:
 
 ```python
     def work(tx):

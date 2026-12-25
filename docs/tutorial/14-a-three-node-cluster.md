@@ -249,8 +249,8 @@ a token, and keeps the unknown ones apart:
 
 `run:` retries a `PBConflictError` (nothing left the node, so a retry cannot apply the work twice)
 and never retries a `PBOutcomeUnknownError`. Chapter 15 shows how the tokens settle the unknown
-ones. Both roots are read and written, so concurrent commits conflict and `run:` retries them,
-exactly as in chapter 5. Under a hot key a
+ones. Every commit reads and writes the counter, so concurrent commits conflict on it and `run:`
+retries them, exactly as in chapter 5 (the tokens alone, different keys, would compose). Under a hot key a
 round keeps its permission for a conflicting transaction that `run:` is about to retry, so the
 retry builds on the root just committed instead of losing the next turn (held retries).
 

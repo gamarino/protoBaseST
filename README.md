@@ -4,15 +4,16 @@ A perennial object database for protoST, in the tradition GemStone opened.
 
 protoBaseST is a Smalltalk implementation, on protoST, of the Python object database `proto_db`
 (developed in the [protoBase repository](https://github.com/gamarino/ProtoDB)). It reads and
-writes the **same on-disk format** (format 4, frozen at `v2.0.0rc1`, with the value nesting limit
-of `v2.0.0rc2`; the reference is now `proto_db` `v2.0.0rc4` at format 4), so one database directory
-can be shared by Python and Smalltalk programs, with `proto_db` up to `v2.0.0rc4`. It also reads the
-spaces `proto_db` `v2.0.0rc6` writes (formats 5 to 8), and refuses to write them until 0.6.0; in them it
-reads the runtime registry, resolving records through the registry modules a database lists, whose
+writes the **same on-disk format**, so one database directory can be shared by Python and Smalltalk programs. From
+0.6.0 (the version in development on this branch, not released yet) protoBaseST writes as `proto_db`
+`v2.0.0rc6` does without a semantic write (records of format 4 under roots of version 7), and reads and
+writes the spaces rc6 writes (formats 2 to 8). The released 0.5.0 reads them and does not write them. In
+them it reads the runtime registry, resolving records through the registry modules a database lists, whose
 Smalltalk versions ship in `src/protobase/modules/` (installing a module waits for 0.7.0, phase 5 of the
 rc6 parity programme). It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
-transaction semantics: snapshot isolation, preconditions checked at commit (what a transaction read
-and the base of every root or cell it wrote, as in `proto_db` rc6), mutable cells, retries.
+transaction semantics: snapshot isolation, preconditions checked at commit (what each operation of a
+transaction relied on: a key, an element, a cell, a range of keys, a whole collection; serializable for
+what was read), mutable cells, retries ([the model on one page](docs/concepts/08-preconditions.md)).
 
 ## Status
 
@@ -24,21 +25,24 @@ is missing and what has not been proven.
 
 What was checked, against `proto_db` at `v2.0.0rc2` and, since the cluster branch, `v2.0.0rc4` (its vectors and its interop venv): the conformance vectors, a round trip in both
 directions (a space written by `proto_db` is dumped identically by protoBaseST, and a space
-written by protoBaseST passes the `proto_db` verifier with an identical dump), the shapes of AVL trees node by node, 27 concurrent-commit scenarios with both
-languages as first and second committer, and a small ERP demo. What was not: anything outside
+written by protoBaseST passes the `proto_db` verifier with an identical dump), the shapes of AVL trees node by node, 31 concurrent-commit cases with both
+languages as first and second committer, and a small ERP demo. For the precondition model, against
+`proto_db` `v2.0.0rc6`: the same 31 cases re-recorded, and rc6's 96 concurrency scenarios with each
+language in both roles (the six roles where protoBaseST would write a `PBRepeatedKeysDictionary`, which it
+only reads, excepted). What was not: anything outside
 those scenarios, speed, long runs, and review by anyone but the people who wrote it.
 
-**Reads `proto_db` 2.0.0rc6 spaces; writes format-4 spaces only, until 0.6.0.** `proto_db` `v2.0.0rc5`
-(2026-11-26) adopted a precondition concurrency model and publishes every root as format version 7.
-protoBaseST 0.5.0 reads formats 2 to 8, so it opens and reads a space written by `proto_db` `v2.0.0rc4`
-to `v2.0.0rc6` (a segment or root of version 9 is `PBNotSupportedError`). It writes version 4 only: a
-commit or `newDatabase:` in a space of version 5 to 8 is `PBNotSupportedError` and nothing is published
-([docs/deviations.md](docs/deviations.md) states when the atoms of such a commit are still saved). Share a
-directory with `proto_db` `v2.0.0rc4` or earlier for writing. Writing such spaces waits for 0.6.0, which
-ports the precondition model (phase 4 of the
-[rc6 parity programme](docs/superpowers/specs/2026-12-18-rc6-parity-design.md)); the model's original
-proposal is [docs/proposals/2026-11-24-precondition-concurrency-model.md](docs/proposals/2026-11-24-precondition-concurrency-model.md)
-(section 6 is the format consequence).
+**The precondition model (0.6.0, in development).** `proto_db` `v2.0.0rc5` (2026-11-26) adopted a
+precondition concurrency model and publishes every root as format version 7; protoBaseST 0.6.0 ports it
+from rc6. Every operation records what it relied on, and a commit conflicts only if a concurrent commit
+changed one of those things: two writers of different keys both commit, two increments of a counted set
+both count, and no write, read or not, silently replaces another's. A standalone space and a cluster
+publish roots of version 7, so `proto_db` rc6 reads and writes what protoBaseST wrote, and protoBaseST
+what rc6 wrote. The upgrade of a space is one way: `proto_db` rc4 and earlier refuse a version-7 root, and
+protoBaseST 0.5.0 reads it and refuses to write it. What `proto_db`'s semantic layer checks at commit is
+refused until phase 5 ([docs/deviations.md](docs/deviations.md)). Start with
+[chapter 5](docs/tutorial/05-transactions-and-conflicts.md) and
+[chapter 6](docs/tutorial/06-blind-writes.md).
 
 **Cluster mode (0.2.0).** Several protoBaseST processes can share one database
 directory as a cluster: `proto_db`'s protocol, rule by rule (a majority lease with numbered
@@ -81,8 +85,8 @@ among the query vectors, its index contract for vector indexes, and its vector t
 or justified. Measured on one machine against `proto_db`'s pure-Python mode, protoST 0.16.0: an
 exact query over 10^4 vectors takes 3.4 to 5.1 times as long, an IVF build 2.4 times, a commit to
 a vector-indexed collection 8.5 to 12.3 times
-([docs/deviations.md](docs/deviations.md#vectors)). An IVF index retrained in a cluster needs a
-lease longer than four times its retrain. Start with
+([docs/deviations.md](docs/deviations.md#vectors)). An IVF index is retrained in the writer's
+transaction, before the commit, so a cluster's lease does not bound it. Start with
 [chapter 20](docs/tutorial/20-vector-search.md).
 
 **The semantic layer, read side (0.5.0).** protoBaseST reads the model `proto_db` `v2.0.0rc6` keeps in a
@@ -239,7 +243,7 @@ queries, go to the storage tutorial: the rows from "The tutorial, chapters 1-12"
 |---|---|
 | [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M6 and M8 are drafted: why a model, asking it, things and kinds, relations and roles, what is computed, asking well, history, and modules that extend a kind. Their programs run (protoBaseST 0.5.0), against databases `proto_db` 2.0.0rc6 writes (with the rc6 venv). Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
 | [The concept guide](docs/concepts/README.md) **(draft)** | Seven ideas without code (copies and drift, things and kinds, relations, rules, meaning that changes, one truth for many consumers, modules and extension), in plain words, before any term. |
-| [The tutorial, chapters 1-12](docs/tutorial/README.md) | A single process: first commit, values and versions, records, collections and queries, transactions and conflicts, blind writes, mutables and history, bytes, actors, crash recovery, Python interop, refusals. |
+| [The tutorial, chapters 1-12](docs/tutorial/README.md) | A single process: first commit, values and versions, records, collections and queries, transactions and conflicts, writing without reading, mutables and history, bytes, actors, crash recovery, Python interop, refusals. |
 | [Cluster mode, chapters 13-16](docs/tutorial/13-cluster-concepts.md) | Several processes sharing one database: [the ideas](docs/tutorial/13-cluster-concepts.md), [a three-node cluster](docs/tutorial/14-a-three-node-cluster.md), [failures and recovery](docs/tutorial/15-failures-and-recovery.md), [operating a cluster](docs/tutorial/16-operating-a-cluster.md). |
 | [Queries, chapters 17-19](docs/tutorial/17-indexes.md) **(0.3.0)** | [Indexes](docs/tutorial/17-indexes.md) and [queries and the planner](docs/tutorial/18-queries-and-plans.md) and [ordered reads and pages](docs/tutorial/19-ordered-reads-and-pages.md) run. |
 | [Vector search, chapter 20](docs/tutorial/20-vector-search.md) **(0.4.0)** | Nearest-neighbour search with vector indexes, combined with conditions; why the scores are correctly rounded sums; why `x ** 2` is not `x * x`; IVF-Flat and its recall. |
@@ -352,7 +356,7 @@ The tests need protoST 0.17.0 or newer (see Requirements). Point `PROTOST` at th
 export PROTOST=../protoST/build_release/protost      # default: protost from PATH
 tests/conformance/fetch_vectors.sh                    # only to re-vendor the format-4 vectors (they are already in the repository)
 PYTHON=python3.14 tests/interop/setup_venv_rc6.sh     # Python side of the interop tests, proto_db v2.0.0rc6 (tests/interop/env.sh: the write round trips and the rc6 read corpus; exit 77 without it); needs a Python with sqlite3, installs msgpack and mcp 1.30.0 when missing
-PYTHON=python3.14 tests/interop/setup_venv.sh         # a second venv, proto_db v2.0.0rc4 (env_rc4.sh: the legacy reads and writes of version-4 spaces; needs the checkout above)
+PYTHON=python3.14 tests/interop/setup_venv.sh         # a second venv, proto_db v2.0.0rc4 (env_rc4.sh: the legacy recorders and the upgrade of a space rc4 wrote; needs the checkout above)
 PYTHON=python3.14 tests/interop/setup_venv_numpy.sh   # proto_db in its default mode, with numpy (the vector tests that hand spaces both ways)
 tests/run_tests.sh                                    # everything under tests/ and examples/, less tests/audit
 tests/run_tests.sh tests/unit tests/docs              # or chosen paths
@@ -375,8 +379,8 @@ and skewed per member, 3420 simulator runs, a run of its own. Only a path that n
 configuration and one run per mode) and fails when an audit file is missing, extra or stale. Each
 audit file fails on a violation, and also when its runs fall below their declared floors of strict
 runs and acknowledged commits, or when a timer's probe (acquireTimeout, gatherAttempts,
-retryHold) leaves its bounds; the safety-only row-modes and the rows not exercised yet (persist,
-until Task 20) are declared and listed by the index. In the final verification the full timer audit
+retryHold) leaves its bounds; the safety-only row-modes and the rows the simulator cannot exercise
+(persist, read only by the persister, a shell actor) are declared and listed by the index. In the final verification the full timer audit
 (81 parts, 3420 simulator runs) ran twice at the final code: the first run had no violation but
 missed 36 floors by 1 to 7 commits, because 02d9826 changes every schedule (bisected), so the floors
 were re-measured from it (7cbac4a); the second run passed whole at 7cbac4a in 2 h 22 min, serially.

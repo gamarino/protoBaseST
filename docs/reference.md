@@ -199,7 +199,8 @@ when its base is another root (R38); in cluster mode only, a `PBUnexpectedError`
 not failed) reading that root leaves the commit with no candidate, and the full check runs under the
 permission (`PBTransaction >> _prepassUnavailable:`). It builds each new version from the
 *current* roots, with this transaction's writes set or removed. Nothing is merged: a write replaces its
-root or cell. The reserved roots `__intentLog` (left by a writer of an intents mode, R55) and
+root or cell, except a linked write, whose intentions are reapplied on the current collection (see
+[Linked collections](#linked-collections)). The reserved roots `__intentLog` (left by a writer of an intents mode, R55) and
 `__commitReport` (D77) are dropped unless the commit writes them. Atoms are saved before the lock
 is taken, once. The round ends with one flush and one
 publish: the storage epoch advances once per round, and every commit keeps its own version in
@@ -940,9 +941,9 @@ log](#units-tokens-and-the-read-log)), `nil` when the conflict is not about one 
 the database it belongs to, `nil` when it names none (`proto_db`'s `ProtoConflictError.unit` and `.database`,
 R36). Both are kept by a copy. The unit is an inspectable value: there is no hook to re-derive the transaction
 from it (P4-6). `PBConflictError class >> text: aText unit: aUnitOrNil database: aNameOrNil` builds one; `held:`
-and `text:cause:` build one with neither. Until phase 4's Task 8, a commit's conflict names the unit the commit
-compared: `#root` of a read root, `#whole` of a read collection root, `#cell` of a read or blindly set cell
-(P4-26).
+and `text:cause:` build one with neither. A commit's conflict names the unit that failed: `#root` of an
+object root or a replaced root, `#cell` of a cell read or written, and the finer units of a linked collection
+(below).
 
 ### Linked collections
 
@@ -960,6 +961,30 @@ mutator derives from a linked version inherits the link and carries its own reco
 | `PBLinking recordRead: aCollection unit: aUnit expected: aToken`, `recordWhole: aCollection`, `recordKey: aCollection key: aKey`, `recordKey: aCollection key: aKey kind: aKind fromBase: aBoolean`, `recordPersisted: aLink` | The records a linked version's reads make (R44): a unit with its token; the `#whole` unit of the link's root with the base's token; a collection unit (`#key`, `#element`, `#count`, `#records`, `#position`; validated first, nothing when recorded already, R9), with the version's own token or, with `fromBase: true`, the base collection's (R18); A-7's `#whole` unit of a linked version persisted elsewhere. |
 | `aCollection _changes` | The record of intentions, in order: `{ 'set'. key. stored }` and `{ 'remove'. key }` for a Dictionary or HashDictionary; `{ 'add'. e }` and `{ 'remove'. e }` for a Set or CountedSet (`{ 'transform'. e. removes. adds }` from a counted set's reapplication); `{ 'append'. values }` and `{ 'set'. position. value }` for a List. Every call logs, linked or not. |
 | `PBSet class >> fromIterable: aCollection`, `PBCountedSet class >> fromIterable: aCollection` | A set holding each element once (a counted set each as often as it occurs), the first of equal elements kept: unlinked, no intentions, so assigned to a root it replaces it (R11). |
+
+**The closed list.** These messages have units smaller than the whole collection (decision P4-5: the
+list is `proto_db`'s, under protoBaseST's selectors). **Any message not listed takes the whole
+collection**, for reads and for writes, and a subclass that overrides a listed message is one unit. The
+concepts are in [concepts/08-preconditions.md](concepts/08-preconditions.md).
+
+| Write | Precondition | Intention |
+| --- | --- | --- |
+| `setRootObject:value:` with a value that is not linked | `#root`: the root holds its base value, absent included | the root holds the value |
+| `removeRootObject:` | `#root` | the root is absent |
+| `newMutable:value:` | `#cell`: the cell is absent | the cell holds the value |
+| `setMutable:value:`, `removeMutable:` | `#cell`: the cell holds its base value | the value, or absent |
+| `setAt:value:`, `removeAt:` (`PBDictionary`, `PBHashDictionary`) | `#key` | the value, or absent |
+| `add:` (`PBSet`) | none | the element is present |
+| `remove:` (`PBSet`) | `#element` | the element is absent |
+| `union:`, `difference:` (`PBSet`) | one `add:` or `remove:` per element | |
+| `intersection:` (`PBSet`) | `#whole` | |
+| `add:`, `remove:` (`PBCountedSet`) | none; counts compose (an indexed set's `remove:` records `#count`) | one adjustment per element |
+| `appendLast:`, `extend:` (`PBList`) | none | appended, in commit order |
+| `setAt:value:` at a position of the base (`PBList`) | `#position` | the value |
+| `insertAt:value:`, `removeAt:`, `appendFirst:`, `sliceFrom:to:`, `head:`, `tail:`, `setAt:value:` at any other position (`PBList`) | `#whole` | the version as built |
+| `addIndex:`, `removeIndex:` | `#indexDefs` and `#whole` (a catch-up, below) | |
+
+`PBRepeatedKeysDictionary` is read only.
 
 What a linked version's reads record:
 
@@ -1070,8 +1095,9 @@ For tests, tools and readers of the format. An application does not need them.
   `PBMapKeyIndex` are its value types.
 - **Framing** (`framing.st`): `PBSegmentHeader`, `PBRecordHeader`, `PBRootRecord`,
   `PBAtomEnvelope`: `decode:` and `encode` for the byte frames. Integers are little-endian;
-  every checksum is CRC-32. Readers accept format versions 2, 3 and 4; writers write 4. Format 5 (`proto_db` 2.0.0rc4's runtime
-  registry, D62) is refused with `PBNotSupportedError` ([deviations.md](deviations.md#reading)).
+  every checksum is CRC-32. Readers accept format versions 2 to 8; protoBaseST writes segment headers of version 4 and root
+  records of version 7 or above; version 9 is refused with `PBNotSupportedError`
+  ([deviations.md](deviations.md#reading)).
 - **Framed logs** (`cluster/log.st`): `PBFramedLog`, the append-only log file of `proto_db`'s
   `logfile.py`. Class side: `header:` (kinds `'ROOT'`, `'RANG'`, `'SEGS'`), `frame:`,
   `scan:kind:path:`, `read:kind:` (never writes; a missing file is an empty log),
@@ -1845,8 +1871,7 @@ rebuild), a `validate`, or a scan that must extract signals `PBValidationError` 
 extractor; a blind write, `removeIndex:` and an `addIndex:` of another index pass, as in
 `proto_db`. The block must be pure: the purity contract is in
 [queries.md](queries.md#extractors-and-their-purity-contract). It runs in the caller, in the
-mutator that changes the collection, never in a commit's build (P-C; until phase 4, Task 8 a
-merge ran it there).
+mutator that changes the collection, never in a commit's build (P-C).
 
 **Member keys** (`PBMemberKeys`, class side, `proto_db`'s `keyed.py`): an element of a key group is
 filed under its member key, the `PBTuple` `((0, element) | (1, surrogate), exact token)`.
@@ -2069,7 +2094,7 @@ and what a page costs, are in [queries.md](queries.md#ordered-reads-windows-and-
 > index and its backends, collections written, vector search, the planner's `near[]`
 > rules and `PBField near:`); every selector below exists, and the figures are those of
 > [deviations.md](deviations.md#vectors). A collection holding a `PBVectorIndex` is written
-> like any other (V5, ruling IQ5a; the merge it shared is retired, phase 4 Task 8). The concepts are in
+> like any other (V5, ruling IQ5a). The concepts are in
 > [queries.md, Vector search](queries.md#vector-search); the tutorial is
 > [chapter 20](tutorial/20-vector-search.md).
 

@@ -1,7 +1,4 @@
 "EXPECT: 06 writing without reading ok (18 checks)"
-"PENDING: phase 4 (protoBaseST 0.6.0). Remove lines 2 to 4 when the precondition model of docs/concepts/08-preconditions.md runs."
-'SKIP: pending phase 4' displayNl.
-Smalltalk exit: 0.
 "Lesson 06: writing without reading is compared against the base.
  Tutorial chapter: docs/tutorial/06-blind-writes.md
 

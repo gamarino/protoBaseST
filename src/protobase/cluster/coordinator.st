@@ -105,7 +105,7 @@ _PBNodeCells class >> statNames
       'terms_fenced' 'terms_released_idle_local' 'turns_named' 'turns_taken' 'critical_commits').
 
 "The stages of a commit's critical section stats reports under 'critical' (summed seconds; the
- commit round counts them, Task 23): the build (validation, merge and path copy, proto_db's
+ commit round counts them, Task 23): the build (validation, reapplication and path copy, proto_db's
  validation, replay and path_copy together) and the replication."
 _PBNodeCells class >> criticalNames
   ^ #('build' 'replication').

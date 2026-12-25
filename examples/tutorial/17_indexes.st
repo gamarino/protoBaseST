@@ -13,8 +13,7 @@
    and the presence tests (isNone, notNone) and ne: tell them apart as a scan does;
  - extractors: a named, registered, pure block; a name keeps its meaning; an extractor that
    fails does so at the mutator call, in the caller, with the block's own exception passed
-   through unchanged (plan call IP2: exactly as proto_db). Until protoBaseST's phase 4 the same
-   failure could also come from a merge inside a commit (ruling IQ1); the merge is retired.
+   through unchanged (plan call IP2: exactly as proto_db).
 
  Run it (from examples/tutorial): STPATH=<repository>/src protost 17_indexes.st"
 Import from: 'protobase'.

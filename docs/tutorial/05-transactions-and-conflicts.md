@@ -4,10 +4,9 @@
 Program: [examples/tutorial/05_transactions_and_conflicts.st](../../examples/tutorial/05_transactions_and_conflicts.st).
 Previous: [4. Collections and queries](04-collections-and-queries.md). Next: [6. Writing without reading](06-blind-writes.md).
 
-> **Draft.** This chapter describes protoBaseST 0.6.0, which is not written yet, so its program
-> skips. protoBaseST 0.5.0 behaves differently: it conflicts on the whole of every root a
-> transaction read. The model is explained on one page,
-> [Preconditions](../concepts/08-preconditions.md).
+> This chapter describes protoBaseST 0.6.0, the version in development (not released yet); its
+> program runs on it. The released 0.5.0 conflicts on the whole of every root a transaction read.
+> The model is explained on one page, [Preconditions](../concepts/08-preconditions.md).
 
 ## The problem
 

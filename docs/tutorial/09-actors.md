@@ -44,9 +44,8 @@ runs := futures inject: 0 into: [:sum :f | sum + f wait].
 The database object is shared by all of them; there is no lock in the program. Commits of one
 space are serialised by its publisher, an actor, and readers do not involve it at all. In one run
 on the machine where this was written, the 40 commits ran their blocks 78 times: the counter is a
-hot spot, and every conflict is a retry. (Until protoBaseST's phase 4 the log was written blindly
-and merged; the merge is retired, as in `proto_db` rc6, and the log is one more read of the same
-commits, so it adds no retries the counter does not already cause.) The program prints its own
+hot spot, and every conflict is a retry. The log is one more read of the same
+commits, so it adds no retries the counter does not already cause. The program prints its own
 count; it varies from run to run.
 
 ## Consistent snapshots, proved in the middle of the run

@@ -3,7 +3,7 @@
 #
 # What it teaches: the files protoBaseST writes are proto_db's files. protoST creates a
 # database (_interop_write.st); Python's proto_db reads it, asserts every value, and commits a
-# record, a cell change and a blind tag (11_python_side.py); proto_db's own verifier accepts
+# record, a cell change and a new tags dictionary written without reading (11_python_side.py); proto_db's own verifier accepts
 # the directory; protoST reads Python's commit and adds a tag of its own (_interop_read.st).
 #
 # Needs the pinned proto_db v2.0.0rc6 in tests/interop/.venv-rc6 (tests/interop/setup_venv_rc6.sh, through env.sh). Without it

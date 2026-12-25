@@ -40,8 +40,9 @@ lesson check: 'a stale cell write conflicts'
     signals: PBConflictError containing: 'author:kay' during: [tr commit].
 ```
 
-Cells are the finest unit of conflict this design has: one cell per entity (one per customer, one
-per author) means two transactions conflict only when they touch the same entity.
+One cell per entity (one per customer, one per author) means two transactions conflict only when
+they touch the same entity. The other fine units are those of a collection read from a root: a key,
+an element, a list position ([chapter 5](05-transactions-and-conflicts.md)).
 
 ## Every version stays readable
 
@@ -86,5 +87,5 @@ A snapshot only reads; it understands no message that writes.
 ## What to take away
 
 - A `PBMutableObject` is a named cell: the one thing that means "the latest version".
-- A cell is checked at commit like a root, and is the finest unit of conflict.
+- A cell is checked at commit like a root: each cell is a unit of conflict of its own.
 - Every version is kept and readable; as-of is a helper over `history` and `snapshotAt:`.

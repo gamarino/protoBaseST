@@ -5,9 +5,8 @@
  person. The mutators maintain each version's index in the caller. The two writers wrote different
  keys, so they compose (proto_db rc6 R34): the second commit's intentions are reapplied on the version
  the first published, its index maintained from the keys its preparation computed in the caller (R24),
- so both people are there and the index equals a scan. Until protoBaseST's phase 4 the example wrote
- both people blind and the commit merged them; proto_db rc6 retired that merge (R11), and so did
- protoBaseST; until its Task 13 the second commit conflicted on the whole root.
+ so both people are there and the index equals a scan. Had each of them assigned a dictionary built from new instead (a blind write), the second commit
+ would conflict on the whole root (proto_db rc6 R11).
  Two transactions that each create the same root with an index are two creations of one root: the
  second commit is PBConflictError.
 

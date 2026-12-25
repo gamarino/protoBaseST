@@ -53,8 +53,7 @@ lesson check: 'a counted set counts occurrences' is: (counts countOf: 'loan') eq
 ```
 
 A `PBCountedSet` is the collection for counters that many writers increment: under `proto_db`
-rc6's model their concurrent increments compose (chapter 6; in protoBaseST once the linked
-collections land, phase 4).
+rc6's model, which protoBaseST 0.6.0 follows, their concurrent increments compose (chapter 6).
 
 ## Queries
 

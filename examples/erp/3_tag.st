@@ -6,7 +6,7 @@ protoST opens a transaction, reads 'tags' and tags invoice 1003. Before it commi
 process (3_tag_peer.py) tags invoice 1010 the same way and commits. protoST's commit then
 composes: 'tags' is a linked dictionary, the key it wrote (1003) was not changed by the peer, so its
 intention is reapplied on the version the peer committed, and both tags survive with no retry (proto_db
-rc6 R34; protoBaseST phase 4, Task 9). A peer that tagged 1003 too would make it conflict on that key,
+rc6 R34). A peer that tagged 1003 too would make it conflict on that key,
 and run: would retry.
 
 The order is the one of plan call C12, fixed by construction: protoST opens its transaction,

@@ -4,20 +4,16 @@
 Program: [examples/tutorial/06_blind_writes.st](../../examples/tutorial/06_blind_writes.st).
 Previous: [5. Transactions and conflicts](05-transactions-and-conflicts.md). Next: [7. Mutable objects and history](07-mutables-and-history.md).
 
-> **Draft.** This chapter describes protoBaseST 0.6.0, which is not written yet, so its program
-> skips. protoBaseST 0.5.0 behaves differently: it merges some writes made without reading, and
-> otherwise the last writer wins. On the development branch of 0.6.0 the cells and roots already
-> follow this chapter (no merge, no last writer wins); the keys, elements and positions of a
-> collection read from a root still conflict on the whole root until its linked collections land.
-> The model is explained on one page,
-> [Preconditions](../concepts/08-preconditions.md).
+> This chapter describes protoBaseST 0.6.0, the version in development (not released yet); its
+> program runs on it. The released 0.5.0 lets some writes made without reading replace a concurrent
+> one. The model is explained on one page, [Preconditions](../concepts/08-preconditions.md).
 
 ## The problem
 
 A discount is kept in a mutable cell (chapter 7 shows cells; here, a named place that holds a
 value). Ann sets it to 5. Bob, who started before Ann committed, sets it to 10. Neither looked at
 the old value. If the database simply stores whatever arrives last, Ann's decision disappears, and
-nobody is told. That is a **lost update**.
+nobody is told. That is a **lost update**. A write made without reading is called a **blind write**.
 
 ## The idea
 
@@ -206,8 +202,9 @@ lesson check: 'exercise 2: an insertion takes the whole list' is: (outcome value
 
 ## What this does not do
 
-- A collection with an equality or range index is coarser than a plain one in some cases, and a
-  collection with an IVF-Flat vector index takes the whole collection for every write.
+- An index can make a unit coarser: an indexed counted set also notes the count of an element it
+  removes, a unique index makes two writers of one index key conflict, and a collection with an
+  IVF-Flat vector index takes the whole collection for every write.
 - A cell per writer moves the work to the reader, who must combine the cells.
 - A counted set's count never goes below zero: a removal that finds nothing left is absorbed
   without a message. So it cannot enforce a rule such as "never take more than there is". That

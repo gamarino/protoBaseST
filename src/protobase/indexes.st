@@ -13,7 +13,7 @@ node-identical to proto_db's for the exact and hnsw backends
 (tests/interop/vector_index_identical.sh), and so are the ivf_flat lists,
 training and retraining (V4); its backends are in vectors.st, and so is vector
 search (V6: supports:, estimate:, plan: and filteredPlan:where: of near[] terms).
-Collections holding vector indexes are written and merged like any other
+Collections holding vector indexes are written like any other
 (V5, ruling IQ5a): their mutators run these hooks, node-identical to proto_db's at the
 collection level too (tests/interop/vector_ops_identical.sh).
 

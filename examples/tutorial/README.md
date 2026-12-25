@@ -36,8 +36,8 @@ check; a lesson that stops on an unexpected error leaves that directory behind.
 | 02 | [02_values_and_versions.st](02_values_and_versions.st) | Collections are values: every change answers a new version; zero-based lists | [02](../../docs/tutorial/02-values-and-versions.md) |
 | 03 | [03_records.st](03_records.st) | Record classes (`PBObject` subclasses), type names, reserved behaviour names, new versions of records | [03](../../docs/tutorial/03-records.md) |
 | 04 | [04_collections_and_queries.st](04_collections_and_queries.st) | Dictionaries, sets, counted sets, tuple keys; queries as walks and hand-kept indexes; `proto_db`'s indexes read (maintained and queried from chapter 17 on) | [04](../../docs/tutorial/04-collections-and-queries.md) |
-| 05 | [05_transactions_and_conflicts.st](05_transactions_and_conflicts.st) | Preconditions, units, `PBConflictError`, the snapshot, `run:` retries (draft for 0.6.0: skips) | [05](../../docs/tutorial/05-transactions-and-conflicts.md) |
-| 06 | [06_blind_writes.st](06_blind_writes.st) | Writing without reading; a cell per writer; counters; a lock cell (draft for 0.6.0: skips) | [06](../../docs/tutorial/06-blind-writes.md) |
+| 05 | [05_transactions_and_conflicts.st](05_transactions_and_conflicts.st) | Preconditions, units, `PBConflictError`, the snapshot, `run:` retries (0.6.0) | [05](../../docs/tutorial/05-transactions-and-conflicts.md) |
+| 06 | [06_blind_writes.st](06_blind_writes.st) | Writing without reading; a cell per writer; counters; a lock cell (0.6.0) | [06](../../docs/tutorial/06-blind-writes.md) |
 | 07 | [07_mutables_and_history.st](07_mutables_and_history.st) | `PBMutableObject` cells, history, `snapshotAt:`, as-of reads | [07](../../docs/tutorial/07-mutables-and-history.md) |
 | 08 | [08_bytes.st](08_bytes.st) | A 1 MiB `ByteArray`; what a new version costs on disk; chunking | [08](../../docs/tutorial/08-bytes.md) |
 | 09 | [09_actors.st](09_actors.st) | Four writer actors and an auditor actor on one database | [09](../../docs/tutorial/09-actors.md) |

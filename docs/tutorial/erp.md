@@ -170,7 +170,8 @@ reader := db newTransaction.
 ((reader getRootObject: 'invoices') getAt: 7) isNil.        "=> true"
 ```
 
-`getRootObject:` records what the transaction read, the *read set*, and the commit checks it.
+The transaction records what it read (here, that the root `invoices` is there, and each key asked
+for), and the commit checks it (chapter 5).
 `getAt:` on a dictionary answers `nil` for an absent key. A `Decimal` is stored as a decimal, with
 its trailing zeros: money does not go through `Float`.
 
@@ -357,14 +358,11 @@ db run: [:tr | tr setRootObject: 'tags' value: ((tr getRootObject: 'tags') setAt
 (db newTransaction getRootObject: 'tags') keys.  "=> #('paid' 'urgent')"
 ```
 
-`proto_db` 2.0.0rc6 composes two such writers of different keys without a retry, through the
-linked copies a transaction keeps of the collections it changes, and so does protoBaseST since its
-phase 4 (linked dictionaries in Task 9, indexed ones in Task 13): the second commit reapplies its
-`setAt:value:` on the new version, and `run:` retries only a real conflict (`3_tag.st` shows it
-against a Python writer). Through protoBaseST 0.5.x a blind write *merged* (the
-commit replayed the collection's operation log onto the current version) and
-`setRootObject:value:replace: true` said "last writer wins"; both are retired, as in `proto_db`
-rc6 (see the CHANGELOG).
+Two writers that read the dictionary and write different keys both commit, with no retry, in both
+languages: the dictionary a transaction reads from a root notes which keys it read and changed, and the
+second commit reapplies its `setAt:value:` on the new version. `run:` retries only a real conflict
+(`examples/erp/3_tag.st` shows it against a Python writer; [chapter 5](05-transactions-and-conflicts.md)
+explains the rule).
 
 ## 12. Mutable objects, history and as-of reads
 
@@ -448,7 +446,7 @@ accepts what protoBaseST writes:
 python -m proto_db.tools.verify DIR
 ```
 
-Its prerequisites: `proto_db` at `v2.0.0rc6` importable (`v2.0.0rc4` until phase 4 Task 17, `v2.0.0rc2` before the cluster branch; `tests/interop/setup_venv_rc6.sh` builds a venv
+Its prerequisites: `proto_db` at `v2.0.0rc6` importable (`tests/interop/setup_venv_rc6.sh` builds a venv
 with it), `msgpack` 1.2.0 or newer, and `DIR` the path the script's `dir` holds
 (`dir pathString`, under `FileSystem temp`). Run it **before the last block of section 15**: that
 block closes the space and deletes the directory.
@@ -456,14 +454,14 @@ block closes the space and deletes the directory.
 The verifier is outside this repository (it is `proto_db`'s). What is checked here, in
 `tests/interop/`, is that spaces written by protoST pass it with an identical dump, spaces written
 by Python are dumped identically by protoST, commits from both languages stack on one directory,
-and concurrent commits from both get `proto_db`'s outcomes in 27 scenarios.
+and concurrent commits from both get `proto_db`'s outcomes in 31 cases and in the 96 concurrency
+scenarios of `proto_db` rc6, run with each language in both roles (the six roles where protoBaseST
+would write a `PBRepeatedKeysDictionary`, which it only reads, excepted).
 `examples/erp/` is a worked demo: Python creates customers and invoices, protoST records payments
 and renames a customer, a tag written from each language lands, and both print the same as-of
 report. See [examples/erp/README.md](../../examples/erp/README.md).
 
-Not proven: anything outside those scenarios, any `proto_db` release other than `v2.0.0rc2` (the cluster
-branch moves the venv to `v2.0.0rc4`; the cluster's data interop is tested at rc4, and the whole
-interop suite runs against it in the final verification, cluster Task 30), and
+Not proven: anything outside those scenarios, any `proto_db` release other than `v2.0.0rc6`, and
 behaviour under load (the AVL structures are many times slower than `proto_db`'s; the dated figures
 are in [deviations.md](../deviations.md#performance)).
 

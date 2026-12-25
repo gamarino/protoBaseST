@@ -9,9 +9,10 @@ design (spec section 2) or a cut made while building, with its reason.
 
 - Not a product, not production ready, and not fast.
 - 0.5.0 is phases 1 to 3 of the [rc6 parity programme](superpowers/specs/2026-12-18-rc6-parity-design.md): it
-  reads rc6 databases, the semantic layer read only. Not done: phase 4, the precondition model and writes to
-  format-7 spaces (0.6.0); phase 5, semantic writes (0.7.0); phase 6, the agent operations beyond the read side
-  (0.8.0); and the phase-7 items (0.8.x or 0.9.0, as they land). The later release numbers are plans.
+  reads rc6 databases, the semantic layer read only. 0.6.0, in development, is phase 4: the precondition model
+  and writes to format-7 spaces. Not done: phase 5, semantic writes (0.7.0); phase 6, the agent operations
+  beyond the read side (0.8.0); and the phase-7 items (0.8.x or 0.9.0, as they land). The release numbers
+  after 0.6.0 are plans.
 - What is shown: one directory, opened by Python and by protoST, gives the same answers in the
   scenarios tested (below). Nothing outside those scenarios is claimed.
 - Cluster mode (0.2.0) runs over **one shared directory** only: no tiered storage
@@ -25,8 +26,7 @@ design (spec section 2) or a cut made while building, with its reason.
   graph is hnswlib's, native and not deterministic). No derived-structure cache (DV4). IVF centroids
   equal `proto_db`'s only for its pure-Python training on the same C library (DV3). Since Task 8 an IVF
   retrain runs inside the transaction that changes the collection, before its commit, so a
-  cluster's lease no longer bounds it; the lease-sizing rule below described the retired in-build
-  retrain, and its re-measurement (phase 4, Task 14) found that a retrain no longer reaches the build.
+  cluster's lease no longer bounds it (re-measured in phase 4, Task 14).
   protoBaseST refuses to load on a protoST below its floor, 0.17.0 (`PBNotSupportedError`; `src/protobase/floor.st`). A collection holding an index of a kind protoBaseST does not know
   stays read only.
   Equality and range indexes are maintained by every write onto an indexed collection, queried through `PBQuery` and a cost-based planner, and paged in process (0.3.0;
@@ -112,8 +112,9 @@ cluster branch):
   1022 and 1023 containers;
 - tree shapes: 1000 seeded list operations, a larger dictionary replay, and multi-entry hash
   buckets are compared with `proto_db` node by node, byte for byte;
-- concurrent commits from both languages in 27 scenarios, each run with both roles, plus the same
-  table driven by two protoST actors, with `proto_db`'s recorded outcomes;
+- concurrent commits from both languages in 31 cases, each run with both roles, plus the same
+  table driven by two protoST actors, with `proto_db`'s recorded outcomes (re-recorded against
+  `v2.0.0rc6` in phase 4);
 - the precondition model (0.6.0), against `proto_db` `v2.0.0rc6`: its 96 concurrency scenarios across
   runtimes, Python A with protoBaseST B and the reverse, on spaces rc6 builds, checked with rc6's own notation:
   186 crossed runs (92 and 94 per role), the six roles where protoBaseST would write a RepeatedKeysDictionary
@@ -141,17 +142,15 @@ Not tested, or not proven:
 
 - **Anything outside those scenarios.** No fuzzing of the codec against `proto_db` beyond the
   vectors, the seeded sequences and a few dozen hand-picked edge values.
-- **Other `proto_db` releases.** The reference for writing was `v2.0.0rc4` at format 4, protocol 14
-  (`v2.0.0rc2` before the cluster branch); it is `v2.0.0rc6` since phase 4, at rc6's protocol 17 for the cluster (Task 20). A newer release differs: `proto_db` `v2.0.0rc5`
-  (2026-11-26) publishes every root as format version 7 (its precondition concurrency model), and
-  `v2.0.0rc6` writes formats 5 to 8. Since phase 1 of the rc6 parity programme protoBaseST reads the
-  spaces of `v2.0.0rc6` (formats 2 to 8, checked against the rc6 vectors and the rc6 read corpus), and since
-  phase 4 Task 17 it writes them as rc6 writes data without a semantic write: version-7 roots over format-4
-  segments, the interop harnesses run against `v2.0.0rc6` (`tests/interop/env.sh`; the legacy rc4 reads keep
-  `env_rc4.sh`, decision P4-92). A directory is shared for writing with `proto_db` `v2.0.0rc6` outside the semantic
-  layer's writes (phase 5); a cluster writes version-7 roots too since Task 19, and speaks rc6's protocol 17 since Task 20, so a
-  protoBaseST node and an rc6 node read each other's messages (`tests/interop/protocol_refusal_both_ways.sh`);
-  a mixed cluster stays a non-goal, untested across implementations; the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
+- **Other `proto_db` releases.** The reference is `proto_db` `v2.0.0rc6`, at its protocol 17 for the
+  cluster. Other releases are not tested as writing partners: `v2.0.0rc4` and earlier refuse the version-7
+  roots protoBaseST publishes. protoBaseST writes what rc6 writes without a semantic write: version-7 roots
+  over format-4 segments, standalone and in a cluster (`tests/unit/root_format7.st`; the legacy rc4 reads
+  keep `env_rc4.sh`, decision P4-92). A directory is shared for writing with rc6 outside the semantic
+  layer's writes (phase 5). A protoBaseST node and an rc6 node read each other's messages
+  (`tests/interop/protocol_refusal_both_ways.sh`); a mixed cluster stays a non-goal, untested across
+  implementations. The model was first proposed in
+  [proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md).
 - **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6 spaces
   (segments and roots of versions 2 to 8; version 9 is refused) and writes format-4 segments under version-7 roots
   (phase 4 Task 17; in a cluster too since Task 19). The 18
@@ -303,6 +302,7 @@ Not tested, or not proven:
 |---|---|---|---|
 | `CountedSet` | **Done** (ruling R22), first a stretch goal | Time allowed, and cutting it would have left `PBCountedSet` mutators refusing. | None. |
 | Framed log reader (`PBFramedLog`) | Written, removed (ruling R14), **re-ported** with the linear search in cluster Task A1 (`cluster/log.st`) | The spec lists framed logs as a non-goal and nothing in protoBaseST reads them; an uncalled reader is debt. Its worst case was quadratic. | Done in cluster Task A1 (linear prefix-checksum search). |
+| Protection of record values by protoST value classes | Not used (decision P4-3) | protoBaseST does not depend on them: records are immutable by convention (decision 3), which `tests/unit/values_immutable.st` scans for. Revisit when a protoST with value classes is the floor. | A program that mutates a record in place breaks the guarantee the precondition model relies on, without an error. |
 | `asOf:` | Not added | `proto_db` has none. | A three-line helper in each program. |
 | Fine units of lists | **Done** (phase 4, Task 12, decision P4-60) | A linked list records `#position` for `getAt:` and `setAt:value:` of a base position and nothing for `appendLast:` and `extend:`, and is reapplied at commit by position and by append; a length-dependent position and the structural operations take `#whole`, as in rc6. | None.
 | Reapplication over an index | **Done** (phase 4, Task 13, decisions P4-64 to P4-72; vector indexes Task 14, P4-80) | The commit's preparation computes, in the caller, the index keys of every element a linked write's intentions touch (rc6 R24); the reapplication under the space root takes them from there (R49); a unique index is checked on the reapplied state (R29). An `exact` or `hnsw` `PBVectorIndex` is maintained from the vectors the preparation computed (R30). | A linked write over a collection whose base holds an `ivf_flat` index takes `#whole`, as rc6's (R30, B7). |

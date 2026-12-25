@@ -1,7 +1,4 @@
 "EXPECT: 05 transactions and conflicts ok (20 checks)"
-"PENDING: phase 4 (protoBaseST 0.6.0). Remove lines 2 to 4 when the precondition model of docs/concepts/08-preconditions.md runs."
-'SKIP: pending phase 4' displayNl.
-Smalltalk exit: 0.
 "Lesson 05: transactions, preconditions and conflicts.
  Tutorial chapter: docs/tutorial/05-transactions-and-conflicts.md
 

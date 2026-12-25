@@ -54,8 +54,8 @@ which does). Each commit adds one version to the database, numbered from 0; `db 
 them newest first.
 
 There are as many roots as the application wants, each with its own name. That matters for
-concurrency: the commit checks what a transaction read **root by root** (chapter 5), so two
-transactions that work on different roots never conflict.
+concurrency: the commit checks what a transaction relied on (chapter 5), so two transactions that
+work on different roots never conflict.
 
 ## Reading
 

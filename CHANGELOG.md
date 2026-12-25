@@ -4,6 +4,13 @@
 
 ### Documentation
 
+- **The precondition model, final pass** (phase 4, Task 22). The concept page and storage chapters 5 and 6
+  are no longer drafts: their programs run (the pending guards are removed). Every page that still taught
+  the merge, "last writer wins", conflicts per root, format-4-only writes or the lease sizing of an
+  in-build IVF retrain now states the current behaviour: README, the tutorial, the query guide, the
+  GemStone and Soil chapters, the examples' READMEs, `reference.md` (the closed list of writes under
+  protoBaseST's selectors) and `not-done.md` (value classes, P4-3).
+
 - **Draft of the precondition model** (phase 4, Task 5). New concept page `docs/concepts/08-preconditions.md`
   (the model, the closed list of operations, the patterns and the limits). Tutorial chapters 5 and 6 rewritten
   as drafts for 0.6.0; chapter 6 is now "Writing without reading" (P4-18). Their programs skip as pending

@@ -272,16 +272,14 @@ directory open, then open it on every member as chapter 14 does: `PBFileStorage 
 the same directory, and `PBObjectSpace storage:coordinator:` with each member's coordinator.
 
 **Any standalone space comes in as it is.** A standalone space marks every root it publishes
-version 7 (phase 4 of the rc6 parity programme, Task 17), as `proto_db` 2.0.0rc6 does, and so does a
-cluster (Task 19): every root a member builds is version 7, or the version of the root it replaces
+version 7 (from protoBaseST 0.6.0), as `proto_db` 2.0.0rc6 does, and so does a
+cluster: every root a member builds is version 7, or the version of the root it replaces
 when that is higher, and the persisted `space.root` too. A space this version of protoBaseST wrote,
-one `proto_db` 2.0.0rc6 wrote, and an older one (root version 4) are all brought in the same way,
+one `proto_db` 2.0.0rc6 wrote, and an older one (`proto_db` rc4 writes roots of version 4, or of
+version 5 when the space holds format-5 data) are all brought in the same way,
 with nothing exported or converted first (`tests/unit/cluster_standalone_into_cluster.st` converts
 spaces of root versions 7, 5 and 8; `tests/interop/standalone_into_cluster.sh` one protoBaseST and
 one `proto_db` wrote). Only a space above version 8, which this version does not read, is refused.
-Between Tasks 17 and 19 a cluster still wrote version-4 roots and refused a version-7 space; that
-refusal is gone.
-
 - The current root of a standalone space has no cluster fields. The members read it as a root of
   term 0, at the storage's epoch, which is `proto_db`'s rule too.
 - The first member to obtain a lease takes that root as its base. Its first commit becomes the
@@ -290,11 +288,10 @@ refusal is gone.
 - Every member reads the old data at once, and `proto_db` reads the converted directory
   like any other cluster space.
 
-`tests/unit/cluster_standalone_into_cluster.st` checks the refusal of a version-7 space protoBaseST
-wrote, then converts the same space with its root marked version 4 (as protoBaseST 0.5.0 wrote it).
-`tests/interop/standalone_into_cluster.sh` checks the refusal for a version-7 space written by
-protoBaseST and one written by `proto_db` 2.0.0rc6, converts version-4 spaces written by protoBaseST
-and by `proto_db` 2.0.0rc4, and then has `proto_db` 2.0.0rc6 read and verify the result.
+`tests/unit/cluster_standalone_into_cluster.st` converts a space protoBaseST wrote (root version 7)
+and spaces whose root has version 5 and version 8. `tests/interop/standalone_into_cluster.sh` converts
+a space protoBaseST wrote and one `proto_db` 2.0.0rc6 wrote, and then has rc6 read and verify the
+result.
 
 **The move is one way.** As soon as a member opens the directory, the directory holds `cluster/`,
 where the members keep their acceptor logs. From then on, `PBFileStorage path:` refuses the
@@ -320,13 +317,11 @@ That route is not tested here, and it is safe only when every member is stopped 
   Multi-host deployments need a shared file system whose `flock` is reliable.
 - **Pipelined permissions** (`proto_db`'s DEPTH 1) are not ported: one permission at a time, the
   limit measured above.
-- **The runtime registry and format 5** of `proto_db` 2.0.0rc4 (its decision D62) are known and
-  not adopted: protoBaseST writes format 4, which rc4 still reads and writes for data without the
-  feature, and **refuses format 5** with `PBNotSupportedError` rather than misread it. The registry
-  gets its own plan after the cluster work merges.
+- **Installing registry modules and the semantic layer's writes.** A cluster reads and writes the data
+  of formats 2 to 8 as a standalone space does; what `proto_db`'s semantic layer checks at commit is
+  refused until phase 5 ([not-done.md](../not-done.md)).
 - **Mixed clusters** of protoBaseST and `proto_db` nodes are a non-goal (maintainer ruling): the
-  on-disk format is shared, the frames are protocol 17, the protocol of `proto_db` 2.0.0rc6 (since phase 4,
-  Task 20: each side reads the other's messages, and both refuse 14, 15 and 16 by their version), the
+  on-disk format is shared, the frames are protocol 17, the protocol of `proto_db` 2.0.0rc6 (each side reads the other's messages, and both refuse 14, 15 and 16 by their version), the
   behaviour is not tested across implementations, and a cluster with `#authKey` cannot mix at all.
 - **No encryption.** Frames are plaintext; `#authKey` authenticates them. Run on a trusted network.
 - **Static membership**, at most 4096 members, and in practice about 16 (a planning estimate, not
@@ -375,4 +370,4 @@ Be as sceptical as the design is:
   disjoint roots, a third on a hot key) and buys survival of a member's failure; more members add
   safety, not speed.
 - The port is the protocol over one shared directory; tiered storage and pipelining are still to
-  come, and format 5 is refused.
+  come.

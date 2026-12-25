@@ -2,12 +2,9 @@
 
 [Concept guide](README.md) · previous: [Modules and extension](07-modules-and-extension.md)
 
-> **Status:** draft. This page describes protoBaseST 0.6.0, which is not written yet. protoBaseST
-> 0.5.0 conflicts on the whole of every root a transaction read, merges some writes made without
-> reading, and otherwise lets the last writer win. On the development branch of 0.6.0, roots,
-> cells and their name sets are already checked as this page says (the merge and the last writer
-> wins are retired), and so are the keys of dictionaries, the elements and counts of sets and
-> counted sets, and the positions and appends of lists. The model is the one of `proto_db` 2.0.0rc6.
+> **Status:** protoBaseST 0.6.0, the version in development (not released yet), works as this page
+> says, and the programs of storage chapters 5 and 6 show it running. The released 0.5.0 does not
+> have this model. The model is the one of `proto_db` 2.0.0rc6.
 
 Unlike the other pages of this guide, this one is about storage, not about the business model, and
 it names messages: its table is the reference for which message protects what.
@@ -42,8 +39,9 @@ At commit, the notes are checked against the version that is current then. If ev
 true, the changes are applied to the current version. If one is false, nothing is published and the
 program is told which one.
 
-So the two clerks both commit: their notes are about different keys. Bob's blind write is refused:
-his note about the cell is false.
+So the two clerks both commit: their notes are about different keys. A write made without reading
+is called a **blind write**. Bob's is refused: setting the cell noted what it held when he started,
+and that note is false.
 
 The counter depends on what the clerks ask. Reading 7 and writing 8 is still refused for the second
 one, and so is reading the count and then adding one: a count that was read is a note, "it was 7".
@@ -273,5 +271,5 @@ throughput.
 
 Chapters [5 (Transactions and conflicts)](../tutorial/05-transactions-and-conflicts.md) and
 [6 (Writing without reading)](../tutorial/06-blind-writes.md) of the storage tutorial run these
-situations. Their programs skip until protoBaseST 0.6.0 runs the model. See
+situations; their programs check every outcome themselves and run with the tests. See
 [From idea to chapter](README.md#from-idea-to-chapter).

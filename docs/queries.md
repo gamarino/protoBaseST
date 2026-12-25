@@ -281,10 +281,6 @@ an intercepted query does not mark the transaction. `commit` itself answers the 
 inside a catch-all (decision P4-74). Write
 catch-alls as `[:e | e isResumable ifTrue: [e pass]. ...]`, or handle `on: Error do:`
 ([deviations.md](deviations.md#indexed-queries), decisions P4-73 and P4-74).
-*Retired (phase 4, Task 8):* until then the merge of a blind write also ran extractors in the commit's
-build (ruling IQ1), where an exception failed only that commit; `proto_db` rc6 retired the merge (R11).
-*Retired (phase 4, Task 13):* until then a commit whose root held an index over a concurrent change
-conflicted on the whole root, since its reapplication would have computed keys under the root.
 
 ## The expression language
 
@@ -855,11 +851,8 @@ lesson check: 'the second creation of the same root is a conflict'
     signals: PBConflictError containing: 'tags' during: [two commit].
 ```
 
-*Retired (phase 4, Task 8).* Until then a blind write of a collection built from new merged at
-commit: the commit replayed its operation log, index definitions included, through the current
-version's mutators, so the index work and the extractors ran in the commit's build (bench M3
-measured it; [deviations.md](deviations.md#m3-a-blind-write-merged-onto-an-indexed-current-standalone-and-in-a-cluster)).
-`proto_db` rc6 retired that merge (R11), and protoBaseST with it: no application code runs in a
+A collection built from new and assigned to a root (a blind write) replaces the root: a concurrent
+change of the root is a conflict, never a merge (`proto_db` rc6 R11). No application code runs inside a
 commit (P-C). What stays refused: a change to a collection holding an index of an unknown kind is
 `PBNotSupportedError`.
 
@@ -883,9 +876,7 @@ Indexes change nothing in cluster mode's protocol (spec 5.8):
 - **Reads.** A query reads the transaction's snapshot, so in a cluster it has exactly the
   consistency `getRootObject:` has there. It never contacts a peer.
 - **Writes.** Index maintenance happens in the writer's mutators before the round; the round's
-  build runs no index work and no extractor (P-C). *Retired (phase 4, Task 8):* a merge onto an
-  indexed current used to run in the round's build, under the cluster-wide permission, on the
-  member whose transaction it was (bench M3, measured then, above).
+  build runs no index work and no extractor (P-C).
 - **No new safety argument.** The build is deterministic given the transaction and the current
   root; replaying it after a lost round gives the same root, as today. An extractor's purity is
   what makes that true for an extractor index.
@@ -997,8 +988,7 @@ validated in `proto_db`'s order, so a definition with two faults reports the sam
 
 An IVF index trains when it first holds `'nlist'` members, and retrains when its members reach
 `'retrain_growth'` times the size it was trained at; a retrain refiles every member, in bulk, inside
-the mutator that crossed the threshold (in the caller; until phase 4, Task 8 also inside a merge,
-in a commit's build)
+the mutator that crossed the threshold (in the caller, never inside a commit)
 (`vector_backends.py:636-642`). Training is `proto_db`'s pure-Python k-means, step by step:
 
 1. The members' vectors, sorted by their IEEE big-endian bytes (not by stored order: oids differ
@@ -1149,10 +1139,7 @@ own data), not by the planner.
 
 Nothing new: a vector index is maintained in the mutators, as the key-group indexes are, and
 nothing on the cluster's wire changes. One cost is new: a mutator that crosses an IVF retrain
-threshold runs k-means in that call, in the caller. *Retired (phase 4, Task 8):* the merge of a
-blind write ran that mutator inside the commit (standalone in the publisher, in a cluster in the
-round's build under the cluster-wide write permission); the figures and the lease rule below were
-measured and derived then, for the merge. Measured (bench VB3, 200 appends committed one by one to a list of 600
+threshold runs k-means in that call, in the caller. Measured (bench VB3, 200 appends committed one by one to a list of 600
 vectors of dim 8, protoST 0.16.0, the full comparison of 2026-11-22; commits per second = 200 over
 the minimum time): 34.5, 15.2 and 4.6 commits per second with no index, an exact index and an IVF
 index retraining at every 3 % of growth (`proto_db` 152.5, 130.2 and 49.3 in its reference mode,
@@ -1160,31 +1147,11 @@ index retraining at every 3 % of growth (`proto_db` 152.5, 130.2 and 49.3 in its
 retrain (k-means over every member, then the members rebuilt with their lists) takes about
 1.6 to 1.9 s for 630 to 700 members on protoST 0.16.0, about half of it k-means and most of the
 rest the store walk and rebuild (indicative), against 0.2 s for `proto_db`'s pure-path k-means and about 4 ms with numpy (indicative single timings,
-[deviations.md](deviations.md#vectors)). Bench VB5, 120 blind writes merged onto a vector-indexed
-dictionary of 600 (before Task 8; VB5 is now a read-modify-write) (the same run, 120 commits over the minimum time): 15.4 and 4.3 commits per
-second standalone with an exact and an IVF index (`proto_db` 131.0 and 49.6, with numpy 114.3 and
-72.1), 7.7 and 3.4 in a three-member cluster
-([deviations.md](deviations.md#vectors)). Before Task 8 a blind write was merged in the round's
-build, so in a cluster the retrain ran under the write permission; since Task 8 a write goes
-through the mutators and retrains in the transaction, before its commit, and the rest of this
-paragraph describes the retired in-build retrain (phase 4, Task 14 re-measured it: the build of a commit
-to an IVF-indexed collection now takes milliseconds whatever the retrain costs, so the lease rule below no
-longer applies; [not-done.md](not-done.md)). The retrain ran under the write
-permission, which `proto_db`'s default 2000 ms lease lets a member believe for 667 ms: a retrain
-that takes longer never commits (every attempt outlasts its permission and is refused as a
-retryable conflict), so an IVF index retrained in a cluster needs a longer lease
-(`leaseDuration`), more than four times the measured retrain for its size (the permission is a
-third of the lease, less a twelfth kept to send). The cost per member grows with the size, 2.5 ms
-at 631 members rising to 3.7 ms at 5150 on protoST 0.16.0 at dim 8, so over that range count up
-to about 4 ms per member: a lease above 16 ms per member, about 11 s for 700 members and 80 s for
-5000; VB5's IVF cluster unit runs with 90 s. That rule is the break-even point, a lower bound with
-no margin (a retrain of a quarter of the lease leaves nothing over, and retrains slow by about half
-as a process ages, [deviations.md](deviations.md#vectors)): size the lease at twice it, 32 ms per
-member (22 s for 700 members, 160 s for 5000). Only liveness is at stake: a refused commit is a
-retryable conflict that writes nothing (`tests/unit/cluster_vector_retrain.st`, where a build made
-long by a test seam is refused). The longer lease
-costs availability: when the permission's holder dies, no member writes until its lease and
-drift margin have passed. A
+[deviations.md](deviations.md#vectors)). In a cluster the write runs through the mutators too, so a retrain happens in the writer's
+transaction, before its commit; the round's build takes milliseconds whatever the retrain costs, and a
+retrain needs no longer lease. A write to a collection with an IVF index takes the whole collection, so
+of two concurrent writers of it one conflicts and retries. (Bench VB5's figures, measured before phase 4
+on an earlier workload, are in [deviations.md](deviations.md#vectors).) A
 format-3 vector index (written before member tokens existed) is rebuilt at the first change of its
 collection, as `proto_db`'s `rebuilt_stale()` does: `empty build:` over the elements, a training
 included for IVF. An index of a kind protoBaseST does not know still keeps its collection read
@@ -1212,7 +1179,7 @@ each task.
 | Page k by rank against materialised; `count` by rank | Q5 | Every page of 50 at 2000 and 10^4 records: by rank 1.9 and 1.6 ms per page, materialised once 3.6 and 4.3 ms, by skipping 35 and 147 ms; a count by rank 1.6 and 2.2 ms against 104 and 439 ms for a counted scan; `proto_db` 0.13, 0.13 and 1.3 ms at 2000, 0.12, 0.15 and 7.1 ms at 10^4, and 0.10 against 5.8 and 29 ms |
 | Commits per second with 0, 1 and 3 indexes | M1 | protoBaseST 42, 14.5 and 6.3 commits/s, `proto_db` 147, 114 and 79; about 45 ms per index per commit against 2 ms |
 | Bulk `addIndex:` against the fold of single additions | M2 | The build 1.2x (10^2) to 2.0x (10^5) faster than the fold in protoBaseST, 2.6x to 4.1x in `proto_db`; protoBaseST 16x to 21x slower than `proto_db` on the build, 7x to 9x on the fold |
-| Merges onto an indexed current, standalone and in a cluster (measured before Task 8 retired the merge) | M3 | Standalone protoBaseST 38.8, 14.1 and 6.0 commits/s with 0, 1 and 3 indexes, `proto_db` 140, 111 and 81; a three-member protoBaseST cluster 19.5, 8.0 and 2.8, its three-index rounds refused and retried 119 to 151 times per 120 commits |
+| Historical: merges onto an indexed current, standalone and in a cluster (a commit path removed in 0.6.0) | M3 | Standalone protoBaseST 38.8, 14.1 and 6.0 commits/s with 0, 1 and 3 indexes, `proto_db` 140, 111 and 81; a three-member protoBaseST cluster 19.5, 8.0 and 2.8, its three-index rounds refused and retried 119 to 151 times per 120 commits |
 | `plan` and `explain` alone, 1 to 32 conjuncts, 0 to 8 indexes | P1 | 0.68 to 38 ms a query in protoBaseST, 0.04 to 4.1 ms in `proto_db` |
 | Where the cost model switches between index and scan, and whether the timings cross there | P2 | The model switches to the scan at 99-100 % of a unique key and for `!=` on n groups. In `proto_db` early: the forced index plan is still 37 % and 21 % faster there. In protoBaseST the `!=` complement is 22 % faster (early), the range plans cross between 90 % and 99 % (late by under 10 %, noise) |
 | The two-index intersection against the filter plan | P3 | At one size and selectivity: the intersection takes 3.7x the filter plan's time in `proto_db`, 1.10x in protoBaseST (13.2x at T7, before Task 8's fix round 1; now within noise, inconclusive); model 2.4x |
