@@ -11,9 +11,9 @@
  nor with the root held. The reapplied index must hold exactly what a fresh build over the final elements
  holds. Every case runs standalone (PBObjectSpace), in the group mode (PurityGroupSpace: a filler commit
  first in every round, so A's commit is decided by the diff and reapplied under the root) and, since phase 4
- Task 19, in the cluster mode (PurityClusterSpace: a one-node cluster whose commits to 'db' are preceded, after
- their pre-pass, by a filler commit, so the round validates by the diff and reapplies under the write
- permission with the root held).
+ Task 19, in the cluster mode (PurityClusterSpace: n0 of a three-node in-process cluster; B commits on n1, and
+ each commit to 'db' on n0 is preceded, after its pre-pass, by a filler commit on n1, so n0's round validates
+ by the diff and reapplies, on a base another node built, under its write permission with the root held).
  protoBaseST's RepeatedKeysDictionary is no mergeable collection (P4-10): its rc6 case has no counterpart.
  test_user_code_entry_points_refuse_to_run_with_the_space_root_held asserts the semantic layer's entry points
  (phase 5) and its extractor half is in tests/unit/extractor_purity.st.

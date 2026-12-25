@@ -900,10 +900,12 @@ by the bytes `proto_db` accepts. Pinned by `tests/unit/cluster_messages.st`:
   (`at:`, `includesField:`). On any other type it is an extra field, ignored. At DEPTH = 0 the
   port never sends `fetch` or `commit_query` and ignores the replies; answering `unknown` and the
   read capping of the fetch service (R212) are Phase D.
-- **Five-item roots.** A protocol-14 root may carry its format version as a fifth item (above 4).
-  protoBaseST never writes one, and refuses every one it receives with `proto_db`'s two reasons:
-  a fifth item that is not an Integer above 4 is malformed; any other is a format version this
-  node does not read (2 to 4).
+- **Five-item roots.** A root may carry its format version as a fifth item (above 4). Since phase 4,
+  Task 19 (protocol 16) protoBaseST writes one for every root above version 4 (every root a
+  cluster builds is 7 or above) and reads versions 2 to 8, as rc6 `encode_root` and
+  `decode_labeled_root`; it refuses the rest with `proto_db`'s two reasons: a fifth item that is
+  not an Integer above 4 is malformed; any other is a format version this node does not read
+  (above 8). Before Task 19 it wrote none and read only 2 to 4.
 - **Value lists.** The format spec lists the values of `done.outcome` (`committed`, `none`,
   `unknown`) and `answer.state` (`ok`, `empty`, `unknown`); `proto_db`'s `_check_field` checks
   only that they are strings, and so does protoBaseST. A message using another value is a
@@ -1249,9 +1251,10 @@ The detail:
   `v2.0.0rc6`'s `tests/unit/test_cluster_*.py` a row: ported (the protoBaseST file and the
   check that covers it) or not applicable (32 tiered storage, 32 DEPTH = 1, 10 a Python-only API
   such as `FencingToken`, which the port does not have: the fencing token is the term). After
-  phase 4 Task 19, 225 rows are ported, 74 are n/a and none is deferred (rc6 added the round-robin
+  phase 4 Task 19, 224 rows are ported, 74 are n/a and one is deferred to Task 20
+  (`test_replicate_no_longer_carries_pred_committed` asserts protocol 17); rc6 added the round-robin
   fairness test, `sim_leases.st`, and renamed a renewal test that no longer needs tiered storage,
-  `sim_grants.st`; decision P4-94). `tests/unit/cluster_checklist.sh`
+  `sim_grants.st` (decision P4-94). `tests/unit/cluster_checklist.sh`
   checks the table against the tag (it needs the protoBase checkout, `PROTOBASE_REPO`); the final
   gate (Task 30) runs it with `CHECKLIST_FINAL=1`, which fails on any deferred row. *Cost:* none
   in the code. A ported row means a protoBaseST check of the same property, not the same test

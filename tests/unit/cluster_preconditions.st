@@ -1,4 +1,4 @@
-"EXPECT: ok 48"
+"EXPECT: ok 51"
 "The precondition model in a cluster (phase 4, Task 19; proto_db v2.0.0rc6 spec R38, R51, R63, R65; ported from
  tests/concurrency/test_cluster_preconditions.py and test_format_v7.py's wire test).
 
@@ -142,6 +142,36 @@ AddWorker >> adds: aDatabase tokens: anArray counting: aBoolean retries: r
      acked add: token]
       on: Error do: [:e | other add: { token. e class name. e messageText }. e return: nil]].
   ^ { acked asArray. other asArray }.
+"The transport of the read-before-the-release case: while armed, the messages that carry a committed root to
+ n0 ('done', 'release', 'grant', 'answer') are held, in order, and sent on when released (rc6
+ _delay_releases: n0's worker handles the winner's release and done only once the gate is set)."
+PBInProcessTransport subclass: #HoldEndpoint instanceVariableNames: '' classVariableNames: 'Armed Held'.
+HoldEndpoint class >> setUp
+  Armed := Atom on: false.
+  Held := Atom on: #().
+HoldEndpoint class >> arm
+  Armed swap: [:x | true].
+HoldEndpoint class >> held ^ Held value.
+HoldEndpoint class >> release
+  | out |
+  Armed swap: [:x | false].
+  out := nil.
+  Held swap: [:old | out := old. #()].
+  out do: [:h | (h at: 1) _sendHeld: (h at: 2) to: (h at: 3)].
+HoldEndpoint >> send: aMessage to: aNodeId
+  | hold |
+  hold := false.
+  (Armed value and: [aNodeId = 'n0' and: [#('done' 'release' 'grant' 'answer') includes: aMessage type]]) ifTrue: [
+    Held swap: [:old | hold := true. old copyWith: { self. aMessage. aNodeId }]].
+  hold ifTrue: [^ self].
+  ^ super send: aMessage to: aNodeId.
+HoldEndpoint >> _sendHeld: aMessage to: aNodeId
+  ^ super send: aMessage to: aNodeId.
+HoldEndpoint setUp.
+CommitKit subclass: #HoldKit.
+HoldKit >> endpointFor: anId
+  ^ HoldEndpoint network: self network.
+
 | try c base n kit newKit seed content setKey validations conflict a t steps outcome lock root logs carrying
   record wire back msg refusal events logDir alog tlog bytes reopened seg unavailable
   countedSet workers results tokensOf idsOn units acked |
@@ -411,6 +441,58 @@ c that: 'rc6 test_contending_peers_never_reach_the_storage[file]: no committing 
   is: (kit waitUntil: [kit ids allSatisfy: [:id | (kit storage: id) publishes = ((kit space: id) _persister stats at: 'roots_written')]])
   equals: true.
 kit shutdown.
+
+"(4) rc6 test_a_read_before_the_release_is_handled_is_stale_never_lost: two nodes; n1 commits an add to the
+ existing CountedSet while n0's handling of the commit's end is held (HoldEndpoint): n0 acknowledged the root
+ (its accepted root is n1's committed one) but has not learnt it committed, so a read on n0 is stale, never
+ the lost add; once the held messages are handled, n0 reads both elements."
+HoldEndpoint setUp.
+kit := HoldKit ids: #('n0' 'n1') dir: base / 'hold'
+  options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+kit openAll.
+(kit space: 'n0') newDatabase: 'db'.
+(kit db: 'db' on: 'n1') run: [:x | x setRootObject: 'ids' value: (x newCountedSet add: 0)] retries: 50.
+kit waitUntil: [| r0 r1 | r0 := (kit node: 'n0') committedRoot. r1 := (kit node: 'n1') committedRoot.
+  r0 notNil and: [r1 notNil and: [r0 key = r1 key]]].
+"n0's space confirms its committed root at its first snapshot (a permission round trip): done before the hold."
+((kit db: 'db' on: 'n0') run: [:x | (x getRootObject: 'ids') elements asArray sort]).
+HoldEndpoint arm.
+(kit db: 'db' on: 'n1') run: [:x | x setRootObject: 'ids' value: ((countedSet value: x) add: 1)] retries: 50.
+outcome := { (kit node: 'n0') acceptorState accepted notNil
+    and: [(kit node: 'n0') acceptorState accepted key = (kit node: 'n1') committedRoot key].
+  ((kit db: 'db' on: 'n0') run: [:x | (x getRootObject: 'ids') elements asArray sort]) }.
+HoldEndpoint release.
+c that: 'rc6 test_a_read_before_the_release_is_handled_is_stale_never_lost: n0 acknowledged the add, its read before the release is stale'
+  is: outcome equals: { true. #(0) }.
+c that: 'rc6 test_a_read_before_the_release_is_handled_is_stale_never_lost: once handled, n0 reads both, never lost'
+  is: (kit waitUntil: [((kit db: 'db' on: 'n0') run: [:x | (x getRootObject: 'ids') elements asArray sort]) = #(0 1)]) equals: true.
+kit shutdown.
+
+"(5) rc6 test_throughput_with_1_2_4_peers[file] without its clock: clusters of one, two and four nodes, two
+ actors per node, each adding its own tokens to the CountedSet (rc6 add_blind_token: the first add creates
+ it); rc6 asserts a rate above zero and no lost update on every member. Here every add is acknowledged and
+ every node's committed root holds each token once; no rate is measured (nothing here depends on time)."
+outcome := #(1 2 4) collect: [:size | | ids ok row |
+  ids := (0 to: size - 1) asArray collect: [:i | 'n' , i printString].
+  kit := PrecKit ids: ids dir: base / ('peers' , size printString)
+    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  kit openAll.
+  (kit space: 'n0') newDatabase: 'db'.
+  ok := kit ids allSatisfy: [:id | (kit db: 'db' on: id) notNil].
+  t := tokensOf value: ((1 to: 2 * size) asArray collect: [:i | 'p' , size printString , '-' , i printString]) value: 4.
+  workers := (1 to: 2 * size) collect: [:i | AddWorker new asActor].
+  results := (1 to: 2 * size) collect: [:i |
+    (workers at: i) adds: (kit db: 'db' on: (ids at: i + 1 // 2)) tokens: (t at: i) counting: false retries: 60].
+  results := results collect: [:f | | x | x := kit settle: f.
+    (x size = 2 and: [x first isArray]) ifTrue: [x] ifFalse: [{ #(). { { 'a worker answered'. x printString } } }]].
+  acked := results inject: #() into: [:all :x | all , x first].
+  row := { ok. acked size. results inject: #() into: [:all :x | all , x last].
+    kit waitUntil: [ids allSatisfy: [:id | (idsOn value: kit value: id) ifNil: [false] ifNotNil: [:cs |
+      cs totalCount = (8 * size) and: [acked allSatisfy: [:tk | (cs countOf: tk) = 1]]]]] }.
+  kit shutdown.
+  row].
+c that: 'rc6 test_throughput_with_1_2_4_peers[file]: with one, two and four nodes every blind add is acknowledged and none is lost, on every node'
+  is: outcome equals: #(#(true 8 #() true) #(true 16 #() true) #(true 32 #() true)).
 
 "=== the protocol version (R51: every node validates alike; 16 and 15 must not exchange messages) ==="
 msg := PBClusterMessage type: 'want' from: 'n0' fields: #().

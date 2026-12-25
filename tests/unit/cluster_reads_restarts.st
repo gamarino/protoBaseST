@@ -162,9 +162,11 @@ out := { lost. ((Reads codesOf: kit dir / 'cluster' / 'n0.roots') includes: 2) n
 GateAcceptor closeHearsay: 'n0'.
 b := kit settle: (ReadWorker new asActor snapshotOf: (kit space: 'n0')).
 "The recovery hands its learning to the acceptor actor (PBToAcceptor) before it publishes the root to the
- readers and settles the snapshot: the acceptor defers it at the closed hearsay gate on its own actor, so
- the count is waited for, a condition with a deadline (it lagged once in 24 runs under 8 parallel copies;
- phase 4, Task 19, carried item 4)."
+ readers and settles the snapshot; the acceptor runs it on its own actor, a dispatch later, where it meets
+ the closed hearsay gate (rc6 learns it synchronously under its coordinator lock; decision P4-96). So the
+ held count is read with waitUntil:, which polls every 10 ms up to the kit's limit: the count is monotonic
+ until openHearsay:, so the order comes from the condition and the poll only bounds a hang (it lagged once
+ in 24 runs under 8 parallel copies before; phase 4, Task 19, carried item 4)."
 out := out , { (kit node: 'n0') acceptorState committed isNil. kit waitUntil: [(GateAcceptor held: 'n0 hearsay') >= 1] }.
 GateAcceptor openHearsay: 'n0'.
 out := out , { b first. (b first = #ok and: [b last notNil and: [b last epoch >= rootR epoch]]). (kit space: 'n0') listDatabases.

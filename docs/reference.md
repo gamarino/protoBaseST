@@ -916,7 +916,7 @@ means the same in both languages. `PBTimeoutError` is not protoST's `TimeoutErro
 | `PBUserError` | Misuse: a transaction used after its end, a lock not held |
 | `PBInterceptionError` (under `PBUserError`) | An application handler that catches every signal ended or retried one of the engine's resumable probes (`PBExtractionProbe`, `PBRootHeld`); protoBaseST only, no `proto_db` counterpart (decisions P4-73, P4-74) |
 | `PBCorruptionError` | Stored data is damaged or malformed |
-| `PBClusterProtocolError` (under `PBCorruptionError`) | Bytes received on a cluster connection are not a valid protocol-14 frame or message, or fail frame authentication |
+| `PBClusterProtocolError` (under `PBCorruptionError`) | Bytes received on a cluster connection are not a valid protocol-16 frame or message (14 before phase 4, Task 19), or fail frame authentication |
 | `PBNotSupportedError` | Valid, but outside what the prototype handles |
 | `PBUnexpectedError` | The file system failed |
 | `PBOutcomeUnknownError` (under `PBUnexpectedError`) | The commit may or may not have been applied; never retried |

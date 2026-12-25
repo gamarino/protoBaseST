@@ -43,7 +43,7 @@ R34	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/unit/lin
 R35	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R36	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/unit/group_commit_standalone.st
 R37	deferred phase-5 reserved roots merge with semantic writes; Task 17 only refuses them (P4-19)	-
-R38	planned:19	tests/unit/cluster_preconditions.st
+R38	covered	tests/unit/cluster_preconditions.st,tests/unit/purity_under_root.st,tests/unit/linked_collections.st
 R39	covered	tests/unit/prepass.st,tests/unit/prepass_behaviour.st
 R40	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R41	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
@@ -56,7 +56,7 @@ R47	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.
 R48	covered	tests/unit/precondition_list.st,tests/unit/linked_collections.st,tests/unit/tree_diff.st,tests/unit/delta_equivalence.st
 R49	covered	tests/unit/precondition_indexes.st,tests/unit/purity_under_root.st,tests/unit/unique_index.st
 R50	covered	tests/unit/root_format7.st,tests/interop/v050_refuses_v7.sh,tests/unit/write_refused.st
-R51	planned:19	tests/unit/cluster_preconditions.st
+R51	covered	tests/unit/cluster_preconditions.st,tests/interop/protocol_refusal_both_ways.sh,tests/unit/cluster_messages.st
 R52	covered	tests/unit/root_format7.st,tests/interop/rc4_space_to_rc6.sh,tests/unit/write_refused.st
 R53	n/a protoBaseST never had the intents mode	-
 R54	n/a protoBaseST never had the intents mode	-
@@ -68,7 +68,7 @@ R59	covered	tests/unit/root_format7.st,tests/interop/v050_refuses_v7.sh,tests/in
 R60	covered	tests/conformance/concurrency_scenarios.st,tests/conformance/concurrency_scenarios_group.sh,tests/interop/concurrency_scenarios_crossed_part1.sh,tests/interop/concurrency_scenarios_crossed_part2.sh,tests/interop/concurrency_scenarios_crossed_part3.sh,tests/interop/concurrency_scenarios_crossed_part4.sh,tests/interop/concurrency_scenarios_crossed_summary.sh
 R61	covered	tests/interop/concurrency.sh,tests/interop/concurrency_scenarios_crossed_part1.sh,tests/interop/concurrency_scenarios_crossed_part2.sh,tests/interop/concurrency_scenarios_crossed_part3.sh,tests/interop/concurrency_scenarios_crossed_part4.sh,tests/interop/concurrency_scenarios_crossed_summary.sh
 R62	n/a superseded by this port of the model	-
-R63	covered	tests/unit/root_format7.st,tests/unit/write_refused.st,tests/unit/write_refused_race.st,tests/unit/store_replace_root_refused.st,tests/unit/bytes_pinned.st
+R63	covered	tests/unit/root_format7.st,tests/unit/write_refused.st,tests/unit/write_refused_race.st,tests/unit/store_replace_root_refused.st,tests/unit/bytes_pinned.st,tests/unit/cluster_preconditions.st,tests/unit/cluster_tier.st,tests/unit/round_build_refused.st,tests/interop/rootlog_v3_both_ways.sh
 R64	covered	tests/unit/prepass.st,tests/unit/prepass_behaviour.st
 R65	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/conformance/concurrency_scenarios_group.sh,tests/unit/prepass_behaviour.st
 R66	covered	tests/unit/read_log.st

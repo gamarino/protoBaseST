@@ -8,6 +8,8 @@
  the transaction. A linked version persisted anywhere but as the top-level linked write of its own root
  publishes its whole content, so the transaction depends on the whole source root (A-7). Interleavings are
  explicit: open A, open B, commit B, commit A.
+ The P-C probes of the delta validation, the reapplication, the save and the index catch-up also run in a
+ three-node in-process cluster (phase 4, Task 19), each concurrent change committed on another node.
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function, in the standalone mode."
 Import from: 'protobase'.
 Import from: '_check'.

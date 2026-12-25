@@ -148,7 +148,7 @@ test_cluster_protocol.py::test_message_roundtrip_through_a_frame	ported	tests/un
 test_cluster_protocol.py::test_copies_must_be_a_list_of_member_ids	ported	tests/unit/cluster_messages.st	copies must be an Array of member ids
 test_cluster_protocol.py::test_ranges_must_be_segment_start_end_triples	ported	tests/unit/cluster_messages.st	a range with start > end is refused
 test_cluster_protocol.py::test_permit_after_names_a_positive_seq_and_a_member	ported	tests/unit/cluster_messages.st	a permit after is nil or a positive seq and a member, and required
-test_cluster_protocol.py::test_replicate_no_longer_carries_pred_committed	ported	tests/unit/cluster_messages.st	records and segments are validated; replicate has no pred_committed
+test_cluster_protocol.py::test_replicate_no_longer_carries_pred_committed	deferred	20	phase 4 Task 20: rc6 asserts PROTOCOL_VERSION == 17 (format-8 records); this port speaks 16, the precondition model, and checks 16 with no pred_committed in cluster_messages.st (P4-94)
 test_cluster_protocol.py::test_release_fairness_hints_are_typed	ported	tests/unit/cluster_messages.st	the release fairness hints are typed
 test_cluster_protocol.py::test_make_message_rejects_unknown_types_and_missing_fields	ported	tests/unit/cluster_messages.st	building a message without one of its fields is refused
 test_cluster_protocol.py::test_decode_rejects_another_protocol_version	ported	tests/unit/cluster_messages.st	another protocol version is refused
