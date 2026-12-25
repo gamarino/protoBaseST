@@ -17,7 +17,11 @@
    { #deltaBlind. kind }   the delta validation drops a conflict on a key or a range: a lost update commits;
                            with verifyDelta on, the commit fails instead, naming both outcomes (the red run of
                            delta_equivalence.st's own check, PBUnexpectedError 'Delta validation gave ...').
- A control run with no plant passes. The first lines of each rejection are printed."
+ Each row names the rejection it expects (rc6's plant runner checks each plant's message): the failure must
+ start with 'seed 20261124: ' and the expected text ('not serializable at version ', or the delta check's
+ PBUnexpectedError for the verified plant) and hold the mismatch ('database read:' and 'serial read:', or the
+ unit that changed); a worker error, a crash or a short record count fails the plant. #records and #indexDefs
+ have no row (P4-91). A control run with no plant passes. The first lines of each rejection are printed."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_serial_model'.
@@ -33,32 +37,55 @@ run := [:label :mix :plant :verify | | out |
   out := ((SerialRun seed: seed threads: 4 perThread: 40 mix: mix)
     counter: counter; verifyDelta: verify; stale: true; ordered: true; plant: plant; yourself) runIn: base / label.
   out].
-"{ label. mix. plant. verifyDelta }"
+"{ label. mix. plant. verifyDelta. expected: the failure's text after 'seed 20261124: ', then texts it must hold }"
 plants := {
-  { 'cells'. #('c_inc' 'c_get' 'c_put'). #(#unrecorded #cell). false }.
-  { 'object root'. #('obj_get' 'obj_set' 'root_get'). #(#unrecorded #root). false }.
-  { 'root names'. #('root_names' 'root_remove' 'root_reset'). #(#unrecorded #rootNames). false }.
-  { 'cell names'. #('c_names' 'c_put' 'c_remove'). #(#unrecorded #cellNames). false }.
-  { 'dictionary keys'. #('d_get' 'd_has' 'd_set' 'd_remove'). #(#unrecorded #key). false }.
-  { 'set elements'. #('s_has' 's_add' 's_remove'). #(#unrecorded #element). false }.
-  { 'counted set counts'. #('cs_count' 'cs_add' 'cs_remove'). #(#unrecorded #count). false }.
-  { 'list positions'. #('l_get' 'l_set'). #(#unrecorded #position). false }.
-  { 'index groups'. #('x_eq' 'x_in' 'd_set'). #(#unrecorded #indexGroup). false }.
-  { 'ranges'. #('w_after' 'w_window' 'x_range' 'd_set' 'd_remove'). #(#unrecorded #range). false }.
-  { 'collection presence'. #('root_reset' 'd_get' 'd_set' 's_has' 's_add'). #(#unrecorded #rootPresence). false }.
-  { 'whole collections'. #('d_len' 'd_items' 'd_set' 's_len' 's_add' 'l_len' 'l_insert' 'l_remove'). #(#unrecorded #whole). false }.
-  { 'lost intentions'. #('d_set' 's_add' 'cs_add' 'l_append' 'd_get' 'cs_count'). #(#lostIntentions). false }.
-  { 'delta blind to keys'. #('d_get' 'd_has' 'd_set' 'd_remove'). #(#deltaBlind #key). false }.
-  { 'delta blind to ranges'. #('w_after' 'w_window' 'x_range' 'd_set' 'd_remove'). #(#deltaBlind #range). false }.
-  { 'delta blind to keys, verified'. #('d_get' 'd_has' 'd_set' 'd_remove'). #(#deltaBlind #key). true } }.
+  { 'cells'. #('c_inc' 'c_get' 'c_put'). #(#unrecorded #cell). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'object root'. #('obj_get' 'obj_set' 'root_get'). #(#unrecorded #root). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'root names'. #('root_names' 'root_remove' 'root_reset'). #(#unrecorded #rootNames). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'cell names'. #('c_names' 'c_put' 'c_remove'). #(#unrecorded #cellNames). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'dictionary keys'. #('d_get' 'd_has' 'd_set' 'd_remove'). #(#unrecorded #key). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'set elements'. #('s_has' 's_add' 's_remove'). #(#unrecorded #element). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'counted set counts'. #('cs_count' 'cs_add' 'cs_remove'). #(#unrecorded #count). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'list positions'. #('l_get' 'l_set'). #(#unrecorded #position). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'index groups'. #('x_eq' 'x_in' 'd_set'). #(#unrecorded #indexGroup). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'ranges'. #('w_after' 'w_window' 'x_range' 'd_set' 'd_remove'). #(#unrecorded #range). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'collection presence'. #('root_reset' 'd_get' 'd_set' 's_has' 's_add'). #(#unrecorded #rootPresence). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'whole collections'. #('d_len' 'd_items' 'd_set' 's_len' 's_add' 'l_len' 'l_insert' 'l_remove'). #(#unrecorded #whole). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'lost intentions'. #('d_set' 's_add' 'cs_add' 'l_append' 'd_get' 'cs_count'). #(#lostIntentions). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'delta blind to keys'. #('d_get' 'd_has' 'd_set' 'd_remove'). #(#deltaBlind #key). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'delta blind to ranges'. #('w_after' 'w_window' 'x_range' 'd_set' 'd_remove'). #(#deltaBlind #range). false.
+    #('not serializable at version ' 'database read:' 'serial read:') }.
+  { 'delta blind to keys, verified'. #('d_get' 'd_has' 'd_set' 'd_remove'). #(#deltaBlind #key). true.
+    #('PBUnexpectedError: Delta validation gave no conflict where full validation gives ' 'was changed by a concurrent commit') } }.
 plants do: [:p | | out failure lines |
   out := run value: (p at: 1) value: (p at: 2) value: (p at: 3) value: (p at: 4).
   failure := out at: #failure.
   lines := failure isNil ifTrue: [#()] ifFalse: [(failure lines copyFrom: 1 to: (failure lines size min: 3))].
   ('plant ' , (p at: 3) printString , ' (' , (p at: 1) , '): '
     , (failure isNil ifTrue: ['NOT REJECTED'] ifFalse: [lines inject: '' into: [:acc :l | acc , l , ' | ']])) displayNl.
-  c that: 'plant ' , (p at: 3) printString , ' (' , (p at: 1) , '): the checker rejects the history, naming the seed'
-    is: { failure notNil. failure notNil and: [failure beginsWith: 'seed 20261124'] } equals: #(true true)].
+  "The rejection must be the one the plant causes (rc6 plant_defects.py: a planted run that passes, or fails
+   without the expected message, is an error): the text starts with the seed and the expected failure, and
+   names the mismatch. A worker error, a crash, a timeout or a short record count also starts with the seed,
+   but not with this text, so it fails here."
+  c that: 'plant ' , (p at: 3) printString , ' (' , (p at: 1) , '): the checker rejects the history, naming the seed and the mismatch'
+    is: { failure notNil.
+      failure notNil and: [failure beginsWith: 'seed 20261124: ' , (p at: 5) first].
+      failure notNil and: [((p at: 5) allButFirst reject: [:t | failure includesSubstring: t]) isEmpty] }
+    equals: #(true true true)].
 "The control: the same overlapped run of the cells' mix, no plant."
 control := run value: 'control' value: #('c_inc' 'c_get' 'c_put') value: nil value: false.
 (SerialReport line: control label: 'control') displayNl.

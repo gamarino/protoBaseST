@@ -23,7 +23,8 @@
   `serializability_plants.st` (16 defects planted in the run's own space, `PBObjectSpace >> _plant:`, a test
   seam: each is rejected naming the seed and the mismatch). `delta_equivalence.st` keeps its 2600 pairs and adds
   pairs over every operation and down the delta check's fallbacks; with `delta_equivalence_slice_1.st` and
-  `_2.st` the delta checks compared with the full validation pass 10 000.
+  `_2.st` the delta checks compared with the full validation pass 10 000, a total `delta_equivalence_floors.sh` holds
+  (it pins the three files and their floors). Each plant run must fail with the rejection it expects.
 
 ### Changed (incompatible)
 
