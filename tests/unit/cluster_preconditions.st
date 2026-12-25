@@ -1,0 +1,352 @@
+"EXPECT: ok 37"
+"The precondition model in a cluster (phase 4, Task 19; proto_db v2.0.0rc6 spec R38, R51, R63, R65; ported from
+ tests/concurrency/test_cluster_preconditions.py and test_format_v7.py's wire test).
+
+ A commit's validation and reapplication run on the node that builds it, under its write permission, with the
+ rules of a standalone commit: the pre-pass, in the caller, validates against the newest committed root the node
+ knows (R0, outside the permission) and, when the permission's base R1 is another root, the build validates by
+ the diff R0 -> R1 (R65) and reapplies on R1, under the permission. rc6 runs these over its tiered cluster;
+ protoBaseST runs no tiered storage (A12), so they run over three in-process coordinators sharing one space
+ directory (CommitKit, _cluster_commit.st), each node over its own storage instance.
+
+ Every interleaving is forced, never timed: the concurrent commit runs, to its acknowledgement, from inside the
+ transaction's lock step (PBTransaction >> _commitThrough:, between the pre-pass and the queueing of the commit,
+ rc6's one-shot hook on _commit_root); the re-committed base is forced by the node's round (PrecRound
+ _askBase:, rc6 _base_needs_commit); an unavailable R0 is an injected PBUnexpectedError of the node's storage
+ while the space root is not held (PrecStorage, rc6's injected tier read error). Waits are conditions with a
+ deadline (CommitKit waitUntil:); no duration is asserted. The validations are read from the space's commit
+ trace: #full and #delta carry whether the space root was held, and the trace is the node's own (one space per
+ node).
+
+ Then the version mark of the cluster (R63, pre-flight F7): a root's version on the wire (rc6's 5-element form),
+ the protocol version (16; 15 and 14 refused), and the acceptor log raised to log format 3, synced, before its
+ first versioned entry (rc6 rootlog.py _write).
+ Each check labelled 'rc6 <function>' is the assertion of that rc6 test function."
+Import from: 'protobase'.
+Import from: '_check'.
+Import from: '_cluster_commit'.
+
+"=== the seams of this file ==="
+
+"A storage that refuses every record read with PBUnexpectedError while armed and the space root is not held
+ (rc6: the tier's read error for a segment not uploaded while some peer is silent, injected outside the
+ critical section)."
+TraceStorage subclass: #PrecStorage instanceVariableNames: 'unavailable raised'.
+PrecStorage >> setUnavailable
+  unavailable := Atom on: false.
+  raised := Atom on: 0.
+PrecStorage >> unavailable ^ unavailable.
+PrecStorage >> raised ^ raised value.
+PrecStorage >> recordAt: aPointer
+  (unavailable notNil and: [unavailable value and: [PBRootHeld isHeld not]]) ifTrue: [
+    raised swap: [:n | n + 1].
+    ^ PBUnexpectedError signal: 'The record at ' , aPointer printString
+      , ' is unavailable: the object store does not hold its segment (not uploaded yet), and some peer was not heard (injected)'].
+  ^ super recordAt: aPointer.
+
+"A space whose pre-pass of the armed transaction runs with its storage unavailable, and whose round is a PrecRound."
+SeamSpace subclass: #PrecSpace instanceVariableNames: 'armed'.
+PrecSpace >> arm: aTransaction
+  armed := Atom on: aTransaction.
+PrecSpace >> _publishedRecordFor: aTransaction
+  | record |
+  record := super _publishedRecordFor: aTransaction.
+  (armed notNil and: [armed value == aTransaction]) ifTrue: [
+    armed swap: [:t | nil].
+    storage unavailable swap: [:old | true]].
+  ^ record.
+PrecSpace >> disarm
+  storage unavailable swap: [:old | false].
+PrecSpace >> _newClusterRound: aPublisher proxy: aCell
+  ^ PrecRound space: self publisher: aPublisher proxy: aCell.
+
+"A round whose next base decision may be forced to need a commit first, and which records the base commits it
+ builds ({ base record. the record built on it })."
+SeamRound subclass: #PrecRound instanceVariableNames: '' classVariableNames: 'Forced Recommitted'.
+PrecRound class >> reset
+  Forced := Atom on: #().
+  Recommitted := Atom on: #().
+PrecRound class >> force: anId
+  Forced swap: [:old | old copyWith: anId].
+PrecRound class >> forced ^ Forced value.
+PrecRound class >> recommitted ^ Recommitted value.
+PrecRound >> _askBase: aPermission
+  | id f out |
+  id := self coordinator nodeId.
+  f := super _askBase: aPermission.
+  (Forced value includes: id) ifFalse: [^ f].
+  Forced swap: [:old | old copyWithout: id].
+  out := Future new.
+  f thenDo: [:d |
+      out resolve: ((d isKindOf: PBBaseDecision)
+        ifTrue: [PBBaseDecision base: d base needsCommit: d base record notNil outcome: d outcome]
+        ifFalse: [d])];
+    catch: [:e | out rejectWith: e].
+  ^ out.
+PrecRound >> _build: aBuild
+  | root |
+  root := super _build: aBuild.
+  aBuild entry isNil ifTrue: [Recommitted swap: [:old | old copyWith: { aBuild base record. root record }]].
+  ^ root.
+PrecRound reset.
+
+CommitKit subclass: #PrecKit.
+PrecKit >> open: anId
+  | st space |
+  st := PrecStorage clusterPath: dir pathString segmentMaxBytes: PBFileStorage defaultSegmentMaxBytes.
+  st setUnavailable.
+  storages at: anId put: st.
+  space := PrecSpace storage: st coordinator: (self node: anId).
+  spaces at: (ids indexOf: anId) put: space.
+  ^ space.
+
+PBFramedLog subclass: #PrecFramedLog classVariableNames: 'Events'.
+PrecFramedLog class >> reset Events := Atom on: #().
+PrecFramedLog class >> events ^ Events value.
+PrecFramedLog class >> note: aString Events swap: [:old | old copyWith: aString].
+PrecFramedLog >> _raiseHeaderTo: aVersion
+  PrecFramedLog note: 'header ' , aVersion printString.
+  ^ super _raiseHeaderTo: aVersion.
+PrecFramedLog >> _syncHeader
+  PrecFramedLog note: 'header synced'.
+  ^ super _syncHeader.
+PrecFramedLog >> append: aPayload sync: aBoolean
+  PrecFramedLog note: 'append kind ' , (aPayload at: 1) printString.
+  ^ super append: aPayload sync: aBoolean.
+PrecFramedLog >> _appendFrame: aPayload
+  PrecFramedLog note: 'frame kind ' , (aPayload at: 1) printString.
+  ^ super _appendFrame: aPayload.
+PBAcceptorLog subclass: #PrecAcceptorLog.
+PrecAcceptorLog class >> framedLogClass ^ PrecFramedLog.
+PrecFramedLog subclass: #FailingHeaderLog.
+FailingHeaderLog >> _raiseHeaderTo: aVersion
+  ^ FileSystemError new messageText: 'injected header write failure'; signal.
+PBAcceptorLog subclass: #FailingHeaderAcceptorLog.
+FailingHeaderAcceptorLog class >> framedLogClass ^ FailingHeaderLog.
+| try c base n kit newKit seed content setKey validations conflict a t steps outcome lock root logs carrying
+  record wire back msg refusal events logDir alog tlog bytes reopened seg |
+c := Check new.
+base := FileSystem temp / ('pbst-cluster-preconditions-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+base ensureCreateDirectory.
+n := Atom on: 0.
+newKit := [| i k | n swap: [:old | i := old + 1. i].
+  PrecRound reset.
+  k := PrecKit ids: #('n0' 'n1' 'n2') dir: base / ('c' , i printString)
+    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  k openAll.
+  k].
+"rc6 _seed: database 'db' on n0, the Dictionary 'd' holding the given pairs."
+seed := [:k :pairs | | db |
+  db := (k space: 'n0') newDatabase: 'db'.
+  db run: [:x | | d | d := x newDictionary. pairs do: [:p | d := d setAt: p key value: p value]. x setRootObject: 'd' value: d].
+  db].
+"The pairs of 'd' as anId's node reads them, sorted by key."
+content := [:k :anId | ((k db: 'db' on: anId) run: [:x | | out |
+  out := (x getRootObject: 'd') items asArray collect: [:p | p key -> p value].
+  out sort: [:p :q | p key <= q key]] retries: 50)].
+setKey := [:x :key :value | x setRootObject: 'd' value: ((x getRootObject: 'd') setAt: key value: value)].
+"The validations traced for aTransaction on aSpace: { kind. whether the space root was held }."
+validations := [:aSpace :aTransaction | ((aSpace _commitTrace ifNil: [#()])
+  select: [:e | (#(#full #delta) includes: e first) and: [(e at: 2) == aTransaction]])
+  collect: [:e | { e first. e last }]].
+conflict := [:aBlock | [aBlock value. nil] on: PBConflictError do: [:e | e return: e]].
+"aBlock's value, or the text of the error it signals (a check fails with a message, never crashes)."
+try := [:aBlock | [aBlock value] on: Error do: [:e | e return: e class name , ': ' , (e messageText ifNil: [''])]].
+
+"=== rc6 test_cluster_dictionary_keys_no_conflict ==="
+kit := newKit value.
+seed value: kit value: { 'a' -> 0 }.
+(kit space: 'n0') _traceCommits: true.
+a := (kit db: 'db' on: 'n0') newTransaction.
+setKey value: a value: 'k' value: 1.
+steps := Atom on: 0.
+a _commitThrough: [:entry |
+  steps swap: [:s | s + 1].
+  (kit db: 'db' on: 'n1') run: [:x | setKey value: x value: 'j' value: 2] retries: 50.
+  (kit space: 'n0') _commitEntry: entry].
+c that: 'rc6 test_cluster_dictionary_keys_no_conflict: n1 committed inside the lock step, n0 validated by delta under its permission'
+  is: { steps value. validations value: (kit space: 'n0') value: a } equals: { 1. { { #delta. true } } }.
+c that: 'rc6 test_cluster_dictionary_keys_no_conflict: both keys are published'
+  is: (content value: kit value: 'n0') equals: { 'a' -> 0. 'j' -> 2. 'k' -> 1 }.
+c that: 'rc6 test_cluster_dictionary_keys_no_conflict: n2 learns both keys'
+  is: (kit waitUntil: [(content value: kit value: 'n2') = { 'a' -> 0. 'j' -> 2. 'k' -> 1 }]) equals: true.
+kit shutdown.
+
+"=== rc6 test_cluster_same_key_conflicts ==="
+kit := newKit value.
+seed value: kit value: { 'a' -> 0 }.
+(kit space: 'n0') _traceCommits: true.
+a := (kit db: 'db' on: 'n0') newTransaction.
+setKey value: a value: 'k' value: 1.
+outcome := conflict value: [a _commitThrough: [:entry |
+  (kit db: 'db' on: 'n1') run: [:x | setKey value: x value: 'k' value: 2] retries: 50.
+  (kit space: 'n0') _commitEntry: entry]].
+c that: 'rc6 test_cluster_same_key_conflicts: PBConflictError naming the key and the database'
+  is: { outcome isNil ifTrue: [nil] ifFalse: [outcome unit]. outcome isNil ifTrue: [nil] ifFalse: [outcome database] }
+  equals: { PBUnit kind: #key root: 'd' key: 'k' index: nil. 'db' }.
+c that: 'rc6 test_cluster_same_key_conflicts: decided by delta under the permission on n0'
+  is: (validations value: (kit space: 'n0') value: a) equals: { { #delta. true } }.
+c that: 'rc6 test_cluster_same_key_conflicts: only n1''s value is published'
+  is: (content value: kit value: 'n0') equals: { 'a' -> 0. 'k' -> 2 }.
+kit shutdown.
+
+"=== rc6 test_cluster_recommitted_base_is_not_a_conflict ==="
+kit := newKit value.
+seed value: kit value: { 'a' -> 0 }.
+(kit db: 'db' on: 'n0') run: [:x | setKey value: x value: 'b' value: 0] retries: 50.
+(kit space: 'n0') _traceCommits: true.
+PrecRound force: 'n0'.
+a := (kit db: 'db' on: 'n0') newTransaction.
+c that: 'rc6 test_cluster_recommitted_base_is_not_a_conflict: a recorded read of key a'
+  is: ((a getRootObject: 'd') getAt: 'a') equals: 0.
+setKey value: a value: 'k' value: 1.
+outcome := [a commit. nil] on: Error do: [:e | e return: e class name , ': ' , (e messageText ifNil: [''])].
+c that: 'rc6 test_cluster_recommitted_base_is_not_a_conflict: the commit lands on a base re-committed once'
+  is: { outcome. PrecRound forced. PrecRound recommitted size.
+    PrecRound recommitted size = 1 and: [(PrecRound recommitted first first pointer = PrecRound recommitted first last pointer) not] }
+  equals: { nil. #(). 1. true }.
+c that: 'rc6 test_cluster_recommitted_base_is_not_a_conflict: validated by an empty delta under the permission'
+  is: (validations value: (kit space: 'n0') value: a) equals: { { #delta. true } }.
+c that: 'rc6 test_cluster_recommitted_base_is_not_a_conflict: content'
+  is: (content value: kit value: 'n0') equals: { 'a' -> 0. 'b' -> 0. 'k' -> 1 }.
+kit shutdown.
+
+"=== rc6 test_cluster_prepass_base_unavailable_validates_under_the_permission (other_key, same_key) ==="
+#(false true) do: [:same |
+  | label nodes |
+  label := 'rc6 test_cluster_prepass_base_unavailable_validates_under_the_permission[' , (same ifTrue: ['same_key'] ifFalse: ['other_key']) , ']'.
+  kit := newKit value.
+  seed value: kit value: { 'a' -> 0 }.
+  a := (kit db: 'db' on: 'n0') newTransaction.
+  setKey value: a value: 'k' value: 1.
+  (kit db: 'db' on: 'n1') run: [:x | setKey value: x value: (same ifTrue: ['k'] ifFalse: ['j']) value: 2] retries: 50.
+  nodes := { kit node: 'n0'. kit node: 'n1' }.
+  c that: label , ': n0 learns n1''s root'
+    is: (kit waitUntil: [nodes first committedRoot notNil and: [nodes first committedRoot key = nodes last committedRoot key]])
+    equals: true.
+  (kit space: 'n0') _traceCommits: true.
+  (kit space: 'n0') arm: a.
+  outcome := conflict value: [a _commitThrough: [:entry | (kit space: 'n0') disarm. (kit space: 'n0') _commitEntry: entry]].
+  c that: label , ': one read of R0 was unavailable, then the full check under the permission on n0'
+    is: { (kit storage: 'n0') raised. validations value: (kit space: 'n0') value: a.
+      outcome isNil ifTrue: [nil] ifFalse: [outcome unit] }
+    equals: { 1. { { #full. true } }. same ifTrue: [PBUnit kind: #key root: 'd' key: 'k' index: nil] ifFalse: [nil] }.
+  c that: label , ': content'
+    is: (content value: kit value: 'n0')
+    equals: (same ifTrue: [{ 'a' -> 0. 'k' -> 2 }] ifFalse: [{ 'a' -> 0. 'j' -> 2. 'k' -> 1 }]).
+  kit shutdown].
+
+"=== rc6 test_cluster_prepass_conflict_takes_the_normal_backoff ==="
+kit := newKit value.
+seed value: kit value: { 'a' -> 0 }.
+a := (kit db: 'db' on: 'n0') newTransaction.
+c that: 'rc6 test_cluster_prepass_conflict_takes_the_normal_backoff: a read of key a' is: ((a getRootObject: 'd') getAt: 'a') equals: 0.
+setKey value: a value: 'k' value: 1.
+(kit db: 'db' on: 'n1') run: [:x | setKey value: x value: 'a' value: 2] retries: 50.
+c that: 'rc6 test_cluster_prepass_conflict_takes_the_normal_backoff: n0 learns n1''s root'
+  is: (kit waitUntil: [(kit node: 'n0') committedRoot notNil and: [(kit node: 'n0') committedRoot key = (kit node: 'n1') committedRoot key]])
+  equals: true.
+steps := Atom on: 0.
+outcome := conflict value: [a _commitThrough: [:entry | steps swap: [:s | s + 1]. (kit space: 'n0') _commitEntry: entry]].
+c that: 'rc6 test_cluster_prepass_conflict_takes_the_normal_backoff: the pre-pass conflict names key a, holds no permission, never reaches the lock step'
+  is: { outcome isNil ifTrue: [nil] ifFalse: [outcome unit]. outcome notNil and: [outcome permitHeld]. steps value }
+  equals: { PBUnit kind: #key root: 'd' key: 'a' index: nil. false. 0 }.
+c that: 'rc6 test_cluster_prepass_conflict_takes_the_normal_backoff: content'
+  is: (content value: kit value: 'n0') equals: { 'a' -> 2 }.
+kit shutdown.
+
+"=== rc6 test_cluster_persisted_root_and_acceptor_log_carry_version_7 ==="
+kit := newKit value.
+seed value: kit value: { 'a' -> 0 }.
+(kit db: 'db' on: 'n1') run: [:x | setKey value: x value: 'b' value: 1] retries: 50.
+root := (kit node: 'n1') committedRoot.
+c that: 'rc6 test_cluster_persisted_root_and_acceptor_log_carry_version_7: the committed root is version 7'
+  is: ((root notNil and: [root record notNil]) ifTrue: [root record version] ifFalse: [nil]) equals: 7.
+(kit space: 'n1') sync: 60000.
+c that: 'rc6 test_cluster_persisted_root_and_acceptor_log_carry_version_7: the persisted root is version 7'
+  is: (kit storage: 'n1') readRoot version equals: 7.
+logs := kit ids collect: [:id | | path |
+  path := kit dir / PBFileStorage clusterDirectoryName / ((PBSharedTier logName: id) , '.roots').
+  "An entry carrying a root: an accepted or committed root other than the empty space (epoch 0)."
+  carrying := ((PBAcceptorLog decode: (PBFramedLog read: path kind: 'ROOT') payloads path: path pathString) entries
+    select: [:e | (#(1 2) includes: e kind) and: [e root notNil]]).
+  { carrying notEmpty. (carrying collect: [:e | e version]) asSet asArray. (PBFramedLog read: path kind: 'ROOT') version }].
+c that: 'rc6 test_cluster_persisted_root_and_acceptor_log_carry_version_7: every log entry carrying a root is version 7, on every node, in a log of format 3'
+  is: logs equals: { { true. #(7). 3 }. { true. #(7). 3 }. { true. #(7). 3 } }.
+kit shutdown.
+
+"=== the wire root version (rc6 test_format_v7.py test_v7_root_round_trips_on_the_wire; protocol.py encode_root) ==="
+seg := (ByteArray new: 15) , #[5].
+record := PBRootRecord version: 7 segment: seg offset: 26 epoch: 9.
+wire := PBClusterMessage rootValue: (PBLabeledRoot label: 3 record: record).
+back := PBClusterMessage rootFrom: wire.
+c that: 'rc6 test_v7_root_round_trips_on_the_wire: a version-7 root travels with its version, the fifth element'
+  is: { wire size. wire last. back label. back record version. back record segment = seg. back record offset. back record epoch }
+  equals: #(5 7 3 7 true 26 9).
+c that: 'a root of the base version keeps the four-element form'
+  is: (PBClusterMessage rootValue: (PBLabeledRoot label: 3 record: (PBRootRecord segment: seg offset: 26 epoch: 9))) size
+  equals: 4.
+c that: 'a five-element root of version 8 is read at 8'
+  is: (try value: [(PBClusterMessage rootFrom: { 9. seg. 26. 3. 8 }) record version]) equals: 8.
+c that: 'a five-element root of version 9 is refused'
+  signals: PBClusterProtocolError containing: 'A root of format version 9, which this version does not read'
+  during: [PBClusterMessage rootFrom: { 9. seg. 26. 3. 9 }].
+c that: 'a five-element root of version 4 is malformed'
+  signals: PBClusterProtocolError containing: 'Malformed root format version' during: [PBClusterMessage rootFrom: { 9. seg. 26. 3. 4 }].
+
+"=== the protocol version (R51: every node validates alike; 16 and 15 must not exchange messages) ==="
+msg := PBClusterMessage type: 'want' from: 'n0' fields: #().
+c that: 'the protocol is 16 and a message carries it'
+  is: { PBClusterMessage protocolVersion. (PBClusterMessage decode: msg encode) type }
+  equals: #(16 'want').
+refusal := [:v | [PBClusterMessage decode: (MessagePack encode: (MessagePackMap withAll: { 'v' -> v. 'type' -> 'want'. 'from' -> 'n9' })). nil]
+  on: PBClusterProtocolError do: [:e | e return: e messageText]].
+c that: 'a message of protocol 15 or 14 is refused by its version'
+  is: { refusal value: 15. refusal value: 14 }
+  equals: { 'Unsupported protocol version 15 (this node speaks version 16)'. 'Unsupported protocol version 14 (this node speaks version 16)' }.
+
+"=== the acceptor log: versioned entries and log format 3 (rc6 rootlog.py _versioned, _write) ==="
+PrecFramedLog reset.
+logDir := base / 'log'.
+logDir ensureCreateDirectory.
+alog := PrecAcceptorLog path: logDir / 'n0.roots'.
+alog promise: 3.
+alog append: #committed label: 3 root: (PBRootRecord segment: seg offset: 26 epoch: 9).
+c that: 'a log holding only plain entries stays log format 2, byte for byte'
+  is: { alog headerVersion. ((logDir / 'n0.roots') binaryContents copyFrom: 1 to: 14) = (PBFramedLog header: 'ROOT').
+    PrecFramedLog events } equals: { 2. true. #('append kind 3' 'frame kind 3' 'append kind 2' 'frame kind 2') }.
+PrecFramedLog reset.
+try value: [alog append: #accepted label: 3 root: (PBRootRecord version: 7 segment: seg offset: 40 epoch: 10)].
+c that: 'the first versioned entry raises the header to log format 3, synced before the entry is written'
+  is: { alog headerVersion. PrecFramedLog events }
+  equals: { 3. #('append kind 7' 'header 3' 'header synced' 'frame kind 7') }.
+bytes := (logDir / 'n0.roots') binaryContents.
+c that: 'the header bytes are log format 3, the rest unchanged'
+  is: { bytes copyFrom: 1 to: 14 }
+  equals: { ((PBFramedLog header: 'ROOT') copyFrom: 1 to: 8) , #[3 0] , ((PBFramedLog header: 'ROOT') copyFrom: 11 to: 14) }.
+PrecFramedLog reset.
+try value: [alog append: #committed label: 3 root: (PBRootRecord version: 7 segment: seg offset: 40 epoch: 10)].
+alog append: #committed label: 4 root: (PBRootRecord segment: seg offset: 50 epoch: 11).
+c that: 'a later versioned entry raises nothing; a version-4 root keeps the plain entry'
+  is: PrecFramedLog events equals: #('append kind 7' 'frame kind 7' 'append kind 2' 'frame kind 2').
+alog close.
+reopened := PBAcceptorLog path: logDir / 'n0.roots'.
+c that: 'reopened: log format 3, each root read at the version it was logged at'
+  is: { reopened headerVersion. try value: [reopened load entries collect: [:e | { e kind. e root isNil ifTrue: [nil] ifFalse: [e root version]. e version }]].
+    try value: [reopened load accepted record version] }
+  equals: { 3. { { 3. nil. 4 }. { 2. 4. 4 }. { 1. 7. 7 }. { 2. 7. 7 }. { 2. 4. 4 } }. 7 }.
+c that: 'a log of format 3 is appended to'
+  is: (try value: [reopened append: #committed label: 5 root: (PBRootRecord version: 8 segment: seg offset: 60 epoch: 12). reopened load committed record version])
+  equals: 8.
+reopened close.
+"A header that cannot be raised poisons the log: nothing of the entry is written."
+tlog := FailingHeaderAcceptorLog path: logDir / 'n1.roots'.
+bytes := (logDir / 'n1.roots') binaryContents.
+c that: 'a failed raise of the header is PBUnexpectedError and poisons the log'
+  is: { [tlog append: #accepted label: 3 root: (PBRootRecord version: 7 segment: seg offset: 40 epoch: 10). 'written']
+      on: Error do: [:e | e return: ((e isKindOf: PBUnexpectedError) ifTrue: ['refused'] ifFalse: [e class name])]. tlog isFailed. (logDir / 'n1.roots') binaryContents = bytes }
+  equals: { 'refused'. true. true }.
+tlog close.
+
+base deleteAll.
+c report.
