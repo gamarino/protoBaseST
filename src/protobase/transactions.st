@@ -903,8 +903,8 @@ PBTransaction >> _preloadForCandidate: aSpaceRoot
  PBCandidate with the PBDeltaPlan of the read log. The candidate's maps are unsaved: the space's round
  runner, the one writer of its storage, saves them before it takes the root lock (PBCommitEntry >>
  writtenAtoms; decision P4-47). nil when the space has no published root, or when R0 cannot be read here
- (the space answers no record: a cluster space, until Task 19): the round then validates fully against
- R1 (rc6 F31). The database removed in R0 is PBConflictError naming no unit."
+ (_prepassUnavailable:, a cluster cause): the round then validates fully against R1 (rc6 F31). The database
+ removed in R0 is PBConflictError naming no unit."
 PBTransaction >> _prepass
   ^ self _prepass: nil.
 
@@ -912,10 +912,34 @@ PBTransaction >> _prepass
  none; _prepareWrites): when there is one, the index catch-up of R69 runs first, here (_catchUp:from:), and
  the published root it ends on is R0."
 PBTransaction >> _prepass: aCatchUps
+  | record |
+  record := database space _publishedRecordFor: self.
+  record isNil ifTrue: [^ nil].
+  ^ [self _prepass: aCatchUps on: record] on: PBUnexpectedError do: [:e |
+    (self _prepassUnavailable: e) ifFalse: [e pass].
+    database space _traceCommit: { #unavailable. self. e messageText }.
+    database space _inform: 'The pre-pass of a commit to database ' , (PBCodec repr: database name)
+      , ' could not read the last published root (' , (e messageText ifNil: ['(no message)'])
+      , '); validating under the write permission only'.
+    e return: nil].
+
+"Whether the pre-pass failure anError means only that R0 is unavailable here (rc6 _prepass_unavailable,
+ transactions.py 4449-4462): in cluster mode the pre-pass reads R0, the newest committed root this node knows,
+ outside the write permission, so a read can fail where the same read under the permission would wait or
+ succeed (rc6: a segment not uploaded while a peer is silent, exactly ProtoUnexpectedError, ruling R230). The
+ commit then runs without a pre-pass: the full validation against the permission's base, under the permission
+ (R65, 'R0 unavailable'). Never for a subclass (PBOutcomeUnknownError keeps its meaning), a failed storage (its
+ error is its own, R231) or a standalone space (the storage's read error is the same with or without the root)."
+PBTransaction >> _prepassUnavailable: anError
+  | space |
+  space := database space.
+  ^ space coordinator notNil and: [anError class == PBUnexpectedError and: [space storage isFailed not]].
+
+"The body of _prepass: on the published root aRecord (R0; rc6 _prepass_on)."
+PBTransaction >> _prepass: aCatchUps on: aRecord
   | st record space pair r0space r0root maps |
   space := database space.
-  record := space _publishedRecordFor: self.
-  record isNil ifTrue: [^ nil].
+  record := aRecord.
   (aCatchUps notNil and: [aCatchUps notEmpty]) ifTrue: [record := self _catchUp: aCatchUps from: record].
   st := bookkeeping value.
   pair := self _publishedDatabase: record.
@@ -1154,7 +1178,7 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateO
             unit: nil database: database name) signal].
           aCandidateOrNil isNil
             ifTrue: [
-              space _traceCommit: { #full. self }.
+              space _traceCommit: { #full. self. PBRootHeld isHeld }.
               self _checkPreconditions: st log roots: root objects cells: root mutables]
             ifFalse: [self _deltaCheck: aCandidateOrNil on: root]].
       maps := self _appliedOn: root log: st log.
@@ -1201,7 +1225,7 @@ PBTransaction >> _appliedOn: aRoot log: aLog
 PBTransaction >> _deltaCheck: aCandidate on: aRoot
   | space delta full |
   space := database space.
-  space _traceCommit: { #delta. self. aCandidate pointer. aRoot version }.
+  space _traceCommit: { #delta. self. aCandidate pointer. aRoot version. PBRootHeld isHeld }.
   delta := aCandidate plan checkFrom: aCandidate root to: aRoot for: self.
   (delta notNil and: [self _plants: #deltaBlind kind: (delta unit isNil ifTrue: [nil] ifFalse: [delta unit kind])])
     ifTrue: [delta := nil].

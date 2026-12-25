@@ -257,6 +257,34 @@ LeaseFamilies class >> fairness: aRulesClass seed: seed terms: n
   ^ { (run sim ids inject: 0 into: [:a :id | a max: (run sim countOf: 'ownerships' at: id)]) * 100 // (run ownerships max: 1).
     named. taken }.
 
+"The seeds whose first 4 N ownerships (N members, every one contending whenever it owns none) are not
+ served in turn: each member must own exactly four, with N - 1 ownerships of others between two of its
+ own (rc6 test_contending_members_are_served_in_turn_no_member_starves, on the simulator's clock: the
+ order of the ownerships, never a duration)."
+LeaseFamilies class >> turns: aRulesClass seeds: someSeeds
+  | out |
+  out := 0.
+  someSeeds do: [:seed | | run sim order counts n fair |
+    run := LeaseRun rules: aRulesClass new seed: seed options: Dictionary new.
+    sim := run sim.
+    sim syncCost: 3000.
+    sim checker watchLeases.
+    n := sim ids size.
+    order := OrderedCollection new.
+    counts := Dictionary new.
+    sim ids do: [:id | counts at: id put: 0].
+    [order size >= (4 * n) or: [sim now > 600000000]] whileFalse: [
+      run demandAt: sim ids gap: 0 owners: false.
+      sim step ifFalse: [order size >= (4 * n) ifFalse: [order add: nil]].
+      sim ids do: [:id | | k | k := sim countOf: 'ownerships' at: id.
+        k > (counts at: id) ifTrue: [order add: id. counts at: id put: k]]].
+    order := (order copyFrom: 1 to: (4 * n min: order size)) asArray.
+    fair := order size = (4 * n) and: [sim ids allSatisfy: [:id | | at |
+      at := (1 to: order size) select: [:i | (order at: i) = id].
+      at size = 4 and: [(1 to: 3) allSatisfy: [:j | (at at: j + 1) - (at at: j) = n]]]].
+    fair ifFalse: [out := out + 1]].
+  ^ out.
+
 "The most attempts n1 made over the seeds, in the 300 ms during which n2's cancels (releases
  not held) reach it every 2 ms while n0 owns with a commit every 20 ms: a cancel must not end
  the back-off of a refused request."

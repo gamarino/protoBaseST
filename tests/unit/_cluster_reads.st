@@ -228,7 +228,12 @@ Reads class >> kit: aClass dir: aDirectory acquire: milliseconds
 
 "The entry codes of the acceptor log at aRef (1 #accepted, 2 #committed, 3 #promise, 4 #rejoined)."
 Reads class >> codesOf: aRef
-  ^ (PBFramedLog read: aRef kind: PBAcceptorLog logKind) payloads collect: [:p | p at: 1].
+  ^ (PBFramedLog read: aRef kind: PBAcceptorLog logKind) payloads collect: [:p | self codeOf: p].
+
+"The kind of the entry of aPayload: a versioned entry (kind 7, written for every root above version 4
+ since phase 4, Task 19) is the kind of the entry it wraps (after the kind and the u16 version)."
+Reads class >> codeOf: aPayload
+  ^ (aPayload at: 1) = 7 ifTrue: [aPayload at: 4] ifFalse: [aPayload at: 1].
 
 "The acceptor log at aRef after a power loss: the #committed entries after its last synced entry
  are gone (an #accepted, #promise or #rejoined entry is synced before it answers, a #committed one
@@ -238,7 +243,7 @@ Reads class >> losePower: aRef suffix: aSuffix
   | payloads keep log |
   payloads := (PBFramedLog read: aRef kind: PBAcceptorLog logKind) payloads.
   keep := payloads size.
-  [keep > 0 and: [((payloads at: keep) at: 1) = 2]] whileTrue: [keep := keep - 1].
+  [keep > 0 and: [(self codeOf: (payloads at: keep)) = 2]] whileTrue: [keep := keep - 1].
   aRef renameTo: aRef basename , aSuffix.
   log := PBFramedLog openAppend: aRef kind: PBAcceptorLog logKind.
   [1 to: keep do: [:i | log append: (payloads at: i) sync: false]. log sync] ensure: [log close].

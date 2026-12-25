@@ -45,6 +45,36 @@ PurityGroupPublisher >> publishGroup: entries
         'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
   ^ results allButFirst.
 
+"=== the cluster mode ===
+ A one-node cluster space (an in-process coordinator over its own PBInProcessNetwork): every commit of
+ database 'db' is preceded, after its pre-pass and before its lock step, by a commit to database 'filler'
+ (PurityClusterSpace >> _commitEntry:), so the round builds it on a base (R1) other than the root its
+ pre-pass read (R0) and validates and reapplies it there, under the write permission with the space root
+ held (phase 4, Task 19; R38, R65)."
+PBObjectSpace subclass: #PurityClusterSpace instanceVariableNames: 'node fillers'.
+PurityClusterSpace class >> in: aDirectory
+  | coordinator space |
+  coordinator := PBClusterCoordinator nodeId: 'n0' peers: { PBPeer nodeId: 'n0' host: '127.0.0.1' port: 7700 }
+    options: (Dictionary new at: #leaseDuration put: 3000; at: #requestTimeout put: 100;
+      at: #transport put: PBInProcessNetwork new endpoint; yourself).
+  coordinator start.
+  space := self storage: (PBFileStorage clusterPath: aDirectory pathString) coordinator: coordinator.
+  space _setNode: coordinator.
+  space newDatabase: 'filler'.
+  ^ space.
+PurityClusterSpace >> _setNode: aCoordinator
+  node := aCoordinator.
+  fillers := Atom on: 0.
+PurityClusterSpace >> _commitEntry: anEntry
+  | k |
+  (anEntry transaction notNil and: [anEntry transaction database name = 'db']) ifTrue: [
+    fillers swap: [:old | k := old + 1. k].
+    (self openDatabase: 'filler') run: [:x | x setRootObject: 'n' value: k]].
+  ^ super _commitEntry: anEntry.
+PurityClusterSpace >> close
+  super close.
+  node stop waitWithin: 60000.
+
 "=== a simulated regression: the build calls an extractor with the space root held ==="
 PBTransaction subclass: #RegressedTransaction.
 RegressedTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateOrNil
@@ -88,7 +118,8 @@ base := FileSystem temp / ('pbst-purity-under-root-' , Smalltalk pid printString
 n := Atom on: 0.
 modes := { 'standalone' -> [:dir | PBObjectSpace storage: (PBFileStorage path: dir pathString)].
   'group' -> [:dir | | s | s := PurityGroupSpace storage: (PBFileStorage path: dir pathString).
-    s newDatabase: 'filler'. s] }.
+    s newDatabase: 'filler'. s].
+  'cluster' -> [:dir | PurityClusterSpace in: dir] }.
 newSpace := [:aMode | | i | n swap: [:old | i := old + 1. i].
   (modes detect: [:m | m key = aMode]) value value: base / (aMode , '-' , i printString)].
 "The calls of the extractor: { inRound. rootHeld } per call (a test-local holder)."
@@ -123,7 +154,7 @@ cases := {
 modes do: [:m |
   cases do: [:case |
     space := newSpace value: m key. db := space newDatabase: 'db'.
-    m key = 'group' ifTrue: [db verifyDelta: true].
+    m key = 'standalone' ifFalse: [db verifyDelta: true].
     current swap: [:old | space].
     db run: [:x | x setRootObject: 'r' value: (((case at: 2) value: x)
       addIndex: (PBEqualityIndex name: 'e' keySpec: (PBKeySpec extractor: 'tests.purity_under_root.tens')))].
@@ -141,7 +172,7 @@ modes do: [:m |
     c that: 'rc6 test_index_keys_precomputed_no_extractor_under_lock[' , (case at: 1) , '] [' , m key , ']: A commits, reapplied'
       is: { ok. trace anySatisfy: [:t | t first == #reapplied].
         trace anySatisfy: [:t | t first == #reapplied and: [t last == true]] }
-      equals: { true. true. m key = 'group' }.
+      equals: { true. true. m key ~= 'standalone' }.
     c that: 'rc6 test_index_keys_precomputed_no_extractor_under_lock[' , (case at: 1) , '] [' , m key , ']: the preparation ran the extractor, never in the round nor under the root'
       is: { calls value notEmpty. calls value anySatisfy: [:call | call first or: [call last]] } equals: #(true false).
     c that: 'rc6 test_index_keys_precomputed_no_extractor_under_lock[' , (case at: 1) , '] [' , m key , ']: content and index'
@@ -232,7 +263,7 @@ modes do: [:m |
   c that: 'vector-indexed reapplication [' , m key , ']: A commits, reapplied (under the root in the group mode)'
     is: { ok. trace anySatisfy: [:t | t first == #reapplied].
       trace anySatisfy: [:t | t first == #reapplied and: [t last == true]] }
-    equals: { true. true. m key = 'group' }.
+    equals: { true. true. m key ~= 'standalone' }.
   c that: 'vector-indexed reapplication [' , m key , ']: the preparation ran the extractor, never in the round nor under the root'
     is: { calls value notEmpty. calls value anySatisfy: [:call | call first or: [call last]] } equals: #(true false).
   c that: 'vector-indexed reapplication [' , m key , ']: both indexes hold what a build holds'

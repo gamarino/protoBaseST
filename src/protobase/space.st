@@ -342,8 +342,8 @@ PBObjectSpace >> _deadline
  to 8, P4-53, is lifted; the publisher marks every root it publishes, PBFormat
  rootVersionOver:). A cluster node reads the committed root, never space.root,
  per commit (proto_db current_root; tests/unit/cluster_reads.st counts the
- storage reads); its tier and its round refuse a root above version 4 until
- Task 19 (pre-flight F7). The
+ storage reads); its round marks every root it builds the same way
+ (PBClusterRound >> _build:, phase 4 Task 19). The
  runner owns the lock retry and never waits (round.st, CC10); this wait is
  the caller's only one. Inside an actor it is nested in blocks
  (PBTransaction >> commit), so it blocks the caller's worker, which helps
@@ -354,12 +354,17 @@ PBObjectSpace >> _commitEntry: anEntry
   ^ anEntry future wait.
 
 "The last published root a commit's pre-pass validates against (R0; rc6 _published_record), for
- aTransaction: the storage's root record, nil for an empty space. A space with a coordinator answers
- nil: its commits run without a pre-pass, validated fully under the write permission (rc6's cluster
- pre-pass reads the coordinator's committed root, with its own unavailable cause: Task 19). A seam: a test
- subclass answers another record (the transaction's snapshot: rc6 tests/support/stale_prepass.py)."
+ aTransaction: the storage's root record, nil for an empty space. A space with a coordinator answers the
+ newest committed root this node knows (rc6 coordinator.current_root(): _committedRecord, recovered from the
+ peers or read from the persisted root when the node knows none), without the confirmation a new
+ transaction's snapshot may run: the pre-pass reads it outside the write permission, and a read that fails
+ there with PBUnexpectedError makes the commit validate fully under the permission (PBTransaction >>
+ _prepassUnavailable:). A seam: a test subclass answers another record (the transaction's snapshot: rc6
+ tests/support/stale_prepass.py)."
 PBObjectSpace >> _publishedRecordFor: aTransaction
-  coordinator isNil ifFalse: [^ nil].
+  coordinator isNil ifFalse: [
+    self _checkOpen.
+    ^ self _committedRecord].
   ^ storage readRoot.
 
 "--- the test seams of the commit protocol (pre-flight F14, P4-14; each an Atom of this space) ---"
@@ -468,8 +473,9 @@ PBObjectSpace >> _snapshotRecord
  PBOutcomeUnknownError of it is written to stderr (_warn:) and the read goes on from the committed
  root this node knows: its logged one keeps reads from going backwards across a crash, and an
  older committed root is still a committed state, never a wrong one. So is a PBNotSupportedError:
- the base commit is a write, refused on a node whose writes are refused (a space.root of version 5
- to 8, PBClusterRound >> _build:), and a read never depends on it (tests/unit/cluster_reads_refused.st).
+ the base commit is a write, refused on a node whose writes are refused (a space.root or a segment of
+ a version above 8 that the persister found, PBClusterRound >> _build:), and a read never depends on it
+ (tests/unit/cluster_reads_refused.st).
  Any other error (the space or the node closed, the node fenced) is signalled."
 PBObjectSpace >> _confirm
   coordinator _confirmed wait.

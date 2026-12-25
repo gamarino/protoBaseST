@@ -1,7 +1,7 @@
 "-- cluster/tier.st: the shared tier, the cluster tier of a space every node shares --
 
 proto_db cluster/persister.py at v2.0.0rc3 (PlainTier, _node_log, cluster_fields; persist: and
-readPersisted at v2.0.0rc4, which keep the root's version outside its identity): what the
+readPersisted at v2.0.0rc6, which keep the root's version outside its identity): what the
 coordinator and the persister need from the storage of a space that every node of the cluster
 shares, a PBFileStorage opened in cluster mode (PBFileStorage clusterPath:, CC20) on a shared
 file system. Records live in the shared storage, so nothing is shipped or applied (DEPTH = 0);
@@ -13,11 +13,10 @@ the persisted root is the storage's own root (space.root).
                 the space directory (L10). A log already open (another tier of the node, in
                 this process or another: a double start, Review Focus 3) is PBUserError naming
                 cluster/<logName>.roots.lock; a log holding a kind-5 or kind-6 entry (written
-                by a tiered node, which this port does not run) is PBNotSupportedError (CC15); a
-                log holding a kind-7 entry (a root of format 5 or above, accepted by a node of
-                proto_db), and a storage whose own root is of format 5 or above, are
-                PBNotSupportedError with PBFormat writeRefusalFor: (phase 1 reads those formats and
-                runs a node only over format-4 roots);
+                by a tiered node, which this port does not run) is PBNotSupportedError (CC15),
+                wrapped in a kind-7 entry or not; a log of log format 3 and its kind-7 entries
+                (roots of format 5 to 8), and a storage root of any readable version, are taken
+                as they are (phase 4, Task 19: a node writes roots of version 7 and above);
                 a storage not in cluster mode is PBValidationError.
                 logName: anId (CC21, proto_db _node_log): anId itself when it matches
                 [A-Za-z0-9._-]{1,64}, else the lowercase hex of its UTF-8 bytes, so the file
@@ -32,9 +31,11 @@ the persisted root is the storage's own root (space.root).
                 cluster epoch from its SpaceRoot's cluster_term and cluster_epoch, or label 0
                 and the storage epoch for a root written outside cluster mode (proto_db
                 cluster_fields); nil for an empty space.
-                persist: aLabeledRoot publishes its record as space.root and answers true, or
+                persist: aLabeledRoot publishes its record as space.root, at the highest of its
+                version and the current root's, never below 7 (rc6 PlainTier.persist and
+                publish_root), and answers true, or
                 false when the storage holds a newer root in the order of roots, or that root at
-                a version at or above aLabeledRoot's (PBRootOrder, rc4's shape: the persisted
+                a version at or above aLabeledRoot's (PBRootOrder: the persisted
                 root never goes backwards; the version is outside the order), or #busy when another
                 holder has the root lock: tryLockRoot, readRoot, the order check, then
                 replaceRoot: with the storage epoch plus one (the compare-and-swap), the lock
@@ -77,26 +78,14 @@ PBSharedTier class >> logName: anId
 
 "The tier of the node anId over aClusterStorage, a PBFileStorage in cluster mode (module comment)."
 PBSharedTier class >> storage: aClusterStorage nodeId: anId
-  | name opened ok roots localRoot logged |
+  | name opened ok roots |
   ((aClusterStorage isKindOf: PBFileStorage) and: [aClusterStorage isClusterMode]) ifFalse: [
     ^ PBValidationError signal: 'The storage of a cluster node is a PBFileStorage opened with clusterPath:, not '
       , aClusterStorage printString].
   name := self logName: anId.
-  "A node never runs over a root of format 5 or above, local or logged: it reads such a space and
-   writes only format-4 ones in this phase (PBFormat writeRefusalFor:)."
-  localRoot := aClusterStorage readRoot.
-  (localRoot notNil and: [localRoot version > PBFormat writeVersion]) ifTrue: [
-    ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: localRoot version)].
   opened := self logClass path: aClusterStorage directory / PBFileStorage clusterDirectoryName / (name , '.roots').
   ok := false.
   [roots := opened load.
-   "A header of log format 3 with no kind-7 entry yet (proto_db raises and syncs the header before
-    its first entry): refused too, without naming a root version."
-   (opened headerVersion = 3 and: [roots entries allSatisfy: [:e | e version <= PBFormat writeVersion]]) ifTrue: [
-     ^ PBNotSupportedError signal: 'The acceptor log ' , opened path pathString
-       , ' is of log format 3 (written by proto_db for roots above format 4): protoBaseST 0.5.0 reads it but a node never runs over it. Writing it waits for phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0).'].
-   logged := roots entries inject: PBFormat writeVersion into: [:most :e | most max: e version].
-   logged > PBFormat writeVersion ifTrue: [^ PBNotSupportedError signal: (PBFormat writeRefusalFor: logged)].
    roots dataEntryCount > 0 ifTrue: [
      ^ PBNotSupportedError signal: 'PBSharedTier: the acceptor log ' , opened path pathString , ' holds '
        , roots dataEntryCount printString , ' entries of kind 5 or 6, written by a node of a tiered storage, which protoBaseST does not run'].
@@ -172,10 +161,12 @@ PBSharedTier >> _labeled: aRootRecord
   ^ PBLabeledRoot label: (term isNil ifTrue: [0] ifFalse: [term])
     record: (PBRootRecord _version: aRootRecord version segment: aRootRecord segment offset: aRootRecord offset epoch: epoch).
 
-"Publishes the record of aLabeledRoot as the storage root (CC19, proto_db PlainTier.persist):
- true once published; false when the storage holds a newer root in the order of roots, or that
- root at a version at or above its own (_holds:over:, rc4's shape); #busy when another holder
- has the root lock. The lock is released whatever happens.
+"Publishes the record of aLabeledRoot as the storage root (CC19, proto_db PlainTier.persist): true
+ once published, at the version rootVersionOver: { the current root's. aLabeledRoot's } (rc6
+ publish_root: the committer's version reaches the storage root, never lower than the root it
+ replaces nor than 7); false when the storage holds a newer root in the order of roots, or that root
+ at a version at or above its own (_holds:over:); #busy when another holder has the root lock. The
+ lock is released whatever happens.
  A protoBaseST addition: the label and epoch of aLabeledRoot must be the cluster_term and
  cluster_epoch its SpaceRoot carries (PBValidationError, nothing written), so the root persisted
  is ordered as readPersisted later reports it."
@@ -186,25 +177,21 @@ PBSharedTier >> persist: aLabeledRoot
   storage tryLockRoot ifFalse: [^ #busy].
   ^ [self _checkFieldsOf: aLabeledRoot.
      current := storage readRoot.
-     "Under the lock: a root another writer made version 5 to 8 after this node started is never
-      replaced by a version-4 one."
-     (current notNil and: [current version > PBFormat writeVersion]) ifTrue: [
-       ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: current version)].
      (current notNil and: [self _holds: (self _labeled: current) over: aLabeledRoot])
        ifTrue: [false]
        ifFalse: [
-         storage replaceRoot: (PBRootRecord segment: aLabeledRoot record segment offset: aLabeledRoot record offset
+         storage replaceRoot: (PBRootRecord
+           version: (PBFormat rootVersionOver: { current isNil ifTrue: [0] ifFalse: [current version]. aLabeledRoot record version })
+           segment: aLabeledRoot record segment offset: aLabeledRoot record offset
            epoch: (current isNil ifTrue: [1] ifFalse: [current epoch + 1])).
          true]]
     ensure: [storage unlockRoot].
 
 "Whether the persisted root aCurrent (a PBLabeledRoot read from space.root) makes the persist of
- aLabeledRoot a no-op (CC19 in rc4's shape, proto_db PlainTier.persist at v2.0.0rc4): it orders
- after aLabeledRoot, or it is the same root at a version at or above aLabeledRoot's. The version
- is outside the order of roots (rc4 RootRecord.version, compare=False): the same root held at a
- lower version is published again, at the version replaceRoot: writes (4, the only one this port
- writes; rc4 hands publish_root the committer's version, a no-op at format 4). At format 4 every
- root is version 4 on both sides, so the second case is the old '>= 0' (rc4 delta C4)."
+ aLabeledRoot a no-op (CC19, proto_db PlainTier.persist at v2.0.0rc6): it orders after aLabeledRoot,
+ or it is the same root at a version at or above aLabeledRoot's. The version is outside the order of
+ roots (RootRecord.version, compare=False): the same root held at a lower version is published again,
+ at the root's own version (persist:)."
 PBSharedTier >> _holds: aCurrent over: aLabeledRoot
   | order |
   order := PBRootOrder compare: aCurrent with: aLabeledRoot.

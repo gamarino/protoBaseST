@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The checklist of proto_db's cluster tests (spec 6.2): every test function of the
-# tests/unit/test_cluster_*.py files of proto_db v2.0.0rc4 has one row in cluster_checklist.tsv,
+# tests/unit/test_cluster_*.py files of proto_db v2.0.0rc6 (v2.0.0rc4 until phase 4, Task 19, which re-pinned
+# the rows of the seven files rc6 modified) has one row in cluster_checklist.tsv,
 # and every row is one of:
 #   ported    <protoBaseST .st test file, repo-relative>  <family> the file exists and the family
 #                                                                   is one of its check labels, whole:
@@ -32,7 +33,7 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-TAG=v2.0.0rc4
+TAG=v2.0.0rc6
 source "$REPO/tests/lib/checklist_rows.sh"
 checklist_prepare
 

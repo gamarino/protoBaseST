@@ -959,11 +959,11 @@ PBClusterCoordinator >> _persistenceFailed: anError
  is its text (PBPersister >> _error: sends every PBNotSupportedError here, never retried). Kept in
  memory, the first one only, for the life of the coordinator: every later build of this node is refused
  with that text (PBClusterRound >> _build:), a memory read, no storage read; the node stays unhealthy
- through _persistenceFailed:. A pass raises one when the space holds what this port cannot write or
- read: PBSharedTier >> persist:, under the root lock, finds a space.root another writer made version 5
- to 8 (the text of PBFormat writeRefusalFor:); or persist: or the refresh (readPersisted) reads a
- space.root, or the segment of its SpaceRoot, of a version above 8 (the decoder's text naming that
- version). A protoBaseST addition (phase 1 of the rc6 parity programme writes format 4 only)."
+ through _persistenceFailed:. A pass raises one when the space holds what this version cannot read:
+ persist: or the refresh (readPersisted) reads a space.root, or the segment of its SpaceRoot, of a
+ version above 8 (the decoder's text naming that version). A root of version 5 to 8 is no longer one
+ (phase 4, Task 19: a node builds and persists roots of version 7 and above, and persist: writes a root
+ of any readable version). A protoBaseST addition: proto_db has no persister that meets such a root."
 PBClusterCoordinator >> _refuseWrites: aString
   (cells writeRefusal value: aString ifCurrent: nil) ifFalse: [^ self].
   cells warn: 'refuses every commit from now on: ' , aString.

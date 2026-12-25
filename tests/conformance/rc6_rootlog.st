@@ -87,19 +87,28 @@ roots entries size = listed size ifFalse: [failures add: 'roots-v5.log decodes t
   { describeLabeled value: roots accepted. describeLabeled value: roots committed. roots version }
     = { spec at: 'accepted'. spec at: 'committed'. spec at: 'version' }
     ifFalse: [failures add: 'roots-v5.log: the loaded values differ: ' , roots version printString]] value: (entry at: 'loaded').
-"A node opens it to read (PBAcceptorLog path:, load) but appends nothing: the refusal names version 5."
+"A node opens it and appends to it (phase 4, Task 19; before it, refused): a versioned accepted entry of
+ version 7 follows the manifest's bytes, the header stays 3, and the log loads with the new accepted root at
+ version 7."
 base := FileSystem temp / ('pbst-rc6-rootlog-' , Smalltalk pid printString).
 base deleteAll.
 base ensureCreateDirectory.
 (base / 'n0.roots') binaryContents: (Vectors bytesOf: (entry at: 'file')).
 counted := PBAcceptorLog path: base / 'n0.roots'.
 [counted load version = 5 ifFalse: [failures add: 'load of roots-v5.log: version ' , counted load version printString].
- ([counted append: #accepted label: 9 root: nil. false] on: PBNotSupportedError do: [:e |
-   e messageText = (PBFormat writeRefusalFor: 5)])
-   ifFalse: [failures add: 'an append to roots-v5.log was not refused with the Task-8 text']]
+ counted append: #accepted label: 9
+   root: (PBRootRecord version: 7 segment: (ByteArray new: 16) offset: 26 epoch: 4)]
   ensure: [counted close].
-((base / 'n0.roots') binaryContents = (Vectors bytesOf: (entry at: 'file')))
-  ifFalse: [failures add: 'roots-v5.log was changed by a refused append'].
+read := (base / 'n0.roots') binaryContents.
+((read copyFrom: 1 to: (Vectors bytesOf: (entry at: 'file')) size) = (Vectors bytesOf: (entry at: 'file'))
+    and: [(read at: 9) = 3])
+  ifFalse: [failures add: 'an append to roots-v5.log changed the bytes before it or its header'].
+counted := PBAcceptorLog path: base / 'n0.roots'.
+[| loaded |
+ loaded := counted load.
+ { loaded accepted label. loaded accepted record version. loaded version } = #(9 7 7)
+   ifFalse: [failures add: 'roots-v5.log after a version-7 append loads ' , { loaded accepted label. loaded accepted record version. loaded version } printString]]
+  ensure: [counted close].
 
 "--- the segment ---"
 segmentEntry := (cluster at: 'segment') at: 'records'.

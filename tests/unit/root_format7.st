@@ -309,13 +309,12 @@ PBFormat class >> rootWriteVersion
   ^ PBFormat featureVersions at: 'preconditions'.
 c that: 'the patched methods are restored' is: { PBFormat rootWriteVersion. PBFormat readableVersions } equals: #(7 #(2 3 4 5 6 7 8)).
 
-"=== a cluster root stays version 4 until Task 19 (pre-flight F7; cluster/round.st _build:) ==="
+"=== a cluster root is version 7 or above since Task 19 (pre-flight F7; cluster/round.st _build:, _versionOver:) ==="
 round := F7StubRound basicNew.
 round setStorage: F7StubStorage new publisher: F7StubPublisher new coordinator: F7StubCoordinator new.
 seg := ByteArray withAll: ((1 to: 16) collect: [:i | 2]).
 labeled := round _build: (F7StubBuild new record: (PBRootRecord segment: seg offset: 26 epoch: 3); yourself).
-c that: 'a cluster round builds a version-4 root (pre-flight F7)' is: labeled record version equals: 4.
-c that: 'a cluster round still refuses a base of version 7 (F7: the refusal stays until Task 19)'
-  signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
-    round _build: (F7StubBuild new record: (PBRootRecord version: 7 segment: seg offset: 26 epoch: 3); yourself)].
+c that: 'a cluster round builds a version-7 root on a version-4 base (Task 19)' is: labeled record version equals: 7.
+labeled := round _build: (F7StubBuild new record: (PBRootRecord version: 7 segment: seg offset: 26 epoch: 3); yourself).
+c that: 'a cluster round builds on a base of version 7, at 7 (Task 19 lifted the F7 refusal)' is: labeled record version equals: 7.
 c report displayNl.

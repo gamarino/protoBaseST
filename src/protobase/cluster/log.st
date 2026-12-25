@@ -1,10 +1,14 @@
 "-- cluster/log.st: framed append-only logs with the linear torn-tail search --
 
-The log file format of proto_db/storage/logfile.py (format version 2; 3 is read only), byte for
-byte: the conformance vectors under tests/conformance/vectors/cluster and invalid/log-* are
-the oracle. A cluster node keeps three of them (ROOT, RANG, SEGS).
+The log file format of proto_db/storage/logfile.py (format versions 2 and 3), byte for byte: the
+conformance vectors under tests/conformance/vectors/cluster and invalid/log-* are the oracle. A
+cluster node keeps three of them (ROOT, RANG, SEGS). Format 3 differs from 2 in the header's version
+alone: a log that holds a kind-7 entry (a versioned entry of the acceptor log, cluster/rootlog.st) is
+of format 3, and its header is raised, in place and synced, before the first such entry is appended
+(rc6 rootlog.py _write and logfile.py set_header_version), so a reader of format 2 refuses the file
+at its header and never reads the entry.
 
-  header  PDB2LOG 00 | version u16 LE (2; 3: read, never appended to) | kind (4 ASCII bytes)             14 bytes
+  header  PDB2LOG 00 | version u16 LE (2, or 3 once a kind-7 entry is held) | kind (4 ASCII bytes)       14 bytes
   frame   C1 F7 | length u32 LE (> 0) | payload CRC32 | header CRC32 | payload
           (the header CRC covers the ten bytes before it, so a frame header validates
            itself without reading the payload; LE throughout, CRC-32 as zlib's)
@@ -279,12 +283,12 @@ PBFramedLog class >> openAppend: aPath kind: aKind
   ^ self basicNew _setPath: ref file: handle payloads: scan payloads version: scan version.
 
 PBFramedLog >> _setPath: aFileReference file: aBinaryFile payloads: anArray version: aVersion
-  "Runs once, on a fresh instance."
+  "Runs once, on a fresh instance. The header version is an Atom: a versioned entry raises it (_raiseHeaderTo:)."
   path isNil ifFalse: [^ PBUserError signal: 'PBFramedLog is initialised once'].
   path := aFileReference.
   file := aBinaryFile.
   payloads := anArray.
-  version := aVersion.
+  version := Atom on: aVersion.
   ^ self.
 
 PBFramedLog >> path
@@ -294,9 +298,10 @@ PBFramedLog >> path
 PBFramedLog >> payloads
   ^ payloads.
 
-"The format version of the header the log had when it was opened: 2, or 3 (read only)."
+"The format version of the log's header: 2, or 3 once it holds a kind-7 entry (raised by the first
+ one appended, or read so at open)."
 PBFramedLog >> headerVersion
-  ^ version.
+  ^ version value.
 
 PBFramedLog >> isClosed
   ^ file isClosed.
@@ -305,24 +310,36 @@ PBFramedLog >> close
   file close.
 
 "Appends aPayload (a non-empty ByteArray) as one frame and answers the offset it starts at;
- aBoolean true syncs the file before answering. A log whose header is format 3 is read, never
- written: PBNotSupportedError with PBFormat writeRefusalFor: (the highest version it holds)."
+ aBoolean true syncs the file before answering. A payload of kind 7 (a versioned entry) appended to a
+ log of format 2 first raises the header to format 3, synced, before the frame is written
+ (_raiseHeaderTo:; rc6 rootlog.py _write): a failure there leaves the entry unwritten."
 PBFramedLog >> append: aPayload sync: aBoolean
   | offset |
   file isClosed ifTrue: [^ PBClosedError signal: 'PBFramedLog: the log ' , path pathString , ' is closed'].
-  version = 2 ifFalse: [^ PBNotSupportedError signal: (PBFormat writeRefusalFor: self _highestVersion)].
-  offset := file append: (self class frame: aPayload).
+  ((aPayload isKindOf: ByteArray) and: [aPayload notEmpty and: [(aPayload at: 1) = 7 and: [version value < 3]]])
+    ifTrue: [self _raiseHeaderTo: 3].
+  offset := self _appendFrame: aPayload.
   aBoolean ifTrue: [self sync].
   ^ offset.
 
-"The highest storage format version a kind-7 payload of the log carries (u16 LE at bytes 2-3),
- 5 (the lowest a kind-7 entry names) when none is readable: the version the refusal names."
-PBFramedLog >> _highestVersion
-  | highest |
-  highest := 5.
-  payloads do: [:p |
-    (p size > 3 and: [(p at: 1) = 7]) ifTrue: [highest := highest max: (p unsignedShortAt: 2 bigEndian: false)]].
-  ^ highest.
+"Writes the frame of aPayload at the end of the file and answers the offset it starts at. A seam:
+ tests observe the order of the header raise and the frame."
+PBFramedLog >> _appendFrame: aPayload
+  ^ file append: (self class frame: aPayload).
+
+"Rewrites the version bytes of the header (offset 8, u16 LE) with aVersion in place, then syncs them
+ (_syncHeader) before anything else is written (rc6 logfile.py set_header_version: the frames are
+ untouched). The log's header version is aVersion from then on."
+PBFramedLog >> _raiseHeaderTo: aVersion
+  | bytes |
+  bytes := (WriteStream on: ByteArray new) nextPutUnsigned: aVersion width: 2 bigEndian: false; contents.
+  file writeAt: 8 bytes: bytes.
+  self _syncHeader.
+  version swap: [:old | aVersion].
+
+"Makes the rewritten header durable. A seam: tests observe it."
+PBFramedLog >> _syncHeader
+  self sync.
 
 "Makes what was appended durable (the file's data and metadata). A seam: tests count and fail it."
 PBFramedLog >> sync

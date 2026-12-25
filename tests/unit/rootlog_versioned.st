@@ -1,13 +1,14 @@
-"EXPECT: ok 26"
+"EXPECT: ok 25"
 "The acceptor log of format 3 and its kind-7 entries (cluster/log.st, cluster/rootlog.st; proto_db
- cluster/rootlog.py _unwrap, VERSIONED_KIND), read and never written. A kind-7 payload is kind (7),
- the storage format version (u16 LE) and a plain entry of kind 1, 2, 5 or 6. Hand-built here:
+ cluster/rootlog.py _unwrap, VERSIONED_KIND), read, and written by a node since phase 4, Task 19. A kind-7 payload is kind (7),
+ the storage format version (u16 LE) and a plain entry of kind 1, 2, 5 or 6. Read here, hand-built (their
+ writing is cluster_preconditions.st and tests/interop/rootlog_v3_both_ways.sh):
  (1) a version-5 accepted entry decodes as the entry it wraps, its root of version 5, the
  PBLoggedRoots version 5; a plain entry is version 4. (2) The refusals of rootlog.py _unwrap: a
  version of 4 or less, a wrapped kind 3 and a payload of 3 bytes are PBCorruptionError; version 9
  is PBNotSupportedError naming 9. (3) The framing: a header of version 3 scans, another version
- is refused ('this version reads 2 and 3'); an append to a log of header 3 is refused with the text
- of PBFormat writeRefusalFor:, and the file is unchanged."
+ is refused ('this version reads 2 and 3'); an append of a plain entry to a log of header 3 (phase 4,
+ Task 19; before it, refused) keeps header 3 and the entries before it."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -88,9 +89,10 @@ dir ensureCreateDirectory.
 (dir / 'n0.roots') binaryContents: header3 , (PBFramedLog frame: v5).
 before := (dir / 'n0.roots') binaryContents.
 log := PBFramedLog openAppend: dir / 'n0.roots' kind: 'ROOT'.
-[c that: 'an append to a log of header 3 is refused with the Task-8 text' signals: PBNotSupportedError
-   containing: (PBFormat writeRefusalFor: 6) during: [log append: (plain value: 1 value: 8 value: 5) sync: true]]
-  ensure: [log close].
-c that: 'the log is unchanged' is: (dir / 'n0.roots') binaryContents equals: before.
+[log append: (plain value: 1 value: 8 value: 5) sync: true] ensure: [log close].
+c that: 'a plain entry appended to a log of header 3 follows the bytes before it, and the header stays 3'
+  is: { ((dir / 'n0.roots') binaryContents copyFrom: 1 to: before size) = before.
+    (PBFramedLog scan: (dir / 'n0.roots') binaryContents kind: 'ROOT' path: 'x') version. (PBFramedLog scan: (dir / 'n0.roots') binaryContents kind: 'ROOT' path: 'x') payloads size }
+  equals: #(true 3 2).
 dir deleteAll.
 c report displayNl.

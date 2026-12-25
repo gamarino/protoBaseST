@@ -126,7 +126,9 @@ held nextPutBytes: (vectors / 'invalid' / 'message-not-a-map.bin') binaryContent
 before := rawRead value: held.
 held close.
 held := raw value: b.
-held nextPutBytes: (vectors / 'cluster' / 'messages' / 'request.frame') binaryContents.
+held nextPutBytes: ([:f | (f copyFrom: 1 to: 7) , #[16] , (f copyFrom: 9 to: f size)]
+  value: (vectors / 'cluster' / 'messages' / 'request.frame') binaryContents).
+"(the rc4 vector at protocol 16: its v byte, after the length and the fixmap header, is 14 there.)"
 await value: [(inboxes at: 2) size >= 201].
 c that: 'a connection sending message-not-a-map.bin is closed and the next valid frame on a new connection arrives'
   is: { before. (inboxes at: 2) size. (inboxes at: 2) items last type. stats value: b value: 'frames_rejected'.

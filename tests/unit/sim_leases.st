@@ -1,4 +1,4 @@
-"EXPECT: ok 7"
+"EXPECT: ok 8"
 "The proposer's rules (cluster/proposer.st) in the simulator (_sim.st): acquiring, owning,
  renewing, releasing and the fairness hints (proto_db test_cluster_terms, _renewal, _fairness,
  _coordinator). The scenarios and the planted rules are in _plants.st; every node starts over a
@@ -13,7 +13,10 @@
  to 3/2 keep S1: an owner at rate 2/3, cut off, believes its lease no longer than the granters
  at 3/2 promise it, and another member takes the next term (seeds 1-6). (5) Releases name the
  longest waiter and the turns rotate (D-LIVE-1): 300 terms with appends costing 3 ms to sync, no
- member owns more than 60 % of them, and terms are named and taken. (6) A cancel does not end
+ member owns more than 60 % of them, and terms are named and taken; and, every member contending
+ whenever it owns none, the first 4 N ownerships are served in turn (each member four, N - 1 others
+ between two of its own; rc6 test_contending_members_are_served_in_turn_no_member_starves, seeds 1-5;
+ phase 4, Task 19). (6) A cancel does not end
  the back-off of a refused request: 150 cancels in 300 ms cost n1 at most 20 attempts (seeds
  1-3). (7) Replies of another incarnation are dropped and counted (L12, seeds 1-20). (8) The
  plant PlantWindowFromWin (the lease valid for the belief from the win) makes family 3 fail.
@@ -33,6 +36,8 @@ c that: 'clock rates 2/3 to 3/2 keep S1 ({ seeds failed. seeds where another mem
 fair := (PBSimSoak seeds: #(1)) collect: [:n | LeaseFamilies fairness: LeaseRules seed: n terms: 300].
 c that: 'releases name the longest waiter and the turns rotate'
   is: (fair collect: [:f | { f first <= 60. (f at: 2) > 0. (f at: 3) > 0 }]) asSet asArray equals: #(#(true true true)).
+c that: 'contending members are served in turn, no member starves ({ seeds out of turn })'
+  is: (LeaseFamilies turns: LeaseRules seeds: (PBSimSoak seeds: (1 to: 5))) equals: 0.
 c that: 'a cancel does not end the back-off of a refused request'
   is: (LeaseFamilies cancels: LeaseRules seeds: (PBSimSoak seeds: (1 to: 3))) <= 20 equals: true.
 c that: 'replies of another incarnation are dropped ({ seeds owned. seeds uncounted })'

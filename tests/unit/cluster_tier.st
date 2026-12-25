@@ -1,4 +1,4 @@
-"EXPECT: ok 53"
+"EXPECT: ok 51"
 "The shared tier and the cluster storage mode (cluster/tier.st, store.st clusterPath:, space.st
  storage:coordinator:; proto_db cluster/persister.py PlainTier and _node_log, transactions.py
  ObjectSpace(coordinator=)).
@@ -97,16 +97,18 @@ lockFile unlock.
 lockFile close.
 st close.
 
-"A log holding a kind-7 entry (a root of format 5, log format 3), and a local space root of version 5, are
- refused with the text of PBFormat writeRefusalFor: (Task 7: a node never runs over format-5+ roots)."
+"A log holding a kind-7 entry (a root of format 5, log format 3), and a local space root of version 7, are taken
+ as they are (phase 4, Task 19: a node runs over roots of format 5 to 8; before it, Task 7 refused them)."
 dir := base / 'kind7'.
 framed := PBFramedLog openAppend: (dir / 'cluster' / 'n0.roots') kind: PBAcceptorLog logKind.
 framed close.
 (dir / 'cluster' / 'n0.roots') binaryContents: ((PBFramedLog header: 'ROOT') copyFrom: 1 to: 8) , #[3 0] , ((PBFramedLog header: 'ROOT') copyFrom: 11 to: 14)
   , (PBFramedLog frame: #[7 5 0 1 7 0 0 0 0 0 0 0 4 0 0 0 0 0 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 26 0 0 0 0 0 0 0]).
 st := PBFileStorage clusterPath: dir pathString.
-c that: 'a log with a kind-7 entry is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 5) during: [
-  PBSharedTier storage: st nodeId: 'n0'].
+tier := PBSharedTier storage: st nodeId: 'n0'.
+c that: 'a log with a kind-7 entry is taken: its accepted root reads at version 5'
+  is: { tier loadRoots accepted label. tier loadRoots accepted record version } equals: #(7 5).
+tier close.
 st close.
 writeRoot := [:aDir :aPointer :version |
   (aDir / PBFileStorage rootFileName) binaryContents: ([:v |
@@ -129,24 +131,29 @@ st close.
   w nextPutAll: body.
   w contents] value: 7).
 st := PBFileStorage clusterPath: dir pathString.
-c that: 'a node over a version-7 space root is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
-  PBSharedTier storage: st nodeId: 'n0'].
+tier := PBSharedTier storage: st nodeId: 'n0'.
+c that: 'a node over a version-7 space root opens, and reads it at version 7' is: tier readPersisted record version equals: 7.
+tier close.
 st close.
 
-"A header of log format 3 with no kind-7 entry yet (proto_db's crash window) is refused too, naming the log format."
+"A header of log format 3 with no kind-7 entry yet (proto_db's crash window: the header is raised and synced
+ before the entry) is taken, and stays 3 when a plain entry is appended."
 dir := base / 'header3'.
 framed := PBFramedLog openAppend: (dir / 'cluster' / 'n0.roots') kind: PBAcceptorLog logKind.
 framed close.
 (dir / 'cluster' / 'n0.roots') binaryContents: ((PBFramedLog header: 'ROOT') copyFrom: 1 to: 8) , #[3 0] , ((PBFramedLog header: 'ROOT') copyFrom: 11 to: 14).
 st := PBFileStorage clusterPath: dir pathString.
-c that: 'a log of header 3 without entries is refused, naming log format 3' signals: PBNotSupportedError containing: 'log format 3' during: [
-  PBSharedTier storage: st nodeId: 'n0'].
-c that: 'its text names protoBaseST 0.5.0, the version spelling of every refusal text' signals: PBNotSupportedError
-  containing: 'protoBaseST 0.5.0 reads it but a node never runs over it' during: [PBSharedTier storage: st nodeId: 'n0'].
+tier := PBSharedTier storage: st nodeId: 'n0'.
+c that: 'a log of header 3 without entries is taken' is: tier loadRoots entries size equals: 0.
+tier logPromise: 3.
+c that: 'a plain entry appended to it keeps log format 3'
+  is: { (PBFramedLog scan: (dir / 'cluster' / 'n0.roots') binaryContents kind: 'ROOT' path: 'x') version. tier loadRoots promise } equals: #(3 3).
+tier close.
 st close.
 
-"A root made version 7 after the node started (another writer, a proto_db process): persist: refuses under the lock and
- leaves space.root as it is, and a root of that version is never logged (nothing appended)."
+"A root made version 7 after the node started (another writer, a proto_db process): persist: of the same root at
+ version 4 is a no-op (the version is outside the order of roots; the root held at a version at or above its own,
+ _holds:over:), and a root of that version is logged as a versioned entry (kind 7), raising the log to format 3."
 dir := base / 'late7'.
 st := PBFileStorage clusterPath: dir pathString.
 tier := PBSharedTier storage: st nodeId: 'n0'.
@@ -155,19 +162,22 @@ st flushSegment.
 writeRoot value: dir value: p4 value: 7.
 before := (dir / PBFileStorage rootFileName) binaryContents.
 late := PBLabeledRoot label: 7 record: (PBRootRecord segment: p4 segmentBytes offset: p4 offset epoch: 1).
-c that: 'persist: over a root made version 7 refuses with the Task-8 text' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
-  tier persist: late].
+c that: 'persist: of that root at version 4 over its version-7 copy writes nothing' is: (tier persist: late) equals: false.
 c that: 'space.root is still the version-7 bytes' is: (dir / PBFileStorage rootFileName) binaryContents equals: before.
-c that: 'the root lock was released by the refusal' is: (st tryLockRoot) equals: true.
+c that: 'the root lock was released by persist:' is: (st tryLockRoot) equals: true.
 st unlockRoot.
 lateRoot := tier readPersisted.
 c that: 'readPersisted reports the version-7 root' is: lateRoot record version equals: 7.
 logSize := (dir / 'cluster' / 'n0.roots') size.
-c that: 'logging a version-7 root as accepted is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
-  tier logAccepted: lateRoot].
-c that: 'logging it as committed is refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [
-  tier logCommitted: lateRoot].
-c that: 'nothing was appended' is: (dir / 'cluster' / 'n0.roots') size equals: logSize.
+tier logAccepted: lateRoot.
+tier logCommitted: lateRoot.
+c that: 'a version-7 root is logged as accepted and as committed, in versioned entries, and reads back at 7'
+  is: { tier loadRoots accepted record version. tier loadRoots committed record version.
+    ((tier loadRoots entries last: 2) collect: [:e | e version]) asArray.
+    (PBFramedLog scan: (dir / 'cluster' / 'n0.roots') binaryContents kind: 'ROOT' path: 'x') version }
+  equals: #(7 7 #(7 7) 3).
+c that: 'two entries of 44 bytes were appended (kind 7, the version, the 41-byte entry, each framed)'
+  is: (dir / 'cluster' / 'n0.roots') size - logSize equals: 2 * (14 + 44).
 tier close.
 st close.
 
@@ -304,8 +314,8 @@ tier close.
 s2 close.
 
 "A commit through PBObjectSpace storage:coordinator: over a space.root made version 7 after the tier opened
- (a fresh log; proto_db upgraded the space meanwhile) is refused by PBClusterRound >> _build: on that version-7
- base, with the text of PBFormat writeRefusalFor: 7: nothing is logged and space.root keeps its bytes (Task 8)."
+ (a fresh log; proto_db upgraded the space meanwhile) commits (phase 4, Task 19; Task 8 refused it): its root
+ is version 7, logged in a versioned entry, and persisted at 7."
 dir := base / 'commit7'.
 st := PBFileStorage clusterPath: dir pathString.
 p4 := st save: (PBSpaceRoot databases: PBDictionary new term: 7 epoch: 1 previous: nil).
@@ -313,12 +323,13 @@ st flushSegment.
 st close.
 space := PBObjectSpace storage: (PBFileStorage clusterPath: dir pathString) coordinator: node.
 writeRoot value: dir value: p4 value: 7.
-before := (dir / PBFileStorage rootFileName) binaryContents.
-logSize := (dir / 'cluster' / 'n0.roots') size.
-c that: 'a cluster commit over a root made version 7 is refused with the Task-8 text' signals: PBNotSupportedError
-  containing: (PBFormat writeRefusalFor: 7) during: [space newDatabase: 'db'].
-c that: 'nothing was logged by the refused commit' is: (dir / 'cluster' / 'n0.roots') size equals: logSize.
-c that: 'space.root keeps the version-7 bytes' is: (dir / PBFileStorage rootFileName) binaryContents equals: before.
+c that: 'a cluster commit over a root made version 7 commits' is: ([space newDatabase: 'db'. true]
+  on: Error do: [:e | e return: e class name , ': ' , e messageText]) equals: true.
+space sync: 60000.
+c that: 'its root is version 7, committed, logged and persisted'
+  is: { node committedRoot record version. (PBFramedLog scan: (dir / 'cluster' / 'n0.roots') binaryContents kind: 'ROOT' path: 'x') version.
+    space storage readRoot version. space listDatabases asArray }
+  equals: #(7 3 7 #('db')).
 space close.
 node stop waitWithin: 60000.
 

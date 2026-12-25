@@ -1,4 +1,4 @@
-"EXPECT: rc6 invalid 70/71 expected 1"
+"EXPECT: rc6 invalid 69/71 expected 2"
 "The invalid section of the rc6 edition (proto_db 2.0.0rc6), every vector of every layer, read at
  its layer as proto_db's tests/conformance/test_conformance.py reads it (_read_layer) and refused
  with the listed error (corruption: PBCorruptionError, not_supported: PBNotSupportedError,
@@ -16,15 +16,17 @@
    message    the frame as a receiver reads it: its 4-byte length (PBClusterFrame lengthFrom:, which
               refuses a length over 64 MiB), then the body (PBClusterMessage decode:)
  proto_db checks the class only. Where the refusal's text carries a fact of the vector, it is pinned
- as well: the version of root-version-9, segment-version-9, log-version-4 and message-version, and
+ as well: the version of root-version-9, segment-version-9 and log-version-4, and
  the reason of each roots_log vector (the reasons of rootlog.py, as rootlog.st pins them). The
  message vectors message-unknown-type, message-ill-typed and message-missing-field are written at
- protocol 17, which protoBaseST does not speak until phase 4 (it speaks 14): they are refused with
- the listed class, but by their version, before their own fault is reached; their own faults are
- checked at protocol 14 by messages.st over the rc4 vectors, and at 17 by phase 4 (docs/not-done.md lists it). A refusal with another
+ protocol 17, which protoBaseST does not speak until Task 20 of phase 4 (it speaks 16): they are refused
+ with the listed class, but by their version, before their own fault is reached; their own faults are
+ checked over the rc4 vectors recorded at 14 by messages.st (decodeRecorded:protocol:), and at 17 by
+ Task 20 (docs/not-done.md lists it). message-version, a message at version 16 (which rc6 refuses), is
+ read as protoBaseST's own until Task 20 (_expected_differences.st). A refusal with another
  class or without the pinned text is a FAIL, and so is a file that is accepted, unless it is an
  expected difference of the rc6 edition (_expected_differences.st): value-instant-wall-out-of-range
- (design 4.3). A layer this runner does not know is a FAIL. The checks of the rc4 runners and of
+ (design 4.3) and message-version (Task 20). A layer this runner does not know is a FAIL. The checks of the rc4 runners and of
  rc6_values.st, rc6_framing.st and rc6_rootlog.st over parts of this section are kept: this file
  holds the section as a whole."
 Import from: 'protobase'.
@@ -77,7 +79,6 @@ texts
   at: 'root-version-9' put: 'version 9';
   at: 'segment-version-9' put: 'version 9';
   at: 'log-version-4' put: 'format version 4';
-  at: 'message-version' put: 'version 16';
   at: 'rootlog-unknown-flags' put: 'unknown flags 3';
   at: 'rootlog-range-reversed' put: 'inverted range';
   at: 'rootlog-same-label-epoch' put: 'two different roots carry label 7 and epoch 3';

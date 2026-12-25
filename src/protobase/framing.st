@@ -11,7 +11,7 @@ the envelope checks of proto_db/core/atom.py Atom._load):
 
 Integers are little-endian; every CRC is zlib's CRC-32 (ByteArray crc32).
 Readers accept the versions of PBFormat readableVersions (2 to 8); segments are written at 4, a standalone root
-at PBFormat rootVersionOver: (7 or above) and a cluster root at 4 until Task 19. Every integrity
+and a cluster root at PBFormat rootVersionOver: (7 or above). Every integrity
 failure is PBCorruptionError; another version is PBNotSupportedError. Every
 object here is immutable: a class-side constructor checks its arguments and
 a private initialiser sets the fields once.
@@ -217,8 +217,8 @@ PBRecordHeader >> payloadOfRecord: aByteArray
  publication epoch (the compare-and-swap token)."
 Object subclass: #PBRootRecord instanceVariableNames: 'version segment offset epoch'.
 
-"A root record to write at version 4: a cluster node's (cluster roots stay version 4 until Task 19 of phase 4,
- pre-flight F7; cluster/round.st, tier.st)."
+"A root record at version 4 (the base version: a root of a space written before the precondition model, and
+ the tests that make one; every root protoBaseST publishes is made with version:segment:offset:epoch:)."
 PBRootRecord class >> segment: aUUID offset: anOffset epoch: anEpoch
   ^ self _version: 4 segment: aUUID offset: anOffset epoch: anEpoch.
 

@@ -161,8 +161,14 @@ PBConflictError >> unit
 PBConflictError >> database
   ^ database.
 
+"This conflict as the round that answers it with its permission kept answers it (D-LIVE-2; rc6
+ _permit_round sets permit_held on the same error): a new PBConflictError of the same text, cause, unit
+ and database, permitHeld true (R36: a conflict keeps its unit and its database whatever path it takes)."
+PBConflictError >> asHeld
+  ^ self class new _setPermitHeld: true text: self messageText cause: cause unit: unit database: database.
+
 "Whether the round that answered this conflict keeps its permission for the retry (D-LIVE-2);
- false unless made by held:."
+ false unless made by held: or asHeld."
 PBConflictError >> permitHeld
   ^ permitHeld == true.
 

@@ -1,4 +1,4 @@
-"EXPECT: ok 39"
+"EXPECT: ok 40"
 "The commit round (cluster/holder.st, PBCoordinatorCore round:in:now:) called directly, one guard
  per check (proto_db transactions.py _run_round, _permit_round, _keep, _take_kept,
  _await_retries, _drop_kept; coordinator.py replicate's _check_reserve and rejoin-ballot
@@ -175,6 +175,18 @@ c that: 'a held retry: permitHeld, kept min(retryHold, left), the retry runs und
     ((x value: core value: true value: 550000) last select: [:f | f isKindOf: PBTimer]) collect: [:f | f after].
     ((x value: core value: true value: 598000) last select: [:f | f isKindOf: PBTimer]) collect: [:f | f after] }
   equals: { true. #held. { cfg retryHold }. true. 2. #(50000). { cfg retryWait } }.
+
+"(11b) The held conflict keeps the unit, the database and the text of the conflict the build raised (R36;
+ rc6 _permit_round sets permit_held on the same error; phase 4, Task 19: the core rebuilt it from its text)."
+out := go value: core value: fresh value: { permitted. { PBRoundEnqueued entry: (e value: 'h' value: true). 0 }.
+  { PBPermitted permission: perm. 0 }. { ok. 1000 }.
+  { PBBuilt entry: (e value: 'a' value: false) root: (rec value: T value: 2) micros: 1000. 2000 }.
+  { PBBuildConflict entry: (e value: 'h' value: true) error: (PBConflictError text: 'key k of d changed'
+      unit: (PBUnit kind: #key root: 'd' key: 'k' index: nil) database: 'db'). 3000 } }.
+out := go value: core value: out first value: { { PBReplicated outcome: #committed. 4000 } }.
+c that: 'a held conflict keeps its unit, its database and its text, permitHeld'
+  is: ([:er | { er class. er permitHeld. er unit. er database. er messageText }] value: (lastErr value: out last))
+  equals: { PBConflictError. true. PBUnit kind: #key root: 'd' key: 'k' index: nil. 'db'. 'key k of d changed' }.
 
 "(12)"
 st := x value: core value: false value: 4000.

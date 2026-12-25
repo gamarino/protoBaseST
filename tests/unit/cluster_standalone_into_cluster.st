@@ -1,16 +1,19 @@
-"EXPECT: ok 8"
+"EXPECT: ok 9"
 "A standalone space protoBaseST wrote is brought into a cluster (final review I3; tier.st
  _labeled:, round.st _recommitRootOn:stamp:, proto_db cluster_fields: a root written outside
  cluster mode reads as label 0 with the storage epoch, and the first lease re-commits it as the
  first cluster root, R50). (1) A plain space (PBFileStorage path:) is written and closed: database
- 'legacy', a counter at 41 and a token; its root is version 7, which a cluster refuses until Task 19 of phase 4
- (pre-flight F7), so it is then marked version 4, as protoBaseST 0.5.0 wrote such a space. (2) Three in-process coordinators (one PBInProcessNetwork)
+ 'legacy', a counter at 41 and a token; its root is version 7 (phase 4, Task 17), converted as it is (Task 19;
+ between Tasks 17 and 19 a cluster refused it). (2) Three in-process coordinators (one PBInProcessNetwork)
  open the same directory with clusterPath:; every node reads the old data. (3) A commit on n1
  increments the counter; every node reads 42. (4) After sync:, space.root holds a cluster root
- (cluster_term set), and the chain of cluster_previous ends at the plain root: the last link has no
+ (cluster_term set) of version 7, and the chain of cluster_previous ends at the plain root: the last link has no
  cluster field and is the atom the plain space published (its pointer). (5) The door is one way:
  the directory now holds cluster/, and PBFileStorage path: refuses it with PBNotSupportedError.
- (6) A cluster stopped and started again over the same directory still reads the data. The
+ (6) A cluster stopped and started again over the same directory still reads the data. (7) A standalone
+ space whose root another writer made version 5, and one made version 8, are converted by a one-node
+ cluster: the data is read, and the cluster roots keep the version, never lower than 7 (rc6
+ next_root_version: 7 over 5, 8 over 8). The
  proto_db side (proto_db reads the converted space; a proto_db-written standalone space converted)
  is tests/interop/standalone_into_cluster.sh. Waits are conditions with a deadline (60 s); no
  duration is asserted."
@@ -36,15 +39,8 @@ db := space newDatabase: 'legacy'.
 db run: [:t | t setRootObject: 'counter' value: 41. t setRootObject: 'tokens' value: (PBDictionary new setAt: 'old' value: 'standalone')].
 record := plain readRoot.
 space close.
-"A standalone root this protoBaseST publishes is version 7 (phase 4, Task 17), which a cluster refuses until
- Task 19 (pre-flight F7: cluster roots stay version 4): the cluster's refusal, then the same root marked
- version 4, as protoBaseST 0.5.0 wrote it, for the conversion below."
+"A standalone root this protoBaseST publishes is version 7 (phase 4, Task 17): converted as it is."
 c that: '(1) the standalone root is version 7' is: record version equals: 7.
-c that: '(1) a cluster refuses a version-7 standalone space until Task 19' signals: PBNotSupportedError
-  containing: (PBFormat writeRefusalFor: 7) during: [| st | st := PBFileStorage clusterPath: dir pathString.
-    [PBSharedTier storage: st nodeId: 'n0'] ensure: [st close]].
-(dir / PBFileStorage rootFileName) binaryContents: (PBRootRecord segment: record segment offset: record offset epoch: record epoch) encode.
-record := [:st | [st readRoot] ensure: [st close]] value: (PBFileStorage path: dir pathString).
 
 "(2)"
 ids := #('n0' 'n1' 'n2').
@@ -81,7 +77,7 @@ chain := root.
 [chain notNil and: [chain clusterEpoch notNil]] whileTrue: [links add: chain clusterTerm. chain := chain clusterPrevious].
 last := chain.
 c that: 'space.root is a cluster root whose cluster_previous chain ends at the plain root the standalone space published'
-  is: { root clusterTerm notNil. links notEmpty. links allSatisfy: [:t | t > 0]. last notNil.
+  is: { root clusterTerm notNil and: [(spaces at: 2) storage readRoot version = 7]. links notEmpty. links allSatisfy: [:t | t > 0]. last notNil.
     last notNil and: [last clusterTerm isNil and: [last clusterPrevious isNil]].
     last notNil and: [last pointer offset = record pointer offset and: [last pointer segmentBytes = record pointer segmentBytes]] }
   equals: { true. true. true. true. true. true }.
@@ -101,6 +97,31 @@ c that: 'a cluster started again over the directory reads the converted data'
   is: (until value: [(reads value collect: [:x | x first]) = #(42 42 42)])
   equals: true.
 stop value.
+
+"(7)"
+#(5 8) do: [:version |
+  | vdir vplain vspace vrecord vnode vpeer vcluster vread |
+  vdir := base / ('v' , version printString).
+  vplain := PBFileStorage path: vdir pathString.
+  vspace := PBObjectSpace storage: vplain.
+  (vspace newDatabase: 'legacy') run: [:t | t setRootObject: 'counter' value: version].
+  vrecord := vplain readRoot.
+  vspace close.
+  (vdir / PBFileStorage rootFileName) binaryContents:
+    (PBRootRecord _version: version segment: vrecord segment offset: vrecord offset epoch: vrecord epoch) encode.
+  vpeer := { PBPeer nodeId: 'n0' host: '127.0.0.1' port: 7500 }.
+  vnode := PBClusterCoordinator nodeId: 'n0' peers: vpeer options: (Dictionary new
+    at: #leaseDuration put: 3000; at: #requestTimeout put: 100; at: #transport put: PBInProcessNetwork new endpoint; yourself).
+  vnode start.
+  vcluster := PBObjectSpace storage: (PBFileStorage clusterPath: vdir pathString) coordinator: vnode.
+  [vread := (vcluster openDatabase: 'legacy') run: [:t | t getRootObject: 'counter'] retries: 50.
+   (vcluster openDatabase: 'legacy') run: [:t | t setRootObject: 'counter' value: (t getRootObject: 'counter') + 1] retries: 50.
+   vcluster sync: 60000.
+   c that: '(7) a standalone space of root version ' , version printString , ' is converted, and its cluster roots keep the version'
+     is: { vread. vnode committedRoot record version. vcluster storage readRoot version.
+       (vcluster openDatabase: 'legacy') run: [:t | t getRootObject: 'counter'] retries: 50 }
+     equals: { version. version max: 7. version max: 7. version + 1 }]
+    ensure: [vcluster close. vnode stop waitWithin: 60000]].
 
 base deleteAll.
 c report.

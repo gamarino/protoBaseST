@@ -1,7 +1,7 @@
 "-- cluster/round.st: PBClusterRound, the shell of a cluster node's commit round --
 
 The commit round of a space opened with a coordinator (PBObjectSpace storage:coordinator:;
-proto_db transactions.py at v2.0.0rc4: _run_round, _permit_round, _commit_base, _keep,
+proto_db transactions.py at v2.0.0rc4 and rc6: _run_round, _permit_round, _commit_base, _keep,
 _take_kept, _end_kept, _drop_kept and Database.run's held retries; cluster plan Task 23). The
 round's decisions are the pure core's (holder.st round:in:now: over a PBRoundState); this shell
 performs its effects and hands it their answers as events. It runs on the space's round runner
@@ -65,9 +65,15 @@ effect, proto_db _run_round's except BaseException): every commit of the round i
 PBUnexpectedError when nothing of it was built, PBOutcomeUnknownError otherwise, and a
 permission held is ended #unknown.
 
-Every PBCommitEntry's transaction is built with its own validation of its preconditions
-(PBTransaction >> _buildOn:stamp:, shared with the standalone publisher; phase 4, Task 8): engine
-code only, the blind-write merge that ran extractors here (indexed queries ruling IQ1) being retired.
+Every PBCommitEntry's transaction is built with its own validation of its preconditions, on the node
+that builds it, under its write permission (R38; PBTransaction >> _buildOn:stamp:candidate:, shared with
+the standalone publisher; phase 4, Tasks 8 and 19): the commit's pre-pass ran in the caller against the
+newest committed root this node knew (R0, PBObjectSpace >> _publishedRecordFor:), so a build on that very
+root publishes the candidate's maps as they are, and a build on another base (R1) validates by the diff R0 ->
+R1 and reapplies there (R65); with no candidate (R0 unavailable, PBTransaction >> _prepassUnavailable:) the
+full validation runs here. Engine code only (P-C, P4-14): the blind-write merge that ran extractors here
+(indexed queries ruling IQ1) is retired. Every root is marked: version rootVersionOver: { the base's
+version. 4 } (_versionOver:, R63), carried on the wire and into the acceptor logs (protocol 16).
 An unexpected error of a build reaches the core as that entry's PBBuildFailed, and the core fails
 that commit alone (PBCoordinatorCore >> roundBuildFailed:in:now:); the others of the round are
 built and replicated, as standalone and in a group commit. proto_db rc4's _permit_round fails
@@ -129,11 +135,13 @@ PBClusterRound >> roundState
 
 "=== the messages (from the runner, on its actor) ============================="
 
-"Saves the atoms anEntry wrote, then queues it in the core; answers its Future. On a node whose
- writes are refused (PBClusterCoordinator >> _refuseWrites:), a commit is refused here with that
- text, before any of its atoms is saved: a client that retries does not grow the segments of a
- space proto_db now owns. A memory read, so a commit reads no storage. A confirmation writes
- nothing and goes on (its base commit, if it needs one, is refused in _build:)."
+"Saves the atoms anEntry wrote (its writes and its pre-pass candidate's maps, PBCommitEntry >>
+ writtenAtoms), then queues it in the core; answers its Future. On a node whose writes are refused
+ (PBClusterCoordinator >> _refuseWrites:: the persister found a root or segment above format 8), a
+ commit is refused here with that text, before any of its atoms is saved: a client that retries does
+ not grow the segments of a space this version cannot write. A memory read, so a commit reads no
+ storage. A confirmation writes nothing and goes on (its base commit, if it needs one, is refused in
+ _build:)."
 PBClusterRound >> enqueue: anEntry
   | failure |
   closed value ifTrue: [
@@ -330,23 +338,29 @@ PBClusterRound >> _asRound: aBlock
 "The root of aBuild, saved and labelled: a PBLabeledRoot; nil for a confirmation (proto_db
  _confirm_build: nothing to publish)."
 PBClusterRound >> _build: aBuild
-  | stamp root pointer |
+  | stamp base root pointer |
   (aBuild entry notNil and: [aBuild entry token isConfirmation]) ifTrue: [^ nil].
-  "Never build on a root above format 4 (another writer made the persisted root version 5 to 8,
-   and a refound base carries it): a v4 root built on it would be logged and committed and persist:
-   would then refuse it for ever. Nothing is built or saved; reading such a root is not refused."
-  (aBuild base record notNil and: [aBuild base record version > PBFormat writeVersion]) ifTrue: [
-    ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: aBuild base record version)].
-  "Nor after the persister was refused the write of space.root (made version 5 or above after this node
-   learnt its base; PBClusterCoordinator >> _refuseWrites:): a memory read, so a commit reads no storage."
+  "Never after the persister found what this node cannot write (a space.root, or the segment of its
+   SpaceRoot, above format 8; PBClusterCoordinator >> _refuseWrites:): a memory read, so a commit reads
+   no storage."
   coordinator _writeRefusal ifNotNil: [:text | ^ PBNotSupportedError signal: text].
   stamp := aBuild stamp.
+  base := aBuild base record.
   root := aBuild entry isNil
-    ifTrue: [self _recommitRootOn: aBuild base record stamp: stamp]
-    ifFalse: [publisher _build: aBuild entry token on: aBuild base record stamp: stamp].
+    ifTrue: [self _recommitRootOn: base stamp: stamp]
+    ifFalse: [publisher _build: aBuild entry token on: base stamp: stamp].
   pointer := self storage save: root.
   ^ PBLabeledRoot label: stamp first
-    record: (PBRootRecord segment: pointer segmentBytes offset: pointer offset epoch: stamp last).
+    record: (PBRootRecord version: (self _versionOver: base) segment: pointer segmentBytes offset: pointer offset
+      epoch: stamp last).
+
+"The version of a root built on the base record aRecordOrNil (nil: the empty space), rc6 next_root_version
+ (transactions.py 2154, 2409): the base's version and the segment version this node writes (PBFormat
+ writeVersion), never below the mark of the precondition model (PBFormat rootVersionOver:, R63). The version
+ travels on the wire (PBClusterMessage rootValue:), into every acceptor log and into the persisted root, so
+ no node's restart and no persist brings a version below the mark back."
+PBClusterRound >> _versionOver: aRecordOrNil
+  ^ PBFormat rootVersionOver: { aRecordOrNil isNil ifTrue: [0] ifFalse: [aRecordOrNil version]. PBFormat writeVersion }.
 
 "proto_db _commit_base: the databases of the root aRecord, unchanged, stamped aStamp, built on it."
 PBClusterRound >> _recommitRootOn: aRecord stamp: aStamp

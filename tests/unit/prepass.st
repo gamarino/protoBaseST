@@ -157,7 +157,7 @@ space before: [committed value: 'k2' value: -2].
 space _traceCommits: true.
 t commit.
 c that: 'rc6 test_prepass_changed_root_validates_and_reapplies_once'
-  is: { reapplied value. deltas value size. (deltas value collect: [:e | e last]) asArray. (content value) at: 'new'. (content value) at: 'k2' }
+  is: { reapplied value. deltas value size. (deltas value collect: [:e | e at: 4]) asArray. (content value) at: 'new'. (content value) at: 'k2' }
   equals: { #(1 0). 1. { version + 1 }. 1. -2 }.
 c that: 'with the root changed, it validates by diff (verified against the full check) and reapplies once'
   is: { (events value: #verified) size. (events value: #full) size } equals: #(1 0).

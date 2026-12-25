@@ -1,4 +1,4 @@
-"EXPECT: ok 37"
+"EXPECT: ok 38"
 "The precondition model in a cluster (phase 4, Task 19; proto_db v2.0.0rc6 spec R38, R51, R63, R65; ported from
  tests/concurrency/test_cluster_preconditions.py and test_format_v7.py's wire test).
 
@@ -57,6 +57,9 @@ PrecSpace >> _publishedRecordFor: aTransaction
   ^ record.
 PrecSpace >> disarm
   storage unavailable swap: [:old | false].
+"The information lines (the pre-pass that found R0 unavailable says so) are noted, not written to stderr."
+PrecSpace >> _inform: aString
+  SeamSpace note: self coordinator nodeId , ' info ' , aString.
 PrecSpace >> _newClusterRound: aPublisher proxy: aCell
   ^ PrecRound space: self publisher: aPublisher proxy: aCell.
 
@@ -124,7 +127,7 @@ FailingHeaderLog >> _raiseHeaderTo: aVersion
 PBAcceptorLog subclass: #FailingHeaderAcceptorLog.
 FailingHeaderAcceptorLog class >> framedLogClass ^ FailingHeaderLog.
 | try c base n kit newKit seed content setKey validations conflict a t steps outcome lock root logs carrying
-  record wire back msg refusal events logDir alog tlog bytes reopened seg |
+  record wire back msg refusal events logDir alog tlog bytes reopened seg unavailable |
 c := Check new.
 base := FileSystem temp / ('pbst-cluster-preconditions-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 base ensureCreateDirectory.
@@ -212,6 +215,7 @@ c that: 'rc6 test_cluster_recommitted_base_is_not_a_conflict: content'
 kit shutdown.
 
 "=== rc6 test_cluster_prepass_base_unavailable_validates_under_the_permission (other_key, same_key) ==="
+unavailable := OrderedCollection new.
 #(false true) do: [:same |
   | label nodes |
   label := 'rc6 test_cluster_prepass_base_unavailable_validates_under_the_permission[' , (same ifTrue: ['same_key'] ifFalse: ['other_key']) , ']'.
@@ -234,7 +238,12 @@ kit shutdown.
   c that: label , ': content'
     is: (content value: kit value: 'n0')
     equals: (same ifTrue: [{ 'a' -> 0. 'k' -> 2 }] ifFalse: [{ 'a' -> 0. 'j' -> 2. 'k' -> 1 }]).
+  unavailable add: { (kit storage: 'n0') raised. validations value: (kit space: 'n0') value: a.
+    outcome isNil ifTrue: [nil] ifFalse: [outcome unit key] }.
   kit shutdown].
+c that: 'rc6 test_cluster_prepass_base_unavailable_validates_under_the_permission: for another key and the same key, the full check under the permission'
+  is: unavailable asArray
+  equals: { { 1. { { #full. true } }. nil }. { 1. { { #full. true } }. 'k' } }.
 
 "=== rc6 test_cluster_prepass_conflict_takes_the_normal_backoff ==="
 kit := newKit value.

@@ -28,8 +28,15 @@ PBRootOrder is the only comparison of roots in the code base.
                               <BBQQ16sQQQQ16sQII> (kind, flags, ..., range count, record count),
                               the ranges <16sQQ> (segment, start, end), then the records; flag
                               bit 0 (ACCEPTED) set when the root is accepted
-                 This port writes kinds 1 to 4 and reads 1 to 6 (kind 5 and accepted kind-6
-                 entries count as accepted roots). Every promise, accepted root and rejoined
+                   kind 7     a versioned entry: kind, the root's storage format version (u16, 5
+                              to 8), then a plain entry of kind 1, 2, 5 or 6 whose roots are of
+                              that version (rc6 rootlog.py, ruling R151 fix round 1); a log that
+                              holds one is of log format 3 (PBFramedLog), raised and synced before
+                              the first is written
+                 This port writes kinds 1 to 4, and kind 7 around kinds 1 and 2 for every root
+                 above version 4 (every root a committer builds since phase 4 is version 7 or
+                 above, R63), and reads 1 to 7 (kind 5 and accepted kind-6 entries count as
+                 accepted roots). Every promise, accepted root and rejoined
                  marker is synced before the call answers, whatever the space's durability; a
                  committed entry is knowledge (R67) and rides on the next sync. Any failed
                  write or sync poisons the log: every later write is PBUnexpectedError until it
@@ -282,12 +289,15 @@ PBAcceptorLog class >> _codeOf: aSymbol
     ifAbsent: [PBValidationError signal: 'PBAcceptorLog: an entry kind is #accepted, #committed, #promise or #rejoined, not '
       , aSymbol printString].
 
-"The 41-byte payload of an entry of aKind (#accepted, #committed, #promise or #rejoined) with
- the label (or term) anInteger, in [0, 2^64), and the root aPBRootRecordOrNil (nil: the empty
- space, written as epoch 0; a record of epoch 0 is refused, PBLabeledRoot label:record:). A
- promise and a rejoined marker carry no root."
+"The payload of an entry of aKind (#accepted, #committed, #promise or #rejoined) with the label (or
+ term) anInteger, in [0, 2^64), and the root aPBRootRecordOrNil (nil: the empty space, written as
+ epoch 0; a record of epoch 0 is refused, PBLabeledRoot label:record:): the 41-byte plain entry, or,
+ for a root of a version above 4, that entry wrapped in a versioned entry (kind 7, the version u16 LE,
+ then the plain entry; rc6 rootlog.py _versioned), so the root keeps its version across a restart and a
+ reader of an earlier revision refuses the entry instead of reading the root as format 4. A promise and
+ a rejoined marker carry no root."
 PBAcceptorLog class >> encode: aKind label: anInteger root: aPBRootRecordOrNil
-  | code limit w |
+  | code limit w plain |
   code := self _codeOf: aKind.
   limit := 2 raisedTo: 64.
   (anInteger isInteger and: [anInteger >= 0 and: [anInteger < limit]]) ifFalse: [
@@ -295,10 +305,6 @@ PBAcceptorLog class >> encode: aKind label: anInteger root: aPBRootRecordOrNil
   aPBRootRecordOrNil isNil ifFalse: [
     code >= 3 ifTrue: [^ PBValidationError signal: 'PBAcceptorLog: a ' , aKind , ' entry carries no root'].
     PBLabeledRoot label: anInteger record: aPBRootRecordOrNil.
-    "Fail closed: a plain entry claims format 4, so a root above it is never logged (this port
-     writes no kind-7 entry until phase 4)."
-    aPBRootRecordOrNil version > PBFormat writeVersion ifTrue: [
-      ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: aPBRootRecordOrNil version)].
     (aPBRootRecordOrNil epoch < limit and: [aPBRootRecordOrNil offset < limit]) ifFalse: [
       ^ PBValidationError signal: 'PBAcceptorLog: the epoch and offset of a root are below 2^64, not ' , aPBRootRecordOrNil printString]].
   w := WriteStream on: ByteArray new.
@@ -310,7 +316,13 @@ PBAcceptorLog class >> encode: aKind label: anInteger root: aPBRootRecordOrNil
       w nextPutUnsigned: aPBRootRecordOrNil epoch width: 8 bigEndian: false.
       w nextPutAll: aPBRootRecordOrNil segment.
       w nextPutUnsigned: aPBRootRecordOrNil offset width: 8 bigEndian: false].
-  ^ w contents.
+  plain := w contents.
+  (aPBRootRecordOrNil isNil or: [aPBRootRecordOrNil version <= PBFormat writeVersion]) ifTrue: [^ plain].
+  ^ (WriteStream on: ByteArray new)
+    nextPutUnsigned: 7 width: 1 bigEndian: false;
+    nextPutUnsigned: aPBRootRecordOrNil version width: 2 bigEndian: false;
+    nextPutAll: plain;
+    contents.
 
 "The u64 (little-endian) at offset pos (from 0) of aByteArray."
 PBAcceptorLog class >> _u64: aByteArray at: pos

@@ -1,13 +1,14 @@
-"EXPECT: ok 38"
-"PBClusterMessage (cluster/protocol.st): the protocol-14 messages of proto_db
- cluster/protocol.py at v2.0.0rc4 (validate_message, _check_field, OPTIONAL_FIELDS,
- decode_labeled_root). A received map
+"EXPECT: ok 39"
+"PBClusterMessage (cluster/protocol.st): the protocol-16 messages of proto_db
+ cluster/protocol.py at v2.0.0rc6 (validate_message, _check_field, OPTIONAL_FIELDS,
+ encode_root, decode_labeled_root; the layout of protocol 14 at v2.0.0rc4). A received map
  is validated against the field table of its type: extra fields are ignored and never
  re-encoded; an int field refuses a Float, a number field takes one; a root is nil,
  [0, nil, nil, label] (the empty space) or [epoch, 16 segment bytes, offset, label], and the
- 3-item form reads with label 0 (CC17); a 5-item root (protocol 14: a format version above 4)
- is refused with proto_db's two reasons, a fifth item <= 4 or not an Integer is malformed and
- any other is a version this node does not read (it reads formats 2 to 4); a range has start <= end; a map key that is not a str
+ 3-item form reads with label 0 (CC17); a 5-item root (a format version above 4) is read at that
+ version, of 5 to 8, and written so (a root of version 4 keeps 4 items), with proto_db's two
+ refusals: a fifth item <= 4 or not an Integer is malformed and a version above 8 is one this node
+ does not read; a range has start <= end; a map key that is not a str
  (or bin, msgpack-python's strict_map_key) is refused. The optional field unknown of fetched
  and commit_info (R240L) may be absent (it reads false) or a Boolean, checked when present,
  carried and re-encoded; on any other type it is an extra field, ignored. Every refusal of received bytes is
@@ -15,7 +16,7 @@
  PBValidationError (a bug of ours, not a peer's).
  Pinned where proto_db's code is followed over its format spec's wording (docs/deviations.md,
  'Cluster wire messages'): a bin key is accepted by the decoder, so a bin v is a missing v and
- an extra bin key is ignored; v written as the Float 14.0 is version 14 (Python's 14.0 == 14),
+ an extra bin key is ignored; v written as the Float 16.0 is version 16 (Python's 16.0 == 16),
  true is not; a timestamp ext (type -1) anywhere in the map, extra fields included, is refused
  when msgpack-python's Timestamp would refuse it (data of 4, 8 or 12 bytes, nanoseconds below
  10^9). A message built with an integer outside msgpack's range (2^64 or more) or with the
@@ -25,7 +26,7 @@ Import from: '_check'.
 | c raw head seg request fields root rejectFields refuses done permit release sample fetched |
 c := Check new.
 raw := [:assocs | MessagePack encode: (MessagePackMap withAll: assocs)].
-head := [:type | { 'v' -> 14. 'type' -> type. 'from' -> 'n1' }].
+head := [:type | { 'v' -> 16. 'type' -> type. 'from' -> 'n1' }].
 seg := Check bytes: '5eed0000000040008000000000001004'.
 fields := { 'term' -> 7. 'rid' -> 1. 'inc' -> 41. 'vs' -> 3 }.
 request := PBClusterMessage type: 'request' from: 'n1' fields: fields.
@@ -71,10 +72,10 @@ c that: 'building a message with a field of another type is refused' signals: PB
 
 "proto_db's code over its format spec's wording."
 c that: 'a bin v is a missing v' signals: PBClusterProtocolError containing: 'version'
-  during: [PBClusterMessage decode: (raw value: { #[118] -> 14. 'type' -> 'want'. 'from' -> 'n1' })].
+  during: [PBClusterMessage decode: (raw value: { #[118] -> 16. 'type' -> 'want'. 'from' -> 'n1' })].
 c that: 'an extra bin key is ignored' is: (PBClusterMessage decode: (raw value: (head value: 'want') , { #[120] -> 1 })) encode
   equals: (raw value: (head value: 'want')).
-c that: 'v as the Float 14.0 is version 14' is: (PBClusterMessage decode: (raw value: { 'v' -> 14.0. 'type' -> 'want'. 'from' -> 'n1' })) type
+c that: 'v as the Float 16.0 is version 16' is: (PBClusterMessage decode: (raw value: { 'v' -> 16.0. 'type' -> 'want'. 'from' -> 'n1' })) type
   equals: 'want'.
 c that: 'v as true is refused' signals: PBClusterProtocolError containing: 'version'
   during: [PBClusterMessage decode: (raw value: { 'v' -> true. 'type' -> 'want'. 'from' -> 'n1' })].
@@ -129,16 +130,16 @@ c that: 'records and segments are validated; replicate has no pred_committed' is
     refuses value: 'fetch' value: { 'rid' -> 1. 'inc' -> 1. 'segment' -> #[120]. 'offset' -> 0 }.
     ((PBClusterMessage schema at: 'replicate') anySatisfy: [:f | f key = 'pred_committed']).
     PBClusterMessage protocolVersion }
-  equals: { 'refused'. 'decoded'. 'refused'. false. 14 }.
+  equals: { 'refused'. 'decoded'. 'refused'. false. 16 }.
 "proto_db test_every_message_carries_the_protocol_version_and_sender and
- test_message_roundtrip_through_a_frame: the map of a built message holds v 14, its type and
+ test_message_roundtrip_through_a_frame: the map of a built message holds v 16, its type and
  its sender; one message of every type of the table, with every optional field set and with
  every one of them nil, comes back from a frame equal, byte for byte."
 c that: 'every message carries the protocol version, its type and its sender'
   is: [ | map | map := MessagePack decode: request encode.
     { (map associations detect: [:a | a key = 'v']) value. (map associations detect: [:a | a key = 'type']) value.
       (map associations detect: [:a | a key = 'from']) value. request type. request from } ] value
-  equals: #(14 'request' 'n1' 'request' 'n1').
+  equals: #(16 'request' 'n1' 'request' 'n1').
 sample := [:kind :full | kind = #int ifTrue: [3] ifFalse: [
   kind = #number ifTrue: [0.25] ifFalse: [
   kind = #str ifTrue: ['busy'] ifFalse: [
@@ -161,8 +162,8 @@ c that: 'one message of every type round-trips through a frame'
       back type = type and: [back from = 'peer-a' and: [back encode = m encode]]]])
   equals: #().
 
-"Protocol 14 (proto_db v2.0.0rc4): the optional field unknown of fetched and commit_info
- (OPTIONAL_FIELDS, R240L), and the 5-item root (decode_labeled_root)."
+"The optional field unknown of fetched and commit_info (protocol 14 on, OPTIONAL_FIELDS, R240L), and
+ the 5-item root (encode_root, decode_labeled_root; written since protocol 16)."
 fetched := { 'rid' -> 8. 'inc' -> 43. 'segment' -> seg. 'offset' -> 26. 'data' -> nil }.
 c that: 'a fetched without unknown reads unknown false and re-encodes without it'
   is: [ | m | m := PBClusterMessage decode: (raw value: (head value: 'fetched') , fetched).
@@ -193,8 +194,14 @@ c that: 'a 5-item root whose fifth item is 4 or less or not an Integer is malfor
       on: PBClusterProtocolError do: [:e | (e messageText includesSubstring: 'Malformed root format version')
         ifTrue: ['malformed'] ifFalse: [e messageText]]])
   equals: #('malformed' 'malformed' 'malformed' 'malformed' 'malformed').
-c that: 'a 5-item root of format 5 or above is a version this node does not read'
-  is: ({ 5. 6 } collect: [:version |
+c that: 'a 5-item root of format 5 to 8 is read at its version, and written back with it'
+  is: ({ 5. 6. 7. 8 } collect: [:version | | m |
+    m := PBClusterMessage decode: (raw value: (head value: 'commit_query') , { 'rid' -> 9. 'inc' -> 43.
+        'root' -> { 4. seg. 26. 7. version } }).
+    { (PBClusterMessage rootFrom: (m at: 'root')) record version. PBClusterMessage rootValue: (PBClusterMessage rootFrom: (m at: 'root')) }])
+  equals: ({ 5. 6. 7. 8 } collect: [:version | { version. { 4. seg. 26. 7. version } }]).
+c that: 'a 5-item root above format 8 is a version this node does not read'
+  is: ({ 9. 10 } collect: [:version |
     [PBClusterMessage decode: (raw value: (head value: 'commit_query') , { 'rid' -> 9. 'inc' -> 43.
         'root' -> { 4. seg. 26. 7. version } }). 'accepted']
       on: PBClusterProtocolError do: [:e | (e messageText includesSubstring: 'A root of format version ' , version printString

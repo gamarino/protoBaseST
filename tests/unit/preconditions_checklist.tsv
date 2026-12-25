@@ -392,12 +392,12 @@ test_serializability.py::test_serializability_of_collections_persisted_elsewhere
 test_serializability.py::test_checker_rejects_a_lost_update	ported	tests/unit/serializability.st	rc6 test_checker_rejects_a_lost_update: not serializable, naming the seed
 test_serializability.py::test_random_program_rejects_undrawable_names	ported	tests/unit/serializability.st	rc6 test_random_program_rejects_undrawable_names: an unknown operation
 # test_cluster_preconditions.py
-test_cluster_preconditions.py::test_cluster_dictionary_keys_no_conflict	deferred	19	different keys from two nodes commit
-test_cluster_preconditions.py::test_cluster_same_key_conflicts	deferred	19	one key from two nodes conflicts
-test_cluster_preconditions.py::test_cluster_recommitted_base_is_not_a_conflict	deferred	19	a recommitted base is no conflict
-test_cluster_preconditions.py::test_cluster_prepass_base_unavailable_validates_under_the_permission	deferred	19	an unavailable base gives a full check
-test_cluster_preconditions.py::test_cluster_prepass_conflict_takes_the_normal_backoff	deferred	19	a pre-pass conflict takes no permission
-test_cluster_preconditions.py::test_cluster_persisted_root_and_acceptor_log_carry_version_7	deferred	19	cluster roots and logs carry version 7
+test_cluster_preconditions.py::test_cluster_dictionary_keys_no_conflict	ported	tests/unit/cluster_preconditions.st	rc6 test_cluster_dictionary_keys_no_conflict: n1 committed inside the lock step, n0 validated by delta under its permission
+test_cluster_preconditions.py::test_cluster_same_key_conflicts	ported	tests/unit/cluster_preconditions.st	rc6 test_cluster_same_key_conflicts: PBConflictError naming the key and the database
+test_cluster_preconditions.py::test_cluster_recommitted_base_is_not_a_conflict	ported	tests/unit/cluster_preconditions.st	rc6 test_cluster_recommitted_base_is_not_a_conflict: validated by an empty delta under the permission
+test_cluster_preconditions.py::test_cluster_prepass_base_unavailable_validates_under_the_permission	ported	tests/unit/cluster_preconditions.st	rc6 test_cluster_prepass_base_unavailable_validates_under_the_permission: for another key and the same key, the full check under the permission
+test_cluster_preconditions.py::test_cluster_prepass_conflict_takes_the_normal_backoff	ported	tests/unit/cluster_preconditions.st	rc6 test_cluster_prepass_conflict_takes_the_normal_backoff: the pre-pass conflict names key a, holds no permission, never reaches the lock step
+test_cluster_preconditions.py::test_cluster_persisted_root_and_acceptor_log_carry_version_7	ported	tests/unit/cluster_preconditions.st	rc6 test_cluster_persisted_root_and_acceptor_log_carry_version_7: every log entry carrying a root is version 7, on every node, in a log of format 3
 # test_counters.py
 test_counters.py::test_plain_int_counter	ported	tests/unit/precondition_counters.st	rc6 test_plain_int_counter
 test_counters.py::test_dictionary_key_counter	ported	tests/unit/precondition_counters.st	rc6 test_dictionary_key_counter
@@ -405,39 +405,39 @@ test_counters.py::test_counted_set_linked_adds_compose_without_conflicts	ported	
 test_counters.py::test_repeated_keys_linked_adds_compose	n/a	deviation: P4-10	PBRepeatedKeysDictionary stays read only, this test writes one
 test_counters.py::test_plain_int_counter_with_fsync_durability	ported	tests/unit/precondition_counters.st	rc6 test_plain_int_counter_with_fsync_durability
 # test_cluster_contention.py
-test_cluster_contention.py::test_contending_peers_never_reach_the_storage	deferred	19	contending peers never write the storage root
-test_cluster_contention.py::test_a_read_before_the_release_is_handled_is_stale_never_lost	deferred	19	a read before release is stale, not lost
-test_cluster_contention.py::test_throughput_with_1_2_4_peers	deferred	19	throughput with one, two and four peers
-test_cluster_contention.py::test_throughput_with_a_30ms_object_store	deferred	19	throughput over a slow object store
-test_cluster_contention.py::test_forced_replication_failures_surface_and_lose_nothing	deferred	19	cluster peers contending for commits: forced replication failures surface
+test_cluster_contention.py::test_contending_peers_never_reach_the_storage	n/a	deviation: P4-95	a threaded Cluster harness over file, cloud and tiered backends (the cluster plan ported tests/unit only); rc6 changed only the token root, now created once and composed (counted_set_root): two nodes adding to one root compose, cluster_preconditions.st keys_no_conflict; real processes contending: tests/cluster/real_commits.sh
+test_cluster_contention.py::test_a_read_before_the_release_is_handled_is_stale_never_lost	n/a	deviation: P4-95	a threaded Cluster harness with delayed releases; rc6 changed only the token root (counted_set_root); a read on a node that has not learnt a commit is stale, never lost: cluster_reads.st
+test_cluster_contention.py::test_throughput_with_1_2_4_peers	n/a	deviation: P4-95	a throughput benchmark of the threaded harness, tiered and cloud backends included (Phase D); no figure is asserted by this port
+test_cluster_contention.py::test_throughput_with_a_30ms_object_store	n/a	deviation: P4-95	a throughput benchmark over a cloud object store (CloudStorage, Phase D)
+test_cluster_contention.py::test_forced_replication_failures_surface_and_lose_nothing	n/a	deviation: P4-95	pipelined permits over TieredCluster (Phase D, pipelined permits not run by this port)
 # test_cluster_overlapped_append.py
-test_cluster_overlapped_append.py::test_the_records_leave_for_the_data_replica_while_the_holders_own_append_runs	deferred	19	overlapped append of cluster records: replica append overlaps the holder's
-test_cluster_overlapped_append.py::test_the_root_alone_and_the_acknowledgement_wait_for_the_holders_own_sync	deferred	19	root and acknowledgement wait for own sync
-test_cluster_overlapped_append.py::test_a_slow_own_sync_does_not_make_a_healthy_replica_a_suspect	deferred	19	a slow own sync raises no suspect
-test_cluster_overlapped_append.py::test_a_write_refused_by_a_healthy_tier_refuses_only_that_acceptance	deferred	19	one refused write refuses one acceptance
-test_cluster_overlapped_append.py::test_when_every_data_replica_refuses_the_commit_is_unknown_and_every_tier_stays_healthy	deferred	19	all replicas refusing gives an unknown outcome
-test_cluster_overlapped_append.py::test_a_failed_own_sync_is_never_acknowledged_even_when_the_replica_accepted	deferred	19	a failed own sync is never acknowledged
-test_cluster_overlapped_append.py::test_a_holder_dying_inside_the_overlapped_window_loses_nothing	deferred	19	holder death inside the window loses nothing
-test_cluster_overlapped_append.py::test_after_a_death_in_the_window_f_disk_losses_lose_nothing	deferred	19	f disk losses after a death lose nothing
-test_cluster_overlapped_append.py::test_a_data_replica_holds_the_recarried_records_of_its_own_segment	deferred	19	overlapped append of cluster records: a replica holds recarried records
-test_cluster_overlapped_append.py::test_a_data_replica_dying_during_the_holders_own_sync	deferred	19	overlapped append of cluster records: replica death during own sync
-test_cluster_overlapped_append.py::test_a_delayed_stored_of_an_earlier_commit_is_never_a_copy_of_the_next_one	deferred	19	a delayed stored reply is not a copy
-test_cluster_overlapped_append.py::test_a_stale_stored_of_a_previous_incarnation_arriving_during_the_own_append	deferred	19	a stale incarnation's reply is ignored
-test_cluster_overlapped_append.py::test_no_acknowledged_commit_is_lost_with_kills_inside_the_overlapped_window	deferred	19	kills inside the window lose no acknowledged commit
+test_cluster_overlapped_append.py::test_the_records_leave_for_the_data_replica_while_the_holders_own_append_runs	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; overlapped append of cluster records: replica append overlaps the holder's
+test_cluster_overlapped_append.py::test_the_root_alone_and_the_acknowledgement_wait_for_the_holders_own_sync	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; root and acknowledgement wait for own sync
+test_cluster_overlapped_append.py::test_a_slow_own_sync_does_not_make_a_healthy_replica_a_suspect	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; a slow own sync raises no suspect
+test_cluster_overlapped_append.py::test_a_write_refused_by_a_healthy_tier_refuses_only_that_acceptance	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; one refused write refuses one acceptance
+test_cluster_overlapped_append.py::test_when_every_data_replica_refuses_the_commit_is_unknown_and_every_tier_stays_healthy	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; all replicas refusing gives an unknown outcome
+test_cluster_overlapped_append.py::test_a_failed_own_sync_is_never_acknowledged_even_when_the_replica_accepted	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; a failed own sync is never acknowledged
+test_cluster_overlapped_append.py::test_a_holder_dying_inside_the_overlapped_window_loses_nothing	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; holder death inside the window loses nothing
+test_cluster_overlapped_append.py::test_after_a_death_in_the_window_f_disk_losses_lose_nothing	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; f disk losses after a death lose nothing
+test_cluster_overlapped_append.py::test_a_data_replica_holds_the_recarried_records_of_its_own_segment	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; overlapped append of cluster records: a replica holds recarried records
+test_cluster_overlapped_append.py::test_a_data_replica_dying_during_the_holders_own_sync	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; overlapped append of cluster records: replica death during own sync
+test_cluster_overlapped_append.py::test_a_delayed_stored_of_an_earlier_commit_is_never_a_copy_of_the_next_one	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; a delayed stored reply is not a copy
+test_cluster_overlapped_append.py::test_a_stale_stored_of_a_previous_incarnation_arriving_during_the_own_append	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; a stale incarnation's reply is ignored
+test_cluster_overlapped_append.py::test_no_acknowledged_commit_is_lost_with_kills_inside_the_overlapped_window	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; kills inside the window lose no acknowledged commit
 # test_cluster_permit_hot_key.py
-test_cluster_permit_hot_key.py::test_each_usable_permit_of_a_delayed_holder_commits	deferred	19	a delayed holder's usable permits commit
-test_cluster_permit_hot_key.py::test_a_permission_kept_for_a_slow_retry_is_released_for_the_other_members	deferred	19	a kept permission is released for others
+test_cluster_permit_hot_key.py::test_each_usable_permit_of_a_delayed_holder_commits	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; a delayed holder's usable permits commit
+test_cluster_permit_hot_key.py::test_a_permission_kept_for_a_slow_retry_is_released_for_the_other_members	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; a kept permission is released for others
 # test_cluster_records_with_roots.py
-test_cluster_records_with_roots.py::test_majority_power_loss_keeps_every_acknowledged_root_with_its_records	deferred	19	majority power loss keeps acknowledged roots
-test_cluster_records_with_roots.py::test_a_restart_redoes_the_records_and_checkpoints	deferred	19	cluster records kept with their roots: restart redoes records and checkpoints
-test_cluster_records_with_roots.py::test_a_torn_acceptor_log_tail_is_trimmed_and_the_rest_redone	deferred	19	a torn log tail is trimmed
-test_cluster_records_with_roots.py::test_a_checkpoint_keeps_the_records_of_entries_appended_after_its_mark	deferred	19	cluster records kept with their roots: a checkpoint keeps later records
+test_cluster_records_with_roots.py::test_majority_power_loss_keeps_every_acknowledged_root_with_its_records	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; majority power loss keeps acknowledged roots
+test_cluster_records_with_roots.py::test_a_restart_redoes_the_records_and_checkpoints	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; cluster records kept with their roots: restart redoes records and checkpoints
+test_cluster_records_with_roots.py::test_a_torn_acceptor_log_tail_is_trimmed_and_the_rest_redone	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; a torn log tail is trimmed
+test_cluster_records_with_roots.py::test_a_checkpoint_keeps_the_records_of_entries_appended_after_its_mark	n/a	deviation: P4-95	TieredCluster (TieredStorage, its records kept with their roots in log kinds 5 and 6, the overlapped append and pipelined permits): Phase D, not run by this port; cluster records kept with their roots: a checkpoint keeps later records
 # test_cluster_safety.py
-test_cluster_safety.py::test_random_fault_schedules_keep_the_lease_and_the_data_safe	deferred	19	cluster safety under faults: random fault schedules stay safe
-test_cluster_safety.py::test_a_schedule_without_a_voter_quorum_skips_the_final_commit	deferred	19	no voter quorum skips the final commit
-test_cluster_safety.py::test_a_frozen_holder_overtaken_by_another_commit_is_fenced	deferred	19	cluster safety under faults: a frozen holder is fenced
-test_cluster_safety.py::test_the_default_drift_margin_covers_timers_running_at_different_rates	deferred	19	the drift margin covers clock rates
-test_cluster_safety.py::test_the_lease_window_is_measured_from_the_send_not_the_win	deferred	19	the lease window starts at the send
+test_cluster_safety.py::test_random_fault_schedules_keep_the_lease_and_the_data_safe	n/a	deviation: P4-95	hypothesis fault schedules over a threaded Cluster on MemoryStorage; the port checks lease and data safety under seeded fault schedules on its deterministic simulator (sim_acceptance.st, sim_grants.st, sim_leases.st); rc6 changed the token root (counted_set_root) and the voter-quorum skip
+test_cluster_safety.py::test_a_schedule_without_a_voter_quorum_skips_the_final_commit	n/a	deviation: P4-95	the voter-quorum skip of the threaded schedule runner above; a member of another voter set never helps a quorum: sim_acceptance.st
+test_cluster_safety.py::test_a_frozen_holder_overtaken_by_another_commit_is_fenced	n/a	deviation: P4-95	a threaded Cluster with a frozen holder; on the simulator a holder paused past its lease never replicates (cluster_commit_path.st)
+test_cluster_safety.py::test_the_default_drift_margin_covers_timers_running_at_different_rates	n/a	deviation: P4-95	threaded timers at different rates (DriftClock); on the simulator clock rates 2/3 to 3/2 keep S1 (sim_leases.st family 4)
+test_cluster_safety.py::test_the_lease_window_is_measured_from_the_send_not_the_win	n/a	deviation: P4-95	a threaded Cluster; on the simulator the lease runs from the send, not the win (sim_leases.st family 3)
 # test_concurrency_scenarios.py
 test_concurrency_scenarios.py::test_every_table_row_has_a_scenario	deferred	3	every specification table row has a scenario
 test_concurrency_scenarios.py::test_concurrency_scenarios	deferred	20	every scenario in every mode, the cluster mode last
@@ -465,7 +465,7 @@ test_format_v7.py::test_root_version_is_never_lower_than_7	ported	tests/unit/roo
 test_format_v7.py::test_frozen_v6_fixture_is_unchanged	ported	tests/unit/root_format7.st	rc6 test_frozen_v6_fixture_is_unchanged: the file digests
 test_format_v7.py::test_space_written_by_rc4_opens_without_migration	ported	tests/unit/root_format7.st	rc6 test_space_written_by_rc4_opens_without_migration: the first commit publishes 7
 test_format_v7.py::test_writer_without_version_7_rejected	ported	tests/unit/root_format7.st	rc6 test_writer_without_version_7_rejected: decode_root refuses
-test_format_v7.py::test_v7_root_round_trips_on_the_wire	deferred	19	a version-7 root on the cluster wire
+test_format_v7.py::test_v7_root_round_trips_on_the_wire	ported	tests/unit/cluster_preconditions.st	rc6 test_v7_root_round_trips_on_the_wire: a version-7 root travels with its version, the fifth element
 test_format_v7.py::test_protocol_version_17	deferred	20	root format version 7: protocol 17 refuses older messages
 # test_no_user_code_under_lock.py
 test_no_user_code_under_lock.py::test_index_keys_precomputed_no_extractor_under_lock	ported	tests/unit/purity_under_root.st	rc6 test_index_keys_precomputed_no_extractor_under_lock[
@@ -537,7 +537,7 @@ test_format.py::test_constants	ported	tests/unit/root_format7.st	rc6 test_format
 test_format_features.py::test_the_parents_feature_is_version_5_and_plain_data_stays_4	ported	tests/unit/root_format7.st	rc6 test_the_parents_feature_is_version_5_and_plain_data_stays_4: FEATURE_VERSIONS
 test_format_features.py::test_the_registry_types_of_the_format_are_the_builtin_aliases	ported	tests/unit/root_format7.st	rc6 test_the_registry_types_of_the_format_are_the_builtin_aliases: registry
 test_format_features.py::test_a_root_is_v4_until_the_space_writes_v5_and_stays_v5_after	ported	tests/unit/root_format7.st	rc6 test_a_root_is_v4_until_the_space_writes_v5_and_stays_v5_after: another writer, featureless: never lower
-test_format_features.py::test_a_replicated_copy_gets_the_header_version_of_its_segment	deferred	19	a replicated segment keeps its header version
+test_format_features.py::test_a_replicated_copy_gets_the_header_version_of_its_segment	n/a	deviation: P4-95	records replicated into a peer's own segment copy (TieredStorage push_atom/apply, Phase D); a shared-tier cluster writes each segment once, by its writer, at version 4
 test_format_features.py::test_the_next_root_version_is_the_space_version	ported	tests/unit/root_format7.st	rc6 test_the_next_root_version_is_the_space_version: the space written version
 test_format_features.py::test_a_record_holding_an_unknown_kind_uses_semantic_evolution	ported	tests/unit/root_format7.st	rc6 test_a_record_holding_an_unknown_kind_uses_semantic_evolution: payload_features and atom_version
 test_format_features.py::test_only_a_top_level_attribute_value_counts_and_other_records_keep_their_version	ported	tests/unit/root_format7.st	rc6 test_only_a_top_level_attribute_value_counts_and_other_records_keep_their_version

@@ -78,7 +78,7 @@ c that: 'after commits and sync: 10000, space.root holds the root the node commi
   is: { out asSet asArray. r1. r2 key = (kit node: 'n2') committedRoot key. r2 epoch = (kit space: 'n2') committedEpoch.
     r2 label = (kit node: 'n2') committedRoot label. r2 record version.
     idle. kit ids collect: [:id | (kit storage: id) holdsRootLock] }
-  equals: { #(#ok). nil. true. true. true. 4. true. #(false false false) }.
+  equals: { #(#ok). nil. true. true. true. 7. true. #(false false false) }.
 
 written := (kit ids collect: [:id | (kit space: id) _persister stats at: 'roots_written']) inject: 0 into: [:a :b | a + b].
 publishes := (kit ids collect: [:id | ((kit storage: id) instVarNamed: 'trace') value count: [:x | x = 'publish']])

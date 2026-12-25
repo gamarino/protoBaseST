@@ -1,7 +1,8 @@
 "EXPECT: ok 5"
 "A node whose writes are refused still reads (final review of phase 1, M2). Once the coordinator
- recorded a write refusal (PBClusterCoordinator >> _refuseWrites:, which the persister sends when
- space.root became version 5 to 8; set directly here), every commit of the node is refused, but a
+ recorded a write refusal (PBClusterCoordinator >> _refuseWrites:, which the persister sends when it
+ meets a root or segment above version 8; set directly here, with that text, over a readable root of
+ version 7), every commit of the node is refused, but a
  read that runs the confirmation (PBObjectSpace >> _confirm) is not: the confirmation's base
  recommit is a write and is refused (PBNotSupportedError, from PBClusterRound >> _build:), which
  is written to stderr like a failed confirmation, and the read goes on from the committed root
@@ -9,13 +10,13 @@
  then forceRejoin on the survivor n1, which forgets the dropped root R and confirms again on its
  next snapshot, a base it must commit first. Three real coordinators over one
  PBInProcessNetwork (_cluster_commit.st, _cluster_reads.st); no duration is asserted. The
- persisters are not started (SeamSpace quietPersisters:): space.root stays version 4."
+ persisters are not started (SeamSpace quietPersisters:): space.root keeps the bytes this test writes."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_cluster_commit'.
 Import from: '_cluster_reads'.
 
-| c base kit db first dropped n1 notes rec warned value |
+| c base kit db first dropped n1 notes rec warned value refusal |
 c := Check new.
 base := FileSystem temp / ('pbst-cluster-reads-refused-' , Smalltalk pid printString).
 base deleteAll.
@@ -62,7 +63,8 @@ kit waitUntil: [#('n0' 'n2') allSatisfy: [:id | ((kit node: id) stats at: 'rejoi
   w nextPutAll: body.
   w contents] value: first record).
 n1 := kit node: 'n1'.
-n1 _refuseWrites: (PBFormat writeRefusalFor: 7).
+refusal := 'PBRootRecord: unsupported root format version 9'.
+n1 _refuseWrites: refusal.
 n1 forceRejoin.
 kit waitUntil: [n1 acceptorState committed isNil and: [n1 committedRoot isNil or: [n1 committedRoot key ~= dropped key]]].
 c that: 'n1 must confirm again' is: n1 needsConfirmation equals: true.
@@ -71,10 +73,10 @@ rec := [(kit space: 'n1') _snapshotRecord] on: Error do: [:e | e return: e class
 c that: 'the snapshot that confirms answers the persisted version-7 root, not the refusal'
   is: ((rec isKindOf: PBRootRecord) and: [rec version = 7 and: [rec pointer = first record pointer]]) equals: true.
 warned := Reads notesAfter: notes prefix: 'n1 warn Confirming the committed root under the cluster lease failed: PBNotSupportedError: '
-  , (PBFormat writeRefusalFor: 7).
+  , refusal.
 c that: 'the refused confirmation is written to stderr, once' is: warned size equals: 1.
 c that: 'the read finds the database and the counter of the first commit' is: (Reads counterIn: (kit space: 'n1')) equals: value.
-c that: 'a commit of n1 is still refused' signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7)
+c that: 'a commit of n1 is still refused' signals: PBNotSupportedError containing: refusal
   during: [((kit space: 'n1') openDatabase: 'db') run: Reads incr].
 kit shutdown.
 base deleteAll.

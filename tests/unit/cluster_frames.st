@@ -1,8 +1,9 @@
-"EXPECT: ok 17"
-"PBClusterFrame (cluster/protocol.st): the frames of cluster protocol 14, a 4-byte big-endian
+"EXPECT: ok 18"
+"PBClusterFrame (cluster/protocol.st): the frames of cluster protocol 16, a 4-byte big-endian
  length then the body, at most 64 MiB (proto_db cluster/protocol.py encode_frame,
  FrameDecoder), and the optional HMAC frame authentication of CC4 (design spec 8.4, Q5).
- Without a key the frame is protocol 14 byte for byte (the vector request.frame). With a key
+ Without a key the frame is the vector request.frame byte for byte but for its version (the rc4
+ vector is recorded at 14 and read with decodeRecorded:protocol:; protocol 16 writes 16). With a key
  the body is the msgpack bytes followed by a 32-byte tag, HMAC-SHA-256(key, UTF-8(receiver id)
  || 0x00 || msgpack bytes), and the length covers both: a frame bound to another receiver, a
  flipped tag byte, a keyed frame read without the key and an unkeyed frame read with one are
@@ -20,10 +21,13 @@ Import from: '_check'.
 c := Check new.
 vectors := '../conformance/vectors/' asFileReference.
 frame := (vectors / 'cluster' / 'messages' / 'request.frame') binaryContents.
-message := PBClusterMessage decode: (frame copyFrom: 5 to: frame size).
+message := PBClusterMessage decodeRecorded: (frame copyFrom: 5 to: frame size) protocol: 14.
+"The vector at protocol 16: its map's first key is v, a positive fixint, 14 then 16."
+c that: 'the vector is recorded at protocol 14' is: (frame copyFrom: 6 to: 8) equals: #[161 118 14].
+frame := (frame copyFrom: 1 to: 7) , #[16] , (frame copyFrom: 9 to: frame size).
 key := ByteArray withAll: ((1 to: 32) asArray collect: [:i | i * 7 \\ 256]).
 
-c that: 'without a key, the frame is the protocol-14 vector byte for byte'
+c that: 'without a key, the frame is the vector at protocol 16 byte for byte'
   is: (PBClusterFrame encode: message to: 'n1' key: nil) equals: frame.
 c that: 'a length over 64 MiB is refused from the length bytes' signals: PBClusterProtocolError containing: 'exceeds'
   during: [PBClusterFrame lengthFrom: (vectors / 'invalid' / 'message-oversized.bin') binaryContents].
@@ -51,16 +55,17 @@ c that: 'a frame whose length is not the size of its body is refused' signals: P
   during: [PBClusterFrame decode: (frame copyFrom: 1 to: frame size - 1) to: 'n1' key: nil].
 
 "Python: hmac.new(key, 'nödo'.encode() + b'\0' + body, sha256), and the same for a 100-byte key,
- over the body of the rc4 vector request.frame (v 14)."
+ over the body of the rc4 vector request.frame at protocol 16 (its v byte 16; the tags over the recorded
+ body, v 14, were bd401b37... and 3d5fb243..., Task 18)."
 keyed := PBClusterFrame encode: message to: 'nödo' key: key.
 c that: 'the tag of a non-ASCII receiver is the UTF-8 one Python computes'
   is: (keyed copyFrom: keyed size - 31 to: keyed size)
-  equals: (Check bytes: 'bd401b37956e60f5fd4d6cc09ea56f7b36385d554ea7ed3572e09744d835751a').
+  equals: (Check bytes: '90241bd92a77821d3e05e4c5f650e9c5309a6b058f87090ea9f892dc005d61b0').
 c that: 'a non-ASCII receiver round-trips' is: (PBClusterFrame decode: keyed to: 'nödo' key: key) encode equals: message encode.
 keyed := PBClusterFrame encode: message to: 'n1' key: (ByteArray withAll: ((1 to: 100) asArray collect: [:i | i * 3 \\ 256])).
 c that: 'the tag of a 100-byte key is the one Python computes'
   is: (keyed copyFrom: keyed size - 31 to: keyed size)
-  equals: (Check bytes: '3d5fb243ec45be170a473680045416a221903996ec30246407bcbf84b01a7e21').
+  equals: (Check bytes: 'a01eadc2df45808c382e802ec82e785f76945b59cb020d781e9a1672b46af9f3').
 c that: 'an empty key is refused' signals: PBValidationError containing: '32'
   during: [PBClusterFrame encode: message to: 'n1' key: #[]].
 c that: 'an empty receiver id is refused' signals: PBValidationError containing: 'receiver'

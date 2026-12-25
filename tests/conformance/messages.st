@@ -3,13 +3,19 @@
  vectors of layer 'message', read with PBClusterMessage:
    messages/*.frame  one frame of each of the 22 types, unknown-root (a commit_query whose
                      root is nil) and fetched-unknown (a fetched carrying the optional unknown,
-                     protocol 14): all at v 14; the 4-byte big-endian length equals the body's
-                     size; the body decodes (decode:) to the listed type and sender, and each
+                     protocol 14): all at v 14, recorded by proto_db v2.0.0rc4; protocol 16 keeps
+                     them as decode-only history (pre-flight F8): the 4-byte big-endian length
+                     equals the body's size; the body decodes at its recorded version
+                     (decodeRecorded:protocol: with the listed v, which must be 14) to the listed
+                     type and sender, and each
                      field of the type, and each optional field the manifest lists, describes
                      (PBNotation describeRaw:) as the manifest's typed value; a root,
                      ranges or after field read into its value (rootFrom:, rangesFrom:,
                      afterFrom:) and written back (rootValue:, rangesValue:) describes the same;
-                     encode gives the body byte for byte
+                     encode gives the body byte for byte but for its version, 16 (the map's first
+                     key is v, after a fixmap or map16 header, a positive fixint at both versions),
+                     and decode: refuses the recorded
+                     body (another version)
    invalid message-* each body (after its 4-byte length) is refused with
                      PBClusterProtocolError, except message-oversized: a length over 64 MiB is
                      the frame layer's refusal (PBClusterFrame), verified by cluster.st"
@@ -45,10 +51,14 @@ typed at: #root put: [:v | PBClusterMessage rootValue: (PBClusterMessage rootFro
   frame := body value: id value: (Vectors bytesOf: (entry at: 'file')).
   listed := Dictionary new.
   ((entry at: 'message') at: 'mpmap') do: [:pair | listed at: ((pair at: 1) at: 'str') put: (pair at: 2)].
-  message := [PBClusterMessage decode: frame] on: PBDBError do: [:e | failures add: id , ': ' , e class name , ' ' , e messageText. nil].
+  message := [PBClusterMessage decodeRecorded: frame protocol: ((listed at: 'v') at: 'int') asNumber]
+    on: PBDBError do: [:e | failures add: id , ': ' , e class name , ' ' , e messageText. nil].
+  ([PBClusterMessage decode: frame. false] on: PBClusterProtocolError do: [:e |
+      e return: (e messageText includesSubstring: 'Unsupported protocol version 14')]) ifFalse: [
+    failures add: id , ': decode: did not refuse a frame recorded at protocol 14'].
   message isNil ifFalse: [
     (message type = (entry at: 'type') and: [message type = ((listed at: 'type') at: 'str')
-        and: [message from = ((listed at: 'from') at: 'str') and: [((listed at: 'v') at: 'int') = PBClusterMessage protocolVersion printString]]])
+        and: [message from = ((listed at: 'from') at: 'str') and: [((listed at: 'v') at: 'int') = '14']]])
       ifFalse: [failures add: id , ': type ' , message type printString , ' from ' , message from printString].
     (schema at: message type) do: [:field |
       | value expected |
@@ -69,7 +79,10 @@ typed at: #root put: [:v | PBClusterMessage rootValue: (PBClusterMessage rootFro
     listed keys size = ((schema at: message type) size + 3
         + ((optional at: message type ifAbsent: [#()]) count: [:name | listed includesKey: name])) ifFalse: [
       failures add: id , ': the manifest lists other fields than the table'].
-    message encode = frame ifFalse: [failures add: id , ': encode differs from the frame body']].
+    ([:at | (frame copyFrom: at to: at + 2) = #[161 118 14]
+        and: [message encode = ((frame copyFrom: 1 to: at - 1) , #[161 118 16] , (frame copyFrom: at + 3 to: frame size))]]
+      value: ((frame at: 1) = 16rDE ifTrue: [4] ifFalse: [2]))
+      ifFalse: [failures add: id , ': encode differs from the frame body at version 16']].
   failures size = problems ifTrue: [passed := passed + 1]].
 
 "invalid vectors of layer message"
