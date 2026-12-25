@@ -1,4 +1,4 @@
-"EXPECT: ok 8"
+"EXPECT: ok 9"
 "The proposer's rules (cluster/proposer.st) in the simulator (_sim.st): acquiring, owning,
  renewing, releasing and the fairness hints (proto_db test_cluster_terms, _renewal, _fairness,
  _coordinator). The scenarios and the planted rules are in _plants.st; every node starts over a
@@ -11,7 +11,9 @@
  overlaps it. A grant arriving after the belief is not a win: the simulator cannot schedule it
  (timers fire punctually), cluster_proposer_rules.st checks it directly. (4) Clock rates 2/3
  to 3/2 keep S1: an owner at rate 2/3, cut off, believes its lease no longer than the granters
- at 3/2 promise it, and another member takes the next term (seeds 1-6). (5) Releases name the
+ at 3/2 promise it, and another member takes the next term (seeds 1-6); and so with the rates
+ 9/11 to 11/9 and 10/17 to 17/10, rc6's ratios 1.5 and 2.9 (121/81 and 289/100: just below the 3
+ the default margin of 2/3 of the lease covers, R78b). (5) Releases name the
  longest waiter and the turns rotate (D-LIVE-1): 300 terms with appends costing 3 ms to sync, no
  member owns more than 60 % of them, and terms are named and taken; and, every member contending
  whenever it owns none, the first 4 N ownerships are served in turn (each member four, N - 1 others
@@ -33,6 +35,9 @@ c that: 'the lease runs from the send, not the win ({ seeds failed. seeds where 
   is: (LeaseFamilies window: LeaseRules seeds: (seeds := PBSimSoak seeds: (1 to: 10))) equals: { 0. seeds size }.
 c that: 'clock rates 2/3 to 3/2 keep S1 ({ seeds failed. seeds where another member took over })'
   is: (LeaseFamilies drift: LeaseRules seeds: (seeds := PBSimSoak seeds: (1 to: 6))) equals: { 0. seeds size }.
+c that: 'clock rates 9/11 to 11/9, 10/17 to 17/10 keep S1 (rc6 ratios 1.5 and 2.9, the bound the default margin covers; { seeds failed. seeds where another member took over })'
+  is: { LeaseFamilies drift: LeaseRules seeds: (seeds := PBSimSoak seeds: (1 to: 6)) slow: 9/11 fast: 11/9.
+    LeaseFamilies drift: LeaseRules seeds: seeds slow: 10/17 fast: 17/10 } equals: { { 0. seeds size }. { 0. seeds size } }.
 fair := (PBSimSoak seeds: #(1)) collect: [:n | LeaseFamilies fairness: LeaseRules seed: n terms: 300].
 c that: 'releases name the longest waiter and the turns rotate'
   is: (fair collect: [:f | { f first <= 60. (f at: 2) > 0. (f at: 3) > 0 }]) asSet asArray equals: #(#(true true true)).

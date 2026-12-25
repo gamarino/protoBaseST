@@ -43,7 +43,7 @@ R34	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/unit/lin
 R35	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st
 R36	covered	tests/unit/prepass.st,tests/unit/delta_equivalence.st,tests/unit/group_commit_standalone.st
 R37	deferred phase-5 reserved roots merge with semantic writes; Task 17 only refuses them (P4-19)	-
-R38	covered	tests/unit/cluster_preconditions.st,tests/unit/purity_under_root.st,tests/unit/linked_collections.st
+R38	covered	tests/unit/cluster_preconditions.st,tests/unit/cluster_counted_set_faults.st,tests/unit/purity_under_root.st,tests/unit/linked_collections.st
 R39	covered	tests/unit/prepass.st,tests/unit/prepass_behaviour.st
 R40	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R41	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st

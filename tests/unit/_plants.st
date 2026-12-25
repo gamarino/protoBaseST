@@ -219,9 +219,15 @@ LeaseFamilies class >> window: aRulesClass seed: seed
   ^ { text. (run sim countOf: 'ownerships' at: 'n0') > 0 and: [n1] }.
 
 "{ seeds failed. seeds where another member owned while the first owner was cut off }: one
- member (clock rate 2/3, the others 3/2) owns with a commit every 20 ms; it is cut off from the
- others, which want leases too, for 4 s of virtual time (S1 and L5 under the drift bound)."
+ member (clock rate 2/3, the others 3/2: a ratio of 2.25) owns with a commit every 20 ms; it is
+ cut off from the others, which want leases too, for 4 s of virtual time (S1 and L5 under the
+ drift bound)."
 LeaseFamilies class >> drift: aRulesClass seeds: someSeeds
+  ^ self drift: aRulesClass seeds: someSeeds slow: 2/3 fast: 3/2.
+
+"As drift:seeds:, the owner's clock at the rate aSlow and the others' at aFast (rc6 runs the
+ ratios 1.5, 2 and 2.9 with slow = 1 / sqrt(ratio) and fast = sqrt(ratio))."
+LeaseFamilies class >> drift: aRulesClass seeds: someSeeds slow: aSlow fast: aFast
   | failed taken |
   failed := 0.
   taken := 0.
@@ -230,7 +236,7 @@ LeaseFamilies class >> drift: aRulesClass seeds: someSeeds
     ids := run sim ids.
     slow := ids at: seed \\ 3 + 1.
     others := ids reject: [:id | id = slow].
-    ids do: [:id | run sim clockRate: id rate: (id = slow ifTrue: [2/3] ifFalse: [3/2])].
+    ids do: [:id | run sim clockRate: id rate: (id = slow ifTrue: [aSlow] ifFalse: [aFast])].
     run sim checker watchLeases.
     other := false.
     bad := self violates: [

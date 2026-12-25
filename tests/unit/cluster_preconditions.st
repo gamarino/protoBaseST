@@ -143,8 +143,11 @@ AddWorker >> adds: aDatabase tokens: anArray counting: aBoolean retries: r
       on: Error do: [:e | other add: { token. e class name. e messageText }. e return: nil]].
   ^ { acked asArray. other asArray }.
 "The transport of the read-before-the-release case: while armed, the messages that carry a committed root to
- n0 ('done', 'release', 'grant', 'answer') are held, in order, and sent on when released (rc6
- _delay_releases: n0's worker handles the winner's release and done only once the gate is set)."
+ n0 ('done', 'release', 'grant', 'answer') are held, in order, and sent on when released. This holds more than
+ rc6's _delay_releases, which delays only n0's handling of the winner's release and done: in protoBaseST a grant
+ and an answer carry the sender's committed root too (acceptor.st), so n0 would learn the add from them and the
+ read would not be stale. The broader hold cannot make the case pass falsely: a read on n0 that needed a round
+ trip through a held message would block or fail, never answer the stale set."
 PBInProcessTransport subclass: #HoldEndpoint instanceVariableNames: '' classVariableNames: 'Armed Held'.
 HoldEndpoint class >> setUp
   Armed := Atom on: false.
@@ -443,7 +446,8 @@ c that: 'rc6 test_contending_peers_never_reach_the_storage[file]: no committing 
 kit shutdown.
 
 "(4) rc6 test_a_read_before_the_release_is_handled_is_stale_never_lost: two nodes; n1 commits an add to the
- existing CountedSet while n0's handling of the commit's end is held (HoldEndpoint): n0 acknowledged the root
+ existing CountedSet while every message to n0 that carries a committed root is held (HoldEndpoint: rc6's
+ release and done, and the grants and answers that carry one here): n0 acknowledged the root
  (its accepted root is n1's committed one) but has not learnt it committed, so a read on n0 is stale, never
  the lost add; once the held messages are handled, n0 reads both elements."
 HoldEndpoint setUp.

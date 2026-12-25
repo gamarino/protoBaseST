@@ -40,7 +40,7 @@
                 duration asserted; open:lockTimeout: opens with an explicit lockTimeout. restart:
                 closes a node's space, stops it and starts a new coordinator of that id (a new
                 incarnation) over the same acceptor log, then reopens its space. Seams of a
-                subclass: endpointFor: (the transport of a node) and acceptorClass."
+                subclass: endpointFor: (the transport of a node), rules and acceptorClass."
 Import from: 'protobase'.
 
 PBFileStorage subclass: #TraceStorage instanceVariableNames: 'trace poison published'.
@@ -384,11 +384,15 @@ CommitKit >> newNode: anId
     at: #seed put: (ids indexOf: anId) + 11 + (100 * n); yourself.
   options keysAndValuesDo: [:k :v | o at: k put: v].
   o at: #transport put: (self endpointFor: anId).
-  ^ PBClusterCoordinator nodeId: anId peers: peers options: o rules: PBCoordinatorCore new acceptorClass: self acceptorClass.
+  ^ PBClusterCoordinator nodeId: anId peers: peers options: o rules: self rules acceptorClass: self acceptorClass.
 
 "The transport of the node anId (a seam)."
 CommitKit >> endpointFor: anId
   ^ network endpoint.
+
+"The rules of every node (a seam): a new PBCoordinatorCore for each coordinator."
+CommitKit >> rules
+  ^ PBCoordinatorCore new.
 
 "The acceptor class of every node (a seam)."
 CommitKit >> acceptorClass

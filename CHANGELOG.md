@@ -36,12 +36,15 @@
   at rc6 (299 rows; `test_replicate_no_longer_carries_pred_committed`, which asserts 17, deferred to Task 20).
   rc6's cluster concurrency tests are ported where the shared-tier cluster has the property (P4-95): concurrent
   adds to one existing CountedSet from three nodes compose, rc6's contention workload, a stale read before the
-  release, blind adds on one, two and four nodes; the overlapped append, the records kept with their roots, the
-  object store and pipelined permits stay n/a (Phase D). A recovery's acceptor learning stays asynchronous
-  (P4-96). A protoBaseST 0.6.0 node does not form a
+  release, blind adds on one, two and four nodes, blind adds from three nodes under seeded drops, duplicates
+  and a partition (the lease held by one node at a time, no add lost or applied twice, every acknowledged add
+  durable across a restart of every node), rc6's drift ratios 1.5 and 2.9; the overlapped append, the records kept with their roots, the
+  object store and pipelined permits stay n/a (Phase D). A recovery's acceptor learning stays asynchronous,
+  by choice (P4-96). A protoBaseST 0.6.0 node does not form a
   cluster with a 0.5.0 node (protocol 14) nor, until Task 20, with an rc6 node (protocol 17). New tests:
   `tests/unit/cluster_preconditions.st` (rc6 `test_cluster_preconditions.py` on the shared tier, and the wire,
-  protocol and log-format rows), `tests/interop/rootlog_v3_both_ways.sh`, `tests/interop/protocol_refusal_both_ways.sh`; cluster modes in
+  protocol and log-format rows), `tests/unit/cluster_counted_set_faults.st` (rc6
+  `test_random_fault_schedules_keep_the_lease_and_the_data_safe`), `tests/interop/rootlog_v3_both_ways.sh`, `tests/interop/protocol_refusal_both_ways.sh`; cluster modes in
   `purity_under_root.st` and `linked_collections.st` (three nodes, the concurrent commit on another node); the round-robin fairness family in `sim_leases.st`. Fixed: `cluster_reads_restarts.st`
   read the held-hearsay count before the acceptor actor had handled the recovery's learning (once in 24 runs under
   load); it now waits for it.

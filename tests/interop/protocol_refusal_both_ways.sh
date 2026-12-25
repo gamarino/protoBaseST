@@ -8,8 +8,9 @@
 #     protoBaseST's message of 16 with their ClusterProtocolError, naming 16 and the version they speak;
 #   - protoBaseST v0.5.0 (protocol 14), extracted with `git archive v0.5.0 src`, refuses it too.
 # A reader of protocol 15 has no released implementation; tests/unit/cluster_preconditions.st checks that a
-# decode at 15 (PBClusterMessage decodeRecorded:protocol: 15) refuses 16. The work directory is made with
-# mktemp -d under ${PBST_SCRATCH:-$TMPDIR} and left in place (nothing is deleted). Every step is a process run
+# decode at 15 (PBClusterMessage decodeRecorded:protocol: 15) refuses 16. The work directory is a new
+# mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under tests/interop/out; it is
+# kept (nothing is deleted; the end-of-phase cleanup lists it). Every step is a process run
 # to completion; nothing depends on timing. Exit 77 without a venv, the tag v0.5.0 or git.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,7 +28,10 @@ export PYTHONPATH="$saved_pythonpath"
 # shellcheck source=env.sh
 source "$HERE/env.sh"
 PY6="$PY"; PP6="$PYTHONPATH"
-WORKDIR="$(mktemp -d "${PBST_SCRATCH:-${TMPDIR:-/tmp}}/protocol-refusal.XXXXXX")" || fail "mktemp -d"
+ROOT="${WORK:+$WORK/scratch}"
+ROOT="${ROOT:-$HERE/out}"
+mkdir -p "$ROOT" || fail "cannot create $ROOT"
+WORKDIR="$(mktemp -d "$ROOT/protocol-refusal.XXXXXX")" || fail "cannot create a work directory under $ROOT"
 mkdir -p "$WORKDIR/v050" "$WORKDIR/run" || fail "cannot make $WORKDIR"
 git -C "$REPO" archive v0.5.0 src | tar -x -C "$WORKDIR/v050" || fail "cannot extract v0.5.0 src"
 

@@ -1256,7 +1256,7 @@ The detail:
   fairness test, `sim_leases.st`, and renamed a renewal test that no longer needs tiered storage,
   `sim_grants.st` (decision P4-94). `tests/unit/cluster_checklist.sh`
   checks the table against the tag (it needs the protoBase checkout, `PROTOBASE_REPO`); the final
-  gate (Task 30) runs it with `CHECKLIST_FINAL=1`, which fails on any deferred row. *Cost:* none
+  gate (phase 4 Task 24) runs it with `CHECKLIST_FINAL=1`, which fails on any deferred row. *Cost:* none
   in the code. A ported row means a protoBaseST check of the same property, not the same test
   code: the port's checks are its own.
 - **The transports are actors (representation and timing, `cluster/transport.st`, Task 19).**
