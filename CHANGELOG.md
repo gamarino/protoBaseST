@@ -13,6 +13,16 @@
 
 ### Added
 
+- **rc6's concurrency scenarios across runtimes, in both roles** (phase 4, Task 18; `proto_db` rc6 R60, R61;
+  decision P4-93). New tests `tests/interop/concurrency_scenarios_crossed_part1.sh` to `_part4.sh` and
+  `concurrency_scenarios_crossed_summary.sh`, over the harness `concurrency_scenarios_crossed.sh` with
+  `py_scenario.py` (rc6's own scenario runner, imported through the extraction recipe) and `_st_scenario.st`:
+  every scenario on a space rc6 builds, Python A with protoBaseST B and the reverse, each step a process run to
+  completion, the state or the conflict unit checked as rc6's exact JSON text. 186 crossed runs pass (92 and 94
+  per role); the six roles where protoBaseST would write a RepeatedKeysDictionary are excluded and measured
+  (P4-10); the summary lists, per unit class, the crossed scenarios that exercise it, all 14 classes. The scenario
+  interpreter now spells rc6's `RepeatedKeysDictionary.get` (an alias of `get_at`) as `getAt:`.
+
 - **The serializability checker and delta equivalence over every operation** (phase 4, Task 16; `proto_db` rc6
   `test_serializability.py`, `serial_model.py`; decisions P4-88 to P4-91). New `PBTransaction >>
   committedVersion` (the version a commit published, nil before or without one: rc6's `committed_version`).

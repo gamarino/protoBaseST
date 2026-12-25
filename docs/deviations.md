@@ -151,7 +151,10 @@ explicit.
   computes the keys the reapplication under the root takes (R24, R49; P4-64 to P4-66). Coverage: `tests/unit/idx_merge.st` and `idx_merge_extractor.st`.
 - **`PBRepeatedKeysDictionary` is read only.** Its writes are a non-goal (R58, P4-10). The sentence
   about its merge (a new empty one was mergeable, its rebase answering `current` unchanged) is
-  retired with the merge (phase 4, Task 8).
+  retired with the merge (phase 4, Task 8). Across runtimes (phase 4, Task 18, P4-93), rc6's concurrency scenarios
+  run in both roles except the six where protoBaseST's side would write one (`rkd_records_compose` in both
+  roles, `rkd_key_recreated_keeps_the_exact_form` with protoBaseST as A, the three `rkd_get*`/`rkd_has*`
+  scenarios with protoBaseST as B); the four other multimap roles pass, protoBaseST reading the one rc6 wrote.
 - **Immutability is by convention** (decision 3). No instance is frozen at run time: a method
   that assigns an instance variable after construction would compile. A test
   (`tests/unit/values_immutable.st`) scans for it. The runtime-only fields are the exceptions,

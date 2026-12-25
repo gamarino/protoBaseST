@@ -114,6 +114,11 @@ cluster branch):
   buckets are compared with `proto_db` node by node, byte for byte;
 - concurrent commits from both languages in 27 scenarios, each run with both roles, plus the same
   table driven by two protoST actors, with `proto_db`'s recorded outcomes;
+- the precondition model (0.6.0), against `proto_db` `v2.0.0rc6`: its 96 concurrency scenarios across
+  runtimes, Python A with protoBaseST B and the reverse, on spaces rc6 builds, checked with rc6's own notation:
+  186 crossed runs (92 and 94 per role), the six roles where protoBaseST would write a RepeatedKeysDictionary
+  excluded (P4-10), every one of the 14 unit classes exercised (`tests/interop/concurrency_scenarios_crossed_*.sh`,
+  P4-93);
 - crash states a writer can leave on disk, read by both languages, and the root lock excluded in
   both directions;
 - the ERP demo, a clean-clone run included;
