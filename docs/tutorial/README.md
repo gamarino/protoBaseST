@@ -109,7 +109,7 @@ Chapter 11's section "Indexes, from both sides" covers a vector index too (`11_i
 
 ## Running the programs
 
-You need protoST 0.17.0 or newer and this repository's `src/` on the module path (the repository
+You need protoST 0.19.0 or newer and this repository's `src/` on the module path (the repository
 README, [Requirements](../../README.md#requirements)). From the repository's root, with protoST
 built in a sibling directory (if `protost` is installed, set `PROTOST=protost` instead):
 

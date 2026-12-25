@@ -22,12 +22,26 @@ PBDataFile class >> read: aPath for: aView keywords: aDictionary runs base.py's 
 order: the keywords (module, binary; another is PBValidationError, Python's TypeError); a registry (none is
 PBUserError 'read_data_file() called with no registry current', base.py:213-214); the asking module
 when module is nil (_asking_module, base.py:85-101); the module's directory (_module_directory, :104-120);
-the path checks (_checked_path, :123-150, proto_db's texts); and then, where proto_db opens the file and
-verifies the open descriptor (_read_inside, :175-200), PBNotSupportedError: protoST cannot open a file
-without blocking nor tell the type, real path or identity of an open file, and protoBaseST ships no check
-that depends on timing (decision P2-4; the request is docs/proposals/2026-12-19-protost-open-file-identity.md).
-Nothing is opened and the path is never examined after the checks, so every path that passes them, a regular
-file, a FIFO, a directory or a missing file, ends in that refusal.
+the path checks (_checked_path, :123-150, proto_db's texts); and the read by open-then-verify (_read_inside,
+:175-200; phase 4, Task 21, which retired the PBNotSupportedError of decision P2-4 when protoST 0.18.0 gave
+BinaryFile >> stat, realPath, isSameFileAs: and the open option #nonBlocking).
+
+The read (readInside:module:path:joined:). The joined path is opened with #(#read #nonBlocking) (O_RDONLY |
+O_NONBLOCK | O_NOCTTY, proto_db's _FLAGS), so a FIFO cannot hold up the open. The open file must be a regular
+file (BinaryFile >> stat, its first element, read from the descriptor; a FIFO, a device, a directory:
+PBValidationError 'read_data_file(): the path <repr> of module <m> is not a regular file'). Its real location
+is taken from the open descriptor (BinaryFile >> realPath: Linux /proc/self/fd, macOS F_GETPATH, Windows
+GetFinalPathNameByHandleW) and checked again to be inside the module's directory; where the platform cannot
+tell (realPath answers nil), the real path after the open is checked instead and accepted only when it names
+the very file opened (BinaryFile >> isSameFileAs:, os.path.samestat; else PBValidationError
+'read_data_file(): the file <repr> of module <m> changed while it was opened'). The content is read from that
+descriptor, so no check depends on the file staying put after it: a component swapped between the path check
+and the open is refused. A file that does not exist, or that the system cannot open, raises the error of the
+open unchanged (FileDoesNotExist, FileSystemError), as proto_db raises the OSError of os.open; content that
+is not UTF-8 is the error of utf8Decoded. BinaryFile >> stat elements 5 and 6 say how the descriptor was
+opened, not access(2), and are not used. The open, the descriptor's path and the real path after the open
+are each one seam method (_open:, _descriptorPathOf:, _realPathAfterOpen:in:), as proto_db's _open,
+_descriptor_path and _realpath_after_open are hooks its tests replace (tests/unit/base_module_swap.st).
 
 The asking module. protoST has no thisContext, so the calling frames are the views the registry passes to
 methods: a view a method runs on knows its running extension, the definition it runs and the view the message
@@ -99,10 +113,10 @@ PBDataFile class >> keywords
   ^ #('module' 'binary').
 
 "base's read_data_file for aView (the view the method runs on) with the path aPath and the keywords
- aDictionary (keyword without its colon -> value): the checks of base.py in its order, then
- PBNotSupportedError (decision P2-4)."
+ aDictionary (keyword without its colon -> value): the checks of base.py in its order, then the read
+ (readInside:module:path:joined:): a String decoded as UTF-8, or the ByteArray when binary is true."
 PBDataFile class >> read: aPath for: aView keywords: aDictionary
-  | module directory |
+  | module directory data |
   (aDictionary keys asArray reject: [:each | self keywords includes: each]) do: [:each |
     ^ PBValidationError signal: self definitionName , '() got an unexpected keyword argument '
       , (PBCodec _pyRepr: each)].
@@ -110,11 +124,57 @@ PBDataFile class >> read: aPath for: aView keywords: aDictionary
   module := aDictionary at: 'module' ifAbsent: [nil].
   module isNil ifTrue: [module := self askingModuleOf: aView].
   directory := self directoryOf: module in: aView registry.
-  self checkPath: aPath directory: directory module: module.
-  ^ PBNotSupportedError signal: 'read_data_file(): reading ' , (PBCodec _pyRepr: aPath) , ' of module '
-    , (PBCodec _pyRepr: module) , ' needs the real path, type and identity of an open file, which protoST does not '
-    , 'provide yet (BinaryFile >> realPath, stat, isSameFileAs:; '
-    , 'docs/proposals/2026-12-19-protost-open-file-identity.md)'.
+  data := self readInside: directory module: module path: aPath
+    joined: (self checkPath: aPath directory: directory module: module).
+  ^ (aDictionary at: 'binary' ifAbsent: [false]) == true ifTrue: [data] ifFalse: [data utf8Decoded].
+
+"The options of the open (base.py _FLAGS): read only, and without blocking, so a FIFO with no writer or a
+ device opens at once (O_NONBLOCK | O_NOCTTY on POSIX)."
+PBDataFile class >> openOptions
+  ^ #(#read #nonBlocking).
+
+"The content of the file aJoined (the path checkPath:directory:module: answered for aPath, of the module aName
+ whose directory is aDirectory), read by open-then-verify (base.py _read_inside, module comment): the open
+ file is a regular file, really inside aDirectory, and is read from its descriptor. A ByteArray."
+PBDataFile class >> readInside: aDirectory module: aName path: aPath joined: aJoined
+  | file |
+  file := self _open: aJoined.
+  ^ [| real |
+    (file stat at: 1) == true ifFalse: [
+      ^ PBValidationError signal: 'read_data_file(): the path ' , (PBCodec _pyRepr: aPath) , ' of module '
+        , (PBCodec _pyRepr: aName) , ' is not a regular file'].
+    real := self _descriptorPathOf: file.
+    real isNil
+      ifFalse: [self check: real pathString inside: aDirectory path: aPath module: aName]
+      ifTrue: [
+        real := self _realPathAfterOpen: aPath in: aDirectory.
+        self check: real inside: aDirectory path: aPath module: aName.
+        (file isSameFileAs: real) ifFalse: [
+          ^ PBValidationError signal: 'read_data_file(): the file ' , (PBCodec _pyRepr: aPath) , ' of module '
+            , (PBCodec _pyRepr: aName) , ' changed while it was opened']].
+    self _contentsOf: file]
+      ensure: [file close].
+
+"Every byte of the open regular file anOpenFile, from offset 0 to its end (Python's f.read())."
+PBDataFile class >> _contentsOf: anOpenFile
+  | bytes more |
+  bytes := anOpenFile readAt: 0 size: anOpenFile size.
+  [more := anOpenFile readAt: bytes size size: 65536. more isEmpty] whileFalse: [bytes := bytes , more].
+  ^ bytes.
+
+"The seam of the open (base.py _open): aPath opened with openOptions, a BinaryFile."
+PBDataFile class >> _open: aPath
+  ^ BinaryFile open: aPath options: self openOptions.
+
+"The seam of the descriptor's location (base.py _descriptor_path): the FileReference of the path the system
+ gives for the open file anOpenFile, or nil when the platform cannot tell."
+PBDataFile class >> _descriptorPathOf: anOpenFile
+  ^ anOpenFile realPath.
+
+"The seam of the fallback location (base.py _realpath_after_open): the real path of aPath in aDirectory,
+ taken after the open (realPathOf:in:, the non-strict os.path.realpath of the joined path)."
+PBDataFile class >> _realPathAfterOpen: aPath in: aDirectory
+  ^ self realPathOf: aPath in: aDirectory.
 
 "The registry module that asked for a data file (base.py _asking_module, R208): from aView outward through
  the calling frames, the first frame that does not run a definition named read_data_file. PBUserError when

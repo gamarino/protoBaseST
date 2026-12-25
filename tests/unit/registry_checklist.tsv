@@ -233,19 +233,19 @@ test_base_module.py::test_base_named_before_another_registry_name_has_no_c3_orde
 test_base_module.py::test_an_extension_of_base_may_not_declare_parents	ported	tests/unit/registry_build.st	an extension of base declaring parents is refused with Python's text
 test_base_module.py::test_an_object_without_a_registry_name_does_not_reach_base	ported	tests/conformance/rc6_resolution.st	vector test_an_object_without_a_registry_name_does_not_reach_base
 test_base_module.py::test_a_module_definition_shadows_base_and_supers_to_it	ported	tests/unit/base_module.st	a module definition shadows base and supers to it
-test_base_module.py::test_read_data_file_default_reads_the_file	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
+test_base_module.py::test_read_data_file_default_reads_the_file	ported	tests/unit/base_module.st	read_data_file default reads the file
 test_base_module.py::test_a_module_overrides_read_data_file_and_supers	ported	tests/unit/base_module.st	a module overrides read_data_file and supers; base reads for the module that asked, or the one named
 test_base_module.py::test_read_data_file_refuses_a_path_that_leaves_the_module_directory	ported	tests/unit/base_module.st	read_data_file refuses a path that leaves the module directory
 test_base_module.py::test_read_data_file_refuses_an_absolute_path	ported	tests/unit/base_module.st	read_data_file refuses an absolute path
 test_base_module.py::test_read_data_file_refuses_a_path_that_is_not_a_relative_text_path	ported	tests/unit/base_module.st	read_data_file refuses a path that is not a relative text path
 test_base_module.py::test_read_data_file_needs_a_registry_method_or_an_explicit_module	ported	tests/unit/base_module.st	read_data_file needs a registry method or an explicit module (except via_helper: deviations.md, the module base)
-test_base_module.py::test_read_data_file_refuses_what_is_not_a_regular_file	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
+test_base_module.py::test_read_data_file_refuses_what_is_not_a_regular_file	ported	tests/unit/base_module.st	read_data_file refuses what is not a regular file
 test_base_module.py::test_root_relative_and_drive_paths_are_absolute	ported	tests/unit/base_module.st	root-relative and drive paths are absolute
 test_base_module.py::test_a_containment_check_that_cannot_compare_refuses	ported	tests/unit/base_module.st	a containment check that cannot compare refuses
-test_base_module.py::test_a_missing_data_file_raises	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
+test_base_module.py::test_a_missing_data_file_raises	ported	tests/unit/base_module.st	a missing data file raises
 test_base_module.py::test_super_from_a_module_method_reaches_base	ported	tests/unit/base_module.st	super from a module method reaches base
-test_base_module.py::test_a_swap_between_the_check_and_the_open_is_refused	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
-test_base_module.py::test_the_fallback_location_refuses_a_file_replaced_after_the_open	deferred	protost-fd	needs protoST to provide an open file's real path, type and identity (P2-4); refused until then
+test_base_module.py::test_a_swap_between_the_check_and_the_open_is_refused	ported	tests/unit/base_module_swap.st	a swap between the check and the open is refused
+test_base_module.py::test_the_fallback_location_refuses_a_file_replaced_after_the_open	ported	tests/unit/base_module_swap.st	the fallback location refuses a file replaced after the open
 test_base_module.py::test_a_module_imported_from_a_zip_has_no_directory	n/a	Python-only API	zipimport of a Python module file; a Smalltalk module's data directory is declared
 test_atom_type_modules.py::test_every_builtin_atom_type_is_in_the_table	n/a	Python-only API	Python imports the module of a built-in atom type on demand; protoBaseST's image holds every built-in class
 test_atom_type_modules.py::test_registry_miss_imports_the_module_and_unknown_names_still_raise	n/a	Python-only API	Python imports the module of a built-in atom type on demand; protoBaseST's image holds every built-in class

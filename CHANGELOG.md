@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Requirements
+
+- **protoST 0.19.0 with protoIO 0.8.0** (was 0.17.0 with protoIO 0.7.1; phase 4, Task 21, decision P4-99);
+  protoCore 3.6.1, protoST 0.19.0's own floor, is unchanged. protoST 0.18.0 brought the identity of an open file
+  (`BinaryFile >> stat`, `realPath`, `isSameFileAs:` and the open option `#nonBlocking`, with protoIO 0.8.0),
+  which `read_data_file` now reads with; 0.19.0 brings `ScopedValue`, which holds the purity and root-held
+  scopes. The floor check (`src/protobase/floor.st`) probes the five; its refusal reads "protoBaseST 0.5.0
+  requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks ...". On protoST 0.17.6 it names all
+  five.
+
+### Added
+
+- **`read_data_file` reads the file, by open-then-verify** (phase 4, Task 21; `proto_db` rc6
+  `modules/base.py:153-200`; decision P4-99, retiring P2-4's refusal). After the path checks the file is opened
+  with `#(#read #nonBlocking)`, so a FIFO cannot hold up the open; an open file that is not a regular file is
+  `PBValidationError` "... is not a regular file"; its real location is taken from the descriptor and checked
+  against the module's directory again (where the platform cannot tell, the real path after the open must name
+  the very file opened: "... changed while it was opened"); the content is read from that descriptor. A missing
+  file raises the open's `FileDoesNotExist`. The five `protost-fd` rows of `tests/unit/registry_checklist.tsv`
+  are ported (`tests/unit/base_module.st`, and `tests/unit/base_module_swap.st`, whose swap between the check and
+  the open is made by a seam, never by timing).
+
 ### Documentation
 
 - **Learner review of the precondition chapters** (phase 4, Task 23, decision P4-98). Two subagent

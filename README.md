@@ -145,48 +145,37 @@ compared with rc6's recorded ones. Nothing writes semantic state yet (0.7.0). St
 
 ## Requirements
 
-protoBaseST 0.5.0 keeps the floor of the previous release.
+The code on this branch (phase 4, toward 0.6.0) raises the floor of protoBaseST 0.5.0 (protoST 0.17.0 with
+protoIO 0.7.1) to protoST 0.19.0 with protoIO 0.8.0.
 
 | Component | Version | Source |
 |---|---|---|
 | protoCore | v3.6.1 | https://github.com/numaes/protoCore |
-| protoIO | v0.7.1 | https://github.com/gamarino/protoIO |
-| protoST | v0.17.0 | https://github.com/gamarino/protoST |
+| protoIO | v0.8.0 | https://github.com/gamarino/protoIO |
+| protoST | v0.19.0 | https://github.com/gamarino/protoST |
 
-These are the minimum versions: protoST 0.17.0 is the floor, and it is checked when the package
+These are the minimum versions: protoST 0.19.0 is the floor, and it is checked when the package
 loads: on an older protoST, `Import from: 'protobase'` signals `PBNotSupportedError` ("protoBaseST
-0.5.0 requires protoST 0.17.0 or later (protoIO 0.7.1)", with the missing capabilities;
-`src/protobase/floor.st`). A TCP cluster needs it: its helping
+0.5.0 requires protoST 0.19.0 or later (protoIO 0.8.0)", with the missing capabilities;
+`src/protobase/floor.st`). protoST 0.19.0 brings `ScopedValue`, a value bound for the dynamic extent of a
+block, which holds the engine's two private scopes (inside a key extractor; the space root held) where no
+handler of the application sees them (decision P4-100). protoST 0.18.0, with protoIO 0.8.0, brings the
+identity of an open file (`BinaryFile >> stat`, `realPath`, `isSameFileAs:` and the open option
+`#nonBlocking`), with which `read_data_file` reads a module's data file as `proto_db` does (decision P4-99).
+A TCP cluster needs protoST 0.16.1 or newer: its helping
 waits run one message at a time (protoST S48), and protoIO 0.7.1 bounds a whole socket write by its
 timeout and reports how many bytes it wrote (S49), which together let `PBTcpTransport` end every
 turn, so an actor that waits while a connection is open is never buried under it (CHANGELOG,
 0.4.0, "Fixed"). The vector kernel calls protoST's `Float` fsum primitives (0.15.0) and its k-means
 distance primitive (0.16.0) directly; the Smalltalk kernel they replace is kept as the tests'
-oracle. The final 0.4.0 suite ran on protoST 0.16.1, protoCore 3.6.1 and protoIO 0.7.1 (the 0.3.0 release was
-tested on protoCore 3.6.0 with protoST 0.12.0); the 0.4.1 suite ran on protoST 0.17.0, protoCore 3.6.1 and
-protoIO 0.7.1 (315 passed, 0 failed, 3 skipped, with the interop venv). The vector benchmarks of 0.4.0 ran on
-0.16.0, whose vector primitives 0.16.1 keeps unchanged. For 0.5.0, the full suite on the release's code
-(commit d7ddd52, before the version strings changed) passed 432, failed 0 and skipped 1 (the numpy interop
-test) on protoST 0.17.6 with protoCore 3.7.1. On the floor, protoST 0.17.0 built with protoIO 0.7.1 and run on
-protoCore 3.7.1, a subset passed (177, 0 failed): the unit tests phases 1 to 3 added or changed, the
-conformance files, the rc6 comparisons, and the model, query and tutorial examples. The full suite was not run
-on 0.17.0, and nothing was run on protoCore 3.6.1.
+oracle. The phase-4 code was tested on protoST 0.19.0 (built from its tag against protoIO 0.8.0) with
+protoCore 3.7.1; see CHANGELOG, Unreleased, "Requirements", for the runs. protoBaseST 0.5.0's own runs:
+the full suite on the release's code (commit d7ddd52) passed 432, failed 0 and skipped 1 on protoST 0.17.6
+with protoCore 3.7.1, and a subset (177) passed on protoST 0.17.0 with protoIO 0.7.1.
 
-**Recommended: protoST 0.17.6**, the current release (0.17.2 fixed S51; no runtime change since
-0.17.3; 0.17.6 is a documentation release). S51: on arm64, notably
-macOS on Apple silicon, a message sent to an actor could be left in its mailbox unscheduled, so a
-program waiting on the reply hung (measured on loaded macOS runners: about 1 run in 7,500 before
-the fix, none in 183,271 runs after it). Every protoBaseST write goes through the space's round
-runner, an actor (and the cluster roles and transports are actors too), so it is exposed to that
-hang. The floor stays protoST 0.17.0, since 0.17.2 to 0.17.6 change no API used here.
-protoCore 3.7.0 (2026-12-11, SOVERSION 5, no API change) also works: on 2026-12-12 a subset ran on
-protoST 0.17.5 built against protoCore 3.7.0 and passed (the tutorial lessons including both Python
-interop lessons, the floor and immutability checks, the README quick start, three conformance
-files, the TCP burial reproducers of S48, and the six workshop exercises). The full 0.4.1 suite
-has not been re-run on 0.17.5 or on protoCore 3.7.0.
-
-Build protoST 0.17.0 against protoCore 3.6.1 and protoIO 0.7.1 (see its own README); it provides
-`lib/decimal.st`, `lib/calendar.st`, `lib/uuid.st`, the fixes for protoST issues S37 to S49,
+Build protoST 0.19.0 against protoCore 3.6.1 or newer and protoIO 0.8.0 (see its own README); it provides
+`ScopedValue` (0.19.0), the open-file identity of `BinaryFile` and its option `#nonBlocking` (0.18.0),
+`lib/decimal.st`, `lib/calendar.st`, `lib/uuid.st`, the fixes for protoST issues S37 to S51,
 `BinaryFile >> linkCount` and `FileReference >> realPath` (the hard-link refusal and the lock
 naming of the cluster logs), the exact `Fraction` comparison and the ByteArray primitive that
 reads an unsigned Integer of any width from bytes (both from protoST 0.14.0), the `Float` fsum and
@@ -352,7 +341,7 @@ the file. [docs/deviations.md](docs/deviations.md) lists all of them and the cos
 
 ## Running the tests
 
-The tests need protoST 0.17.0 or newer (see Requirements). Point `PROTOST` at the binary:
+The tests need protoST 0.19.0 or newer (see Requirements). Point `PROTOST` at the binary:
 
 ```sh
 export PROTOST=../protoST/build_release/protost      # default: protost from PATH

@@ -1,7 +1,10 @@
 "-- floor.st: the protoST floor of protoBaseST, checked when the package loads --
 
-protoBaseST 0.5.0 needs protoST 0.17.0 (with protoIO 0.7.1; README, Requirements). On an older
-protoST it does not fail at once: the TCP sender's write timeout asks ConnectionTimedOut for
+protoBaseST 0.5.0 needs protoST 0.19.0 (with protoIO 0.8.0; README, Requirements). On an older
+protoST it does not fail at once with a word naming the cause: below 0.19.0 the purity and root-held
+scopes (preconditions.st, decision P4-99) find no ScopedValue; below 0.18.0 read_data_file
+(modules/base.st) cannot open a data file without blocking nor check the open file (BinaryFile >>
+stat, realPath, isSameFileAs:); the TCP sender's write timeout asks ConnectionTimedOut for
 bytesWritten, which protoST 0.16.0 does not answer, and a frame is then dropped without a word
 naming the cause; below 0.15.0 the first vector score signals MessageNotUnderstood; below 0.17.0
 the write-once publishers' compareAndSet:from:to: is not understood. So the floor
@@ -19,20 +22,38 @@ The class keeps no state."
 Import from: 'protobase/errors'.
 
 Object subclass: #PBFloor.
-PBFloor comment: 'The protoST floor of protoBaseST (0.17.0, with protoIO 0.7.1), checked when the package loads (check). Class side only; no state.'.
+PBFloor comment: 'The protoST floor of protoBaseST (0.19.0, with protoIO 0.8.0), checked when the package loads (check). Class side only; no state.'.
 
 "The requirement the refusal states, word for word."
 PBFloor class >> requirement
-  ^ 'protoBaseST 0.5.0 requires protoST 0.17.0 or later (protoIO 0.7.1)'.
+  ^ 'protoBaseST 0.5.0 requires protoST 0.19.0 or later (protoIO 0.8.0)'.
 
 "The capabilities the floor guarantees, as an Array of { description. block answering whether
  this protoST has it }. A global missing altogether (an older protoST) is a missing capability,
- never an error of the probe."
+ never an error of the probe. The open option is probed by opening the working directory for reading
+ with #(#read #nonBlocking) and closing it: a protoST that knows the option opens it, or refuses it with
+ FileSystemError (a directory on Windows, an unreadable one); one that does not signals Error for the
+ option before anything is opened."
 PBFloor class >> probes
-  | float timedOut |
+  | float timedOut scoped binary |
   float := Smalltalk at: #Float ifAbsent: [nil].
   timedOut := Smalltalk at: #ConnectionTimedOut ifAbsent: [nil].
+  scoped := Smalltalk at: #ScopedValue ifAbsent: [nil].
+  binary := Smalltalk at: #BinaryFile ifAbsent: [nil].
   ^ {
+    { 'ScopedValue class >> default:, ScopedValue >> value:during: and value (protoST 0.19.0)'.
+      [scoped notNil and: [(scoped respondsTo: #default:)
+        and: [(scoped canUnderstand: #value:during:) and: [scoped canUnderstand: #value]]]] }.
+    { 'BinaryFile >> stat (protoST 0.18.0)'.
+      [binary notNil and: [binary canUnderstand: #stat]] }.
+    { 'BinaryFile >> realPath (protoST 0.18.0)'.
+      [binary notNil and: [binary canUnderstand: #realPath]] }.
+    { 'BinaryFile >> isSameFileAs: (protoST 0.18.0)'.
+      [binary notNil and: [binary canUnderstand: #isSameFileAs:]] }.
+    { 'BinaryFile class >> open:options: with #nonBlocking (protoST 0.18.0)'.
+      [binary notNil and: [
+        [(binary open: '.' options: #(#read #nonBlocking)) close. true]
+          on: Error do: [:e | e return: (e isKindOf: FileSystemError)]]] }.
     { 'Object >> compareAndSet:from:to: (protoST 0.17.0)'.
       [Object canUnderstand: #compareAndSet:from:to:] }.
     { 'ConnectionTimedOut >> bytesWritten (protoST 0.16.1, protoIO 0.7.1)'.
@@ -59,7 +80,7 @@ PBFloor class >> refusalFor: anArray
   anArray doWithIndex: [:each :i |
     i > 1 ifTrue: [stream nextPutAll: ', '].
     stream nextPutAll: each].
-  stream nextPutAll: '. Build protoST 0.17.0 or later against protoIO 0.7.1 (README, Requirements).'.
+  stream nextPutAll: '. Build protoST 0.19.0 or later against protoIO 0.8.0 (README, Requirements).'.
   ^ stream contents.
 
 "Answers true on the floor or above it; else signals PBNotSupportedError with refusalFor: of what

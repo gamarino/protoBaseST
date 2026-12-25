@@ -8,7 +8,6 @@
 #                                                    tests/lib/checklist_rows.sh)
 #   deferred  <task 1..16 of the phase-2 plan>  <reason>   the task that ports it (the plan has a
 #                                                    '### Task <n>:' heading for it)
-#   deferred  <protost-fd>  <reason>           the open file's real path, type and identity, which protoST must provide first (P2-4); stays deferred under PHASE2_FINAL
 #   deferred  <phase-3 | phase-5>  <reason>          a later phase of the programme ports it:
 #                                                    phase 3 the semantic layer (descriptors, implicit
 #                                                    parents of semantic classes), phase 5 installs,
@@ -49,9 +48,9 @@ NA="Python-only API"
 for row in $(grep -o -E '^\| *P2-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null | grep -o -E 'P2-[0-9]+' | sort -u); do
     NA="$NA|deviation: $row"
 done
-CHECKLIST_FINAL="${PHASE2_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-3 phase-5 protost-fd" \
+CHECKLIST_FINAL="${PHASE2_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-3 phase-5" \
     checklist_run "$TABLE" "$REPO/docs/superpowers/plans/2026-12-19-phase2-registry-read.md" 2 16 1 \
-    "$NA" registry_check "phase-3 phase-5 protost-fd" || exit 1
+    "$NA" registry_check "phase-3 phase-5" || exit 1
 
 CASES="$REPO/tests/conformance/vectors-resolution/cases.json"
 [[ -f "$CASES" ]] || { echo "NOTE: no resolution vectors yet ($CASES)"; exit 0; }

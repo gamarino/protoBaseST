@@ -630,18 +630,21 @@ collections with writes, and `PBCountedSet` since Task 22.
   with supertypes (here <C> class >> supertypes ^ #('<type name>'))"). For an extension this is rc6's rule with a Smalltalk text; a Python
   semantic class may subclass another semantic class (its bases become supertypes), which protoBaseST spells with
   `supertypes` instead (P2-21 (a)). *Tests:* `tests/unit/registry_equality.st`, `tests/unit/declarations.st`.
-- **The module `base`: `read_data_file` checks the path, then refuses** (phase 2, Task 10; decision P2-4;
+- **The module `base`: `read_data_file`** (phase 2, Task 10; the read since phase 4, Task 21, decision P4-99;
   `src/protobase/modules/base.st`). `PBBaseModule` declares `base` as `proto_db`'s `modules/base.py` does (no
   dependencies, one extension of the registry name `base`, one definition `read_data_file`), and
   `PBDataFile` runs its checks in its order with its texts: the asking module (R208), the module in the
   registry ("read_data_file(): module 'm' is not in the registry ('base', 'm')", the key as Python's tuple),
   its directory, and the path (not a non-empty str, a NUL character, absolute in POSIX or Windows form, a
   real path outside the directory: `base.py:123-150`'s texts, compared whole in `tests/unit/base_module.st`
-  with the texts recorded from rc6). Where `proto_db` then opens the file and verifies the open descriptor,
-  protoBaseST refuses with `PBNotSupportedError` "read_data_file(): reading '<path>' of module '<m>' needs the
-  real path, type and identity of an open file, which protoST does not provide yet (…)": no content is
-  answered, a missing file is not `OSError`, and a FIFO or a directory is not "not a regular file", since the
-  type is checked on the open descriptor (not-done.md; the request is
+  with the texts recorded from rc6). It then reads the file as `proto_db` does (`base.py:153-200`): opened
+  without blocking (`#(#read #nonBlocking)`), refused unless the open file is a regular file, its real location
+  taken from the descriptor (`BinaryFile >> realPath`; where that is `nil`, the real path after the open,
+  accepted only when `isSameFileAs:` says it names the file opened) and checked again, and the content read
+  from that descriptor. A missing file raises the open's `FileDoesNotExist` (Python's `FileNotFoundError`), and
+  any other failure of the open its `FileSystemError` (Python's `OSError`): the class is protoST's, the moment
+  the same. *Retired (phase 4, Task 21; P4-99):* the `PBNotSupportedError` that refused every path after the
+  checks until protoST gave an open file's type, real path and identity (P2-4;
   [proposals/2026-12-19-protost-open-file-identity.md](proposals/2026-12-19-protost-open-file-identity.md)).
   Six more differences, each because the Smalltalk cause differs. (1) The asking module is found through
   the views the registry passes to methods, since protoST has no `thisContext`: a view a method runs on
