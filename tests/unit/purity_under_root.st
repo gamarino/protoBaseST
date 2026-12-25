@@ -1,4 +1,4 @@
-"EXPECT: ok 54"
+"EXPECT: ok 80"
 "No user code under the space root (phase 4, Task 13; proto_db v2.0.0rc6 spec P-C, R24, R49, section 12 item
  3; ported from tests/unit/test_no_user_code_under_lock.py).
 
@@ -9,8 +9,11 @@
  root in the group mode): the
  extractor must have run (the preparation computed A's keys in the caller, R24) and never inside the round
  nor with the root held. The reapplied index must hold exactly what a fresh build over the final elements
- holds. Every case runs standalone (PBObjectSpace) and in the group mode (PurityGroupSpace: a filler commit
- first in every round, so A's commit is decided by the diff and reapplied under the root).
+ holds. Every case runs standalone (PBObjectSpace), in the group mode (PurityGroupSpace: a filler commit
+ first in every round, so A's commit is decided by the diff and reapplied under the root) and, since phase 4
+ Task 19, in the cluster mode (PurityClusterSpace: a one-node cluster whose commits to 'db' are preceded, after
+ their pre-pass, by a filler commit, so the round validates by the diff and reapplies under the write
+ permission with the root held).
  protoBaseST's RepeatedKeysDictionary is no mergeable collection (P4-10): its rc6 case has no counterpart.
  test_user_code_entry_points_refuse_to_run_with_the_space_root_held asserts the semantic layer's entry points
  (phase 5) and its extractor half is in tests/unit/extractor_purity.st.

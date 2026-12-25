@@ -11,8 +11,8 @@
  one) committed to: 7, its segments' bytes unchanged; a version-7 space (rc6's catalog vector): a second
  commit is accepted (pre-flight F6), 7; a version-8 space (rc6's attribution vector): 8, never lowered;
  replaceRoot: of a lower version refused; the frozen version-6 space of rc6 (written by rc4) opens without
- migration and its first commit publishes 7 (R52); a cluster round's root stays version 4 until Task 19
- (pre-flight F7). The patched-constant cases of rc6 (a reader limited to versions 2 to 6, the root floor
+ migration and its first commit publishes 7 (R52); a cluster round's root is version 7 on a version-4 or
+ version-7 base (Task 19; it stayed 4 until then, pre-flight F7). The patched-constant cases of rc6 (a reader limited to versions 2 to 6, the root floor
  lowered to 4) redefine the PBFormat methods for the check and restore them (as rc6's mock.patch and
  monkeypatch do)."
 Import from: 'protobase'.

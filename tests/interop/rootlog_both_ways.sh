@@ -3,7 +3,8 @@
 # (1) protoBaseST to proto_db: _st_cluster_space.st write runs three nodes on one directory; for
 #     each cluster/<n>.roots they wrote, proto_db's RootsLog(path).load() (py_rootlog.py load)
 #     equals what protoBaseST decodes (load-log): accepted, committed, promise, top, rejoined.
-#     Each log is of log format 2 (proto_db writes 3 only for a root of storage format 5).
+#     Each log is of log format 3: a cluster's roots are version 7 since phase 4 Task 19, logged as
+#     kind-7 entries (rootlog_v3_both_ways.sh covers the raise from 2 to 3 both ways).
 # (2) proto_db to protoBaseST: py_rootlog.py write appends promises, accepted and committed roots
 #     (the empty space among them) and the rejoined marker through proto_db's API; protoBaseST
 #     loads the same values. protoBaseST appends the same sequence through PBAcceptorLog's API
@@ -28,7 +29,7 @@ st write "$SPACE" "$TMP/st.json" "$TMP/st-fields.txt" > /dev/null || fail "_st_c
 for n in n0 n1 n2; do
     log="$SPACE/cluster/$n.roots"
     [[ -f "$log" ]] || fail "protoBaseST wrote no $log"
-    [[ "$("$PY" "$HERE/py_rootlog.py" format "$log")" == "2" ]] || fail "$n.roots is not of log format 2"
+    [[ "$("$PY" "$HERE/py_rootlog.py" format "$log")" == "3" ]] || fail "$n.roots is not of log format 3"
     "$PY" "$HERE/py_rootlog.py" load "$log" > "$TMP/py-$n.txt" || fail "proto_db could not load $n.roots"
     st load-log "$log" > "$TMP/st-$n.txt" || fail "protoBaseST could not load $n.roots"
     diff "$TMP/py-$n.txt" "$TMP/st-$n.txt" || fail "$n.roots: proto_db (<) and protoBaseST (>) load other values"
@@ -36,7 +37,7 @@ for n in n0 n1 n2; do
 done
 # The holder logs its own commits (acceptor.st, R67): some log holds a committed root. Which
 # nodes learnt which roots depends on the run, so nothing more is asserted per node.
-cat "$TMP"/py-n?.txt | grep -q '^committed [1-9][0-9]* 4 ' || fail "no acceptor log holds a committed root"
+cat "$TMP"/py-n?.txt | grep -q '^committed [1-9][0-9]* 7 ' || fail "no acceptor log holds a committed version-7 root"
 
 # (2)
 "$PY" "$HERE/py_rootlog.py" write "$TMP/py.roots" > /dev/null || fail "py_rootlog.py write exited $?"

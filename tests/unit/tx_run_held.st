@@ -19,6 +19,10 @@ DropStub >> setTrace: anAtom
   trace := anAtom.
 DropStub >> _dropKept: aCaller
   trace swap: [:old | old , { { #drop. aCaller } }].
+"The stub space traces no commits (PBObjectSpace >> _traceCommit:, which run:retries:backoff: calls for each
+ conflicted attempt since phase 4 Task 19)."
+DropStub >> _traceCommit: anArray
+  ^ self.
 
 PBDatabase subclass: #ScriptedDb instanceVariableNames: 'script trace'.
 ScriptedDb class >> script: anArray trace: anAtom

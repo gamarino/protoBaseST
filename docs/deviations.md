@@ -450,8 +450,7 @@ collections with writes, and `PBCountedSet` since Task 22.
   `tests/unit/module_spelling.st` ("a database that does not list a module whose class signals builds its
   registry" and the checks around it). *Cost:* a module that names a
   definition like a view selector is read through `at:` only. The acceptor log of
-  log format 3 is still refused at its header (protoBaseST writes log format 2 and never a kind-7
-  entry). The resolution is `PBResolution` (phase 2: C3 over object parents and registry
+  log format 3 is read and written since phase 4 Task 19 (see "Acceptor log format 3" below). The resolution is `PBResolution` (phase 2: C3 over object parents and registry
   names, positions `{k. j}`, the super-send core), the module declarations and the registry built from
   them are `PBModuleDeclaration` and `PBRegistry` (Task 4); the registry roots are read as registry
   state (`PBRegistryRoots`, `PBModuleList >> entries` and `names`, `PBRegistryCatalog >> at:` and `names`,
