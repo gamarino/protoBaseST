@@ -123,7 +123,13 @@ ScenarioOps class >> read: aMethod on: c args: anArgs
   | arg |
   arg := [:i | anArgs at: i].
   aMethod = 'get_at' ifTrue: [^ c getAt: (arg value: 1)].
-  aMethod = 'get' ifTrue: [^ c getAt: (arg value: 1) default: nil].
+  aMethod = 'get' ifTrue: [
+    "rc6's c.get(k) is two methods: Dictionary's and HashDictionary's get(key, default=None), which
+     protoBaseST spells getAt:default:, and RepeatedKeysDictionary's get = get_at (dictionaries.py:641, no
+     default), which it spells getAt: (decision P4-93). The class is told as rc6's alias is: by the receiver's
+     class."
+    (c isKindOf: PBRepeatedKeysDictionary) ifTrue: [^ c getAt: (arg value: 1)].
+    ^ c getAt: (arg value: 1) default: nil].
   aMethod = 'has' ifTrue: [^ c has: (arg value: 1)].
   aMethod = 'count_of' ifTrue: [^ c countOf: (arg value: 1)].
   aMethod = 'len' ifTrue: [^ c size].
