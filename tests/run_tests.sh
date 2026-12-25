@@ -34,6 +34,8 @@
 # A successful run whose last line starts with "SKIP: " counts as skipped. A passing test may also
 # print justified per-item skips (lines starting with "SKIP: " before its last line): they are
 # shown under its PASS line, so a skip is always visible where the run is read.
+# A failed *.st test's stdout lines that start with "FAIL" (the checks it reported failed) are shown
+# under its FAIL line, so a failure seen once names its check.
 # Each *.sh file passes with exit 0, is skipped with exit 77, and fails otherwise. The lines of a
 # passing *.sh file's output that start with "NOTE: " or "SKIP: " are shown under its PASS line (a workaround
 # a test relies on is stated where the run is read, never hidden).
@@ -162,6 +164,9 @@ run_st() {
             return 0
         fi
         echo "FAIL: $(rel "$file"): expected [$expected], got exit=$rc last=[$last] stderr=[$errtext]"
+        # The checks the test reported failed (_check.st 'FAIL <label>', _lesson.st 'FAIL - <label>'), so a
+        # failure that happens once names its check in the log.
+        printf '%s\n' "$out" | grep '^FAIL' | head -n 20 | sed 's/^/    /'
         return 1
     fi
     if [[ $rc -ge 124 ]]; then

@@ -432,6 +432,15 @@
 
 ### Fixed
 
+- **`examples/cluster/14_three_nodes.st` no longer depends on which member joins first** (phase 4, Task 24).
+  Its check "no rejoin needed a ballot" failed under load: 42 of 608 runs beside six heavy test files (load
+  average about 9 on 12 cores), the failure Task 21 saw once. The cause was the example's order, not the
+  engine: it read the space (`listDatabases`) before waiting for every member to join, the read took a term,
+  and a member whose first start was still gathering then saw that term and completed by a ballot round
+  (`proto_db` rc6's "rootless" case of `_rejoin_decision`, which it documents as intended). The read now
+  follows the wait; 0 failures in 523 runs under the same and a heavier load. Chapter 14 quotes the new order
+  and explains it. `tests/run_tests.sh` now shows, under a failed test's FAIL line, the lines the test printed
+  that start with "FAIL", so a failure seen once names its check (`tests/runner/selftest.sh` checks it).
 - **`tests/unit/cluster_commit_path.st`: the "PBFileStorage: a write is in progress on this storage" failure
   is unreproduced on `main`** (phase 4, Task 1). With a075d2c (check (2) after `sync:`) and the 0.5.0
   `unlockRoot` release, it failed 0 times in 820 runs: 200 beside 12 (`nproc`) CPU-bound protoST

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Self-test of tests/run_tests.sh: the runner must fail on a wrong error, a bare EXPECT-ERROR, a
 # broken import, a parse error, a missing path and an empty tree, and pass the right cases; it must
-# show the SKIP lines a passing test prints.
+# show the SKIP lines a passing test prints and the FAIL lines a failed test prints.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUNNER="$HERE/../run_tests.sh"
@@ -30,5 +30,11 @@ if "$RUNNER" "$FIX/inner_skip.st" 2>&1 | grep -q '^    SKIP: item one: a justifi
     echo "ok: a passing test's SKIP lines are shown"
 else
     echo "WRONG: a passing test's SKIP lines are not shown"; bad=1
+fi
+# A failed test names the checks it reported failed (its "FAIL" lines), not only its last line.
+if "$RUNNER" "$FIX/failed_check.st" 2>&1 | grep -q '^    FAIL - the second check: expected true, got false$'; then
+    echo "ok: a failed test's FAIL lines are shown"
+else
+    echo "WRONG: a failed test's FAIL lines are not shown"; bad=1
 fi
 exit $bad

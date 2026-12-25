@@ -11,6 +11,8 @@
    cluster/<node id>.roots, to its coordinator;
  - a brand-new cluster forms by itself: each member's empty log is answered 'new' by the
    others and gets its rejoined marker; stats reports it healthy and no longer rejoining;
+ - the first read waits until every member joined: a term taken earlier would make a member still
+   gathering complete by a ballot round;
  - a write permission comes from the owner of a term, and the low 12 bits of the term are the
    owner's rank.
 
@@ -47,7 +49,6 @@ spaces := nodes collect: [:node |
   PBObjectSpace storage: (PBFileStorage clusterPath: dir pathString) coordinator: node].
 lesson check: 'each node has its acceptor log in cluster/'
   isTrue: (ids allSatisfy: [:id | (dir / 'cluster' / (id , '.roots')) exists]).
-lesson check: 'the space is empty' is: spaces first listDatabases equals: #().
 
 "A new cluster forms by itself: each empty log is completed as a first start."
 "Waiting is a condition polled every 10 ms, for at most 60 s; never a fixed sleep."
@@ -60,6 +61,12 @@ lesson check: 'every node finishes joining'
 stats := nodes collect: [:node | node stats].
 lesson check: 'every node is healthy' isTrue: (stats allSatisfy: [:s | (s at: 'healthy') and: [(s at: 'fenced') not]]).
 lesson check: 'no rejoin needed a ballot' isTrue: (stats allSatisfy: [:s | (s at: 'rejoin_ballots') = 0]).
+
+"The first read comes only now. A read asks the owner of a term for a lease, and the term it takes is a
+ promise its granters report: a member whose first start were still gathering would then find a term seen,
+ and would complete by a ballot round instead ('rootless', proto_db's rule), correctly but by another path.
+ Reading after every member joined is what makes the check above hold whatever the timing."
+lesson check: 'the space is empty' is: spaces first listDatabases equals: #().
 
 "A write permission. The commit path asks for it (Task 23); here we ask by hand, to watch."
 permit := nodes first _permit waitWithin: 60000.

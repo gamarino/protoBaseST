@@ -67,7 +67,6 @@ spaces := nodes collect: [:node |
   PBObjectSpace storage: (PBFileStorage clusterPath: dir pathString) coordinator: node].
 lesson check: 'each node has its acceptor log in cluster/'
   isTrue: (ids allSatisfy: [:id | (dir / 'cluster' / (id , '.roots')) exists]).
-lesson check: 'the space is empty' is: spaces first listDatabases equals: #().
 ```
 
 `PBFileStorage clusterPath:` opens a storage that may hold a cluster's files; `PBFileStorage
@@ -124,6 +123,20 @@ lesson check: 'no rejoin needed a ballot' isTrue: (stats allSatisfy: [:s | (s at
 A member's `stats` is a `Dictionary` with `proto_db`'s names: the health keys (`'healthy'`,
 `'fenced'`, `'tier_failed'`, `'rejoining'`, `'rejoin_blocked'`, `'failure'`) and the counters
 (chapter 16).
+
+Only now does the lesson read the space:
+
+```smalltalk
+lesson check: 'the space is empty' is: spaces first listDatabases equals: #().
+```
+
+The order matters. A read asks the owner of a term for a lease, so the first read takes a term, and
+the members that grant it keep it as a promise. A member whose first start is still gathering would
+then find a term seen and could not complete as a first start: it completes by a ballot round
+instead (`proto_db`'s "rootless" case, counted in `'rejoin_ballots'`). That is correct, only another
+path. Reading before every member joined made the check above depend on which member was faster,
+and under load it failed about once in fifteen runs; reading after the wait makes it hold whatever
+the timing.
 
 ## A write permission, by hand
 
