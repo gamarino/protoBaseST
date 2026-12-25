@@ -9,8 +9,8 @@ cluster) say so where the release matters.
 The rule behind the whole list is the design spec's: **refuse, never diverge**. A value, type,
 version or operation the prototype cannot handle exactly signals an explicit error naming it. It
 never stores something else in its place, and it never lets a commit through where `proto_db` would
-refuse it. Until a collection's fine units land (ranges in phase 4's Task 15; sets, counted sets and
-repeated-keys dictionary reads landed in Task 11, list positions in Task 12, index keys and groups in Task 13) it may conflict
+refuse it. Until a collection's fine units landed (sets, counted sets and repeated-keys dictionary reads in phase 4's
+Task 11, list positions in Task 12, index keys and groups in Task 13, ranges in Task 15) it could conflict
 where `proto_db` composes (a coarser unit, rule P-A of `proto_db`'s precondition model: an extra conflict,
 never a lost update).
 
@@ -190,8 +190,8 @@ explicit.
   intentions (P4-36): rc6 keeps one, which here would grow with every commit. (4) A-7 runs in the commit's
   preparation, in the caller, walking the written values, not in the encoder (the saves stay on the round
   runner, P4-47), and only the committing transaction's links record (P4-42); rc6's "saved early"
-  variant needs a transaction `save`, which protoBaseST has not (P4-44). (5) A pager window over a linked
-  version records `#whole` where rc6 records a range (Task 15). (6) The commit validates `#rootPresence` by
+  variant needs a transaction `save`, which protoBaseST has not (P4-44). (5) *Retired (phase 4, Task 15):* "a pager window
+  over a linked version records `#whole` where rc6 records a range"; a window now records rc6's range (P4-84). (6) The commit validates `#rootPresence` by
   class identity with the base value's class, where rc6 compares the type name: a registered name belongs to
   one class, so the two agree, and no application code runs under the root (P4-39).
 - **The commit protocol: what differs from rc6** (phase 4, Task 10; decisions P4-46 to P4-52). The protocol
@@ -200,8 +200,8 @@ explicit.
   maps with the written atoms before it takes the root lock (P4-47); rc6 persists them in the pre-pass. Same
   outcome, same bytes. (2) A cluster commit has no pre-pass until Task 19 (P4-48): its preconditions are
   checked fully against the base under the write permission, as before Task 10. *Cost*: a cluster commit
-  compares its whole read log under the permission. (3) A range precondition (Task 15) has no delta
-  validation: a log that holds one is `PBUnexpectedError`, as its full validation already is.
+  compares its whole read log under the permission. (3) *Retired (phase 4, Task 15):* "a range
+  precondition has no delta validation". Ranges are validated by the diff and fully, as rc6's (P4-84).
 - *Retired (phase 4, Task 8 fix round 1):* **An atom has no transaction context** (P4-34 as first
   written). An atom a transaction's factory makes now belongs to that space's storage, as rc6's
   `context`, and a new version of it to the same storage; committing it in another space is
@@ -1632,14 +1632,9 @@ prepared keys (its table travels with the index set, P4-66). A protoST dynamic s
 difference (decisions.md, [Proposals to protoST](decisions.md#proposals-to-protost); shipping 0.6.0 with the
 residue awaits the maintainer's ruling, P4-73).
 
-**`PBCollectionScan on:` records `#whole` when it is built (phase 4, Task 13 fix round 2; P4-69).** rc6's
-`CollectionScanPlan` records nothing when it is made: its `window` and `exact_rows` record when they read
-`count`, its `do:` when it iterates, and its `estimate` reads through `engine_reads`. protoBaseST records the
-linked collection's `#whole` unit in `PBCollectionScan on:`, as `asQueryPlan` does, so a scan built and then only
-estimated or explained has declared the whole collection where rc6 declares nothing (`explain` records in rc6 as
-well). *Cost:* a safe over-record: such a transaction may conflict on a change rc6 would let it commit through,
-and never commits through a change rc6 would refuse. The planner's own scan (`_engineOn:`) records nothing, so
-planned queries record as in rc6.
+*Retired (phase 4, Task 15; P4-83):* "`PBCollectionScan on:` records `#whole` when it is built". It now records
+nothing, as rc6's `CollectionScanPlan`: its window, `exactRows`, `do:` and `explain` record what they read, and a
+`PBDictionary` window records the range of keys it reveals (R68).
 
 **`PBInterceptionError` has no `proto_db` counterpart (phase 4, Task 13; P4-74).** It is the `PBUserError` the
 loud interception of the probes signals (the entry above); rc6 needs none, since no handler sees its

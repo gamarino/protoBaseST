@@ -780,6 +780,7 @@ buckets of key-value tuples):
 | `setAt: k value: v`, `removeAt: k` | `removeAt:` of an absent key answers a new version with the same content. |
 | `keys`, `values`, `items`, `keysAndValuesDo:`, `do:` | `items` are Associations. `PBDictionary` iterates in key order, `PBHashDictionary` in hash order. |
 | `PBDictionary >> keyAtPosition: i` | The key at the 0-based position `i` in key order, in O(log n) by the node counts; a negative `i` counts from the end (P4-8). Out of range: `PBValidationError` ('Dictionary position 6 out of range for a dictionary of 6'), and so is a position that is not an Integer. `PBDictionary` only, as `proto_db`'s `Dictionary`: a hash order has no reference. |
+| `PBDictionary >> keysAfter: aKey`, `keysAfter: aKey do: aBlock` | The keys after aKey in key order (an Array), or walked lazily into aBlock, which may leave early. aKey need not be a key. `PBDictionary` only (pre-flight F17): a hash order has none to walk. On a linked version each step records the range from aKey (inclusive) to the key about to be given, and an exhausted walk the range from aKey to the end (R68, P4-85). |
 | `PBDictionary >> positionOf: k` | The 0-based position of `k` in key order, in O(log n); `k` is found by its order key. An absent key is `PBValidationError` ('The key 35 is not in the PBDictionary', A-4). |
 
 **PBSet**: `add:`, `remove:`, `has:`, `union:`, `intersection:`, `difference:` (the operand is a
@@ -962,7 +963,9 @@ What a linked version's reads record:
 | `intersection:` | | `#whole` of the root | | | |
 | a negative position, one the version appended, one outside the list (`getAt:`, `setAt:value:`); `insertAt:value:`, `removeAt:`, `appendFirst:`, `sliceFrom:to:`, `head:`, `tail:` | | | | | `#whole` of the root (A-1, R14); the structural operations mark the version whole, so it is published as is and later reads record nothing (R19) |
 | `indexNames` (phase 4, Task 13) | `#indexDefs` of the root, with the token of the base's index definitions (R25, B5) | the same | the same | the same | the same |
-| a planned query (`PBPlanner plan:...`, `PBQuery`) | `#indexDefs`; then an equality lookup (`==`, `'in'`) a `PBEqualityIndex` or `PBRangeIndex` of the collection answers, under any filter, sort, limit, union or intersection: `#indexGroup` of each key looked up, with the token of the base's group (R28, B4); any other plan: `#whole` | the same | the same | the same | the same |
+| a planned query (`PBPlanner plan:...`, `PBQuery`) | `#indexDefs`; then an equality lookup (`==`, `'in'`) a `PBEqualityIndex` or `PBRangeIndex` of the collection answers, under any filter, sort, limit, union or intersection: `#indexGroup` of each key looked up, with the token of the base's group (R28, B4); a scan of a `PBRangeIndex` by `<`, `<=`, `>`, `>=` or a `between`: the `PBKeyRange` of the index keys it scanned (R68); a limit directly over the scan of a `PBDictionary`: the range of keys from the first to the last the window gives (by offset too, A-2), nothing for an empty window, `#whole` when it reaches the end; a vector search and any other plan: `#whole`; the query cache is absent (IQ3) (Task 15, P4-84) | the same | the same | the same | the same |
+| `keysAfter: aKey`, `keysAfter: aKey do: aBlock` (Task 15, `PBDictionary` only, F17) | the range from aKey (inclusive) to the last key given, widened as the walk goes; to the end when it is exhausted (R68, P4-85) | | | | |
+| `rootNames` of a transaction | `#rootNames` (no `rootNamesAfter:` on a transaction, F16) | | | | |
 | `addIndex:`, `removeIndex:` | `#indexDefs`, then `#whole` (the version is whole, R26) | the same | the same | the same | the same |
 | every other read: `size`, `count`, `isEmpty`, `notEmpty`, `do:`, `elements`, `keys`, `values`, `items`, `keysAndValuesDo:`, `totalCount`, `indexes`, `getIndex:` (also `#indexDefs`), `asQueryPlan`, `validate`, `keyAtPosition:`, `positionOf:`, and the atom protocol's `state` and `stateAt:` | `#whole` of the root (P-B) | `#whole` | `#whole` | `#whole` | `#whole` |
 
@@ -1010,6 +1013,8 @@ v2.0.0rc6). Nothing here runs user code (P-C).
 | `isFine` | Whether the kind counts toward the escalation (`#key #element #count #records #position #indexGroup`). |
 | `PBKeyRange root: r index: i low: l high: h lowInclusive: a highInclusive: b` | A range invariant (R67) over the Dictionary's own keys (`index` nil) or a range index. l and h are `PBOrderKey`s, `nil` when unbounded. A value. |
 | `includesOrderKey: anOrderKey` | Whether the order key lies inside the range. |
+| `isViolatedBy: aCollection` | Whether one of the keys of aCollection lies inside the range, by order key (the delta check of a range, P4-84). |
+| `unit` | The `#range` unit of the range (its root, index and itself as the key), as a conflict names it. |
 | `PBTokens of: aValue` | The token (R6): `#absent` for `PBTokens missing`, an atom's `PBAtomPointer` (never loaded), else the exact token, with the atoms' pointers when the value holds atoms. |
 | `PBTokens same: a as: b`, `PBTokens absent`, `PBTokens missing` | Whether two tokens denote one value (by value: R7); the absent token; the value an absent name reads as (`PBTxState missing`). |
 | `PBReadLog empty`, `PBReadLog wholeToken: aBlock` | An empty log. `aBlock value: aRootName` answers the expected token of a root's `#whole` unit when it escalates (`nil` without a block). |
@@ -1974,7 +1979,7 @@ argument is `PBValidationError`:
 
 | Constructor | Meaning |
 |---|---|
-| `PBCollectionScan on: aCollection`, `aCollection asQueryPlan` | Every element, in the collection's order. Both record `#whole` on a linked collection (the scan's window and `exactRows` read it; Task 13 fix round 1, P4-69). A `PBList` and a `PBDictionary` window by position (rank access); the hash collections do not. |
+| `PBCollectionScan on: aCollection`, `aCollection asQueryPlan` | Every element, in the collection's order. `PBCollectionScan on:` records nothing when it is made, as rc6's (P4-83): its `do:`, `exactRows` and `explain` record `#whole` on a linked collection, and its window records what it reads (a `PBDictionary` the range of keys it gives, a `PBList` `#whole`); `asQueryPlan` records `#whole`. A `PBList` and a `PBDictionary` window by position (rank access); the hash collections do not. |
 | `anIndex plan: aTerm`, `anIndex orderedPlan: aKeySpec descending: aBoolean` | A `PBIndexPlan`; `PBIndexPlan index:term:part:` builds one from a `PBIndexPart` (`kind:producer:`, `kind:producer:estimate:details:`), which a plan without a term needs an estimate for. A weighted index's plans have rank access. |
 | `PBFilter source: aPlan terms: anArray` | The rows for which the conjunction of the expressions holds (`PBExpression compile:`; the 0.1 list syntax works). One term over an index's ordered scan that the index answers windows by rank. |
 | `PBBlockFilter source: aPlan predicate: aPBBlockPredicate` | The rows the block accepts. |

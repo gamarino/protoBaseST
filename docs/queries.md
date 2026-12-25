@@ -797,8 +797,25 @@ preparation. A collection built from new and assigned to the root replaces it, c
 **Lookups read groups.** An equality lookup the planner answers with a `PBEqualityIndex` or a
 `PBRangeIndex` of the collection (`==` or `'in'`, under any filter, sort, limit, union or intersection)
 records the `#indexGroup` unit of each key it looks up, expecting the group the base holds (R28, B4),
-and `#indexDefs`; any other plan records the whole root. `indexNames` records `#indexDefs` only;
-`getIndex:` records the whole root and `#indexDefs` (B5).
+and `#indexDefs`. `indexNames` records `#indexDefs` only; `getIndex:` records the whole root and
+`#indexDefs` (B5).
+
+**Scans and windows read ranges** (phase 4, Task 15; rc6 R67, R68, A-2). Reading is declaring (P-E): a
+transaction declares what its reads saw, so a concurrent change outside that conflicts with nothing. A scan of a
+`PBRangeIndex` by `<`, `<=`, `>`, `>=` or a `between` records a `PBKeyRange` over the index keys it scanned,
+and conflicts only with a change of an element whose key lies inside the range. A limit directly over the
+scan of a `PBDictionary` (`PBPlanner plan:where: nil ... limit:offset:`, a `PBQuery` with `skip:` and
+`take:`) records the range of the dictionary's keys from its first key to the last key the window gives: a
+window by offset depends on every key before it, so its range starts at the first key (A-2); an empty window
+records nothing, and a window that reaches the end the whole root. `keysAfter:` and `keysAfter:do:` record
+the range from the key given (included) to the last key they gave, or to the end when the walk ran out; a
+walk left early declares only what the block saw. Any other plan, a vector search and a pager over a scan
+record the whole root. The commit validates a range by the engine alone: it walks the base and the current
+trees over the range and compares the stored values by token, or checks the keys the diff changed against
+the bounds by order key; no key, value or extractor runs under the root (P-C). A conflict names the
+`#range` unit: "The keys of index 'r' of root 'd' of database 'db' in the range read were changed by a
+concurrent commit". `tests/unit/precondition_ranges.st` and `tests/unit/precondition_read_paths.st` show each
+path conflicting inside what it read and committing outside it.
 
 **Unique indexes** (`PBEqualityIndex name:keySpec:unique: true`, R29) refuse a second element under
 one key: in the transaction's own view at the write (`PBValidationError`), and over a concurrent commit

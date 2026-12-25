@@ -1,4 +1,4 @@
-"EXPECT: ok 13"
+"EXPECT: ok 14"
 "The delta validation decides as the full validation does (phase 4, Task 10; rc6 _verify_delta, R65): with
  the space's verifyDelta on (PBDatabase >> verifyDelta:), every delta validation is checked against a full
  validation of the same root under the root, and a difference (a conflict against none, or another unit or
@@ -34,7 +34,12 @@
  vectors the preparation computed), and catch-up transactions: one in six reads nothing but writes an
  addIndex: or removeIndex: of 'q' on 'ix' alone; in a stale pre-pass pair a concurrent write of 'ix' lands
  before its pre-pass, which catches the new index up (the trace's #catchUp); more than 100 transactions write
- 'vx' and more than 20 catch-up rounds ran."
+ 'vx' and more than 20 catch-up rounds ran.
+ Task 15 adds 600 range pairs after the 2000 (drawn from the same generator, so the 2000 keep their draws):
+ each transaction reads one to three key windows and range scans (keysAfter: of 'd', keysAfter:do: of 'd' left
+ early, a planner window by limit and offset over 'd', a '<', '>' or between scan of 'ix''s PBRangeIndex), one
+ of the reads above now and then, then writes; the concurrent writes change keys inside and outside the
+ ranges. More than 400 transactions hold a range, and the delta validation of every range is verified."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -69,6 +74,16 @@ Draw class >> from: aRandom between: lo and: hi
   ^ lo + (aRandom next * (hi - lo + 1)) truncated.
 
 "Commits a transaction from an actor (the group pairs): #clean, #conflict, or { #mismatch. text }."
+"The first anInteger keys keysAfter:do: gives, leaving the walk early (Task 15)."
+Object subclass: #DeltaRangeReads.
+DeltaRangeReads class >> first: anInteger of: aDictionary after: aKey
+  | out |
+  out := OrderedCollection new.
+  aDictionary keysAfter: aKey do: [:k |
+    out addLast: k.
+    out size = anInteger ifTrue: [^ out asArray]].
+  ^ out asArray.
+
 Object subclass: #DeltaCommitter.
 DeltaCommitter >> commit: aTransaction
   ^ [aTransaction commit. #clean]
@@ -77,7 +92,8 @@ DeltaCommitter >> commit: aTransaction
 
 | c base space db rng pick any reads writes pairs mismatches deltas verified conflicts clean t t2 outcome
   focus key keys values modes stale grouped settle record atoms atomic nested value keyed setUnits listUnits
-  listed position indexUnits small lookup indexed vectors vexed vecWrites catchUps catchUp caught |
+  listed position indexUnits small lookup indexed vectors vexed vecWrites catchUps catchUp caught rangeReads
+  rangePairs rangeUnits rangeConflicts |
 c := Check new.
 base := FileSystem temp / ('pbst-delta-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 space := DeltaSpace storage: (PBFileStorage path: (base / 'pairs') pathString) lockTimeout: 600000.
@@ -247,27 +263,44 @@ writes := {
 catchUp := [:x | (indexed value: x) ifNotNil: [:v | x setRootObject: 'ix' value: ((v _indexes names includes: 'q')
     ifTrue: [v removeIndex: 'q']
     ifFalse: [v addIndex: (PBEqualityIndex name: 'q' keySpec: PBKeySpec element)])]].
-"A transaction drawn: 1 to 4 reads, then one write."
-modes := [| x |
+"A range read, drawn (Task 15): key windows of 'd' and range scans of 'ix'."
+rangeReads := {
+  [:x | (x getRootObject: 'd') keysAfter: (any value: (keys copyFrom: 1 to: 12))].
+  [:x | DeltaRangeReads first: (pick value: 1 value: 3) of: (x getRootObject: 'd') after: (keyed value)].
+  [:x | (PBPlanner plan: (x getRootObject: 'd') where: nil orderBy: nil limit: (pick value: 1 value: 3)
+    offset: (pick value: 0 value: 4)) execute asArray].
+  [:x | lookup value: x value: (PBTerm path: nil op: (any value: #('<' '<=' '>' '>=')) value: (any value: small))].
+  [:x | lookup value: x value: (PBTerm path: nil op: (any value: #('between[]' 'between()'))
+    value: { any value: #(0 1 1.0). any value: #(2 2.0 3) })] }.
+rangeUnits := 0.
+rangeConflicts := 0.
+"A transaction drawn: 1 to 4 reads, then one write; the range pairs draw from rangeReads, and one in four of
+ their reads from reads."
+modes := [:theReads | | x |
   x := db newTransaction.
   caught := (pick value: 1 value: 6) = 1.
   caught
     ifTrue: [catchUp value: x]
     ifFalse: [
-      (pick value: 1 value: 4) timesRepeat: [(any value: reads) value: x].
+      theReads == reads
+        ifTrue: [(pick value: 1 value: 4) timesRepeat: [(any value: reads) value: x]]
+        ifFalse: [(pick value: 1 value: 3) timesRepeat: [(any value: ((pick value: 1 value: 4) = 1 ifTrue: [reads] ifFalse: [theReads])) value: x]].
       (any value: writes) value: x].
   (x _readLog preconditions anySatisfy: [:p | #(#element #count) includes: p key kind]) ifTrue: [setUnits := setUnits + 1].
   (x _readLog preconditions anySatisfy: [:p | p key kind == #position]) ifTrue: [listUnits := listUnits + 1].
   (x _readLog preconditions anySatisfy: [:p | #(#indexGroup #indexDefs) includes: p key kind]) ifTrue: [indexUnits := indexUnits + 1].
+  (theReads == rangeReads and: [x _readLog ranges notEmpty]) ifTrue: [rangeUnits := rangeUnits + 1].
   x].
 "A concurrent commit of 1 to 3 writes."
 settle := [db newTransactionDo: [:x | (pick value: 1 value: 3) timesRepeat: [(any value: writes) value: x]]].
 pairs := 2000.
+rangePairs := 600.
 mismatches := OrderedCollection new.
 deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0.
-1 to: pairs do: [:i | | mode outcomes |
+1 to: pairs + rangePairs do: [:i | | mode outcomes drawn |
+  drawn := i <= pairs ifTrue: [reads] ifFalse: [rangeReads].
   mode := pick value: 1 value: 10.
-  t := modes value.
+  t := modes value: drawn.
   space _traceCommits: true.
   mode <= 6 ifTrue: [
     "The concurrent commit lands after t's pre-pass: R0 is t's snapshot, R1 is not."
@@ -289,12 +322,12 @@ deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0
     "A round of two entries: t and another transaction t2 queued together; the second built is decided by
      the diff of the root the first built."
     grouped := grouped + 1.
-    t2 := modes value.
+    t2 := modes value: drawn.
     space publisher gate: 2.
     outcomes := ({ t. t2 } collect: [:x | DeltaCommitter new asActor commit: x]) collect: [:f | f waitWithin: 120000]].
   outcomes do: [:o |
     o == #clean ifTrue: [clean := clean + 1].
-    o == #conflict ifTrue: [conflicts := conflicts + 1].
+    o == #conflict ifTrue: [conflicts := conflicts + 1. i > pairs ifTrue: [rangeConflicts := rangeConflicts + 1]].
     o isArray ifTrue: [mismatches add: { i. o last }]].
   deltas := deltas + (space _commitTrace count: [:ev | ev first == #delta and: [(ev at: 2) == t or: [(ev at: 2) == t2]]]).
   verified := verified + (space _commitTrace count: [:ev | ev first == #verified and: [(ev at: 2) == t or: [(ev at: 2) == t2]]]).
@@ -309,8 +342,10 @@ deltas := 0. verified := 0. conflicts := 0. clean := 0. stale := 0. grouped := 0
   , ', transactions holding an index unit ' , indexUnits printString
   , ', transactions writing the vector-indexed root ' , vecWrites printString
   , ', catch-up rounds ' , catchUps printString
+  , ', range pairs ' , rangePairs printString , ', range-pair transactions holding a range ' , rangeUnits printString
+  , ', range-pair conflicts ' , rangeConflicts printString
   , ', mismatches ' , mismatches size printString) displayNl.
-c that: '2000 seeded pairs, delta validation verified against the full one: no mismatch'
+c that: '2000 seeded pairs and 600 range pairs, delta validation verified against the full one: no mismatch'
   is: mismatches asArray equals: #().
 c that: 'every delta validation was verified, and the pairs reached the delta path'
   is: { verified = deltas. deltas > 1500. stale > 200. grouped > 200. nested > 500 } equals: #(true true true true true).
@@ -326,6 +361,8 @@ c that: 'the vector-indexed root validates against its elements'
   is: (db newTransactionDo: [:x | | v | v := x getRootObject: 'vx'.
     [(v getIndex: 'x') validate: v elements. (v getIndex: 'h') validate: v elements. true] on: Error do: [:err | err return: err messageText]])
   equals: true.
+c that: 'the range pairs read key windows and range scans (a range): more than 400 transactions, both outcomes'
+  is: { rangeUnits > 400. rangeConflicts > 50. rangeConflicts < (rangePairs * 3 // 2 - 50) } equals: #(true true true).
 c that: 'the pairs reach both outcomes'
   is: { conflicts > 100. clean > 100 } equals: #(true true).
 space close.

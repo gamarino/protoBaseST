@@ -1,4 +1,4 @@
-"EXPECT: ok 164"
+"EXPECT: ok 173"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -238,12 +238,22 @@ LinkedProbedList >> _pbIsLargeNodeValue
   LinkedProbedDictionary validating ifTrue: [^ self error: '_pbIsLargeNodeValue ran in the validation, under the space root'].
   ^ false.
 
+"The first anInteger keys keysAfter:do: gives, leaving the walk early (the range P-C cases, Task 15)."
+Object subclass: #LinkedRangeReads.
+LinkedRangeReads class >> first: anInteger of: aDictionary after: aKey
+  | out |
+  out := OrderedCollection new.
+  aDictionary keysAfter: aKey do: [:k |
+    out addLast: k.
+    out size = anInteger ifTrue: [^ out asArray]].
+  ^ out asArray.
+
 { LinkedOverridingDictionary. LinkedPlainSubclass. LinkedClearingDictionary. LinkedProbedDictionary. LinkedProbedRoot.
   LinkedRebuildingDictionary. LinkedProbedList } do: [:each |
   PBTypeRegistry register: each].
 
 | c base space db key whole rootUnit seed content conflict tr x link cached a b t e value foreign branch d2 d3 heldCalls indexCase vecCase catchCase
-  before d cleared persist variants seedA tr2 pspace pdb held rkdDir listCase rebuilt |
+  before d cleared persist variants seedA tr2 pspace pdb held rkdDir listCase rebuilt rangeCase atomNames |
 c := Check new.
 base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -876,6 +886,55 @@ indexCase := [:row :verify | | out |
     'no conflict'. true. nil } } do: [:row |
   #(false true) do: [:verify | indexCase value: row value: verify]].
 c that: 'the window closed with the lock, after the index cases' is: pspace storage building equals: false.
+
+"P-C on the range validation (Task 15, R67, R68): a LinkedProbedDictionary whose keys are Strings and two object
+ roots (LinkedProbedRoot atoms, whose pointer, tag, isKindOf:, isClassObject, respondsTo: and isPBReference fail
+ under the root), with a PBRangeIndex on its values. A reads a key window (keysAfter:do:, left early) or a range
+ index scan; B changes a key or a value inside or outside what A read after A's pre-pass, so the range is
+ decided under the root by the diff (the changed keys against the range, by order key: an atom's from its oid);
+ with verifyDelta on, the full validation walks the two key trees over the range under the root too. The trace
+ shows #delta, #verified when on, and a #compared of the #range unit with the root held. rangeCase: { label. A's
+ step. B's step. the outcome expected }."
+pdb newTransactionDo: [:y | y setRootObject: 'pr2' value: ((y _new: LinkedProbedRoot) setAt: 'k' value: 10)].
+atomNames := pdb newTransactionDo: [:y |
+  (PBKeys compare: (y getRootObject: 'pr') with: (y getRootObject: 'pr2')) <= 0
+    ifTrue: [#('pr' 'pr2')] ifFalse: [#('pr2' 'pr')]].
+rangeCase := [:row :verify | | out |
+  pdb verifyDelta: verify.
+  pdb newTransactionDo: [:y | y setRootObject: 'pk' value: ((((((((y _new: LinkedProbedDictionary) setAt: 'a' value: 1)
+    setAt: 'b' value: 2) setAt: 'c' value: 3) setAt: (y getRootObject: atomNames first) value: 4)
+    setAt: (y getRootObject: atomNames last) value: 5) addIndex: (PBRangeIndex name: 'r' keySpec: PBKeySpec element)))].
+  a := pdb newTransaction.
+  (row at: 2) value: a.
+  pspace before: [pdb newTransactionDo: [:y | (row at: 3) value: y]].
+  pspace _traceCommits: true.
+  out := ([conflict value: a] on: Error do: [:err | err return: err messageText])
+    ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [{ r kind. r index }] ifFalse: [r]].
+  c that: 'P-C, ranges (' , (row at: 1) , ', verifyDelta: ' , verify printString , '): decided under the root by the diff, sending the keys nothing'
+    is: { out. held value: #delta. held value: #verified.
+      (pspace _commitTrace ifNil: [#()]) anySatisfy: [:e | e first == #compared and: [e last kind == #range]] }
+    equals: { row at: 4. 1. verify ifTrue: [1] ifFalse: [0]. true }.
+  pdb verifyDelta: false].
+{ { 'a key window over atom keys conflicts on a change inside it'.
+    [:x | LinkedRangeReads first: 2 of: (x getRootObject: 'pk') after: 'b'. x setRootObject: 'w' value: 3].
+    [:y | y setRootObject: 'pk' value: ((y getRootObject: 'pk') setAt: (y getRootObject: atomNames first) value: 40)].
+    { #range. nil } }.
+  { 'a key window over atom keys composes with a change after it'.
+    [:x | LinkedRangeReads first: 2 of: (x getRootObject: 'pk') after: 'b'. x setRootObject: 'w' value: 4].
+    [:y | y setRootObject: 'pk' value: ((y getRootObject: 'pk') setAt: (y getRootObject: atomNames last) value: 50)].
+    'no conflict' }.
+  { 'a range index scan conflicts on a change inside its range'.
+    [:x | (PBPlanner plan: (x getRootObject: 'pk') where: (PBTerm path: nil op: '>=' value: 4) orderBy: nil limit: nil offset: 0)
+      execute. x setRootObject: 'w' value: 5].
+    [:y | y setRootObject: 'pk' value: ((y getRootObject: 'pk') setAt: 'z' value: 6)].
+    { #range. 'r' } }.
+  { 'a range index scan composes with a change outside its range'.
+    [:x | (PBPlanner plan: (x getRootObject: 'pk') where: (PBTerm path: nil op: '>=' value: 4) orderBy: nil limit: nil offset: 0)
+      execute. x setRootObject: 'w' value: 6].
+    [:y | y setRootObject: 'pk' value: ((y getRootObject: 'pk') setAt: 'c' value: 0)].
+    'no conflict' } } do: [:row |
+  #(false true) do: [:verify | rangeCase value: row value: verify]].
+c that: 'the window closed with the lock, after the range cases' is: pspace storage building equals: false.
 
 "P-C on the vector-indexed reapplication (Task 14, R30): a LinkedProbedDictionary holding an exact and an hnsw
  PBVectorIndex on an extractor that records whether the root is held at each call (it answers a tuple as it is

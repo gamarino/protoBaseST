@@ -13,6 +13,22 @@
 
 ### Changed (incompatible)
 
+- **Range scans and key windows record the range they read** (phase 4, Task 15; `proto_db` rc6 R20-R22, R67,
+  R68, A-2; decisions P4-83 to P4-87). A scan of a `PBRangeIndex` by `<`, `<=`, `>`, `>=` or a `between`
+  records a `PBKeyRange` over the index keys it scanned, and a limit over the scan of a `PBDictionary` (a
+  planner or `PBQuery` window) records the range from the first key to the last it gives; such a transaction
+  now commits through a concurrent change outside what it read, where it conflicted on `#whole`, and a change
+  inside it is `PBConflictError` on the `#range` unit ("The keys of index 'r' of root 'd' of database 'db' in
+  the range read were changed by a concurrent commit (unit RANGE)"). Ranges are validated by the diff under the
+  root and fully when the space verifies deltas, by the engine alone. New `PBDictionary >> keysAfter:` and
+  `keysAfter:do:` (the keys after a key, in key order; the walk may leave early, and records only what it gave,
+  from the key given, included). `PBCollectionScan on:` records nothing when it is made, as rc6's; its reads
+  record. New tests `tests/unit/precondition_ranges.st` (rc6 `test_precondition_ranges.py`) and
+  `tests/unit/precondition_read_paths.st` (rc6 `test_read_paths.py`); range P-C probes over atom keys in
+  `linked_collections.st`; 600 range pairs in `delta_equivalence.st`; the scenarios
+  `range_scan_conflicts_inside_its_range` and `range_scan_composes_outside_its_range` left the pending list in
+  both modes (the concurrency scenarios now pend none).
+
 - **`addIndex:` catches up with concurrent writes; exact and hnsw vector indexes compose** (phase 4, Task 14;
   `proto_db` rc6 R30, R69, A-3, A-5; decisions P4-76 to P4-82). A transaction whose only operations on a
   collection root are `addIndex:` and `removeIndex:` (asking `indexNames` is allowed) no longer conflicts when
