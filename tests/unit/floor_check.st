@@ -22,7 +22,7 @@ c that: 'the probes name the scoped values, the open-file identity, the write-on
   equals: #('ScopedValue class >> default:, ScopedValue >> value:during: and value (protoST 0.19.0)'
     'BinaryFile >> stat (protoST 0.18.0)' 'BinaryFile >> realPath (protoST 0.18.0)'
     'BinaryFile >> isSameFileAs: (protoST 0.18.0)'
-    'BinaryFile class >> open:options: with #nonBlocking (protoST 0.18.0)'
+    'BinaryFile class >> options with #nonBlocking (protoST 0.18.0)'
     'Object >> compareAndSet:from:to: (protoST 0.17.0)'
     'ConnectionTimedOut >> bytesWritten (protoST 0.16.1, protoIO 0.7.1)'
     'Float class >> fsum: (protoST 0.15.0)' 'Float class >> fsumOfProducts:with: (protoST 0.15.0)'

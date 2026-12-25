@@ -30,10 +30,9 @@ PBFloor class >> requirement
 
 "The capabilities the floor guarantees, as an Array of { description. block answering whether
  this protoST has it }. A global missing altogether (an older protoST) is a missing capability,
- never an error of the probe. The open option is probed by opening the working directory for reading
- with #(#read #nonBlocking) and closing it: a protoST that knows the option opens it, or refuses it with
- FileSystemError (a directory on Windows, an unreadable one); one that does not signals Error for the
- option before anything is opened."
+ never an error of the probe. The open option is probed by asking BinaryFile class >> options, the list
+ open:options: itself checks every option against (protoST 0.17.6 answers it without #nonBlocking); no
+ probe opens a file or signals."
 PBFloor class >> probes
   | float timedOut scoped binary |
   float := Smalltalk at: #Float ifAbsent: [nil].
@@ -50,10 +49,8 @@ PBFloor class >> probes
       [binary notNil and: [binary canUnderstand: #realPath]] }.
     { 'BinaryFile >> isSameFileAs: (protoST 0.18.0)'.
       [binary notNil and: [binary canUnderstand: #isSameFileAs:]] }.
-    { 'BinaryFile class >> open:options: with #nonBlocking (protoST 0.18.0)'.
-      [binary notNil and: [
-        [(binary open: '.' options: #(#read #nonBlocking)) close. true]
-          on: Error do: [:e | e return: (e isKindOf: FileSystemError)]]] }.
+    { 'BinaryFile class >> options with #nonBlocking (protoST 0.18.0)'.
+      [binary notNil and: [(binary respondsTo: #options) and: [binary options includes: #nonBlocking]]] }.
     { 'Object >> compareAndSet:from:to: (protoST 0.17.0)'.
       [Object canUnderstand: #compareAndSet:from:to:] }.
     { 'ConnectionTimedOut >> bytesWritten (protoST 0.16.1, protoIO 0.7.1)'.

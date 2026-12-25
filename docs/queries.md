@@ -255,7 +255,7 @@ commit's preparation runs the extractors over every element the intentions add, 
 raised then fails the commit in the caller, before anything is queued.
 
 **An extractor may not read through a transaction** (rc6 R27). It runs inside `PBPurity
-extracting:`, a dynamic scope (a resumable notification on the stack of the process that runs it, so
+extracting:`, a dynamic scope (a `ScopedValue` bound for the process and turn that runs it, so
 nothing is shared between actors and nothing is left behind when it raises). Inside it every read of
 a transaction (`getRootObject:`, `rootNames`, `getMutable:`, `snapshotMutable:`, `mutableNames`, and
 `PBMutableObject >> get:`, which reads through `getMutable:`) signals `PBUserError`: "getRootObject:
