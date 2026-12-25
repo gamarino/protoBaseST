@@ -459,12 +459,12 @@ test_read_paths.py::test_semantic_catalog_merge_runs_no_user_code	deferred	phase
 test_read_paths.py::test_semantic_catalog_merge_under_the_root_runs_no_user_code	deferred	phase-5	catalog merge under the root is semantic work
 test_read_paths.py::test_extension_item_never_deep_copies_a_module_value	n/a	Python-only API	it guards against a Python __deepcopy__ of a module value
 # test_format_v7.py
-test_format_v7.py::test_constants	deferred	17	root format version 7: format 7 constants
-test_format_v7.py::test_new_root_is_version_7	deferred	17	a new root is version 7, segments stay 4
-test_format_v7.py::test_root_version_is_never_lower_than_7	deferred	17	no root is written below version 7
-test_format_v7.py::test_frozen_v6_fixture_is_unchanged	deferred	17	the frozen version-6 fixture is unchanged
-test_format_v7.py::test_space_written_by_rc4_opens_without_migration	deferred	17	a version-6 space opens and upgrades on write
-test_format_v7.py::test_writer_without_version_7_rejected	deferred	17	a reader without version 7 refuses the root
+test_format_v7.py::test_constants	ported	tests/unit/root_format7.st	rc6 test_constants: ROOT_WRITE_VERSION 7
+test_format_v7.py::test_new_root_is_version_7	ported	tests/unit/root_format7.st	rc6 test_new_root_is_version_7: a commit publishes 7
+test_format_v7.py::test_root_version_is_never_lower_than_7	ported	tests/unit/root_format7.st	rc6 test_root_version_is_never_lower_than_7: over a version-4 root
+test_format_v7.py::test_frozen_v6_fixture_is_unchanged	ported	tests/unit/root_format7.st	rc6 test_frozen_v6_fixture_is_unchanged: the file digests
+test_format_v7.py::test_space_written_by_rc4_opens_without_migration	ported	tests/unit/root_format7.st	rc6 test_space_written_by_rc4_opens_without_migration: the first commit publishes 7
+test_format_v7.py::test_writer_without_version_7_rejected	ported	tests/unit/root_format7.st	rc6 test_writer_without_version_7_rejected: decode_root refuses
 test_format_v7.py::test_v7_root_round_trips_on_the_wire	deferred	19	a version-7 root on the cluster wire
 test_format_v7.py::test_protocol_version_17	deferred	20	root format version 7: protocol 17 refuses older messages
 # test_no_user_code_under_lock.py
@@ -532,17 +532,17 @@ test_collection_contract.py::test_intention_contract	ported	tests/unit/precondit
 test_errors.py::test_default_codes	ported	tests/unit/precondition_units.st	rc6 test_default_codes (9 of its 12 classes; ProtoConstraintError, ProtoNotAuthorizedError and ProtoWriteRefusedError have no counterpart)
 test_errors.py::test_explicit_code_wins_including_zero	ported	tests/unit/precondition_units.st	rc6 test_explicit_code_wins_including_zero
 # test_format.py
-test_format.py::test_constants	deferred	17	segment and record format: format constants
+test_format.py::test_constants	ported	tests/unit/root_format7.st	rc6 test_format test_constants: SEGMENT_MAGIC
 # test_format_features.py
-test_format_features.py::test_the_parents_feature_is_version_5_and_plain_data_stays_4	deferred	17	format features and version numbers: feature versions and readable versions
-test_format_features.py::test_the_registry_types_of_the_format_are_the_builtin_aliases	deferred	17	registry and catalog types are builtin aliases
-test_format_features.py::test_a_root_is_v4_until_the_space_writes_v5_and_stays_v5_after	deferred	17	a root version never goes down
+test_format_features.py::test_the_parents_feature_is_version_5_and_plain_data_stays_4	ported	tests/unit/root_format7.st	rc6 test_the_parents_feature_is_version_5_and_plain_data_stays_4: FEATURE_VERSIONS
+test_format_features.py::test_the_registry_types_of_the_format_are_the_builtin_aliases	ported	tests/unit/root_format7.st	rc6 test_the_registry_types_of_the_format_are_the_builtin_aliases: registry
+test_format_features.py::test_a_root_is_v4_until_the_space_writes_v5_and_stays_v5_after	ported	tests/unit/root_format7.st	rc6 test_a_root_is_v4_until_the_space_writes_v5_and_stays_v5_after: another writer, featureless: never lower
 test_format_features.py::test_a_replicated_copy_gets_the_header_version_of_its_segment	deferred	19	a replicated segment keeps its header version
-test_format_features.py::test_the_next_root_version_is_the_space_version	deferred	17	the next root takes the space's written version
-test_format_features.py::test_a_record_holding_an_unknown_kind_uses_semantic_evolution	deferred	17	unknown values need the semantic_evolution feature
-test_format_features.py::test_only_a_top_level_attribute_value_counts_and_other_records_keep_their_version	deferred	17	only top-level attribute values raise the version
-test_format_features.py::test_an_attribute_record_that_opts_in_is_version_8	deferred	17	an opted-in attribute record is version 8
+test_format_features.py::test_the_next_root_version_is_the_space_version	ported	tests/unit/root_format7.st	rc6 test_the_next_root_version_is_the_space_version: the space written version
+test_format_features.py::test_a_record_holding_an_unknown_kind_uses_semantic_evolution	ported	tests/unit/root_format7.st	rc6 test_a_record_holding_an_unknown_kind_uses_semantic_evolution: payload_features and atom_version
+test_format_features.py::test_only_a_top_level_attribute_value_counts_and_other_records_keep_their_version	ported	tests/unit/root_format7.st	rc6 test_only_a_top_level_attribute_value_counts_and_other_records_keep_their_version
+test_format_features.py::test_an_attribute_record_that_opts_in_is_version_8	ported	tests/unit/root_format7.st	rc6 test_an_attribute_record_that_opts_in_is_version_8
 # test_verify.py
-test_verify.py::test_the_parents_space_verifies_and_walks_parents	deferred	17	verification of a parents space reports root version 7
+test_verify.py::test_the_parents_space_verifies_and_walks_parents	deferred	phase-7	the verification of a space and its walk are the verifier, phase 7 work; the root version 7 of a protoBaseST-written space is checked by rc6's verifier in tests/interop/_verify_space.sh (Task 17)
 test_verify.py::test_the_dump_writer_keeps_the_whole_manifest_as_the_same_json_value	deferred	phase-7	the verifier's dump writer is phase 7 work
 test_verify.py::test_the_dump_writer_writes_what_json_dumps_writes	deferred	phase-7	the verifier's dump writer is phase 7 work

@@ -31,11 +31,10 @@ ProtoBase's ObjectSpace, Database, Snapshot and HistoryEntry
   aSpace newDatabase: aName                 creates the database (version 0)
                                             through the space's round runner and
                                             answers it; an existing name is
-                                            PBValidationError; a space whose root
-                                            is version 5 or above refuses it, as
-                                            every commit that writes there
-                                            (PBNotSupportedError, PBFormat
-                                            writeRefusalFor:)
+                                            PBValidationError; its root is
+                                            published at PBFormat rootVersionOver:
+                                            (7, or the version above it of the
+                                            root it replaces), as every commit's
   aSpace openDatabase: aName                the PBDatabase; an absent name is
                                             PBValidationError
   aSpace close                              idempotent; later calls: PBClosedError
@@ -338,30 +337,21 @@ PBObjectSpace >> _deadline
 
 "Queues anEntry (a PBCommitEntry) on the space's round runner and waits for
  its outcome: true when published; the entry's error otherwise
- (PBTimeoutError when the root lock was not taken by its deadline). Without a
- coordinator, a commit or a new database over a space.root of version 5 or
- above is refused before the entry is queued (_checkWritable:; a transaction's commit before its
- pre-pass, _checkWritableForCommit). A cluster
- node reads the committed root, never space.root, per commit (proto_db
- current_root; tests/unit/cluster_reads.st counts the storage reads): its
- tier and its round refuse such a root instead. The
+ (PBTimeoutError when the root lock was not taken by its deadline). A space.root
+ of any readable version is written (phase 4, Task 17: the refusal of versions 5
+ to 8, P4-53, is lifted; the publisher marks every root it publishes, PBFormat
+ rootVersionOver:). A cluster node reads the committed root, never space.root,
+ per commit (proto_db current_root; tests/unit/cluster_reads.st counts the
+ storage reads); its tier and its round refuse a root above version 4 until
+ Task 19 (pre-flight F7). The
  runner owns the lock retry and never waits (round.st, CC10); this wait is
  the caller's only one. Inside an actor it is nested in blocks
  (PBTransaction >> commit), so it blocks the caller's worker, which helps
  other actors meanwhile. A failure of the enqueue itself rejects the entry's
  Future, so this wait always ends."
 PBObjectSpace >> _commitEntry: anEntry
-  "A transaction's commit was checked before its pre-pass (_checkWritableForCommit)."
-  (coordinator isNil and: [anEntry transaction isNil]) ifTrue: [self _checkWritable: storage readRoot].
   (runner enqueue: anEntry) catch: [:e | anEntry future rejectWith: e].
   ^ anEntry future wait.
-
-"The refusal of a commit over a space.root of version 5 or above (_checkWritable:), before the commit's
- pre-pass: the format refuses the write whatever the transaction read, so a refused commit never
- validates (a stale read reports PBNotSupportedError, not PBConflictError; phase 4 Task 10, decision
- P4-53). Nothing for a cluster node (its tier and round refuse such a root)."
-PBObjectSpace >> _checkWritableForCommit
-  coordinator isNil ifTrue: [self _checkWritable: storage readRoot].
 
 "The last published root a commit's pre-pass validates against (R0; rc6 _published_record), for
  aTransaction: the storage's root record, nil for an empty space. A space with a coordinator answers
@@ -446,17 +436,6 @@ PBObjectSpace >> _traceReapplication: aTransaction
 PBObjectSpace >> _traceComparison: aUnit
   commitTrace value isNil ifTrue: [^ self].
   PBRootHeld isHeld ifTrue: [self _traceCommit: { #compared. aUnit }].
-
-"Refuses a write over the root record aRootRecordOrNil (nil: an empty space) whose version is above
- PBFormat writeVersion: PBNotSupportedError with the text of PBFormat writeRefusalFor: (phase 1 of
- the rc6 parity programme reads spaces of format 5 to 8 and writes only format-4 ones). Sent before a
- standalone commit or newDatabase: is queued, so a refused one saves and publishes nothing. A root upgraded
- meanwhile is refused again where the write would happen: standalone, by the publisher under the root
- lock (publisher.st, step 2); in a cluster, by the round on a base of that version and by the tier's
- persist: under the root lock (cluster/round.st, cluster/tier.st)."
-PBObjectSpace >> _checkWritable: aRootRecordOrNil
-  (aRootRecordOrNil notNil and: [aRootRecordOrNil version > PBFormat writeVersion]) ifTrue: [
-    ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: aRootRecordOrNil version)].
 
 PBObjectSpace >> _checkOpen
   closed value ifTrue: [^ PBClosedError signal: 'PBObjectSpace is closed'].
@@ -616,9 +595,7 @@ PBObjectSpace >> listDatabases
 
 "Creates the database aName and answers it (ProtoBase new_database): the
  round runner commits its version 0 (a PBCommitEntry createDatabase:,
- PBPublisher >> _newDatabase:on:). An existing name is PBValidationError; a
- space whose root is version 5 or above is PBNotSupportedError with the text of
- PBFormat writeRefusalFor:, before anything is queued (_commitEntry:)."
+ PBPublisher >> _newDatabase:on:). An existing name is PBValidationError."
 PBObjectSpace >> newDatabase: aName
   _PBNameCheck check: aName what: 'database'.
   self _checkOpen.

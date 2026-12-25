@@ -40,12 +40,12 @@ space := PBObjectSpace storage: (PBFileStorage path: Smalltalk arguments first).
  tr := db newTransaction.
  tr setRootObject: 'n' value: 2.
  outcome := [tr commit. 'commit no error'] on: Error do: [:e |
-   e return: ((e isKindOf: PBNotSupportedError) and: [e messageText = text])
-     ifTrue: ['commit refused with the text'] ifFalse: ['commit ' , e class name , ': ' , e messageText]].
+   e return: (((e isKindOf: PBNotSupportedError) and: [e messageText = text])
+     ifTrue: ['commit refused with the text'] ifFalse: ['commit ' , e class name , ': ' , e messageText])].
  outcome displayNl.
  outcome := [space newDatabase: 'other'. 'newDatabase no error'] on: Error do: [:e |
-   e return: ((e isKindOf: PBNotSupportedError) and: [e messageText = text])
-     ifTrue: ['newDatabase refused with the text'] ifFalse: ['newDatabase ' , e class name , ': ' , e messageText]].
+   e return: (((e isKindOf: PBNotSupportedError) and: [e messageText = text])
+     ifTrue: ['newDatabase refused with the text'] ifFalse: ['newDatabase ' , e class name , ': ' , e messageText])].
  outcome displayNl.
  ('version ' , space storage readRoot version printString) displayNl] ensure: [space close].
 ST

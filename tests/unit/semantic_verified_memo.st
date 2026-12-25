@@ -167,7 +167,7 @@ c that: 'on: a database, and statementView: at versions 5 and 9, are rc6''s, com
   is: compared exitCode equals: 0.
 c that: 'on: a transaction is phase 5''s'
   is: (refusalOf value: [| tr | tr := db newTransaction. [PBSemanticSession on: tr] ensure: [tr abort]])
-  equals: { PBNotSupportedError. 'A semantic session over a transaction is not built yet (phase 5); open it on a snapshot of the version' }.
+  equals: { PBNotSupportedError. PBNotSupportedError semanticGateText: PBSemanticSession gatedSessionCheck }.
 c report displayNl]
   ensure: [
     space isNil ifFalse: [space close].

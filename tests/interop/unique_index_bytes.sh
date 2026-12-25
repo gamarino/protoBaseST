@@ -2,12 +2,13 @@
 # A unique equality index crosses between proto_db v2.0.0rc6 and protoBaseST in both directions (phase 4,
 # Task 13; rc6 spec R29; rc6 proto_db/indexing/equality.py: unique is persisted only when true, as the
 # attribute after member_tokens, and an index without it reads as not unique).
-#   1. protoBaseST writes a version-4 root space holding the Dictionary d, with the unique index u and the
+#   1. protoBaseST writes a space (a version-7 root, phase 4 Task 17) holding the Dictionary d, with the unique index u and the
 #      plain index p on the element; rc6 reads it: u is unique, p is not, a duplicate of u is refused
 #      (ProtoValidationError), a new key is committed and read back.
-#   2. rc6 writes the same space (rc6 writes a version-7 root, which protoBaseST reads but does not commit
-#      over, P4-53); protoBaseST reads it: u is unique and holds unique as its last state field, p holds
-#      none, a duplicate is refused (PBValidationError) in its own view.
+#   2. rc6 writes the same space (a version-7 root); protoBaseST reads it: u is unique and holds unique as its
+#      last state field, p holds none, a duplicate is refused (PBValidationError) in its own view; then
+#      protoBaseST commits a new key over it (P4-53, which refused that commit until Task 17, is lifted), the
+#      root stays version 7, and rc6 reads the key back with u still unique.
 # Needs the rc6 venv, env_rc6.sh: exit 77 without the venv. The work directory is a new mktemp -d under
 # $WORK/scratch when WORK is set (the phase workspace), else under tests/interop/out; it is kept.
 set -u
@@ -88,7 +89,7 @@ py() { PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$TMP/py.py" "$2" "$1" 2> "$TMP/py
 
 # 1. protoBaseST writes, rc6 reads and commits.
 got="$(st "$TMP/st-space" write)"
-[[ "$got" == "written version 4" ]] || fail "protoBaseST wrote '$got', not a version-4 root: $(head -c 600 "$TMP/st-write.err")"
+[[ "$got" == "written version 7" ]] || fail "protoBaseST wrote '$got', not a version-7 root: $(head -c 600 "$TMP/st-write.err")"
 got="$(py "$TMP/st-space" read)"
 [[ "$got" == "u True p False duplicate refused keys a,b" ]] \
     || fail "rc6 reads protoBaseST's unique index as '$got': $(head -c 600 "$TMP/py-read.err")"
@@ -96,10 +97,16 @@ got="$(py "$TMP/st-space" check)"
 [[ "$got" == "u True p False duplicate refused keys a,b,c" ]] \
     || fail "rc6 reads its commit over protoBaseST's space as '$got': $(head -c 600 "$TMP/py-check.err")"
 
-# 2. rc6 writes, protoBaseST reads (a version-7 root: read, not committed over).
+# 2. rc6 writes, protoBaseST reads and commits, rc6 reads the commit.
 got="$(py "$TMP/py-space" write)"
 [[ "$got" == "written" ]] || fail "rc6 could not write: $(head -c 600 "$TMP/py-write.err")"
 got="$(st "$TMP/py-space" view)"
 [[ "$got" == "u true name,key_spec,groups,side,total_count,member_tokens,unique, p false false duplicate refused version 7" ]] \
     || fail "protoBaseST reads rc6's unique index as '$got': $(head -c 600 "$TMP/st-view.err")"
+got="$(st "$TMP/py-space" read)"
+[[ "$got" == "u true name,key_spec,groups,side,total_count,member_tokens,unique, p false false duplicate refused version 7" ]] \
+    || fail "protoBaseST commits over rc6's unique index as '$got': $(head -c 600 "$TMP/st-read.err")"
+got="$(py "$TMP/py-space" check)"
+[[ "$got" == "u True p False duplicate refused keys a,b,c" ]] \
+    || fail "rc6 reads protoBaseST's commit over its space as '$got': $(head -c 600 "$TMP/py-check.err")"
 echo "a unique equality index crosses rc6 and protoBaseST in both directions (unique persisted only when true)"

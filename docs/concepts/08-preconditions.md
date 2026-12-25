@@ -245,7 +245,9 @@ Unrelated writers stop colliding, additions compose, and no value is silently ov
 with the same unit names, are applied by Python and by Smalltalk on one database, so neither can
 break what the other relied on. For that reason a space committed to under this model is marked, and
 the upgrade is one-way: `proto_db` software older than the model can neither read nor write it, and
-protoBaseST 0.5.0 reads it but refuses to write it, with `PBNotSupportedError`.
+protoBaseST 0.5.0 reads it but refuses to write it, with `PBNotSupportedError`. protoBaseST 0.6.0 marks every
+root it publishes in this way (version 7, `PBFormat rootWriteVersion`), and never publishes a root of a lower
+version than the one it replaces.
 
 ## What the model leaves to you
 

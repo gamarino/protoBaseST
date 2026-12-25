@@ -9,7 +9,8 @@
  persisted root's databases, not #() (the empty space); (2) openDatabase: finds 'legacy' and a
  transaction reads its data: on the fenced node the recovery is refused at once, and the read
  falls back to the persisted root, as proto_db's fenced node (its recovery query goes unanswered,
- ProtoConflictError, then the persisted read). No wait depends on time: the confirmation's permit is bounded by the
+ ProtoConflictError, then the persisted read). The standalone root is marked version 4 (a 0.5.0-written space; Task 19 brings version-7
+ spaces into a cluster). No wait depends on time: the confirmation's permit is bounded by the
  space's lockTimeout and the recovery by requestTimeout, and either failure only leads on to the
  persisted read. The space (QuietSpace) starts no persister, whose refresh would learn the
  persisted root first."
@@ -39,6 +40,12 @@ space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
 db := space newDatabase: 'legacy'.
 db run: [:t | t setRootObject: 'counter' value: 41].
 space close.
+"The root is marked version 4, as protoBaseST 0.5.0 wrote such a space: a standalone root is version 7 since
+ phase 4 Task 17, and a cluster node refuses a space above version 4 until Task 19
+ (tests/unit/cluster_standalone_into_cluster.st checks that refusal)."
+[:st | | rec | rec := st readRoot. st close.
+  (dir / PBFileStorage rootFileName) binaryContents: (PBRootRecord segment: rec segment offset: rec offset epoch: rec epoch) encode]
+  value: (PBFileStorage path: dir pathString).
 
 peers := #('n0' 'n1' 'n2') collect: [:id | PBPeer nodeId: id host: '127.0.0.1' port: 7800].
 node := FenceBeforeLearn nodeId: 'n0' peers: peers options: (Dictionary new

@@ -842,8 +842,6 @@ PBTransaction >> _commitThrough: aBlock
    bookkeeping swap: [:current | st := current. current withState: #committing].
    "R23: no intention, nothing validated, nothing published."
    st hasNoWrites ifFalse: [
-     "A space.root this port cannot write is refused before anything is validated (P4-53)."
-     space _checkWritableForCommit.
      "R31: the pre-pass, in the caller; a conflict here never takes the space root."
      candidate := self _prepass: catchUps.
      aBlock value: (PBCommitEntry transaction: self

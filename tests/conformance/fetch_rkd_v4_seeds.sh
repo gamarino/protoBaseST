@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Vendors the writable RepeatedKeysDictionary seeds of phase 4, Task 11 (fix round 1, review I1) into
 # tests/conformance/vectors-rkd-v4/. Decision P4-10 keeps PBRepeatedKeysDictionary read only in protoBaseST, and
-# P4-53 refuses a commit over a space root of version 5 or later, so the rc6 seeds of fetch_rkd_seeds.sh can be
-# read but never committed over. These seeds are written by proto_db v2.0.0rc4 (the interop venv,
-# tests/interop/env.sh), whose space root is of format 4: protoBaseST commits over it, so a transaction that
-# read a multimap can be validated against a concurrent change of it by a real commit (P4-56).
+# P4-53 refused a commit over a space root of version 5 or later until phase 4 Task 17, so the rc6 seeds of
+# fetch_rkd_seeds.sh could be read but not committed over. These seeds are written by proto_db v2.0.0rc4 (the
+# rc4 interop venv, tests/interop/env_rc4.sh), whose space root is of format 4: protoBaseST commits over it, so
+# a transaction that read a multimap is validated against a concurrent change of it by a real commit (P4-56).
+# They stay after Task 17 for their 'r2' (derived from 'r', sharing its records of k), which the rc6 seeds lack;
+# precondition_sets.st now commits over the rc6 seeds too. Kept on rc4 as a legacy recorder (P4-92).
 #
 #   space/space.root, space/<segment>.seg   a file-storage space written by rc4's public API, the database 'db'
 #                     holding, from two commits:
@@ -29,8 +31,8 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-# shellcheck source=../interop/env.sh
-source "$REPO/tests/interop/env.sh"
+# shellcheck source=../interop/env_rc4.sh
+source "$REPO/tests/interop/env_rc4.sh"
 fail() { echo "fetch_rkd_v4_seeds: $*" >&2; exit 1; }
 PINNED_FILES=2
 PINNED_SUMS_SHA256=d6ea5d1379de3f716f7c4d92cbc1c8972916f9e9162d63ebc0c7d9ef11b82c0c

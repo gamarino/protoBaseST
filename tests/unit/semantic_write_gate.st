@@ -1,4 +1,4 @@
-"EXPECT: ok 22"
+"EXPECT: ok 21"
 "The P4-19 gate (phase 4, Task 17, Step 1; Not-confirmed item 2; pre-flight F28). proto_db v2.0.0rc6 checks a write
  semantically only when its semantic layer makes it (semantic/constraints.py:46-47: 'Raw writes (set_mutable and
  its peers) keep today's rules: the semantic layer checks what it writes'); the checks run at commit when the
@@ -32,7 +32,7 @@ c that: 'the gate text is the brief''s, verbatim'
 
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
-  21 timesRepeat: [c that: 'skipped' isTrue: true].
+  20 timesRepeat: [c that: 'skipped' isTrue: true].
   c report displayNl.
   Smalltalk exit: 0].
 tree := (OSProcess command: 'mktemp -d') trimSeparators.

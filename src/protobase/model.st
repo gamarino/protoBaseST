@@ -376,12 +376,16 @@ PBBoundIntent >> intent  ^ intent.
 PBBoundIntent >> bind: aPBCall
   ^ intent bind: aPBCall.
 
-"Binds aPBCall, then refuses: invoking an intent runs it through a session that writes, which is phase 5's."
+"Binds aPBCall, then refuses: invoking an intent runs it through a session that writes, which rc6 checks
+ semantically (the P4-19 gate, P4-92)."
 PBBoundIntent >> invoke: aPBCall
   self bind: aPBCall.
-  ^ PBNotSupportedError signal: 'The intent ' , (PBStatements repr: intent name) , ' of '
-    , (PBStatements repr: version typeName) , ' is invoked through a session that writes; invoking an intent is not'
-    , ' implemented in this version (not-done.md)'.
+  ^ PBNotSupportedError signal: (PBNotSupportedError semanticGateText: self class gatedInvokeCheck).
+
+"The rc6 checks of an intent's invocation (P4-19, P4-92): its requires on the target, then the checks of the
+ semantic operation it runs."
+PBBoundIntent class >> gatedInvokeCheck
+  ^ 'semantic/constraints.py:621 requires_error on the target, then the checks of the semantic operation the intent runs'.
 
 PBBoundIntent >> printOn: aStream
   aStream nextPutAll: 'PBBoundIntent('; print: intent name; nextPutAll: ' of '; print: version; nextPut: $).

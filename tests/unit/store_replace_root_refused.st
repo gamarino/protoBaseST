@@ -1,12 +1,13 @@
-"EXPECT: ok 7"
-"PBFileStorage >> replaceRoot:, the storage's public publish API, refuses to replace a space.root of
- version 5 to 8 (written by proto_db 2.0.0rc4 to rc6) with PBNotSupportedError and the text of
- PBFormat writeRefusalFor:, under the root lock, on the root it reads there (final review of phase 1,
- I1). The runtime paths check before they build (publisher.st, tier.st persist:); this check holds
- for any caller that does not. On a copy of the rc6 vector space registry (root version 7): a
- version-4 root record pointing at the current SpaceRoot, with the next epoch, is refused, and
- space.root is byte-identical afterwards. A version-4 space (a copy of the rc4 database vector) is
- still replaced by the same call."
+"EXPECT: ok 10"
+"PBFileStorage >> replaceRoot:, the storage's public publish API, keeps the upgrade one way (phase 4, Task 17;
+ rc6 R63, format.py:246-262): it refuses, with PBValidationError and nothing written, a record whose version is
+ below the current root's, under the root lock, on the root it reads there; so the rule holds for any caller,
+ not only for the publisher that computes the version (PBFormat rootVersionOver:). Until Task 17 it refused
+ any replacement of a root of version 5 to 8 (final review of phase 1, I1; P4-53, lifted). On a copy of the
+ rc6 vector space registry (root version 7): a version-4 record pointing at the current SpaceRoot, with the
+ next epoch, is refused and space.root is byte-identical afterwards; a version-7 record is published, and so
+ is a version-8 one (never lower than 7 is the only rule). A version-4 space (a copy of the rc4 database
+ vector) is replaced by a version-4 record (the rule is the storage's; the publisher writes 7)."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -29,14 +30,20 @@ storage := PBFileStorage path: dir pathString.
  c that: 'the root is version 7' is: cur version equals: 7.
  storage tryLockRoot.
  rec := PBRootRecord segment: cur segment offset: cur offset epoch: cur epoch + 1.
- c that: 'replaceRoot: over a version-7 root is refused with the write-refusal text'
-   signals: PBNotSupportedError containing: (PBFormat writeRefusalFor: 7) during: [storage replaceRoot: rec].
- storage unlockRoot.
+ c that: 'replaceRoot: of a version-4 record over a version-7 root is refused (one way)'
+   signals: PBValidationError containing: 'below the current root''s version 7' during: [storage replaceRoot: rec].
  c that: 'space.root is byte-identical' is: (dir / 'space.root') binaryContents equals: v7.
- c that: 'the root still reads version 7' is: storage readRoot version equals: 7]
+ c that: 'replaceRoot: of a version-7 record is published' is: (storage replaceRoot: (PBRootRecord version: 7
+   segment: cur segment offset: cur offset epoch: cur epoch + 1)) epoch equals: cur epoch + 1.
+ c that: 'replaceRoot: of a version-8 record is published' is: (storage replaceRoot: (PBRootRecord version: 8
+   segment: cur segment offset: cur offset epoch: cur epoch + 2)) version equals: 8.
+ c that: 'after which a version-7 record is refused' signals: PBValidationError containing: 'below the current root''s version 8'
+   during: [storage replaceRoot: (PBRootRecord version: 7 segment: cur segment offset: cur offset epoch: cur epoch + 3)].
+ storage unlockRoot.
+ c that: 'the root reads version 8' is: storage readRoot version equals: 8]
   ensure: [storage close].
 
-"A version-4 space is still replaced."
+"A version-4 space is replaced by a version-4 record."
 v4 := copy value: 'database' value: '../conformance/vectors/database'.
 storage := PBFileStorage path: v4 pathString.
 [cur := storage readRoot.

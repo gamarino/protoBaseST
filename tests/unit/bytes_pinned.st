@@ -1,4 +1,4 @@
-"EXPECT: ok 4"
+"EXPECT: ok 5"
 "The bytes a fixed workload writes are pinned: the SHA-256 of each segment and of space.root
  after the same transactions must stay what they were when the performance work of
  2026-11-13 began (commit 7ef11d7). The work changes how records are saved, encoded,
@@ -16,7 +16,9 @@
  hold unchanged on the source after the work. Phase 4, Task 8 changed the workload, not the
  format: its blind write, which the retired merge replayed onto the current root (saving the
  blind value too), is now the read-modify-write that gives the same root content; the first two
- segments keep 7ef11d7's digests, and the third and space.root were re-pinned then."
+ segments keep 7ef11d7's digests, and the third and space.root were re-pinned then. Phase 4, Task 17 marks
+ every root version 7 (R63): space.root is re-pinned, and the same record encoded at version 4 still gives
+ the earlier pin, so nothing but the version changed."
 Import from: 'protobase'.
 Import from: 'decimal'.
 Import from: 'calendar'.
@@ -101,7 +103,11 @@ c that: 'several segments, the pinned names' is: (segs collect: [:f | f basename
 c that: 'the segment bytes' is: (segs collect: [:f | digest value: f]) equals: #('94cdd14fc6ab3b97ef1cfbda985ec5d2ef80100863529adda88c6ae1fb54f21a'
   'd653b38dfa9c5f36b85bf9334a28909dd672203f7be61c40d5dcba49c8da7450'
   'd52f3f7cd56c0b0d2af5e61091f6d1ba2c40bfd7158c5cf39338948c8aa7b73d').
-c that: 'the root bytes' is: (digest value: dir / 'space.root') equals: 'bbbaa07d29aa364324e5c4b06f225e44fc7b8c4f678208b40442618593549b08'.
+c that: 'the root bytes (version 7, phase 4 Task 17)' is: (digest value: dir / 'space.root') equals: 'a31bdb079339f411160fe66cf270a26822bd98537ee16368c0421e1a5fe24257'.
+c that: 'the same root at version 4 is the earlier pin: only the version changed'
+  is: ([:r | ((PBRootRecord segment: r segment offset: r offset epoch: r epoch) encode) sha256 hex asLowercase]
+    value: (PBRootRecord decode: (dir / 'space.root') binaryContents))
+  equals: 'bbbaa07d29aa364324e5c4b06f225e44fc7b8c4f678208b40442618593549b08'.
 c that: 'the read back' is: [| s | s := PBObjectSpace storage: (PBFileStorage path: dir pathString).
   [| tr | tr := (s openDatabase: 'pin') newTransaction.
    { (tr getRootObject: 'kv') keys size. ((tr getRootObject: 'records') getAt: 10) at: 'hits'. tr getMutable: 'cell' }]

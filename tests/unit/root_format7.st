@@ -1,4 +1,4 @@
-"EXPECT: ok 70"
+"EXPECT: ok 74"
 "The version mark of the precondition model (phase 4, Task 17; proto_db v2.0.0rc6 spec R50, R52, R59, R63;
  Review Focus 5; ported from rc6 tests/unit/test_format_v7.py, test_format.py and test_format_features.py).
 
@@ -53,7 +53,7 @@ F7StubRound >> storage
   ^ stubStorage.
 
 | c base n fresh copy rootVersion headers prefixes unchanged space db dir tr b ref v6 v6dir describe
-  contents read written frozenRoot round labeled rec seg data storage cur |
+  contents read written frozenRoot round labeled rec seg data storage cur aliases pair |
 c := Check new.
 base := FileSystem temp / ('pbst-root-format7-' , Smalltalk pid printString , '-' , Time millisecondClockValue printString).
 base ensureCreateDirectory.
@@ -80,7 +80,7 @@ c that: 'rc6 test_constants: ROOT_WRITE_VERSION 7' is: PBFormat rootWriteVersion
 c that: 'rc6 test_constants: READABLE_FORMAT_VERSIONS 2 to 8' is: PBFormat readableVersions equals: #(2 3 4 5 6 7 8).
 c that: 'rc6 test_constants: WRITE_FORMAT_VERSION 4 (segments keep their lowest sufficient version)'
   is: PBFormat writeVersion equals: 4.
-c that: 'rc6 test_format test_constants: SEGMENT_MAGIC' is: PBSegmentHeader magic equals: 'PDB2SEG' asByteArray , #[0].
+c that: 'rc6 test_format test_constants: SEGMENT_MAGIC' is: PBSegmentHeader magic equals: #[80 68 66 50 83 69 71 0].
 c that: 'rc6 test_format test_constants: RECORD_MAGIC and RECORD_HEADER_SIZE 15'
   is: { PBRecordHeader magic. PBRecordHeader byteSize } equals: { #[16rC1 16rD2]. 15 }.
 c that: 'rc6 test_format test_constants: RecordKind ATOM 1 and BLOB 2'
@@ -93,17 +93,18 @@ c that: 'rc6 test_the_parents_feature_is_version_5_and_plain_data_stays_4: write
   equals: #(4 5 5 6 6).
 
 "=== rc6 test_the_registry_types_of_the_format_are_the_builtin_aliases ==="
-{ 'registry' -> { 'proto_db.registry.ModuleList' -> 22. 'proto_db.registry.Catalog' -> 23 }.
-  'catalog' -> { 'proto_db.catalog.SemanticCatalog' -> 24. 'proto_db.catalog.Module' -> 25. 'proto_db.catalog.Extension' -> 26.
-    'proto_db.catalog.Entity' -> 27. 'proto_db.catalog.Relationship' -> 28. 'proto_db.catalog.Attribute' -> 29.
-    'proto_db.catalog.Role' -> 30. 'proto_db.catalog.Intent' -> 31. 'proto_db.catalog.Constraint' -> 32.
-    'proto_db.catalog.Expression' -> 33. 'proto_db.catalog.IntentRecord' -> 34 }.
-  'semantic_evolution' -> { 'proto_db.catalog.Attribution' -> 35. 'proto_db.catalog.Statement' -> 36.
-    'proto_db.catalog.ValidationReport' -> 37. 'proto_db.catalog.Migration' -> 38. 'proto_db.catalog.Enumeration' -> 39 } }
-  do: [:types |
-    c that: 'rc6 test_the_registry_types_of_the_format_are_the_builtin_aliases: ' , types key
-      is: (types value collect: [:t | { PBTypeRegistry nameOfTag: t value. PBTypeRegistry aliasOf: t key. PBFormat featureOfTypeAlias: t value }])
-      equals: (types value collect: [:t | { t key. t value. types key }])].
+aliases := [:feature :types | { types collect: [:t | { PBTypeRegistry nameOfTag: t value. PBTypeRegistry aliasOf: t key. PBFormat featureOfTypeAlias: t value }].
+  types collect: [:t | { t key. t value. feature }] }].
+pair := aliases value: 'registry' value: { 'proto_db.registry.ModuleList' -> 22. 'proto_db.registry.Catalog' -> 23 }.
+c that: 'rc6 test_the_registry_types_of_the_format_are_the_builtin_aliases: registry' is: pair first equals: pair last.
+pair := aliases value: 'catalog' value: { 'proto_db.catalog.SemanticCatalog' -> 24. 'proto_db.catalog.Module' -> 25.
+  'proto_db.catalog.Extension' -> 26. 'proto_db.catalog.Entity' -> 27. 'proto_db.catalog.Relationship' -> 28.
+  'proto_db.catalog.Attribute' -> 29. 'proto_db.catalog.Role' -> 30. 'proto_db.catalog.Intent' -> 31.
+  'proto_db.catalog.Constraint' -> 32. 'proto_db.catalog.Expression' -> 33. 'proto_db.catalog.IntentRecord' -> 34 }.
+c that: 'rc6 test_the_registry_types_of_the_format_are_the_builtin_aliases: catalog' is: pair first equals: pair last.
+pair := aliases value: 'semantic_evolution' value: { 'proto_db.catalog.Attribution' -> 35. 'proto_db.catalog.Statement' -> 36.
+  'proto_db.catalog.ValidationReport' -> 37. 'proto_db.catalog.Migration' -> 38. 'proto_db.catalog.Enumeration' -> 39 }.
+c that: 'rc6 test_the_registry_types_of_the_format_are_the_builtin_aliases: semantic_evolution' is: pair first equals: pair last.
 
 "=== the features of a record (rc6 test_format_features) ==="
 { PBUnknown default. PBNoValue default } do: [:absence |
@@ -149,7 +150,7 @@ c that: 'rc6 test_new_root_is_version_7: every segment header is 4' is: (headers
 
 "=== a version-4 space (written by hand, as protoBaseST 0.5.0 and proto_db rc4 write one) ==="
 dir := fresh value.
-b := SpaceBuilder new.
+b := SpaceBuilder segment: (ByteArray withAll: ((1 to: 16) collect: [:i | 16r4a])).
 ref := b spaceWithDatabase: 'db' roots: { 'kept' -> 'v4' } mutables: #() oids: 100.
 b writeTo: dir root: ref.
 c that: 'the hand-written space is version 4' is: { rootVersion value: dir. headers value: dir } equals: #(4 #(4)).
@@ -278,7 +279,7 @@ c that: 'rc6 test_the_next_root_version_is_the_space_version: no previous root' 
 c that: 'rc6 test_the_next_root_version_is_the_space_version: never lower than the base' is: (PBFormat rootVersionOver: { 5. 4 }) equals: 5.
 c that: 'rc6 test_the_next_root_version_is_the_space_version: the space written version' is: (PBFormat rootVersionOver: { 4. 5 }) equals: 5.
 dir := fresh value.
-b := SpaceBuilder new.
+b := SpaceBuilder segment: (ByteArray withAll: ((1 to: 16) collect: [:i | 16r4b])).
 ref := b spaceWithDatabase: 'db' roots: #() mutables: #() oids: 120.
 b writeTo: dir root: ref.
 space := PBObjectSpace storage: (PBFileStorage path: dir pathString).

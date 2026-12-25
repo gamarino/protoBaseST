@@ -1,24 +1,17 @@
-"EXPECT: ok 26"
-"A space whose root is version 5 or above is read, never written (phase 1 of the rc6 parity
- programme; docs/deviations.md, Transactions and storage). On a copy of the rc6 vector spaces
- attribution (root version 8) and registry (root version 7): a transaction that sets a root fails at
- commit with PBNotSupportedError whose text is exactly PBFormat writeRefusalFor: of the root's version,
- and ends aborted; newDatabase: the same; a transaction that read and wrote nothing still commits
- (nothing is written); the directory's files are byte-identical afterwards (SHA-256 of every file: the
- refusal comes before the commit is queued, so no atom is saved and space.lock is never created). A
- version-4 space (a copy of the rc4 database vector) still commits and creates a database. The race of
- a root upgraded between the check and the publish is write_refused_race.st."
+"EXPECT: ok 21"
+"A space whose root is version 5 or above is written (phase 4, Task 17; rc6 R50, R63). Until Task 17 such a
+ space was read and never written (P4-53, lifted; this file kept its name). On a copy of the rc6 vector spaces
+ attribution (root version 8) and registry (root version 7): a transaction that sets a root commits, and the
+ value reads back; newDatabase: creates a database; the root written keeps the space's version (never lower
+ than 7 nor than the root it replaces: PBFormat rootVersionOver:); every file the space held is kept (each is a
+ prefix of what it holds afterwards; space.root alone is replaced), so the rc6 atoms are never rewritten. A
+ version-4 space (a copy of the rc4 database vector) commits, creates a database, and its root becomes
+ version 7, its segments' headers kept. The race of a root upgraded between the read and the publish is
+ write_refused_race.st."
 Import from: 'protobase'.
 Import from: '_check'.
 
-"A space whose commit pre-pass would conflict (phase 4 Task 10, review M6): its published-root seam signals
- PBConflictError, so a commit that reached the pre-pass would end in a conflict; the refusal of a version 5
- to 8 root comes first."
-PBObjectSpace subclass: #PrepassConflictSpace.
-PrepassConflictSpace >> _publishedRecordFor: aTransaction
-  ^ (PBConflictError text: 'the pre-pass ran' unit: nil database: aTransaction database name) signal.
-
-| c base copy digests refusal dir before space db tr name v4 |
+| c base copy contents kept dir before space db tr name v4 |
 c := Check new.
 base := FileSystem temp / ('pbst-write-refused-' , Smalltalk pid printString).
 base deleteAll.
@@ -29,13 +22,12 @@ copy := [:aName :aSource |
   d ensureCreateDirectory.
   aSource asFileReference files do: [:f | f copyTo: d / f basename].
   d].
-"The SHA-256 of every file of aDir, by name."
-digests := [:aDir |
-  ((aDir files collect: [:f | f basename -> f binaryContents sha256 hex]) asSortedCollection: [:a :b | a key <= b key]) asArray].
-"The text of the PBNotSupportedError aBlock signals, else a description of what it did."
-refusal := [:aBlock |
-  [aBlock value. 'no error'] on: Error do: [:e |
-    e return: ((e isKindOf: PBNotSupportedError) ifTrue: [e messageText] ifFalse: [e class name , ': ' , e messageText printString])]].
+"The bytes of every file of aDir, by name."
+contents := [:aDir | (aDir files collect: [:f | f basename -> f binaryContents]) asArray].
+"Whether every file of aBefore but space.root is a prefix of the same file in aDir now."
+kept := [:aDir :aBefore | aBefore allSatisfy: [:each |
+  each key = 'space.root' or: [| now | now := (aDir / each key) binaryContents.
+    now size >= each value size and: [(now copyFrom: 1 to: each value size) = each value]]]].
 
 { 'attribution' -> { '../conformance/rc6/vectors/attribution/space'. 8 }.
   'registry' -> { '../conformance/rc6/vectors/registry'. 7 } } do: [:each |
@@ -43,38 +35,27 @@ refusal := [:aBlock |
   label := each key.
   version := each value last.
   dir := copy value: label value: each value first.
-  before := digests value: dir.
+  before := contents value: dir.
   space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
   [c that: label , ': the root is version ' , version printString is: space storage readRoot version equals: version.
    name := space listDatabases first.
    db := space openDatabase: name.
    tr := db newTransaction.
    tr setRootObject: 'written' value: 1.
-   c that: label , ': a commit that writes is refused with the Task-8 text'
-     is: (refusal value: [tr commit]) equals: (PBFormat writeRefusalFor: version).
-   c that: label , ': the refused transaction ended' is: tr isActive equals: false.
-   c that: label , ': the text names phase 4' isTrue: ((PBFormat writeRefusalFor: version) includesSubstring: 'phase 4 of the rc6 parity programme').
-   c that: label , ': the text spells the version protoBaseST 0.5.0' isTrue: ((PBFormat writeRefusalFor: version)
-     includesSubstring: 'protoBaseST 0.5.0 reads it but writes only format-4 spaces').
-   c that: label , ': newDatabase: is refused with the same text'
-     is: (refusal value: [space newDatabase: 'x']) equals: (PBFormat writeRefusalFor: version).
-   tr := db newTransaction.
-   tr rootNames.
-   c that: label , ': a transaction that wrote nothing commits' is: (tr commit; isActive) equals: false.
-   c that: label , ': the refusal comes before the pre-pass (no conflict reported)'
-     is: ([| s2 t2 | s2 := PrepassConflictSpace storage: (PBFileStorage path: dir pathString).
-         [t2 := (s2 openDatabase: name) newTransaction.
-          t2 rootNames.
-          t2 setRootObject: 'written' value: 1.
-          refusal value: [t2 commit]] ensure: [s2 close]] value)
-     equals: (PBFormat writeRefusalFor: version).
-   c that: label , ': nothing was committed' is: (space listDatabases includes: 'x') equals: false]
+   c that: label , ': a commit that writes is published' is: (tr commit; isActive) equals: false.
+   c that: label , ': the value reads back' is: (db newTransaction getRootObject: 'written') equals: 1.
+   c that: label , ': the root keeps version ' , version printString is: space storage readRoot version equals: version.
+   space newDatabase: 'x'.
+   c that: label , ': newDatabase: creates the database' is: (space listDatabases includes: 'x') equals: true.
+   c that: label , ': the root still is version ' , version printString is: space storage readRoot version equals: version]
     ensure: [space close].
-  c that: label , ': every file is byte-identical' is: (digests value: dir) equals: before.
-  c that: label , ': no space.lock was created' is: (dir / 'space.lock') exists equals: false].
+  c that: label , ': every file the space held is kept (rc6 atoms never rewritten)' is: (kept value: dir value: before) equals: true.
+  c that: label , ': the root reads back on reopening' is: ([:s | [((s openDatabase: name) newTransaction getRootObject: 'written')]
+    ensure: [s close]] value: (PBObjectSpace storage: (PBFileStorage path: dir pathString))) equals: 1].
 
-"A version-4 space still commits."
+"A version-4 space commits; its root becomes version 7."
 v4 := copy value: 'database' value: '../conformance/vectors/database'.
+before := contents value: v4.
 space := PBObjectSpace storage: (PBFileStorage path: v4 pathString).
 [c that: 'v4: the root is version 4' is: space storage readRoot version equals: 4.
  db := space openDatabase: 'db'.
@@ -82,9 +63,10 @@ space := PBObjectSpace storage: (PBFileStorage path: v4 pathString).
  tr setRootObject: 'written' value: 1.
  tr commit.
  c that: 'v4: the commit is published' is: (db newTransaction getRootObject: 'written') equals: 1.
+ c that: 'v4: the root written is version 7' is: space storage readRoot version equals: 7.
  space newDatabase: 'x'.
- c that: 'v4: newDatabase: creates the database' is: (space listDatabases includes: 'x') equals: true.
- c that: 'v4: the root written is version 4' is: space storage readRoot version equals: 4]
+ c that: 'v4: newDatabase: creates the database' is: (space listDatabases includes: 'x') equals: true]
   ensure: [space close].
+c that: 'v4: every file the space held is kept' is: (kept value: v4 value: before) equals: true.
 base deleteAll.
 c report displayNl.

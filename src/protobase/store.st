@@ -996,11 +996,13 @@ PBFileStorage class >> spaceRootTag
  minimal writer, step 5). Needs the root lock (PBUserError). Refused, with
  nothing written: a pointer that is not a valid SpaceRoot record
  (PBCorruptionError), an epoch other than the current one plus one
- (PBConflictError), a cluster node's space (PBNotSupportedError), a space
- whose current root is above PBFormat writeVersion, written by proto_db
- 2.0.0rc4 to rc6 (PBNotSupportedError with the text of PBFormat
- writeRefusalFor:, checked under the lock on the root read there, so the
- refusal does not depend on every caller checking first)."
+ (PBConflictError), a cluster node's space (PBNotSupportedError), a record
+ whose version is below the current root's (PBValidationError: the upgrade is
+ one-way, rc6 R63 and format.py:246-262; checked under the lock on the root
+ read there, so it does not depend on every caller computing the version
+ first). A current root of a version this code does not read is refused by
+ readRoot (PBNotSupportedError); every readable version is written (phase 4,
+ Task 17, pre-flight F6)."
 PBFileStorage >> replaceRoot: aPBRootRecord
   (aPBRootRecord isKindOf: PBRootRecord) ifFalse: [
     ^ PBValidationError signal: 'PBFileStorage replaceRoot: a PBRootRecord was expected, not ' , aPBRootRecord printString].
@@ -1015,8 +1017,9 @@ PBFileStorage >> replaceRoot: aPBRootRecord
         ^ PBValidationError signal: 'PBFileStorage replaceRoot: a cluster-mode storage publishes only a SpaceRoot with a cluster_term, and the one at '
           , aPBRootRecord pointer printString , ' has none']].
     current := self readRoot.
-    (current notNil and: [current version > PBFormat writeVersion]) ifTrue: [
-      ^ PBNotSupportedError signal: (PBFormat writeRefusalFor: current version)].
+    (current notNil and: [aPBRootRecord version < current version]) ifTrue: [
+      ^ PBValidationError signal: 'PBFileStorage replaceRoot: the root record is version ' , aPBRootRecord version printString
+        , ', below the current root''s version ' , current version printString , ': a root is never lower than the root it replaces'].
     expected := current isNil ifTrue: [1] ifFalse: [current epoch + 1].
     aPBRootRecord epoch = expected ifFalse: [
       ^ PBConflictError signal: 'PBFileStorage replaceRoot: the root epoch is '

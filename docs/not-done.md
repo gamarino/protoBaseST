@@ -140,12 +140,14 @@ Not tested, or not proven:
   (`v2.0.0rc2` before the cluster branch). A newer release differs: `proto_db` `v2.0.0rc5`
   (2026-11-26) publishes every root as format version 7 (its precondition concurrency model), and
   `v2.0.0rc6` writes formats 5 to 8. Since phase 1 of the rc6 parity programme protoBaseST reads the
-  spaces of `v2.0.0rc6` (formats 2 to 8, checked against the rc6 vectors and the rc6 read corpus), and
-  refuses every commit that writes to a space of `v2.0.0rc5` or later and every `newDatabase:` there
-  (`PBNotSupportedError`, naming phase 4 of the rc6 parity programme): writing such spaces waits for
-  protoBaseST 0.6.0. A directory is shared for writing with `proto_db` up to `v2.0.0rc4` only; the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
+  spaces of `v2.0.0rc6` (formats 2 to 8, checked against the rc6 vectors and the rc6 read corpus), and since
+  phase 4 Task 17 it writes them as rc6 writes data without a semantic write: version-7 roots over format-4
+  segments, the interop harnesses run against `v2.0.0rc6` (`tests/interop/env.sh`; the legacy rc4 reads keep
+  `env_rc4.sh`, decision P4-92). A directory is shared for writing with `proto_db` `v2.0.0rc6`, outside a cluster
+  (the cluster still writes format-4 roots until Task 19) and outside the semantic layer's writes (phase 5); the port is a proposal ([proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md), section 6).
 - **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6 spaces
-  (segments and roots of versions 2 to 8; version 9 is refused) and writes only version-4 spaces until 0.6.0. The 18
+  (segments and roots of versions 2 to 8; version 9 is refused) and writes format-4 segments under version-7 roots
+  (phase 4 Task 17; a cluster writes version-4 roots until Task 19). The 18
   types of aliases 22 to 39 are readable as records (`PBModuleList`, `PBCatalogEntity` ..., read only, never written);
   the value kinds `UNKNOWN` and `NO_VALUE` are read, ordered and compared, never written; **records with parents are
   read and built in memory, never written** (the writer-side gap for parents closes in phase 5). `PBResolution` keeps
@@ -154,11 +156,9 @@ Not tested, or not proven:
   computes its linearization and walks it again; a performance matter, not an answer. `proto_db`'s Python-members
   check (`resolution.py` `_check_python_members`, a class member that hides a registry definition, refused) is not
   run: the object view has no application members, and the definitions its own selectors hide are listed by
-  `PBRegistry >> shadowedNames` and read through `at:` (decision P2-19). A commit that writes to a space of version 5
-  to 8, and `newDatabase:` there, is refused (`PBNotSupportedError`, the text of `PBFormat writeRefusalFor:`) and
-  nothing is published, also when `proto_db` upgrades the space between the transaction's start and its publish.
-  Nothing is saved either, except in that race on a space without a coordinator: the atoms the commit saved before the
-  root lock stay in a segment no root reaches (see [deviations](deviations.md#transactions-and-storage)). Of the
+  `PBRegistry >> shadowedNames` and read through `at:` (decision P2-19). A semantic session over a transaction and
+  `PBBoundIntent >> invoke:` are refused (`PBNotSupportedError semanticGateText:`): the semantic layer's write-time checks
+  are phase 5 (protoBaseST 0.7.0; see [deviations](deviations.md#transactions-and-storage)). Of the
   runtime registry, the C3 resolution over object parents (`PBResolution`, phase 2 Task 3), the module declarations
   and the registry built from them (Task 4), and resolution through registry names, positions `{k. j}` and super-send
   starts (Task 5), the registry roots and a snapshot's registry (Task 6), and the module spelling with the object view

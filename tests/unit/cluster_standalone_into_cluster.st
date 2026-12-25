@@ -1,9 +1,10 @@
-"EXPECT: ok 6"
+"EXPECT: ok 8"
 "A standalone space protoBaseST wrote is brought into a cluster (final review I3; tier.st
  _labeled:, round.st _recommitRootOn:stamp:, proto_db cluster_fields: a root written outside
  cluster mode reads as label 0 with the storage epoch, and the first lease re-commits it as the
  first cluster root, R50). (1) A plain space (PBFileStorage path:) is written and closed: database
- 'legacy', a counter at 41 and a token. (2) Three in-process coordinators (one PBInProcessNetwork)
+ 'legacy', a counter at 41 and a token; its root is version 7, which a cluster refuses until Task 19 of phase 4
+ (pre-flight F7), so it is then marked version 4, as protoBaseST 0.5.0 wrote such a space. (2) Three in-process coordinators (one PBInProcessNetwork)
  open the same directory with clusterPath:; every node reads the old data. (3) A commit on n1
  increments the counter; every node reads 42. (4) After sync:, space.root holds a cluster root
  (cluster_term set), and the chain of cluster_previous ends at the plain root: the last link has no
@@ -35,6 +36,15 @@ db := space newDatabase: 'legacy'.
 db run: [:t | t setRootObject: 'counter' value: 41. t setRootObject: 'tokens' value: (PBDictionary new setAt: 'old' value: 'standalone')].
 record := plain readRoot.
 space close.
+"A standalone root this protoBaseST publishes is version 7 (phase 4, Task 17), which a cluster refuses until
+ Task 19 (pre-flight F7: cluster roots stay version 4): the cluster's refusal, then the same root marked
+ version 4, as protoBaseST 0.5.0 wrote it, for the conversion below."
+c that: '(1) the standalone root is version 7' is: record version equals: 7.
+c that: '(1) a cluster refuses a version-7 standalone space until Task 19' signals: PBNotSupportedError
+  containing: (PBFormat writeRefusalFor: 7) during: [| st | st := PBFileStorage clusterPath: dir pathString.
+    [PBSharedTier storage: st nodeId: 'n0'] ensure: [st close]].
+(dir / PBFileStorage rootFileName) binaryContents: (PBRootRecord segment: record segment offset: record offset epoch: record epoch) encode.
+record := [:st | [st readRoot] ensure: [st close]] value: (PBFileStorage path: dir pathString).
 
 "(2)"
 ids := #('n0' 'n1' 'n2').

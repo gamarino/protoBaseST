@@ -2,11 +2,19 @@
 
 The storage format versions proto_db 2.0.0rc6 reads and writes (proto_db/storage/format.py, cited by
 line below), and the features that raise a record's or a segment's version. protoBaseST reads
-versions 2 to 8 and writes version 4 only (phase 1 of the rc6 parity programme):
+versions 2 to 8, writes every segment at version 4 (it writes no record of a later feature, phase 5), and
+publishes every standalone root at version 7 or above (phase 4, Task 17; spec R50, R63):
 
   PBFormat readableVersions                  #(2 3 4 5 6 7 8)           (READABLE_FORMAT_VERSIONS, :291)
-  PBFormat writeVersion                      4                          (WRITE_FORMAT_VERSION, :68)
-  PBFormat writeRefusalFor: aRootVersion     the text of the refusal to write a space of that version
+  PBFormat writeVersion                      4                          (WRITE_FORMAT_VERSION, :68): the
+                                             version of every segment protoBaseST writes
+  PBFormat rootWriteVersion                  7                          (ROOT_WRITE_VERSION, :93)
+  PBFormat rootVersionOver: anArray          the version of a root published over the versions anArray
+                                             (the replaced root's, 0 for none; the highest segment
+                                             version written): their highest, never below 7
+                                             (root_version and next_root_version, :246-262); one-way
+  PBFormat writeRefusalFor: aRootVersion     the text of a cluster node's refusal to write a space of
+                                             that version (cluster roots stay version 4 until Task 19)
   PBFormat featureVersions                   feature name -> version    (FEATURE_VERSIONS, :89)
   PBFormat featuresOfTag: aTag state: aPBFrozenDict hasParents: aBoolean
                                              the features a record uses, a sorted Array of names
@@ -34,12 +42,31 @@ PBFormat class >> readableVersions
 PBFormat class >> writeVersion
   ^ 4.
 
-"The text of the PBNotSupportedError that refuses a write over a space whose root is version
- aRootVersion (an Integer, 5 to 8): protoBaseST reads it and writes only format-4 spaces until
- phase 4 of the rc6 parity programme."
+"The lowest version of every root record a standalone space publishes (ROOT_WRITE_VERSION, format.py:93):
+ the feature preconditions, the mark of the precondition model (R63)."
+PBFormat class >> rootWriteVersion
+  ^ FeatureVersions at: 'preconditions'.
+
+"The version of a root record published over anArray of versions (format.py:246-262 root_version and
+ next_root_version): the version of the root it replaces (0 for none) and the highest segment version its
+ writer wrote; their highest, never below rootWriteVersion. A root is never lower than the one it replaces, so
+ the upgrade is one-way. Each version must be 0 or readable (PBValidationError): the answer is a version this
+ code reads."
+PBFormat class >> rootVersionOver: anArray
+  | version |
+  version := self rootWriteVersion.
+  anArray do: [:each |
+    (each isInteger and: [each = 0 or: [self readableVersions includes: each]]) ifFalse: [
+      ^ PBValidationError signal: 'PBFormat rootVersionOver: ' , each printString , ' is not a readable format version'].
+    version := version max: each].
+  ^ version.
+
+"The text of the PBNotSupportedError with which a cluster node refuses a write over a space whose root is
+ version aRootVersion (an Integer, 5 to 8): cluster roots stay version 4 until Task 19 of phase 4 (pre-flight
+ F7), so the cluster refuses a root above 4 (cluster/round.st, tier.st, rootlog.st, log.st, coordinator.st)."
 PBFormat class >> writeRefusalFor: aRootVersion
   ^ 'This space is format ' , aRootVersion printString , ' (its root record is version ' , aRootVersion printString
-    , '): protoBaseST 0.5.0 reads it but writes only format-4 spaces. Writing it waits for phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0).'.
+    , '): a protoBaseST cluster reads it but writes only format-4 roots. Writing it in a cluster waits for Task 19 of phase 4 of the rc6 parity programme (protoBaseST 0.6.0).'.
 
 "A fresh Dictionary: feature name -> the format version that introduced it (FEATURE_VERSIONS)."
 PBFormat class >> featureVersions

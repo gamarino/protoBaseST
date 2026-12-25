@@ -1,4 +1,4 @@
-"EXPECT: ok 153"
+"EXPECT: ok 161"
 "Set, CountedSet and RepeatedKeysDictionary under the precondition model (phase 4, Task 11; proto_db
  v2.0.0rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; ported from tests/unit/test_precondition_sets.py,
  with the set, counted set and multimap rows of test_set.py, test_counted_set.py,
@@ -15,11 +15,11 @@
 
  PBRepeatedKeysDictionary stays read only (decision P4-10): its reads run on a space proto_db v2.0.0rc6
  wrote, vendored by tests/conformance/fetch_rkd_seeds.sh (pinned by count and SHA-256, checked here, opened
- on a copy): getAt: and has: record #records with the token of the key's records in the base. Those rc6
- seeds have a version-7 space root, which protoBaseST never commits over (P4-53), so the #records unit is
- validated in real commits on a space proto_db v2.0.0rc4 wrote (format 4; fetch_rkd_v4_seeds.sh, pinned
- the same way), in four modes: before the commit, after its pre-pass, with no pre-pass, and in the group
- mode (review I1). The rc6 functions that write a multimap are n/a (P4-10); so is the
+ on a copy): getAt: and has: record #records with the token of the key's records in the base. The #records
+ unit is validated in real commits, in four modes: before the commit, after its pre-pass, with no pre-pass,
+ and in the group mode (review I1), on a space proto_db v2.0.0rc4 wrote (format 4; fetch_rkd_v4_seeds.sh,
+ pinned the same way), whose 'r2' shares r's records of k, and, since phase 4 Task 17 lifted P4-53 (a commit
+ over a version-7 root was refused until then), on a copy of the rc6 seeds themselves (root version 7). The rc6 functions that write a multimap are n/a (P4-10); so is the
  RepeatedKeysDictionary case of the unlinked collection functions.
 
  Two expectations differ in form from rc6's: test_reapply_matches_serial_replay draws its 200 logs from
@@ -390,9 +390,9 @@ c that: 'the records of k differ between the two multimaps: the delta check sees
 tr abort.
 rkdSpace close.
 
-"--- RepeatedKeysDictionary #records in real commits (review I1 of Task 11; P4-56). The rc6 seeds above have a
- space root of version 7, which protoBaseST reads but never commits over (P4-53); these are written by proto_db
- v2.0.0rc4 (format 4), vendored by tests/conformance/fetch_rkd_v4_seeds.sh (pinned by count and SHA-256, checked
+"--- RepeatedKeysDictionary #records in real commits (review I1 of Task 11; P4-56). These are written by proto_db
+ v2.0.0rc4 (format 4), vendored by tests/conformance/fetch_rkd_v4_seeds.sh when a commit over the rc6 seeds above
+ (space root version 7) was refused (P4-53, lifted by Task 17; the rc6 seeds' own cases follow these) (pinned by count and SHA-256, checked
  here, opened on a copy): 'r' = {k: r0}, 'm' = {k: 1}, and 'r2' = r set_at: j, derived from r in a later
  commit, so its records of k are r's (one stored CountedSet, one pointer). A transaction reads r and writes
  another root; a concurrent commit replaces r by another stored multimap (protoBaseST writes no multimap,
@@ -448,6 +448,39 @@ rkdRead at: #getAt: put: [:m :k | m getAt: k]; at: #has: put: [:m :k | m has: k]
       equals: ((row at: 4) = 'no conflict'
         ifTrue: [{ 'no conflict'. mode value at: 3. { j. true } }]
         ifFalse: [{ row at: 4. (mode value at: 2) ifTrue: [mode value at: 3] ifFalse: [#()]. { nil. (row at: 3) = 'r2' } }]).
+    sp close]].
+
+"The same #records validation in real commits on a copy of the rc6 seeds (space root version 7; phase 4
+ Task 17, P4-53 lifted): r = {k: r0} replaced by m = {k: 1}; a read of k conflicts, a read of the absent j
+ does not (j is absent from both). The root published stays version 7."
+{ 'before the commit' -> { SetsRecordsSpace. false. #(#candidate) }.
+  'after the pre-pass' -> { SetsRecordsSpace. true. #(#delta #verified) }.
+  'with no pre-pass' -> { SetsRecordsFullSpace. true. #(#full) }.
+  'in the group mode' -> { SetsRecordsGroupSpace. true. #(#delta #verified) } } doWithIndex: [:mode :i |
+  { { #getAt:. 'k'. 'The records of key ''k'' of root ''r'' of database ''db'' was changed by a concurrent commit (unit RECORDS)' }.
+    { #has:. 'j'. 'no conflict' } } doWithIndex: [:row :j | | sp d t change dir |
+    dir := base / ('rkd-rc6-' , i printString , '-' , j printString).
+    dir ensureCreateDirectory.
+    (rkdDir / 'space') children do: [:f | (dir / f basename) binaryContents: f binaryContents].
+    sp := mode value first storage: (PBFileStorage path: dir pathString).
+    mode value first == SetsRecordsGroupSpace ifTrue: [sp newDatabase: 'filler'].
+    d := sp openDatabase: 'db'.
+    d verifyDelta: true.
+    t := d newTransaction.
+    (rkdRead at: row first) value: (t getRootObject: 'r') value: (row at: 2).
+    t setRootObject: 'w' value: j.
+    change := [d newTransactionDo: [:y | y setRootObject: 'r' value: (y getRootObject: 'm')]].
+    (mode value at: 2) ifTrue: [sp before: change] ifFalse: [change value].
+    sp _traceCommits: true.
+    c that: 'a read of an rc6-stored multimap, ' , row first , ' ' , (row at: 2) , ', against r replaced by m '
+        , mode key , ': rc6''s #records outcome on the rc6 seeds (root version 7)'
+      is: { outcome value: t.
+        decided value: sp value: t.
+        d newTransactionDo: [:y | y getRootObject: 'w'].
+        sp storage readRoot version }
+      equals: ((row at: 3) = 'no conflict'
+        ifTrue: [{ 'no conflict'. mode value at: 3. j. 7 }]
+        ifFalse: [{ row at: 3. (mode value at: 2) ifTrue: [mode value at: 3] ifFalse: [#()]. nil. 7 }]).
     sp close]].
 
 "--- an unlinked value replaces (R11): Set, CountedSet, Dictionary, HashDictionary; the RepeatedKeysDictionary

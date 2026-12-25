@@ -177,6 +177,12 @@ PBUserError class >> defaultCode ^ 20000.
 PBCorruptionError class >> defaultCode ^ 30000.
 PBMisfiledError class >> defaultCode ^ 30100.
 PBNotSupportedError class >> defaultCode ^ 40000.
+
+"The text of the P4-19 gate (phase 4, Task 17; decision P4-92): the refusal of a write proto_db v2.0.0rc6
+ checks in its semantic layer, aCheck naming that check (its rc6 path:line), which protoBaseST writes from
+ phase 5."
+PBNotSupportedError class >> semanticGateText: aCheck
+  ^ 'This write is checked by the semantic layer in proto_db (' , aCheck , '); protoBaseST writes the semantic layer from phase 5 (0.7.0)'.
 PBUnexpectedError class >> defaultCode ^ 60000.
 PBOutcomeUnknownError class >> defaultCode ^ 60100.
 PBLockingError class >> defaultCode ^ 70000.

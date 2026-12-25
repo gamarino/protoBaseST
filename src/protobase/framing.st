@@ -10,7 +10,8 @@ the envelope checks of proto_db/core/atom.py Atom._load):
   PBAtomEnvelope    the ATOM payload: msgpack {t, oid, s} or {t, oid, s, p}
 
 Integers are little-endian; every CRC is zlib's CRC-32 (ByteArray crc32).
-Readers accept the versions of PBFormat readableVersions (2 to 8) and writers write 4. Every integrity
+Readers accept the versions of PBFormat readableVersions (2 to 8); segments are written at 4, a standalone root
+at PBFormat rootVersionOver: (7 or above) and a cluster root at 4 until Task 19. Every integrity
 failure is PBCorruptionError; another version is PBNotSupportedError. Every
 object here is immutable: a class-side constructor checks its arguments and
 a private initialiser sets the fields once.
@@ -216,9 +217,17 @@ PBRecordHeader >> payloadOfRecord: aByteArray
  publication epoch (the compare-and-swap token)."
 Object subclass: #PBRootRecord instanceVariableNames: 'version segment offset epoch'.
 
-"A root record to write (version 4)."
+"A root record to write at version 4: a cluster node's (cluster roots stay version 4 until Task 19 of phase 4,
+ pre-flight F7; cluster/round.st, tier.st)."
 PBRootRecord class >> segment: aUUID offset: anOffset epoch: anEpoch
   ^ self _version: 4 segment: aUUID offset: anOffset epoch: anEpoch.
+
+"A root record to write at aVersion, a version of PBFormat readableVersions (PBValidationError otherwise): the
+ standalone publisher's, at PBFormat rootVersionOver: (publisher.st)."
+PBRootRecord class >> version: aVersion segment: aUUID offset: anOffset epoch: anEpoch
+  ((_PBFrame isInt: aVersion) and: [PBFormat readableVersions includes: aVersion]) ifFalse: [
+    ^ PBValidationError signal: 'PBRootRecord: a readable format version was expected, not ' , aVersion printString].
+  ^ self _version: aVersion segment: aUUID offset: anOffset epoch: anEpoch.
 
 PBRootRecord class >> _version: v segment: aUUID offset: anOffset epoch: anEpoch
   | bytes |
@@ -292,14 +301,12 @@ PBRootRecord >> pointer
   ^ PBAtomPointer segment: segment offset: offset.
 
 "The bytes of a space.root file: CRC32, then the msgpack map with the keys
- version (4, or the lower one read), segment, offset, epoch, in that order."
+ version, segment, offset, epoch, in that order (rc6 encode_root). The version is the record's (4 to 8);
+ a root read at 2 or 3 is written as 4, the lowest version this code writes."
 PBRootRecord >> encode
   | body w |
-  version > 4 ifTrue: [
-    ^ PBNotSupportedError signal: 'PBRootRecord: a root of format version ' , version printString
-      , ' is read, never written (this edition writes version 4 only)'].
   body := MessagePack encode: (MessagePackMap withAll: {
-    'version' -> 4. 'segment' -> segment. 'offset' -> offset. 'epoch' -> epoch }).
+    'version' -> (version max: 4). 'segment' -> segment. 'offset' -> offset. 'epoch' -> epoch }).
   w := WriteStream on: ByteArray new.
   _PBFrame u32: body crc32 on: w.
   w nextPutAll: body.
@@ -438,24 +445,38 @@ PBAtomEnvelope class >> _decodeParents: aRaw at: aPointer resolver: aResolver
     ^ self _corrupt: 'Malformed parents in ' , where , ': a non-empty tuple is required'].
   seen := Set new.
   parents asArray do: [:parent |
-    | key |
+    | key reference |
     key := nil.
-    ((parent isKindOf: String) and: [parent isSymbol not and: [parent notEmpty]]) ifTrue: [key := parent].
-    (self _isReference: parent) ifTrue: [
-      (PBTypeRegistry isParentedTag: parent tag) ifTrue: [key := parent pointer]].
+    "A reference first, by class identity: no message goes to it (P-C)."
+    reference := self _isReference: parent.
+    reference
+      ifTrue: [(PBTypeRegistry isParentedTag: (self _tagOfReference: parent)) ifTrue: [key := self _pointerOfReference: parent]]
+      ifFalse: [((parent isKindOf: String) and: [parent isSymbol not and: [parent notEmpty]]) ifTrue: [key := parent]].
     key isNil ifTrue: [
       ^ self _corrupt: 'Malformed parent in ' , where , ': a parent is a DBObject reference or a registry name (a non-empty str), not '
         , (self _describeParent: parent)].
     (seen includes: key) ifTrue: [
-      "A name as Python's repr; a reference by its printString (proto_db prints the atom's repr)."
+      "A name as Python's repr; a reference by its pointer (proto_db prints the atom's repr, which would send the
+       atom a message)."
       ^ self _corrupt: 'Malformed parents in ' , where , ': '
-        , ((parent isKindOf: String) ifTrue: [PBCodec repr: parent] ifFalse: [parent printString]) , ' appears more than once'].
+        , (reference ifTrue: ['the reference to ' , key pythonText] ifFalse: [PBCodec repr: parent]) , ' appears more than once'].
     seen add: key].
   ^ parents.
 
-"Whether aValue, a decoded value, is a reference to an atom."
+"Whether aValue, a decoded value, is a reference to an atom: an atom (a stub the resolver made) or a
+ PBUnresolvedRef, by class identity. A record's parents are decoded when the record loads, and the delta
+ validation loads a changed atom element or key under the space root (its oid, PBUnit _idOf:), so no message
+ goes to the parent, whose class an application may define (rc6 P-C; phase 4, Task 17)."
 PBAtomEnvelope class >> _isReference: aValue
-  ^ aValue isClassObject not and: [(aValue respondsTo: #isPBReference) and: [aValue isPBReference == true]].
+  ^ (PBAtom _isAtom: aValue) or: [aValue class == PBUnresolvedRef].
+
+"The tag and the pointer of aReference (_isReference:), read as the engine reads them: an atom's through
+ PBAtom _tagOf: and _pointerOf:, a PBUnresolvedRef's (an engine class) from itself."
+PBAtomEnvelope class >> _tagOfReference: aReference
+  ^ (PBAtom _isAtom: aReference) ifTrue: [PBAtom _tagOf: aReference] ifFalse: [aReference tag].
+
+PBAtomEnvelope class >> _pointerOfReference: aReference
+  ^ (PBAtom _isAtom: aReference) ifTrue: [PBAtom _pointerOf: aReference] ifFalse: [aReference pointer].
 
 "How proto_db's _describe_parent names a parent that is neither a registry name nor a reference to a
  parented atom: 'an atom of type <repr of its type name>', 'an empty str', or 'a <Python type name>'
@@ -463,7 +484,7 @@ PBAtomEnvelope class >> _isReference: aValue
 PBAtomEnvelope class >> _describeParent: aValue
   | kinds |
   (self _isReference: aValue) ifTrue: [
-    ^ 'an atom of type ' , (PBCodec repr: (PBTypeRegistry nameOfTag: aValue tag))].
+    ^ 'an atom of type ' , (PBCodec repr: (PBTypeRegistry nameOfTag: (self _tagOfReference: aValue)))].
   (aValue isKindOf: String) ifTrue: [^ 'an empty str'].
   aValue isNil ifTrue: [^ 'a NoneType'].
   (aValue == true or: [aValue == false]) ifTrue: [^ 'a bool'].

@@ -169,8 +169,8 @@
   class identity), so `tag`, `pointer`, `isKindOf:`, `isClassObject`, `respondsTo:` and `isPBReference` are
   not sent to it on the paths the probe drives (P4-46 lists them); the P-C probe takes the delta path and has
   nested-atom and atom-key cases. A commit
-  over a `space.root` of version 5 or above is refused before its pre-pass, so a stale read reports
-  `PBNotSupportedError`, never `PBConflictError` (P4-53). `tests/unit/prepass_behaviour.st` measures the
+  over a `space.root` of version 5 or above was refused before its pre-pass (P4-53, lifted by Task 17: such a
+  commit is now published). `tests/unit/prepass_behaviour.st` measures the
   protocol through the storage alone (queued commits, root locks, loads under the lock), and
   `delta_equivalence.st` draws wider pairs: key and value forms, boxed values, nested tuples, positional
   reads, roots replaced by another class, stale pre-passes, two-entry rounds, and atoms held inside values and

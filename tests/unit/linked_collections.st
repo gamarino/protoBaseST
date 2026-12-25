@@ -1,4 +1,4 @@
-"EXPECT: ok 175"
+"EXPECT: ok 177"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -11,6 +11,7 @@
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function, in the standalone mode."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_spaces'.
 
 "An application subclass that defines a listed operation (N5): an object root."
 PBDictionary subclass: #LinkedOverridingDictionary.
@@ -123,6 +124,38 @@ LinkedProbedRoot >> respondsTo: aSelector
 LinkedProbedRoot >> isPBReference
   LinkedProbedDictionary validating ifTrue: [^ self error: 'isPBReference ran under the space root'].
   ^ super isPBReference.
+
+"A parented record (format 5, written by hand: protoBaseST writes none) whose parent is a record of
+ LinkedProbedParent, whose messages fail under the root (Task 17): the delta validation loads a changed atom
+ element under the root (its oid, PBUnit _idOf:), and the load decodes the record's parents
+ (PBAtomEnvelope _decodeParents:), which must recognise the parent by class identity and send it nothing."
+PBObject subclass: #LinkedParentedChild.
+LinkedParentedChild class >> typeName
+  ^ 'tests.linked.ParentedChild'.
+PBObject subclass: #LinkedProbedParent.
+LinkedProbedParent class >> typeName
+  ^ 'tests.linked.ProbedParent'.
+LinkedProbedParent >> isKindOf: aClass
+  self linkedProbeWindow ifTrue: [^ self error: 'a parent''s isKindOf: ran under the space root'].
+  ^ super isKindOf: aClass.
+LinkedProbedParent >> isClassObject
+  self linkedProbeWindow ifTrue: [^ self error: 'a parent''s isClassObject ran under the space root'].
+  ^ super isClassObject.
+LinkedProbedParent >> respondsTo: aSelector
+  self linkedProbeWindow ifTrue: [^ self error: 'a parent''s respondsTo: ran under the space root'].
+  ^ super respondsTo: aSelector.
+LinkedProbedParent >> isPBReference
+  self linkedProbeWindow ifTrue: [^ self error: 'a parent''s isPBReference ran under the space root'].
+  ^ super isPBReference.
+LinkedProbedParent >> tag
+  self linkedProbeWindow ifTrue: [^ self error: 'a parent''s tag ran under the space root'].
+  ^ super tag.
+LinkedProbedParent >> pointer
+  self linkedProbeWindow ifTrue: [^ self error: 'a parent''s pointer ran under the space root'].
+  ^ super pointer.
+LinkedProbedParent >> printOn: aStream
+  self linkedProbeWindow ifTrue: [^ self error: 'a parent''s printOn: ran under the space root'].
+  ^ super printOn: aStream.
 
 "The probe's space: before: aBlock runs aBlock once, after the next commit's pre-pass and before the commit
  is queued (rc6 before_lock_step; tests/unit/prepass.st), so the commit is decided on a root that moved:
@@ -795,6 +828,37 @@ pdb newTransactionDo: [:y | y setRootObject: 'nt' value: (PBTuple withAll: { y g
     is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [#conflict] ifFalse: [r]].
       held value: #delta }
     equals: { shape at: 3. 1 }].
+"P-C on the decode of a record's parents under the root (Task 17: a commit over a space of format 5 or above is
+ written, so a set may hold a record with parents). In a probe space of its own, without an atom cache (so a
+ record is decoded at each load), a segment written by hand holds a LinkedProbedParent P and a
+ LinkedParentedChild E whose envelope key p holds a reference to P; the set 'nps' holds E (kept by pointer).
+ A reads has: E and writes another root; after A's pre-pass E is removed concurrently, so the diff meets E's
+ node under the root and builds the #element unit of a fresh stub of E: its oid loads E, which decodes its
+ parents. The commit conflicts on #element, and P is sent nothing."
+PBTypeRegistry register: LinkedParentedChild.
+PBTypeRegistry register: LinkedProbedParent.
+[| sb parentRef childRef seg stub qspace qdb qheld |
+  qspace := LinkedProbeSpace storage: (LinkedProbeStorage path: (base / 'probe-parents') pathString atomCacheEntries: 0).
+  qdb := qspace newDatabase: 'db'.
+  qheld := [:kind | (qspace _commitTrace ifNil: [#()]) count: [:e | e first == kind]].
+  seg := ByteArray withAll: ((1 to: 16) collect: [:i | 16r5c]).
+  sb := SpaceBuilder segment: seg.
+  parentRef := sb add: 'tests.linked.ProbedParent' oid: 201 state: { 'n' -> 1 }.
+  childRef := sb add: 'tests.linked.ParentedChild' oidBytes: (ByteArray withAll: ((1 to: 16) collect: [:i | 202]))
+    state: { 'n' -> 2 } parents: { parentRef }.
+  ((base / 'probe-parents') / (seg hex asLowercase , '.seg')) binaryContents: sb segmentBytes.
+  stub := PBTypeRegistry unloadedAtomFor: 'tests.linked.ParentedChild' at: childRef pointer storage: qspace storage.
+  qdb newTransactionDo: [:y | y setRootObject: 'nps' value: ((y newSet add: 0) add: stub)].
+  a := qdb newTransaction.
+  c that: 'A reads the parented record in the set' is: ((a getRootObject: 'nps') has: stub unloadedCopy) equals: true.
+  a setRootObject: 'w' value: 'parented'.
+  qspace before: [qdb newTransactionDo: [:y | y setRootObject: 'nps' value: ((y getRootObject: 'nps') remove: stub unloadedCopy)]].
+  qspace _traceCommits: true.
+  c that: 'a concurrent removal of a parented record conflicts on #element by the diff, its parent sent nothing (Task 17)'
+    is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
+      qheld value: #delta. qspace storage sawWindow }
+    equals: #(#element 1 true).
+  qspace close] value.
 "P-C on the reapplication path of the lists (Task 12): a LinkedProbedList, and lists whose items are or hold
  the object root, changed concurrently after the pre-pass, so that the commit is validated under the root by
  the diff (#position, and #whole when the list got shorter) and its record of intentions reapplied there by

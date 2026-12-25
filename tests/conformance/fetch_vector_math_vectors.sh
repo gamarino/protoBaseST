@@ -9,12 +9,12 @@
 # use, RV7) of the machine that generated them, which cases.msgpack's 'meta' names. When
 # vectors-vector-math/ exists the script refuses and leaves both copies; to regenerate, move
 # vectors-vector-math/ aside by hand first. Nothing is removed. Exit 77 without the interop venv
-# (tests/interop/env.sh). Not a test: the runner never runs it.
+# (tests/interop/env_rc4.sh: they record v2.0.0rc4, a legacy recorder kept on rc4, P4-92). Not a test: the runner never runs it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-# shellcheck source=../interop/env.sh
-source "$REPO/tests/interop/env.sh"
+# shellcheck source=../interop/env_rc4.sh
+source "$REPO/tests/interop/env_rc4.sh"
 fail() { echo "fetch_vector_math_vectors: $*" >&2; exit 1; }
 
 DEST="$HERE/vectors-vector-math"

@@ -80,6 +80,11 @@ SpaceBuilder >> nextRef: aTag
 SpaceBuilder >> refAt: anOffset tag: aTag
   ^ PBUnresolvedRef pointer: (PBAtomPointer segment: segment offset: anOffset) tag: aTag.
 
+"The bytes of the segment written so far (its header and records), for a test that places the segment
+ beside a space's own."
+SpaceBuilder >> segmentBytes
+  ^ stream contents.
+
 "The offset the next add: writes at."
 SpaceBuilder >> nextOffset
   ^ stream contents size.

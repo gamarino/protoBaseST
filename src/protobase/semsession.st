@@ -104,11 +104,17 @@ PBSemanticSession class >> new
 PBSemanticSession class >> on: aSnapshot
   (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBSnapshot]) ifTrue: [
     ^ self basicNew _setSnapshot: aSnapshot validAt: nil verified: nil].
+  "A session over a transaction writes through rc6's semantic operations: the P4-19 gate refuses it."
   (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBTransaction]) ifTrue: [
-    ^ PBNotSupportedError signal: 'A semantic session over a transaction is not built yet (phase 5); open it on a '
-      , 'snapshot of the version'].
+    ^ PBNotSupportedError signal: (PBNotSupportedError semanticGateText: self gatedSessionCheck)].
   ^ PBUserError signal: 'A semantic session reads a read snapshot (a Transaction or a Snapshot), not a '
     , (self _sourceTypeName: aSnapshot).
+
+"The rc6 checks of a semantic session's writes (P4-19, P4-92): each semantic operation's (transactions.py
+ semantic_operation, its enforced invariants, lifecycles and periods) and the commit's (transactions.py:3580
+ _check_semantic_commit, run at :4303-4304 when the transaction holds semantic writes or statement changes)."
+PBSemanticSession class >> gatedSessionCheck
+  ^ 'transactions.py:3580 _check_semantic_commit and semantic/constraints.py:211 check_commit: the cardinality, enforced invariants, relationship keys, lifecycles and periods of what a semantic session writes'.
 
 "Python's type(source).__name__ of what on: refuses: proto_db's class name for a database and a space, else as
  PBCatalogModel pyTypeName: names a value."

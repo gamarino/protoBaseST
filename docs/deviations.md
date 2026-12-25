@@ -1,9 +1,10 @@
 # Deviations and refusals
 
 Current as of protoBaseST 0.5.0. Where protoBaseST differs from `proto_db`, and everything it refuses.
-It writes as `proto_db` `v2.0.0rc4` does, at format 4 and protocol 14. It reads the spaces of `v2.0.0rc6`
-(formats 2 to 8), the runtime registry and the semantic layer included, and does not write formats 5 to 8
-(see [Reading](#reading)); those entries are stated against `v2.0.0rc6`. Entries first written against an
+It writes as `proto_db` `v2.0.0rc6` does without a semantic write: segments of format 4 and roots of
+version 7 (phase 4, Task 17); its cluster still writes format 4 at protocol 14, as `v2.0.0rc4`. It reads the
+spaces of `v2.0.0rc6` (formats 2 to 8), the runtime registry and the semantic layer included (see
+[Reading](#reading)); those entries are stated against `v2.0.0rc6`. Entries first written against an
 earlier release candidate (`v2.0.0rc2` for the single process, `v2.0.0rc3` for parts of the
 cluster) say so where the release matters.
 The rule behind the whole list is the design spec's: **refuse, never diverge**. A value, type,
@@ -215,36 +216,35 @@ explicit.
   shared tier). `proto_db`'s "held retries" (an immediate retry without backoff under a kept
   permission, `permit_held`) are ported with the cluster round (Task 23). Mixed clusters of
   `proto_db` and protoBaseST nodes are a non-goal (see [Cluster mode](#cluster-mode)).
-- **Spaces of format 5 to 8 are read, never written (phase 1 of the rc6 parity programme).** Every
-  commit that writes to a space whose `space.root` is version 5 or above, and every `newDatabase:` there,
-  is `PBNotSupportedError` with exactly the text of `PBFormat writeRefusalFor:` (it names the root's
-  version and "phase 4 of the rc6 parity programme (the precondition model, protoBaseST 0.6.0)").
-  A space without a coordinator refuses before the commit is queued (it reads `space.root` once:
-  nothing is saved, `space.lock` is not taken), and the publisher again on the root it reads under the
-  root lock, for a root `proto_db` upgraded between the check and the round; a cluster refuses in the
-  round (see Cluster mode, acceptor log format 3). The publisher builds and publishes nothing, so a version-7 root is never replaced by a
-  version-4 one. *Atoms saved in the race:* the publisher saves a commit's atoms before it takes the
-  root lock (step 0, as `proto_db`'s `_commit` saves them before `_commit_root`), and only the root
-  read under the lock is safe from a `proto_db` upgrade. A check before the save could not close the
-  window: `proto_db` can upgrade `space.root` between that check and the save. So a commit that passed
-  the check before it was queued and meets an upgraded root in step 2 has saved its atoms; they stay in
-  a new segment no root reaches, as after any failed commit, and nothing is corrupted. That happens once
-  per commit in flight during the upgrade: the next commit reads the upgraded root before it is queued
-  and saves nothing. On a cluster node whose writes are refused (see Cluster mode), a commit is refused
-  when it is queued (`PBClusterRound >> enqueue:`, a memory read), before any of its atoms is saved.
-  The storage refuses too: `PBFileStorage >> replaceRoot:` refuses a current root of version 5 to 8
-  with the same text, under the root lock, on the root it reads there, so no caller of the public
-  publish API replaces it, whether or not it checked first. A transaction that wrote nothing still
-  commits. *Reads are not refused:* a cluster node whose writes are refused still reads; the
-  confirmation of a read (`PBObjectSpace >> _confirm`) commits the lease's base first when it is not the
-  committed root the node knows, and that commit is a write, so it is refused; the refusal is written
-  to stderr, like a failed confirmation, and the read goes on from the committed root the node knows,
-  else from the peers' or the persisted one (the version-5-to-8 `space.root` itself). `proto_db` rc6 writes such a space
-  under its precondition model; protoBaseST does not have that model yet. *Cost:* until 0.6.0 a space
-  `proto_db` rc5 or later has committed to is read only here. Tests: `tests/unit/write_refused.st`,
+- **Spaces of format 5 to 8 are written; protoBaseST's own records stay at format 4 (phase 4, Task 17; decision
+  P4-92).** Every root a space without a coordinator publishes is version 7 or above, as `proto_db` rc6 marks
+  every root (R63, `ROOT_WRITE_VERSION` 7, `format.py` 246-262): `PBFormat rootVersionOver:` answers the
+  highest of 7 (`PBFormat rootWriteVersion`), the version of the root it replaces and the segment version
+  written (4), so a root is never lower than the root it replaces (a version-8 space stays 8). The publisher
+  computes it on the root it reads under the root lock, so a root `proto_db` upgraded after the commit's
+  pre-pass is built on, never lowered. `PBFileStorage >> replaceRoot:` refuses a record of a lower version
+  than the current root's (`PBValidationError`, nothing written), so no caller of the public publish API
+  lowers it. Segments keep header version 4 (`WRITE_FORMAT_VERSION`, the lowest sufficient version for what
+  protoBaseST writes); a value that needs a format feature above 4 is kept by pointer when it is a record
+  `proto_db` stored, else refused naming phase 5 (a record with parents, `UNKNOWN`, `NO_VALUE`, the records
+  of the semantic layer; F28). Until Task 17 such a space was read and never written (P4-53, lifted).
+  *The semantic layer's writes:* `proto_db` checks what its semantic layer writes at commit
+  (`transactions.py` 3580 `_check_semantic_commit`, `semantic/constraints.py` 211 `check_commit`: cardinality,
+  enforced invariants, relationship keys, lifecycles, periods, the statements in force); raw writes keep the
+  raw rules (`constraints.py` 46-47). protoBaseST has the semantic layer's reads but not those checks, so
+  the two writes that would need them are refused with `PBNotSupportedError semanticGateText:` (naming the rc6
+  check and phase 5, protoBaseST 0.7.0): a semantic session over a transaction (`PBSemanticSession on:`) and
+  `PBBoundIntent >> invoke:`. A plain write (a root, a mutable cell, a stored record by pointer) commits, and
+  rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
+  rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its
+  `writeRefusalFor: 7` text (`tests/interop/v050_refuses_v7.sh`). *The cluster:* a cluster still writes
+  format-4 roots and refuses a base above version 4 (see Cluster mode, acceptor log format 3), so a standalone
+  space protoBaseST 0.6.0 wrote is not brought into a cluster until Task 19; `PBFormat writeRefusalFor:` is
+  the cluster's text now. Tests: `tests/unit/root_format7.st`, `tests/unit/write_refused.st`,
   `tests/unit/write_refused_race.st`, `tests/unit/store_replace_root_refused.st`,
-  `tests/unit/cluster_tier.st`, `tests/unit/cluster_persist_refused.st` (the refusal in a cluster space)
-  and `tests/unit/cluster_reads_refused.st` (the reads of a refused node).
+  `tests/unit/semantic_write_gate.st`, `tests/interop/rc4_space_to_rc6.sh`, `tests/interop/v050_refuses_v7.sh`;
+  the cluster's: `tests/unit/cluster_tier.st`, `tests/unit/cluster_persist_refused.st`,
+  `tests/unit/cluster_reads_refused.st` and `tests/unit/cluster_standalone_into_cluster.st`.
 - **Framed log files** (the `log` and `roots_log` layers) are read and written by the cluster
   modules (`PBFramedLog`, `PBAcceptorLog`); a space uses the acceptor log only through a
   coordinator (`PBSharedTier`). The acceptor log writes
@@ -348,12 +348,12 @@ collections with writes, and `PBCountedSet` since Task 22.
   accepts it: 1, 1.0 and `true`.
 - **Formats 5 to 8** (`proto_db` 2.0.0rc4 to rc6: the features `parents`, `registry`, `catalog`,
   `preconditions`, `semantic_evolution`). protoBaseST reads segments and roots of versions 2 to 8
-  (`PBFormat readableVersions`) and writes version 4 only, as `proto_db` writes for data without a
-  feature; a segment header or root record of version 9 is `PBNotSupportedError` naming 9. A
+  (`PBFormat readableVersions`) and writes segments of version 4, as `proto_db` writes for data without a
+  feature, and roots of version 7 or above (the `preconditions` feature, Task 17); a segment header or root record of version 9 is `PBNotSupportedError` naming 9. A
   space of version 5 to 8 opens, its root decodes (`PBRootRecord >> version` answers 2 to 8; a
-  root read at 5 or above is never encoded; a root of version 2 or 3 answers 2 or 3, where `proto_db`'s
-  `decode_root` answers `max(version, 4)`: equivalent on write, as every root protoBaseST publishes is
-  version 4; a write over a root of 5 or above is refused, see Transactions and storage), and every record loads at its pointer. *Types of aliases
+  root of version 2 or 3 answers 2 or 3, where `proto_db`'s `decode_root` answers `max(version, 4)`:
+  equivalent on write, as every root protoBaseST publishes is version 7 or above, see Transactions and
+  storage), and every record loads at its pointer. *Types of aliases
   22 to 39:* the built-in table has all 40 names (rc6) and the 18 later types have read-only classes
   (`PBModuleList`, `PBRegistryCatalog` and the 16 catalog records of `catalog.st`): a record decodes to
   its stored state and its required fields are checked when it is loaded, as `Atom` load does. An
