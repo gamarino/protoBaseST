@@ -9,7 +9,8 @@
   the merge, "last writer wins", conflicts per root, format-4-only writes or the lease sizing of an
   in-build IVF retrain now states the current behaviour: README, the tutorial, the query guide, the
   GemStone and Soil chapters, the examples' READMEs, `reference.md` (the closed list of writes under
-  protoBaseST's selectors) and `not-done.md` (value classes, P4-3).
+  protoBaseST's selectors) and `not-done.md` (value classes, P4-3). It supersedes the pending-program
+  note of the draft entry below.
 
 - **Draft of the precondition model** (phase 4, Task 5). New concept page `docs/concepts/08-preconditions.md`
   (the model, the closed list of operations, the patterns and the limits). Tutorial chapters 5 and 6 rewritten

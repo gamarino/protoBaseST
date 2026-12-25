@@ -1147,11 +1147,12 @@ index retraining at every 3 % of growth (`proto_db` 152.5, 130.2 and 49.3 in its
 retrain (k-means over every member, then the members rebuilt with their lists) takes about
 1.6 to 1.9 s for 630 to 700 members on protoST 0.16.0, about half of it k-means and most of the
 rest the store walk and rebuild (indicative), against 0.2 s for `proto_db`'s pure-path k-means and about 4 ms with numpy (indicative single timings,
-[deviations.md](deviations.md#vectors)). In a cluster the write runs through the mutators too, so a retrain happens in the writer's
-transaction, before its commit; the round's build takes milliseconds whatever the retrain costs, and a
-retrain needs no longer lease. A write to a collection with an IVF index takes the whole collection, so
-of two concurrent writers of it one conflicts and retries. (Bench VB5's figures, measured before phase 4
-on an earlier workload, are in [deviations.md](deviations.md#vectors).) A
+[deviations.md](deviations.md#vectors)). In a cluster the write runs through the mutators too, so a
+retrain happens in the writer's transaction, before its commit; the round's build takes milliseconds
+whatever the retrain costs, and a retrain needs no longer lease. A write to a collection with an IVF
+index takes the whole collection, so of two concurrent writers of it one conflicts and retries.
+(Bench VB5's figures, measured before phase 4 on an earlier workload, are in
+[deviations.md](deviations.md#vectors).) A
 format-3 vector index (written before member tokens existed) is rebuilt at the first change of its
 collection, as `proto_db`'s `rebuilt_stale()` does: `empty build:` over the elements, a training
 included for IVF. An index of a kind protoBaseST does not know still keeps its collection read
