@@ -439,8 +439,8 @@ test_cluster_safety.py::test_a_frozen_holder_overtaken_by_another_commit_is_fenc
 test_cluster_safety.py::test_the_default_drift_margin_covers_timers_running_at_different_rates	ported	tests/unit/sim_leases.st	clock rates 9/11 to 11/9, 10/17 to 17/10 keep S1 (rc6 ratios 1.5 and 2.9, the bound the default margin covers; { seeds failed. seeds where another member took over })
 test_cluster_safety.py::test_the_lease_window_is_measured_from_the_send_not_the_win	ported	tests/unit/sim_leases.st	the lease runs from the send, not the win ({ seeds failed. seeds where both owned })
 # test_concurrency_scenarios.py
-test_concurrency_scenarios.py::test_every_table_row_has_a_scenario	deferred	3	every specification table row has a scenario
-test_concurrency_scenarios.py::test_concurrency_scenarios	deferred	20	every scenario in every mode, the cluster mode last
+test_concurrency_scenarios.py::test_every_table_row_has_a_scenario	ported	tests/conformance/concurrency_scenarios.st	rc6 test_every_table_row_has_a_scenario: every row has a scenario, every scenario a row of the table, the names unique
+test_concurrency_scenarios.py::test_concurrency_scenarios	ported	tests/conformance/concurrency_scenarios_cluster.sh	rc6 test_concurrency_scenarios: every scenario in every mode, the cluster mode last (standalone: concurrency_scenarios.st; group: concurrency_scenarios_group.sh; cluster: this run)
 # test_read_paths.py
 test_read_paths.py::test_query_read_then_concurrent_change_conflicts	ported	tests/unit/precondition_read_paths.st	rc6 test_query_read_then_concurrent_change_conflicts [
 test_read_paths.py::test_cached_query_result_registers_same_reads	n/a	deviation: IQ3	protoBaseST has no query result cache for this path
@@ -466,7 +466,7 @@ test_format_v7.py::test_frozen_v6_fixture_is_unchanged	ported	tests/unit/root_fo
 test_format_v7.py::test_space_written_by_rc4_opens_without_migration	ported	tests/unit/root_format7.st	rc6 test_space_written_by_rc4_opens_without_migration: the first commit publishes 7
 test_format_v7.py::test_writer_without_version_7_rejected	ported	tests/unit/root_format7.st	rc6 test_writer_without_version_7_rejected: decode_root refuses
 test_format_v7.py::test_v7_root_round_trips_on_the_wire	ported	tests/unit/cluster_preconditions.st	rc6 test_v7_root_round_trips_on_the_wire: a version-7 root travels with its version, the fifth element
-test_format_v7.py::test_protocol_version_17	deferred	20	root format version 7: protocol 17 refuses older messages
+test_format_v7.py::test_protocol_version_17	ported	tests/unit/cluster_messages.st	rc6 test_protocol_version_17
 # test_no_user_code_under_lock.py
 test_no_user_code_under_lock.py::test_index_keys_precomputed_no_extractor_under_lock	ported	tests/unit/purity_under_root.st	rc6 test_index_keys_precomputed_no_extractor_under_lock[
 test_no_user_code_under_lock.py::test_reapplication_without_a_concurrent_change_needs_no_extractor_under_lock	ported	tests/unit/purity_under_root.st	rc6 test_reapplication_without_a_concurrent_change_needs_no_extractor_under_lock [

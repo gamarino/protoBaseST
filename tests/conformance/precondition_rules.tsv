@@ -75,7 +75,7 @@ R66	covered	tests/unit/read_log.st
 R67	covered	tests/unit/precondition_ranges.st,tests/unit/delta_equivalence.st,tests/unit/linked_collections.st,range_scan_conflicts_inside_its_range,range_scan_composes_outside_its_range
 R68	covered	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st,range_scan_conflicts_inside_its_range,range_scan_composes_outside_its_range
 R69	covered	tests/unit/index_catch_up.st,tests/unit/purity_under_root.st,tests/unit/linked_collections.st,tests/unit/delta_equivalence.st
-R70	planned:22	-
+R70	covered	tests/docs/r70_documentation.sh
 A-1	covered	tests/unit/precondition_list.st,tests/unit/delta_equivalence.st
 A-2	covered	tests/unit/precondition_ranges.st,tests/unit/precondition_read_paths.st
 A-3	covered	tests/unit/precondition_sets.st,tests/unit/purity_under_root.st
@@ -83,7 +83,7 @@ A-4	covered	tests/unit/dict_positions.st
 A-5	covered	tests/unit/index_catch_up.st
 A-6	covered	tests/unit/prepass.st
 A-7	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
-P-A	planned:16	tests/unit/serializability.st
+P-A	covered	tests/unit/serializability.st
 P-B	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 P-C	covered	tests/unit/purity_under_root.st,tests/unit/extractor_purity.st,tests/unit/linked_collections.st
 P-D	covered	tests/unit/prepass.st

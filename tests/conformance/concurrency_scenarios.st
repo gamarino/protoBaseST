@@ -40,7 +40,7 @@
 Import from: 'protobase'.
 Import from: '_scenario_ops'.
 
-| args mode pendingPath verbose here dir sums scenarios rows names problems texts json pending notApplicable
+| check args mode pendingPath verbose here dir sums scenarios rows names problems texts json pending notApplicable
   ran failing passingListed failingUnlisted base n |
 json := (Import from: 'json') JSON.
 problems := OrderedCollection new.
@@ -93,6 +93,9 @@ rows size = 37 ifFalse: [problems add: rows size printString , ' rows, not 37'].
   problems add: 'the row ' , r , ' has no scenario'].
 names := scenarios collect: [:s | s at: 'name'].
 names asSet size = names size ifFalse: [problems add: 'two scenarios share a name'].
+"The label of the ported check (tests/unit/preconditions_checklist.tsv): a problem above fails the run below."
+check := [:label | verbose ifTrue: [(label , (problems isEmpty ifTrue: [': ok'] ifFalse: [': failed'])) displayNl]].
+check value: 'rc6 test_every_table_row_has_a_scenario: every row has a scenario, every scenario a row of the table, the names unique'.
 
 "--- the port of _text against rc6's texts (pre-flight F11) ---"
 texts := ((dir / 'state_texts.tsv') contents lines reject: [:l | l isEmpty]) collect: [:l | l subStrings: (String with: Character tab)].

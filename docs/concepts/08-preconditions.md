@@ -258,6 +258,11 @@ protoST's `uuid` library), or one that starts with the time if creation order ma
 over; safety comes from the holder reading the lock cell in the transaction that publishes its
 results.
 
+**No compaction may take a base away.** A transaction keeps its base, the committed version it
+started from, until it commits or aborts: its preconditions are checked against it, and its reads
+and its snapshot read it. protoBaseST never compacts a storage (segments are only appended), and any
+future storage compaction must keep the base of every open transaction readable.
+
 ## Indexes
 
 No code of yours runs while the database is publishing. An index needs its extractor, which may be

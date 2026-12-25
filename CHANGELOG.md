@@ -35,6 +35,17 @@
 
 ### Added
 
+- **The phase-4 checklists are closed in their final mode** (phase 4, Task 24). `PHASE4_FINAL=1` found eight rows
+  their tasks had left open: three of `preconditions_checklist.tsv` (rc6 `test_every_table_row_has_a_scenario`,
+  `test_concurrency_scenarios`, `test_protocol_version_17`), three of `queries_checklist.tsv` (the indexed-root
+  tests of `test_indexed_roots.py` and `test_index_weights_concurrency.py`) and two rules of
+  `precondition_rules.tsv` (P-A, R70). The scenario rows name the checks that already ran (labels added to
+  `concurrency_scenarios.st` and `concurrency_scenarios_cluster.sh`); `cluster_messages.st` ports rc6's
+  `test_protocol_version_17` (a query message carries v 17; v 15 and 16 are refused; red on a decoder that
+  accepted them); the indexed-root rows name `idx_indexed_roots.st`, whose writers read linked roots since Tasks
+  9-13 (its header said otherwise); P-A names `serializability.st`; R70's sixth item, that a compaction must keep
+  the base of every open transaction readable, was missing from the concept page and is added, and
+  `tests/docs/r70_documentation.sh` checks all six.
 - **`tests/unit/scoped_isolation.st`: the purity and root-held bindings do not cross a concurrency boundary**
   (phase 4, Task 24, decision P4-100). Neither `PBPurity extracting:` nor `PBRootHeld during:` is seen by an
   actor message sent from inside its block, a `thenDo:` or timer callback, or a message waited for while it is

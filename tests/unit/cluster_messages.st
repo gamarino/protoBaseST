@@ -1,4 +1,4 @@
-"EXPECT: ok 41"
+"EXPECT: ok 42"
 "PBClusterMessage (cluster/protocol.st): the protocol-17 messages of proto_db
  cluster/protocol.py at v2.0.0rc6 (validate_message, _check_field, OPTIONAL_FIELDS,
  encode_root, decode_labeled_root; the layout of protocol 14 at v2.0.0rc4). A received map
@@ -120,6 +120,17 @@ c that: 'the release fairness hints are typed' is:
   equals: #('refused' 'refused' 'refused' 'refused' 'decoded').
 c that: 'another protocol version is refused' signals: PBClusterProtocolError containing: 'version'
   during: [PBClusterMessage decode: (raw value: { 'v' -> 13. 'type' -> 'request'. 'from' -> 'n1' } , fields)].
+"proto_db test_protocol_version_17 (rc6 tests/unit/test_format_v7.py; R51, D75): the protocol version is 17, a
+ query message carries v 17, and the same message with v 15 or 16 is refused."
+c that: 'rc6 test_protocol_version_17' is: [ | map |
+    map := MessagePack decode: (PBClusterMessage type: 'query' from: 'n0'
+      fields: { 'rid' -> 1. 'inc' -> 1. 'ballot' -> 1. 'vs' -> 0 }) encode.
+    { PBClusterMessage protocolVersion. (map associations detect: [:a | a key = 'v']) value } ,
+      (#(15 16) collect: [:older |
+        [PBClusterMessage decode: (raw value: (map associations collect: [:a |
+            a key = 'v' ifTrue: ['v' -> older] ifFalse: [a]])). 'decoded']
+          on: PBClusterProtocolError do: [:e | e return: 'refused']]) ] value
+  equals: #(17 17 'refused' 'refused').
 c that: 'garbage bytes and a map that is not one are refused' is:
   ({ #[193 193 193]. MessagePack encode: #(1 2 3) } collect: [:bytes |
     [PBClusterMessage decode: bytes. 'decoded'] on: PBClusterProtocolError do: [:e | 'refused']])
