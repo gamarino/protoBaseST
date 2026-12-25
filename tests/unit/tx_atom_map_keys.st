@@ -69,10 +69,10 @@ c that: 'a tuple holding an unsaved atom' is: (m includesKey: (PBTuple withAll: 
 c that: 'the unsaved atom has drawn its oid' is: fresh knownOid size equals: 16.
 
 "A first load inside an application's catch-all handler answers the data: loading
- signals nothing a handler could catch (review C1). The root read stays outside the
- handler: since phase 4, Task 13 a transaction read probes the extractor purity scope
- with the resumable PBExtractionProbe, which a catch-all sees (rc6 R27, decision P4-73);
- resumed, it answers the data."
+ signals nothing a handler could catch (review C1). Since phase 4, Task 21 a root read
+ signals nothing either: the extractor purity scope (rc6 R27) is a ScopedValue the read
+ consults without a signal (decision P4-100; Task 13's probe, P4-73, was a resumable
+ notification a catch-all saw)."
 other := PBObjectSpace storage: (PBFileStorage path: base / 'keys').
 otherTx := (other openDatabase: 'keys') newTransaction.
 good := otherTx getRootObject: 'good'.
@@ -84,14 +84,13 @@ c that: 'N3 still refuses inside on: Exception do:' is: ([selfRef at: 'm']
   on: Exception do: [:e | e class name]) equals: 'PBCorruptionError'.
 otherTx abort.
 otherTx := (other openDatabase: 'keys') newTransaction.
-c that: 'a catch-all around a root read sees the purity probe, which resumed answers the data (P4-73)'
-  is: ([(otherTx getRootObject: 'good') notNil] on: Exception do: [:e | e resume: nil]) equals: true.
-c that: 'a catch-all that ends the probe instead receives PBInterceptionError after it, and the transaction is intercepted (P4-74)'
+c that: 'a catch-all around a root read sees nothing, and the read answers the data (P4-100)'
   is: [| seen | seen := OrderedCollection new.
-    [(otherTx getRootObject: 'good') notNil] on: Exception do: [:e | seen add: e class name. nil].
-    { seen asArray. [otherTx getRootObject: 'good'. 'read'] on: PBUserError do: [:e | e messageText includesSubstring: 'intercepted'] }] value
-  equals: #(#('PBExtractionProbe' 'PBInterceptionError') true).
-c that: 'an intercepted transaction may still be aborted' is: [otherTx abort. 'aborted'] value equals: 'aborted'.
+    { [(otherTx getRootObject: 'good') notNil] on: Exception do: [:e | seen add: e class name. nil]. seen asArray }] value
+  equals: #(true #()).
+c that: 'a first load and a root read both inside one catch-all answer the data'
+  is: ([((otherTx getRootObject: 'good') at: 'm') size] on: Exception do: [:e | 'caught ' , e class name]) equals: 2.
+c that: 'the transaction whose read a catch-all surrounded still works' is: [otherTx getRootObject: 'good'. otherTx abort. 'aborted'] value equals: 'aborted'.
 other close.
 
 "N3: a record that needs itself to be decoded."

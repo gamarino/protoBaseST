@@ -292,8 +292,10 @@ PBEntityRecord class>>_initializeFieldIndexes
 _PBIntentionConflict>>_setKind:index:key:detail:
 _PBPreparedKeys>>_setKeys:entries:
 PBIndexSet>>_setPrepared:
-# An engine probe's reported Atom (phase 4 Task 13 fix round 2, P4-74), set once by PBEngineProbe class >> new.
-PBEngineProbe>>_setReported:
+# The engine's two private scopes, each a ScopedValue made once when preconditions.st loads (phase 4 Task 21,
+# decision P4-100): the root-held scope and the extractor scope, class-side constants never assigned again.
+PBRootHeld class>>_initializeScope
+PBPurity class>>_initializeScope
 _PBCatchUp>>_setPrevious:version:added:removed:
 # The plant seam of the serializability checker (phase 4 Task 16, pre-flight F14, P4-91): PBObjectSpace's plant,
 # an Atom of the space made by its initialiser (_setStorage:... above) and set by the test on its own space

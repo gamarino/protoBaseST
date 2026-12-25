@@ -7,8 +7,8 @@
  (getRootObject:, rootNames, getMutable:, snapshotMutable:, mutableNames; PBMutableObject >> get: reads
  through getMutable:)
  signals PBUserError naming the read (PBPurity checkNotExtracting:, rc6 check_not_extracting). The scope
- is a resumable notification (PBExtractionProbe) answered by the handler PBPurity extracting: installs:
- dynamic scope, no state shared between actors, nothing left behind when an extractor signals. And no
+ is a ScopedValue binding made by PBPurity extracting: (decision P4-100; rc6's ContextVar): a dynamic scope,
+ read without a signal, seen by no other actor or thread, ended by every exit of the extractor. And no
  user code runs with the space root held (P-C): every extractor call is preceded by PBPurity
  checkNotHoldingRoot: (rc6 check_not_holding_root), so an extractor reached inside PBRootHeld during:
  signals PBUnexpectedError with rc6's text before it runs.

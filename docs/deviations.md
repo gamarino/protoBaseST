@@ -1642,37 +1642,19 @@ The detail:
 | Benchmark sizes (Task 8) | Bench Q1 measures 10^2 to 10^4 records by default, not the spec's 10^2 to 10^5 (spec 7.3); Q5 (Task 9) measures 2000 and 10^4. | At Task 8 a 10^5 process with only the one index Q1 uses took 336 s and peaked at 5.4 GB in protoST (the budget is about 5 GB), and a run needs ten per size ([Q1-Q4](#q1-q4-queries-indexed-against-a-forced-scan)). Since the atom weight work (Tasks 11 and 12) one run at 10^5 is feasible: at Task 10 both implementations' index and scan units together took 6 minutes and verified ([the final comparison](#the-final-comparison-plan-task-10)); five interleaved runs would add about half an hour to Q1. | The default largest size is 10^4; `QUERY_Q1_SIZES` adds 10^5, measured once at Task 10. |
 | Deferred | No query result cache, and so no `extractor_generation` (the registration generation that keys it); no `GroupBy`, `Agg`, `Join`, `Unnest` (`select_many`) or `ValuesScan`; no computed values, `startswith` / `endswith` or field-to-field comparisons; no collection `rebuilt` (misfiled format-3 repair) (ruling IQ3, spec 3.2). | Each is either not portable today or not an optimisation; a block condition covers computed values meanwhile. | Programs that need them wait, or use a block. |
 
-**The purity and root-held probes are resumable notifications (phase 4, Task 13, decision P4-73).** rc6 keeps
-the extractor purity scope and the root-held flag in thread-locals (`purity.py`, R27, P-C), which no `except`
-clause sees. protoST has no process-local variable, so protoBaseST keeps them on the stack: every
-`getRootObject:`, `rootNames`, `getMutable:`, `snapshotMutable:` and `mutableNames` signals the resumable
-`PBExtractionProbe` (answered true inside `PBPurity extracting:`, nil elsewhere), and every extractor call in
-`PBKeySpec >> extract:` signals `PBRootHeld`. *Scope:* an application's catch-all handler (`on: Exception do:`)
-receives one around any of those reads, and so around a `run:`, a `newTransactionDo:` or a retrying handler
-whose block reads; around a mutation of a collection with an index (every maintained index extracts keys);
-around an index build (`addIndex:`) and around a query that extracts keys. *Mitigation (P4-74):* the
-interception is loud: a handler that ends the probe instead of resuming or passing it receives
-`PBInterceptionError` (a `PBUserError`) right after it, naming the catch-all and the safe idiom, and a handler
-that retries it gets that error from `retry` itself, outside the handler, so an unconditional retrying
-catch-all stops at its first attempt. A transaction whose read, or linked mutation, was intercepted is
-`#intercepted`: its every later operation, the commit included, is that error (`abort` still ends it), and
-`newTransactionDo:` and `run:` raise it to their caller when the block's own catch-all swallowed it.
-`commit`, and the block of `newTransactionDo:` and `run:`, answer the root-held probe themselves, so a commit
-inside a catch-all lands. *Residue:* the read, mutation or query the catch-all surrounds is still abandoned,
-and a query intercepted on the root-held path does not mark the transaction. *The safe idiom:* in a catch-all, let resumable signals through
-first, `[:e | e isResumable ifTrue: [e pass]. ...]` (verified by `tests/unit/catchall_probes.st`), or handle
-`on: Error do:`. The loads (a stub's first read) signal nothing (review C1), nor does the reapplication from
-prepared keys (its table travels with the index set, P4-66). A protoST dynamic scope would remove the
-difference (decisions.md, [Proposals to protoST](decisions.md#proposals-to-protost); shipping 0.6.0 with the
-residue awaits the maintainer's ruling, P4-73).
+*Retired (phase 4, Task 21; P4-100):* "The purity and root-held probes are resumable notifications" (Task 13,
+P4-73, with the loud interception of P4-74). The extractor purity scope and the root-held flag are now
+`ScopedValue` bindings (protoST 0.19.0), read without a signal, as rc6 keeps them in a `ContextVar` and a
+thread-local that no `except` clause sees: an application's `on: Exception do:` around a read, a mutation, an
+index build or a query sees nothing of them, and the safe idiom `[:e | e isResumable ifTrue: [e pass]. ...]`
+is not needed.
 
 *Retired (phase 4, Task 15; P4-83):* "`PBCollectionScan on:` records `#whole` when it is built". It now records
 nothing, as rc6's `CollectionScanPlan`: its window, `exactRows`, `do:` and `explain` record what they read, and a
 `PBDictionary` window records the range of keys it reveals (R68).
 
-**`PBInterceptionError` has no `proto_db` counterpart (phase 4, Task 13; P4-74).** It is the `PBUserError` the
-loud interception of the probes signals (the entry above); rc6 needs none, since no handler sees its
-thread-local scopes. Python peers never see it: it never crosses the wire or the storage.
+*Retired (phase 4, Task 21; P4-100):* "`PBInterceptionError` has no `proto_db` counterpart". The class is gone
+with the probes it reported.
 
 *Retired (phase 4, Task 13):* the note "Worth knowing: an extractor runs in the caller, in the mutator
 that changes the collection, and never inside a commit". It is no difference from `proto_db` any more:

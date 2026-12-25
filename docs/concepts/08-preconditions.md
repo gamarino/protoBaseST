@@ -331,11 +331,9 @@ throughput.
 - **Plans decide units.** The same query declares a group or the whole collection, depending on
   whether the planner used the index.
 - **Two transactions are two.** Reading in one and writing in another is not detected.
-- **Catch-alls let resumable signals through.** A read, a mutation of an indexed collection and a query
-  ask the engine's scopes by resumable notifications, which protoST's `on: Exception do:` catches. A
-  catch-all that ends or retries one abandons the operation; protoBaseST makes that loud
-  (`PBInterceptionError`, and the transaction refuses to commit), and a retry stops at its first attempt. Write
-  `[:e | e isResumable ifTrue: [e pass]. ...]` (decisions P4-73 and P4-74).
+- **A catch-all sees only real errors.** A handler that catches everything (`on: Exception do:`) around a
+  read, a mutation or a commit changes nothing: the database's own checks signal nothing, so the handler
+  runs only for an error (decision P4-100).
 
 ## Where it runs
 

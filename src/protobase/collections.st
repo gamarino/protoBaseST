@@ -1115,7 +1115,7 @@ PBIndexedCollection >> addIndex: anIndex
   (set get: name) isNil ifFalse: [
     ^ PBValidationError signal: 'An index named ' , (PBCodec repr: name) , ' already exists'].
   "rc6 add_index builds over elements() under engine_reads: the build records no read of the content."
-  built := self _markInterceptionDuring: [anIndex empty build: self _engineElements].
+  built := anIndex empty build: self _engineElements.
   ((built isClassObject not and: [built isKindOf: PBIndex]) and: [built name = name]) ifFalse: [
     ^ PBValidationError signal: 'Index ' , (PBCodec repr: name) , ' build: answered ' , (PBKeys _preview: built)
       , '; expected the same name'].
@@ -1201,15 +1201,7 @@ PBIndexedCollection >> _currentIndexesThen: aBlock
   | set |
   set := self _indexes.
   set isNil ifTrue: [^ nil].
-  ^ self _markInterceptionDuring: [aBlock value: (set rebuiltStale: self)].
-
-"aBlock, which runs extractors (the index hooks, an index build). On a linked version, a PBInterceptionError
- that passes here (a catch-all of the application ended or retried the root-held probe of an extractor call,
- P4-74) marks the transaction intercepted before it goes on: the handler's substitute for the mutation never
- feeds a commit. A collection that is not linked runs aBlock as it is."
-PBIndexedCollection >> _markInterceptionDuring: aBlock
-  link isNil ifTrue: [^ aBlock value].
-  ^ aBlock on: PBInterceptionError do: [:e | link transaction _intercepted. e pass].
+  ^ aBlock value: (set rebuiltStale: self).
 
 "=== PBList ==================================================================="
 

@@ -269,18 +269,11 @@ publisher builds and saves a root) signals `PBUnexpectedError` before it runs ("
 'name' was reached with the space root held: no user code runs there (P-C); this is a defect of
 proto_db, please report it"). Only a defect of the engine can reach it: the test
 `tests/unit/purity_under_root.st` plants one and checks that the commit fails and publishes nothing.
-Both checks are resumable notifications (`PBExtractionProbe`, `PBRootHeld`) signalled by every guarded read
-and every extractor call, so a catch-all `on: Exception do:` receives one around such a read (and so around a
-`run:` or `newTransactionDo:` whose block reads, retrying handlers included), around a mutation of an indexed
-collection, around `addIndex:` and around a query that extracts keys. A catch-all that ends the probe receives
-`PBInterceptionError` (a `PBUserError`) right after it, naming the cause; one that retries it gets that error from
-`retry`, outside the handler, so an unconditional `[:e | e retry]` stops at its first attempt. A transaction whose
-read or linked mutation was intercepted refuses every later operation, its commit included, and
-`newTransactionDo:` and `run:` raise the error to their caller even when the block's own catch-all swallowed it;
-an intercepted query does not mark the transaction. `commit` itself answers the root-held probe, so it lands
-inside a catch-all (decision P4-74). Write
-catch-alls as `[:e | e isResumable ifTrue: [e pass]. ...]`, or handle `on: Error do:`
-([deviations.md](deviations.md#indexed-queries), decisions P4-73 and P4-74).
+Both checks read a `ScopedValue` (protoST 0.19.0), bound by the engine for the extent of an extractor call
+and of a build under the root, and signal nothing unless they refuse (decision P4-100). A catch-all
+`on: Exception do:` around a read, a mutation of an indexed collection, `addIndex:` or a query therefore sees
+nothing of them. Inside an extractor, the refusal of a transaction read is a `PBUserError`, which a handler
+there may catch but cannot resume, so the read never answers.
 
 ## The expression language
 

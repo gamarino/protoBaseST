@@ -117,8 +117,7 @@ Tokens (R6): PBTokens of: (preconditions.st). An atom's token is its storage poi
 plain value's is its exact token, so 1 and 1.0 differ; an absent name is #absent.
 
 The bookkeeping is one immutable PBTxState in an Atom, replaced with swap: (design spec 7.1): the read
-log, writes, mwrites and state (#active, #preparing, #committing, #committed, #aborted; #intercepted when a
-catch-all ended the purity probe of one of its reads, P4-74). writes and mwrites are
+log, writes, mwrites and state (#active, #preparing, #committing, #committed, #aborted). writes and mwrites are
 persistent _PBWriteMaps (a write costs O(log n)); the log is immutable too. A call reads the base outside
 the swap (the base is immutable, so a value or a token read there is exact) and checks, records and
 writes inside one swap; so two actors misusing one transaction still see each call happen entirely before
@@ -245,7 +244,7 @@ PBTxState class >> initial
   ^ self initialWithLog: PBReadLog empty.
 
 PBTxState class >> states
-  ^ #(#active #preparing #committing #committed #aborted #intercepted).
+  ^ #(#active #preparing #committing #committed #aborted).
 
 PBTxState >> _setLog: aLog writes: w mwrites: mw state: aSymbol
   "Runs once, on a fresh instance."
@@ -279,8 +278,6 @@ PBTxState >> isActive
 
 "The receiver; PBUserError unless it is active (proto_db _check_active)."
 PBTxState >> checkActive
-  state == #intercepted ifTrue: [^ PBInterceptionError signal: 'The transaction is intercepted: '
-    , (PBPurity interceptionText: PBExtractionProbe) , '; start a new one'].
   state == #active ifFalse: [
     ^ PBUserError signal: 'The transaction is ' , state asString , '; start a new one'].
   ^ self.
@@ -579,7 +576,7 @@ PBTransaction >> _observe: aUnit token: aTokenBlock
  root records #root with the token of its base value, #absent for an absent root (R37)."
 PBTransaction >> getRootObject: aName
   | st value |
-  self _checkNotExtracting: 'getRootObject:'.
+  PBPurity checkNotExtracting: 'getRootObject:'.
   _PBNameCheck check: aName what: 'root'.
   st := self _activeState.
   (st writes includesKey: aName) ifTrue: [^ self _written: (st writes at: aName)].
@@ -595,24 +592,10 @@ PBTransaction >> getRootObject: aName
  does not (rc6 root_names)."
 PBTransaction >> rootNames
   self _activeState.
-  self _checkNotExtracting: 'rootNames'.
+  PBPurity checkNotExtracting: 'rootNames'.
   self _observe: (PBUnit kind: #rootNames root: nil key: nil index: nil)
     token: [PBTokens of: (PBTuple withAll: objects keys)].
   ^ self _namesOf: objects written: self _activeState writes.
-
-"PBPurity checkNotExtracting: aString; a catch-all of the application that intercepts the probe marks the
- receiver #intercepted (decision P4-74): it cannot commit, and its next operation signals PBUserError naming
- the cause."
-PBTransaction >> _checkNotExtracting: aString
-  PBPurity checkNotExtracting: aString onIntercept: [self _intercepted].
-
-"Marks the receiver #intercepted (P4-74), unless it already ended."
-PBTransaction >> _intercepted
-  bookkeeping swap: [:st | st isActive ifTrue: [st withState: #intercepted] ifFalse: [st]].
-
-"Whether the receiver is #intercepted (P4-74)."
-PBTransaction >> _isIntercepted
-  ^ bookkeeping value state == #intercepted.
 
 "=== mutable cells ============================================================"
 
@@ -620,7 +603,7 @@ PBTransaction >> _isIntercepted
  value, whose first observation records #cell (rc6 get_mutable)."
 PBTransaction >> getMutable: aName
   | value seen |
-  self _checkNotExtracting: 'getMutable:'.
+  PBPurity checkNotExtracting: 'getMutable:'.
   _PBNameCheck check: aName what: 'mutable'.
   seen := self _cellObservation: aName.
   bookkeeping swap: [:st | | current |
@@ -633,7 +616,7 @@ PBTransaction >> getMutable: aName
  and not recorded (rc6 snapshot_mutable). A caller that needs the read validated at commit reads the cell
  with getMutable: too."
 PBTransaction >> snapshotMutable: aName
-  self _checkNotExtracting: 'snapshotMutable:'.
+  PBPurity checkNotExtracting: 'snapshotMutable:'.
   _PBNameCheck check: aName what: 'mutable'.
   self _activeState.
   ^ mutables getAt: aName.
@@ -642,7 +625,7 @@ PBTransaction >> snapshotMutable: aName
  of the base's name tuple (rc6 mutable_names)."
 PBTransaction >> mutableNames
   self _activeState.
-  self _checkNotExtracting: 'mutableNames'.
+  PBPurity checkNotExtracting: 'mutableNames'.
   self _observe: (PBUnit kind: #cellNames root: nil key: nil index: nil)
     token: [PBTokens of: (PBTuple withAll: mutables keys)].
   ^ self _namesOf: mutables written: self _activeState mwrites.
@@ -796,9 +779,9 @@ PBTransaction >> newObject: anArray
 "=== the end =================================================================="
 
 "Discards the transaction: nothing is published. PBUserError when it already
- ended; an intercepted transaction (P4-74) may still be aborted."
+ ended."
 PBTransaction >> abort
-  bookkeeping swap: [:st | (st state == #intercepted ifTrue: [st] ifFalse: [st checkActive]) withState: #aborted].
+  bookkeeping swap: [:st | st checkActive withState: #aborted].
 
 "Commits the writes (design spec 7.3; rc6 spec section 8, R31-R36): the transaction is closed
  (_prepareCommit: its linked collections' intentions sealed, its read log closed, R23), then the
@@ -837,7 +820,7 @@ PBTransaction >> _commitThrough: aBlock
   bookkeeping swap: [:current | st := current checkActive. current withState: #preparing].
   committed := false.
   space := database space.
-  [PBRootHeld notHeldDuring: [| catchUps |
+  [| catchUps |
    catchUps := self _prepareCommit.
    bookkeeping swap: [:current | st := current. current withState: #committing].
    "R23: no intention, nothing validated, nothing published."
@@ -847,7 +830,7 @@ PBTransaction >> _commitThrough: aBlock
      aBlock value: (PBCommitEntry transaction: self
        willRetry: (retry value isNil ifTrue: [false] ifFalse: [retry value last])
        caller: (retry value isNil ifTrue: [nil] ifFalse: [retry value first])
-       deadline: space _deadline candidate: candidate)]].
+       deadline: space _deadline candidate: candidate)].
    committed := true]
     ensure: [bookkeeping swap: [:current | current withState: (committed ifTrue: [#committed] ifFalse: [#aborted])]].
 
@@ -1551,27 +1534,19 @@ PBDatabase >> newTransactionDo: aBlock
 "newTransactionDo: aBlock as an attempt of run: by aCaller (nil: not one) that retries a conflict
  when aBoolean (PBTransaction >> _runAs:willRetry:)."
 PBDatabase >> _transactionDo: aBlock caller: aCaller willRetry: aBoolean
-  | tr inFlight failing |
+  | tr inFlight |
   tr := self newTransaction.
   aCaller isNil ifFalse: [tr _runAs: aCaller willRetry: aBoolean].
   inFlight := false.
-  failing := false.
-  ^ [[PBRootHeld notHeldDuring: [aBlock value: tr]] on: Exception do: [:e | | answer |
+  ^ [[aBlock value: tr] on: Exception do: [:e | | answer |
        e isResumable ifFalse: [
-         failing := true.
          tr isActive ifTrue: [tr abort].
          e pass].
        inFlight := true.
        answer := e outer.
        inFlight := false.
        e resume: answer]]
-    ensure: [
-      tr isActive
-        ifTrue: [inFlight ifTrue: [tr abort] ifFalse: [tr commit]]
-        ifFalse: [
-          "An intercepted transaction (P4-74) that ends without an exception in flight: the block's
-           own catch-all swallowed the interception, so the commit signals it to the caller (checkActive)."
-          (inFlight not and: [failing not and: [tr _isIntercepted]]) ifTrue: [tr commit]]].
+    ensure: [tr isActive ifTrue: [inFlight ifTrue: [tr abort] ifFalse: [tr commit]]].
 
 "The milliseconds to wait after the failed attempt number anAttempt (from 0) of run:retries:backoff:
  (ProtoBase Database.run: uniform(d/2, d) seconds with d = min(high, low * 2^attempt)): d * (0.5 + r / 2)

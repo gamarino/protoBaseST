@@ -12,6 +12,22 @@
   requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks ...". On protoST 0.17.6 it names all
   five.
 
+### Changed
+
+- **The purity and root-held scopes are `ScopedValue` bindings; catch-alls see nothing of them** (phase 4, Task
+  21, decision P4-100, superseding P4-73 and P4-74). `PBPurity extracting:` and `PBRootHeld during:` bind a
+  `ScopedValue` (protoST 0.19.0), a class-side constant of each class, for the dynamic extent of their block;
+  the guarded transaction reads and every extractor call read it, without a signal, and refuse with rc6's
+  texts as before. An application's `on: Exception do:` around a read, a commit, `run:`, `newTransactionDo:`,
+  a mutation of an indexed collection, an index build or a query now sees nothing and loses nothing; a
+  retrying catch-all runs its block once. Inside an extractor, a transaction read is refused with
+  `PBUserError`, which a handler cannot resume, so a catch-all there can no longer turn the refusal into a
+  read. Removed with the notifications: `PBExtractionProbe`, `PBEngineProbe`, `PBInterceptionError`, the
+  `#intercepted` transaction state, `PBRootHeld notHeldDuring:` and the rest of P4-74's interception
+  machinery. `tests/unit/catchall_probes.st` checks the new behaviour (28 checks). On `bench/tx_workload.st`
+  the change is within the noise (-0.5 % cycles); a guarded read costs 15 % less and an extractor call 20 %
+  less in a micro-benchmark.
+
 ### Added
 
 - **`read_data_file` reads the file, by open-then-verify** (phase 4, Task 21; `proto_db` rc6
@@ -202,18 +218,9 @@
   `PBConflictError` on the group over a concurrent commit; `unique` is persisted only when true, after
   `member_tokens`, as rc6), and `PBPurity` (`extracting:`, `isExtracting`, `checkNotExtracting:`,
   `checkNotHoldingRoot:`): a transaction read from inside an extractor is `PBUserError`, an extractor reached with
-  the root held is `PBUnexpectedError`. Both scopes are resumable notifications (`PBExtractionProbe`,
-  `PBRootHeld`): a catch-all `on: Exception do:` receives one around a transaction read (and so around a
-  `run:`, `newTransactionDo:` or retrying handler whose block reads), a mutation of an indexed collection,
-  `addIndex:` or a query that extracts keys. A catch-all that ends one receives the new `PBInterceptionError` (a
-  `PBUserError`) right after it, naming the cause; the probes refuse `retry` and `retryUsing:` with that error,
-  so an unconditional `e retry` catch-all stops at its first attempt. A transaction whose read or linked
-  mutation was intercepted is `#intercepted`: every later operation, the commit included, is that error
-  (`abort` still ends it), and `newTransactionDo:` and `run:` raise it to their caller even when a catch-all
-  inside the block swallowed it. `commit`, `newTransactionDo:` and `run:` answer the root-held probe
-  themselves, so a commit inside a catch-all lands. Write catch-alls as
-  `[:e | e isResumable ifTrue: [e pass]. ...]` (P4-73, P4-74; a request to protoST for a dynamic scope is in
-  decisions.md, not filed). `PBCollectionScan on:` records `#whole` on a linked collection, so a window over it
+  the root held is `PBUnexpectedError`. Both scopes are `ScopedValue` bindings, read without a signal, so a
+  catch-all `on: Exception do:` sees nothing of them (since Task 21, P4-100; Task 13 shipped them on this branch
+  as resumable notifications with a loud interception, P4-73 and P4-74, now retired, never released). `PBCollectionScan on:` records `#whole` on a linked collection, so a window over it
   (`PBLimit`, `exactRows`) is a declared read, recorded when the scan is built (rc6 records at the window: a
   safe over-record, deviations.md; review I1 of Task 13; the planner uses `_engineOn:`). A base holding a `PBVectorIndex`, an application index class or a
   format-3 index still takes `#whole` (the format-3 index rebuilt in the caller; the vector index until Task 14).

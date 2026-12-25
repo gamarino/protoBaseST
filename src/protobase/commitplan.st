@@ -37,8 +37,8 @@ writes on R1 (R34).
                           aBlock, inside which PBRootHeld isHeld answers true: the round runner's lock
                           region (PBPublisher) and the cluster round's build run inside it
   PBRootHeld isHeld       whether the running code is inside such a region (rc6
-                          Transaction._holding_root_lock, a thread-local there; dynamic scope here, a
-                          resumable notification, so no state is shared between actors)
+                          Transaction._holding_root_lock, a thread-local there; a ScopedValue binding
+                          here, P4-100, so no state is shared between actors and no handler sees it)
 
 The delta check (R65). The pre-pass proved every precondition against R0, so one holds against R1 exactly
 when its unit did not change between them. The engine diffs the two root maps and the two cell maps

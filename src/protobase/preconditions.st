@@ -592,66 +592,35 @@ PBReadLog >> printOn: aStream
 
 "=== PBRootHeld ================================================================"
 
-"The resumable notification of the root-held scope (rc6 purity.py HOLDING_ROOT): answered true inside
- PBRootHeld during:, unhandled (nil) elsewhere. The publisher builds and saves every root inside it
- (publisher.st), so engine code can tell whether it runs with the space root held."
-"The common class of the engine's resumable probes, PBRootHeld and PBExtractionProbe (decisions P4-73, P4-74).
- A probe is resumed by the engine's own scope, or unhandled (nil). An application handler that catches every
- signal may end it instead: PBPurity _probe:onIntercept: makes that loud. It may also retry its protected
- block, which would re-run the read and meet the probe again, for ever: retry and retryUsing:, the two
- selectors of protoST that re-enter a protected block (lib/kernel/exception.st, exception_prims.cpp), are
- refused here with PBInterceptionError, which leaves the retrying handler (a handler does not catch what its
- own block signals) and so ends the loop at its first attempt. reported, an Atom set by new, says whether the
- probe signalled that error already, so the unwind that follows does not signal it a second time."
-Notification subclass: #PBEngineProbe instanceVariableNames: 'reported'.
+"The root-held scope (rc6 purity.py HOLDING_ROOT, holding_root; P-C): isHeld answers true inside
+ PBRootHeld during:, false elsewhere. The publisher and the cluster round build and save every root inside
+ it (publisher.st, cluster/round.st), so engine code can tell whether it runs with the space root held, and
+ PBPurity checkNotHoldingRoot: refuses user code there.
 
-"The PBUserError of an intercepted probe: a handler of the application that catches every signal (on:
- Exception do:) ended, or retried, PBExtractionProbe or PBRootHeld instead of resuming or passing it (decisions
- P4-73, P4-74). protoBaseST only, with no proto_db counterpart (proto_db keeps those scopes in thread-locals,
- which no handler sees), so it is defined here and not in errors.st, whose classes each name one."
-PBUserError subclass: #PBInterceptionError.
+ The scope is a ScopedValue (protoST 0.19.0; decision P4-100), held in the class variable Scope, made once
+ when the module loads and never assigned again: a binding made by during: lives for the dynamic extent of
+ its block, on the thread and in the turn that runs it, and is read without a signal, so no handler of the
+ application sees it, no other actor or thread sees it (an actor message, a Future callback, a new thread
+ start with no binding), and every exit of the block ends it. The ScopedValue itself is immutable and
+ shared; it is not process-wide mutable state."
+Object subclass: #PBRootHeld instanceVariableNames: '' classVariableNames: 'Scope'.
 
-PBEngineProbe class >> new
-  ^ self basicNew _setReported: (Atom on: false).
+"Makes the scope's ScopedValue, once, when the module loads (default false)."
+PBRootHeld class >> _initializeScope
+  Scope isNil ifTrue: [Scope := ScopedValue default: false].
 
-PBEngineProbe >> _setReported: anAtom
-  reported := anAtom.
+PBRootHeld _initializeScope.
 
-"Whether the probe has signalled its PBInterceptionError; answers the old value and sets it."
-PBEngineProbe >> _report
-  | old |
-  reported swap: [:was | old := was. true].
-  ^ old.
-
-PBEngineProbe >> retry
-  self _report.
-  ^ PBInterceptionError signal: (PBPurity interceptionText: self class retrying: true).
-
-PBEngineProbe >> retryUsing: aBlock
-  ^ self retry.
-
-PBEngineProbe subclass: #PBRootHeld.
-
+"aBlock, inside which isHeld answers true (the round runner's root lock, a cluster lease or permit, held by
+ the caller); its value."
 PBRootHeld class >> during: aBlock
-  ^ aBlock on: PBRootHeld do: [:e | e resume: true].
+  ^ Scope value: true during: aBlock.
 
+"Whether the running code is inside a during: block."
 PBRootHeld class >> isHeld
-  ^ PBPurity _probe: self.
+  ^ Scope value.
 
-"aBlock, with every PBRootHeld it signals that no nearer scope answers answered false (decision P4-74): the
- scope of commit and of newTransactionDo:, which only user code enters, and user code never runs with the
- space root held (P-C). A probe signalled under the root meets the publisher's during: scope first, so this
- scope hides nothing there; it keeps the caller-side probe from reaching a catch-all of the application."
-PBRootHeld class >> notHeldDuring: aBlock
-  ^ aBlock on: PBRootHeld do: [:e | e resume: false].
-
-"=== PBExtractionProbe, PBPurity ==============================================="
-
-"The resumable notification of the extractor scope (rc6 purity.py _EXTRACTING): answered true inside
- PBPurity extracting:, unhandled (nil) elsewhere. A dynamic scope: it lives on the stack of the
- process that runs the extractor, so no state is shared between actors and nothing is left behind
- when an extractor signals."
-PBEngineProbe subclass: #PBExtractionProbe.
+"=== PBPurity =================================================================="
 
 "The purity contract of user code the engine calls (rc6 proto_db/purity.py; spec R27, P-C):
 
@@ -665,56 +634,32 @@ PBEngineProbe subclass: #PBExtractionProbe.
                                (rc6 check_not_holding_root): no user code runs there (P-C); reaching
                                it is a defect of the engine
 
+ The extractor scope is a ScopedValue (rc6 _EXTRACTING, a ContextVar; decision P4-100), held in the class
+ variable Extracting, made once when the module loads (default false), as PBRootHeld's: it is read without
+ a signal, so an application's on: Exception do: around a read sees nothing, and a handler inside an
+ extractor cannot answer it in the engine's place. The refusal is a PBUserError, which protoST does not
+ let a handler resume: a catch-all inside an extractor may catch the refusal, never turn it into a read.
+
  The transaction reads that call checkNotExtracting: are getRootObject:, rootNames, getMutable:,
  snapshotMutable: and mutableNames (PBMutableObject >> get: reads through getMutable:; rc6 guards
  the same five and load, which protoBaseST has no public counterpart of). A recorded read of a linked collection
  is not guarded (as in rc6): it reads the value the extractor was given."
-Object subclass: #PBPurity.
+Object subclass: #PBPurity instanceVariableNames: '' classVariableNames: 'Extracting'.
+
+"Makes the extractor scope's ScopedValue, once, when the module loads (default false)."
+PBPurity class >> _initializeScope
+  Extracting isNil ifTrue: [Extracting := ScopedValue default: false].
+
+PBPurity _initializeScope.
 
 PBPurity class >> extracting: aBlock
-  ^ aBlock on: PBExtractionProbe do: [:e | e resume: true].
+  ^ Extracting value: true during: aBlock.
 
 PBPurity class >> isExtracting
-  ^ self _probe: PBExtractionProbe.
-
-"Whether the probe aClass (PBExtractionProbe, PBRootHeld) is answered true. The probe is a resumable
- notification, and an application handler that catches every signal (on: Exception do:, protoST matches
- natively and has no handles:) can catch it and end it instead of resuming it (decision P4-73). That unwind
- is detected here (ifCurtailed:) and made loud (P4-74): aBlockOrNil runs (the caller's transaction marks
- itself intercepted), then PBInterceptionError (a PBUserError) is signalled from the unwind, naming the cause and
- the safe idiom; the intercepting handler receives it after the probe. A handler that retries instead has had
- PBInterceptionError from the probe's retry (PBEngineProbe), outside itself; the unwind then signals nothing
- more. A linked collection's mutation and index build mark their transaction when the error passes them
- (PBIndexedCollection >> _markInterceptionDuring:)."
-PBPurity class >> _probe: aClass
-  ^ self _probe: aClass onIntercept: nil.
-
-PBPurity class >> _probe: aClass onIntercept: aBlockOrNil
-  | probe answer |
-  probe := aClass new.
-  answer := [probe signal] ifCurtailed: [
-    aBlockOrNil isNil ifFalse: [aBlockOrNil value].
-    probe _report ifFalse: [PBInterceptionError signal: (self interceptionText: aClass retrying: false)]].
-  ^ answer == true.
-
-"The text of the PBInterceptionError of an intercepted probe aClass (P4-74): ended, or retried when aBoolean."
-PBPurity class >> interceptionText: aClass retrying: aBoolean
-  ^ 'A handler that catches every signal (on: Exception do:) '
-    , (aBoolean ifTrue: ['retried'] ifFalse: ['intercepted'])
-    , ' the engine notification ' , aClass name , ' instead of resuming it: the operation in progress was '
-    , 'abandoned and, inside a transaction, the transaction cannot commit. Let resumable signals through: '
-    , '[:e | e isResumable ifTrue: [e pass]. ...] (decision P4-73)'.
-
-"The text of the PBInterceptionError of an intercepted probe aClass that was ended (P4-74)."
-PBPurity class >> interceptionText: aClass
-  ^ self interceptionText: aClass retrying: false.
+  ^ Extracting value.
 
 PBPurity class >> checkNotExtracting: aString
-  ^ self checkNotExtracting: aString onIntercept: nil.
-
-"checkNotExtracting: aString, with aBlockOrNil run if a catch-all intercepts the probe (_probe:onIntercept:)."
-PBPurity class >> checkNotExtracting: aString onIntercept: aBlockOrNil
-  (self _probe: PBExtractionProbe onIntercept: aBlockOrNil) ifTrue: [
+  Extracting value ifTrue: [
     ^ PBUserError signal: aString , ' was called from inside a key extractor: extractors must be pure '
       , 'functions of the value they are given and may not read through a transaction'].
 
