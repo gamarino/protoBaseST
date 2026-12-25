@@ -14,7 +14,7 @@ difference from `proto_db` is in [deviations.md](../deviations.md#cluster-mode).
 
 `PBClusterCoordinator nodeId:peers:options:` takes a `Dictionary` of options, named as
 `proto_db`'s keyword arguments in camelCase, with two exceptions: `#authKey` is a protoBaseST
-addition (a keyed cluster is not protocol 14 and cannot mix with `proto_db` nodes), and `#seed`
+addition (a keyed cluster is not plain protocol 16 and cannot mix with `proto_db` nodes), and `#seed`
 seeds the node's incarnation rather than `proto_db`'s back-off jitter. A configuration is validated
 when it is built: a bad value, a rule broken or an unknown name is refused then, except the
 startup grace over a used log, which is checked when the space attaches (rule 5 below).
@@ -271,15 +271,16 @@ Most clusters start from a database that already exists. Stop every process that
 directory open, then open it on every member as chapter 14 does: `PBFileStorage clusterPath:` on
 the same directory, and `PBObjectSpace storage:coordinator:` with each member's coordinator.
 
-**For now, only a space whose root is version 4 can be brought in.** Since phase 4 of the rc6
-parity programme (Task 17), a standalone space marks every root it publishes version 7, as `proto_db`
-2.0.0rc6 does, while a cluster still writes version-4 roots. A member refuses a directory whose
-current root is above version 4, at `PBObjectSpace storage:coordinator:`, with `PBNotSupportedError`
-and the text of `PBFormat writeRefusalFor:` ("a protoBaseST cluster reads it but writes only format-4
-roots ..."). So a space this version of protoBaseST, or `proto_db` 2.0.0rc5 or later, wrote is refused;
-a space protoBaseST 0.5.0 or `proto_db` 2.0.0rc4 or earlier wrote (root version 4) comes in. Task 19
-of phase 4 moves the cluster to version-7 roots and restores the conversion of every standalone
-space. A version-4 space needs nothing exported or converted first:
+**Any standalone space comes in as it is.** A standalone space marks every root it publishes
+version 7 (phase 4 of the rc6 parity programme, Task 17), as `proto_db` 2.0.0rc6 does, and so does a
+cluster (Task 19): every root a member builds is version 7, or the version of the root it replaces
+when that is higher, and the persisted `space.root` too. A space this version of protoBaseST wrote,
+one `proto_db` 2.0.0rc6 wrote, and an older one (root version 4) are all brought in the same way,
+with nothing exported or converted first (`tests/unit/cluster_standalone_into_cluster.st` converts
+spaces of root versions 7, 5 and 8; `tests/interop/standalone_into_cluster.sh` one protoBaseST and
+one `proto_db` wrote). Only a space above version 8, which this version does not read, is refused.
+Between Tasks 17 and 19 a cluster still wrote version-4 roots and refused a version-7 space; that
+refusal is gone.
 
 - The current root of a standalone space has no cluster fields. The members read it as a root of
   term 0, at the storage's epoch, which is `proto_db`'s rule too.
@@ -324,7 +325,8 @@ That route is not tested here, and it is safe only when every member is stopped 
   feature, and **refuses format 5** with `PBNotSupportedError` rather than misread it. The registry
   gets its own plan after the cluster work merges.
 - **Mixed clusters** of protoBaseST and `proto_db` nodes are a non-goal (maintainer ruling): the
-  on-disk format and the protocol-14 frames are shared, the behaviour is not tested across
+  on-disk format is shared, the frames are protocol 16 (the precondition model; `proto_db` 2.0.0rc6 speaks
+  17, so the versions refuse each other's messages until phase 4, Task 20), the behaviour is not tested across
   implementations, and a cluster with `#authKey` cannot mix at all.
 - **No encryption.** Frames are plaintext; `#authKey` authenticates them. Run on a trusted network.
 - **Static membership**, at most 4096 members, and in practice about 16 (a planning estimate, not

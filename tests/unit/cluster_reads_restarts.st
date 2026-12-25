@@ -161,7 +161,11 @@ a := ReadWorker new asActor snapshotOf: (kit space: 'n0').
 out := { lost. ((Reads codesOf: kit dir / 'cluster' / 'n0.roots') includes: 2) not. kit waitUntil: [(kit node: 'n0') needsConfirmation not] }.
 GateAcceptor closeHearsay: 'n0'.
 b := kit settle: (ReadWorker new asActor snapshotOf: (kit space: 'n0')).
-out := out , { (kit node: 'n0') acceptorState committed isNil. (GateAcceptor held: 'n0 hearsay') >= 1 }.
+"The recovery hands its learning to the acceptor actor (PBToAcceptor) before it publishes the root to the
+ readers and settles the snapshot: the acceptor defers it at the closed hearsay gate on its own actor, so
+ the count is waited for, a condition with a deadline (it lagged once in 24 runs under 8 parallel copies;
+ phase 4, Task 19, carried item 4)."
+out := out , { (kit node: 'n0') acceptorState committed isNil. kit waitUntil: [(GateAcceptor held: 'n0 hearsay') >= 1] }.
 GateAcceptor openHearsay: 'n0'.
 out := out , { b first. (b first = #ok and: [b last notNil and: [b last epoch >= rootR epoch]]). (kit space: 'n0') listDatabases.
   (kit space: 'n0') committedEpoch >= rootR epoch. (kit node: 'n0') stats at: 'storage_root_reads' ifAbsent: [0] }.

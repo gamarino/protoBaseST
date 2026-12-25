@@ -42,11 +42,11 @@ proposal is [docs/proposals/2026-11-24-precondition-concurrency-model.md](docs/p
 
 **Cluster mode (0.2.0).** Several protoBaseST processes can share one database
 directory as a cluster: `proto_db`'s protocol, rule by rule (a majority lease with numbered
-terms, write permissions, a commit point of a majority of synced acceptances), at `v2.0.0rc4`,
-protocol 14. It runs over one shared directory only, one permission at a time, on a trusted
+terms, write permissions, a commit point of a majority of synced acceptances), at `v2.0.0rc6`'s
+precondition model, protocol 16 (`v2.0.0rc4`, protocol 14, before phase 4). It runs over one shared directory only, one permission at a time, on a trusted
 network. It is tested in a seeded simulator with planted defects, in one process, and with real
-processes killed with `kill -9`; `proto_db`'s 298 cluster tests are each ported or justified
-(`tests/unit/cluster_checklist.tsv`). The final verification passed: the long soak (every
+processes killed with `kill -9`; `proto_db`'s 299 cluster tests are each ported or justified
+(`tests/unit/cluster_checklist.tsv`, pinned at `v2.0.0rc6` since phase 4). The final verification passed: the long soak (every
 simulator family at 100 to 5000 seeds, commit 02d9826) and the whole timer audit (81 parts, 0
 violations, commit 7cbac4a); the counts are under Tests below and in
 [docs/not-done.md](docs/not-done.md). That is evidence from one simulator and one machine, not a

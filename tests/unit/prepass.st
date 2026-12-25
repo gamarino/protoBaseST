@@ -1,4 +1,4 @@
-"EXPECT: ok 28"
+"EXPECT: ok 29"
 "The commit protocol of the precondition model (phase 4, Task 10; proto_db v2.0.0rc6 spec section 8, R31-R36,
  R64, R65, A-6): preparation and pre-pass in the caller, delta validation under the space root. Ported from rc6
  tests/unit/test_prepass.py (9 functions), with the plan's required cases: the round does no storage read and no
@@ -93,7 +93,7 @@ Committer >> commit: aTransaction
   ^ [aTransaction commit. 'ok'] on: Error do: [:e | { e class name. e messageText }].
 
 | c base n storage space db seed content write committed conflict events reapplied deltas key t a d r0 epoch
-  scenarios t1 t2 results version cellUnit |
+  scenarios t1 t2 results version cellUnit outcome |
 c := Check new.
 base := FileSystem temp / ('pbst-prepass-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 n := 0.
@@ -310,6 +310,19 @@ db newTransactionDo: [:x | write value: x value: 'j' value: 2].
 c that: 'a plain space publishes the candidate' is: { (events value: #prepass) size. (events value: #candidate) size }
   equals: #(1 1).
 c that: 'the delta verification is off by default' is: space _verifiesDelta equals: false.
+"run:retries: records each conflicted attempt while the commits are traced (phase 4, Task 19, carried from
+ Task 10): the database, the attempt, permitHeld, the unit and the text."
+outcome := 0.
+outcome := [db run: [:x | | t |
+    t := x getRootObject: 'd'.
+    outcome < 2 ifTrue: [
+      outcome := outcome + 1.
+      db newTransactionDo: [:y | write value: y value: 'k' value: 10 + outcome]].
+    x setRootObject: 'd' value: (t setAt: 'k' value: (t getAt: 'k') + 1)] retries: 3 backoff: #(0 0). 'ok']
+  on: Error do: [:e | e return: e class name , ': ' , e messageText].
+c that: 'run: records each conflicted attempt, with its unit'
+  is: { outcome. (events value: #attempt) collect: [:e | { e at: 2. e at: 3. e at: 4. (e at: 5) key } ] }
+  equals: { 'ok'. { { 'db'. 0. false. 'k' }. { 'db'. 1. false. 'k' } } }.
 space close.
 
 c report displayNl.

@@ -2,7 +2,7 @@
 
 Current as of protoBaseST 0.5.0. Where protoBaseST differs from `proto_db`, and everything it refuses.
 It writes as `proto_db` `v2.0.0rc6` does without a semantic write: segments of format 4 and roots of
-version 7 (phase 4, Task 17); its cluster still writes format 4 at protocol 14, as `v2.0.0rc4`. It reads the
+version 7 (phase 4, Task 17), standalone and in its cluster, which speaks protocol 16 (Task 19; rc6 speaks 17, Task 20). It reads the
 spaces of `v2.0.0rc6` (formats 2 to 8), the runtime registry and the semantic layer included (see
 [Reading](#reading)); those entries are stated against `v2.0.0rc6`. Entries first written against an
 earlier release candidate (`v2.0.0rc2` for the single process, `v2.0.0rc3` for parts of the
@@ -202,9 +202,9 @@ explicit.
   is rc6's (section 8, R31-R36, R39, R64, R65, A-6); these differ. (1) The pre-pass builds its candidate in the
   caller but does not save it: the round runner, the one writer of the space's storage, saves the candidate's
   maps with the written atoms before it takes the root lock (P4-47); rc6 persists them in the pre-pass. Same
-  outcome, same bytes. (2) A cluster commit has no pre-pass until Task 19 (P4-48): its preconditions are
-  checked fully against the base under the write permission, as before Task 10. *Cost*: a cluster commit
-  compares its whole read log under the permission. (3) *Retired (phase 4, Task 15):* "a range
+  outcome, same bytes. (2) *Retired (phase 4, Task 19):* "a cluster commit has no pre-pass" (P4-48). A cluster
+  commit's pre-pass runs in the caller against the newest committed root the node knows, as rc6's, and its round
+  validates by the diff and reapplies under the write permission when its base is another root (P4-94). (3) *Retired (phase 4, Task 15):* "a range
   precondition has no delta validation". Ranges are validated by the diff and fully, as rc6's (P4-84).
 - *Retired (phase 4, Task 8 fix round 1):* **An atom has no transaction context** (P4-34 as first
   written). An atom a transaction's factory makes now belongs to that space's storage, as rc6's
@@ -240,10 +240,9 @@ explicit.
   `PBBoundIntent >> invoke:`. A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its
-  `writeRefusalFor: 7` text (`tests/interop/v050_refuses_v7.sh`). *The cluster:* a cluster still writes
-  format-4 roots and refuses a base above version 4 (see Cluster mode, acceptor log format 3), so a standalone
-  space protoBaseST 0.6.0 wrote is not brought into a cluster until Task 19; `PBFormat writeRefusalFor:` is
-  the cluster's text now. Tests: `tests/unit/root_format7.st`, `tests/unit/write_refused.st`,
+  `writeRefusalFor: 7` text (`tests/interop/v050_refuses_v7.sh`). *The cluster* writes version-7 roots too (Task 19;
+  see Cluster mode, acceptor log format 3), and a standalone space protoBaseST 0.6.0 or rc6 wrote is brought into a
+  cluster as it is (`tests/interop/standalone_into_cluster.sh`); `PBFormat writeRefusalFor:` is retired. Tests: `tests/unit/root_format7.st`, `tests/unit/write_refused.st`,
   `tests/unit/write_refused_race.st`, `tests/unit/store_replace_root_refused.st`,
   `tests/unit/semantic_write_gate.st`, `tests/interop/rc4_space_to_rc6.sh`, `tests/interop/v050_refuses_v7.sh`;
   the cluster's: `tests/unit/cluster_tier.st`, `tests/unit/cluster_persist_refused.st`,
@@ -461,7 +460,7 @@ collections with writes, and `PBCountedSet` since Task 22.
   through the object view in the Smalltalk module spelling (Task 9), and a transaction resolves through
   its space's binding (Task 9a, below); the registry of
   record classes is process-wide, as `proto_db`'s. The cluster wire
-  still refuses a root of format above 4 (protocol 14, unchanged). Tests:
+  carries a root of format 5 to 8 with its version, as a fifth item (protocol 16, Task 19). Tests:
   `tests/conformance/rc6_formats_read.st` (the seven rc6 spaces and the frozen v6 space),
   `rc6_framing.st`, `rc6_parents.st`, `tests/unit/envelope_parents.st`. *Contents:* `PBNotation` dumps the ten
   database sections and the frozen space as the manifest's `contents` (kinds `registry`, `catalog`, `parents`
@@ -733,7 +732,9 @@ what protoBaseST writes: format 4) and, beside them, those of `v2.0.0rc6` (`test
 `dbba65a2...`, 250 listed files: formats 5 to 8, protocol 17), vendored by `tests/conformance/fetch_vectors.sh rc6`.
 They are two copies because rc6 changed the bytes of `cluster/messages`, `database/`, `legacy/`, `parents/`,
 `polyglot/`, `registry/` and several `invalid/` files, so the rc4 copy cannot be replaced in place. rc4 stays for
-protocol 14 and for the format-4 writes until phase 4 of the rc6 parity programme. A test selects the edition with
+the format-4 writes and as decode-only history of protocol 14: since Task 19 (protocol 16) its message frames are
+read at their recorded version (`PBClusterMessage decodeRecorded:protocol:`, `tests/conformance/messages.st`), and rc6's
+`message-version` vector (a message at 16) is an expected difference until Task 20. A test selects the edition with
 `Vectors edition: 'rc6'` (tests of rc6 sections are `tests/conformance/rc6_*.st`); `tests/conformance/rc6_sections.tsv`
 assigns every rc6 manifest section to a phase and to the test that checks it. The seven `*_model.json` files rc6's
 canonical-form vectors take as input are not listed by `vectors.sha256`; their digests are pinned in
@@ -879,7 +880,8 @@ differences (decision P3-35):
 ## Cluster wire messages
 
 `PBClusterMessage` (`cluster/protocol.st`) decodes what `proto_db`'s `protocol.py` at
-`v2.0.0rc4` (protocol 14) decodes and refuses what it refuses. Protocol 13 and 14 nodes never
+`v2.0.0rc6` decodes and refuses what it refuses, at protocol 16 (the precondition model; rc6 speaks 17, whose
+format-8 records are Task 20). Nodes of different protocol versions (14, 16, 17) never
 exchange messages: every message carries `v`, and another version drops the connection. Where `proto_db`'s format spec (and so the
 cluster plan's brief and design spec 1.11, which quote it) words a rule differently from its
 code, the code is followed (controller ruling, cluster Task 5 review), because a peer is judged
@@ -942,7 +944,7 @@ first:
   wait for the next permission. `proto_db` builds the whole batch and refuses it whole when the
   last build crosses the reserve.
 - **HMAC frame authentication (Q5, CC4).** Optional (`#authKey`); with it the frames are not
-  protocol 14 and cannot mix with `proto_db` nodes. Without it the bytes are protocol 14. Either
+  protocol 16 and cannot mix with `proto_db` nodes. Without it the bytes are protocol 16. Either
   way the transport is plaintext: run on a trusted network (entries below).
 - **Each valid frame is delivered as it is read (CC5).** `proto_db` loses, with a bad frame, the
   other messages decoded from the same 64 KiB read; protoBaseST delivers them. The connection is
@@ -963,27 +965,42 @@ first:
   members (the rank's 12 bits). Every connection has its own reader actor and every peer its own
   sender actor, so a member of an N-member cluster runs about 2(N - 1) transport actors. "About
   16" is a planning estimate, **not measured**: the benchmark below runs 1 and 3 members.
-- **Acceptor log format 3 (kind-7 entries): read, never written, never run over.** `proto_db` rc6 writes an
+- **Acceptor log format 3 (kind-7 entries): read and written (phase 4, Task 19).** `proto_db` rc6 writes an
   accepted or committed root of format 5 or above, or the records of such a commit, as a kind-7 entry
   (`7 | storage format version u16 LE | an entry of kind 1, 2, 5 or 6`) and raises the log header to version 3.
   `PBFramedLog scan:kind:path:` reads headers 2 and 3 (another version is `PBNotSupportedError`, "this version
   reads 2 and 3"); `PBAcceptorLog decode:path:` reads kind 7 as the entry it wraps (`PBLogEntry >> version`, 4 for
   a plain entry; `PBLoggedRoots >> version`, that of the highest accepted root) and refuses what `proto_db` refuses:
   a version of 4 or less, a wrapped kind other than 1, 2, 5, 6 and a payload of 3 bytes or fewer are
-  `PBCorruptionError`, a version above 8 is `PBNotSupportedError` naming it. Appends keep writing format 2, and an
-  append to a log whose header is 3 is `PBNotSupportedError` with the text of `PBFormat writeRefusalFor:`
-  (`PBFramedLog` and so `PBAcceptorLog`). A node does not run over such roots: `PBSharedTier storage:nodeId:` refuses
-  a log holding a kind-7 entry, and a storage whose own root is of version 5 to 8, with that same text (the
-  cluster wire still refuses a root above format 4, protocol 14). Writing them waits for phase 4 of the rc6 parity
-  programme. A kind-7 entry cannot appear in a running node's own log: only its acceptor writes
-  `cluster/<id>.roots`, under `.roots.lock`, and the wire refuses roots above format 4. The one runtime path was a
-  `space.root` that another writer (a `proto_db` process) made version 5 to 8 after the node started; it is closed:
-  `persist:` refuses under the root lock (`PBNotSupportedError`, the `writeRefusalFor:` text, `space.root` untouched),
-  and `PBAcceptorLog encode:label:root:` refuses a root above version 4, so no path logs one as a plain entry
-  (`readPersisted` still reports it: reading is allowed). A round never builds on such a base either: `PBClusterRound >> _build:` refuses a base record above version 4 before anything is built or saved, so a build on such a base is refused (a refounded commit's too) instead of logged. A `space.root` upgraded after the node learnt a version-4 committed root is found by the persister: a cluster commit is acknowledged once it is logged by a majority and `space.root` is written afterwards, asynchronously, so no read of `space.root` before each commit could close that window (the upgrade can land between the read and the persist), and a commit reads none (`tests/unit/cluster_reads.st`). The refusal is sticky instead, and the rule is general: any `PBNotSupportedError` raised in a persister pass, whatever raised it, is not retried; the first one records its own text in the coordinator, in memory (`PBClusterCoordinator >> _refuseWrites:`), and stops the persister as an internal failure does. A pass raises one in two cases: `persist:` finds a `space.root` of version 5 to 8 (the `writeRefusalFor:` text), or `persist:` or the persister's refresh (`readPersisted`) reads a `space.root`, or the segment of its `SpaceRoot`, of a version above 8 (the decoder's text, naming the version). From then on `sync:` is `PBUnexpectedError` at once ("The persister failed: PBNotSupportedError: ..." with that text), `persisterStats` `last_error` names it, the node reports `persisting` and `healthy` false, and every later commit and `newDatabase:` of the node is refused with that same text before anything is saved, built or logged: when it is queued (`PBClusterRound >> enqueue:`), and again by `PBClusterRound >> _build:`. Its reads go on (`tests/unit/cluster_reads_refused.st`). *Cost:* the window is narrowed to the commits made before the next persist pass: they are acknowledged and durable in the acceptor logs, and never reach `space.root` (`space.root` keeps the upgraded bytes; the node's tier refuses the space at its next start). Test: `tests/unit/cluster_persist_refused.st`. A header of log format 3 with no kind-7 entry yet (`proto_db`
-  syncs the header first) is refused at open too, naming the log format. Checked by `tests/conformance/rc6_rootlog.st` (the rc6 `cluster` section but its messages, the
-  `invalid` vectors of the layers `log` and `roots_log`), `tests/unit/rootlog_versioned.st` and
-  `tests/unit/cluster_tier.st`.
+  `PBCorruptionError`, a version above 8 is `PBNotSupportedError` naming it. Since Task 19 every root a node builds
+  is version 7 or above, so its accepted and committed entries are kind-7 entries around kinds 1 and 2 (rc6
+  `_versioned`; a root of version 4, read from an older space, keeps the plain entry), and the first one raises the
+  header of a log of format 2 to 3, in place and synced, before it is written (rc6 `rootlog._write`,
+  `set_header_version`); a failed raise writes no entry and poisons the log. Byte for byte rc6's
+  (`tests/interop/rootlog_v3_both_ways.sh`: both sides write the same sequence, the files are identical, each reads
+  the other's). A node runs over a log of format 3 and over a storage root of any readable version; a header of log
+  format 3 with no kind-7 entry yet (rc6's crash window: the header is synced first) is taken as it is. Kinds 5 and
+  6 stay refused (CC15), wrapped or not. *The persisted root:* `persist:` publishes the highest of its root's version
+  and the current root's, never below 7 (rc6 `publish_root`), and the same root held at a lower version is published
+  again (the version is outside the order of roots). *What a node cannot write:* a `space.root`, or the segment of
+  its `SpaceRoot`, above version 8 (one this version does not read). A cluster commit is acknowledged once it is
+  logged by a majority and `space.root` is written afterwards, asynchronously, so no read of `space.root` before
+  each commit could close the window in which another writer upgrades it, and a commit reads none
+  (`tests/unit/cluster_reads.st`). The refusal is sticky instead, and the rule is general: any `PBNotSupportedError`
+  raised in a persister pass, whatever raised it, is not retried; the first one records its own text in the
+  coordinator, in memory (`PBClusterCoordinator >> _refuseWrites:`), and stops the persister as an internal failure
+  does. A pass raises one when `persist:` or the persister's refresh (`readPersisted`) reads such a root or segment
+  (the decoder's text, naming the version). From then on `sync:` is `PBUnexpectedError` at once ("The persister
+  failed: PBNotSupportedError: ..." with that text), `persisterStats` `last_error` names it, the node reports
+  `persisting` and `healthy` false, and every later commit and `newDatabase:` of the node is refused with that same
+  text before anything is saved, built or logged: when it is queued (`PBClusterRound >> enqueue:`), and again by
+  `PBClusterRound >> _build:`. Its reads go on (`tests/unit/cluster_reads_refused.st`). *Cost:* the commits made
+  before the next persist pass are acknowledged and durable in the acceptor logs, and never reach `space.root`.
+  Test: `tests/unit/cluster_persist_refused.st`. Before Task 19 (protoBaseST 0.5.0 and the phase-4 tasks before it)
+  a node wrote format 2 only and refused every root of version 5 to 8 with the text of `PBFormat writeRefusalFor:`,
+  now retired (P4-94). Checked by `tests/conformance/rc6_rootlog.st` (the rc6 `cluster` section but its messages, the
+  `invalid` vectors of the layers `log` and `roots_log`; an append to rc6's log of format 3), `tests/unit/rootlog_versioned.st`,
+  `tests/unit/cluster_tier.st` and `tests/unit/cluster_preconditions.st`.
 - **A plain `proto_db` writer on a cluster space.** protoBaseST refuses to open a cluster
   directory without a coordinator (`PBFileStorage path:` refuses `cluster/`). `proto_db`'s
   `FileStorage` does not refuse it: a `proto_db` process that opens a member's directory without
@@ -1000,10 +1017,10 @@ The detail:
 - **Frame authentication (divergence, design spec 8.4 Q5, CC4).** `proto_db`'s cluster has no
   authentication: a frame is a 4-byte length and a msgpack map. protoBaseST offers optional HMAC
   frame authentication with a shared key (`PBClusterFrame`, a `ByteArray` of at least 32
-  bytes). **Disabled** (no key), the frames are protocol 14 byte for byte and the message
+  bytes). **Disabled** (no key), the frames are protocol 16 byte for byte and the message
   vectors are the test. **Enabled**, every frame body is the msgpack bytes followed by a 32-byte
   tag, HMAC-SHA-256(key, UTF-8(receiver id) ‖ 0x00 ‖ msgpack bytes), and the 4-byte length
-  covers both: such frames are not protocol 14, and a `proto_db` node (or a protoBaseST node
+  covers both: such frames are not protocol 16, and a `proto_db` node (or a protoBaseST node
   without the key) refuses them as undecodable, as protoBaseST with a key refuses an unkeyed
   frame. A missing or wrong tag drops the connection like an invalid message. The receiver id in
   the tag stops a frame from being delivered to another member; there is no replay counter,
@@ -1228,12 +1245,14 @@ The detail:
   keeps the CC18 text (`proto_db` raises "lease expired") and, as `proto_db`, is not counted.
   *Cost:* none on the wire; a round under the group bound commits fewer entries per permission
   than its batch.
-- **proto_db's cluster tests, ported or justified (Task 18, re-pinned to rc4 in Task 22a).**
-  `tests/unit/cluster_checklist.tsv` gives each of the 298 test functions of `proto_db`
-  `v2.0.0rc4`'s `tests/unit/test_cluster_*.py` a row: ported (the protoBaseST file and the
-  check that covers it) or not applicable (33 tiered storage, 32 DEPTH = 1, 10 a Python-only API
+- **proto_db's cluster tests, ported or justified (Task 18, re-pinned to rc4 in Task 22a, to rc6 in phase 4
+  Task 19).** `tests/unit/cluster_checklist.tsv` gives each of the 299 test functions of `proto_db`
+  `v2.0.0rc6`'s `tests/unit/test_cluster_*.py` a row: ported (the protoBaseST file and the
+  check that covers it) or not applicable (32 tiered storage, 32 DEPTH = 1, 10 a Python-only API
   such as `FencingToken`, which the port does not have: the fencing token is the term). After
-  Task 28, 223 rows are ported, 75 are n/a and none is deferred. `tests/unit/cluster_checklist.sh`
+  phase 4 Task 19, 225 rows are ported, 74 are n/a and none is deferred (rc6 added the round-robin
+  fairness test, `sim_leases.st`, and renamed a renewal test that no longer needs tiered storage,
+  `sim_grants.st`; decision P4-94). `tests/unit/cluster_checklist.sh`
   checks the table against the tag (it needs the protoBase checkout, `PROTOBASE_REPO`); the final
   gate (Task 30) runs it with `CHECKLIST_FINAL=1`, which fails on any deferred row. *Cost:* none
   in the code. A ported row means a protoBaseST check of the same property, not the same test

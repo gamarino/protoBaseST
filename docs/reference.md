@@ -192,8 +192,12 @@ finely, the units `changedUnitsTo:root:` answers, `#key` units for `PBDictionary
 `#element` for `PBSet`, `#count` for `PBCountedSet`, `#records` for `PBRepeatedKeysDictionary`, `#position`
 for `PBList` (`#whole` when the list got shorter), then the cell map's changed entries), with the same texts and the same first unit as the full validation
 (`PBConflictError` for that commit alone: conflicts inside a group are those of sequential commits; see
-[Units, tokens and the read log](#units-tokens-and-the-read-log)). A cluster commit has no candidate yet
-(Task 19): its preconditions are checked fully against the base. It builds each new version from the
+[Units, tokens and the read log](#units-tokens-and-the-read-log)). A cluster commit runs the same pre-pass in
+the caller, against the newest committed root the node knows (`_publishedRecordFor:` answers `_committedRecord`,
+rc6's `current_root()`; phase 4, Task 19), and its round validates and reapplies under the write permission
+when its base is another root (R38); in cluster mode only, a `PBUnexpectedError` (exactly that class, the tier
+not failed) reading that root leaves the commit with no candidate, and the full check runs under the
+permission (`PBTransaction >> _prepassUnavailable:`). It builds each new version from the
 *current* roots, with this transaction's writes set or removed. Nothing is merged: a write replaces its
 root or cell. The reserved roots `__intentLog` (left by a writer of an intents mode, R55) and
 `__commitReport` (D77) are dropped unless the commit writes them. Atoms are saved before the lock
@@ -730,9 +734,8 @@ format 4. Their classes are in `src/protobase/catalog.st`.
 | `PBCatalogRecord class >> fieldOrder`, `requiredFields` | The field order of `proto_db`'s `_fields` (the order it writes them) and its `_required_fields`. A stored record without a required field is `PBCorruptionError` when loaded, as `Atom` load. |
 | `PBAttribution >> asDictionary` | The fields `agent on_behalf_of activity source` present; a missing `'agent'` or a field that is not a non-empty `String` is `PBCorruptionError` (`proto_db`'s `Attribution.as_dict`). |
 | `new`, `with:value:` (all 18 classes) | `PBNotSupportedError`: "<type> is read only in protoBaseST 0.5.0; writing it waits for phase 5 of the rc6 parity programme". |
-| `PBFormat class >> writeRefusalFor:` | The text of the `PBNotSupportedError` that refuses a cluster write over a root of version 5 to 8 (a cluster node, a round's base, a log of format 3; cluster roots stay version 4 until Task 19). |
 | `PBFormat class >> rootWriteVersion` (7), `rootVersionOver: anArray` | rc6 `ROOT_WRITE_VERSION` and next_root_version (`format.py` 246-262): the highest of 7 and the versions in anArray (each an Integer, 0 for none, else readable: `PBValidationError`). The publisher passes the replaced root's version and `writeVersion`. |
-| `PBRootRecord class >> version:segment:offset:epoch:` | A root record of the given version, one it encodes as given: an Integer from `writeVersion` (4) to the last of `readableVersions` (8); any other, versions 2 and 3 included, is `PBValidationError` naming it; `segment:offset:epoch:` is version 4 (the cluster's). `encode` writes the record's version (at least 4). |
+| `PBRootRecord class >> version:segment:offset:epoch:` | A root record of the given version, one it encodes as given: an Integer from `writeVersion` (4) to the last of `readableVersions` (8); any other, versions 2 and 3 included, is `PBValidationError` naming it; `segment:offset:epoch:` is version 4 (the base version; every root protoBaseST publishes, standalone or in a cluster, is version 7 or above since phase 4). `encode` writes the record's version (at least 4). |
 | `PBNotSupportedError class >> semanticGateText: aCheck` | "This write is checked by the semantic layer in proto_db (aCheck); protoBaseST writes the semantic layer from phase 5 (0.7.0)": the text of the refusal of a write rc6's semantic layer checks (`PBSemanticSession class >> gatedSessionCheck`, `PBBoundIntent class >> gatedInvokeCheck` name the rc6 checks). |
 | `PBLogEntry >> version`, `PBLoggedRoots >> version`, `PBLogScan >> version` | The storage format version of an acceptor log entry (4, or 5 to 8 for a kind-7 entry), of the highest accepted root of a log, and the header version (2 or 3) of a scanned framed log. |
 | `PBFormat class >> readableVersions` (`#(2 3 4 5 6 7 8)`), `writeVersion` (4), `featureVersions`, `versionOfFeatures:` | The format versions and the features that raise them (`proto_db/storage/format.py`). |
@@ -1497,11 +1500,14 @@ For tests, tools and readers of the format. An application does not need them.
   the lock file; then opens or creates the log and its
   directory with `PBFramedLog openAppend:kind:` and syncs the file, its directory and the
   parent directory), `encode:label:root:` (the 41-byte entry of kind `#accepted`, `#committed`,
-  `#promise` or `#rejoined`; the root a `PBRootRecord` or `nil`), `decode:path:` (pure: payloads
-  to a `PBLoggedRoots`; kinds 1 to 6), `logKind`, `framedLogClass` (a test seam). An open log
+  `#promise` or `#rejoined`; the root a `PBRootRecord` or `nil`; a root above version 4 is wrapped in a
+  versioned entry, kind 7 and the version u16 before the 41 bytes, rc6 `_versioned`), `decode:path:` (pure:
+  payloads to a `PBLoggedRoots`; kinds 1 to 7), `logKind`, `framedLogClass` (a test seam). An open log
   answers `append:label:root:` (`#accepted`, synced, or `#committed`, not synced), `promise:`
   (synced; a term not above the durable promise writes nothing), `markRejoined` (synced),
-  `load`, `close` (idempotent), `isClosed`, `isFailed`, `path`. The methods are not serialized:
+  `load`, `close` (idempotent), `isClosed`, `isFailed`, `path`. The first versioned entry appended to a log of
+  log format 2 raises its header to 3, in place and synced, before the entry is written
+  (`PBFramedLog >> append:sync:`, rc6 `rootlog._write`); `PBFramedLog >> headerVersion` answers 2 or 3. The methods are not serialized:
   one caller (the acceptor actor) owns the writes, and `load` (which reads by path) is safe from
   any caller. A failed write or sync is
   `PBUnexpectedError` and poisons the log: every later write is `PBUnexpectedError` until it is
@@ -1512,14 +1518,17 @@ For tests, tools and readers of the format. An application does not need them.
   Malformed entries and two different roots of one kind with equal label and epoch are
   `PBCorruptionError`.
 - **Wire messages** (`cluster/protocol.st`): `PBClusterMessage`, the 22 message types of
-  `proto_db`'s cluster protocol 14 (`protocol.py` at `v2.0.0rc4`). Class side: `protocolVersion` (14), `schema`
+  `proto_db`'s cluster protocol, at version 16 (`protocol.py` at `v2.0.0rc6`, the precondition model; rc6 itself
+  speaks 17, phase 4 Task 20). Class side: `protocolVersion` (16), `schema`
   (a fresh `Dictionary` from each type to its `name -> kind` Associations in the order of the
   format spec's table; kinds `#int #number #str #bool #root #records #uuid #optBytes #optStr
   #ranges #strs #after`), `type:from:fields:` (a message to send: exactly the fields of the type,
   as `name -> wire value`; anything else is `PBValidationError`), `decode:` (the body of one
-  frame), `rootFrom:` / `rootValue:` (a wire root and a `PBLabeledRoot` or `nil`: `[0, nil, nil,
-  label]` is the empty space, the 3-item form reads with label 0 and is never written, a 5-item
-  root of a format version is refused: `readableRootVersions` is `#(2 3 4)`),
+  frame; another protocol version is refused), `decodeRecorded:protocol:` (a body recorded at protocol 14 or
+  15, read for the record only: the rc4 conformance vectors), `rootFrom:` / `rootValue:` (a wire root and a
+  `PBLabeledRoot` or `nil`: `[0, nil, nil, label]` is the empty space, the 3-item form reads with label 0 and
+  is never written; a root above version 4 carries its version as a fifth item, written so and read at it,
+  `readableRootVersions` being `PBFormat readableVersions`, 2 to 8; a fifth item of 4 or less is malformed),
   `rangesFrom:` / `rangesValue:` (`nil` or `{ segment bytes. start. end }` triples, start <=
   end) and `afterFrom:` (`nil` or `{ seq. holder }`). A message answers `type`, `from`, `at:`
   (a fresh copy of a field's wire value; the optional `'unknown'` of `'fetched'` and `'commit_info'`
@@ -1537,7 +1546,7 @@ For tests, tools and readers of the format. An application does not need them.
   key: aKeyOrNil` answers the 4-byte big-endian length then the body; `lengthFrom:` reads the
   length from the first 4 bytes alone and refuses one above `maxFrameBytes`;
   `decodeBody:to:key:` answers the message of a body; `decode:to:key:` that of a whole frame
-  (its length must be the size of its body). Without a key (`nil`) the frame is protocol 14 byte
+  (its length must be the size of its body). Without a key (`nil`) the frame is protocol 16 byte
   for byte. The receiver is a non-empty String without NUL, else `PBValidationError`. With a key
   (a `ByteArray` of at least 32 bytes, else `PBValidationError`) the body
   is the msgpack bytes followed by the tag HMAC-SHA-256(key, UTF-8(receiver id) ‖ 0x00 ‖
@@ -1545,7 +1554,7 @@ For tests, tools and readers of the format. An application does not need them.
   not match (another key, another receiver, a changed byte, an unkeyed frame) is
   `PBClusterProtocolError` whose text names authentication; the tags are compared over all 32 bytes.
   Every refusal of received bytes is `PBClusterProtocolError`, and so is encoding a body over
-  the limit, as in `proto_db`'s protocol.py. The divergence from protocol 14 and the
+  the limit, as in `proto_db`'s protocol.py. The divergence from the protocol and the
   trusted-network assumption are in [deviations.md](deviations.md#cluster-mode).
 - **Transports** (`cluster/transport.st`): `PBInProcessTransport` and `PBTcpTransport`, the two
   implementations of `PBClusterTransport`'s protocol (`proto_db`'s `transport.py`). `start: aNodeId
@@ -1633,9 +1642,10 @@ For tests, tools and readers of the format. An application does not need them.
   `logAccepted:` and `logCommitted:` taking a `PBLabeledRoot`, `logPromise:`, `logRejoined`,
   `readPersisted`: the storage root as a `PBLabeledRoot`, label and epoch from the SpaceRoot's
   cluster fields, or label 0 and the storage epoch for a plain root, `nil` for an empty space;
-  `canRead:`), and `flushLocal`, `persist: aLabeledRoot` (`true` once published, `false` when the
-  storage holds a newer root in root order, or that root at a version at or above its own (rc4's
-  shape: the version is outside the order), `#busy` when the root lock is held
+  `canRead:`), and `flushLocal`, `persist: aLabeledRoot` (`true` once published, at the version
+  `rootVersionOver: { the current root's. aLabeledRoot's }`, as rc6 publishes it; `false` when the
+  storage holds a newer root in root order, or that root at a version at or above its own (the
+  version is outside the order), `#busy` when the root lock is held
   elsewhere; it never waits, CC19; `PBValidationError` when the label or epoch is not the
   SpaceRoot's `clusterTerm` or `clusterEpoch`), `close`, `nodeId`, `logPath`. `canRead:`
   signals `PBClosedError` on a closed storage. `logClass` is a test seam, and

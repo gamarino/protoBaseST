@@ -1604,7 +1604,10 @@ PBDatabase >> run: aBlock retries: aCount
  this caller's held retry is not coming (PBObjectSpace >> _dropKept:, proto_db _drop_kept). A block that ends its
  transaction itself is not committed again (newTransactionDo: commits only an active one). The checks of
  ProtoBase run first: aCount a non-negative Integer, aBackoff a pair of numbers 0 <= low <= high
- (PBValidationError)."
+ (PBValidationError). While the space traces its commits (PBObjectSpace >> _traceCommits:, a test seam), every
+ conflicted attempt is recorded, { #attempt. the database name. the attempt number, from 0. permitHeld. the
+ conflict's unit. its text }, so a run whose retries all conflicted tells whether they were held retries and
+ on which unit."
 PBDatabase >> run: aBlock retries: aCount backoff: aBackoff
   | low high random caller |
   (aCount isInteger and: [aCount >= 0]) ifFalse: [
@@ -1622,6 +1625,7 @@ PBDatabase >> run: aBlock retries: aCount backoff: aBackoff
     failed := false.
     held := false.
     value := [[self _transactionDo: aBlock caller: caller willRetry: attempt < aCount] on: PBConflictError do: [:conflict |
+        space _traceCommit: { #attempt. self name. attempt. conflict permitHeld. conflict unit. conflict messageText }.
         attempt = aCount ifTrue: [conflict pass].
         failed := true.
         held := conflict permitHeld.

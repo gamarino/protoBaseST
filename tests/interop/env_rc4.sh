@@ -1,8 +1,8 @@
 # Sourced by what stays on proto_db v2.0.0rc4 after phase 4 Task 17 moved the interop harnesses to v2.0.0rc6
 # (env.sh; P4-20, decision P4-92), each a legacy read or write of a version-4 space: rc4_space_to_rc6.sh (rc4
-# writes the space rc6 reads), standalone_into_cluster.sh (rc4 writes the standalone space a cluster converts,
-# until Task 19 brings version-7 spaces into a cluster), and the recorders of rc4 vectors
-# (tests/conformance/fetch_query_vectors.sh, fetch_vector_math_vectors.sh, fetch_rkd_v4_seeds.sh). Sets PY,
+# writes the space rc6 reads) and the recorders of rc4 vectors (tests/conformance/fetch_query_vectors.sh,
+# fetch_vector_math_vectors.sh, fetch_rkd_v4_seeds.sh); standalone_into_cluster.sh used it until phase 4 Task 19
+# brought version-7 spaces into a cluster. Sets PY,
 # PYTHONPATH and PROTOST, or skips (exit 77) without the venv; a venv that holds another ProtoBase than
 # setup_venv.sh pins fails (exit 1).
 _interop_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

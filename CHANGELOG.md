@@ -13,6 +13,32 @@
 
 ### Added
 
+- **The cluster under the precondition model: protocol 16, version-7 roots, acceptor log format 3** (phase 4,
+  Task 19; `proto_db` rc6 R38, R51, R63, R65; decisions P4-94, P4-95). A cluster commit's pre-pass runs in the
+  caller, against the newest committed root the node knows (`PBObjectSpace >> _publishedRecordFor:` answers
+  `_committedRecord`, rc6 `current_root`), and its round validates by the diff and reapplies under the write
+  permission when it builds on another root; in cluster mode only, a `PBUnexpectedError` reading that root
+  makes the full check run under the permission (`PBTransaction >> _prepassUnavailable:`, rc6
+  `_prepass_unavailable`). So a cluster commit that adds an index over a root another commit changed catches up
+  in the pre-pass instead of conflicting on the whole root. Every root a cluster round builds is version 7 or
+  above (`PBClusterRound >> _versionOver:`), carried on the wire as a fifth item (`PBClusterMessage
+  protocolVersion` is 16; `readableRootVersions` is 2 to 8), logged as kind-7 entries, the log header raised to
+  format 3 and synced before the first one (`PBFramedLog >> append:sync:`), and persisted at the highest of its
+  version and the current root's (`PBSharedTier >> persist:`). The refusals of roots of version 5 to 8 are lifted
+  (`round.st`, `tier.st`, `rootlog.st`, `log.st`) and `PBFormat writeRefusalFor:` is retired; a node still refuses
+  every write once its persister met a root or segment above 8. A standalone space of any readable version,
+  protoBaseST-written or rc6-written, is brought into a cluster as it is again. A conflict a round answers with its
+  permission kept keeps its unit and database (`PBConflictError >> asHeld`). `run:retries:backoff:` records each
+  conflicted attempt while the space traces its commits (`#attempt`). The rc4 message vectors are decode-only
+  history (`PBClusterMessage decodeRecorded:protocol:`); rc6's `message-version` vector is an expected difference
+  until Task 20. The cluster checklist is pinned at rc6 (299 rows). A protoBaseST 0.6.0 node does not form a
+  cluster with a 0.5.0 node (protocol 14) nor, until Task 20, with an rc6 node (protocol 17). New tests:
+  `tests/unit/cluster_preconditions.st` (rc6 `test_cluster_preconditions.py` on the shared tier, and the wire,
+  protocol and log-format rows), `tests/interop/rootlog_v3_both_ways.sh`; a cluster mode in
+  `purity_under_root.st`; the round-robin fairness family in `sim_leases.st`. Fixed: `cluster_reads_restarts.st`
+  read the held-hearsay count before the acceptor actor had handled the recovery's learning (once in 24 runs under
+  load); it now waits for it.
+
 - **rc6's concurrency scenarios across runtimes, in both roles** (phase 4, Task 18; `proto_db` rc6 R60, R61;
   decision P4-93). New tests `tests/interop/concurrency_scenarios_crossed_part1.sh` to `_part4.sh` and
   `concurrency_scenarios_crossed_summary.sh`, over the harness `concurrency_scenarios_crossed.sh` with
@@ -48,14 +74,14 @@
   version (`PBValidationError`). A semantic session over a transaction and `PBBoundIntent >> invoke:` are refused
   with a new text, `PBNotSupportedError semanticGateText:`, naming the rc6 check (the semantic layer's write-time
   checks are phase 5). New: `PBFormat rootWriteVersion` and `rootVersionOver:`, `PBRootRecord class >>
-  version:segment:offset:epoch:`, `PBNotSupportedError class >> semanticGateText:`. A cluster still writes
-  version-4 roots and refuses a base above 4 until Task 19, so it no longer takes a standalone space this version
-  wrote; `PBFormat writeRefusalFor:` is now the cluster's text. The parents of a record decoded under the space
+  version:segment:offset:epoch:`, `PBNotSupportedError class >> semanticGateText:`. A cluster still wrote
+  version-4 roots and refused a base above 4 until Task 19 (above), so between the two it did not take a standalone
+  space this version wrote. The parents of a record decoded under the space
   root are recognised by class identity (P-C, probed). The interop harnesses run against `proto_db` v2.0.0rc6
   (`tests/interop/env.sh`), and so does `.venv-numpy` (`setup_venv_numpy.sh`, now pinned to rc6: rebuild it); the
   legacy rc4 reads and writes use `env_rc4.sh`. `PBRootRecord class >> version:segment:offset:epoch:` refuses
-  versions it cannot encode as given (2 and 3). Tutorial chapter 16 now states that a cluster refuses a
-  version-7 standalone space until Task 19. The concurrency table runs its 31
+  versions it cannot encode as given (2 and 3). Tutorial chapter 16 stated that a cluster refused a
+  version-7 standalone space until Task 19, which lifts it. The concurrency table runs its 31
   cases in both roles; `index_both_directions.sh` carries a unique index. New tests: `root_format7.st` (the
   format-7 rows of rc6 `test_format_v7.py`, `test_format.py` and `test_format_features.py`),
   `semantic_write_gate.st`, `tests/interop/v050_refuses_v7.sh`, `tests/interop/rc4_space_to_rc6.sh`.
@@ -187,8 +213,9 @@
   finds is published as it is: no validation, no reapplication, no storage read (R64); on any other root,
   the preconditions are checked over the diff R0 -> R1 only (`PBDeltaPlan`, R65), with
   `changedUnitsTo:root:` per collection class (`#key` units for `PBDictionary` and `PBHashDictionary`,
-  `#whole` otherwise), and the writes are reapplied on R1; without a candidate (a cluster space, until
-  Task 19) the preconditions are checked fully against R1. Within a group, each commit after the first is
+  `#whole` otherwise), and the writes are reapplied on R1; without a candidate (a cluster space until
+  Task 19, above; since then a cluster commit whose pre-pass could not read its root) the preconditions are
+  checked fully against R1. Within a group, each commit after the first is
   validated against the root the previous one built (R32). The round runner saves the candidate's maps with
   the written atoms before it takes the root lock (P4-47). Nothing of the application runs under the root,
   the saves included: `PBTypeRegistry tagFor:` reads a class-to-tag map filled at registration, and the
