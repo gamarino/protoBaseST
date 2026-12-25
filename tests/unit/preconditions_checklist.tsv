@@ -386,11 +386,11 @@ test_transactions_snapshot_mutable.py::test_snapshot_mutable_is_not_recorded_in_
 test_transactions_snapshot_mutable.py::test_snapshot_mutable_on_a_finished_transaction_raises	ported	tests/unit/precondition_mutables.st	rc6 test_snapshot_mutable_on_a_finished_transaction_raises
 test_transactions_snapshot_mutable.py::test_semantic_field_version_compare_and_set	deferred	phase-5	semantic field versions belong to the semantic layer on the model
 # test_serializability.py
-test_serializability.py::test_serializability_over_the_closed_operation_set	deferred	16	random programs equal a serial replay
-test_serializability.py::test_serializability_with_delta_verification	deferred	16	the same with delta verification and a stale R0
-test_serializability.py::test_serializability_of_collections_persisted_elsewhere	deferred	16	the same with collections persisted elsewhere
-test_serializability.py::test_checker_rejects_a_lost_update	deferred	16	the checker rejects a lost update
-test_serializability.py::test_random_program_rejects_undrawable_names	deferred	16	the program generator refuses unknown operations
+test_serializability.py::test_serializability_over_the_closed_operation_set	ported	tests/unit/serializability.st	rc6 test_serializability_over_the_closed_operation_set: the history is serializable in commit order
+test_serializability.py::test_serializability_with_delta_verification	ported	tests/unit/serializability.st	rc6 test_serializability_with_delta_verification, stale R0: serializable, the delta validation agreeing with the full one
+test_serializability.py::test_serializability_of_collections_persisted_elsewhere	ported	tests/unit/serializability_persist.st	rc6 test_serializability_of_collections_persisted_elsewhere, stale R0: serializable
+test_serializability.py::test_checker_rejects_a_lost_update	ported	tests/unit/serializability.st	rc6 test_checker_rejects_a_lost_update: not serializable, naming the seed
+test_serializability.py::test_random_program_rejects_undrawable_names	ported	tests/unit/serializability.st	rc6 test_random_program_rejects_undrawable_names: an unknown operation
 # test_cluster_preconditions.py
 test_cluster_preconditions.py::test_cluster_dictionary_keys_no_conflict	deferred	19	different keys from two nodes commit
 test_cluster_preconditions.py::test_cluster_same_key_conflicts	deferred	19	one key from two nodes conflicts

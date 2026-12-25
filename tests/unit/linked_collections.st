@@ -1,4 +1,4 @@
-"EXPECT: ok 173"
+"EXPECT: ok 175"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -598,6 +598,30 @@ c that: 'reapplying on the probed subclass and saving it under the root runs no 
     pdb newTransactionDo: [:y | { (y getRootObject: 'pd') getAt: 'x'. (y getRootObject: 'pd') getAt: 'j' }] }
   equals: #('no conflict' 1 1 #(3 5)).
 c that: 'the probe saw a validation window, now closed' is: { pspace storage sawWindow. pspace storage building } equals: #(true false).
+"Task 16: the planted defects of the serializability checker (PBObjectSpace >> _plant:) run under the root
+ too, in the delta validation and the reapplication: engine code only, no subclass code; and the version a
+ commit built (committedVersion) is recorded there."
+a := pdb newTransaction.
+a getRootObject: 'pd'.
+((a getRootObject: 'pd') getAt: 'k').
+a setRootObject: 'o' value: 2.
+pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'k' value: 4)]].
+pspace _plant: #(#deltaBlind #key).
+pspace _traceCommits: true.
+c that: 'Task 16: a key conflict the planted delta blindness drops, under the root, runs no subclass code'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #delta.
+    a committedVersion = (pdb newTransactionDo: [:y | y _root version]) }
+  equals: #('no conflict' 1 true).
+a := pdb newTransaction.
+a setRootObject: 'pd' value: ((a getRootObject: 'pd') setAt: 'y' value: 6).
+pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'pd' value: ((y getRootObject: 'pd') setAt: 'j' value: 7)]].
+pspace _plant: #(#lostIntentions).
+pspace _traceCommits: true.
+c that: 'Task 16: the planted loss of intentions, under the root, runs no subclass code (the write is lost)'
+  is: { [conflict value: a] on: Error do: [:err | err return: err messageText]. held value: #reapplied.
+    pdb newTransactionDo: [:y | { (y getRootObject: 'pd') getAt: 'y' default: nil. (y getRootObject: 'pd') getAt: 'j' }] }
+  equals: #('no conflict' 1 #(nil 7)).
+pspace _plant: nil.
 a := pdb newTransaction.
 a setRootObject: 'pe' value: ((a _new: LinkedProbedDictionary) setAt: 'k' value: 7).
 pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'other' value: 1]].

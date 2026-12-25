@@ -120,7 +120,7 @@ _PBNameCheck class >> check: aName what: aWhat
 
 "=== PBObjectSpace ============================================================"
 
-Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory registries inRound verifyDelta commitTrace'.
+Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory registries inRound verifyDelta commitTrace plant'.
 
 PBObjectSpace class >> registerAtomClass: aClass
   ^ PBTypeRegistry register: aClass.
@@ -196,10 +196,12 @@ PBObjectSpace >> _setStorage: aStorage lockTimeout: milliseconds coordinator: aC
   closed := Atom on: false.
   "The test seams of the commit protocol (pre-flight F14: per space, never process-wide): the round
    flag the round runner keeps (P4-14, PBRoundRunner >> _inRound), the delta verification
-   (PBDatabase >> verifyDelta:) and the commit trace (_traceCommits:), each off by default."
+   (PBDatabase >> verifyDelta:), the commit trace (_traceCommits:) and the planted defect of the
+   serializability checker (_plant:, phase 4 Task 16), each off by default."
   inRound := Atom on: false.
   verifyDelta := Atom on: false.
   commitTrace := Atom on: nil.
+  plant := Atom on: nil.
   runner := self _newRunner.
   persister := aCoordinator isNil ifTrue: [nil] ifFalse: [self _newPersister].
   ^ self.
@@ -391,6 +393,33 @@ PBObjectSpace >> _verifyDelta: aBoolean
 
 PBObjectSpace >> _verifiesDelta
   ^ verifyDelta value.
+
+"The defects a test plants in this space's commits, to show that the serializability checker and the
+ delta equivalence fail when the engine is wrong (rc6 tests/support/plant_defects.py: each plant must make
+ its target test fail; phase 4 Task 16, pre-flight F14: per space, never process-wide). aPlantOrNil: nil
+ (no plant, the default), or one of
+   { #unrecorded. aKind }    the read log never records a unit of kind aKind (#range: a range): the read
+                             or write it stood for is not validated at commit (a lost update, a stale read);
+   { #lostIntentions }       a linked write reapplied on a newer collection publishes that collection as
+                             it is: the transaction's intentions are dropped;
+   { #deltaBlind. aKind }    a conflict the delta validation finds on a unit of kind aKind (#range: a
+                             range) is dropped, as if the diff had missed the change.
+ Anything else is PBValidationError. Read by PBTransaction >> _plants:kind:."
+PBObjectSpace >> _plant: aPlantOrNil
+  | kinds |
+  kinds := #(#root #rootPresence #rootNames #cell #cellNames #key #whole #element #count #records #position
+    #indexGroup #indexDefs #range).
+  (aPlantOrNil isNil
+    or: [(aPlantOrNil isArray and: [aPlantOrNil size = 1 and: [aPlantOrNil first == #lostIntentions]])
+    or: [aPlantOrNil isArray and: [aPlantOrNil size = 2
+      and: [(#(#unrecorded #deltaBlind) includes: aPlantOrNil first) and: [kinds includes: aPlantOrNil last]]]]])
+    ifFalse: [^ PBValidationError signal: '_plant: takes nil, { #unrecorded. aKind }, { #lostIntentions } or '
+      , '{ #deltaBlind. aKind }, not ' , aPlantOrNil printString].
+  plant swap: [:old | aPlantOrNil].
+
+"The defect planted in this space (_plant:), nil for none."
+PBObjectSpace >> _planted
+  ^ plant value.
 
 "Starts (true: an empty trace) or stops (false) the trace of this space's commits: the events of the
  pre-pass and of the build (#prepass, #candidate, #full, #delta, #verified, #reapplied with whether the

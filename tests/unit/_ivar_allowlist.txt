@@ -295,3 +295,8 @@ PBIndexSet>>_setPrepared:
 # An engine probe's reported Atom (phase 4 Task 13 fix round 2, P4-74), set once by PBEngineProbe class >> new.
 PBEngineProbe>>_setReported:
 _PBCatchUp>>_setPrevious:version:added:removed:
+# The plant seam of the serializability checker (phase 4 Task 16, pre-flight F14, P4-91): PBObjectSpace's plant,
+# an Atom of the space made by its initialiser (_setStorage:... above) and set by the test on its own space
+# through PBObjectSpace>>_plant: (Atom swap, no assignment); and PBTransaction's built (the version its commit
+# made, PBTransaction>>committedVersion), an Atom made by _setDatabase:... above and set by _buildOn:stamp:
+# candidate: through its swap. Neither adds an assigning method.

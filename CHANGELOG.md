@@ -11,6 +11,20 @@
   behaviour until the guards are removed. Glossary: base version, current version, intention, linked
   collection, precondition, unit.
 
+### Added
+
+- **The serializability checker and delta equivalence over every operation** (phase 4, Task 16; `proto_db` rc6
+  `test_serializability.py`, `serial_model.py`; decisions P4-88 to P4-91). New `PBTransaction >>
+  committedVersion` (the version a commit published, nil before or without one: rc6's `committed_version`).
+  New tests: `serializability.st` (four actors run 1600 seeded programs over every operation of the closed
+  list; the history, in commit order, replayed serially gives the same reads and the same final state; free
+  runs with the published R0 and overlapped ones with a stale R0, the delta validation verified),
+  `serializability_persist.st` (collections persisted in another root, nested or wrapped) and
+  `serializability_plants.st` (16 defects planted in the run's own space, `PBObjectSpace >> _plant:`, a test
+  seam: each is rejected naming the seed and the mismatch). `delta_equivalence.st` keeps its 2600 pairs and adds
+  pairs over every operation and down the delta check's fallbacks; with `delta_equivalence_slice_1.st` and
+  `_2.st` the delta checks compared with the full validation pass 10 000.
+
 ### Changed (incompatible)
 
 - **Range scans and key windows record the range they read** (phase 4, Task 15; `proto_db` rc6 R20-R22, R67,

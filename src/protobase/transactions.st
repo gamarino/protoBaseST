@@ -332,7 +332,7 @@ PBTxState _initializeMarks.
 "=== PBTransaction ============================================================="
 
 Object subclass: #PBTransaction
-  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared'.
+  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built'.
 
 "A transaction on aDatabase's current version (PBDatabase >> newTransaction)."
 PBTransaction class >> _on: aDatabase
@@ -380,6 +380,9 @@ PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRo
   "The index keys the commit's preparation computed for each linked write (_prepareWrites, R24): root
    name -> _PBPreparedKeys."
   prepared := Atom on: _PBNameMap empty.
+  "The version of the database root the last build of this transaction's commit made (_buildOn:..., rc6
+   _committed_version): its place in the commit order once it is #committed (committedVersion)."
+  built := Atom on: nil.
   ^ self.
 
 "Database.run's attempt this transaction is (cluster/round.st's held retries): aCaller, the one
@@ -391,6 +394,14 @@ PBTransaction >> _runAs: aCaller willRetry: aBoolean
 "The PBDatabase this transaction works on."
 PBTransaction >> database
   ^ database.
+
+"The version of the database root this transaction published, which is its place in the commit order (rc6
+ committed_version, rc6 spec section 2), or nil when it did not commit or published nothing (a transaction
+ without writes, R23). Within a group commit round several transactions share one published space root, but
+ each builds its own database version."
+PBTransaction >> committedVersion
+  bookkeeping value state == #committed ifFalse: [^ nil].
+  ^ built value.
 
 "A reference to the version this transaction reads (bytes; PBDatabase >> snapshotAt:, proto_db snapshot_ref)."
 PBTransaction >> snapshotRef
@@ -529,6 +540,7 @@ PBTransaction >> _baseWholeToken: aRootName
  through a linked version after its transaction ended is a plain read; PBLink >> isValid answers the same
  before the record, and this state test closes the race between the two)."
 PBTransaction >> _record: aUnit expected: aToken
+  (self _plants: #unrecorded kind: aUnit kind) ifTrue: [^ self].
   PBReadLog record: aUnit expected: aToken in: bookkeeping
     reading: [:st | st state == #active ifTrue: [st log] ifFalse: [nil]]
     writing: [:st :aLog | st withLog: aLog].
@@ -537,6 +549,7 @@ PBTransaction >> _record: aUnit expected: aToken
  while the transaction is active, as _record:expected: records a unit (R47: nothing once it is not active;
  R66: a range counts toward the escalation of its root)."
 PBTransaction >> _recordRange: aRange covers: aCoveredOrNil
+  (self _plants: #unrecorded kind: #range) ifTrue: [^ self].
   PBReadLog recordRange: aRange covers: aCoveredOrNil in: bookkeeping
     reading: [:st | st state == #active ifTrue: [st log] ifFalse: [nil]]
     writing: [:st :aLog | st withLog: aLog].
@@ -544,6 +557,7 @@ PBTransaction >> _recordRange: aRange covers: aCoveredOrNil
 "As _record:expected:, while the transaction is active or preparing its commit (A-7, PBLinking
  recordPersisted:)."
 PBTransaction >> _recordPersisted: aUnit expected: aToken
+  (self _plants: #unrecorded kind: aUnit kind) ifTrue: [^ self].
   PBReadLog record: aUnit expected: aToken in: bookkeeping
     reading: [:st | st checkRecording log] writing: [:st :aLog | st withLog: aLog].
 
@@ -551,6 +565,7 @@ PBTransaction >> _recordPersisted: aUnit expected: aToken
  swap, only when the current state does not hold the unit), while the transaction is active."
 PBTransaction >> _observe: aUnit token: aTokenBlock
   | token |
+  (self _plants: #unrecorded kind: aUnit kind) ifTrue: [^ self].
   (bookkeeping value log includes: aUnit) ifTrue: [^ self].
   token := aTokenBlock value.
   bookkeeping swap: [:st | st checkActive recording: aUnit expected: token].
@@ -697,7 +712,8 @@ PBTransaction >> _write: aName value: aValue
     token := PBTokens of: (objects getAt: aName default: PBTxState missing)].
   bookkeeping swap: [:st | | current |
     current := st checkActive.
-    (current log includes: unit) ifFalse: [current := current recording: unit expected: token].
+    ((current log includes: unit) or: [self _plants: #unrecorded kind: #root])
+      ifFalse: [current := current recording: unit expected: token].
     current withWrite: aName value: aValue].
 
 "Creates the mutable cell aName holding aValue at commit and answers its PBMutableObject (rc6
@@ -1146,6 +1162,7 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateO
       maps := self _appliedOn: root log: st log.
       newObjects := maps first.
       cells := maps last].
+  built swap: [:old | root version + 1].
   newRoot := PBDatabaseRoot objects: newObjects mutables: cells version: root version + 1
     committedAt: (PBDatabaseRoot committedAfter: root committedAt) origin: root origin previous: root.
   ^ PBSpaceRoot databases: (current databases _engineAt: database name put: newRoot) stamp: aStampOrNil previous: current.
@@ -1188,6 +1205,8 @@ PBTransaction >> _deltaCheck: aCandidate on: aRoot
   space := database space.
   space _traceCommit: { #delta. self. aCandidate pointer. aRoot version }.
   delta := aCandidate plan checkFrom: aCandidate root to: aRoot for: self.
+  (delta notNil and: [self _plants: #deltaBlind kind: (delta unit isNil ifTrue: [nil] ifFalse: [delta unit kind])])
+    ifTrue: [delta := nil].
   space _verifiesDelta ifTrue: [
     full := self _violationIn: aRoot log: bookkeeping value log.
     ((full isNil and: [delta isNil]) or: [full notNil and: [delta notNil and: [full unit = delta unit
@@ -1197,6 +1216,16 @@ PBTransaction >> _deltaCheck: aCandidate on: aRoot
           , (self _describe: full)].
     space _traceCommit: { #verified. self }].
   delta isNil ifFalse: [^ delta signal].
+
+"Whether the defect planted in this transaction's space (PBObjectSpace >> _plant:, a test seam of phase 4
+ Task 16, pre-flight F14) is aSymbol on the unit kind aKindOrNil (nil for a plant that names no kind).
+ Engine code: it reads the space's Atom and compares Symbols, so it may run under the space root (P-C)."
+PBTransaction >> _plants: aSymbol kind: aKindOrNil
+  | planted |
+  planted := database space _planted.
+  planted isNil ifTrue: [^ false].
+  planted first == aSymbol ifFalse: [^ false].
+  ^ planted size = 1 or: [planted last == aKindOrNil].
 
 PBTransaction >> _describe: aConflictOrNil
   aConflictOrNil isNil ifTrue: [^ 'no conflict'].
@@ -1220,6 +1249,7 @@ PBTransaction >> _published: aValue root: aName current: aCurrentObjects log: aL
     ^ (self _conflict: 'Root ' , (PBCodec repr: aName) , ' of database ' , (PBCodec repr: database name)
       , ' cannot take this transaction''s changes: it holds another type now' unit: (PBLinking wholeUnitOf: aName)) signal].
   database space _traceReapplication: self.
+  (self _plants: #lostIntentions kind: nil) ifTrue: [^ current].
   keys := (prepared value includesKey: aName)
     ifTrue: [prepared value at: aName]
     ifFalse: [_PBPreparedKeys entries: #()].
@@ -1444,6 +1474,7 @@ PBTransaction >> _mutableView: aName in: aState base: aBase
 PBTransaction >> _observeCell: aName in: aState token: aToken
   | unit |
   (aState mwrites includesKey: aName) ifTrue: [^ aState].
+  (self _plants: #unrecorded kind: #cell) ifTrue: [^ aState].
   unit := self _cellUnit: aName.
   (aState log includes: unit) ifTrue: [^ aState].
   aToken isNil ifTrue: [
