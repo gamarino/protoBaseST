@@ -1,4 +1,4 @@
-"EXPECT: ok 74"
+"EXPECT: ok 77"
 "The version mark of the precondition model (phase 4, Task 17; proto_db v2.0.0rc6 spec R50, R52, R59, R63;
  Review Focus 5; ported from rc6 tests/unit/test_format_v7.py, test_format.py and test_format_features.py).
 
@@ -211,6 +211,12 @@ storage := PBFileStorage path: dir pathString.
   ensure: [storage close].
 c that: 'PBRootRecord version:segment:offset:epoch: refuses a version outside the readable ones'
   signals: PBValidationError during: [PBRootRecord version: 9 segment: (ByteArray new: 16) offset: 26 epoch: 1].
+c that: 'PBRootRecord version:segment:offset:epoch: refuses version 2, which it cannot encode (encode writes at least 4)'
+  signals: PBValidationError containing: 'not 2' during: [PBRootRecord version: 2 segment: (ByteArray new: 16) offset: 26 epoch: 1].
+c that: 'PBRootRecord version:segment:offset:epoch: refuses version 3, which it cannot encode'
+  signals: PBValidationError containing: 'not 3' during: [PBRootRecord version: 3 segment: (ByteArray new: 16) offset: 26 epoch: 1].
+c that: 'PBRootRecord version:segment:offset:epoch: encodes version 4 as given'
+  is: (PBRootRecord decode: (PBRootRecord version: 4 segment: (ByteArray new: 16) offset: 26 epoch: 1) encode) version equals: 4.
 c that: 'PBRootRecord version:segment:offset:epoch: encodes the version given'
   is: (PBRootRecord decode: (PBRootRecord version: 7 segment: (ByteArray new: 16) offset: 26 epoch: 1) encode) version equals: 7.
 

@@ -222,11 +222,14 @@ Object subclass: #PBRootRecord instanceVariableNames: 'version segment offset ep
 PBRootRecord class >> segment: aUUID offset: anOffset epoch: anEpoch
   ^ self _version: 4 segment: aUUID offset: anOffset epoch: anEpoch.
 
-"A root record to write at aVersion, a version of PBFormat readableVersions (PBValidationError otherwise): the
- standalone publisher's, at PBFormat rootVersionOver: (publisher.st)."
+"A root record to write at aVersion, a version it encodes as given: a readable version (PBFormat readableVersions)
+ of PBFormat writeVersion (4) or above. Versions 2 and 3 are read but never written (encode writes at least 4),
+ so they are refused here, as any other, with PBValidationError naming the version: the standalone publisher's
+ constructor, at PBFormat rootVersionOver: (publisher.st)."
 PBRootRecord class >> version: aVersion segment: aUUID offset: anOffset epoch: anEpoch
-  ((_PBFrame isInt: aVersion) and: [PBFormat readableVersions includes: aVersion]) ifFalse: [
-    ^ PBValidationError signal: 'PBRootRecord: a readable format version was expected, not ' , aVersion printString].
+  ((_PBFrame isInt: aVersion) and: [(PBFormat readableVersions includes: aVersion) and: [aVersion >= PBFormat writeVersion]]) ifFalse: [
+    ^ PBValidationError signal: 'PBRootRecord: a root record is written at a format version from '
+      , PBFormat writeVersion printString , ' to ' , PBFormat readableVersions last printString , ', not ' , aVersion printString].
   ^ self _version: aVersion segment: aUUID offset: anOffset epoch: anEpoch.
 
 PBRootRecord class >> _version: v segment: aUUID offset: anOffset epoch: anEpoch

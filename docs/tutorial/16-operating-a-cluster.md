@@ -269,20 +269,31 @@ The counters start at zero. The ones to watch:
 
 Most clusters start from a database that already exists. Stop every process that has the
 directory open, then open it on every member as chapter 14 does: `PBFileStorage clusterPath:` on
-the same directory, and `PBObjectSpace storage:coordinator:` with each member's coordinator. Nothing
-has to be exported or converted first:
+the same directory, and `PBObjectSpace storage:coordinator:` with each member's coordinator.
+
+**For now, only a space whose root is version 4 can be brought in.** Since phase 4 of the rc6
+parity programme (Task 17), a standalone space marks every root it publishes version 7, as `proto_db`
+2.0.0rc6 does, while a cluster still writes version-4 roots. A member refuses a directory whose
+current root is above version 4, at `PBObjectSpace storage:coordinator:`, with `PBNotSupportedError`
+and the text of `PBFormat writeRefusalFor:` ("a protoBaseST cluster reads it but writes only format-4
+roots ..."). So a space this version of protoBaseST, or `proto_db` 2.0.0rc5 or later, wrote is refused;
+a space protoBaseST 0.5.0 or `proto_db` 2.0.0rc4 or earlier wrote (root version 4) comes in. Task 19
+of phase 4 moves the cluster to version-7 roots and restores the conversion of every standalone
+space. A version-4 space needs nothing exported or converted first:
 
 - The current root of a standalone space has no cluster fields. The members read it as a root of
   term 0, at the storage's epoch, which is `proto_db`'s rule too.
 - The first member to obtain a lease takes that root as its base. Its first commit becomes the
   first cluster root, and that root's `clusterPrevious` link is the old plain root. The history
   of every database is kept.
-- Every member reads the old data at once, and `proto_db` 2.0.0rc4 reads the converted directory
+- Every member reads the old data at once, and `proto_db` reads the converted directory
   like any other cluster space.
 
-`tests/unit/cluster_standalone_into_cluster.st` does this with a space written by protoBaseST.
-`tests/interop/standalone_into_cluster.sh` does it with a space written by protoBaseST and with
-one written by `proto_db`, and then has `proto_db` read the result.
+`tests/unit/cluster_standalone_into_cluster.st` checks the refusal of a version-7 space protoBaseST
+wrote, then converts the same space with its root marked version 4 (as protoBaseST 0.5.0 wrote it).
+`tests/interop/standalone_into_cluster.sh` checks the refusal for a version-7 space written by
+protoBaseST and one written by `proto_db` 2.0.0rc6, converts version-4 spaces written by protoBaseST
+and by `proto_db` 2.0.0rc4, and then has `proto_db` 2.0.0rc6 read and verify the result.
 
 **The move is one way.** As soon as a member opens the directory, the directory holds `cluster/`,
 where the members keep their acceptor logs. From then on, `PBFileStorage path:` refuses the

@@ -42,7 +42,10 @@
   version-4 roots and refuses a base above 4 until Task 19, so it no longer takes a standalone space this version
   wrote; `PBFormat writeRefusalFor:` is now the cluster's text. The parents of a record decoded under the space
   root are recognised by class identity (P-C, probed). The interop harnesses run against `proto_db` v2.0.0rc6
-  (`tests/interop/env.sh`); the legacy rc4 reads and writes use `env_rc4.sh`. The concurrency table runs its 31
+  (`tests/interop/env.sh`), and so does `.venv-numpy` (`setup_venv_numpy.sh`, now pinned to rc6: rebuild it); the
+  legacy rc4 reads and writes use `env_rc4.sh`. `PBRootRecord class >> version:segment:offset:epoch:` refuses
+  versions it cannot encode as given (2 and 3). Tutorial chapter 16 now states that a cluster refuses a
+  version-7 standalone space until Task 19. The concurrency table runs its 31
   cases in both roles; `index_both_directions.sh` carries a unique index. New tests: `root_format7.st` (the
   format-7 rows of rc6 `test_format_v7.py`, `test_format.py` and `test_format_features.py`),
   `semantic_write_gate.st`, `tests/interop/v050_refuses_v7.sh`, `tests/interop/rc4_space_to_rc6.sh`.

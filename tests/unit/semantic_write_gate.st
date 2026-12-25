@@ -1,4 +1,4 @@
-"EXPECT: ok 21"
+"EXPECT: ok 22"
 "The P4-19 gate (phase 4, Task 17, Step 1; Not-confirmed item 2; pre-flight F28). proto_db v2.0.0rc6 checks a write
  semantically only when its semantic layer makes it (semantic/constraints.py:46-47: 'Raw writes (set_mutable and
  its peers) keep today's rules: the semantic layer checks what it writes'); the checks run at commit when the
@@ -16,12 +16,13 @@
  (../interop/_rc6_gate_space.sh read), the opportunity still reads through rc6's semantic session, and rc6's
  verifier accepts the space. A plain write of a value whose encoding needs a format feature above 4 is refused with
  PBNotSupportedError naming phase 5, and nothing of it is written (pre-flight F28): a record with parents (format 5)
- and a record holding UNKNOWN or NO_VALUE (format 8). SKIP without the rc6 interop venv (the count is the same)."
+ and a record holding UNKNOWN or NO_VALUE (format 8); no segment byte changes and no segment is added. Without the
+ rc6 interop venv only the gate text is checked and the run ends with a SKIP line (counted as skipped)."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: 'protobase/modules/erp_model'.
 
-| c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes |
+| c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes before |
 c := Check new.
 json := (Import from: 'json') JSON.
 "The class and text of what aBlock signals, or 'no error'."
@@ -30,18 +31,26 @@ gate := [:aCheck | PBNotSupportedError semanticGateText: aCheck].
 c that: 'the gate text is the brief''s, verbatim'
   is: (gate value: 'a check') equals: 'This write is checked by the semantic layer in proto_db (a check); protoBaseST writes the semantic layer from phase 5 (0.7.0)'.
 
+"Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
-  20 timesRepeat: [c that: 'skipped' isTrue: true].
   c report displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 21 checks not run' displayNl.
   Smalltalk exit: 0].
-tree := (OSProcess command: 'mktemp -d') trimSeparators.
+"The work directory: a new mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
+ tests/interop/out (ignored by git); it is kept."
+scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
+scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
+scratch asFileReference ensureCreateDirectory.
+tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/semantic-write-gate.XXXXXX' }) output trimSeparators.
 made := OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'write'. tree , '/space' }.
 c that: 'rc6 wrote the gate space' is: made exitCode equals: 0.
 made exitCode = 0 ifFalse: [made errorOutput displayNl. c report displayNl. Smalltalk exit: 1].
 written := json parse: made output trimSeparators.
 cell := written at: 'opportunity'.
 rootBytes := [(PBRootRecord decode: (FileReference path: tree , '/space/space.root') binaryContents) version].
+"The bytes of every segment of the space, by name (a refused commit must add none)."
+segmentBytes := [((((FileReference path: tree , '/space') files select: [:f | f basename endsWith: '.seg'])
+  collect: [:f | f basename -> f binaryContents]) asSortedCollection: [:a :b | a key <= b key]) asArray].
 c that: 'the rc6 space is version 8 (its catalog uses semantic_evolution)' is: rootBytes value equals: 8.
 
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
@@ -63,6 +72,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
      and: [PBBoundIntent gatedInvokeCheck includesSubstring: 'constraints.py:621']).
 
  "=== a plain write of a value whose encoding needs a format feature above 4 (pre-flight F28) ==="
+ before := segmentBytes value.
  tr := db newTransaction.
  tr setRootObject: 'parented' value: (PBObject withAll: { 'n' -> 1 } parents: { 'erp.Person' }).
  outcome := refusal value: [tr commit].
@@ -81,6 +91,8 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
  tr := db newTransaction.
  c that: 'nothing of the refused writes was published' is: ((tr rootNames select: [:n | #('parented' 'unknown' 'novalue') includes: n]) asArray) equals: #().
  tr abort.
+ c that: 'nothing of the refused writes was saved: every segment is byte-identical, none was added'
+   is: segmentBytes value = before equals: true.
 
  "=== plain writes to the same database commit ==="
  tr := db newTransaction.

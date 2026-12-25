@@ -3,24 +3,26 @@
 # phase V5, Addendum V 5.2). Idempotent.
 #
 #   tests/interop/.venv-numpy/            venv made with --system-site-packages, as .venv is
-#   tests/interop/.venv-numpy/protobase/  proto_db extracted with `git archive v2.0.0rc4`
+#   tests/interop/.venv-numpy/protobase/  proto_db extracted with `git archive v2.0.0rc6`
 #
-# It differs from the reference venv (setup_venv.sh) by one package: numpy==2.3.5, a release with
+# Pinned to v2.0.0rc6, the interop reference since phase 4 Task 17 (tests/interop/env.sh, decision P4-92): a
+# proto_db older than rc5 refuses the version-7 roots protoBaseST now writes, so the pin follows env.sh's, never an
+# older one. It differs from the reference venv (setup_venv_rc6.sh) by one package: numpy==2.3.5, a release with
 # CPython 3.14 wheels, installed when the import is missing or another version. With numpy
 # importable, proto_db takes its numpy paths (numpy_module(), vector_backends.py:278-287): IVF
 # training by numpy's k-means and numpy screening in exact search. Scripts that need proto_db's
 # default mode (tests/interop/vector_both_directions.sh; the default mode of the vector
 # benchmarks) use it; every other interop script uses the reference venv, where the generators
 # block numpy anyway. hnswlib is not installed: protoBaseST refuses hnsw search (deviation DV1),
-# and maintaining an hnsw index never imports it. msgpack==1.2.4 is installed as setup_venv.sh
+# and maintaining an hnsw index never imports it. msgpack==1.2.4 is installed as setup_venv_rc6.sh
 # installs it. Those two packages are the only use of the network. Nothing is ever deleted: a
 # proto_db extraction of another commit is moved aside (protobase.replaced-<time>) before the new
-# one is written. proto_db v2.0.0rc4 requires Python 3.12 or newer. Environment: PYTHON (default
+# one is written. proto_db v2.0.0rc6 requires Python 3.12 or newer. Environment: PYTHON (default
 # python3), PROTOBASE_REPO (default ../ProtoBase).
 set -euo pipefail
 
-TAG="v2.0.0rc4"
-TAG_COMMIT="8e6127f"
+TAG="v2.0.0rc6"
+TAG_COMMIT="3b81342"
 MSGPACK_VERSION="1.2.4"
 NUMPY_VERSION="2.3.5"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
