@@ -112,7 +112,7 @@ when it declares the type and creates its records.
   over them, so a code supertype's defaults and intents resolve. P3-27's reason is on record: "a generated class per
   type would be a second copy of the model that could disagree with a stored catalog".
 - **The D110 read side is done** (phase 3): a data type composes, its records are read, queried and noted, and a
-  fresh process reads them (`statements_checklist.tsv` rows of `test_semantic_data_types.py` marked ported). Eleven
+  fresh process reads them (`statements_checklist.tsv` rows of `test_semantic_data_types.py` marked ported). Ten
   of its sixteen rows wait for phase 5 (declaring, reclassifying, refusals, code agreement).
 - **A process-wide type registry exists** (`PBTypeRegistry`, `src/protobase/registry.st`): one `Atom` over an
   immutable table, changed by compare-and-swap. Registering a class there is the only process-wide state the
@@ -191,8 +191,9 @@ process. Code types and data types are the same kind of value; the only differen
     opaque to a session (they never were); outside a session a stored record is still an opaque atom (P3-19, and
     `not-done.md` "The implicit parent of a record read outside a semantic session", owner phase 5, which this
     design closes only for reads through a session, see Q4). A deviation row is owed;
-  - `aRecord class` answers `PBEntityRecord`, not the type; a Smalltalker asks `aVersion type` instead. The text
-    must teach it (M2, M12);
+  - `aRecord class` answers `PBEntityRecord`, not the type; a Smalltalker asks `aSession typeOf: aVersion` instead
+    (pre-flight F18: a unary `type` on the version, as first drafted, would shadow a catalog field named `type`,
+    since `PBEntityVersion` answers field names through `doesNotUnderstand:`). The text must teach it (M2, M12);
   - reclassification and supertype checks are written against the catalog, not against classes: correct by
     construction (they are rc6's catalog checks), but none of rc6's class-walking code can be read across as is.
 
@@ -218,7 +219,7 @@ change. Approach A stays available later, if protoST gains unbound classes and t
 type lists no module: its `data:<module>` is a provenance, not a registry module (D76), so a database extended by
 data from Smalltalk opens in Python with Python's own code alone, and vice versa.
 
-**How G6 holds, step by step** (plan Task 19 is its script): Python builds the ERP database; protoBaseST opens it,
+**How G6 holds, step by step** (plan Task 20 is its script): Python builds the ERP database; protoBaseST opens it,
 `describe`s and queries it; in one attributed transaction it proposes `acme.service.Visit` (a data type with a role
 to `erp.Person` and a required `visited_on` date) and a data extension of an existing type; in a second attributed
 transaction a person accepts both; protoBaseST creates visits and queries them; Python opens the same directory
@@ -231,7 +232,7 @@ Clarity over familiar names: the operation says what it writes (a statement), an
 
 ```smalltalk
 | tx session proposal type visit |
-tx := db newTransactionAttributedTo: (PBAttribution agent: 'ana@acme' onBehalfOf: nil activity: 'visits').
+tx := db newTransactionAttributedTo: (PBAttribution fields: { 'agent' -> 'ana@acme'. 'activity' -> 'visits' }).
 session := tx semanticSession.
 proposal := session
   proposeType: 'acme.service.Visit'
@@ -242,7 +243,7 @@ proposal := session
   entity: { 'meaning' -> 'A visit of a field technician to a customer site' }.
 tx commit.                                   "writes one proposed statement, nothing else"
 
-tx := db newTransactionAttributedTo: (PBAttribution agent: 'luis@acme' onBehalfOf: nil activity: 'review').
+tx := db newTransactionAttributedTo: (PBAttribution fields: { 'agent' -> 'luis@acme'. 'activity' -> 'review' }).
 session := tx semanticSession.
 session accept: proposal.                    "the acceptance policy runs here"
 tx commit.                                   "the catalog now composes acme.service.Visit"
@@ -252,7 +253,7 @@ type := session typeNamed: 'acme.service.Visit'.
 type isDeclaredAsData.                       "true"
 type supertypes.                             "#()"
 visit := session create: type with: { 'visited_on' -> aDate. 'person' -> anErpPerson }.
-visit type name.                             "'acme.service.Visit'"
+(session typeOf: visit) name.               "'acme.service.Visit'"
 ```
 
 - `proposeType:supertypes:elements:entity:` (and `...module:`) is rc6's `declare_type`; the name says what it does:
@@ -262,8 +263,11 @@ visit type name.                             "'acme.service.Visit'"
   `PBComputedDescriptor` with an expression text, `PBInvariant`), whose `element` already answers the neutral item;
   a raw item map is accepted too, as rc6 accepts mappings. A descriptor kind a data type may not declare
   (`PBIntent`, `PBAggregateDescriptor`, a default) is refused with rc6's text.
-- `session typeNamed:` answers a `PBEntityType` for any type of the composed catalog, code or data.
-- `session propose: 'data_type' subject: aName value: aMap` stays available for the agent spelling (phase 6).
+- `session typeNamed:` answers a `PBEntityType` for any type of the composed catalog, code or data, and
+  `session typeOf: aVersion` answers the type of a version (F18; there is no unary `type` on a version).
+- The attribution is built with S5-W's `PBAttribution agent: aString` or `PBAttribution fields:` (pre-flight F19).
+- `session propose: 'data_type' about: aName value: aMap` (S5-W's `propose:about:value:`) stays available for the
+  agent spelling (phase 6).
 
 ## 8. Questions only the maintainer can answer
 
