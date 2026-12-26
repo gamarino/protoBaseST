@@ -146,10 +146,10 @@ def concurrent(mode, writers):
     """writers threads share one Database and commit CONC tiny transactions in all (CONC / writers
     each). disjoint: writer w reads and writes its own root 'kv-w'. blind: every writer blindly
     writes a one-key Dictionary to the shared root 'shared', never read, which replaces the root
-    (replace=True: the closest ProtoBase rc4 has to protoBaseST's phase-4 rule, rc6 R11, where the
-    replacement is compared against the base and an overtaken commit conflicts and is retried; rc4's
-    replace=True lets the last writer win without a conflict). Either way 'shared' ends holding the
-    one key of the last commit, the last transaction of some writer.
+    (rc6 R11, the rule protoBaseST follows since phase 4: the replacement is compared against the
+    base, and an overtaken commit conflicts and is retried; proto_db rc6 has no replace= argument,
+    which rc4 had and where the last writer won without a conflict). 'shared' ends holding the one
+    key of the last commit, the last transaction of some writer.
     hot: every writer increments key 0 of the shared root 'hot' (read-modify-write, conflicts)."""
     each = CONC // writers
     name = f"{mode}-{writers}"
@@ -168,7 +168,7 @@ def concurrent(mode, writers):
             if mode == "disjoint":
                 set_key(tr, f"kv-{w}", key, key % 1000)
             elif mode == "blind":
-                tr.set_root_object("shared", tr.new_dictionary().set_at(key, key % 1000), replace=True)
+                tr.set_root_object("shared", tr.new_dictionary().set_at(key, key % 1000))
             else:
                 set_key(tr, "hot", 0, tr.get_root_object("hot").get_at(0) + 1)
         try:

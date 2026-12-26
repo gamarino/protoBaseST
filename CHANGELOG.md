@@ -453,6 +453,14 @@
 
 ### Fixed
 
+- **`bench/run_tx.sh` runs again on proto_db rc6** (phase 4, Task 24). The proto_db side of the blind profile,
+  `bench/py_tx_workload.py`, still passed rc4's `replace=True` to `set_root_object`, which rc6 removed (rc6
+  section 10), so the bench stopped with a `TypeError` before it measured anything once the interop venv moved
+  to rc6 (Task 17). The call now writes the root plainly, which in rc6 is the R11 replacement compared against
+  its base, the rule protoBaseST follows: both sides of the blind profile now retry an overtaken commit. New
+  `tests/interop/bench_py_tx_workload.sh` runs the script once on the reference and checks that its 12
+  profiles verify, so a reference move cannot break the bench unnoticed again (red on the old script).
+
 - **`examples/cluster/14_three_nodes.st` no longer depends on which member joins first** (phase 4, Task 24).
   Its check "no rejoin needed a ballot" failed under load: 42 of 608 runs beside six heavy test files (load
   average about 9 on 12 cores), the failure Task 21 saw once. The cause was the example's order, not the
