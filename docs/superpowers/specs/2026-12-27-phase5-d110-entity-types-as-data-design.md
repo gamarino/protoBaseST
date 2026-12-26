@@ -1,10 +1,9 @@
 # Entity types as data (D110) in protoBaseST: design for phase 5
 
 - **Date:** 2026-12-27 (drafted 2026-12-26).
-- **Status:** DRAFT for the maintainer's review. The spec requires it to be "written and reviewed with the maintainer
-  at the start of the phase" (`2026-12-18-rc6-parity-design.md`, section 6, phase 5). The phase-5 plan
-  (`docs/superpowers/plans/2026-12-27-phase5-semantic-writes.md`) holds every task that depends on it until
-  the answers in section 8 are recorded (plan Task 3).
+- **Status:** REVIEWED with the maintainer on 2026-12-26: every recommendation of section 8 accepted (approach B).
+  The answers are `docs/decisions.md` P5-13 to P5-23; the rename of `aVersion type` to `aSession typeOf: aVersion`
+  is P5-24. Where this text and the plan's S5-W still differ, S5-W wins.
 - **Binding rulings it must satisfy:**
   - **R-P4.** A database that lists a module with no Smalltalk code is refused. The FAST extension from Smalltalk
     is made as data, so Python reads it back without code: a type declared in the database plus a proposal.
