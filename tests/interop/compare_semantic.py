@@ -1,7 +1,7 @@
 """The one strict comparator of the semantic layer (plan phase 3, Task 2b; Review Focus 4).
 
 Usage: python3 -I compare_semantic.py EXPECTED ACTUAL --strict [--keys k1,k2] [--call KIND | --calls FILE]
-                                     [--refusal-texts TSV] [--labels FILE] [--allow-empty]
+                                     [--refusal-texts TSV] [--labels FILE] [--allow-empty] [--map-ids]
 
 EXPECTED and ACTUAL each hold a sequence of JSON values (one per line, or any JSON whitespace between them):
 EXPECTED what proto_db v2.0.0rc6 answered (tests/interop/py_rc6_semantic_record.py's forms), ACTUAL what
@@ -51,6 +51,27 @@ a ruling; two rows with the same rc6 text; an rc6 placeholder the protoBaseST te
 placeholder the rc6 text lacks; a placeholder given twice in one text; two placeholders side by side in the rc6
 text (``${1}${2}``, which split the text ambiguously); an rc6 text with no literal text beside its placeholders
 (``${1}``, which matches every text); and an rc6 text that two rows match.
+
+**The id mapping** (``--map-ids``; plan phase 5, decision P5-3, accepted as G10, P5-22). A Python run and a
+Smalltalk run of one write scenario draw their random ids independently: rc6's ids cannot be made those protoBaseST
+draws (decision P5-25). With ``--map-ids`` each file is first rewritten on its own, the ids replaced by their order of
+first appearance in that file, and the rewritten files are then compared strictly as above, so that an id of
+EXPECTED must stand, everywhere, where the id of the same rank stands in ACTUAL (a bijection: two ids of one side
+that the other has as one, or the reverse, are a difference). The ids are:
+
+- a statement id, ``stmt#`` and 32 lowercase hexadecimal digits, anywhere in a string (key or value), becomes
+  ``stmt#<n>``;
+- a cell name, a type name, ``#`` and 32 lowercase hexadecimal digits, anywhere in a string, becomes
+  ``<type name>#<n>`` (the type name is kept and compared);
+- the value of a key ``ref`` (a version reference: its base64 names the database's origin and a segment) becomes
+  ``<ref n>``, and the value of a key ``origin`` (a database's random origin, a string or ``{"bytes": text}``)
+  becomes ``<origin n>``.
+
+The ranks count each kind apart. Entries are walked in order and an object's members in the order of their keys
+with the ids masked (keys that differ only by their ids in their file order). Nothing else is mapped: a commit
+time, which P5-3 names, appears neither in the recorder's answers nor in the verifier's dump of the write scenarios
+(measured in Task 2), so a datetime is data and is compared as it is. ``--map-ids`` is for two runs of one scenario;
+the replay of one space never takes it (its ids are the same on both sides).
 
 ``--labels FILE`` holds one label per EXPECTED entry (one per line) that names it in the messages (the replay
 driver gives the space, the source and the call of each record).
@@ -337,6 +358,49 @@ def _lines(path: str) -> list:
     return lines
 
 
+# -- the id mapping (--map-ids) -------------------------------------------------------------------------------------
+
+STATEMENT_ID = re.compile(r"stmt#[0-9a-f]{32}")
+CELL_NAME = re.compile(r"([A-Za-z_][A-Za-z0-9_.]*)#([0-9a-f]{32})")
+ID_KEYS = {"ref": "ref", "origin": "origin"}
+
+
+class IdRanks:
+    """The ids of one file, each replaced by its rank of first appearance in that file (per kind)."""
+
+    def __init__(self):
+        self.ranks: dict = {}
+
+    def rank(self, kind: str, token: str) -> int:
+        seen = self.ranks.setdefault(kind, {})
+        return seen.setdefault(token, len(seen) + 1)
+
+    def text(self, value: str) -> str:
+        value = STATEMENT_ID.sub(lambda m: f"stmt#<{self.rank('stmt', m.group(0))}>", value)
+        return CELL_NAME.sub(lambda m: f"{m.group(1)}#<{self.rank('cell', m.group(0))}>", value)
+
+    def mapped(self, value, key=None):
+        if key in ID_KEYS and value is not None:
+            return f"<{ID_KEYS[key]} {self.rank(ID_KEYS[key], json.dumps(value, sort_keys=True))}>"
+        if isinstance(value, str):
+            return self.text(value)
+        if isinstance(value, list):
+            return [self.mapped(item) for item in value]
+        if isinstance(value, dict):
+            order = sorted(value, key=lambda k: STATEMENT_ID.sub("stmt#", CELL_NAME.sub(r"\1#", k)))
+            out = {}
+            for k in order:                 # distinct keys stay distinct: each id has its own rank
+                new_key = self.text(k)
+                out[new_key] = self.mapped(value[k], k)
+            return out
+        return value
+
+
+def map_ids(entries: list) -> list:
+    ranks = IdRanks()
+    return [ranks.mapped(entry) for entry in entries]
+
+
 # -- main ------------------------------------------------------------------------------------------------------------
 
 def main(argv: list) -> int:
@@ -351,6 +415,8 @@ def main(argv: list) -> int:
     calls.add_argument("--call", default=None, help="the call kind of every entry")
     calls.add_argument("--calls", default=None, help="a file of one call kind per EXPECTED entry")
     parser.add_argument("--allow-empty", action="store_true", help="two files of no entries pass")
+    parser.add_argument("--map-ids", action="store_true",
+                        help="map statement ids, cell names, refs and origins by first appearance (two runs)")
     args = parser.parse_args(argv)
     if not args.strict:
         parser.print_usage(sys.stderr)
@@ -373,6 +439,9 @@ def main(argv: list) -> int:
         try:
             expected = load_entries(args.expected, "EXPECTED")
             actual = load_entries(args.actual, "ACTUAL")
+            if args.map_ids:
+                expected, actual = map_ids(expected), map_ids(actual)
+                print("NOTE: ids mapped by first appearance (--map-ids)")
         except Difference as d:
             print(f"DIFF {d}")
             print("compare_semantic: a file holds a duplicate key")

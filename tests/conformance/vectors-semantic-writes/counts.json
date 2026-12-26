@@ -1,0 +1,163 @@
+{
+ "09_statements_and_attribution": {
+  "after_writes": 0,
+  "answers": 142,
+  "pending_writes": 0,
+  "refusals": 0,
+  "sha256": "6d4be3ebba1d1306c98c50e8b24fdc9a9eccb41f3a793362e0b38b8f78499c55",
+  "source": "examples/tutorial/semantic/09_statements_and_attribution.py",
+  "spaces": [
+   "mem-0"
+  ],
+  "write_refusals": 2,
+  "writes": 30,
+  "writes_by_name": {
+   "accept": 10,
+   "attributed_transaction": 21,
+   "create": 3,
+   "install_module": 1,
+   "propose": 11,
+   "replace": 1,
+   "retract": 1,
+   "update": 2,
+   "withdraw": 1
+  }
+ },
+ "10_rules_and_reports": {
+  "after_writes": 0,
+  "answers": 102,
+  "pending_writes": 0,
+  "refusals": 0,
+  "sha256": "9988a37d500c1947c4ab3741dc6d2ef43ee722e25afae40bb87ede729e9158ce",
+  "source": "examples/tutorial/semantic/10_rules_and_reports.py",
+  "spaces": [
+   "mem-0"
+  ],
+  "write_refusals": 1,
+  "writes": 24,
+  "writes_by_name": {
+   "accept": 2,
+   "attributed_transaction": 15,
+   "create": 6,
+   "install_module": 3,
+   "promote": 2,
+   "propose": 2,
+   "update": 9
+  }
+ },
+ "11_migrations": {
+  "after_writes": 0,
+  "answers": 190,
+  "pending_writes": 0,
+  "refusals": 0,
+  "sha256": "650c963fd462b95f7f921bfc9a3da90d3c07cc654b786db2ea9cb5c8c70b669b",
+  "source": "examples/tutorial/semantic/11_migrations.py",
+  "spaces": [
+   "file-1",
+   "mem-0"
+  ],
+  "write_refusals": 7,
+  "writes": 38,
+  "writes_by_name": {
+   "accept": 3,
+   "attributed_transaction": 17,
+   "backfill": 2,
+   "create": 9,
+   "declare_migration": 4,
+   "install_module": 5,
+   "promote": 5,
+   "propose": 1,
+   "reclassify": 2,
+   "update": 7
+  }
+ },
+ "12_data_modules_and_notes": {
+  "after_writes": 0,
+  "answers": 98,
+  "pending_writes": 0,
+  "refusals": 0,
+  "sha256": "2ce57cbed87830d81ff33d2ad9fc6c2fd8237659d9c88d4161f81ca7f88501f0",
+  "source": "examples/tutorial/semantic/12_data_modules_and_notes.py",
+  "spaces": [
+   "mem-0"
+  ],
+  "write_refusals": 5,
+  "writes": 25,
+  "writes_by_name": {
+   "accept": 5,
+   "attributed_transaction": 17,
+   "create": 6,
+   "declare_migration": 1,
+   "declare_type": 1,
+   "extend": 6,
+   "install_module": 1,
+   "note": 2,
+   "update": 3
+  }
+ },
+ "13_richer_models": {
+  "after_writes": 0,
+  "answers": 141,
+  "pending_writes": 0,
+  "refusals": 0,
+  "sha256": "ef2a4cbbcab79b8989fb2c4dec5939bb4cf688276cbbb055238962b6319577ff",
+  "source": "examples/tutorial/semantic/13_richer_models.py",
+  "spaces": [
+   "mem-0"
+  ],
+  "write_refusals": 8,
+  "writes": 70,
+  "writes_by_name": {
+   "attributed_transaction": 6,
+   "create": 39,
+   "install_module": 2,
+   "promote": 4,
+   "reclassify": 4,
+   "relate": 7,
+   "unrelate": 2,
+   "update": 12
+  }
+ },
+ "13a_identity_and_valid_time": {
+  "after_writes": 0,
+  "answers": 98,
+  "pending_writes": 0,
+  "refusals": 0,
+  "sha256": "6b4e0bd78cb7969ad891ecfe0fac5cf0b52e65943893d4887448875b13c2d991",
+  "source": "examples/tutorial/semantic/13a_identity_and_valid_time.py",
+  "spaces": [
+   "mem-0"
+  ],
+  "write_refusals": 0,
+  "writes": 15,
+  "writes_by_name": {
+   "attributed_transaction": 3,
+   "create": 6,
+   "install_module": 3,
+   "note": 1,
+   "relate": 3,
+   "supersede": 1,
+   "update": 1
+  }
+ },
+ "kit_semantic_demo": {
+  "after_writes": 0,
+  "answers": 21,
+  "pending_writes": 0,
+  "refusals": 0,
+  "sha256": "01c4da69cc6f9ccc5a21190058960aadd82e8be0dd97e9e754aa51161e94b57b",
+  "source": "docs/kit/semantic/semantic_demo.py",
+  "spaces": [
+   "space"
+  ],
+  "write_refusals": 1,
+  "writes": 123,
+  "writes_by_name": {
+   "create": 41,
+   "install_module": 2,
+   "invoke": 7,
+   "relate": 72,
+   "update": 1
+  }
+ }
+}

@@ -3,7 +3,7 @@
 Usage (run with the rc6 venv's Python, $PY_RC6 of env_rc6.sh, PYTHONPATH holding PYTHONPATH_RC6, never -I):
     python py_rc6_semantic_writes.py --list
     python py_rc6_semantic_writes.py SCENARIO DIR [--unseeded]
-    python py_rc6_semantic_writes.py --sweep SPACE OUT.jsonl
+    python py_rc6_semantic_writes.py --sweep SPACE OUT.jsonl [MAPPING_JSON]
     python py_rc6_semantic_writes.py --plant KIND SPACE
     python py_rc6_semantic_writes.py --run SCENARIO TARGET [--unseeded]      (internal: the scenario's own process)
 
@@ -11,7 +11,12 @@ Usage (run with the rc6 venv's Python, $PY_RC6 of env_rc6.sh, PYTHONPATH holding
 ``examples/tutorial/semantic`` at the tag, plus the kit demo (``docs/kit/semantic/semantic_demo.py``
 ``build_database``). SCENARIOS below maps each name to its source. A scenario is the chapter script itself, run as
 the phase-3 corpus generator runs it (``py_rc6_corpus.run_script``: ``MemoryStorage`` kept on disk, every
-``FileStorage`` copied), so every write the chapter makes, and every refusal it shows, is the scenario's.
+``FileStorage`` copied), so every write the chapter makes, and every refusal it shows, is the scenario's. The kit
+demo runs ``build_database`` (its steps 3 and 4, the demo's only writes) and is then swept as a chapter's space is;
+its step 4 places orders from several threads, a conflict retried: the seeded run starts each thread and runs it to
+its end before the next (``serial_threads``), one of the schedules the demo allows, so that its writes, and the
+order its checks find refused, are the same at every run (unseeded, the number of attempts varies: 155 and 157
+writes in two runs, against 123 serially).
 
 **SCENARIO DIR** records one scenario into DIR (which must not exist or be empty) and writes ``DIR/recording.json``:
 
@@ -48,9 +53,9 @@ so a Python run and a Smalltalk run of one scenario are still compared with the 
 ``compare_semantic.py --map-ids``).
 
 **--sweep SPACE OUT.jsonl**: rc6's sweeps of a space written elsewhere (by protoBaseST: ``st_semantic_to_py.sh``),
-``sweep:head`` and ``sweep:history`` of every database, one record per line in the recorder format, with the
-recording's modules mapping (none: the scenarios install code modules of the archive only). Seeded, so its
-records do not depend on the process.
+``sweep:head`` and ``sweep:history`` of every database, one record per line in the recorder format. MAPPING_JSON is the space's ``modules_mapping`` (the
+recording's, ``spaces.<name>.modules_mapping``: the kit demo maps its modules to ``docs.kit.semantic``; ``{}`` when
+not given). Seeded, so its records do not depend on the process.
 
 **--plant KIND SPACE**: the harness's selftest (``st_semantic_to_py_selftest.sh``) plants one difference in SPACE (a
 copy), by one more commit made by rc6 in this process:
@@ -285,6 +290,9 @@ def record_main(scenario: str, outdir: str, seeded: bool) -> int:
     done = _python(argv, _fresh(os.path.join(outdir, "cwd")))
     with open(os.path.join(outdir, "run.log"), "w", encoding="utf-8") as f:
         f.write(done.stdout + done.stderr)
+    if not os.path.isfile(os.path.join(target, "_run.json")):
+        return fail(f"the scenario {scenario}'s process wrote no _run.json (exit {done.returncode}): "
+                    f"{(done.stdout + done.stderr)[-2000:]}")
     with open(os.path.join(target, "_run.json"), encoding="utf-8") as f:
         run = json.load(f)
     if done.returncode != 0 or run.get("status") != "ok":
@@ -342,11 +350,14 @@ def record_main(scenario: str, outdir: str, seeded: bool) -> int:
 
 # -- the sweep of a space written elsewhere ------------------------------------------------------------------------
 
-def sweep_main(space: str, out: str) -> int:
+def sweep_main(space: str, out: str, mapping_text: str) -> int:
     if not os.path.isfile(os.path.join(space, "space.root")):
         return fail(f"no space at {space}")
+    mapping = json.loads(mapping_text)
+    if not isinstance(mapping, dict):
+        return fail(f"the modules mapping is not a JSON object: {mapping_text}")
     if os.environ.get("PYTHONHASHSEED") != "0":
-        done = _python([os.path.abspath(__file__), "--sweep", space, out], os.getcwd())
+        done = _python([os.path.abspath(__file__), "--sweep", space, out, mapping_text], os.getcwd())
         sys.stdout.write(done.stdout)
         sys.stderr.write(done.stderr)
         return done.returncode
@@ -355,7 +366,7 @@ def sweep_main(space: str, out: str) -> int:
     import py_rc6_semantic_record as semantic_record
     from proto_db import FileStorage, ObjectSpace
     recorder = semantic_record.Recorder(lambda storage: "space", "sweep")
-    opened = ObjectSpace(FileStorage(space))
+    opened = ObjectSpace(FileStorage(space), modules_mapping=mapping)
     try:
         recorder.sweep("space", opened)
     finally:
@@ -426,8 +437,8 @@ def main(argv: list) -> int:
         return 0
     if len(argv) in (3, 4) and argv[0] == "--run" and argv[1] in SCENARIOS and argv[3:] in ([], ["--unseeded"]):
         return run_main(argv[1], argv[2], seeded=not argv[3:])
-    if len(argv) == 3 and argv[0] == "--sweep":
-        return sweep_main(os.path.abspath(argv[1]), os.path.abspath(argv[2]))
+    if len(argv) in (3, 4) and argv[0] == "--sweep":
+        return sweep_main(os.path.abspath(argv[1]), os.path.abspath(argv[2]), argv[3] if len(argv) == 4 else "{}")
     if len(argv) == 3 and argv[0] == "--plant":
         return plant_main(argv[1], os.path.abspath(argv[2]))
     if len(argv) in (2, 3) and not argv[0].startswith("--") and argv[2:] in ([], ["--unseeded"]):

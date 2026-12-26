@@ -8,7 +8,8 @@
 # class through the error map of src/protobase/errors.st, the refusal text exactly without a mapping file and
 # through rc6_refusal_texts.tsv's rows when one is given (Not-confirmed item 5; every malformed or over-broad row
 # refused, decision P3-5, among them the three rows the Task 2b review found accepted), --keys (strict on the keys it
-# names) and the refusal to run without --strict. Needs the rc6 venv's interpreter (env_rc6.sh): exit 77 without it.
+# names), the id mapping of --map-ids (plan phase 5, Task 2: a bijection by first appearance; data still compared)
+# and the refusal to run without --strict. Needs the rc6 venv's interpreter (env_rc6.sh): exit 77 without it.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=env_rc6.sh
@@ -158,6 +159,30 @@ expect_fail "a row does not match a longer text" \
 expect_fail "a placeholder does not match across a line break" \
     '{"refusal": {"class": "ProtoValidationError", "text": "Unknown type a\nb"}, "members": null}' \
     '{"refusal": {"class": "PBValidationError", "text": "No such type a\nb"}, "members": null}' 'refusal.text' "${MAPPED[@]}"
+
+# --- --map-ids (plan phase 5, Task 2; P5-3): ids mapped by first appearance, as a bijection ---
+S1=stmt#11111111111111111111111111111111; S2=stmt#22222222222222222222222222222222
+T1=stmt#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; T2=stmt#bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+C1=erp.User#11111111111111111111111111111111; D1=erp.User#cccccccccccccccccccccccccccccccc
+expect_pass "--map-ids: statement ids and cell names mapped" \
+    "{\"answer\": {\"id\": \"$S1\", \"supersedes\": \"$S1\", \"other\": \"$S2\", \"owner\": {\"cell\": \"$C1\"}}, \"members\": null}" \
+    "{\"answer\": {\"id\": \"$T1\", \"supersedes\": \"$T1\", \"other\": \"$T2\", \"owner\": {\"cell\": \"$D1\"}}, \"members\": null}" --map-ids
+expect_fail "--map-ids: two ids of one side are one of the other" \
+    "{\"a\": \"$S1\", \"b\": \"$S2\"}" "{\"a\": \"$T1\", \"b\": \"$T1\"}" '$.b' --map-ids
+expect_fail "--map-ids: one id of one side is two of the other" \
+    "{\"a\": \"$S1\", \"b\": \"$S1\"}" "{\"a\": \"$T1\", \"b\": \"$T2\"}" '$.b' --map-ids
+expect_fail "--map-ids: the type name of a cell is compared" \
+    "{\"cell\": \"$C1\"}" "{\"cell\": \"erp.Person#cccccccccccccccccccccccccccccccc\"}" '$.cell' --map-ids
+expect_pass "--map-ids: an id inside a text and as a key" \
+    "{\"text\": \"the verified query $S1 needs\", \"$S1\": 1}" "{\"text\": \"the verified query $T1 needs\", \"$T1\": 1}" --map-ids
+expect_pass "--map-ids: refs and origins mapped" \
+    '{"ref": "AAAA", "x": {"origin": {"bytes": "00ff"}}, "again": {"ref": "AAAA"}}' \
+    '{"ref": "BBBB", "x": {"origin": {"bytes": "ee11"}}, "again": {"ref": "BBBB"}}' --map-ids
+expect_fail "--map-ids: two refs of one side are one of the other" \
+    '{"a": {"ref": "AAAA"}, "b": {"ref": "CCCC"}}' '{"a": {"ref": "BBBB"}, "b": {"ref": "BBBB"}}' '$.b.ref' --map-ids
+expect_fail "--map-ids: data is still compared" \
+    "{\"id\": \"$S1\", \"value\": \"2026-01-01T00:00:00+00:00\"}" "{\"id\": \"$T1\", \"value\": \"2026-01-02T00:00:00+00:00\"}" '$.value' --map-ids
+expect_fail "without --map-ids, ids are compared as they are" "{\"id\": \"$S1\"}" "{\"id\": \"$T1\"}" '$.id'
 
 # --- no loose mode ---
 checks=$((checks + 1))

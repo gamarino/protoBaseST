@@ -14,6 +14,25 @@ towards 0.7.0. Entries are per task, newest first.
   plan is an error, and `phase-6` and `phase-7` rows stay. The rulings P5-1 to P5-12 are in
   `docs/decisions.md`, section 6.
 
+### Added
+
+- **The write scenarios recorded under `proto_db` `v2.0.0rc6`, and the both-ways harness** (phase 5, Task 2; test
+  tooling, no behaviour change). `tests/interop/py_rc6_semantic_writes.py` records the seven write scenarios (the
+  semantic tutorial's chapters 09 to 13a and the kit demo's `build_database`) under rc6: the session calls and
+  sweeps in the phase-3 recorder format, the verifier's dump of each space, the refusals and the writes by name.
+  rc6's random ids and commit times are seeded in the recorder's process (decision P5-25), so two recordings are
+  byte-identical; `tests/conformance/fetch_semantic_write_counts.sh` pins, in
+  `tests/conformance/vectors-semantic-writes/counts.json`, each scenario's counts (792 answers, 325 writes, 24 of
+  them refused; 0 calls over uncommitted writes) and its recording's SHA-256. `tests/interop/st_semantic_to_py.sh`
+  runs a protoBaseST program that writes a scenario's spaces (`_st_semantic_scenario.st`, which the write tasks
+  fill; it writes none yet, as semantic writes are refused) and checks each space from the Python side: rc6's
+  verifier with identical dumps (`_rc6_verify_dumps.sh`) and the scenario's recorded dump, rc6's answers over the
+  space against protoBaseST's and against the recording, and rc6's recomposition of the catalog
+  (`py_recompose_catalog.py`). `compare_semantic.py --map-ids` maps statement ids, cell names, refs and origins by
+  first appearance (P5-22). `st_semantic_to_py_selftest.sh` passes rc6's own spaces and catches each planted
+  difference (a statement's sequence off by one, a catalog field reordered, one answer changed, a dump that differs
+  while the verifier passes).
+
 ## 0.6.0 (2026-12-26)
 
 protoBaseST 0.6.0 is phase 4 of the
