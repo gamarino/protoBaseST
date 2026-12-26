@@ -52,7 +52,7 @@ Every ruling of the pre-flight scan is adopted as written there. Each is carried
 | F20 | Missing files added: Task 11 `model.st`; Task 13 `purity_under_root.st`; Task 17 `fetch_semantic_counts.sh`, the `notes` wrapper, P5-10 aligned; Task 7 a gate row for `setCatalogObject:to:`; Task 23 `bench/semantic_write.st` in the File Structure; Tasks 4 and 21 `docs/concepts/README.md` | P5-10, File Structure, Tasks 4, 7, 11, 13, 17, 21, 23 |
 | F21 | Task 6 adds the task (or a reason) to the gate text; Task 19 gives any key left refused at release a text pointing to `deviations.md` | Tasks 6, 19 |
 | F22 | The gate table is pinned against an independent list (S5-W in `reference.md` and this plan), and each refused operation is refused through its public selector with the table's text | Review Focus 1, Task 6 |
-| F23 | The `test_semantic_agent_writes.py` row belongs to Task 13 | Tasks 12, 13 |
+| F23 | The `test_semantic_agent_writes.py` row belongs to Task 13; its verified-query parameter row (`test_a_parameter_declaration_is_checked_when_proposed`) goes to Task 12, since it proposes a kind Task 12 enables (controller ruling, Task 1 review) | Tasks 12, 13 |
 | F24 | Review Focus 4 owners gain Task 9 (value types, extent concurrency), Task 11 (intents concurrency), Task 15 (promotion concurrency) | Review Focus 4, Tasks 9, 11, 15, Self-review |
 | F25 | P5 numbering is serial: Task 1, then Task 3 Step 2, then Task 2 | Execution notes (Order), Tasks 2, 3 |
 | F26 | The gate markers are stale; the only prerequisite left is Task 3 Step 2 recorded before Tasks 4, 9-11, 13, 14 and 20 start | P5-1, headings of those tasks, Execution notes |
@@ -294,7 +294,7 @@ As phase 4, with `$WORK` = `/home/gamarino/Documentos/proyectos/protoBaseST/.sup
   | create, update, link, unlink, value types, unknown and no value written in a session, extent writes, a semantic record saved | 9 |
   | relate, unrelate, relationship identity and keys, valid time, supersede, lineage | 10 |
   | `check_commit` constraints and invariants, `requires`, intents run | 11 |
-  | statements, attribution, notes, data extensions, concept audits, statement kinds and names, acceptance policy, the agent proposal check (`test_semantic_agent_writes.py`, F23) | 13 (runs before 12) |
+  | statements, attribution, notes, data extensions, concept audits, statement kinds and names, acceptance policy, the agent proposal check (`test_semantic_agent_writes.py`, F23; its verified-query parameter row goes to Task 12, controller ruling, Task 1 review) | 13 (runs before 12) |
   | rule levels, audits, commit and write reports, diagnostics written as verified queries; statement kinds `rule_level`, `rule_exception`, `verified_query` (F2, F3) | 12 (runs after 13) |
   | `data_type` statements, reclassification (data and code types) | 14 |
   | migrations, promotion, backfill, perennial names; statement kinds `migration` and `tighten` (F2) | 15 |
@@ -391,6 +391,7 @@ The questions are asked in one message, each with its recommendation and its cos
   - `PBSemanticWriteGate class >> check: anOperation in: aModel for: aTypeName`: answers nil when the operation's key is `#enabled` and every feature of `aModel` the write reaches for `aTypeName` is `#enabled`; otherwise signals `PBNotSupportedError` with the text of the first refused key. The features are: enforced invariants, warned and audited rules, D84 features (abstract, complete, disjoint, bounds, enumerations, transitions, keys), periods and identity, and the statement kind.
   - `class >> check: aStatementOperation kind: aKind in: aModel`: statement operations (`#propose #accept #replace #retract #withdraw`) keyed by (operation, kind) (F2), under the same rule.
   - `class >> featuresReachedBy: anOperation in: aModel for: aTypeName`: the feature keys a write reaches, read from the verified model (engine code, no user code).
+  - **Feature reach (controller ruling, Task 1 review):** a write reaches every D84 feature whose rc6 check could be evaluated for it: the features declared on the written type and on its ancestors, and a disjointness declared on either side (creating a type that another type's disjoint declaration names as its partner reaches that disjointness).
   - `class >> table`: a literal Array of `{key. state. rc6 check. task}`, where a key is an operation symbol, an `{operation. kind}` pair or a feature symbol. Every key is listed `#refused` by this task; the cost is a small function of (operation, features), not a per-operation constant.
   - **The enabling rule** (every later task): a task sets `#enabled` only on the keys it owns, in the commit that ports the tests of every rc6 check behind them, and lists the keys and checks in the commit body. An enabled operation whose write reaches a key still refused stays refused for that write.
 - The refusal text (F21): `PBNotSupportedError semanticGateText: aCheck task: aTaskOrReason` names the rc6 check and the task that ports it, or the reason for a key left refused at release (Task 19); the phrase "protoBaseST writes the semantic layer from phase 5 (0.7.0)" is dropped, since it is false for any key still refused at 0.7.0.
@@ -506,7 +507,7 @@ The questions are asked in one message, each with its recommendation and its cos
 
 **Order: this task runs after Task 13, not before it** (pre-flight F3). Its rows need Task 13's statement writes (rule-level statements, accepted exceptions, verified queries proposed and accepted). Task numbers are kept; an executor following the Execution notes order does Task 13 first, then this task, then Task 14. Depends on: Tasks 11 and 13.
 
-**Pre-flight rulings applied:** F3 (order), F2 (this task enables the rule kinds), F1 (rule features; the enabling rule), F23 (the agent row is Task 13's), F5 (no per-file counts), F4; the scan's ruling that this task extends Task 11's `checkCommit:`.
+**Pre-flight rulings applied:** F3 (order), F2 (this task enables the rule kinds), F1 (rule features; the enabling rule), F23 (amended: the verified-query parameter row of the agent table is this task's, controller ruling, Task 1 review), F5 (no per-file counts), F4; the scan's ruling that this task extends Task 11's `checkCommit:`.
 
 **Files:**
 - Create: `src/protobase/rules.st`, `tests/unit/rules_reports.st`.
@@ -518,14 +519,14 @@ The questions are asked in one message, each with its recommendation and its cos
 - **Enabling (F1, F2):** `#audit`, the warned and audited rule feature keys, and the statement keys of kinds `rule_level`, `rule_exception` and `verified_query` (left refused by Task 13) are enabled under the enabling rule.
 
 **Steps:**
-- [ ] **Step 1: Write the failing tests:** the rows routed here (from `test_semantic_rules.py`, `test_semantic_audits.py`, `test_semantic_diagnostics.py`'s write rows; phase-5 rows only, F5; the `test_semantic_agent_writes.py` row is Task 13's, F23), crossed; a concurrent audit of one rule conflicts, of two rules composes. Run. Expected: FAIL.
+- [ ] **Step 1: Write the failing tests:** the rows routed here (from `test_semantic_rules.py`, `test_semantic_audits.py`, `test_semantic_diagnostics.py`'s write rows; phase-5 rows only, F5; and `test_semantic_agent_writes.py`'s verified-query parameter row, F23 as amended, controller ruling, Task 1 review), crossed; a concurrent audit of one rule conflicts, of two rules composes. Run. Expected: FAIL.
 - [ ] **Step 2: Implement; enable** `#audit`, the rule feature keys and the rule statement kinds. Run in the three modes. Expected: PASS. Docs (M9). Commit `Task 12: rule levels, audits, commit and write reports`.
 
 ### Task 13: Statements, attribution, notes and data extensions (Opus) **[after Task 3 Step 2]**
 
 **Order: this task runs before Task 12** (pre-flight F3): Task 12 consumes this task's statement writes. Task numbers are kept; an executor following the Execution notes order does this task right after Task 11, then Task 12. Depends on: Task 11 (and Task 8's under-root entry point); not on Task 12.
 
-**Pre-flight rulings applied:** F3 (order), F2 (kind-scoped enabling), F13 (extends Task 8's entry point), F20 (`purity_under_root.st`), F23 (the agent row), F5, F4, F26; the scan's ruling that `glossary.md` edits here touch only terms Task 4 did not add.
+**Pre-flight rulings applied:** F3 (order), F2 (kind-scoped enabling), F13 (extends Task 8's entry point), F20 (`purity_under_root.st`), F23 (the agent row; the verified-query parameter row is Task 12's, controller ruling, Task 1 review), F5, F4, F26; the scan's ruling that `glossary.md` edits here touch only terms Task 4 did not add.
 
 **Files:**
 - Modify: `src/protobase/statements.st` (write-side `check:` of the kinds this task enables, rc6 `check_statement` :1086; the lifecycle), `semcommit.st` (stamping `transaction`, `sequence`, `attribution` under the root, rc6 :4167; the statements composed in commit order inside Task 8's `mergeCatalogUnderRoot:with:` when the in-force set changes, F13), `semsession.st` (S5-W statement selectors, `note:named:value:`, `proposeExtensionOf:...`), `space.st` (`acceptPolicy:`), `semgate.st`, `tests/unit/purity_under_root.st` (the acceptance policy's entry point, Review Focus 3; F20).
@@ -538,7 +539,7 @@ The questions are asked in one message, each with its recommendation and its cos
 - The acceptance policy runs at `accept:`, `replace:`, `retract:` (never `propose:`/`withdraw:`), outside every lock; the default refuses no attribution or `on_behalf_of` (rc6 `accept` docstring).
 
 **Steps:**
-- [ ] **Step 1: Write the failing tests:** the rows routed here (from `test_semantic_notes.py`, `test_semantic_data_modules.py`, `test_semantic_concept_audit.py`, `test_semantic_statement_kinds.py`, `test_semantic_statements.py`, `test_semantic_concept_names.py`, `test_semantic_statements_concurrency.py`, `test_semantic_definition_changes.py`, `test_semantic_data_modules_concurrency.py`, `test_semantic_concept_audit_concurrency.py`, and `test_semantic_agent_writes.py`'s proposal check, F23; phase-5 rows only, F5; rows that need audits or rule levels are Task 12's, F4), crossed; `statement_stamping.st` (Review Focus 5); a statement of a kind this task leaves refused is refused with the gate text naming its task; the acceptance policy refuses to run with the space root held (`purity_under_root.st`). Run. Expected: FAIL.
+- [ ] **Step 1: Write the failing tests:** the rows routed here (from `test_semantic_notes.py`, `test_semantic_data_modules.py`, `test_semantic_concept_audit.py`, `test_semantic_statement_kinds.py`, `test_semantic_statements.py`, `test_semantic_concept_names.py`, `test_semantic_statements_concurrency.py`, `test_semantic_definition_changes.py`, `test_semantic_data_modules_concurrency.py`, `test_semantic_concept_audit_concurrency.py`, and `test_semantic_agent_writes.py`'s proposal check, F23, except its verified-query parameter row, which is Task 12's (controller ruling, Task 1 review); phase-5 rows only, F5; rows that need audits or rule levels are Task 12's, F4), crossed; `statement_stamping.st` (Review Focus 5); a statement of a kind this task leaves refused is refused with the gate text naming its task; the acceptance policy refuses to run with the space root held (`purity_under_root.st`). Run. Expected: FAIL.
 - [ ] **Step 2: Implement; enable** `#note`, `#proposeExtension` and the (operation, kind) keys of `#propose #accept #replace #retract #withdraw` for the kinds this task ports (F2). Run in the three modes. Expected: PASS.
 - [ ] **Step 3: Docs** (M10; `reference.md`; `glossary.md`, only the terms Task 4 did not add). Commit `Task 13: statements, attribution, notes and data extensions written`.
 
