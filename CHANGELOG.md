@@ -49,10 +49,13 @@ moving a program or a shared space to it.
   P4-97). The cluster speaks protocol 17, `proto_db` rc6's (0.5.0 spoke 14). A node that receives a frame of
   another version refuses it (`PBClusterProtocolError`, "Unsupported protocol version ..."), closes that
   connection and counts it in `frames_rejected` and `connections_dropped`, so members of the two releases
-  never count towards one another's majority. Stop every member and upgrade them together. There is no way
-  back for a member's data: the acceptor log is raised to format 3 by the first entry a 0.6.0 node writes to
-  it, and 0.5.0 reads such a log but refuses to write it; roots are version 7, which 0.5.0 refuses to write
-  too. The refusal by version is tested between the two releases' message codecs, both ways
+  never count towards one another's majority. Stop every member and upgrade them together. The way back closes
+  with the first version-7 root, not at the first start: a member's acceptor log is raised to format 3 by the
+  first entry that carries a root of a version above 4 (a kind-7 entry; `PBAcceptorLog class >>
+  encode:label:root:` writes it, `PBFramedLog >> append:sync:` raises the header), and every root a 0.6.0
+  cluster round builds is version 7 or above. A promise, a rejoined marker and an entry with a version-4 root or
+  the empty space are plain and leave a format-2 log at format 2. 0.5.0 reads a format-3 log but refuses to
+  write it, and refuses to write a space whose root is version 7. The refusal by version is tested between the two releases' message codecs, both ways
   (`tests/interop/protocol_refusal_both_ways.sh`); a running cluster of mixed releases was not tested.
 
 - **Spaces of format 5 to 8 are written; every root is published at version 7 or above** (phase 4, Task 17;
