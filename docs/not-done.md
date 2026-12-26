@@ -38,15 +38,15 @@ design (spec section 2) or a cut made while building, with its reason.
   [the rc6 parity design](superpowers/specs/2026-12-18-rc6-parity-design.md).
   Its expression text form is read (phase 2, Task 9b, brought forward by decision P2-9): a text parses
   into its tree, a tree is checked and its dependencies and invariant name computed, as `proto_db` does
-  (`PBExpressionText`, `PBInvariant nameOf:`); evaluation, `to_planner(tree)` and composition are phase 3's
+  (`PBExpressionText`, `PBInvariant nameOf:`); evaluation, `to_planner(tree)` and composition came with phase 3
   (Tasks 7, 14a and 8).
-  Phase 3 under way: the statements of a version are read, put in force, viewed and composed over a code model
+  Since phase 3 (0.5.0) the statements of a version are read, put in force, viewed and composed over a code model
   (`PBStatements`, Task 9); writing them (propose, accept, replace, retract, withdraw, the acceptance policy) is
-  phase 5, and the loading rule that checks a stored composition against its statements is Task 11.
+  phase 5; the loading rule that checks a stored composition against its statements came with Task 11.
   Migrations are read: a record converts to the shape its migrations declare when it is read, and describe's
   migrations are answered (`PBMigrations`, Task 10); an entity version is read through them (the converted record, an
   alias read, the refusal of a retired name, `PBEntityReader`, Task 12a); the other session reads that use them
-  (a query, the front end) are Tasks 14a and 19 (the rc6 tests that assert them are routed there in the plan and in
+  (a query, the front end) came with Tasks 14a and 19 (the rc6 tests that assert them are routed there in the plan and in
   `tests/unit/migrations_checklist.tsv`), and a conversion that runs while a commit holds the space root (rc6's
   `test_a_conversion_never_runs_with_the_space_root_held`) waits for phase 5's write path. Of the entity reads
   rc6's own tests make (`tests/interop/py_rc6_entity_reads.py`), 65 are compared: 36 field reads, the two role reads
@@ -59,7 +59,7 @@ design (spec section 2) or a cut made while building, with its reason.
   diagnostics, rule and definition caveats and `since` are answered (Task 15, P3-25): of the 131 query and
   diagnose calls rc6's tests of them make, all are compared but 3 over a computed attribute defined in Python
   (P3-4), whose definition caveats are compared instead, counted in `tests/unit/semantic_query_checks.st`; the
-  tests that call `operations.query` or `check_query` through the agent surface are Task 18's. The step-6 agent
+  tests that call `operations.query` or `check_query` through the agent surface belong to Task 18. The step-6 agent
   subset (Task 18, P3-29, P3-35: `PBAgentRead` `describe:`, `listEntities:`, catalog-mode `query:` and
   `checkQuery:`, `verifiedQueries:`) answers the 1063 calls rc6's tests of it make (their catalog-mode agent calls
   and the session calls they compare them with), all compared whole (`tests/unit/agent_replay.st`); the fail-closed
@@ -277,24 +277,30 @@ Not tested, or not proven:
   caller's single wait on its commit's `Future` still does, while the worker serves other actors
   (K23 in [deviations.md](deviations.md#known-protost-limits)). Hot keys were measured with four
   writers per process and at most three processes, nothing heavier.
-- **Cluster mode, verified in a simulator, not proven.** In the final verification (Tasks 30
-  and 31) the long soak ran every simulator family at commit 02d9826 on protoCore 3.6.0 and protoST
-  0.12.0: sim_harness, sim_base_choice, sim_rejoin, sim_base_seeds_a, sim_base_seeds_b and
-  sim_grants at 5000 seeds each, sim_leases_terms_a and sim_leases_terms_b at 2000, sim_acceptance
-  and sim_permits at 1000, sim_round_rules at 400 and sim_leases at 100 (five families one after
-  another, then the other seven at once; each run is deterministic per seed), and every one passed
-  (`PBST_SIM_SEEDS`). An earlier soak (Task 30) failed one check of sim_rejoin at 7 of its 5000
-  seeds, with no safety violation: the simulator let the acceptor's reports reach the dispatcher out
-  of order, which no real shell does. It was fixed in 02d9826 and the whole soak ran again. Then the
-  full timer audit (81 parts, 3420 simulator runs) ran twice at the final code: the first run had no
-  violation but missed 36 floors by 1 to 7 commits, because 02d9826 changes every schedule
-  (bisected), so the floors were re-measured from it (7cbac4a); the second run passed whole at
-  7cbac4a in 2 h 22 min, serially. So the claim that timers decide liveness only rests on those
-  seeds and that audit, in one simulator. The real-process tests
-  (Tasks 27 and 28: `kill -9` of the owner, of a voter, of a holder at three points of its
-  round, of the whole cluster, and a lost log) ran three times each with drawn seeds: strong
-  evidence, not a proof. Nothing ran on several hosts, on a network file system, with more than
-  five members, or for hours. The cluster measurements are one machine's, indicative only.
+- **Cluster mode, verified in a simulator, not proven.** *What covers the code of 0.6.0* (phase 4,
+  Task 24, on protoST 0.19.0 and protoCore 3.7.1): every simulator family at 10 to 50 seeds
+  (`PBST_SIM_SEEDS`; 10 for sim_leases, 50 for the others but one) and sim_round_rules at 4; then
+  sim_round_rules and sim_permits at 300 seeds each, in disjoint slices (`PBST_SIM_SEED_SLICE`, 81
+  slices); the full timer audit, 81 of 81 parts; and the five real-process tests of `tests/cluster`.
+  All passed. The other families were not soaked deeper than that on this code. *Earlier history, on
+  earlier code* (the 0.2.0 verification, Tasks 30 and 31 of the cluster plan, before phase 4 changed
+  the cluster's round, commit path, protocol and log format): the long soak ran every simulator family
+  at commit 02d9826 on protoCore 3.6.0 and protoST 0.12.0: sim_harness, sim_base_choice, sim_rejoin,
+  sim_base_seeds_a, sim_base_seeds_b and sim_grants at 5000 seeds each, sim_leases_terms_a and
+  sim_leases_terms_b at 2000, sim_acceptance and sim_permits at 1000, sim_round_rules at 400 and
+  sim_leases at 100 (five families one after another, then the other seven at once; each run is
+  deterministic per seed), and every one passed. A still earlier soak (Task 30) failed one check of
+  sim_rejoin at 7 of its 5000 seeds, with no safety violation: the simulator let the acceptor's
+  reports reach the dispatcher out of order, which no real shell does. It was fixed in 02d9826 and the
+  whole soak ran again. Then the full timer audit of that code (81 parts, 3420 simulator runs) ran
+  twice: the first run had no violation but missed 36 floors by 1 to 7 commits, because 02d9826
+  changes every schedule (bisected), so the floors were re-measured from it (7cbac4a); the second run
+  passed whole at 7cbac4a in 2 h 22 min, serially. So the claim that timers decide liveness only rests,
+  for 0.6.0, on the phase-4 seeds and audit above, in one simulator. The real-process tests (Tasks 27
+  and 28: `kill -9` of the owner, of a voter, of a holder at three points of its round, of the whole
+  cluster, and a lost log) ran three times each with drawn seeds at 0.2.0: strong evidence, not a
+  proof. Nothing ran on several hosts, on a network file system, with more than five members, or for
+  hours. The cluster measurements are one machine's, indicative only.
 - **The whole thing is one implementer's work, reviewed task by task.** It has not had outside
   review. That is what the workshop is for.
 
@@ -400,7 +406,7 @@ which protoBaseST keeps on purpose, and the row says so.
 | The rule language is small | M4 | By design (`proto_db`) | Attribute paths, constants, `+ - * /`, comparisons, `and`, `or`, `not`, sums and counts over a relation: `proto_db`'s language, which both implementations evaluate the same way. A figure that needs more is a function in one language, which only that language runs. |
 | Two relations that state the same fact are not kept in step | M3 | By design (`proto_db`) | Each relation is its own fact; the model shows both and does not check that they agree. A rule that ties them is an invariant (chapter M9). |
 | The order of an end that keeps none is not defined | M3 | By design (`proto_db`) | An unordered `many` end is a set. Sort what you read from it before you compare it; declare `ordered` when the order is part of the meaning. |
-| A relationship's period is read at a date by navigation only | M3, M5 | Gap: phase 3 (Tasks 14a, 15), later chapter | The price agreements M3 and M5 read have periods; M5 shows the caveat of a question without a date. A session opened at a date (`validAt:`, Task 13) navigates the agreements that hold then and follows lineages; a query at a date, and the caveat of one without a date, are Tasks 14a and 15's, and chapter M6 teaches them. |
+| A relationship's period is read at a date by navigation only | M3, M5 | Gap: a later chapter | The price agreements M3 and M5 read have periods; M5 shows the caveat of a question without a date. A session opened at a date (`validAt:`, Task 13) navigates the agreements that hold then and follows lineages; a query at a date, and the caveat of one without a date, came with Tasks 14a and 15 (0.5.0), and chapter M6 teaches them. |
 | One figure per question | M5 | By design (`proto_db`) | A query holds one aggregate; two figures are two queries over one snapshot, and a ratio is two queries and one division (`proto_db`'s query reference; decision P3-6). |
 | A question's checks cover what the model states | M5 | By design (`proto_db`) | A question that can never hold, or compares kinds that never compare, is refused; a value the model lists but does not enforce gets a warning. A well-formed question that asks the wrong thing is not caught: no model knows what the asker meant. |
 | A currency the model does not record is not checked | M5 | By design (`proto_db`), a model choice | An order's total is in `currency:order`, a unit whose source the model does not store, so every sum of totals carries the `mixed_units` warning "unit not checked". Recording the currency is a change to the model, written from Python until phase 5. |

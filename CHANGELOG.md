@@ -45,6 +45,15 @@ moving a program or a shared space to it.
   `mutableReadSet`, and the opLog and merge selectors (`isMergeable`, `rebaseOnto:`, `opLog`, `logComplete`,
   `consumed`, `markConsumed`, `_merged:onto:`, `_markConsumed`). A program that sends one gets
   `doesNotUnderstand:`.
+- **A 0.6.0 node does not form a cluster with a 0.5.0 node** (phase 4, Tasks 19 and 20; decisions P4-94 and
+  P4-97). The cluster speaks protocol 17, `proto_db` rc6's (0.5.0 spoke 14). A node that receives a frame of
+  another version refuses it (`PBClusterProtocolError`, "Unsupported protocol version ..."), closes that
+  connection and counts it in `frames_rejected` and `connections_dropped`, so members of the two releases
+  never count towards one another's majority. Stop every member and upgrade them together. There is no way
+  back for a member's data: the acceptor log is raised to format 3 by the first entry a 0.6.0 node writes to
+  it, and 0.5.0 reads such a log but refuses to write it; roots are version 7, which 0.5.0 refuses to write
+  too. The refusal by version is tested between the two releases' message codecs, both ways
+  (`tests/interop/protocol_refusal_both_ways.sh`); a running cluster of mixed releases was not tested.
 
 - **Spaces of format 5 to 8 are written; every root is published at version 7 or above** (phase 4, Task 17;
   `proto_db` rc6 R50, R52, R59, R63, P-G; decision P4-92). A commit and `newDatabase:` over a space whose root is
