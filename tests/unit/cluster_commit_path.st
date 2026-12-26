@@ -1,4 +1,4 @@
-"EXPECT: ok 11"
+"EXPECT: ok 16"
 "Commits through the coordinator (cluster plan Task 23; cluster/round.st PBClusterRound over the
  core's round:in:now:, round.st, transactions.st run:). Real coordinators over one
  PBInProcessNetwork, each node a space over its own cluster-mode storage of one shared directory.
@@ -38,7 +38,7 @@ Import from: '_check'.
 Import from: '_cluster_commit'.
 
 | c base kit one space db r st seam tr rec1 rec2 sr ptr workers results w1 w2 counters tokens out before
-  prefixes cm first |
+  prefixes cm first hung5 permits |
 c := Check new.
 base := FileSystem temp / ('pbst-cluster-commit-' , Smalltalk pid printString).
 base deleteAll.
@@ -116,18 +116,25 @@ before := seam permitGate value.
 w1 := Worker new asActor.
 w2 := Worker new asActor.
 results := { w1 once: db block: (CommitKit incr: 'h-1' tag: 'h') retries: 5. w2 once: db block: (CommitKit incr: 'h-2' tag: 'h') retries: 5 }.
-kit waitUntil: [| rs | rs := (SeamRound roundOf: 'n0') roundState. rs batch size + rs queue size = 2].
+c that: '(4) both commits joined the gated round'
+  is: (kit waitUntil: [| rs | rs := (SeamRound roundOf: 'n0') roundState. rs batch size + rs queue size = 2]) equals: true.
 before resolve: true.
 results := results collect: [:f | kit settle: f].
 "Then a commit queued while a round replicates (its answer gated): the permission ends with a
  done and the queue asks the next permit in the same step (R148: the done first)."
 seam answerGate swap: [:x | Future new].
 before := seam answerGate value.
+"The permits asked so far (the round above): the commit below asks one more, then replicates, its answer gated.
+ (Until the final review this wait compared the whole trace's permits with 1, which the round above had
+ already passed, so it timed out and was discarded; the checks after it held regardless.)"
+permits := (seam calls: #('permit')) size.
 out := { w1 once: db block: (CommitKit incr: 'g-1' tag: 'g') retries: 5 }.
-kit waitUntil: [(seam calls: #('answer held' 'replicate')) size >= 1 and: [(seam calls: #('permit')) size = 1
-  and: [(SeamRound roundOf: 'n0') roundState phase = #replicate]]].
+c that: '(4) the commit replicates under one new permit, its answer gated'
+  is: (kit waitUntil: [(seam calls: #('replicate')) size >= 1 and: [(seam calls: #('permit')) size = (permits + 1)
+    and: [(SeamRound roundOf: 'n0') roundState phase = #replicate]]]) equals: true.
 out := out , { w2 once: db block: (CommitKit incr: 'g-2' tag: 'g') retries: 5 }.
-kit waitUntil: [(SeamRound roundOf: 'n0') roundState queue size = 1].
+c that: '(4) the second commit is queued behind the replicating round'
+  is: (kit waitUntil: [(SeamRound roundOf: 'n0') roundState queue size = 1]) equals: true.
 before resolve: true.
 out := out collect: [:f | kit settle: f].
 c that: 'D-LIVE-2: the second commit of a round on one key is held, retried at once, and finishes; R148: each permit after the done before it'
@@ -142,16 +149,17 @@ results := (1 to: 6) collect: [:i |
   (workers at: i) increments: (kit db: 'db' on: (kit ids at: i + 1 // 2)) count: (i <= 4 ifTrue: [17] ifFalse: [16])
     prefix: (prefixes at: i) retries: 60].
 "A worker that has not answered within settle:'s bound (CommitKit, 120 s) answers { #hung. aClassName };
- it counts here as one other error naming that answer, so the check fails with it, never crashes on
- a missing third element (Task 1 of phase 4, loop 2: SubscriptOutOfBounds at this check)."
-results := results collect: [:f | | x | x := kit settle: f.
-  (x size = 3 and: [x first isArray])
-    ifTrue: [x]
-    ifFalse: [{ #(). #(). { 'a worker of (5) answered ' , x printString } }]].
+ CommitKit >> settleRun: counts it as one other error naming that answer, so the check fails with it, never
+ crashes on a missing third element (Task 1 of phase 4, loop 2; cluster_commit_path_interleaving.st runs it)."
+results := results collect: [:f | kit settleRun: f].
 c that: 'three nodes, six workers, 100 run: increments: every run: acknowledged, none unknown, no other error'
   is: { (results inject: 0 into: [:n :x | n + x first size]). (results inject: 0 into: [:n :x | n + (x at: 2) size]).
     (results inject: #() into: [:n :x | n , (x at: 3)]) }
   equals: { 100. 0. #() }.
+"A worker of (5) that did not answer may still run through (6) to (10): the run says so before their checks,
+ so a failure there is read as following (5)'s (Task 1 M4)."
+hung5 := results anySatisfy: [:x | (x at: 3) anySatisfy: [:e | e isString and: [e beginsWith: 'a worker of (5) answered']]].
+hung5 ifTrue: ['FAIL (5) failed with a worker that did not answer: the checks (6) to (10) below run after it' displayNl].
 
 "(6)"
 c that: 'every node''s committed root holds the commits of every node: the counter is 104 (100 and the four of (4))'
@@ -173,6 +181,8 @@ seam := SeamRound resetSeamOf: 'n1'.
 seam buildDelay swap: [:x | 1300].
 w1 := Worker new asActor.
 r := kit settle: (w1 once: (kit db: 'db' on: 'n1') block: (CommitKit incr: 'slow' tag: 'slow') retries: 1).
+"An answer that is not { #error. class. text } ({ #ok. v } or { #hung. name }) fails the check, never crashes it."
+r size = 3 ifFalse: [r := { r first. nil. r printString }].
 c that: 'CC18: a build longer than the belief ends, after its retries, in PBConflictError naming leaseDuration'
   is: { r first. r at: 2. ((r at: 3) includesSubstring: 'leaseDuration'). ((r at: 3) includesSubstring: 'Nothing was replicated') }
   equals: { #error. #PBConflictError. true. true }.
@@ -189,9 +199,10 @@ seam pauseSend swap: [:x | Future new].
 before := seam pauseSend value.
 w1 := Worker new asActor.
 out := w1 once: (kit db: 'db' on: 'n2') block: (CommitKit incr: 'paused' tag: 'paused') retries: 0.
-kit waitUntil: [(seam calls: #('send paused')) notEmpty].
+c that: '(9) the send paused' is: (kit waitUntil: [(seam calls: #('send paused')) notEmpty]) equals: true.
 st := [seam paused waitWithin: 60000] on: Error do: [:e | e return: nil].
-kit waitUntil: [(st isKindOf: PBPermission) and: [(st isValidAt: (kit node: 'n2') _now) not]].
+c that: '(9) the paused permission lapsed'
+  is: (kit waitUntil: [(st isKindOf: PBPermission) and: [(st isValidAt: (kit node: 'n2') _now) not]]) equals: true.
 before resolve: true.
 r := kit settle: out.
 c that: 'a holder paused past its lease never replicates: the paused send''s permission recorded; #none, a retryable conflict, nothing committed'

@@ -57,7 +57,9 @@ Draw class >> from: aRandom between: lo and: hi
   entries set1 set2 counted1 counted2 members d1 d2 changed loads cases |
 c := Check new.
 PBTypeRegistry register: OneBucketSet.
-base := FileSystem temp / ('pbst-tree-diff-' , Smalltalk pid printString).
+base := FileSystem temp / ('pbst-tree-diff-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 base ensureCreateDirectory.
 n := 0.
 storages := OrderedCollection new.
@@ -379,4 +381,5 @@ cases do: [:case | | kind cls unitsOf wholes |
 c that: 'rc6 test_changed_units_cover_every_changed_token' is: failures asArray equals: #().
 
 storages do: [:each | each close].
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

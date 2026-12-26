@@ -709,6 +709,8 @@ PBSimSoak class >> seeds: aList
   | n list k block slice first |
   list := aList asArray.
   n := self count.
+  "The slice is read first: one set without a count is refused (PBSimSoak class >> slice), never ignored."
+  self slice.
   n isNil ifTrue: [^ list].
   k := list size.
   (k > 0 and: [list = (list first to: list last) asArray]) ifFalse: [

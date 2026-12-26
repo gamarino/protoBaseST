@@ -19,6 +19,8 @@ Import from: '_check'.
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-mutables-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 db := space newDatabase: 'db'.
 cell := [:n | PBUnit kind: #cell root: nil key: n index: nil].
@@ -342,4 +344,5 @@ c that: 'the refused newMutable: recorded the cell'
 t abort.
 
 space close.
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

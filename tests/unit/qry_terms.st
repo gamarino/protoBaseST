@@ -238,8 +238,8 @@ cases doWithIndex: [:case :i |
  a naive datetime, a time, a timedelta, a UUID, an empty String and an empty ByteArray. No
  collection atom is among them (the generator rebuilds records only); collection atoms are covered
  by the unit checks above and in qry_expressions.st only. The counts below are of cases: 204 (176
- with answers, 12 degenerate, 177 compiled until Task 6's review added five terms on the records'
- path 'r', '!=', '<', 'between[]', 'in' and '== nil', for the path indexes of qry_index_plans.st:
+ with answers, 12 degenerate, 177 compiled before the review of the indexed-queries Task 6
+ (0.3.0) added five terms on the records' path 'r', '!=', '<', 'between[]', 'in' and '== nil', for the path indexes of qry_index_plans.st:
  181 with answers, 182 compiled). The vectors phase (V2) holds 42 near[] cases, the Task 5 one
  among them, renamed (245 cases): 11 compile and are refused by evaluate: (no answers), 28 are
  degenerate (40 in all), 5 record Python's own errors (DV7); 193 compile."

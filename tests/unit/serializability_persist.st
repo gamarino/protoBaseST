@@ -18,6 +18,8 @@ c := Check new.
 counter := Atom on: #(0 0).
 SerialIndexes register: counter.
 base := FileSystem temp / ('pbst-serializability-persist-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 seed := 20261124.
 run := [:label :stale | | out |
   out := ((SerialRun seed: seed threads: 4 perThread: 400 mix: SerialRun persistMix)
@@ -43,4 +45,5 @@ c that: 'rc6 test_serializability_of_collections_persisted_elsewhere, stale R0: 
   is: { (r at: #forced) > 0. (r at: #deltaChecks) > 0 } equals: #(true true).
 c that: 'rc6 test_serializability_of_collections_persisted_elsewhere: the extractor never ran with the space root held (P-C)'
   is: (r at: #extractor) last equals: 0.
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

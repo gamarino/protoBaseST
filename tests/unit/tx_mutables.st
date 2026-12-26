@@ -16,7 +16,7 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c base space db a b t cell expected |
+| c base space db a b t cell expected conflictOf |
 c := Check new.
 base := FileSystem temp / ('pbst-tx-mutables-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
@@ -24,6 +24,8 @@ space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 db := space newDatabase: 'db'.
 cell := [:n | PBUnit kind: #cell root: nil key: n index: nil].
 expected := [:aTr :n | aTr _readLog expectedFor: (cell value: n) ifAbsent: ['not recorded']].
+"The unit and database a commit's conflict names, or what the commit did instead."
+conflictOf := [:aTr | [aTr commit. #committed] on: PBConflictError do: [:e | e return: { e unit. e database }]].
 
 "Two newMutable: of one name."
 a := db newTransaction.
@@ -32,7 +34,7 @@ a newMutable: 'm' value: 'A'.
 b newMutable: 'm' value: 'B'.
 c that: 'newMutable: records the absence' is: (expected value: b value: 'm') == #absent equals: true.
 b commit.
-c that: 'the second newMutable: conflicts' signals: PBConflictError containing: 'm' during: [a commit].
+c that: 'the second newMutable: conflicts on #cell m of db' is: (conflictOf value: a) equals: { cell value: 'm'. 'db' }.
 c that: 'the first one''s value' is: (db newTransaction getMutable: 'm') equals: 'B'.
 
 "A blind setMutable: of a cell the other removed."
@@ -75,7 +77,7 @@ c that: 'A reads n' is: (a getMutable: 'n') equals: 'A'.
 b setMutable: 'n' value: 'C'.
 b commit.
 a setMutable: 'n' value: 'D'.
-c that: 'a read cell changed: conflict' signals: PBConflictError containing: 'changed' during: [a commit].
+c that: 'a read cell changed: conflict on #cell n of db' is: (conflictOf value: a) equals: { cell value: 'n'. 'db' }.
 c that: 'C stays' is: (db newTransaction getMutable: 'n') equals: 'C'.
 
 "Cells are never merged."

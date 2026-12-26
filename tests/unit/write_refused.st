@@ -1,6 +1,6 @@
 "EXPECT: ok 21"
-"A space whose root is version 5 or above is written (phase 4, Task 17; rc6 R50, R63). Until Task 17 such a
- space was read and never written (P4-53, lifted; this file kept its name). On a copy of the rc6 vector spaces
+"A space whose root is version 5 or above is written (phase 4, Task 17; rc6 R50, R63). Before 0.6.0 such a
+ space was read and never written (P4-53, lifted in 0.6.0; this file kept its name). On a copy of the rc6 vector spaces
  attribution (root version 8) and registry (root version 7): a transaction that sets a root commits, and the
  value reads back; newDatabase: creates a database; the root written keeps the space's version (never lower
  than 7 nor than the root it replaces: PBFormat rootVersionOver:); every file the space held is kept (each is a

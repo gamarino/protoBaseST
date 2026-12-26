@@ -16,28 +16,11 @@
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_group_mode'.
 
 "=== the group mode (as precondition_indexes.st) ==="
-PBObjectSpace subclass: #RangeGroupSpace instanceVariableNames: 'fillers'.
-RangeGroupSpace >> _newRunner
-  fillers := Atom on: 0.
-  ^ PBRoundRunner space: self publisher: (RangeGroupPublisher space: self).
-RangeGroupSpace >> _nextFiller
-  | n |
-  fillers swap: [:old | n := old + 1. n].
-  ^ n.
-PBPublisher subclass: #RangeGroupPublisher.
-RangeGroupPublisher >> publishGroup: entries
-  | filler results |
-  (entries anySatisfy: [:e | e transaction notNil]) ifFalse: [^ super publishGroup: entries].
-  filler := (space openDatabase: 'filler') newTransaction.
-  filler setRootObject: 'n' value: space _nextFiller.
-  filler _commitThrough: [:entry |
-    results := super publishGroup: { entry } , entries.
-    (results first == true or: [results first == #locked]) ifFalse: [
-      ^ (Array new: entries size) atAllPut: (PBUnexpectedError new messageText:
-        'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
-  ^ results allButFirst.
+"The group mode: _group_mode.st."
+GroupModeSpace subclass: #RangeGroupSpace.
 
 "The first anInteger keys keysAfter:do: gives, leaving the walk early (rc6: next(keys) anInteger times)."
 Object subclass: #RangeReads.
@@ -56,6 +39,8 @@ RangeReads class >> first: anInteger of: aDictionary after: aKey
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-ranges-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := Atom on: 0.
 whole := [:root | PBUnit kind: #whole root: root key: nil index: nil].
 okey := [:v | PBKeys orderKey: v].
@@ -315,4 +300,5 @@ c that: 'keysAfter:do: gives the keys keysAfter: answers, in order' is: reads as
 c that: 'keysAfter: of a key with no order (a list) is PBValidationError'
   signals: PBValidationError during: [plain keysAfter: (PBFrozenList withAll: #(1))].
 
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

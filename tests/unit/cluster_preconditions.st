@@ -461,7 +461,8 @@ kit := newKit value.
 (kit space: 'n0') newDatabase: 'db'.
 ((kit space: 'n0') openDatabase: 'db') run: [:x | x setRootObject: 'ids' value: (x newCountedSet add: '0')].
 kit ids do: [:id | (kit db: 'db' on: id) isNil ifTrue: [c that: id , ' knows the database' is: false equals: true]].
-kit waitUntil: [kit ids allSatisfy: [:id | (idsOn value: kit value: id) notNil]].
+(kit waitUntil: [kit ids allSatisfy: [:id | (idsOn value: kit value: id) notNil]])
+  ifFalse: [Error signal: 'not every node read the counted set within the kit''s deadline'].
 kit spaces do: [:sp | sp _traceCommits: true].
 t := tokensOf value: #('a0' 'b0' 'a1' 'b1' 'a2' 'b2') value: 8.
 workers := (1 to: 6) collect: [:i | AddWorker new asActor].
@@ -517,8 +518,9 @@ kit := HoldKit ids: #('n0' 'n1') dir: base / 'hold'
 kit openAll.
 (kit space: 'n0') newDatabase: 'db'.
 (kit db: 'db' on: 'n1') run: [:x | x setRootObject: 'ids' value: (x newCountedSet add: 0)] retries: 50.
-kit waitUntil: [| r0 r1 | r0 := (kit node: 'n0') committedRoot. r1 := (kit node: 'n1') committedRoot.
-  r0 notNil and: [r1 notNil and: [r0 key = r1 key]]].
+(kit waitUntil: [| r0 r1 | r0 := (kit node: 'n0') committedRoot. r1 := (kit node: 'n1') committedRoot.
+  r0 notNil and: [r1 notNil and: [r0 key = r1 key]]])
+  ifFalse: [Error signal: 'n0 and n1 did not learn the same committed root within the kit''s deadline'].
 "n0's space confirms its committed root at its first snapshot (a permission round trip): done before the hold."
 ((kit db: 'db' on: 'n0') run: [:x | (x getRootObject: 'ids') elements asArray sort]).
 HoldEndpoint arm.

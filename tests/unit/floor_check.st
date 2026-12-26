@@ -4,7 +4,7 @@
  capability (the refusal itself, at load time, is floor_refuses_without_bytes_written.st,
  floor_refuses_without_compare_and_set.st, floor_refuses_without_kmeans_primitive.st,
  floor_refuses_without_scoped_value.st and floor_refuses_without_file_identity.st). The probes cover what
- protoBaseST calls of the floor: ScopedValue (the purity and root-held scopes, decision P4-99), the open-file
+ protoBaseST calls of the floor: ScopedValue (the purity and root-held scopes, decision P4-100), the open-file
  identity of BinaryFile and the open option #nonBlocking (read_data_file, modules/base.st),
  Object >> compareAndSet:from:to: (the write-once publishers), ConnectionTimedOut >> bytesWritten (the TCP
  sender) and the four Float primitives of the vector kernel."
@@ -33,7 +33,7 @@ c that: 'the requirement names the release, the protoST floor and its protoIO'
 c that: 'the refusal states the requirement, then every missing capability'
   is: (PBFloor refusalFor: #('A' 'B'))
   equals: 'protoBaseST 0.6.0 requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks A, B. Build protoST 0.19.0 or later against protoIO 0.8.0 (README, Requirements).'.
-c that: 'the probes leave no trace: each answers a Boolean, twice the same'
+c that: 'each probe answers a Boolean, the same twice'
   is: ((1 to: 2) collect: [:i | PBFloor probes collect: [:each | (each at: 2) value]])
   equals: ((1 to: 2) collect: [:i | PBFloor probes collect: [:each | true]]).
 c report displayNl.

@@ -96,6 +96,8 @@ Committer >> commit: aTransaction
   scenarios t1 t2 results version cellUnit outcome |
 c := Check new.
 base := FileSystem temp / ('pbst-prepass-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := 0.
 "A new space (verifyDelta on, trace on) over a new PrepassStorage."
 storage := nil. space := nil. db := nil.
@@ -325,4 +327,5 @@ c that: 'run: records each conflicted attempt, with its unit'
   equals: { 'ok'. { { 'db'. 0. false. 'k' }. { 'db'. 1. false. 'k' } } }.
 space close.
 
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

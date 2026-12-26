@@ -177,15 +177,8 @@ if [[ -n "${RC6_CORPUS:-}" ]]; then
     # recording of today's recorder: its semantic_counts.json equals the pinned counts.json byte for byte (every
     # space, call kind and count), and no recorder file nor builder is newer than it.
     echo "NOTE: RC6_CORPUS=$RC6_CORPUS: replaying an earlier recording (a developer shortcut; the runner never sets it)"
-    [[ -f "$RC6_CORPUS/semantic_counts.json" ]] || fail "RC6_CORPUS $RC6_CORPUS holds no semantic_counts.json"
-    cmp -s "$RC6_CORPUS/semantic_counts.json" "$REPO/tests/conformance/vectors-semantic-answers/counts.json" \
-        || fail "RC6_CORPUS $RC6_CORPUS: its semantic_counts.json is not the pinned counts.json" \
-            "(a stale or foreign recording)"
-    newer="$(find "$HERE" "$REPO/examples" -maxdepth 3 \( -name 'py_rc6_corpus.py' \
-        -o -name 'py_rc6_semantic_record.py' -o -name 'rc6_semantic_corpus.sh' -o -name 'build_*.py' \
-        -o -name 'rc6_corpus_scripts.tsv' \) \
-        -newer "$RC6_CORPUS/semantic_counts.json" -print)"
-    [[ -z "$newer" ]] || fail "RC6_CORPUS $RC6_CORPUS is older than the recorder files $newer; record it again"
+    source "$REPO/tests/lib/_rc6_corpus.sh"
+    why="$(rc6_corpus_stale "$RC6_CORPUS" "$REPO")" || fail "$why"
     ln -s "$RC6_CORPUS" "$TMP/corpus" || fail "cannot link the corpus $RC6_CORPUS"
 else
     "$HERE/rc6_semantic_corpus.sh" "$TMP/corpus" || fail "rc6_semantic_corpus.sh could not record the corpus"

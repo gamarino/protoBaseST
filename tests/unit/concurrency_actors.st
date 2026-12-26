@@ -88,4 +88,5 @@ problems isEmpty
     , ', pending ' , failing size printString) displayNl]
   ifFalse: [
     problems do: [:p | ('FAIL ' , p) displayNl].
-    'failed' displayNl].
+    'failed' displayNl.
+    Smalltalk exit: 1].

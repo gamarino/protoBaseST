@@ -36,6 +36,7 @@
  cluster modes too)."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_group_mode'.
 
 "rc6's Colliding and CollidingHash (test_subclass_overriding_bucket_hash_is_an_object_root), and the
  CollidingSet and CollidingCountedSet of test_set.py and test_counted_set.py: every element in one bucket."
@@ -87,18 +88,8 @@ SetsRecordsGroupSpace >> _nextFiller
   | n |
   fillers swap: [:old | n := old + 1. n].
   ^ n.
-PBPublisher subclass: #SetsRecordsGroupPublisher.
-SetsRecordsGroupPublisher >> publishGroup: entries
-  | filler results |
-  (entries anySatisfy: [:e | e transaction notNil]) ifFalse: [^ super publishGroup: entries].
-  filler := (space openDatabase: 'filler') newTransaction.
-  filler setRootObject: 'n' value: space _nextFiller.
-  filler _commitThrough: [:entry |
-    results := super publishGroup: { entry } , entries.
-    (results first == true or: [results first == #locked]) ifFalse: [
-      ^ (Array new: entries size) atAllPut: (PBUnexpectedError new messageText:
-        'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
-  ^ results allButFirst.
+"The publisher of the group mode: _group_mode.st."
+GroupModePublisher subclass: #SetsRecordsGroupPublisher.
 
 | c base space db element count records whole seedSet write members counts conflict pre a b s r tr before
   typed rkdDir rkdSpace rkdDb sums nested unlinked fresh bulk expected txs mine theirs snapshot rng start
@@ -107,6 +98,8 @@ SetsRecordsGroupPublisher >> publishGroup: entries
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-sets-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: (base / 'main') pathString).
 db := space newDatabase: 'db'.
 element := [:e | PBUnit kind: #element root: 's' key: e index: nil].
@@ -346,7 +339,7 @@ c that: 'the text of a #count conflict is rc6''s'
 
 "--- RepeatedKeysDictionary: reads of a multimap proto_db wrote (P4-10) ---"
 
-rkdDir := '../conformance/vectors-rkd' asFileReference.
+rkdDir := Check repo / 'tests' / 'conformance' / 'vectors-rkd'.
 sums := ((rkdDir / 'SHA256SUMS') contents lines reject: [:l | l isEmpty]) collect: [:l | { l copyFrom: 1 to: 64. l copyFrom: 67 to: l size }].
 c that: 'the vendored multimap space: two files, each matching its pinned SHA-256'
   is: { sums size. ((rkdDir / 'SHA256SUMS') binaryContents sha256 hex asLowercase).
@@ -364,6 +357,8 @@ before := tr _readLog preconditions.
 c that: 'rc6 test_rkd_nested_set_has_no_units'
   is: { (PBLinking linkOf: nested) isNil. nested countOf: 'r0'. nested size. nested items. tr _readLog preconditions = before }
   equals: { true. 1. 1. { 'r0' -> 1 }. true }.
+"The expected token is taken from the base multimap proto_db wrote (PBTokens of: its records of k), not from a
+ value rc6 records: one of the two expectations that differ in form from rc6's (header)."
 c that: 'getAt: and has: record #records of the key read, with the token of its records in the base (R18)'
   is: { pre value: tr value: (records value: 'k'). r has: 'j'. pre value: tr value: (records value: 'j') }
   equals: { PBTokens of: ((tr _root objects getAt: 'r' default: nil) getAt: 'k'). false. #absent }.
@@ -402,7 +397,7 @@ rkdSpace close.
  validation under the root), or in the group mode (SetsRecordsGroupSpace: the diff, after a filler); the delta
  verification is on in every mode, so a diff that disagrees with the full validation fails the commit. ---"
 
-v4Dir := '../conformance/vectors-rkd-v4' asFileReference.
+v4Dir := Check repo / 'tests' / 'conformance' / 'vectors-rkd-v4'.
 sums := ((v4Dir / 'SHA256SUMS') contents lines reject: [:l | l isEmpty]) collect: [:l | { l copyFrom: 1 to: 64. l copyFrom: 67 to: l size }].
 c that: 'the vendored writable multimap space: two files, each matching its pinned SHA-256'
   is: { sums size. ((v4Dir / 'SHA256SUMS') binaryContents sha256 hex asLowercase).
@@ -630,7 +625,9 @@ c that: 'rc6 test_removes_beyond_zero_then_add'
   equals: #(1 1 1 2 1).
 
 "test_reapply_matches_serial_replay: 200 random logs; the reapplication equals the ops of mine replayed one by
- one after theirs, on an independent model (counts clamped at zero)."
+ one after theirs, on an independent model (counts clamped at zero). The logs come from protoST's Random
+ (seed 7), not Python's, and the counts of the elements 0 to 3 are compared, not the dictionaries: the other
+ expectation that differs in form from rc6's (header)."
 rng := Random seed: 7.
 ok := 0.
 200 timesRepeat: [| draw |
@@ -830,4 +827,5 @@ a3Index := [PBEqualityIndex name: 'e' keySpec: PBKeySpec element].
       is: (outcome isString ifTrue: [outcome] ifFalse: [{ outcome first. (outcome last includesSubstring: 'cannot take this transaction') }])
       equals: { PBUnit kind: (case at: 5) root: 'x' key: (case at: 6) index: nil. false }.
     adb space close]].
-c report.
+c report
+] ensure: [base deleteAll].

@@ -1,4 +1,4 @@
-"EXPECT: ok 17"
+"EXPECT: ok 18"
 "The serializability checker fails when the engine is wrong (phase 4, Task 16; decision P4-89): each defect is
  planted in the run's own space (PBObjectSpace >> _plant:, an Atom of that space: pre-flight F14, never
  process-wide), and the checker must reject the history, naming the seed and the mismatch (rc6
@@ -27,11 +27,13 @@ Import from: '_check'.
 Import from: '_serial_model'.
 Import from: '_serial_runs'.
 
-| c counter base seed plants run control |
+| c counter base seed plants run control shipped |
 c := Check new.
 counter := Atom on: #(0 0).
 SerialIndexes register: counter.
 base := FileSystem temp / ('pbst-serializability-plants-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 seed := 20261124.
 run := [:label :mix :plant :verify | | out |
   out := ((SerialRun seed: seed threads: 4 perThread: 40 mix: mix)
@@ -86,8 +88,21 @@ plants do: [:p | | out failure lines |
       failure notNil and: [failure beginsWith: 'seed 20261124: ' , (p at: 5) first].
       failure notNil and: [((p at: 5) allButFirst reject: [:t | failure includesSubstring: t]) isEmpty] }
     equals: #(true true true)].
+"The shipped configuration (serializability.st: four threads of 400, unordered, no stale R0) rejects too (Task 16
+ M1): the plants above prove the checker on ordered, stale runs; this row shows the unordered run of the suite
+ is not blind to a lost update."
+shipped := ((SerialRun seed: seed threads: 4 perThread: 400 mix: #('c_inc' 'c_get' 'c_put'))
+  counter: counter; verifyDelta: false; stale: false; ordered: false; plant: #(#unrecorded #cell); yourself)
+  runIn: base / 'shipped'.
+('plant #(#unrecorded #cell) (shipped configuration): ' , ((shipped at: #failure) ifNil: ['NOT REJECTED']
+  ifNotNil: [:f | (f lines first: (f lines size min: 3)) inject: '' into: [:acc :l | acc , l , ' | ']])) displayNl.
+c that: 'plant #(#unrecorded #cell) in the shipped configuration (4 threads of 400, unordered, no stale R0): the checker rejects the history'
+  is: { (shipped at: #failure) notNil.
+    (shipped at: #failure) notNil and: [(shipped at: #failure) beginsWith: 'seed 20261124: not serializable at version '] }
+  equals: #(true true).
 "The control: the same overlapped run of the cells' mix, no plant."
 control := run value: 'control' value: #('c_inc' 'c_get' 'c_put') value: nil value: false.
 (SerialReport line: control label: 'control') displayNl.
 c that: 'the control run with no plant is serializable' is: (control at: #failure) equals: nil.
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

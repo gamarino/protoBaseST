@@ -323,4 +323,7 @@ labeled := round _build: (F7StubBuild new record: (PBRootRecord segment: seg off
 c that: 'a cluster round builds a version-7 root on a version-4 base (Task 19)' is: labeled record version equals: 7.
 labeled := round _build: (F7StubBuild new record: (PBRootRecord version: 7 segment: seg offset: 26 epoch: 3); yourself).
 c that: 'a cluster round builds on a base of version 7, at 7 (Task 19 lifted the F7 refusal)' is: labeled record version equals: 7.
+"The test's own directory is removed here, not in an ensure: block (the tests/unit convention): the file patches
+ PBFormat's methods with top-level definitions, which a block cannot hold."
+base deleteAll.
 c report displayNl.

@@ -1,4 +1,4 @@
-"EXPECT: ok 17"
+"EXPECT: ok 15"
 "The delta validation decides as the full validation does (phase 4, Task 10; rc6 _verify_delta, R65): with
  the space's verifyDelta on (PBDatabase >> verifyDelta:), every delta validation is checked against a full
  validation of the same root under the root, and a difference (a conflict against none, or another unit or
@@ -35,32 +35,31 @@
  addIndex: or removeIndex: of 'q' on 'ix' alone; in a stale pre-pass pair a concurrent write of 'ix' lands
  before its pre-pass, which catches the new index up (the trace's #catchUp); more than 100 transactions write
  'vx' and more than 20 catch-up rounds ran.
- Task 15 adds 600 range pairs after the 2000 (drawn from the same generator, so the 2000 keep their draws):
- each transaction reads one to three key windows and range scans (keysAfter: of 'd', keysAfter:do: of 'd' left
- early, a planner window by limit and offset over 'd', a '<', '>' or between scan of 'ix''s PBRangeIndex), one
- of the reads above now and then, then writes; the concurrent writes change keys inside and outside the
- ranges. More than 400 transactions hold a range, and the delta validation of every range is verified.
- Task 16: the generator lives in _delta_equivalence_gen.st (decision P4-88), and the 2000 + 600 keep their
- draws (seed 20261223, the same segments first). After them come 40 fallback pairs (one per kind in turn): a
- transaction holding ranges of 'd' or 'ix' meets, after its pre-pass, a commit that replaces the root by
- another class, removes it, or removes the range index 'r' (the delta validation's two fallback branches:
- the whole root validated fully, and the index groups unknown), each reached and verified at least once; then
- 200 pairs over every operation (reads of whole collections, of an object root, of negative list positions;
- an object root written; a collection root copied into another root, nested in an object and wrapped in a
- cell's tuple, rc6 PERSIST_OPS). This file holds at least 2500 delta checks; with the slices
- delta_equivalence_slice_1.st and _2.st (other seeds, every operation, 4000 each) the floors sum to 10 500, at least 10 000
- (rc6 measured 11 492; a delta check is one delta validation under the space root, the trace's #delta, as
- rc6's stale_prepass counts the calls of _delta_check)."
+ Task 15's 600 range pairs (each transaction reads one to three key windows and range scans: keysAfter: of
+ 'd', keysAfter:do: of 'd' left early, a planner window by limit and offset over 'd', a '<', '>' or between
+ scan of 'ix''s PBRangeIndex, one of the reads above now and then, then writes; the concurrent writes change
+ keys inside and outside the ranges) and Task 16's 200 pairs over every operation are
+ delta_equivalence_slice_5.st since the final review, which also split the slices of 2200 pairs into four of
+ 1100, so each file stays well under the runner's limit. Here, after the 2000, come 40 fallback pairs (one per
+ kind in turn): a transaction holding ranges of 'd' or 'ix' meets, after its pre-pass, a commit that replaces
+ the root by another class, removes it, or removes the range index 'r' (the delta validation's two fallback
+ branches: the whole root validated fully, and the index groups unknown), each reached and verified at least
+ once. The generator lives in _delta_equivalence_gen.st (decision P4-88); a second base-position list read
+ (final review) keeps the list positions above their floor with a margin. This file holds at least 1800 delta
+ checks; with delta_equivalence_slice_1.st to _5.st the floors sum to 10 500, at least 10 000 (rc6 measured
+ 11 492; a delta check is one delta validation under the space root, the trace's #delta, as rc6's
+ stale_prepass counts the calls of _delta_check)."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_delta_equivalence_gen'.
 
-| c base r t key verified focus rangePairs |
+| c base r t key verified focus |
 c := Check new.
 base := FileSystem temp / ('pbst-delta-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
-rangePairs := 600.
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 r := (DeltaGen seed: 20261223
-  segments: { { #plain. 2000 }. { #range. rangePairs }. { #fallback. 40 }. { #all. 200 } }
+  segments: { { #plain. 2000 }. { #fallback. 40 } }
   width: 2 cuts: #(6 8) in: base) run.
 ('pairs 2000: delta validations ' , (r at: #deltas) printString , ', verified ' , (r at: #verified) printString
   , ', stale pre-passes ' , (r at: #stale) printString , ', two-entry rounds ' , (r at: #grouped) printString
@@ -71,24 +70,19 @@ r := (DeltaGen seed: 20261223
   , ', transactions holding an index unit ' , (r at: #indexUnits) printString
   , ', transactions writing the vector-indexed root ' , (r at: #vecWrites) printString
   , ', catch-up rounds ' , (r at: #catchUps) printString
-  , ', range pairs ' , rangePairs printString , ', range-pair transactions ' , (r at: #rangeTransactions) printString
-  , ', range-pair transactions holding a range (rangeUnits) ' , (r at: #rangeUnits) printString
-  , ', range-pair conflicts ' , (r at: #rangeConflicts) printString
   , ', fallback delta checks (root replaced, index groups unknown) ' , (r at: #fallbackReplaced) printString
   , ' ' , (r at: #fallbackUngrouped) printString
-  , ', every-operation transactions holding a range ' , (r at: #allRanges) printString
-  , ', collections persisted elsewhere or object roots written ' , (r at: #persisted) printString
   , ', delta checks by segment ' , (r at: #segmentDeltas) printString
   , ', mismatches ' , (r at: #mismatches) size printString) displayNl.
 ('delta checks ' , (r at: #deltas) printString) displayNl.
-c that: '2000 seeded pairs, 600 range pairs, 40 fallback pairs and 200 pairs over every operation, delta validation verified against the full one: no mismatch'
+c that: '2000 seeded pairs and 40 fallback pairs, delta validation verified against the full one: no mismatch'
   is: (r at: #mismatches) equals: #().
 c that: 'every delta validation was verified, and the pairs reached the delta path'
   is: { (r at: #verified) = (r at: #deltas). (r at: #deltas) > 1500. (r at: #stale) > 200. (r at: #grouped) > 200. (r at: #nested) > 500 }
   equals: #(true true true true true).
-"The floor of this slice (P4-88): with the three slices' floors, at least 10 000 delta checks (rc6 measured 11 492)."
-c that: 'this file holds at least 2500 delta checks (P4-88: with the slices, at least 10 000)'
-  is: (r at: #deltas) >= 2500 equals: true.
+"The floor of this file (P4-88): with the slices' floors, at least 10 000 delta checks (rc6 measured 11 492)."
+c that: 'this file holds at least 1800 delta checks (P4-88: with the slices, at least 10 000)'
+  is: (r at: #deltas) >= 1800 equals: true.
 c that: 'the pairs read the units of a set and a counted set (#element, #count): more than 200 transactions'
   is: (r at: #setUnits) > 200 equals: true.
 c that: 'the pairs read and write the positions of a list (#position): more than 200 transactions'
@@ -99,18 +93,8 @@ c that: 'the pairs write the vector-indexed root (more than 100 transactions) an
   is: { (r at: #vecWrites) > 100. (r at: #catchUps) > 20 } equals: #(true true).
 c that: 'the vector-indexed root validates against its elements'
   is: (r at: #vxValid) equals: true.
-"Both outcomes among the range pairs. Each range pair commits one transaction, or width (2) in a two-entry
- round, so the range-pair transactions number between rangePairs and 2 * rangePairs (720 or so: a round is
- one pair in five); the bound of Task 15, rangePairs * 3 // 2 - 50 (850), keeps the conflicts below that with
- a margin of 50 as long as fewer than half the pairs are rounds. The second check states it directly (Task 16):
- at least 50 range-pair transactions commit."
-c that: 'the range pairs read key windows and range scans (a range): more than 400 transactions, both outcomes'
-  is: { (r at: #rangeUnits) > 400. (r at: #rangeConflicts) > 50. (r at: #rangeConflicts) < (rangePairs * 3 // 2 - 50).
-    (r at: #rangeConflicts) < ((r at: #rangeTransactions) - 50) } equals: #(true true true true).
 c that: 'a range meets its root replaced or removed, and its index removed (the two fallback branches), each verified'
   is: { (r at: #fallbackReplaced) > 0. (r at: #fallbackUngrouped) > 0 } equals: #(true true).
-c that: 'the pairs over every operation hold ranges and persist collections elsewhere'
-  is: { (r at: #allRanges) > 20. (r at: #persisted) > 20 } equals: #(true true).
 c that: 'the pairs reach both outcomes'
   is: { (r at: #conflicts) > 100. (r at: #clean) > 100 } equals: #(true true).
 
@@ -147,4 +131,5 @@ c that: 'focus 4: another value under 10.0 conflicts on the read key (delta vali
 c that: 'focus 4: a has: read is no conflict (full and delta)'
   is: { (focus value: 'has' value: 'full') copyFrom: 1 to: 2. (focus value: 'has' value: 'delta') copyFrom: 1 to: 2 }
   equals: #(#(true nil) #(true nil)).
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

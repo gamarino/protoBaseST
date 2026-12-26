@@ -72,6 +72,8 @@ Committer >> incrementIn: db
 | c base threads open storage space db epoch versions results txs values conflicts reopened seen cells |
 c := Check new.
 base := FileSystem temp / ('pbst-group-commit-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 threads := 8.
 open := [:name |
   storage := GroupStorage path: (base / name) pathString.
@@ -165,4 +167,5 @@ c that: 'rc6 test_a_group_commit_leader_building_another_threads_transaction_fai
   equals: #(3 true).
 space close.
 
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

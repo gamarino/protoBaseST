@@ -47,13 +47,8 @@ if [[ "$MODE" == calls ]]; then
     ARGS+=("$PART")
 elif [[ -n "${RC6_CORPUS:-}" ]]; then
     echo "NOTE: RC6_CORPUS=$RC6_CORPUS: reading an earlier recording (a developer shortcut; the runner never sets it)"
-    [[ -f "$RC6_CORPUS/semantic_counts.json" ]] || fail "RC6_CORPUS $RC6_CORPUS holds no semantic_counts.json"
-    cmp -s "$RC6_CORPUS/semantic_counts.json" "$REPO/tests/conformance/vectors-semantic-answers/counts.json" \
-        || fail "RC6_CORPUS $RC6_CORPUS: its semantic_counts.json is not the pinned counts.json"
-    newer="$(find "$REPO/tests/interop" "$REPO/examples" -maxdepth 3 \( -name 'py_rc6_corpus.py' \
-        -o -name 'py_rc6_semantic_record.py' -o -name 'rc6_semantic_corpus.sh' -o -name 'build_*.py' \
-        -o -name 'rc6_corpus_scripts.tsv' \) -newer "$RC6_CORPUS/semantic_counts.json" -print)"
-    [[ -z "$newer" ]] || fail "RC6_CORPUS $RC6_CORPUS is older than the recorder files $newer; record it again"
+    source "$REPO/tests/lib/_rc6_corpus.sh"
+    why="$(rc6_corpus_stale "$RC6_CORPUS" "$REPO")" || fail "$why"
     ARGS+=("$(cd "$RC6_CORPUS" && pwd)")
 fi
 

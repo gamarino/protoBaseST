@@ -24,28 +24,11 @@
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_group_mode'.
 
 "=== the group mode ==="
-PBObjectSpace subclass: #IdxGroupSpace instanceVariableNames: 'fillers'.
-IdxGroupSpace >> _newRunner
-  fillers := Atom on: 0.
-  ^ PBRoundRunner space: self publisher: (IdxGroupPublisher space: self).
-IdxGroupSpace >> _nextFiller
-  | n |
-  fillers swap: [:old | n := old + 1. n].
-  ^ n.
-PBPublisher subclass: #IdxGroupPublisher.
-IdxGroupPublisher >> publishGroup: entries
-  | filler results |
-  (entries anySatisfy: [:e | e transaction notNil]) ifFalse: [^ super publishGroup: entries].
-  filler := (space openDatabase: 'filler') newTransaction.
-  filler setRootObject: 'n' value: space _nextFiller.
-  filler _commitThrough: [:entry |
-    results := super publishGroup: { entry } , entries.
-    (results first == true or: [results first == #locked]) ifFalse: [
-      ^ (Array new: entries size) atAllPut: (PBUnexpectedError new messageText:
-        'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
-  ^ results allButFirst.
+"The group mode: _group_mode.st."
+GroupModeSpace subclass: #IdxGroupSpace.
 
 "=== RecordingIndex (rc6 tests/support/recording_index.py) ===
  An index double: every hook answers a new index whose events are the receiver's plus one: { 'build'.
@@ -114,6 +97,8 @@ PBTypeRegistry register: RecordingIndex.
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-indexes-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := Atom on: 0.
 whole := [:r | PBUnit kind: #whole root: r key: nil index: nil].
 defs := [:r | PBUnit kind: #indexDefs root: r key: nil index: nil].
@@ -573,7 +558,9 @@ c that: 'rc6 test_collection_base.py test_reapply_random_against_model (20 seeds
  or after populating), twelve seeds each. mine and theirs are mutated from one snapshot; a whole mine is
  refused; otherwise mine reapplied on theirs equals the serial execution of mine's operations on theirs
  through the public mutators (apply), with every index equal to the content, the index names theirs', and
- both versions unchanged."
+ both versions unchanged. Each factory must take the reapplication branch for at least one seed, so the check
+ never passes on the refusal branch alone. rc6's RepeatedKeysDictionary factory is n/a (P4-10: protoBaseST
+ writes no multimap)."
 elementsOf := [:coll | coll do: [:x | x]. coll elements asArray].
 factories := {
   { 'Dictionary'. [PBDictionary new]. [:coll :r | | k | k := (r next * 20) truncated.
@@ -598,8 +585,9 @@ factories := {
         ifTrue: [coll setAt: (r next * (coll _count - coll _appended)) truncated value: (r next * 9) truncated]
         ifFalse: [coll appendLast: (r next * 9) truncated]]]].
     [:coll :op | (op at: 1) = 'append' ifTrue: [coll extend: (op at: 2) asArray] ifFalse: [coll setAt: (op at: 2) value: (op at: 3)]] } }.
-factories do: [:f |
+factories do: [:f | | reapplied |
   ok := true.
+  reapplied := 0.
   0 to: 11 do: [:seedNumber | | r start mineState theirsState |
     r := Random seed: 7000 + seedNumber.
     start := (f at: 2) value.
@@ -617,6 +605,7 @@ factories do: [:f |
       ifTrue: [
         ([mine _reappliedOn: theirs. false] on: PBValidationError do: [:err | err return: true]) ifFalse: [ok := false]]
       ifFalse: [
+        reapplied := reapplied + 1.
         merged := mine _reappliedOn: theirs.
         serial := theirs.
         mine _changes do: [:op | serial := (f at: 4) value: serial value: (op collect: [:v | _PBTree unboxed: v])].
@@ -629,6 +618,8 @@ factories do: [:f |
           ifFalse: [ok := false]].
     ({ elementsOf value: mine. mine _changes } = mineState and: [{ elementsOf value: theirs. theirs _changes } = theirsState])
       ifFalse: [ok := false]].
-  c that: 'rc6 test_collection_contract.py test_intention_contract[' , (f at: 1) , ']' is: ok equals: true].
+  c that: 'rc6 test_collection_contract.py test_intention_contract[' , (f at: 1) , ']'
+    is: { ok. reapplied > 0 } equals: { true. true }].
 
-c report.
+c report
+] ensure: [base deleteAll].

@@ -1,4 +1,4 @@
-"EXPECT: ok 185"
+"EXPECT: ok 189"
 "Linked collections (phase 4, Task 9; proto_db v2.0.0rc6 spec section 9, R40-R47, and R5, R11, R13, R18,
  N5, A-7; ported from tests/unit/test_linked_collections.py).
 
@@ -331,6 +331,8 @@ LinkedRangeReads class >> first: anInteger of: aDictionary after: aKey
 c := Check new.
 base := FileSystem temp / ('pbst-linked-collections-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 db := space newDatabase: 'db'.
 key := [:r :k | PBUnit kind: #key root: r key: k index: nil].
@@ -1159,21 +1161,25 @@ pspace close.
  v2.0.0rc4, tests/conformance/fetch_rkd_v4_seeds.sh, pinned; P4-10), and a concurrent commit after its pre-pass
  replaces it by another stored multimap, so the #records unit is validated by the diff under the root, and the
  reapplication and the save of the new root map meet the multimaps and their records there. The guards above
- fail when the engine sends the multimap or its records a message it must not."
-rkdDir := '../conformance/vectors-rkd-v4' asFileReference.
+ fail when the engine sends the multimap or its records a message it must not. Each row runs with the delta
+ verification off and on, as the list, index and range probes do (verifyDelta: true: the full validation runs
+ under the root too)."
+rkdDir := Check repo / 'tests' / 'conformance' / 'vectors-rkd-v4'.
 c that: 'the vendored writable multimap space matches its pinned SHA-256'
   is: { (rkdDir / 'SHA256SUMS') binaryContents sha256 hex asLowercase.
     ((rkdDir / 'SHA256SUMS') contents lines reject: [:l | l isEmpty]) allSatisfy: [:l |
       (rkdDir / (l copyFrom: 67 to: l size)) binaryContents sha256 hex asLowercase = (l copyFrom: 1 to: 64)] }
   equals: #('d6ea5d1379de3f716f7c4d92cbc1c8972916f9e9162d63ebc0c7d9ef11b82c0c' true).
+#(false true) do: [:verify |
 { { #getAt:. 'k'. 'r2'. 'no conflict' }. { #has:. 'k'. 'r2'. 'no conflict' }.
   { #getAt:. 'k'. 'm'. #records }. { #has:. 'j'. 'r2'. #records } } doWithIndex: [:row :i | | dir |
   "a new copy of the vendored space for each row"
-  dir := base / ('probe-rkd-' , i printString).
+  dir := base / ('probe-rkd-' , i printString , '-' , verify printString).
   dir ensureCreateDirectory.
   (rkdDir / 'space') children do: [:f | (dir / f basename) binaryContents: f binaryContents].
   pspace := LinkedProbeSpace storage: (LinkedProbeStorage path: dir pathString).
   pdb := pspace openDatabase: 'db'.
+  pdb verifyDelta: verify.
   a := pdb newTransaction.
   row first == #getAt:
     ifTrue: [(a getRootObject: 'r') getAt: (row at: 2)]
@@ -1182,18 +1188,18 @@ c that: 'the vendored writable multimap space matches its pinned SHA-256'
   pspace before: [pdb newTransactionDo: [:y | y setRootObject: 'r' value: (y getRootObject: (row at: 3))]].
   pspace _traceCommits: true.
   c that: 'validating #records of a read multimap (' , row first , ' ' , (row at: 2) , ', r replaced by ' , (row at: 3)
-      , ') by the diff, and saving the new root map under the root, sends the multimap and its records nothing'
+      , ', verifyDelta: ' , verify printString , ') by the diff, and saving the new root map under the root, sends the multimap and its records nothing'
     is: { ([conflict value: a] on: Error do: [:err | err return: err messageText]) ifNotNil: [:r | (r isKindOf: PBUnit) ifTrue: [r kind] ifFalse: [r]].
-      held value: #delta.
+      held value: #delta. held value: #verified.
       pdb newTransactionDo: [:y | | r |
         r := y getRootObject: 'r'.
         { (y getRootObject: 'w') ifNotNil: [:w | w asSymbol]. r has: 'j'. (r getAt: 'k') items }].
       { pspace storage sawWindow. pspace storage building } }
-    equals: { row at: 4. 1.
+    equals: { row at: 4. 1. verify ifTrue: [1] ifFalse: [0].
       { (row at: 4) = 'no conflict' ifTrue: [row first] ifFalse: [nil]. (row at: 3) = 'r2'.
         (row at: 3) = 'r2' ifTrue: [{ 'r0' -> 1 }] ifFalse: [{ 1 -> 1 }] }.
       #(true false) }.
-  pspace close].
+  pspace close]].
 
 "P-C in a cluster (phase 4, Task 19; R38, R65): the delta validation, the reapplication, the save and the index
  catch-up of a commit on n0 of a three-node in-process cluster, each concurrent change committed on n1 after
@@ -1210,8 +1216,8 @@ cspace := ckit space: 'n0'.
 cdb := cspace newDatabase: 'db'.
 LinkedProbedDictionary probe: cspace storage.
 cheld := [:kind | (cspace _commitTrace ifNil: [#()]) count: [:e | e first == kind and: [kind ~~ #reapplied or: [e last == true]]]].
-learnt := [ckit waitUntil: [| r0 r1 | r0 := (ckit node: 'n0') committedRoot. r1 := (ckit node: 'n1') committedRoot.
-  r0 notNil and: [r1 notNil and: [r0 key = r1 key]]]].
+learnt := [(ckit waitUntil: [| r0 r1 | r0 := (ckit node: 'n0') committedRoot. r1 := (ckit node: 'n1') committedRoot.
+  r0 notNil and: [r1 notNil and: [r0 key = r1 key]]]) ifFalse: [Error signal: 'n0 and n1 did not learn the same committed root within the kit''s deadline']].
 ndb := ckit db: 'db' on: 'n1'.
 "aBlock committed on n1 (run: with retries), n1 having learnt n0's root first and n0 learning n1's after."
 onPeer := [:aBlock | learnt value. ndb run: aBlock retries: 50. learnt value].
@@ -1322,4 +1328,5 @@ ckit shutdown.
       on: Error do: [:err | err return: err messageText])
     equals: true].
 
-c report.
+c report
+] ensure: [base deleteAll].

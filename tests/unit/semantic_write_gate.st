@@ -33,6 +33,8 @@ c that: 'the gate text is the brief''s, verbatim'
 
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  "A failing check before the skip fails the file: only what was not run is a skip."
+  c report = 'ok 1' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 21 checks not run' displayNl.
   Smalltalk exit: 0].

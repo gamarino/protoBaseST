@@ -17,6 +17,8 @@ Import from: '_check'.
 c := Check new.
 base := FileSystem temp / ('pbst-unique-index-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := Atom on: 0.
 newSpace := [| i | n swap: [:old | i := old + 1. i].
   dir := base / ('s' , i printString).
@@ -108,7 +110,8 @@ space close.
 space := newSpace value. db := space newDatabase: 'db'.
 seed value: db value: { 'a' -> 1 }.
 c that: 'rc6 test_unique_int_float_duplicate: 1.0 duplicates 1 in the own view'
-  is: (db newTransactionDo: [:x | [(x getRootObject: 'd') setAt: 'b' value: 1.0. nil] on: PBValidationError do: [:err | err return: #refused]])
+  is: (db newTransactionDo: [:x | [(x getRootObject: 'd') setAt: 'b' value: 1.0. nil] on: PBValidationError do: [:err |
+    err return: ((err messageText includesSubstring: 'unique') ifTrue: [#refused] ifFalse: [err messageText])]])
   equals: #refused.
 a := db newTransaction. b := db newTransaction.
 a setRootObject: 'd' value: ((a getRootObject: 'd') setAt: 'x' value: 2).
@@ -199,4 +202,5 @@ other close.
 notUnique := PBEqualityIndex _unsavedWithState: (PBFrozenDict withAssociations:
   ((PBEqualityIndex name: 'q' keySpec: PBKeySpec element) _state associations asArray , { 'unique' -> 1 })).
 c that: 'a persisted unique of 1 reads as not unique' is: notUnique isUnique equals: false.
-c report.
+c report
+] ensure: [base deleteAll].

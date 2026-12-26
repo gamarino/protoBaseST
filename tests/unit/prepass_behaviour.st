@@ -74,6 +74,8 @@ BehaviourCommitter >> commit: aTransaction
 | c base storage space db reader write conflict t t1 t2 results |
 c := Check new.
 base := FileSystem temp / ('pbst-prepass-behaviour-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 "A transaction that read the 1000 keys and writes aKey."
 reader := [:aKey | | x d |
   x := db newTransaction.
@@ -134,4 +136,5 @@ c that: 'a group of two readers: the second validated by the diff of the first o
     db newTransactionDo: [:x | { (x getRootObject: 'd') getAt: 'g1'. x getRootObject: 'e' }] }
   equals: #(#('ok' 'ok') true 1 #(1 2)).
 space close.
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

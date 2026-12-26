@@ -42,6 +42,8 @@ HashDictOverridingGet >> getAt: aKey default: aDefault
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-dictionary-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: (base / 'main') pathString).
 db := space newDatabase: 'db'.
 "{ label. the factory selector of a transaction }: rc6's CLASSES."
@@ -395,7 +397,7 @@ c that: 'rc6 test_linked_writes_of_two_transactions_both_survive'
   is: { conflict value: b. content value } equals: { 'no conflict'. #('''a''=1' '''x''=1' '''y''=2') }.
 
 "A linked write over a concurrent addIndex: conflicts on #indexDefs, the definitions of its base (phase 4,
- Task 13, rc6 R25; until Task 13 it conflicted on #whole, decision P4-41)."
+ Task 13, rc6 R25, decision P4-41; it conflicts on its own unit, never on #whole)."
 seed value: #newDictionary value: { 'a' -> 1 }.
 a := db newTransaction.
 write value: a value: [:x | x setAt: 'b' value: 2].
@@ -406,4 +408,5 @@ c that: 'a linked write over a concurrent addIndex: conflicts on #indexDefs'
   equals: { PBUnit kind: #indexDefs root: 'd' key: nil index: nil.
     'The index definitions of root ''d'' of database ''db'' was changed by a concurrent commit (unit INDEX_DEFS)' }.
 
-c report.
+c report
+] ensure: [base deleteAll].

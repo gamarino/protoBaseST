@@ -14,7 +14,7 @@
  test_concurrent_replacements_conflict_and_publish_nothing). (6) A read-modify-write keeps the root's
  indexes, maintained by the mutators, every index equal to build: over the elements and validate
  passing; a concurrent read-modify-write of another key composes: its intentions are reapplied, every
- index maintained from keys computed in the caller (phase 4, Task 13; rc6 R24, R34; until Task 13 it
+ index maintained from keys computed in the caller (phase 4, Task 13; rc6 R24, R34; P4-41; before 0.6.0 it
  conflicted naming #whole).
  (7) A dictionary holding a vector index, written over an indexed root, replaces it with its own index
  (ruling IQ5a: the mutators maintain it as build:). (8) addIndex: and removeIndex: answer new versions

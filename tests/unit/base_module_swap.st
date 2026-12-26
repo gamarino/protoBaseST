@@ -49,6 +49,8 @@ helloText := 'hello ' , (String with: (Character value: 233)) , lf.
 "--- the tree (proto_db's fixture tree: pkg/ with the module reg9_files and its data, outside/) ---"
 tree := (FileSystem temp / ('pbst-base-swap-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString)) pathString.
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 pkg := tree , '/pkg'.
 outside := tree , '/outside'.
 { pkg , '/data/sub'. outside } do: [:each | (FileReference path: each) ensureCreateDirectory].
@@ -100,7 +102,8 @@ fresh := [:name :target | | p |
 swapRuns := #('native' 'fallback') collect: [:locate | | run |
   fresh value: 'swap-' , locate , '.reset' value: pkg , '/data/hello.txt'.
   SwapSeams noDescriptor: locate = 'fallback'.
-  opened := locate = 'native' ifTrue: [view fetch: 'data/swap.txt'] ifFalse: [helloText].
+  "Before the swap, the link reads the in-tree file with this locate parameter (the descriptor, or the fallback)."
+  opened := view fetch: 'data/swap.txt'.
   swapped swap: [:n | 0].
   SwapSeams beforeOpen: [:path |
     ((path endsWith: '/swap.txt') and: [swapped value = 0]) ifTrue: [
@@ -112,9 +115,10 @@ swapRuns := #('native' 'fallback') collect: [:locate | | run |
   run].
 c that: 'a swap between the check and the open is refused'
   is: swapRuns equals: { { 'native'. helloText. leaves. 1 }. { 'fallback'. helloText. leaves. 1 } }.
-c that: 'the swap retargeted the link outside the tree, and the secret was not read'
-  is: { (FileReference path: link) realPath pathString. (FileReference path: outside , '/secret.txt') contents }
-  equals: { outside , '/secret.txt'. 'secret' }.
+c that: 'the swap retargeted the link outside the tree; each read answered the refusal, which holds none of the secret''s bytes'
+  is: { (FileReference path: link) realPath pathString.
+    swapRuns collect: [:run | ((run at: 3) isString and: [(run at: 3) includesSubstring: 'secret']) not] }
+  equals: { outside , '/secret.txt'. #(true true) }.
 
 "=== test_the_fallback_location_refuses_a_file_replaced_after_the_open ==="
 SwapSeams noDescriptor: true.
@@ -130,4 +134,5 @@ c that: 'with the seams unset the descriptor locates the file'
   is: { view hello. view fetch: 'data/sub/../hello.txt' } equals: { helloText. helloText }.
 
 space close.
-c report displayNl.
+c report displayNl
+] ensure: [(FileReference path: tree) deleteAll].

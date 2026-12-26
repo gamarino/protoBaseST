@@ -25,29 +25,12 @@
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_group_mode'.
 Import from: '_cluster_commit'.
 
 "=== the group mode ==="
-PBObjectSpace subclass: #PurityGroupSpace instanceVariableNames: 'fillers'.
-PurityGroupSpace >> _newRunner
-  fillers := Atom on: 0.
-  ^ PBRoundRunner space: self publisher: (PurityGroupPublisher space: self).
-PurityGroupSpace >> _nextFiller
-  | n |
-  fillers swap: [:old | n := old + 1. n].
-  ^ n.
-PBPublisher subclass: #PurityGroupPublisher.
-PurityGroupPublisher >> publishGroup: entries
-  | filler results |
-  (entries anySatisfy: [:e | e transaction notNil]) ifFalse: [^ super publishGroup: entries].
-  filler := (space openDatabase: 'filler') newTransaction.
-  filler setRootObject: 'n' value: space _nextFiller.
-  filler _commitThrough: [:entry |
-    results := super publishGroup: { entry } , entries.
-    (results first == true or: [results first == #locked]) ifFalse: [
-      ^ (Array new: entries size) atAllPut: (PBUnexpectedError new messageText:
-        'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
-  ^ results allButFirst.
+"The group mode: _group_mode.st."
+GroupModeSpace subclass: #PurityGroupSpace.
 
 "=== the cluster mode ===
  A three-node in-process cluster (CommitKit, _cluster_commit.st: three coordinators over one
@@ -77,10 +60,12 @@ PurityClusterSpace >> peerDatabase: aName
   db := kit db: aName on: 'n1'.
   self learnPeer.
   ^ db.
-"Whether n0 and n1 know the same committed root (waited with the kit's deadline)."
+"True once n0 and n1 know the same committed root (waited with the kit's deadline); else the test stops, named."
 PurityClusterSpace >> learnPeer
-  ^ kit waitUntil: [| r0 r1 | r0 := (kit node: 'n0') committedRoot. r1 := (kit node: 'n1') committedRoot.
-    r0 notNil and: [r1 notNil and: [r0 key = r1 key]]].
+  (kit waitUntil: [| r0 r1 | r0 := (kit node: 'n0') committedRoot. r1 := (kit node: 'n1') committedRoot.
+    r0 notNil and: [r1 notNil and: [r0 key = r1 key]]])
+    ifFalse: [^ Error signal: 'n0 and n1 did not learn the same committed root within the kit''s deadline'].
+  ^ true.
 PurityClusterSpace >> _commitEntry: anEntry
   | k |
   (kit notNil and: [anEntry transaction notNil and: [anEntry transaction database name = 'db']]) ifTrue: [
@@ -159,6 +144,8 @@ PBTypeRegistry register: PurityProbed.
 c := Check new.
 base := FileSystem temp / ('pbst-purity-under-root-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := Atom on: 0.
 modes := { 'standalone' -> [:dir | PBObjectSpace storage: (PBFileStorage path: dir pathString)].
   'group' -> [:dir | | s | s := PurityGroupSpace storage: (PBFileStorage path: dir pathString).
@@ -388,4 +375,5 @@ c that: 'the error texts built under the root name an application atom by type a
   equals: #(true true true true).
 c that: 'the error texts built under the root send nothing to an application atom'
   is: PurityProbed sends equals: #().
-c report.
+c report
+] ensure: [base deleteAll].

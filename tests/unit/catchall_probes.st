@@ -19,29 +19,12 @@
   still caught by a catch-all as before."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_group_mode'.
 
 "The group mode (as tests/unit/precondition_indexes.st, rc6 tests/support/modes.py): a filler commit first in
  every round, so each commit of the test is decided under the root."
-PBObjectSpace subclass: #CatchGroupSpace instanceVariableNames: 'fillers'.
-CatchGroupSpace >> _newRunner
-  fillers := Atom on: 0.
-  ^ PBRoundRunner space: self publisher: (CatchGroupPublisher space: self).
-CatchGroupSpace >> _nextFiller
-  | n |
-  fillers swap: [:old | n := old + 1. n].
-  ^ n.
-PBPublisher subclass: #CatchGroupPublisher.
-CatchGroupPublisher >> publishGroup: entries
-  | filler results |
-  (entries anySatisfy: [:e | e transaction notNil]) ifFalse: [^ super publishGroup: entries].
-  filler := (space openDatabase: 'filler') newTransaction.
-  filler setRootObject: 'n' value: space _nextFiller.
-  filler _commitThrough: [:entry |
-    results := super publishGroup: { entry } , entries.
-    (results first == true or: [results first == #locked]) ifFalse: [
-      ^ (Array new: entries size) atAllPut: (PBUnexpectedError new messageText:
-        'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
-  ^ results allButFirst.
+"The group mode: _group_mode.st."
+GroupModeSpace subclass: #CatchGroupSpace.
 
 | c base n newSpace modes space db seen r tx attempts d reader readSeen x safe |
 c := Check new.
@@ -50,6 +33,8 @@ c := Check new.
 safe := [:aBlock | [aBlock value] on: PBDBError do: [:e | e return: e class name]].
 base := FileSystem temp / ('pbst-catchall-probes-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := Atom on: 0.
 newSpace := [| i | n swap: [:old | i := old + 1. i].
   PBObjectSpace storage: (PBFileStorage path: (base / ('s-' , i printString)) pathString)].
@@ -182,4 +167,5 @@ c that: 'a catch-all still catches an error'
   equals: 'caught PBUserError'.
 
 space close.
-c report.
+c report
+] ensure: [base deleteAll].

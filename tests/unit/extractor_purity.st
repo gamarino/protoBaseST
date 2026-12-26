@@ -22,6 +22,8 @@ Import from: '_check'.
 c := Check new.
 base := FileSystem temp / ('pbst-extractor-purity-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: (base / 'main') pathString).
 db := space newDatabase: 'db'.
 "The transaction an extractor reads through: a test-local holder, set before the extractor runs."
@@ -166,4 +168,5 @@ c that: 'the element and a path extract under the root (engine code)'
   'tests.purity.pure' 'tests.purity.snap' 'tests.purity.child' 'tests.purity.commit' 'tests.purity.held') do: [:name |
   PBKeySpec unregisterExtractor: name].
 space close.
-c report.
+c report
+] ensure: [base deleteAll].

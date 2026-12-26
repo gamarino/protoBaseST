@@ -77,6 +77,8 @@ CatchUpDatabase >> newTransaction
 c := Check new.
 base := FileSystem temp / ('pbst-index-catch-up-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := Atom on: 0.
 "A new standalone space with the database db (a CatchUpDatabase), the delta verification on."
 newSpace := [| i s |
@@ -487,4 +489,5 @@ vectorKinds do: [:kind |
     space close]].
 
 PBKeySpec unregisterExtractor: 'tests.index_catch_up.tens'.
-c report.
+c report
+] ensure: [base deleteAll].

@@ -2,8 +2,8 @@
 "PBFileStorage >> replaceRoot:, the storage's public publish API, keeps the upgrade one way (phase 4, Task 17;
  rc6 R63, format.py:246-262): it refuses, with PBValidationError and nothing written, a record whose version is
  below the current root's, under the root lock, on the root it reads there; so the rule holds for any caller,
- not only for the publisher that computes the version (PBFormat rootVersionOver:). Until Task 17 it refused
- any replacement of a root of version 5 to 8 (final review of phase 1, I1; P4-53, lifted). On a copy of the
+ not only for the publisher that computes the version (PBFormat rootVersionOver:). Before 0.6.0 it refused
+ any replacement of a root of version 5 to 8 (final review of phase 1, I1; P4-53, lifted in 0.6.0). On a copy of the
  rc6 vector space registry (root version 7): a version-4 record pointing at the current SpaceRoot, with the
  next epoch, is refused and space.root is byte-identical afterwards; a version-7 record is published, and so
  is a version-8 one (never lower than 7 is the only rule). A version-4 space (a copy of the rc4 database

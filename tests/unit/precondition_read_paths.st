@@ -16,28 +16,11 @@
  Each check labelled 'rc6 <function>' is the assertion of that rc6 test function."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_group_mode'.
 
 "=== the group mode (as precondition_indexes.st) ==="
-PBObjectSpace subclass: #PathGroupSpace instanceVariableNames: 'fillers'.
-PathGroupSpace >> _newRunner
-  fillers := Atom on: 0.
-  ^ PBRoundRunner space: self publisher: (PathGroupPublisher space: self).
-PathGroupSpace >> _nextFiller
-  | n |
-  fillers swap: [:old | n := old + 1. n].
-  ^ n.
-PBPublisher subclass: #PathGroupPublisher.
-PathGroupPublisher >> publishGroup: entries
-  | filler results |
-  (entries anySatisfy: [:e | e transaction notNil]) ifFalse: [^ super publishGroup: entries].
-  filler := (space openDatabase: 'filler') newTransaction.
-  filler setRootObject: 'n' value: space _nextFiller.
-  filler _commitThrough: [:entry |
-    results := super publishGroup: { entry } , entries.
-    (results first == true or: [results first == #locked]) ifFalse: [
-      ^ (Array new: entries size) atAllPut: (PBUnexpectedError new messageText:
-        'group mode: the filler commit did not land (' , results first printString , ')'); yourself]].
-  ^ results allButFirst.
+"The group mode: _group_mode.st."
+GroupModeSpace subclass: #PathGroupSpace.
 
 "The first anInteger keys keysAfter:do: gives, leaving the walk early."
 Object subclass: #PathReads.
@@ -54,6 +37,8 @@ PathReads class >> first: anInteger of: aDictionary after: aKey
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-read-paths-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := Atom on: 0.
 whole := [:root | PBUnit kind: #whole root: root key: nil index: nil].
 group := [:root :index :key | PBUnit kind: #indexGroup root: root key: key index: index].
@@ -251,4 +236,5 @@ modes do: [:m |
   c that: 'Review Focus 1, rootNames [' , mode , ']: a changed root value commits' is: (conflictUnit value: a) equals: nil.
   space close].
 
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

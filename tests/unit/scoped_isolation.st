@@ -72,8 +72,9 @@ ScopeReader >> extractingAndReadThrough: aTransaction
 ScopeReader >> held
   ^ PBRootHeld isHeld.
 
-"The storage of case (6): every save the publisher makes inside PBRootHeld during: (the build's; the written
- atoms are saved before the root lock, step 0) records what the reader actor sees, asked and waited for there."
+"The storage of case (6): records, at every save made while PBRootHeld isHeld (the round's build), what the
+ reader actor sees, asked and waited for there; saves made before the root lock (the written atoms, step 0) are
+ not probed."
 PBFileStorage subclass: #HeldProbeStorage instanceVariableNames: 'probe seen'.
 HeldProbeStorage >> probeWith: aReader
   probe := aReader.
@@ -135,6 +136,8 @@ c that: 'control: the process-wide variant is seen by the waited actor message (
 "(5) An extractor asks the reader actor to read through the transaction it was given."
 base := FileSystem temp / ('pbst-scoped-isolation-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: (base / 'extract') pathString).
 db := space newDatabase: 'db'.
 box := Atom on: nil.
@@ -180,3 +183,4 @@ results := c report.
 results displayNl.
 (results beginsWith: 'ok') ifFalse: [Smalltalk exit: 1].
 results
+] ensure: [base deleteAll].

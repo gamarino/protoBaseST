@@ -68,6 +68,8 @@ CounterActor >> rounds: anInteger in: aDatabase
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-counters-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 "Runs aWorkload from anActors actors, each running aShare increments (rc6's PER_THREAD), answering
  { total. commits. attempts }."
 hammer := [:aWorkload :anActors :aShare | | shares futures answers |
@@ -144,4 +146,5 @@ c that: 'rc6 test_concurrent_counters_lose_no_update'
   equals: { 120. 120. 240. 241 }.
 space close.
 
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

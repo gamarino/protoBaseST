@@ -503,6 +503,17 @@ was a state of the development branch, never released.
   dictionary writes (`_engineAt:put:`, `_engineRemoveKey:`) build one version, not two, and refuse a linked
   version. The codec reads a value's fields by indexes computed once at load. The reapplication's prepared keys
   and intention conflicts moved to `src/protobase/reapply.st` (P4-102).
+- **The final review's test fixes** (phase 4 final review). Waits whose answer was discarded are checks or stop
+  the file with a named error; one of them, in `cluster_commit_path.st` (4), compared the whole trace's permits
+  with 1 and had timed out unseen on every run (the file now takes 42 s, not 101). Conflict checks name their
+  unit and database (`tx_mutables.st`), `unique_index.st` matches rc6's message, the intention contract counts
+  the seeds that took the reapplication branch, the `#records` P-C probe runs with the delta verification off
+  and on, and two linked list appends commit in one gated round (`precondition_list.st`). The delta
+  equivalence runs in six files (P4-88). The group mode is one helper, `tests/unit/_group_mode.st`. A test's
+  own temporary directory is removed by the test in an `ensure:` block (`root_format7.st` at its end: its
+  top-level method patches cannot sit in a block). `cluster_commit_path_interleaving.st` makes Task 1's
+  closed-round interleaving and the `#hung` branch deterministic tests. `concurrency_actors.st` and
+  `semantic_write_gate.st` fail with exit 1 on a failed check, and a stray `PBST_SIM_SEED_SLICE` is refused.
 - **`bench/run_cluster.sh` no longer names a merge in its legend** (phase 4, Task 24): the build stage holds
   validation, the path copy and the new root since the merge was retired (Task 8).
 

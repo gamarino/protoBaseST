@@ -1,4 +1,4 @@
-"EXPECT: ok 12"
+"EXPECT: ok 14"
 "Blind CountedSet adds from three nodes under seeded faults (phase 4, Task 19; proto_db v2.0.0rc6
  tests/concurrency/test_cluster_safety.py test_random_fault_schedules_keep_the_lease_and_the_data_safe, its
  invariants 1 and 2 over the in-process tier).
@@ -113,6 +113,8 @@ Counts >> keysAndValuesDo: aBlock d keysAndValuesDo: aBlock.
 | c base ids opts note beliefs overlaps contents problems schedule rows plant row |
 c := Check new.
 base := FileSystem temp / ('pbst-cluster-counted-set-faults-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 base ensureCreateDirectory.
 ids := #('n0' 'n1' 'n2').
 opts := Dictionary new at: #leaseDuration put: 600; at: #driftMargin put: 400; at: #requestTimeout put: 100;
@@ -165,7 +167,7 @@ problems := [:cs :outcomes | | out known total |
 "One schedule of seed s, the token aPlantOrNil (or nil) added twice: { the lease overlaps. whether every final
  add was acknowledged. whether every node holds one content. the problems on the committed roots. whether the
  restarted nodes read that content. the problems after the restart. the outcomes }."
-schedule := [:s :aPlantOrNil | | kit dbs drop dup cut phase outcomes finals agree sets after bs out pre post failures |
+schedule := [:s :aPlantOrNil | | kit dbs drop dup cut phase outcomes finals agree sets after bs out pre post failures hung |
   LeaseCore reset.
   FaultWorker reset.
   FaultKit seed: s.
@@ -177,6 +179,7 @@ schedule := [:s :aPlantOrNil | | kit dbs drop dup cut phase outcomes finals agre
   dup := #(0.1 0.2 0.05) at: s // 3 \\ 3 + 1.
   cut := ids at: s // 9 \\ 3 + 1.
   outcomes := { OrderedCollection new. OrderedCollection new. OrderedCollection new }.
+  hung := 0.
   "Two actors per node, each adding 3 tokens; answered once every actor answered."
   phase := [:tag | | workers futures |
     workers := (1 to: 6) collect: [:i | FaultWorker new asActor].
@@ -186,7 +189,7 @@ schedule := [:s :aPlantOrNil | | kit dbs drop dup cut phase outcomes finals agre
       retries: 20 twice: aPlantOrNil].
     futures do: [:f | | x | x := kit settle: f.
       (x isArray and: [x size = 3]) ifTrue: [1 to: 3 do: [:j | (outcomes at: j) addAll: (x at: j)]]
-        ifFalse: [(outcomes at: 3) add: 'worker answered ' , x printString]]].
+        ifFalse: [hung := hung + 1. (outcomes at: 3) add: 'worker answered ' , x printString]]].
   kit network drop: drop duplicate: dup.
   phase value: 'a'.
   kit network partition: { { cut }. ids reject: [:id | id = cut] }.
@@ -207,7 +210,8 @@ schedule := [:s :aPlantOrNil | | kit dbs drop dup cut phase outcomes finals agre
   ids do: [:id | kit down: id].
   ids do: [:id | kit up: id].
   ids do: [:id | kit open: id].
-  kit waitUntil: [kit nodes allSatisfy: [:x | (x stats at: 'rejoining') not]].
+  (kit waitUntil: [kit nodes allSatisfy: [:x | (x stats at: 'rejoining') not]])
+    ifFalse: [Error signal: 'a restarted node was still rejoining at the kit''s deadline'].
   after := ids collect: [:id | [(kit db: 'db' on: id) run: [:t | t getRootObject: 'ids'] retries: 100]
     on: Error do: [:e | e return: nil]].
   post := { after collect: [:x | contents value: x]. after inject: #() into: [:all :x | all , (problems value: x value: outcomes)] }.
@@ -224,7 +228,13 @@ schedule := [:s :aPlantOrNil | | kit dbs drop dup cut phase outcomes finals agre
     pre at: 2.
     (post at: 1) asArray = (pre at: 1) asArray.
     post at: 2.
-    outcomes }.
+    outcomes.
+    "8: the workers that did not answer; 9: the classes of the errors that failed an add; 10: the nodes that won
+     a term (beliefs recorded); 11: the adds the faults made unknown or failed."
+    hung.
+    (FaultWorker errors collect: [:x | (x subStrings: ' ') first]).
+    (bs collect: [:b | b at: 1]) asSet size.
+    (outcomes at: 2) size + (outcomes at: 3) size }.
   out].
 
 "=== the schedules (seeds pinned) ==="
@@ -239,6 +249,11 @@ c that: 'rc6 test_random_fault_schedules_keep_the_lease_and_the_data_safe: no ad
   is: (rows collect: [:r | r at: 4]) equals: #(#() #() #()).
 c that: 'rc6 test_random_fault_schedules_keep_the_lease_and_the_data_safe: every acknowledged add is durable (every node restarted reads the same set)'
   is: (rows collect: [:r | { r at: 5. r at: 6 }]) equals: #(#(true #()) #(true #()) #(true #())).
+c that: 'every worker answered, and every add that failed failed as rc6 allows (PBConflictError or PBTimeoutError; an unknown outcome is PBOutcomeUnknownError, counted apart)'
+  is: (rows collect: [:r | { r at: 8. (r at: 9) reject: [:n | #('PBConflictError' 'PBTimeoutError') includes: n] }])
+  equals: #(#(0 #()) #(0 #()) #(0 #())).
+c that: 'the schedules exercised the checkers: every schedule recorded beliefs of at least two nodes, and the faults changed an outcome (unknown or failed adds) on at least one'
+  is: { rows allSatisfy: [:r | (r at: 10) >= 2]. rows anySatisfy: [:r | (r at: 11) > 0] } equals: #(true true).
 c that: 'every schedule acknowledged adds of every phase (the faults did not stop all work)'
   is: (rows collect: [:r | #('a-' 'b-' 'c-') allSatisfy: [:p | ((r at: 7) at: 1) anySatisfy: [:tk | tk beginsWith: p]]])
   equals: #(true true true).
@@ -246,9 +261,9 @@ c that: 'every schedule acknowledged adds of every phase (the faults did not sto
 "=== the checkers catch what they look for ==="
 plant := 'a-n0-1-1'.
 row := schedule value: 3 value: plant.
-c that: 'the plant: an add applied twice in one transaction is caught as applied twice'
-  is: ((row at: 4) anySatisfy: [:p | (p includesSubstring: plant) and: [p includesSubstring: 'applied 2 times']])
-  equals: true.
+c that: 'the plant: an add applied twice in one transaction is caught as applied twice, on every node (P4-95)'
+  is: ((row at: 4) count: [:p | (p includesSubstring: plant) and: [p includesSubstring: 'applied 2 times']])
+  equals: 3.
 c that: 'the plant: the other adds are not reported'
   is: ((row at: 4) reject: [:p | p includesSubstring: plant]) equals: #().
 c that: 'a CountedSet missing an acknowledged add is caught as lost'
@@ -264,5 +279,5 @@ c that: 'a belief ends at its drop, so a released lease does not overlap the nex
   is: (overlaps value: (beliefs value: { { #won. 'n0'. 1. 10. 50 }. { #dropped. 'n0'. 1. 30 }. { #won. 'n1'. 2. 40. 90 } }))
   equals: #().
 
-base deleteAll.
-c report.
+c report
+] ensure: [base deleteAll].

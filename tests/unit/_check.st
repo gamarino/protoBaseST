@@ -5,12 +5,22 @@
   c that: 'label' is: actual equals: expected.
   c that: 'label' signals: PBCorruptionError during: [ ... ].
   c that: 'label' signals: PBCorruptionError containing: 'text' during: [ ... ].
-  c report displayNl.  prints each failure; answers 'ok N' (N checks) or 'failed'"
+  c report displayNl.  prints each failure; answers 'ok N' (N checks) or 'failed'
+  Check repo / 'tests' / 'conformance'   the repository's fixtures, whatever the working directory"
 
 Object subclass: #Check instanceVariableNames: 'failures count'.
 
 Check class >> new
   ^ self basicNew setUp.
+
+"The repository's root: the parent of the $STPATH directory that holds protobase.st (every run of protoBaseST
+ sets STPATH to <repo>/src). A test finds its fixtures from it, whatever the working directory."
+Check class >> repo
+  | stpath |
+  stpath := (Smalltalk getenv: 'STPATH') ifNil: [''].
+  (stpath subStrings: ':') do: [:each |
+    (each asFileReference / 'protobase.st') exists ifTrue: [^ each asFileReference parent]].
+  ^ Error signal: 'Check: no directory of STPATH (' , stpath printString , ') holds protobase.st'.
 
 Check >> setUp
   failures := OrderedCollection new.

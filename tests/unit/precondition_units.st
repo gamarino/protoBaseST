@@ -169,11 +169,14 @@ c that: 'rc6 test_explicit_code_wins_including_zero' is: ({ PBValidationError. P
       { (cls new messageText: 'x'; code: 0; yourself) code. (cls new messageText: 'x'; code: 7; yourself) code }]) asArray
   equals: ((1 to: 9) asArray collect: [:i | #(0 7)]).
 
-"The conflicts of today's commit name their unit and database: an object root read and changed is
- its #root unit, a cell read and changed its #cell unit (rc6 get_root_object_conflicts_with_change,
- get_mutable_conflicts_with_change). Task 8 replaces this commit; the units stay rc6's. The space is
- made under the system's temporary directory and is not removed (no deletions in phase 4)."
-base := FileSystem temp / ('pbst-precondition-units-' , Smalltalk pid printString).
+"The conflicts of a commit name their unit and database: an object root read and changed is its #root
+ unit, a cell read and changed its #cell unit (rc6 get_root_object_conflicts_with_change,
+ get_mutable_conflicts_with_change). The space is made in the test's own directory under the system's
+ temporary directory."
+base := FileSystem temp / ('pbst-precondition-units-' , Smalltalk pid printString , '-'
+  , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 db := space newDatabase: 'db'.
 db newTransactionDo: [:tx | tx setRootObject: 'x' value: 1. tx newMutable: 'm' value: 1].
@@ -202,4 +205,5 @@ db newTransactionDo: [:tx | tx setRootObject: 'x' value: 2].
 c that: 'ABA by value: a value changed and restored still holds' is: ([a commit. true] on: PBConflictError do: [:err | err return: err messageText])
   equals: true.
 space close.
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

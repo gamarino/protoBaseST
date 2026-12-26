@@ -27,6 +27,8 @@ Import from: '_check'.
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-roots-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 db := space newDatabase: 'db'.
 root := [:n | PBUnit kind: #root root: n key: nil index: nil].
@@ -423,4 +425,5 @@ c that: 'mutableReadSet is not understood'
 t abort.
 
 space close.
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

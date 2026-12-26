@@ -1,8 +1,9 @@
 "_delta_equivalence_gen.st: the seeded generator of transaction pairs that delta_equivalence.st and its slices
  run (a helper: the runner never runs files whose name starts with _). Phase 4, Tasks 10-16; the pairs, their
  shapes and the reads and writes they draw are described in delta_equivalence.st, whose own 2000 + 600 draws
- this generator reproduces (the seed 20261223, the segments #plain 2000 and #range 600 first, width 2, cuts
- 6 and 8: decision P4-88).
+ this generator draws (decision P4-88; the files and their seeds are pinned in delta_equivalence_floors.sh).
+ DeltaSlice runs one slice of pairs over every operation and asserts what every slice holds; the slice's file
+ asserts its own floor of delta checks.
 
   DeltaGen seed: aSeed segments: aSegments width: aWidth cuts: aCuts in: aDirectory
       a generator; aSegments an Array of { kind. count } run in order, kind one of
@@ -171,6 +172,8 @@ DeltaGen >> run
     [:x | (x getRootObject: 'h') ifNotNil: [:h | h has: (keyed value)]].
     [:x | (x getRootObject: 'l') ifNotNil: [:l | l size]].
     [:x | (listed value: x) ifNotNil: [:l | [l getAt: (position value: l)] on: PBValidationError do: [:e | e return: nil]]].
+    "A base position read (#position) once more, so the list positions keep a margin over their floor (final review)."
+    [:x | (listed value: x) ifNotNil: [:l | l _count > 0 ifTrue: [l getAt: (pick value: 0 value: l _count - 1)]]].
     [:x | (listed value: x) ifNotNil: [:l | [(l appendLast: (value value)) getAt: l _count] on: PBValidationError do: [:e | e return: nil]]].
     [:x | (x getRootObject: 'n') ifNotNil: [:n | n getAt: 'inner' default: nil]].
     [:x | | r | r := x getRootObject: 'r'. ((PBAtom _isAtom: r) and: [r class == PBDictionary]) ifTrue: [r getAt: (keyed value) default: nil]].
@@ -443,3 +446,32 @@ DeltaGen >> run
   result at: #mismatches put: mismatches asArray.
   result at: #vxValid put: vxValid.
   ^ result.
+
+"=== a slice over every operation (delta_equivalence_slice_<n>.st) ============================================"
+
+"One slice: n pairs over every operation (#all) with the seed aSeed, each shape (c) a round of four entries, the
+ shapes drawn 3 in 10 (a), 2 in 10 (b), 5 in 10 (c), in aDirectory. Prints the counts, asserts with aCheck
+ what every slice holds (no mismatch, every delta validation verified, each shape and outcome reached in the
+ proportions of a 2200-pair slice: more than n / 11 stale pre-passes, n * 5 / 22 four-entry rounds, n / 11
+ transactions holding a range and as many persisting a collection elsewhere, n / 22 conflicts and clean
+ commits), and answers the run's Dictionary. The floor of delta checks is the file's own (one literal per
+ file, delta_equivalence_floors.sh)."
+Object subclass: #DeltaSlice.
+DeltaSlice class >> run: aLabel seed: aSeed pairs: n check: aCheck in: aDirectory
+  | r label |
+  r := (DeltaGen seed: aSeed segments: { { #all. n } } width: 4 cuts: #(3 5) in: aDirectory) run.
+  label := 'slice ' , aLabel printString.
+  (label , ', seed ' , aSeed printString , ', pairs ' , (r at: #pairs) printString , ': delta checks ' , (r at: #deltas) printString
+    , ', verified ' , (r at: #verified) printString , ', stale pre-passes ' , (r at: #stale) printString
+    , ', four-entry rounds ' , (r at: #grouped) printString , ', conflicts ' , (r at: #conflicts) printString
+    , ', clean ' , (r at: #clean) printString , ', transactions holding a range ' , (r at: #allRanges) printString
+    , ', collections persisted elsewhere or object roots written ' , (r at: #persisted) printString
+    , ', mismatches ' , (r at: #mismatches) size printString) displayNl.
+  ('delta checks ' , (r at: #deltas) printString) displayNl.
+  aCheck that: label , ': delta validation verified against the full one, no mismatch' is: (r at: #mismatches) equals: #().
+  aCheck that: label , ': every delta validation was verified' is: (r at: #verified) = (r at: #deltas) equals: true.
+  aCheck that: label , ': every shape ran' is: { (r at: #stale) > (n // 11). (r at: #grouped) > (n * 5 // 22) } equals: #(true true).
+  aCheck that: label , ': ranges held and collections persisted elsewhere'
+    is: { (r at: #allRanges) > (n // 11). (r at: #persisted) > (n // 11) } equals: #(true true).
+  aCheck that: label , ': both outcomes' is: { (r at: #conflicts) > (n // 22). (r at: #clean) > (n // 22) } equals: #(true true).
+  ^ r.

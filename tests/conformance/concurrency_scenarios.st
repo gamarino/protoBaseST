@@ -155,6 +155,8 @@ scenarios do: [:s | | name outcome |
         (pending includesKey: name) ifFalse: [failingUnlisted add: name , ': ' , outcome]]]].
 passingListed do: [:each | problems add: each , ' passes but is listed as pending (remove its row)'].
 failingUnlisted do: [:each | problems add: 'not listed as pending, fails: ' , each].
+"The label of the ported check of the mode run (tests/unit/preconditions_checklist.tsv names the cluster run's)."
+check value: 'rc6 test_concurrency_scenarios: every scenario of the mode this run names (standalone: concurrency_scenarios.st; group: concurrency_scenarios_group.sh; cluster: concurrency_scenarios_cluster.sh)'.
 problems isEmpty ifFalse: [
   problems do: [:p | ('FAIL ' , p) displayNl].
   'failed' displayNl.

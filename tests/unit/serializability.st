@@ -33,6 +33,8 @@ c := Check new.
 counter := Atom on: #(0 0).
 SerialIndexes register: counter.
 base := FileSystem temp / ('pbst-serializability-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 seed := 20261124.
 threads := 4.
 perThread := 400.
@@ -109,4 +111,5 @@ c that: 'rc6 test_random_program_rejects_undrawable_names: no operation has a ta
 c that: 'rc6 test_random_program_rejects_undrawable_names: an unknown operation'
   signals: Error containing: 'Unknown operation'
   during: [SerialPrograms random: (SerialRandom seed: seed) names: SerialRun names mix: #('no_such_op')].
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

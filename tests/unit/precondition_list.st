@@ -1,4 +1,4 @@
-"EXPECT: ok 98"
+"EXPECT: ok 99"
 "List under the precondition model (phase 4, Task 12; proto_db v2.0.0rc6 spec sections 5 and 6, R9, R14-R16,
  R19, R48, A-1; ported from tests/unit/test_precondition_list.py, with the List part of
  test_precondition_roots.py test_reads_record_their_units).
@@ -45,11 +45,33 @@ ListRotating >> emptied
   ^ self _withChanges: { 'root' -> nil. 'count' -> 0 }.
 { ListStamped. ListPlain. ListRotating } do: [:each | PBTypeRegistry register: each].
 
+"A publisher that publishes a round only once it holds gate entries (as prepass_behaviour.st's), so two
+ commits queued together are one round: the second validated by the diff of the first's root and reapplied."
+PBPublisher subclass: #ListGatePublisher instanceVariableNames: 'gate'.
+ListGatePublisher >> gate: n
+  gate := n.
+ListGatePublisher >> publishGroup: entries
+  (gate notNil and: [(entries count: [:e | e transaction notNil]) < gate]) ifTrue: [
+    ^ Array new: entries size withAll: #locked].
+  gate := nil.
+  ^ super publishGroup: entries.
+PBObjectSpace subclass: #ListGateSpace instanceVariableNames: 'gatePublisher'.
+ListGateSpace >> _newRunner
+  gatePublisher := ListGatePublisher space: self.
+  ^ PBRoundRunner space: self publisher: gatePublisher.
+ListGateSpace >> publisher
+  ^ gatePublisher.
+Object subclass: #ListCommitter.
+ListCommitter >> commit: aTransaction
+  ^ [aTransaction commit. 'ok'] on: Error do: [:e | e class name].
+
 | c base space db position whole seed write content conflict pre fine a b l before e tr readers structurals
   o s pcoll |
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-list-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: (base / 'main') pathString).
 db := space newDatabase: 'db'.
 position := [:i | PBUnit kind: #position root: 'l' key: i index: nil].
@@ -461,4 +483,24 @@ c that: 'rc6 test_reads_record_their_units'
 tr abort.
 
 space close.
-c report displayNl.
+
+"Two linked appends in one gated round (group mode): both commit, the second reapplied on the first's root,
+ so the list holds the base items and both appended values, each once, in the round's order."
+space := ListGateSpace storage: (PBFileStorage path: (base / 'group') pathString).
+db := space newDatabase: 'db'.
+seed value: #(1 2 3).
+a := db newTransaction. b := db newTransaction.
+write value: a value: [:x | x appendLast: 'a'].
+write value: b value: [:x | x appendLast: 'b'].
+space publisher gate: 2.
+space _traceCommits: true.
+l := ({ b. a } collect: [:x | ListCommitter new asActor commit: x]) collect: [:f | f waitWithin: 120000].
+e := content value: 'l'.
+c that: 'rc6 test_append_last_concurrent_both_kept_commit_order, in one group round: both appended after the base'
+  is: { l asArray. e size. (e first: (e size min: 3)) asArray.
+    ((e allButFirst: (e size min: 3)) asArray asSortedCollection: [:x :y | x printString <= y printString]) asArray.
+    (space _commitTrace count: [:ev | ev first == #reapplied and: [ev last == true]]) >= 1 }
+  equals: #(#('ok' 'ok') 5 #(1 2 3) #('a' 'b') true).
+space close.
+c report displayNl
+] ensure: [base deleteAll].

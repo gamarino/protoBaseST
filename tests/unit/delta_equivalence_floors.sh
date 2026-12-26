@@ -17,9 +17,12 @@ ROOT="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 TOTAL=10000
 # file (repo-relative)                         floor
 PINNED="
-tests/unit/delta_equivalence.st                 2500
-tests/unit/delta_equivalence_slice_1.st         4000
-tests/unit/delta_equivalence_slice_2.st         4000
+tests/unit/delta_equivalence.st                 1800
+tests/unit/delta_equivalence_slice_1.st         2000
+tests/unit/delta_equivalence_slice_2.st         2000
+tests/unit/delta_equivalence_slice_3.st         2000
+tests/unit/delta_equivalence_slice_4.st         2000
+tests/unit/delta_equivalence_slice_5.st         700
 "
 fail=0
 err() { echo "delta floors: $*"; fail=1; }
@@ -36,7 +39,10 @@ while read -r file floor; do
     [[ " $tooling " == *" $file "* ]] && err "$file is in run_tests.sh's TOOLING list (the runner does not run it)"
     head -1 "$path" | grep -Eq '^"EXPECT: ok [0-9]+"$' || err "$file does not expect a pass on its first line"
     grep -q 'SKIP' "$path" && err "$file can skip (it mentions SKIP)"
-    floors="$(grep -oE '\(r at: #deltas\) >= [0-9]+' "$path" | grep -oE '[0-9]+$')"
+    # A floor counts only in code: the "..." comments (Smalltalk's) are stripped first, so a floor quoted in a
+    # comment neither adds a floor nor hides a missing one.
+    floors="$(python3 -I -c 'import re,sys; print(re.sub(r"\"[^\"]*\"", "", open(sys.argv[1]).read()))' "$path" \
+        | grep -oE '\(r at: #deltas\) >= [0-9]+' | grep -oE '[0-9]+$')"
     count="$(printf '%s\n' "$floors" | grep -c .)"
     if [[ "$count" -ne 1 ]]; then err "$file asserts $count delta floors, not 1"; continue; fi
     [[ "$floors" -eq "$floor" ]] || err "$file asserts a floor of $floors delta checks, pinned $floor"

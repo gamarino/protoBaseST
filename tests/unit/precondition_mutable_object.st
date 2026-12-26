@@ -27,6 +27,8 @@ CellIncrementer >> increment: aHandle on: aDatabase times: aCount
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-mutable-object-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := 0.
 "A new space in a directory of its own: { space. database 'db' }."
 space := [ | dir s |
@@ -305,5 +307,5 @@ futures do: [:f | f wait].
 c that: 'rc6 test_sixteen_threads_increment_a_mutable_counter_exactly' is: {
   db newTransaction getMutable: 'hits'. db history first version } equals: #(160 161).
 
-base deleteAll.
-c report.
+c report
+] ensure: [base deleteAll].

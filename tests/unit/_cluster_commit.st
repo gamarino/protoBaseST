@@ -484,6 +484,15 @@ CommitKit >> waitUntil: aBlock
 CommitKit >> settle: aFuture
   ^ [aFuture waitWithin: limit * 2] on: Error do: [:e | e return: { #hung. e class name }].
 
+"The answer of a Worker increments: run (aFuture) as { acknowledged. unknown. other errors }: a worker that did not
+ answer within settle:'s bound ({ #hung. aClassName }), or answered another shape, is one other error naming that
+ answer, so a check over the runs fails with it and never crashes on a missing element (phase 4 Task 1, loop 2)."
+CommitKit >> settleRun: aFuture
+  | x |
+  x := self settle: aFuture.
+  (x isArray and: [x size = 3 and: [x first isArray]]) ifTrue: [^ x].
+  ^ { #(). #(). { 'a worker of (5) answered ' , x printString } }.
+
 "The database aName of anId's space, once its node knows it (nil after 60 s)."
 CommitKit >> db: aName on: anId
   | space |

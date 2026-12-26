@@ -146,7 +146,8 @@ SeamRound setUp.
 kit := CommitKit ids: #('s0') dir: dir / 'cluster'
   options: (Dictionary new at: #leaseDuration put: 20000; at: #driftMargin put: 13400; at: #startupGrace put: 3000; at: #requestTimeout put: 300; yourself).
 space := kit open: 's0'.
-kit waitUntil: [((kit node: 's0') stats at: 'rejoining') not].
+(kit waitUntil: [((kit node: 's0') stats at: 'rejoining') not])
+  ifFalse: [Error signal: 's0 was still rejoining at the kit''s deadline'].
 db := space newDatabase: 'db'.
 root value: db.
 raised swap: [:old | nil].
@@ -155,12 +156,14 @@ seam permitGate swap: [:x | Future new].
 before := seam permitGate value.
 writers := OrderedCollection new.
 writers addLast: ((Writer new index: index; yourself) asActor writeOwn: (record value: 20 value: false) in: db).
-kit waitUntil: [| rs | rs := (SeamRound roundOf: 's0') roundState. rs batch size + rs queue size = 1].
+(kit waitUntil: [| rs | rs := (SeamRound roundOf: 's0') roundState. rs batch size + rs queue size = 1])
+  ifFalse: [Error signal: 'the first commit did not join the gated round within the kit''s deadline'].
 bad := (Writer new index: index; yourself) asActor writeOwn: (record value: 21 value: true) in: db.
 writers addLast: bad.
 kit settle: bad.
 writers addLast: ((Writer new index: index; yourself) asActor writeOwn: (record value: 22 value: false) in: db).
-kit waitUntil: [| rs | rs := (SeamRound roundOf: 's0') roundState. rs batch size + rs queue size = 2].
+(kit waitUntil: [| rs | rs := (SeamRound roundOf: 's0') roundState. rs batch size + rs queue size = 2])
+  ifFalse: [Error signal: 'the second commit did not join the gated round within the kit''s deadline'].
 before resolve: true.
 results := writers asArray collect: [:fut | kit settle: fut].
 trace := seam calls: #('permit' 'replicate').

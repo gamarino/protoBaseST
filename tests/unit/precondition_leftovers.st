@@ -22,6 +22,8 @@ PBTransaction >> _plantReserved: aName value: aValue
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-leftovers-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 db := space newDatabase: 'db'.
 names := [db _currentRoot objects keys asArray].
@@ -55,4 +57,5 @@ space close.
 space := PBObjectSpace storage: (PBFileStorage path: base pathString).
 c that: 'the space reopens after the drop' is: ((space openDatabase: 'db') newTransaction getRootObject: 'x') equals: 1.
 space close.
-c report displayNl.
+c report displayNl
+] ensure: [base deleteAll].

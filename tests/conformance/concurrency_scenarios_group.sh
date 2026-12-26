@@ -18,4 +18,8 @@ if [[ $status -ne 0 || "$last" != "$want" ]]; then
     echo "FAIL: expected [$want], got exit=$status last=[$last]"
     exit 1
 fi
+# preconditions_check '<label>': the check <label> of tests/unit/preconditions_checklist.tsv passed in this mode
+# (the checklist reads the lines that are exactly preconditions_check '<label>'; its row names the cluster run).
+preconditions_check() { echo "NOTE: check passed: $1"; }
+preconditions_check 'rc6 test_concurrency_scenarios: every scenario of the mode this run names (standalone: concurrency_scenarios.st; group: concurrency_scenarios_group.sh; cluster: concurrency_scenarios_cluster.sh)'
 exit 0
