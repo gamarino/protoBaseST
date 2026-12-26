@@ -418,7 +418,9 @@ was a state of the development branch, never released.
   0.6.0 node does not form a cluster with a 0.5.0 node (protocol 14). New tests:
   `tests/unit/cluster_preconditions.st` (rc6 `test_cluster_preconditions.py` on the shared tier, and the wire,
   protocol and log-format rows), `tests/unit/cluster_counted_set_faults.st` (rc6
-  `test_random_fault_schedules_keep_the_lease_and_the_data_safe`), `tests/interop/rootlog_v3_both_ways.sh`,
+  `test_random_fault_schedules_keep_the_lease_and_the_data_safe`; since the re-review its error-class check also
+  requires a failed add with a class to check on some seed, and its error-class, beliefs-on-two-nodes and
+  plant-on-every-node checks were each shown red by a mutant), `tests/interop/rootlog_v3_both_ways.sh`,
   `tests/interop/protocol_refusal_both_ways.sh`; cluster modes in `purity_under_root.st` and
   `linked_collections.st` (three nodes, the concurrent commit on another node); the round-robin fairness family in
   `sim_leases.st`. Fixed: `cluster_reads_restarts.st` read the held-hearsay count before the acceptor actor had
