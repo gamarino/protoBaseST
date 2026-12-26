@@ -778,9 +778,10 @@ from keys its preparation computed in the caller (R24, R49). The commit records 
 of the root, expecting the base's index definitions (R25): a concurrent `addIndex:` or `removeIndex:`
 conflicts on it, and `run:` does the work again over the new definitions. An index change itself
 (`addIndex:`, `removeIndex:`) takes the whole root (R26). A collection whose base holds an index that
-cannot be maintained from precomputed keys (a `PBVectorIndex`, an index class of the application's, an
-index written by format 3: R30, B7, B8) takes the whole root too, a format-3 index rebuilt in the
-preparation. A collection built from new and assigned to the root replaces it, compared with the base
+cannot be maintained from precomputed keys (an `'ivf_flat'` `PBVectorIndex`, an index class of the
+application's, an index written by format 3: R30, B7, B8) takes the whole root too, a format-3 index rebuilt
+in the preparation. An `'exact'` or `'hnsw'` `PBVectorIndex` is maintained from the vectors the preparation
+computed, and composes (P4-80). A collection built from new and assigned to the root replaces it, compared with the base
 (rc6 R11).
 
 **Lookups read groups.** An equality lookup the planner answers with a `PBEqualityIndex` or a
@@ -869,7 +870,7 @@ Indexes change nothing in cluster mode's protocol (spec 5.8):
 - **Reads.** A query reads the transaction's snapshot, so in a cluster it has exactly the
   consistency `getRootObject:` has there. It never contacts a peer.
 - **Writes.** Index maintenance happens in the writer's mutators before the round; the round's
-  build runs no index work and no extractor (P-C).
+  build runs no extractor (P-C); a reapplication maintains the indexes from keys computed in the caller.
 - **No new safety argument.** The build is deterministic given the transaction and the current
   root; replaying it after a lost round gives the same root, as today. An extractor's purity is
   what makes that true for an extractor index.
@@ -1141,8 +1142,9 @@ retrain (k-means over every member, then the members rebuilt with their lists) t
 1.6 to 1.9 s for 630 to 700 members on protoST 0.16.0, about half of it k-means and most of the
 rest the store walk and rebuild (indicative), against 0.2 s for `proto_db`'s pure-path k-means and about 4 ms with numpy (indicative single timings,
 [deviations.md](deviations.md#vectors)). In a cluster the write runs through the mutators too, so a
-retrain happens in the writer's transaction, before its commit; the round's build does no index work
-and runs no application code (P-C), so a retrain needs no longer lease. A write to a collection with an IVF
+retrain happens in the writer's transaction, before its commit; the round's build does no index work for
+it (an `'ivf_flat'` write is published as written) and runs no application code (P-C), so a retrain needs no
+longer lease. A write to a collection with an IVF
 index takes the whole collection, so of two concurrent writers of it one conflicts and retries.
 (Bench VB5's figures, measured before phase 4 on an earlier workload, are in
 [deviations.md](deviations.md#vectors).) A

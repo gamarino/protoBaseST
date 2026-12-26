@@ -24,7 +24,7 @@ It is shown to start a conversation and to collect criticism. It is small and me
 it is not fast and not complete. Read [docs/not-done.md](docs/not-done.md) first: it states what
 is missing and what has not been proven.
 
-What was checked, against `proto_db` at `v2.0.0rc2` and, since the cluster branch, `v2.0.0rc4` (its vectors and its interop venv): the conformance vectors, a round trip in both
+What was checked, against `proto_db` at `v2.0.0rc2` and, since the cluster branch, `v2.0.0rc4` (its vectors and its interop venv), and since phase 4 at `v2.0.0rc6`: the conformance vectors, a round trip in both
 directions (a space written by `proto_db` is dumped identically by protoBaseST, and a space
 written by protoBaseST passes the `proto_db` verifier with an identical dump), the shapes of AVL trees node by node, 31 concurrent-commit cases with both
 languages as first and second committer, and a small ERP demo. For the precondition model, against
@@ -182,8 +182,9 @@ k-means distance primitives (0.15.0 and 0.16.0), and the bounded helping wait an
 (0.16.1), and compareAndSet:from:to: (0.17.0, which replaces the deprecated
 setInstVar:from:to: in the write-once publishers), which this code
 relies on. The Python interop tests and the ERP demo also need a checkout of the
-[protoBase repository](https://github.com/gamarino/ProtoDB), at the tag `v2.0.0rc4` (`v2.0.0rc2`
-before the cluster branch), and Python 3.12 or newer (3.11 before it; tested with 3.14):
+[protoBase repository](https://github.com/gamarino/ProtoDB) holding the tag `v2.0.0rc6` (the interop tests,
+the ERP demo; `tests/interop/setup_venv_rc6.sh`) and the tag `v2.0.0rc4` (the legacy recorders only,
+`env_rc4.sh`), and Python 3.12 or newer (tested with 3.14):
 
 ```sh
 git clone https://github.com/gamarino/ProtoDB ../ProtoBase    # default location; or set PROTOBASE_REPO
@@ -245,7 +246,7 @@ The programs are in [examples/tutorial/](examples/tutorial/README.md) and
 
 ## The API, mapped from `proto_db`
 
-Names are `proto_db`'s public names at `v2.0.0rc4`, prefixed `PB` in place of a namespace, in
+Names are `proto_db`'s public names at `v2.0.0rc6`, prefixed `PB` in place of a namespace, in
 Smalltalk camelCase. Python keyword arguments become keyword parts. Timeouts and backoffs are
 SmallInteger milliseconds, not float seconds.
 

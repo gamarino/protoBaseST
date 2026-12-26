@@ -10,6 +10,10 @@ publish roots of version 7, and the upgrade of a space is one way. Semantic writ
 agent's writing operations for 0.8.0. It is not compatible with 0.5.0: read "Changed (incompatible)" before
 moving a program or a shared space to it.
 
+The entries under "Changed (incompatible)", "Changed" and "Added" are per task of phase 4, newest first. A later
+entry supersedes what an earlier one says of the same behaviour: an interim state an entry names ("until Task N")
+was a state of the development branch, never released.
+
 ### Requirements
 
 - **protoST 0.19.0 with protoIO 0.8.0** (was 0.17.0 with protoIO 0.7.1; phase 4, Task 21, decision P4-99);
@@ -114,7 +118,7 @@ moving a program or a shared space to it.
   `precondition_sets.st`, vector rows in `precondition_indexes.st`, vector-indexed and catch-up P-C probes in
   `purity_under_root.st` and `linked_collections.st`, a vector-indexed root and catch-up transactions in
   `delta_equivalence.st`; the scenario `add_index_alone_catches_up` left the pending list in both modes (the concurrency scenarios now
-  report "ran 91, pending 2, n/a 5 of 96"). The lease-sizing rule for an IVF index in a cluster is retired: the
+  report "ran 91, pending 2, n/a 5 of 96" at Task 14; "pending 0" at the release). The lease-sizing rule for an IVF index in a cluster is retired: the
   build of such a commit does no index work, measured at 5 to 9 ms whatever the retrain costs.
 
 - **Indexed collections compose: index keys are computed in the caller, extractors are pure, unique equality
@@ -134,10 +138,11 @@ moving a program or a shared space to it.
   `checkNotHoldingRoot:`): a transaction read from inside an extractor is `PBUserError`, an extractor reached with
   the root held is `PBUnexpectedError`. Both scopes are `ScopedValue` bindings, read without a signal, so a
   catch-all `on: Exception do:` sees nothing of them (since Task 21, P4-100; Task 13 shipped them on this branch
-  as resumable notifications with a loud interception, P4-73 and P4-74, now retired, never released). `PBCollectionScan on:` records `#whole` on a linked collection, so a window over it
-  (`PBLimit`, `exactRows`) is a declared read, recorded when the scan is built (rc6 records at the window: a
-  safe over-record, deviations.md; review I1 of Task 13; the planner uses `_engineOn:`). A base holding a `PBVectorIndex`, an application index class or a
-  format-3 index still takes `#whole` (the format-3 index rebuilt in the caller; the vector index until Task 14).
+  as resumable notifications with a loud interception, P4-73 and P4-74, now retired, never released). At Task 13
+  `PBCollectionScan on:` recorded `#whole` on a linked collection when the scan was built; Task 15 (above) made it
+  record nothing, as rc6's (P4-83). A base holding an application index class or a format-3 index takes `#whole`
+  (the format-3 index rebuilt in the caller); a vector index took it until Task 14, and only an `ivf_flat` one
+  since.
   `examples/queries/merge_indexed.st` and tutorial chapter 17 now show the two writers composing. New tests
   `tests/unit/precondition_indexes.st`, `extractor_purity.st`, `unique_index.st`, `purity_under_root.st` and
   `tests/interop/unique_index_bytes.sh`, `catchall_probes.st`; an indexed P-C probe in `linked_collections.st`
@@ -175,7 +180,7 @@ moving a program or a shared space to it.
   (`changedUnitsTo:root:`: `#element`, `#count`, `#records`), and the conflict texts are rc6's (`Element 'e' of
   root 's' of database 'db' was changed by a concurrent commit (unit ELEMENT)`, `The count of element ...
   (unit COUNT)`, `The records of key ... (unit RECORDS)`). A removal from an indexed set or counted set records
-  its unit from the base (the A-3 hook; such a commit still takes `#whole` until Task 13). New:
+  its unit from the base (the A-3 hook; until Task 13 such a commit took `#whole`). New:
   `PBSet class >> fromIterable:` and `PBCountedSet class >> fromIterable:` (unlinked, no intentions, P4-55). A
   conflict on a unit whose key is, or holds, an atom no longer sends the atom a message under the root (its
   unit's key id and its text are built by class identity, P4-58). New tests `tests/unit/precondition_sets.st`
@@ -242,9 +247,9 @@ moving a program or a shared space to it.
   `#key` (`Key 'k' of root 'd' of database 'db' was changed by a concurrent commit (unit KEY)`). A linked version
   persisted anywhere but as its own root's linked write records its source root's `#whole` unit (A-7). A
   subclass that defines a listed operation (a `_bucketHash:` override included) is an object root
-  (`PBLinking isFineGrained:`). Sets, counted sets, lists and repeated-keys dictionaries are linked but record
-  `#whole` until Tasks 11 and 12 (Task 11 lifted it for all but lists); a linked write over an indexed collection records or conflicts on `#whole`
-  until Task 13. New module `src/protobase/linking.st` (`PBLink`, `PBLinking`); a transaction has the new state
+  (`PBLinking isFineGrained:`). Sets, counted sets, lists and repeated-keys dictionaries were linked but recorded
+  `#whole` until Tasks 11 and 12 (Task 11 lifted it for all but lists); a linked write over an indexed collection
+  recorded or conflicted on `#whole` until Task 13. New module `src/protobase/linking.st` (`PBLink`, `PBLinking`); a transaction has the new state
   `#preparing` during its commit's preparation. New tests `tests/unit/precondition_dictionary.st` and
   `tests/unit/linked_collections.st`; 16 standalone scenarios left the pending list. The ERP demo's step 3
   (`examples/erp/3_tag.st`) now composes with the Python peer's tag, with no retry.
@@ -271,7 +276,8 @@ moving a program or a shared space to it.
   through the current's mutators) where they compared `merged_<kind>`; the benches' blind profiles (`tx_workload`
   'blind', M3, VB5, the cluster m3 and vb5 profiles) are re-pinned (P4-32). `tests/unit/bytes_pinned.st` re-pins
   the segment its blind write changes (P4-31). Scenarios: standalone pending 52 to 44; actors passing 5 to 30,
-  pending 1. The ERP tutorial's section 11 and the ERP demo's step 3 show the conflict and the retry.
+  pending 1. At Task 8 the ERP tutorial's section 11 and the ERP demo's step 3 showed the conflict and the retry;
+  since Task 9 (above) the demo's step 3 composes with no retry.
 - **An atom belongs to the storage of the transaction that made it** (phase 4, Task 8 fix round 1; `proto_db` rc6
   `_save_atom`; decision P4-34). `PBTransaction`'s factories (`newList`, `newDictionary`, `newHashDictionary`,
   `newSet`, `newCountedSet`, `newObject:`) bind the new atom to the space's storage, and a new version of an atom
@@ -281,7 +287,7 @@ moving a program or a shared space to it.
   saved atom of another storage is the same `PBUserError` where it was `PBValidationError`. An atom built with no
   transaction is still adopted by the storage that saves it. `docs/deviations.md` retires the entry "An atom has
   no transaction context"; the docs no longer describe the retired merge in the present tense, and the IVF lease
-  rule in `docs/not-done.md` is marked for re-measurement in Task 14.
+  rule in `docs/not-done.md` was marked for re-measurement, which Task 14 made (the rule is retired).
 
 ### Changed
 
@@ -449,8 +455,8 @@ moving a program or a shared space to it.
   `caughtUp:expected:` (`indexCatchUpRounds` 3), and `PBReadLog record:expected:in:` /
   `recordRange:covers:in:` for a log held in an Atom, which compute an escalation's base token once, outside the
   compare-and-swap. `PBConflictError` gains `unit`, `database` and
-  `text:unit:database:`; today's commit names the unit it compared (`#root`, `#whole` of a collection root,
-  `#cell`) and the database. 24 standalone concurrency scenarios now pass (pending 78 -> 54). Tests:
+  `text:unit:database:`; at Task 6 the commit named the unit it compared (`#root`, `#whole` of a collection root,
+  `#cell`) and the database (Task 8 replaced that commit, P4-26). 24 standalone concurrency scenarios now pass (pending 78 -> 54). Tests:
   `tests/unit/precondition_units.st`, `tests/unit/read_log.st`; 17 checklist rows ported, rules R6 to R9 and
   R66 covered.
 
