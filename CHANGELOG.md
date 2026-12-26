@@ -27,14 +27,21 @@ was a state of the development branch, never released.
   the `Float` fsum primitives (0.15.0 and 0.16.0). Its refusal reads "protoBaseST 0.6.0 requires protoST 0.19.0 or
   later (protoIO 0.8.0); this protoST lacks ...". On protoST 0.17.6 it names the five capabilities of 0.18.0 and
   0.19.0.
-- **Tested on:** the phase-4 verification (Task 24), on protoST 0.19.0 built from its tag against protoIO
-  0.8.0, with protoCore 3.7.1, one file at a time: the default suite on commit c44bb80, 494 test files passed, 0
-  failed, 0 skipped (examples 42, tests/conformance 45, tests/docs 14, tests/interop 57 on proto_db v2.0.0rc6 and
-  its numpy venv, tests/runner 1, tests/unit 328, tests/week0 7); the real-process cluster tests (`tests/cluster`,
-  5) and the timer audit (`tests/audit`, 81 files, `--audit`), all passed; the seeded simulator families at 10
-  to 50 seeds each (4 for `sim_round_rules.st`), all passed. `tests/interop/bench_py_tx_workload.sh`, added
-  after the suite run, passed on its own. On protoST 0.17.6 every `floor_*` test fails with the refusal above.
-  The tests added or changed after that run (Task 24 fix round 1, commit 2b1f482) passed on their own.
+- **Tested on:** the phase-4 verification (Task 24), on protoST 0.19.0 built from its tag against protoIO 0.8.0,
+  with protoCore 3.7.1, one file at a time: the default suite on commit c44bb80, 494 test files passed, 0 failed,
+  0 skipped (examples 42, tests/conformance 45, tests/docs 14, tests/interop 57 on proto_db v2.0.0rc6 and its
+  numpy venv, tests/runner 1, tests/unit 328, tests/week0 7); the real-process cluster tests (`tests/cluster`:
+  four that start processes, and `verify_rules.sh`) and the timer audit (`tests/audit`, 81 files, `--audit`), all
+  passed; the seeded simulator families at 10 to 50 seeds each (4 for `sim_round_rules.st`), all passed.
+  `tests/interop/bench_py_tx_workload.sh`, added after the suite run, passed on its own. On protoST 0.17.6 every
+  `floor_*` test fails with the refusal above. The tests added or changed after that run (Task 24 fix round 1,
+  commit 2b1f482; the release commit 07c29a5, which changed the six `floor_*` tests, `catalog_records.st` and two
+  source strings) passed on their own. After the phase-final review's fixes the suite ran again, one file at a
+  time, on the same protoST and protoCore: 501 test files (examples 42, tests/conformance 45, tests/docs 14,
+  tests/interop 59, tests/runner 1, tests/unit 333, tests/week0 7), 499 passed and 2 failed (`record_slots.st`,
+  `record_slots_subclasses.st`: a recursion the review's atom repr introduced, fixed in the same review, after
+  which both passed, with the six other files that name atoms in an error text); the strict checks with
+  `PHASE4_FINAL=1` (13 files) and the five `tests/cluster` files passed.
 - **The `proto_db` comparisons** need the rc6 venv (`tests/interop/setup_venv_rc6.sh`, `proto_db`
   `v2.0.0rc6`); the vector comparisons with numpy need `tests/interop/setup_venv_numpy.sh`, pinned to rc6 too.
 
