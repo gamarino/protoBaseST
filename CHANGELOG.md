@@ -40,8 +40,13 @@ was a state of the development branch, never released.
   time, on the same protoST and protoCore: 501 test files (examples 42, tests/conformance 45, tests/docs 14,
   tests/interop 59, tests/runner 1, tests/unit 333, tests/week0 7), 499 passed and 2 failed (`record_slots.st`,
   `record_slots_subclasses.st`: a recursion the review's atom repr introduced, fixed in the same review, after
-  which both passed, with the six other files that name atoms in an error text); the strict checks with
-  `PHASE4_FINAL=1` (13 files) and the five `tests/cluster` files passed.
+  which both passed, with the six other files that name atoms in an error text; the first slices of that run
+  were on b81366b, before the stub fix, and only those eight files re-ran after it). After the re-review's
+  fixes the whole suite ran again on the final source (commit 30cef99; this commit changes only this
+  file), one file at a time, on the same protoST and protoCore: 503 test files (examples 42, tests/conformance
+  45, tests/docs 14, tests/interop 59, tests/runner 1, tests/unit 335, tests/week0 7), 503 passed, 0 failed,
+  0 skipped; the strict checks with `PHASE4_FINAL=1` (13 files), the five `tests/cluster` files and
+  `tests/docs` (14 files, after this text) passed. The timer audit and the seeded families were not re-run.
 - **The `proto_db` comparisons** need the rc6 venv (`tests/interop/setup_venv_rc6.sh`, `proto_db`
   `v2.0.0rc6`); the vector comparisons with numpy need `tests/interop/setup_venv_numpy.sh`, pinned to rc6 too.
 
