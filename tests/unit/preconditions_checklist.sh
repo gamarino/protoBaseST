@@ -24,8 +24,8 @@
 #     added or changed (the function's source, decorators included, differs, or a module-level list
 #     that parametrizes it does: test_errors.py).
 #
-# PHASE4_FINAL=1 (the phase-4 verification, plan Task 24) makes a row deferred to a task of the plan an
-# error; rows deferred to phase-5 or phase-7 stay. The checkout is only read; without one at the
+# PHASE4_FINAL=1 (the default of tests/run_tests.sh since phase 4 closed; 0 by hand or as a developer
+# override) makes a row deferred to a task of the plan an error; rows deferred to phase-5 or phase-7 stay. The checkout is only read; without one at the
 # default path, and none named, the check is skipped (exit 77). A .sh test names its check labels in
 # lines `preconditions_check '<label>'`.
 set -u

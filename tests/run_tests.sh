@@ -21,8 +21,8 @@
 #                   default path is missing and nobody named one, and fails when the checkout was
 #                   named explicitly but is missing or wrong. A caller may set
 #                   PROTOBASE_REPO_EXPLICIT itself; the runner keeps a value it is given.
-#   PHASE2_FINAL, PHASE3_FINAL, STRICT
-#                   the final modes of the closed phases' checklists and of
+#   PHASE2_FINAL, PHASE3_FINAL, PHASE4_FINAL, STRICT
+#                   the final modes of the closed phases' checklists and rule map and of
 #                   tests/conformance/rc6_sections.sh; 1 (on) unless the caller sets 0
 #   RUN_TIMEOUT     seconds allowed per test (default 600: the simulator tests of the cluster
 #                   take up to about 4 minutes each on a loaded machine)
@@ -80,7 +80,7 @@ export STPATH="$REPO/src${STPATH:+:$STPATH}"
 # The closed phases' final modes are the default (finding N7 of the phase-3 final review): a checklist row
 # re-deferred to a closed phase's task, or a 'planned:' row of rc6_sections.tsv, fails a default run. A caller
 # may set any of them to 0, as a phase's own work in progress does for its rows.
-export PHASE2_FINAL="${PHASE2_FINAL-1}" PHASE3_FINAL="${PHASE3_FINAL-1}" STRICT="${STRICT-1}"
+export PHASE2_FINAL="${PHASE2_FINAL-1}" PHASE3_FINAL="${PHASE3_FINAL-1}" PHASE4_FINAL="${PHASE4_FINAL-1}" STRICT="${STRICT-1}"
 TIMEOUT="${RUN_TIMEOUT:-600}"
 
 AUDIT="$REPO/tests/audit"

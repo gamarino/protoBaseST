@@ -14,9 +14,10 @@
 #   deferred phase-5 <reason>   a later phase of the programme maps it; a reason of at least six words;
 #                    tests is '-'
 #   n/a <reason>     it does not apply to the port; a reason of at least six words; tests is '-'
-# PHASE4_FINAL=1 (default 0) also refuses "planned:" rows: the check of the last task of the phase.
-# STRICT, which tests/run_tests.sh sets, is not read, so the map passes in the suite while planned rows
-# remain. A real map error (an unknown task, a malformed row, a missing rule) fails in every mode.
+# PHASE4_FINAL=1 also refuses "planned:" rows. Phase 4 is closed, so tests/run_tests.sh sets it to 1 by
+# default, as it does PHASE2_FINAL and PHASE3_FINAL: a "planned:" row fails the suite. PHASE4_FINAL=0 is a
+# developer override (and the default of a run by hand, outside the runner). STRICT is not read. A real map
+# error (an unknown task, a malformed row, a missing rule) fails in every mode.
 # The checkout is only read; without one at the default path, and none named, the check is skipped
 # (exit 77).
 set -u
