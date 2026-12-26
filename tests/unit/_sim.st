@@ -673,6 +673,11 @@ PBSimChecker >> checkSafe
                             aBlock's answer over those seeds, for a check whose answer does
                             not depend on the seed (one answer, or the seeds that differ).
    PBSimSoak count          nil without the variable, else n.
+   PBSimSoak slice          { j. m } from PBST_SIM_SEED_SLICE='j/m' (0 <= j < m; default 0/1): the soak's
+                            seeds of a block are split into m slices of n, run one per process, and
+                            slice j is the block's seeds j*n+1 to (j+1)*n of its m*n (a block is then
+                            (first - 1) // k of size m*n, so slices of a split family stay disjoint).
+                            Set without PBST_SIM_SEEDS it fails.
  A value that is not a positive integer fails loudly (a soak that silently ran the defaults would
  claim seeds it never ran). Only product-rule families take it; a plant's seeds stay fixed (a
  plant must be caught, and is, on its own seeds)."
@@ -687,16 +692,31 @@ PBSimSoak class >> count
     ^ Error signal: 'PBST_SIM_SEEDS must be a positive integer, not ' , text printString].
   ^ n.
 
+PBSimSoak class >> slice
+  | text parts j m |
+  text := Smalltalk getenv: 'PBST_SIM_SEED_SLICE'.
+  (text isNil or: [text isEmpty]) ifTrue: [^ #(0 1)].
+  self count isNil ifTrue: [^ Error signal: 'PBST_SIM_SEED_SLICE is set without PBST_SIM_SEEDS'].
+  parts := text subStrings: '/'.
+  (parts size = 2 and: [(text occurrencesOf: $/) = 1 and: [parts allSatisfy: [:x | x notEmpty and: [x allSatisfy: [:d | d isDigit]]]]])
+    ifFalse: [^ Error signal: 'PBST_SIM_SEED_SLICE must be j/m with 0 <= j < m, not ' , text printString].
+  j := parts first asInteger.
+  m := parts last asInteger.
+  (m > 0 and: [j < m]) ifFalse: [^ Error signal: 'PBST_SIM_SEED_SLICE must be j/m with 0 <= j < m, not ' , text printString].
+  ^ { j. m }.
+
 PBSimSoak class >> seeds: aList
-  | n list k block |
+  | n list k block slice first |
   list := aList asArray.
   n := self count.
   n isNil ifTrue: [^ list].
   k := list size.
   (k > 0 and: [list = (list first to: list last) asArray]) ifFalse: [
     ^ Error signal: 'PBSimSoak seeds: a contiguous seed list was expected, not ' , list printString].
+  slice := self slice.
   block := list first - 1 // k.
-  ^ (block * n + 1 to: block * n + n) asArray.
+  first := block * n * slice last + (slice first * n) + 1.
+  ^ (first to: first + n - 1) asArray.
 
 "What aBlock answers for each seed of seeds: aList, for a check whose expected answer does not
  depend on the seed: the first seed's answer when every seed answers the same (so the default

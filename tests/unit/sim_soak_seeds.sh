@@ -30,6 +30,20 @@ expect 'with n = 3, the second half of a split family is 4..6' "$(probe 3 '(PBSi
 expect 'with n = 3, a single seed 2 is 4..6' "$(probe 3 '(PBSimSoak seeds: #(2)) printString')" '#(4 5 6)'
 expect 'same:over: answers the one answer of every seed' "$(probe 3 '(PBSimSoak same: [:n | n > 0] over: #(1)) printString')" 'true'
 expect 'same:over: names the seeds that differ' "$(probe 3 '(PBSimSoak same: [:n | n odd] over: #(1)) printString')" '#(#differs true #(#(2 false)))'
+slice() {   # slice <PBST_SIM_SEEDS> <PBST_SIM_SEED_SLICE> <expression>
+    printf "Import from: 'protobase'.\nImport from: '_sim'.\n%s\n" "$3" > "$probe_file"
+    (cd "$HERE" && PBST_SIM_SEEDS="$1" PBST_SIM_SEED_SLICE="$2" "$PROTOST" --print-last "$probe_file" 2>&1)
+}
+expect 'slice 0/1 is the unsliced soak' "$(slice 3 0/1 '(PBSimSoak seeds: (101 to: 200)) printString')" '#(4 5 6)'
+expect 'slice 2/4 of n = 3 from 1 is 7..9' "$(slice 3 2/4 '(PBSimSoak seeds: #(1)) printString')" '#(7 8 9)'
+expect 'slices of a split family stay disjoint: the second half, slice 0/4, starts after the first half' \
+    "$(slice 3 0/4 '(PBSimSoak seeds: (101 to: 200)) printString')" '#(13 14 15)'
+expect 'the four slices of 1 cover 1..12' \
+    "$(for j in 0 1 2 3; do slice 3 $j/4 '(PBSimSoak seeds: #(1)) printString' | tail -n 1; done | tr -d '\n')" '#(1 2 3)#(4 5 6)#(7 8 9)#(10 11 12)'
+got="$(slice 3 4/4 'PBSimSoak slice printString')"
+[[ "$got" == *"PBST_SIM_SEED_SLICE must be j/m"* ]] && echo "ok: a slice past the last fails" || { echo "FAILED: slice 4/4: [$got]"; fail=1; }
+got="$(printf "Import from: 'protobase'.\nImport from: '_sim'.\nPBSimSoak slice printString\n" > "$probe_file"; cd "$HERE" && env -u PBST_SIM_SEEDS PBST_SIM_SEED_SLICE=0/2 "$PROTOST" --print-last "$probe_file" 2>&1)"
+[[ "$got" == *"without PBST_SIM_SEEDS"* ]] && echo "ok: a slice without a count fails" || { echo "FAILED: slice without count: [$got]"; fail=1; }
 got="$(probe 12x 'PBSimSoak count printString')"
 [[ "$got" == *"PBST_SIM_SEEDS must be a positive integer"* ]] && echo "ok: a malformed value fails" || { echo "FAILED: a malformed value: [$got]"; fail=1; }
 got="$(probe 0 'PBSimSoak count printString')"

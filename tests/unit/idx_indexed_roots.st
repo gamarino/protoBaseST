@@ -8,7 +8,7 @@
  (1) test_appends_to_an_indexed_list: 4 actors append 10 records each to an indexed PBList root
  (a read of the root, then appendLast: on it: since phase 4, Tasks 12 and 13, the root read is a linked
  list, so an append a concurrent commit overtook is reapplied at commit with its precomputed index keys, rc6
- R34; a Task 24 probe counted 10 attempts for 10 appends per actor). The list holds every record exactly once, each actor's in its own order, 40 commits
+ R34). The list holds every record exactly once, each actor's in its own order, 40 commits
  were counted, and both indexes validate and answer like a scan (every key's countOfKey: equals
  the occurrences a scan finds). (2) test_linked_set_at_on_an_indexed_dictionary: 4 actors each
  write 15 times into an indexed PBDictionary root, a read-modify-write that sets one key of its own
@@ -16,8 +16,9 @@
  concurrent commit overtook is reapplied, unless that commit wrote the same shared key, which conflicts
  and run: retries. Every own key holds what its writer wrote,
  a shared key one of the values written to it, the seed is kept, 60 commits were counted, and the
- indexes validate and answer like a scan. (3)
- test_weights_are_exact_after_concurrent_merges_and_retries: 4 actors, two
+ indexes validate and answer like a scan. (3) the
+ shape of test_weights_are_exact_after_concurrent_merges_and_retries left to the scheduler (the port with rc6's
+ forced overlap and its count of reapplications is tests/unit/idx_weights_overlap.st): 4 actors, two
  writers that read nothing but the root they change (a linked root whose intentions are reapplied at
  commit, R34, as in rc6) and two
  read-modify-writers (inserts, updates of the indexed field, removals, and

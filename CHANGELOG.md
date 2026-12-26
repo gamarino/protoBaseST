@@ -37,6 +37,18 @@
 
 ### Added
 
+- **Verifier coverage of the spaces phase 4 writes** (phase 4, Task 24 fix round 1). New
+  `tests/interop/st_reapplied_to_py.sh`: a space whose commits went through reapplication under forced overlap
+  (written by `tests/unit/idx_weights_overlap.st`, 96 to 107 reapplied commits a run) passes proto_db rc6's
+  verifier, and its dump equals protoBaseST's (`compare_dumps.py --exact`). `standalone_into_cluster.sh` now also
+  compares the dumps of the converted cluster space, and `unique_index_bytes.sh` runs the verifier and the dump
+  comparison over protoBaseST's space with a unique index; before, those two checked the content another way.
+- **`PBST_SIM_SEED_SLICE=j/m`** (`tests/unit/_sim.st`, `PBSimSoak slice`): a soak of `PBST_SIM_SEEDS=n` per
+  process can be split into m disjoint slices, slice j running a family's seeds j*n+1 to (j+1)*n of its m*n,
+  so a deep soak of a slow family fits the 600 s run limit. `tests/unit/sim_soak_seeds.sh` checks the mapping,
+  the disjoint halves of a split family and the refusals (red on the old `_sim.st`). With it, `sim_round_rules.st`
+  ran 300 seeds (75 slices of 4) and `sim_permits.st` 300 (6 of 50), all passing.
+
 - **The phase-4 checklists are closed in their final mode** (phase 4, Task 24). `PHASE4_FINAL=1` found eight rows
   their tasks had left open: three of `preconditions_checklist.tsv` (rc6 `test_every_table_row_has_a_scenario`,
   `test_concurrency_scenarios`, `test_protocol_version_17`), three of `queries_checklist.tsv` (the indexed-root
@@ -44,8 +56,13 @@
   `precondition_rules.tsv` (P-A, R70). The scenario rows name the checks that already ran (labels added to
   `concurrency_scenarios.st` and `concurrency_scenarios_cluster.sh`); `cluster_messages.st` ports rc6's
   `test_protocol_version_17` (a query message carries v 17; v 15 and 16 are refused; red on a decoder that
-  accepted them); the indexed-root rows name `idx_indexed_roots.st`, whose writers read linked roots since Tasks
-  9-13 (its header said otherwise); P-A names `serializability.st`; R70's sixth item, that a compaction must keep
+  accepted them); the two indexed-root rows of `test_indexed_roots.py` name `idx_indexed_roots.st`, whose writers
+  read linked roots since Tasks 9-13 (its header said otherwise); `test_weights_are_exact_after_concurrent_merges_
+  and_retries` is ported with rc6's forced overlap by the new `idx_weights_overlap.st` (fix round 1): six workers'
+  changes made in steps whose transactions all open before any of them commits, so every commit but a step's first
+  meets a newer root; it asserts that the reapplication path ran (the space's commit trace counts the `#reapplied`
+  events: 97 in 120 changes) and that every index's weights are exact on every snapshot, and it fails without the
+  overlap (0 reapplications) and on a mutant that drops the reapplied index delta; P-A names `serializability.st`; R70's sixth item, that a compaction must keep
   the base of every open transaction readable, was missing from the concept page and is added, and
   `tests/docs/r70_documentation.sh` checks all six.
   `rc6_sections.tsv`'s phase-4 rows now name their tests (`cluster.messages`: `tests/conformance/messages.st`;

@@ -4,7 +4,8 @@
 # attribute after member_tokens, and an index without it reads as not unique).
 #   1. protoBaseST writes a space (a version-7 root, phase 4 Task 17) holding the Dictionary d, with the unique index u and the
 #      plain index p on the element; rc6 reads it: u is unique, p is not, a duplicate of u is refused
-#      (ProtoValidationError), a new key is committed and read back.
+#      (ProtoValidationError), a new key is committed and read back. Before that, rc6's verifier accepts the space
+#      and its dump equals protoBaseST's (compare_dumps.py --exact; Task 24 fix round 1).
 #   2. rc6 writes the same space (a version-7 root); protoBaseST reads it: u is unique and holds unique as its
 #      last state field, p holds none, a duplicate is refused (PBValidationError) in its own view; then
 #      protoBaseST commits a new key over it (P4-53, which refused that commit until Task 17, is lifted), the
@@ -90,6 +91,12 @@ py() { PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$TMP/py.py" "$2" "$1" 2> "$TMP/py
 # 1. protoBaseST writes, rc6 reads and commits.
 got="$(st "$TMP/st-space" write)"
 [[ "$got" == "written version 7" ]] || fail "protoBaseST wrote '$got', not a version-7 root: $(head -c 600 "$TMP/st-write.err")"
+PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$HERE/py_verify.py" "$TMP/st-space" --out "$TMP/st-space.py.json" > "$TMP/verify.out" 2>&1 \
+    || fail "rc6's verifier refused protoBaseST's space: $(tail -n 3 "$TMP/verify.out")"
+(cd "$HERE" && "$PROTOST" _st_rc6_dump.st "$TMP/st-space" "$TMP/st-space.st.json" > "$TMP/st-dump.out" 2>&1) \
+    || fail "_st_rc6_dump.st exited $?: $(tail -n 3 "$TMP/st-dump.out")"
+PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$HERE/compare_dumps.py" "$TMP/st-space.py.json" "$TMP/st-space.st.json" --exact \
+    || fail "rc6's dump of protoBaseST's space differs from protoBaseST's"
 got="$(py "$TMP/st-space" read)"
 [[ "$got" == "u True p False duplicate refused keys a,b" ]] \
     || fail "rc6 reads protoBaseST's unique index as '$got': $(head -c 600 "$TMP/py-read.err")"
