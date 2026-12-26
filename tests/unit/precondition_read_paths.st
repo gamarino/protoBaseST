@@ -1,4 +1,4 @@
-"EXPECT: ok 84"
+"EXPECT: ok 98"
 "Every read path of the upper layers records through the precondition model (phase 4, Task 15; proto_db
  v2.0.0rc6 spec R21, R22, R67, R68, A-2; Review Focus 1), ported from tests/unit/test_read_paths.py, with
  test_linked_collections.py::test_query_on_a_linked_collection_records_whole.
@@ -49,7 +49,7 @@ PathReads class >> first: anInteger of: aDictionary after: aKey
     out size = anInteger ifTrue: [^ out asArray]].
   ^ out asArray.
 
-| c base n newSpace modes mode space db whole group seed write report one e conflictUnit commits reads a d
+| c base n newSpace modes mode space db whole group range seed write report one e conflictUnit commits reads a d
   plan before pager outcome paths |
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-read-paths-' , Smalltalk pid printString , '-'
@@ -165,16 +165,27 @@ modes do: [:m |
 
   "--- Review Focus 1: one case per read path; a concurrent change of what was read conflicts naming the unit
    or the range, a change outside it commits. Each path: { name. the read. a change inside. the unit kind
-   expected. a change outside, or nil when the path reads the whole collection }. ---"
+   expected. a change outside, or nil when the path reads the whole collection. the unit expected }. The
+   expected units are rc6's (dictionaries.py _record_window: KeyRange(root, None, None, last, True, True) for
+   a window not reaching the end; keys(after=k): KeyRange(root, None, k, key, True, True) widened per key and
+   to None when exhausted; the lookup's group of key 1 in index 'e'), so a range too wide or too narrow, or
+   another group, fails here. ---"
+  range := [:low :high | PBUnit kind: #range root: 'd'
+    key: (PBKeyRange root: 'd' index: nil low: (low ifNotNil: [:k | PBKeys orderKey: k])
+      high: (high ifNotNil: [:k | PBKeys orderKey: k]) lowInclusive: true highInclusive: true) index: nil].
   paths := {
-    { 'a PBQuery lookup'. [:dd | ((PBQuery from: dd) where: one) asArray]. { 'x' -> 1 }. #indexGroup. { 'b' -> 7 } }.
-    { 'a pager over a scan'. [:dd | (PBPager on: dd pageSize: 2) page: 1]. { 'b' -> 7 }. #whole. nil }.
-    { 'a pager over a lookup'. [:dd | (((PBQuery from: dd) where: one) pagerSize: 1) page: 0]. { 'x' -> 1 }. #indexGroup. { 'b' -> 7 } }.
+    { 'a PBQuery lookup'. [:dd | ((PBQuery from: dd) where: one) asArray]. { 'x' -> 1 }. #indexGroup. { 'b' -> 7 }.
+      group value: 'd' value: 'e' value: 1 }.
+    { 'a pager over a scan'. [:dd | (PBPager on: dd pageSize: 2) page: 1]. { 'b' -> 7 }. #whole. nil. whole value: 'd' }.
+    { 'a pager over a lookup'. [:dd | (((PBQuery from: dd) where: one) pagerSize: 1) page: 0]. { 'x' -> 1 }. #indexGroup. { 'b' -> 7 }.
+      group value: 'd' value: 'e' value: 1 }.
     { 'a planner window'. [:dd | (PBPlanner plan: dd where: nil orderBy: nil limit: 1 offset: 1) execute asArray].
-      { 'aa' -> 3 }. #range. { 'z' -> 4 } }.
-    { 'a PBQuery window'. [:dd | (((PBQuery from: dd) skip: 1) take: 1) asArray]. { 'a' -> 8 }. #range. { 'z' -> 4 } }.
-    { 'keysAfter:'. [:dd | dd keysAfter: 'b']. { 'z' -> 4 }. #range. { 'a' -> 8 } }.
-    { 'keysAfter:do: left early'. [:dd | PathReads first: 1 of: dd after: 'a']. { 'b' -> 7 }. #range. { 'c' -> 8 } } }.
+      { 'aa' -> 3 }. #range. { 'z' -> 4 }. range value: nil value: 'b' }.
+    { 'a PBQuery window'. [:dd | (((PBQuery from: dd) skip: 1) take: 1) asArray]. { 'a' -> 8 }. #range. { 'z' -> 4 }.
+      range value: nil value: 'b' }.
+    { 'keysAfter:'. [:dd | dd keysAfter: 'b']. { 'z' -> 4 }. #range. { 'a' -> 8 }. range value: 'b' value: nil }.
+    { 'keysAfter:do: left early'. [:dd | PathReads first: 1 of: dd after: 'a']. { 'b' -> 7 }. #range. { 'c' -> 8 }.
+      range value: 'a' value: 'b' } }.
   paths do: [:path | | label |
     label := 'Review Focus 1, ' , (path at: 1) , ' [' , mode , ']'.
     seed value: db value: { 'a' -> 1. 'b' -> 2. 'c' -> 1 }.
@@ -184,6 +195,8 @@ modes do: [:m |
     outcome := conflictUnit value: a.
     c that: label , ': a change of what was read conflicts on its ' , (path at: 4)
       is: (outcome isNil ifTrue: [nil] ifFalse: [{ outcome kind. outcome root }]) equals: { path at: 4. 'd' }.
+    c that: label , ': the conflict names the unit or range read, with its index, key and bounds'
+      is: outcome equals: (path at: 6).
     (path at: 5) isNil ifFalse: [
       seed value: db value: { 'a' -> 1. 'b' -> 2. 'c' -> 1 }.
       a := db newTransaction.

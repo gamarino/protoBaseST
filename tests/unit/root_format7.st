@@ -180,7 +180,13 @@ space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
  tr := db newTransaction.
  c that: 'v7: both commits read back' is: { tr getRootObject: 'first'. tr getRootObject: 'second' } equals: #(1 2)]
   ensure: [space close].
-c that: 'v7: the segments protoBaseST wrote are version 4' is: ((headers value: dir) includes: 4) equals: true.
+"Only the segments protoBaseST added are checked: the rc6 space already holds a version-4 segment (and a
+ version-6 one), so a check over every header could not see a new segment written at the root's version."
+c that: 'v7: the segments protoBaseST added are version 4 (at least one)'
+  is: ([:names | ((dir files select: [:f | (f basename endsWith: '.seg') and: [(names includes: f basename) not]])
+      collect: [:f | (PBSegmentHeader decode: f binaryContents) version]) asSet asArray]
+    value: (data collect: [:p | p key]))
+  equals: #(4).
 c that: 'v7: the existing segment bytes are unchanged' isTrue: (unchanged value: dir value: data).
 
 "=== a version-8 space written by proto_db v2.0.0rc6: its root is never lowered ==="
