@@ -6,8 +6,9 @@
 # tree (STPATH=<work>/v050/src) opens it, reads the committed value, and every write is refused with
 # PBNotSupportedError whose text is exactly the v0.5.0 tree's own PBFormat writeRefusalFor: 7 (printed by that tree,
 # never copied here): a transaction's commit and newDatabase:. Every file of the space is byte-identical afterwards
-# (SHA-256), and the root is still version 7. The work directory is made with mktemp -d under ${PBST_SCRATCH:-$TMPDIR}
-# and left in place (nothing is deleted). Every step is a process run to completion; nothing depends on timing.
+# (SHA-256), and the root is still version 7. The work directory is made with mktemp -d under $WORK/scratch
+# when WORK is set (the phase workspace), else under tests/interop/out (the one scratch convention of
+# tests/interop, final review M6), and left in place (nothing is deleted). Every step is a process run to completion; nothing depends on timing.
 # Exit 77 without the tag v0.5.0 or git.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,7 +17,10 @@ PROTOST="${PROTOST:-protost}"
 fail() { echo "FAIL: $*"; exit 1; }
 command -v git > /dev/null 2>&1 || { echo "SKIP: git not found"; exit 77; }
 git -C "$REPO" rev-parse -q --verify refs/tags/v0.5.0 > /dev/null 2>&1 || { echo "SKIP: no tag v0.5.0"; exit 77; }
-WORKDIR="$(mktemp -d "${PBST_SCRATCH:-${TMPDIR:-/tmp}}/v050-refuses-v7.XXXXXX")" || fail "mktemp -d"
+ROOT="${WORK:+$WORK/scratch}"
+ROOT="${ROOT:-$HERE/out}"
+mkdir -p "$ROOT" || fail "cannot create $ROOT"
+WORKDIR="$(mktemp -d "$ROOT/v050-refuses-v7.XXXXXX")" || fail "mktemp -d under $ROOT"
 mkdir -p "$WORKDIR/v050" "$WORKDIR/run" || fail "cannot make $WORKDIR"
 git -C "$REPO" archive v0.5.0 src | tar -x -C "$WORKDIR/v050" || fail "cannot extract v0.5.0 src"
 SPACE="$WORKDIR/space"

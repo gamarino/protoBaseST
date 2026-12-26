@@ -42,7 +42,9 @@ ROOT="${ROOT:-$HERE/out}"
 mkdir -p "$ROOT" || fail "cannot create $ROOT"
 STAGE="$(mktemp -d "$ROOT/rkd-v4-seeds.XXXXXX")" || fail "cannot create a work directory under $ROOT"
 
-# The space, written by rc4 (the interop venv's interpreter, its proto_db on the path).
+# The space, written by rc4 (the interop venv's interpreter, its proto_db on the path). Deterministic below is a
+# hand copy of rc6 tests/conformance/generate.py _Deterministic, not the extracted module: it patches rc4's module
+# names (proto_db's uuid4 and clock as rc4 imports them), which generate.py, written for rc6's, does not name.
 (cd "$STAGE" && PYTHONDONTWRITEBYTECODE=1 "$PY" -c '
 import datetime, sys, uuid
 from unittest import mock

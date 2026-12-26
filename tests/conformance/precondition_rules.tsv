@@ -16,10 +16,9 @@ R13	covered	tests/unit/precondition_transactions.st,tests/unit/precondition_muta
 R14	covered	tests/unit/precondition_list.st,tests/unit/linked_collections.st,list_insert_at_takes_the_whole_list,list_append_first_takes_the_whole_list
 R15	covered	tests/unit/precondition_list.st,tests/unit/delta_equivalence.st,list_set_at_same_position_conflicts,list_set_at_other_positions_compose
 R16	covered	tests/unit/precondition_list.st,list_insert_at_takes_the_whole_list
-# R17: the positional reads themselves are covered by tests/unit/dict_positions.st (Task 7); their recording ("they are
-# reads", #whole on a linked version, row 6.linked.key_at_position_position_of) is Task 9's, and the scenarios
-# key_at_position_takes_the_whole_collection and position_of_takes_the_whole_collection pass today only through the
-# old whole-root recording.
+# R17: the positional reads are covered by tests/unit/dict_positions.st; their recording ("they are reads", #whole on
+# a linked version, row 6.linked.key_at_position_position_of) by tests/unit/precondition_dictionary.st; the scenarios
+# key_at_position_takes_the_whole_collection and position_of_takes_the_whole_collection pass through that recording.
 R17	covered	tests/unit/dict_positions.st,tests/unit/precondition_dictionary.st
 R18	covered	tests/unit/precondition_dictionary.st,tests/unit/linked_collections.st
 R19	covered	tests/unit/precondition_list.st

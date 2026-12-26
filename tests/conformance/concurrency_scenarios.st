@@ -22,7 +22,7 @@
  Each scenario runs on a new space with the database 'db' (rc6 new_database_once): its base is seeded in one
  transaction; A and B are opened on it; A's operations run, then B's; the two commit in the scenario's order.
  When a conflict is expected, the second commit must signal PBConflictError, whose unit (PBConflictError >>
- unit asDictionary) holds the expected fields (compared as rc6's exact JSON text, so 10 is not 10.0), whose
+ unit asDictionary) holds the expected fields (compared as exact JSON text, stricter than rc6's ==: 10 is not 10.0, P4-93), whose
  database is 'db', and the state after it must be the first commit's, as exact text. When a state is
  expected, the final state must be it, as exact text. An operation or a selector protoBaseST does not
  understand yet (keyAtPosition:, positionOf:, ...), and any error, makes the scenario
@@ -69,6 +69,12 @@ dir := here / 'vectors-concurrency'.
 pendingPath isNil ifTrue: [pendingPath := (here / 'concurrency_scenarios_pending.tsv') pathString].
 
 "--- the vendored files, their digests and counts ---"
+"The scenarios are vendored twice, on purpose (final review M18): rc6/concurrency_scenarios.json is a file of the
+ rc6 manifest's whole vendoring (pinned with the manifest), vectors-concurrency/scenarios.json the copy pinned with
+ rc6's state texts (SHA256SUMS). They must stay byte-identical."
+(here / 'rc6' / 'concurrency_scenarios.json') exists ifTrue: [
+  (here / 'rc6' / 'concurrency_scenarios.json') binaryContents = (dir / 'scenarios.json') binaryContents ifFalse: [
+    problems add: 'vectors-concurrency/scenarios.json differs from the rc6 manifest''s rc6/concurrency_scenarios.json']].
 sums := (dir / 'SHA256SUMS') contents lines reject: [:l | l isEmpty].
 sums size = 2 ifFalse: [problems add: 'SHA256SUMS lists ' , sums size printString , ' files, not 2'].
 sums do: [:line | | digest file |
@@ -121,6 +127,8 @@ pending := Dictionary new.
 ((pendingPath asFileReference contents lines reject: [:l | l isEmpty or: [l beginsWith: '#']])
     collect: [:l | l subStrings: (String with: Character tab)]) do: [:row |
   row size = 4 ifFalse: [problems add: 'a pending row without four columns: ' , (Character space join: row)].
+  (row size = 4 and: [(#('standalone' 'group' 'cluster') includes: (row at: 1)) not]) ifTrue: [
+    problems add: 'a pending row of an unknown mode: ' , (row at: 1)].
   (row size = 4 and: [(row at: 1) = mode]) ifTrue: [
     (names includes: (row at: 2)) ifFalse: [problems add: 'a pending row names no scenario: ' , (row at: 2)].
     (pending includesKey: (row at: 2)) ifTrue: [problems add: 'two pending rows for ' , (row at: 2)].
@@ -136,7 +144,15 @@ notApplicable := (scenarios select: [:s | ((pending at: (s at: 'name') ifAbsent:
 notApplicable size = 5 ifFalse: [problems add: notApplicable size printString , ' n/a rows, not the 5 of P4-10'].
 
 "--- the scenarios ---"
-base := FileSystem temp / ('pbst-concurrency-scenarios-' , mode , '-' , Smalltalk pid printString).
+"The scenario spaces go under $WORK/scratch when WORK is set (the phase workspace), else under tests/conformance/out
+ (the scratch convention of tests/interop, applied to this directory: final review M6), in a directory new to this
+ run (the mode, the pid and the microsecond clock), refused if it exists. It is kept (the end-of-phase cleanup lists
+ the roots)."
+base := ((Smalltalk getenv: 'WORK') ifNil: [''] ifNotNil: [:w | w]) isEmpty
+  ifTrue: [here / 'out']
+  ifFalse: [(Smalltalk getenv: 'WORK') asFileReference / 'scratch'].
+base := base / ('concurrency-scenarios-' , mode , '-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+base exists ifTrue: [('FAIL the scenario directory ' , base pathString , ' exists already') displayNl. Smalltalk exit: 1].
 base ensureCreateDirectory.
 ran := 0.
 failing := OrderedCollection new.
@@ -146,6 +162,9 @@ scenarios do: [:s | | name outcome |
   name := s at: 'name'.
   (notApplicable includes: name) ifFalse: [
     ran := ran + 1.
+    "In the cluster mode each name goes to stderr before its scenario runs, so a run its shell bounds names the
+     scenario it stopped in (final review M7.2; the frozen clock freezes the request waits too)."
+    mode = 'cluster' ifTrue: [[Stdio stderr nextPutAll: 'cluster scenario: ' , name; lf; flush] on: Error do: [:e | nil]].
     outcome := (ScenarioRun new mode: mode; yourself) runScenario: s in: base / name.
     verbose ifTrue: [(name , ': ' , (outcome isNil ifTrue: ['passes'] ifFalse: [outcome])) displayNl].
     outcome isNil

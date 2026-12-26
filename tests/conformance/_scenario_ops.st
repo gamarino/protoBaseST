@@ -438,18 +438,30 @@ GroupModePublisher >> publishGroup: entries
  file by the runner's RUN_TIMEOUT, never pass."
 Object subclass: #ScenarioCluster instanceVariableNames: 'network peers nodes spaces frozen'.
 
+"A cluster built, not started (startIn:), so a caller holds it before any node runs and its shutdown stops
+ whatever startIn: started, even when startIn: signals part way (final review M7.3)."
+ScenarioCluster class >> new
+  ^ self basicNew.
+
 ScenarioCluster class >> in: aDirectory
-  ^ self basicNew setUpIn: aDirectory.
+  ^ self new startIn: aDirectory.
+
+ScenarioCluster >> startIn: aDirectory
+  ^ self setUpIn: aDirectory.
 
 ScenarioCluster >> setUpIn: aDirectory
+  nodes := OrderedCollection new.
+  spaces := OrderedCollection new.
   frozen := Time microsecondClockValue.
   network := PBInProcessNetwork new.
   peers := (1 to: 3) asArray collect: [:i | PBPeer nodeId: 'n' , (i - 1) printString host: '127.0.0.1' port: 7300 + i].
-  nodes := peers collect: [:p | PBClusterCoordinator nodeId: p nodeId peers: peers options: (Dictionary new
-    at: #clock put: [frozen]; at: #startupGrace put: 0; at: #transport put: network endpoint;
-    at: #seed put: (peers indexOf: p) + 11; yourself)].
-  nodes do: [:n | n start].
-  spaces := nodes collect: [:n | PBObjectSpace storage: (PBFileStorage clusterPath: aDirectory pathString) coordinator: n].
+  peers do: [:p | | n |
+    n := PBClusterCoordinator nodeId: p nodeId peers: peers options: (Dictionary new
+      at: #clock put: [frozen]; at: #startupGrace put: 0; at: #transport put: network endpoint;
+      at: #seed put: (peers indexOf: p) + 11; yourself).
+    n start.
+    nodes add: n].
+  nodes do: [:n | spaces add: (PBObjectSpace storage: (PBFileStorage clusterPath: aDirectory pathString) coordinator: n)].
 
 "n0's space: the scenario's."
 ScenarioCluster >> space
@@ -472,10 +484,16 @@ ScenarioCluster >> awaitRejoins
     (Future after: 10) wait].
   ^ true.
 
-"Every space closed and every node stopped (waited, 60 s each at most); never signals."
+"Every space closed and every node stopped (waited, 60 s each at most), those startIn: started only; never
+ signals, and answers the errors it met, in order, as texts (empty when none: final review M7.4)."
 ScenarioCluster >> shutdown
-  spaces do: [:s | [s close] on: Error do: [:e | e return: nil]].
-  nodes do: [:n | [n stop waitWithin: 60000] on: Error do: [:e | e return: nil]].
+  | errors |
+  errors := OrderedCollection new.
+  spaces isNil ifFalse: [spaces do: [:s | [s close] on: Error do: [:e |
+    errors add: 'closing a space: ' , e class name , ': ' , e messageText printString. e return: nil]]].
+  nodes isNil ifFalse: [nodes do: [:n | [n stop waitWithin: 60000] on: Error do: [:e |
+    errors add: 'stopping ' , n nodeId , ': ' , e class name , ': ' , e messageText printString. e return: nil]]].
+  ^ errors asArray.
 
 Object subclass: #ScenarioRun instanceVariableNames: 'mode'.
 
@@ -525,26 +543,36 @@ ScenarioRun >> runScenario: aScenario in: aDirectory
  recovery round ran (on the frozen clock no grant ends and no term becomes suspect). The cluster is stopped
  after it, whatever its outcome."
 ScenarioRun >> runClusterScenario: aScenario in: aDirectory
-  | kit |
-  ^ [kit := ScenarioCluster in: aDirectory.
-     [kit awaitRejoins
+  | kit outcome stopped |
+  kit := ScenarioCluster new.
+  outcome := [[kit startIn: aDirectory.
+      kit awaitRejoins
         ifFalse: ['cluster mode: a node did not finish its first rejoin within 60 s']
         ifTrue: [self runInCluster: aScenario kit: kit]]
-       ensure: [kit shutdown]]
+       ensure: [stopped := kit shutdown]]
     on: Error do: [:e | e return: e class name , ': ' , e messageText printString].
+  "A scenario that passed but whose cluster did not stop cleanly fails, naming the first error of the stop."
+  (outcome isNil and: [stopped notNil and: [stopped notEmpty]]) ifTrue: [^ 'cluster mode: ' , stopped first].
+  ^ outcome.
 
 ScenarioRun >> runInCluster: aScenario kit: kit
-  | db recoveries outcome |
+  | db recoveries outcome replications versions |
   db := self newDatabaseOnceIn: kit space.
   db isString ifTrue: [^ db].
   ScenarioOps seed: (aScenario at: 'base') in: db.
   recoveries := kit coordinator stats at: 'recoveries'.
+  "Read after the seed (final review M7.1): the seed's own commit already replicated."
+  replications := kit coordinator stats at: 'replications'.
+  versions := db history size.
   outcome := self runSteps: aScenario on: db.
   outcome isNil ifFalse: [^ outcome].
   (kit coordinator stats at: 'recoveries') = recoveries ifFalse: [
     ^ 'a scenario step ran a recovery round (recoveries ' , recoveries printString , ' -> '
       , (kit coordinator stats at: 'recoveries') printString , ')'].
-  (kit coordinator stats at: 'replications') > 0 ifFalse: [^ 'cluster mode: no commit was replicated'].
+  "Every commit the scenario published was replicated: the count grows by at least the versions it added."
+  ((kit coordinator stats at: 'replications') - replications) < (db history size - versions) ifTrue: [
+    ^ 'cluster mode: the scenario published ' , (db history size - versions) printString , ' commit(s), '
+      , ((kit coordinator stats at: 'replications') - replications) printString , ' replicated'].
   ^ nil.
 
 "rc6 tests/support/outcomes.py new_database_once: the database 'db' of aSpace created exactly once, whatever
@@ -606,7 +634,8 @@ ScenarioRun >> runSteps: aScenario on: db
     got = wanted ifFalse: [^ 'the state is ' , got , ', expected ' , wanted]].
   ^ nil.
 
-"rc6: {k: got.get(k) for k in wanted} == wanted, as exact JSON text (a missing field is null)."
+"rc6: {k: got.get(k) for k in wanted} == wanted, compared here as exact JSON text (a missing field is null): stricter
+ than rc6's == (10 is not 10.0, P4-93)."
 ScenarioRun >> unitOf: aDictionary matches: aWanted
   | picked |
   picked := Dictionary new.

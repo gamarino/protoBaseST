@@ -1,4 +1,4 @@
-"EXPECT: rc6 framing 10/10, invalid 2/2, versions 2-8 read 14/14, 9 refused 2/2, roots of 5-8 re-encoded byte for byte"
+"EXPECT: rc6 framing 10/10, invalid 2/2, versions 2-8 read 14/14, 9 refused 2/2, roots of 5-8 re-encoded byte for byte, rc6-written root 7 re-encoded byte for byte"
 "The framing section of the rc6 edition (the same ten ids as rc4's; framing.st reads rc4's) and the two
  invalid vectors of the framing layers, root-version-9 and segment-version-9: each is
  PBNotSupportedError whose text names 9 (a segment or root of version 9 is refused, the readable
@@ -24,7 +24,7 @@ Import from: 'protobase'.
 Import from: '_vectors'.
 
 (Vectors edition: 'rc6') edition.
-| manifest framing run known mismatch checkRoot checkHeader invalid refused versions written refused9 |
+| manifest framing run known mismatch checkRoot checkHeader invalid refused versions written refused9 rc6Root rc6Written |
 manifest := Vectors manifest.
 framing := manifest at: 'framing'.
 known := #('segment_header' 'segment_header_v3' 'segment_header_v2' 'atom_record' 'blob_record'
@@ -106,8 +106,8 @@ invalid do: [:entry |
   outcome == #refused
     ifTrue: [refused := refused + 1]
     ifFalse: [('FAIL ' , (entry at: 'id') , ': ' , outcome printString) displayNl. Smalltalk exit: 1]].
-"Every readable version, header and root, built from the vectors' bytes; 9 refused; a root read at 5 to 8
- is written back byte for byte, its version kept (rc6 encode_root; phase 4, Task 17: every standalone root
+"Every readable version: the header from the vectors' bytes with its version set, the root built here
+ (protoBaseST's MessagePack); 9 refused; a root read at 5 to 8 is written back byte for byte, its version kept (rc6 encode_root; phase 4, Task 17: every standalone root
  protoBaseST publishes is version 7 or above)."
 versions := 0. refused9 := 0. written := 0.
 (2 to: 9) do: [:v |
@@ -128,9 +128,14 @@ versions := 0. refused9 := 0. written := 0.
   (v between: 5 and: 8) ifTrue: [
     ((PBRootRecord decode: rootBytes) encode = rootBytes)
       ifTrue: [written := written + 1]]].
+"A root rc6 wrote (the vendored rc6 seeds of tests/conformance/vectors-rkd, root version 7), decoded and
+ re-encoded: rc6's own bytes, byte for byte (final review M13)."
+rc6Root := 'vectors-rkd/space/space.root' asFileReference binaryContents.
+rc6Written := [| r | r := PBRootRecord decode: rc6Root. r version = 7 and: [r encode = rc6Root]] on: Error do: [:e | false].
+rc6Written ifFalse: [('FAIL the rc6-written root of version 7 does not re-encode byte for byte') displayNl. Smalltalk exit: 1].
 (versions = 14 and: [refused9 = 2 and: [written = 4]]) ifFalse: [
   ('FAIL versions: read ' , versions printString , '/14, 9 refused ' , refused9 printString , '/2, roots of 5-8 re-encoded '
     , written printString , '/4') displayNl. Smalltalk exit: 1].
 run failures > 0
   ifTrue: [('FAILED ' , run failures printString , ' vector(s)') displayNl. Smalltalk exit: 1]
-  ifFalse: [('rc6 ' , (run summaryAs: 'framing') , ', invalid ' , refused printString , '/2, versions 2-8 read ' , versions printString , '/14, 9 refused ' , refused9 printString , '/2, roots of 5-8 re-encoded byte for byte') displayNl]
+  ifFalse: [('rc6 ' , (run summaryAs: 'framing') , ', invalid ' , refused printString , '/2, versions 2-8 read ' , versions printString , '/14, 9 refused ' , refused9 printString , '/2, roots of 5-8 re-encoded byte for byte, rc6-written root 7 re-encoded byte for byte') displayNl]

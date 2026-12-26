@@ -55,7 +55,16 @@ editions at: 'rc6' put: (Dictionary new
   at: 'message-missing-field' put: 'A ''renew'' message lacks the field ''vs''';
   at: 'message-not-a-map' put: 'A message must be a map, got list';
   yourself).
-editions at: 'rc4' put: nil.
+"The texts of proto_db v2.0.0rc4's decode_message (cluster/protocol.py:286-304, PROTOCOL_VERSION 14) for the
+ rc4 edition's invalid vectors, each decoded as a message recorded at protocol 14 (decodeRecorded:protocol:),
+ so a vector is refused for its own fault, not for its version (final review M14)."
+editions at: 'rc4' put: (Dictionary new
+  at: 'message-version' put: 'Unsupported protocol version 13 (this node speaks version 14)';
+  at: 'message-unknown-type' put: 'Unknown message type ''nope''';
+  at: 'message-ill-typed' put: 'Field ''term'' of a ''renew'' message must be a valid int, got ''7''';
+  at: 'message-missing-field' put: 'A ''renew'' message lacks the field ''vs''';
+  at: 'message-not-a-map' put: 'A message must be a map, got list';
+  yourself).
 counts := Dictionary new.
 
 #('rc4' 'rc6') do: [:edition |
@@ -68,10 +77,10 @@ counts := Dictionary new.
   (cluster at: 'messages') size = 24 ifFalse: [
     failures add: edition , ': the manifest lists ' , (cluster at: 'messages') size printString , ' frames, not 24'].
   (cluster at: 'messages') do: [:entry |
-    | id frame message listed problems |
+    | id frameBody message listed problems |
     id := edition , ' ' , (entry at: 'id').
     problems := failures size.
-    frame := body value: id value: (Vectors bytesOf: (entry at: 'file')).
+    frameBody := body value: id value: (Vectors bytesOf: (entry at: 'file')).
     listed := Dictionary new.
     ((entry at: 'message') at: 'mpmap') do: [:pair | listed at: ((pair at: 1) at: 'str') put: (pair at: 2)].
     ((listed at: 'v') at: 'int') = (edition = 'rc6' ifTrue: ['17'] ifFalse: ['14']) ifFalse: [
@@ -79,12 +88,12 @@ counts := Dictionary new.
     edition = 'rc6'
       ifTrue: [
         "A receiver's path: the frame is a message of the protocol this node speaks."
-        message := [PBClusterMessage decode: frame]
+        message := [PBClusterMessage decode: frameBody]
           on: PBDBError do: [:e | failures add: id , ': decode: ' , e class name , ' ' , e messageText. nil]]
       ifFalse: [
-        message := [PBClusterMessage decodeRecorded: frame protocol: ((listed at: 'v') at: 'int') asNumber]
+        message := [PBClusterMessage decodeRecorded: frameBody protocol: ((listed at: 'v') at: 'int') asNumber]
           on: PBDBError do: [:e | failures add: id , ': ' , e class name , ' ' , e messageText. nil].
-        ([PBClusterMessage decode: frame. false] on: PBClusterProtocolError do: [:e |
+        ([PBClusterMessage decode: frameBody. false] on: PBClusterProtocolError do: [:e |
             e return: (e messageText includesSubstring: 'Unsupported protocol version 14')]) ifFalse: [
           failures add: id , ': decode: did not refuse a frame recorded at protocol 14']].
     message isNil ifFalse: [
@@ -112,12 +121,12 @@ counts := Dictionary new.
         failures add: id , ': the manifest lists other fields than the table'].
       edition = 'rc6'
         ifTrue: [
-          message encode = frame ifFalse: [failures add: id , ': encode differs from the frame body']]
+          message encode = frameBody ifFalse: [failures add: id , ': encode differs from the frame body']]
         ifFalse: [
-          ([:at | (frame copyFrom: at to: at + 2) = #[161 118 14]
-              and: [message encode = ((frame copyFrom: 1 to: at - 1) , (ByteArray withAll: { 161. 118. PBClusterMessage protocolVersion })
-                , (frame copyFrom: at + 3 to: frame size))]]
-            value: ((frame at: 1) = 16rDE ifTrue: [4] ifFalse: [2]))
+          ([:at | (frameBody copyFrom: at to: at + 2) = #[161 118 14]
+              and: [message encode = ((frameBody copyFrom: 1 to: at - 1) , (ByteArray withAll: { 161. 118. PBClusterMessage protocolVersion })
+                , (frameBody copyFrom: at + 3 to: frameBody size))]]
+            value: ((frameBody at: 1) = 16rDE ifTrue: [4] ifFalse: [2]))
             ifFalse: [failures add: id , ': encode differs from the frame body but for its version']]].
     failures size = problems ifTrue: [passed := passed + 1]].
   counts at: edition put: passed.
@@ -131,12 +140,14 @@ counts := Dictionary new.
     | outcome wanted |
     (e at: 'error') = 'protocol' ifFalse: [failures add: edition , ' ' , (e at: 'id') , ': the listed error is ' , (e at: 'error')].
     wanted := texts isNil ifTrue: [nil] ifFalse: [texts at: (e at: 'id') ifAbsent: ['(no recorded text)']].
-    outcome := [PBClusterMessage decode: (body value: (e at: 'id') value: (Vectors bytesOf: (e at: 'file'))). 'accepted']
+    outcome := [| b | b := body value: (e at: 'id') value: (Vectors bytesOf: (e at: 'file')).
+        edition = 'rc4' ifTrue: [PBClusterMessage decodeRecorded: b protocol: 14] ifFalse: [PBClusterMessage decode: b].
+        'accepted']
       on: PBDBError do: [:x |
         ((x isKindOf: PBClusterProtocolError) and: [wanted isNil or: [x messageText = wanted]])
           ifTrue: [nil]
           ifFalse: [x class name , ': ' , x messageText printString
-            , (wanted isNil ifTrue: [''] ifFalse: [', rc6 refuses it with ' , wanted printString])]].
+            , (wanted isNil ifTrue: [''] ifFalse: [', ' , edition , ' refuses it with ' , wanted printString])]].
     outcome isNil
       ifTrue: [refusedInvalid := refusedInvalid + 1]
       ifFalse: [failures add: edition , ' ' , (e at: 'id') , ': ' , outcome]].

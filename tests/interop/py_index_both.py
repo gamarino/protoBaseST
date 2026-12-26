@@ -25,8 +25,8 @@ adds 'eq_w' and removes 'rg_n'; then two transactions, A and B, one after the ot
 'dict', 'hash', 'set' and 'bag' by reading each and adding or removing elements on the indexed
 values (B also adds 'eq_v2' to 'dict'). They are read-modify-writes committed in turn: a blind
 write replaces a root in protoBaseST and rc6 (R11, the blind-write merge and rebase_onto retired),
-and two concurrent writes of an indexed root conflict in every proto_db, so this is the one form
-whose content is the same in every implementation the venv may hold.
+and read-modify-writes committed in turn give the same content in every implementation the venv may
+hold (concurrent ones compose in rc6, R34, and in protoBaseST, but not in rc4).
 
 check: validate() on every root (structure and every index against the elements), then every
 index answers like a scan: for every key among the elements, the plan of Term(path, '==', key)

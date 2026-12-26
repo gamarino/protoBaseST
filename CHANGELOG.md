@@ -514,6 +514,14 @@ was a state of the development branch, never released.
   top-level method patches cannot sit in a block). `cluster_commit_path_interleaving.st` makes Task 1's
   closed-round interleaving and the `#hung` branch deterministic tests. `concurrency_actors.st` and
   `semantic_write_gate.st` fail with exit 1 on a failed check, and a stray `PBST_SIM_SEED_SLICE` is refused.
+- **The final review's conformance and interop fixes** (phase 4 final review). The cluster scenario mode counts
+  the replications from after the seed (each published commit must be replicated), names each scenario on
+  stderr under a 300 s bound, stops the nodes a partial start left running, and fails a scenario whose cluster
+  did not stop cleanly. The pending list refuses an unknown mode, and the two vendored copies of rc6's
+  scenarios must be byte-identical. `messages.st` checks rc4's invalid vectors against rc4's own texts;
+  `rc6_framing.st` re-encodes a root rc6 wrote; `unique_index_bytes.sh` compares the persisted field order in
+  both directions. `protocol_refusal_both_ways.sh` skips only the legs whose commit or tag is missing. The
+  interop scratch directories and the scenario spaces go under `$WORK/scratch`, else the directory's `out/`.
 - **`bench/run_cluster.sh` no longer names a merge in its legend** (phase 4, Task 24): the build stage holds
   validation, the path copy and the new root since the merge was retired (Task 8).
 

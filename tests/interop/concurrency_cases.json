@@ -91,7 +91,7 @@
     },
     {
       "id": "blind-replace",
-      "row": "Blind write with replace: true",
+      "row": "Blind write of a new collection (formerly replace: true; rc6 has no replace=, R11)",
       "setup": [["set root", "d", {"dict": {"s": 0}}]],
       "a": [["replace", "d", "ka", 1]],
       "b": [["blind dict set root", "d", "kb", 2]],
@@ -181,7 +181,7 @@
     },
     {
       "id": "cs-replace-vs-blind",
-      "row": "Counted set: a write with replace: true while the other blindly adds",
+      "row": "Counted set: a blind write of a new counted set (formerly replace: true) while the other blindly adds",
       "setup": [["set root", "c", {"counted set": ["e", "e", "f"]}]],
       "a": [["counted set ops", "c", "replace", "add", "x"]],
       "b": [["counted set ops", "c", "blind", "add", "e"]],

@@ -308,6 +308,7 @@ Not tested, or not proven:
 
 | Item | State | Why | Cost |
 |---|---|---|---|
+| The excluded crossed scenarios, measured (`tests/interop/concurrency_scenarios_crossed.sh --measure-excluded`) | **Runs by hand only**, not in the suite (decision P4-93) | The two RepeatedKeysDictionary scenarios it measures need protoBaseST to write a multimap as B, which P4-10 refuses; their exclusion is measured, not assumed. | Re-run `--measure-excluded` when `PBRepeatedKeysDictionary` gains writes (phase 7). |
 | `CountedSet` | **Done** (ruling R22), first a stretch goal | Time allowed, and cutting it would have left `PBCountedSet` mutators refusing. | None. |
 | Framed log reader (`PBFramedLog`) | Written, removed (ruling R14), **re-ported** with the linear search in cluster Task A1 (`cluster/log.st`) | The spec lists framed logs as a non-goal and nothing in protoBaseST reads them; an uncalled reader is debt. Its worst case was quadratic. | Done in cluster Task A1 (linear prefix-checksum search). |
 | Protection of record values by protoST value classes | Not used (decision P4-3) | protoBaseST does not depend on them: records are immutable by convention (decision 3), which `tests/unit/values_immutable.st` scans for. Revisit when a protoST with value classes is the floor. | A program that mutates a record in place breaks the guarantee the precondition model relies on, without an error. |

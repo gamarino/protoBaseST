@@ -79,8 +79,10 @@ try:
                 refused = "refused"
             if step == "read":
                 tr.set_root_object("d", d.set_at("c", 3))
+            # The persisted fields of u in the order the space holds them (final review M21): as direction 2
+            # checks protoBaseST's reading of rc6's record, this checks rc6's reading of protoBaseST's.
             print("u", u._is_unique(), "p", p._is_unique(), "duplicate", refused,
-                  "keys", ",".join(sorted(str(k) for k in d.keys())))
+                  "keys", ",".join(sorted(str(k) for k in d.keys())), "fields", ",".join(u._state().keys()))
 finally:
     space.close()
 PY
@@ -98,10 +100,10 @@ PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$HERE/py_verify.py" "$TMP/st-space" --ou
 PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$HERE/compare_dumps.py" "$TMP/st-space.py.json" "$TMP/st-space.st.json" --exact \
     || fail "rc6's dump of protoBaseST's space differs from protoBaseST's"
 got="$(py "$TMP/st-space" read)"
-[[ "$got" == "u True p False duplicate refused keys a,b" ]] \
+[[ "$got" == "u True p False duplicate refused keys a,b fields name,key_spec,groups,side,total_count,member_tokens,unique" ]] \
     || fail "rc6 reads protoBaseST's unique index as '$got': $(head -c 600 "$TMP/py-read.err")"
 got="$(py "$TMP/st-space" check)"
-[[ "$got" == "u True p False duplicate refused keys a,b,c" ]] \
+[[ "$got" == "u True p False duplicate refused keys a,b,c fields name,key_spec,groups,side,total_count,member_tokens,unique" ]] \
     || fail "rc6 reads its commit over protoBaseST's space as '$got': $(head -c 600 "$TMP/py-check.err")"
 
 # 2. rc6 writes, protoBaseST reads and commits, rc6 reads the commit.
@@ -114,6 +116,6 @@ got="$(st "$TMP/py-space" read)"
 [[ "$got" == "u true name,key_spec,groups,side,total_count,member_tokens,unique, p false false duplicate refused version 7" ]] \
     || fail "protoBaseST commits over rc6's unique index as '$got': $(head -c 600 "$TMP/st-read.err")"
 got="$(py "$TMP/py-space" check)"
-[[ "$got" == "u True p False duplicate refused keys a,b,c" ]] \
+[[ "$got" == "u True p False duplicate refused keys a,b,c fields name,key_spec,groups,side,total_count,member_tokens,unique" ]] \
     || fail "rc6 reads protoBaseST's commit over its space as '$got': $(head -c 600 "$TMP/py-check.err")"
 echo "a unique equality index crosses rc6 and protoBaseST in both directions (unique persisted only when true)"

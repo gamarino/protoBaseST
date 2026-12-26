@@ -8,7 +8,8 @@
 # the epoch, the segment, the offset and the storage format version of every entry, the header version, and the
 # accepted and committed roots with their versions, printed in one shared notation; the two readings of each log
 # must be equal and equal to the expected listing. The two files must also be identical byte for byte. The work
-# directory is made with mktemp -d under ${PBST_SCRATCH:-$TMPDIR} and left in place (nothing is deleted). Every
+# directory is made with mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
+# tests/interop/out (the one scratch convention of tests/interop, final review M6), and left in place (nothing is deleted). Every
 # step is a process run to completion; nothing depends on timing. rc6 runs from the venv (env_rc6.sh, exit 77
 # without it).
 set -u
@@ -16,7 +17,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 source "$HERE/env_rc6.sh"
 fail() { echo "FAIL: $*"; exit 1; }
-WORKDIR="$(mktemp -d "${PBST_SCRATCH:-${TMPDIR:-/tmp}}/rootlog-v3-both-ways.XXXXXX")" || fail "mktemp -d"
+ROOT="${WORK:+$WORK/scratch}"
+ROOT="${ROOT:-$HERE/out}"
+mkdir -p "$ROOT" || fail "cannot create $ROOT"
+WORKDIR="$(mktemp -d "$ROOT/rootlog-v3-both-ways.XXXXXX")" || fail "mktemp -d under $ROOT"
 mkdir -p "$WORKDIR/run" "$WORKDIR/st" "$WORKDIR/py" || fail "cannot make $WORKDIR"
 SEG=000102030405060708090a0b0c0d0e0f
 
