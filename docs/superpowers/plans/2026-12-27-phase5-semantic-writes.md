@@ -269,7 +269,10 @@ As phase 4, with `$WORK` = `/home/gamarino/Documentos/proyectos/protoBaseST/.sup
 The questions are asked in one message, each with its recommendation and its cost if wrong (the D110 design, section 8, and "Open questions for the maintainer" below). Record the answers verbatim.
 
 **Steps:**
-- [ ] **Step 1: Ask** G1-G11 in one message.
+- [x] **Step 1: Ask** G1-G11 in one message. Asked 2026-12-26; G1 explained at the maintainer's request.
+  **Answer (2026-12-26, verbatim):** "acepto todas tus recomendaciones, seguí desatendido": every recommendation of
+  "Open questions for the maintainer" (G1-G11) is accepted as written. Step 2 records them after Task 1 has written
+  P5-1 to P5-12, and no task is held by the gate any longer.
 - [ ] **Step 2: Record** each answer as a P5 row. Update `RESUME.md` "Waiting for the maintainer". An unanswered question keeps its tasks held; nothing is decided for the maintainer, and no subagent review stands in for this gate (spec 6, phase 5: "reviewed with the maintainer").
 - [ ] **Step 3: Commit** `Phase 5: the maintainer's answers on D110 and S5-W recorded` (once per batch of answers).
 
