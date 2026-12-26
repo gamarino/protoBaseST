@@ -129,8 +129,9 @@ c that: 'nor in hash' is: stub hash equals: node hash.
 c that: 'an absent field reads nil' is: (PBValueBox _unsavedWithState: (PBFrozenDict withAssociations: #())) value equals: nil.
 c that: 'an absent node field reads nil' is: (PBPosNode _unsavedWithState: (PBFrozenDict withAssociations: { 'height' -> 1. 'count' -> 1 })) left equals: nil.
 
-"The integer fields are checked when the record is built or loaded."
-c that: 'a built node: height not an integer' signals: PBCorruptionError containing: 'the height of PBPosNode(nil) is not an integer' during: [
+"The integer fields are checked when the record is built or loaded. The refusal names the atom as rc6's repr
+ does, by the engine's reads (P4-101): a built atom by its oid, a stub by its pointer, never loading it."
+c that: 'a built node: height not an integer' signals: PBCorruptionError containing: 'the height of <proto_db.avl.PosNode oid=' during: [
   PBPosNode _unsavedWithState: (PBFrozenDict withAssociations: { 'value' -> 1. 'left' -> nil. 'right' -> nil. 'height' -> 'two'. 'count' -> 1 })].
 c that: 'a built node: a Boolean count' signals: PBCorruptionError containing: 'the count of' during: [
   PBKeyNode _unsavedWithState: (PBFrozenDict withAssociations: { 'key' -> 1. 'value' -> 1. 'left' -> nil. 'right' -> nil. 'height' -> 1. 'count' -> true })].
@@ -143,7 +144,7 @@ ptr := bad pushAtom: (PBAtomEnvelope tag: (PBTypeRegistry tagFor: PBPosNode) oid
   state: (PBFrozenDict withAssociations: { 'value' -> 1. 'left' -> nil. 'right' -> nil. 'height' -> 'two'. 'count' -> 1 })).
 stub := PBPosNode unloadedAt: ptr storage: bad.
 c that: 'a loaded node: the first field read checks height' signals: PBCorruptionError
-  containing: 'the height of PBPosNode(' during: [stub left].
+  containing: 'the height of <proto_db.avl.PosNode stub at PBAtomPointer(' during: [stub left].
 c that: 'and the record is not installed' isTrue: stub isLoaded not.
 
 "The load race: the inner load installs its envelope, the outer load reads its slots. The

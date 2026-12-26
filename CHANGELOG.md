@@ -491,7 +491,9 @@ was a state of the development branch, never released.
   spec P-C; decision P4-101). The refusal of an atom of another storage, which a cluster round with no pre-pass
   candidate meets in its save under the write permission, sent the atom's `printString`, and so the
   application's `printOn:`. It and the texts built on corrupt data under the root now name an atom by the
-  engine's reads, as rc6's `<type oid=...>` (`PBCodec _pyAtomRepr:`); `PBCodec _pyRepr:`, `PBKeys _preview:`
+  engine's reads, as rc6's `<type oid=...>`, or `<type stub at pointer>` for a stub, which is never loaded to
+  be described (`PBCodec _pyAtomRepr:`; the refusal of a damaged record names the stub its load is checking,
+  so it cannot load it again); `PBCodec _pyRepr:`, `PBKeys _preview:`
   and `PBUnit >> printOn:` recognise an atom first, at any depth. Probed in `tests/unit/cluster_preconditions.st`
   (three nodes, R0 unavailable) and `tests/unit/purity_under_root.st`.
 - **The final review's engine fixes** (phase 4 final review). A record a conversion makes

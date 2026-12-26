@@ -1295,11 +1295,15 @@ PBCodec class >> _pyLeafRepr: aValue
   (PBAtom _isAtom: aValue) ifTrue: [^ self _pyAtomRepr: aValue].
   ^ aValue printString.
 
-"rc6's repr of an atom (core/atom.py __repr__, '<type oid=...>'), built by the engine's reads only: the type
- name its tag stands for (PBAtom _tagOf:, PBTypeRegistry nameOfTag:) and its oid (_oid). Nothing is sent to
- the application atom, so the text may be built with the space root held (P-C, P4-101)."
+"rc6's repr of an atom (core/atom.py __repr__): '<type oid=...>', or '<type stub at pointer>' for a stub, which
+ is never loaded to be described; built by the engine's reads only: the type name its tag stands for
+ (PBAtom _tagOf:, PBTypeRegistry nameOfTag:), PBAtom _isStub:, _pointerOf: and _oid. Nothing is sent to the
+ application atom, so the text may be built with the space root held (P-C, P4-101)."
 PBCodec class >> _pyAtomRepr: anAtom
-  ^ '<' , (PBTypeRegistry nameOfTag: (PBAtom _tagOf: anAtom)) , ' oid=' , (self _pyUuidText: anAtom _oid) , '>'.
+  | name |
+  name := PBTypeRegistry nameOfTag: (PBAtom _tagOf: anAtom).
+  (PBAtom _isStub: anAtom) ifTrue: [^ '<' , name , ' stub at ' , (PBAtom _pointerOf: anAtom) printString , '>'].
+  ^ '<' , name , ' oid=' , (self _pyUuidText: anAtom _oid) , '>'.
 
 PBCodec class >> _pyCall: aName args: anArray
   ^ aName , '(' , (', ' join: anArray) , ')'.
