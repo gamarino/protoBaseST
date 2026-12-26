@@ -1533,7 +1533,7 @@ For tests, tools and readers of the format. An application does not need them.
   (synced; a term not above the durable promise writes nothing), `markRejoined` (synced),
   `load`, `close` (idempotent), `isClosed`, `isFailed`, `path`. The first versioned entry appended to a log of
   log format 2 raises its header to 3, in place and synced, before the entry is written
-  (`PBFramedLog >> append:sync:`, rc6 `rootlog._write`); `PBFramedLog >> headerVersion` answers 2 or 3. The methods are not serialized:
+  (`PBAcceptorLog >> _append:sync:`, rc6 `rootlog._write`); `PBFramedLog >> headerVersion` answers 2 or 3. The methods are not serialized:
   one caller (the acceptor actor) owns the writes, and `load` (which reads by path) is safe from
   any caller. A failed write or sync is
   `PBUnexpectedError` and poisons the log: every later write is `PBUnexpectedError` until it is
@@ -1638,7 +1638,8 @@ For tests, tools and readers of the format. An application does not need them.
   sent at DEPTH 0, `PBCoordinatorCore class >> ignoredTypes`, CC7), `'messages_ignored'`
   (messages whose sender is not another member) and
   `'healthy'`, `'fenced'`, `'tier_failed'`, `'persisting'`, `'rejoining'`, `'rejoin_blocked'`,
-  `'failure'`, `'dispatch_seconds_max'`, `'dispatch_slow'` (dispatcher steps over 10 ms). `forceRejoin`, `committedRoot` (a `PBLabeledRoot` read from an Atom),
+  `'failure'`, `'dispatch_seconds_max'`, `'dispatch_slow'` (dispatcher steps over 10 ms). The flags read the published
+  states; the counters are effects of the rules' turns, so `'rejoins'` rises one turn after `'rejoining'` turns false. `forceRejoin`, `committedRoot` (a `PBLabeledRoot` read from an Atom),
   `committedEpoch`, `needsConfirmation`, `isFenced`, `isRunning`, `nodeId`, `config`,
   `isHealthy` (`stats` `'healthy'`), `owner` (this node while its ownership is live, else the
   owner it learnt last, `nil` when none), `clusterSize`, `voters`, `isVoter`, `majority`

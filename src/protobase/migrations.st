@@ -101,9 +101,10 @@ PBExpressionReader subclass: #PBConversionReader instanceVariableNames: 'moved e
 PBAtom >> _pbRecordTypeName
   ^ self class typeName.
 
-"A new unsaved record of the receiver's class, with the receiver's persisted parents, holding aPBFrozenDict."
+"A new unsaved record of the receiver's class, with the receiver's persisted parents, holding aPBFrozenDict,
+ bound to the receiver's storage (a new version belongs to the storage of the atom it derives from, P4-34)."
 PBAtom >> _pbMigratedWithState: aPBFrozenDict
-  ^ self class _unsavedWithState: aPBFrozenDict parents: self _persistedParents.
+  ^ (self class _unsavedWithState: aPBFrozenDict parents: self _persistedParents) _publishStorage: self _storage.
 
 PBOpaqueAtom >> _pbRecordTypeName
   ^ self typeName.
@@ -111,7 +112,8 @@ PBOpaqueAtom >> _pbRecordTypeName
 "A new unsaved record of the generic record class of a type with no class here (PBEntityRecord, entities.st;
  decision P3-19): the same type name and persisted parents, holding aPBFrozenDict."
 PBOpaqueAtom >> _pbMigratedWithState: aPBFrozenDict
-  ^ PBEntityRecord typeName: self typeName state: aPBFrozenDict parents: self _persistedParents.
+  ^ (PBEntityRecord typeName: self typeName state: aPBFrozenDict parents: self _persistedParents)
+    _publishStorage: self _storage.
 
 "=== PBConversionReader (ConversionReader, :159) =========================================================="
 

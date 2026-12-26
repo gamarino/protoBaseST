@@ -56,7 +56,7 @@ was a state of the development branch, never released.
   never count towards one another's majority. Stop every member and upgrade them together. The way back closes
   with the first version-7 root, not at the first start: a member's acceptor log is raised to format 3 by the
   first entry that carries a root of a version above 4 (a kind-7 entry; `PBAcceptorLog class >>
-  encode:label:root:` writes it, `PBFramedLog >> append:sync:` raises the header), and every root a 0.6.0
+  encode:label:root:` writes it, `PBAcceptorLog >> _append:sync:` raises the header), and every root a 0.6.0
   cluster round builds is version 7 or above. A promise, a rejoined marker and an entry with a version-4 root or
   the empty space are plain and leave a format-2 log at format 2. 0.5.0 reads a format-3 log but refuses to
   write it, and refuses to write a space whose root is version 7. The refusal by version is tested between the two releases' message codecs, both ways
@@ -389,7 +389,7 @@ was a state of the development branch, never released.
   in the pre-pass instead of conflicting on the whole root. Every root a cluster round builds is version 7 or
   above (`PBClusterRound >> _versionOver:`), carried on the wire as a fifth item (`PBClusterMessage
   protocolVersion` is 16; `readableRootVersions` is 2 to 8), logged as kind-7 entries, the log header raised to
-  format 3 and synced before the first one (`PBFramedLog >> append:sync:`), and persisted at the highest of its
+  format 3 and synced before the first one (`PBAcceptorLog >> _append:sync:`), and persisted at the highest of its
   version and the current root's (`PBSharedTier >> persist:`). The refusals of roots of version 5 to 8 are lifted
   (`round.st`, `tier.st`, `rootlog.st`, `log.st`) and `PBFormat writeRefusalFor:` is retired; a node still refuses
   every write once its persister met a root or segment above 8. A standalone space of any readable version,
@@ -492,6 +492,17 @@ was a state of the development branch, never released.
   engine's reads, as rc6's `<type oid=...>` (`PBCodec _pyAtomRepr:`); `PBCodec _pyRepr:`, `PBKeys _preview:`
   and `PBUnit >> printOn:` recognise an atom first, at any depth. Probed in `tests/unit/cluster_preconditions.st`
   (three nodes, R0 unavailable) and `tests/unit/purity_under_root.st`.
+- **The final review's engine fixes** (phase 4 final review). A record a conversion makes
+  (`_pbMigratedWithState:`) and the index set a collection derives (`PBIndexSet >> _withRoot:`) now belong to
+  the storage of the atom they come from (P4-34), as every other new version does. A reference whose tag
+  cannot be written is refused for its tag before the depth of the value is checked, rc6's order
+  (`core/codec.py` `_encode_tree`). The acceptor log, not every framed log, raises its header to format 3
+  before its first versioned entry (`PBAcceptorLog >> _append:sync:`, rc6 `rootlog.py` `_write`).
+  `rootNames` and `mutableNames` refuse to run inside an extractor, as the other reads do. A fine unit kind
+  with no structural diff is a defect signalled by `PBDeltaPlan`, not a silent fallback. The engine's own
+  dictionary writes (`_engineAt:put:`, `_engineRemoveKey:`) build one version, not two, and refuse a linked
+  version. The codec reads a value's fields by indexes computed once at load. The reapplication's prepared keys
+  and intention conflicts moved to `src/protobase/reapply.st` (P4-102).
 - **`bench/run_cluster.sh` no longer names a merge in its legend** (phase 4, Task 24): the build stage holds
   validation, the path copy and the new root since the merge was retired (Task 8).
 

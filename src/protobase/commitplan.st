@@ -133,16 +133,15 @@ PBCandidate >> printOn: aStream
 
 "expected: unit -> token; rank: unit -> { 0 (a root unit) or 2 (a cell unit). its recording position };
  byRoot: root -> its units in recording order; rootLevel: root -> its #root #whole #rootPresence
- #indexDefs units; keyed: { kind. root. index. key id } -> units; fineRoots: the roots with a fine unit;
- otherFine: the roots with a fine unit no structural diff answers yet (a kind not in diffedKinds: their every
- unit is checked when they change, as the full validation would); groupIndexes: root -> the names of the
+ #indexDefs units; keyed: { kind. root. index. key id } -> units; fineRoots: the roots with a fine unit
+ (every fine kind is a diffed kind: a plan meeting another is an engine defect, PBUnexpectedError); groupIndexes: root -> the names of the
  indexes its #indexGroup units and its ranges name (rc6 group_indexes); rootNames, cellNames: the name units or
  nil; cells: cell name -> its #cell unit; rangesBySource: { root. index or nil } -> its ranges, rangesByRoot:
  root -> its ranges, each range as { its rank { 1. its recording position }. the range } (rc6 ranges,
  ranges_by_root: a range ranks after every root unit and before every cell, as the full validation checks
  them)."
 Object subclass: #PBDeltaPlan
-  instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots otherFine groupIndexes rootNames cellNames cells rangesBySource rangesByRoot'.
+  instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots groupIndexes rootNames cellNames cells rangesBySource rangesByRoot'.
 
 "The fine kinds a structural diff answers: the units of a Dictionary, a HashDictionary, a Set, a CountedSet
  and a RepeatedKeysDictionary (Tasks 10 and 11), and a List's positions (Task 12), by changedUnitsTo:root:;
@@ -159,10 +158,10 @@ PBDeltaPlan class >> preconditions: anArray ranges: aRanges
 
 PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
   "Runs once, on a fresh instance."
-  | e r br rl k fr of cl gi |
+  | e r br rl k fr cl gi |
   expected isNil ifFalse: [^ PBUserError signal: 'PBDeltaPlan is immutable'].
   e := Dictionary new. r := Dictionary new. br := Dictionary new. rl := Dictionary new.
-  k := Dictionary new. fr := Set new. of := Set new. cl := Dictionary new. gi := Dictionary new.
+  k := Dictionary new. fr := Set new. cl := Dictionary new. gi := Dictionary new.
   anArray doWithIndex: [:assoc :i | | unit kind |
     unit := assoc key.
     kind := unit kind.
@@ -181,7 +180,9 @@ PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
               ifTrue: [(rl at: unit root ifAbsentPut: [OrderedCollection new]) addLast: unit]
               ifFalse: [
                 fr add: unit root.
-                (PBDeltaPlan diffedKinds includes: kind) ifFalse: [of add: unit root].
+                (PBDeltaPlan diffedKinds includes: kind) ifFalse: [
+                  ^ PBUnexpectedError signal: 'PBDeltaPlan: the fine unit kind ' , unit kindName
+                    , ' has no structural diff; this is a defect of protoBaseST'].
                 kind == #indexGroup ifTrue: [(gi at: unit root ifAbsentPut: [Set new]) add: unit index].
                 (k at: { kind. unit root. unit index. unit _keyId } ifAbsentPut: [OrderedCollection new])
                   addLast: unit]]]].
@@ -201,7 +202,6 @@ PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
   rootLevel := rl.
   keyed := k.
   fineRoots := fr.
-  otherFine := of.
   groupIndexes := gi.
   cells := cl.
   ^ self.
@@ -261,7 +261,7 @@ PBDeltaPlan >> checkFrom: r0 to: r1 for: aTransaction
 PBDeltaPlan >> _checkCollection: aName from: anOld to: aNew with: aCheck ranges: aRangeCheck
   | missing whole old new keys |
   missing := PBTokens missing.
-  whole := (otherFine includes: aName) or: [anOld == missing or: [aNew == missing or: [anOld class ~~ aNew class]]].
+  whole := anOld == missing or: [aNew == missing or: [anOld class ~~ aNew class]].
   keys := OrderedCollection new.
   whole ifFalse: [
     old := _PBTree unboxed: anOld.

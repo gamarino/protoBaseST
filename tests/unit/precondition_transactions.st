@@ -1,4 +1,4 @@
-"EXPECT: ok 51"
+"EXPECT: ok 52"
 "Spaces, databases and transactions under the precondition model (phase 4, Task 8; ported from proto_db
  v2.0.0rc6 tests/unit/test_transactions.py and tests/unit/test_transaction_contract.py, the functions the
  phase-4 checklist routes here; rc6 spec R8, R9, R11, R13, D9, D34).
@@ -41,6 +41,8 @@ Finisher >> finish: aTransaction
 c := Check new.
 base := FileSystem temp / ('pbst-precondition-transactions-' , Smalltalk pid printString , '-'
   , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 n := 0.
 "A new space in a directory of its own, on aStorageClass: { space. its directory. its storage }."
 fresh := [:aStorageClass | | dir2 storage |
@@ -527,6 +529,11 @@ c that: 'rc6 test_atoms_created_in_a_transaction_carry_it_as_context' is: {
   (tr newList appendLast: 1) _storage == (x at: 1) storage.
   ((tr newObject: { 'a' -> 1 }) with: 'b' value: 2) _storage == (x at: 1) storage.
   (x at: 1) storage == db space storage } equals: #(true true true true true true).
+c that: 'a migrated record and a new index set belong to the storage of the atom they derive from (P4-34)' is: {
+  ((tr newObject: { 'a' -> 1 }) _pbMigratedWithState: (PBFrozenDict withAssociations: { 'a' -> 2 })) _storage
+    == (x at: 1) storage.
+  ((PBIndexSet _unsavedWithState: (PBFrozenDict withAssociations: { 'root' -> nil }))
+    _publishStorage: (x at: 1) storage; _withRoot: nil) _storage == (x at: 1) storage } equals: #(true true).
 tr abort.
 t1 := ((sp at: 1) newDatabase: 'o') newTransaction.
 lst := t1 newList appendLast: 1.
@@ -548,5 +555,5 @@ c that: 'an atom with no transaction, or of a transaction of the same storage, c
 (x at: 1) close.
 (sp at: 1) close.
 
-base deleteAll.
-c report.
+c report
+] ensure: [base deleteAll].

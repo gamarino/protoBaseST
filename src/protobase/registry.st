@@ -1101,8 +1101,8 @@ PBAtom >> _storedElsewhere: aStorage
  place decides, whatever the interleaving: in aStorage, its pointer is the
  answer, as ProtoBase's _save answers the pointer the first save published
  (the record just pushed is an orphan nothing refers to, in an append-only
- segment); in another storage, PBValidationError, the error a sequential
- second save meets (_pointerIn:)."
+ segment); in another storage, PBUserError, the error a sequential
+ second save meets (_pointerIn:, _storedElsewhere:)."
 PBAtom >> _push: aState into: aStorage
   | ptr place |
   ptr := aStorage pushAtom: (PBAtomEnvelope _ofAtomTag: (PBAtom _tagOf: self) oid: self _oid state: aState).

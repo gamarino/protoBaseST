@@ -531,11 +531,14 @@ PBAcceptorLog >> _checkWritable
     ^ PBUnexpectedError signal: 'The root log ' , path pathString , ' refuses writes: an earlier write failed ('
       , failed value , '); reopen it (close and reopen the space) to write again'].
 
-"Appends aPayload, synced when aBoolean. Any failure poisons the log: the file may end in a
- torn entry, or hold what a sync could not confirm. A file system error is PBUnexpectedError;
- any other error is passed on."
+"Appends aPayload, synced when aBoolean. A versioned entry (kind 7) appended to a log of format 2 first
+ raises the header to format 3, synced, before the frame is written (PBFramedLog >> _raiseHeaderTo:; rc6
+ rootlog.py _write): a failure there leaves the entry unwritten. Any failure poisons the log: the file may
+ end in a torn entry, or hold what a sync could not confirm. A file system error is PBUnexpectedError; any
+ other error is passed on."
 PBAcceptorLog >> _append: aPayload sync: aBoolean
-  [log append: aPayload sync: aBoolean] on: Error do: [:e |
+  [((aPayload at: 1) = 7 and: [log headerVersion < 3]) ifTrue: [log _raiseHeaderTo: 3].
+   log append: aPayload sync: aBoolean] on: Error do: [:e |
     failed value: e class name , ': ' , (self class _describe: e) ifCurrent: nil.
     (e isKindOf: FileSystemError) ifFalse: [e pass].
     ^ PBUnexpectedError signal: 'Writing the root log ' , path pathString , ' failed: ' , (self class _describe: e)].

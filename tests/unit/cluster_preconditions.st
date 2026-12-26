@@ -206,6 +206,8 @@ PBTypeRegistry register: PrecProbed.
   countedSet workers results tokensOf idsOn units acked foreign probed |
 c := Check new.
 base := FileSystem temp / ('pbst-cluster-preconditions-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
+"The rest of the test runs in a block whose ensure: removes the test's own directory (the tests/unit convention)."
+[
 base ensureCreateDirectory.
 n := Atom on: 0.
 newKit := [| i k | n swap: [:old | i := old + 1. i].
@@ -589,7 +591,7 @@ PrecFramedLog reset.
 try value: [alog append: #accepted label: 3 root: (PBRootRecord version: 7 segment: seg offset: 40 epoch: 10)].
 c that: 'the first versioned entry raises the header to log format 3, synced before the entry is written'
   is: { alog headerVersion. PrecFramedLog events }
-  equals: { 3. #('append kind 7' 'header 3' 'header synced' 'frame kind 7') }.
+  equals: { 3. #('header 3' 'header synced' 'append kind 7' 'frame kind 7') }.
 bytes := (logDir / 'n0.roots') binaryContents.
 c that: 'the header bytes are log format 3, the rest unchanged'
   is: { bytes copyFrom: 1 to: 14 }
@@ -618,5 +620,5 @@ c that: 'a failed raise of the header is PBUnexpectedError and poisons the log'
   equals: { 'refused'. true. true }.
 tlog close.
 
-base deleteAll.
-c report.
+c report
+] ensure: [base deleteAll].

@@ -1,4 +1,4 @@
-"EXPECT: ok 42"
+"EXPECT: ok 44"
 "The value nesting limit (format spec v2.0.0rc2, 'Value nesting depth'; ProtoBase D60; plan
  Task 17b): a value nests at most MAX_VALUE_DEPTH = 1022 msgpack containers, counted from the
  value: a list 1, a tuple 2, a map 3 (2 when empty), a tagged scalar 1 to 3, an empty
@@ -18,7 +18,7 @@ DepthWorker >> encode: aValue
 DepthWorker >> decode: aByteArray
   ^ [PBCodec decode: aByteArray. 'accepted'] on: PBCorruptionError do: [:e | e class name].
 
-| c nest lists roundTrips writeRefused readRefused raw aware naive bigInt worker over |
+| c nest lists roundTrips writeRefused readRefused raw aware naive bigInt worker over badRef |
 c := Check new.
 nest := [:n :seed :wrap | | v | v := seed. n timesRepeat: [v := wrap value: v]. v].
 lists := [:n :seed | nest value: n value: seed value: [:v | Array with: v]].
@@ -120,4 +120,12 @@ c that: 'an actor round-trips a key of 509 tuples' is: (worker roundTrip: (PBCod
 c that: 'an actor refuses to write 1023 lists' is: (worker encode: (lists value: 1023 value: 1)) wait equals: #PBValidationError.
 c that: 'an actor refuses to read 1023 lists' is: (worker decode: (raw value: (lists value: 1023 value: 1))) wait
   equals: #PBCorruptionError.
+"rc6's order (core/codec.py _encode_tree: a leaf is encoded, its reference checked, before its depth is): an
+ atom whose tag cannot be written (a lone surrogate) is refused as such, even where it is also too deep."
+badRef := PBOpaqueAtom basicNew.
+badRef instVarAt: PBOpaqueAtom _referencedNameIndex put: 'app.T' , (String with: (Character value: 16rD800)).
+c that: 'a reference with an unwritable tag, too deep, is refused for its tag first'
+  signals: PBValidationError containing: 'surrogate' during: [PBCodec canonical: (lists value: 1021 value: badRef)].
+c that: 'the same reference at a legal depth is refused for its tag'
+  signals: PBValidationError containing: 'surrogate' during: [PBCodec canonical: (lists value: 3 value: badRef)].
 c report displayNl.

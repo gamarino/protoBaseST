@@ -236,7 +236,7 @@ PBRoundRunner >> _setSpace: aSpace publisher: aPublisher queue: aQueue scheduled
   ^ self.
 
 "Whether a round is running now (P4-14, the test hook of the rule that no application code runs under
- the root; the production guard is Task 13's). Sent through the proxy it answers a Future; a test reads
+ the root; the production guard is PBRootHeld, a ScopedValue, P4-100). Sent through the proxy it answers a Future; a test reads
  the same Atom through PBObjectSpace >> _inRound."
 PBRoundRunner >> _inRound
   ^ inRound value.

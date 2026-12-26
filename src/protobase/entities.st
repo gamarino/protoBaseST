@@ -161,7 +161,8 @@ PBEntityRecord >> _pbRecordTypeName
 "A new unsaved record of the same type, with the receiver's persisted parents, holding aPBFrozenDict (rc6's
  _from_state and _carry)."
 PBEntityRecord >> _pbMigratedWithState: aPBFrozenDict
-  ^ PBEntityRecord typeName: recordTypeName state: aPBFrozenDict parents: self _persistedParents.
+  ^ (PBEntityRecord typeName: recordTypeName state: aPBFrozenDict parents: self _persistedParents)
+    _publishStorage: self _storage.
 
 "The value of the field aName, nil for a field the record does not hold."
 PBEntityRecord >> at: aName

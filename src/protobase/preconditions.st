@@ -65,9 +65,10 @@ PBAtomPointer or a PBTuple, never a String. Tokens compare by value, so a value 
 holds its precondition (R7, ABA by value).
 
 The read log (rc6 ReadLog). PBReadLog is immutable: every record answers a new log and leaves the
-receiver unchanged. A transaction holds it in its bookkeeping Atom and replaces it by swap:, so it
-needs no lock: rc6's lock around its dict is here the holder's compare-and-swap, and two actors
-recording into one log lose nothing.
+receiver unchanged. A transaction holds it in its bookkeeping Atom and replaces it through PBReadLog
+record:expected:in: and record:expected:in:reading:writing: (and recordRange:covers:in:), whose
+compare-and-swap installs the new log, so it needs no lock: rc6's lock around its dict is here the
+holder's compare-and-swap, and two actors recording into one log lose nothing.
   - record:expected: keeps the first expected token of a unit (R8, R9); a later record of the same
     unit answers the receiver.
   - A root holds at most escalationLimit fine units and ranges (R66). Recording one more replaces them

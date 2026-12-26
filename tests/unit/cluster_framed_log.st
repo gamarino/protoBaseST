@@ -108,6 +108,8 @@ tests add: 11.
 log := PBFramedLog openAppend: base / 'b' / 'c' / 'new.log' kind: 'SEGS'.
 log append: (ByteArray withAll: #(7 7)) sync: false.
 log append: (ByteArray withAll: #(8)) sync: true.
+"What a payload means is its owner's: a byte 7 raises no header of a log that is not the acceptor log."
+check value: 'a payload starting with 7 leaves a framed log at format 2' value: log headerVersion = 2.
 check value: 'new log is empty' value: log payloads isEmpty.
 log close.
 check value: 'append after close' value: ([log append: (ByteArray withAll: #(1)) sync: true. false] on: PBClosedError do: [:e | true]).

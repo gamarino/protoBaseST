@@ -298,8 +298,8 @@ PBFramedLog >> path
 PBFramedLog >> payloads
   ^ payloads.
 
-"The format version of the log's header: 2, or 3 once it holds a kind-7 entry (raised by the first
- one appended, or read so at open)."
+"The format version of the log's header: 2, or 3 once raised (_raiseHeaderTo:, by the acceptor log before its
+ first kind-7 entry) or read so at open."
 PBFramedLog >> headerVersion
   ^ version value.
 
@@ -310,14 +310,12 @@ PBFramedLog >> close
   file close.
 
 "Appends aPayload (a non-empty ByteArray) as one frame and answers the offset it starts at;
- aBoolean true syncs the file before answering. A payload of kind 7 (a versioned entry) appended to a
- log of format 2 first raises the header to format 3, synced, before the frame is written
- (_raiseHeaderTo:; rc6 rootlog.py _write): a failure there leaves the entry unwritten."
+ aBoolean true syncs the file before answering. What a payload means is the owner's: the acceptor log
+ raises the header to format 3 before its first versioned entry (PBAcceptorLog >> _append:sync:,
+ _raiseHeaderTo:), as rc6 rootlog.py _write does."
 PBFramedLog >> append: aPayload sync: aBoolean
   | offset |
   file isClosed ifTrue: [^ PBClosedError signal: 'PBFramedLog: the log ' , path pathString , ' is closed'].
-  ((aPayload isKindOf: ByteArray) and: [aPayload notEmpty and: [(aPayload at: 1) = 7 and: [version value < 3]]])
-    ifTrue: [self _raiseHeaderTo: 3].
   offset := self _appendFrame: aPayload.
   aBoolean ifTrue: [self sync].
   ^ offset.

@@ -105,7 +105,7 @@ Import from: 'protobase/zonekeys'.
 Import from: 'protobase/registry'.
 Import from: 'uuid'.
 
-Object subclass: #PBCodec.
+Object subclass: #PBCodec classVariableNames: 'FieldIndexes'.
 
 "=== constants ================================================================"
 
@@ -309,10 +309,13 @@ PBCodec class >> _leafContainers: v
 PBCodec class >> _canonicalOpen: v depth: d on: aStack
   | frame kind items inner result |
   "An atom first, by class identity: the walk runs under the space root when a commit's build is saved and
-   when a validation token is computed, where no message goes to an application atom (P-C, P4-46)."
-  (PBAtom _isAtom: v) ifTrue: [
+   when a validation token is computed, where no message goes to an application atom (P-C, P4-46). Its
+   reference is checked before its depth, in rc6's order (core/codec.py _encode_tree: _encode_leaf, then the
+   depth of the leaf's wire form), so a reference whose tag cannot be written is refused as such at any depth."
+  (PBAtom _isAtom: v) ifTrue: [| checked |
+    checked := self _checkReference: v.
     d + 2 > self maxValueDepth ifTrue: [^ self _tooDeep].
-    ^ self _checkReference: v].
+    ^ checked].
   v isClassObject ifFalse: [
     (v isKindOf: PBTuple) ifTrue: [kind := #tuple. inner := d + 2. items := self _field: 'items' of: v base: _PBSequence].
     (kind isNil and: [v isKindOf: PBFrozenList]) ifTrue: [
@@ -444,9 +447,27 @@ PBCodec class >> _isReference: v
   ^ v isClassObject not and: [(v respondsTo: #isPBReference) and: [v isPBReference == true]].
 
 "The instance variable aName of v as aBaseClass declares it: a subclass's
- accessors are never used to read the base value."
+ accessors are never used to read the base value. The index comes from the table computed once when the
+ module loads (_initializeFieldIndexes; the walks under the root read here on every value), else from the
+ class's variables."
 PBCodec class >> _field: aName of: v base: aBaseClass
-  ^ v instVarAt: (aBaseClass allInstVarNames indexOf: aName).
+  | names |
+  names := FieldIndexes isNil ifTrue: [nil] ifFalse: [FieldIndexes at: aBaseClass ifAbsent: [nil]].
+  names isNil ifTrue: [^ v instVarAt: (aBaseClass allInstVarNames indexOf: aName)].
+  ^ v instVarAt: (names at: aName).
+
+"The indexes of the instance variables _field:of:base: reads, per base class: { class -> { name -> index } },
+ set once when the module loads and never changed (a subclass appends its own variables after them)."
+PBCodec class >> _initializeFieldIndexes
+  | table |
+  FieldIndexes isNil ifFalse: [^ self].
+  table := Dictionary new.
+  { _PBSequence. PBFrozenDict. Decimal. ZoneOffset. ZoneName. TimeOfDay. DateTime. UUID } do: [:cls |
+    | names |
+    names := Dictionary new.
+    cls allInstVarNames doWithIndex: [:name :i | names at: name put: i].
+    table at: cls put: names].
+  FieldIndexes := table.
 
 "The 16 bytes of a UUID, read from UUID's own instance variable, never through
  a subclass's methods (codec, keys and notation all read them here)."
@@ -1369,3 +1390,5 @@ PBCodec class >> _pyDateTimeRepr: aDateTime
   ^ self _pyCall: 'datetime.datetime' args: (self _pyClockArgs: ({ aDateTime year. aDateTime month. aDateTime day.
       aDateTime hour. aDateTime minute } collect: [:each | each printString])
     second: aDateTime second microsecond: aDateTime microsecond fold: aDateTime fold zone: aDateTime zone tzinfoFirst: false).
+
+PBCodec _initializeFieldIndexes.

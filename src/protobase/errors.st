@@ -98,7 +98,7 @@ PBCorruptionError subclass: #PBMisfiledError.
 PBMisfiledError comment: 'A collection or index holds an entry where its own key does not place it. The known cause is format-3 data written through a built-in subclass''s own conversion (a (str, Enum) member written as ''Color.RED'' but filed as ''red''; proto_db decision D58): the entry cannot be found. Counterpart of proto_db ProtoMisfiledError.'.
 
 PBCorruptionError subclass: #PBClusterProtocolError.
-PBClusterProtocolError comment: 'Bytes received on a cluster connection that are not a valid message of protocol 17 (phase 4, Task 20; 16 since Task 19, 14 before): not one msgpack map, a key that is not a string, a missing v, type or from, another version, an unknown type, a missing or ill-typed field, an ill-typed optional field, a root of a format version this node does not read (above 8, or a malformed fifth item). The receiver drops the connection. Counterpart of proto_db ClusterProtocolError (proto_db/cluster/protocol.py).'.
+PBClusterProtocolError comment: 'Bytes received on a cluster connection that are not a valid message of protocol 17 (decision P4-97; protoBaseST 0.5.0 spoke 14): not one msgpack map, a key that is not a string, a missing v, type or from, another version, an unknown type, a missing or ill-typed field, an ill-typed optional field, a root of a format version this node does not read (above 8, or a malformed fifth item). The receiver drops the connection. Counterpart of proto_db ClusterProtocolError (proto_db/cluster/protocol.py).'.
 
 PBDBError subclass: #PBNotSupportedError.
 PBNotSupportedError comment: 'The requested value, type, version or operation is not supported. protoBaseST refuses explicitly instead of diverging from ProtoBase. Counterpart of ProtoBase ProtoNotSupportedError.'.
@@ -184,13 +184,14 @@ PBCorruptionError class >> defaultCode ^ 30000.
 PBMisfiledError class >> defaultCode ^ 30100.
 PBNotSupportedError class >> defaultCode ^ 40000.
 
-"The text of the P4-19 gate (phase 4, Task 17; decision P4-92): the refusal of a write proto_db v2.0.0rc6
- checks in its semantic layer, aCheck naming that check (its rc6 path:line), which protoBaseST writes from
- phase 5."
-PBNotSupportedError class >> semanticGateText: aCheck
-  ^ 'This write is checked by the semantic layer in proto_db (' , aCheck , '); protoBaseST writes the semantic layer from phase 5 (0.7.0)'.
 PBUnexpectedError class >> defaultCode ^ 60000.
 PBOutcomeUnknownError class >> defaultCode ^ 60100.
 PBLockingError class >> defaultCode ^ 70000.
 PBConflictError class >> defaultCode ^ 70100.
 PBTimeoutError class >> defaultCode ^ 70200.
+
+"The text of the P4-19 gate (phase 4, Task 17; decision P4-92): the refusal of a write proto_db v2.0.0rc6
+ checks in its semantic layer, aCheck naming that check (its rc6 path:line), which protoBaseST writes from
+ phase 5."
+PBNotSupportedError class >> semanticGateText: aCheck
+  ^ 'This write is checked by the semantic layer in proto_db (' , aCheck , '); protoBaseST writes the semantic layer from phase 5 (0.7.0)'.

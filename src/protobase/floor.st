@@ -2,7 +2,7 @@
 
 protoBaseST 0.6.0 needs protoST 0.19.0 (with protoIO 0.8.0; README, Requirements). On an older
 protoST it does not fail at once with a word naming the cause: below 0.19.0 the purity and root-held
-scopes (preconditions.st, decision P4-99) find no ScopedValue; below 0.18.0 read_data_file
+scopes (preconditions.st, decision P4-100) find no ScopedValue; below 0.18.0 read_data_file
 (modules/base.st) cannot open a data file without blocking nor check the open file (BinaryFile >>
 stat, realPath, isSameFileAs:); the TCP sender's write timeout asks ConnectionTimedOut for
 bytesWritten, which protoST 0.16.0 does not answer, and a frame is then dropped without a word

@@ -154,117 +154,7 @@ Import from: 'protobase/avl'.
 Import from: 'protobase/linking'.
 Import from: 'protobase/preconditions'.
 Import from: 'protobase/keygroups'.
-
-"=== the reapplication from prepared keys (rc6 base.py _Reapplying, IntentionConflict, R24, R49) ===
-
- A commit's preparation (PBTransaction >> _prepareWrites, in the caller, outside the space root) computes,
- with the extractors, the key of every element a linked version's intentions may add, remove or replace,
- in every index of the base collection (PBIndexedCollection >> _preparedKeysOn:): a _PBPreparedKeys. Under
- the root the reapplication (_reappliedOn:keys:) runs on a copy of the current collection whose index set
- carries the table (PBIndexSet >> _withPrepared:; rc6 _Reapplying), and the hooks of PBIndexSet take every
- key from there: no extractor runs under the root (P-C). The table travels with the index sets the
- reapplication derives, is taken off the result, and is never signalled: an application's catch-all
- handler around a mutation sees nothing (review C1). What the table cannot answer is an
- _PBIntentionConflict, which the commit turns into a PBConflictError on its unit."
-
-"An intention of a version cannot be reapplied on the current collection (rc6 IntentionConflict): kind is
- #whole or #indexGroup (then index and key name the group); detail is a block that, given a block
- answering the engine's Python repr of a value, answers the text (the repr is the transaction's, which
- reads no application object, P-C). Internal: the commit converts it (PBTransaction >> _published:...)."
-Error subclass: #_PBIntentionConflict instanceVariableNames: 'kind index key detail'.
-
-_PBIntentionConflict class >> kind: aKind index: anIndexName key: aKey detail: aBlock
-  ^ self new _setKind: aKind index: anIndexName key: aKey detail: aBlock.
-
-_PBIntentionConflict class >> signalWhole: aBlock
-  ^ (self kind: #whole index: nil key: nil detail: aBlock) signal.
-
-_PBIntentionConflict >> _setKind: aKind index: anIndexName key: aKey detail: aBlock
-  kind := aKind.
-  index := anIndexName.
-  key := aKey.
-  detail := aBlock.
-  ^ self.
-
-_PBIntentionConflict >> kind
-  ^ kind.
-
-_PBIntentionConflict >> index
-  ^ index.
-
-_PBIntentionConflict >> key
-  ^ key.
-
-"The text, values quoted by aReprBlock."
-_PBIntentionConflict >> detailWith: aReprBlock
-  ^ detail value: aReprBlock.
-
-_PBIntentionConflict >> messageText
-  ^ self detailWith: [:v | v printString].
-
-"The keys a commit's preparation computed (rc6 prepare_changes' table): for each index name of the base,
- the key of each element the intentions touch, by element identity (the order key of its member key,
- PBMemberKeys memberOrderKeyOf:: two elements an index stores as one member share their keys). keys is a
- Dictionary from index name to a Dictionary from identity to key, entries the (name, identity, key)
- triples in preparation order. Built once in the caller (_PBPreparedKeys entries:), read only afterwards,
- by the commit's build under the root."
-Object subclass: #_PBPreparedKeys instanceVariableNames: 'keys entries'.
-
-"A table of the triples anArray ({ name. identity. key }, in order; a repeated (name, identity) keeps the
- first)."
-_PBPreparedKeys class >> entries: anArray
-  | byName kept |
-  byName := Dictionary new.
-  kept := OrderedCollection new.
-  anArray do: [:triple | | perIndex |
-    perIndex := byName at: (triple at: 1) ifAbsent: [byName at: (triple at: 1) put: Dictionary new].
-    (perIndex includesKey: (triple at: 2)) ifFalse: [
-      perIndex at: (triple at: 2) put: (triple at: 3).
-      kept addLast: triple]].
-  ^ self basicNew _setKeys: byName entries: kept asArray.
-
-_PBPreparedKeys >> _setKeys: aDictionary entries: anArray
-  keys := aDictionary.
-  entries := anArray.
-  ^ self.
-
-_PBPreparedKeys >> size
-  ^ entries size.
-
-"The prepared key of anElement in the index aName (rc6 _prepared_key): an element the preparation did not
- see (a concurrent commit stored it) is an _PBIntentionConflict on the whole collection."
-_PBPreparedKeys >> keyOf: anElement index: aName
-  | perIndex identity |
-  perIndex := keys at: aName ifAbsent: [nil].
-  identity := PBMemberKeys memberOrderKeyOf: anElement.
-  (perIndex notNil and: [perIndex includesKey: identity]) ifTrue: [^ perIndex at: identity].
-  ^ _PBIntentionConflict signalWhole: [:repr |
-    'the element ' , (repr value: anElement) , ' of the current collection has no precomputed key for the index '
-      , (repr value: aName) , ' (a concurrent commit stored an element this transaction did not prepare)'].
-
-"After a reapplication (rc6 check_unique_after, R29): an _PBIntentionConflict on the #indexGroup unit when
- a unique index of aCollection holds two elements under a key this table names, in preparation order.
- Engine data only: the keys are the prepared ones, the index an engine class (identity)."
-_PBPreparedKeys >> checkUniqueAfter: aCollection
-  | indexes seen |
-  entries isEmpty ifTrue: [^ self].
-  indexes := aCollection _indexes.
-  indexes isNil ifTrue: [^ self].
-  seen := Set new.
-  entries do: [:triple | | name key index okey |
-    name := triple at: 1.
-    key := triple at: 3.
-    index := indexes get: name.
-    ((index notNil and: [index class == PBEqualityIndex]) and: [index isUnique and: [PBKeyGroupIndex _countsForUniqueness: key]])
-      ifTrue: [
-        okey := PBMemberKeys orderKeyOrNil: key.
-        (okey notNil and: [(seen includes: { name. okey }) not]) ifTrue: [
-          seen add: { name. okey }.
-          (index countOfKey: key) > 1 ifTrue: [
-            ^ (_PBIntentionConflict kind: #indexGroup index: name key: key detail: [:repr |
-              'a concurrent commit added an element with the key ' , (repr value: key) , ' to the unique index '
-                , (repr value: name)]) signal]]]].
-  ^ self.
+Import from: 'protobase/reapply'.
 
 "=== PBIndexSet ==============================================================="
 
@@ -312,10 +202,11 @@ PBIndexSet >> isEmpty
 
 "--- writes (proto_db collections/base.py IndexSet, plan Task 3): each answers a new set ---"
 
-"A new index set whose tree is aRoot (IndexSet._new); during a reapplication it carries the prepared keys on."
+"A new index set whose tree is aRoot (IndexSet._new), bound to the receiver's storage (P4-34); during a
+ reapplication it carries the prepared keys on."
 PBIndexSet >> _withRoot: aRoot
   | set |
-  set := self class _unsavedWithState: (PBFrozenDict withAssociations: { 'root' -> aRoot }).
+  set := (self class _unsavedWithState: (PBFrozenDict withAssociations: { 'root' -> aRoot })) _publishStorage: self _storage.
   prepared isNil ifFalse: [set _setPrepared: prepared].
   ^ set.
 
@@ -1774,16 +1665,15 @@ PBDictionary >> _setAt: key value: aValue
  call logs the operation { 'set'. key. stored value }, the stored form kept so that a reapplication
  reuses a saved box (rc6 _set_at, D51); a call that changes nothing is logged as well."
 PBDictionary >> _setAt: key stored: aStored
-  | stored value put op |
-  stored := aStored.
-  value := _PBTree unboxed: stored.
-  put := PBAvl keyPut: (self _stateAt: 'root') key: key value: stored nodeClass: PBKeyNode.
-  op := { 'set'. key. stored }.
-  (put at: 2) ifTrue: [
-    ^ self _withChanges: { 'root' -> (put at: 1). 'indexes' -> (self _afterReplace: (put at: 3) with: value) }
-      logging: op].
-  ^ self _withChanges: { 'root' -> (put at: 1). 'count' -> (self _count + 1). 'indexes' -> (self _afterAdd: value) }
-    logging: op.
+  ^ self _withChanges: (self _setChangesAt: key stored: aStored) logging: { 'set'. key. aStored }.
+
+"The state changes of the write of the stored form aStored under the canonical key (_setAt:stored:)."
+PBDictionary >> _setChangesAt: key stored: aStored
+  | value put |
+  value := _PBTree unboxed: aStored.
+  put := PBAvl keyPut: (self _stateAt: 'root') key: key value: aStored nodeClass: PBKeyNode.
+  (put at: 2) ifTrue: [^ { 'root' -> (put at: 1). 'indexes' -> (self _afterReplace: (put at: 3) with: value) }].
+  ^ { 'root' -> (put at: 1). 'count' -> (self _count + 1). 'indexes' -> (self _afterAdd: value) }.
 
 "A dictionary without aKey (a remove event); for an absent key, a new version
  with the same content and indexes (ProtoBase's remove_at). On a linked version it records the #key
@@ -1797,13 +1687,14 @@ PBDictionary >> removeAt: aKey
 
 "removeAt: of the canonical aKey, recording nothing; logs { 'remove'. key } (rc6 _remove_at)."
 PBDictionary >> _removeAt: key
-  | removed op |
+  ^ self _withChanges: (self _removeChangesAt: key) logging: { 'remove'. key }.
+
+"The state changes of the removal of the canonical key (_removeAt:): none when it is absent."
+PBDictionary >> _removeChangesAt: key
+  | removed |
   removed := PBAvl keyRemove: (self _stateAt: 'root') key: key.
-  op := { 'remove'. key }.
-  (removed at: 2) ifFalse: [^ self _withChanges: #() logging: op].
-  ^ self _withChanges: {
-      'root' -> (removed at: 1). 'count' -> (self _count - 1). 'indexes' -> (self _afterRemove: (removed at: 3)) }
-    logging: op.
+  (removed at: 2) ifFalse: [^ #()].
+  ^ { 'root' -> (removed at: 1). 'count' -> (self _count - 1). 'indexes' -> (self _afterRemove: (removed at: 3)) }.
 
 "rc6 dictionaries.py _intention_elements: each value set, and the value aBase holds under each key set or
  removed (the value a #key precondition keeps)."
@@ -1880,17 +1771,22 @@ PBIndexedCollection >> _replayOp: anOp on: aTarget
 "The engine's own writes of a map it keeps (the roots and cells of a database root, the databases of a
  space root: transactions.st, publisher.st), under the root: the key is a name (made canonical here, a
  String), the value one the caller made canonical (setRootObject:value:, the mutable writes, the engine's
- own records), stored as is (_setAt:stored:), so no message goes to an application value (P-C). The
+ own records), stored as is (_setChangesAt:stored:), so no message goes to an application value (P-C). The
  version logs no intention: a record of intentions belongs to the versions an application derives; one
  kept on these maps, which every commit derives from the last, would grow with every commit of the
- process."
+ process. One new atom per write (_versionWith:), with no runtime field; PBUserError on a linked version."
 PBDictionary >> _engineAt: aKey put: aValue
   self _checkWritable: 'setAt:value:'.
-  ^ (self _setAt: (self _canonical: aKey as: 'key') stored: (_PBTree boxed: aValue)) _withoutIntentions.
+  self _checkEngineMap.
+  ^ self _versionWith: (self _setChangesAt: (self _canonical: aKey as: 'key') stored: (_PBTree boxed: aValue)).
 
 PBDictionary >> _engineRemoveKey: aKey
   self _checkWritable: 'removeAt:'.
-  ^ (self _removeAt: (self _canonical: aKey as: 'key')) _withoutIntentions.
+  self _checkEngineMap.
+  ^ self _versionWith: (self _removeChangesAt: (self _canonical: aKey as: 'key')).
+
+PBDictionary >> _checkEngineMap
+  link isNil ifFalse: [^ PBUserError signal: self class name , ': a linked version keeps its intentions'].
 
 "dictionaries.py Dictionary._check_placement."
 PBDictionary >> _checkPlacement
@@ -2754,7 +2650,7 @@ PBIndexedCollection class >> _commonOperations
       #_changedElementUnitsTo:root: #_unitElements:key: #_rangeTree:).
 
 PBLinking _initializeFineGrained: {
-  { PBDictionary. PBIndexedCollection _commonOperations , #(#_nodeAt: #_storedNodeAt: #keyAtPosition: #positionOf: #_window:from: #_engineAt:put: #_engineRemoveKey: #_recordWindowFrom:to: #keysAfter: #keysAfter:do:) }.
+  { PBDictionary. PBIndexedCollection _commonOperations , #(#_nodeAt: #_storedNodeAt: #keyAtPosition: #positionOf: #_window:from: #_engineAt:put: #_engineRemoveKey: #_setChangesAt:stored: #_removeChangesAt: #_checkEngineMap #_recordWindowFrom:to: #keysAfter: #keysAfter:do:) }.
   { PBHashDictionary. PBIndexedCollection _commonOperations , #(#_entryAt: #_storedEntryAt: #_bucketHash:) }.
   { PBSet. PBIndexedCollection _commonOperations , #(#add: #remove: #_add: #_remove: #union: #intersection: #difference: #_entryAt: #_bucketHash: #_pairs #_elementOf: #entriesDo: #_memberUnitKind) }.
   { PBCountedSet. PBIndexedCollection _commonOperations , #(#add: #remove: #countOf: #totalCount #_totalCount #_step:removes:adds:op: #_transform:removes:adds: #_entryAt: #_bucketHash: #_pairs #_elementOf: #entriesDo: #_memberUnitKind) }.

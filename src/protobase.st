@@ -37,6 +37,7 @@ Import from: 'protobase/cluster/coordinator'.
 Import from: 'protobase/avl'.
 Import from: 'protobase/treediff'.
 Import from: 'protobase/keygroups'.
+Import from: 'protobase/reapply'.
 Import from: 'protobase/collections'.
 Import from: 'protobase/records'.
 Import from: 'protobase/resolution'.

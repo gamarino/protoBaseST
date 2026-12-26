@@ -252,7 +252,10 @@ The counters start at zero. The ones to watch:
   means builds do not fit the belief).
 - **Replication:** `'replications'`, `'accepted'`, `'replication_failures'`, `'recoveries'`,
   `'storage_root_reads'`.
-- **Rejoins:** `'rejoins'` (completed), `'rejoin_ballots'` (completed by a ballot).
+- **Rejoins:** `'rejoins'` (completed), `'rejoin_ballots'` (completed by a ballot). `'rejoins'` is
+  counted by the rules' next turn after the acceptor publishes that it rejoined, so for one turn
+  `'rejoining'` already reads false while `'rejoins'` has not yet risen: read the count after the
+  next message or tick, not as the proof of the rejoin. The flag is the state; the count is history.
 - **Misconfiguration:** `'config_mismatches'` (a member with another voter set),
   `'messages_ignored'` (a sender that is not a member, or the node itself), `'stale_replies'` (a
   reply to another incarnation), and the transports' `'frames_rejected'` and

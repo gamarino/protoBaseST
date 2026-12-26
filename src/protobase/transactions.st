@@ -15,7 +15,7 @@ token always the unit's in the transaction's base (R8, the first observation win
                                   records #root with its token (#absent for an
                                   absent root); a collection root records
                                   #rootPresence and answers the transaction's
-                                  linked copy (linking.st, Task 9)
+                                  linked copy (linking.st)
   aTransaction rootNames          the names as the transaction sees them,
                                   sorted; records #rootNames with the token of
                                   the base's name tuple
@@ -100,14 +100,17 @@ After the end, every message but isActive, database, registry, view: and _readLo
 test-visible diagnostic, rc6's tr._read_log). A name is checked before the state, as in proto_db: an
 invalid name is PBValidationError in any state.
 
-The commit (rc6 _build_root and _applied_maps, without the pre-pass and the delta validation of Task 10),
-built by the publisher under the root lock with _buildOn:, on the root the previous commit of its group
-produced (group commit, proto_db D52). When the root read under the lock is the transaction's snapshot,
-nothing changed. Otherwise the database must still exist (PBConflictError naming no unit), and every
-precondition of the read log must hold against the current version: first the root units, in recording
-order (_rootViolation:expected:in:, rc6 _root_violation), then the cell units (_cellViolation:expected:in:,
-rc6 _cell_violation); the first that does not hold is the PBConflictError, naming its unit and the
-database (R36), with rc6's text. The new version starts from the current objects and mutables: each
+The commit (rc6 _commit_root, _prepass, _build_root and _applied_maps; see commit and
+_buildOn:stamp:candidate:): the pre-pass, in the caller, validates the read log against the last published
+root R0 and builds a candidate there (R31, R64); the publisher then builds under the root lock with
+_buildOn:stamp:candidate:, on the root the previous commit of its group produced (group commit, proto_db
+D52). When that root is the transaction's snapshot, nothing changed. Otherwise the database must still
+exist (PBConflictError naming no unit), and every precondition of the read log must hold against the
+current version: by the diff R0 -> current over the candidate's delta plan (_deltaCheck:on:, R65), or fully
+when there is no candidate; the full validation checks the root units first, in recording order
+(_rootViolation:expected:in:, rc6 _root_violation), then the ranges (_rangeViolation:in:), then the cell units
+(_cellViolation:expected:in:, rc6 _cell_violation); the first that does not hold is the PBConflictError,
+naming its unit and the database (R36), with rc6's text. The new version starts from the current objects and mutables: each
 written root is set as written (a removed one removed if present), each written cell likewise; a leftover
 __intentLog is dropped (R55) and so is a __commitReport, since protoBaseST writes no commit report (D77),
 each unless the transaction itself wrote it. version + 1, previous the current version, origin carried,
@@ -122,7 +125,7 @@ persistent _PBWriteMaps (a write costs O(log n)); the log is immutable too. A ca
 the swap (the base is immutable, so a value or a token read there is exact) and checks, records and
 writes inside one swap; so two actors misusing one transaction still see each call happen entirely before
 or after the other. The units a root or cell operation records are never fine (R66): recording one never
-escalates, so no base read runs inside the swap. A fine unit (a linked collection's, from Task 9) is
+escalates, so no base read runs inside the swap. A fine unit (a linked collection's) is
 recorded with PBReadLog record:expected:in:reading:writing:, which computes an escalation's base token
 outside the compare-and-swap."
 
@@ -591,8 +594,8 @@ PBTransaction >> getRootObject: aName
  base's name tuple: a concurrent creation or removal of any root conflicts, a change of a root's value
  does not (rc6 root_names)."
 PBTransaction >> rootNames
-  self _activeState.
   PBPurity checkNotExtracting: 'rootNames'.
+  self _activeState.
   self _observe: (PBUnit kind: #rootNames root: nil key: nil index: nil)
     token: [PBTokens of: (PBTuple withAll: objects keys)].
   ^ self _namesOf: objects written: self _activeState writes.
@@ -624,8 +627,8 @@ PBTransaction >> snapshotMutable: aName
 "The names of the mutable cells as this transaction sees them, sorted. Records #cellNames with the token
  of the base's name tuple (rc6 mutable_names)."
 PBTransaction >> mutableNames
-  self _activeState.
   PBPurity checkNotExtracting: 'mutableNames'.
+  self _activeState.
   self _observe: (PBUnit kind: #cellNames root: nil key: nil index: nil)
     token: [PBTokens of: (PBTuple withAll: mutables keys)].
   ^ self _namesOf: mutables written: self _activeState mwrites.
@@ -1135,7 +1138,7 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil
  built on as its previous (PBSpaceRoot databases:stamp:previous:, proto_db _build_root with a _ClusterStamp).
  Engine code only (P-C): the validation compares tokens, the application sets and removes entries."
 PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateOrNil
-  | st space pointer current root newObjects cells maps newRoot |
+  | st space pointer current root newObjects cells maps newRoot version |
   st := bookkeeping value.
   st state == #committing ifFalse: [
     ^ PBUserError signal: 'PBTransaction: only a committing transaction is built, not a ' , st state asString , ' one'].
@@ -1167,8 +1170,9 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateO
       maps := self _appliedOn: root log: st log.
       newObjects := maps first.
       cells := maps last].
-  built swap: [:old | root version + 1].
-  newRoot := PBDatabaseRoot objects: newObjects mutables: cells version: root version + 1
+  version := root version + 1.
+  built swap: [:old | version].
+  newRoot := PBDatabaseRoot objects: newObjects mutables: cells version: version
     committedAt: (PBDatabaseRoot committedAfter: root committedAt) origin: root origin previous: root.
   ^ PBSpaceRoot databases: (current databases _engineAt: database name put: newRoot) stamp: aStampOrNil previous: current.
 
@@ -1344,8 +1348,8 @@ PBTransaction >> _rootViolation: aUnit expected: anExpected in: anObjects
     ifTrue: [holds := PBTokens same: anExpected as: (PBTokens of: (anObjects getAt: aUnit root default: PBTxState missing))]
     ifFalse: [
       kind == #rootNames ifFalse: [
-        ^ PBUnexpectedError signal: 'PBTransaction: the commit has no validation of a ' , aUnit kindName
-          , ' precondition yet (' , aUnit printString , ')'].
+        ^ PBUnexpectedError signal: 'PBTransaction: a ' , aUnit kindName
+          , ' unit is not a root precondition; this is a defect of protoBaseST (' , aUnit printString , ')'].
       (PBTokens same: anExpected as: (PBTokens of: (PBTuple withAll: anObjects keys))) ifTrue: [^ nil].
       ^ self _conflict: 'The root names of database ' , (PBCodec repr: database name)
         , ' were changed by a concurrent commit' unit: aUnit].
