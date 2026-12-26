@@ -4,7 +4,8 @@
 # a reader accepts but a writer must refuse (a format-3 zone datetime, an instant within a day of
 # year 1) when they are copied forward from records written raw by a format-3 writer. ProtoBase
 # then reads and decodes every record of every segment but those two raw ones (no
-# ProtoCorruptionError, nothing else raised), and its verifier accepts the space. Exit 77
+# ProtoCorruptionError, nothing else raised), and its verifier accepts the space with a dump equal to
+# protoBaseST's (_rc6_verify_dumps.sh, compare_dumps.py --exact). Exit 77
 # without the interop venv.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,5 +22,5 @@ out="$(cd "$HERE" && "$PROTOST" _st_every_record.st "$SPACE" "$TMP/records.txt")
 [[ "$out" == "written" ]] || fail "_st_every_record.st printed: $out"
 [[ "$(find "$SPACE" -name '*.seg' | wc -l)" -gt 1 ]] || fail "the space should span several segments"
 "$PY" "$HERE/py_every_record.py" "$SPACE" "$TMP/records.txt" || fail "ProtoBase cannot read every record protoST wrote"
-"$PY" -m proto_db.tools.verify "$SPACE" --out "$TMP/verify.json" > /dev/null || fail "ProtoBase's verifier rejects the space"
+"$HERE/_rc6_verify_dumps.sh" "$SPACE" "$TMP/verify" "protoST's space" || exit 1
 exit 0

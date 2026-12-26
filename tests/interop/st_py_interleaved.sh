@@ -7,7 +7,8 @@
 # 'tags'), then commits A, which must conflict, and B, whose outcome is its own engine's: protoST
 # composes the two keys (rc6 R34), and so does proto_db v2.0.0rc6, the interop reference since phase 4
 # Task 17 (env.sh; under v2.0.0rc4 B conflicted, as rc4 validated the read root as a whole). Both
-# assignments run: protoST first, then ProtoBase first, on one space. Exit 77 without the interop venv.
+# assignments run: protoST first, then ProtoBase first, on one space; then ProtoBase's verifier accepts the
+# space and its dump equals protoBaseST's (_rc6_verify_dumps.sh). Exit 77 without the interop venv.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
@@ -25,5 +26,5 @@ out="$(cd "$HERE" && "$PROTOST" _st_interleave.st setup "$SPACE")" || fail "setu
 out="$(cd "$HERE" && "$PROTOST" _st_interleave.st st-first "$SPACE")" || fail "protoST first: exited $? ($out)"
 [[ "$out" == "ok" ]] || fail "protoST first printed: $out"
 (cd "$HERE" && "$PY" py_interleave.py py-first "$SPACE") || fail "ProtoBase first"
-"$PY" -m proto_db.tools.verify "$SPACE" --out "$TMP/verify.json" > /dev/null || fail "ProtoBase's verifier rejects the space"
+"$HERE/_rc6_verify_dumps.sh" "$SPACE" "$TMP/verify" "the interleaved space" || exit 1
 exit 0

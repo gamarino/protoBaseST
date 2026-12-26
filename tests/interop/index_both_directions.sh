@@ -10,6 +10,8 @@
 #   2. The reverse: protoBaseST writes, ProtoBase changes, both checks pass.
 #   3. The content of every root (kind, count, index names, the elements) printed by both
 #      implementations is the same in each direction, and the same in both directions.
+#   4. In each direction the space, which protoBaseST wrote or changed, passes proto_db rc6's verifier and its
+#      dump equals protoBaseST's (_rc6_verify_dumps.sh).
 # Everything goes to a new directory under $INDEX_BOTH_OUT (default tests/interop/out/index_both,
 # ignored by git); nothing is removed. Exit 77 without the interop venv.
 set -u
@@ -22,18 +24,19 @@ fail() { echo "FAIL: $*"; exit 1; }
 OUT="${INDEX_BOTH_OUT:-$HERE/out/index_both}/run-$$-$(date +%s%N)"
 mkdir -p "$OUT" || fail "cannot create $OUT"
 
-py() { "$PY" "$HERE/py_index_both.py" "$@" || fail "py_index_both.py $* exited $?"; }
-st() { (cd "$HERE" && "$PROTOST" _st_index_both.st "$@") || fail "_st_index_both.st $* exited $?"; }
+# A failing step prints FAIL on stderr, so a step whose stdout goes to a file still names itself.
+py() { "$PY" "$HERE/py_index_both.py" "$@" || { echo "FAIL: py_index_both.py $* exited $?" >&2; exit 1; }; }
+st() { (cd "$HERE" && "$PROTOST" _st_index_both.st "$@") || { echo "FAIL: _st_index_both.st $* exited $?" >&2; exit 1; }; }
 
 # direction <name> <writer> <changer>: one direction in $OUT/<name>; its content lines in
 # $OUT/<name>.content.
 direction() {
     local name="$1" writer="$2" changer="$3" space="$OUT/$1/space"
     mkdir -p "$OUT/$name" || fail "cannot create $OUT/$name"
-    "$writer" make "$space" > "$OUT/$name/make.txt" 2>&1
-    "$changer" change "$space" > "$OUT/$name/change.txt" 2>&1
-    py check "$space" > "$OUT/$name/py-check.txt" 2>&1
-    st check "$space" > "$OUT/$name/st-check.txt" 2>&1
+    ("$writer" make "$space" > "$OUT/$name/make.txt") || fail "$name: make (see $OUT/$name/make.txt)"
+    ("$changer" change "$space" > "$OUT/$name/change.txt") || fail "$name: change (see $OUT/$name/change.txt)"
+    py check "$space" > "$OUT/$name/py-check.txt"
+    st check "$space" > "$OUT/$name/st-check.txt"
     [[ "$(grep -c '^checked ' "$OUT/$name/py-check.txt")" -eq 5 && "$(grep -c '^checked ' "$OUT/$name/st-check.txt")" -eq 5 ]] \
         || fail "$name: a check did not cover the 5 roots ($OUT/$name)"
     py content "$space" > "$OUT/$name/py-content.txt"
@@ -42,6 +45,7 @@ direction() {
         diff "$OUT/$name/py-content.txt" "$OUT/$name/st-content.txt" | head -n 6 | cut -c1-300
         fail "$name: ProtoBase and protoBaseST read different contents"; }
     cp "$OUT/$name/py-content.txt" "$OUT/$name.content"
+    VERIFY_REGISTER=py_index_both:register "$HERE/_rc6_verify_dumps.sh" "$space" "$OUT/$name/verify" "$name" || exit 1
     sed 's/^/  /' "$OUT/$name/py-check.txt"
 }
 
@@ -53,4 +57,4 @@ cmp -s "$OUT/py-writes-st-changes.content" "$OUT/st-writes-py-changes.content" |
 for f in "$OUT"/*/py-check.txt "$OUT"/*/st-check.txt; do
     grep -q '^checked dict: .*, unique uq_n refuses a duplicate$' "$f" || fail "the unique index of 'dict' was not checked ($f)"
 done
-echo "indexed collections changed by the other implementation in both directions: 5 roots each, both checks pass (a unique index included), contents equal"
+echo "indexed collections changed by the other implementation in both directions: 5 roots each, both checks pass (a unique index included), contents equal, rc6's verifier accepts both spaces with identical dumps"

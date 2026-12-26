@@ -8,6 +8,8 @@
 #      commits A; proto_db's own dump of the space must equal the one protoST printed;
 #   3. Python as A: py_case.py a starts A, runs _st_case.st b to completion, then commits A;
 #      protoST's dump of the space must equal the one Python printed.
+# After runs 2 and 3, whose spaces protoBaseST wrote (A or B), proto_db rc6's verifier accepts the space and its
+# dump equals protoBaseST's (_rc6_verify_dumps.sh): 62 spaces.
 # The recorded outcomes are pinned: 31 cases, and the SHA-256 of every case's 'py_case.py expected' text
 # in order (PINNED_* below).
 # Runs 2 and 3 (the crossed runs) were held until protoBaseST published version-7 roots (P4-11); phase 4
@@ -42,10 +44,12 @@ dump_of() { printf '%s\n' "$1" | tail -n +2; }
 
 ids="$(step "$PY" -c 'import json; print(" ".join(c["id"] for c in json.load(open("concurrency_cases.json"))["cases"]))')" || exit 1
 
-# The recorded outcomes, pinned by count and digest.
+# The recorded outcomes, pinned by count and digest; kept per case for the runs below (one read each).
+declare -A expected
 recorded=""
 for id in $ids; do
     reference="$(step "$PY" py_case.py expected "$id" reference)" || exit 1
+    expected[$id]="$reference"
     recorded+="$reference"$'\n'
 done
 digest="$(printf '%s' "$recorded" | sha256sum | cut -c1-64)"
@@ -53,9 +57,9 @@ digest="$(printf '%s' "$recorded" | sha256sum | cut -c1-64)"
 [[ "$digest" == "$PINNED_OUTCOMES_SHA256" ]] || fail "the recorded outcomes' SHA-256 is $digest, pinned $PINNED_OUTCOMES_SHA256"
 
 count=0
-crossed=0
+verified=0
 for id in $ids; do
-    reference="$(step "$PY" py_case.py expected "$id" reference)" || exit 1
+    reference="${expected[$id]}"
 
     space="$TMP/$id-reference"
     step "$PY" py_case.py setup "$id" "$space" > /dev/null
@@ -69,6 +73,7 @@ for id in $ids; do
     [[ "$out" == "$reference" ]] || fail "$id, protoST as A:"$'\n'"$out"$'\n'"expected:"$'\n'"$reference"
     other="$(step "$PY" py_case.py dump "$id" "$space")" || exit 1
     [[ "$other" == "$(dump_of "$out")" ]] || fail "$id, protoST as A: proto_db reads"$'\n'"$other"
+    "$HERE/_rc6_verify_dumps.sh" "$space" "$space.verify" "$id, protoST as A" >&2 || exit 1
 
     space="$TMP/$id-py-as-a"
     step "$PY" py_case.py setup "$id" "$space" > /dev/null
@@ -76,7 +81,8 @@ for id in $ids; do
     [[ "$out" == "$reference" ]] || fail "$id, Python as A:"$'\n'"$out"$'\n'"expected:"$'\n'"$reference"
     other="$(step "$PROTOST" _st_case.st dump "$id" "$space")" || exit 1
     [[ "$other" == "$(dump_of "$out")" ]] || fail "$id, Python as A: protoBaseST reads"$'\n'"$other"
-    crossed=$((crossed + 2))
+    "$HERE/_rc6_verify_dumps.sh" "$space" "$space.verify" "$id, Python as A" >&2 || exit 1
+    verified=$((verified + 2))
 done
 # The 13 rows of design spec 10.4, row 7 with its roles swapped (fix round 1), the counted set
 # blind adds and the 12 further counted set cases (plan Task 22 and its review), the two
@@ -84,5 +90,4 @@ done
 # (vectors phase V5).
 [[ "$count" -eq 31 ]] || fail "expected the 13 rows of design spec 10.4, the swapped row 7, the 13 counted set cases, the 2 addIndex: cases and the 2 vector-indexed roots, ran $count"
 echo "NOTE: py_case.py ran with $(step "$PY" py_case.py mode)"
-[[ "$crossed" -eq 62 ]] || fail "ran $crossed crossed runs, not 62 (31 cases x 2 roles)"
-echo "concurrency table: $count cases, proto_db rc6's outcomes in both assignments ($crossed crossed runs)"
+echo "concurrency table: $count cases, proto_db rc6's outcomes in both assignments ($((count * 2)) crossed runs); rc6's verifier accepts the $verified spaces protoBaseST wrote, with identical dumps"

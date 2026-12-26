@@ -10,7 +10,9 @@
 # first commit to completion (py_scenario.py state), then commits A (py_scenario.py a or _st_scenario.st a). Then
 # py_scenario.py check, run to completion, compares with rc6's own notation: the first commit published; a conflict
 # names the expected fields of the unit as exact JSON text (10 is not 10.0) and the database 'db', and the state rc6
-# reads is still the one after the first commit; an expected state is the state rc6 reads, as exact JSON text.
+# reads is still the one after the first commit; an expected state is the state rc6 reads, as exact JSON text. Then
+# the space, which protoBaseST wrote (B in run 1, A in run 2), passes proto_db rc6's verifier and its dump equals
+# protoBaseST's (_rc6_verify_dumps.sh: py_verify.py, _st_rc6_dump.st, compare_dumps.py --exact).
 # Every step is a process run to completion, so nothing depends on timing (the discipline of concurrency.sh).
 # rc6's test code (test_concurrency_scenarios.py's build, seed, run_op, state, _unit and _text; new_database_once)
 # runs only through the phase's extraction recipe: rc6's tests/ extracted with git archive into a new mktemp -d
@@ -36,22 +38,27 @@
 #       reads the n parts (default 4; concurrency_scenarios_crossed_summary.sh, which the runner runs after the parts:
 #       the files sort so) and fails on a missing, failed or stale part (a fingerprint other than the current one: the
 #       sources under src/, these harness files, the scenario file, the protost binary and the rc6 venv's commit), on
-#       a scenario or role missing or seen twice, or on counts other than the pinned ones; prints the counts per role
+#       a scenario or role missing or seen twice, or on counts other than the pinned ones (a part writes 'status
+#       running' before its first run, so a part killed mid-run is a failed part, never its previous result); prints
+#       the counts per role
 #       and, per unit class (the 14 kinds of the conflict notation), the crossed scenarios that exercise it: those
 #       whose expected conflict names that kind, with the roles they ran in. A kind with none fails (R61).
 #   concurrency_scenarios_crossed.sh --all [--results DIR]
 #       every part, then the summary, in one command (by hand, in the background: over the 10 minutes of a
 #       foreground command).
 #   concurrency_scenarios_crossed.sh --seam
-#       the red seam (Task 18 step 1): a scratch copy of the scenario file in which one scenario's expected state is
-#       wrong in its exact form only (dictionary_set_at_other_keys_compose, 0 replaced by 0.0: equal for ==, another
-#       JSON text), run in both roles. It must fail on that scenario; it always exits 1 and writes no part.
+#       the red seam (Task 18 step 1): a scratch copy of the scenario file in which two scenarios' expectations are
+#       wrong in their exact form only (equal for ==, another JSON text): dictionary_set_at_other_keys_compose's
+#       expected state (0 replaced by 0.0) and set_remove_present_conflicts_with_concurrent_remove's expected
+#       conflict key (10 replaced by 10.0), each run in both roles. Each run must fail for that reason (the state
+#       check, 'the state is', and the conflict-unit check, 'the conflict unit is'); it always exits 1 and writes
+#       no part.
 #   concurrency_scenarios_crossed.sh --scenario NAME
 #       both roles of one scenario (an excluded role is reported, not run); writes no part.
 #   concurrency_scenarios_crossed.sh --measure-excluded
 #       runs the 6 excluded roles; passes when each fails in protoBaseST's side on a write the read-only
 #       PBRepeatedKeysDictionary does not understand (setAt:value:, removeAt:, removeRecord:value:, removeKey:): the
-#       measurement behind EXCLUDED.
+#       measurement behind EXCLUDED. It runs by hand, outside the suite (docs/not-done.md says when to re-run it).
 # DIR defaults to tests/interop/out/concurrency-scenarios-crossed (ignored by git). The spaces and the extracted rc6
 # tests go under a new mktemp -d directory under $SCRATCH_ROOT, else $WORK/scratch, else tests/interop/out; nothing
 # is removed. Exit 77 without the rc6 interop venv (env_rc6.sh). Not a test itself (TOOLING in tests/run_tests.sh).
@@ -71,6 +78,7 @@ PARTS=4
 EXCLUDED="py-a-st-b:rkd_get_at_conflicts_with_record_change py-a-st-b:rkd_get_conflicts_with_record_removal py-a-st-b:rkd_has_other_key_composes py-a-st-b:rkd_records_compose st-a-py-b:rkd_key_recreated_keeps_the_exact_form st-a-py-b:rkd_records_compose"
 KINDS="root root_presence root_names cell cell_names key element count records position whole index_defs index_group range"
 SEAM_SCENARIO=dictionary_set_at_other_keys_compose
+SEAM_CONFLICT_SCENARIO=set_remove_present_conflicts_with_concurrent_remove
 VENDORED="$REPO/tests/conformance/vectors-concurrency/scenarios.json"
 
 action=""; part=""; parts="$PARTS"; results="$HERE/out/concurrency-scenarios-crossed"
@@ -99,10 +107,27 @@ fingerprint() {
     {
         (cd "$REPO" && find src -type f | LC_ALL=C sort | xargs sha256sum)
         (cd "$REPO" && sha256sum tests/interop/concurrency_scenarios_crossed.sh tests/interop/py_scenario.py \
-            tests/interop/_st_scenario.st tests/conformance/_scenario_ops.st tests/conformance/vectors-concurrency/scenarios.json)
+            tests/interop/_st_scenario.st tests/conformance/_scenario_ops.st tests/conformance/vectors-concurrency/scenarios.json \
+            tests/interop/_rc6_verify_dumps.sh tests/interop/py_verify.py tests/interop/compare_dumps.py \
+            tests/interop/_st_rc6_dump.st tests/interop/env_rc6.sh tests/interop/setup_venv_rc6.sh)
         sha256sum < "$(command -v "$PROTOST")"
+        # The shared libraries protost loads (libprotoCore) and its standard library's sources.
+        ldd "$(command -v "$PROTOST")" | awk '$2 == "=>" && $3 ~ /^\// {print $3}' | LC_ALL=C sort | xargs -r sha256sum
+        local lib
+        lib="$(protost_library)"
+        if [[ -n "$lib" ]]; then (cd "$lib" && find . -type f | LC_ALL=C sort | xargs sha256sum); else echo "no library"; fi
         cat "$HERE/.venv-rc6/protobase/.commit"
     } | sha256sum | cut -c1-64
+}
+
+# protoST's standard-library directory, where protost looks for it (PROTOST_LIB, else share/protoST/lib or lib next
+# to the binary), or nothing.
+protost_library() {
+    local bin dir c
+    bin="$(readlink -f "$(command -v "$PROTOST")")"; dir="$(dirname "$bin")"
+    for c in "${PROTOST_LIB:-}" "$dir/../share/protoST/lib" "$dir/lib"; do
+        [[ -n "$c" && -f "$c/kernel/00-manifest.txt" ]] && { readlink -f "$c"; return; }
+    done
 }
 
 # The plan: one line per scenario, '<index> <TAB> <name> <TAB> <expected conflict kind or state> <TAB> <run 1>
@@ -123,6 +148,7 @@ def writes_rkd(s, side):
             return True
     return False
 for k, s in enumerate(data["scenarios"]):
+    assert s["order"] == ["b", "a"], "%s: the order is %r, not B then A (the harness runs A as the outer process)" % (s["name"], s["order"])
     e = s["expect"]
     kind = e["conflict"]["kind"] if "conflict" in e else "state"
     runs = ["excluded" if writes_rkd(s, side) else "run" for side in ("b", "a")]
@@ -149,6 +175,7 @@ summary() {
         rows+="$(tail -n +3 "$file")"$'\n'
     done
     [[ $problems -eq 0 ]] || fail "the summary needs every part, passed, on the current code"
+    STAGE="$(mktemp -d "$ROOT/concurrency-scenarios-crossed-summary.XXXXXX")" || fail "cannot create a work directory under $ROOT"
     printf '%s' "$rows" > "$STAGE/rows.tsv"
     printf '%s\n' "$PLAN" > "$STAGE/plan.tsv"
     python3 -I -c '
@@ -213,12 +240,12 @@ sys.exit(1 if errors else 0)
 ROOT="${SCRATCH_ROOT:-${WORK:+$WORK/scratch}}"
 ROOT="${ROOT:-$HERE/out}"
 mkdir -p "$ROOT" || fail "cannot create $ROOT"
-STAGE="$(mktemp -d "$ROOT/concurrency-scenarios-crossed.XXXXXX")" || fail "cannot create a work directory under $ROOT"
 
 if [[ "$action" == summary ]]; then
     summary
     exit 0
 fi
+STAGE="$(mktemp -d "$ROOT/concurrency-scenarios-crossed.XXXXXX")" || fail "cannot create a work directory under $ROOT"
 
 SRC="${PROTOBASE_REPO:-$REPO/../ProtoBase}"
 TAG_COMMIT="$(sed -n 's/^TAG_COMMIT="\(.*\)"$/\1/p' "$HERE/setup_venv_rc6.sh")"
@@ -244,6 +271,7 @@ crossed() {
         "$PROTOST" _st_scenario.st a "$name" "$dir/space" > "$dir/a.out" 2> "$dir/a.err"
     fi || { echo "FAIL $role $name: A's process exited $?: $(cat "$dir/a.out" "$dir/a.err")"; return 1; }
     out="$("$PY" py_scenario.py check "$name" "$dir/space" "$dir/a.out" 2>&1)" || { echo "FAIL $role $name: $out"; return 1; }
+    out="$("$HERE/_rc6_verify_dumps.sh" "$dir/space" "$dir/verify" "$role $name")" || { echo "FAIL $role $name: $out"; return 1; }
     echo "ok $role $name"
 }
 
@@ -268,14 +296,25 @@ roots = s["expect"]["state"]["roots"]
 d = next(iter(roots.values()))["dictionary"]
 k = next(k for k, v in d.items() if type(v) is int)
 d[k] = float(d[k])
+s = next(s for s in data["scenarios"] if s["name"] == sys.argv[4])
+c = s["expect"]["conflict"]
+assert type(c["key"]) is int
+c["key"] = float(c["key"])
 json.dump(data, open(sys.argv[2], "w"))
-' "$VENDORED" "$SEAMED" "$SEAM_SCENARIO" || fail "cannot write the seam copy"
-        echo "SEAM: $SEAM_SCENARIO's expected state with one value in another exact form ($SEAMED); this run must fail"
+' "$VENDORED" "$SEAMED" "$SEAM_SCENARIO" "$SEAM_CONFLICT_SCENARIO" || fail "cannot write the seam copy"
+        echo "SEAM: $SEAM_SCENARIO's expected state and $SEAM_CONFLICT_SCENARIO's expected conflict key, each with one value in another exact form ($SEAMED); every run must fail for that reason"
         export SCENARIOS_FILE="$SEAMED"
-        failures=0
-        for role in py-a-st-b st-a-py-b; do crossed "$role" "$SEAM_SCENARIO" || failures=$((failures + 1)); done
-        [[ $failures -eq 2 ]] && fail "the seam: $SEAM_SCENARIO failed in both roles, as it must (the seam is never a pass)"
-        fail "the seam: the wrong expectation passed in $((2 - failures)) role(s)"
+        failures=0; reasoned=0
+        for pair in "$SEAM_SCENARIO:the state is" "$SEAM_CONFLICT_SCENARIO:the conflict unit is"; do
+            seamed="${pair%%:*}"; reason="${pair#*:}"
+            for role in py-a-st-b st-a-py-b; do
+                out="$(crossed "$role" "$seamed")" && continue
+                failures=$((failures + 1))
+                if grep -q "FAIL $seamed: $reason" <<< "$out"; then reasoned=$((reasoned + 1)); else echo "SEAM: $role $seamed failed for another reason: $out"; fi
+            done
+        done
+        [[ $failures -eq 4 && $reasoned -eq 4 ]] && fail "the seam: both seamed scenarios failed in both roles, each on its exact-form check, as they must (the seam is never a pass)"
+        fail "the seam: $failures of 4 runs failed, $reasoned for the seamed reason (4 and 4 expected)"
         ;;
     measure)
         failures=0; refused=0
@@ -303,6 +342,8 @@ run_part() {
     local i="$1" n="$2" file failures=0 ran1=0 ran2=0 excluded=0 rows="" k name kind r1 r2 role mark
     mkdir -p "$results" || fail "cannot create $results"
     file="$results/part-$i-of-$n.tsv"
+    # A part killed mid-run must not leave its previous result: it is marked running until it ends.
+    printf 'fingerprint\t%s\nstatus\trunning\n' "$FINGERPRINT" > "$file" || fail "cannot write $file"
     while IFS=$'\t' read -r k name kind r1 r2; do
         (( k % n == i - 1 )) || continue
         for role in py-a-st-b st-a-py-b; do

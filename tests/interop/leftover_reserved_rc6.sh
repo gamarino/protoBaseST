@@ -6,7 +6,8 @@
 # PBTransaction (as a writer that holds them would leave them); rc6 lists the database's root names
 # (tests/support/roots.py reserved_root_names: the objects map, reserved names included) and finds both;
 # protoBaseST commits a write of x; rc6 lists the names again and finds neither, x included, and reads
-# x and the plain root. Needs the rc6 venv, env_rc6.sh: exit 77 without the venv. The work directory is
+# x and the plain root. After each protoBaseST write, rc6's verifier accepts the space and its dump equals
+# protoBaseST's (_rc6_verify_dumps.sh). Needs the rc6 venv, env_rc6.sh: exit 77 without the venv. The work directory is
 # a new mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
 # tests/interop/out; it is kept (the end-of-phase cleanup lists it).
 set -u
@@ -65,10 +66,12 @@ PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$TMP/py_read.py" "$TMP/space" > "$TMP/py
     || fail "proto_db could not read the planted space: $(head -c 600 "$TMP/py1.err")"
 [[ "$(cat "$TMP/py1.txt")" == "__commitReport __intentLog plain 1 None" ]] \
     || fail "proto_db reads the planted space as '$(cat "$TMP/py1.txt")', not both leftovers and plain"
+"$HERE/_rc6_verify_dumps.sh" "$TMP/space" "$TMP/verify-planted" "the planted space" || exit 1
 PBST_SPACE="$TMP/space" PBST_STEP=commit "$PROTOST" "$TMP/st_write.st" > "$TMP/st2.txt" 2> "$TMP/st2.err" \
     || fail "protoBaseST could not commit over the leftovers: $(head -c 600 "$TMP/st2.err")"
 PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$TMP/py_read.py" "$TMP/space" > "$TMP/py2.txt" 2> "$TMP/py2.err" \
     || fail "proto_db could not read the space after the commit: $(head -c 600 "$TMP/py2.err")"
 [[ "$(cat "$TMP/py2.txt")" == "plain x 1 1" ]] \
     || fail "proto_db reads the space after the commit as '$(cat "$TMP/py2.txt")', not 'plain x 1 1' (the leftovers dropped)"
-echo "leftover __intentLog and __commitReport dropped by the next commit, read back by proto_db rc6"
+"$HERE/_rc6_verify_dumps.sh" "$TMP/space" "$TMP/verify-committed" "the space after the commit" || exit 1
+echo "leftover __intentLog and __commitReport dropped by the next commit, read back by proto_db rc6; rc6's verifier accepts both spaces protoBaseST wrote, with identical dumps"
