@@ -135,10 +135,11 @@ The claim that timers decide only liveness is meant to be tested, not just state
 tenth of its default, at ten times, and skewed between members, 3420 simulator runs in all, and the
 safety checker must pass every one. Its state today, honestly:
 
-- in the final verification the full timer audit (81 parts, 3420 simulator runs) ran twice at the
-  final code: the first run had no violation but missed 36 floors by 1 to 7 commits, because 02d9826
-  changes every schedule (bisected), so the floors were re-measured from it (7cbac4a); the second
-  run passed whole at 7cbac4a in 2 h 22 min, serially;
+- on the code of 0.6.0 the full timer audit passed, 81 of 81 parts (phase 4, Task 24);
+- earlier, in the 0.2.0 verification, on earlier code, the full timer audit (81 parts, 3420 simulator
+  runs) ran twice: the first run had no violation but missed 36 floors by 1 to 7 commits, because 02d9826
+  changes every schedule (bisected), so the floors were re-measured from it (7cbac4a); the second run
+  passed whole at 7cbac4a in 2 h 22 min, serially;
 - the *renewBackoff* parts got their floors in Task 30, re-measured with the others in Task 31;
 - the *persist* row tests nothing: the persister is a shell outside the simulator (Task 25), so no
   rule reads its knobs and its runs equal the runs at the defaults; `cluster_persister.st` tests
@@ -342,7 +343,13 @@ Be as sceptical as the design is:
 - `proto_db`'s 298 cluster tests at `v2.0.0rc4` each have a row in
   `tests/unit/cluster_checklist.tsv`: 223 ported, 75 not applicable (tiered storage, DEPTH 1, a
   Python-only API), none deferred. A ported row is a check of the same property, not the same code.
-- **The final verification passed, in a simulator:** the long soak ran every simulator family at
+- **Verified in a simulator, not proven.** The code of 0.6.0 was soaked (phase 4, Task 24, protoST
+  0.19.0 on protoCore 3.7.1) with every simulator family at 10 to 50 seeds (10 for sim_leases, 50 for
+  the others but one) and sim_round_rules at 4, then sim_round_rules and sim_permits at 300 seeds each,
+  in disjoint slices; the timer audit passed 81 of 81 parts. All passed; the other families were not
+  soaked deeper than that on this code.
+- **History, on earlier code:** in the 0.2.0 verification, before the precondition model changed the
+  cluster's round, commit path, protocol and log format, the long soak ran every simulator family at
   commit 02d9826 on protoCore 3.6.0 and protoST 0.12.0: sim_harness, sim_base_choice, sim_rejoin,
   sim_base_seeds_a, sim_base_seeds_b and sim_grants at 5000 seeds each, sim_leases_terms_a and
   sim_leases_terms_b at 2000, sim_acceptance and sim_permits at 1000, sim_round_rules at 400 and
@@ -350,8 +357,8 @@ Be as sceptical as the design is:
   deterministic per seed), and every one passed. An earlier soak (Task 30) failed one check of
   sim_rejoin at 7 of its 5000 seeds, with no safety violation: the simulator let the acceptor's
   reports reach the dispatcher out of order, which no real shell does. It was fixed in 02d9826 and
-  the whole soak ran again. The timer audit passed as described above. "Timers decide liveness
-  only" rests on those seeds, not on a proof.
+  the whole soak ran again. The timer audit of that code passed as described above. For 0.6.0, "timers
+  decide liveness only" rests on the phase-4 seeds and audit above, not on a proof.
 - The figures above are one machine's, on one workload shape, with at most three members. Failover
   time and latency per commit were not measured, and nothing heavier than four writers per
   process was tried.

@@ -52,9 +52,11 @@ terms, write permissions, a commit point of a majority of synced acceptances), a
 precondition model, protocol 17, the protocol rc6 speaks (`v2.0.0rc4`, protocol 14, before phase 4). It runs over one shared directory only, one permission at a time, on a trusted
 network. It is tested in a seeded simulator with planted defects, in one process, and with real
 processes killed with `kill -9`; `proto_db`'s 299 cluster tests are each ported or justified
-(`tests/unit/cluster_checklist.tsv`, pinned at `v2.0.0rc6` since phase 4). The final verification passed: the long soak (every
-simulator family at 100 to 5000 seeds, commit 02d9826) and the whole timer audit (81 parts, 0
-violations, commit 7cbac4a); the counts are under Tests below and in
+(`tests/unit/cluster_checklist.tsv`, pinned at `v2.0.0rc6` since phase 4). The code of 0.6.0 was soaked at 10 to 50
+seeds per simulator family (4 for `sim_round_rules.st`), then `sim_round_rules.st` and `sim_permits.st` at
+300 seeds each, and passed the whole timer audit (81 of 81 parts). The 0.2.0 verification, on earlier code,
+was deeper: every simulator family at 100 to 5000 seeds (commit 02d9826) and the timer audit (81 parts, 0
+violations, commit 7cbac4a). The counts are under Tests below and in
 [docs/not-done.md](docs/not-done.md). That is evidence from one simulator and one machine, not a
 proof. Measured on one machine, indicatively: three
 members commit about half as many small transactions per second as one standalone process on
@@ -368,10 +370,11 @@ configuration and one run per mode) and fails when an audit file is missing, ext
 audit file fails on a violation, and also when its runs fall below their declared floors of strict
 runs and acknowledged commits, or when a timer's probe (acquireTimeout, gatherAttempts,
 retryHold) leaves its bounds; the safety-only row-modes and the rows the simulator cannot exercise
-(persist, read only by the persister, a shell actor) are declared and listed by the index. In the final verification the full timer audit
-(81 parts, 3420 simulator runs) ran twice at the final code: the first run had no violation but
-missed 36 floors by 1 to 7 commits, because 02d9826 changes every schedule (bisected), so the floors
-were re-measured from it (7cbac4a); the second run passed whole at 7cbac4a in 2 h 22 min, serially.
+(persist, read only by the persister, a shell actor) are declared and listed by the index. The code of 0.6.0 passed it, 81 of 81 parts
+(phase 4, Task 24). Earlier, on the code of the 0.2.0 verification, the audit (81 parts, 3420 simulator
+runs) ran twice: the first run had no violation but missed 36 floors by 1 to 7 commits, because 02d9826
+changes every schedule (bisected), so the floors were re-measured from it (7cbac4a); the second run passed
+whole at 7cbac4a in 2 h 22 min, serially.
 
 The runner prints `PASS`, `FAIL` or `SKIP` per test and ends with `passed N, failed N, skipped N`.
 A `.st` test starts with an `"EXPECT: <last line>"` or `"EXPECT-ERROR: <text>"` directive; a
