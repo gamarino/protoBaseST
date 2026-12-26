@@ -1,4 +1,4 @@
-"EXPECT-ERROR: protoBaseST 0.5.0 requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks ScopedValue class >> default:, ScopedValue >> value:during: and value (protoST 0.19.0)."
+"EXPECT-ERROR: protoBaseST 0.6.0 requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks ScopedValue class >> default:, ScopedValue >> value:during: and value (protoST 0.19.0)."
 "The floor check (src/protobase/floor.st): on a protoST without ScopedValue (0.18.0 and older), Import
  from: 'protobase' refuses with PBNotSupportedError naming the floor and the missing capability, before any
  other module loads. The purity and root-held scopes are ScopedValue bindings (decision P4-99); without

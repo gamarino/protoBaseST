@@ -43,7 +43,7 @@ c that: 'Relationship has validity before ext'
   equals: #('identified' 'validity' 'ext').
 
 "Read only."
-c that: 'PBCatalogEntity new' signals: PBNotSupportedError containing: 'proto_db.catalog.Entity is read only in protoBaseST 0.5.0; writing it waits for phase 5 of the rc6 parity programme'
+c that: 'PBCatalogEntity new' signals: PBNotSupportedError containing: 'proto_db.catalog.Entity is read only in protoBaseST 0.6.0; writing it waits for phase 5 of the rc6 parity programme'
   during: [PBCatalogEntity new].
 (classes values collect: [:cls |
   c that: cls name , ' new' signals: PBNotSupportedError containing: 'phase 5' during: [cls new]]).

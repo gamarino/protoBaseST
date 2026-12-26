@@ -4,8 +4,7 @@
 Program: [examples/tutorial/05_transactions_and_conflicts.st](../../examples/tutorial/05_transactions_and_conflicts.st).
 Previous: [4. Collections and queries](04-collections-and-queries.md). Next: [6. Writing without reading](06-blind-writes.md).
 
-> This chapter describes protoBaseST 0.6.0, the version in development (not released yet); its
-> program runs on it. The released 0.5.0 conflicts on the whole of every root a transaction read.
+> This chapter describes protoBaseST 0.6.0; its program runs on it. 0.5.0 conflicts on the whole of every root a transaction read.
 > The model is explained on one page, [Preconditions](../concepts/08-preconditions.md), which also
 > defines the words used here (root, mutable cell, counted set). If Smalltalk is new to you, read
 > [Reading the Smalltalk](model/reading-smalltalk.md) first. To run the program, see

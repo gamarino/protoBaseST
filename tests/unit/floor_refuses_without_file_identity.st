@@ -1,4 +1,4 @@
-"EXPECT-ERROR: protoBaseST 0.5.0 requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks BinaryFile >> isSameFileAs: (protoST 0.18.0), BinaryFile class >> options with #nonBlocking (protoST 0.18.0)."
+"EXPECT-ERROR: protoBaseST 0.6.0 requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks BinaryFile >> isSameFileAs: (protoST 0.18.0), BinaryFile class >> options with #nonBlocking (protoST 0.18.0)."
 "The floor check (src/protobase/floor.st): on a protoST without the open-file identity of BinaryFile and
  the open option #nonBlocking (0.17.x and older), Import from: 'protobase' refuses with PBNotSupportedError
  naming the floor and every missing capability. read_data_file (src/protobase/modules/base.st) opens a

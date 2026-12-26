@@ -2,9 +2,8 @@
 
 [Concept guide](README.md) · previous: [Modules and extension](07-modules-and-extension.md)
 
-> **Status:** protoBaseST 0.6.0, the version in development (not released yet), works as this page
-> says, and the programs of storage chapters 5 and 6 show it running. The released 0.5.0 does not
-> have this model. The model is the one of `proto_db` 2.0.0rc6.
+> **Status:** protoBaseST 0.6.0 works as this page says, and the programs of storage chapters 5
+> and 6 show it running. 0.5.0 does not have this model. The model is the one of `proto_db` 2.0.0rc6.
 
 Unlike the other pages of this guide, this one is about storage, not about the business model, and
 it names messages: its table is the reference for which message protects what.

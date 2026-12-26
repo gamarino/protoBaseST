@@ -1,6 +1,6 @@
 "-- floor.st: the protoST floor of protoBaseST, checked when the package loads --
 
-protoBaseST 0.5.0 needs protoST 0.19.0 (with protoIO 0.8.0; README, Requirements). On an older
+protoBaseST 0.6.0 needs protoST 0.19.0 (with protoIO 0.8.0; README, Requirements). On an older
 protoST it does not fail at once with a word naming the cause: below 0.19.0 the purity and root-held
 scopes (preconditions.st, decision P4-99) find no ScopedValue; below 0.18.0 read_data_file
 (modules/base.st) cannot open a data file without blocking nor check the open file (BinaryFile >>
@@ -26,7 +26,7 @@ PBFloor comment: 'The protoST floor of protoBaseST (0.19.0, with protoIO 0.8.0),
 
 "The requirement the refusal states, word for word."
 PBFloor class >> requirement
-  ^ 'protoBaseST 0.5.0 requires protoST 0.19.0 or later (protoIO 0.8.0)'.
+  ^ 'protoBaseST 0.6.0 requires protoST 0.19.0 or later (protoIO 0.8.0)'.
 
 "The capabilities the floor guarantees, as an Array of { description. block answering whether
  this protoST has it }. A global missing altogether (an older protoST) is a missing capability,

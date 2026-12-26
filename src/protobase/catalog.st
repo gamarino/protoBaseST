@@ -41,7 +41,7 @@ Object subclass: #_PBReadOnlyType.
 
 "The text of the refusal to build or to write a record of the type aTypeName."
 _PBReadOnlyType class >> refusalFor: aTypeName
-  ^ PBNotSupportedError signal: aTypeName , ' is read only in protoBaseST 0.5.0; writing it waits for phase 5'
+  ^ PBNotSupportedError signal: aTypeName , ' is read only in protoBaseST 0.6.0; writing it waits for phase 5'
     , ' of the rc6 parity programme'.
 
 "=== the registry's records (format 5) ========================================="

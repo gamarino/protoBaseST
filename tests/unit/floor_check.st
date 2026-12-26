@@ -29,10 +29,10 @@ c that: 'the probes name the scoped values, the open-file identity, the write-on
     'Float class >> fsumOfSquaredDifferences:with: (protoST 0.15.0)'
     'Float class >> fsumOfPowSquaredDifferences:with: (protoST 0.16.0)').
 c that: 'the requirement names the release, the protoST floor and its protoIO'
-  is: PBFloor requirement equals: 'protoBaseST 0.5.0 requires protoST 0.19.0 or later (protoIO 0.8.0)'.
+  is: PBFloor requirement equals: 'protoBaseST 0.6.0 requires protoST 0.19.0 or later (protoIO 0.8.0)'.
 c that: 'the refusal states the requirement, then every missing capability'
   is: (PBFloor refusalFor: #('A' 'B'))
-  equals: 'protoBaseST 0.5.0 requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks A, B. Build protoST 0.19.0 or later against protoIO 0.8.0 (README, Requirements).'.
+  equals: 'protoBaseST 0.6.0 requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks A, B. Build protoST 0.19.0 or later against protoIO 0.8.0 (README, Requirements).'.
 c that: 'the probes leave no trace: each answers a Boolean, twice the same'
   is: ((1 to: 2) collect: [:i | PBFloor probes collect: [:each | (each at: 2) value]])
   equals: ((1 to: 2) collect: [:i | PBFloor probes collect: [:each | true]]).

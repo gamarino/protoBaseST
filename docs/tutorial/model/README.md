@@ -8,8 +8,8 @@ protoBaseST is its object database, a separate product: it stores its objects in
 and it is being extended to read, and then to write, the model that `proto_db` keeps, so that a Smalltalk
 program and a Python program share one database.
 
-> **Status:** on protoBaseST 0.5.0 the programs of chapters M0 to M6 and M8 run, against databases Python
-> wrote (0.5.0 is the first release that reads the model). The programs of the later chapters wait for
+> **Status:** on protoBaseST 0.6.0 the programs of chapters M0 to M6 and M8 run, against databases Python
+> wrote (0.5.0 was the first release that reads the model). The programs of the later chapters wait for
 > protoBaseST to write the model (planned for 0.7.0), or to serve an assistant and reports (planned for
 > 0.8.0). Every figure a chapter states was computed by `proto_db`, in Python. The release numbers are plans
 > and may move.

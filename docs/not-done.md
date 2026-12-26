@@ -8,9 +8,9 @@ design (spec section 2) or a cut made while building, with its reason.
 ## The slide
 
 - Not a product, not production ready, and not fast.
-- 0.5.0 is phases 1 to 3 of the [rc6 parity programme](superpowers/specs/2026-12-18-rc6-parity-design.md): it
-  reads rc6 databases, the semantic layer read only. 0.6.0, in development, is phase 4: the precondition model
-  and writes to format-7 spaces. Not done: phase 5, semantic writes (0.7.0); phase 6, the agent operations
+- 0.6.0 is phases 1 to 4 of the [rc6 parity programme](superpowers/specs/2026-12-18-rc6-parity-design.md): it
+  reads rc6 databases, the semantic layer read only (0.5.0, phases 1 to 3), and has the precondition model and
+  writes to format-7 spaces (phase 4). Not done: phase 5, semantic writes (0.7.0); phase 6, the agent operations
   beyond the read side (0.8.0); and the phase-7 items (0.8.x or 0.9.0, as they land). The release numbers
   after 0.6.0 are plans.
 - What is shown: one directory, opened by Python and by protoST, gives the same answers in the
@@ -27,7 +27,7 @@ design (spec section 2) or a cut made while building, with its reason.
   equal `proto_db`'s only for its pure-Python training on the same C library (DV3). Since Task 8 an IVF
   retrain runs inside the transaction that changes the collection, before its commit, so a
   cluster's lease no longer bounds it (re-measured in phase 4, Task 14).
-  protoBaseST refuses to load on a protoST below its floor, 0.17.0 (`PBNotSupportedError`; `src/protobase/floor.st`). A collection holding an index of a kind protoBaseST does not know
+  protoBaseST refuses to load on a protoST below its floor, 0.19.0 with protoIO 0.8.0 (`PBNotSupportedError`; `src/protobase/floor.st`). A collection holding an index of a kind protoBaseST does not know
   stays read only.
   Equality and range indexes are maintained by every write onto an indexed collection, queried through `PBQuery` and a cost-based planner, and paged in process (0.3.0;
   [chapters 17-19](tutorial/17-indexes.md), [queries.md](queries.md)).

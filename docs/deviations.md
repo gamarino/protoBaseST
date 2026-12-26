@@ -1,6 +1,6 @@
 # Deviations and refusals
 
-Current as of protoBaseST 0.6.0 (in development). Where protoBaseST differs from `proto_db`, and everything it refuses.
+Current as of protoBaseST 0.6.0. Where protoBaseST differs from `proto_db`, and everything it refuses.
 It writes as `proto_db` `v2.0.0rc6` does without a semantic write: segments of format 4 and roots of
 version 7 (phase 4, Task 17), standalone and in its cluster, which speaks rc6's protocol 17 (Task 20; 16 from Task 19). It reads the
 spaces of `v2.0.0rc6` (formats 2 to 8), the runtime registry and the semantic layer included (see

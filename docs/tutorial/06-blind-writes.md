@@ -4,8 +4,7 @@
 Program: [examples/tutorial/06_blind_writes.st](../../examples/tutorial/06_blind_writes.st).
 Previous: [5. Transactions and conflicts](05-transactions-and-conflicts.md). Next: [7. Mutable objects and history](07-mutables-and-history.md).
 
-> This chapter describes protoBaseST 0.6.0, the version in development (not released yet); its
-> program runs on it. The released 0.5.0 does not compare a write the transaction did not read: a
+> This chapter describes protoBaseST 0.6.0; its program runs on it. 0.5.0 does not compare a write the transaction did not read: a
 > concurrent change of a mutable cell, or of a root holding a plain value or a list, is silently
 > replaced or removed, and two dictionaries or two sets built from new are merged (in a dictionary
 > the later value of a key wins). The model is explained on one page, [Preconditions](../concepts/08-preconditions.md). To

@@ -5,10 +5,10 @@ A perennial object database for protoST, in the tradition GemStone opened.
 protoBaseST is a Smalltalk implementation, on protoST, of the Python object database `proto_db`
 (developed in the [protoBase repository](https://github.com/gamarino/ProtoDB)). It reads and
 writes the **same on-disk format**, so one database directory can be shared by Python and Smalltalk programs. From
-0.6.0 (the version in development on this branch, not released yet) protoBaseST writes as `proto_db`
+0.6.0 (the current release) protoBaseST writes as `proto_db`
 `v2.0.0rc6` does without a semantic write (records of format 4 under roots of version 7), and reads formats
-2 to 8, and so reads and writes the spaces rc6 writes (formats 5 to 8). The released 0.5.0 reads them and
-does not write them. In
+2 to 8, and so reads and writes the spaces rc6 writes (formats 5 to 8). 0.5.0 reads them and does not
+write them. In
 them it reads the runtime registry, resolving records through the registry modules a database lists, whose
 Smalltalk versions ship in `src/protobase/modules/` (installing a module waits for 0.7.0, phase 5 of the
 rc6 parity programme). It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
@@ -33,7 +33,7 @@ language in both roles (the six roles where protoBaseST would write a `PBRepeate
 only reads, excepted). What was not: anything outside
 those scenarios, speed, long runs, and review by anyone but the people who wrote it.
 
-**The precondition model (0.6.0, in development).** `proto_db` `v2.0.0rc5` (2026-11-26) adopted a
+**The precondition model (0.6.0).** `proto_db` `v2.0.0rc5` (2026-11-26) adopted a
 precondition concurrency model and publishes every root as format version 7; protoBaseST 0.6.0 ports it
 from rc6. Every operation records what it relied on, and a commit conflicts only if a concurrent commit
 changed one of those things: two writers of different keys both commit, two increments of a counted set
@@ -145,8 +145,7 @@ compared with rc6's recorded ones. Nothing writes semantic state yet (0.7.0). St
 
 ## Requirements
 
-The code on this branch (phase 4, toward 0.6.0) raises the floor of protoBaseST 0.5.0 (protoST 0.17.0 with
-protoIO 0.7.1) to protoST 0.19.0 with protoIO 0.8.0.
+protoBaseST 0.6.0 needs protoST 0.19.0 with protoIO 0.8.0 (0.5.0 needed protoST 0.17.0 with protoIO 0.7.1).
 
 | Component | Version | Source |
 |---|---|---|
@@ -156,7 +155,7 @@ protoIO 0.7.1) to protoST 0.19.0 with protoIO 0.8.0.
 
 These are the minimum versions: protoST 0.19.0 is the floor, and it is checked when the package
 loads: on an older protoST, `Import from: 'protobase'` signals `PBNotSupportedError` ("protoBaseST
-0.5.0 requires protoST 0.19.0 or later (protoIO 0.8.0)", with the missing capabilities;
+0.6.0 requires protoST 0.19.0 or later (protoIO 0.8.0)", with the missing capabilities;
 `src/protobase/floor.st`). protoST 0.19.0 brings `ScopedValue`, a value bound for the dynamic extent of a
 block, which holds the engine's two private scopes (inside a key extractor; the space root held) where no
 handler of the application sees them (decision P4-100). protoST 0.18.0, with protoIO 0.8.0, brings the
@@ -168,10 +167,8 @@ timeout and reports how many bytes it wrote (S49), which together let `PBTcpTran
 turn, so an actor that waits while a connection is open is never buried under it (CHANGELOG,
 0.4.0, "Fixed"). The vector kernel calls protoST's `Float` fsum primitives (0.15.0) and its k-means
 distance primitive (0.16.0) directly; the Smalltalk kernel they replace is kept as the tests'
-oracle. The phase-4 code was tested on protoST 0.19.0 (built from its tag against protoIO 0.8.0) with
-protoCore 3.7.1; see CHANGELOG, Unreleased, "Requirements", for the runs. protoBaseST 0.5.0's own runs:
-the full suite on the release's code (commit d7ddd52) passed 432, failed 0 and skipped 1 on protoST 0.17.6
-with protoCore 3.7.1, and a subset (177) passed on protoST 0.17.0 with protoIO 0.7.1.
+oracle. protoBaseST 0.6.0 was tested on protoST 0.19.0 (built from its tag against protoIO 0.8.0) with
+protoCore 3.7.1, against `proto_db` `v2.0.0rc6`; see CHANGELOG, 0.6.0, "Requirements", for the runs.
 
 Build protoST 0.19.0 against protoCore 3.6.1 or newer and protoIO 0.8.0 (see its own README); it provides
 `ScopedValue` (0.19.0), the open-file identity of `BinaryFile` and its option `#nonBlocking` (0.18.0),
@@ -232,7 +229,7 @@ queries, go to the storage tutorial: the rows from "The tutorial, chapters 1-12"
 
 | Read | What you learn |
 |---|---|
-| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M6 and M8 are drafted: why a model, asking it, things and kinds, relations and roles, what is computed, asking well, history, and modules that extend a kind. Their programs run (protoBaseST 0.5.0), against databases `proto_db` 2.0.0rc6 writes (with the rc6 venv). Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
+| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M6 and M8 are drafted: why a model, asking it, things and kinds, relations and roles, what is computed, asking well, history, and modules that extend a kind. Their programs run (protoBaseST 0.6.0), against databases `proto_db` 2.0.0rc6 writes (with the rc6 venv). Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
 | [The concept guide](docs/concepts/README.md) **(draft)** | Seven ideas without code (copies and drift, things and kinds, relations, rules, meaning that changes, one truth for many consumers, modules and extension), in plain words, before any term. |
 | [The tutorial, chapters 1-12](docs/tutorial/README.md) | A single process: first commit, values and versions, records, collections and queries, transactions and conflicts, writing without reading, mutables and history, bytes, actors, crash recovery, Python interop, refusals. |
 | [Cluster mode, chapters 13-16](docs/tutorial/13-cluster-concepts.md) | Several processes sharing one database: [the ideas](docs/tutorial/13-cluster-concepts.md), [a three-node cluster](docs/tutorial/14-a-three-node-cluster.md), [failures and recovery](docs/tutorial/15-failures-and-recovery.md), [operating a cluster](docs/tutorial/16-operating-a-cluster.md). |
@@ -324,7 +321,7 @@ the file. [docs/deviations.md](docs/deviations.md) lists all of them and the cos
 | | |
 |---|---|
 | [docs/concepts/](docs/concepts/README.md) | The concept guide: seven ideas without code behind the model tutorial. Drafted. |
-| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M6 and M8 drafted, and their programs run (0.5.0); with a [glossary](docs/tutorial/model/glossary.md). |
+| [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M6 and M8 drafted, and their programs run (0.6.0); with a [glossary](docs/tutorial/model/glossary.md). |
 | [docs/tutorial/erp.md](docs/tutorial/erp.md) | A guided build of a small ERP, with the reasoning at each step. Every snippet is run by the tests. |
 | [docs/tutorial/](docs/tutorial/README.md) | The chaptered tutorial: chapters 1-12 on a single process, chapters 13-16 on cluster mode, chapters 17-19 on indexed queries, chapter 20 on vector search (0.4.0), each quoting a program of `examples/tutorial/` or `examples/cluster/`; and two orientation chapters, coming from GemStone/S and coming from Soil, with their sources. |
 | [examples/cluster/](examples/cluster/README.md) | The cluster chapters' programs, run by the tests; `pending/` is for those that need API still being built (none today). |
