@@ -46,6 +46,9 @@
   9-13 (its header said otherwise); P-A names `serializability.st`; R70's sixth item, that a compaction must keep
   the base of every open transaction readable, was missing from the concept page and is added, and
   `tests/docs/r70_documentation.sh` checks all six.
+  `rc6_sections.tsv`'s phase-4 rows now name their tests (`cluster.messages`: `tests/conformance/messages.st`;
+  `concurrency_scenarios.json`: `concurrency_scenarios.st`, which pins the same digest; `frozen/v6-catalog`:
+  `root_format7.st`), and `rc6_sections.sh` checks a phase-4 row as a phase-1 row (it required `-`).
 - **`tests/unit/scoped_isolation.st`: the purity and root-held bindings do not cross a concurrency boundary**
   (phase 4, Task 24, decision P4-100). Neither `PBPurity extracting:` nor `PBRootHeld during:` is seen by an
   actor message sent from inside its block, a `thenDo:` or timer callback, or a message waited for while it is

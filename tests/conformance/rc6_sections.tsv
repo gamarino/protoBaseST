@@ -43,7 +43,7 @@ cluster.roots_log_torn	1	tests/conformance/rc6_rootlog.st
 cluster.ranges_log	1	tests/conformance/rc6_rootlog.st
 cluster.segments_log	1	tests/conformance/rc6_rootlog.st
 cluster.roots_log_v5	1	tests/conformance/rc6_rootlog.st
-cluster.messages	4	-
-concurrency_scenarios.json	4	-
+cluster.messages	4	tests/conformance/messages.st
+concurrency_scenarios.json	4	tests/conformance/concurrency_scenarios.st
 frozen/v6-catalog	1	tests/conformance/rc6_contents.st
-frozen/v6-catalog	4	-
+frozen/v6-catalog	4	tests/unit/root_format7.st

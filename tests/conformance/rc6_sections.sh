@@ -15,7 +15,9 @@
 # for (STRICT=1 refuses it too). So the 'planned:' prefix has two grammars, chosen by the phase column:
 # a test path in phases 1 and 2, a task id in phase 3. STRICT=1 is red during phase 3 by design, until
 # the phase's last task (plan Task 22) names a test in every phase-3 row; to check phases 1 and 2 alone
-# meanwhile, read its output for errors on rows of those phases. Phase 4 keeps '-' until its plan.
+# meanwhile, read its output for errors on rows of those phases. A phase-4 row (the preconditions and
+# version-7 writes, plan docs/superpowers/plans/2026-12-23-phase4-preconditions-v7-writes.md) follows the rules of
+# a phase-1 row; its verification (plan Task 24) named a test in each.
 # Exit 77 when rc6/manifest.json is absent and PROTOBASE_REPO was not given.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -75,7 +77,7 @@ for (s, p), c in rows.items():
         if c[len("planned:"):] not in phase3_tasks:
             errors.append("%s: phase 3 row names no task of the phase-3 plan: %s" % (s, c))
         continue
-    if p in ("1", "2", "3"):
+    if p in ("1", "2", "3", "4"):
         planned = c.startswith("planned:")
         if planned and strict:
             errors.append("%s: still %s (STRICT)" % (s, c)); continue
