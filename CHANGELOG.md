@@ -11,11 +11,13 @@
   scopes. The floor check (`src/protobase/floor.st`) probes the five; its refusal reads "protoBaseST 0.5.0
   requires protoST 0.19.0 or later (protoIO 0.8.0); this protoST lacks ...". On protoST 0.17.6 it names all
   five.
-- **Tested on:** the full suite on Task 21's code (commit 6abd1c0), in slices, on protoST 0.19.0 built from its
-  tag against protoIO 0.8.0, with protoCore 3.7.1: 496 test files passed, 0 failed, 0 skipped. Two passed on a
-  serial rerun: `examples/cluster/14_three_nodes.st` failed one of its nine checks once, with four slices running at once,
-  and passed seven runs after, and `concurrency_scenarios_crossed_summary.sh` ran before two of its parts had
-  finished in other slices. On protoST 0.17.6 every `floor_*` test fails with the refusal above.
+- **Tested on:** the phase-4 verification (Task 24), on protoST 0.19.0 built from its tag against protoIO
+  0.8.0, with protoCore 3.7.1, one file at a time: the default suite on commit c44bb80, 494 test files passed, 0
+  failed, 0 skipped (examples 42, tests/conformance 45, tests/docs 14, tests/interop 57 on proto_db v2.0.0rc6 and
+  its numpy venv, tests/runner 1, tests/unit 328, tests/week0 7); the real-process cluster tests (`tests/cluster`,
+  5) and the timer audit (`tests/audit`, 81 files, `--audit`), all passed; the seeded simulator families at 10
+  to 50 seeds each (4 for `sim_round_rules.st`), all passed. `tests/interop/bench_py_tx_workload.sh`, added
+  after the suite run, passed on its own. On protoST 0.17.6 every `floor_*` test fails with the refusal above.
 
 ### Changed
 
@@ -67,6 +69,14 @@
   the open is made by a seam, never by timing).
 
 ### Documentation
+
+- **The benches re-measured at the end of phase 4** (Task 24), on an otherwise idle machine, in
+  `docs/deviations.md`: `bench/run_tx.sh` against `proto_db` rc6 ("Commits per second"), `bench/run_cluster.sh`
+  ("Cluster mode: commits per second"), `bench/run_semantic_read.sh` (workload (d) with 8 calls: one call takes
+  about 4.7 s, so 1 000 under `perf stat -r 3` would take hours), and P4-75's quiet re-measure of the ScopedValue
+  scopes (P4-100: -0.6 % cycles on the transaction bench, -19 % per guarded read and -22 % per extractor call
+  against the P4-74 tree). No speed claim is made; no published `proto_db` figure measures the precondition model
+  either (rc6 `performance.rst`).
 
 - **Learner review of the precondition chapters** (phase 4, Task 23, decision P4-98). Two subagent
   personas reviewed the concept page and storage chapters 5 and 6; the maintainer has not. The pages
@@ -452,6 +462,9 @@
   `docs/decisions.md`. `cluster_checklist.tsv` names the check label Task 1 had renamed.
 
 ### Fixed
+
+- **`bench/run_cluster.sh` no longer names a merge in its legend** (phase 4, Task 24): the build stage holds
+  validation, the path copy and the new root since the merge was retired (Task 8).
 
 - **`bench/run_tx.sh` runs again on proto_db rc6** (phase 4, Task 24). The proto_db side of the blind profile,
   `bench/py_tx_workload.py`, still passed rc4's `replace=True` to `set_root_object`, which rc6 removed (rc6

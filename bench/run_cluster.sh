@@ -164,7 +164,7 @@ echo "RUNS=$RUNS interleaved, $TOTAL transactions per run; load average before: 
 echo "Cluster members are protost processes on 127.0.0.1 with proto_db's default options (2000 ms lease)."
 echo "commits/s from the min / median wall time (first start to last end over every process); retries = block"
 echo "runs beyond one per transaction, min-max; per commit (median of the runs, microseconds): save = the"
-echo "root-independent work before the permission, build = validation, merge, path copy and the new root"
+echo "root-independent work before the permission, build = validation, path copy and the new root"
 echo "under it, replication = replicate sent to commit settled; permits = permit requests sent to another"
 echo "member, per commit (a member that owns the term issues its own permissions without a message)."
 awk -F'\t' '

@@ -1813,6 +1813,40 @@ and 61 M. The I/O is the same on both sides (about 2.4 KB and three `fsync` per 
 the remaining gap is CPU: protoST's interpreter, node building and record encoding. A batch commit
 is dominated by the 100 in-memory tree inserts, which this work did not change.
 
+**Re-measured at the end of phase 4** (Task 24, 2026-12-26, protoBaseST `aca0585`, protoST 0.19.0, `proto_db`
+v2.0.0rc6 as the interop reference; the machine otherwise idle, load average 2.0 before and 2.4 after, the
+desktop's own). Since phase 4 every write is a precondition checked at commit (rc6 R11 and the linked roots), and
+the blind profile, which phase 1 merged, now replaces the root and is retried when overtaken, on both sides (it
+was `conc-merge` above). Commits per second from the minimum / median wall time, `RUNS=5`:
+
+| Profile | `proto_db` rc6 | protoBaseST | protoBaseST / `proto_db` | retries (`proto_db` / protoBaseST, min-max) |
+|---|---|---|---|---|
+| tiny | 152.0 / 147.4 | 45.3 / 44.2 | 0.30x | 0 / 0 |
+| small-record | 146.6 / 142.8 | 40.1 / 39.3 | 0.27x | 0 / 0 |
+| batch-100 | 66.0 / 64.4 | 5.3 / 5.1 | 0.08x | 0 / 0 |
+| conc-disjoint, 1 / 2 / 4 writers (min) | 154.7 / 127.1 / 203.3 | 39.5 / 34.2 / 36.5 | 0.26x / 0.27x / 0.18x | 0 / 0 |
+| conc-blind, 1 / 2 / 4 writers (min) | 155.5 / 146.8 / 133.2 | 48.7 / 44.4 / 38.2 | 0.31x / 0.30x / 0.29x | 0, 10-51, 55-110 / 0, 16-55, 43-80 |
+| conc-hot, 1 / 2 / 4 writers (min) | 157.1 / 144.7 / 130.4 | 43.4 / 41.7 / 32.8 | 0.28x / 0.29x / 0.25x | 0, 19-54, 41-72 / 0, 14-40, 63-106 |
+
+Every run verified its count and checksum after reopening the space, on both sides. The run of Task 24 first
+found the bench broken: its `proto_db` side still passed rc4's `replace=True`, which rc6 removed; it is fixed and
+guarded by `tests/interop/bench_py_tx_workload.sh`. No speed claim follows from the table, in either direction:
+these figures are a transaction loop on one machine, and no published `proto_db` figure measures the
+precondition model either (rc6 `docs/source/performance.rst`: "No figure on this page measures the precondition
+concurrency model"; whether the model makes a figure better or worse is, there too, not measured). The ratios are higher than the phase-1 "after"
+column, but the two tables differ in protoST (0.19.0 against 0.12), in the reference (`proto_db` rc6 against
+rc4) and in the commit rules, so the difference is not attributed to any one of them.
+
+The cost of the ScopedValue scopes (P4-100), re-measured in the same idle window (P4-75's quiet re-measure):
+`perf stat -r 3` over one `bench/tx_workload.st` run per repetition, the P4-74 tree against this one, interleaved
+(this, P4-74, this, P4-74): cycles 166.0 G and 160.2 G against 163.0 G and 165.1 G, -0.6 % on the means; user
+instructions 125.8 G and 124.6 G against 124.9 G and 126.3 G, -0.3 %: the transaction workload does not separate
+the two. The micro-benchmark of Task 21 (200 000 guarded root reads, then 200 000 extractor calls, on one
+transaction; three interleaved pairs, the wall time agreeing with the per-call figures) measured 81.8, 78.9 and
+80.7 µs per read against 97.4, 100.2 and 99.3 for the P4-74 tree (-19 %), and 73.4, 74.4 and 72.4 µs per extractor
+call against 94.8, 93.5 and 93.8 (-22 %). That a guarded read costs about 80 µs at all is a property of the read
+path, not of the scope, and is not analysed here.
+
 ### Cluster mode: commits per second
 
 `bench/run_cluster.sh` (`RUNS=5`, interleaved, `CLUSTER_SCALE=1`: 120 transactions per run, split
@@ -1884,6 +1918,25 @@ What the figures say, and what they do not:
   tiny and 50.2, 26.0 and 14.9 on conc-hot. Read differences of 10 % as noise.
 - **No `proto_db` figure is shown**: `proto_db`'s cluster was not run on this workload shape, so
   no ratio to it is claimed. Memory was not measured.
+
+**Re-measured at the end of phase 4** (Task 24, 2026-12-26, protoBaseST `aca0585`, protoST 0.19.0, the same
+machine otherwise idle, load average 1.3 before and 2.7 after; every one of the 30 runs verified, the members'
+commits, the verifier's count and `critical_commits` all 120). Medians in microseconds; *permits* is the permit
+requests sent to another member per commit:
+
+| Profile | Mode | Commits/s | Retries (min-max) | Save | Build | Replication | Permits | Reserve refusals (5 runs) |
+|---|---|---|---|---|---|---|---|---|
+| tiny | standalone | 44.5 / 43.0 | 0 | | | | | |
+| tiny | 1 member | 30.6 / 30.4 | 0 | 7297 | 4278 | 7198 | 0.00 | 0 |
+| tiny | 3 members | 25.3 / 24.1 | 0 | 7464 | 20482 | 10415 | 0.67 | 0 |
+| conc-hot | standalone | 48.1 / 47.4 | 60-74 | | | | | |
+| conc-hot | 1 member | 24.5 / 21.5 | 188-232 | 12274 | 4728 | 8252 | 0.00 | 1 |
+| conc-hot | 3 members | 13.6 / 12.1 | 394-484 | 25596 | 6306 | 10963 | 0.52 | 94 |
+
+The build no longer merges (Task 8). The conc-hot save is two to three times its earlier figure and the 3-member
+conc-hot run met 94 reserve refusals against 51; why is not measured. The shape of the earlier findings holds (three members commit about 0.57 times the tiny transactions of
+one standalone process and 0.28 times the hot ones; the three-member tiny build is again several times the
+one-member one, still unexplained). As above, no `proto_db` figure is shown and no claim is made.
 
 ### Queries and indexes
 
@@ -3684,6 +3737,15 @@ as a digest the runner checks against `proto_db`'s, not only their counts (findi
 smoke run (`SEMANTIC_READ_SPECS="c:7 d:3"`, 20 customers, 60 orders). The table above was not re-measured: the
 wave found no idle window (its own test runs kept the load average between 6 and 13), so the figures keep their
 disclosure (finding L276), and (d) has no measured figure yet.
+
+Re-measured at the end of phase 4 (Task 24, 2026-12-26, protoBaseST `aca0585`, protoST 0.19.0, load average 1.1
+to 2.2 before each measurement, the desktop's own), every run verified; per further call (cycles / instructions /
+time) and the first call (cycles / instructions): (a) 7.77 M / 7.84 M / 2.0 ms and 3.24 G / 5.00 G; (b) 879 M /
+719 M / 235 ms and 8.53 G / 11.18 G; (c) 16.3 M / 14.4 M / 4.3 ms and 3.08 G / 4.96 G. (d) ran with 8 calls, not
+1 000: a call costs 17.0 G cycles, 23.3 G instructions and 4.7 s (first call 34.6 G / 44.8 G), so 1 000 calls under
+`perf stat -r 3` would take about four hours; the default run was stopped in its (d) step and (d) measured alone
+(`SEMANTIC_READ_SPECS="d:8"`). Two `group_by` trees over 2 000 orders costing 4.7 s is a finding for a follow-up
+task, like (b); why is not isolated.
 
 ## Known protoST limits
 
