@@ -1,4 +1,4 @@
-"EXPECT: 06 writing without reading ok (20 checks)"
+"EXPECT: 06 writing without reading ok (21 checks)"
 "Lesson 06: writing without reading is compared against the base.
  Tutorial chapter: docs/tutorial/06-blind-writes.md
 
@@ -64,6 +64,14 @@ ann setRootObject: 'notes' value: ((ann getRootObject: 'notes') setAt: 'long' va
 db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'long' value: 'no')].
 db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'long' value: long)].
 lesson check: 'a long string changed back: a conflict' is: (outcome value: ann) equals: 'conflict on key'.
+
+"One character shorter, 255, the string is stored in place and compared by value."
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'edge' value: (long copyFrom: 1 to: 255))].
+ann := db newTransaction.
+ann setRootObject: 'notes' value: ((ann getRootObject: 'notes') setAt: 'edge' value: 'mine').
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'edge' value: 'no')].
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'edge' value: (long copyFrom: 1 to: 255))].
+lesson check: 'a string of 255 characters changed back: stored in place, the precondition holds' is: (outcome value: ann) equals: 'committed'.
 
 "A collection built from new replaces the root, and is compared with the base."
 ann := db newTransaction.

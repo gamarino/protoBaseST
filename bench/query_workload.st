@@ -53,8 +53,8 @@
  together, each setting M1's change j into the root it reads. Until phase 4, Task 8 each committed a
  new dictionary holding the change alone, never reading the root, and the commit merged it onto the
  current version; the blind-write merge is retired (rc6 R11: such a write would replace the root),
- so M3 is a read-modify-write until linked collections (Task 9) make it a write whose intentions are
- reapplied at commit. The 120 keys (7919 j) mod 600 are distinct, so the final
+ so M3 became a read-modify-write; since linked collections (phase 4, Task 9) the root it reads is linked,
+ so each write records its key and the commit reapplies it on the current version (distinct keys compose). The 120 keys (7919 j) mod 600 are distinct, so the final
  content is M1's after 120 commits whatever the order of the commits; rows, queries and checksum
  are M1's. bench/cluster_workload.st runs the same 120 commits in a three-member cluster (profiles
  m3-idx0, m3-idx1, m3-idx3), verified against this unit's proto_db checksum.

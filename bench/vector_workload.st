@@ -41,7 +41,8 @@
  600 + j (vector 600 + j) into the root it reads, whose mutators maintain its index (an IVF retrain
  in the caller). Until phase 4, Task 8 each committed a new dictionary holding the key alone and the
  commit merged it (the retrain ran in the commit's build); the blind-write merge is retired (rc6
- R11), so VB5 is a read-modify-write until linked collections (Task 9). The read-back is VB3's, its checksum without the centroids (order-free, so
+ R11), so VB5 became a read-modify-write; since linked collections (phase 4, Task 9) each write records
+ its key and the commit reapplies it on the current version (distinct keys compose). The read-back is VB3's, its checksum without the centroids (order-free, so
  bench/cluster_workload.st's vb5 profiles verify a three-member cluster against it).
 
  VB1, exact kNN (task V6): units VB1:<n>:d<dim>-<metric> for n 1000 and 10000, dim 8 and 32, metric

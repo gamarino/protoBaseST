@@ -19,8 +19,9 @@
              writer per process; member j commits changes j * each to j * each + each - 1 (TOTAL
              at most 600), each a read-modify-write of 'people', whose mutators maintain its
              indexes (until phase 4, Task 8 a blind write of a new dictionary holding the change
-             alone, merged by the commit; the merge is retired, rc6 R11, and linked collections
-             come with Task 9), so a commit of another member first conflicts; a retryable conflict (a permission refused for its send reserve, a commit
+             alone, merged by the commit; the merge is retired, rc6 R11); since linked collections
+             (phase 4, Task 9) the writes of distinct keys of two members compose, reapplied on the
+             current version at commit; a retryable conflict (a permission refused for its send reserve, a commit
              of another member first) is retried by run:retries: 1000, counted as attempts. The keys are distinct, so the final content does not depend on the order of
              the commits. The verifier validates 'people', counts the records the changes wrote
              (id >= 600) and computes M1's checksum (QueryBench checksumOf:); the expected

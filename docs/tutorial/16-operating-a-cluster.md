@@ -343,8 +343,8 @@ Be as sceptical as the design is:
   and with **real processes** killed with `kill -9` (chapter 15). The real-process tests ran three
   times each, with drawn seeds: evidence, not proof. Nothing ran on several hosts, on a network
   file system, with more than five members, or for hours.
-- `proto_db`'s 298 cluster tests at `v2.0.0rc4` each have a row in
-  `tests/unit/cluster_checklist.tsv`: 223 ported, 75 not applicable (tiered storage, DEPTH 1, a
+- `proto_db`'s 299 cluster tests at `v2.0.0rc6` each have a row in
+  `tests/unit/cluster_checklist.tsv`: 225 ported, 74 not applicable (tiered storage, DEPTH 1, a
   Python-only API), none deferred. A ported row is a check of the same property, not the same code.
 - **Verified in a simulator, not proven.** The code of 0.6.0 was soaked (phase 4, Task 24, protoST
   0.19.0 on protoCore 3.7.1) with every simulator family at 10 to 50 seeds (10 for sim_leases, 50 for

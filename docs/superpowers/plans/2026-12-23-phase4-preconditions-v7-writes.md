@@ -418,6 +418,7 @@ Engine code only. A test hook proves that no extractor runs while the runner is 
 
 - **Model split.** Opus implements and reviews every cluster, safety or concurrency task (1, 3, 6-20, 24). Sonnet implements the mechanical tasks (2, 4, 21, 25) and the documentation tasks (5, 22, 23); an Opus review checks the model's semantics in 5 and 22. Sonnet does every re-review of a fix round.
 - **Order.** Task 1 runs before any task that touches the commit path (6 onwards). Tasks 2-5 need no model code and may run in any order after 1. Tasks 6-16 are strictly ordered. Tasks 17 and 18 need 6-16. Tasks 19 and 20 need 17. Task 21 waits on the protoST release and blocks nothing (P4-16). Tasks 22-25 close the phase.
+- **Erratum (2026-12-26, phase-final review; Task 2 re-review N3).** Task 2's checklist routing moved rows this plan assigns: of the five `test_tree_diff.py` functions Task 7 ports, one was routed to Task 12 (lists), and the `test_collection_base` and `test_collection_contract` rows Task 9 names were routed to Tasks 11 and 13. The task text below is kept as the briefs read it; the checklists (`tests/unit/preconditions_checklist.tsv`) are the record of which task ported each row.
 - **Review rule** (phase-3 speed rules): fix rounds are for Critical and Important findings only. Minors go to the ledger for the phase-final review, but an implementer fixes the Minors they notice in their own code before committing.
 
 ---

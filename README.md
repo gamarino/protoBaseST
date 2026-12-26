@@ -151,7 +151,7 @@ protoBaseST 0.6.0 needs protoST 0.19.0 with protoIO 0.8.0 (0.5.0 needed protoST 
 
 | Component | Version | Source |
 |---|---|---|
-| protoCore | v3.6.1 | https://github.com/numaes/protoCore |
+| protoCore | v3.6.1 or later (as protoST 0.19.0 requires; tested only on v3.7.1) | https://github.com/numaes/protoCore |
 | protoIO | v0.8.0 | https://github.com/gamarino/protoIO |
 | protoST | v0.19.0 | https://github.com/gamarino/protoST |
 
@@ -171,6 +171,7 @@ turn, so an actor that waits while a connection is open is never buried under it
 distance primitive (0.16.0) directly; the Smalltalk kernel they replace is kept as the tests'
 oracle. protoBaseST 0.6.0 was tested on protoST 0.19.0 (built from its tag against protoIO 0.8.0) with
 protoCore 3.7.1, against `proto_db` `v2.0.0rc6`; see CHANGELOG, 0.6.0, "Requirements", for the runs.
+protoCore as protoST 0.19.0 requires (3.6.1 or later); tested only on 3.7.1, nothing ran on 3.6.1.
 
 Build protoST 0.19.0 against protoCore 3.6.1 or newer and protoIO 0.8.0 (see its own README); it provides
 `ScopedValue` (0.19.0), the open-file identity of `BinaryFile` and its option `#nonBlocking` (0.18.0),
@@ -233,7 +234,7 @@ queries, go to the storage tutorial: the rows from "The tutorial, chapters 1-12"
 | Read | What you learn |
 |---|---|
 | [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M6 and M8 are drafted: why a model, asking it, things and kinds, relations and roles, what is computed, asking well, history, and modules that extend a kind. Their programs run (protoBaseST 0.6.0), against databases `proto_db` 2.0.0rc6 writes (with the rc6 venv). Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
-| [The concept guide](docs/concepts/README.md) **(draft)** | Seven ideas without code (copies and drift, things and kinds, relations, rules, meaning that changes, one truth for many consumers, modules and extension), in plain words, before any term. |
+| [The concept guide](docs/concepts/README.md) **(draft)** | Seven ideas without code, and one page on how concurrent transactions are checked (copies and drift, things and kinds, relations, rules, meaning that changes, one truth for many consumers, modules and extension), in plain words, before any term. |
 | [The tutorial, chapters 1-12](docs/tutorial/README.md) | A single process: first commit, values and versions, records, collections and queries, transactions and conflicts, writing without reading, mutables and history, bytes, actors, crash recovery, Python interop, refusals. |
 | [Cluster mode, chapters 13-16](docs/tutorial/13-cluster-concepts.md) | Several processes sharing one database: [the ideas](docs/tutorial/13-cluster-concepts.md), [a three-node cluster](docs/tutorial/14-a-three-node-cluster.md), [failures and recovery](docs/tutorial/15-failures-and-recovery.md), [operating a cluster](docs/tutorial/16-operating-a-cluster.md). |
 | [Queries, chapters 17-19](docs/tutorial/17-indexes.md) **(0.3.0)** | [Indexes](docs/tutorial/17-indexes.md) and [queries and the planner](docs/tutorial/18-queries-and-plans.md) and [ordered reads and pages](docs/tutorial/19-ordered-reads-and-pages.md) run. |
@@ -323,7 +324,7 @@ the file. [docs/deviations.md](docs/deviations.md) lists all of them and the cos
 
 | | |
 |---|---|
-| [docs/concepts/](docs/concepts/README.md) | The concept guide: seven ideas without code behind the model tutorial. Drafted. |
+| [docs/concepts/](docs/concepts/README.md) | The concept guide: seven ideas without code behind the model tutorial, and one page on how concurrent transactions are checked. Drafted. |
 | [docs/tutorial/model/](docs/tutorial/model/README.md) | The model track, the tutorial's entry point: chapters M0-M6 and M8 drafted, and their programs run (0.6.0); with a [glossary](docs/tutorial/model/glossary.md). |
 | [docs/tutorial/erp.md](docs/tutorial/erp.md) | A guided build of a small ERP, with the reasoning at each step. Every snippet is run by the tests. |
 | [docs/tutorial/](docs/tutorial/README.md) | The chaptered tutorial: chapters 1-12 on a single process, chapters 13-16 on cluster mode, chapters 17-19 on indexed queries, chapter 20 on vector search (0.4.0), each quoting a program of `examples/tutorial/` or `examples/cluster/`; and two orientation chapters, coming from GemStone/S and coming from Soil, with their sources. |
@@ -398,5 +399,6 @@ the commit, are in [docs/deviations.md](docs/deviations.md#performance): indicat
 MIT. Copyright (c) 2026 Gustavo Marino.
 
 Third-party material: `tests/conformance/` (the vectors, `manifest.json`, `vectors.sha256`) is
-vendored from `proto_db` at `v2.0.0rc4` (`v2.0.0rc2` before the cluster branch), MIT, Copyright (c) 2023 ProtoBase Team. Its notice is in
+vendored from `proto_db` at `v2.0.0rc6` (the rc6 vector sets of phases 1 to 3 and `vectors-concurrency/`, phase
+4) and at `v2.0.0rc4` (the rc4 edition; `v2.0.0rc2` before the cluster branch), MIT, Copyright (c) 2023 ProtoBase Team. Its notice is in
 [tests/conformance/LICENSE](tests/conformance/LICENSE).

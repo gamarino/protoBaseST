@@ -82,8 +82,8 @@ db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'n
 lesson check: 'a short value changed back: the precondition holds' is: (outcome value: ann) equals: 'committed'.
 ```
 
-A string of 256 characters or more under a `PBDictionary` key is different. The database stores it as
-a separate record and compares which record it is, so the restored, equal string is a change:
+A string of 256 characters or more under a `PBDictionary` key is different. The database stores it
+apart, as its own atom, and compares which atom it is, so the restored, equal string is a change:
 
 ```smalltalk
 ann := db newTransaction.
@@ -91,6 +91,18 @@ ann setRootObject: 'notes' value: ((ann getRootObject: 'notes') setAt: 'long' va
 db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'long' value: 'no')].
 db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'long' value: long)].
 lesson check: 'a long string changed back: a conflict' is: (outcome value: ann) equals: 'conflict on key'.
+```
+
+One character shorter, the string is stored in place and compared by value, so the precondition
+holds:
+
+```smalltalk
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'edge' value: (long copyFrom: 1 to: 255))].
+ann := db newTransaction.
+ann setRootObject: 'notes' value: ((ann getRootObject: 'notes') setAt: 'edge' value: 'mine').
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'edge' value: 'no')].
+db newTransactionDo: [:s | s setRootObject: 'notes' value: ((s getRootObject: 'notes') setAt: 'edge' value: (long copyFrom: 1 to: 255))].
+lesson check: 'a string of 255 characters changed back: stored in place, the precondition holds' is: (outcome value: ann) equals: 'committed'.
 ```
 
 The same holds for a byte array of 256 bytes or more there, and for a record or a collection

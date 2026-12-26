@@ -109,7 +109,7 @@ Three rules make this exact:
   replaced by `10.0` is a change, although `10 = 10.0` answers true.
 - Values, not version numbers: a value the database stores in place (a number, a short string) is
   compared by value, so one that changed and changed back holds the precondition. A value it stores
-  as a **separate record** is compared by identity, so writing an equal one again is still a change.
+  **apart, as its own atom**, is compared by identity, so writing an equal one again is still a change.
   That is a record or a collection, wherever it is, and, as the value of a `PBDictionary` key, a
   string of 256 characters or more or a byte array of 256 bytes or more
   ([chapter 6](../tutorial/06-blind-writes.md#changed-and-changed-back) runs it).

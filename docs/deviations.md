@@ -2761,6 +2761,9 @@ machine, one session, five rounds each.
 | conc-hot-2 | 120 | 156.0 / 152.2 | 9-38 | 53.1 / 50.4 | 14-56 | 0.340x |
 | conc-hot-4 | 120 | 135.8 / 133.9 | 57-117 | 44.9 / 43.5 | 41-144 | 0.330x |
 
+The `conc-merge-1/2/4` rows were measured before phase 4, Task 8, when this profile was the blind-write merge
+(retired since; the profile now replaces the root and is retried when overtaken).
+
 **M1, M2, M3 (commits with indexes, bulk build against fold, the cluster) and P1, P2, P3 (the
 planner)**, microseconds, minimum / median; protoBaseST peak RSS in MB:
 
@@ -3753,7 +3756,7 @@ Defects found in protoST while building this were fixed in protoST, with a test,
 in its issue ledger (K14 class and instance methods sharing a slot, K15 deep nesting, K16
 subnormal float literals, K17 JSON `\u` escapes, K20 and others). Four more observations were
 filed in protoST as S37 to S40 and are fixed in protoST 0.10.0, the version this repository
-requires; one question is still open and one observation was not a bug:
+required then (0.19.0 now); one question is still open and one observation was not a bug:
 
 - **protoST S37, fixed in protoST 0.10.0:** the instance variables a class inherits from an
   imported superclass were not declared when a method of a program's main file was compiled, so

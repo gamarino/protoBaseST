@@ -62,7 +62,8 @@
 # order. Both refuse a run whose IVF index never retrained. VB5:600:d8-ivf-c3 runs with a lease of
 # QUERY_VB5_IVF_LEASE_MS (default 90000 ms, a write permission believed for 30 s; the members' startup
 # grace, untimed, grows with it to 150 s), not proto_db's
-# default 2000 ms: a retrain is k-means in the round's build, under the permission, and protoBaseST's
+# default 2000 ms: until phase 4, Task 14 a retrain was k-means in the round's build, under the permission
+# (since then the commit's preparation runs it in the caller and the build does no index work), and protoBaseST's
 # retrain over ~650 vectors of dim 8 takes about 1.6 to 1.9 s on protoST 0.16.0 (its `build:` about
 # 3 s on 0.15.0 and 8 s on 0.14.1; one fresh process each, indicative), beyond the 667 ms a default permission is
 # believed, so with the default lease a retraining merge could not commit (before phase 4, Task 8, when the

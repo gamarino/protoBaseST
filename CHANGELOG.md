@@ -17,16 +17,16 @@ was a state of the development branch, never released.
 ### Requirements
 
 - **protoST 0.19.0 with protoIO 0.8.0** (was 0.17.0 with protoIO 0.7.1; phase 4, Task 21, decision P4-99);
-  protoCore 3.6.1, protoST 0.19.0's own floor, is unchanged. protoST 0.18.0 brought the identity of an open file
-  (`BinaryFile >> stat`, `realPath`, `isSameFileAs:` and the open option `#nonBlocking`, with protoIO 0.8.0),
-  which `read_data_file` now reads with; 0.19.0 brings `ScopedValue`, which holds the purity and root-held
-  scopes. The floor check (`src/protobase/floor.st`) probes capabilities, not version strings:
-  `ScopedValue class >> default:`, `ScopedValue >> value:during:` and `value` (0.19.0); `BinaryFile >> stat`,
-  `realPath` and `isSameFileAs:`, and `BinaryFile class >> options` with `#nonBlocking` (0.18.0);
-  `compareAndSet:from:to:` (0.17.0); `ConnectionTimedOut >> bytesWritten` (0.16.1, protoIO 0.7.1); and the
-  `Float` fsum primitives (0.15.0 and 0.16.0). Its refusal reads "protoBaseST 0.6.0 requires protoST 0.19.0 or
-  later (protoIO 0.8.0); this protoST lacks ...". On protoST 0.17.6 it names the five capabilities of 0.18.0
-  and 0.19.0.
+  protoCore as protoST 0.19.0 requires (3.6.1 or later); tested only on 3.7.1, nothing ran on 3.6.1. protoST
+  0.18.0 brought the identity of an open file (`BinaryFile >> stat`, `realPath`, `isSameFileAs:` and the open
+  option `#nonBlocking`, with protoIO 0.8.0), which `read_data_file` now reads with; 0.19.0 brings `ScopedValue`,
+  which holds the purity and root-held scopes. The floor check (`src/protobase/floor.st`) probes capabilities, not
+  version strings: `ScopedValue class >> default:`, `ScopedValue >> value:during:` and `value` (0.19.0);
+  `BinaryFile >> stat`, `realPath` and `isSameFileAs:`, and `BinaryFile class >> options` with `#nonBlocking`
+  (0.18.0); `compareAndSet:from:to:` (0.17.0); `ConnectionTimedOut >> bytesWritten` (0.16.1, protoIO 0.7.1); and
+  the `Float` fsum primitives (0.15.0 and 0.16.0). Its refusal reads "protoBaseST 0.6.0 requires protoST 0.19.0 or
+  later (protoIO 0.8.0); this protoST lacks ...". On protoST 0.17.6 it names the five capabilities of 0.18.0 and
+  0.19.0.
 - **Tested on:** the phase-4 verification (Task 24), on protoST 0.19.0 built from its tag against protoIO
   0.8.0, with protoCore 3.7.1, one file at a time: the default suite on commit c44bb80, 494 test files passed, 0
   failed, 0 skipped (examples 42, tests/conformance 45, tests/docs 14, tests/interop 57 on proto_db v2.0.0rc6 and
@@ -52,14 +52,14 @@ was a state of the development branch, never released.
 - **A 0.6.0 node does not form a cluster with a 0.5.0 node** (phase 4, Tasks 19 and 20; decisions P4-94 and
   P4-97). The cluster speaks protocol 17, `proto_db` rc6's (0.5.0 spoke 14). A node that receives a frame of
   another version refuses it (`PBClusterProtocolError`, "Unsupported protocol version ..."), closes that
-  connection and counts it in `frames_rejected` and `connections_dropped`, so members of the two releases
-  never count towards one another's majority. Stop every member and upgrade them together. The way back closes
-  with the first version-7 root, not at the first start: a member's acceptor log is raised to format 3 by the
-  first entry that carries a root of a version above 4 (a kind-7 entry; `PBAcceptorLog class >>
-  encode:label:root:` writes it, `PBAcceptorLog >> _append:sync:` raises the header), and every root a 0.6.0
-  cluster round builds is version 7 or above. A promise, a rejoined marker and an entry with a version-4 root or
-  the empty space are plain and leave a format-2 log at format 2. 0.5.0 reads a format-3 log but refuses to
-  write it, and refuses to write a space whose root is version 7. The refusal by version is tested between the two releases' message codecs, both ways
+  connection and counts it in `frames_rejected` and `connections_dropped`, so members of the two releases never
+  count towards one another's majority. Stop every member and upgrade them together. The way back closes with the
+  first version-7 root, not at the first start: a member's acceptor log is raised to format 3 by the first entry
+  that carries a root of a version above 4 (a kind-7 entry; `PBAcceptorLog class >> encode:label:root:` writes it,
+  `PBAcceptorLog >> _append:sync:` raises the header), and every root a 0.6.0 cluster round builds is version 7 or
+  above. A promise, a rejoined marker and an entry with a version-4 root or the empty space are plain and leave a
+  format-2 log at format 2. 0.5.0 reads a format-3 log but refuses to write it, and refuses to write a space whose
+  root is version 7. The refusal by version is tested between the two releases' message codecs, both ways
   (`tests/interop/protocol_refusal_both_ways.sh`); a running cluster of mixed releases was not tested.
 
 - **Spaces of format 5 to 8 are written; every root is published at version 7 or above** (phase 4, Task 17;
@@ -67,22 +67,22 @@ was a state of the development branch, never released.
   version 5 to 8 are published, where they were `PBNotSupportedError` (P4-53, lifted). Every root a space without
   a coordinator publishes takes `PBFormat rootVersionOver:` (the highest of 7, the replaced root's version and the
   segment version 4), so the upgrade is one way: `proto_db` rc4 and earlier refuse such a space, and protoBaseST
-  0.5.0 reads it and refuses to write it. Segments stay format 4; a value needing a later feature is kept by pointer
-  or refused naming phase 5, as before. `PBFileStorage >> replaceRoot:` refuses a record below the current root's
-  version (`PBValidationError`). A semantic session over a transaction and `PBBoundIntent >> invoke:` are refused
-  with a new text, `PBNotSupportedError semanticGateText:`, naming the rc6 check (the semantic layer's write-time
-  checks are phase 5). New: `PBFormat rootWriteVersion` and `rootVersionOver:`, `PBRootRecord class >>
+  0.5.0 reads it and refuses to write it. Segments stay format 4; a value needing a later feature is kept by
+  pointer or refused naming phase 5, as before. `PBFileStorage >> replaceRoot:` refuses a record below the current
+  root's version (`PBValidationError`). A semantic session over a transaction and `PBBoundIntent >> invoke:` are
+  refused with a new text, `PBNotSupportedError semanticGateText:`, naming the rc6 check (the semantic layer's
+  write-time checks are phase 5). New: `PBFormat rootWriteVersion` and `rootVersionOver:`, `PBRootRecord class >>
   version:segment:offset:epoch:`, `PBNotSupportedError class >> semanticGateText:`. A cluster still wrote
-  version-4 roots and refused a base above 4 until Task 19 (below), so between the two it did not take a standalone
-  space this version wrote. The parents of a record decoded under the space
-  root are recognised by class identity (P-C, probed). The interop harnesses run against `proto_db` v2.0.0rc6
-  (`tests/interop/env.sh`), and so does `.venv-numpy` (`setup_venv_numpy.sh`, now pinned to rc6: rebuild it); the
-  legacy rc4 reads and writes use `env_rc4.sh`. `PBRootRecord class >> version:segment:offset:epoch:` refuses
-  versions it cannot encode as given (2 and 3). Tutorial chapter 16 stated that a cluster refused a
-  version-7 standalone space until Task 19, which lifts it. The concurrency table runs its 31
-  cases in both roles; `index_both_directions.sh` carries a unique index. New tests: `root_format7.st` (the
-  format-7 rows of rc6 `test_format_v7.py`, `test_format.py` and `test_format_features.py`),
-  `semantic_write_gate.st`, `tests/interop/v050_refuses_v7.sh`, `tests/interop/rc4_space_to_rc6.sh`.
+  version-4 roots and refused a base above 4 until Task 19 (below), so between the two it did not take a
+  standalone space this version wrote. The parents of a record decoded under the space root are recognised by
+  class identity (P-C, probed). The interop harnesses run against `proto_db` v2.0.0rc6 (`tests/interop/env.sh`),
+  and so does `.venv-numpy` (`setup_venv_numpy.sh`, now pinned to rc6: rebuild it); the legacy rc4 reads and
+  writes use `env_rc4.sh`. `PBRootRecord class >> version:segment:offset:epoch:` refuses versions it cannot encode
+  as given (2 and 3). Tutorial chapter 16 stated that a cluster refused a version-7 standalone space until Task
+  19, which lifts it. The concurrency table runs its 31 cases in both roles; `index_both_directions.sh` carries a
+  unique index. New tests: `root_format7.st` (the format-7 rows of rc6 `test_format_v7.py`, `test_format.py` and
+  `test_format_features.py`), `semantic_write_gate.st`, `tests/interop/v050_refuses_v7.sh`,
+  `tests/interop/rc4_space_to_rc6.sh`.
 
 - **Range scans and key windows record the range they read** (phase 4, Task 15; `proto_db` rc6 R20-R22, R67,
   R68, A-2; decisions P4-83 to P4-87). A scan of a `PBRangeIndex` by `<`, `<=`, `>`, `>=` or a between operator
@@ -104,22 +104,23 @@ was a state of the development branch, never released.
   `proto_db` rc6 R30, R69, A-3, A-5; decisions P4-76 to P4-82). A transaction whose only operations on a
   collection root are `addIndex:` and `removeIndex:` (asking `indexNames` is allowed) no longer conflicts when
   another commit changed the root: its pre-pass, in the caller and outside the space root, brings the indexes it
-  built to the newest committed collection by the diff (every removal before any addition, a rebuild when the
-  diff names the whole collection), at most 3 rounds (`PBReadLog indexCatchUpRounds`), then `PBConflictError`
-  on `#whole` (`... was changed by concurrent commits through 3 catch-up rounds of its index definition change
-  (unit WHOLE)`). A concurrent duplicate under a new unique index is `PBConflictError` on `#whole`, and the
-  retry's `addIndex:` is `PBValidationError`. A transaction that also reads or writes the collection still
-  conflicts on `#whole`. `addIndex:` now builds over the elements read by the engine: an index's `build:`
-  receives an Array of the elements, and the build records no read. A linked write over a collection holding an
-  `exact` or `hnsw` `PBVectorIndex` is reapplied from the vectors its preparation computed (no extractor under
-  the root); one holding an `ivf_flat` index takes `#whole`, as rc6's. The set plans (Union, Intersect,
-  Distinct) identify an atom row by the engine's reads, sending it nothing. New test
-  `tests/unit/index_catch_up.st` (rc6 `test_index_catch_up.py`, 18 functions); A-3 rows in
-  `precondition_sets.st`, vector rows in `precondition_indexes.st`, vector-indexed and catch-up P-C probes in
-  `purity_under_root.st` and `linked_collections.st`, a vector-indexed root and catch-up transactions in
-  `delta_equivalence.st`; the scenario `add_index_alone_catches_up` left the pending list in both modes (the concurrency scenarios now
-  report "ran 91, pending 2, n/a 5 of 96" at Task 14; "pending 0" at the release). The lease-sizing rule for an IVF index in a cluster is retired: the
-  build of such a commit does no index work, measured at 5 to 9 ms whatever the retrain costs.
+  built to the newest committed collection by the diff (every removal before any addition, a rebuild when the diff
+  names the whole collection), at most 3 rounds (`PBReadLog indexCatchUpRounds`), then `PBConflictError` on
+  `#whole` (`... was changed by concurrent commits through 3 catch-up rounds of its index definition change (unit
+  WHOLE)`). A concurrent duplicate under a new unique index is `PBConflictError` on `#whole`, and the retry's
+  `addIndex:` is `PBValidationError`. A transaction that also reads or writes the collection still conflicts on
+  `#whole`. `addIndex:` now builds over the elements read by the engine: an index's `build:` receives an Array of
+  the elements, and the build records no read. A linked write over a collection holding an `exact` or `hnsw`
+  `PBVectorIndex` is reapplied from the vectors its preparation computed (no extractor under the root); one
+  holding an `ivf_flat` index takes `#whole`, as rc6's. The set plans (Union, Intersect, Distinct) identify an
+  atom row by the engine's reads, sending it nothing. New test `tests/unit/index_catch_up.st` (rc6
+  `test_index_catch_up.py`, 18 functions); A-3 rows in `precondition_sets.st`, vector rows in
+  `precondition_indexes.st`, vector-indexed and catch-up P-C probes in `purity_under_root.st` and
+  `linked_collections.st`, a vector-indexed root and catch-up transactions in `delta_equivalence.st`; the scenario
+  `add_index_alone_catches_up` left the pending list in both modes (the concurrency scenarios now report "ran 91,
+  pending 2, n/a 5 of 96" at Task 14; "pending 0" at the release). The lease-sizing rule for an IVF index in a
+  cluster is retired: the build of such a commit does no index work (5 to 9 ms whatever the retrain costs, an
+  illustration on a one-off bench, not kept).
 
 - **Indexed collections compose: index keys are computed in the caller, extractors are pure, unique equality
   indexes** (phase 4, Task 13; `proto_db` rc6 spec section 7, R24-R29, R49, P-C; decisions P4-64 to P4-72). A
@@ -130,8 +131,8 @@ was a state of the development branch, never released.
   concurrent `addIndex:` or `removeIndex:` conflicts (`The index definitions of root 'd' of database 'db' was
   changed by a concurrent commit (unit INDEX_DEFS)`), and `addIndex:`/`removeIndex:` record `#indexDefs` then
   `#whole`. An equality lookup the planner answers from one of those indexes records `#indexGroup` of each key it
-  looks up, so a concurrent change of another group composes (`The group of key 5 in index 'e' ...
-  (unit INDEX_GROUP)`); `indexNames` records `#indexDefs` only, `getIndex:` `#whole` and `#indexDefs`. New:
+  looks up, so a concurrent change of another group composes (`The group of key 5 in index 'e' ... (unit
+  INDEX_GROUP)`); `indexNames` records `#indexDefs` only, `getIndex:` `#whole` and `#indexDefs`. New:
   `PBEqualityIndex name:keySpec:unique:` and `isUnique` (a duplicate is `PBValidationError` in the own view and
   `PBConflictError` on the group over a concurrent commit; `unique` is persisted only when true, after
   `member_tokens`, as rc6), and `PBPurity` (`extracting:`, `isExtracting`, `checkNotExtracting:`,
@@ -142,12 +143,11 @@ was a state of the development branch, never released.
   `PBCollectionScan on:` recorded `#whole` on a linked collection when the scan was built; Task 15 (above) made it
   record nothing, as rc6's (P4-83). A base holding an application index class or a format-3 index takes `#whole`
   (the format-3 index rebuilt in the caller); a vector index took it until Task 14, and only an `ivf_flat` one
-  since.
-  `examples/queries/merge_indexed.st` and tutorial chapter 17 now show the two writers composing. New tests
+  since. `examples/queries/merge_indexed.st` and tutorial chapter 17 now show the two writers composing. New tests
   `tests/unit/precondition_indexes.st`, `extractor_purity.st`, `unique_index.st`, `purity_under_root.st` and
   `tests/interop/unique_index_bytes.sh`, `catchall_probes.st`; an indexed P-C probe in `linked_collections.st`
-  (atom-valued elements included: the depth check no longer sends an atom `isClassObject` under the root) and an indexed root in
-  `delta_equivalence.st`; 4 scenarios left the pending list in both modes (one routed to Task 14).
+  (atom-valued elements included: the depth check no longer sends an atom `isClassObject` under the root) and an
+  indexed root in `delta_equivalence.st`; 4 scenarios left the pending list in both modes (one routed to Task 14).
 
 - **Lists compose under the precondition model** (phase 4, Task 12; `proto_db` rc6 spec sections 5 and 6, R14-R16,
   R19, R34, R48, A-1; decisions P4-60 to P4-62). On a linked `PBList`, `appendLast:` and `extend:` record
@@ -164,7 +164,8 @@ was a state of the development branch, never released.
   the trees with rc6's (P4-63). New test `tests/unit/precondition_list.st`; the
   changed-units coverage of every collection class in `tree_diff.st`, a list P-C probe (verifyDelta off and
   on) and rc6's slice row in `linked_collections.st`, list pairs in `delta_equivalence.st`; 5 scenarios left
-  the pending list in both modes.
+  the pending list in both modes. `appendLast:` refusing an index of an unknown type now names `appendLast:`,
+  not `insertAt:value:` (P4-60).
 
 - **Sets and counted sets compose under the precondition model; multimap reads record their key** (phase 4,
   Task 11; `proto_db` rc6 spec sections 5 and 6, R5, R9, R18, R34, D26, N5; decisions P4-54 to P4-59). On a
@@ -236,20 +237,20 @@ was a state of the development branch, never released.
 
 - **Linked dictionaries and hash dictionaries: intentions per version, persisted links** (phase 4, Task 9;
   `proto_db` rc6 R12, R18, R34, R40-R47, A-7, P-B, N5; decisions P4-35 to P4-45, retiring P4-29). A read of a
-  collection root now records `#rootPresence` (the type name of its class) and answers the transaction's
-  **linked copy**; on a `PBDictionary` or `PBHashDictionary`, `getAt:`, `getAt:default:`, `has:`, `setAt:value:`
-  and `removeAt:` record the key's `#key` unit (a key the version wrote records nothing more), every other read
+  collection root now records `#rootPresence` (the type name of its class) and answers the transaction's **linked
+  copy**; on a `PBDictionary` or `PBHashDictionary`, `getAt:`, `getAt:default:`, `has:`, `setAt:value:` and
+  `removeAt:` record the key's `#key` unit (a key the version wrote records nothing more), every other read
   records `#whole`, and every `setAt:value:`/`removeAt:` logs an intention (`_changes`). Written back to its own
   root, a linked version's intentions are reapplied per key on the current collection at commit, so
   read-modify-writes of different keys of one dictionary **compose** where Task 8 conflicted; a concurrent
-  replacement by another class or a plain value conflicts on `#rootPresence`
-  (`Root 'd' of database 'db' was changed by a concurrent commit (unit ROOT_PRESENCE)`), a changed read key on
-  `#key` (`Key 'k' of root 'd' of database 'db' was changed by a concurrent commit (unit KEY)`). A linked version
-  persisted anywhere but as its own root's linked write records its source root's `#whole` unit (A-7). A
-  subclass that defines a listed operation (a `_bucketHash:` override included) is an object root
-  (`PBLinking isFineGrained:`). Sets, counted sets, lists and repeated-keys dictionaries were linked but recorded
-  `#whole` until Tasks 11 and 12 (Task 11 lifted it for all but lists); a linked write over an indexed collection
-  recorded or conflicted on `#whole` until Task 13. New module `src/protobase/linking.st` (`PBLink`, `PBLinking`); a transaction has the new state
+  replacement by another class or a plain value conflicts on `#rootPresence` (`Root 'd' of database 'db' was
+  changed by a concurrent commit (unit ROOT_PRESENCE)`), a changed read key on `#key` (`Key 'k' of root 'd' of
+  database 'db' was changed by a concurrent commit (unit KEY)`). A linked version persisted anywhere but as its
+  own root's linked write records its source root's `#whole` unit (A-7). A subclass that defines a listed
+  operation (a `_bucketHash:` override included) is an object root (`PBLinking isFineGrained:`). Sets, counted
+  sets, lists and repeated-keys dictionaries were linked but recorded `#whole` until Tasks 11 and 12 (Task 11
+  lifted it for all but lists); a linked write over an indexed collection recorded or conflicted on `#whole` until
+  Task 13. New module `src/protobase/linking.st` (`PBLink`, `PBLinking`); a transaction has the new state
   `#preparing` during its commit's preparation. New tests `tests/unit/precondition_dictionary.st` and
   `tests/unit/linked_collections.st`; 16 standalone scenarios left the pending list. The ERP demo's step 3
   (`examples/erp/3_tag.st`) now composes with the Python peer's tag, with no retry.
@@ -303,7 +304,7 @@ was a state of the development branch, never released.
   `#intercepted` transaction state, `PBRootHeld notHeldDuring:` and the rest of P4-74's interception
   machinery. `tests/unit/catchall_probes.st` checks the new behaviour (28 checks). On `bench/tx_workload.st`
   the change is within the noise (-0.5 % cycles); a guarded read costs 15 % less and an extractor call 20 %
-  less in a micro-benchmark.
+  less in a micro-benchmark (Task 21; re-measured on an idle machine in Task 24: -0.6 %, -19 %, -22 %).
 
 - **`semantic_loading` runs in three parts under the runner's cap** (phase 4, Task 4, decisions P4-15 and P4-23).
   `tests/unit/semantic_loading_part1.sh` and `part2.sh` replay the 130 recorded calls, 65 each, with their checks;
@@ -334,17 +335,18 @@ was a state of the development branch, never released.
   `concurrency_scenarios.st` and `concurrency_scenarios_cluster.sh`); `cluster_messages.st` ports rc6's
   `test_protocol_version_17` (a query message carries v 17; v 15 and 16 are refused; red on a decoder that
   accepted them); the two indexed-root rows of `test_indexed_roots.py` name `idx_indexed_roots.st`, whose writers
-  read linked roots since Tasks 9-13 (its header said otherwise); `test_weights_are_exact_after_concurrent_merges_
-  and_retries` is ported with rc6's forced overlap by the new `idx_weights_overlap.st` (fix round 1): six workers'
-  changes made in steps whose transactions all open before any of them commits, so every commit but a step's first
-  meets a newer root; it asserts that the reapplication path ran (the space's commit trace counts the `#reapplied`
-  events: 97 in 120 changes) and that every index's weights are exact on every snapshot, and it fails without the
-  overlap (0 reapplications) and on a mutant that drops the reapplied index delta; P-A names `serializability.st`; R70's sixth item, that a compaction must keep
+  read linked roots since Tasks 9-13 (its header said otherwise);
+  `test_weights_are_exact_after_concurrent_merges_and_retries` is ported with rc6's forced overlap by the new
+  `idx_weights_overlap.st` (fix round 1): six workers' changes made in steps whose transactions all open before
+  any of them commits, so every commit but a step's first meets a newer root; it asserts that the reapplication
+  path ran (the space's commit trace counts the `#reapplied` events: 97 in 120 changes) and that every index's
+  weights are exact on every snapshot, and it fails without the overlap (0 reapplications) and on a mutant that
+  drops the reapplied index delta; P-A names `serializability.st`; R70's sixth item, that a compaction must keep
   the base of every open transaction readable, was missing from the concept page and is added, and
-  `tests/docs/r70_documentation.sh` checks all six.
-  `rc6_sections.tsv`'s phase-4 rows now name their tests (`cluster.messages`: `tests/conformance/messages.st`;
-  `concurrency_scenarios.json`: `concurrency_scenarios.st`, which pins the same digest; `frozen/v6-catalog`:
-  `root_format7.st`), and `rc6_sections.sh` checks a phase-4 row as a phase-1 row (it required `-`).
+  `tests/docs/r70_documentation.sh` checks all six. `rc6_sections.tsv`'s phase-4 rows now name their tests
+  (`cluster.messages`: `tests/conformance/messages.st`; `concurrency_scenarios.json`: `concurrency_scenarios.st`,
+  which pins the same digest; `frozen/v6-catalog`: `root_format7.st`), and `rc6_sections.sh` checks a phase-4 row
+  as a phase-1 row (it required `-`).
 - **`tests/unit/scoped_isolation.st`: the purity and root-held bindings do not cross a concurrency boundary**
   (phase 4, Task 24, decision P4-100). Neither `PBPurity extracting:` nor `PBRootHeld during:` is seen by an
   actor message sent from inside its block, a `thenDo:` or timer callback, or a message waited for while it is
@@ -379,41 +381,41 @@ was a state of the development branch, never released.
   scenario step ran a recovery round: ran 91, pending 0, n/a 5 (P4-10). The checklist row
   `test_replicate_no_longer_carries_pred_committed` is ported (`cluster_messages.st`).
 
-- **The cluster under the precondition model: protocol 16, version-7 roots, acceptor log format 3** (phase 4,
-  Task 19; `proto_db` rc6 R38, R51, R63, R65; decisions P4-94, P4-95). A cluster commit's pre-pass runs in the
-  caller, against the newest committed root the node knows (`PBObjectSpace >> _publishedRecordFor:` answers
+- **The cluster under the precondition model: protocol 16, version-7 roots, acceptor log format 3** (phase 4, Task
+  19; `proto_db` rc6 R38, R51, R63, R65; decisions P4-94, P4-95). A cluster commit's pre-pass runs in the caller,
+  against the newest committed root the node knows (`PBObjectSpace >> _publishedRecordFor:` answers
   `_committedRecord`, rc6 `current_root`), and its round validates by the diff and reapplies under the write
-  permission when it builds on another root; in cluster mode only, a `PBUnexpectedError` reading that root
-  makes the full check run under the permission (`PBTransaction >> _prepassUnavailable:`, rc6
-  `_prepass_unavailable`). So a cluster commit that adds an index over a root another commit changed catches up
-  in the pre-pass instead of conflicting on the whole root. Every root a cluster round builds is version 7 or
-  above (`PBClusterRound >> _versionOver:`), carried on the wire as a fifth item (`PBClusterMessage
-  protocolVersion` is 16; `readableRootVersions` is 2 to 8), logged as kind-7 entries, the log header raised to
-  format 3 and synced before the first one (`PBAcceptorLog >> _append:sync:`), and persisted at the highest of its
-  version and the current root's (`PBSharedTier >> persist:`). The refusals of roots of version 5 to 8 are lifted
-  (`round.st`, `tier.st`, `rootlog.st`, `log.st`) and `PBFormat writeRefusalFor:` is retired; a node still refuses
-  every write once its persister met a root or segment above 8. A standalone space of any readable version,
-  protoBaseST-written or rc6-written, is brought into a cluster as it is again. A conflict a round answers with its
-  permission kept keeps its unit and database (`PBConflictError >> asHeld`). `run:retries:backoff:` records each
-  conflicted attempt while the space traces its commits (`#attempt`). The rc4 message vectors are decode-only
-  history (`PBClusterMessage decodeRecorded:protocol:`); at 16, rc6's `message-version` vector was an expected
-  difference and a reader of 14 or 17 refused a message of 16, both ways (Task 20 moved the cluster to 17, above).
-  The cluster checklist is pinned at rc6 (299 rows; `test_replicate_no_longer_carries_pred_committed`, which
-  asserts 17, was deferred to Task 20 and is ported there).
-  rc6's cluster concurrency tests are ported where the shared-tier cluster has the property (P4-95): concurrent
-  adds to one existing CountedSet from three nodes compose, rc6's contention workload, a stale read before the
-  release, blind adds on one, two and four nodes, blind adds from three nodes under seeded drops, duplicates
-  and a partition (the lease held by one node at a time, no add lost or applied twice, every acknowledged add
-  durable across a restart of every node), rc6's drift ratios 1.5 and 2.9; the overlapped append, the records kept with their roots, the
-  object store and pipelined permits stay n/a (Phase D). A recovery's acceptor learning stays asynchronous,
-  by choice (P4-96). A protoBaseST 0.6.0 node does not form a
-  cluster with a 0.5.0 node (protocol 14). New tests:
+  permission when it builds on another root; in cluster mode only, a `PBUnexpectedError` reading that root makes
+  the full check run under the permission (`PBTransaction >> _prepassUnavailable:`, rc6 `_prepass_unavailable`).
+  So a cluster commit that adds an index over a root another commit changed catches up in the pre-pass instead of
+  conflicting on the whole root. Every root a cluster round builds is version 7 or above (`PBClusterRound >>
+  _versionOver:`), carried on the wire as a fifth item (`PBClusterMessage protocolVersion` is 16;
+  `readableRootVersions` is 2 to 8), logged as kind-7 entries, the log header raised to format 3 and synced before
+  the first one (`PBAcceptorLog >> _append:sync:`), and persisted at the highest of its version and the current
+  root's (`PBSharedTier >> persist:`). The refusals of roots of version 5 to 8 are lifted (`round.st`, `tier.st`,
+  `rootlog.st`, `log.st`) and `PBFormat writeRefusalFor:` is retired; a node still refuses every write once its
+  persister met a root or segment above 8. A standalone space of any readable version, protoBaseST-written or
+  rc6-written, is brought into a cluster as it is again. A conflict a round answers with its permission kept keeps
+  its unit and database (`PBConflictError >> asHeld`). `run:retries:backoff:` records each conflicted attempt
+  while the space traces its commits (`#attempt`). The rc4 message vectors are decode-only history
+  (`PBClusterMessage decodeRecorded:protocol:`); at 16, rc6's `message-version` vector was an expected difference
+  and a reader of 14 or 17 refused a message of 16, both ways (Task 20 moved the cluster to 17, above). The
+  cluster checklist is pinned at rc6 (299 rows; `test_replicate_no_longer_carries_pred_committed`, which asserts
+  17, was deferred to Task 20 and is ported there). rc6's cluster concurrency tests are ported where the
+  shared-tier cluster has the property (P4-95): concurrent adds to one existing CountedSet from three nodes
+  compose, rc6's contention workload, a stale read before the release, blind adds on one, two and four nodes,
+  blind adds from three nodes under seeded drops, duplicates and a partition (the lease held by one node at a
+  time, no add lost or applied twice, every acknowledged add durable across a restart of every node), rc6's drift
+  ratios 1.5 and 2.9; the overlapped append, the records kept with their roots, the object store and pipelined
+  permits stay n/a (Phase D). A recovery's acceptor learning stays asynchronous, by choice (P4-96). A protoBaseST
+  0.6.0 node does not form a cluster with a 0.5.0 node (protocol 14). New tests:
   `tests/unit/cluster_preconditions.st` (rc6 `test_cluster_preconditions.py` on the shared tier, and the wire,
   protocol and log-format rows), `tests/unit/cluster_counted_set_faults.st` (rc6
-  `test_random_fault_schedules_keep_the_lease_and_the_data_safe`), `tests/interop/rootlog_v3_both_ways.sh`, `tests/interop/protocol_refusal_both_ways.sh`; cluster modes in
-  `purity_under_root.st` and `linked_collections.st` (three nodes, the concurrent commit on another node); the round-robin fairness family in `sim_leases.st`. Fixed: `cluster_reads_restarts.st`
-  read the held-hearsay count before the acceptor actor had handled the recovery's learning (once in 24 runs under
-  load); it now waits for it.
+  `test_random_fault_schedules_keep_the_lease_and_the_data_safe`), `tests/interop/rootlog_v3_both_ways.sh`,
+  `tests/interop/protocol_refusal_both_ways.sh`; cluster modes in `purity_under_root.st` and
+  `linked_collections.st` (three nodes, the concurrent commit on another node); the round-robin fairness family in
+  `sim_leases.st`. Fixed: `cluster_reads_restarts.st` read the held-hearsay count before the acceptor actor had
+  handled the recovery's learning (once in 24 runs under load); it now waits for it.
 
 - **rc6's concurrency scenarios across runtimes, in both roles** (phase 4, Task 18; `proto_db` rc6 R60, R61;
   decision P4-93). New tests `tests/interop/concurrency_scenarios_crossed_part1.sh` to `_part4.sh` and
@@ -426,17 +428,17 @@ was a state of the development branch, never released.
   interpreter now spells rc6's `RepeatedKeysDictionary.get` (an alias of `get_at`) as `getAt:`.
 
 - **The serializability checker and delta equivalence over every operation** (phase 4, Task 16; `proto_db` rc6
-  `test_serializability.py`, `serial_model.py`; decisions P4-88 to P4-91). New `PBTransaction >>
-  committedVersion` (the version a commit published, nil before or without one: rc6's `committed_version`).
-  New tests: `serializability.st` (four actors run 1600 seeded programs over every operation of the closed
-  list; the history, in commit order, replayed serially gives the same reads and the same final state; free
-  runs with the published R0 and overlapped ones with a stale R0, the delta validation verified),
-  `serializability_persist.st` (collections persisted in another root, nested or wrapped) and
-  `serializability_plants.st` (16 defects planted in the run's own space, `PBObjectSpace >> _plant:`, a test
-  seam: each is rejected naming the seed and the mismatch). `delta_equivalence.st` keeps its 2600 pairs and adds
-  pairs over every operation and down the delta check's fallbacks; with `delta_equivalence_slice_1.st` and
-  `_2.st` the delta checks compared with the full validation pass 10 000, a total `delta_equivalence_floors.sh` holds
-  (it pins the three files and their floors). Each plant run must fail with the rejection it expects.
+  `test_serializability.py`, `serial_model.py`; decisions P4-88 to P4-91). New `PBTransaction >> committedVersion`
+  (the version a commit published, nil before or without one: rc6's `committed_version`). New tests:
+  `serializability.st` (four actors run 1600 seeded programs over every operation of the closed list; the history,
+  in commit order, replayed serially gives the same reads and the same final state; free runs with the published
+  R0 and overlapped ones with a stale R0, the delta validation verified), `serializability_persist.st`
+  (collections persisted in another root, nested or wrapped) and `serializability_plants.st` (16 defects planted
+  in the run's own space, `PBObjectSpace >> _plant:`, a test seam: each is rejected naming the seed and the
+  mismatch). `delta_equivalence.st` keeps its 2600 pairs and adds pairs over every operation and down the delta
+  check's fallbacks; with `delta_equivalence_slice_1.st` and `_2.st` the delta checks compared with the full
+  validation pass 10 000, a total `delta_equivalence_floors.sh` holds (it pins the three files and their floors).
+  Each plant run must fail with the rejection it expects.
 
 - **Positional access on keyed trees and the structural diff** (phase 4, Task 7; decision P4-27). `PBDictionary >>
   keyAtPosition:` and `positionOf:` (0-based, a negative position from the end, O(log n) by the node counts;
@@ -446,19 +448,19 @@ was a state of the development branch, never released.
   subtrees by pointer, unloaded, and walks subtrees equal by value. `tests/interop/tree_diff_identical.sh` checks
   the changed keys against rc6's on 200 seeded pairs of trees rc6 wrote. The scenarios
   `key_at_position_takes_the_whole_collection` and `position_of_takes_the_whole_collection` now pass (pending 52).
-- **Units, tokens, the read log and the conflict's unit** (phase 4, Task 6; decisions P4-6, P4-24 to P4-26).
-  New module `src/protobase/preconditions.st`: `PBUnit` (rc6's 14 unit kinds, `kindName`, `asDictionary` in the
+- **Units, tokens, the read log and the conflict's unit** (phase 4, Task 6; decisions P4-6, P4-24 to P4-26). New
+  module `src/protobase/preconditions.st`: `PBUnit` (rc6's 14 unit kinds, `kindName`, `asDictionary` in the
   scenarios' notation; a key is identified by its order key, so `10` and `10.0` are one unit of two forms),
-  `PBKeyRange` (`includesOrderKey:`), `PBTokens` (`of:`, `same:as:`; the token `PBTransaction` used to compute
-  as `_tokenOf:`, moved unchanged) and `PBReadLog`, an immutable log with the first-observation rule, the
-  escalation of a root to `#whole` after 1024 fine units or ranges (`escalationLimit`, R66), ranges that widen,
-  `caughtUp:expected:` (`indexCatchUpRounds` 3), and `PBReadLog record:expected:in:` /
-  `recordRange:covers:in:` for a log held in an Atom, which compute an escalation's base token once, outside the
-  compare-and-swap. `PBConflictError` gains `unit`, `database` and
-  `text:unit:database:`; at Task 6 the commit named the unit it compared (`#root`, `#whole` of a collection root,
-  `#cell`) and the database (Task 8 replaced that commit, P4-26). 24 standalone concurrency scenarios now pass (pending 78 -> 54). Tests:
-  `tests/unit/precondition_units.st`, `tests/unit/read_log.st`; 17 checklist rows ported, rules R6 to R9 and
-  R66 covered.
+  `PBKeyRange` (`includesOrderKey:`), `PBTokens` (`of:`, `same:as:`; the token `PBTransaction` used to compute as
+  `_tokenOf:`, moved unchanged) and `PBReadLog`, an immutable log with the first-observation rule, the escalation
+  of a root to `#whole` after 1024 fine units or ranges (`escalationLimit`, R66), ranges that widen,
+  `caughtUp:expected:` (`indexCatchUpRounds` 3), and `PBReadLog record:expected:in:` / `recordRange:covers:in:`
+  for a log held in an Atom, which compute an escalation's base token once, outside the compare-and-swap.
+  `PBConflictError` gains `unit`, `database` and `text:unit:database:`; at Task 6 the commit named the unit it
+  compared (`#root`, `#whole` of a collection root, `#cell`) and the database (Task 8 replaced that commit,
+  P4-26). 24 standalone concurrency scenarios now pass (pending 78 -> 54). Tests:
+  `tests/unit/precondition_units.st`, `tests/unit/read_log.st`; 17 checklist rows ported, rules R6 to R9 and R66
+  covered.
 
 - **The concurrency contract vendored, with protoBaseST runners and exact pending lists** (phase 4, Task 3).
   `tests/conformance/fetch_concurrency_scenarios.sh` vendors `proto_db` `v2.0.0rc6`'s
@@ -539,16 +541,10 @@ was a state of the development branch, never released.
   engine: it read the space (`listDatabases`) before waiting for every member to join, the read took a term,
   and a member whose first start was still gathering then saw that term and completed by a ballot round
   (`proto_db` rc6's "rootless" case of `_rejoin_decision`, which it documents as intended). The read now
-  follows the wait; 0 failures in 523 runs under the same and a heavier load. Chapter 14 quotes the new order
+  follows the wait; 342 runs of the fixed example and 181 of a diagnostic copy, under the same and a heavier
+  load, 0 failures. Chapter 14 quotes the new order
   and explains it. `tests/run_tests.sh` now shows, under a failed test's FAIL line, the lines the test printed
   that start with "FAIL", so a failure seen once names its check (`tests/runner/selftest.sh` checks it).
-- **`tests/unit/cluster_commit_path.st`: the "PBFileStorage: a write is in progress on this storage" failure
-  is unreproduced on `main`** (phase 4, Task 1). With a075d2c (check (2) after `sync:`) and the 0.5.0
-  `unlockRoot` release, it failed 0 times in 820 runs: 200 beside 12 (`nproc`) CPU-bound protoST
-  processes, 6 runs at a time (load average 38-55 on 12 cores); 600 beside 24 (`2 x nproc`), 8 at a time
-  (load average 75-95); 20 beside 24, one at a time. No run's stderr named a write in progress or
-  `unlockRoot`. Every sender of a storage write runs on the space's round runner, except check (2)'s own
-  writes, which `sync:` orders after the persister's last write. No code change.
 - **Check (5) of `cluster_commit_path.st` crashed when a worker outlived `settle:`'s 120 s bound**
   (`SubscriptOutOfBounds: Array>>at: index 3 out of range 1..2`, 38 of the 600 runs at `2 x nproc`):
   `CommitKit >> settle:` answers `{ #hung. aClassName }`, and the check indexed a third element. Such an
@@ -561,19 +557,35 @@ was a state of the development branch, never released.
   after the pause). The seam now records the paused send's permission (`RoundSeam >> paused`, a Future
   `SeamRound >> _send:` resolves with `aReplicate permission` when it defers the send), and (9) waits on
   and asserts that record. Under the overload, a commit of (5) may still end unknown, or in a conflict that
-  outlives its 60 retries (4 of the 600 runs and 1 of the 200 below); (6) agrees with each outcome, and both
+  outlives its 60 retries (3 of the 600 runs and 1 of the 200 below); (6) agrees with each outcome, and both
   are specified results of a cluster commit whose lease window the scheduler takes.
   After the two fixes: 199 of 200 runs beside 12 load processes, 6 at a time, passed; the failure
   was one such conflict.
 
+### Notes
+
+- **`tests/unit/cluster_commit_path.st`: the "PBFileStorage: a write is in progress on this storage" failure
+  is unreproduced on main's code** (phase 4, Task 1). With a075d2c (check (2) after `sync:`) and the 0.5.0
+  `unlockRoot` release, it failed 0 times in 820 runs: 200 beside 12 (`nproc`) CPU-bound protoST
+  processes, 6 runs at a time (load average 38-55 on 12 cores); 600 beside 24 (`2 x nproc`), 8 at a time
+  (load average 75-95); 20 beside 24, one at a time. No run's stderr named a write in progress or
+  `unlockRoot`. Every sender of a storage write runs on the space's round runner, except check (2)'s own
+  writes, which `sync:` orders after the persister's last write. No code change.
+
 ### Documentation
 
+- **The final review's documentation fixes** (phase 4 final review). The protoCore requirement reads as protoST
+  0.19.0's, tested only on 3.7.1; stale counts (the queries and cluster checklists, the real-process tests),
+  floors, line references and "until Task N" texts in the docs and bench headers are brought to the release;
+  chapter 6 and its example show a string of 255 characters, stored in place, against one of 256; the rewritten
+  M3 and VB5 bench profiles are listed as unmeasured in `docs/not-done.md`; decisions P4-60, P4-77, P4-82 and
+  P4-95 carry dated notes, and the phase plan an erratum on its checklist routing.
 - **Phase 4 verified** (plan Task 24). The strict checks pass: `PHASE4_FINAL=1` on every checklist,
   `precondition_rules.sh` and `rc6_sections.sh`, with the closed phases' checklists in their final modes; no row is
   deferred to a task of this phase (rows deferred to phases 5, 6 and 7 stay), and the concurrency pending lists
   hold only the five P4-10 `n/a` rows per mode. The default suite (494 passed, 0 failed, 0 skipped), the
   real-process cluster tests, the timer audit (81 files) and the seeded simulator soak all pass; the figures are in
-  `docs/deviations.md`. Found and fixed on the way: `examples/cluster/14_three_nodes.st`'s order dependence, the
+  Requirements, above. Found and fixed on the way: `examples/cluster/14_three_nodes.st`'s order dependence, the
   runner's silent check names, the rc4 call that broke `bench/run_tx.sh`, and `bench/run_cluster.sh`'s legend.
 
 - **The benches re-measured at the end of phase 4** (Task 24), on an otherwise idle machine, in
@@ -584,12 +596,12 @@ was a state of the development branch, never released.
   against the P4-74 tree). No speed claim is made; no published `proto_db` figure measures the precondition model
   either (rc6 `performance.rst`).
 
-- **Learner review of the precondition chapters** (phase 4, Task 23, decision P4-98). Two subagent
-  personas reviewed the concept page and storage chapters 5 and 6; the maintainer has not. The pages
-  gain a words list, the Writes row for a linked collection, the pitfalls of reads, nested values and
-  collections carried across transactions, and each chapter's setup; "changed and changed back"
-  holds for values stored in place, not for a record, a collection, or a string or byte array of 256
-  or more under a `PBDictionary` key (as in `proto_db`); chapter 6's program has 20 checks; chapter 5's program has 23 checks. Reports and dispositions:
+- **Learner review of the precondition chapters** (phase 4, Task 23, decision P4-98). Two subagent personas
+  reviewed the concept page and storage chapters 5 and 6; the maintainer has not. The pages gain a words list, the
+  Writes row for a linked collection, the pitfalls of reads, nested values and collections carried across
+  transactions, and each chapter's setup; "changed and changed back" holds for values stored in place, not for a
+  record, a collection, or a string or byte array of 256 or more under a `PBDictionary` key (as in `proto_db`);
+  chapter 6's program has 20 checks; chapter 5's program has 23 checks. Reports and dispositions:
   `docs/tutorial/reviews/2026-12-phase4.md`.
 - **The precondition model, final pass** (phase 4, Task 22). The concept page and storage chapters 5 and 6
   are no longer drafts: their programs run (the pending guards are removed). Every page that still taught
