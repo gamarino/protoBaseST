@@ -1,4 +1,4 @@
-"EXPECT: ok 80"
+"EXPECT: ok 82"
 "No user code under the space root (phase 4, Task 13; proto_db v2.0.0rc6 spec P-C, R24, R49, section 12 item
  3; ported from tests/unit/test_no_user_code_under_lock.py).
 
@@ -138,6 +138,21 @@ PurityProbed >> oid
 PurityProbed >> respondsTo: aSelector
   PurityProbed sent: #respondsTo:.
   ^ super respondsTo: aSelector.
+PurityProbed >> printOn: aStream
+  PurityProbed sent: #printOn:.
+  ^ super printOn: aStream.
+PurityProbed >> printString
+  PurityProbed sent: #printString.
+  ^ super printString.
+PurityProbed >> displayString
+  PurityProbed sent: #displayString.
+  ^ super displayString.
+PurityProbed >> = anObject
+  PurityProbed sent: #=.
+  ^ super = anObject.
+PurityProbed >> hash
+  PurityProbed sent: #hash.
+  ^ super hash.
 PBTypeRegistry register: PurityProbed.
 
 | c base n newSpace modes space db calls current cases tr a b trace content ok guard outcome probed keys peerDb learn |
@@ -356,4 +371,21 @@ outcome := PBRootHeld during: [| out | out := OrderedCollection new.
   (PBUnion withAll: outcome) do: [:row | out add: row]. out size].
 c that: 'a Union over application atoms sends them nothing under the root'
   is: { outcome. PurityProbed sends } equals: #(3 #()).
+
+"The error texts the engine builds under the root (P-C): an atom, alone or nested in a value, is described by
+ the engine's reads (its type name and oid), never by its printString. PBKeys _preview: is the text of the
+ refusals reached on corrupt data under the root (an index removing an element it does not hold, a bucket
+ that is not a tuple); PBCodec _pyRepr: and the conflict key text name a key; _storedElsewhere: is the refusal of
+ an atom of another storage met by the save under the root."
+PurityProbed reset.
+outcome := PBRootHeld during: [{
+  PBKeys _preview: probed.
+  PBKeys _preview: (PBTuple withAll: { 1. probed }).
+  PBCodec _pyRepr: (PBTuple withAll: { probed. 'k' }).
+  [probed _storedElsewhere: nil. nil] on: PBUserError do: [:e | e return: e messageText] }].
+c that: 'the error texts built under the root name an application atom by type and oid'
+  is: (outcome collect: [:text | (text ifNil: ['']) includesSubstring: '<tests.purity_under_root.Probed oid='])
+  equals: #(true true true true).
+c that: 'the error texts built under the root send nothing to an application atom'
+  is: PurityProbed sends equals: #().
 c report.

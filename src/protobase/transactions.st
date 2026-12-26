@@ -1418,12 +1418,7 @@ PBTransaction >> _keyViolation: aUnit expected: anExpected in: anObjects
  engine's reads of it (its tag, named by the registry, and its oid), and nothing is sent to it; the
  containers around it are engine values."
 PBTransaction >> _unitKeyText: aKey
-  ^ _PBValueFrame fold: aKey
-    children: [:v | (PBAtom _isAtom: v) ifTrue: [nil] ifFalse: [PBCodec _pyReprItems: v]]
-    leaf: [:v | (PBAtom _isAtom: v)
-      ifTrue: ['<' , (PBTypeRegistry nameOfTag: (PBAtom _tagOf: v)) , ' oid=' , (PBCodec _pyUuidText: v _oid) , '>']
-      ifFalse: [PBCodec _pyLeaf: v]]
-    node: [:v :texts | PBCodec _pyContainer: v texts: texts].
+  ^ PBCodec _pyRepr: aKey.
 
 "The PBConflictError naming the #cell or #cellNames aUnit when its precondition anExpected does not hold
  against the mutable table aCells, else nil (rc6 _cell_violation, its texts)."

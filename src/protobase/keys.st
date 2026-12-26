@@ -262,10 +262,25 @@ PBKeys class >> _key: aRank payload: aPayload
 PBKeys class >> _refuse: aValue because: aString
   ^ PBValidationError signal: 'PBKeys: ' , aString , ': ' , (self _preview: aValue).
 
+"A short text of anObject for an error message. A value that is or holds an atom, at any depth, is rendered by
+ PBCodec _pyRepr:, which names each atom by the engine's reads: these texts are also built with the space root
+ held (a key refused while a reapplication computes it, an index removing an element it does not hold, a
+ bucket that is not a tuple), where no message goes to an application atom (P-C, P4-101). Any other value is
+ its printString, as before."
 PBKeys class >> _preview: anObject
   | text |
-  text := [anObject printString] on: Error do: [:e | e return: 'a ' , anObject class name].
+  text := (self _holdsAtom: anObject)
+    ifTrue: [PBCodec _pyRepr: anObject]
+    ifFalse: [[anObject printString] on: Error do: [:e | e return: 'a ' , anObject class name]].
   ^ text size <= 80 ifTrue: [text] ifFalse: [(text copyFrom: 1 to: 77) , '...'].
+
+"Whether aValue is an atom or a container (PBCodec _pyItems:) holding one at any depth; atoms are recognised
+ by class identity, before any message is sent to them."
+PBKeys class >> _holdsAtom: aValue
+  ^ _PBValueFrame fold: aValue
+    children: [:v | (PBAtom _isAtom: v) ifTrue: [nil] ifFalse: [PBCodec _pyItems: v]]
+    leaf: [:v | PBAtom _isAtom: v]
+    node: [:v :found | found anySatisfy: [:each | each]].
 
 PBKeys class >> _orderKey: aValue
   "A tuple's key is the tuple of its items' keys, folded with an explicit stack."
@@ -315,7 +330,6 @@ PBKeys class >> _orderKeyLeaf: v
   v == PBNoValue default ifTrue: [^ self _key: 17 payload: 0].
   (v isKindOf: UUID) ifTrue: [^ self _key: 12 payload: (self _unsignedBigEndian: (PBCodec _uuidBytes: v))].
   (v isKindOf: PBMutableObject) ifTrue: [^ self _key: 15 payload: v name].
-  (v isKindOf: PBAtom) ifTrue: [^ self _key: 14 payload: (self _unsignedBigEndian: (self _oidBytes: (self _oidOf: v)))].
   (v isKindOf: PBUnresolvedRef) ifTrue: [
     ^ PBNotSupportedError signal: 'PBKeys: ' , v printString
       , ' was decoded without a resolver: its oid, which is its order key, is not known'].

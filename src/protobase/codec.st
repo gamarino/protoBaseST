@@ -1182,7 +1182,9 @@ PBCodec class >> _pyDigits: aNumber width: aWidth
  _pyReprParts (a term, a near query, an AND, OR or NOT, a block predicate: proto_db's dataclass
  or class repr, built from the reprs of the parts it answers by its _pyReprWith:), and every
  other value as _pyLeafRepr: renders it. Any depth: an explicit stack (_PBValueFrame fold:),
- never recursion."
+ never recursion. An atom, at any depth, is recognised first by class identity (PBAtom _isAtom:) and
+ rendered by the engine's reads (_pyAtomRepr:): an error text may be built with the space root held, where
+ no message goes to an application atom (P-C, P4-101)."
 PBCodec class >> _pyRepr: aValue
   ^ _PBValueFrame fold: aValue
     children: [:v | self _pyReprItems: v]
@@ -1195,6 +1197,7 @@ PBCodec class >> _pyRepr: aValue
 "The parts whose reprs aValue's repr shows: those it answers to _pyReprParts (a term, a near query,
  an expression node, a block predicate), else its items as a container (_pyItems:), or nil."
 PBCodec class >> _pyReprItems: aValue
+  (PBAtom _isAtom: aValue) ifTrue: [^ nil].
   (aValue isClassObject not and: [aValue respondsTo: #_pyReprParts]) ifTrue: [^ aValue _pyReprParts].
   ^ self _pyItems: aValue.
 
@@ -1212,6 +1215,7 @@ PBCodec class >> _pyItems: aValue
   ^ nil.
 
 PBCodec class >> _pyLeaf: aValue
+  (PBAtom _isAtom: aValue) ifTrue: [^ self _pyAtomRepr: aValue].
   aValue isNil ifTrue: [^ 'None'].
   aValue == true ifTrue: [^ 'True'].
   aValue == false ifTrue: [^ 'False'].
@@ -1267,8 +1271,14 @@ PBCodec class >> _pyLeafRepr: aValue
   aValue == PBMissing default ifTrue: [^ 'MISSING'].
   aValue == PBUnknown default ifTrue: [^ 'UNKNOWN'].
   aValue == PBNoValue default ifTrue: [^ 'NO_VALUE'].
-  (aValue isKindOf: PBAtom) ifTrue: [^ '<' , aValue class typeName , ' oid=' , (self _pyUuidText: aValue oid) , '>'].
+  (PBAtom _isAtom: aValue) ifTrue: [^ self _pyAtomRepr: aValue].
   ^ aValue printString.
+
+"rc6's repr of an atom (core/atom.py __repr__, '<type oid=...>'), built by the engine's reads only: the type
+ name its tag stands for (PBAtom _tagOf:, PBTypeRegistry nameOfTag:) and its oid (_oid). Nothing is sent to
+ the application atom, so the text may be built with the space root held (P-C, P4-101)."
+PBCodec class >> _pyAtomRepr: anAtom
+  ^ '<' , (PBTypeRegistry nameOfTag: (PBAtom _tagOf: anAtom)) , ' oid=' , (self _pyUuidText: anAtom _oid) , '>'.
 
 PBCodec class >> _pyCall: aName args: anArray
   ^ aName , '(' , (', ' join: anArray) , ')'.

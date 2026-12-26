@@ -1089,9 +1089,11 @@ PBAtom >> _pointerIn: aStorage
   ^ self _storedElsewhere: aStorage.
 
 "rc6's refusal (transactions.py _save_atom): a reference across storages would mean nothing in
- aStorage."
+ aStorage. The save that meets it may run with the space root held (the build's save of a value that holds
+ the atom, in a cluster round with no pre-pass candidate), so the atom is named by the engine's reads
+ (PBCodec _pyAtomRepr:, rc6's '<type oid=...>'), never by its printString (P-C, P4-101)."
 PBAtom >> _storedElsewhere: aStorage
-  ^ PBUserError signal: self printString , ' belongs to another storage; atoms cannot move between spaces'.
+  ^ PBUserError signal: (PBCodec _pyAtomRepr: self) , ' belongs to another storage; atoms cannot move between spaces'.
 
 "Writes this atom's record, whose references are all saved in aStorage, and
  records its place; answers the atom's pointer in aStorage. When another save
@@ -1203,13 +1205,16 @@ PBFrozenDict >> _pbAddUnsavedAtomsTo: anOrderedCollection in: aStorage
  (one oid) and leaves it untouched. An atom that is not saved has no twin
  (PBUserError)."
 PBAtom >> _decodedTwin
-  | ptr st envelope twin |
-  ptr := self pointer.
-  ptr isNil ifTrue: [^ PBUserError signal: self printString , ' is not saved: only a saved atom has a decoded twin'].
+  | ptr st tag envelope twin |
+  "The engine's reads only (PBAtom _pointerOf:, _tagOf:, _oid, _state): an application class may redefine
+   pointer, tag, oid, state or printString."
+  ptr := PBAtom _pointerOf: self.
+  ptr isNil ifTrue: [^ PBUserError signal: (PBCodec _pyAtomRepr: self) , ' is not saved: only a saved atom has a decoded twin'].
   st := self _storage.
+  tag := PBAtom _tagOf: self.
   envelope := PBAtomEnvelope
-    decode: (PBAtomEnvelope tag: self tag oid: self oid state: self state) encode
-    expecting: self tag
+    decode: (PBAtomEnvelope tag: tag oid: self _oid state: self _state) encode
+    expecting: tag
     resolver: (_PBLoadResolver storage: st chain: { ptr }).
   twin := self class basicNew _setOid: envelope oid pointer: ptr storage: st.
   self class _load: envelope at: ptr into: twin.
@@ -1473,7 +1478,7 @@ _PBRecordShape class >> integer: anObject field: aName of: anAtom
   "Nested ifTrue: (inlined by the compiler), not and: (a block)."
   anObject isInteger ifTrue: [
     anObject == true ifFalse: [anObject == false ifFalse: [^ anObject]]].
-  ^ PBCorruptionError signal: 'the ' , aName , ' of ' , anAtom printString , ' is not an integer: '
+  ^ PBCorruptionError signal: 'the ' , aName , ' of ' , (PBCodec _pyAtomRepr: anAtom) , ' is not an integer: '
     , (PBKeys _preview: anObject).
 
 _PBRecordShape _initializeTable.

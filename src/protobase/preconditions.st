@@ -336,9 +336,13 @@ PBUnit >> = anObject
 PBUnit >> hash
   ^ (((kind hash bitXor: root hash * 3) bitXor: index hash * 5) bitXor: keyId hash * 7) \\ 1073741824.
 
+"A key that is or holds an atom is shown by PBCodec _pyRepr:, which names the atom by the engine's reads: a
+ unit is printed in texts built with the space root held, where no message goes to an application atom
+ (P-C, P4-101)."
 PBUnit >> printOn: aStream
-  aStream nextPutAll: 'PBUnit('; nextPutAll: self kindName; nextPutAll: ', '; print: root; nextPutAll: ', ';
-    print: key; nextPutAll: ', '; print: index; nextPut: $).
+  aStream nextPutAll: 'PBUnit('; nextPutAll: self kindName; nextPutAll: ', '; print: root; nextPutAll: ', '.
+  (PBKeys _holdsAtom: key) ifTrue: [aStream nextPutAll: (PBCodec _pyRepr: key)] ifFalse: [aStream print: key].
+  aStream nextPutAll: ', '; print: index; nextPut: $).
 
 "=== PBReadLog ================================================================"
 

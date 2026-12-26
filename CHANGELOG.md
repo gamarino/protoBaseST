@@ -479,6 +479,13 @@ moving a program or a shared space to it.
 
 ### Fixed
 
+- **No application code runs to build an error text under the write permission** (phase 4 final review; rc6
+  spec P-C; decision P4-101). The refusal of an atom of another storage, which a cluster round with no pre-pass
+  candidate meets in its save under the write permission, sent the atom's `printString`, and so the
+  application's `printOn:`. It and the texts built on corrupt data under the root now name an atom by the
+  engine's reads, as rc6's `<type oid=...>` (`PBCodec _pyAtomRepr:`); `PBCodec _pyRepr:`, `PBKeys _preview:`
+  and `PBUnit >> printOn:` recognise an atom first, at any depth. Probed in `tests/unit/cluster_preconditions.st`
+  (three nodes, R0 unavailable) and `tests/unit/purity_under_root.st`.
 - **`bench/run_cluster.sh` no longer names a merge in its legend** (phase 4, Task 24): the build stage holds
   validation, the path copy and the new root since the merge was retired (Task 8).
 

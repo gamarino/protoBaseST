@@ -1,4 +1,4 @@
-"EXPECT: ok 51"
+"EXPECT: ok 54"
 "The precondition model in a cluster (phase 4, Task 19; proto_db v2.0.0rc6 spec R38, R51, R63, R65; ported from
  tests/concurrency/test_cluster_preconditions.py and test_format_v7.py's wire test).
 
@@ -175,9 +175,35 @@ CommitKit subclass: #HoldKit.
 HoldKit >> endpointFor: anId
   ^ HoldEndpoint network: self network.
 
+"An application atom that notes each message of the printing and comparing protocols sent to it while the space
+ root is held (P-C: no application code runs under the root or the write permission, not even to build an error
+ text)."
+PBObject subclass: #PrecProbed classVariableNames: 'Sends'.
+PrecProbed class >> typeName ^ 'tests.cluster_preconditions.Probed'.
+PrecProbed class >> reset Sends := Atom on: #().
+PrecProbed class >> sends ^ Sends isNil ifTrue: [#()] ifFalse: [Sends value].
+PrecProbed class >> sent: aSelector
+  (Sends notNil and: [PBRootHeld isHeld]) ifTrue: [Sends swap: [:old | old copyWith: aSelector]].
+PrecProbed >> printOn: aStream
+  PrecProbed sent: #printOn:.
+  ^ super printOn: aStream.
+PrecProbed >> printString
+  PrecProbed sent: #printString.
+  ^ super printString.
+PrecProbed >> displayString
+  PrecProbed sent: #displayString.
+  ^ super displayString.
+PrecProbed >> = anObject
+  PrecProbed sent: #=.
+  ^ super = anObject.
+PrecProbed >> hash
+  PrecProbed sent: #hash.
+  ^ super hash.
+PBTypeRegistry register: PrecProbed.
+
 | try c base n kit newKit seed content setKey validations conflict a t steps outcome lock root logs carrying
   record wire back msg refusal events logDir alog tlog bytes reopened seg unavailable
-  countedSet workers results tokensOf idsOn units acked |
+  countedSet workers results tokensOf idsOn units acked foreign probed |
 c := Check new.
 base := FileSystem temp / ('pbst-cluster-preconditions-' , Smalltalk pid printString , '-' , Time microsecondClockValue printString).
 base ensureCreateDirectory.
@@ -294,6 +320,39 @@ unavailable := OrderedCollection new.
 c that: 'rc6 test_cluster_prepass_base_unavailable_validates_under_the_permission: for another key and the same key, the full check under the permission'
   is: unavailable asArray
   equals: { { 1. { { #full. true } }. nil }. { 1. { { #full. true } }. 'k' } }.
+
+"=== P-C on a refusal path: an atom of another space, nested in a written value, refused under the permission ===
+ A writes a key of 'd' and a tuple holding an atom of another space; n1 changes 'd' first, so the pre-pass must
+ read R0's 'd', and that read is unavailable. With no candidate, so nothing saves the written tuple before the root lock: the build's
+ save under the write permission meets the foreign atom and refuses it (rc6 _save_atom). The refusal's text is
+ built under the permission, so it must name the atom by the engine's reads only (type name and oid), never by
+ its printString (the application's printOn:)."
+PrecProbed reset.
+foreign := PBObjectSpace storage: (PBFileStorage path: (base / 'foreign') pathString).
+probed := (foreign newDatabase: 'other') run: [:x | | p | p := PrecProbed withAll: { 'n' -> 1 }. x setRootObject: 'p' value: p. p].
+foreign close.
+kit := newKit value.
+seed value: kit value: { 'a' -> 0 }.
+a := (kit db: 'db' on: 'n0') newTransaction.
+setKey value: a value: 'k' value: 1.
+a setRootObject: 'x' value: (PBTuple withAll: { probed }).
+(kit db: 'db' on: 'n1') run: [:x | setKey value: x value: 'j' value: 2] retries: 50.
+c that: 'P-C: n0 learns n1''s root'
+  is: (kit waitUntil: [(kit node: 'n0') committedRoot notNil
+    and: [(kit node: 'n0') committedRoot key = (kit node: 'n1') committedRoot key]]) equals: true.
+(kit space: 'n0') _traceCommits: true.
+(kit space: 'n0') arm: a.
+outcome := [a _commitThrough: [:entry | (kit space: 'n0') disarm. (kit space: 'n0') _commitEntry: entry]. nil]
+  on: Error do: [:e | e return: e].
+c that: 'P-C: an atom of another space under the permission is PBUserError naming it by type and oid, after the full check under the permission'
+  is: { (kit storage: 'n0') raised. validations value: (kit space: 'n0') value: a.
+    outcome isNil ifTrue: [nil] ifFalse: [outcome class name].
+    outcome isNil ifTrue: [nil] ifFalse: [(outcome messageText ifNil: ['']) beginsWith: '<tests.cluster_preconditions.Probed oid='].
+    outcome isNil ifTrue: [nil] ifFalse: [(outcome messageText ifNil: ['']) includesSubstring: 'belongs to another storage'] }
+  equals: { 1. { { #full. true } }. 'PBUserError'. true. true }.
+c that: 'P-C: no printing or comparing message was sent to the application atom with the space root held'
+  is: PrecProbed sends equals: #().
+kit shutdown.
 
 "=== rc6 test_cluster_prepass_conflict_takes_the_normal_backoff ==="
 kit := newKit value.
