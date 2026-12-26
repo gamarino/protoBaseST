@@ -5,11 +5,11 @@ test_semantic_statements.py::test_an_accepted_definition_composes_into_meaning	p
 test_semantic_statements.py::test_retraction_restores_the_previous_composition	ported	tests/unit/statements_read.st	rc6 test_retraction_restores_the_previous_composition
 test_semantic_statements.py::test_statements_compose_in_commit_order_not_key_order	ported	tests/unit/statements_read.st	rc6 test_statements_compose_in_commit_order_not_key_order
 test_semantic_statements.py::test_two_statements_in_one_commit_compose_by_sequence	ported	tests/unit/statements_read.st	rc6 test_two_statements_in_one_commit_compose_by_sequence
-test_semantic_statements.py::test_the_default_policy_refuses_acceptance_by_an_agent	deferred	phase-5	the acceptance policy refuses an agent's accept, a statement write
-test_semantic_statements.py::test_acceptance_without_attribution_is_refused	deferred	phase-5	an accept without attribution is refused, a statement write
-test_semantic_statements.py::test_a_custom_policy_runs_outside_the_root_lock	deferred	phase-5	a custom acceptance policy runs outside the root lock, a statement write
-test_semantic_statements.py::test_retraction_needs_a_reason	deferred	phase-5	a retract without a reason is refused, a statement write
-test_semantic_statements.py::test_withdraw_closes_only_a_proposal_and_needs_no_policy	deferred	phase-5	withdraw closes only an open proposal, a statement write
+test_semantic_statements.py::test_the_default_policy_refuses_acceptance_by_an_agent	deferred	13	the acceptance policy refuses an agent's accept, a statement write
+test_semantic_statements.py::test_acceptance_without_attribution_is_refused	deferred	13	an accept without attribution is refused, a statement write
+test_semantic_statements.py::test_a_custom_policy_runs_outside_the_root_lock	deferred	13	a custom acceptance policy runs outside the root lock, a statement write
+test_semantic_statements.py::test_retraction_needs_a_reason	deferred	13	a retract without a reason is refused, a statement write
+test_semantic_statements.py::test_withdraw_closes_only_a_proposal_and_needs_no_policy	deferred	13	withdraw closes only an open proposal, a statement write
 test_semantic_statements.py::test_loading_verifies_the_code_layer_only	ported	tests/unit/semantic_loading.st	rc6 test_loading_verifies_the_code_layer_only
 test_semantic_statements.py::test_a_catalog_without_statements_has_no_code_entities	ported	tests/unit/statements_read.st	rc6 test_a_catalog_without_statements_has_no_code_entities
 test_semantic_statements.py::test_statement_is_alias_36_of_the_feature_semantic_evolution	ported	tests/unit/statements_read.st	rc6 test_statement_is_alias_36_of_the_feature_semantic_evolution
@@ -17,14 +17,14 @@ test_semantic_statements.py::test_an_accepted_statement_is_stored_with_its_commi
 test_semantic_statements.py::test_a_malformed_statement_record_is_refused	ported	tests/unit/statements_read.st	rc6 test_a_malformed_statement_record_is_refused
 test_semantic_statements.py::test_a_statements_root_of_another_type_is_corruption	ported	tests/unit/statements_read.st	rc6 test_a_statements_root_of_another_type_is_corruption
 test_semantic_statements.py::test_a_stored_composition_that_disagrees_with_its_statements_is_corruption	ported	tests/unit/semantic_loading.st	rc6 test_a_stored_composition_that_disagrees_with_its_statements_is_corruption
-test_semantic_statements.py::test_the_statements_listing_shows_the_pending_ones	deferred	phase-5	the statements listing shows the pending statements of the transaction
+test_semantic_statements.py::test_the_statements_listing_shows_the_pending_ones	deferred	13	the statements listing shows the pending statements of the transaction
 test_semantic_statements.py::test_replace_supersedes_an_accepted_statement_with_a_new_value	ported	tests/unit/statements_read.st	rc6 test_replace_supersedes_an_accepted_statement_with_a_new_value
 test_semantic_statements.py::test_an_element_definition_composes_into_the_element	ported	tests/unit/statements_read.st	rc6 test_an_element_definition_composes_into_the_element
-test_semantic_statements.py::test_a_proposal_is_checked_against_the_model	deferred	phase-5	a proposal is checked against the model when written
-test_semantic_statements.py::test_only_an_open_proposal_is_accepted_and_only_a_statement_in_force_is_retracted	deferred	phase-5	accept and retract refused on statements in the wrong state, writes
-test_semantic_statements.py::test_a_session_over_a_snapshot_cannot_write_statements	deferred	phase-5	a statement write through a snapshot session is refused
-test_semantic_statements.py::test_the_policy_sees_the_statement_and_the_attribution	deferred	phase-5	the acceptance policy sees the statement and the attribution, a write
-test_semantic_statements.py::test_the_acceptance_policy_refuses_to_run_with_the_space_root_held	deferred	phase-5	the acceptance policy refuses to run with the root held, a write
+test_semantic_statements.py::test_a_proposal_is_checked_against_the_model	deferred	13	a proposal is checked against the model when written
+test_semantic_statements.py::test_only_an_open_proposal_is_accepted_and_only_a_statement_in_force_is_retracted	deferred	13	accept and retract refused on statements in the wrong state, writes
+test_semantic_statements.py::test_a_session_over_a_snapshot_cannot_write_statements	deferred	13	a statement write through a snapshot session is refused
+test_semantic_statements.py::test_the_policy_sees_the_statement_and_the_attribution	deferred	13	the acceptance policy sees the statement and the attribution, a write
+test_semantic_statements.py::test_the_acceptance_policy_refuses_to_run_with_the_space_root_held	deferred	13	the acceptance policy refuses to run with the root held, a write
 test_semantic_statements.py::test_compose_statements_sets_code_entities_only_when_they_differ	ported	tests/unit/statements_read.st	rc6 test_compose_statements_sets_code_entities_only_when_they_differ
 test_semantic_statements.py::test_retracting_a_replacement_restores_the_statement_it_replaced	ported	tests/unit/statements_read.st	rc6 test_retracting_a_replacement_restores_the_statement_it_replaced
 test_semantic_statements.py::test_retraction_restores_recursively_along_a_replacement_chain	ported	tests/unit/statements_read.st	rc6 test_retraction_restores_recursively_along_a_replacement_chain
@@ -41,9 +41,9 @@ test_semantic_statement_kinds.py::test_alt_labels_become_synonyms	ported	tests/u
 test_semantic_statement_kinds.py::test_a_qualified_definition_shows_only_with_its_qualifiers	ported	tests/unit/statements_read.st	rc6 test_a_qualified_definition_shows_only_with_its_qualifiers
 test_semantic_statement_kinds.py::test_equal_specificity_disagreement_is_reported_never_resolved	ported	tests/unit/statements_read.st	rc6 test_equal_specificity_disagreement_is_reported_never_resolved
 test_semantic_statement_kinds.py::test_a_value_meaning_is_a_note_of_the_value	ported	tests/unit/statements_read.st	rc6 test_a_value_meaning_is_a_note_of_the_value
-test_semantic_statement_kinds.py::test_a_value_meaning_of_an_undeclared_value_is_refused	deferred	phase-5	a value meaning of an undeclared value is refused when proposed
+test_semantic_statement_kinds.py::test_a_value_meaning_of_an_undeclared_value_is_refused	deferred	13	a value meaning of an undeclared value is refused when proposed
 test_semantic_statement_kinds.py::test_a_defined_concept_is_queryable	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
-test_semantic_statement_kinds.py::test_a_mapping_has_a_relation_and_a_term	deferred	phase-5	a mapping statement is checked when proposed, a statement write
+test_semantic_statement_kinds.py::test_a_mapping_has_a_relation_and_a_term	deferred	13	a mapping statement is checked when proposed, a statement write
 test_semantic_statement_kinds.py::test_coverage_counts_values_and_their_sources	deferred	phase-6	coverage is a report, which belongs to phase 6
 test_semantic_statement_kinds.py::test_two_disagreeing_statements_of_one_scope_conflict_and_a_replacement_settles_it	ported	tests/unit/statements_read.st	rc6 test_two_disagreeing_statements_of_one_scope_conflict_and_a_replacement_settles_it
 test_semantic_statement_kinds.py::test_two_disagreeing_unqualified_statements_conflict_in_the_stored_catalog	ported	tests/unit/statements_read.st	rc6 test_two_disagreeing_unqualified_statements_conflict_in_the_stored_catalog
@@ -55,30 +55,30 @@ test_semantic_statement_kinds.py::test_notes_hold_the_kinds_that_do_not_compose	
 test_semantic_statement_kinds.py::test_a_pref_label_composes_into_the_label	ported	tests/unit/statements_read.st	rc6 test_a_pref_label_composes_into_the_label
 test_semantic_statement_kinds.py::test_operations_describe_takes_qualifiers	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_statement_kinds.py::test_check_answerable_has_no_not_to_confuse_with_when_none_applies	deferred	phase-6	check_answerable is an agent operation of phase 6
-test_semantic_statement_kinds.py::test_a_defined_concept_is_read_on_a_version	deferred	phase-5	its refusal of create(ORDER, number=9, big=True) naming the computed concept is a write of phase 5; its four big reads are compared with rc6 in entity_read_fields.st
+test_semantic_statement_kinds.py::test_a_defined_concept_is_read_on_a_version	deferred	13	its refusal of create(ORDER, number=9, big=True) naming the computed concept is a write of phase 5; its four big reads are compared with rc6 in entity_read_fields.st
 test_semantic_statement_kinds.py::test_a_defined_concept_that_reads_itself_is_refused_on_read	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_statement_kinds.py::test_a_defined_concept_names_a_free_name_with_an_expression	deferred	phase-5	a defined concept's name and expression are checked when proposed
+test_semantic_statement_kinds.py::test_a_defined_concept_names_a_free_name_with_an_expression	deferred	13	a defined concept's name and expression are checked when proposed
 test_semantic_statement_kinds.py::test_a_defined_concept_can_be_replaced	ported	tests/unit/statements_read.st	rc6 test_a_defined_concept_can_be_replaced
-test_semantic_statement_kinds.py::test_each_kind_checks_its_subject_and_value	deferred	phase-5	each statement kind checks its subject and value when proposed
+test_semantic_statement_kinds.py::test_each_kind_checks_its_subject_and_value	deferred	12	each statement kind checks its subject and value when proposed
 test_semantic_statement_kinds.py::test_a_verified_query_of_a_module_is_a_note_nobody_composes	ported	tests/unit/statements_read.st	rc6 test_a_verified_query_of_a_module_is_a_note_nobody_composes
 test_semantic_statement_kinds.py::test_coverage_takes_the_source_of_the_version_that_last_changed_the_entity	deferred	phase-6	coverage is a report, which belongs to phase 6
 test_semantic_statement_kinds.py::test_a_defined_concept_is_retracted_and_its_attribute_leaves	ported	tests/unit/statements_read.st	rc6 test_a_defined_concept_is_retracted_and_its_attribute_leaves
 test_semantic_statement_kinds.py::test_equal_maps_in_another_key_order_are_the_same_value	ported	tests/unit/statements_read.st	rc6 test_equal_maps_in_another_key_order_are_the_same_value
-test_semantic_statement_kinds.py::test_equal_maps_stored_and_pending_are_the_same_value	deferred	phase-5	a stored statement compared with a pending one reads pending writes
+test_semantic_statement_kinds.py::test_equal_maps_stored_and_pending_are_the_same_value	deferred	13	a stored statement compared with a pending one reads pending writes
 test_semantic_statement_kinds.py::test_a_true_and_a_one_are_different_values	ported	tests/unit/statements_read.st	rc6 test_a_true_and_a_one_are_different_values
 test_semantic_statement_kinds.py::test_a_type_without_notes_is_described_without_the_key	ported	tests/unit/statements_read.st	rc6 test_a_type_without_notes_is_described_without_the_key
 test_semantic_statement_kinds.py::test_conflicting_defined_concepts_leave_the_attribute_absent	ported	tests/unit/statements_read.st	rc6 test_conflicting_defined_concepts_leave_the_attribute_absent
-test_semantic_statement_kinds.py::test_a_defined_concept_reads_no_cell	deferred	phase-5	a defined concept reading a cell is refused when proposed
+test_semantic_statement_kinds.py::test_a_defined_concept_reads_no_cell	deferred	13	a defined concept reading a cell is refused when proposed
 test_semantic_statement_kinds.py::test_a_parent_pref_label_does_not_overwrite_a_subtype_code_label	ported	tests/unit/statements_read.st	rc6 test_a_parent_pref_label_does_not_overwrite_a_subtype_code_label
 test_semantic_statement_kinds.py::test_a_described_defined_concept_is_replaced_and_its_description_stays	ported	tests/unit/statements_read.st	rc6 test_a_described_defined_concept_is_replaced_and_its_description_stays
 test_semantic_statement_kinds.py::test_a_described_defined_concept_is_replaced_twice_and_retracting_the_last_restores_the_first	ported	tests/unit/statements_read.st	rc6 test_a_described_defined_concept_is_replaced_twice_and_retracting_the_last_restores_the_first
-test_semantic_statement_kinds.py::test_a_described_defined_concept_is_retracted_only_with_what_describes_it	deferred	phase-5	a retract refused while a statement still describes the concept
+test_semantic_statement_kinds.py::test_a_described_defined_concept_is_retracted_only_with_what_describes_it	deferred	13	a retract refused while a statement still describes the concept
 test_semantic_statement_kinds.py::test_a_replaced_defined_concept_keeps_its_place_among_the_attributes	ported	tests/unit/statements_read.st	rc6 test_a_replaced_defined_concept_keeps_its_place_among_the_attributes
-test_semantic_statement_kinds.py::test_a_qualified_defined_concept_is_refused_with_the_reason_and_the_alternative	deferred	phase-5	a qualified defined concept is refused when proposed
+test_semantic_statement_kinds.py::test_a_qualified_defined_concept_is_refused_with_the_reason_and_the_alternative	deferred	13	a qualified defined concept is refused when proposed
 test_semantic_statement_kinds.py::test_a_definition_of_a_defined_concept_still_takes_qualifiers	ported	tests/unit/statements_read.st	rc6 test_a_definition_of_a_defined_concept_still_takes_qualifiers
 test_semantic_statement_kinds.py::test_a_stored_qualified_defined_concept_keeps_reading_and_is_described_as_not_computed	ported	tests/unit/semantic_loading.st	rc6 test_a_stored_qualified_defined_concept_keeps_reading_and_is_described_as_not_computed
 test_semantic_statement_kinds.py::test_a_query_of_a_stored_qualified_defined_concept_is_refused_saying_why	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
-test_semantic_statement_kinds.py::test_a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced	deferred	phase-5	accept and replace refused for a stored qualified concept, writes
+test_semantic_statement_kinds.py::test_a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced	deferred	13	accept and replace refused for a stored qualified concept, writes
 test_semantic_statement_kinds.py::test_the_explanation_names_only_the_type_that_holds_the_qualified_concept	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_statement_kinds.py::test_the_explanation_never_joins_a_refusal_of_another_kind	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_statement_kinds.py::test_diagnose_and_describe_explain_a_stored_qualified_concept	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
@@ -111,9 +111,9 @@ test_semantic_definition_changes.py::test_governance_an_index_and_an_on_delete_g
 test_semantic_definition_changes.py::test_c1_a_presentation_change_and_a_rename_give_no_caveat	ported	tests/unit/semantic_query_checks.st	rc6 test_c1_a_presentation_change_and_a_rename_give_no_caveat: none, then future_field (fail closed)
 test_semantic_definition_changes.py::test_i2_a_subtype_s_own_restatement_is_compared_and_named_on_the_subtype	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_definition_changes.py::test_i3_the_roles_of_a_via_origin_are_compared	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_definition_changes.py::test_i4_a_transaction_s_pending_install_is_compared_with_its_base	deferred	phase-5	the definition caveats over a pending install of the transaction
+test_semantic_definition_changes.py::test_i4_a_transaction_s_pending_install_is_compared_with_its_base	deferred	9	the definition caveats over a pending install of the transaction
 test_semantic_definition_changes.py::test_m1_a_value_meaning_is_a_note_not_a_definition	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_definition_changes.py::test_m3_a_verified_query_does_not_fix_since	deferred	phase-5	it proposes and accepts a verified query, a statement write of phase 5, before the read
+test_semantic_definition_changes.py::test_m3_a_verified_query_does_not_fix_since	deferred	12	it proposes and accepts a verified query, a statement write of phase 5, before the read
 test_semantic_definition_changes.py::test_m4_the_agent_judges_a_renamed_element_at_since_by_its_old_name	ported	tests/unit/agent_internals.st	rc6 test_m4_the_agent_judges_a_renamed_element_at_since_by_its_old_name: personal at since, never named
 test_semantic_definition_changes.py::test_m5_a_qualified_definition_on_a_subtype_s_inherited_copy_is_compared	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_definition_changes.py::test_rc1_an_empty_subtype_added_gives_no_caveat	ported	tests/unit/semantic_query_checks.st	the definition caveats of the queries over a computed attribute defined in Python are rc6's
@@ -132,128 +132,128 @@ test_semantic_caveat_dependencies.py::test_a_sum_of_a_computed_attribute_warns_o
 test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_declares_its_own_unit_is_judged_by_it	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_caveat_dependencies.py::test_a_computed_attribute_that_reads_no_unit_has_no_unit_warning	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_caveat_dependencies.py::test_a_shared_dependency_is_walked_once_per_query	ported	tests/unit/semantic_query_checks.st	rc6 test_a_shared_dependency_is_walked_once_per_query: walks, the a0 reads under /where through a16, the steps read
-test_semantic_concept_names.py::test_an_install_that_takes_a_defined_concepts_name_is_refused_naming_both_and_the_ways_out	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
-test_semantic_concept_names.py::test_a_subtype_a_module_adds_cannot_take_the_name_of_its_supertypes_concept	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
-test_semantic_concept_names.py::test_an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
-test_semantic_concept_names.py::test_one_transaction_that_accepts_the_concept_then_installs_the_module_is_refused	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
-test_semantic_concept_names.py::test_one_transaction_that_installs_the_module_then_accepts_the_concept_is_refused	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
-test_semantic_concept_names.py::test_one_transaction_with_the_concept_and_a_data_extension_of_its_name_is_refused	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
-test_semantic_concept_names.py::test_after_the_concept_is_retracted_the_install_goes_through	deferred	phase-5	an install accepted once the clashing concept is retracted, an install write
-test_semantic_concept_names.py::test_a_data_extension_of_a_supertype_cannot_take_the_name_of_a_subtypes_concept	deferred	phase-5	an install or acceptance refused for taking a defined concept's name, writes
-test_semantic_concept_names.py::test_a_database_that_already_holds_the_clash_still_opens_and_installs	deferred	phase-5	installs accepted over a stored clash of a module and a concept, install writes
-test_semantic_concept_audit.py::test_a_replacement_that_breaks_a_structural_rule_over_stored_data_is_refused	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_replacement_the_stored_data_satisfies_is_accepted_and_the_rule_binds	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_fixing_the_violators_then_replacing_is_accepted	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_retracting_a_concept_a_structural_rule_reads_is_refused	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_accepting_a_conflicting_concept_a_structural_rule_reads_is_refused	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_replacement_over_an_operational_rule_is_accepted_and_reported	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_write_of_the_replacing_transaction_before_the_replacement_is_checked_at_commit	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_write_of_the_replacing_transaction_after_the_replacement_is_refused	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_the_audit_evaluates_outside_the_root_lock	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_change_no_structural_rule_reads_runs_no_audit	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_promotion_and_a_concept_change_in_one_transaction_are_audited_together	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_promotion_and_a_concept_change_that_together_hold_are_accepted	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_replacement_that_fixes_the_concept_lets_a_promotion_through_in_one_transaction	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_names.py::test_an_install_that_takes_a_defined_concepts_name_is_refused_naming_both_and_the_ways_out	deferred	13	an install or acceptance refused for taking a defined concept's name, writes
+test_semantic_concept_names.py::test_a_subtype_a_module_adds_cannot_take_the_name_of_its_supertypes_concept	deferred	13	an install or acceptance refused for taking a defined concept's name, writes
+test_semantic_concept_names.py::test_an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit	deferred	13	an install or acceptance refused for taking a defined concept's name, writes
+test_semantic_concept_names.py::test_one_transaction_that_accepts_the_concept_then_installs_the_module_is_refused	deferred	13	an install or acceptance refused for taking a defined concept's name, writes
+test_semantic_concept_names.py::test_one_transaction_that_installs_the_module_then_accepts_the_concept_is_refused	deferred	13	an install or acceptance refused for taking a defined concept's name, writes
+test_semantic_concept_names.py::test_one_transaction_with_the_concept_and_a_data_extension_of_its_name_is_refused	deferred	13	an install or acceptance refused for taking a defined concept's name, writes
+test_semantic_concept_names.py::test_after_the_concept_is_retracted_the_install_goes_through	deferred	13	an install accepted once the clashing concept is retracted, an install write
+test_semantic_concept_names.py::test_a_data_extension_of_a_supertype_cannot_take_the_name_of_a_subtypes_concept	deferred	13	an install or acceptance refused for taking a defined concept's name, writes
+test_semantic_concept_names.py::test_a_database_that_already_holds_the_clash_still_opens_and_installs	deferred	13	installs accepted over a stored clash of a module and a concept, install writes
+test_semantic_concept_audit.py::test_a_replacement_that_breaks_a_structural_rule_over_stored_data_is_refused	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_replacement_the_stored_data_satisfies_is_accepted_and_the_rule_binds	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_fixing_the_violators_then_replacing_is_accepted	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_retracting_a_concept_a_structural_rule_reads_is_refused	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_accepting_a_conflicting_concept_a_structural_rule_reads_is_refused	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_replacement_over_an_operational_rule_is_accepted_and_reported	deferred	12	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_write_of_the_replacing_transaction_before_the_replacement_is_checked_at_commit	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_write_of_the_replacing_transaction_after_the_replacement_is_refused	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_the_audit_evaluates_outside_the_root_lock	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_change_no_structural_rule_reads_runs_no_audit	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_promotion_and_a_concept_change_in_one_transaction_are_audited_together	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_promotion_and_a_concept_change_that_together_hold_are_accepted	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_replacement_that_fixes_the_concept_lets_a_promotion_through_in_one_transaction	deferred	15	a statement change audited over the stored data against structural rules, a write
 test_semantic_concept_audit.py::test_describe_states_every_rule_level_structural_included	ported	tests/unit/statements_read.st	rc6 test_describe_states_every_rule_level_structural_included
-test_semantic_concept_audit.py::test_retracting_a_concept_any_rule_reads_is_refused_naming_the_rule	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_concept_change_is_audited_over_the_atoms_of_a_relationship	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_a_violating_entity_reclassified_into_the_type_and_a_promotion_in_one_transaction_are_refused	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
-test_semantic_concept_audit.py::test_an_install_adding_a_structural_rule_and_a_change_of_the_concept_it_reads_are_refused	deferred	phase-5	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_retracting_a_concept_any_rule_reads_is_refused_naming_the_rule	deferred	12	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_concept_change_is_audited_over_the_atoms_of_a_relationship	deferred	13	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_a_violating_entity_reclassified_into_the_type_and_a_promotion_in_one_transaction_are_refused	deferred	15	a statement change audited over the stored data against structural rules, a write
+test_semantic_concept_audit.py::test_an_install_adding_a_structural_rule_and_a_change_of_the_concept_it_reads_are_refused	deferred	12	a statement change audited over the stored data against structural rules, a write
 test_semantic_data_modules.py::test_a_data_module_adds_a_field_and_a_computed	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_data_modules.py::test_a_data_module_cannot_change_a_structural_field	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_module_declares_no_behaviour	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_cannot_change_a_structural_field	deferred	13	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_declares_no_behaviour	deferred	13	a data extension refused or checked when it is written by extend or accept
 test_semantic_data_modules.py::test_data_extensions_compose_before_other_statements	ported	tests/unit/statements_read.st	rc6 test_data_extensions_compose_before_other_statements
 test_semantic_data_modules.py::test_a_database_extended_by_data_loads_with_the_code_modules_only	ported	tests/unit/semantic_loading.st	rc6 test_a_database_extended_by_data_loads_with_the_code_modules_only
-test_semantic_data_modules.py::test_a_data_module_never_reuses_an_alias	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_module_never_reuses_a_retired_name	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_module_does_not_name_what_a_migration_renamed	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_module_does_not_extend_a_retired_type	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_extension_is_never_retracted_or_replaced	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_module_declares_only_what_needs_no_code_and_no_audit	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_module_does_not_redefine_a_code_expression	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_module_extends_a_type_of_the_model	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_module_states_free_entity_fields_only	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_extension_is_written_with_extend_not_propose	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_never_reuses_an_alias	deferred	15	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_never_reuses_a_retired_name	deferred	15	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_does_not_name_what_a_migration_renamed	deferred	15	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_does_not_extend_a_retired_type	deferred	15	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_extension_is_never_retracted_or_replaced	deferred	13	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_declares_only_what_needs_no_code_and_no_audit	deferred	13	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_does_not_redefine_a_code_expression	deferred	13	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_extends_a_type_of_the_model	deferred	13	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_states_free_entity_fields_only	deferred	13	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_extension_is_written_with_extend_not_propose	deferred	13	a data extension refused or checked when it is written by extend or accept
 test_semantic_data_modules.py::test_an_expression_may_be_given_as_text	ported	tests/unit/statements_read.st	rc6 test_an_expression_may_be_given_as_text
 test_semantic_data_modules.py::test_a_data_element_names_its_module_then_its_statements	ported	tests/unit/statements_read.st	rc6 test_a_data_element_names_its_module_then_its_statements
 test_semantic_data_modules.py::test_a_data_extension_of_a_supertype_reaches_its_subtypes	ported	tests/unit/statements_read.st	rc6 test_a_data_extension_of_a_supertype_reaches_its_subtypes
 test_semantic_data_modules.py::test_the_code_layer_excludes_data_extensions	ported	tests/unit/statements_read.st	rc6 test_the_code_layer_excludes_data_extensions
-test_semantic_data_modules.py::test_an_install_that_disagrees_with_a_data_extension_is_refused	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
-test_semantic_data_modules.py::test_a_data_operational_rule_is_reported_at_commit	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_an_install_that_disagrees_with_a_data_extension_is_refused	deferred	13	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_operational_rule_is_reported_at_commit	deferred	12	a data extension refused or checked when it is written by extend or accept
 test_semantic_data_modules.py::test_an_agent_never_reads_a_withheld_attribute_through_a_data_computed	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_data_modules.py::test_a_data_field_reads_none_when_absent	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_data_modules.py::test_a_data_module_changes_only_descriptive_fields_of_a_code_element	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_changes_only_descriptive_fields_of_a_code_element	deferred	13	a data extension refused or checked when it is written by extend or accept
 test_semantic_data_modules.py::test_a_data_module_never_declassifies_an_element	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_data_modules.py::test_a_later_data_extension_changes_only_descriptive_fields_of_an_earlier_one	ported	tests/unit/statements_read.st	rc6 test_a_later_data_extension_changes_only_descriptive_fields_of_an_earlier_one
-test_semantic_data_modules.py::test_a_field_the_model_does_not_know_is_refused	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_field_the_model_does_not_know_is_refused	deferred	13	a data extension refused or checked when it is written by extend or accept
 test_semantic_data_modules.py::test_a_data_module_describes_a_code_element	ported	tests/unit/statements_read.st	rc6 test_a_data_module_describes_a_code_element
-test_semantic_data_modules.py::test_a_data_module_states_no_certification_of_a_type	deferred	phase-5	a data extension refused or checked when it is written by extend or accept
+test_semantic_data_modules.py::test_a_data_module_states_no_certification_of_a_type	deferred	13	a data extension refused or checked when it is written by extend or accept
 test_semantic_data_modules.py::test_code_installed_later_with_the_same_structure_keeps_the_data_meaning_by_layer_order	ported	tests/unit/statements_read.st	rc6 test_code_installed_later_with_the_same_structure_keeps_the_data_meaning_by_layer_order
 test_semantic_data_types.py::test_a_declared_type_composes_like_a_code_type	ported	tests/unit/statements_read.st	rc6 test_a_declared_type_composes_like_a_code_type
 test_semantic_data_types.py::test_records_of_a_data_type_are_created_read_updated_and_queried	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_data_types.py::test_notes_attach_to_a_record_of_a_data_type	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_data_types.py::test_a_record_is_reclassified_between_a_data_type_and_its_data_subtype	deferred	phase-5	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_a_record_is_reclassified_between_a_data_type_and_its_data_subtype	deferred	14	a data_type statement or a record of a data type checked when written
 test_semantic_data_types.py::test_a_data_type_may_specialize_a_code_type	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
-test_semantic_data_types.py::test_a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role	deferred	phase-5	it runs an inherited intent and refuses a create without the role, writes of phase 5; its default reads are compared with rc6 in entity_read_fields.st
-test_semantic_data_types.py::test_the_new_types_own_required_field_and_enforced_rule_hold	deferred	phase-5	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_a_later_data_extension_of_a_data_type_adds_no_required_field	deferred	phase-5	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role	deferred	14	it runs an inherited intent and refuses a create without the role, writes of phase 5; its default reads are compared with rc6 in entity_read_fields.st
+test_semantic_data_types.py::test_the_new_types_own_required_field_and_enforced_rule_hold	deferred	14	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_a_later_data_extension_of_a_data_type_adds_no_required_field	deferred	14	a data_type statement or a record of a data type checked when written
 test_semantic_data_types.py::test_the_inverse_on_a_code_type_is_optional	ported	tests/unit/statements_read.st	rc6 test_the_inverse_on_a_code_type_is_optional
-test_semantic_data_types.py::test_an_agent_proposes_a_type_and_a_person_accepts_it	deferred	phase-5	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_what_a_data_type_may_not_declare	deferred	phase-5	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_a_data_types_name_is_taken_once	deferred	phase-5	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_a_retired_type_name_is_perennial_and_no_supertype	deferred	phase-5	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_a_data_type_states_no_validity_yet	deferred	phase-5	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_code_installed_over_a_data_type_must_state_the_same_type	deferred	phase-5	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_an_agent_proposes_a_type_and_a_person_accepts_it	deferred	14	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_what_a_data_type_may_not_declare	deferred	14	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_a_data_types_name_is_taken_once	deferred	14	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_a_retired_type_name_is_perennial_and_no_supertype	deferred	15	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_a_data_type_states_no_validity_yet	deferred	14	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_code_installed_over_a_data_type_must_state_the_same_type	deferred	14	a data_type statement or a record of a data type checked when written
 test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code	ported	tests/unit/semantic_query_aggregate.st	rc6 test_a_fresh_process_reads_records_of_a_data_type_without_its_code: the second process's output
-test_semantic_notes.py::test_a_plain_write_of_an_undeclared_name_is_still_refused	deferred	phase-5	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_plain_write_of_an_undeclared_name_is_still_refused	deferred	11	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_note_is_read_through_notes_and_its_name_reads_none	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_notes.py::test_notes_never_touch_the_record_or_ext	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_notes_never_touch_the_catalog	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_removing_a_note_that_does_not_exist_creates_no_root	deferred	phase-5	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_notes_never_touch_the_record_or_ext	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_notes_never_touch_the_catalog	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_removing_a_note_that_does_not_exist_creates_no_root	deferred	13	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_notes_usage_counts_by_type_and_name	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_notes.py::test_notes_on_two_entities_do_not_conflict	deferred	phase-5	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_notes_on_two_entities_do_not_conflict	deferred	13	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_note_is_promoted_to_a_field_by_a_migration	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_notes.py::test_a_declared_name_is_written_as_the_field	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_name_a_migration_made_perennial_is_no_note	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_note_name_is_an_identifier	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_note_holds_a_value_not_a_link	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_note_set_to_none_is_removed	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_transaction_reads_its_own_notes_and_a_snapshot_reads_its_version	deferred	phase-5	a transaction reading its own pending notes needs a transaction's session; the snapshot reads are compared with rc6 in entity_read_fields.st
-test_semantic_notes.py::test_a_note_through_a_snapshot_is_refused	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_version_note_is_a_method_and_an_attribute_named_note_reads_by_item	deferred	phase-5	note is a write method of the version, which phase 5 builds; reading the attribute note is compared with rc6 in entity_read_fields.st
-test_semantic_notes.py::test_notes_live_in_their_own_root	deferred	phase-5	it reads the notes root of a transaction after a note write, both of phase 5; entity_read_fields.st reads notes from that root
+test_semantic_notes.py::test_a_declared_name_is_written_as_the_field	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_name_a_migration_made_perennial_is_no_note	deferred	15	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_note_name_is_an_identifier	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_note_holds_a_value_not_a_link	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_note_set_to_none_is_removed	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_transaction_reads_its_own_notes_and_a_snapshot_reads_its_version	deferred	13	a transaction reading its own pending notes needs a transaction's session; the snapshot reads are compared with rc6 in entity_read_fields.st
+test_semantic_notes.py::test_a_note_through_a_snapshot_is_refused	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_version_note_is_a_method_and_an_attribute_named_note_reads_by_item	deferred	13	note is a write method of the version, which phase 5 builds; reading the attribute note is compared with rc6 in entity_read_fields.st
+test_semantic_notes.py::test_notes_live_in_their_own_root	deferred	13	it reads the notes root of a transaction after a note write, both of phase 5; entity_read_fields.st reads notes from that root
 test_semantic_notes.py::test_notes_usage_filters_by_type	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_notes.py::test_notes_of_one_entity_written_concurrently_conflict	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_two_first_notes_conflict_while_the_root_does_not_exist	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_note_conflicts_with_the_declaration_of_its_name	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_read_converted_by_a_note_conflicts_with_a_change_of_the_notes	deferred	phase-5	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_notes_of_one_entity_written_concurrently_conflict	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_two_first_notes_conflict_while_the_root_does_not_exist	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_note_conflicts_with_the_declaration_of_its_name	deferred	13	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_read_converted_by_a_note_conflicts_with_a_change_of_the_notes	deferred	15	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_before_the_promotion_the_declared_field_reads_none	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_a_record_that_holds_the_field_is_not_converted	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_a_field_written_none_after_the_promotion_stays_none	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_notes.py::test_a_write_after_the_promotion_stores_the_field_and_keeps_the_note	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_backfill_writes_the_field_leaves_the_note_and_completes	deferred	phase-5	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_write_after_the_promotion_stores_the_field_and_keeps_the_note	deferred	15	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_backfill_writes_the_field_leaves_the_note_and_completes	deferred	15	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_conversion_reads_the_note_under_its_name	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_notes.py::test_a_note_of_another_kind_is_refused_on_read_and_reported_by_a_dry_run	deferred	phase-5	its assertions are the refusal of an acceptance and a dry run of a proposal, writes and migration tooling of phase 5 (Task 22)
-test_semantic_notes.py::test_a_promotion_takes_a_stored_field	deferred	phase-5	a note written, removed or refused through the session, a write
-test_semantic_notes.py::test_a_promotion_conversion_reads_the_note_and_constants_only	deferred	phase-5	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_note_of_another_kind_is_refused_on_read_and_reported_by_a_dry_run	deferred	15	its assertions are the refusal of an acceptance and a dry run of a proposal, writes and migration tooling of phase 5 (Task 22)
+test_semantic_notes.py::test_a_promotion_takes_a_stored_field	deferred	15	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_promotion_conversion_reads_the_note_and_constants_only	deferred	15	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_a_promoted_field_renamed_later_keeps_reading_the_note	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_an_exemption_from_a_withheld_rule_is_not_shown_to_agents	deferred	phase-6	missing: its 1 baseline call (the agent beyond the step-6 subset); its 1 catalog-mode agent call is compared in agent_replay.st
 test_semantic_notes.py::test_an_exemption_is_shown_only_when_its_rule_is_not_withheld	ported	tests/unit/agent_internals.st	rc6 test_an_exemption_is_shown_only_when_its_rule_is_not_withheld: the exemption of the open rule only
 test_semantic_notes.py::test_an_unknown_description_note_kind_is_not_shown_to_agents	ported	tests/unit/agent_internals.st	rc6 test_an_unknown_description_note_kind_is_not_shown_to_agents: only the scope note is kept
 test_semantic_notes.py::test_a_version_bound_before_the_promotion_reads_no_note_on_both_paths	ported	tests/unit/semantic_query_aggregate.st	rc6 test_a_version_bound_before_the_promotion_reads_no_note_on_both_paths: its reads through the role and by a query answer as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_a_version_bound_after_the_promotion_keeps_the_promoted_value_on_both_paths	ported	tests/unit/semantic_query_aggregate.st	rc6 test_a_version_bound_after_the_promotion_keeps_the_promoted_value_on_both_paths: its reads through the role and by a query answer as rc6's (compare_semantic.py --strict)
-test_semantic_statements_concurrency.py::test_an_accepted_statement_conflicts_a_concurrent_data_write	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
-test_semantic_statements_concurrency.py::test_a_proposal_does_not_conflict_a_data_write	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
-test_semantic_statements_concurrency.py::test_a_data_write_does_not_conflict_a_proposal	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
-test_semantic_statements_concurrency.py::test_two_concurrent_statements_conflict_and_one_retries	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
-test_semantic_statements_concurrency.py::test_an_acceptance_concurrent_with_an_install_conflicts_and_the_retry_keeps_both	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
-test_semantic_statements_concurrency.py::test_an_acceptance_and_a_withdrawal_of_one_proposal_conflict	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
-test_semantic_statements_concurrency.py::test_two_first_proposals_on_a_database_without_statements_conflict	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
-test_semantic_statements_concurrency.py::test_two_concurrent_lines_for_one_product_conflict	deferred	phase-5	statement writes and data writes committed concurrently, their conflicts
-test_semantic_data_modules_concurrency.py::test_an_install_opened_before_a_disagreeing_acceptance_is_refused_at_commit	deferred	phase-5	data extension acceptances and installs committed concurrently, their conflicts
-test_semantic_data_modules_concurrency.py::test_an_acceptance_checked_before_a_disagreeing_install_conflicts_and_its_retry_is_refused	deferred	phase-5	data extension acceptances and installs committed concurrently, their conflicts
-test_semantic_data_modules_concurrency.py::test_two_disagreeing_data_acceptances_conflict	deferred	phase-5	data extension acceptances and installs committed concurrently, their conflicts
-test_semantic_data_modules_concurrency.py::test_an_install_that_disagrees_with_an_accepted_data_extension_is_refused_at_the_call	deferred	phase-5	data extension acceptances and installs committed concurrently, their conflicts
-test_semantic_concept_audit_concurrency.py::test_a_violating_write_committed_first_conflicts_the_replacement	deferred	phase-5	a concept replacement audited against concurrent writes, their conflicts
-test_semantic_concept_audit_concurrency.py::test_a_write_that_read_the_old_catalog_conflicts_after_the_replacement	deferred	phase-5	a concept replacement audited against concurrent writes, their conflicts
-test_semantic_concept_audit_concurrency.py::test_no_violation_survives_a_replacement_under_any_schedule	deferred	phase-5	a concept replacement audited against concurrent writes, their conflicts
+test_semantic_statements_concurrency.py::test_an_accepted_statement_conflicts_a_concurrent_data_write	deferred	13	statement writes and data writes committed concurrently, their conflicts
+test_semantic_statements_concurrency.py::test_a_proposal_does_not_conflict_a_data_write	deferred	13	statement writes and data writes committed concurrently, their conflicts
+test_semantic_statements_concurrency.py::test_a_data_write_does_not_conflict_a_proposal	deferred	13	statement writes and data writes committed concurrently, their conflicts
+test_semantic_statements_concurrency.py::test_two_concurrent_statements_conflict_and_one_retries	deferred	13	statement writes and data writes committed concurrently, their conflicts
+test_semantic_statements_concurrency.py::test_an_acceptance_concurrent_with_an_install_conflicts_and_the_retry_keeps_both	deferred	13	statement writes and data writes committed concurrently, their conflicts
+test_semantic_statements_concurrency.py::test_an_acceptance_and_a_withdrawal_of_one_proposal_conflict	deferred	13	statement writes and data writes committed concurrently, their conflicts
+test_semantic_statements_concurrency.py::test_two_first_proposals_on_a_database_without_statements_conflict	deferred	13	statement writes and data writes committed concurrently, their conflicts
+test_semantic_statements_concurrency.py::test_two_concurrent_lines_for_one_product_conflict	deferred	16	statement writes and data writes committed concurrently, their conflicts
+test_semantic_data_modules_concurrency.py::test_an_install_opened_before_a_disagreeing_acceptance_is_refused_at_commit	deferred	13	data extension acceptances and installs committed concurrently, their conflicts
+test_semantic_data_modules_concurrency.py::test_an_acceptance_checked_before_a_disagreeing_install_conflicts_and_its_retry_is_refused	deferred	13	data extension acceptances and installs committed concurrently, their conflicts
+test_semantic_data_modules_concurrency.py::test_two_disagreeing_data_acceptances_conflict	deferred	13	data extension acceptances and installs committed concurrently, their conflicts
+test_semantic_data_modules_concurrency.py::test_an_install_that_disagrees_with_an_accepted_data_extension_is_refused_at_the_call	deferred	13	data extension acceptances and installs committed concurrently, their conflicts
+test_semantic_concept_audit_concurrency.py::test_a_violating_write_committed_first_conflicts_the_replacement	deferred	15	a concept replacement audited against concurrent writes, their conflicts
+test_semantic_concept_audit_concurrency.py::test_a_write_that_read_the_old_catalog_conflicts_after_the_replacement	deferred	15	a concept replacement audited against concurrent writes, their conflicts
+test_semantic_concept_audit_concurrency.py::test_no_violation_survives_a_replacement_under_any_schedule	deferred	15	a concept replacement audited against concurrent writes, their conflicts

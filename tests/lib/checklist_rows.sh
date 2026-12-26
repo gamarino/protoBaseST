@@ -25,20 +25,16 @@
 #                                     argument lists, space separated, further task ids accepted as
 #                                     written (the vectors phase's V0 ... V10, V-pin, VP), reported
 #                                     after the numbered ones in the order given
-#   checklist_run_phase3 <table> <sh check command>
-#                                     checklist_run over the phase-3 plan
-#                                     (docs/superpowers/plans/2026-12-20-phase3-semantic-read.md, tasks
-#                                     2..22, strict), the named tasks phase-5 and phase-6 (both exempt
-#                                     under PHASE3_FINAL=1, which sets CHECKLIST_FINAL), and the n/a
-#                                     reasons 'Python-only API' plus 'deviation: P2-<n>' and
-#                                     'deviation: P3-<n>' for each row docs/decisions.md has
 #   checklist_phase4_ids              "phase4:<n>" for each task of the phase-4 plan (re-routed rows)
-#   checklist_run_phase4 <table> <sh check command>
-#                                     checklist_run over the phase-4 plan (tasks 3..25, strict), the
-#                                     named tasks phase-5 and phase-7 (both exempt under
-#                                     PHASE4_FINAL=1), and the n/a reasons 'Python-only API',
-#                                     'never had the intents mode', 'deviation: IQ3', 'deviation: DV1'
-#                                     and 'deviation: P<2|3|4>-<n>' for each row docs/decisions.md has
+#   checklist_phase5_ids              "phase5:<n>" for each task of the phase-5 plan (re-routed rows)
+#   checklist_run_phase5 <table> <sh check command>
+#                                     checklist_run over the phase-5 plan
+#                                     (docs/superpowers/plans/2026-12-27-phase5-semantic-writes.md,
+#                                     tasks 2..24, strict), the named phases phase-5, phase-6 and
+#                                     phase-7 (PHASE5_FINAL=1, which sets CHECKLIST_FINAL, exempts the
+#                                     last two only), and the n/a reasons 'Python-only API', 'never had
+#                                     the intents mode', 'deviation: IQ3', 'deviation: DV1' and
+#                                     'deviation: P<2..5>-<n>' for each row docs/decisions.md has
 # and reads REPO (the repository root) and PB (the protoBase checkout).
 
 checklist_prepare() {
@@ -75,7 +71,8 @@ checklist_run() {
     local table="$1" plan="$2" tmin="$3" tmax="$4" strict="$5" na="$6" shcheck="$7" named="${8:-}" lettered
     lettered="$(sed -n -E 's/^### Task ([0-9]+[a-z]?):.*/\1/p' "$plan" 2>/dev/null | tr '\n' ' ')"
     python3 -I - "$REPO" "$table" "$CHECKLIST_LISTING" "$CHECKLIST_NFILES" "${CHECKLIST_FINAL:-0}" \
-        "$lettered" "$tmin" "$tmax" "$strict" "$na" "$shcheck" "$named" "${CHECKLIST_FINAL_EXEMPT:-}" <<'PY'
+        "$lettered" "$tmin" "$tmax" "$strict" "$na" "$shcheck" "$named" "${CHECKLIST_FINAL_EXEMPT:-}" \
+        "${CHECKLIST_OWNED:-}" <<'PY'
 import os, re, sys
 repo, table, listing, nfiles = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 final = sys.argv[5] == "1"
@@ -85,6 +82,7 @@ NA = tuple(sys.argv[10].split("|"))
 shcheck = sys.argv[11]                   # the command whose argument names a check of a .sh test
 named = sys.argv[12].split()             # further task ids accepted as written (V0, V-pin ...)
 exempt = set(sys.argv[13].split())       # named tasks CHECKLIST_FINAL leaves deferred (a later phase)
+owned = set(sys.argv[14].split())        # named phases the caller's plan owns: its rows must be routed
 
 
 def labels_of(text):
@@ -173,7 +171,9 @@ else:
                 errors.append("%s: %s: the deferral needs a specific reason" % (where, key))
                 continue
             deferred.setdefault((1, named.index(a), a), []).append(key)
-            if final and a not in exempt:
+            if final and a in owned:
+                errors.append("%s: %s is deferred to a phase this plan owns (%s, final mode)" % (where, key, a))
+            elif final and a not in exempt:
                 errors.append("%s: %s is still deferred to Task %s (CHECKLIST_FINAL=1)" % (where, key, a))
         elif status == "deferred":
             task = re.fullmatch(r"([0-9]+)([a-z]?)", a)
@@ -219,16 +219,6 @@ print("ok")
 PY
 }
 
-checklist_run_phase3() {
-    local table="$1" shcheck="$2" na="Python-only API" row
-    for row in $(grep -o -E '^\| *P[23]-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null | grep -o -E 'P[23]-[0-9]+' | sort -u); do
-        na="$na|deviation: $row"
-    done
-    CHECKLIST_FINAL="${PHASE3_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-5 phase-6 ${CHECKLIST_EXTRA_EXEMPT:-}" \
-        checklist_run "$table" "$REPO/docs/superpowers/plans/2026-12-20-phase3-semantic-read.md" 2 22 1 \
-        "$na" "$shcheck" "phase-5 phase-6 ${CHECKLIST_EXTRA_NAMED:-}"
-}
-
 CHECKLIST_PHASE4_PLAN="docs/superpowers/plans/2026-12-23-phase4-preconditions-v7-writes.md"
 
 # The phase-4 task ids as the older checklists spell them in a re-routed row, "phase4:<n>": a bare
@@ -237,11 +227,22 @@ checklist_phase4_ids() {
     sed -n -E 's/^### Task ([0-9]+):.*/phase4:\1/p' "$REPO/$CHECKLIST_PHASE4_PLAN" | tr '\n' ' '
 }
 
-checklist_run_phase4() {
+CHECKLIST_PHASE5_PLAN="docs/superpowers/plans/2026-12-27-phase5-semantic-writes.md"
+
+# The phase-5 task ids as a checklist of another plan spells them in a re-routed row, "phase5:<n>".
+checklist_phase5_ids() {
+    sed -n -E 's/^### Task ([0-9]+):.*/phase5:\1/p' "$REPO/$CHECKLIST_PHASE5_PLAN" | tr '\n' ' '
+}
+
+# The runner of the seven checklists whose open rows the phase-5 plan owns. A bare task number is a
+# task of that plan, so a row left deferred to an older plan's task ("phase-3", "phase4:<n>") is an
+# error. "deferred phase-5" (not yet routed) and a task of the plan are errors under PHASE5_FINAL=1;
+# "deferred phase-6" and "deferred phase-7" are later phases and stay (P5-8).
+checklist_run_phase5() {
     local table="$1" shcheck="$2" na="Python-only API|never had the intents mode|deviation: IQ3|deviation: DV1" row
-    for row in $(grep -o -E '^\| *P[234]-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null | grep -o -E 'P[234]-[0-9]+' | sort -u); do
+    for row in $(grep -o -E '^\| *P[2-5]-[0-9]+ ' "$REPO/docs/decisions.md" 2>/dev/null | grep -o -E 'P[2-5]-[0-9]+' | sort -u); do
         na="$na|deviation: $row"
     done
-    CHECKLIST_FINAL="${PHASE4_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-5 phase-7" \
-        checklist_run "$table" "$REPO/$CHECKLIST_PHASE4_PLAN" 3 25 1 "$na" "$shcheck" "phase-5 phase-7"
+    CHECKLIST_FINAL="${PHASE5_FINAL:-0}" CHECKLIST_FINAL_EXEMPT="phase-6 phase-7" CHECKLIST_OWNED="phase-5" \
+        checklist_run "$table" "$REPO/$CHECKLIST_PHASE5_PLAN" 2 24 1 "$na" "$shcheck" "phase-5 phase-6 phase-7"
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Phase 5 of the [rc6 parity programme](docs/superpowers/specs/2026-12-18-rc6-parity-design.md): semantic writes,
+towards 0.7.0. Entries are per task, newest first.
+
+### Changed
+
+- **The phase-5 checklist rows are routed to the tasks of the phase-5 plan** (phase 5, Task 1; bookkeeping, no
+  behaviour change). The 603 rows marked `deferred phase-5` in seven checklists, and `R22.semantic` and `R37` in
+  `precondition_rules.tsv`, now name a task. `checklist_run_phase5` (`tests/lib/checklist_rows.sh`) runs those
+  seven checklists; under `PHASE5_FINAL=1` (off by default) a row still deferred to `phase-5` or to a task of the
+  plan is an error, and `phase-6` and `phase-7` rows stay. The rulings P5-1 to P5-12 are in
+  `docs/decisions.md`, section 6.
+
 ## 0.6.0 (2026-12-26)
 
 protoBaseST 0.6.0 is phase 4 of the

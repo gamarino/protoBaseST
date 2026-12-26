@@ -5,25 +5,23 @@
 #   ported    <protoBaseST .st/.sh test file, repo-relative>  <check label>   the file exists and the
 #                                                    label is one of its check labels, whole (see
 #                                                    tests/lib/checklist_rows.sh)
-#   deferred  <task 2..22 of the phase-3 plan, letters included (2b, 12a, 12b, 14a, 14b)>  <reason>
-#                                                    the task that ports it (the plan has a
-#                                                    '### Task <id>:' heading for it), assigned by subject
-#                                                    as the plan's Task 1 states
-#   deferred  <phase-5 | phase-6>  <reason>          a later phase of the programme ports it: phase 5 the
-#                                                    writes of the semantic layer (create, update,
-#                                                    install, promote, backfill, audit as a write,
-#                                                    declare_type as a write, supersede, statement
-#                                                    writes), phase 6 the agent beyond the step-6 subset,
-#                                                    reports, coverage and MCP
-#   n/a       <Python-only API | deviation: P2-<n> | deviation: P3-<n>>  <reason>   it does not apply to
+#   deferred  <task 2..24 of the phase-5 plan>  <reason>
+#                                                    the task of
+#                                                    docs/superpowers/plans/2026-12-27-phase5-semantic-writes.md
+#                                                    that ports it: the latest, in that plan's execution
+#                                                    order (13 before 12), among the operations the rc6 body
+#                                                    exercises (its Task 1, pre-flight F4)
+#   deferred  <phase-6 | phase-7>  <reason>          a later phase of the programme ports it
+#   n/a       <Python-only API | deviation: P<2..5>-<n>>  <reason>   it does not apply to
 #                                                    the port; a 'deviation: P<phase>-<n>' reason is
 #                                                    accepted once docs/decisions.md has that row
 # A test that writes only to set up a read is deferred to the read's task: its port reads a space built
 # by Python. Columns are tab-separated: proto_db file::function, status, then the two fields above. Blank
 # lines and lines starting with '#' are comments. The rules (missing row, unknown row, duplicate,
 # malformed, missing file, label not a whole check label, reasons of at least six words) and the output
-# are those of tests/lib/checklist_rows.sh. With PHASE3_FINAL=1 (the phase's verification, plan Task 22)
-# a row still deferred to a task of this plan is an error; rows deferred to phase-5 or phase-6 stay.
+# are those of tests/lib/checklist_rows.sh. With PHASE5_FINAL=1 (the phase-5
+# verification) a row still deferred to phase-5 or to a task of that plan is an error; rows deferred to
+# phase-6 or phase-7 stay (decision P5-8).
 #
 # The checkout is only read; without one at the default path, and none named, the check is skipped
 # (exit 77); a named one that is missing or lacks the tag is a failure. A .sh test names its check labels
@@ -43,4 +41,4 @@ checklist_list \
     tests/concurrency/test_semantic_concept_audit_concurrency.py
 
 TABLE="$HERE/statements_checklist.tsv"
-checklist_run_phase3 "$TABLE" statements_check || exit 1
+checklist_run_phase5 "$TABLE" statements_check || exit 1

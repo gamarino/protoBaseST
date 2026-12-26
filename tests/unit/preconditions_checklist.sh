@@ -7,8 +7,13 @@
 #                                                    label is one of its check labels, whole (see
 #                                                    tests/lib/checklist_rows.sh); "ported" means
 #                                                    rc6's own assertions are checked there
-#   deferred  <task 3..25 of the phase-4 plan>  <reason>    the task that ports it
-#   deferred  <phase-5 | phase-7>  <reason>                 a later phase of the programme ports it
+#   deferred  <task 2..24 of the phase-5 plan>  <reason>
+#                                                    the task of
+#                                                    docs/superpowers/plans/2026-12-27-phase5-semantic-writes.md
+#                                                    that ports it: the latest, in that plan's execution
+#                                                    order (13 before 12), among the operations the rc6 body
+#                                                    exercises (its Task 1, pre-flight F4)
+#   deferred  <phase-6 | phase-7>  <reason>          a later phase of the programme ports it
 #   n/a       <Python-only API | never had the intents mode | deviation: IQ3 | deviation: DV1 |
 #              deviation: P<phase>-<n>>  <reason>           it does not apply to the port
 # Columns are tab-separated: proto_db file::function, status, then the two fields above.
@@ -24,8 +29,11 @@
 #     added or changed (the function's source, decorators included, differs, or a module-level list
 #     that parametrizes it does: test_errors.py).
 #
-# PHASE4_FINAL=1 (the default of tests/run_tests.sh since phase 4 closed; 0 by hand or as a developer
-# override) makes a row deferred to a task of the plan an error; rows deferred to phase-5 or phase-7 stay. The checkout is only read; without one at the
+# PHASE5_FINAL=1 (the
+# phase-5 verification) makes a row deferred to phase-5 or to a task of that plan an error; rows deferred to
+# phase-6 or phase-7 stay (decision P5-8). PHASE4_FINAL is not read here: a row deferred to a task of the
+# phase-4 plan can no longer be written, since a numbered deferral now names a task of the phase-5 plan. The
+# checkout is only read; without one at the
 # default path, and none named, the check is skipped (exit 77). A .sh test names its check labels in
 # lines `preconditions_check '<label>'`.
 set -u
@@ -88,4 +96,4 @@ checklist_list \
     $U/test_no_user_code_under_lock.py $U/test_intents_removed.py $C/test_standalone_group_commit.py \
     $CHANGED
 
-checklist_run_phase4 "$HERE/preconditions_checklist.tsv" preconditions_check
+checklist_run_phase5 "$HERE/preconditions_checklist.tsv" preconditions_check

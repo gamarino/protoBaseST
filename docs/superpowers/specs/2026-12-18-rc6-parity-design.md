@@ -386,6 +386,8 @@ It needs no code.
 - **Entity types as data (D110):** declaring a type in the database from Smalltalk is required. It
   is how the G6 extension is made (R-P4). The type needs a Smalltalk design, not a translation of
   Python class synthesis. The design is written and reviewed with the maintainer at the start of the phase.
+  *Note (2026-12-26):* the design is
+  [`2026-12-27-phase5-d110-entity-types-as-data-design.md`](2026-12-27-phase5-d110-entity-types-as-data-design.md).
 - **The refusal:** until a write path enforces everything Python enforces for that write, it refuses
   (anti-goal 3).
 - **Acceptance:**
@@ -397,6 +399,8 @@ It needs no code.
     (moved by the gate answers of 2026-12-20, decision P3-31).
   - The G6 demonstration runs end to end.
   - Chapters M7 to M12 run.
+    *Note (2026-12-26, phase-5 ruling P5-11):* read as M7 to M10 and M12; M11 runs in phase 6 (the 7.4 table
+    and the acceptance of phase 6).
 
 ### Phase 6: the agent operations
 

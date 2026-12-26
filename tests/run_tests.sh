@@ -24,6 +24,8 @@
 #   PHASE2_FINAL, PHASE3_FINAL, PHASE4_FINAL, STRICT
 #                   the final modes of the closed phases' checklists and rule map and of
 #                   tests/conformance/rc6_sections.sh; 1 (on) unless the caller sets 0
+#   PHASE5_FINAL    the final mode of phase 5 (its seven checklists and the rule map's deferred rows);
+#                   off unless the caller sets 1, until the phase's verification
 #   RUN_TIMEOUT     seconds allowed per test (default 600: the simulator tests of the cluster
 #                   take up to about 4 minutes each on a loaded machine)
 #
