@@ -70,6 +70,14 @@
 
 ### Documentation
 
+- **Phase 4 verified** (plan Task 24). The strict checks pass: `PHASE4_FINAL=1` on every checklist,
+  `precondition_rules.sh` and `rc6_sections.sh`, with the closed phases' checklists in their final modes; no row is
+  deferred to a task of this phase (rows deferred to phases 5, 6 and 7 stay), and the concurrency pending lists
+  hold only the five P4-10 `n/a` rows per mode. The default suite (494 passed, 0 failed, 0 skipped), the
+  real-process cluster tests, the timer audit (81 files) and the seeded simulator soak all pass; the figures are in
+  `docs/deviations.md`. Found and fixed on the way: `examples/cluster/14_three_nodes.st`'s order dependence, the
+  runner's silent check names, the rc4 call that broke `bench/run_tx.sh`, and `bench/run_cluster.sh`'s legend.
+
 - **The benches re-measured at the end of phase 4** (Task 24), on an otherwise idle machine, in
   `docs/deviations.md`: `bench/run_tx.sh` against `proto_db` rc6 ("Commits per second"), `bench/run_cluster.sh`
   ("Cluster mode: commits per second"), `bench/run_semantic_read.sh` (workload (d) with 8 calls: one call takes

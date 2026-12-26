@@ -259,7 +259,10 @@ Not tested, or not proven:
   an `entityAt:` with three attribute reads costs about 9.7 M cycles (10.4 M instructions), a `describe:` about
   14.9 M cycles (14.0 M instructions) and the kit's query `widget_units_in_june` over 2000 orders about 919 M cycles
   (803 M instructions) a run, after a one-time first use of about 3 G cycles per snapshot; the query's cost is a
-  finding for a follow-up task ([The semantic read layer](deviations.md#the-semantic-read-layer)). The
+  finding for a follow-up task ([The semantic read layer](deviations.md#the-semantic-read-layer)). Re-measured
+  at the end of phase 4 (Task 24): the two `group_by` trees of workload (d) over the same 2000 orders cost about
+  17 G cycles (4.7 s) a run, a second finding for that task; a guarded root read inside a transaction costs about
+  80 µs ([Commits per second](deviations.md#commits-per-second)). The
   dated figures, and how they were measured, are in [deviations.md](deviations.md#performance);
   they are indicative only. The space binding (phase 2, Task 9a) adds to every transaction start a
   read of the version's module list and the binding table's fast path, as `proto_db`'s start does. Since the
