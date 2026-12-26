@@ -249,9 +249,10 @@ c that: 'rc6 test_random_fault_schedules_keep_the_lease_and_the_data_safe: no ad
   is: (rows collect: [:r | r at: 4]) equals: #(#() #() #()).
 c that: 'rc6 test_random_fault_schedules_keep_the_lease_and_the_data_safe: every acknowledged add is durable (every node restarted reads the same set)'
   is: (rows collect: [:r | { r at: 5. r at: 6 }]) equals: #(#(true #()) #(true #()) #(true #())).
-c that: 'every worker answered, and every add that failed failed as rc6 allows (PBConflictError or PBTimeoutError; an unknown outcome is PBOutcomeUnknownError, counted apart)'
-  is: (rows collect: [:r | { r at: 8. (r at: 9) reject: [:n | #('PBConflictError' 'PBTimeoutError') includes: n] }])
-  equals: #(#(0 #()) #(0 #()) #(0 #())).
+c that: 'every worker answered, and every add that failed failed as rc6 allows (PBConflictError or PBTimeoutError; an unknown outcome is PBOutcomeUnknownError, counted apart), and some add failed with an error class to check (not vacuous: the classes are on the stderr line of each seed)'
+  is: { rows collect: [:r | { r at: 8. (r at: 9) reject: [:n | #('PBConflictError' 'PBTimeoutError') includes: n] }].
+    rows anySatisfy: [:r | (r at: 9) notEmpty] }
+  equals: #(#(#(0 #()) #(0 #()) #(0 #())) true).
 c that: 'the schedules exercised the checkers: every schedule recorded beliefs of at least two nodes, and the faults changed an outcome (unknown or failed adds) on at least one'
   is: { rows allSatisfy: [:r | (r at: 10) >= 2]. rows anySatisfy: [:r | (r at: 11) > 0] } equals: #(true true).
 c that: 'every schedule acknowledged adds of every phase (the faults did not stop all work)'
