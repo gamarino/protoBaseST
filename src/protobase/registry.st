@@ -411,7 +411,7 @@ PBTypeRegistry class >> unloadedAtomFor: aTag at: aPointer storage: aStorage
  against damaged data). Atoms are immutable and built from atoms that exist
  already, so the references of unsaved atoms form no cycle."
 Object subclass: #PBAtom instanceVariableNames: 'oid pointer storage saved memo slots'
-  classVariableNames: 'PointerIndex SavedIndex MemoIndex'.
+  classVariableNames: 'PointerIndex SavedIndex MemoIndex OidIndex'.
 
 "The declared type name, two or more dotted ASCII identifiers; nil for an
  abstract class (never registered)."
@@ -727,6 +727,7 @@ PBAtom class >> _initializeFieldIndexes
   PointerIndex isNil ifTrue: [PointerIndex := PBAtom allInstVarNames indexOf: 'pointer'].
   SavedIndex isNil ifTrue: [SavedIndex := PBAtom allInstVarNames indexOf: 'saved'].
   MemoIndex isNil ifTrue: [MemoIndex := PBAtom allInstVarNames indexOf: 'memo'].
+  OidIndex isNil ifTrue: [OidIndex := PBAtom allInstVarNames indexOf: 'oid'].
 
 "pointer, read by the engine: the stub's pointer, else the place its save recorded (a _PBPlace, engine
  class), else nil."
@@ -738,16 +739,27 @@ PBAtom class >> _pointerOf: anAtom
   place isNil ifTrue: [^ nil].
   ^ place pointer.
 
-"tag, read by the engine: an atom whose tag is its own (an opaque atom's referenced name, an entity
- record's type name: engine classes, found on the superclass chain by identity) reads it from its instance
- variable; any other atom's class gives it through the class-to-tag map (PBTypeRegistry tagFor:, which
- refuses a class not registered under its typeName)."
 "Whether anAtom is a stub at this moment, read by the engine: stored (a pointer) and not loaded (no memo).
  A stub is never loaded to be described (rc6 Atom.__repr__, _loaded_now): an atom whose load is checking its
  record is still a stub, so naming it in the load's own refusal cannot load it again."
 PBAtom class >> _isStub: anAtom
   ^ (anAtom instVarAt: MemoIndex) isNil and: [(self _pointerOf: anAtom) notNil].
 
+"The oid anAtom already has, read by the engine, or nil: never drawn. An unstored atom answers its oid
+ instance variable (nil until something draws one: rc6 prints oid=None); a stored, loaded atom answers _oid,
+ which reads it from the loaded record without loading or drawing. The caller has ruled out a stub
+ (_isStub:), which this would load."
+PBAtom class >> _knownOidOf: anAtom
+  | known |
+  known := anAtom instVarAt: OidIndex.
+  known isNil ifFalse: [^ known].
+  (self _pointerOf: anAtom) isNil ifTrue: [^ nil].
+  ^ anAtom _oid.
+
+"tag, read by the engine: an atom whose tag is its own (an opaque atom's referenced name, an entity
+ record's type name: engine classes, found on the superclass chain by identity) reads it from its instance
+ variable; any other atom's class gives it through the class-to-tag map (PBTypeRegistry tagFor:, which
+ refuses a class not registered under its typeName)."
 PBAtom class >> _tagOf: anAtom
   | cls entity |
   entity := Smalltalk at: #PBEntityRecord ifAbsent: [nil].

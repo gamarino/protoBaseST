@@ -502,7 +502,18 @@ was a state of the development branch, never released.
   be described (`PBCodec _pyAtomRepr:`; the refusal of a damaged record names the stub its load is checking,
   so it cannot load it again); `PBCodec _pyRepr:`, `PBKeys _preview:`
   and `PBUnit >> printOn:` recognise an atom first, at any depth. Probed in `tests/unit/cluster_preconditions.st`
-  (three nodes, R0 unavailable) and `tests/unit/purity_under_root.st`.
+  (three nodes, R0 unavailable) and `tests/unit/purity_under_root.st`. Since the re-review: an atom with no oid
+  yet is `<type oid=None>`, as rc6's `Atom.__repr__`, and naming it no longer draws an oid
+  (`PBAtom _knownOidOf:`); an opaque atom is `<OpaqueAtom type at pointer>`, rc6's `OpaqueAtom.__repr__`; the
+  refusal of an unsaved atom as a reference (`PBCodec _pointerRefOf:`), the tree and bucket refusals of
+  `avl.st` and `collections.st`, the legacy datetime's equality text and an intention conflict's own text
+  name an application object by the engine's reads too. The sweep covers the modules that run under the
+  root or the permission, not the cluster modules (P4-101 lists them). `tests/unit/atom_repr_engine.st`
+  (15 checks, red before the fix). The P-C probe collections of `tests/unit/linked_collections.st` also
+  fail on `=`, `hash` and `printOn:` while validating (ledger 125; red with each sent by a mutant engine).
+- **`PBCodec`'s table of field indexes is set once at load and written nowhere else** (re-review N7,
+  decision P4-103): kept a `Dictionary`, as an immutable tuple form measured about twice as slow on the
+  codec's hot read; `tests/unit/codec_field_indexes.st` pins its one writer.
 - **The final review's engine fixes** (phase 4 final review). A record a conversion makes
   (`_pbMigratedWithState:`) and the index set a collection derives (`PBIndexSet >> _withRoot:`) now belong to
   the storage of the atom they come from (P4-34), as every other new version does. A reference whose tag

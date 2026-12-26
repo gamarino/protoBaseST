@@ -457,7 +457,11 @@ PBCodec class >> _field: aName of: v base: aBaseClass
   ^ v instVarAt: (names at: aName).
 
 "The indexes of the instance variables _field:of:base: reads, per base class: { class -> { name -> index } },
- set once when the module loads and never changed (a subclass appends its own variables after them)."
+ set once when the module loads and never changed (a subclass appends its own variables after them). The
+ only writer is this method, which runs once at load (tests/unit/values_immutable.st holds the writers of
+ class variables to _ivar_allowlist.txt; tests/unit/codec_field_indexes.st checks that no other method of
+ the module names the table); no method answers it, so nothing outside can write into it (decision P4-103:
+ an immutable PBTuple form was measured about twice as slow on this hot read)."
 PBCodec class >> _initializeFieldIndexes
   | table |
   FieldIndexes isNil ifFalse: [^ self].
@@ -619,7 +623,8 @@ PBCodec class >> _pointerRefOf: anAtom
   atom := PBAtom _isAtom: anAtom.
   ptr := atom ifTrue: [PBAtom _pointerOf: anAtom] ifFalse: [anAtom pointer].
   ptr isNil ifTrue: [
-    ^ PBValidationError signal: 'PBCodec: ' , anAtom printString , ' is not saved: it has no pointer to refer to'].
+    ^ PBValidationError signal: 'PBCodec: ' , (atom ifTrue: [self _pyAtomRepr: anAtom] ifFalse: [anAtom printString])
+      , ' is not saved: it has no pointer to refer to'].
   "The canonical spelling (format spec, 'The name a writer puts in a reference'),
    whatever was registered when the reference was read; a name every reader
    refuses is PBValidationError."
@@ -1295,15 +1300,19 @@ PBCodec class >> _pyLeafRepr: aValue
   (PBAtom _isAtom: aValue) ifTrue: [^ self _pyAtomRepr: aValue].
   ^ aValue printString.
 
-"rc6's repr of an atom (core/atom.py __repr__): '<type oid=...>', or '<type stub at pointer>' for a stub, which
- is never loaded to be described; built by the engine's reads only: the type name its tag stands for
- (PBAtom _tagOf:, PBTypeRegistry nameOfTag:), PBAtom _isStub:, _pointerOf: and _oid. Nothing is sent to the
- application atom, so the text may be built with the space root held (P-C, P4-101)."
+"rc6's repr of an atom (core/atom.py): an opaque atom '<OpaqueAtom type at pointer>' (OpaqueAtom.__repr__), a
+ stub '<type stub at pointer>', which is never loaded to be described, any other '<type oid=...>', oid=None
+ for an atom with no oid yet (Atom.__repr__ reads the attribute; no oid is drawn). Built by the engine's reads
+ only: the type name its tag stands for (PBAtom _tagOf:, PBTypeRegistry nameOfTag:), PBAtom _isOpaque:,
+ _isStub:, _pointerOf: and _knownOidOf:. Nothing is sent to the application atom and none of its state
+ changes, so the text may be built with the space root held (P-C, P4-101)."
 PBCodec class >> _pyAtomRepr: anAtom
-  | name |
+  | name oid |
   name := PBTypeRegistry nameOfTag: (PBAtom _tagOf: anAtom).
+  (PBAtom _isOpaque: anAtom) ifTrue: [^ '<OpaqueAtom ' , name , ' at ' , (PBAtom _pointerOf: anAtom) printString , '>'].
   (PBAtom _isStub: anAtom) ifTrue: [^ '<' , name , ' stub at ' , (PBAtom _pointerOf: anAtom) printString , '>'].
-  ^ '<' , name , ' oid=' , (self _pyUuidText: anAtom _oid) , '>'.
+  oid := PBAtom _knownOidOf: anAtom.
+  ^ '<' , name , ' oid=' , (oid isNil ifTrue: ['None'] ifFalse: [self _pyUuidText: oid]) , '>'.
 
 PBCodec class >> _pyCall: aName args: anArray
   ^ aName , '(' , (', ' join: anArray) , ')'.

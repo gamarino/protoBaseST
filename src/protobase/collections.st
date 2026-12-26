@@ -1991,13 +1991,13 @@ Object subclass: #_PBBuckets.
 _PBBuckets class >> entriesOf: aBucket pairs: aBoolean in: anOwner
   | entries |
   (aBucket isKindOf: PBTuple) ifFalse: [
-    ^ PBCorruptionError signal: anOwner printString , ' holds a bucket that is not a tuple: '
+    ^ PBCorruptionError signal: (PBKeys _preview: anOwner) , ' holds a bucket that is not a tuple: '
       , (PBKeys _preview: aBucket)].
   entries := aBucket asArray.
   aBoolean ifTrue: [
     entries do: [:entry |
       ((entry isKindOf: PBTuple) and: [entry size = 2]) ifFalse: [
-        ^ PBCorruptionError signal: anOwner printString , ' holds a bucket entry that is not a pair: '
+        ^ PBCorruptionError signal: (PBKeys _preview: anOwner) , ' holds a bucket entry that is not a pair: '
           , (PBKeys _preview: entry)]]].
   ^ entries.
 

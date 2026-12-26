@@ -54,8 +54,10 @@ _PBIntentionConflict >> key
 _PBIntentionConflict >> detailWith: aReprBlock
   ^ detail value: aReprBlock.
 
+"Its own text, values by rc6's repr (PBCodec _pyRepr:, atom-safe: P4-101); the commit builds its own with
+ _unitKeyText:."
 _PBIntentionConflict >> messageText
-  ^ self detailWith: [:v | v printString].
+  ^ self detailWith: [:v | PBCodec _pyRepr: v].
 
 "The keys a commit's preparation computed (rc6 prepare_changes' table): for each index name of the base,
  the key of each element the intentions touch, by element identity (the order key of its member key,

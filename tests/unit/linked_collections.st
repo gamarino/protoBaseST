@@ -102,6 +102,15 @@ LinkedProbedDictionary >> tag
 LinkedProbedDictionary >> _pbIsLargeNodeValue
   self class validating ifTrue: [^ self error: '_pbIsLargeNodeValue ran in the validation, under the space root'].
   ^ false.
+LinkedProbedDictionary >> = anObject
+  self class validating ifTrue: [^ self error: '= ran in the validation, under the space root'].
+  ^ super = anObject.
+LinkedProbedDictionary >> hash
+  self class validating ifTrue: [^ self error: 'hash ran in the validation, under the space root'].
+  ^ super hash.
+LinkedProbedDictionary >> printOn: aStream
+  self class validating ifTrue: [^ self error: 'printOn: ran in the validation, under the space root'].
+  ^ super printOn: aStream.
 
 "An object root (it redefines pointer, a listed operation: N5) whose pointer, tag, isKindOf:, isClassObject,
  respondsTo: and isPBReference fail under the root:
@@ -286,8 +295,10 @@ LinkedRebuildingDictionary >> rebuilt
   ^ self _withChanges: { 'root' -> (self _stateAt: 'root') }.
 
 "The List of the P-C probe (Task 12): a fine-grained subclass (it defines none of the listed operations)
- whose class-side typeName and instance-side isKindOf:, isClassObject, tag, respondsTo:, isPBReference and
- _pbIsLargeNodeValue fail while the probe's storage is validating."
+ whose class-side typeName and instance-side isKindOf:, isClassObject, tag, respondsTo:, isPBReference,
+ _pbIsLargeNodeValue, =, hash and printOn: fail while the probe's storage is validating (=, hash and printOn:
+ since the final review, ledger 125). pointer is not guarded here: it is a listed operation, so a class that
+ redefines it is an object root, not a fine-grained collection (N5); LinkedProbedRoot guards it as one."
 PBList subclass: #LinkedProbedList.
 LinkedProbedList class >> typeName
   LinkedProbedDictionary validating ifTrue: [^ self error: 'typeName ran in the validation, under the space root'].
@@ -310,6 +321,15 @@ LinkedProbedList >> isPBReference
 LinkedProbedList >> _pbIsLargeNodeValue
   LinkedProbedDictionary validating ifTrue: [^ self error: '_pbIsLargeNodeValue ran in the validation, under the space root'].
   ^ false.
+LinkedProbedList >> = anObject
+  LinkedProbedDictionary validating ifTrue: [^ self error: '= ran in the validation, under the space root'].
+  ^ super = anObject.
+LinkedProbedList >> hash
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'hash ran in the validation, under the space root'].
+  ^ super hash.
+LinkedProbedList >> printOn: aStream
+  LinkedProbedDictionary validating ifTrue: [^ self error: 'printOn: ran in the validation, under the space root'].
+  ^ super printOn: aStream.
 
 "The first anInteger keys keysAfter:do: gives, leaving the walk early (the range P-C cases, Task 15)."
 Object subclass: #LinkedRangeReads.

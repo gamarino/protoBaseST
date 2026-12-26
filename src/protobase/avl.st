@@ -372,17 +372,17 @@ _PBTree class >> node: aNode kind: aKind in: anOwner
  PBCorruptionError."
 _PBTree class >> notNode: aNode kind: aKind in: anOwner
   (aNode isKindOf: PBOpaqueAtom) ifTrue: [
-    ^ PBNotSupportedError signal: 'the ' , aNode tag , ' atom ' , aNode printString
-      , ' is used where a ' , aKind typeName , ' is expected (in ' , anOwner printString
+    ^ PBNotSupportedError signal: 'the ' , (PBAtom _tagOf: aNode) , ' atom ' , (PBCodec _pyAtomRepr: aNode)
+      , ' is used where a ' , aKind typeName , ' is expected (in ' , (PBKeys _preview: anOwner)
       , '), and that type has no class registered in this process: its behaviour is not available here'].
-  ^ PBCorruptionError signal: anOwner printString , ' holds ' , (PBKeys _preview: aNode)
+  ^ PBCorruptionError signal: (PBKeys _preview: anOwner) , ' holds ' , (PBKeys _preview: aNode)
     , ' where a ' , aKind typeName , ' (or nil) is expected'.
 
 "aValue, a field aName of anOwner that must hold an atom of aKind: nil is
  PBCorruptionError naming the field, another value as node:kind:in:."
 _PBTree class >> required: aValue kind: aKind field: aName in: anOwner
   aValue isNil ifTrue: [
-    ^ PBCorruptionError signal: 'the ' , aName , ' of ' , anOwner printString , ' is nil where a '
+    ^ PBCorruptionError signal: 'the ' , aName , ' of ' , (PBKeys _preview: anOwner) , ' is nil where a '
       , aKind typeName , ' is required'].
   ^ self node: aValue kind: aKind in: anOwner.
 
@@ -426,7 +426,7 @@ _PBTree class >> nodeAt: anIndex of: aRoot in: anOwner
         index = leftCount ifTrue: [^ node].
         index := index - leftCount - 1.
         node := node right _pbPosNodeIn: anOwner]].
-  ^ PBCorruptionError signal: 'the positional tree of ' , anOwner printString , ' has no node at '
+  ^ PBCorruptionError signal: 'the positional tree of ' , (PBKeys _preview: anOwner) , ' has no node at '
     , anIndex printString , ': its counts are inconsistent'.
 
 "The node at position anIndex (0-based, 0 <= anIndex < count) of a keyed tree,
@@ -446,7 +446,7 @@ _PBTree class >> keyNodeAt: anIndex of: aRoot in: anOwner
         index = leftCount ifTrue: [^ node].
         index := index - leftCount - 1.
         node := node right _pbKeyNodeIn: anOwner]].
-  ^ PBCorruptionError signal: 'the keyed tree of ' , anOwner printString , ' has no node at '
+  ^ PBCorruptionError signal: 'the keyed tree of ' , (PBKeys _preview: anOwner) , ' has no node at '
     , anIndex printString , ': its counts are inconsistent'.
 
 "The node of the keyed tree aRoot whose key has the order key anOrderKey, or
@@ -1277,10 +1277,10 @@ PBAvl class >> check: aRoot
   _PBTree node: aRoot kind: PBNode in: 'the tree checked'.
   kind := aRoot class.
   ({ PBPosNode. PBKeyNode. PBCountedKeyNode } includes: kind) ifFalse: [
-    ^ self _corrupt: 'not an AVL node: ' , aRoot printString].
+    ^ self _corrupt: 'not an AVL node: ' , (PBKeys _preview: aRoot)].
   maxDepth := aRoot height.
   (maxDepth between: 1 and: self maxHeight) ifFalse: [
-    ^ self _corrupt: 'implausible root height ' , maxDepth printString , ' at ' , aRoot printString].
+    ^ self _corrupt: 'implausible root height ' , maxDepth printString , ' at ' , (PBKeys _preview: aRoot)].
   ^ self _check: aRoot kind: kind maxDepth: maxDepth keyed: kind ~~ PBPosNode weighted: kind == PBCountedKeyNode.
 
 "The walk of check:. A stack entry is { node. left. right. depth } before its
@@ -1322,13 +1322,13 @@ PBAvl class >> _check: aRoot kind: kind maxDepth: maxDepth keyed: keyed weighted
         height := node height.
         count := node count.
         height = (1 + (lh max: rh)) ifFalse: [
-          ^ self _corrupt: 'wrong height ' , height printString , ' at ' , node printString
+          ^ self _corrupt: 'wrong height ' , height printString , ' at ' , (PBKeys _preview: node)
             , ': the children heights are ' , lh printString , ' and ' , rh printString].
         count = (1 + (leftRes at: 2) + (rightRes at: 2)) ifFalse: [
-          ^ self _corrupt: 'wrong count ' , count printString , ' at ' , node printString , ': the children counts are '
+          ^ self _corrupt: 'wrong count ' , count printString , ' at ' , (PBKeys _preview: node) , ': the children counts are '
             , (leftRes at: 2) printString , ' and ' , (rightRes at: 2) printString].
         (lh - rh) abs > 1 ifTrue: [
-          ^ self _corrupt: 'AVL balance violated at ' , node printString , ': the children heights are '
+          ^ self _corrupt: 'AVL balance violated at ' , (PBKeys _preview: node) , ': the children heights are '
             , lh printString , ' and ' , rh printString].
         nmin := nil.
         nmax := nil.
@@ -1342,7 +1342,7 @@ PBAvl class >> _check: aRoot kind: kind maxDepth: maxDepth keyed: keyed weighted
           what := nil.
           node knownOrderKey isNil ifFalse: [
             (k compareWith: node knownOrderKey) = 0 ifFalse: [
-              ^ self _corrupt: 'the cached order key of ' , node printString , ' differs from the key''s ('
+              ^ self _corrupt: 'the cached order key of ' , (PBKeys _preview: node) , ' differs from the key''s ('
                 , (PBKeys _preview: node key) , ')']].
           (leftRes at: 4) isNil ifFalse: [
             ((leftRes at: 4) compareWith: k) < 0 ifFalse: [^ self _keyOrderViolatedAt: node]].
@@ -1359,20 +1359,20 @@ PBAvl class >> _check: aRoot kind: kind maxDepth: maxDepth keyed: keyed weighted
           what := nil.
           weight := node weight.
           weight = (own + (leftRes at: 5) + (rightRes at: 5)) ifFalse: [
-            ^ self _corrupt: 'wrong weight ' , weight printString , ' at ' , node printString , ': its own count is '
+            ^ self _corrupt: 'wrong weight ' , weight printString , ' at ' , (PBKeys _preview: node) , ': its own count is '
               , own printString , ', the children weights ' , (leftRes at: 5) printString , ' and '
               , (rightRes at: 5) printString]].
         results addLast: { height. count. nmin. nmax. weight }]]]
     on: PBValidationError do: [:e |
       (what isNil or: [e class ~~ PBValidationError]) ifTrue: [^ e pass].
-      self _corrupt: 'the ' , what , ' of ' , validated printString , ' is not valid: ' , e messageText].
+      self _corrupt: 'the ' , what , ' of ' , (PBKeys _preview: validated) , ' is not valid: ' , e messageText].
   ^ aRoot.
 
 "The stack entry of aNode at aDepth: its children read once and checked (a node
  of the tree's exact class, or nil)."
 PBAvl class >> _checkEntry: aNode kind: kind depth: depth maxDepth: maxDepth
   depth > maxDepth ifTrue: [
-    ^ self _corrupt: 'a path deeper than the root height ' , maxDepth printString , ' at ' , aNode printString
+    ^ self _corrupt: 'a path deeper than the root height ' , maxDepth printString , ' at ' , (PBKeys _preview: aNode)
       , ' (a cycle or a wrong height)'].
   ^ { aNode. self _child: aNode left of: aNode kind: kind. self _child: aNode right of: aNode kind: kind. depth }.
 
@@ -1388,4 +1388,4 @@ PBAvl class >> _child: aChild of: aNode kind: kind
   ^ child.
 
 PBAvl class >> _keyOrderViolatedAt: aNode
-  ^ self _corrupt: 'key order violated at ' , aNode printString , ' (key ' , (PBKeys _preview: aNode key) , ')'.
+  ^ self _corrupt: 'key order violated at ' , (PBKeys _preview: aNode) , ' (key ' , (PBKeys _preview: aNode key) , ')'.

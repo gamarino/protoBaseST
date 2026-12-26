@@ -556,7 +556,7 @@ PBLegacyZoneDateTime >> = anObject
       ifTrue: [^ false]]
     ifFalse: [(self localOrdinalMicroseconds - anObject utcOrdinalMicroseconds) abs > _PBItems offsetWindow
       ifTrue: [^ false]].
-  ^ self _unsupported: 'equality with ' , anObject printString.
+  ^ self _unsupported: 'equality with ' , (PBKeys _preview: anObject).
 
 "The wall clock, then the zone key in brackets."
 PBLegacyZoneDateTime >> printOn: aStream
