@@ -2493,8 +2493,11 @@ the semantic catalog written (`PBSemanticCommit`, decision P5-30); an install ch
 evaluation refuses under that feature's key (`#keys`, `#invariants`, `#relationshipInvariants`, `#identity`). Task 9
 enables `#create`, `#update`, `#link`, `#unlink` and the feature `{ #maintainedAggregate }` (decision P5-32, the
 entity writes below): a write over a type that reaches no other refused feature runs; one that reaches an invariant,
-a bound, an enforced enumeration, a key, an end index or another feature still refused is refused with that
-feature's text before it runs (every write of erp_model reaches its invariants, Task 11).
+a bound, an enforced enumeration or another feature still refused is refused with that feature's text before it
+runs (every write of erp_model reaches its invariants, Task 11). Task 10 enables `#relate`, `#unrelate`,
+`#supersede` and the features `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }` and `{ #endIndex }`
+(decision P5-33, the relationship writes below); the install audits of identity and keys over stored records are
+ported with them. `{ #versionBinding }` moved to Task 11, whose direct-mode writes its rc6 tests exercise.
 
 **The entity writes (phase 5, Task 9; decision P5-32).** Through a transaction's session, after the gate:
 
@@ -2504,6 +2507,29 @@ feature's text before it runs (every write of erp_model reaches its invariants, 
 | `update: aHandle with: aChanges` | Changes fields of the entity (a handle or a version; rc6 Operations.update, `entities.py:1606`); answers nil. A role (changed with link and unlink), a computed or maintained attribute, an unknown name, absence and value-type refusals as create's; a required field given nil is `PBConstraintError`. Every maintained aggregate the entity is a member of moves by the change of its contribution, owner after owner (rc6 `_propagate`). |
 | `link: aSource role: aRole to: aTarget` | Links the two ends (rc6 Operations.link, `entities.py:1717`); answers nil. A many end gains the member (a list when the end is ordered, else a set) and its maintained aggregates over that end move by the member's contribution; a one end already linked is refused ("unlink it first"), and so is a member already linked. |
 | `unlink: aSource role: aRole from: aTarget` | Undoes a link; what is not linked is refused with rc6's text. |
+
+**The relationship writes (phase 5, Task 10; decision P5-33).** Through a transaction's session, after the gate:
+
+| Message | Meaning |
+|---|---|
+| `relate: aTypeName with: aRolesAndFields` | Creates an atom of the relationship aTypeName with every role and its fields (rc6 Operations.relate, `entities.py:1731`) and adds it to the end at each role's inverse; answers its version. An atom of a relationship without identity is a record the ends hold (its version has no entity); an atom of an identified relationship (D108) lives in a cell of its own `'<type>#<32 hex digits>'`, which each end holds and which is the version's entity. Refused with rc6's class and text: a type that is no relationship, a role missing, an end that is not a role, and every refusal of create's fields and targets. Each maintained aggregate over an end that gains the atom moves by its contribution. |
+| `unrelate: anAtom with: aRolesAndFields` | Removes one atom from every end that holds it, its aggregates moved (rc6 Operations.unrelate, `entities.py:1877`); answers nil. anAtom is the atom's version (a relate or a read gave it; aRolesAndFields empty), the handle of an identified atom, or the relationship's type name with every role and, to tell atoms apart, some of its fields: exactly one atom must match. An identified atom's cell is removed; refused while one of its own ends holds something, and while it has successors in its lineage (the last member of a lineage is unrelated first); unrelating it removes it from its predecessors' successors (the undo of a supersede). |
+| `supersede: anAtom at: anInstant with: aChanges` | A change in the world (D109): the identified atom anAtom (its handle or its version), whose relationship has a period, ends at anInstant and a successor holds from then on, with the atom's roles and its fields updated by aChanges (fields only: no role, no bound of the period), its start anInstant and its end the atom's end (rc6 Operations.supersede, `entities.py:1775`). The two are linked in their lineage (`~successors` on the atom, `~predecessors` on its successor, D111: written by supersede only, kept by every rewrite, never fields). anInstant is of the period's kind, after the atom's start and before its end when it has one. One operation; answers the successor's version. An entity is never superseded (its period is its existence: update its end field); a type without a period is refused. |
+
+The many ends keep their storage (rc6 `_EndIndex`, `entities.py:371`; `PBEndIndex`): an ordered end is a list, any
+other a set, each with a range index per index_by path; a path `role.attribute` through an identity role of the
+member is a maintained key, whose entries `{member, key}` are re-keyed when the member's role is linked or unlinked
+or the keyed attribute of its target is updated (rc6 `_rekey`, keyed_ends). The shapes rc6 refuses are refused
+with its texts at the write (a many end bound by version, two maintained keys, a key beside member paths, a key
+without the inverses it re-keys through, an index of member attributes over entity handles). The outermost operation
+checks the period of every record it wrote (rc6 `_check_operation`, check_period: a start with a value, an end
+later than it or absent; `PBConstraintError` `<type>.validity`). At commit, after the cardinality, every end a commit
+changed that holds an atom it added is checked for the relationship's enforced key (rc6 check_relationship_keys:
+with a period, unique at every instant, `PBConstraintError` `<relationship>.key`), and a commit that adds an atom
+of a relationship with an enforced invariant is refused under `{ #relationshipInvariants }` until Task 11 evaluates
+it. An install that makes a stored relationship identified while an end holds one of its atoms, or gives a stored
+relationship a key two stored atoms of one owner share, is refused with rc6's texts (`_audit_identity`,
+`_audit_keys`).
 
 Each write is one semantic operation of the transaction (`PBTransaction >> _semanticOperation:`, rc6
 semantic_operation): all or nothing (a refusal restores every cell it wrote; its reads stay recorded), nested
@@ -2529,7 +2555,7 @@ back as an opaque atom of its type name.
 |---|---|---|
 | `#installModule`, `#setCatalogObject` (enabled) | 7 | `transactions.py:3694` install_module, `registry.py:1141`, `:1154`; `transactions.py:3922` set_catalog_object; the semantic catalog an install writes: Task 8 (`semantic/store.py:107` merged_model, `transactions.py:4146`) |
 | `#create`, `#update`, `#link`, `#unlink` (enabled) | 9 | `semantic/entities.py:1578`, `:1606`, `:1717` (Operations) and `semantic/constraints.py:211` check_commit |
-| `#relate`, `#unrelate`, `#supersede` | 10 | `semantic/entities.py:1731`, `:1877`, `:1775` and `:1835` link_lineage |
+| `#relate`, `#unrelate`, `#supersede` (enabled) | 10 | `semantic/entities.py:1731`, `:1877`, `:1775` and `:1835` link_lineage |
 | `#invoke` | 11 | `semantic/entities.py:2113` Operations.invoke, `semantic/constraints.py:621` requires_error |
 | `#audit` | 12 | `semantic/rules.py:459` audit |
 | `#note`, `#proposeExtension`, `#acceptPolicy` | 13 | `semantic/session.py:399` note, `semantic/notes.py:53`, `:70`; `session.py:340` extend; `transactions.py:2497` accept_policy, `semantic/statements.py:1663` |
@@ -2537,8 +2563,8 @@ back as an opaque atom of its type name.
 | `#proposeMigration`, `#promote`, `#backfill` | 15 | `semantic/session.py:324`, `semantic/migrations.py:1389`; `session.py:1106`, `migrations.py:2072`; `migrations.py:1848` |
 | `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query; 14 data_type; 15 migration; 13 every other kind | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
 | `{ #maintainedAggregate }` (enabled) | 9 | `semantic/entities.py:1254` _write and _propagate (computed_stored), `:609` |
-| `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #versionBinding }`, `{ #endIndex }` | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1266`, `:1700-1706` (index_by) |
-| `{ #invariants }`, `{ #relationshipInvariants }` | 11 | `semantic/constraints.py:203`, `:610` |
+| `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #endIndex }` (enabled) | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1700-1706` (index_by) |
+| `{ #invariants }`, `{ #relationshipInvariants }`, `{ #versionBinding }` | 11 | `semantic/constraints.py:203`, `:610`; `semantic/entities.py:1266` |
 | `{ #warnedRules }`, `{ #auditedRules }` | 12 | `semantic/rules.py:162` commit_reports |
 | `{ #dataExtensions }` | 13 | `semantic/statements.py:626` |
 | `{ #dataTypes }` | 14 | `semantic/statements.py:609` |
@@ -2557,7 +2583,9 @@ back as an opaque atom of its type name.
 Tests: `tests/unit/semantic_write_gate.st` (the table pinned against an independent list: the S5-W operations, rc6's
 own `STATEMENT_KINDS` read from the venv, and P5-2's features, each with its task; every write refused through its
 public selector with its row's text; the features a write reaches over a model of one type per feature; plain writes
-over an rc6 space); `tests/unit/semantic_tx_reads.st`.
+over an rc6 space); `tests/unit/semantic_tx_reads.st`; the relationship writes: `tests/unit/entity_relations_write.st`
+and `tests/unit/lineage_write.st` (step by step against rc6 over its own acme modules) and
+`tests/interop/st_relationship_writes_to_py.sh` (a space protoBaseST writes, checked by rc6).
 
 Tests: `tests/unit/semantic_loading.st` (the 130 calls rc6's own tests make into the loading rule, the session's
 describe, list_entities, verified_queries, reports and write_reports, effective_level and rule_name while they run,

@@ -265,7 +265,11 @@ explicit.
   inside an operation may read the transaction only within a `run:` of it, and never write it; an install or
   catalog change is refused under another thread's claim like any write), and *no class is needed* (rc6 refuses to create
   an entity of a type with no Python class in the process; protoBaseST makes the record of any catalog type from the
-  catalog, P5-13, so that refusal does not exist).
+  catalog, P5-13, so that refusal does not exist). Relate, unrelate and supersede, with the relationship keys,
+  periods, identity, lineages and end indexes they keep, pass since Task 10 (decision P5-33), with rc6's checks and
+  texts and the same concurrency as the entity writes; until Task 11 evaluates a relationship's invariants, a
+  commit that adds an atom of a relationship with an enforced invariant is refused under that feature's gate text
+  where rc6 checks the atom, and a version-bound role stays refused.
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its

@@ -1,4 +1,4 @@
-"EXPECT: ok 39"
+"EXPECT: ok 43"
 "The entity writes of phase 5, Task 9 under concurrency: two transactions that write one cell conflict at commit as
  rc6's do (the conflict text and unit compared exactly), and a semantic operation records what rc6's records (the
  cells it reads and the three catalog roots whole, transactions.py semantic_operation :3469). The cases run on both
@@ -13,7 +13,9 @@
  transaction left active. These checks hold an operation open on the main thread and send the competing request from
  an actor, whose answer the main thread waits for: they are ordered by the wait, never by time.
 
- Last, the concurrency cases and the write cases run in the group and cluster modes, each compared with rc6's."
+ Last, the concurrency cases, the write cases and Task 10's relationship and lineage cases (groups 'relations' and
+ 'lineage', entity_relations_write.st and lineage_write.st) run in the group and cluster modes, each compared with
+ rc6's."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
@@ -30,9 +32,7 @@ EntityGroupCases >> _setDirectory: aPath database: aDatabaseName module: aModule
   space newDatabase: 'filler'.
   db := space newDatabase: aDatabaseName.
   db run: [:t | t installModule: aModuleName].
-  txs := Dictionary new.
-  labels := OrderedCollection new.
-  ^ self.
+  ^ self _setSteps.
 EntityCases subclass: #EntityClusterCases instanceVariableNames: 'kit'.
 EntityClusterCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   aPath asFileReference ensureCreateDirectory.
@@ -42,9 +42,7 @@ EntityClusterCases >> _setDirectory: aPath database: aDatabaseName module: aModu
   space := kit space: 'n0'.
   db := space newDatabase: aDatabaseName.
   db run: [:t | t installModule: aModuleName].
-  txs := Dictionary new.
-  labels := OrderedCollection new.
-  ^ self.
+  ^ self _setSteps.
 EntityClusterCases >> close
   kit shutdown.
 
@@ -105,7 +103,7 @@ Error subclass: #ResumableProbe.
 ResumableProbe >> isResumable
   ^ true.
 
-| c scratch tree refusal cases mine theirs writes space db tr s other inner later opText readText x name rawRecord
+| c scratch tree refusal cases mine theirs writes relations lineage space db tr s other inner later opText readText x name rawRecord
   nameOf shop answer t1 t2 items readerOf hooked futures expected ask seen box pending gate inside |
 c := Check new.
 refusal := [:aBlock | [aBlock value. 'no error'] on: Error do: [:e | e return: { e class name. e messageText }]].
@@ -398,10 +396,12 @@ c that: 'rc6 ran the cases of the group concurrency' is: (theirs notNil and: [th
   b := (theirs ifNil: [#()]) detect: [:x | x first = name] ifNone: [{ name. #('<missing>') }].
   c that: 'every step of the case ' , name , ' answers or refuses as rc6''s does'
     is: (EntityCases differences: { a } from: { b }) equals: #()].
-"=== the concurrency cases and the write cases (entity_writes.st's group 'writes') in the group and cluster modes ==="
+"=== the concurrency, write, relations and lineage cases in the group and cluster modes ==="
 writes := EntityCases rc6: cases group: 'writes'.
+relations := EntityCases rc6: cases group: 'relations'.
+lineage := EntityCases rc6: cases group: 'lineage'.
 { 'group' -> EntityGroupCases. 'cluster' -> EntityClusterCases } do: [:mode |
-  { 'concurrency' -> theirs. 'writes' -> writes } do: [:group | | modal |
+  { 'concurrency' -> theirs. 'writes' -> writes. 'relations' -> relations. 'lineage' -> lineage } do: [:group | | modal |
     modal := mode value run: cases group: group key in: tree , '/' , mode key , '-' , group key.
     c that: 'every step of every ' , group key , ' case answers or refuses as rc6''s does [' , mode key , ']'
       is: ((group value notNil and: [group value size = modal size])

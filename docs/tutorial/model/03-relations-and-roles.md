@@ -436,7 +436,8 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   example 2 sorts the widget's orders, before you compare it ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5 (0.7.0)
-of the rc6 parity programme.
+of the rc6 parity programme. From Smalltalk, `relate:with:` and `unrelate:with:` write a relationship since phase 5
+Task 10 (decision P5-33); a role declared with `binding="version"`, as `erp.Quote`'s recipient, waits for Task 11.
 Identified relationships are `proto_db`'s decision D108 and version-bound roles its `binding`
 (`proto_db/semantic/entities.py`, its docstring section `Versions and navigation`, at `v2.0.0rc6`). A miss on
 an entity raising `doesNotUnderstand:` is gate answer Q1 (spelling S3-A of

@@ -116,6 +116,11 @@ EntityCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   space := PBObjectSpace storage: (PBFileStorage path: aPath).
   db := space newDatabase: aDatabaseName.
   db run: [:t | t installModule: aModuleName].
+  ^ self _setSteps.
+
+"The state of a case's steps: its transactions, its labelled cells and its labelled versions (a subclass that opens
+ its space in another mode calls it too)."
+EntityCases >> _setSteps
   txs := Dictionary new.
   labels := OrderedCollection new.
   versions := Dictionary new.

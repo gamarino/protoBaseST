@@ -1,6 +1,6 @@
 "EXPECT: m12_x ok (3 checks)"
-"PENDING: phase 5 Task 10. Remove these two lines when the writes this program sends exist."
-'SKIP: pending phase 5 Task 10' displayNl.
+"PENDING: phase 5 Task 16. Remove these two lines when the writes this program sends exist."
+'SKIP: pending phase 5 Task 16' displayNl.
 Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.

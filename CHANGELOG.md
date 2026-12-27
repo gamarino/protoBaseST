@@ -7,6 +7,20 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Relationship writes pass the write gate** (phase 5, Task 10; decision P5-33). `relate:with:`, `unrelate:with:`
+  and `supersede:at:with:` of a transaction's session no longer answer the gate's `PBNotSupportedError` naming Task
+  10, and neither does a write that reaches a relationship key, a period, an identified relationship, a lineage or an
+  end index (`index_by`, a maintained key re-keyed by link and update). `relate:with:` answers the atom's version
+  (an identified atom's entity is its new cell); `supersede:at:with:` answers the successor's, linked to the atom in
+  their lineage. The outermost operation checks the periods of the records it wrote; a commit checks the
+  relationship keys of the ends it changed and refuses an atom of a relationship with an enforced invariant under
+  that feature's text (Task 11). An install that makes a stored relationship identified, or gives it a key its stored
+  atoms violate, is refused with rc6's text instead of the gate's. The feature `versionBinding` names Task 11. The
+  programs of chapter M12 skip until Task 16 (their writes meet enforced enumerations). `PBTransaction >>
+  _semanticChanges` answers the cells the running operation wrote. Entity-write cases gain the steps relate,
+  unrelate, supersede, lineage, entries and index-names; `tests/interop/st_relationship_writes_to_py.sh` crosses the
+  task scenario `task10_relationship_writes`.
+
 - **Entity writes pass the write gate** (phase 5, Task 9; decision P5-32). `create:with:`, `update:with:`,
   `link:role:to:` and `unlink:role:from:` of a transaction's session no longer answer the gate's
   `PBNotSupportedError` naming Task 9, and neither does a write that reaches a maintained aggregate; a write that

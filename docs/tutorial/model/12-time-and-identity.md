@@ -250,4 +250,7 @@ Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of
 - **A data type has no behaviour:** no intents, no maintained aggregates, no defaults. Code declares those.
 - **No class is built for a data type,** which is a deviation from `proto_db`.
 
-*For maintainers:* phase 5 Tasks 10 and 14; `typeOf:` is decision P5-24, the deviation P5-15.
+*For maintainers:* `relate:with:`, `unrelate:with:` and `supersede:at:with:` are written since phase 5 Task 10
+(decision P5-33); the chapter's programs also create entities of `erp_pricing` whose enumerations are checked from
+Task 16, and its realistic example binds a role by version (Task 11), so they skip until then. Data types are Task
+14; `typeOf:` is decision P5-24, the deviation P5-15.

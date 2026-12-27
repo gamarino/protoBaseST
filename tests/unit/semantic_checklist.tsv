@@ -65,8 +65,8 @@ test_semantic_relations.py::test_an_operation_after_a_commit_fails_before_its_bo
 test_semantic_relations.py::test_a_commit_or_abort_inside_a_semantic_operation_is_refused	deferred	11	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_role_typed_by_supertype_accepts_a_subtype	ported	tests/unit/entity_read_roles.st	rc6 test_role_typed_by_supertype_accepts_a_subtype: the rush order's cell and record
 test_semantic_relations.py::test_query_select_aggregate_and_residual	ported	tests/unit/semantic_query_aggregate.st	every aggregate query plan is rc6's: the conjuncts it indexed (explain, key order aside)
-test_semantic_relations.py::test_a_maintained_key_through_an_entity_role_is_rekeyed_by_link_and_update	deferred	10	a maintained key over an end is an end index, whose re-keying is Task 10's
-test_semantic_relations.py::test_a_member_attribute_index_and_a_refused_shape	deferred	10	its query reads records the same uncommitted transaction wrote (a pending read, Q5) and its link refusal is a write
+test_semantic_relations.py::test_a_maintained_key_through_an_entity_role_is_rekeyed_by_link_and_update	ported	tests/unit/entity_relations_write.st	test_a_maintained_key_through_an_entity_role_is_rekeyed_by_link_and_update
+test_semantic_relations.py::test_a_member_attribute_index_and_a_refused_shape	ported	tests/unit/entity_relations_write.st	test_a_member_attribute_index_and_a_refused_shape
 test_semantic_relations.py::test_a_query_from_another_thread_sees_a_semantic_operation_entirely_before_or_after	n/a	deviation: P5-32	another thread's query during an operation is refused where rc6 waits (refusal row in tests/unit/entity_writes_concurrency.st)
 test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_relations.py::test_a_missing_required_field_is_a_constraint_error_named_by_its_rule	deferred	11	a semantic write in direct mode (create, link, update, relate) and its rules
@@ -218,12 +218,12 @@ test_semantic_valid_time.py::test_the_validity_descriptor_checks_its_arguments	p
 test_semantic_valid_time.py::test_validity_on_a_relationship_without_identity_is_refused	ported	tests/unit/declarations.st	validity on a relationship without identity is refused
 test_semantic_valid_time.py::test_validity_that_is_not_a_validity_or_on_fields_of_another_kind_is_refused	ported	tests/unit/declarations.st	validity refuses a bound declared of another kind
 test_semantic_valid_time.py::test_a_period_is_inherited_and_never_redefined	ported	tests/unit/catalog_model.st	rc6 test_a_period_is_inherited_and_never_redefined
-test_semantic_valid_time.py::test_an_install_that_gives_a_stored_type_a_period_is_refused_while_it_has_records	deferred	10	an install refused over stored records of the type, an install write
+test_semantic_valid_time.py::test_an_install_that_gives_a_stored_type_a_period_is_refused_while_it_has_records	ported	tests/unit/lineage_write.st	test_an_install_that_gives_a_stored_type_a_period_is_refused_while_it_has_records
 test_semantic_valid_time.py::test_a_period_needs_its_start_and_ends_after_it	deferred	16	create and update refuse a period without a start or ending first
 test_semantic_valid_time.py::test_two_atoms_of_one_key_value_may_not_have_overlapping_periods	deferred	16	writes refused for overlapping periods of one key value
 test_semantic_valid_time.py::test_a_correction_is_an_update_and_a_change_in_the_world_is_a_supersede	deferred	16	update and supersede of a record with a period, writes
 test_semantic_valid_time.py::test_supersede_keeps_a_closed_end_and_checks_the_instant	deferred	16	supersede of a record with a period checks the instant, a write
-test_semantic_valid_time.py::test_supersede_refuses_an_entity_and_a_type_without_a_period	deferred	10	supersede refuses an entity or a type without a period, a write
+test_semantic_valid_time.py::test_supersede_refuses_an_entity_and_a_type_without_a_period	ported	tests/unit/lineage_write.st	test_supersede_refuses_an_entity_and_a_type_without_a_period
 test_semantic_valid_time.py::test_valid_at_keeps_the_records_whose_period_holds_the_date	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_valid_at_leaves_types_without_a_period_alone	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_valid_at_composes_with_as_of	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
@@ -274,22 +274,22 @@ test_semantic_relationship_identity.py::test_describe_states_identity	ported	tes
 test_semantic_relationship_identity.py::test_a_subtype_inherits_identity	ported	tests/unit/catalog_model.st	rc6 test_a_subtype_inherits_identity
 test_semantic_relationship_identity.py::test_a_subtype_agrees_with_its_supertype_on_identity	ported	tests/unit/catalog_model.st	rc6 test_a_subtype_agrees_with_its_supertype_on_identity
 test_semantic_relationship_identity.py::test_an_entity_type_cannot_be_identified	ported	tests/unit/declarations.st	identified on an entity is refused
-test_semantic_relationship_identity.py::test_an_install_that_makes_a_stored_relationship_identified_is_refused_while_it_has_atoms	deferred	10	an install refused over stored atoms, an install write
+test_semantic_relationship_identity.py::test_an_install_that_makes_a_stored_relationship_identified_is_refused_while_it_has_atoms	ported	tests/unit/entity_relations_write.st	test_an_install_that_makes_a_stored_relationship_identified_is_refused_while_it_has_atoms
 test_semantic_relationship_identity.py::test_a_new_relationship_may_be_identified_on_a_database_without_it	ported	tests/unit/catalog_model.st	rc6 test_a_new_relationship_may_be_identified_on_a_database_without_it
 test_semantic_relationship_identity.py::test_a_relation_cannot_become_an_identified_relationship_by_migration	deferred	15	declare_migration refused for a relation to identified relationship, a write
 test_semantic_relationship_rules.py::test_relate_refuses_an_atom_that_violates_a_structural_invariant	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_an_atom_cannot_be_updated_so_a_valid_atom_stays_valid	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_describe_and_the_verbalization_call_an_enforced_relationship_rule_structural	ported	tests/unit/agent_fail_closed.st	every call answers as rc6's (compare_semantic.py --strict)
-test_semantic_relationship_rules.py::test_an_install_adding_a_structural_invariant_audits_the_stored_atoms	deferred	10	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_an_install_adding_a_structural_invariant_audits_the_stored_atoms	deferred	11	the install audit of a structural invariant over stored relationship atoms evaluates the rule (rules.evaluate_rule), which is Task 11 (decision P5-33)
 test_semantic_relationship_rules.py::test_an_install_adding_a_structural_invariant_over_conforming_atoms_is_accepted	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
-test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_install	deferred	10	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_install	deferred	11	the install audit of a structural invariant over stored relationship atoms evaluates the rule (rules.evaluate_rule), which is Task 11 (decision P5-33)
 test_semantic_relationship_rules.py::test_an_atom_related_before_the_install_in_its_transaction_meets_the_added_invariant	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_a_relationship_invariant_through_a_role_into_another_entity_is_refused_at_composition	ported	tests/unit/catalog_model.st	rc6 test_a_relationship_invariant_through_a_role_into_another_entity_is_refused_at_composition
 test_semantic_relationship_rules.py::test_unrelate_removes_an_atom_from_every_end_by_its_version	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_unrelate_names_an_atom_by_its_roles_and_fields	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_unrelate_is_refused_under_a_lower_bound	deferred	16	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_concurrent_relate_and_unrelate_of_one_owner_conflict	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
-test_semantic_relationship_rules.py::test_the_refused_install_is_repaired_with_unrelate	deferred	10	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_the_refused_install_is_repaired_with_unrelate	deferred	11	the install audit of a structural invariant over stored relationship atoms evaluates the rule (rules.evaluate_rule), which is Task 11 (decision P5-33)
 test_semantic_relationship_rules.py::test_an_intent_unrelates_through_its_context	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_agents_cannot_unrelate	deferred	phase-6	the MCP server's tool list and the agent's write operations are phase 6
 test_semantic_relationship_rules.py::test_unrelate_by_version_after_a_rename_of_the_relationship	deferred	15	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
@@ -301,7 +301,7 @@ test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflict
 test_semantic_relationship_rules.py::test_a_warned_relationship_rule_reads_as_described_and_a_promotion_audits_it	deferred	15	a warned relationship rule installed and promoted with its audit, writes
 test_semantic_relationship_rules.py::test_an_install_restating_a_stored_unmarked_invariant_audits_the_atoms	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
 test_semantic_relationship_rules.py::test_a_restating_install_binds_the_atoms_its_transaction_relates	deferred	11	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
-test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_restating_install	deferred	10	relationship invariants enforced on relate, update, unrelate, installs or promotions, writes
+test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_restating_install	deferred	11	the install audit of a structural invariant over stored relationship atoms evaluates the rule (rules.evaluate_rule), which is Task 11 (decision P5-33)
 test_semantic_relationship_rules.py::test_describe_shows_the_level_not_the_enforcement_markers	ported	tests/unit/catalog_model.st	rc6 test_describe_shows_the_level_not_the_enforcement_markers
 test_semantic_relationship_rules.py::test_a_field_named_stored_reads_on_an_atom_version	ported	tests/unit/entity_read_fields.st	rc6 test_a_field_named_stored_reads_on_an_atom_version: a version adds no public message stored
 test_semantic_rules.py::test_a_warned_rule_never_refuses_and_reports_the_violation	deferred	12	rule levels checked at commit with commit reports and statements, writes

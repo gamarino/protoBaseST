@@ -16,8 +16,8 @@
  same space: the two refusals are compared by tests/unit/_rc6refusal.st. Every enabled branch of audit_install and
  check_installed (fix round 1) is pinned the same way over an audit space rc6 writes with the gate modules
  (tests/fixtures/modules/gate_fixtures.st, tests/interop/rc6_gate_fixtures.py, py_rc6_gate_space.py write-audit):
- the period, unstored-aggregate, end lower bound and value-type branches through installs, the gated #keys,
- #identity and #relationshipInvariants refusals (P5-30 (5)) through installs rc6 evaluates, and the branches no
+ the period, unstored-aggregate, end lower bound, value-type and (since Task 10, P5-33) identity and key branches
+ through installs, the gated #relationshipInvariants refusal (P5-30 (5)) through an install rc6 evaluates, and the branches no
  install reaches (_audit_identity's no longer identified, _check_key_storage, check_installed's value type) at
  function level. Without the rc6 venv those rows skip.
  The concurrent installs (test_semantic_install_concurrency.py) and the catalog merged under the root against a
@@ -380,21 +380,26 @@ space close.
       sp close.
       err].
     gateText := [:aFeature | PBSemanticWriteGate textOf: { aFeature }].
-    #('gate_period' 'gate_counted' 'gate_lower' 'gate_typed') do: [:aModule | | ours theirs |
+    "gate_identified is ported since Task 10 (_audit_identity, the in-ends count, decision P5-33)."
+    #('gate_period' 'gate_counted' 'gate_lower' 'gate_typed' 'gate_identified') do: [:aModule | | ours theirs |
       ours := oursOf value: aModule.
       theirs := rc6Of value: aModule.
       c that: 'audit_install branch ' , aModule , ': refused at the call with rc6''s class and text'
         is: { ours notNil and: [theirs notNil].
           (ours isNil or: [theirs isNil]) ifTrue: [nil] ifFalse: [Rc6Refusal differenceOf: ours from: theirs] }
         equals: #(true nil)].
-    #( #('gate_identified' #identity) #('gate_keyed' #keys) #('gate_bond_rule' #relationshipInvariants) ) do: [:pair | | ours theirs |
+    "gate_keyed is ported since Task 10 (_audit_keys over the stored atoms, decision P5-33): no two stored atoms share
+     the key, so it lands on both sides."
+    c that: 'audit_install branch gate_keyed: the key audit over the stored atoms finds no violation on both sides'
+      is: { oursOf value: 'gate_keyed'. rc6Of value: 'gate_keyed' } equals: #(nil nil).
+    #( #('gate_bond_rule' #relationshipInvariants) ) do: [:pair | | ours theirs |
       ours := oursOf value: pair first.
       theirs := rc6Of value: pair first.
       c that: 'audit_install branch ' , pair first , ': refused under the feature #' , pair last , ' over stored atoms (P5-30 (5)); rc6 evaluates it'
         is: { ours isNil ifTrue: [nil] ifFalse: [ours class name , ': ' , ours messageText].
           theirs isNil ifTrue: ['lands'] ifFalse: [theirs at: 'class'] }
         equals: { 'PBNotSupportedError: ' , (gateText value: pair last).
-          pair first = 'gate_identified' ifTrue: ['ProtoValidationError'] ifFalse: ['lands'] }].
+          'lands' }].
     c that: 'an extension''s identified false is no statement: gate_unidentified installs on both sides'
       is: { oursOf value: 'gate_unidentified'. rc6Of value: 'gate_unidentified' } equals: #(nil nil).
     "_audit_identity, atoms in cells: gate.Link made no longer identified, at function level over the stored catalog."
