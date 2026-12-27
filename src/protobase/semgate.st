@@ -14,7 +14,7 @@
  - A statement key: { operation. kind }, for the five statement operations (propose, accept, replace, retract,
    withdraw) by every kind of rc6's STATEMENT_KINDS (statements.py:111): each kind is ported by its own task.
  - A feature key: { feature } (a one-element Array), a feature of the model a write can reach (an invariant, a
-   bound, a key, a period, ...): the operations of Tasks 9 and 10 are enabled first over models without them, and
+   bound, a key, a period, a maintained aggregate, an end index, ...): the operations of Tasks 9 and 10 are enabled first over models without them, and
    each feature is enabled by the task that ports its check.
  In phase 5, Task 6 every row is #refused; each later task flips its own rows in this table, and the table test
  (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
@@ -93,6 +93,8 @@ PBSemanticWriteGate class >> _featureRows
     { #identity. 'semantic/entities.py:1731 Operations.relate of an identified relationship (D108)'. 10 }.
     { #lineage. 'semantic/entities.py:1835 link_lineage and :1099 _bounds'. 10 }.
     { #versionBinding. 'semantic/entities.py:1266 Operations._bound and transactions.py:3607 set_semantic_field_version'. 10 }.
+    { #maintainedAggregate. 'semantic/entities.py:1254 _write and _propagate of the maintained aggregates (computed_stored), :609 has_aggregates_over'. 9 }.
+    { #endIndex. 'semantic/entities.py:1700-1706 _rekey of the end indexes (index_by, R262), :388'. 10 }.
     { #migrations. 'semantic/entities.py:553 check_not_retired and the aliases of a rename'. 15 }.
     { #dataExtensions. 'semantic/statements.py:626 mark_data_extension'. 13 }.
     { #dataTypes. 'semantic/statements.py:609 _check_data_type'. 14 } }.
@@ -173,11 +175,19 @@ PBSemanticWriteGate class >> check: aStatementOperation kind: aKind in: aModel t
 
 "=== the features a write reaches =================================================="
 
-"The feature keys ({ feature }) a write of anOperation about aTypeName reaches in aModel, in table order: the
- features declared on aTypeName and on each of its ancestors (PBComposition linearizationOf:in:), and a
- disjointness declared on either side (controller ruling, Task 1 review: a type another type declares disjoint
- with reaches #disjoint as the declaring type does). A write with no type, or about a type aModel does not hold,
- reaches none (the operation's own checks refuse an unknown type). Read from the verified model:
+"The feature keys ({ feature }) a write of anOperation about aTypeName reaches in aModel, in table order. A write
+ reaches the features declared on aTypeName and on each of its ancestors (PBComposition linearizationOf:in:), a
+ disjointness declared on either side (controller ruling, Task 1 review), and, over one role step, the features of
+ every type a role or attribute of the written type or its ancestors targets, with that target's ancestors: rc6's
+ writes act on the other side of a role (controller ruling, Task 6 review: create and link check the target's
+ inverse end, entities.py:1592-1597 and :1725-1727; _apply_link rewrites the target's cell, :1709-1714;
+ check_commit, constraints.py:211, checks cardinality, relationship invariants and the warned and audited rules of
+ every touched entity, targets included). Besides, #maintainedAggregate when a maintained aggregate
+ (computed_stored) is kept by the written type, by one of its targets, or by a type over an end whose target is
+ the written type or an ancestor of it (entities.py:1254-1257 _write and _propagate, :609 has_aggregates_over); and
+ #endIndex when an element of the written type or of a target type declares index_by (the end indexes a write
+ re-keys, :1700-1706). A write with no type, or about a type aModel does not hold, reaches none (the operation's
+ own checks refuse an unknown type). Read from the verified model:
  - #abstract, #complete, #periods (validity), #identity (identified): the entity's own flags.
  - #invariants: a constraint not declared enforced=False; #relationshipInvariants besides when the entity has
    roles. #warnedRules, #auditedRules: a constraint declared enforced=False with that level (a described rule of
@@ -190,17 +200,50 @@ PBSemanticWriteGate class >> check: aStatementOperation kind: aKind in: aModel t
  - #dataTypes, #dataExtensions: an entity, or an element, declared by a data module (PBStatements
    isDataDeclared:)."
 PBSemanticWriteGate class >> featuresReachedBy: anOperation in: aModel for: aTypeName
-  | entities lineage found |
+  | entities lineage reached found |
   (aModel isNil or: [aTypeName isNil]) ifTrue: [^ #()].
   entities := aModel at: 'entities' ifAbsent: [nil].
   (entities isNil or: [(entities includesKey: aTypeName) not]) ifTrue: [^ #()].
   lineage := PBComposition linearizationOf: aTypeName in: aModel.
+  "The types the write reaches: the lineage, then every target of a role or attribute of the lineage, with its
+   own lineage (one role step)."
+  reached := OrderedCollection withAll: lineage.
+  lineage do: [:name |
+    (self _elementsOf: (entities at: name)) do: [:element |
+      | target |
+      target := element at: 'target' ifAbsent: [nil].
+      (target notNil and: [entities includesKey: target]) ifTrue: [
+        (PBComposition linearizationOf: target in: aModel) do: [:each |
+          (reached includes: each) ifFalse: [reached add: each]]]]].
   found := Set new.
-  lineage do: [:name | self _featuresOf: (entities at: name) in: aModel entities: entities into: found].
+  reached do: [:name | self _featuresOf: (entities at: name) in: aModel entities: entities into: found].
   entities keysAndValuesDo: [:name :entity |
     ((entity at: 'disjoint_with' ifAbsent: [#()]) ifNil: [#()]) asArray do: [:other |
-      (lineage includes: other) ifTrue: [found add: #disjoint]]].
+      (lineage includes: other) ifTrue: [found add: #disjoint]].
+    (self _elementsOf: entity) do: [:element |
+      (element at: 'kind' ifAbsent: [nil]) = 'computed_stored' ifTrue: [
+        ((reached includes: name) or: [self _aggregate: element of: entity over: lineage])
+          ifTrue: [found add: #maintainedAggregate]]]].
   ^ (self _featureRows select: [:row | found includes: row first]) collect: [:row | { row first }].
+
+"The elements of anEntity: its attributes, roles and elements, as the verified model and a composed model hold them."
+PBSemanticWriteGate class >> _elementsOf: anEntity
+  | out |
+  out := OrderedCollection new.
+  #('attributes' 'roles' 'elements') do: [:key |
+    out addAll: ((anEntity at: key ifAbsent: [#()]) ifNil: [#()]) asArray].
+  ^ out.
+
+"Whether the maintained aggregate anElement (computed_stored) of anEntity is kept over an end whose target is one
+ of the types of aLineage (rc6 aggregates_over: the expression's second item names the end)."
+PBSemanticWriteGate class >> _aggregate: anElement of: anEntity over: aLineage
+  | ast end endElement |
+  ast := ((anElement at: 'expression' ifAbsent: [nil]) ifNil: [PBItemMap new]) at: 'ast' ifAbsent: [nil].
+  (ast isNil or: [ast isString or: [ast size < 2]]) ifTrue: [^ false].
+  end := ast at: 2.
+  endElement := (self _elementsOf: anEntity) detect: [:each | (each at: 'name' ifAbsent: [nil]) = end] ifNone: [nil].
+  endElement isNil ifTrue: [^ false].
+  ^ aLineage includes: (endElement at: 'target' ifAbsent: [nil]).
 
 PBSemanticWriteGate class >> _truthy: aValue
   ^ PBComposition _truthy: aValue.
@@ -225,9 +268,8 @@ PBSemanticWriteGate class >> _featuresOf: anEntity in: aModel entities: theEntit
       ifFalse: [
         aSet add: #invariants.
         relationship ifTrue: [aSet add: #relationshipInvariants]]].
-  #('attributes' 'roles' 'elements') do: [:key |
-    ((anEntity at: key ifAbsent: [#()]) ifNil: [#()]) asArray do: [:element |
-      self _featuresOfElement: element in: aModel entities: theEntities into: aSet]].
+  (self _elementsOf: anEntity) do: [:element |
+    self _featuresOfElement: element in: aModel entities: theEntities into: aSet].
 
 PBSemanticWriteGate class >> _featuresOfElement: anElement in: aModel entities: theEntities into: aSet
   | target binding |
@@ -237,6 +279,7 @@ PBSemanticWriteGate class >> _featuresOfElement: anElement in: aModel entities: 
     (cardinality notNil and: [(#('one' 'many' '0..1' '1..*') includes: cardinality) not]) ifTrue: [aSet add: #bounds]].
   (PBComposition valuesEnforced: aModel element: anElement) ifTrue: [aSet add: #enumerations].
   (self _truthy: (anElement at: 'transitions' ifAbsent: [nil])) ifTrue: [aSet add: #transitions].
+  (self _truthy: (anElement at: 'index_by' ifAbsent: [nil])) ifTrue: [aSet add: #endIndex].
   binding := anElement at: 'binding' ifAbsent: [nil].
   binding = 'lineage' ifTrue: [aSet add: #lineage].
   binding = 'version' ifTrue: [aSet add: #versionBinding].

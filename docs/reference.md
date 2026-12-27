@@ -2466,7 +2466,9 @@ tasks that write them (7 and 13).
 text, "A semantic session over Snapshot('<db>', version=<n>) is read-only; write in a transaction
 (Database.new_transaction)". Through a transaction's session, after the transaction's active check, each passes the
 write gate below; so do `PBTransaction >> installModule:`, `setCatalogObject:to:`, `PBDatabase >>
-backfill:attributedTo:batch:`, `PBObjectSpace >> acceptPolicy:` and `PBBoundIntent >> invoke:` (after binding).
+backfill:attributedTo:batch:` and `PBObjectSpace >> acceptPolicy:`. `PBBoundIntent >> invoke:` binds, then calls
+the session that read the version (`invoke:on:with:`, as rc6's BoundIntent calls session.invoke): a snapshot's
+version is the read-only `PBUserError`, a transaction's passes the gate.
 
 **The write gate: PBSemanticWriteGate** (`src/protobase/semgate.st`; decision P5-2). rc6 checks a semantic write at
 each operation and at commit (`transactions.py:3580` `_check_semantic_commit`, `semantic/constraints.py:211`
@@ -2474,7 +2476,7 @@ check_commit); until a task of phase 5 ports a check, every write it guards is r
 `PBNotSupportedError semanticGateText:task:`, naming the rc6 check and the task. The gate is one constant table, a
 row `{ key. state. rc6 check. task }` per key: each S5-W operation (a Symbol: `#create`, `#installModule`, ...), each
 statement operation by kind (`{ #propose. 'definition' }`, the five operations by the 19 kinds of rc6's
-`STATEMENT_KINDS`), and each model feature a write reaches (`{ #invariants }`, ...). An operation passes only when its
+`STATEMENT_KINDS`), and each model feature a write reaches (`{ #invariants }`, ..., `{ #maintainedAggregate }`, `{ #endIndex }`: 20). An operation passes only when its
 own key and every feature its write reaches are `#enabled`; a statement operation whose statement is not known (an
 id that names none) needs every kind of its operation enabled. Every row is `#refused` in Task 6; each later task
 enables its own rows.
@@ -2490,7 +2492,8 @@ enables its own rows.
 | `#reclassify`, `#proposeType` | 14 | `semantic/entities.py:2017`; `semantic/session.py:357` declare_type |
 | `#proposeMigration`, `#promote`, `#backfill` | 15 | `semantic/session.py:324`, `semantic/migrations.py:1389`; `session.py:1106`, `migrations.py:2072`; `migrations.py:1848` |
 | `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query; 14 data_type; 15 migration; 13 every other kind | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
-| `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #versionBinding }` | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1266` |
+| `{ #maintainedAggregate }` | 9 | `semantic/entities.py:1254` _write and _propagate (computed_stored), `:609` |
+| `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #versionBinding }`, `{ #endIndex }` | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1266`, `:1700-1706` (index_by) |
 | `{ #invariants }`, `{ #relationshipInvariants }` | 11 | `semantic/constraints.py:203`, `:610` |
 | `{ #warnedRules }`, `{ #auditedRules }` | 12 | `semantic/rules.py:162` commit_reports |
 | `{ #dataExtensions }` | 13 | `semantic/statements.py:626` |
@@ -2503,7 +2506,7 @@ enables its own rows.
 | `PBSemanticWriteGate class >> table` | The rows, operations then statement pairs then features. |
 | `check: anOperation in: aModel for: aTypeName` | `PBNotSupportedError` with the first refused key's text: the operation's, then each feature the write reaches; a nil model (none) or a nil type name reaches no feature. |
 | `check: aStatementOperation kind: aKind in: aModel` | The same for `{ aStatementOperation. aKind }`; a nil kind, or one that is not one of rc6's kinds, checks every kind of the operation. |
-| `featuresReachedBy: anOperation in: aModel for: aTypeName` | The feature keys of the type and its ancestors (C3 linearization) in table order, and `{ #disjoint }` when the type or any type that declares it disjoint does. |
+| `featuresReachedBy: anOperation in: aModel for: aTypeName` | The feature keys, in table order, of the type and its ancestors (C3 linearization) and, over one role step, of every type a role or attribute of them targets with that target's ancestors (rc6 checks the other side of a role: its inverse end, its invariants and rules); `{ #disjoint }` when the type or any type that declares it disjoint does; `{ #maintainedAggregate }` when an aggregate (computed_stored) is kept over an end targeting the type, or by a reached type; `{ #endIndex }` when a reached type's element declares index_by. |
 | `textOf: aKey`, `keyName: aKey`, `statementKinds`, `statementOperations`, `taskOfKind: aKind` | The refusal text of a key; its name; rc6's 19 kinds; the five operations; the task of a kind. |
 | `table: aTable enabling: keys`, `check:in:for:table:`, `check:kind:in:table:` | A test copy of the table with some keys enabled, and the checks over it. |
 
@@ -2590,7 +2593,7 @@ with messages. A front end over the version's `PBSemanticSession`: every answer 
 | `anAnswer rows`, `query`, `version`, `versionRef`, `diagnostics`, `caveats`, `explain`, `terms`, `asDictionary` | rc6's answer keys (an absent one an empty Array); `version` an Integer. A grouped row's `'group'` is an Array (an entity's value its handle, a missing one `nil`); its operation key is absent when nothing contributes (P3-40). |
 | `aDescription attributeNamed:`, `roleNamed:`, `intentNamed:`, `attributes`, `roles`, `intents`, `constraints`, `typeName`, `kind`, `meaning`, `label`, `provenance`, `notes`, `migrations`, `at:`, `asDictionary` | rc6's describe, read by key (relations are among `attributes`, a relationship type's roles under `roles`); an absent key `nil`, `migrations` an empty Array; values are copies. |
 | `anElement name`, `kind`, `unit`, `provenance`, `meaning`, `ast`, `at:`, `asDictionary` | One element: `ast` is `expression['ast']` (`nil` without an expression), an absent key `nil`. |
-| `aVersion <intent name>` → `PBBoundIntent`: `name`, `version`, `intent`, `bind: aPBCall`, `invoke: aPBCall` | rc6's `BoundIntent` (P3-37): `bind:` binds a call's arguments with rc6's texts; `invoke:` binds, then passes the write gate under `#invoke` (`PBSemanticWriteGate`), refused until phase 5, Task 11. |
+| `aVersion <intent name>` → `PBBoundIntent`: `name`, `version`, `intent`, `bind: aPBCall`, `invoke: aPBCall` | rc6's `BoundIntent` (P3-37): `bind:` binds a call's arguments with rc6's texts; `invoke:` binds, then invokes through the session that read the version (`PBSemanticSession >> invoke:on:with:`): over a snapshot rc6's read-only `PBUserError`, over a transaction the write gate under `#invoke` (refused until phase 5, Task 11). |
 | `AnExtensionClass describe: aSnapshot`, `describe` | The type declaration's `PBDescription` in that snapshot; anything but a `PBSnapshot` is `PBUserError` "<Class> describe: takes a read snapshot (a PBSnapshot): ..." (P3-41, a row of `rc6_refusal_texts.tsv`). |
 
 Tests: `tests/unit/model_view.st` (the spelling's trees; the class side describe refusal compared whole; the reads of

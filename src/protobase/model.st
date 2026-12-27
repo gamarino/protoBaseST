@@ -376,13 +376,13 @@ PBBoundIntent >> intent  ^ intent.
 PBBoundIntent >> bind: aPBCall
   ^ intent bind: aPBCall.
 
-"Binds aPBCall, then passes the write gate under the key #invoke (PBSemanticWriteGate, semgate.st; decision
- P5-2): invoking an intent runs it through a session that writes, which rc6 checks semantically
- (semantic/entities.py:2113 Operations.invoke and semantic/constraints.py:621 requires_error), refused until
- phase 5, Task 11 ports those checks."
+"Binds aPBCall, then invokes the intent through the session the version was read by (rc6 BoundIntent.__call__,
+ entities.py:742: _arguments, then session.invoke): PBSemanticSession >> invoke:on:with:, so a version a snapshot's
+ session read is rc6's read-only PBUserError, and one a transaction's session read passes the write gate under
+ #invoke with the features its type reaches (PBSemanticWriteGate, semgate.st; refused until phase 5, Task 11)."
 PBBoundIntent >> invoke: aPBCall
   self bind: aPBCall.
-  ^ PBSemanticWriteGate check: #invoke in: nil for: nil.
+  ^ version _reader session invoke: intent name on: version with: aPBCall.
 
 PBBoundIntent >> printOn: aStream
   aStream nextPutAll: 'PBBoundIntent('; print: intent name; nextPutAll: ' of '; print: version; nextPut: $).

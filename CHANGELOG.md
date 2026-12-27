@@ -12,7 +12,11 @@ towards 0.7.0. Entries are per task, newest first.
   record in the transaction's read set what rc6 records (R22.semantic). `PBNotSupportedError semanticGateText:`
   is replaced by `semanticGateText: aCheck task: aTaskOrReason`, whose text names the task of phase 5 that ports
   the check instead of "from phase 5 (0.7.0)"; `PBSemanticSession class >> gatedSessionCheck` and `PBBoundIntent
-  class >> gatedInvokeCheck` are retired, and `PBBoundIntent >> invoke:` is refused under the gate's `#invoke`.
+  class >> gatedInvokeCheck` are retired, and `PBBoundIntent >> invoke:` invokes through the session that read the
+  version (`invoke:on:with:`): a snapshot's version answers rc6's read-only `PBUserError`, a transaction's passes the
+  gate under `#invoke`. A write reaches the features of its type, of the types its roles target (one step) and the
+  maintained aggregates and end indexes it touches (feature keys `#maintainedAggregate`, Task 9, and `#endIndex`,
+  Task 10).
   `PBDatabaseRoot class >> persistedFields` lists `attribution`. The test seam `PBDatabase >>
   _transactionDo:caller:willRetry:` takes the attribution (`_transactionDo:caller:willRetry:attribution:`).
 

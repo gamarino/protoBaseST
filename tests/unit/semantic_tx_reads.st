@@ -138,18 +138,18 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/reads').
      sn statementView: nil. sn reports. sn writeReports }.
  c that: 'version answers the number and the reference of the version the transaction started from'
    is: s version equals: sn version.
- c that: 'the catalog, statements and reports of a transaction''s own session are reserved roots, read outside the model (R37): nothing recorded'
-   is: (units value: tr) equals: #().
+ c that: 'the catalog, statements and reports of a transaction''s own session are reserved roots, read outside the model (R37): no unit and no range recorded'
+   is: { units value: tr. tr _readLog ranges isEmpty } equals: { #(). true }.
  tr abort.
  "rc6 test_semantic_describe_from_snapshot_records_nothing: a snapshot's describe and query, then the describe of
-  A's own session, record nothing in A; a concurrent change of an entity the snapshot's query reached lets A commit."
+  A's own session, record nothing in A, neither a unit nor a range (rc6 reads(a) == (frozenset(), frozenset())); a concurrent change of an entity the snapshot's query reached lets A commit."
  tr := db newTransaction.
  sn := (db snapshotAt: tr snapshotRef) semanticSession.
  c that: 'rc6 test_semantic_describe_from_snapshot_records_nothing'
    is: { (sn describe: 'erp.Opportunity') notNil. (names value: (sn query: (viaAnn value: #()))) size.
-     (tr semanticSession describe: 'erp.Opportunity') notNil. units value: tr.
+     (tr semanticSession describe: 'erp.Opportunity') notNil. units value: tr. tr _readLog ranges isEmpty.
      bump value: support name. conflictUnit value: tr }
-   equals: { true. 2. true. #(). nil. nil }.
+   equals: { true. 2. true. #(). true. nil. nil }.
  "rc6 test_semantic_query_read_then_concurrent_change_conflicts (R22.semantic): a query through A's session reads
   the user's cell and the cell of every opportunity it follows; a change of the one it answers conflicts on that
   cell; a change of a cell it did not reach (the person) lets A commit."

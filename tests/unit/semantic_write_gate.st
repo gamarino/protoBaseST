@@ -1,4 +1,4 @@
-"EXPECT: ok 85"
+"EXPECT: ok 87"
 "The feature-scoped write gate (decision P5-2; plan phase 5, Task 6; pre-flight F1, F2, F6, F21, F22), and the
  writes of records of formats 5 and 8 (phase 5, Task 5; pre-flight F28).
 
@@ -8,17 +8,21 @@
  per model feature a write can reach, each #refused or #enabled with the rc6 check behind it and the phase-5 task
  that ports it. The table is pinned here against an independent list (F22): the S5-W write operations of the plan
  and of docs/reference.md, the five statement operations by rc6's own STATEMENT_KINDS (read from the rc6 venv),
- and the model features of P5-2 and the plan's enabling rules, each with the task the plan names; never against
+ and the model features of P5-2, the Task 6 review and the plan's enabling rules, each with the task the plan names; never against
  the table's own literal. Each refused operation is refused through its public selector with the table's text,
  PBNotSupportedError semanticGateText:task: (F21), which names the rc6 check and the task; a write over a
  snapshot's session is rc6's PBUserError first (session.py _transaction: a session over a snapshot is
  read-only). The features a write reaches (PBSemanticWriteGate featuresReachedBy:in:for:) are read from the
- model: the features declared on the written type and its ancestors, and a disjointness either side declares
- (controller ruling, Task 1 review), checked over a model of one type per feature; with an operation enabled in a
+ model: the features declared on the written type and its ancestors, a disjointness either side declares
+ (controller ruling, Task 1 review), and over one role step the features of every target type, a maintained
+ aggregate over the type and an end index (controller ruling, Task 6 review), checked over a model of one type per
+ feature; with an operation enabled in a
  test copy of the table, a write that reaches a refused feature is refused with that feature's text.
 
  A session over a transaction is no longer refused (phase 5, Task 6; its reads: semantic_tx_reads.st). The
- invocation of an intent (PBBoundIntent >> invoke:, P3-37) binds, then is refused under the key #invoke.
+ invocation of an intent (PBBoundIntent >> invoke:, P3-37) binds, then goes through the session that read the
+ version (rc6 BoundIntent calls session.invoke): over a snapshot the read-only PBUserError, over a transaction
+ the gate under #invoke.
 
  Over a space proto_db v2.0.0rc6 wrote (../interop/_rc6_gate_space.sh write: database erp, erp_model installed, a
  user, a person and an opportunity created through rc6's semantic session; its root is version 8): every gated
@@ -60,10 +64,12 @@ statementOps := #('propose' 'accept' 'replace' 'retract' 'withdraw').
 "F2: Task 12 the rule kinds and verified queries, Task 14 data_type, Task 15 migration, Task 13 every other kind."
 kindTask := [:k | (#('rule_level' 'rule_exception' 'verified_query') includes: k) ifTrue: [12]
   ifFalse: [k = 'migration' ifTrue: [15] ifFalse: [k = 'data_type' ifTrue: [14] ifFalse: [13]]]].
-"P5-2 and F1: the features, with their owners (Tasks 10, 11, 12, 13, 14, 15 and 16's enabling rules)."
+"P5-2 and F1: the features, with their owners (Tasks 9 to 16's enabling rules); the maintained aggregates (Task 9)
+ and the end indexes (Task 10) by the controller's ruling of the Task 6 review."
 features := { 'invariants' -> 11. 'relationshipInvariants' -> 11. 'warnedRules' -> 12. 'auditedRules' -> 12.
   'abstract' -> 16. 'complete' -> 16. 'disjoint' -> 16. 'bounds' -> 16. 'enumerations' -> 16. 'transitions' -> 16.
   'keys' -> 10. 'periods' -> 10. 'identity' -> 10. 'lineage' -> 10. 'versionBinding' -> 10. 'migrations' -> 15.
+  'maintainedAggregate' -> 9. 'endIndex' -> 10.
   'dataExtensions' -> 13. 'dataTypes' -> 14 }.
 table := PBSemanticWriteGate table.
 names := [:rows | ((rows collect: [:row | (PBSemanticWriteGate keyName: row first) -> (row at: 4)]) asArray
@@ -119,15 +125,30 @@ model := ent value: {
     'm.Migrated' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'n'. 'kind' -> 'field'. 'aliases' -> #('old') } } }).
     'm.DataType' -> (ent value: { 'provenance' -> #('data:module' 'stmt#00') }).
     'm.DataExt' -> (ent value: { 'provenance' -> #('code'). 'attributes' -> { ent value: { 'name' -> 'x'. 'kind' -> 'field'.
-      'provenance' -> #('data:module' 'stmt#01') } } }) }) }.
+      'provenance' -> #('data:module' 'stmt#01') } } }).
+    'm.Owner' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'checked'. 'target' -> 'm.Inv'. 'cardinality' -> 'one' } } }).
+    'm.Holder' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'held'. 'target' -> 'm.Held'. 'cardinality' -> 'one'.
+      'inverse' -> 'holders' } } }).
+    'm.Held' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'holders'. 'target' -> 'm.Holder'. 'cardinality' -> '1..3'.
+      'inverse' -> 'held' } } }).
+    'm.Total' -> (ent value: { 'attributes' -> {
+      ent value: { 'name' -> 'lines'. 'target' -> 'm.Line'. 'cardinality' -> 'many' }.
+      ent value: { 'name' -> 'total'. 'kind' -> 'computed_stored'. 'expression' -> (ent value: { 'ast' -> #('sum' 'lines' 'amount') }) } } }).
+    'm.Line' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'amount'. 'kind' -> 'field'. 'value_type' -> 'int' } } }).
+    'm.Indexed' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'items'. 'target' -> 'm.Item'. 'cardinality' -> 'many'.
+      'inverse' -> 'owner'. 'index_by' -> #('name') } } }).
+    'm.Item' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'owner'. 'target' -> 'm.Indexed'. 'cardinality' -> 'one'.
+      'inverse' -> 'items' } } }) }) }.
 expected := { 'm.Plain' -> #(). 'm.Abstract' -> #('abstract'). 'm.Sub' -> #('abstract'). 'm.Complete' -> #('complete').
   'm.Left' -> #('disjoint'). 'm.Right' -> #('disjoint'). 'm.RightSub' -> #('disjoint'). 'm.Inv' -> #('invariants').
   'm.Warned' -> #('warnedRules'). 'm.Audited' -> #('auditedRules'). 'm.Described' -> #().
   'm.Rel' -> #('invariants' 'relationshipInvariants' 'keys'). 'm.Bounded' -> #('bounds'). 'm.Enum' -> #('enumerations').
   'm.Life' -> #('transitions'). 'm.Period' -> #('periods'). 'm.Ident' -> #('identity'). 'm.Lineage' -> #('lineage').
   'm.Bound' -> #('versionBinding'). 'm.Migrated' -> #('migrations'). 'm.DataType' -> #('dataTypes').
-  'm.DataExt' -> #('dataExtensions'). 'm.Unknown' -> #() }.
-c that: 'the features a write reaches: those of the type and its ancestors, and a disjointness either side declares'
+  'm.DataExt' -> #('dataExtensions'). 'm.Unknown' -> #().
+  'm.Owner' -> #('invariants'). 'm.Holder' -> #('bounds'). 'm.Held' -> #('bounds'). 'm.Total' -> #('maintainedAggregate').
+  'm.Line' -> #('maintainedAggregate'). 'm.Indexed' -> #('endIndex'). 'm.Item' -> #('endIndex') }.
+c that: 'the features a write reaches: those of the type and its ancestors, a disjointness either side declares, those of every role target over one step, a maintained aggregate over the type, an end index'
   is: (expected collect: [:a | a key -> ((PBSemanticWriteGate featuresReachedBy: #create in: model for: a key)
     collect: [:k | k first asString]) asArray]) asArray
   equals: expected.
@@ -139,6 +160,10 @@ c that: 'an enabled operation that reaches no refused feature passes the gate'
   is: (refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Plain' table: enabled]) equals: 'no error'.
 c that: 'an enabled operation whose write reaches a refused feature is refused with that feature''s text'
   is: ({ 'm.Inv' -> #invariants. 'm.Rel' -> #invariants. 'm.Bounded' -> #bounds. 'm.Right' -> #disjoint } collect: [:a |
+    (refusal value: [PBSemanticWriteGate check: #create in: model for: a key table: enabled]) = (gate value: { a value })]) asArray
+  equals: #(true true true true).
+c that: 'a create whose own type has no feature is refused by what its role reaches: the target''s invariant, its bounded inverse end, an aggregate over it, an end index (Task 6 review ruling)'
+  is: ({ 'm.Owner' -> #invariants. 'm.Holder' -> #bounds. 'm.Line' -> #maintainedAggregate. 'm.Item' -> #endIndex } collect: [:a |
     (refusal value: [PBSemanticWriteGate check: #create in: model for: a key table: enabled]) = (gate value: { a value })]) asArray
   equals: #(true true true true).
 c that: 'a refused operation is refused with its own text, whatever it reaches'
@@ -156,9 +181,9 @@ c that: 'a statement of no known kind (an unknown id) needs every kind of its op
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   "A failing check before the skip fails the file: only what was not run is a skip."
-  c report = 'ok 14' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report = 'ok 15' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 71 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 72 checks not run' displayNl.
   Smalltalk exit: 0].
 "The statement kinds, from rc6 itself (statements.py STATEMENT_KINDS :111)."
 kinds := json parse: (OSProcess run: 'bash' arguments: { '-c'.
@@ -259,8 +284,15 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
  c that: 'the opportunity reads through a session over a snapshot' is: { deal stage. deal title } equals: #('lead' 'ERP licences').
  c that: 'invoking an intent binds first, as rc6 binds (a call that does not bind is refused with rc6''s text)'
    is: (refusal value: [deal move_to invoke: (PBCall selector: #value arguments: #())]) first equals: #PBValidationError.
- c that: 'invoking an intent is refused under the key #invoke, with the table''s text naming its task'
-   is: (refusal value: [deal move_to invoke: (PBCall selector: #value: arguments: #('won'))]) equals: (gate value: #invoke).
+ c that: 'invoking an intent of a version a snapshot''s session read is rc6''s read-only PBUserError (BoundIntent goes through session.invoke)'
+   is: (refusal value: [deal move_to invoke: (PBCall selector: #value: arguments: #('won'))])
+   equals: { #PBUserError. 'A semantic session over Snapshot(''erp'', version=' , snap version printString
+     , ') is read-only; write in a transaction (Database.new_transaction)' }.
+ tr := db newTransaction.
+ c that: 'invoking an intent of a version a transaction''s session read is refused under #invoke, with the table''s text'
+   is: (refusal value: [(tr model entityAt: cell) move_to invoke: (PBCall selector: #value: arguments: #('won'))])
+   equals: (gate value: #invoke).
+ tr abort.
  c that: 'nothing of the gated writes was saved: every segment is byte-identical, none was added'
    is: segmentBytes value = before equals: true.
 
