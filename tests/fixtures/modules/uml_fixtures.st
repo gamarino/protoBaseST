@@ -1,7 +1,7 @@
 "-- tests/fixtures/modules/uml_fixtures.st: proto_db's ER/UML and lifecycle fixture modules of the install tests --
 
-proto_db v2.0.0rc6 tests/unit/semantic_modules/acme_uml.py (the modules acme_uml, acme_uml_bound and
-acme_uml_counted) and acme_lifecycle.py (acme_lc and acme_lc_key), in the Smalltalk module spelling (S1, decision
+proto_db v2.0.0rc6 tests/unit/semantic_modules/acme_uml.py (the modules acme_uml, acme_uml_bound,
+acme_uml_required and acme_uml_counted) and acme_lifecycle.py (acme_lc and acme_lc_key), in the Smalltalk module spelling (S1, decision
 P2-1): the install rows of test_semantic_uml.py that phase 5, Task 8 ports (fix round 1). The other modules of those
 files are Task 16's. A test fixture, not shipped.
 
@@ -9,6 +9,7 @@ files are Task 16's. A test fixture, not shipped.
                     complete over Circle and Square; Team, whose members end holds 2 to 5 Players; Wheel; Ticket,
                     with the enforced enumeration acme.uml.Priority and the operational acme.uml.Tag
   acme_uml_bound    adds to acme.uml.Vehicle the end wheels of cardinality 2..*
+  acme_uml_required adds to acme.uml.Wheel the required field maker (phase 5, Task 9)
   acme_uml_counted  adds to acme.uml.Team the maintained count roster and the structural invariant roster >= 2
   acme_lc           acme.lc.Fruit, Item (a relationship without a key), Slot (keyed by basket and position),
                     Basket, Door (a lifecycle and the intent force_open), Gate
@@ -82,6 +83,15 @@ PBExtension subclass: #AcmeUmlVehicleWheels.
 AcmeUmlVehicleWheels class >> extends ^ 'acme.uml.Vehicle'.
 AcmeUmlVehicleWheels class >> descriptors
   ^ { PBRelationDescriptor named: 'wheels' target: 'acme.uml.Wheel' with: { 'cardinality' -> '2..*' } }.
+
+PBModule subclass: #AcmeUmlRequiredModule.
+AcmeUmlRequiredModule class >> moduleName ^ 'acme_uml_required'.
+AcmeUmlRequiredModule class >> depends ^ #('acme_uml').
+AcmeUmlRequiredModule class >> extensions ^ { AcmeUmlWheelMaker }.
+PBExtension subclass: #AcmeUmlWheelMaker.
+AcmeUmlWheelMaker class >> extends ^ 'acme.uml.Wheel'.
+AcmeUmlWheelMaker class >> descriptors
+  ^ { PBFieldDescriptor named: 'maker' type: 'str' with: { 'required' -> true } }.
 
 PBModule subclass: #AcmeUmlCountedModule.
 AcmeUmlCountedModule class >> moduleName ^ 'acme_uml_counted'.

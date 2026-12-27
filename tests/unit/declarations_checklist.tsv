@@ -62,7 +62,7 @@ test_semantic_descriptors.py::test_an_invariant_refuses_examples_that_are_not_ma
 test_semantic_descriptors.py::test_unknown_allowed_is_stated_only_when_true	ported	tests/unit/declarations.st	unknown_allowed is stated when true
 test_semantic_classes.py::test_a_class_without_semantic_elements_is_untouched	n/a	Python-only API	it inspects a Python class namespace and its Python-built workload digest; an S1-D declaration never changes a record class
 test_semantic_classes.py::test_a_plain_subclass_of_relationship_is_untouched	n/a	Python-only API	it inspects the namespace of a Python subclass of Relationship; S1-D declares types in modules, not by subclassing
-test_semantic_classes.py::test_semantic_class_records_keep_their_type_name_and_no_p	deferred	9	it saves a record of a semantic type and reads its envelope, and writing a semantic record is phase 5's
+test_semantic_classes.py::test_semantic_class_records_keep_their_type_name_and_no_p	ported	tests/unit/entity_writes.st	rc6 test_semantic_class_records_keep_their_type_name_and_no_p: the bytes rc6 expects, a segment of version 4, no feature, the tag the type name, no parents
 test_semantic_classes.py::test_semantic_elements_move_into_the_registry_chain	ported	tests/unit/declarations.st	a descriptor moves into the chain
 test_semantic_classes.py::test_stored_field_read_does_not_call_the_descriptor	ported	tests/unit/descriptor_resolution.st	a stored field is an own attribute
 test_semantic_classes.py::test_absent_field_resolves_to_its_default_or_none	ported	tests/unit/entity_read_fields.st	rc6 test_absent_field_resolves_to_its_default_or_none: order.total, a sum over no lines

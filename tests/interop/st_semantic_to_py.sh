@@ -35,12 +35,20 @@
 # that compare with a recording (the recorded dump and the recorded sweeps); the modules mapping is {} and LABEL names
 # the space in the output. A module the space lists is imported from the caller's PYTHONPATH.
 #
+# The program's own answers and refusals (phase 5, Task 9): a program that writes a scenario's spaces also writes
+# <directory>/<space>.own.json, the outcome of each of the scenario's own calls over that space (the recording's
+# answers whose source is not a sweep, in its order: the same database, source, call and args, then answer, refusal
+# or members), and <directory>/own-refusals.json, the scenario's writes protoBaseST refused ({write, class, text},
+# the recording's refusals' shape); a refusal names protoBaseST's class, which compare_semantic.py maps to rc6's
+# through errors.st's counterparts. Check 2 compares both with the recording's (--strict --map-ids). A program that
+# wrote the spaces and gave neither fails check 2.
+#
 # --space-from DIR: DIR/<space> is copied to <directory>/<space> for every space of the scenario before the
-# program runs. While protoBaseST writes no scenario (semantic writes are refused, P5-2), this is how the harness
+# program runs, and so are DIR/<space>.own.json and DIR/own-refusals.json when present. While protoBaseST writes no scenario (semantic writes are refused, P5-2), this is how the harness
 # is exercised (its selftest): over the spaces rc6 wrote, which _st_semantic_scenario.st only reads, and over copies
-# with a planted difference. What the harness does not check yet: the scenario's own calls (the chapter's session
-# calls, among them any call over uncommitted writes, P3-31 and P5-10) are recorded and counted, but the program
-# contract has no answers of its own for them; only rc6's sweeps of the written space are compared (check 2).
+# with a planted difference. The scenario's own calls (the chapter's session calls, among them any call over
+# uncommitted writes, P3-31 and P5-10) are compared through the program's own answers (above) once a program writes
+# the scenario; over --space-from spaces they are compared only when the own files are given.
 #
 # The work directory is a new mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
 # tests/interop/out; it is kept (the end-of-phase cleanup lists it).
@@ -97,7 +105,13 @@ if [[ -n "$SPACE_FROM" ]]; then
     for name in "${SPACES[@]}"; do
         [[ -f "$SPACE_FROM/$name/space.root" ]] || fail "--space-from $SPACE_FROM has no space $name"
         cp -a "$SPACE_FROM/$name" "$TMP/st/$name" || fail "cannot copy $SPACE_FROM/$name"
+        if [[ -f "$SPACE_FROM/$name.own.json" ]]; then
+            cp -a "$SPACE_FROM/$name.own.json" "$TMP/st/$name.own.json" || fail "cannot copy $SPACE_FROM/$name.own.json"
+        fi
     done
+    if [[ -f "$SPACE_FROM/own-refusals.json" ]]; then
+        cp -a "$SPACE_FROM/own-refusals.json" "$TMP/st/own-refusals.json" || fail "cannot copy $SPACE_FROM/own-refusals.json"
+    fi
 fi
 (cd "$(dirname "$PROGRAM")" && STPATH="$STPATH_ALL" "$PROTOST" "$PROGRAM" "$SCENARIO" "$TMP/st" "${SPACES[@]}") \
     > "$TMP/program.log" 2>&1
@@ -156,6 +170,33 @@ elif mode == "recorded":            # recording.json space out-dir: the recordin
         f.write("".join(label(space, r) + "\n" for r in records))
     with open(os.path.join(out, "recorded-calls.txt"), "w", encoding="utf-8") as f:
         f.write("".join(r["call"] + "\n" for r in records))
+elif mode == "own":                 # recording.json space own.json out-dir: the scenario's own calls, both sides
+    recording, space, own, out = sys.argv[2:6]
+    records = [r for r in json.load(open(recording, encoding="utf-8"))["answers"][space]
+               if not r["source"].startswith("sweep:")]
+    mine = json.load(open(own, encoding="utf-8"))
+    write_lines(os.path.join(out, "own-recorded.jsonl"), [outcome(r) for r in records])
+    write_lines(os.path.join(out, "own-st.jsonl"), [outcome(r) for r in mine])
+    with open(os.path.join(out, "own-labels.txt"), "w", encoding="utf-8") as f:
+        f.write("".join(label(space, r) + "\n" for r in records))
+    with open(os.path.join(out, "own-calls.txt"), "w", encoding="utf-8") as f:
+        f.write("".join(r["call"] + "\n" for r in records))
+    sys.exit(0 if [label(space, r) for r in records] == [label(space, r) for r in mine] else
+             f"the program's own calls are not the recording's: {len(mine)} given, {len(records)} recorded")
+elif mode == "refusals":            # recording.json own-refusals.json out-dir: the scenario's write refusals
+    recording, own, out = sys.argv[2:5]
+    records = json.load(open(recording, encoding="utf-8"))["refusals"]
+    mine = json.load(open(own, encoding="utf-8"))
+    as_outcome = lambda r: {"refusal": {"class": r["class"], "text": r["text"]}}
+    write_lines(os.path.join(out, "refusals-recorded.jsonl"), [as_outcome(r) for r in records])
+    write_lines(os.path.join(out, "refusals-st.jsonl"), [as_outcome(r) for r in mine])
+    with open(os.path.join(out, "refusals-labels.txt"), "w", encoding="utf-8") as f:
+        f.write("".join(f"write {r['write']}\n" for r in records))
+    with open(os.path.join(out, "refusals-calls.txt"), "w", encoding="utf-8") as f:
+        f.write("".join(f"{r['write']}\n" for r in records))
+    sys.exit(0 if [r["write"] for r in records] == [r["write"] for r in mine] else
+             f"the program's refused writes are not the recording's: {[r['write'] for r in mine]} given, "
+             f"{[r['write'] for r in records]} recorded")
 else:
     sys.exit(f"extract: unknown mode {mode}")
 PY
@@ -226,6 +267,24 @@ for name in "${SPACES[@]}"; do
     else
         bad "2 $name: rc6 could not sweep the space: $(tail -n 3 "$out/sweep.log" | cut -c1-300)"
     fi
+    # Check 2, the program's own answers: what protoBaseST answered to the scenario's own calls (the chapter's session
+    # calls, not the sweeps) against the recording's (ids mapped). Required of a program that wrote the space;
+    # compared when --space-from gave them.
+    own="$TMP/st/$name.own.json"
+    if [[ -n "$WRITTEN" ]]; then
+        :   # --written: no scenario, so no calls of its own
+    elif [[ -f "$own" ]]; then
+        if extract own "$RECORDING" "$name" "$own" "$out" > "$out/own-extract.log" 2>&1 \
+                && "$PY_RC6" -I "$HERE/compare_semantic.py" "$out/own-recorded.jsonl" "$out/own-st.jsonl" --strict --map-ids \
+                    --labels "$out/own-labels.txt" --calls "$out/own-calls.txt" > "$out/own-compare.log" 2>&1; then
+            ok "2 $name: protoBaseST's own answers to the scenario's $(wc -l < "$out/own-recorded.jsonl") calls equal the recording's (ids mapped)"
+        else
+            bad "2 $name: protoBaseST's own answers to the scenario's calls differ from the recording's (ids mapped):" \
+                "$(tail -n 1 "$out/own-extract.log" | cut -c1-200) $(first_diff "$out/own-compare.log")"
+        fi
+    elif [[ -z "$SPACE_FROM" ]]; then
+        bad "2 $name: the program gave no answers of its own ($name.own.json)"
+    fi
 
     # Check 3: rc6's recomposition of the catalog.
     if PYRC6 "$HERE/py_recompose_catalog.py" "$space" > "$out/recompose.log" 2>&1; then
@@ -234,6 +293,25 @@ for name in "${SPACES[@]}"; do
         bad "3 $name: rc6's recomposition of the catalog differs from the stored one: $(grep -m 1 '^FAIL' "$out/recompose.log" | cut -c1-300)"
     fi
 done
+
+# Check 2, the program's own refusals: the writes of the scenario that protoBaseST refused, with their class and
+# text, against the writes the recording refused (ids mapped). Required of a program that wrote the spaces.
+if [[ -z "$WRITTEN" ]]; then
+    if [[ -f "$TMP/st/own-refusals.json" ]]; then
+        mkdir -p "$TMP/check" || fail "cannot create $TMP/check"
+        if extract refusals "$RECORDING" "$TMP/st/own-refusals.json" "$TMP/check" > "$TMP/check/refusals-extract.log" 2>&1 \
+                && "$PY_RC6" -I "$HERE/compare_semantic.py" "$TMP/check/refusals-recorded.jsonl" "$TMP/check/refusals-st.jsonl" \
+                    --strict --map-ids --labels "$TMP/check/refusals-labels.txt" --calls "$TMP/check/refusals-calls.txt" \
+                    > "$TMP/check/refusals-compare.log" 2>&1; then
+            ok "2 refusals: protoBaseST refuses the scenario's $(wc -l < "$TMP/check/refusals-recorded.jsonl") refused writes with rc6's classes and texts (ids mapped)"
+        else
+            bad "2 refusals: protoBaseST's refusals of the scenario's writes differ from the recording's (ids mapped):" \
+                "$(tail -n 1 "$TMP/check/refusals-extract.log" | cut -c1-200) $(first_diff "$TMP/check/refusals-compare.log")"
+        fi
+    elif [[ -z "$SPACE_FROM" ]]; then
+        bad "2 refusals: the program gave no refusals of its own (own-refusals.json)"
+    fi
+fi
 
 echo "st_semantic_to_py: $SCENARIO: $checks checks, $failed failed (files in $TMP)"
 [[ $failed -eq 0 ]]

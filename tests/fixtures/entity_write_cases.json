@@ -271,6 +271,50 @@
       {"tx": "a", "op": "commit"},
       {"tx": "b", "op": "commit"},
       {"op": "read", "target": "r", "attr": "name"}
+    ]},
+    {"name": "uml_lower_bound_refused_over_a_violator", "group": "uml", "database": "uml", "module": "acme_uml", "source": "acme_uml", "steps": [
+      {"op": "create", "type": "acme.uml.Vehicle", "label": "v", "with": [["name", "v"]]},
+      {"op": "commit"},
+      {"tx": "b", "op": "install", "module": "acme_uml_bound"},
+      {"tx": "c", "op": "installed"}
+    ]},
+    {"name": "uml_lower_bound_accepted_over_conforming_entities", "group": "uml", "database": "uml", "module": "acme_uml", "source": "acme_uml", "steps": [
+      {"op": "create", "type": "acme.uml.Vehicle", "label": "v", "with": [["name", "v"]]},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w1", "with": [["size", 1]]},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w2", "with": [["size", 2]]},
+      {"op": "engine-with", "target": "v", "with": [["wheels", {"list": ["w1", "w2"]}]]},
+      {"op": "commit"},
+      {"tx": "b", "op": "install", "module": "acme_uml_bound"},
+      {"tx": "b", "op": "commit"},
+      {"tx": "c", "op": "element", "type": "acme.uml.Vehicle", "name": "wheels", "key": "cardinality"}
+    ]},
+    {"name": "uml_concurrent_violating_write_conflicts_the_auditing_install", "group": "uml", "database": "uml", "module": "acme_uml", "source": "acme_uml", "steps": [
+      {"tx": "installing", "op": "install", "module": "acme_uml_bound"},
+      {"op": "create", "type": "acme.uml.Vehicle", "label": "late", "with": [["name", "late"]]},
+      {"op": "commit"},
+      {"tx": "installing", "op": "commit"},
+      {"tx": "b", "op": "install", "module": "acme_uml_bound"},
+      {"tx": "c", "op": "installed"}
+    ]},
+    {"name": "uml_required_field_audited", "group": "uml", "database": "uml", "module": "acme_uml", "source": "acme_uml", "steps": [
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w", "with": [["size", 1]]},
+      {"op": "commit"},
+      {"tx": "b", "op": "install", "module": "acme_uml_required"},
+      {"tx": "c", "op": "engine-with", "target": "w", "with": [["maker", "Acme"]]},
+      {"tx": "c", "op": "commit"},
+      {"tx": "d", "op": "install", "module": "acme_uml_required"},
+      {"tx": "d", "op": "commit"},
+      {"tx": "e", "op": "element", "type": "acme.uml.Wheel", "name": "maker", "key": "required"}
+    ]},
+    {"name": "uml_entity_written_in_the_installing_transaction_meets_the_added_required_field", "group": "uml", "database": "uml", "module": "acme_uml", "source": "acme_uml", "steps": [
+      {"tx": "a", "op": "create", "type": "acme.uml.Wheel", "label": "w", "with": [["size", 1]]},
+      {"tx": "a", "op": "install", "module": "acme_uml_required"},
+      {"tx": "a", "op": "commit"},
+      {"tx": "b", "op": "installed"},
+      {"tx": "c", "op": "install", "module": "acme_uml_required"},
+      {"tx": "c", "op": "create", "type": "acme.uml.Wheel", "label": "m", "with": [["size", 1], ["maker", "Acme"]]},
+      {"tx": "c", "op": "commit"},
+      {"tx": "d", "op": "installed"}
     ]}
   ]
 }

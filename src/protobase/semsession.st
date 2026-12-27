@@ -202,12 +202,18 @@ PBSemanticSession >> printOn: aStream
  (PBSemanticStore verifiedKeyOf:), answers for the list it stages (decision P5-27's requirement; phase 5, Task 7);
  when its installs write the semantic catalog, the model its commit would write, never memoized (Task 8)."
 PBSemanticSession >> _verified
-  | transaction |
   self _checkReadable.
-  transaction := snapshot _transactionOrNil.
-  (transaction notNil and: [transaction _installState isPending]) ifTrue: [^ PBSemanticStore verifiedModelOf: snapshot].
+  self _pendingCatalog ifTrue: [^ PBSemanticStore verifiedModelOf: snapshot].
   verified notNil ifTrue: [^ verified].
   ^ self _publishVerified: (PBSemanticStore verifiedModelOf: snapshot).
+
+"Whether the catalog the session reads is its transaction's own, not the stored catalog of the version it started
+ from (session.py _pending_catalog): the transaction stages installs. Statement changes, rc6's other source, are
+ refused by the write gate until their tasks port them."
+PBSemanticSession >> _pendingCatalog
+  | transaction |
+  transaction := snapshot _transactionOrNil.
+  ^ transaction notNil and: [transaction _installState isPending].
 
 "Publish aModel as the session's verified model, once, by compare-and-swap from nil; the loser of a race (two
  threads reading one session) answers the winner's model."
@@ -232,6 +238,10 @@ PBSemanticSession >> _migrationItems
  snapshot's registry, each fixed for the session, so the kept schema equals a fresh build. A build that refuses
  (a registry that cannot be built, a catalog the session refuses) keeps nothing and refuses again at the next call."
 PBSemanticSession >> _schemaBuiltBy: aBlock
+  "A session over a transaction that stages installs reads the model its commit would write, never memoized
+   (_verified): its schema is built from that model at every call, so a write after an install of the same
+   transaction meets the installed elements (rc6 _operations keys its schema memo on the model; phase 5, Task 9)."
+  self _pendingCatalog ifTrue: [^ aBlock value].
   schema isNil ifFalse: [^ schema].
   self compareAndSet: #schema from: nil to: aBlock value.
   ^ schema.

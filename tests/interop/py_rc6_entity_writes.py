@@ -14,11 +14,18 @@ _rc6_entity_writes.sh sets them):
         Decimal {"decimal": str}; a float {"float": repr}; a date {"date": isoformat}; UNKNOWN {"unknown": true};
         NO_VALUE {"no_value": true}; an entity (a handle or a version) {"cell": its label}; the members of a many end
         {"members": [forms]}; a query's answer {"rows": [forms]}; a units step the read log's units, sorted.
+        A case runs over the database 'ew' with ew_base installed, or the case's "database" with its "module"
+        installed; a case's "source" names the file of rc6's tests/unit/semantic_modules that declares that module,
+        imported from the tag (RC6_REPO, RC6_TAG_COMMIT: git show, no file written).
 Exit status 0 when every case ran (a refusal is an outcome, not a failure).
 """
 import datetime
 import json
+import os
+import re
+import subprocess
 import sys
+import types
 from decimal import Decimal
 
 from proto_db import ObjectSpace
@@ -27,14 +34,37 @@ from proto_db.storage.memory import MemoryStorage
 from proto_db.semantic import semantic
 from proto_db.semantic.entities import Members, Version
 from proto_db.values import NO_VALUE, UNKNOWN, MutableObject
+from proto_db.collections.lists import List
+
+
+def _load_rc6_module(file_name: str) -> dict:
+    """Import rc6's tests/unit/semantic_modules/<file_name>.py from the tag (git show, no file written) and answer the
+    modules mapping of the registry modules it declares (each name -> that import path), as rc6's tests give their
+    space tests.unit.semantic_modules.MAPPING."""
+    if file_name in sys.modules:
+        return _MAPPINGS[file_name]
+    source = subprocess.run(["git", "-C", os.environ["RC6_REPO"], "show",
+                             f"{os.environ['RC6_TAG_COMMIT']}:tests/unit/semantic_modules/{file_name}.py"],
+                            check=True, capture_output=True, text=True).stdout
+    module = types.ModuleType(file_name)
+    module.__file__ = f"<rc6>/tests/unit/semantic_modules/{file_name}.py"
+    sys.modules[file_name] = module
+    exec(compile(source, module.__file__, "exec"), module.__dict__)
+    _MAPPINGS[file_name] = {name: file_name for name in re.findall(r'module\("([a-z0-9_]+)"', source)}
+    return _MAPPINGS[file_name]
+
+
+_MAPPINGS: dict = {}
 
 
 class Case:
-    def __init__(self, name: str):
+    def __init__(self, name: str, module: str = "ew_base", database: str = "ew", source: str = None):
         self.name = name
-        self.space = ObjectSpace(MemoryStorage())
-        self.db = self.space.new_database("ew")
-        self.db.run(lambda tr: tr.install_module("ew_base"))
+        mapping = None if source is None else _load_rc6_module(source)
+        self.space = ObjectSpace(MemoryStorage()) if mapping is None else ObjectSpace(MemoryStorage(),
+                                                                                       modules_mapping=mapping)
+        self.db = self.space.new_database(database)
+        self.db.run(lambda tr: tr.install_module(module))
         self.txs: dict = {}
         self.labels: dict = {}          # label -> cell name
 
@@ -150,6 +180,30 @@ class Case:
             else:
                 rows = s.query(query)["rows"]
             return {"rows": [self.form(row) for row in rows]}
+        if op == "install":
+            tr.install_module(step["module"])
+            return None
+        if op == "installed":
+            return sorted(tr.installed_modules())
+        if op == "element":
+            entity = s.catalog()["entities"][step["type"]]
+            element = next(e for e in entity.get("attributes", []) + entity.get("roles", []) if e["name"] == step["name"])
+            return element.get(step["key"])
+        if op == "engine-with":
+            # An engine write (rc6's tests write a record's undeclared state so): tr.set_mutable(cell,
+            # tr.get_mutable(cell).with_(...)), a {"list": [labels]} value a new List of those handles.
+            changes = {}
+            for name, spec in step["with"]:
+                if isinstance(spec, dict) and "list" in spec:
+                    value = List(context=tr)
+                    for label in spec["list"]:
+                        value = value.append_last(MutableObject(self.labels[label]))
+                    changes[name] = value
+                else:
+                    changes[name] = self.value(spec)
+            cell = self.labels[step["target"]]
+            tr.set_mutable(cell, tr.get_mutable(cell).with_(**changes))
+            return None
         if op == "units":
             log = tr._read_log
             return sorted((self.unit_form(unit) for unit in log.preconditions()),
@@ -179,7 +233,8 @@ def run(cases_path: str, group: str) -> int:
     for case in cases:
         if case["group"] != group:
             continue
-        outcomes = Case(case["name"]).run(case["steps"])
+        outcomes = Case(case["name"], case.get("module", "ew_base"), case.get("database", "ew"),
+                        case.get("source")).run(case["steps"])
         print(json.dumps({"name": case["name"], "outcomes": outcomes}, sort_keys=True, ensure_ascii=False))
     return 0
 

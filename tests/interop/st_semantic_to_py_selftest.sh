@@ -9,7 +9,9 @@
 #   - one answer changed (the recording's first describe answer of sweep:head given another meaning): check 2, the
 #     answers rc6 gives over the space differ from the scenario's recorded answers;
 #   - a dump that differs while the verifier passes (--plant value: a valid commit of a plain root): check 1 fails on
-#     the dumps while its verifier step passes (F15: the verifier alone would not see it).
+#     the dumps while its verifier step passes (F15: the verifier alone would not see it);
+#   - the program's own answers and refusals (phase 5, Task 9): given as the recording has them they pass check 2,
+#     and with one changed (a refusal's text; an own answer) check 2 fails, naming which.
 # Beside them, the rc6-against-rc6 controls (fix round 1): for chapters 9 and 13 and the kit demo, the space of an
 # unseeded rc6 recording (the same writes under other ids, py_rc6_semantic_writes.py --unseeded) passes against the
 # seeded recording: the id mapping must not depend on the order of the ids (a dump lists mutables and the statements
@@ -131,8 +133,50 @@ with open(path, "w", encoding="utf-8") as f:
     f.write(json.dumps(recording, ensure_ascii=False, sort_keys=True, indent=1) + "\n")
 PY
 
+# The program's own answers and refusals (phase 5, Task 9): the recording's own (non-sweep) answers of each space and
+# its write refusals, given beside the spaces as a program gives them (st_semantic_to_py.sh: <space>.own.json and
+# own-refusals.json), pass check 2; with one of them changed, check 2 fails naming the program's own outcomes.
+own_files() {   # own_files DIR CHANGED(0|1|2): the recorded spaces copied to DIR with the own files beside them (1: one
+                # refusal's text changed, 2: one own answer changed)
+    cp -a "$TMP/rc6/$SCENARIO/spaces" "$1" || return 1
+    "$PY_RC6" -I - "$TMP/rc6/$SCENARIO/recording.json" "$1" "$2" "$HERE/../../src/protobase/errors.st" <<'PY'
+import json, re, sys
+recording, target, changed = json.load(open(sys.argv[1], encoding="utf-8")), sys.argv[2], sys.argv[3]
+# A program names protoBaseST's classes (check 2 maps them through errors.st's counterparts, as compare_semantic.py).
+ours = {rc6: pb for pb, rc6 in re.findall(r"^(PB\w+) comment: '.*Counterpart of (?:ProtoBase|proto_db) (\w+)\b[^']*'",
+                                          open(sys.argv[4], encoding="utf-8").read(), re.M)}
+def mine(record):
+    record = json.loads(json.dumps(record))
+    if "refusal" in record:
+        record["refusal"]["class"] = ours.get(record["refusal"]["class"], record["refusal"]["class"])
+    if "class" in record:
+        record["class"] = ours.get(record["class"], record["class"])
+    return record
+owns = {space: [mine(r) for r in records if not r["source"].startswith("sweep:")]
+        for space, records in recording["answers"].items()}
+refusals = [mine(r) for r in recording["refusals"]]
+if changed == "1":
+    refusals[0]["text"] += " (changed)"
+elif changed == "2":
+    record = next(r for records in owns.values() for r in records if "answer" in r)
+    record["answer"] = {"changed": record["answer"]}
+for space, records in owns.items():
+    with open(f"{target}/{space}.own.json", "w", encoding="utf-8") as f:
+        json.dump(records, f, ensure_ascii=False, sort_keys=True)
+with open(f"{target}/own-refusals.json", "w", encoding="utf-8") as f:
+    json.dump(refusals, f, ensure_ascii=False, sort_keys=True)
+print(sum(len(r) for r in owns.values()), len(refusals))
+PY
+}
+own_files "$TMP/own" 0 > "$TMP/own.counts" || fail "cannot give the own answers"
+own_files "$TMP/own-changed" 1 > "$TMP/own-changed.counts" || fail "cannot give a changed own refusal"
+own_files "$TMP/own-answer-changed" 2 > "$TMP/own-answer-changed.counts" || fail "cannot give a changed own answer"
+
 # The cases.
 start_case control "$TMP/rc6" "$TMP/rc6/$SCENARIO/spaces"
+start_case own "$TMP/rc6" "$TMP/own"
+start_case own-changed "$TMP/rc6" "$TMP/own-changed"
+start_case own-answer-changed "$TMP/rc6" "$TMP/own-answer-changed"
 for scenario in "${CONTROLS[@]}"; do
     start_case "unseeded-$scenario" "$TMP/rc6" "$TMP/unseeded/$scenario/spaces" "$scenario"
 done
@@ -146,6 +190,13 @@ wait
 expect_pass control
 # The rc6-against-rc6 controls: an unseeded recording's spaces against the seeded recording.
 for scenario in "${CONTROLS[@]}"; do expect_pass "unseeded-$scenario"; done
+# The program's own answers and refusals: given as recorded, they pass; one changed, check 2 names them.
+expect_pass own
+grep -q "^ok: check 2 .*own answers" "$TMP/own.log" && grep -q "^ok: check 2 refusals" "$TMP/own.log" \
+    && echo "ok: own compares the own answers ($(cut -d' ' -f1 "$TMP/own.counts")) and refusals ($(cut -d' ' -f2 "$TMP/own.counts"))" \
+    || { echo "FAIL: own: check 2 did not compare the own answers and refusals"; failures=$((failures + 1)); }
+expect_fail own-changed "^FAIL: check 2 refusals: "
+expect_fail own-answer-changed "^FAIL: check 2 .*own answers"
 # A statement's sequence off by one.
 expect_fail sequence '^FAIL: check 1 .*dump'
 # A catalog field reordered.

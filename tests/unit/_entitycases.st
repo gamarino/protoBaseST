@@ -5,7 +5,7 @@
 
   EntityCases run: aCasesPath group: aGroup in: aDirectory
       runs every case of aGroup, each in a new database 'ew' of a new file space under aDirectory with ew_base
-      installed and committed (rc6 runs each in a memory space: the outcomes never name the storage); answers an
+      installed and committed (or the case's 'database' with its 'module') (rc6 runs each in a memory space: the outcomes never name the storage); answers an
       Array of { case name. its outcomes, as canonical text (canonical:) }. A refusal names rc6's counterpart class
       of the error's class (Rc6Refusal counterpartOf:), so a class with no counterpart answers nil.
   EntityCases rc6: aCasesPath group: aGroup
@@ -21,6 +21,7 @@
 Import from: 'protobase'.
 Import from: '_rc6refusal'.
 Import from: '../fixtures/modules/entity_fixtures'.
+Import from: '../fixtures/modules/uml_fixtures'.
 
 Object subclass: #EntityCases instanceVariableNames: 'space db txs labels'.
 
@@ -32,7 +33,8 @@ EntityCases class >> casesOf: aCasesPath group: aGroup
 
 EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
   ^ ((self casesOf: aCasesPath group: aGroup) collect: [:case | | runner |
-    runner := self new _setDirectory: aDirectory , '/' , (case at: 'name').
+    runner := self new _setDirectory: aDirectory , '/' , (case at: 'name')
+      database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base']).
     [{ case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
       ensure: [runner close]]) asArray.
 
@@ -109,10 +111,10 @@ EntityCases class >> _writeString: aString on: aStream
 
 "=== one case ==="
 
-EntityCases >> _setDirectory: aPath
+EntityCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   space := PBObjectSpace storage: (PBFileStorage path: aPath).
-  db := space newDatabase: 'ew'.
-  db run: [:t | t installModule: 'ew_base'].
+  db := space newDatabase: aDatabaseName.
+  db run: [:t | t installModule: aModuleName].
   txs := Dictionary new.
   labels := OrderedCollection new.
   ^ self.
@@ -238,6 +240,36 @@ EntityCases >> step: aStep
     rows := (sn query: (self query: aStep)) at: 'rows'.
     s describe: 'ew.Shop'.
     ^ Dictionary new at: 'rows' put: (rows collect: [:row | self form: row]) asArray; yourself].
+  op = 'install' ifTrue: [tr installModule: (aStep at: 'module'). ^ nil].
+  op = 'installed' ifTrue: [
+    ^ ((tr installedModules collect: [:m | m asString]) asArray asSortedCollection: [:x :y | x <= y]) asArray].
+  op = 'element' ifTrue: [| entity element |
+    entity := ((s catalog at: 'entities') at: (aStep at: 'type')).
+    element := ((entity at: 'attributes' ifAbsent: [#()]) asArray , (entity at: 'roles' ifAbsent: [#()]) asArray)
+      detect: [:e | (e at: 'name') = (aStep at: 'name')].
+    ^ element at: (aStep at: 'key') ifAbsent: [nil]].
+  op = 'engine-with' ifTrue: [| cell record changes state |
+    "An engine write (rc6's tests write a record's undeclared state so): the record in the cell with the changes, its
+     fields in their order and the new ones after them (rc6 with_); a {list: labels} value a new list of handles."
+    cell := self cellOf: (aStep at: 'target').
+    record := tr getMutable: cell.
+    changes := (aStep at: 'with') collect: [:pair | | v |
+      v := pair last.
+      ((v isKindOf: Dictionary) and: [v includesKey: 'list'])
+        ifTrue: [| list |
+          list := tr newList.
+          (v at: 'list') do: [:label | list := list appendLast: (PBMutableObject name: (self cellOf: label))].
+          pair first -> list]
+        ifFalse: [pair first -> (self value: v)]].
+    state := OrderedCollection new.
+    record state keysAndValuesDo: [:k :v | state add: k -> v].
+    changes do: [:change | | at |
+      at := 0.
+      1 to: state size do: [:i | (at = 0 and: [(state at: i) key = change key]) ifTrue: [at := i]].
+      at = 0 ifTrue: [state add: change] ifFalse: [state at: at put: change]].
+    tr setMutable: cell value: (PBEntityRecord typeName: (PBMigrations typeNameOf: record)
+      state: (PBFrozenDict withAssociations: state asArray) parents: nil).
+    ^ nil].
   op = 'units' ifTrue: [
     ^ ((tr _readLog preconditions collect: [:p | self unitForm: p key]) asArray
       asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].

@@ -10,8 +10,16 @@
  space at <directory>/<space>; the harness then has rc6 verify, dump, answer and recompose what it wrote.
 
  The program shape the later phase-5 tasks fill: writers maps a scenario name to a block [:aDirectory | ...] that
- writes the scenario's spaces under aDirectory. No scenario has one yet: protoBaseST refuses every semantic write
- (PBSemanticWriteGate, decision P5-2) until the task that ports rc6's checks behind it enables it. Meanwhile:
+ writes the scenario's spaces under aDirectory, and with them the answers and refusals channel (phase 5, Task 9):
+ <aDirectory>/<space>.own.json, a JSON list of the outcome of each of the scenario's own calls over that space, in the
+ recording's order and shape ({database, source, call, args} and answer, refusal or members; the recording's answers
+ whose source is not a sweep), and <aDirectory>/own-refusals.json, a JSON list of the scenario's writes protoBaseST
+ refused ({write, class, text}: the recording's write label, protoBaseST's class name, the text). Check 2 of
+ st_semantic_to_py.sh compares both with the recording's, ids mapped, and fails a written scenario that gives
+ neither. No scenario has a writer yet: each scenario also makes writes that Task 9 does not enable (statements,
+ rules and reports, migrations, data modules and notes, relationships, identity and valid time, and the features of
+ their models), which protoBaseST refuses (PBSemanticWriteGate, decision P5-2) until the task that ports rc6's checks
+ behind them enables them. Meanwhile:
    - a <space> directory that already holds a space (space.root), which the harness's --space-from copies there
      (a space rc6 wrote, or one its selftest planted a difference in), is only read: the program opens it through
      PBFileStorage, lists its databases and closes it, writing nothing;

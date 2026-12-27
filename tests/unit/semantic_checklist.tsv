@@ -37,7 +37,7 @@ test_semantic_catalog_store.py::test_a_survivor_transaction_on_another_root_mark
 test_semantic_catalog_store.py::test_inside_the_failure_model_an_older_snapshot_changes_nothing	n/a	deviation: P2-13	there is no per-process registry or semantic binding to rebind: every snapshot builds its own registry from the module list it reads and reads the catalog of that root (P2-13), so the binding states this test walks do not exist; the install side it exercises is ported in tests/unit/semantic_install.st
 test_semantic_relations.py::test_create_names_the_cell_by_type_and_uuid	deferred	11	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_required_field_missing_is_refused	deferred	11	a semantic write in direct mode (create, link, update, relate) and its rules
-test_semantic_relations.py::test_a_type_without_a_python_class_is_not_supported	deferred	9	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_type_without_a_python_class_is_not_supported	n/a	deviation: P5-32	protoBaseST makes the record of a catalog type without any class, so a type with no class is written, not refused
 test_semantic_relations.py::test_writes_on_a_snapshot_session_are_refused	deferred	11	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_link_maintains_both_ends	deferred	11	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_link_of_an_unrelated_type_is_refused	deferred	11	a semantic write in direct mode (create, link, update, relate) and its rules
@@ -65,7 +65,7 @@ test_semantic_relations.py::test_an_operation_after_a_commit_fails_before_its_bo
 test_semantic_relations.py::test_a_commit_or_abort_inside_a_semantic_operation_is_refused	deferred	11	a semantic write in direct mode (create, link, update, relate) and its rules
 test_semantic_relations.py::test_role_typed_by_supertype_accepts_a_subtype	ported	tests/unit/entity_read_roles.st	rc6 test_role_typed_by_supertype_accepts_a_subtype: the rush order's cell and record
 test_semantic_relations.py::test_query_select_aggregate_and_residual	ported	tests/unit/semantic_query_aggregate.st	every aggregate query plan is rc6's: the conjuncts it indexed (explain, key order aside)
-test_semantic_relations.py::test_a_maintained_key_through_an_entity_role_is_rekeyed_by_link_and_update	deferred	9	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_maintained_key_through_an_entity_role_is_rekeyed_by_link_and_update	deferred	10	a maintained key over an end is an end index, whose re-keying is Task 10's
 test_semantic_relations.py::test_a_member_attribute_index_and_a_refused_shape	deferred	10	its query reads records the same uncommitted transaction wrote (a pending read, Q5) and its link refusal is a write
 test_semantic_relations.py::test_a_query_from_another_thread_sees_a_semantic_operation_entirely_before_or_after	deferred	11	a query sees links and unlinks of the same transaction entirely before or after them
 test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
@@ -181,7 +181,7 @@ test_semantic_diagnostics.py::test_a_query_without_a_unit_aggregate_runs_no_prob
 test_semantic_diagnostics.py::test_the_agent_plain_query_carries_them_as_check_query_gives_them	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_the_baseline_and_raw_answers_are_unchanged	deferred	phase-6	the agent experiment's baseline and raw arms are phase 6
 test_semantic_diagnostics.py::test_the_unit_findings_judge_the_transaction_s_own_writes_as_its_rows_do	deferred	16	the unit findings over the transaction's own pending writes read pending writes
-test_semantic_diagnostics.py::test_a_pending_fix_to_one_currency_carries_no_unit_error	deferred	9	the unit findings over a pending update of the transaction read pending writes
+test_semantic_diagnostics.py::test_a_pending_fix_to_one_currency_carries_no_unit_error	deferred	11	its update writes erp_model, whose every write reaches enforced invariants refused until Task 11
 test_semantic_diagnostics.py::test_checked_mode_and_the_baseline_probe_the_units_once	deferred	phase-6	the experiment's checked mode and baseline arm probing units are phase 6
 test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in	ported	tests/unit/model_view.st	rc6 test_absent_still_reads_none_without_the_opt_in
 test_semantic_unknown.py::test_unknown_and_no_value_read_as_themselves	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
@@ -419,27 +419,27 @@ test_semantic_uml.py::test_the_record_features_agree_with_the_format	deferred	16
 test_semantic_uml.py::test_a_version_7_reader_refuses_a_space_with_an_enumeration	deferred	16	its fixture modules (acme_uml, acme_uml_bound, acme_uml_counted, acme_lc, acme_lc_key, or the unknown_allowed kit) are ported with the ER/UML additions of Task 16; the install it runs is Task 8's, already ported
 test_semantic_uml.py::test_a_later_module_cannot_make_a_stored_type_abstract	ported	tests/unit/catalog_model.st	rc6 test_a_later_module_cannot_make_a_stored_type_abstract
 test_semantic_uml.py::test_a_later_module_cannot_close_a_stored_field	ported	tests/unit/catalog_model.st	rc6 test_a_later_module_cannot_close_a_stored_field
-test_semantic_uml.py::test_an_install_adding_a_lower_bound_is_refused_over_a_stored_entity_that_violates_it	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_lower_bound_is_refused_over_a_stored_entity_that_violates_it	ported	tests/unit/entity_writes.st	rc6 test_an_install_adding_a_lower_bound_is_refused_over_a_stored_entity_that_violates_it: every step answers or refuses as rc6's does
 test_semantic_uml.py::test_an_install_adding_a_lower_bound_counts_the_subtypes_entities	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_install_adding_a_lower_bound_to_a_type_without_entities_is_accepted	ported	tests/unit/semantic_install.st	test_an_install_adding_a_lower_bound_to_a_type_without_entities_is_accepted
-test_semantic_uml.py::test_an_install_adding_a_lower_bound_is_accepted_over_conforming_entities	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_a_concurrent_violating_write_conflicts_the_auditing_install	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_an_install_adding_a_required_field_is_audited	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_an_entity_written_in_the_installing_transaction_meets_the_added_required_field	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_lower_bound_is_accepted_over_conforming_entities	ported	tests/unit/entity_writes.st	rc6 test_an_install_adding_a_lower_bound_is_accepted_over_conforming_entities: every step answers or refuses as rc6's does
+test_semantic_uml.py::test_a_concurrent_violating_write_conflicts_the_auditing_install	ported	tests/unit/entity_writes.st	rc6 test_a_concurrent_violating_write_conflicts_the_auditing_install: every step answers or refuses as rc6's does
+test_semantic_uml.py::test_an_install_adding_a_required_field_is_audited	ported	tests/unit/entity_writes.st	rc6 test_an_install_adding_a_required_field_is_audited: every step answers or refuses as rc6's does
+test_semantic_uml.py::test_an_entity_written_in_the_installing_transaction_meets_the_added_required_field	ported	tests/unit/entity_writes.st	rc6 test_an_entity_written_in_the_installing_transaction_meets_the_added_required_field: every step answers or refuses as rc6's does
 test_semantic_uml.py::test_an_entity_written_in_the_installing_transaction_meets_an_added_end	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_install_adding_a_one_end_is_audited_only_over_stored_entities	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_an_install_adding_a_structural_invariant_is_refused_over_a_stored_violator	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_the_refusal_counts_every_violator	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_install_adding_a_structural_invariant_is_refused_over_a_stored_violator	deferred	11	its install adds a structural invariant whose audit and write check are Task 11's
+test_semantic_uml.py::test_the_refusal_counts_every_violator	deferred	11	its install adds a structural invariant whose audit and write check are Task 11's
 test_semantic_uml.py::test_an_install_adding_a_structural_invariant_is_accepted_over_conforming_entities	deferred	11	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_the_audit_reads_a_default_the_same_install_adds	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_a_concurrent_violating_write_conflicts_the_install_of_an_invariant	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_a_concurrent_write_that_breaks_a_stored_entity_conflicts_the_install	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_the_audit_reads_a_default_the_same_install_adds	deferred	11	its install adds a structural invariant whose audit and write check are Task 11's
+test_semantic_uml.py::test_a_concurrent_violating_write_conflicts_the_install_of_an_invariant	deferred	11	its install adds a structural invariant whose audit and write check are Task 11's
+test_semantic_uml.py::test_a_concurrent_write_that_breaks_a_stored_entity_conflicts_the_install	deferred	11	its install adds a structural invariant whose audit and write check are Task 11's
 test_semantic_uml.py::test_an_entity_written_before_the_install_in_its_transaction_meets_the_added_invariant	deferred	11	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_the_audited_way_installs_the_rule_operational_fixes_the_data_and_promotes_it	deferred	15	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_invariant_over_an_aggregate_the_same_install_adds_is_refused_without_claiming_violators	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_invariant_over_an_aggregate_the_same_install_adds_installs_over_a_type_without_entities	ported	tests/unit/semantic_install.st	test_an_invariant_over_an_aggregate_the_same_install_adds_installs_over_a_type_without_entities
 test_semantic_uml.py::test_a_stored_violator_of_a_subtype_refuses_the_install	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_an_invariant_whose_evaluation_is_refused_counts_the_entity_as_a_violator	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_an_invariant_whose_evaluation_is_refused_counts_the_entity_as_a_violator	deferred	11	its install adds a structural invariant whose audit and write check are Task 11's
 test_semantic_uml.py::test_a_type_becomes_abstract_only_without_direct_instances	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_type_becomes_complete_through_a_tighten	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_direct_instance_created_in_the_promoting_transaction_is_refused_at_commit	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write

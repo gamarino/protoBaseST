@@ -1108,22 +1108,28 @@ PBSemanticSession class >> _versionOf: aSnapshot
   out at: 'number' put: aSnapshot version; at: 'ref' put: aSnapshot ref base64Encoded.
   ^ out.
 
-"{ snapshot. version } of the version a query's aSince names, or nil when it is the version the session reads (no
- definition can differ: a session reads a snapshot, never a transaction's own catalog). aSince is the 'ref' an answer
+"{ snapshot. version } of the version a query's aSince names, or nil when it is the version the session reads and
+ the session reads that version's stored catalog (no definition can differ); a session over a transaction that
+ stages installs compares its own catalog with its base, the version read (rc6 fix round 1, I4). aSince is the 'ref' an answer
  gave (base64 text) or a version number; it names the version read or one before it in its history, walked back from
  the version read (the cost grows with how far back the series starts, never further); anything else is
  PBValidationError with rc6's texts."
 PBSemanticSession >> _sinceVersion: aSince
-  | number database target wanted root |
+  | number database target wanted root same |
   number := snapshot version.
   database := snapshot database.
   target := nil.
+  "A transaction whose own installs alter the catalog it reads compares that catalog with its base too: the version
+   read is the base, the catalog read is not (rc6 fix round 1, I4; phase 5, Task 9)."
+  same := self _pendingCatalog
+    ifTrue: [| base | base := database snapshotAt: snapshot ref. { base. self class _versionOf: base }]
+    ifFalse: [nil].
   (aSince isString and: [aSince isSymbol not])
     ifTrue: [
       target := [database snapshotAt: aSince] on: PBReferenceError do: [:e |
         ^ PBValidationError signal: 'A query''s ''since'' is not the ''ref'' of a version of this database: '
           , e messageText].
-      target ref = snapshot ref ifTrue: [^ nil].
+      target ref = snapshot ref ifTrue: [^ same].
       wanted := target version]
     ifFalse: [
       ((aSince == true or: [aSince == false]) not and: [aSince isInteger and: [aSince >= 0]]) ifFalse: [
@@ -1134,7 +1140,7 @@ PBSemanticSession >> _sinceVersion: aSince
     ^ PBValidationError signal: 'A query''s ''since'' names version ' , wanted printString
       , ', later than the version the query reads (' , number printString
       , '): a series starts no later than the point it reads'].
-  (wanted = number and: [target isNil]) ifTrue: [^ nil].
+  (wanted = number and: [target isNil]) ifTrue: [^ same].
   root := snapshot _root.
   [root notNil] whileTrue: [
     root version = wanted ifTrue: [
