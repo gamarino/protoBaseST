@@ -293,10 +293,10 @@ db run: [:t | t installModule: 'erp_model'].
 tr := db newTransaction.
 tr installModule: 'erp_regions_required'.
 model := tr semanticSession catalog.
-c that: 'check_installed: a touched entity of the type that lacks the required field the install adds is refused with rc6''s text'
+c that: 'check_installed: a touched entity of the type that lacks the required field the install adds is refused with rc6''s class (PBConstraintError since Task 9) and text'
   is: (textOf value: [PBSemanticCommit checkInstalled: tr model: model touched:
     { { 'erp.Opportunity#1'. PBEntityRecord typeName: 'erp.Opportunity' state: (PBFrozenDict withAssociations: { 'title' -> 'x' }) parents: nil } }])
-  equals: 'PBValidationError: The erp.Opportunity erp.Opportunity#1 does not satisfy the required field ''region'', which this transaction''s install adds to ''erp.Opportunity'''.
+  equals: 'PBConstraintError: The erp.Opportunity erp.Opportunity#1 does not satisfy the required field ''region'', which this transaction''s install adds to ''erp.Opportunity'''.
 c that: 'check_installed: one that has it passes, and so does an entity of another type'
   is: (textOf value: [PBSemanticCommit checkInstalled: tr model: model touched:
     { { 'erp.Opportunity#1'. PBEntityRecord typeName: 'erp.Opportunity' state: (PBFrozenDict withAssociations: { 'region' -> 'north' }) parents: nil }.

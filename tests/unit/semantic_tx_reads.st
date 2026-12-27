@@ -1,4 +1,4 @@
-"EXPECT: ok 32"
+"EXPECT: ok 37"
 "A semantic session over a transaction (phase 5, Task 6; plan S5-W 'semantic(tr)'; proto_db v2.0.0rc6
  semantic/session.py semantic :112, _read :187, _notes_of :390, version :653; transactions.py _notes_unit :4008,
  _semantic_notes :4020, semantic_field_version :3596, set_semantic_field_version :3607, new_transaction :2816,
@@ -24,6 +24,7 @@
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: 'protobase/modules/erp_model'.
+Import from: '_entitycases'.
 
 | c json refusal scratch tree made written deal ann pat space db tr s snap sn units report conflictUnit b a first
   second cas row read readBack history attribution tutorial crossed ran support bump viaAnn names |
@@ -101,7 +102,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/plain').
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   c report = 'ok 10' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 22 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 27 checks not run' displayNl.
   Smalltalk exit: 0].
 written := Dictionary new.
 #('reads' 'attributed') do: [:name |
@@ -260,4 +261,23 @@ crossed := OSProcess run: 'bash' arguments: { '-c'. 'PYTHONPATH="$1" bash ../int
 crossed exitCode = 0 ifFalse: [crossed output displayNl].
 c that: 'st_semantic_to_py.sh --written over the attributed space: rc6''s verifier, identical dumps, rc6''s sweeps answered alike, the catalog recomposed'
   is: { crossed exitCode. (crossed output lines select: [:l | l beginsWith: 'ok: check']) size } equals: #(0 3).
+
+"=== the semantic-update variant (phase 5, Task 9): the rows above with their data made and changed by protoBaseST ===
+ rc6's tests make their data and their concurrent change through semantic creates and updates; the rows above read
+ spaces rc6 wrote and change them with rc6's own writes. Here protoBaseST makes the data with create:with: and
+ the concurrent change with update:with:, and every step's outcome (the rows, the units recorded, the conflict and
+ its unit) is compared exactly with rc6 running the same steps (tests/fixtures/entity_write_cases.json, group
+ 'txreads'; tests/unit/_entitycases.st, tests/interop/py_rc6_entity_writes.py). The model is ew_base, not
+ erp_model: every write of erp_model reaches its enforced invariants, refused until Task 11 (P5-2)."
+ran := EntityCases run: '../fixtures/entity_write_cases.json' group: 'txreads' in: tree.
+read := EntityCases rc6: '../fixtures/entity_write_cases.json' group: 'txreads'.
+c that: 'rc6 ran the txreads cases' is: (read notNil and: [read size = ran size]) equals: true.
+#(#('txreads_snapshot_records_nothing' 'a query through a snapshot''s session records nothing (rc6 test_semantic_describe_from_snapshot_records_nothing''s snapshot half), the change made by update:with:')
+  #('txreads_query_then_concurrent_update' 'rc6 test_semantic_query_read_then_concurrent_change_conflicts, the change made by update:with:')
+  #('txreads_limit_reads_every_member' 'rc6 test_a_limit_still_reads_every_member and test_limit_without_an_order_still_reads_every_member, the changes made by update:with:')
+  #('txreads_root_query_records_the_whole_root' 'rc6 test_semantic_root_query_records_the_whole_root, its entities made by create:with:')) do: [:pair |
+  | mineCase theirCase |
+  mineCase := ran detect: [:x | x first = pair first] ifNone: [{ pair first. #() }].
+  theirCase := (read ifNil: [#()]) detect: [:x | x first = pair first] ifNone: [{ pair first. #('<missing>') }].
+  c that: pair last is: (EntityCases differences: { mineCase } from: { theirCase }) equals: #()].
 c report displayNl.

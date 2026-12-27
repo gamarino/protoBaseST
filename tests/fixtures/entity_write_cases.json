@@ -256,6 +256,21 @@
       {"tx": "b", "op": "commit"},
       {"tx": "a", "op": "report"},
       {"tx": "a", "op": "commit"}
+    ]},
+    {"name": "semantic_operation_records", "group": "concurrency", "steps": [
+      {"op": "create", "type": "ew.Region", "label": "r", "with": [["name", "North"]]},
+      {"op": "commit"},
+      {"tx": "a", "op": "units"},
+      {"tx": "a", "op": "create", "type": "ew.Tag", "label": "t", "with": [["name", "x"]]},
+      {"tx": "a", "op": "units"},
+      {"tx": "b", "op": "update", "target": "r", "with": [["name", 7]]},
+      {"tx": "b", "op": "units"},
+      {"tx": "b", "op": "cells"},
+      {"tx": "c", "op": "update", "target": "r", "with": [["name", "South"]]},
+      {"tx": "c", "op": "commit"},
+      {"tx": "a", "op": "commit"},
+      {"tx": "b", "op": "commit"},
+      {"op": "read", "target": "r", "attr": "name"}
     ]}
   ]
 }

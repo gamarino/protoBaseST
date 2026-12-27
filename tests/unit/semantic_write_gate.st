@@ -1,4 +1,4 @@
-"EXPECT: ok 89"
+"EXPECT: ok 87"
 "The feature-scoped write gate (decision P5-2; plan phase 5, Task 6; pre-flight F1, F2, F6, F21, F22), and the
  writes of records of formats 5 and 8 (phase 5, Task 5; pre-flight F28).
 
@@ -83,9 +83,9 @@ c that: 'the gate text names the rc6 check and the task that ports it (F21)'
 c that: 'the gate text of a key left refused at release gives its reason instead (F21, Task 19)'
   is: (PBNotSupportedError semanticGateText: 'a check' task: 'it is a deviation (docs/deviations.md)')
   equals: 'This write is checked by the semantic layer in proto_db (a check); protoBaseST refuses it: it is a deviation (docs/deviations.md)'.
-c that: 'every key of the table is refused but the operations Task 7 enabled (installModule, setCatalogObject)'
+c that: 'every key of the table is refused but the operations Tasks 7 and 9 enabled (installModule, setCatalogObject; create, update, link, unlink) and the feature Task 9 enabled (maintainedAggregate)'
   is: ((table reject: [:row | (row at: 2) == #refused]) collect: [:row | PBSemanticWriteGate keyName: row first]) asArray
-  equals: ((opTasks select: [:a | a value = 7]) collect: [:a | a key]) asArray.
+  equals: ((opTasks select: [:a | #(7 9) includes: a value]) collect: [:a | a key]) asArray , #('feature maintainedAggregate').
 c that: 'every row names its rc6 check by path and line, and its key once'
   is: { (table reject: [:row | ((row at: 3) isString and: [(row at: 3) includesSubstring: '.py:'])]) size.
     (table collect: [:row | PBSemanticWriteGate keyName: row first]) asSet size = table size }
@@ -183,10 +183,16 @@ c that: 'an enabled operation whose write reaches a refused feature is refused w
   is: ({ 'm.Inv' -> #invariants. 'm.Rel' -> #invariants. 'm.Bounded' -> #bounds. 'm.Right' -> #disjoint } collect: [:a |
     (refusal value: [PBSemanticWriteGate check: #create in: model for: a key table: enabled]) = (gate value: { a value })]) asArray
   equals: #(true true true true).
-c that: 'a create whose own type has no feature is refused by what its role reaches: the target''s invariant, its bounded inverse end, an aggregate over it, an end index (Task 6 review ruling)'
-  is: ({ 'm.Owner' -> #invariants. 'm.Holder' -> #bounds. 'm.Line' -> #maintainedAggregate. 'm.Item' -> #endIndex } collect: [:a |
+c that: 'a create whose own type has no feature is refused by what its role reaches: the target''s invariant, its bounded inverse end, an end index (Task 6 review ruling)'
+  is: ({ 'm.Owner' -> #invariants. 'm.Holder' -> #bounds. 'm.Item' -> #endIndex } collect: [:a |
     (refusal value: [PBSemanticWriteGate check: #create in: model for: a key table: enabled]) = (gate value: { a value })]) asArray
-  equals: #(true true true true).
+  equals: #(true true true).
+c that: 'an aggregate over the target refuses the create while #maintainedAggregate is refused, and passes once Task 9 enabled it'
+  is: { (refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Line'
+      table: (table collect: [:row | (PBSemanticWriteGate keyName: row first) = 'feature maintainedAggregate'
+        ifTrue: [{ row first. #refused. row at: 3. row at: 4 }] ifFalse: [row]])]) = (gate value: #(#maintainedAggregate)).
+    refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Line' table: enabled] }
+  equals: { true. 'no error' }.
 "The closure (controller ruling, Task 6 re-review): a role reaches its target's subtypes (rc6 checks the actual target
  record's type), and a change climbs the maintained aggregates owner after owner (Line -> Order.total ->
  Customer.total: Customer is checked at commit), so it stays refused under Customer's key once #maintainedAggregate
@@ -199,7 +205,7 @@ c that: 'a create of a line is refused naming the key of the customer its aggreg
       table: (PBSemanticWriteGate table: table enabling: { #create. #(#maintainedAggregate) })] }
   equals: { gate value: #(#warnedRules). gate value: #(#warnedRules) }.
 c that: 'a refused operation is refused with its own text, whatever it reaches'
-  is: (refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Inv']) equals: (gate value: #create).
+  is: (refusal value: [PBSemanticWriteGate check: #relate in: model for: 'm.Inv']) equals: (gate value: #relate).
 enabled := PBSemanticWriteGate table: table enabling: { { #propose. 'definition' } }.
 c that: 'a statement operation is keyed by (operation, kind): an enabled pair passes, another kind is refused with its text'
   is: { refusal value: [PBSemanticWriteGate check: #propose kind: 'definition' in: model table: enabled].
@@ -280,6 +286,9 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
    c that: 'the S5-W write ' , case key asString , ' is refused through its public selector with the table''s text, naming its task'
      is: { gated. (gated last includesSubstring: 'Task ' , ((rowOf value: case key) at: 4) printString , ',') }
      equals: { gate value: case key. true }].
+ c that: 'Task 9''s writes, enabled, reach erp''s enforced invariants: each is refused with the feature''s text, naming Task 11'
+   is: (#(#create #update #link #unlink) collect: [:k | refusal value: (cases detect: [:a | a key == k]) value])
+   equals: ((1 to: 4) collect: [:i | gate value: #(#invariants)]) asArray.
  "Task 7's and Task 8's keys: an install of a module the stored catalog lacks writes the semantic catalog (rc6
   merged_model answers a model): it passes the gate, composes at the call and is pending (Task 8 retired F11's
   refusal; the transaction's session reads the catalog its commit would write). A catalog update passes the gate
