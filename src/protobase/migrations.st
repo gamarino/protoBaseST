@@ -687,6 +687,31 @@ PBMigrations class >> addedRequirements: aStored model: aModel
                     out add: { typeName. element. 'the required field ' , (PBStatements repr: (element at: 'name')) }]]]]]]].
   ^ out asArray.
 
+"What an install's composition aModel adds to the stored types of aStored that its audit evaluates against their
+ records (phase 5, Task 8 fix round 1; decision P5-31): one text per finding of addedRequirements:model:,
+ addedValueTypes:model:, addedKeys:model:, addedInvariants:model:, changedIdentity:model: and changedPeriods:model:,
+ naming the type and what is added (an invariant or a typed field with its whole catalog map, a key with its fields). Engine code over
+ catalog maps only: no record is read and no expression evaluated, so the merge under the space root runs it
+ (PBSemanticCommit _checkCovered:stored:model:) against the findings the call's audit covered."
+PBMigrations class >> installFindings: aStored model: aModel
+  | out |
+  out := OrderedCollection new.
+  (self addedRequirements: aStored model: aModel) do: [:each |
+    out add: 'the requirement ' , (each at: 3) , ' on ' , (each at: 1)].
+  (self addedValueTypes: aStored model: aModel) do: [:each |
+    out add: 'the value type of ' , each first , '.' , (PBStatements repr: (each last at: 'name' ifAbsent: [nil])) , ' '
+      , (PBCatalogModel repr: (PBCatalogItems plain: each last))].
+  (self addedKeys: aStored model: aModel) do: [:each |
+    out add: 'the key ' , (PBCatalogModel repr: (each at: 2) asArray) , ' of ' , (each at: 1)].
+  (self addedInvariants: aStored model: aModel) do: [:each |
+    out add: 'the invariant ' , (PBStatements repr: (each last at: 'name' ifAbsent: [nil])) , ' of ' , each first , ' '
+      , (PBCatalogModel repr: (PBCatalogItems plain: each last))].
+  (self changedIdentity: aStored model: aModel) do: [:each |
+    out add: 'the identity of ' , each first].
+  (self changedPeriods: aStored model: aModel) do: [:each |
+    out add: 'the period of ' , each].
+  ^ out asArray.
+
 "_stored_value (keyspec _step): the value aRecord holds under the storage key of anElement, or PBMissing default."
 PBMigrations class >> storedValueOf: anElement in: aRecord
   ^ self _own: aRecord name: (self storageKey: anElement) ifAbsent: [PBMissing default].

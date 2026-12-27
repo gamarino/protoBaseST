@@ -196,7 +196,7 @@ test_semantic_unknown.py::test_neither_value_is_accepted_nested	ported	tests/uni
 test_semantic_unknown.py::test_a_root_a_cell_and_a_collection_refuse_them	ported	tests/unit/semantic_write_gate.st	rc6 test_a_root_a_cell_and_a_collection_refuse_them
 test_semantic_unknown.py::test_a_version_7_reader_refuses_each_kind_cleanly	ported	tests/conformance/rc6_record_writers.st	rc6 test_a_version_7_reader_refuses_each_kind_cleanly
 test_semantic_unknown.py::test_a_space_without_them_stays_below_version_8	ported	tests/conformance/rc6_record_writers.st	rc6 test_a_space_without_them_stays_below_version_8
-test_semantic_unknown.py::test_the_catalog_record_of_an_opted_in_attribute_is_version_8	deferred	16	its fixture modules (acme_uml, acme_uml_bound, acme_uml_counted, acme_lc, acme_lc_key, or the unknown_allowed kit) are ported with the ER/UML additions of Task 16; the install it runs is Task 8's, already ported
+test_semantic_unknown.py::test_the_catalog_record_of_an_opted_in_attribute_is_version_8	ported	tests/unit/semantic_install.st	test_the_catalog_record_of_an_opted_in_attribute_is_version_8
 test_semantic_unknown.py::test_describe_shows_the_opt_in	ported	tests/unit/catalog_model.st	rc6 test_describe_shows_the_opt_in
 test_semantic_unknown.py::test_every_comparison_with_either_is_false	ported	tests/unit/expression_evaluate.st	rc6 test_every_comparison_with_either_is_false
 test_semantic_unknown.py::test_logic_counts_either_as_false_like_missing	ported	tests/unit/expression_evaluate.st	rc6 test_logic_counts_either_as_false_like_missing
@@ -421,7 +421,7 @@ test_semantic_uml.py::test_a_later_module_cannot_make_a_stored_type_abstract	por
 test_semantic_uml.py::test_a_later_module_cannot_close_a_stored_field	ported	tests/unit/catalog_model.st	rc6 test_a_later_module_cannot_close_a_stored_field
 test_semantic_uml.py::test_an_install_adding_a_lower_bound_is_refused_over_a_stored_entity_that_violates_it	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_install_adding_a_lower_bound_counts_the_subtypes_entities	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_an_install_adding_a_lower_bound_to_a_type_without_entities_is_accepted	deferred	16	its fixture modules (acme_uml, acme_uml_bound, acme_uml_counted, acme_lc, acme_lc_key, or the unknown_allowed kit) are ported with the ER/UML additions of Task 16; the install it runs is Task 8's, already ported
+test_semantic_uml.py::test_an_install_adding_a_lower_bound_to_a_type_without_entities_is_accepted	ported	tests/unit/semantic_install.st	test_an_install_adding_a_lower_bound_to_a_type_without_entities_is_accepted
 test_semantic_uml.py::test_an_install_adding_a_lower_bound_is_accepted_over_conforming_entities	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_concurrent_violating_write_conflicts_the_auditing_install	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_install_adding_a_required_field_is_audited	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
@@ -437,7 +437,7 @@ test_semantic_uml.py::test_a_concurrent_write_that_breaks_a_stored_entity_confli
 test_semantic_uml.py::test_an_entity_written_before_the_install_in_its_transaction_meets_the_added_invariant	deferred	11	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_the_audited_way_installs_the_rule_operational_fixes_the_data_and_promotes_it	deferred	15	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_invariant_over_an_aggregate_the_same_install_adds_is_refused_without_claiming_violators	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_an_invariant_over_an_aggregate_the_same_install_adds_installs_over_a_type_without_entities	deferred	16	its fixture modules (acme_uml, acme_uml_bound, acme_uml_counted, acme_lc, acme_lc_key, or the unknown_allowed kit) are ported with the ER/UML additions of Task 16; the install it runs is Task 8's, already ported
+test_semantic_uml.py::test_an_invariant_over_an_aggregate_the_same_install_adds_installs_over_a_type_without_entities	ported	tests/unit/semantic_install.st	test_an_invariant_over_an_aggregate_the_same_install_adds_installs_over_a_type_without_entities
 test_semantic_uml.py::test_a_stored_violator_of_a_subtype_refuses_the_install	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_invariant_whose_evaluation_is_refused_counts_the_entity_as_a_violator	deferred	9	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_type_becomes_abstract_only_without_direct_instances	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
@@ -480,7 +480,7 @@ test_semantic_uml.py::test_a_stored_key_is_audited_as_not_enforced	deferred	16	a
 test_semantic_uml.py::test_a_stored_key_is_promoted_only_once_its_duplicates_are_resolved	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_concurrent_duplicate_conflicts_the_promotion_of_a_key	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_later_module_that_restates_a_stored_key_is_audited	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_an_install_of_this_revision_marks_its_module_and_enforces_its_keys	deferred	16	its fixture modules (acme_uml, acme_uml_bound, acme_uml_counted, acme_lc, acme_lc_key, or the unknown_allowed kit) are ported with the ER/UML additions of Task 16; the install it runs is Task 8's, already ported
+test_semantic_uml.py::test_an_install_of_this_revision_marks_its_module_and_enforces_its_keys	ported	tests/unit/semantic_install.st	test_an_install_of_this_revision_marks_its_module_and_enforces_its_keys
 test_semantic_uml.py::test_a_stored_duplicate_refuses_no_unrelated_commit	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_atom_added_beside_a_stored_duplicate_is_refused_even_when_one_is_removed	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_an_end_the_commit_did_not_change_is_not_recounted	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write

@@ -250,9 +250,12 @@ explicit.
   write the semantic catalog since Task 8, which deviates from rc6 in one place (decision P5-30): rc6 recomposes
   the catalog under its commit lock from module declarations; protoBaseST computes every module's item outside the
   space root (a descriptor may be an application's subclass) and, under the root, composes plain items only, so a
-  committed module that neither the transaction prepared nor the current catalog holds is a retryable
-  `PBConflictError` where rc6 composes it in place; and the parts of rc6's install audit that evaluate keys,
-  invariants or identity over stored records refuse under those features' gate texts until Tasks 10 and 11.
+  committed list another commit changed gets its items computed outside the root and the commit's lock step runs
+  again, where rc6 composes them in place; the parts of rc6's install audit that evaluate keys, invariants or
+  identity over stored records refuse under those features' gate texts until Tasks 10 and 11; and, stricter than
+  rc6 (decision P5-31), a recomposition under the root that adds to a stored type what the call's audit did not
+  read (a requirement, a value type, a key, an invariant, a change of identity or of period) is a retryable
+  `PBConflictError`, whose retry audits it, where rc6 commits it unaudited.
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its

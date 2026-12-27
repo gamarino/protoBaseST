@@ -21,7 +21,9 @@ shipped: no file of src/ imports it.
                        limit (check_enforceable)
   st_enum_company      protoBaseST's: an enumeration named acme.core.Company (refused at composition)
   st_meaning_only      protoBaseST's, no dependency: a type st.Note with a meaning and no field, whose catalog needs
-                       format 6 only (test_a_catalog_record_lands_in_a_v6_segment through an install)"
+                       format 6 only (test_a_catalog_record_lands_in_a_v6_segment through an install)
+  acme_unknown         acme_unknown.py: acme.sales.Customer gains tax_id, score and rating, each unknown_allowed
+                       (test_the_catalog_record_of_an_opted_in_attribute_is_version_8)"
 
 Import from: 'protobase'.
 Import from: 'protobase/modules/acme_sales'.
@@ -205,3 +207,18 @@ StMeaningOnlyModule class >> extensions ^ { StMeaningOnly }.
 PBExtension subclass: #StMeaningOnly.
 StMeaningOnly class >> typeName ^ 'st.Note'.
 StMeaningOnly class >> entity ^ { 'meaning' -> 'A note' }.
+
+"=== acme_unknown (acme_unknown.py: CustomerUnknown(Extension)), for test_the_catalog_record_of_an_opted_in_attribute_is_version_8 ==="
+PBModule subclass: #AcmeUnknownModule.
+AcmeUnknownModule class >> moduleName ^ 'acme_unknown'.
+AcmeUnknownModule class >> depends ^ #('acme_sales').
+AcmeUnknownModule class >> extensions ^ { AcmeUnknownCustomer }.
+PBExtension subclass: #AcmeUnknownCustomer.
+AcmeUnknownCustomer class >> extends ^ 'acme.sales.Customer'.
+AcmeUnknownCustomer class >> descriptors
+  ^ { PBFieldDescriptor named: 'tax_id' type: 'str'
+        with: { 'unknown_allowed' -> true. 'meaning' -> 'The tax identifier, when the customer has one' }.
+      PBFieldDescriptor named: 'score' type: 'int'
+        with: { 'unknown_allowed' -> true. 'meaning' -> 'The credit score, from 0 to 10' }.
+      PBFieldDescriptor named: 'rating' type: 'int'
+        with: { 'unknown_allowed' -> true. 'sensitivity' -> 'secret'. 'meaning' -> 'The internal risk rating' } }.

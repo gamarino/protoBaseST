@@ -1,4 +1,4 @@
-"EXPECT: rc6 canonical written ok (16 checks)"
+"EXPECT: rc6 canonical written ok (24 checks)"
 "The canonical form of the semantic catalog protoBaseST's installs write (plan phase 5, Task 8; Review Focus 2;
  proto_db v2.0.0rc6 catalog/model.py canonical_form :687-746, semantic/store.py merged_model :107, model.py to_atoms
  :468). For each install sequence below, protoBaseST installs the modules into a new space, one transaction per
@@ -13,7 +13,10 @@
                its own (rc6's install_module and modules)
 
  The sequences: the kit's modules (docs/kit/semantic acme_sales, acme_delivery) and the ERP modules of the tutorial
- (erp_model, erp_crm) with the kit's, each set installed in two orders. The rc6 side is
+ (erp_model, erp_crm) with the kit's, each set installed in two orders; and the gate modules
+ (tests/fixtures/modules/gate_fixtures.st, rc6_gate_fixtures.py on rc6's side; fix round 1), whose catalog holds a
+ relationship key a module of this revision states (keys_enforced), structural invariants (invariants_enforced) on an
+ entity and on a relationship, an identified relationship and a period, in two orders. The rc6 side is
  tests/interop/py_rc6_canonical_written.py, run with the rc6 venv (tests/interop/env_rc6.sh): without it the test
  skips. The spaces are written under a new mktemp -d under $WORK/scratch when WORK is set, else under
  ../interop/out; they are kept."
@@ -21,6 +24,7 @@ Import from: 'protobase'.
 Import from: 'protobase/modules/erp_crm'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
+Import from: '../fixtures/modules/gate_fixtures'.
 
 | checks failures scratch work sequences python hexOf compare |
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
@@ -56,7 +60,9 @@ sequences := {
   'kit-sales-first' -> #('acme_sales' 'acme_delivery').
   'kit-delivery-only' -> #('acme_delivery').
   'erp-model-first' -> #('erp_model' 'erp_crm' 'acme_sales' 'acme_delivery').
-  'erp-kit-first' -> #('acme_delivery' 'erp_crm' 'erp_model') }.
+  'erp-kit-first' -> #('acme_delivery' 'erp_crm' 'erp_model').
+  'gate-key-first' -> #('gate_base' 'gate_keyed' 'gate_bond_rule' 'gate_counted' 'gate_period').
+  'gate-rules-first' -> #('gate_period' 'gate_counted' 'gate_bond_rule' 'gate_keyed') }.
 
 sequences do: [:sequence | | dir space db written answer rc6 |
   dir := work , '/' , sequence key.

@@ -13,12 +13,17 @@ Usage: python py_rc6_canonical_written.py read <space>
 
 Run with the rc6 venv's Python ($PY_RC6), PYTHONPATH holding PYTHONPATH_RC6, the venv's proto_db checkout root (the
 kit's docs.kit.semantic modules) and its examples/tutorial directory (the ERP modules, imported by their top-level
-names). The kit's modules are mapped as the kit maps them (docs/kit/semantic/queries.py MAPPING). Exit 0 and the
+names). The kit's modules are mapped as the kit maps them (docs/kit/semantic/queries.py MAPPING), the gate modules
+to rc6_gate_fixtures.py. Exit 0 and the
 lines above; 1 with 'FAIL: <why>'.
 """
 import sys
 
-MAPPING = {"acme_sales": "docs.kit.semantic.acme_sales", "acme_delivery": "docs.kit.semantic.acme_delivery"}
+MAPPING = {"acme_sales": "docs.kit.semantic.acme_sales", "acme_delivery": "docs.kit.semantic.acme_delivery",
+           # the gate modules of the install-audit rows (rc6_gate_fixtures.py, beside this script; fix round 1)
+           **{name: "rc6_gate_fixtures" for name in ("gate_base", "gate_unidentified", "gate_identified", "gate_period",
+                                                    "gate_keyed", "gate_bond_rule", "gate_counted", "gate_lower",
+                                                    "gate_typed")}}
 
 
 def _space(directory):

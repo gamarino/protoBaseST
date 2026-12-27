@@ -1,4 +1,4 @@
-"EXPECT: ok 34"
+"EXPECT: ok 50"
 "The semantic catalog an install writes (plan phase 5, Task 8; pre-flight F1, F9, F10, F13, F27; decision P5-30).
  Ported from proto_db v2.0.0rc6 tests/unit/test_semantic_catalog_store.py, test_semantic_expression_kinds.py,
  test_catalog_atoms.py (test_a_catalog_record_lands_in_a_v6_segment, through an install), test_semantic_uml.py,
@@ -13,7 +13,13 @@
  Tasks 13 and 15); check_installed at function level (no entity is written before Task 9). The audit of what an
  install adds to stored types (audit_install) runs over the gate space rc6 writes (tests/interop/_rc6_gate_space.sh:
  an erp database with a user, a person and two opportunities), and rc6 installs the same module over a copy of the
- same space: the two refusals are compared by tests/unit/_rc6refusal.st. Without the rc6 venv those rows skip.
+ same space: the two refusals are compared by tests/unit/_rc6refusal.st. Every enabled branch of audit_install and
+ check_installed (fix round 1) is pinned the same way over an audit space rc6 writes with the gate modules
+ (tests/fixtures/modules/gate_fixtures.st, tests/interop/rc6_gate_fixtures.py, py_rc6_gate_space.py write-audit):
+ the period, unstored-aggregate, end lower bound and value-type branches through installs, the gated #keys,
+ #identity and #relationshipInvariants refusals (P5-30 (5)) through installs rc6 evaluates, and the branches no
+ install reaches (_audit_identity's no longer identified, _check_key_storage, check_installed's value type) at
+ function level. Without the rc6 venv those rows skip.
  The concurrent installs (test_semantic_install_concurrency.py) and the catalog merged under the root against a
  concurrent commit run in the three modes in registry_install_concurrency.st; the canonical bytes against rc6's in
  tests/conformance/rc6_canonical_written.st; the crossings in tests/interop/st_install_to_py.sh.
@@ -24,6 +30,8 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_rc6refusal'.
 Import from: '../fixtures/modules/semantic_fixtures'.
+Import from: '../fixtures/modules/uml_fixtures'.
+Import from: '../fixtures/modules/gate_fixtures'.
 Import from: 'protobase/modules/acme_delivery'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_regions'.
@@ -336,5 +344,146 @@ space close.
     is: outcome , { (errorOf value: [t semanticSession catalog]) isKindOf: PBUserError }
     equals: #(true true true true).
   sp close] value.
+
+"=== every branch of the install audit and of check_installed, over the audit space rc6 writes (fix round 1) ===
+ tests/interop/_rc6_gate_space.sh write-audit: gate_base installed, two gate.Item entities, an identified gate.Link
+ atom (a cell) and a gate.Bond atom (in the ends) between them, the raw label 5 on the item 'two'. Each branch module
+ of tests/fixtures/modules/gate_fixtures.st (rc6_gate_fixtures.py on rc6's side) is installed over a copy of it by
+ protoBaseST and by rc6; the two refusals are compared by _rc6refusal.st. The branches a later task evaluates refuse
+ under their feature here (P5-30 (5)); rc6's outcome is checked beside it. Two branches no install of either
+ implementation reaches (a relationship made no longer identified: an extension's identified false is no statement;
+ a key over fields a change of type moved: migrations are Task 15's) are compared at function level."
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77
+  ifTrue: [#(1 2 3 4 5 6 7 8 9 10 11 12) do: [:i | 'SKIP: the rc6 venv is missing: the audit-branch rows' displayNl]]
+  ifFalse: [| auditTree cells copyOf rc6Of oursOf rc6Text gateText run |
+    auditTree := fresh value.
+    made := OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'write-audit'. auditTree , '/space' }.
+    cells := json parse: made output trimSeparators.
+    c that: 'rc6 wrote the audit space' is: made exitCode equals: 0.
+    copyOf := [:aName | | target |
+      target := auditTree , '/' , aName.
+      OSProcess run: 'cp' arguments: { '-R'. auditTree , '/space'. target }.
+      target].
+    rc6Text := [:anOutput | | text |
+      text := (json parse: anOutput output trimSeparators) at: 'refusal'.
+      text isNil ifTrue: [nil] ifFalse: [| i |
+        i := text findString: ': '.
+        Dictionary new at: 'class' put: (text copyFrom: 1 to: i - 1); at: 'text' put: (text copyFrom: i + 2 to: text size); yourself]].
+    rc6Of := [:aModule | rc6Text value: (OSProcess run: 'bash'
+      arguments: { '../interop/_rc6_gate_space.sh'. 'install'. copyOf value: 'rc6-' , aModule. aModule })].
+    oursOf := [:aModule | | sp d t err |
+      sp := open value: (copyOf value: 'st-' , aModule).
+      d := sp openDatabase: 'erp'.
+      t := d newTransaction.
+      err := errorOf value: [t installModule: aModule].
+      t abort.
+      sp close.
+      err].
+    gateText := [:aFeature | PBSemanticWriteGate textOf: { aFeature }].
+    #('gate_period' 'gate_counted' 'gate_lower' 'gate_typed') do: [:aModule | | ours theirs |
+      ours := oursOf value: aModule.
+      theirs := rc6Of value: aModule.
+      c that: 'audit_install branch ' , aModule , ': refused at the call with rc6''s class and text'
+        is: { ours notNil and: [theirs notNil].
+          (ours isNil or: [theirs isNil]) ifTrue: [nil] ifFalse: [Rc6Refusal differenceOf: ours from: theirs] }
+        equals: #(true nil)].
+    #( #('gate_identified' #identity) #('gate_keyed' #keys) #('gate_bond_rule' #relationshipInvariants) ) do: [:pair | | ours theirs |
+      ours := oursOf value: pair first.
+      theirs := rc6Of value: pair first.
+      c that: 'audit_install branch ' , pair first , ': refused under the feature #' , pair last , ' over stored atoms (P5-30 (5)); rc6 evaluates it'
+        is: { ours isNil ifTrue: [nil] ifFalse: [ours class name , ': ' , ours messageText].
+          theirs isNil ifTrue: ['lands'] ifFalse: [theirs at: 'class'] }
+        equals: { 'PBNotSupportedError: ' , (gateText value: pair last).
+          pair first = 'gate_identified' ifTrue: ['ProtoValidationError'] ifFalse: ['lands'] }].
+    c that: 'an extension''s identified false is no statement: gate_unidentified installs on both sides'
+      is: { oursOf value: 'gate_unidentified'. rc6Of value: 'gate_unidentified' } equals: #(nil nil).
+    "_audit_identity, atoms in cells: gate.Link made no longer identified, at function level over the stored catalog."
+    run := [| sp d t stored model err |
+      sp := open value: (copyOf value: 'st-identity').
+      d := sp openDatabase: 'erp'.
+      t := d newTransaction.
+      stored := PBCatalogModel fromAtoms: t.
+      model := PBCatalogItems copy: stored.
+      ((model at: 'entities') at: 'gate.Link') removeKey: 'identified'.
+      err := errorOf value: [PBMigrations auditInstall: t stored: stored model: model].
+      t abort. sp close. err] value.
+    first := rc6Text value: (OSProcess run: 'bash'
+      arguments: { '../interop/_rc6_gate_space.sh'. 'audit-identity'. copyOf value: 'rc6-identity' }).
+    c that: 'audit_install branch _audit_identity (no longer identified, one atom in a cell): rc6''s class and text'
+      is: { run notNil and: [first notNil]. (run isNil or: [first isNil]) ifTrue: [nil] ifFalse: [Rc6Refusal differenceOf: run from: first] }
+      equals: #(true nil).
+    "_check_key_storage at function level: the key (a, code) of gate.Bond, whose code a change of type moved."
+    model := PBItemMap new at: 'entities' put: (PBItemMap new at: 'gate.Bond' put: (PBItemMap new
+      at: 'type_name' put: 'gate.Bond';
+      at: 'attributes' put: { PBItemMap new at: 'name' put: 'code'; at: 'kind' put: 'field'; at: 'value_type' put: 'str';
+        at: 'storage' put: 'code~str'; yourself }; yourself); yourself); yourself.
+    run := errorOf value: [PBMigrations checkKeyStorage: model relationship: 'gate.Bond' key: #('a' 'code')
+      what: 'The install gives the stored relationship'].
+    first := rc6Text value: (OSProcess run: 'bash' arguments: #('../interop/_rc6_gate_space.sh' 'key-storage')).
+    c that: 'audit_install branch _check_key_storage: rc6''s class and text'
+      is: { run notNil and: [first notNil]. (run isNil or: [first isNil]) ifTrue: [nil] ifFalse: [Rc6Refusal differenceOf: run from: first] }
+      equals: #(true nil).
+    "check_installed's value-type branch: over a copy whose stored labels are all text (relabel), the transaction
+     that installs gate_typed touches the item 'one' with the label 7. rc6 raises ProtoConstraintError, whose
+     protoBaseST counterpart is Task 9's (the first entity write): the text is compared, the class recorded."
+    run := [| target sp d t model2 err |
+      target := copyOf value: 'st-installed'.
+      OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'relabel'. target. cells at: 'two'. 'ok' }.
+      sp := open value: target.
+      d := sp openDatabase: 'erp'.
+      t := d newTransaction.
+      t installModule: 'gate_typed'.
+      model2 := t semanticSession catalog.
+      err := errorOf value: [PBSemanticCommit checkInstalled: t model: model2 touched:
+        { { cells at: 'one'. PBEntityRecord typeName: 'gate.Item'
+            state: (PBFrozenDict withAssociations: { 'name' -> 'one'. 'label' -> 7 }) parents: nil } }].
+      t abort. sp close. err] value.
+    first := [| target |
+      target := copyOf value: 'rc6-installed'.
+      OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'relabel'. target. cells at: 'two'. 'ok' }.
+      rc6Text value: (OSProcess run: 'bash'
+        arguments: { '../interop/_rc6_gate_space.sh'. 'check-installed'. target. cells at: 'one'. 'gate_typed' })] value.
+    c that: 'check_installed value-type branch: rc6''s text (rc6''s class ProtoConstraintError, Task 9''s counterpart)'
+      is: { run isNil ifTrue: [nil] ifFalse: [run messageText]. first isNil ifTrue: [nil] ifFalse: [first at: 'class'] }
+      equals: { first isNil ifTrue: ['rc6 did not refuse'] ifFalse: [first at: 'text']. 'ProtoConstraintError' }].
+
+"=== test_semantic_uml.py and test_semantic_unknown.py rows whose install audit and markers are Task 8's (fix round 1) ==="
+dir := fresh value.
+space := open value: dir.
+db := space newDatabase: 'uml'.
+db run: [:t | t installModule: 'acme_uml'].
+c that: 'test_an_install_adding_a_lower_bound_to_a_type_without_entities_is_accepted'
+  is: { textOf value: [db run: [:t | t installModule: 'acme_uml_bound']].
+    look value: db value: [:t | ((((t semanticSession describe: 'acme.uml.Vehicle') at: 'attributes')
+      detect: [:a | (a at: 'name') = 'wheels']) at: 'cardinality')] }
+  equals: #('no error' '2..*').
+c that: 'test_an_invariant_over_an_aggregate_the_same_install_adds_installs_over_a_type_without_entities'
+  is: (textOf value: [db run: [:t | t installModule: 'acme_uml_counted']]) equals: 'no error'.
+db := space newDatabase: 'lc'.
+db run: [:t | t installModule: 'acme_lc'].
+db run: [:t | t installModule: 'acme_lc_key'].
+c that: 'test_an_install_of_this_revision_marks_its_module_and_enforces_its_keys'
+  is: (look value: db value: [:t | | catalog stored |
+    catalog := t getRootObject: '__semanticCatalog'.
+    stored := PBCatalogModel fromAtoms: t.
+    { ((stored at: 'modules') at: 'acme_lc_key') at: 'keys_enforced' ifAbsent: [nil].
+      (PBFormat featuresOf: ((catalog at: 'modules') getAt: 'acme_lc_key')) asArray asSortedCollection asArray.
+      ((stored at: 'modules') at: 'acme_lc') at: 'keys_enforced' ifAbsent: [nil].
+      (t semanticSession describe: 'acme.lc.Item') at: 'key_level' }])
+  equals: { true. #('catalog' 'semantic_evolution'). true. 'structural' }.
+db := space newDatabase: 'unknown'.
+db run: [:t | t installModule: 'acme_sales'].
+db run: [:t | t installModule: 'acme_unknown'].
+c that: 'test_the_catalog_record_of_an_opted_in_attribute_is_version_8'
+  is: (look value: db value: [:t | | customer found |
+    customer := ((t getRootObject: '__semanticCatalog') at: 'entities') getAt: 'acme.sales.Customer'.
+    found := Dictionary new.
+    (customer at: 'attributes') do: [:a | found at: (a at: 'name') put: a].
+    { (found at: 'tax_id') at: 'unknown_allowed'.
+      PBFormat versionOfFeatures: (PBFormat featuresOf: (found at: 'tax_id')).
+      ((found at: 'credit_limit') hasField: 'unknown_allowed') and: [((found at: 'credit_limit') at: 'unknown_allowed') notNil].
+      PBFormat versionOfFeatures: (PBFormat featuresOf: (found at: 'credit_limit')) }])
+  equals: #(true 8 false 6).
+space close.
 
 c report displayNl.

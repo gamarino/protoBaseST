@@ -1,4 +1,4 @@
-"EXPECT: ok 60"
+"EXPECT: ok 66"
 "Concurrent installs of registry modules and the add-if-absent merges of the reserved registry roots (phase 5,
  Task 7; decision P5-28; precondition rule R37: the reserved roots keep their merge, outside the read set).
  Ported from proto_db v2.0.0rc6 tests/unit/test_registry_roots.py (the concurrent rows),
@@ -23,6 +23,7 @@ Import from: '_cluster_commit'.
 Import from: '../fixtures/modules/reg_fixtures'.
 Import from: 'protobase/modules/erp_crm'.
 Import from: '../fixtures/modules/semantic_fixtures'.
+Import from: '../fixtures/modules/gate_fixtures'.
 
 GroupModeSpace subclass: #InstallGroupSpace.
 
@@ -275,7 +276,10 @@ modes do: [:m |
    phase 5, Task 8, which replaced Task 7's conflict): a concurrent commit installs erp_crm, writing __semanticCatalog,
    between this commit's pre-pass and its lock step; installModule: composed over the snapshot's catalog (none), and
    the build merges the catalog current where it runs, add-if-absent, for the committed list: the commit lands with
-   the union, and the catalog covers it (st_install_to_py.sh runs the same race with rc6 writing the catalog) ==="
+   the union, and the catalog covers it (st_install_to_py.sh runs the same race with rc6 writing the catalog). The
+   item of reg7_a was computed at the call for the list base, reg7_a; the committed list is another, so the merge
+   asks for the items of that list, the commit computes them outside the root and runs its lock step a second time
+   (fix round 1, decision P5-30: the item of a module depends on the registry it is read from) ==="
   mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
   t1 := InstallRacedTransaction _on: db.
   t1 after: [peer run: [:t | t installModule: 'erp_crm']].
@@ -286,7 +290,7 @@ modes do: [:m |
     is: { answers. installed value: db.
       look value: db value: [:t | ((t getRootObject: '__semanticCatalog') at: 'module_set') asArray].
       look value: db value: [:t | (t semanticSession catalog at: 'module_set') asArray] }
-    equals: { { 'no error'. 1 }. #('base' 'erp_model' 'erp_labels' 'erp_crm' 'reg7_a').
+    equals: { { 'no error'. 2 }. #('base' 'erp_model' 'erp_labels' 'erp_crm' 'reg7_a').
       #('base' 'erp_crm' 'erp_labels' 'erp_model' 'reg7_a'). #('base' 'erp_crm' 'erp_labels' 'erp_model' 'reg7_a') }.
   (mode at: 3) value.
 
@@ -328,6 +332,48 @@ modes do: [:m |
     equals: { Array new: 8 withAll: 'ok'. { 'base'. modules. Array new: 6 withAll: true. (0 to: 7) asArray }.
       "rc6: THREADS + 1; in the cluster mode the read (look) committed its 'sync' root once first"
       m = 'cluster' ifTrue: [10] ifFalse: [9] }.
+  (mode at: 3) value.
+
+  "=== a semantic install raced by a plain install of a module the catalog lacks (phase 5, Task 8 fix round 1): the
+   transaction installs acme_sales (it writes the catalog) into a database without one; before it commits, the peer
+   installs reg7_a, which writes none. The committed list holds reg7_a, whose Module item the transaction never
+   computed: the merge asks for it, the commit computes it outside the root from reg7_a's declarations and runs its
+   lock step again (rc6 _commit_registry imports and reruns), and the catalog published covers the whole list ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  first := db newTransaction.
+  first installModule: 'acme_sales'.
+  peer run: [:t | t installModule: 'reg7_a'].
+  c that: 'a semantic install raced by a plain install of a module the catalog lacks commits, its item computed outside the root ['
+      , m , ']'
+    is: { textOf value: [first commit]. look value: db value: [:t | | stored union |
+      stored := PBCatalogModel fromAtoms: t.
+      union := PBSemanticStore mergedModel: nil registry: (PBRegistry _build: (PBRegistry _checkList: t installedModules asArray)
+        declarations: (PBRegistry declarationsOf: t installedModules asArray in: space moduleDirectory)) statements: nil.
+      stored isNil ifTrue: [#('no catalog')] ifFalse: [
+      { (t installedModules asArray sort: [:a :b | a <= b]). (stored at: 'module_set') asArray.
+        (PBCatalogModel canonicalBytes: stored) = (PBCatalogModel canonicalBytes: union) }]] }
+    equals: { 'no error'. { #('acme_sales' 'base' 'reg7_a'). #('acme_sales' 'base' 'reg7_a'). true } }.
+  (mode at: 3) value.
+
+  "=== the recomposition under the root never adds an unaudited rule to a stored type (phase 5, Task 8 fix round 1;
+   decision P5-31: stricter than rc6). The transaction installs gate_lower (with gate_base) into a database without a
+   catalog: its call audits nothing, as there is no stored type. Before it commits, the peer installs gate_base, so
+   gate.Item becomes a stored type. The merge under the root recomposes over that catalog, and the end peers of
+   cardinality 1..* would land on a stored type whose records no audit read: the commit is a retryable
+   PBConflictError naming it, and the retry's call audits it (no gate.Item is stored before Task 9 writes entities,
+   so the retry installs; semantic_install.st shows the same audit refusing over rc6's stored items) ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  first := db newTransaction.
+  first installModule: 'gate_lower'.
+  peer run: [:t | t installModule: 'gate_base'].
+  c that: 'a recomposition under the root that adds a requirement to a stored type no audit read is a retryable conflict ['
+      , m , ']'
+    is: { textOf value: [first commit].
+      textOf value: [db run: [:t | t installModule: 'gate_lower']].
+      installed value: db }
+    equals: { 'PBConflictError: The semantic catalog a concurrent commit changed makes this install add to the stored types what its audit at the installModule: call did not read (the requirement the end ''peers'' of cardinality ''1..*'' on gate.Item); the retry audits it'.
+      'no error'.
+      #('base' 'gate_base' 'gate_lower') }.
   (mode at: 3) value.
 
   "=== test_concurrent_semantic_installs_compose_the_union (test_semantic_install_concurrency.py; phase 5, Task 8):

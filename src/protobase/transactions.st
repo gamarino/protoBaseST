@@ -1133,12 +1133,13 @@ PBTransaction >> _commitThrough: aBlock
       bookkeeping swap: [:current | current withState: (committed ifTrue: [#committed] ifFalse: [#aborted])]].
 
 "The pre-pass and the submission of the commit (_commitThrough:), run again when a merge of the registry roots
- needs declarations this transaction never compiled (a module a concurrent commit installed, _PBDeclarationsNeeded):
- they are compiled here, outside the root, and the lock step runs again on the root current then, at most
+ needs declarations this transaction never compiled (a module a concurrent commit installed, _PBDeclarationsNeeded),
+ or the merge of the semantic catalog needs the Module items of a committed list (_PBModuleItemsNeeded): they are
+ compiled and computed here, outside the root, and the lock step runs again on the root current then, at most
  PBTransaction importRounds times (rc6 _IMPORT_ROUNDS, review I-1), then PBConflictError with rc6's text."
 PBTransaction >> _submitThrough: aBlock catchUps: catchUps space: space
   PBTransaction importRounds timesRepeat: [| needed |
-    needed := false.
+    needed := nil.
     ["R31: the pre-pass, in the caller; a conflict here never takes the space root."
      | candidate |
      candidate := self _prepass: catchUps.
@@ -1146,9 +1147,10 @@ PBTransaction >> _submitThrough: aBlock catchUps: catchUps space: space
        willRetry: (retry value isNil ifTrue: [false] ifFalse: [retry value last])
        caller: (retry value isNil ifTrue: [nil] ifFalse: [retry value first])
        deadline: space _deadline candidate: candidate)]
-      on: _PBDeclarationsNeeded do: [:e | needed := true. e return: nil].
-    needed ifFalse: [^ self].
-    self _compileDeclarationsOfCurrentList].
+      on: _PBDeclarationsNeeded do: [:e | needed := e. e return: nil].
+    needed isNil ifTrue: [^ self].
+    self _compileDeclarationsOfCurrentList.
+    (needed isKindOf: _PBModuleItemsNeeded) ifTrue: [self _prepareItemsOfCurrentList]].
   ^ (PBConflictError text: 'Modules were installed concurrently through ' , PBTransaction importRounds printString
     , ' attempts of this commit; retry it' unit: nil database: database name) signal.
 
@@ -1169,6 +1171,34 @@ PBTransaction >> _compileDeclarationsOfCurrentList
    found := [self _declarations: names in: database space moduleDirectory over: state declarations]
      on: PBDBError do: [:e | ^ (self _unionConflict: names error: e) signal].
    installs value: (state withDeclarations: found) ifCurrent: state] whileFalse.
+
+"Outside the root (P-C, P5-6): the Module item of every module of the list the commit would publish over the
+ database's last published root (that root's list with this transaction's additions it lacks, as the merge builds
+ it, _mergedRegistryInto:current:), from the declarations compiled for it (_compileDeclarationsOfCurrentList), kept
+ in the install state's prepared catalog (_PBPreparedInstall >> withMerged:items:) for the merge under the root. A
+ list whose registry does not build is the error of the union (_unionConflict:error:). rc6 composes these items under
+ its lock from the modules it imports there (_commit_registry); protoBaseST never reads a declaration under the root
+ (decision P5-30)."
+PBTransaction >> _prepareItemsOfCurrentList
+  | record root currentList |
+  record := database space _publishedRecordFor: self.
+  record isNil ifTrue: [^ self].
+  root := (self _publishedDatabase: record) last.
+  currentList := PBRegistryRoots modulesIn: root objects.
+  PBPurity checkNotHoldingRoot: 'the Module items of a committed list'.
+  [| state merged names found registry items semanticPrepared |
+   state := installs value.
+   merged := PBRegistryMerge mergedModuleList: currentList additions: state additions.
+   names := merged notNil ifTrue: [merged names] ifFalse: [currentList isNil ifTrue: [#()] ifFalse: [currentList names]].
+   "The declarations of exactly this list, read from the same published root: a commit published after
+    _compileDeclarationsOfCurrentList read its own may list modules that call never compiled."
+   registry := [found := self _declarations: names in: database space moduleDirectory over: state declarations.
+       PBRegistry _build: (PBRegistry _checkList: names) declarations: found]
+     on: PBDBError do: [:e | ^ (self _unionConflict: names error: e) signal].
+   items := PBItemMap new.
+   names do: [:name | items at: name put: (PBCatalogItems moduleItem: name in: registry)].
+   semanticPrepared := (state semantic ifNil: [_PBPreparedInstall empty]) withMerged: names items: items.
+   installs value: ((state withDeclarations: found) withSemantic: semanticPrepared) ifCurrent: state] whileFalse.
 
 "After a published commit that installed modules: this space binds the database to the list it committed (the
  merged one), its registry built on need, so it never mismatches itself (rc6 rebind, spec 14 item 4)."

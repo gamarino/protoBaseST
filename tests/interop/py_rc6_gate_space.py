@@ -29,6 +29,26 @@ _rc6_gate_space.sh sets them):
                                              one JSON line: {"refusal": "<class>: <message>"} for the error the
                                              install or its commit raises, or {"refusal": null} when it lands
                                              (phase 5, Task 8: the install audit's texts over stored entities).
+    python py_rc6_gate_space.py write-audit DIR
+                                             proto_db v2.0.0rc6 writes the audit space in DIR (phase 5, Task 8 fix
+                                             round 1): database 'erp', the module gate_base of rc6_gate_fixtures.py
+                                             installed, two gate.Item entities ('one', 'two'), a gate.Link atom (a
+                                             cell) and a gate.Bond atom (in the ends) between them, created through
+                                             the semantic session, then the raw label 5 on the item 'two' (a value of
+                                             another kind than the field gate_typed adds). Prints {"one", "two"}: the
+                                             cell names of the items.
+    python py_rc6_gate_space.py audit-identity DIR
+                                             rc6's _audit_identity over DIR, for gate.Link made no longer identified
+                                             (no install states it: a False is no statement); prints {"refusal"}.
+    python py_rc6_gate_space.py relabel DIR CELL TEXT
+                                             commits the raw label TEXT on the record of CELL (a plain write).
+    python py_rc6_gate_space.py check-installed DIR CELL MODULE
+                                             rc6's check_installed in a transaction that installs MODULE, the record of
+                                             CELL touched with the label 7 (an int); prints {"refusal"}.
+    python py_rc6_gate_space.py key-storage
+                                             rc6's _check_key_storage over gate.Bond, whose field code a change of
+                                             type moved (storage 'code~str'), for the key (a, code); prints
+                                             {"refusal"}.
 """
 import contextlib
 import io
@@ -122,7 +142,7 @@ def update(directory: str, cell: str) -> int:
 
 
 def install(directory: str, module: str) -> int:
-    space = ObjectSpace(FileStorage(directory))
+    space = ObjectSpace(FileStorage(directory), modules_mapping=_mapping())
     try:
         db = space.open_database("erp")
         tr = db.new_transaction()
@@ -136,6 +156,94 @@ def install(directory: str, module: str) -> int:
                 tr.abort()
     finally:
         space.close()
+    print(json.dumps({"refusal": refusal}))
+    return 0
+
+
+def _mapping():
+    from rc6_gate_fixtures import MAPPING
+    return MAPPING
+
+
+def write_audit(directory: str) -> int:
+    space = ObjectSpace(FileStorage(directory), modules_mapping=_mapping())
+    try:
+        db = space.new_database("erp")
+        db.run(lambda tr: tr.install_module("gate_base"))
+
+        def load(tr):
+            s = semantic(tr)
+            one = s.create("gate.Item", name="one")
+            two = s.create("gate.Item", name="two")
+            s.relate("gate.Link", source=one, target=two, weight=1)
+            s.relate("gate.Bond", a=one, b=two, code="x")
+            return one.name, two.name
+        one, two = db.run(load)
+        db.run(lambda tr: tr.set_mutable(two, tr.get_mutable(two).with_(label=5)))
+    finally:
+        space.close()
+    print(json.dumps({"one": one, "two": two}))
+    return 0
+
+
+def _refusal(block) -> str | None:
+    try:
+        block()
+    except Exception as e:  # noqa: BLE001 - the refusal is the answer
+        return f"{type(e).__name__}: {e}"
+    return None
+
+
+def audit_identity(directory: str) -> int:
+    from proto_db.semantic.migrations import _audit_identity
+    from proto_db.semantic.store import read_stored
+    space = ObjectSpace(FileStorage(directory), modules_mapping=_mapping())
+    try:
+        db = space.open_database("erp")
+        tr = db.new_transaction()
+        stored = read_stored(tr._objects)[0]
+        snapshot = db.snapshot_at(tr.snapshot_ref)
+        refusal = _refusal(lambda: _audit_identity(stored, [("gate.Link", False)], {}, snapshot))
+        tr.abort()
+    finally:
+        space.close()
+    print(json.dumps({"refusal": refusal}))
+    return 0
+
+
+def check_installed(directory: str, cell: str, module: str) -> int:
+    from proto_db import MutableObject
+    from proto_db.semantic.migrations import check_installed as check
+    space = ObjectSpace(FileStorage(directory), modules_mapping=_mapping())
+    try:
+        db = space.open_database("erp")
+        tr = db.new_transaction()
+        tr.install_module(module)
+        model = semantic(tr).catalog()
+        refusal = _refusal(lambda: check(tr, model, {MutableObject(cell): tr.get_mutable(cell).with_(label=7)}))
+        tr.abort()
+    finally:
+        space.close()
+    print(json.dumps({"refusal": refusal}))
+    return 0
+
+
+def relabel(directory: str, cell: str, text: str) -> int:
+    space = ObjectSpace(FileStorage(directory), modules_mapping=_mapping())
+    try:
+        db = space.open_database("erp")
+        db.run(lambda tr: tr.set_mutable(cell, tr.get_mutable(cell).with_(label=text)))
+    finally:
+        space.close()
+    return 0
+
+
+def key_storage() -> int:
+    from proto_db.semantic.migrations import _check_key_storage
+    model = {"entities": {"gate.Bond": {"type_name": "gate.Bond", "attributes": [
+        {"name": "code", "kind": "field", "value_type": "str", "storage": "code~str"}]}}}
+    refusal = _refusal(lambda: _check_key_storage(model, "gate.Bond", ["a", "code"],
+                                                  "The install gives the stored relationship"))
     print(json.dumps({"refusal": refusal}))
     return 0
 
@@ -154,4 +262,16 @@ if __name__ == "__main__":
         sys.exit(update(sys.argv[2], sys.argv[3]))
     if len(sys.argv) == 4 and sys.argv[1] == "install":
         sys.exit(install(sys.argv[2], sys.argv[3]))
-    sys.exit("usage: py_rc6_gate_space.py write DIR | read DIR CELL | update DIR CELL | install DIR MODULE")
+    if len(sys.argv) == 3 and sys.argv[1] == "write-audit":
+        sys.exit(write_audit(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == "audit-identity":
+        sys.exit(audit_identity(sys.argv[2]))
+    if len(sys.argv) == 5 and sys.argv[1] == "check-installed":
+        sys.exit(check_installed(sys.argv[2], sys.argv[3], sys.argv[4]))
+    if len(sys.argv) == 5 and sys.argv[1] == "relabel":
+        sys.exit(relabel(sys.argv[2], sys.argv[3], sys.argv[4]))
+    if len(sys.argv) == 2 and sys.argv[1] == "key-storage":
+        sys.exit(key_storage())
+    sys.exit("usage: py_rc6_gate_space.py write DIR | read DIR CELL | update DIR CELL | install DIR MODULE | write-audit DIR | audit-identity DIR "
+             "| relabel DIR CELL TEXT "
+             "| check-installed DIR CELL MODULE | key-storage")

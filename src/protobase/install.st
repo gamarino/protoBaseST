@@ -24,6 +24,9 @@ decision P5-28).
                        the internal signal of a merge under the root that needs the declaration of a module this
                        transaction never compiled (a module a concurrent commit installed): the commit compiles it
                        outside the root and runs its lock step again (rc6 _import_needed, review I-1)
+  _PBModuleItemsNeeded the same signal from the semantic catalog's merge: a module of the committed list has no
+                       Module item computed for that list; the commit computes them outside the root and runs its
+                       lock step again (phase 5, Task 8 fix round 1, decision P5-30)
 
 The merges never make installs conflict with each other (registry.py docstring): the module list and the catalog
 are merged add-if-absent against the roots current at publication, never through the read set. A merged list that
@@ -300,6 +303,12 @@ _PBInstallState >> withDeclarations: aDictionary
   ^ _PBInstallState basicNew _setAdditions: additions catalogNew: catalogNew given: given updates: updates
     validated: validated registry: registry declarations: aDictionary semantic: semantic.
 
+"A copy whose prepared semantic catalog is aPrepared (the commit's Module items of a committed list added outside
+ the root, _PBPreparedInstall >> withMerged:items:)."
+_PBInstallState >> withSemantic: aPrepared
+  ^ _PBInstallState basicNew _setAdditions: additions catalogNew: catalogNew given: given updates: updates
+    validated: validated registry: registry declarations: declarations semantic: aPrepared.
+
 _PBInstallState >> printOn: aStream
   aStream nextPutAll: '_PBInstallState('; print: self names; nextPut: $).
 
@@ -345,9 +354,19 @@ _PBFrozenInstallState >> updating: aName pointer: aPointer with: anObject
 _PBFrozenInstallState >> withDeclarations: aDictionary
   ^ (super withDeclarations: aDictionary) frozen.
 
+"The Module items the commit computes outside the root are a cache of what the declarations give, never an install."
+_PBFrozenInstallState >> withSemantic: aPrepared
+  ^ (super withSemantic: aPrepared) frozen.
+
 "=== _PBDeclarationsNeeded ========================================================="
 
 "Signalled by a merge under the space root (or in the pre-pass) whose merged module list names modules whose
  declarations this transaction has not compiled: never a PBDBError, never seen by an application (PBTransaction >>
  _commitThrough: compiles them outside the root and runs its lock step again)."
 Error subclass: #_PBDeclarationsNeeded.
+
+"Signalled by the merge of the semantic catalog (PBSemanticCommit mergeCatalogUnderRoot:with:names:) when a module of
+ the committed list has no Module item computed for that list: the commit compiles the declarations of the list
+ published then and computes its items outside the root (PBTransaction >> _prepareItemsOfCurrentList), then runs its
+ lock step again."
+_PBDeclarationsNeeded subclass: #_PBModuleItemsNeeded.

@@ -64,8 +64,14 @@ towards 0.7.0. Entries are per task, newest first.
   `tests/unit/semantic_install_rc4.st`, `tests/conformance/rc6_canonical_written.st` (the canonical bytes of the
   written catalog equal rc6's for the kit and the ERP modules, in two orders), the semantic union of concurrent
   installs in three modes, the purity rows of the merge, and the crossings of `erp_crm`, `acme_sales` and
-  `acme_delivery` with rc6 in `tests/interop/st_install_to_py.sh`. The model chapters M7 and M8 run their install
-  programs.
+  `acme_delivery` with rc6 in `tests/interop/st_install_to_py.sh`. M8's install program runs. Fix round 1: a commit
+  whose module list a concurrent install changed computes the Module items of the committed list outside the root
+  and runs its lock step again (it was a conflict); a recomposition under the root that adds to a stored type what
+  the call's audit did not read is a retryable `PBConflictError` (decision P5-31, stricter than rc6); every enabled
+  branch of the install audit and of `check_installed` is pinned against rc6 over an audit space rc6 writes
+  (`tests/fixtures/modules/gate_fixtures.st`, `tests/interop/rc6_gate_fixtures.py`, new modes of
+  `py_rc6_gate_space.py`); the UML, lifecycle and unknown-value install rows of this task are ported
+  (`tests/fixtures/modules/uml_fixtures.st`).
 
 - **Module installs, add-if-absent merges of the registry roots, adoption** (phase 5, Task 7; decision P5-28).
   `PBTransaction >> installModule:` installs a registry module with the dependencies the list lacks (base first)
