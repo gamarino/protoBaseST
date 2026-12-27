@@ -24,6 +24,11 @@ _rc6_gate_space.sh sets them):
                                              persisted parent}, or null when absent; and "history": the database's
                                              versions, newest first, each {"version", "attribution": the
                                              HistoryEntry.attribution rc6 reads (null: none)} (phase 5, Task 6).
+    python py_rc6_gate_space.py install DIR MODULE
+                                             rc6 installs the tutorial module MODULE into 'erp' and commits; prints
+                                             one JSON line: {"refusal": "<class>: <message>"} for the error the
+                                             install or its commit raises, or {"refusal": null} when it lands
+                                             (phase 5, Task 8: the install audit's texts over stored entities).
 """
 import contextlib
 import io
@@ -116,6 +121,25 @@ def update(directory: str, cell: str) -> int:
     return 0
 
 
+def install(directory: str, module: str) -> int:
+    space = ObjectSpace(FileStorage(directory))
+    try:
+        db = space.open_database("erp")
+        tr = db.new_transaction()
+        try:
+            tr.install_module(module)
+            tr.commit()
+            refusal = None
+        except Exception as e:  # noqa: BLE001 - the refusal is the answer
+            refusal = f"{type(e).__name__}: {e}"
+            with contextlib.suppress(Exception):
+                tr.abort()
+    finally:
+        space.close()
+    print(json.dumps({"refusal": refusal}))
+    return 0
+
+
 def _handle(cell: str):
     from proto_db import MutableObject
     return MutableObject(cell)
@@ -128,4 +152,6 @@ if __name__ == "__main__":
         sys.exit(read(sys.argv[2], sys.argv[3]))
     if len(sys.argv) == 4 and sys.argv[1] == "update":
         sys.exit(update(sys.argv[2], sys.argv[3]))
-    sys.exit("usage: py_rc6_gate_space.py write DIR | read DIR CELL | update DIR CELL")
+    if len(sys.argv) == 4 and sys.argv[1] == "install":
+        sys.exit(install(sys.argv[2], sys.argv[3]))
+    sys.exit("usage: py_rc6_gate_space.py write DIR | read DIR CELL | update DIR CELL | install DIR MODULE")

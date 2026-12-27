@@ -197,8 +197,9 @@ PBAllowedModuleDirectory >> printOn: aStream
   updates       an Array of registry name -> { the snapshot entry's pointer. the new version } (rc6 _catalog_updates)
   validated     the module list the installs were validated against (nil when none was), and registry, its registry
   declarations  module name -> PBModuleDeclaration: every declaration this transaction compiled, outside the root
-  semantic      the semantic catalog the last install that writes it prepared at its call (a _PBPreparedInstall,
-                semcommit.st; rc6 _semantic_pending), nil while no install writes the catalog (phase 5, Task 8)"
+  semantic      what the last install that built a registry prepared at its call (a _PBPreparedInstall,
+                semcommit.st: its Module items, and the catalog it writes, rc6 _semantic_pending), nil while none
+                did (phase 5, Task 8)"
 Object subclass: #_PBInstallState instanceVariableNames: 'additions catalogNew given updates validated registry declarations semantic'.
 
 _PBInstallState class >> empty
@@ -240,7 +241,7 @@ _PBInstallState >> registry
 _PBInstallState >> declarations
   ^ declarations.
 
-"The semantic catalog an install of this transaction prepared (a _PBPreparedInstall), nil when none writes it."
+"What the last install of this transaction that built a registry prepared (a _PBPreparedInstall), or nil."
 _PBInstallState >> semantic
   ^ semantic.
 
@@ -251,7 +252,7 @@ _PBInstallState >> names
 "Whether the commit merges the registry roots (rc6 _registry_pending, its module-list, catalog and semantic catalog
  part)."
 _PBInstallState >> isPending
-  ^ additions notEmpty or: [catalogNew notEmpty or: [updates notEmpty or: [semantic notNil]]].
+  ^ additions notEmpty or: [catalogNew notEmpty or: [updates notEmpty or: [semantic notNil and: [semantic writes]]]].
 
 "The catalog object of aName this transaction's installs create, or nil."
 _PBInstallState >> newFor: aName
@@ -262,8 +263,10 @@ _PBInstallState >> updateFor: aName
   ^ (updates detect: [:each | each key = aName] ifNone: [nil]) ifNotNil: [:found | found value].
 
 "A copy with the additions anAdditions appended, the catalog objects aNew added, validated against aList with
- aRegistry (unchanged when anAdditions is empty), the declarations aDictionary kept, and the semantic catalog
- aPreparedOrNil prepared (the receiver's kept when nil: rc6's _semantic_pending is never reset)."
+ aRegistry (unchanged when anAdditions is empty), the declarations aDictionary kept, and what the install prepared,
+ aPreparedOrNil (the receiver's kept when nil). A later install's registry holds every module of an earlier one,
+ so when an earlier install writes the catalog, so does every later one over the same snapshot: rc6's
+ _semantic_pending is never reset, and neither is this."
 _PBInstallState >> adding: anAdditions catalog: aNew validated: aList registry: aRegistry declarations: aDictionary semantic: aPreparedOrNil
   ^ _PBInstallState basicNew _setAdditions: additions , anAdditions catalogNew: catalogNew , aNew given: given
     updates: updates

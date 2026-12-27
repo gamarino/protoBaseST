@@ -541,7 +541,7 @@ PBTransaction >> _freezeInstalls
  contributes semantic declarations and the version has no catalog, or the version's catalog lacks a module of the
  list) composes it here, at the call, over the snapshot's catalog and statements, and audits what it adds to the
  stored types (PBSemanticCommit prepareInstall:registry:stored:, F9): every refusal of rc6's install signals here,
- before anything is staged, and the commit merges the catalog under the root (mergeCatalogUnderRoot:with:registry:).
+ before anything is staged, and the commit merges the catalog under the root (mergeCatalogUnderRoot:with:names:).
  PBUserError when the transaction is not active; PBUnexpectedError with the space root held (no user code runs
  there, P-C)."
 PBTransaction >> installModule: aName
@@ -1598,36 +1598,33 @@ PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
 "anObjects with the semantic catalog of aCurrentObjects merged for the committed module list aNames (rc6
  _merged_semantic_catalog, transactions.py:4136-4185; F13): a version with no catalog whose installs write none
  gets none; otherwise the catalog current where the build runs gains the Module items the committed list lacks and
- is recomposed (PBSemanticCommit mergeCatalogUnderRoot:with:registry:), so a catalog a concurrent commit changed is
+ is recomposed (PBSemanticCommit mergeCatalogUnderRoot:with:names:), so a catalog a concurrent commit changed is
  never lost and the list published is always one the catalog covers. A union whose composition is refused is the
- error of the union (_unionConflict:error:), as a union that does not build. Engine code only: the registry is
- built from declarations compiled outside the root, and the composition evaluates no expression and runs no user
- code (P5-6)."
+ error of the union (_unionConflict:error:), as a union that does not build. Engine code only: the Module items
+ were computed from the declarations outside the root (PBSemanticCommit prepareInstall:registry:stored:), and the
+ composition over them evaluates no expression and runs no user code (P5-6). Traced as { #semanticCatalog. self. whether
+ the space root is held }."
 PBTransaction >> _mergedSemanticCatalogInto: anObjects current: aCurrentObjects names: aNames
-  | state registry written |
+  | state written |
   state := installs value.
-  (state semantic isNil and: [(aCurrentObjects getAt: PBCatalogItems catalogRoot) isNil]) ifTrue: [^ anObjects].
-  registry := self _commitRegistry: aNames.
-  written := [PBSemanticCommit mergeCatalogUnderRoot: aCurrentObjects with: state semantic registry: registry]
+  database space _traceCommit: { #semanticCatalog. self. PBRootHeld isHeld }.
+  written := [PBSemanticCommit mergeCatalogUnderRoot: aCurrentObjects with: state semantic names: aNames]
     on: PBValidationError do: [:e | ^ (self _unionConflict: aNames error: e) signal].
   written isNil ifTrue: [^ anObjects].
   ^ anObjects _engineAt: PBCatalogItems catalogRoot put: written.
 
-"The registry of the merged module list aNames, built from the declarations this transaction compiled (rc6
- _commit_registry, imports=False): the validated registry when aNames holds its modules; _PBDeclarationsNeeded when
- the declarations lack one (the commit compiles them outside the root and runs its lock step again); a list that
- does not build is the error of the union (_unionConflict:error:). Engine code: PBRegistry _build:declarations: reads compiled declarations only, and the
+"Checks that the merged module list aNames builds a registry, from the declarations this transaction compiled
+ (rc6 _commit_registry, imports=False): _PBDeclarationsNeeded when it lacks one (the commit compiles them outside
+ the root and runs its lock step again); a list that does not build is the error of the union
+ (_unionConflict:error:). Engine code: PBRegistry _build:declarations: reads compiled declarations only, and the
  module directory is never called here (a directory is replaceable, so its methods are not engine code): every
  declaration the install state holds was compiled by _declarations:in:over:, which checked its name against the
  allowed set outside the root."
 PBTransaction >> _commitRegistry: aNames
-  | state found |
-  state := installs value.
-  (state registry notNil and: [(PBRegistry _sortByCodePoint: state registry key asArray)
-      = (PBRegistry _sortByCodePoint: aNames asArray)]) ifTrue: [^ state registry].
-  found := state declarations.
+  | found |
+  found := installs value declarations.
   (aNames allSatisfy: [:each | found includesKey: each]) ifFalse: [^ _PBDeclarationsNeeded new signal: 'declarations needed'].
-  ^ [PBRegistry _build: (PBRegistry _checkList: aNames) declarations: found]
+  [PBRegistry _build: (PBRegistry _checkList: aNames) declarations: found]
     on: PBDBError do: [:e | ^ (self _unionConflict: aNames error: e) signal].
 
 "The error of a merged list aNames that cannot be built because of anError (rc6 _union_conflict, review N-4): a

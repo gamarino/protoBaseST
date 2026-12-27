@@ -1,4 +1,4 @@
-"EXPECT: ok 88"
+"EXPECT: ok 94"
 "No user code under the space root (phase 4, Task 13; proto_db v2.0.0rc6 spec P-C, R24, R49, section 12 item
  3; ported from tests/unit/test_no_user_code_under_lock.py).
 
@@ -27,6 +27,38 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_group_mode'.
 Import from: '_cluster_commit'.
+
+"=== a module whose descriptor overrides what the composition reads (rc6 acme_overrides, test_read_paths.py) ===
+ PurityRecordingField >> element records, at every call, whether the space root is held (a test-local holder,
+ PurityRecordingField calls), then answers the engine's element."
+PBFieldDescriptor subclass: #PurityRecordingField.
+PurityRecordingField class >> calls
+  ^ PurityRecordedModule callsHolder value.
+PurityRecordingField >> element
+  PurityRecordedModule callsHolder swap: [:old | old copyWith: PBRootHeld isHeld].
+  ^ super element.
+PBModule subclass: #PurityRecordedModule instanceVariableNames: '' classVariableNames: 'Calls'.
+PurityRecordedModule class >> callsHolder
+  Calls isNil ifTrue: [Calls := Atom on: #()].
+  ^ Calls.
+PurityRecordedModule class >> moduleName ^ 'purity_recorded'.
+PurityRecordedModule class >> depends ^ #().
+PurityRecordedModule class >> extensions ^ { PurityRecordedNote }.
+PBExtension subclass: #PurityRecordedNote.
+PurityRecordedNote class >> typeName ^ 'purity.Note'.
+PurityRecordedNote class >> descriptors ^ { PurityRecordingField named: 'text' type: 'str' }.
+
+"A transaction that runs a block once, after its pre-pass (a concurrent commit before its lock step)."
+PBTransaction subclass: #PurityRacedInstall instanceVariableNames: 'after'.
+PurityRacedInstall >> after: aBlock
+  after := Atom on: aBlock.
+PurityRacedInstall >> _prepass: aCatchUps
+  | candidate block |
+  candidate := super _prepass: aCatchUps.
+  block := after value.
+  after swap: [:old | nil].
+  block isNil ifFalse: [block value].
+  ^ candidate.
 
 "=== the group mode ==="
 "The group mode: _group_mode.st."
@@ -396,5 +428,31 @@ c that: 'the error texts built under the root name an application atom by type a
   equals: #(true true true true).
 c that: 'the error texts built under the root send nothing to an application atom'
   is: PurityProbed sends equals: #().
+"rc6 test_semantic_catalog_merge_runs_no_user_code and test_semantic_catalog_merge_under_the_root_runs_no_user_code
+ (test_read_paths.py; phase 5, Task 8): an install of a module whose descriptor overrides element. Its Module item
+ is computed at the installModule: call, outside the root; the commit merges the catalog in its pre-pass and, when
+ the root changed meanwhile (B commits after the pre-pass, PurityRacedInstall), again under
+ the space root (traced #semanticCatalog), from the items computed at the call: the override never runs with the
+ root held, and the stored catalog holds the engine's reading of the declaration."
+modes do: [:m | | held |
+  space := newSpace value: m key. db := space newDatabase: 'db'.
+  PurityRecordedModule callsHolder swap: [:old | #()].
+  space _traceCommits: true.
+  tr := PurityRacedInstall _on: db.
+  tr installModule: 'purity_recorded'.
+  b := (peerDb value: space value: db) newTransaction.
+  b setRootObject: 'unrelated' value: 1.
+  tr after: [b commit. learn value: space].
+  ok := [tr commit. true] on: Error do: [:err | err return: err messageText].
+  trace := space _commitTrace.
+  space _traceCommits: false.
+  held := ((trace select: [:t | t first == #semanticCatalog]) collect: [:t | t last]) asArray.
+  c that: 'rc6 test_semantic_catalog_merge_runs_no_user_code [' , m key , ']: the override ran at the call, never with the root held'
+    is: { ok. PurityRecordingField calls notEmpty. PurityRecordingField calls includes: true } equals: #(true true false).
+  c that: 'rc6 test_semantic_catalog_merge_under_the_root_runs_no_user_code [' , m key , ']: merged again under the root, the stored catalog the engine''s reading'
+    is: { held includes: true. held includes: false.
+      db newTransactionDo: [:x | ((((PBCatalogModel fromAtoms: x) at: 'entities') at: 'purity.Note') at: 'attributes') first at: 'name'] }
+    equals: #(true true 'text').
+  space close].
 c report
 ] ensure: [base deleteAll].

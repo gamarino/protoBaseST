@@ -1,4 +1,4 @@
-"EXPECT: ok 57"
+"EXPECT: ok 60"
 "Concurrent installs of registry modules and the add-if-absent merges of the reserved registry roots (phase 5,
  Task 7; decision P5-28; precondition rule R37: the reserved roots keep their merge, outside the read set).
  Ported from proto_db v2.0.0rc6 tests/unit/test_registry_roots.py (the concurrent rows),
@@ -22,6 +22,7 @@ Import from: '_group_mode'.
 Import from: '_cluster_commit'.
 Import from: '../fixtures/modules/reg_fixtures'.
 Import from: 'protobase/modules/erp_crm'.
+Import from: '../fixtures/modules/semantic_fixtures'.
 
 GroupModeSpace subclass: #InstallGroupSpace.
 
@@ -327,6 +328,36 @@ modes do: [:m |
     equals: { Array new: 8 withAll: 'ok'. { 'base'. modules. Array new: 6 withAll: true. (0 to: 7) asArray }.
       "rc6: THREADS + 1; in the cluster mode the read (look) committed its 'sync' root once first"
       m = 'cluster' ifTrue: [10] ifFalse: [9] }.
+  (mode at: 3) value.
+
+  "=== test_concurrent_semantic_installs_compose_the_union (test_semantic_install_concurrency.py; phase 5, Task 8):
+   from one base with acme_sales installed (a semantic catalog), 8 actors each install semc_0<i> in a transaction
+   started before any commits, committing directly (never retried): every install lands, and the stored catalog is
+   the composition of the union, each module composed once. In the cluster mode a commit may also meet the
+   permission's send reserve (a retryable PBConflictError of the cluster's lease, never of the installs), so there
+   each actor runs its install with db run: (retried); the installs still start from one base ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'.
+  db run: [:t | t installModule: 'acme_sales'].
+  modules := (1 to: 8) collect: [:i | 'semc_0' , i printString].
+  txs := (1 to: 8) collect: [:i | db newTransaction].
+  results := ((1 to: 8) collect: [:i |
+    m = 'cluster'
+      ifTrue: [(txs at: i) abort. Installer new asActor run: db installing: (modules at: i) root: 'semc' , i printString value: i]
+      ifFalse: [Installer new asActor commit: (txs at: i) installing: (modules at: i) root: 'semc' , i printString value: i]])
+    collect: [:f | [f waitWithin: 120000] on: Error do: [:e | e return: { #hung. e class name }]].
+  c that: 'test_concurrent_semantic_installs_compose_the_union [' , m , ']'
+    is: { results asArray. look value: db value: [:t | | stored union |
+      stored := PBCatalogModel fromAtoms: t.
+      union := PBSemanticStore mergedModel: nil registry: t registry statements: nil.
+      { (t installedModules asArray sort: [:a :b | a <= b]).
+        ((1 to: 8) collect: [:i | t getRootObject: 'semc' , i printString]) asArray.
+        (PBCatalogModel canonicalBytes: stored) = (PBCatalogModel canonicalBytes: union).
+        (PBCatalogModel canonicalBytes: t semanticSession catalog) = (PBCatalogModel canonicalBytes: union).
+        (modules collect: [:name | [((((stored at: 'entities') at: (((((stored at: 'modules') at: name) at: 'extensions') first) at: 'extends'))
+          at: 'attributes') select: [:a | (a at: 'name') = (name , '_note')]) size]
+          on: Error do: [:e | e return: name , ' missing from ' , (PBItemMap keysOf: (stored at: 'modules')) printString]]) asArray }] }
+    equals: { Array new: 8 withAll: 'ok'.
+      { (#('base' 'acme_sales') , modules asArray) sort: [:a :b | a <= b]. (1 to: 8) asArray. true. true. Array new: 8 withAll: 1 } }.
   (mode at: 3) value].
 
 "=== two storage instances over one directory (standalone and group) ==="

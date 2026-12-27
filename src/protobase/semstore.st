@@ -600,11 +600,22 @@ PBSemanticStore class >> hasContributions: aRegistry
  statement items items (nil: none) composed over it; nil when nothing changes (every listed module has a stored
  Module item), and when there is no stored catalog and no module contributes anything."
 PBSemanticStore class >> mergedModel: aStoredOrNil registry: aRegistry statements: items
+  ^ self mergedModel: aStoredOrNil names: aRegistry key
+    code: [:name | PBCatalogItems moduleItem: name in: aRegistry]
+    contributes: [self hasContributions: aRegistry]
+    statements: items.
+
+"mergedModel:registry:statements: over the module names aNames, the Module item of a name the stored model lacks
+ answered by aCodeBlock (a plain item, copied here before it is marked) and whether some listed module contributes
+ by aContributesBlock (asked only when there is no stored model). Engine code over plain items: the commit runs it
+ under the space root with the items its install computed outside the root (PBSemanticCommit), so no module
+ declaration is sent a message there."
+PBSemanticStore class >> mergedModel: aStoredOrNil names: aNames code: aCodeBlock contributes: aContributesBlock statements: items
   | names modules added relationships model composed |
-  names := aRegistry key.
+  names := aNames asArray.
   aStoredOrNil isNil
     ifTrue: [
-      (self hasContributions: aRegistry) ifFalse: [^ nil].
+      aContributesBlock value ifFalse: [^ nil].
       modules := PBItemMap new]
     ifFalse: [
       modules := PBItemMap new.
@@ -613,7 +624,7 @@ PBSemanticStore class >> mergedModel: aStoredOrNil registry: aRegistry statement
       (names allSatisfy: [:name | modules includesKey: name]) ifTrue: [^ nil]].
   added := PBItemMap new.
   names do: [:name |
-    (modules includesKey: name) ifFalse: [added at: name put: (PBCatalogItems moduleItem: name in: aRegistry)]].
+    (modules includesKey: name) ifFalse: [added at: name put: (PBCatalogItems copy: (aCodeBlock value: name))]].
   relationships := Set new.
   aStoredOrNil isNil ifFalse: [
     (aStoredOrNil at: 'entities') keysAndValuesDo: [:typeName :entity |
