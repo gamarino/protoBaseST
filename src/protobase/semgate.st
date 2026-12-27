@@ -158,17 +158,6 @@ PBSemanticWriteGate class >> _pass: aKey in: aTable
 
 "=== the checks ==================================================================="
 
-"The refusal of an install whose commit would write the semantic catalog (F11): rc6 merged_model answers a model
- (the list contributes semantic declarations and the version has no __semanticCatalog, or the version's catalog
- lacks a module of the list), whose composition and merge Task 8 ports. #installModule is enabled for every other
- install."
-PBSemanticWriteGate class >> semanticInstallText
-  ^ PBNotSupportedError semanticGateText: 'semantic/store.py:107 merged_model and transactions.py:4146 _merged_semantic_catalog'
-    task: 8.
-
-PBSemanticWriteGate class >> refuseSemanticInstall
-  ^ PBNotSupportedError signal: self semanticInstallText.
-
 "Refuse anOperation unless its key and every feature it reaches over aTypeName in aModel are enabled; the first
  refused key (the operation, then the features in table order) gives the text. aModel is the verified model of
  the version written (nil: no model, so no feature), aTypeName the type the write is about (nil: none)."

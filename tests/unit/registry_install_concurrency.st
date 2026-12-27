@@ -1,4 +1,4 @@
-"EXPECT: ok 54"
+"EXPECT: ok 57"
 "Concurrent installs of registry modules and the add-if-absent merges of the reserved registry roots (phase 5,
  Task 7; decision P5-28; precondition rule R37: the reserved roots keep their merge, outside the read set).
  Ported from proto_db v2.0.0rc6 tests/unit/test_registry_roots.py (the concurrent rows),
@@ -21,6 +21,7 @@ Import from: '_check'.
 Import from: '_group_mode'.
 Import from: '_cluster_commit'.
 Import from: '../fixtures/modules/reg_fixtures'.
+Import from: 'protobase/modules/erp_crm'.
 
 GroupModeSpace subclass: #InstallGroupSpace.
 
@@ -269,11 +270,28 @@ modes do: [:m |
     is: { answers. installed value: db } equals: { { 'no error'. 1 }. #('base' 'reg7_b' 'reg7_a') }.
   (mode at: 3) value.
 
-  "=== the semantic catalog checked at publication (rc6 _merged_semantic_catalog at commit, transactions.py:4136-4137,
-   :4160-4167; review fix round 1): a concurrent commit writes __semanticCatalog between this commit's pre-pass and
-   its lock step; installModule: checked the snapshot's (none), so the build under the root conflicts on that root
-   and nothing of the install lands. (A raw value: protoBaseST writes no catalog before Task 8; st_install_to_py.sh
-   runs the same race with rc6 writing a real one, and the retry refused naming Task 8.) ==="
+  "=== the semantic catalog merged at publication (rc6 _merged_semantic_catalog at commit, transactions.py:4136-4185;
+   phase 5, Task 8, which replaced Task 7's conflict): a concurrent commit installs erp_crm, writing __semanticCatalog,
+   between this commit's pre-pass and its lock step; installModule: composed over the snapshot's catalog (none), and
+   the build merges the catalog current where it runs, add-if-absent, for the committed list: the commit lands with
+   the union, and the catalog covers it (st_install_to_py.sh runs the same race with rc6 writing the catalog) ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  t1 := InstallRacedTransaction _on: db.
+  t1 after: [peer run: [:t | t installModule: 'erp_crm']].
+  t1 installModule: 'reg7_a'.
+  answers := { textOf value: [t1 commit]. t1 rounds }.
+  c that: 'a semantic catalog written between the pre-pass and the lock step: the union lands, the catalog merged under the root covers it ['
+      , m , ']'
+    is: { answers. installed value: db.
+      look value: db value: [:t | ((t getRootObject: '__semanticCatalog') at: 'module_set') asArray].
+      look value: db value: [:t | (t semanticSession catalog at: 'module_set') asArray] }
+    equals: { { 'no error'. 1 }. #('base' 'erp_model' 'erp_labels' 'erp_crm' 'reg7_a').
+      #('base' 'erp_crm' 'erp_labels' 'erp_model' 'reg7_a'). #('base' 'erp_crm' 'erp_labels' 'erp_model' 'reg7_a') }.
+  (mode at: 3) value.
+
+  "=== a value of __semanticCatalog that is not a catalog, written between the pre-pass and the lock step (what a raw
+   writer of another language may write): the merge under the root reads it as rc6's semantic_catalog_root does, a
+   PBCorruptionError, and nothing of the install lands ==="
   mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
   t1 := InstallRacedTransaction _on: db.
   t1 after: [writer := InstallRawWriter _on: peer.
@@ -281,10 +299,10 @@ modes do: [:m |
     writer commit].
   t1 installModule: 'reg7_a'.
   answers := { textOf value: [t1 commit]. t1 rounds }.
-  c that: 'a semantic catalog written between the pre-pass and the lock step: the install conflicts on it, nothing lands ['
+  c that: 'a raw __semanticCatalog written between the pre-pass and the lock step: rc6''s corruption error, nothing lands ['
       , m , ']'
     is: { answers. installed value: db. look value: db value: [:t | t getRootObject: '__catalog'] }
-    equals: { { 'PBConflictError: Root ''__semanticCatalog'' of database ''db'' was changed by a concurrent commit (unit ROOT)'. 0 }.
+    equals: { { 'PBCorruptionError: Semantic root ''__semanticCatalog'': its value is a DBObject, not a proto_db.catalog.SemanticCatalog'. 0 }.
       #(). nil }.
   (mode at: 3) value.
 

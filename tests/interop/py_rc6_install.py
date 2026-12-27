@@ -12,6 +12,9 @@ Usage: python py_rc6_install.py write <space>            a new space: reg7_crm i
        python py_rc6_install.py semantic-install <space>  installs erp_model (a module with semantic declarations,
                                                          the tutorial's) into the database 'db': rc6 writes the
                                                          semantic catalog (PYTHONPATH holds the tutorial modules)
+       python py_rc6_install.py semantic-write <space> <names...>  a new space: rc6 installs each of <names...> (modules
+                                                         with semantic declarations; PYTHONPATH holds the tutorial's
+                                                         and the kit's modules) in a transaction of its own
        python py_rc6_install.py semantic-check <space> <names...>  the installed list is <names...> and rc6's
                                                          semantic session over a new transaction reads the catalog
                                                          (store.py:558 refuses a list the catalog does not cover)
@@ -55,6 +58,10 @@ def main(mode, directory, rest):
                 lead = tr.get_root_object("lead")
                 check("the lead record", (lead.name, lead.stage, lead.role, lead.kind),
                       ("ada", "new", "contact", "partner"))
+        elif mode == "semantic-write":
+            db = space.new_database("db")
+            for name in rest:
+                db.run(lambda tr, name=name: tr.install_module(name))
         elif mode == "semantic-install":
             db = space.open_database("db")
             db.run(lambda tr: tr.install_module("erp_model"))

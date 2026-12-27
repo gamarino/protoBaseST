@@ -48,16 +48,6 @@ Object subclass: #PBInstallPlan.
 PBInstallPlan class >> for: aName installed: anArray modules: aModuleDirectory
   ^ PBRegistry installPlanFor: aName over: anArray from: aModuleDirectory.
 
-"Whether an install whose list builds aRegistry writes the semantic catalog (rc6 merged_model, semantic/store.py:107,
- answers a model): with no stored catalog (aStoredOrNil nil), when some module of the list makes a semantic
- declaration (has_contributions, PBCatalogItems _isSemantic:); over the stored catalog model aStoredOrNil, when a
- module of the list has no Module item in it. An install that writes it is refused until Task 8 (F11)."
-PBInstallPlan class >> mergesSemantic: aStoredOrNil registry: aRegistry
-  | modules |
-  aStoredOrNil isNil ifTrue: [^ aRegistry extensions anySatisfy: [:link | PBCatalogItems _isSemantic: link]].
-  modules := aStoredOrNil at: 'modules'.
-  ^ (aRegistry key allSatisfy: [:name | modules includesKey: name]) not.
-
 "=== PBRegistryMerge ==============================================================="
 
 Object subclass: #PBRegistryMerge.
@@ -206,16 +196,19 @@ PBAllowedModuleDirectory >> printOn: aStream
   given         an Array of the registry names whose new object was handed out (rc6 _catalog_given)
   updates       an Array of registry name -> { the snapshot entry's pointer. the new version } (rc6 _catalog_updates)
   validated     the module list the installs were validated against (nil when none was), and registry, its registry
-  declarations  module name -> PBModuleDeclaration: every declaration this transaction compiled, outside the root"
-Object subclass: #_PBInstallState instanceVariableNames: 'additions catalogNew given updates validated registry declarations'.
+  declarations  module name -> PBModuleDeclaration: every declaration this transaction compiled, outside the root
+  semantic      the semantic catalog the last install that writes it prepared at its call (a _PBPreparedInstall,
+                semcommit.st; rc6 _semantic_pending), nil while no install writes the catalog (phase 5, Task 8)"
+Object subclass: #_PBInstallState instanceVariableNames: 'additions catalogNew given updates validated registry declarations semantic'.
 
 _PBInstallState class >> empty
   ^ self basicNew _setAdditions: #() catalogNew: #() given: #() updates: #() validated: nil registry: nil
-    declarations: Dictionary new.
+    declarations: Dictionary new semantic: nil.
 
-_PBInstallState >> _setAdditions: anAdditions catalogNew: aCatalogNew given: aGiven updates: anUpdates validated: aValidated registry: aRegistry declarations: aDeclarations
+_PBInstallState >> _setAdditions: anAdditions catalogNew: aCatalogNew given: aGiven updates: anUpdates validated: aValidated registry: aRegistry declarations: aDeclarations semantic: aPreparedOrNil
   "Runs once, on a fresh instance. The Arrays and the Dictionary are filled before and never changed afterwards."
   declarations isNil ifFalse: [^ PBUserError signal: '_PBInstallState is immutable'].
+  semantic := aPreparedOrNil.
   additions := anAdditions.
   catalogNew := aCatalogNew.
   given := aGiven.
@@ -247,13 +240,18 @@ _PBInstallState >> registry
 _PBInstallState >> declarations
   ^ declarations.
 
+"The semantic catalog an install of this transaction prepared (a _PBPreparedInstall), nil when none writes it."
+_PBInstallState >> semantic
+  ^ semantic.
+
 "The names of the modules this transaction installs, in installation order."
 _PBInstallState >> names
   ^ additions collect: [:each | each key].
 
-"Whether the commit merges the registry roots (rc6 _registry_pending, its module-list and catalog part)."
+"Whether the commit merges the registry roots (rc6 _registry_pending, its module-list, catalog and semantic catalog
+ part)."
 _PBInstallState >> isPending
-  ^ additions notEmpty or: [catalogNew notEmpty or: [updates notEmpty]].
+  ^ additions notEmpty or: [catalogNew notEmpty or: [updates notEmpty or: [semantic notNil]]].
 
 "The catalog object of aName this transaction's installs create, or nil."
 _PBInstallState >> newFor: aName
@@ -264,19 +262,21 @@ _PBInstallState >> updateFor: aName
   ^ (updates detect: [:each | each key = aName] ifNone: [nil]) ifNotNil: [:found | found value].
 
 "A copy with the additions anAdditions appended, the catalog objects aNew added, validated against aList with
- aRegistry (unchanged when anAdditions is empty), and the declarations aDictionary kept."
-_PBInstallState >> adding: anAdditions catalog: aNew validated: aList registry: aRegistry declarations: aDictionary
+ aRegistry (unchanged when anAdditions is empty), the declarations aDictionary kept, and the semantic catalog
+ aPreparedOrNil prepared (the receiver's kept when nil: rc6's _semantic_pending is never reset)."
+_PBInstallState >> adding: anAdditions catalog: aNew validated: aList registry: aRegistry declarations: aDictionary semantic: aPreparedOrNil
   ^ _PBInstallState basicNew _setAdditions: additions , anAdditions catalogNew: catalogNew , aNew given: given
     updates: updates
     validated: (anAdditions isEmpty ifTrue: [validated] ifFalse: [aList])
     registry: (anAdditions isEmpty ifTrue: [registry] ifFalse: [aRegistry])
-    declarations: aDictionary.
+    declarations: aDictionary
+    semantic: (aPreparedOrNil isNil ifTrue: [semantic] ifFalse: [aPreparedOrNil]).
 
 "A copy whose new object of aName is handed out."
 _PBInstallState >> giving: aName
   (given includes: aName) ifTrue: [^ self].
   ^ _PBInstallState basicNew _setAdditions: additions catalogNew: catalogNew given: given , { aName } updates: updates
-    validated: validated registry: registry declarations: declarations.
+    validated: validated registry: registry declarations: declarations semantic: semantic.
 
 "A copy whose new object of aName is anObject, handed out (an update of an object this transaction creates)."
 _PBInstallState >> replacingNew: aName with: anObject
@@ -284,18 +284,18 @@ _PBInstallState >> replacingNew: aName with: anObject
     _setAdditions: additions
     catalogNew: (catalogNew collect: [:each | each key = aName ifTrue: [aName -> anObject] ifFalse: [each]])
     given: ((given includes: aName) ifTrue: [given] ifFalse: [given , { aName }])
-    updates: updates validated: validated registry: registry declarations: declarations.
+    updates: updates validated: validated registry: registry declarations: declarations semantic: semantic.
 
 "A copy that replaces the entry of aName, whose snapshot record is at aPointer, with anObject at commit."
 _PBInstallState >> updating: aName pointer: aPointer with: anObject
   ^ _PBInstallState basicNew _setAdditions: additions catalogNew: catalogNew given: given
     updates: (updates reject: [:each | each key = aName]) , { aName -> { aPointer. anObject } }
-    validated: validated registry: registry declarations: declarations.
+    validated: validated registry: registry declarations: declarations semantic: semantic.
 
 "A copy with the declarations aDictionary (a superset of the receiver's)."
 _PBInstallState >> withDeclarations: aDictionary
   ^ _PBInstallState basicNew _setAdditions: additions catalogNew: catalogNew given: given updates: updates
-    validated: validated registry: registry declarations: aDictionary.
+    validated: validated registry: registry declarations: aDictionary semantic: semantic.
 
 _PBInstallState >> printOn: aStream
   aStream nextPutAll: '_PBInstallState('; print: self names; nextPut: $).
@@ -307,7 +307,7 @@ _PBInstallState >> isFrozen
 "The frozen copy the commit uses from its #preparing step on (PBTransaction >> _freezeInstalls)."
 _PBInstallState >> frozen
   ^ _PBFrozenInstallState basicNew _setAdditions: additions catalogNew: catalogNew given: given updates: updates
-    validated: validated registry: registry declarations: declarations.
+    validated: validated registry: registry declarations: declarations semantic: semantic.
 
 "=== _PBFrozenInstallState ========================================================
 
@@ -327,7 +327,7 @@ _PBFrozenInstallState >> frozen
 _PBFrozenInstallState >> _refuseStaging
   ^ PBUserError signal: 'The transaction is committing; start a new one'.
 
-_PBFrozenInstallState >> adding: anAdditions catalog: aNew validated: aList registry: aRegistry declarations: aDictionary
+_PBFrozenInstallState >> adding: anAdditions catalog: aNew validated: aList registry: aRegistry declarations: aDictionary semantic: aPreparedOrNil
   ^ self _refuseStaging.
 
 _PBFrozenInstallState >> giving: aName

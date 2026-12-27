@@ -199,12 +199,13 @@ PBSemanticSession >> printOn: aStream
  the model is memoized per session). A refusal is signalled and never kept: the next call verifies again. A
  session over a transaction that stages module installs reads with the transaction's installed modules (rc6 _stamp
  keys its memo on them, session.py): it keeps nothing itself, and the space's memo, keyed on the listed names
- (PBSemanticStore verifiedKeyOf:), answers for the list it stages (decision P5-27's requirement; phase 5, Task 7)."
+ (PBSemanticStore verifiedKeyOf:), answers for the list it stages (decision P5-27's requirement; phase 5, Task 7);
+ when its installs write the semantic catalog, the model its commit would write, never memoized (Task 8)."
 PBSemanticSession >> _verified
   | transaction |
   self _checkReadable.
   transaction := snapshot _transactionOrNil.
-  (transaction notNil and: [transaction installsPending]) ifTrue: [^ PBSemanticStore verifiedModelOf: snapshot].
+  (transaction notNil and: [transaction _installState isPending]) ifTrue: [^ PBSemanticStore verifiedModelOf: snapshot].
   verified notNil ifTrue: [^ verified].
   ^ self _publishVerified: (PBSemanticStore verifiedModelOf: snapshot).
 

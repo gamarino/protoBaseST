@@ -10,10 +10,13 @@
 #   2. over-rc6: rc6 writes a space (reg7_crm, the record); protoBaseST reads it and installs reg7_a on top; rc6 reads
 #      it, and st_semantic_to_py.sh --written checks it.
 #   3. raced: rc6 installs erp_model (writing the semantic catalog) between a protoBaseST commit's pre-pass and its
-#      lock step; the commit conflicts on __semanticCatalog (the catalog checked at publication), the retry's install
-#      is refused naming Task 8, and rc6 reads the database.
-#   4. semantic: the installs of erp_crm, acme_sales and acme_delivery (modules with semantic contributions) are
-#      refused naming Task 8 (F11: Task 7 writes no semantic catalog), nothing written.
+#      lock step; the commit lands (phase 5, Task 8): its list is the union and the catalog merged under the root
+#      covers it, which rc6 reads.
+#   4. semantic-<order>: protoBaseST installs erp_crm, acme_sales and acme_delivery (modules with semantic
+#      contributions; moved here from Task 7, decision P5-29) into a new space, in two orders; both sides read the
+#      catalog, st_semantic_to_py.sh --written checks the space (check 3 recomposes the catalog), and rc6 installs
+#      erp_rules on top. semantic-over-rc6: rc6 writes a space with erp_model, protoBaseST installs the three on
+#      top, and the space is checked alike.
 # rc6's fixture modules are read from ../ProtoBase at the tag (git archive, read only) into the work directory, and
 # imported by their top-level names. Prints 'ok: ...' or 'FAIL: ...' per step, then a summary; exit 0 when none
 # failed, 1 otherwise. Needs the rc6 venv (env_rc6.sh): exit 77 without it. The work directory is a new mktemp -d
@@ -89,16 +92,51 @@ step "over-rc6: protoBaseST reads its install" ST check "$space" base reg7_base 
 step "over-rc6: rc6 reads protoBaseST's install" PYRC6 check "$space" base reg7_base reg7_contacts reg7_crm reg7_a
 step "over-rc6: rc6's verifier, the dumps and the sweeps; no semantic catalog" written "$space" over-rc6
 
-# The catalog checked at publication (review fix round 1): rc6 installs a module with semantic declarations
-# between protoBaseST's pre-pass and its lock step; the commit conflicts, and rc6 still reads the database.
+# The catalog merged at publication (Task 8, replacing Task 7's conflict): rc6 installs a module with semantic
+# declarations between protoBaseST's pre-pass and its lock step; the commit lands with the union, covered.
 space="$TMP/raced"
 TUTORIAL="$HERE/.venv-rc6/protobase/examples/tutorial"
-step "raced: rc6 writes the semantic catalog between protoBaseST's pre-pass and lock step: a conflict, then Task 8" \
-    ST raced "$space" env "PYTHONPATH=$PYTHONPATH_RC6:$MODULES:$TUTORIAL" "$PY_RC6" "$HERE/py_rc6_install.py" semantic-install "$space"
+KIT="$HERE/.venv-rc6/protobase/docs/kit/semantic"
+SEMPATH="$PYTHONPATH_RC6:$MODULES:$TUTORIAL:$KIT"
+step "raced: rc6 writes the semantic catalog between protoBaseST's pre-pass and lock step: the union lands, covered" \
+    ST raced "$space" env "PYTHONPATH=$SEMPATH" "$PY_RC6" "$HERE/py_rc6_install.py" semantic-install "$space"
 step "raced: rc6 reads the database, its catalog covering the list" \
-    env PYTHONPATH="$PYTHONPATH_RC6:$MODULES:$TUTORIAL" "$PY_RC6" "$HERE/py_rc6_install.py" semantic-check "$space" base erp_model
+    env PYTHONPATH="$SEMPATH" "$PY_RC6" "$HERE/py_rc6_install.py" semantic-check "$space" base erp_model reg7_a
 
-step "semantic: the installs of erp_crm, acme_sales and acme_delivery are refused naming Task 8" ST semantic "$TMP/semantic"
+semantic_written() {  # space label: st_semantic_to_py.sh --written, every check ok (check 3 recomposes the catalog)
+    local log="$TMP/written-$2.log"
+    PYTHONPATH="$TUTORIAL:$KIT" "$HERE/st_semantic_to_py.sh" --written "$1" "$2" > "$log" 2>&1
+    grep '^FAIL' "$log" && return 1
+    [[ "$(grep -c '^ok: check 1 ' "$log")" -ge 1 && "$(grep -c '^ok: check 2 ' "$log")" -ge 1 \
+        && "$(grep -c '^ok: check 3 ' "$log")" -ge 1 ]] || { echo "FAIL: checks 1, 2 and 3 did not all run"; tail -n 3 "$log"; return 1; }
+    echo "st install ok"
+}
+SEMRC6() { PYTHONPATH="$SEMPATH" "$PY_RC6" "$HERE/py_rc6_install.py" "$@"; }
+
+for order in crm-kit kit-crm; do
+    space="$TMP/semantic-$order"
+    if [[ "$order" == crm-kit ]]; then
+        names=(erp_crm acme_sales acme_delivery); listed=(base erp_model erp_labels erp_crm acme_sales acme_delivery)
+    else
+        names=(acme_delivery erp_crm); listed=(base acme_sales acme_delivery erp_model erp_labels erp_crm)
+    fi
+    step "semantic-$order: protoBaseST installs ${names[*]}" ST semantic "$space" "${names[@]}"
+    step "semantic-$order: protoBaseST reads its catalog" ST semantic-check "$space" "${listed[@]}"
+    step "semantic-$order: rc6 reads protoBaseST's catalog" SEMRC6 semantic-check "$space" "${listed[@]}"
+    step "semantic-$order: rc6's verifier, the dumps, the sweeps and the recomposition" semantic_written "$space" "semantic-$order"
+    step "semantic-$order: rc6 installs erp_rules on top" SEMRC6 extend "$space" erp_rules
+    step "semantic-$order: protoBaseST reads rc6's merged catalog" ST semantic-check "$space" "${listed[@]}" erp_rules
+done
+
+space="$TMP/semantic-over-rc6"
+step "semantic-over-rc6: rc6 installs erp_model" SEMRC6 semantic-write "$space" erp_model
+step "semantic-over-rc6: protoBaseST installs erp_crm, acme_sales and acme_delivery on top" \
+    ST semantic-over "$space" erp_crm acme_sales acme_delivery
+step "semantic-over-rc6: protoBaseST reads its catalog" \
+    ST semantic-check "$space" base erp_model erp_labels erp_crm acme_sales acme_delivery
+step "semantic-over-rc6: rc6 reads protoBaseST's catalog" \
+    SEMRC6 semantic-check "$space" base erp_model erp_labels erp_crm acme_sales acme_delivery
+step "semantic-over-rc6: rc6's verifier, the dumps, the sweeps and the recomposition" semantic_written "$space" semantic-over-rc6
 
 echo "st_install_to_py: $steps steps, $failed failed (files in $TMP)"
 [[ $failed -eq 0 ]]

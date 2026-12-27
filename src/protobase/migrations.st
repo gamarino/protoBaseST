@@ -511,3 +511,557 @@ PBMigrations class >> _asAtoms: aMigration end: aCollection record: aRecord read
             , (PBStatements repr: aRecord _pbRecordTypeName) , ' record: a role links an entity']].
     out := (out isKindOf: PBList) ifTrue: [out appendLast: member] ifFalse: [out add: member]].
   ^ out.
+
+"=== the install's checks (phase 5, Task 8; pre-flight F10) ===========================================
+
+ proto_db v2.0.0rc6 semantic/migrations.py reused_names :630, concept_names :670, reused_enumeration_names :700,
+ stricter_on_stored :708, _added_requirements :741, _holds :767, _added_invariants :784, _added_value_types :811,
+ check_installed :829, _changed_identity :887, _changed_periods :900, _audit_periods :907, _audit_identity :925,
+ _added_keys :955, _check_key_storage :975, _moved_key_parts :984, _audit_keys :994, _new_aggregates_read :1022,
+ _audit_atoms :1037, _audit_invariants :1068, audit_install :1121, _family :1711, family_records :1747, _rewrite
+ :2042, _stored_value :2049; constraints.py _operands, _reads_period; rules.py atom_owner, _read_through. The
+ catalog-only checks run where an install composes (semstore.st mergedModel:registry:statements:); audit_install
+ at the installModule: call, outside every lock (F9); check_installed at commit, composed by Task 11's checkCommit:.
+
+ Two parts of audit_install need code a later task ports (the F10 alternative, decision P5-30): the key audit
+ (key_violators, Task 10 with the feature #keys) and the evaluation of a structural invariant over stored entities
+ (evaluate_rule, Task 11 with #invariants and #relationshipInvariants), and so does the count of the atoms an end
+ holds when a relationship becomes identified (Task 10, #identity). When such a part would read at least one stored
+ record, the install is refused with that feature's gate text; with none stored, rc6's audit finds nothing to
+ refuse, and the install proceeds exactly as rc6's (its cell names still read through the transaction)."
+
+"migrations.py _invalid: PBValidationError 'Invalid migration: <detail>'."
+PBMigrations class >> _invalid: aDetail
+  ^ PBValidationError signal: 'Invalid migration: ' , aDetail.
+
+"migrations.py KEY_SEPARATOR."
+PBMigrations class >> keySeparator
+  ^ '~'.
+
+"The sorted union of the linearization and the subtypes of aTypeName in aModel (_related, as the install checks
+ compute it): the types whose elements share a namespace with its."
+PBMigrations class >> _related: aTypeName model: aModel
+  | names |
+  names := Set new.
+  names addAll: (PBComposition linearizationOf: aTypeName in: aModel).
+  names addAll: (PBComposition subtypesOf: aTypeName in: aModel).
+  ^ PBRegistry _sortByCodePoint: names asArray.
+
+PBMigrations class >> _list: anItem at: aKey
+  ^ ((anItem at: aKey ifAbsent: [#()]) ifNil: [#()]) asArray.
+
+PBMigrations class >> _sortedNames: aMap
+  ^ PBRegistry _sortByCodePoint: (PBCatalogModel _keysOf: aMap) asArray.
+
+"reused_names: refuse a module of aModules (module name -> Module item, the modules an install adds) that extends or
+ declares a retired type of aStoredEntities, or declares an element named like an alias or a retired element of a
+ stored type that shares a namespace with it in aModel (E3: a name in the model is never reused)."
+PBMigrations class >> reusedNames: aStoredEntities modules: aModules model: aModel
+  (self _sortedNames: aModules) do: [:moduleName |
+    (self _list: (aModules at: moduleName) at: 'extensions') do: [:extension |
+      | typeName where stored related taken |
+      typeName := extension at: 'extends'.
+      where := 'the module ' , (PBStatements repr: moduleName) , ' extends ' , (PBStatements repr: typeName).
+      stored := aStoredEntities at: typeName ifAbsent: [nil].
+      (stored notNil and: [self isRetired: stored]) ifTrue: [
+        ^ self _invalid: where , ', which is retired; its name is perennial'].
+      related := ((aModel at: 'entities') includesKey: typeName)
+        ifTrue: [self _related: typeName model: aModel]
+        ifFalse: [{ typeName }].
+      taken := PBItemMap new.
+      related do: [:owner |
+        #('attributes' 'roles' 'intents' 'constraints') do: [:field |
+          (self _list: (aStoredEntities at: owner ifAbsent: [PBItemMap new]) at: field) do: [:element |
+            (self _list: element at: 'aliases') do: [:alias |
+              (taken includesKey: alias) ifFalse: [
+                taken at: alias put: 'an alias of ' , owner , '.' , (element at: 'name') , ' (renamed)']].
+            ((self isRetired: element) and: [(taken includesKey: (element at: 'name')) not]) ifTrue: [
+              taken at: (element at: 'name') put: owner , '.' , (element at: 'name') , ' is retired']]]].
+      (self _list: extension at: 'elements') do: [:element |
+        (taken includesKey: (element at: 'name')) ifTrue: [
+          ^ self _invalid: where , ' with an element ' , (PBStatements repr: (element at: 'name'))
+            , ': the name is perennial, ' , (taken at: (element at: 'name')) , '; a name in the model is never reused']]]].
+  ^ self.
+
+"concept_names (D103): refuse a module of aModules that declares an element named like a defined concept in force of
+ aStoredEntities (statements in force included) on a type that shares a namespace with it in aModel."
+PBMigrations class >> conceptNames: aStoredEntities modules: aModules model: aModel
+  (self _sortedNames: aModules) do: [:moduleName |
+    (self _list: (aModules at: moduleName) at: 'extensions') do: [:extension |
+      | typeName related concepts |
+      typeName := extension at: 'extends'.
+      related := ((aModel at: 'entities') includesKey: typeName)
+        ifTrue: [self _related: typeName model: aModel]
+        ifFalse: [{ typeName }].
+      concepts := PBItemMap new.
+      related do: [:owner |
+        (self _list: (aStoredEntities at: owner ifAbsent: [PBItemMap new]) at: 'attributes') do: [:element |
+          ((PBStatements isDefinedConcept: element) and: [(concepts includesKey: (element at: 'name')) not]) ifTrue: [
+            concepts at: (element at: 'name')
+              put: { element at: 'inherited_from' ifAbsent: [owner]. (self _list: element at: 'provenance') last }]]].
+      (self _list: extension at: 'elements') do: [:element |
+        (concepts includesKey: (element at: 'name')) ifTrue: [| found statement |
+          found := concepts at: (element at: 'name').
+          statement := found last.
+          ^ PBValidationError signal: 'The module ' , (PBStatements repr: moduleName) , ' extends '
+            , (PBStatements repr: typeName) , ' with an element ' , (PBStatements repr: (element at: 'name'))
+            , ', the name of the defined concept ' , found first , '.' , (element at: 'name') , ' in force (statement '
+            , statement , '): the module''s element would silently replace the accepted definition for every '
+            , 'consumer.  Retract the defined concept (retract(' , (PBStatements repr: statement)
+            , ', reason=...); propose it again under another name if it is still wanted), or give the module''s '
+            , 'element another name.']]]].
+  ^ self.
+
+"reused_enumeration_names: refuse an enumeration of aModel named like a type of aStoredEntities (E3)."
+PBMigrations class >> reusedEnumerationNames: aStoredEntities model: aModel
+  (self _sortedNames: (aModel at: 'enumerations' ifAbsent: [PBItemMap new])) do: [:name |
+    (aStoredEntities includesKey: name) ifTrue: [
+      ^ self _invalid: 'the enumeration ' , (PBStatements repr: name) , ' is named like a type of the stored catalog'
+        , ((self isRetired: (aStoredEntities at: name)) ifTrue: [' (retired)'] ifFalse: ['']) , '; a name in the model is never reused']].
+  ^ self.
+
+"stricter_on_stored (D84): refuse an install whose composition aModel makes a type of aStored abstract or complete,
+ or gives a stored field an enforced enumeration: each is an audited tighten. Catalog-only: no record is read."
+PBMigrations class >> stricterOnStored: aStored model: aModel
+  | hint enumerations storedEnumerations entities |
+  hint := 'it is stricter on the data the stored type may hold, so it is a ''tighten'' promotion '
+    , '(SemanticSession.promote(subject, reason=..., to=...)), audited over the stored data, never an install'.
+  enumerations := aModel at: 'enumerations' ifAbsent: [PBItemMap new].
+  storedEnumerations := aStored at: 'enumerations' ifAbsent: [PBItemMap new].
+  entities := aStored at: 'entities'.
+  (self _sortedNames: entities) do: [:typeName |
+    | before after storedElements |
+    before := entities at: typeName.
+    after := (aModel at: 'entities') at: typeName ifAbsent: [nil].
+    after isNil ifFalse: [
+      #('abstract' 'complete') do: [:key |
+        ((PBComposition _truthy: (after at: key ifAbsent: [nil]))
+            and: [(PBComposition _truthy: (before at: key ifAbsent: [nil])) not]) ifTrue: [
+          ^ self _invalid: 'the install makes the stored type ' , (PBStatements repr: typeName) , ' ' , key , ': ' , hint]].
+      storedElements := PBItemMap new.
+      #('attributes' 'roles') do: [:collection |
+        (self _list: before at: collection) do: [:element | storedElements at: (element at: 'name') put: element]].
+      #('attributes' 'roles') do: [:collection |
+        (self _list: after at: collection) do: [:element |
+          | name was enumeration |
+          name := element at: 'name'.
+          was := storedElements at: name ifAbsent: [nil].
+          enumeration := element at: 'enumeration' ifAbsent: [nil].
+          (enumeration notNil and: [((enumerations at: enumeration ifAbsent: [PBItemMap new]) at: 'enforced' ifAbsent: [false]) == true])
+            ifTrue: [| old |
+              old := was isNil ifTrue: [nil] ifFalse: [was at: 'enumeration' ifAbsent: [nil]].
+              (was notNil and: [(old notNil and: [((storedEnumerations at: old ifAbsent: [PBItemMap new]) at: 'enforced' ifAbsent: [false]) == true]) not])
+                ifTrue: [
+                  ^ self _invalid: 'the install gives the stored field ' , typeName , '.' , name , ' the enforced enumeration '
+                    , (PBStatements repr: enumeration) , ': ' , hint]]]]]].
+  ^ self.
+
+"=== audit_install: what an install adds to the stored types ================================================"
+
+"_added_requirements: { type name. element. what } of each required field without a default, end of cardinality one,
+ or lower bound of at least one aModel adds to a current type of aStored, declared on the type itself."
+PBMigrations class >> addedRequirements: aStored model: aModel
+  | out entities |
+  out := OrderedCollection new.
+  entities := aStored at: 'entities'.
+  (self _sortedNames: entities) do: [:typeName |
+    | before after known |
+    before := entities at: typeName.
+    after := (aModel at: 'entities') at: typeName ifAbsent: [nil].
+    (after isNil or: [self isRetired: before]) ifFalse: [
+      known := Set new.
+      #('attributes' 'roles') do: [:c | (self _list: before at: c) do: [:e | known add: (e at: 'name')]].
+      #('attributes' 'roles') do: [:c |
+        (self _list: after at: c) do: [:element |
+          ((known includes: (element at: 'name')) or: [(element includesKey: 'inherited_from') or: [self isRetired: element]])
+            ifFalse: [
+              (element includesKey: 'target')
+                ifTrue: [| bounds |
+                  bounds := PBDeclarationChecks boundsOf: (element at: 'cardinality' ifAbsent: [nil]).
+                  (bounds notNil and: [bounds first >= 1]) ifTrue: [
+                    out add: { typeName. element. 'the end ' , (PBStatements repr: (element at: 'name')) , ' of cardinality '
+                      , (PBStatements repr: (element at: 'cardinality')) }]]
+                ifFalse: [
+                  ((element at: 'kind' ifAbsent: ['field']) = 'field' and: [(element at: 'required' ifAbsent: [false]) == true
+                      and: [(element includesKey: 'default') not]]) ifTrue: [
+                    out add: { typeName. element. 'the required field ' , (PBStatements repr: (element at: 'name')) }]]]]]]].
+  ^ out asArray.
+
+"_stored_value (keyspec _step): the value aRecord holds under the storage key of anElement, or PBMissing default."
+PBMigrations class >> storedValueOf: anElement in: aRecord
+  ^ self _own: aRecord name: (self storageKey: anElement) ifAbsent: [PBMissing default].
+
+"_holds: whether the stored aRecord satisfies the requirement of the new anElement (engine code)."
+PBMigrations class >> holds: anElement record: aRecord
+  | value bounds count |
+  value := self storedValueOf: anElement in: aRecord.
+  (anElement includesKey: 'target') ifFalse: [^ value ~~ PBMissing default and: [value notNil]].
+  bounds := PBDeclarationChecks boundsOf: (anElement at: 'cardinality').
+  bounds last = 1 ifTrue: [^ value ~~ PBMissing default and: [value notNil]].
+  count := (self _isEnd: value) ifTrue: [value count] ifFalse: [0].
+  ^ bounds first <= count and: [bounds last isNil or: [count <= bounds last]].
+
+"_added_invariants: { type name. constraint } of each structural invariant aModel adds to a current type of aStored
+ that the stored type does not hold as an enforced structural rule, declared on the type itself, enforceable."
+PBMigrations class >> addedInvariants: aStored model: aModel
+  | out entities |
+  out := OrderedCollection new.
+  entities := aStored at: 'entities'.
+  (self _sortedNames: entities) do: [:typeName |
+    | before after structural |
+    before := entities at: typeName.
+    after := (aModel at: 'entities') at: typeName ifAbsent: [nil].
+    (after isNil or: [self isRetired: before]) ifFalse: [
+      structural := ((self _list: before at: 'constraints') select: [:c |
+          (PBComposition effectiveLevel: c) = 'structural' and: [(PBComposition unenforcedReason: before of: c) isNil]])
+        collect: [:c | c at: 'name'].
+      (self _list: after at: 'constraints') do: [:constraint |
+        ((constraint includesKey: 'inherited_from') or: [(structural includes: (constraint at: 'name'))
+            or: [(PBComposition effectiveLevel: constraint) ~= 'structural'
+            or: [(PBComposition unenforcedReason: after of: constraint) notNil]]])
+          ifFalse: [out add: { typeName. constraint }]]]].
+  ^ out asArray.
+
+"_added_value_types: { type name. field } of each stored field whose value type aModel enforces on a current type of
+ aStored where it was not enforced, declared on the type itself."
+PBMigrations class >> addedValueTypes: aStored model: aModel
+  | out entities |
+  out := OrderedCollection new.
+  entities := aStored at: 'entities'.
+  (self _sortedNames: entities) do: [:typeName |
+    | before after enforced |
+    before := entities at: typeName.
+    after := (aModel at: 'entities') at: typeName ifAbsent: [nil].
+    (after isNil or: [self isRetired: before]) ifFalse: [
+      enforced := ((self _list: before at: 'attributes') select: [:e | PBComposition valueTypeEnforced: aStored element: e])
+        collect: [:e | e at: 'name'].
+      (self _list: after at: 'attributes') do: [:element |
+        ((PBComposition valueTypeEnforced: aModel element: element) and: [(element includesKey: 'inherited_from') not
+            and: [(self isRetired: element) not and: [(enforced includes: (element at: 'name')) not]]])
+          ifTrue: [out add: { typeName. element }]]]].
+  ^ out asArray.
+
+"_changed_identity: { relationship. its atoms were in ends } of each current relationship of aStored whose
+ identified aModel changes."
+PBMigrations class >> changedIdentity: aStored model: aModel
+  | out entities |
+  out := OrderedCollection new.
+  entities := aStored at: 'entities'.
+  (self _sortedNames: entities) do: [:typeName |
+    | before after |
+    before := entities at: typeName.
+    after := (aModel at: 'entities') at: typeName ifAbsent: [nil].
+    (after isNil or: [(self isRetired: before) or: [(before includesKey: 'roles') not]]) ifFalse: [
+      (PBComposition _truthy: (before at: 'identified' ifAbsent: [nil])) = (PBComposition _truthy: (after at: 'identified' ifAbsent: [nil]))
+        ifFalse: [out add: { typeName. PBComposition atomsInEnds: before }]]].
+  ^ out asArray.
+
+"_changed_periods: the current types of aStored whose validity aModel changes."
+PBMigrations class >> changedPeriods: aStored model: aModel
+  | out entities |
+  out := OrderedCollection new.
+  entities := aStored at: 'entities'.
+  (self _sortedNames: entities) do: [:typeName |
+    | before after |
+    before := entities at: typeName.
+    after := (aModel at: 'entities') at: typeName ifAbsent: [nil].
+    (after isNil or: [self isRetired: before]) ifFalse: [
+      (PBCatalogItems plain: ((before at: 'validity' ifAbsent: [nil]) ifNil: [PBItemMap new]))
+          = (PBCatalogItems plain: ((after at: 'validity' ifAbsent: [nil]) ifNil: [PBItemMap new]))
+        ifFalse: [out add: typeName]]].
+  ^ out asArray.
+
+"_added_keys: { relationship. key. owner type. end } of each key aModel enforces on a current relationship of aStored
+ whose key was not enforced."
+PBMigrations class >> addedKeys: aStored model: aModel
+  | out entities |
+  out := OrderedCollection new.
+  entities := aStored at: 'entities'.
+  (self _sortedNames: entities) do: [:typeName |
+    | before after key role |
+    before := entities at: typeName.
+    after := (aModel at: 'entities') at: typeName ifAbsent: [nil].
+    ((after isNil or: [(after includesKey: 'roles') not]) or: [((after at: 'key_enforced' ifAbsent: [false]) == true) not
+        or: [(before at: 'key_enforced' ifAbsent: [false]) == true or: [self isRetired: before]]])
+      ifFalse: [
+        key := (after at: 'key') asArray.
+        role := (self _list: after at: 'roles') detect: [:r | (r at: 'name') = key first].
+        out add: { typeName. key. role at: 'target'. role at: 'inverse' ifAbsent: [nil] }]].
+  ^ out asArray.
+
+"_moved_key_parts: the fields of aKey (of aRelationship in aModel) a change of type moved to another storage key."
+PBMigrations class >> movedKeyParts: aModel relationship: aRelationship key: aKey
+  ^ ((self _list: ((aModel at: 'entities') at: aRelationship) at: 'attributes') select: [:e |
+      | storage |
+      storage := e at: 'storage' ifAbsent: [''].
+      (aKey includes: (e at: 'name')) and: [(storage includesSubstring: self keySeparator)
+        and: [(storage endsWith: '~retired') not]]])
+    collect: [:e | e at: 'name'].
+
+"_check_key_storage: refuse enforcing aKey of aRelationship over fields a change of type moved."
+PBMigrations class >> checkKeyStorage: aModel relationship: aRelationship key: aKey what: aWhat
+  | moved |
+  moved := self movedKeyParts: aModel relationship: aRelationship key: aKey.
+  moved isEmpty ifFalse: [
+    ^ self _invalid: aWhat , ' ' , (PBStatements repr: aRelationship) , ' the key ' , (PBCatalogModel repr: aKey asArray)
+      , ', whose fields ' , (PBCatalogModel repr: moved asArray) , ' a change of type moved: their stored values are of '
+      , 'two kinds, and a key over them is not built by this revision'].
+  ^ self.
+
+"_family: { cell prefixes (sorted). record types } of aTypeName in aModel."
+PBMigrations class >> familyOf: aTypeName model: aModel
+  | kinds prefixes |
+  kinds := (PBComposition subtypesOf: aTypeName in: aModel) copy.
+  kinds add: aTypeName.
+  prefixes := Set new.
+  kinds do: [:kind | prefixes addAll: (PBComposition linearizationOf: kind in: aModel)].
+  ^ { PBRegistry _sortByCodePoint: prefixes asArray. kinds }.
+
+"family_records: { names. records } of the type family of aTypeName in the version aTransaction started from, read
+ without a precondition: names every cell, in name order, whose type prefix is a supertype of the type or of one of
+ its subtypes; records the { name. record } pairs among them whose record is of the type or a subtype."
+PBMigrations class >> familyRecords: aModel type: aTypeName transaction: aTransaction
+  | family cells names records |
+  family := self familyOf: aTypeName model: aModel.
+  cells := aTransaction _root mutables.
+  names := (PBRegistry _sortByCodePoint: cells keys asArray) select: [:name |
+    (family first includes: (self cellTypeName: name)) ].
+  records := OrderedCollection new.
+  names do: [:name | | record |
+    record := cells getAt: name.
+    ((family last) includes: (self typeNameOf: record)) ifTrue: [records add: { name. record }]].
+  ^ { names. records asArray }.
+
+"rules.py _read_through: the cell names and each cell of aNames read through aTransaction (D73 preconditions: a
+ creation, a removal or a change of one committed meanwhile conflicts its commit)."
+PBMigrations class >> readThrough: aTransaction names: aNames
+  aTransaction mutableNames.
+  aNames do: [:name | aTransaction getMutable: name].
+  ^ self.
+
+PBMigrations class >> _family: aTypeName in: aFamilies stored: aStored transaction: aTransaction
+  ^ aFamilies at: aTypeName ifAbsentPut: [self familyRecords: aStored type: aTypeName transaction: aTransaction].
+
+"rules.py atom_owner: { owner type. end element } of the end that holds the atoms of aRelationship, or nil."
+PBMigrations class >> atomOwner: aModel relationship: aRelationship
+  | role owner |
+  role := (self _list: ((aModel at: 'entities') at: aRelationship) at: 'roles')
+    detect: [:r | PBComposition _truthy: (r at: 'inverse' ifAbsent: [nil])] ifNone: [nil].
+  role isNil ifTrue: [^ nil].
+  owner := role at: 'target'.
+  ^ { owner. (self _list: ((aModel at: 'entities') at: owner) at: 'attributes')
+      detect: [:e | (e at: 'name') = (role at: 'inverse')] ifNone: [nil] }.
+
+"The refusal of an install audit part whose check a later task ports (decision P5-30): aFeature's gate text while
+ the feature is refused. A feature a task enabled without porting the part here is PBUnexpectedError: the audit
+ never passes unported."
+PBMigrations class >> _refuseUnported: aFeature
+  PBSemanticWriteGate _pass: { aFeature } in: PBSemanticWriteGate table.
+  ^ PBUnexpectedError signal: 'The install audit of the feature ' , aFeature , ' over stored entities is not ported; '
+    , 'enabling the feature ports it (semantic/migrations.py audit_install)'.
+
+"constraints.py _reads_period: whether aTree applies valid_at to its own record (outside an aggregate's operands)."
+PBMigrations class >> _readsPeriod: aTree
+  | stack |
+  stack := OrderedCollection with: aTree.
+  [stack isEmpty] whileFalse: [| node |
+    node := PBSchema _plainNode: stack removeLast.
+    ((node isClassObject not and: [node isKindOf: Array]) and: [node notEmpty and: [(PBCatalogModel _isText: node first)
+        and: [(#('const' 'attr') includes: node first) not]]]) ifTrue: [
+      node first = 'valid_at' ifTrue: [^ true].
+      (#('sum' 'count' 'min' 'max' 'avg' 'via' 'root') includes: node first) ifFalse: [stack addAll: node allButFirst]]].
+  ^ false.
+
+"constraints.py _operands: the stored keys of anEntity that aTree reads (its dependencies, a computed attribute
+ replaced by the dependencies of its expression; every key a moved element may be stored under)."
+PBMigrations class >> operandsOf: anEntity tree: aTree
+  | names seen pending validity |
+  names := Set new.
+  seen := Set new.
+  pending := OrderedCollection withAll: (PBExpressionText dependencies: aTree).
+  validity := anEntity at: 'validity' ifAbsent: [nil].
+  ((PBComposition _truthy: validity) and: [self _readsPeriod: aTree]) ifTrue: [
+    pending add: (validity at: 'start'); add: (validity at: 'end')].
+  [pending isEmpty] whileFalse: [| name element |
+    name := pending removeLast.
+    (seen includes: name) ifFalse: [
+      seen add: name.
+      element := ((self _list: anEntity at: 'attributes') , (self _list: anEntity at: 'roles'))
+        detect: [:e | (e at: 'name') = name or: [(self _list: e at: 'aliases') includes: name]] ifNone: [nil].
+      (element notNil and: [(element at: 'kind' ifAbsent: [nil]) = 'computed' and: [element includesKey: 'expression']])
+        ifTrue: [| tree |
+          tree := (element at: 'expression') at: 'ast'.
+          pending addAll: (PBExpressionText dependencies: tree).
+          ((PBComposition _truthy: validity) and: [self _readsPeriod: tree]) ifTrue: [
+            pending add: (validity at: 'start'); add: (validity at: 'end')]]
+        ifFalse: [
+          element isNil
+            ifTrue: [names add: name]
+            ifFalse: [
+              names add: name; add: (element at: 'name'); addAll: (self _list: element at: 'aliases');
+                add: (self storageKey: element)]]]].
+  ^ names.
+
+"_new_aggregates_read: the maintained aggregates aModel adds to the stored type aTypeName that aConstraint reads."
+PBMigrations class >> newAggregatesRead: aStored model: aModel type: aTypeName constraint: aConstraint
+  | entity known read |
+  entity := (aModel at: 'entities') at: aTypeName.
+  known := Set new.
+  #('attributes' 'roles') do: [:c |
+    (self _list: ((aStored at: 'entities') at: aTypeName) at: c) do: [:e | known add: (e at: 'name')]].
+  read := self operandsOf: entity tree: ((aConstraint at: 'expression') at: 'ast').
+  ^ PBRegistry _sortByCodePoint: (((self _list: entity at: 'attributes') select: [:e |
+      (e at: 'kind' ifAbsent: [nil]) = 'computed_stored' and: [(known includes: (e at: 'name')) not
+        and: [read includes: (e at: 'name')]]]) collect: [:e | e at: 'name']) asArray.
+
+"_rewrite: how a violator of the value type of the stored field anElement is repaired."
+PBMigrations class >> rewriteHint: anElement
+  ^ 'rewrite each violator''s ' , (anElement at: 'name') , ' as a value of the kind '
+    , (PBStatements repr: (anElement at: 'value_type')) , ' (or nil) with a semantic update (an int a write widens '
+    , 'into a decimal or float field already conforms)'.
+
+PBMigrations class >> _plural: anInteger one: aOne many: aMany
+  ^ anInteger = 1 ifTrue: [aOne] ifFalse: [aMany].
+
+"audit_install: at the installModule: call, outside every lock (P-C), refuse (PBValidationError, rc6's texts) an
+ install whose composition aModel adds to a type of the stored catalog model aStored a requirement some stored
+ entity of the type family does not satisfy (D84), a value type it enforces that a stored value does not hold, a
+ period changed on a stored type with records, a relationship made not identified with stored atoms; the parts a
+ later task ports are refused under their feature while a record is stored (_refuseUnported:, decision P5-30). The
+ records are read from the version aTransaction started from without a precondition, then every family's cell names
+ and cells are read through aTransaction, so a write that lands before its commit conflicts it."
+PBMigrations class >> auditInstall: aTransaction stored: aStored model: aModel
+  | found keys invariants typed identity periods families |
+  (aStored isNil or: [aModel isNil]) ifTrue: [^ self].
+  found := self addedRequirements: aStored model: aModel.
+  keys := self addedKeys: aStored model: aModel.
+  invariants := self addedInvariants: aStored model: aModel.
+  typed := self addedValueTypes: aStored model: aModel.
+  identity := self changedIdentity: aStored model: aModel.
+  periods := self changedPeriods: aStored model: aModel.
+  (found isEmpty and: [keys isEmpty and: [invariants isEmpty and: [typed isEmpty and: [identity isEmpty and: [periods isEmpty]]]]])
+    ifTrue: [^ self].
+  PBPurity checkNotHoldingRoot: 'the install audit'.
+  families := PBItemMap new.
+  "_audit_identity"
+  identity do: [:pair | | relationship inEnds count |
+    relationship := pair first.
+    inEnds := pair last.
+    inEnds
+      ifTrue: [| owner |
+        owner := self atomOwner: aStored relationship: relationship.
+        owner isNil ifFalse: [
+          ((self _family: owner first in: families stored: aStored transaction: aTransaction) last) isEmpty
+            ifFalse: [^ self _refuseUnported: #identity]]]
+      ifFalse: [
+        count := (self _family: relationship in: families stored: aStored transaction: aTransaction) last size.
+        count > 0 ifTrue: [
+          ^ PBValidationError signal: 'The install makes the stored relationship ' , (PBStatements repr: relationship)
+            , ' no longer identified, and ' , count printString , ' atom' , (self _plural: count one: ' of it is' many: 's of it are')
+            , ' stored: an identified relationship keeps each atom in a cell of its own and the ends hold its handle, so '
+            , 'the stored atoms would have to move, and this revision has no migration that moves them.  Remove the '
+            , 'stored atoms first (SemanticSession.unrelate), then install; or keep the relationship as it is stored']]].
+  "_audit_periods"
+  periods do: [:typeName | | count |
+    count := (self _family: typeName in: families stored: aStored transaction: aTransaction) last size.
+    count > 0 ifTrue: [
+      ^ PBValidationError signal: 'The install changes the period (valid time) of the stored type '
+        , (PBStatements repr: typeName) , ', and ' , count printString , ' record'
+        , (self _plural: count one: ' of it is' many: 's of it are') , ' stored: each stored record would need a period, '
+        , 'and this revision has no migration that gives one.  Declare the period on a new type, or keep the type as '
+        , 'it is stored']].
+  "_audit_keys"
+  keys do: [:each |
+    self checkKeyStorage: aModel relationship: (each at: 1) key: (each at: 2) what: 'The install gives the stored relationship'.
+    ((self _family: (each at: 3) in: families stored: aStored transaction: aTransaction) last) isEmpty
+      ifFalse: [^ self _refuseUnported: #keys]].
+  "the requirements"
+  found do: [:each | | violators |
+    violators := ((self _family: (each at: 1) in: families stored: aStored transaction: aTransaction) last
+      reject: [:pair | self holds: (each at: 2) record: pair last]) collect: [:pair | pair first].
+    violators isEmpty ifFalse: [
+      ^ PBValidationError signal: 'The install adds to the stored type ' , (PBStatements repr: (each at: 1)) , ' '
+        , (each at: 3) , ', which ' , violators size printString , ' stored entit'
+        , (self _plural: violators size one: 'y does' many: 'ies do') , ' not satisfy (first: ' , violators first
+        , '): nothing stricter takes effect over stored data without an audit.  Declare it optional first (a field '
+        , 'not required, an end ''0..1'' or ''many''), give the stored entities their values, then make it stricter '
+        , 'with SemanticSession.promote(subject, reason=..., to=...)']].
+  "the value types"
+  typed do: [:each | | violators |
+    violators := ((self _family: each first in: families stored: aStored transaction: aTransaction) last
+      reject: [:pair | self acceptsValue: (self storedValueOf: each last in: pair last) in: each last])
+      collect: [:pair | pair first].
+    violators isEmpty ifFalse: [
+      ^ PBValidationError signal: 'The install enforces on the stored type ' , (PBStatements repr: each first)
+        , ' the value type of its field ' , (PBStatements repr: (each last at: 'name')) , ', '
+        , (PBStatements repr: (each last at: 'value_type')) , ', which ' , violators size printString , ' stored entit'
+        , (self _plural: violators size one: 'y does' many: 'ies do') , ' not hold (first: ' , violators first
+        , ', whose value is of another kind): nothing stricter takes effect over stored data without an audit.  First '
+        , (self rewriteHint: each last) , ', then install']].
+  "_audit_invariants"
+  invariants do: [:each | | typeName constraint |
+    typeName := each first.
+    constraint := each last.
+    (PBComposition atomsInEnds: ((aModel at: 'entities') at: typeName))
+      ifTrue: [| owner |
+        owner := self atomOwner: aModel relationship: typeName.
+        owner isNil ifFalse: [
+          ((self _family: owner first in: families stored: aStored transaction: aTransaction) last) isEmpty
+            ifFalse: [^ self _refuseUnported: #relationshipInvariants]]]
+      ifFalse: [| records unstored |
+        records := (self _family: typeName in: families stored: aStored transaction: aTransaction) last.
+        unstored := self newAggregatesRead: aStored model: aModel type: typeName constraint: constraint.
+        (unstored notEmpty and: [records notEmpty]) ifTrue: [| rule |
+          rule := typeName , '.' , (constraint at: 'name').
+          ^ PBValidationError signal: 'The install adds to the stored type ' , (PBStatements repr: typeName)
+            , ' the structural invariant ' , (PBStatements repr: (constraint at: 'name')) , ', which reads the maintained aggregate'
+            , (unstored size > 1 ifTrue: ['s'] ifFalse: ['']) , ' ' , (', ' join: (unstored collect: [:n | PBStatements repr: n]))
+            , ' that the same install adds: ' , records size printString , ' stored entit'
+            , (self _plural: records size one: 'y holds' many: 'ies hold') , ' no value of it yet, so the invariant cannot be '
+            , 'audited over them at install, and nothing stricter takes effect over stored data without an audit.  '
+            , 'Install the aggregate with the invariant as an operational rule (Invariant(..., enforced=False, level '
+            , '''warned'' or ''audited'')), then make it structural with SemanticSession.promote(' , (PBStatements repr: rule)
+            , ', reason=...), whose audit reads the aggregate over the stored entities'].
+        records isEmpty ifFalse: [^ self _refuseUnported: #invariants]]].
+  families do: [:pair | self readThrough: aTransaction names: pair first].
+  ^ self.
+
+"check_installed (F1): at commit, the entities aTouched (an Array of { cell name. record } the commit writes) of a type
+ to which aTransaction's installs add a requirement (addedRequirements:model: of the snapshot's stored catalog and the
+ transaction's composition aModel), or whose value type they enforce, must satisfy it; an added structural invariant
+ over a touched entity is evaluated by Task 11's checkCommit: (refused under #invariants until then, decision P5-30).
+ rc6 raises ProtoConstraintError, a ProtoValidationError; protoBaseST signals PBValidationError with rc6's text until
+ Task 9 adds the class (the first entity write; nothing is touched before it)."
+PBMigrations class >> checkInstalled: aTransaction model: aModel touched: aTouched
+  | stored |
+  aTransaction installsPending ifFalse: [^ self].
+  stored := PBCatalogModel fromAtoms: (_PBTransactionVersion on: aTransaction).
+  stored isNil ifTrue: [^ self].
+  (self addedRequirements: stored model: aModel) do: [:each | | kinds |
+    kinds := (PBComposition subtypesOf: (each at: 1) in: aModel) copy add: (each at: 1); yourself.
+    aTouched do: [:pair |
+      ((kinds includes: (self typeNameOf: pair last)) and: [(self holds: (each at: 2) record: pair last) not]) ifTrue: [
+        ^ PBValidationError signal: 'The ' , (self typeNameOf: pair last) , ' ' , pair first , ' does not satisfy '
+          , (each at: 3) , ', which this transaction''s install adds to ' , (PBStatements repr: (each at: 1))]]].
+  (self addedValueTypes: stored model: aModel) do: [:each | | kinds |
+    kinds := (PBComposition subtypesOf: each first in: aModel) copy add: each first; yourself.
+    aTouched do: [:pair | | value |
+      value := self storedValueOf: each last in: pair last.
+      ((kinds includes: (self typeNameOf: pair last)) and: [(self acceptsValue: value in: each last) not]) ifTrue: [
+        ^ PBValidationError signal: 'The commit of this transaction''s install: a value of the kind '
+          , (self _givenKind: value) , ' is not a value of the kind ' , (PBStatements repr: (each last at: 'value_type'))
+          , ' that ' , (self typeNameOf: pair last) , '.' , (each last at: 'name') , ' declares; its value type is enforced '
+          , '(the structural rule ' , (self typeNameOf: pair last) , '.' , (each last at: 'name') , '.value_type)']]].
+  (self addedInvariants: stored model: aModel) do: [:each | | kinds |
+    kinds := (PBComposition subtypesOf: each first in: aModel) copy add: each first; yourself.
+    (aTouched anySatisfy: [:pair | kinds includes: (self typeNameOf: pair last)]) ifTrue: [
+      ^ self _refuseUnported: #invariants]].
+  ^ self.
+
+"value_type_refusal's given: the repr of the value kind of aValue, or 'a <type> (no value kind of the model)'."
+PBMigrations class >> _givenKind: aValue
+  | kind |
+  kind := [self valueKindOf: (PBCodec canonical: aValue)] on: PBValidationError do: [:e | e return: nil].
+  ^ kind notNil
+    ifTrue: [PBStatements repr: kind]
+    ifFalse: ['a ' , (PBRegistryRoots _pyTypeName: aValue) , ' (no value kind of the model)'].

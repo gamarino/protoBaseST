@@ -537,13 +537,15 @@ PBTransaction >> _freezeInstalls
  module outside the space's allowed set (PBModuleDirectory >> allowing:) or a dependency cycle is
  PBValidationError, a module the directory has no Smalltalk version of PBNotSupportedError naming it; nothing of a
  refused install stays pending. Installing an installed module adds only what it lacks (idempotent); there is no
- uninstall. An install whose commit would write the semantic catalog (rc6 merged_model answers a model: the list
+ uninstall. An install whose commit writes the semantic catalog (rc6 merged_model answers a model: the list
  contributes semantic declarations and the version has no catalog, or the version's catalog lacks a module of the
- list) is refused by the write gate until Task 8 ports that composition (F11; PBSemanticWriteGate
- refuseSemanticInstall). PBUserError when the transaction is not active; PBUnexpectedError with the space root
- held (no user code runs there, P-C)."
+ list) composes it here, at the call, over the snapshot's catalog and statements, and audits what it adds to the
+ stored types (PBSemanticCommit prepareInstall:registry:stored:, F9): every refusal of rc6's install signals here,
+ before anything is staged, and the commit merges the catalog under the root (mergeCatalogUnderRoot:with:registry:).
+ PBUserError when the transaction is not active; PBUnexpectedError with the space root held (no user code runs
+ there, P-C)."
 PBTransaction >> installModule: aName
-  | directory |
+  | directory preparedCatalog |
   PBPurity checkNotHoldingRoot: 'installModule:'.
   self _activeState.
   PBSemanticWriteGate check: #installModule in: nil for: nil.
@@ -567,14 +569,14 @@ PBTransaction >> installModule: aName
             ~= (PBRegistry _sortByCodePoint: installed asSet asArray)]) ifTrue: [
           found := self _declarations: installed in: directory over: found.
           registry := PBRegistry _build: (PBRegistry _checkList: installed) declarations: found]].
-    (registry notNil and: [PBInstallPlan mergesSemantic: stored registry: registry]) ifTrue: [
-      ^ PBSemanticWriteGate refuseSemanticInstall].
+    preparedCatalog := PBSemanticCommit prepareInstall: self registry: registry stored: stored.
     catalog := PBRegistryRoots catalogIn: objects.
     news := (introduced reject: [:name | (state newFor: name) notNil or: [catalog notNil and: [(catalog at: name) notNil]]])
       collect: [:name | name -> (PBObject withAll: #() parents: { name })].
     "Validated: from here nothing signals, so a refused install leaves nothing pending."
     self _activeState.
-    (installs value: (state adding: additions catalog: news validated: candidate registry: registry declarations: found)
+    (installs value: (state adding: additions catalog: news validated: candidate registry: registry declarations: found
+          semantic: preparedCatalog)
         ifCurrent: state)
       ifTrue: [^ self]].
 
@@ -1572,13 +1574,15 @@ PBTransaction >> _appliedOn: aRoot log: aLog
  unchanged (rc6 _merged_registry, transactions.py:4111). A __currentModules or __catalog that is not registry state
  is PBCorruptionError. A merged list other than the one the installs were validated against (a concurrent install
  committed first) is built again here, from declarations compiled outside the root (_commitRegistry:), so a union
- that cannot be built is refused, not committed. Engine code only (P-C)."
+ that cannot be built is refused, not committed. Then the semantic catalog (_mergedSemanticCatalogInto:current:names:).
+ Engine code only (P-C)."
 PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
-  | state out merged catalog |
+  | state out currentList merged committed catalog |
   state := installs value.
   out := anObjects.
-  state additions isEmpty ifFalse: [self _checkSemanticCatalogIn: aCurrentObjects].
-  merged := PBRegistryMerge mergedModuleList: (PBRegistryRoots modulesIn: aCurrentObjects) additions: state additions.
+  currentList := PBRegistryRoots modulesIn: aCurrentObjects.
+  merged := PBRegistryMerge mergedModuleList: currentList additions: state additions.
+  committed := merged notNil ifTrue: [merged] ifFalse: [currentList].
   merged isNil ifFalse: [| names |
     names := merged names.
     names = state validated ifFalse: [self _commitRegistry: names].
@@ -1586,38 +1590,44 @@ PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
   catalog := PBRegistryMerge mergedCatalog: (PBRegistryRoots catalogIn: aCurrentObjects) additions: state catalogNew
     given: state given updates: state updates.
   catalog isNil ifFalse: [out := out _engineAt: PBRegistryRoots catalogRoot put: catalog].
+  (state additions notEmpty or: [state semantic notNil]) ifTrue: [
+    out := self _mergedSemanticCatalogInto: out current: aCurrentObjects
+      names: (committed isNil ifTrue: [#()] ifFalse: [committed names])].
   ^ out.
 
-"The semantic catalog at publication (rc6 _merged_semantic_catalog, run at commit whenever the transaction installs,
- transactions.py:4136-4137, :4160-4167): installModule: checked the installs against the catalog of this
- transaction's snapshot (F11: an install whose commit would write the catalog is refused, naming Task 8); when the
- __semanticCatalog of aCurrentObjects, the root the build runs on, is not the snapshot's (a concurrent commit
- installed a module with semantic declarations, or changed the catalog), that check no longer holds, and the list
- this commit would publish may be one the stored catalog does not cover (rc6 readers then refuse the database,
- store.py:558). A retryable PBConflictError on the root __semanticCatalog, as if this transaction had read it: the
- retry's installModule: sees the catalog and states the real refusal. Engine code: a token comparison, no message
- to either value (P-C)."
-PBTransaction >> _checkSemanticCatalogIn: aCurrentObjects
-  | name current base |
-  name := PBCatalogItems catalogRoot.
-  current := aCurrentObjects getAt: name default: PBTxState missing.
-  base := objects getAt: name default: PBTxState missing.
-  (PBTokens same: (PBTokens of: base) as: (PBTokens of: current)) ifTrue: [^ self].
-  ^ (self _conflict: 'Root ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
-    , ' was changed by a concurrent commit' unit: (self _rootUnit: name)) signal.
+"anObjects with the semantic catalog of aCurrentObjects merged for the committed module list aNames (rc6
+ _merged_semantic_catalog, transactions.py:4136-4185; F13): a version with no catalog whose installs write none
+ gets none; otherwise the catalog current where the build runs gains the Module items the committed list lacks and
+ is recomposed (PBSemanticCommit mergeCatalogUnderRoot:with:registry:), so a catalog a concurrent commit changed is
+ never lost and the list published is always one the catalog covers. A union whose composition is refused is the
+ error of the union (_unionConflict:error:), as a union that does not build. Engine code only: the registry is
+ built from declarations compiled outside the root, and the composition evaluates no expression and runs no user
+ code (P5-6)."
+PBTransaction >> _mergedSemanticCatalogInto: anObjects current: aCurrentObjects names: aNames
+  | state registry written |
+  state := installs value.
+  (state semantic isNil and: [(aCurrentObjects getAt: PBCatalogItems catalogRoot) isNil]) ifTrue: [^ anObjects].
+  registry := self _commitRegistry: aNames.
+  written := [PBSemanticCommit mergeCatalogUnderRoot: aCurrentObjects with: state semantic registry: registry]
+    on: PBValidationError do: [:e | ^ (self _unionConflict: aNames error: e) signal].
+  written isNil ifTrue: [^ anObjects].
+  ^ anObjects _engineAt: PBCatalogItems catalogRoot put: written.
 
-"Checks that the merged module list aNames builds a registry, from the declarations this transaction compiled
- (rc6 _commit_registry, imports=False): _PBDeclarationsNeeded when it lacks one (the commit compiles them outside
- the root and runs its lock step again); a list that does not build is the error of the union
- (_unionConflict:error:). Engine code: PBRegistry _build:declarations: reads compiled declarations only, and the
+"The registry of the merged module list aNames, built from the declarations this transaction compiled (rc6
+ _commit_registry, imports=False): the validated registry when aNames holds its modules; _PBDeclarationsNeeded when
+ the declarations lack one (the commit compiles them outside the root and runs its lock step again); a list that
+ does not build is the error of the union (_unionConflict:error:). Engine code: PBRegistry _build:declarations: reads compiled declarations only, and the
  module directory is never called here (a directory is replaceable, so its methods are not engine code): every
  declaration the install state holds was compiled by _declarations:in:over:, which checked its name against the
  allowed set outside the root."
 PBTransaction >> _commitRegistry: aNames
-  | found |
-  found := installs value declarations.
+  | state found |
+  state := installs value.
+  (state registry notNil and: [(PBRegistry _sortByCodePoint: state registry key asArray)
+      = (PBRegistry _sortByCodePoint: aNames asArray)]) ifTrue: [^ state registry].
+  found := state declarations.
   (aNames allSatisfy: [:each | found includesKey: each]) ifFalse: [^ _PBDeclarationsNeeded new signal: 'declarations needed'].
-  [PBRegistry _build: (PBRegistry _checkList: aNames) declarations: found]
+  ^ [PBRegistry _build: (PBRegistry _checkList: aNames) declarations: found]
     on: PBDBError do: [:e | ^ (self _unionConflict: aNames error: e) signal].
 
 "The error of a merged list aNames that cannot be built because of anError (rc6 _union_conflict, review N-4): a

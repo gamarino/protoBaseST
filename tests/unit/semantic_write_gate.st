@@ -280,13 +280,14 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
    c that: 'the S5-W write ' , case key asString , ' is refused through its public selector with the table''s text, naming its task'
      is: { gated. (gated last includesSubstring: 'Task ' , ((rowOf value: case key) at: 4) printString , ',') }
      equals: { gate value: case key. true }].
- "Task 7's keys: an install of a module the stored catalog lacks would write the semantic catalog (rc6 merged_model
-  answers a model): refused naming Task 8 (F11), nothing pending. A catalog update passes the gate and meets rc6's
-  own checks (an object that is not a DBObject is refused); nothing is staged."
- c that: 'installModule: of a module the stored catalog lacks is refused naming Task 8 (F11), nothing pending'
-   is: { refusal value: (cases detect: [:a | a key == #installModule]) value. tr installsPending.
-     PBSemanticWriteGate semanticInstallText includesSubstring: 'Task 8,' }
-   equals: { { #PBNotSupportedError. PBSemanticWriteGate semanticInstallText }. false. true }.
+ "Task 7's and Task 8's keys: an install of a module the stored catalog lacks writes the semantic catalog (rc6
+  merged_model answers a model): it passes the gate, composes at the call and is pending (Task 8 retired F11's
+  refusal; the transaction's session reads the catalog its commit would write). A catalog update passes the gate
+  and meets rc6's own checks (an object that is not a DBObject is refused); nothing is staged."
+ c that: 'installModule: of a module the stored catalog lacks passes the gate and is pending (Task 8)'
+   is: ([:t | | answer | answer := { refusal value: [t installModule: 'erp_regions']. t installsPending.
+     ((t semanticSession catalog at: 'module_set') asArray includes: 'erp_regions') }. t abort. answer] value: db newTransaction)
+   equals: { 'no error'. true. true }.
  c that: 'setCatalogObject:to: passes the gate and states rc6''s own refusal'
    is: { refusal value: (cases detect: [:a | a key == #setCatalogObject]) value. tr _installState isPending }
    equals: { { #PBValidationError. 'The catalog object of ''erp.User'' must be a DBObject, not int' }. false }.

@@ -80,9 +80,32 @@ PBSemanticStore class >> levelOrder
 
 "=== reading a version (session.py _read) ============================================================"
 
+"The verified model of the version aSnapshot. A transaction whose installs write the semantic catalog reads the
+ model its commit would write (rc6 session _read: merged_model over its snapshot's catalog and statements, for its
+ installed modules, phase 5 Task 8), verified and never memoized (it is the transaction's own); every other version
+ reads its stored catalog through the space's memo."
 PBSemanticStore class >> verifiedModelOf: aSnapshot
+  | merged |
+  merged := self _pendingVerifiedModelOf: aSnapshot.
+  merged isNil ifFalse: [^ merged].
   ^ self memoIn: aSnapshot database space registries key: (self verifiedKeyOf: aSnapshot)
     verify: [self freshVerifiedModelOf: aSnapshot].
+
+"The verified model the commit of aSnapshot's transaction would write, or nil (a snapshot, a transaction whose
+ commit merges no registry root, or one whose installs write no catalog)."
+PBSemanticStore class >> _pendingVerifiedModelOf: aSnapshot
+  | transaction listed stored items merged |
+  transaction := aSnapshot _transactionOrNil.
+  (transaction isNil or: [transaction _installState isPending not]) ifTrue: [^ nil].
+  listed := self listedModulesOf: aSnapshot.
+  listed isEmpty ifTrue: [^ nil].
+  stored := PBCatalogModel fromAtoms: aSnapshot.
+  items := PBStatements itemsIn: aSnapshot.
+  merged := self mergedModel: stored registry: aSnapshot registry statements: items.
+  merged isNil ifTrue: [^ nil].
+  ^ self verified: merged listed: listed
+    code: [:name | PBCatalogItems moduleItem: name in: aSnapshot registry]
+    statements: items.
 
 "verifiedModelOf: without the memo: the version read and verified whole."
 PBSemanticStore class >> freshVerifiedModelOf: aSnapshot
@@ -556,3 +579,71 @@ PBSemanticStore class >> _truthy: aValue
 
 PBSemanticStore class >> repr: aValue
   ^ PBCatalogModel repr: aValue.
+
+"=== the writer's composition (store.py merged_model :107, _with_statements :150; phase 5, Task 8) ===================
+
+ What an install writes: the stored Module items kept as stored, plus the contributions of the modules they lack
+ (PBCatalogItems moduleItem:in:, marked by PBComposition markEnforcing:relationships:), the entities composed from
+ the merged items and then from the statements in force. Its refusals are rc6's, in rc6's order: the composition's
+ (PBValidationError, R282 among them), E3's reused names (PBMigrations reusedNames:modules:model:), D103's concept
+ names, reused enumeration names, D84's stricter-on-stored, the writer's check_enforceable (PBNotSupportedError),
+ a disagreement with a data extension in force (PBDataLayerRefusal), a stored statement that does not compose
+ (PBCorruptionError) and D90's kind check of what the install adds. Engine code over catalog items and compiled
+ declarations: no module author's code runs (the declarations were compiled outside the root), so the commit runs
+ it again under the space root over the catalog current then (P5-6)."
+
+"has_contributions: whether some module of aRegistry makes a semantic declaration."
+PBSemanticStore class >> hasContributions: aRegistry
+  ^ aRegistry extensions anySatisfy: [:link | PBCatalogItems _isSemantic: link].
+
+"merged_model: the catalog model to store for the module list of aRegistry over the stored model aStoredOrNil, with the
+ statement items items (nil: none) composed over it; nil when nothing changes (every listed module has a stored
+ Module item), and when there is no stored catalog and no module contributes anything."
+PBSemanticStore class >> mergedModel: aStoredOrNil registry: aRegistry statements: items
+  | names modules added relationships model composed |
+  names := aRegistry key.
+  aStoredOrNil isNil
+    ifTrue: [
+      (self hasContributions: aRegistry) ifFalse: [^ nil].
+      modules := PBItemMap new]
+    ifFalse: [
+      modules := PBItemMap new.
+      (PBItemMap keysOf: (aStoredOrNil at: 'modules')) do: [:name |
+        modules at: name put: ((aStoredOrNil at: 'modules') at: name)].
+      (names allSatisfy: [:name | modules includesKey: name]) ifTrue: [^ nil]].
+  added := PBItemMap new.
+  names do: [:name |
+    (modules includesKey: name) ifFalse: [added at: name put: (PBCatalogItems moduleItem: name in: aRegistry)]].
+  relationships := Set new.
+  aStoredOrNil isNil ifFalse: [
+    (aStoredOrNil at: 'entities') keysAndValuesDo: [:typeName :entity |
+      (entity includesKey: 'roles') ifTrue: [relationships add: typeName]]].
+  added keysAndValuesDo: [:name :item |
+    ((item at: 'extensions' ifAbsent: [#()]) ifNil: [#()]) asArray do: [:extension |
+      ((extension at: 'entity' ifAbsent: [PBItemMap new]) at: 'kind' ifAbsent: [nil]) = 'relationship'
+        ifTrue: [relationships add: (extension at: 'extends')]]].
+  added keysAndValuesDo: [:name :item |
+    modules at: name put: (PBComposition markEnforcing: item relationships: relationships)].
+  model := PBComposition composeModules: modules.
+  aStoredOrNil isNil ifFalse: [
+    PBMigrations reusedNames: (aStoredOrNil at: 'entities') modules: added model: model.
+    PBMigrations conceptNames: (self _withStatements: aStoredOrNil statements: items) modules: added model: model.
+    PBMigrations reusedEnumerationNames: (aStoredOrNil at: 'entities') model: model.
+    PBMigrations stricterOnStored: aStoredOrNil model: model].
+  PBConstraints checkEnforceable: (model at: 'entities').
+  (aStoredOrNil notNil and: [aStoredOrNil includesKey: 'ext']) ifTrue: [
+    model at: 'ext' put: (PBCatalogItems copy: (aStoredOrNil at: 'ext'))].
+  composed := [PBStatements compose: (items ifNil: [#()]) into: model]
+    on: PBValidationError do: [:e |
+      (e isKindOf: PBDataLayerRefusal) ifTrue: [e pass].
+      ^ PBCorruptionError signal: 'The stored statements in force do not compose over the semantic catalog: '
+        , e messageText].
+  PBConstraints checkExpressions: (composed at: 'entities') modules: added keys asArray.
+  ^ composed.
+
+"_with_statements: the entities of the stored model's code layer composed with items (the stored entities when items
+ is empty, or when that composition refuses: the install's own composition states it)."
+PBSemanticStore class >> _withStatements: aStored statements: items
+  (items isNil or: [items isEmpty]) ifTrue: [^ aStored at: 'entities'].
+  ^ [(PBStatements compose: items into: (self codeModel: aStored)) at: 'entities']
+    on: PBValidationError do: [:e | e return: (aStored at: 'entities')].

@@ -15,11 +15,18 @@
                                                                a new space: a transaction installs reg7_a; between
                                                                its pre-pass and its lock step <command...> runs (rc6
                                                                installs erp_model, writing the semantic catalog); the
-                                                               commit conflicts on __semanticCatalog, nothing of it
-                                                               lands, and the retry's install is refused naming Task 8
-        protost _st_install_space.st semantic <space>          the installs of erp_crm, acme_sales and acme_delivery
-                                                               into a new space are refused naming Task 8, nothing
-                                                               written
+                                                               commit lands, its list the union and the catalog
+                                                               merged under the root covering it (phase 5, Task 8)
+        protost _st_install_space.st semantic <space> <names...>
+                                                               a new space: each of <names...> (modules with semantic
+                                                               contributions) installed in a transaction of its own,
+                                                               in order; the catalog covers the list (Task 8)
+        protost _st_install_space.st semantic-over <space> <names...>
+                                                               on a space rc6 wrote: each of <names...> installed on
+                                                               top, in order; the catalog covers the list
+        protost _st_install_space.st semantic-check <space> <names...>
+                                                               the installed list is <names...>, and the semantic
+                                                               session reads a catalog whose module_set is that list
 
  Prints 'st install ok' when every check holds; each failed check is printed as 'FAIL: <label>: <detail>'."
 Import from: 'protobase'.
@@ -27,6 +34,7 @@ Import from: 'reg_fixtures'.
 Import from: 'protobase/modules/erp_crm'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
+Import from: 'protobase/modules/erp_rules'.
 
 "A transaction that runs a block once, after its pre-pass (a concurrent commit before its lock step)."
 PBTransaction subclass: #RacedInstall instanceVariableNames: 'after'.
@@ -88,26 +96,32 @@ mode = 'raced' ifTrue: [| t command ran |
   t := RacedInstall _on: db.
   t installModule: 'reg7_a'.
   t after: [ran := OSProcess run: command first arguments: (command allButFirst) asArray].
-  check value: 'the commit after rc6''s install of erp_model' value: (textOf value: [t commit])
-    value: 'PBConflictError: Root ''__semanticCatalog'' of database ''db'' was changed by a concurrent commit (unit ROOT)'.
+  check value: 'the commit after rc6''s install of erp_model' value: (textOf value: [t commit]) value: 'no error'.
   check value: 'rc6''s install ran' value: ran exitCode value: 0.
-  check value: 'the published list' value: (look value: db value: [:x | x installedModules]) value: #('base' 'erp_model').
-  t := db newTransaction.
-  check value: 'the retry''s install' value: { textOf value: [t installModule: 'reg7_a']. t installsPending }
-    value: { 'PBNotSupportedError: ' , PBSemanticWriteGate semanticInstallText. false }.
-  t abort.
+  look value: db value: [:x |
+    check value: 'the published list' value: x installedModules value: #('base' 'erp_model' 'reg7_a').
+    check value: 'the catalog merged under the root covers it'
+      value: ((x getRootObject: '__semanticCatalog') at: 'module_set') asArray
+      value: #('base' 'erp_model' 'reg7_a')].
   space close].
 
-mode = 'semantic' ifTrue: [
+(#('semantic' 'semantic-over') includes: mode) ifTrue: [
   space := PBObjectSpace storage: (PBFileStorage path: dir).
-  db := space newDatabase: 'db'.
-  #('erp_crm' 'acme_sales' 'acme_delivery') do: [:name | | t answer |
-    t := db newTransaction.
-    answer := [t installModule: name. 'no error'] on: Error do: [:e | e return: e class name asString , ': ' , e messageText].
-    check value: 'the install of ' , name value: { answer. t installsPending }
-      value: { 'PBNotSupportedError: ' , PBSemanticWriteGate semanticInstallText. false }.
-    t commit].
-  check value: 'nothing written' value: db history size value: 1.
+  db := mode = 'semantic' ifTrue: [space newDatabase: 'db'] ifFalse: [space openDatabase: 'db'].
+  (args copyFrom: 3 to: args size) do: [:name |
+    check value: 'the install of ' , name value: (textOf value: [db run: [:t | t installModule: name]]) value: 'no error'].
+  space close].
+
+mode = 'semantic-check' ifTrue: [
+  names := (args copyFrom: 3 to: args size) asArray.
+  space := PBObjectSpace storage: (PBFileStorage path: dir).
+  db := space openDatabase: 'db'.
+  look value: db value: [:t |
+    check value: 'the installed list' value: t installedModules value: names.
+    check value: 'the semantic catalog''s module_set'
+      value: ([((t semanticSession catalog at: 'module_set') asArray asSortedCollection: [:a :b | a <= b]) asArray]
+        on: Error do: [:e | e return: e class name asString , ': ' , e messageText])
+      value: (names asSortedCollection: [:a :b | a <= b]) asArray].
   space close].
 
 failures do: [:f | f displayNl].

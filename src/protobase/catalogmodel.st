@@ -672,3 +672,91 @@ PBCatalogModel class >> _isFalsy: aValue
   (aValue isString or: [(aValue isKindOf: Collection) or: [(aValue isKindOf: PBFrozenDict) or: [aValue isKindOf: _PBSequence]]])
     ifTrue: [^ aValue isEmpty].
   ^ false.
+
+"=== to_atoms (model.py :468-534; phase 5, Task 8) ======================================================
+
+ The records of a checked model, not yet saved: what an install writes to __semanticCatalog. No field is written at
+ its default; code_entities only when the model has it; enumerations and code_enumerations only when not empty;
+ the maps of records are PBDictionaries keyed by name (the engine's own unlinked maps, as the add-if-absent merges
+ build them), the sequences PBTuples, the maps of values PBFrozenDicts in the item's order. Engine code: it builds
+ records from plain data (no user code), so it may run under the space root (P-C)."
+
+PBCatalogModel class >> toAtoms: aModel
+  | modules fields |
+  self check: aModel.
+  modules := PBDictionary new.
+  (PBRegistry _sortByCodePoint: (self _keysOf: (aModel at: 'modules')) asArray) do: [:name |
+    modules := modules _engineAt: name put: (self _build: PBCatalogModule item: ((aModel at: 'modules') at: name))].
+  fields := OrderedCollection new.
+  fields add: 'modules' -> modules.
+  fields add: 'module_set' -> (PBTuple withAll: (aModel at: 'module_set') asArray).
+  fields add: 'entities' -> (self _entityDictionary: (aModel at: 'entities')).
+  (aModel includesKey: 'code_entities') ifTrue: [
+    fields add: 'code_entities' -> (self _entityDictionary: (aModel at: 'code_entities'))].
+  #('enumerations' 'code_enumerations') do: [:top |
+    | map |
+    map := aModel at: top ifAbsent: [nil].
+    (map notNil and: [map isEmpty not]) ifTrue: [| dict |
+      dict := PBDictionary new.
+      (PBRegistry _sortByCodePoint: (self _keysOf: map) asArray) do: [:name |
+        dict := dict _engineAt: name put: (self _build: PBEnumeration item: (map at: name))].
+      fields add: top -> dict]].
+  ((aModel at: 'ext' ifAbsent: [nil]) notNil and: [(aModel at: 'ext') isEmpty not]) ifTrue: [
+    fields add: 'ext' -> (self _frozenMap: (aModel at: 'ext'))].
+  ^ PBSemanticCatalog withFields: fields asArray.
+
+PBCatalogModel class >> _entityDictionary: anEntities
+  | out |
+  out := PBDictionary new.
+  (PBRegistry _sortByCodePoint: (self _keysOf: anEntities) asArray) do: [:name |
+    | item |
+    item := anEntities at: name.
+    out := out _engineAt: name
+      put: (self _build: ((item includesKey: 'roles') ifTrue: [PBCatalogRelationship] ifFalse: [PBCatalogEntity]) item: item)].
+  ^ out.
+
+"model.py _build: a record of aClass with the fields of anItem in the class's field order, a field at its default
+ left out (a required one always written)."
+PBCatalogModel class >> _build: aClass item: anItem
+  | kinds fields |
+  kinds := PBCatalogItems fieldKindsOf: aClass.
+  fields := OrderedCollection new.
+  1 to: kinds size by: 2 do: [:i |
+    | name kind |
+    name := kinds at: i.
+    kind := kinds at: i + 1.
+    (anItem includesKey: name) ifTrue: [| value |
+      value := anItem at: name.
+      ((aClass requiredFields includes: name) not and: [PBCatalogItems _isDefault: value name: name kind: kind class: aClass])
+        ifFalse: [fields add: name -> (self _recordValue: value class: aClass name: name kind: kind)]]].
+  ^ aClass withFields: fields asArray.
+
+"A map of values as a record stores it: a PBFrozenDict of its pairs, in its order."
+PBCatalogModel class >> _frozenMap: aMap
+  ^ PBFrozenDict withAssociations: ((self _keysOf: aMap) asArray collect: [:k | k -> (aMap at: k)]).
+
+"model.py _record_value."
+PBCatalogModel class >> _recordValue: aValue class: aClass name: aName kind: aKind
+  (#('names' 'values') includes: aKind) ifTrue: [^ PBTuple withAll: aValue asArray].
+  aKind = 'maps' ifTrue: [^ PBTuple withAll: (aValue asArray collect: [:one | self _frozenMap: one])].
+  (#('language_map' 'ext' 'map') includes: aKind) ifTrue: [^ self _frozenMap: aValue].
+  aKind = 'transitions' ifTrue: [
+    ^ PBFrozenDict withAssociations: ((PBRegistry _sortByCodePoint: (self _keysOf: aValue) asArray)
+      collect: [:state | state -> (PBTuple withAll: (aValue at: state) asArray)])].
+  aKind = 'parameters' ifTrue: [^ PBTuple withAll: (aValue asArray collect: [:pair | PBTuple withAll: { pair first. pair last }])].
+  aKind = 'expression' ifTrue: [^ self _build: PBCatalogExpression item: aValue].
+  aKind = 'record' ifTrue: [^ self _build: (self _recordType: aName item: aValue) item: aValue].
+  aKind = 'entity_map' ifTrue: [| pairs |
+    pairs := OrderedCollection new.
+    (self _keysOf: aValue) do: [:key | | v |
+      v := aValue at: key.
+      (PBCatalogItems _isEntityMapDefault: v key: key) ifFalse: [
+        pairs add: key -> (self _recordValue: v class: PBCatalogEntity name: key
+          kind: (PBCatalogItems _kindOf: key in: PBCatalogItems entityMapKinds))]].
+    ^ PBFrozenDict withAssociations: pairs asArray].
+  aKind = 'elements' ifTrue: [| allowed |
+    allowed := PBCatalogItems _elementTypesOf: aClass name: aName.
+    ^ PBTuple withAll: (aValue asArray collect: [:item |
+      self _build: (allowed size = 1 ifTrue: [allowed first] ifFalse: [self itemType: item allowed: allowed]) item: item])].
+  "text, bool, int, value, ast"
+  ^ aValue.

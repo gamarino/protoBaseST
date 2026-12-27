@@ -1,4 +1,4 @@
-"EXPECT: ok 43"
+"EXPECT: ok 44"
 "Installing registry modules, the catalog objects, the allowed set and the reads of the installing transaction
  (phase 5, Task 7; decision P5-28). Ported from proto_db v2.0.0rc6 tests/unit/test_registry_roots.py,
  test_base_module.py, test_registry_modules.py, test_registry_database.py, test_dbobject_parents.py,
@@ -556,10 +556,14 @@ c that: 'test_reinstall_on_a_database_without_a_catalog_keeps_rc4_behaviour'
   is: { (versions value: db) - before. space storage writtenVersion. look value: db value: [:t | t getRootObject: '__semanticCatalog'] }
   equals: #(0 5 nil).
 tr := db newTransaction.
-c that: 'an install whose commit would write the semantic catalog is refused naming Task 8 (F11), nothing pending'
+c that: 'an install whose commit writes the semantic catalog composes at the call and is pending (Task 8 retired F11)'
   is: { textOf value: [tr installModule: 'erp_crm']. tr installedModules. tr installsPending }
-  equals: { 'PBNotSupportedError: ' , PBSemanticWriteGate semanticInstallText. #('base' 'reg7_base' 'reg7_contacts' 'reg7_crm'). false }.
-tr abort.
+  equals: { 'no error'. #('base' 'reg7_base' 'reg7_contacts' 'reg7_crm' 'erp_model' 'erp_labels' 'erp_crm'). true }.
+tr commit.
+c that: 'its commit writes a catalog covering the whole list, in a version 8 segment (value types enforced, as rc6)'
+  is: { space storage writtenVersion.
+    look value: db value: [:t | ((t getRootObject: '__semanticCatalog') at: 'module_set') asArray] }
+  equals: { 8. #('base' 'erp_crm' 'erp_labels' 'erp_model' 'reg7_base' 'reg7_contacts' 'reg7_crm') }.
 
 "P5-27: a session over a transaction that stages installs reads with its installed modules (rc6 _stamp, session.py),
  never with a memo of its base: over a database without a catalog, a staged plain install makes the list one whose

@@ -821,6 +821,42 @@ PBComposition class >> compose: aRegistry
   self checkEnforceable: (composed first at: 'entities') names: composed last.
   ^ composed first.
 
+"=== the install's markers (compose.py states_relationship_key :417, states_relationship_invariant :424,
+ states_typed_field :461, mark_enforcing :467; phase 5, Task 8) ==="
+
+"Whether the Module item anItem states the key of a relationship (an Extension whose entity states key with kind
+ relationship)."
+PBComposition class >> statesRelationshipKey: anItem
+  ^ ((anItem at: 'extensions' ifAbsent: [#()]) ifNil: [#()]) asArray anySatisfy: [:extension |
+    | entity |
+    entity := extension at: 'entity' ifAbsent: [PBItemMap new].
+    (entity at: 'kind' ifAbsent: [nil]) = 'relationship' and: [self _truthy: (entity at: 'key' ifAbsent: [nil])]].
+
+"Whether the Module item anItem states a structural invariant of a relationship: an Extension of a relationship
+ (its entity states kind relationship, or it extends one of aNames) that declares a constraint not declared
+ enforced false."
+PBComposition class >> statesRelationshipInvariant: anItem relationships: aNames
+  ^ ((anItem at: 'extensions' ifAbsent: [#()]) ifNil: [#()]) asArray anySatisfy: [:extension |
+    (((extension at: 'entity' ifAbsent: [PBItemMap new]) at: 'kind' ifAbsent: [nil]) = 'relationship'
+        or: [aNames includes: (extension at: 'extends')])
+      and: [((extension at: 'elements' ifAbsent: [#()]) ifNil: [#()]) asArray anySatisfy: [:element |
+        (self elementType: element) = 'constraint' and: [(element at: 'enforced' ifAbsent: [true]) ~~ false]]]].
+
+"Whether the Module item anItem states a stored field with a value type (_typed_field)."
+PBComposition class >> statesTypedField: anItem
+  ^ ((anItem at: 'extensions' ifAbsent: [#()]) ifNil: [#()]) asArray anySatisfy: [:extension |
+    ((extension at: 'elements' ifAbsent: [#()]) ifNil: [#()]) asArray anySatisfy: [:element | self _isTypedField: element]].
+
+"mark_enforcing: the Module item anItem (changed in place, as rc6's dict) as the install of this revision stores it:
+ keys_enforced true when it states a relationship key (D84), invariants_enforced true when it states a structural
+ invariant of a relationship (one of aNames or one it declares), value_types_enforced true when it states a stored
+ field; unchanged otherwise. The markers are appended in rc6's order, after the item's other fields."
+PBComposition class >> markEnforcing: anItem relationships: aNames
+  (self statesRelationshipKey: anItem) ifTrue: [anItem at: 'keys_enforced' put: true].
+  (self statesRelationshipInvariant: anItem relationships: aNames) ifTrue: [anItem at: 'invariants_enforced' put: true].
+  (self statesTypedField: anItem) ifTrue: [anItem at: 'value_types_enforced' put: true].
+  ^ anItem.
+
 "Refuse an enforced invariant this revision cannot enforce and a rule at a checked level a commit cannot check
  (constraints.py check_enforceable): PBNotSupportedError, the writer's refusal. anEntities is a model's entities,
  aNames their names in the order the first refusal is looked for (a composition's: first contribution)."
