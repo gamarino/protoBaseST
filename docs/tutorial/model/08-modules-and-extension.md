@@ -4,11 +4,12 @@
 > Smalltalk is not built yet.
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
-page: [Modules and extension](../../concepts/07-modules-and-extension.md) · previous: chapter M7 · next:
-chapter M9.
+page: [Modules and extension](../../concepts/07-modules-and-extension.md) · previous:
+[M7, Declaring a model in Smalltalk](07-declaring-a-model-in-smalltalk.md) · next:
+[M9, Rules and how strongly](09-rules-and-how-strongly.md).
 
-Programs: [examples/model/](../../../examples/model/README.md), the four files
-`08_modules_and_extension_*.st`.
+Programs: [examples/model/](../../../examples/model/README.md), the five files
+`08_modules_and_extension_*.st` (the fifth, on installing, is a draft).
 
 M1 called a module a named unit of a model, written as code and installed into the database. M2's third
 example met one, `erp_unknown`, that added a fact, `expected_close`, to a kind another module had declared.
@@ -407,6 +408,80 @@ Python refuses the same database in the same words up to the cause ("cannot be i
 Smalltalk version here). As in Python, reading the stored records themselves needs no registry, and the
 database opens: the refusal comes at the first lookup that needs the modules, here the `registry` the
 program asks for.
+
+### 4. Installing a module, in two orders (draft)
+
+<!-- pending: phase 5 (protoBaseST 0.7.0); this example skips until then -->
+
+> **Draft:** protoBaseST does not install modules yet. This example skips until it does, and its figures
+> have not been run.
+
+Until now the databases were written by Python, which installed the modules. From protoBaseST 0.7.0 a
+Smalltalk program installs them too, with `installModule:` on a transaction. Installing writes the module's
+name to the database's list (with `base` first, and any module it depends on that the list lacks) and the
+descriptions of what it declares. The code stays in each program; only names and descriptions are stored.
+
+<!-- example: examples/model/08_modules_and_extension_4_install.st -->
+```smalltalk
+"Two teams that do not know each other: two modules, neither depending on the other, both defining currency."
+PBModule subclass: #ErpFinanceModule.
+ErpFinanceModule class >> moduleName  ^ 'erp_finance'.
+ErpFinanceModule class >> depends     ^ #('erp_model').
+ErpFinanceModule class >> extensions  ^ { ErpFinanceOpportunity }.
+PBExtension subclass: #ErpFinanceOpportunity.
+ErpFinanceOpportunity class >> extends  ^ 'erp.Opportunity'.
+ErpFinanceOpportunity class >> currency ^ 'EUR'.
+PBModule subclass: #ErpExportModule.
+ErpExportModule class >> moduleName  ^ 'erp_export'.
+ErpExportModule class >> depends     ^ #('erp_model').
+ErpExportModule class >> extensions  ^ { ErpExportOpportunity }.
+PBExtension subclass: #ErpExportOpportunity.
+ErpExportOpportunity class >> extends  ^ 'erp.Opportunity'.
+ErpExportOpportunity class >> currency ^ 'BRL'.
+```
+
+<!-- example: examples/model/08_modules_and_extension_4_install.st -->
+```smalltalk
+"A second database, so that the two teams' modules can be installed in the other order."
+other := space newDatabase: 'erp2'.
+db run: [:tr | tr installModule: 'erp_finance'].
+db run: [:tr | tr installModule: 'erp_export'].
+other run: [:tr | tr installModule: 'erp_export'].
+other run: [:tr | tr installModule: 'erp_finance'].
+first := db snapshotAt: db history first.
+second := other snapshotAt: other history first.
+```
+
+`installedModules` answers the list as the database holds it: in the order of the installs.
+
+<!-- example: examples/model/08_modules_and_extension_4_install.st -->
+```smalltalk
+"Each database lists the names as they were installed; base and the dependency erp_model came with the first."
+lesson check: 'the first list' is: db newTransaction installedModules asArray equals: #('base' 'erp_model' 'erp_finance' 'erp_export').
+lesson check: 'the second list' is: other newTransaction installedModules asArray equals: #('base' 'erp_model' 'erp_export' 'erp_finance').
+```
+
+<!-- example: examples/model/08_modules_and_extension_4_install.st -->
+```smalltalk
+"One load order from either list, and so one answer."
+lesson check: 'one load order' is: first registry key equals: second registry key.
+currency := [:aSnapshot | (aSnapshot view: ((aSnapshot getRootObject: '__catalog') at: 'erp.Opportunity')) currency].
+lesson check: 'the same currency' is: {currency value: first. currency value: second} equals: #('EUR' 'EUR').
+```
+
+The two lists differ and the load order does not, which is example 1's claim now made with real databases.
+
+<!-- example: examples/model/08_modules_and_extension_4_install.st -->
+```smalltalk
+"Installing erp_crm brings the modules it depends on that the list lacks."
+db run: [:tr | tr installModule: 'erp_crm'].
+lesson check: 'erp_labels came too' isTrue: (db newTransaction installedModules includes: 'erp_labels').
+```
+
+In `proto_db` an install is a write like any other (`tr.install_module("erp_crm")`), it is permanent, and two
+programs installing different modules at once do not conflict: the lists are merged. protoBaseST follows the
+same rules. A module this program has no code for is refused, and nothing of the refused install is left
+behind (chapter M7, example 3).
 
 ### When another program installs a module
 

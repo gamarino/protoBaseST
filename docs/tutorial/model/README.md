@@ -53,12 +53,15 @@ first program appears.
 ## Status
 
 Drafts. The chapters are written ahead of the code that runs them, and every chapter is marked *pending*
-until its programs run; until then they skip. M0 to M6 and M8 run. The table below says, for each chapter, from which step of the
+until its programs run; until then they skip. M0 to M6 and M8 run; M7, M9, M10 and M12 are drafts whose
+programs skip. The table below says, for each chapter, from which step of the
 status note above its programs run: reading the model, writing it, or serving assistants and reports.
 
 ## The chapters
 
-Chapters M0 to M6 and M8 are drafted and linked, and their programs run; the others come later. M8 was
+Chapters M0 to M6 and M8 are drafted and linked, and their programs run. M7, M9, M10 and M12 are drafted
+and linked, and their programs skip until protoBaseST writes the model (M8's example on installing does
+too); the others come later. M8 was
 drafted early, because the part of protoBaseST it needs was built first.
 
 | # | Chapter | What you learn | Runs from |
@@ -70,12 +73,12 @@ drafted early, because the part of protoBaseST it needs was built first.
 | M4 | [What is computed](04-what-is-computed.md) | Facts derived from other facts and summaries kept up to date; why Python's lambdas are described and not run | Reading the model |
 | M5 | [Asking well](05-asking-well.md) | The language for questions, checking that a question can be answered, a fact nobody knows against no fact at all | Reading the model |
 | M6 | [History](06-history.md) | Earlier moments of the database, reading it as it was, a renamed fact read through, a series across a change of meaning, and when a fact held in the world | Reading the model |
-| M7 | Declaring a model in Smalltalk | Writing the model down in Smalltalk, installing it, the catalog it produces, the same model read from Python | Writing the model |
+| M7 | [Declaring a model in Smalltalk](07-declaring-a-model-in-smalltalk.md) | Writing the model down in Smalltalk, installing it, the catalog it produces, the same model read from Python | Writing the model |
 | M8 | [Modules and extension](08-modules-and-extension.md) | Named units of a model, extending another unit's kinds, the order everyone reads them in, compared with Smalltalk inheritance | Reading the model; installing from Smalltalk with writing the model |
-| M9 | Rules and how strongly | What must be true, and whether a break is refused, reported, reviewed later or only stated | Writing the model |
-| M10 | Meaning that changes | Suggestions that wait for acceptance, who changed what and why, names that are never reused, notes that travel with answers | Writing the model |
+| M9 | [Rules and how strongly](09-rules-and-how-strongly.md) | What must be true, and whether a break is refused, reported, reviewed later or only stated | Writing the model |
+| M10 | [Meaning that changes](10-meaning-that-changes.md) | Suggestions that wait until a person agrees, who changed what and why, names that are never reused, notes that travel with answers | Writing the model |
 | M11 | One truth, many consumers | An assistant, reports and programs reading the same model | Assistants and reports |
-| M12 | Time and identity | When a fact held in the business against when it was recorded, the same thing across periods, kinds kept as data | Writing the model |
+| M12 | [Time and identity](12-time-and-identity.md) | When a fact held in the business against when it was recorded, the same thing across periods, kinds kept as data | Writing the model |
 | M13 | Capstone | One change of meaning, and Python, Smalltalk, the assistant and a report all follow it | Assistants and reports |
 
 ## How each chapter works
@@ -169,7 +172,7 @@ no outside reader has reviewed the drafts yet.
 
 ## Where to start
 
-M0 to M6 and M8 are drafts, and their programs run.
+M0 to M6 and M8 are drafts, and their programs run; M7, M9, M10 and M12 are drafts whose programs skip.
 
 1. Read the [concept guide](../../concepts/README.md): seven short pages of ideas without code, ending with a
    map from each idea to the chapter that makes it run. Read it before this track or alongside it.

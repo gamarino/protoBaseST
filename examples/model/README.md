@@ -158,3 +158,10 @@ files `erp_python_rule.py` and `_erp_python_rule.st`: the test runner does not r
 `run_with_erp_database.sh` and `run_with_modules_database.sh` are tests, not chapter programs; the runner runs the
 first as two entries, `run_with_erp_database_00_03.sh` and `run_with_erp_database_04_06.sh`. The
 programs of M7 and M9 to M13 will wait for the phase of their chapter.
+
+## The drafts that write (phase 5)
+
+`07_declaring_a_model_*.st`, `09_rules_and_how_strongly_*.st`, `10_meaning_that_changes_*.st`,
+`12_time_and_identity_*.st` and `08_modules_and_extension_4_install.st` write the model from Smalltalk. Each
+creates its own database in a new temporary directory, so none needs a builder. Until protoBaseST writes the
+model they carry the pending guard lines and skip.

@@ -6,7 +6,8 @@
 
 [Model track](README.md) · [Glossary](glossary.md) · concept page:
 [Meaning that changes](../../concepts/05-meaning-that-changes.md) · previous:
-[M5, Asking well](05-asking-well.md) · next: chapter M7.
+[M5, Asking well](05-asking-well.md) · next:
+[M7, Declaring a model in Smalltalk](07-declaring-a-model-in-smalltalk.md).
 
 Programs: [examples/model/](../../../examples/model/README.md), the four files `06_history_*.st`.
 New to Smalltalk? Read [Reading the Smalltalk of the model track](reading-smalltalk.md) first.
@@ -427,7 +428,7 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) of the rc6 parity programme and "writing
 the model" phase 5; the agent's `history` operation is phase 6. As-of reads are `snapshotAt:` (P0-1); definitions as of a version are Tasks 8 and 9;
-read-time conversion is `proto_db`'s `migrations.convert`, its D78 (Task 10; the acceptance check of a
+read-time conversion is `proto_db`'s `migrations.convert`, its D78 (Task 10; the accept-time check of a
 fallible conversion is its D106, a write, phase 5); `since:` and `definition_changed` are D105 (Task 15);
 `validAt:`, `lineageOf:` and supersede are D109 and D111 (Task 13), and the lineage members as objects are S3-L
 (decision P3-9, at the Task 17 gate). A miss on an entity version raising `doesNotUnderstand:` is gate answer Q1

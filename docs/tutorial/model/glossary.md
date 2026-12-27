@@ -15,18 +15,20 @@ mark the paragraph with
 alphabetical order; to read the terms in the order the track teaches them, follow the `Taught in` column. The code of
 the chapters is explained in [Reading the Smalltalk of the model track](reading-smalltalk.md).
 
-> **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts, whose programs run; the other chapters'
-> programs wait for protoBaseST to write the model. A term of a chapter not written yet is
-> defined here ahead of it.
+> **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts, whose programs run; those of M7, M9,
+> M10 and M12 are taught in drafts whose programs wait for protoBaseST to write the model. A term of a chapter
+> not written yet is defined here ahead of it.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |
 | --- | --- | --- | --- |
+| acceptance | The act by which a person agrees to a proposal: a new statement that puts its value in force; the proposal itself is not edited. A policy, one per space, says who may do it. | M10 | merging a Monticello branch, but recorded as a statement with its author and reason |
 | adopted list / adopted lists | A module list a space has bound a database to; a transaction that reads a version whose module list is one of them reads with that list's registry, and a list the space never adopted is refused until reloadRegistry: adopts it. | M8 | no analogue: an image has one set of loaded packages, not a record of which sets it has agreed to read with |
 | agent operation | One of the few things the database offers an assistant: look up a term, check that a question can be answered, ask it, propose a definition. | M11 | no analogue |
 | as-of read | Reading the database as it was at an earlier version, with the definitions that held then. | M6 | no analogue |
 | attribute | A sort of fact an entity type carries; a fact is the attribute's plain value for one entity. | M2 | an instance variable, but declared in the database and readable by any language |
 | attribution | Who stated a change of meaning, when, and why. | M10 | a Monticello version's author, date and message, but kept with the statement itself |
 | audit | A review of everything stored against a rule, to find what already breaks it. | M9 | no analogue |
+| backfill | Rewriting, in batches and at leisure, the stored records that a migration has not yet changed, so that they hold the new shape; it can be stopped and started, and earlier versions are not rewritten. | M10 | no analogue: an image changes its instances all at once (the closest is become:) |
 | base | The module every database with modules lists first; it extends the registry name of the same name, base, which every search reaches last. | M8 | Object, where every method lookup ends, but a module, which other modules may extend |
 | base version | The database as it was when a transaction started; the transaction reads only it, and what it relies on is expected to be unchanged from it. | concepts | no analogue: an image has one current state (unrelated to base, the module) |
 | binding / bindings | The tie, in one running space, between a database and the module list its transactions read with; the first transaction makes it, and it changes only by an explicit reloadRegistry: (and, once protoBaseST installs modules, by an install the space makes itself), never silently. | M8 | the packages an image has loaded, but per database, and a newer list in the database is refused rather than half applied |
@@ -36,11 +38,13 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 | catalog object | The stored record a database keeps for each registry name its modules introduced; its parent is that registry name, so a name read through it reaches every module's definition. | M8 | a class object that answers class-side messages, but a stored record whose answers come from the modules the database lists |
 | caveat | A note that travels with an answer and says how far it can be trusted: that it read every period of a fact that holds for periods, left out a value nobody knows, or used a meaning that changed since a series of answers started. | M5 | no analogue |
 | cell | The place where the database keeps one entity, named by its entity type and a random number (`erp.Opportunity#3be5...`); the name stays while the facts kept in it are replaced, so it is the entity's identity. A link that the model gives an identity of its own is kept in a cell too (chapter M3). | M2 | an object's identity in the image (its pointer), but a stored name, the same for every program and every language |
+| commit report / commit reports | What a commit records about the rules it broke without being refused; it belongs to that commit and the next one replaces it. | M9 | no analogue |
 | computed value | A fact that is derived from other facts when asked, not stored; its derivation is described in the model. | M4 | a method that answers a derived value, but its definition is readable data, not only code |
 | constraint | A rule about the entities of one kind; one that must always hold of every entity is an invariant. | M9 | an assertion in a setter or in SUnit, but declared once for every way of writing |
 | consumer | Anything that reads the model to do its work: a program, a report, a form, an assistant, an audit. | M11 | no analogue |
 | current version | The version a commit is applied to: the last one published (within a group of commits, the one the previous commit produced). | concepts | no analogue |
 | data default / data defaults | A definition that is a value, not a method: what a name answers when nothing earlier in the search holds it (currency is "USD" in erp_crm). It is never code: in Smalltalk a class-side method that answers a block defines a method, and in Python a function is a method and a lambda is refused. | M8 | a class-side method answering a constant, but a module later in load order or the record itself may replace it |
+| data type / data types | A kind of entity declared as stored facts by a proposal and its acceptance, not by a module's code; its records are created and read like any other, and it has no behaviour. | M12 | a class made at run time, but no class is made: the database holds the description |
 | declaration | The way a model is written down so that it is installed in the database: the types, attributes and relations. | M7 | a class definition message, but its result is stored in the database, not in an image |
 | definition | What a business term means, written in words and kept in the database, not in code or in a wiki. Chapter M8 also uses the word in a second sense: what a module adds under a name, a method or a data default. | M1 | a class comment, but kept in the database and read by every language |
 | describe | To ask the database what a term means, where it comes from and for which part of the business each meaning holds. | M1 | inspecting a class or reading its comment, but answered by the database for any language |

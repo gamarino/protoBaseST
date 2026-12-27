@@ -16,6 +16,12 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Added
 
+- **Drafts of model chapters M7, M9, M10 and M12, and M8's section on installing** (phase 5, Task 4;
+  documentation, no behaviour change). The chapters in `docs/tutorial/model/` and their programs in
+  `examples/model/` are written against the planned write spelling S5-W; the programs carry the pending guard and
+  skip until the tasks that build the writes lift it. The glossary gains acceptance, backfill, commit report and
+  data type; `tests/docs/pending_selectors.tsv` lists the selectors the drafts cite, each with its task.
+
 - **The write scenarios recorded under `proto_db` `v2.0.0rc6`, and the both-ways harness** (phase 5, Task 2; test
   tooling, no behaviour change). `tests/interop/py_rc6_semantic_writes.py` records the seven write scenarios (the
   semantic tutorial's chapters 09 to 13a and the kit demo's `build_database`) under rc6: the session calls and
