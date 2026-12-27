@@ -10,10 +10,16 @@
 #     answers rc6 gives over the space differ from the scenario's recorded answers;
 #   - a dump that differs while the verifier passes (--plant value: a valid commit of a plain root): check 1 fails on
 #     the dumps while its verifier step passes (F15: the verifier alone would not see it).
+# Beside them, the rc6-against-rc6 controls (fix round 1): for chapters 9 and 13 and the kit demo, the space of an
+# unseeded rc6 recording (the same writes under other ids, py_rc6_semantic_writes.py --unseeded) passes against the
+# seeded recording: the id mapping must not depend on the order of the ids (a dump lists mutables and the statements
+# root's items by cell name and statement id).
 # No protoBaseST write path exists yet (semantic writes are refused), so the program is _st_semantic_scenario.st
 # over spaces rc6 wrote (--space-from): the program reads them and writes nothing. The scenario is chapter 9's
 # (09_statements_and_attribution: statements, attribution and a catalog the statements recompose), recorded once
-# under rc6 for every case. Needs the rc6 venv (env_rc6.sh): exit 77 without it. The work directory is a new
+# under rc6 for every case. Needs the rc6 venv (env_rc6.sh): exit 77 without it. The cases run as separate processes, at most
+# SELFTEST_JOBS (default 4) at once (each harness run has its own work directory), and are judged once all have
+# completed. The work directory is a new
 # mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under tests/interop/out; it is kept
 # (the end-of-phase cleanup lists it).
 set -u
@@ -37,30 +43,36 @@ writes() { PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$HERE/py_rc6_semantic_writes.
 writes "$SCENARIO" "$TMP/rc6/$SCENARIO" > "$TMP/record.log" 2>&1 || fail "the rc6 recording failed: $(tail -n 5 "$TMP/record.log")"
 failures=0
 cases=0
+JOBS="${SELFTEST_JOBS:-4}"
 
-# run_case LABEL RC6_WRITES SPACES: the harness over SPACES (a directory of the scenario's spaces); output in $TMP/LABEL.log.
-run_case() {
-    local label="$1" recordings="$2" spaces="$3"
+# start_case LABEL RC6_WRITES SPACES [SCENARIO]: the harness over SPACES (a directory of the scenario's spaces), run as
+# a process of its own (at most JOBS at once; each harness run has its own work directory): output in $TMP/LABEL.log,
+# exit status in $TMP/LABEL.status. The cases are judged once every process has completed (wait).
+start_case() {
+    local label="$1" recordings="$2" spaces="$3" scenario="${4:-$SCENARIO}"
     cases=$((cases + 1))
-    RC6_WRITES="$recordings" "$HARNESS" --space-from "$spaces" "$PROGRAM" "$SCENARIO" > "$TMP/$label.log" 2>&1
+    while [[ $(jobs -rp | wc -l) -ge $JOBS ]]; do wait -n; done
+    ( RC6_WRITES="$recordings" "$HARNESS" --space-from "$spaces" "$PROGRAM" "$scenario" > "$TMP/$label.log" 2>&1
+      echo $? > "$TMP/$label.status" ) &
 }
+status_of() { cat "$TMP/$1.status" 2>/dev/null || echo "none"; }
 
-# expect_pass LABEL RC6_WRITES SPACES
+# expect_pass LABEL
 expect_pass() {
-    run_case "$@"; local status=$?
-    if [[ $status -ne 0 ]]; then
+    local status; status="$(status_of "$1")"
+    if [[ "$status" != 0 ]]; then
         echo "FAIL: $1: expected a pass, got exit $status:"; tail -n 20 "$TMP/$1.log"; failures=$((failures + 1))
     else
         echo "ok: $1 passes"
     fi
 }
 
-# expect_fail LABEL RC6_WRITES SPACES PATTERN [MUST_ALSO]: exit 1, a line matching PATTERN (grep -E), and MUST_ALSO
-# (a second pattern) when given.
+# expect_fail LABEL PATTERN [MUST_ALSO]: exit 1, a line matching PATTERN (grep -E), and MUST_ALSO (a second pattern)
+# when given.
 expect_fail() {
-    local label="$1" pattern="$4" also="${5:-}"
-    run_case "$1" "$2" "$3"; local status=$?
-    if [[ $status -ne 1 ]]; then
+    local label="$1" pattern="$2" also="${3:-}" status
+    status="$(status_of "$label")"
+    if [[ "$status" != 1 ]]; then
         echo "FAIL: $label: expected exit 1, got exit $status:"; tail -n 20 "$TMP/$label.log"; failures=$((failures + 1))
     elif ! grep -Eq "$pattern" "$TMP/$label.log"; then
         echo "FAIL: $label: no line matches [$pattern]:"; tail -n 20 "$TMP/$label.log"; failures=$((failures + 1))
@@ -83,17 +95,19 @@ planted() {
     echo "$copy"
 }
 
-# The control: rc6's own space passes the three checks.
-expect_pass control "$TMP/rc6" "$TMP/rc6/$SCENARIO/spaces"
-
-# A statement's sequence off by one.
-copy="$(planted sequence)" || fail "cannot plant sequence: $(tail -n 5 "$TMP/plant-sequence.log")"
-expect_fail sequence "$TMP/rc6" "$copy" '^FAIL: check 1 .*dump'
-
-# A catalog field reordered.
-copy="$(planted catalog)" || fail "cannot plant catalog: $(tail -n 5 "$TMP/plant-catalog.log")"
-expect_fail catalog "$TMP/rc6" "$copy" '^FAIL: check 3 '
-
+# The inputs, prepared first.
+CONTROLS=("$SCENARIO" 13_richer_models kit_semantic_demo)
+for scenario in "${CONTROLS[@]}"; do
+    if [[ ! -d "$TMP/rc6/$scenario" ]]; then
+        writes "$scenario" "$TMP/rc6/$scenario" >> "$TMP/record.log" 2>&1 \
+            || fail "the rc6 recording of $scenario failed: $(tail -n 5 "$TMP/record.log")"
+    fi
+    writes "$scenario" "$TMP/unseeded/$scenario" --unseeded >> "$TMP/record.log" 2>&1 \
+        || fail "the unseeded rc6 recording of $scenario failed: $(tail -n 5 "$TMP/record.log")"
+done
+for kind in sequence catalog value; do
+    planted "$kind" > "$TMP/planted-$kind.path" || fail "cannot plant $kind: $(tail -n 5 "$TMP/plant-$kind.log")"
+done
 # One answer changed (in the recording: the answers rc6 gives over the space no longer equal it).
 mkdir -p "$TMP/rc6-changed" && cp -a "$TMP/rc6/$SCENARIO" "$TMP/rc6-changed/$SCENARIO" || fail "cannot copy the recording"
 "$PY_RC6" -I - "$TMP/rc6-changed/$SCENARIO/recording.json" <<'PY' || fail "cannot change one answer"
@@ -113,11 +127,30 @@ else:
 with open(path, "w", encoding="utf-8") as f:
     f.write(json.dumps(recording, ensure_ascii=False, sort_keys=True, indent=1) + "\n")
 PY
-expect_fail answer "$TMP/rc6-changed" "$TMP/rc6/$SCENARIO/spaces" '^FAIL: check 2 .*recorded'
 
+# The cases.
+start_case control "$TMP/rc6" "$TMP/rc6/$SCENARIO/spaces"
+for scenario in "${CONTROLS[@]}"; do
+    start_case "unseeded-$scenario" "$TMP/rc6" "$TMP/unseeded/$scenario/spaces" "$scenario"
+done
+for kind in sequence catalog value; do
+    start_case "$kind" "$TMP/rc6" "$(cat "$TMP/planted-$kind.path")"
+done
+start_case answer "$TMP/rc6-changed" "$TMP/rc6/$SCENARIO/spaces"
+wait
+
+# The control: rc6's own space passes the three checks.
+expect_pass control
+# The rc6-against-rc6 controls: an unseeded recording's spaces against the seeded recording.
+for scenario in "${CONTROLS[@]}"; do expect_pass "unseeded-$scenario"; done
+# A statement's sequence off by one.
+expect_fail sequence '^FAIL: check 1 .*dump'
+# A catalog field reordered.
+expect_fail catalog '^FAIL: check 3 '
+# One answer changed.
+expect_fail answer '^FAIL: check 2 .*recorded'
 # A dump that differs while the verifier passes.
-copy="$(planted value)" || fail "cannot plant value: $(tail -n 5 "$TMP/plant-value.log")"
-expect_fail value "$TMP/rc6" "$copy" '^FAIL: check 1 .*dump' '^ok: check 1 .*verifier'
+expect_fail value '^FAIL: check 1 .*dump' '^ok: check 1 .*verifier'
 
 echo "st_semantic_to_py selftest: $cases cases, $failures failed (files in $TMP)"
 [[ $failures -eq 0 ]]

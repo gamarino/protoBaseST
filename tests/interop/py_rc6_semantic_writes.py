@@ -13,10 +13,10 @@ Usage (run with the rc6 venv's Python, $PY_RC6 of env_rc6.sh, PYTHONPATH holding
 the phase-3 corpus generator runs it (``py_rc6_corpus.run_script``: ``MemoryStorage`` kept on disk, every
 ``FileStorage`` copied), so every write the chapter makes, and every refusal it shows, is the scenario's. The kit
 demo runs ``build_database`` (its steps 3 and 4, the demo's only writes) and is then swept as a chapter's space is;
-its step 4 places orders from several threads, a conflict retried: the seeded run starts each thread and runs it to
+its step 4 places orders from several threads, a conflict retried: the recorder starts each thread and runs it to
 its end before the next (``serial_threads``), one of the schedules the demo allows, so that its writes, and the
-order its checks find refused, are the same at every run (unseeded, the number of attempts varies: 155 and 157
-writes in two runs, against 123 serially).
+order its checks find refused, are the same at every run, seeded or not (with the threads concurrent, the number of
+attempts varies: 155 and 157 writes in two runs, against 123 serially).
 
 **SCENARIO DIR** records one scenario into DIR (which must not exist or be empty) and writes ``DIR/recording.json``:
 
@@ -48,7 +48,9 @@ oids (``Atom._oid_locked``), segment names (``FileStorage``) and database origin
 ``random.Random(SEED)`` (version-4 UUIDs) and ``_utc_now`` with a clock that starts at CLOCK_START and advances
 CLOCK_STEP per call, never the checkout; it runs with ``PYTHONHASHSEED=0``. Two recordings of a scenario are then
 byte-identical, and recording.json is pinned by its SHA-256 (``fetch_semantic_write_counts.sh``). ``--unseeded``
-leaves both as rc6 has them (the finding's control: two unseeded recordings differ). protoBaseST draws its own ids,
+leaves both as rc6 has them (the finding's control: two unseeded recordings differ; the kit's schedule stays serial,
+a schedule is not an id): an unseeded recording writes the same data under other ids, which is what the harness's
+selftest checks against a seeded one. protoBaseST draws its own ids,
 so a Python run and a Smalltalk run of one scenario are still compared with the ids mapped (P5-3, P5-22:
 ``compare_semantic.py --map-ids``).
 
@@ -209,7 +211,7 @@ def run_main(scenario: str, target: str, seeded: bool) -> int:
     if how == "script":
         status = py_rc6_corpus.run_script(os.path.join(ARCHIVE, source), target, record=True)
     else:
-        status = run_kit(target, seeded)
+        status = run_kit(target)
     tally.write(target)
     return status
 
@@ -228,7 +230,7 @@ def serial_threads() -> None:
     threading.Thread.start, threading.Thread.join = start, join
 
 
-def run_kit(target: str, seeded: bool) -> int:
+def run_kit(target: str) -> int:
     """The kit demo's writes (``build_database``) and the sweeps of its space, as ``py_rc6_corpus.run_kit`` and
     ``py_rc6_semantic_record.sweep_space_main`` record them (without the queries sweep: a write scenario sweeps
     the catalog, never cells)."""
@@ -237,8 +239,7 @@ def run_kit(target: str, seeded: bool) -> int:
     from proto_db import FileStorage, ObjectSpace
     sys.path.insert(0, ARCHIVE)
     os.makedirs(target, exist_ok=True)
-    if seeded:
-        serial_threads()
+    serial_threads()
     recorder = semantic_record.install_for_kit(target, SCENARIOS["kit_semantic_demo"][0])
     run = {"spaces": {}}
     try:

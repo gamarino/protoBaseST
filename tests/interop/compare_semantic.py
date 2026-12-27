@@ -67,8 +67,14 @@ that the other has as one, or the reverse, are a difference). The ids are:
   ``<ref n>``, and the value of a key ``origin`` (a database's random origin, a string or ``{"bytes": text}``)
   becomes ``<origin n>``.
 
-The ranks count each kind apart. Entries are walked in order and an object's members in the order of their keys
-with the ids masked (keys that differ only by their ids in their file order). Nothing else is mapped: a commit
+The ranks count each kind apart, and they never follow the ids' values (fix round 1 of Task 2: a dump lists the
+mutables, the statements root's items and every set's elements in the order of the ids or of their hashes). Each id
+is first given a colour by refinement over the file (``IdCanon``: its kind, then, for a fixed number of rounds, the
+digests of the containers around each of its places with the ids in them replaced by their colours), and the file is
+then walked in a canonical order, an object's members by their keys and values with the ids coloured, and the items
+of two kinds of lists in the order of their digests: a list of ``[key, value]`` pairs whose every key holds an id (a
+map keyed by ids, which a writer lists by key) and the ``elements`` of a ``proto_db.collections.Set``; every other
+list keeps its order, which is data. The ids are ranked by first appearance in that walk. Nothing else is mapped: a commit
 time, which P5-3 names, appears neither in the recorder's answers nor in the verifier's dump of the write scenarios
 (measured in Task 2), so a datetime is data and is compared as it is. ``--map-ids`` is for two runs of one scenario;
 the replay of one space never takes it (its ids are the same on both sides).
@@ -84,6 +90,7 @@ refusal-text file or error map.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -365,40 +372,179 @@ CELL_NAME = re.compile(r"([A-Za-z_][A-Za-z0-9_.]*)#([0-9a-f]{32})")
 ID_KEYS = {"ref": "ref", "origin": "origin"}
 
 
-class IdRanks:
-    """The ids of one file, each replaced by its rank of first appearance in that file (per kind)."""
+def _key_text(element):
+    """The key of a map entry as a dump or an answer lists it (``[key, value]``, the key a string or ``{"str": key}``),
+    or ``None``."""
+    if not (isinstance(element, list) and len(element) == 2):
+        return None
+    key = element[0]
+    if isinstance(key, dict) and len(key) == 1 and isinstance(key.get("str"), str):
+        key = key["str"]
+    return key if isinstance(key, str) else None
 
-    def __init__(self):
+
+#: The collection whose ``elements`` a dump lists in an order that is no data: a set's (walked by its elements'
+#: hashes, which follow the ids).
+UNORDERED_COLLECTIONS = ("proto_db.collections.Set",)
+
+
+def _unordered(parent: dict, key) -> bool:
+    return key == "elements" and parent.get("collection") in UNORDERED_COLLECTIONS
+
+
+def is_id_keyed(value: list) -> bool:
+    """Whether ``value`` lists the entries of a map keyed by ids: two or more ``[key, value]`` pairs whose every key
+    holds a statement id or a cell name. Such a list is in the order of its keys, so of the ids' values; its order
+    is no data (the order of a map's entries never is)."""
+    if len(value) < 2:
+        return False
+    keys = [_key_text(element) for element in value]
+    return all(k is not None and (STATEMENT_ID.search(k) or CELL_NAME.search(k)) for k in keys)
+
+
+TOKEN = re.compile(r"stmt#[0-9a-f]{32}|[A-Za-z_][A-Za-z0-9_.]*#[0-9a-f]{32}")
+#: The rounds of colour refinement, always all of them (each round lets an id's colour see one more step of what
+#: surrounds it).
+ROUNDS = 4
+
+
+def _kind(token: str) -> str:
+    """The kind of an id: its rank counts apart (``stmt``, ``cell`` with its type name kept, ``ref``, ``origin``)."""
+    if token.startswith("\x00"):
+        return token[1:token.index("\x00", 1)]
+    return "stmt" if token.startswith("stmt#") else "cell " + token.split("#", 1)[0]
+
+
+def _digest(*parts: str) -> str:
+    return hashlib.sha1("\x1f".join(parts).encode("utf-8")).hexdigest()[:20]
+
+
+class IdCanon:
+    """The ids of one file, each replaced by a rank that does not depend on the ids' values (see the module docstring,
+    "The id mapping").
+
+    Each id gets a colour by refinement: first its kind; then, round after round, its colour and the digests of the
+    two containers around each place it stands (a cell's definition, ``[name, record]``, is the container of the
+    container of its name; a statement's, ``[{"str": id}, record]``, likewise), each digest computed with the ids in
+    it replaced by their colours, the items of a set and of an id-keyed list in the order of their digests, for
+    ROUNDS rounds (always all: colours of two files compare only after as many rounds). The file is then walked, an object's members by key and the items
+    of a set or an id-keyed list in the order of their digests, and the ids are ranked by first appearance in that
+    walk. Two files equal but for their ids get equal walks, whatever the ids' values; ids that no colour tells apart
+    stand in places the walk cannot tell apart either."""
+
+    def __init__(self, entries: list):
+        self.entries = entries
+        self.places: dict = {}                  # token -> [(parent, grandparent)] of each place it stands
+        stack: list = []
+        for entry in entries:
+            self._collect(entry, None, False, stack)
+        self.colour = {token: _kind(token) for token in self.places}
+        for _ in range(ROUNDS):             # always ROUNDS: colours of two files are comparable only after as many
+            self._memo = {}
+            colour = {}
+            for token, places in self.places.items():
+                around = sorted(self._node(*parent) + "/" + (self._node(*grand) if grand is not None else "")
+                                for parent, grand in places)
+                colour[token] = _digest(self.colour[token], *around)
+            self.colour = colour
+        self._memo = {}
         self.ranks: dict = {}
 
-    def rank(self, kind: str, token: str) -> int:
-        seen = self.ranks.setdefault(kind, {})
+    # -- tokens ----------------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _id_value(key, value) -> str:
+        return f"\x00{ID_KEYS[key]}\x00{json.dumps(value, sort_keys=True)}"
+
+    def _place(self, token: str, stack: list) -> None:
+        parent = stack[-1] if stack else None
+        grand = stack[-2] if len(stack) > 1 else None
+        self.places.setdefault(token, []).append((parent, grand))
+
+    def _collect(self, value, key, unordered: bool, stack: list) -> None:
+        """Every place of every id; ``stack`` holds the containers around, each as ``_node`` takes it."""
+        if key in ID_KEYS and value is not None:
+            self._place(self._id_value(key, value), stack)
+            return
+        if isinstance(value, str):
+            for match in TOKEN.finditer(value):
+                self._place(match.group(0), stack)
+            return
+        if isinstance(value, (list, dict)):
+            stack.append((value, None, unordered))
+            if isinstance(value, list):
+                for item in value:
+                    self._collect(item, None, False, stack)
+            else:
+                for k, item in value.items():
+                    for match in TOKEN.finditer(k):
+                        self._place(match.group(0), stack)
+                    self._collect(item, k, _unordered(value, k), stack)
+            stack.pop()
+
+    # -- digests with the current colours --------------------------------------------------------------------------
+
+    def _text(self, value: str) -> str:
+        return TOKEN.sub(lambda m: "\x01" + self.colour[m.group(0)] + "\x01", value)
+
+    def _node(self, value, key=None, unordered=False) -> str:
+        memo = (id(value), key in ID_KEYS, unordered)
+        found = self._memo.get(memo)
+        if found is not None:
+            return found[1]
+        if key in ID_KEYS and value is not None:
+            digest = _digest("id", self.colour[self._id_value(key, value)])
+        elif isinstance(value, str):
+            digest = _digest("s", self._text(value))
+        elif isinstance(value, list):
+            items = [self._node(item) for item in value]
+            if unordered or is_id_keyed(value):
+                items.sort()
+            digest = _digest("l", *items)
+        elif isinstance(value, dict):
+            digest = _digest("d", *sorted(_digest(self._text(k), self._node(v, k, _unordered(value, k)))
+                                          for k, v in value.items()))
+        else:
+            digest = _digest("v", json.dumps(value))
+        self._memo[memo] = (value, digest)      # the node is kept alive, so its id is not reused meanwhile
+        return digest
+
+    # -- the canonical walk ------------------------------------------------------------------------------------------
+
+    def rank(self, token: str) -> int:
+        seen = self.ranks.setdefault(_kind(token), {})
         return seen.setdefault(token, len(seen) + 1)
 
     def text(self, value: str) -> str:
-        value = STATEMENT_ID.sub(lambda m: f"stmt#<{self.rank('stmt', m.group(0))}>", value)
-        return CELL_NAME.sub(lambda m: f"{m.group(1)}#<{self.rank('cell', m.group(0))}>", value)
+        def ranked(m):
+            token = m.group(0)
+            if token.startswith("stmt#"):
+                return f"stmt#<{self.rank(token)}>"
+            return f"{token.split('#', 1)[0]}#<{self.rank(token)}>"
+        return TOKEN.sub(ranked, value)
 
-    def mapped(self, value, key=None):
+    def mapped(self, value, key=None, unordered=False):
         if key in ID_KEYS and value is not None:
-            return f"<{ID_KEYS[key]} {self.rank(ID_KEYS[key], json.dumps(value, sort_keys=True))}>"
+            return f"<{ID_KEYS[key]} {self.rank(self._id_value(key, value))}>"
         if isinstance(value, str):
             return self.text(value)
         if isinstance(value, list):
-            return [self.mapped(item) for item in value]
+            items = value
+            if unordered or is_id_keyed(value):     # in the order of the items' digests, never of the ids
+                items = sorted(value, key=self._node)
+            return [self.mapped(item) for item in items]
         if isinstance(value, dict):
-            order = sorted(value, key=lambda k: STATEMENT_ID.sub("stmt#", CELL_NAME.sub(r"\1#", k)))
+            order = sorted(value, key=lambda k: (self._text(k), self._node(value[k], k, _unordered(value, k))))
             out = {}
             for k in order:                 # distinct keys stay distinct: each id has its own rank
-                new_key = self.text(k)
-                out[new_key] = self.mapped(value[k], k)
+                out[self.text(k)] = self.mapped(value[k], k, _unordered(value, k))
             return out
         return value
 
 
 def map_ids(entries: list) -> list:
-    ranks = IdRanks()
-    return [ranks.mapped(entry) for entry in entries]
+    canon = IdCanon(entries)
+    return [canon.mapped(entry) for entry in entries]
 
 
 # -- main ------------------------------------------------------------------------------------------------------------

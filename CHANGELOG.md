@@ -29,8 +29,8 @@ towards 0.7.0. Entries are per task, newest first.
   verifier with identical dumps (`_rc6_verify_dumps.sh`) and the scenario's recorded dump, rc6's answers over the
   space against protoBaseST's and against the recording, and rc6's recomposition of the catalog
   (`py_recompose_catalog.py`). `compare_semantic.py --map-ids` maps statement ids, cell names, refs and origins by
-  first appearance (P5-22). `st_semantic_to_py_selftest.sh` passes rc6's own spaces and catches each planted
-  difference (a statement's sequence off by one, a catalog field reordered, one answer changed, a dump that differs
+  first appearance in a canonical walk that does not follow the ids' order (P5-22). `st_semantic_to_py_selftest.sh` passes rc6's own spaces, and the spaces of unseeded rc6 recordings
+  against the seeded ones (chapters 9 and 13, the kit demo), and catches each planted difference (a statement's sequence off by one, a catalog field reordered, one answer changed, a dump that differs
   while the verifier passes).
 
 ## 0.6.0 (2026-12-26)

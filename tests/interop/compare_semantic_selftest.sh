@@ -182,6 +182,19 @@ expect_fail "--map-ids: two refs of one side are one of the other" \
     '{"a": {"ref": "AAAA"}, "b": {"ref": "CCCC"}}' '{"a": {"ref": "BBBB"}, "b": {"ref": "BBBB"}}' '$.b.ref' --map-ids
 expect_fail "--map-ids: data is still compared" \
     "{\"id\": \"$S1\", \"value\": \"2026-01-01T00:00:00+00:00\"}" "{\"id\": \"$T1\", \"value\": \"2026-01-02T00:00:00+00:00\"}" '$.value' --map-ids
+# Fix round 1: ranks independent of the ids' order (a dump lists an id-keyed map and a set's elements by id).
+expect_pass "--map-ids: an id-keyed map listed in another id order" \
+    "{\"items\": [[{\"str\": \"$S1\"}, {\"v\": 1, \"s\": \"$S2\"}], [{\"str\": \"$S2\"}, {\"v\": 2}]]}" \
+    "{\"items\": [[{\"str\": \"$T1\"}, {\"v\": 2}], [{\"str\": \"$T2\"}, {\"v\": 1, \"s\": \"$T1\"}]]}" --map-ids
+expect_fail "--map-ids: an id-keyed map whose reference points at the other entry" \
+    "{\"items\": [[{\"str\": \"$S1\"}, {\"v\": 1, \"s\": \"$S2\"}], [{\"str\": \"$S2\"}, {\"v\": 2}]]}" \
+    "{\"items\": [[{\"str\": \"$T1\"}, {\"v\": 2}], [{\"str\": \"$T2\"}, {\"v\": 1, \"s\": \"$T2\"}]]}" 'DIFF' --map-ids
+expect_pass "--map-ids: a set's elements in another id order" \
+    "{\"collection\": \"proto_db.collections.Set\", \"elements\": [{\"mutable\": \"$C1\"}, {\"mutable\": \"erp.Person#$(printf '2%.0s' {1..32})\"}]}" \
+    "{\"collection\": \"proto_db.collections.Set\", \"elements\": [{\"mutable\": \"erp.Person#$(printf 'd%.0s' {1..32})\"}, {\"mutable\": \"$D1\"}]}" --map-ids
+expect_fail "--map-ids: a list's elements are still ordered" \
+    "{\"collection\": \"proto_db.collections.List\", \"elements\": [{\"mutable\": \"$C1\"}, {\"mutable\": \"erp.Person#$(printf '2%.0s' {1..32})\"}]}" \
+    "{\"collection\": \"proto_db.collections.List\", \"elements\": [{\"mutable\": \"erp.Person#$(printf 'd%.0s' {1..32})\"}, {\"mutable\": \"$D1\"}]}" 'elements[0]' --map-ids
 expect_fail "without --map-ids, ids are compared as they are" "{\"id\": \"$S1\"}" "{\"id\": \"$T1\"}" '$.id'
 
 # --- no loose mode ---
