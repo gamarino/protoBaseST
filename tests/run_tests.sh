@@ -47,7 +47,7 @@
 # Files whose name starts with "_" are helpers. The tooling scripts tests/run_tests.sh,
 # tests/interop/env.sh, tests/interop/env_rc4.sh, tests/interop/env_rc6.sh, tests/interop/setup_venv.sh, tests/interop/setup_venv_rc6.sh, tests/interop/setup_venv_numpy.sh and tests/conformance/fetch_vectors.sh, tests/conformance/fetch_query_vectors.sh, tests/conformance/fetch_vector_math_vectors.sh, tests/conformance/fetch_resolution_vectors.sh, tests/conformance/fetch_expression_text_vectors.sh, tests/conformance/fetch_method_answer_vectors.sh, tests/conformance/fetch_semantic_counts.sh, tests/conformance/fetch_decimal_vectors.sh,
 # tests/interop/rc6_semantic_corpus.sh tests/interop/rc6_semantic_replay.sh (it takes the directory to fill as an argument),
-# tests/conformance/fetch_semantic_write_counts.sh, tests/interop/st_semantic_to_py.sh (it takes a program and a scenario;
+# tests/conformance/fetch_semantic_write_counts.sh, tests/interop/st_semantic_to_py.sh (it takes a program and a scenario, or --written and a space;
 # st_semantic_to_py_selftest.sh is its test), tests/lib/checklist_rows.sh (exact
 # paths) and the directories .venv, .venv-rc6, .venv-rc6.stale, .venv-numpy, out and fixtures are never run as tests. So are the step
 # scripts of the ERP demo, examples/erp/{2_payments,3_tag,4_report}.st: they take the database

@@ -97,10 +97,10 @@ test_semantic_query_keys.py::test_group_by_sums_the_orders_of_each_customer	port
 test_semantic_query_keys.py::test_order_by_and_limit_name_the_customer_closest_to_its_limit	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_max_of_an_expression	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_avg_of_the_widget_prices	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
-test_semantic_query_keys.py::test_a_limit_still_reads_every_member	deferred	11	its assertion is the commit conflict a concurrent update raises, a transaction write of phase 5
+test_semantic_query_keys.py::test_a_limit_still_reads_every_member	ported	tests/unit/semantic_tx_reads.st	rc6 test_a_limit_still_reads_every_member
 test_semantic_query_keys.py::test_a_member_lacking_the_ordered_term_sorts_last_and_never_wins_a_limit	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_ties_keep_the_scan_order_and_a_second_key_breaks_them	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
-test_semantic_query_keys.py::test_limit_without_an_order_still_reads_every_member	deferred	11	its assertion is the commit conflict a concurrent update raises, a transaction write of phase 5
+test_semantic_query_keys.py::test_limit_without_an_order_still_reads_every_member	ported	tests/unit/semantic_tx_reads.st	rc6 test_limit_without_an_order_still_reads_every_member
 test_semantic_query_keys.py::test_limit_cuts_grouped_rows_after_the_order	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_an_aggregate_with_no_contributing_term_is_a_row_without_the_key	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_query_keys.py::test_members_without_the_group_term_form_one_group_read_as_none	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
@@ -586,7 +586,7 @@ test_catalog_atoms.py::test_ext_is_kept_byte_for_byte	ported	tests/unit/catalog_
 test_catalog_atoms.py::test_canonical_form_ignores_oids_and_placement	ported	tests/unit/catalog_model.st	rc6 test_canonical_form_ignores_oids_and_placement
 test_catalog_atoms.py::test_wrong_typed_semantic_root_is_corrupt	ported	tests/unit/semantic_loading.st	rc6 test_wrong_typed_semantic_root_is_corrupt
 test_catalog_atoms.py::test_a_malformed_stored_catalog_is_corrupt	ported	tests/unit/catalog_model.st	rc6 test_a_malformed_stored_catalog_is_corrupt
-test_catalog_atoms.py::test_applications_cannot_write_semantic_roots	deferred	6	a write of a reserved semantic root is refused, a write
+test_catalog_atoms.py::test_applications_cannot_write_semantic_roots	ported	tests/unit/semantic_tx_reads.st	rc6 test_applications_cannot_write_semantic_roots
 test_catalog_atoms.py::test_an_invalid_model_is_refused_naming_where	ported	tests/unit/catalog_model.st	rc6 test_an_invalid_model_is_refused_naming_where
 test_catalog_atoms.py::test_intent_records_are_checked_when_built	ported	tests/unit/attribution_write.st	rc6 test_intent_records_are_checked_when_built
 test_catalog_atoms.py::test_an_entity_contribution_holding_only_defaults_is_omitted	ported	tests/unit/catalog_model.st	rc6 test_an_entity_contribution_holding_only_defaults_is_omitted

@@ -7,6 +7,15 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **A semantic session over a transaction is made and reads; the semantic writes pass the write gate** (phase 5,
+  Task 6; decision P5-27). `PBSemanticSession on: aTransaction` no longer answers `PBNotSupportedError`; its reads
+  record in the transaction's read set what rc6 records (R22.semantic). `PBNotSupportedError semanticGateText:`
+  is replaced by `semanticGateText: aCheck task: aTaskOrReason`, whose text names the task of phase 5 that ports
+  the check instead of "from phase 5 (0.7.0)"; `PBSemanticSession class >> gatedSessionCheck` and `PBBoundIntent
+  class >> gatedInvokeCheck` are retired, and `PBBoundIntent >> invoke:` is refused under the gate's `#invoke`.
+  `PBDatabaseRoot class >> persistedFields` lists `attribution`. The test seam `PBDatabase >>
+  _transactionDo:caller:willRetry:` takes the attribution (`_transactionDo:caller:willRetry:attribution:`).
+
 - **Records of formats 5 to 8 are no longer refused** (phase 5, Task 5). `new` and `with:value:` on the 18 classes
   of aliases 22 to 39 no longer answer `PBNotSupportedError` "... read only ...": `new` is `withFields: #()` and
   `with:value:` is rc6's `_Immutable` refusal (`PBUserError`); `PBAtomEnvelope encode` and the save no longer
@@ -22,6 +31,24 @@ towards 0.7.0. Entries are per task, newest first.
   `docs/decisions.md`, section 6.
 
 ### Added
+
+- **The write gate, sessions over transactions, attributed commits** (phase 5, Task 6; decision P5-27).
+  `PBSemanticWriteGate` (`src/protobase/semgate.st`): one constant table of every S5-W write operation, every
+  statement operation by kind (rc6's 19 `STATEMENT_KINDS`) and every model feature a write can reach, each
+  `#refused` with the rc6 check and the task that ports it; `check:in:for:`, `check:kind:in:`,
+  `featuresReachedBy:in:for:`, `table`, `textOf:`. The S5-W write selectors on `PBSemanticSession`
+  (`create:with:`, `update:with:`, `link:role:to:`, ... `audit:`), `PBTransaction >> installModule:`,
+  `setCatalogObject:to:`, `PBDatabase >> backfill:attributedTo:batch:` and `PBObjectSpace >> acceptPolicy:`, each
+  refused by the gate (a snapshot's session with rc6's read-only `PBUserError`). `PBTransaction >>
+  semanticSession`, `model`, `attribution`, `semanticFieldVersion:`, `setSemanticFieldVersion:expected:record:`
+  (rc6's identity compare-and-set); `PBSemanticSession >> transaction`. `PBDatabase >>
+  newTransactionAttributedTo:`, `run:attributedTo:`, `run:retries:backoff:attributedTo:`: the commit writes the
+  `Attribution` record in its `DatabaseRoot` (`PBDatabaseRoot class >>
+  objects:mutables:version:committedAt:origin:attribution:previous:`), and rc6 reads it back.
+  `tests/interop/st_semantic_to_py.sh --written SPACE LABEL` checks a space a protoBaseST test wrote with the
+  harness's checks 1 to 3 without a recorded scenario. Tests: `tests/unit/semantic_tx_reads.st`,
+  `tests/unit/semantic_write_gate.st` (the table pinned against an independent list), `purity_under_root.st`
+  (attributed commits in the three modes).
 
 - **The writers of the records of formats 5 to 8** (phase 5, Task 5; decision P5-26). protoBaseST writes, byte for
   byte as `proto_db` `v2.0.0rc6` does, a record with parents (format 5: each stored parent saved first, the key

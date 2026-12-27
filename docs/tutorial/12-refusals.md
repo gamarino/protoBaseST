@@ -71,15 +71,16 @@ lesson check: 'a cluster directory (no cluster mode here)'
 
 A space written by `proto_db` 2.0.0rc6 at format 5 to 8 opens, reads and takes commits (protoBaseST
 0.6.0 marks every root it publishes version 7, as rc6 does). What it refuses there is a write that
-`proto_db` checks in its semantic layer, such as a semantic session over a transaction: the text names
-the rc6 check and phase 5, which ports those checks (see [the deviations](../deviations.md)):
+`proto_db` checks in its semantic layer, such as creating an entity through a transaction's semantic
+session: the write gate names the rc6 check and the task of phase 5 that ports it (see
+[the deviations](../deviations.md)). The session itself is made and reads; only its writes are refused:
 
 ```smalltalk
 space := PBObjectSpace storage: (PBFileStorage path: v7 pathString).
 lesson check: 'a space of format 7 is read' isTrue: space listDatabases notEmpty.
-lesson check: 'a write proto_db''s semantic layer checks (a semantic session over a transaction)'
+lesson check: 'a write proto_db''s semantic layer checks (a semantic create through a transaction)'
     signals: PBNotSupportedError containing: 'phase 5' during: [
-      PBSemanticSession on: (space openDatabase: space listDatabases first) newTransaction].
+      (space openDatabase: space listDatabases first) newTransaction semanticSession create: 'erp.Person' with: #()].
 ```
 
 `PBNotSupportedError` means valid data or a valid operation outside what the prototype handles:

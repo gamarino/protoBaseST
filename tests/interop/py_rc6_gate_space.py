@@ -5,11 +5,12 @@ _rc6_gate_space.sh sets them):
     python py_rc6_gate_space.py write DIR    proto_db v2.0.0rc6 writes a file-storage space in DIR: database
                                              'erp', the tutorial module erp_model installed (its semantic
                                              catalog), a user, a person and an opportunity created through the semantic
-                                             session (rc6's semantic(tr).create), the note 'priority' = 'high' of the
+                                             session (rc6's semantic(tr).create; a second opportunity, 'Support', owned by the same user), the note
+                                             'priority' = 'high' of the first
                                              opportunity (semantic(tr).note, in __semanticNotes), the root 'deals' (a
                                              List holding the opportunity's handle) and the root 'plain' = 1.
                                              Prints one JSON line: {"opportunity": its cell name, "user": its
-                                             cell name, "person": its cell name}.
+                                             cell name, "person": its cell name, "support": the second opportunity's cell name}.
     python py_rc6_gate_space.py read DIR     reads the space back through proto_db's public API and prints one
                                              JSON line: the root version, the roots 'plain', 'copied' (the
                                              stored record it holds, described as proto_db's notation does)
@@ -52,14 +53,16 @@ def write(directory: str) -> int:
             pat = s.create("erp.Person", name="Pat Doe", company="Globex")
             deal = s.create("erp.Opportunity", number=1, title="ERP licences", amount=Decimal("12000"), owner=ann,
                             contact=pat)
+            support = s.create("erp.Opportunity", number=2, title="Support", amount=Decimal("3000"), owner=ann,
+                               contact=pat)
             s.note(deal, "priority", "high")
             tr.set_root_object("deals", tr.new_list().append_last(deal))
             tr.set_root_object("plain", 1)
-            return ann, pat, deal
-        ann, pat, deal = db.run(load)
+            return ann, pat, deal, support
+        ann, pat, deal, support = db.run(load)
     finally:
         space.close()
-    print(json.dumps({"opportunity": deal.name, "user": ann.name, "person": pat.name}))
+    print(json.dumps({"opportunity": deal.name, "user": ann.name, "person": pat.name, "support": support.name}))
     return 0
 
 
@@ -98,6 +101,21 @@ def read(directory: str, cell: str) -> int:
     return 0
 
 
+def update(directory: str, cell: str) -> int:
+    """A concurrent change of the cell CELL alone: proto_db v2.0.0rc6 commits a new version of the record it holds
+    (DBObject.with_, of the same state), a plain write that changes that cell's token and no other, over the space a
+    protoBaseST process holds open. (rc6's semantic update of an opportunity also rewrites its owner's cell, so it
+    could not tell which cell a reader read.)"""
+    import erp_model  # noqa: F401
+    space = ObjectSpace(FileStorage(directory))
+    try:
+        db = space.open_database("erp")
+        db.run(lambda tr: tr.set_mutable(cell, tr.get_mutable(cell).with_()))
+    finally:
+        space.close()
+    return 0
+
+
 def _handle(cell: str):
     from proto_db import MutableObject
     return MutableObject(cell)
@@ -108,4 +126,6 @@ if __name__ == "__main__":
         sys.exit(write(sys.argv[2]))
     if len(sys.argv) == 4 and sys.argv[1] == "read":
         sys.exit(read(sys.argv[2], sys.argv[3]))
-    sys.exit("usage: py_rc6_gate_space.py write DIR | read DIR CELL")
+    if len(sys.argv) == 4 and sys.argv[1] == "update":
+        sys.exit(update(sys.argv[2], sys.argv[3]))
+    sys.exit("usage: py_rc6_gate_space.py write DIR | read DIR CELL | update DIR CELL")

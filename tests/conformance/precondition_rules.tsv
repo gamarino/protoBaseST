@@ -26,7 +26,7 @@ R20	covered	tests/unit/precondition_read_paths.st,tests/unit/precondition_mutabl
 R21	covered	tests/unit/precondition_read_paths.st,tests/unit/precondition_mutables.st
 R22	covered	tests/unit/precondition_read_paths.st,tests/unit/precondition_indexes.st
 R22.cache	n/a deviation: IQ3 protoBaseST has no query result cache	-
-R22.semantic	deferred 6 semantic sessions over transactions are refused until then	-
+R22.semantic	covered	tests/unit/semantic_tx_reads.st
 R23	covered	tests/unit/precondition_transactions.st,tests/unit/precondition_mutables.st
 R24	covered	tests/unit/precondition_indexes.st,tests/unit/purity_under_root.st,tests/unit/linked_collections.st,tests/unit/delta_equivalence.st
 R25	covered	tests/unit/precondition_indexes.st,tests/unit/delta_equivalence.st

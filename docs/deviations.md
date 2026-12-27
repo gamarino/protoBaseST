@@ -242,10 +242,11 @@ explicit.
   *The semantic layer's writes:* `proto_db` checks what its semantic layer writes at commit
   (`transactions.py` 3580 `_check_semantic_commit`, `semantic/constraints.py` 211 `check_commit`: cardinality,
   enforced invariants, relationship keys, lifecycles, periods, the statements in force); raw writes keep the
-  raw rules (`constraints.py` 46-47). protoBaseST has the semantic layer's reads but not those checks, so
-  the two writes that would need them are refused with `PBNotSupportedError semanticGateText:` (naming the rc6
-  check and phase 5, protoBaseST 0.7.0): a semantic session over a transaction (`PBSemanticSession on:`) and
-  `PBBoundIntent >> invoke:`. A plain write (a root, a mutable cell, a stored record by pointer) commits, and
+  raw rules (`constraints.py` 46-47). protoBaseST has the semantic layer's reads, a session over a transaction
+  included (phase 5, Task 6), but not yet those checks, so every semantic write passes the write gate
+  (`PBSemanticWriteGate`, decision P5-27), which refuses it with `PBNotSupportedError semanticGateText:task:`, naming
+  the rc6 check and the task of phase 5 that ports it: the writes of a transaction's semantic session, installs,
+  catalog objects, the acceptance policy, backfills and `PBBoundIntent >> invoke:`. A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its
   `writeRefusalFor: 7` text (`tests/interop/v050_refuses_v7.sh`). *The cluster* writes version-7 roots too (Task 19;

@@ -60,16 +60,17 @@ lesson check: 'a cluster directory (no cluster mode here)'
     signals: PBNotSupportedError containing: 'cluster' during: [PBFileStorage path: dir pathString].
 
 "A space proto_db 2.0.0rc6 wrote at format 7 (a copy of a conformance vector) is read and written,
- but a write that proto_db checks in its semantic layer is refused until phase 5 of the rc6 parity programme."
+ but a write that proto_db checks in its semantic layer is refused by the write gate, naming the task of phase 5
+ of the rc6 parity programme that ports its check."
 v7 := FileSystem temp / ('pbst-tutorial-12-v7-' , Smalltalk pid printString).
 v7 deleteAll.
 v7 ensureCreateDirectory.
 '../../tests/conformance/rc6/vectors/registry' asFileReference files do: [:f | f copyTo: v7 / f basename].
 space := PBObjectSpace storage: (PBFileStorage path: v7 pathString).
 lesson check: 'a space of format 7 is read' isTrue: space listDatabases notEmpty.
-lesson check: 'a write proto_db''s semantic layer checks (a semantic session over a transaction)'
+lesson check: 'a write proto_db''s semantic layer checks (a semantic create through a transaction)'
     signals: PBNotSupportedError containing: 'phase 5' during: [
-      PBSemanticSession on: (space openDatabase: space listDatabases first) newTransaction].
+      (space openDatabase: space listDatabases first) newTransaction semanticSession create: 'erp.Person' with: #()].
 space close.
 v7 deleteAll.
 

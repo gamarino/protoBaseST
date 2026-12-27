@@ -9,6 +9,12 @@ token always the unit's in the transaction's base (R8, the first observation win
                                   version: the root record, the SpaceRoot and
                                   the DatabaseRoot are read once, here (a
                                   missing database is PBValidationError)
+  aDatabase newTransactionAttributedTo: anAttribution
+                                  the same, its commit declaring anAttribution
+                                  (D75; checked as rc6 _checked_attribution)
+                                  in the DatabaseRoot it builds
+  aTransaction semanticSession    the semantic session over the transaction
+                                  (semsession.st; phase 5, Task 6)
   aTransaction getRootObject: n   the root n (nil when absent): the
                                   transaction's own write first, recording
                                   nothing (R9); else the base's value, whose read
@@ -95,8 +101,8 @@ Ending:
                                   enclosing handler does not end it); no
                                   retry; answers the block's value
 
-After the end, every message but isActive, database, registry, view: and _readLog signals PBUserError
-(proto_db's properties is_active and database answer in any state; _readLog, the read log, is the
+After the end, every message but isActive, database, registry, view:, attribution and _readLog signals
+PBUserError (proto_db's properties is_active, database and attribution answer in any state; _readLog, the read log, is the
 test-visible diagnostic, rc6's tr._read_log). A name is checked before the state, as in proto_db: an
 invalid name is PBValidationError in any state.
 

@@ -40,9 +40,10 @@ changed one of those things: two writers of different keys both commit, two incr
 both count, and no write, read or not, silently replaces another's. A standalone space and a cluster
 publish roots of version 7, so `proto_db` rc6 reads and writes what protoBaseST wrote, and protoBaseST
 what rc6 wrote. The upgrade of a space is one way: `proto_db` rc4 and earlier refuse a version-7 root, and
-protoBaseST 0.5.0 reads it and refuses to write it. The writes that need the commit checks of
-`proto_db`'s semantic layer (a semantic session over a transaction, invoking a bound intent) are refused
-until phase 5 ([docs/deviations.md](docs/deviations.md)). Start with
+protoBaseST 0.5.0 reads it and refuses to write it. The writes that need the checks of
+`proto_db`'s semantic layer (the writes of a semantic session over a transaction, invoking a bound intent) are
+refused by the write gate, each naming the task of phase 5 that ports its check
+([docs/deviations.md](docs/deviations.md)). Start with
 [chapter 5](docs/tutorial/05-transactions-and-conflicts.md) and
 [chapter 6](docs/tutorial/06-blind-writes.md).
 

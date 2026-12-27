@@ -4,8 +4,8 @@
 # specification (docs/superpowers/specs/2026-11-24-precondition-concurrency-model-design.md at
 # v2.0.0rc6) has one row in precondition_rules.tsv. The rules are R1 to R70, the amendments A-1 to A-7,
 # the principles P-A to P-G, one row per row of the tables of its sections 5 and 6 (named as the "rows"
-# of its concurrency_scenarios.json: 5.* and 6.*), and the two paths of R22 that do not apply here
-# (R22.cache, R22.semantic).
+# of its concurrency_scenarios.json: 5.* and 6.*), and the two paths of R22 named apart (R22.cache, which
+# does not apply here, and R22.semantic, the reads of a semantic session over a transaction, phase 5 Task 6).
 # Columns are tab-separated: rule, status, tests. The status is one of:
 #   planned:<task>   a task of the phase-4 plan (a '### Task <n>:' heading, 3..25) maps it; the tests
 #                    column names the tests that task writes, or '-'

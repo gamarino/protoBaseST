@@ -1,4 +1,4 @@
-"EXPECT: ok 34"
+"EXPECT: ok 32"
 "A semantic session over a transaction (phase 5, Task 6; plan S5-W 'semantic(tr)'; proto_db v2.0.0rc6
  semantic/session.py semantic :112, _read :187, _notes_of :390, version :653; transactions.py _notes_unit :4008,
  _semantic_notes :4020, semantic_field_version :3596, set_semantic_field_version :3607, new_transaction :2816,
@@ -13,17 +13,20 @@
  protoBaseST, rc6's recomposition of the catalog).
 
  Two spaces proto_db v2.0.0rc6 wrote (../interop/_rc6_gate_space.sh write: database erp, erp_model installed, a
- user, a person and an opportunity created through rc6's semantic session, the opportunity's note 'priority', the
- root 'deals' holding the opportunity's handle): 'reads' for the read units and their conflicts, 'attributed' for
- the attributed commits and the crossed checks. Without the rc6 interop venv the file ends with a SKIP line.
- Each check labelled 'rc6 <function>' is the assertion of that rc6 test function; R22.semantic
+ user, a person and two opportunities of that user created through rc6's semantic session, the first
+ opportunity's note 'priority', the root 'deals' holding its handle): 'reads' for the read units and their
+ conflicts, the concurrent changes committed by rc6 itself over the open space (_rc6_gate_space.sh update), and
+ 'attributed' for the attributed commits and the crossed checks. rc6's tests build their data and make their
+ concurrent changes through semantic creates and updates (Tasks 9 and 10 here); the reads and the units they
+ check are the same over the data rc6 wrote. Without the rc6 interop venv the file ends with a SKIP line. Each
+ check labelled 'rc6 <function>' is the assertion of that rc6 test function; R22.semantic
  (tests/conformance/precondition_rules.tsv) is the semantic read path of rule R22."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: 'protobase/modules/erp_model'.
 
 | c json refusal scratch tree made written deal ann pat space db tr s snap sn units report conflictUnit b a first
-  second cas row read readBack history attribution tutorial crossed ran |
+  second cas row read readBack history attribution tutorial crossed ran support bump viaAnn names |
 c := Check new.
 json := (Import from: 'json') JSON.
 "The class and text of what aBlock signals, or 'no error'."
@@ -53,7 +56,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/plain').
    (tr semanticFieldVersion: 'x') == second }.
  c that: 'rc6 test_semantic_field_version_compare_and_set' is: cas equals: { nil. true. true. true. true }.
  tr abort.
- c that: 'rc6 test_snapshot_mutable_on_a_finished_transaction_raises: semantic_field_version on an ended transaction'
+ c that: 'semantic_field_version on an ended transaction is PBUserError (rc6 _check_active)'
    is: (refusal value: [tr semanticFieldVersion: 'x']) first equals: #PBUserError.
  c that: 'set_semantic_field_version on an ended transaction is PBUserError'
    is: (refusal value: [tr setSemanticFieldVersion: 'x' expected: nil record: first]) first equals: #PBUserError.
@@ -98,7 +101,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/plain').
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   c report = 'ok 10' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 24 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 22 checks not run' displayNl.
   Smalltalk exit: 0].
 written := Dictionary new.
 #('reads' 'attributed') do: [:name |
@@ -109,8 +112,20 @@ c that: 'rc6 wrote the two spaces' is: written size equals: 2.
 
 "=== the reads of a session over a transaction, and the units they record ('reads') ==="
 deal := PBMutableObject name: ((written at: 'reads') at: 'opportunity').
+support := PBMutableObject name: ((written at: 'reads') at: 'support').
 ann := PBMutableObject name: ((written at: 'reads') at: 'user').
 pat := PBMutableObject name: ((written at: 'reads') at: 'person').
+"A concurrent change of the cell aCellName alone, committed by proto_db v2.0.0rc6 over the space this process
+ holds open (../interop/_rc6_gate_space.sh update: a new version of its record, a plain write). rc6's tests change
+ the entity with a semantic update (a write of Task 9 here); rc6's update of an opportunity also rewrites its
+ owner's cell, so the plain write is what tells which cells a query read. The transaction under test then commits
+ against the root rc6 published."
+bump := [:aCellName | | done |
+  done := OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'update'. tree , '/reads'. aCellName }.
+  done exitCode = 0 ifFalse: [done errorOutput displayNl. Error signal: 'rc6 could not update ' , aCellName]].
+viaAnn := [:aMap | | tree | tree := Dictionary new at: 'from' put: { 'via'. { 'cell'. ann name }. 'opportunities' }; yourself.
+  aMap do: [:a | tree at: a key put: a value]. tree].
+names := [:anAnswer | ((anAnswer at: 'rows') collect: [:v | v entity name]) asArray].
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/reads').
 [db := space openDatabase: 'erp'.
  tr := db newTransaction.
@@ -123,39 +138,62 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/reads').
      sn statementView: nil. sn reports. sn writeReports }.
  c that: 'version answers the number and the reference of the version the transaction started from'
    is: s version equals: sn version.
- c that: 'rc6 test_semantic_describe_from_snapshot_records_nothing: the catalog of a transaction''s own session is a reserved root, read outside the model (R37)'
+ c that: 'the catalog, statements and reports of a transaction''s own session are reserved roots, read outside the model (R37): nothing recorded'
    is: (units value: tr) equals: #().
- "--- R22.semantic: a query through a transaction's session records what it reads (rc6
-  test_semantic_query_read_then_concurrent_change_conflicts, ported in Task 11 with its semantic update) ---"
- row := s query: (Dictionary new at: 'from' put: { 'via'. { 'cell'. ann name }. 'opportunities' }; yourself).
- c that: 'R22.semantic: a query through a transaction''s session answers the opportunity'
-   is: ((row at: 'rows') collect: [:v | v entity name]) asArray equals: { deal name }.
- c that: 'R22.semantic: the query recorded the cell of the user and of the opportunity it reached'
-   is: { (units value: tr) includes: (PBUnit kind: #cell root: nil key: ann name index: nil).
-     (units value: tr) includes: (PBUnit kind: #cell root: nil key: deal name index: nil).
-     (units value: tr) includes: (PBUnit kind: #cell root: nil key: pat name index: nil) }
-   equals: #(true true false).
- "A concurrent change of a cell the query did not reach (the person): the transaction commits."
- db run: [:t | t setMutable: pat name value: (PBObject withAll: { 'n' -> 1 })].
- c that: 'R22.semantic: a change of a cell the query did not reach lets the transaction commit'
-   is: (conflictUnit value: tr) equals: nil.
- "A concurrent change of a cell the query reached: the transaction conflicts on it."
+ tr abort.
+ "rc6 test_semantic_describe_from_snapshot_records_nothing: a snapshot's describe and query, then the describe of
+  A's own session, record nothing in A; a concurrent change of an entity the snapshot's query reached lets A commit."
  tr := db newTransaction.
- s := tr semanticSession.
- s query: (Dictionary new at: 'from' put: { 'via'. { 'cell'. ann name }. 'opportunities' }; yourself).
- db run: [:t | t setMutable: deal name value: (PBObject withAll: { 'n' -> 2 })].
- c that: 'R22.semantic: a change of a cell the query reached conflicts on that cell'
-   is: (conflictUnit value: tr) equals: (PBUnit kind: #cell root: nil key: deal name index: nil).
- "--- a query from a root (rc6 test_semantic_root_query_records_the_whole_root, ported in Task 9 with its creates) ---"
+ sn := (db snapshotAt: tr snapshotRef) semanticSession.
+ c that: 'rc6 test_semantic_describe_from_snapshot_records_nothing'
+   is: { (sn describe: 'erp.Opportunity') notNil. (names value: (sn query: (viaAnn value: #()))) size.
+     (tr semanticSession describe: 'erp.Opportunity') notNil. units value: tr.
+     bump value: support name. conflictUnit value: tr }
+   equals: { true. 2. true. #(). nil. nil }.
+ "rc6 test_semantic_query_read_then_concurrent_change_conflicts (R22.semantic): a query through A's session reads
+  the user's cell and the cell of every opportunity it follows; a change of the one it answers conflicts on that
+  cell; a change of a cell it did not reach (the person) lets A commit."
  tr := db newTransaction.
- s := tr semanticSession.
- row := s query: (Dictionary new at: 'from' put: #('root' 'deals'); yourself).
- c that: 'R22.semantic: a query from a root answers its member' is: (row at: 'rows') size equals: 1.
- c that: 'R22.semantic: a query from a root records the whole root'
-   is: ((units value: tr) includes: (PBUnit kind: #whole root: 'deals' key: nil index: nil)) equals: true.
- db run: [:t | t setRootObject: 'deals' value: ((t getRootObject: 'deals') appendLast: ann)].
- c that: 'R22.semantic: a change of the root a query read conflicts on the whole root'
-   is: (conflictUnit value: tr) equals: (PBUnit kind: #whole root: 'deals' key: nil index: nil).
+ row := tr semanticSession query: (viaAnn value: { 'where' -> #('==' #('attr' 'title') #('const' 'Support')) }).
+ first := { names value: row.
+   (units value: tr) includes: (PBUnit kind: #cell root: nil key: support name index: nil).
+   (units value: tr) includes: (PBUnit kind: #cell root: nil key: deal name index: nil).
+   (units value: tr) includes: (PBUnit kind: #cell root: nil key: ann name index: nil) }.
+ bump value: support name.
+ first := first , { conflictUnit value: tr }.
+ tr := db newTransaction.
+ row := tr semanticSession query: (viaAnn value: { 'where' -> #('==' #('attr' 'title') #('const' 'Support')) }).
+ bump value: pat name.
+ c that: 'rc6 test_semantic_query_read_then_concurrent_change_conflicts'
+   is: first , { names value: row. (units value: tr) includes: (PBUnit kind: #cell root: nil key: pat name index: nil).
+     conflictUnit value: tr }
+   equals: { { support name }. true. true. true. PBUnit kind: #cell root: nil key: support name index: nil.
+     { support name }. false. nil }.
+ "rc6 test_semantic_query_keys.py: a limit still reads every member, with an order and without one; the change of
+  a member that is not the row conflicts."
+ c that: 'rc6 test_a_limit_still_reads_every_member'
+   is: ([:t | | answer |
+     answer := t semanticSession query: (viaAnn value: { 'order_by' -> #(#(#('attr' 'title') 'asc')). 'limit' -> 1 }).
+     bump value: support name.
+     { names value: answer. conflictUnit value: t }] value: db newTransaction)
+   equals: { { deal name }. PBUnit kind: #cell root: nil key: support name index: nil }.
+ c that: 'rc6 test_limit_without_an_order_still_reads_every_member'
+   is: ([:t | | answer other |
+     answer := t semanticSession query: (viaAnn value: { 'limit' -> 1 }).
+     other := (names value: answer) first = deal name ifTrue: [support] ifFalse: [deal].
+     bump value: other name.
+     { (names value: answer) size. (conflictUnit value: t) = (PBUnit kind: #cell root: nil key: other name index: nil) }]
+     value: db newTransaction)
+   equals: #(1 true).
+ "rc6 test_semantic_root_query_records_the_whole_root: a query from a root records the whole root; a change of
+  the root conflicts on it."
+ tr := db newTransaction.
+ row := tr semanticSession query: (Dictionary new at: 'from' put: #('root' 'deals'); yourself).
+ first := { (row at: 'rows') size. (units value: tr) includes: (PBUnit kind: #whole root: 'deals' key: nil index: nil) }.
+ db run: [:t | t setRootObject: 'deals' value: ((t getRootObject: 'deals') appendLast: support)].
+ c that: 'rc6 test_semantic_root_query_records_the_whole_root'
+   is: first , { conflictUnit value: tr }
+   equals: { 1. true. PBUnit kind: #whole root: 'deals' key: nil index: nil }.
  "--- notes: the read records the entity's key in __semanticNotes (rc6 _notes_unit) ---"
  tr := db newTransaction.
  s := tr semanticSession.
@@ -172,7 +210,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/reads').
  tr abort.
  c that: 'a session over an ended transaction refuses its reads (rc6 _check_active)'
    is: { (refusal value: [s describe: 'erp.Opportunity']) first. (refusal value: [s version]) first.
-     (refusal value: [s query: (Dictionary new at: 'from' put: { 'via'. { 'cell'. ann name }. 'opportunities' }; yourself)]) first }
+     (refusal value: [s query: (viaAnn value: #())]) first }
    equals: #(#PBUserError #PBUserError #PBUserError)]
   ensure: [space close].
 

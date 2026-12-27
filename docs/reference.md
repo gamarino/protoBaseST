@@ -88,6 +88,9 @@ no other lock exists in the protoST layer.
 |---|---|
 | `name`, `space` | |
 | `newTransaction` | A `PBTransaction` on the current version. |
+| `newTransactionAttributedTo: anAttribution` | A `PBTransaction` whose commit declares anAttribution (rc6 `new_transaction(attribution=)`, D75): a `PBAttribution`, its fields (a Dictionary, or an Array of Associations, as `PBAttribution class >> fields:` takes them) or `nil` for none. Anything else is `PBValidationError` "Invalid attribution: <problem>" with rc6's texts (`PBTransaction class >> checkedAttribution:`), before the database is read. The new version's `DatabaseRoot` carries the `Attribution` record (between `origin` and `previous`), read back by `PBHistoryEntry >> attribution` and by rc6's `HistoryEntry.attribution`; a commit without one carries none. |
+| `run: aBlock attributedTo: anAttribution`, `run: aBlock retries: n backoff: pair attributedTo: anAttribution` | As `run:`, every attempt's commit declaring anAttribution, checked once before the first attempt (rc6 `Database.run(attribution=)`): an invalid one runs no attempt. |
+| `backfill: aStatementId attributedTo: anAttribution batch: n` | rc6's `migrations.backfill` (`semantic/migrations.py:1848`): refused by the write gate until phase 5, Task 15 (`PBSemanticWriteGate`). |
 | `newTransactionDo: aBlock` | Runs the block with a new transaction and answers its value. Commits when the block ends, also by a non-local return (`^`); aborts when an exception unwinds the block, and lets the exception go on. A resumable exception that an enclosing handler resumes does not end the block. Never retries. |
 | `run: aBlock`, `run: aBlock retries: n`, `run: aBlock retries: n backoff: pair` | As `newTransactionDo:`, but on `PBConflictError` aborts and retries with a fresh transaction, at most `n` times (default 10), waiting `d * (0.5 + random / 2)` ms with `d = min(high, low * 2^attempt)` and `pair` = `#(low high)` (default `#(1 200)`). After the last retry the conflict is signalled. `PBOutcomeUnknownError` is never retried. The block may run more than once. |
 | `PBDatabase class >> backoffFor: attempt low: l high: h random: aRandom` | The wait in milliseconds; the random source is a parameter so tests need no clock. |
@@ -152,7 +155,7 @@ Created by `PBDatabase >> newTransaction`, `newTransactionDo:` and `run:`. It re
 current when it started, records what it reads, and commits through the space's round runner.
 States: active, preparing (the commit's preparation, in the caller: A-7), committing, committed, aborted. A
 read of a linked version once the transaction is not active records nothing (R47). After `commit` or `abort`, every message but
-`isActive`, `database`, `registry`, `view:` and `printOn:` is `PBUserError`.
+`isActive`, `database`, `registry`, `view:`, `attribution` and `printOn:` is `PBUserError`.
 
 | Message | Meaning |
 |---|---|
@@ -174,6 +177,10 @@ read of a linked version once the transaction is not active records nothing (R47
 | `abort` | Ends the transaction without publishing. |
 | `registry` | The registry the transaction resolves through (`proto_db`'s `Transaction.registry`): `nil` when its version lists no module; the registry of the binding it kept at the start when that binding is for its list (built at the first call, shared by every transaction on the binding); otherwise the mismatch `PBValidationError` when the space never adopted its list (see [The space binding](#the-space-binding)). A `__currentModules` that is not registry state is `PBCorruptionError` here, at the first resolution, never at the start. The registry found is kept for the transaction's life; a refusal is not. Usable after the end. |
 | `view: aRecord` | A `PBObjectView` of aRecord read through `registry`: `proto_db`'s `o.name` of an object of the transaction. The registry is asked for at the first lookup that needs it. Usable after the end. |
+| `attribution` | A new Dictionary of the attribution this transaction's commit declares (agent, and on_behalf_of, activity, source when given), or `nil` (rc6 `Transaction.attribution`). Answered in any state. |
+| `semanticSession`, `model` | A new `PBSemanticSession` over the transaction (`PBSemanticSession on: self`; rc6 `semantic(tr)`), and a `PBModelView` over one. See [the semantic session](#the-loading-rule-and-the-semantic-session-pbsemanticstore-pbsemanticsession). |
+| `semanticFieldVersion: aName`, `setSemanticFieldVersion: aName expected: anExpected record: aRecord` | The field version the semantic layer bound for the entity of the cell aName, `nil` when none; and its compare-and-set by identity, answering the one stored afterwards (rc6 semantic_field_version and set_semantic_field_version, `transactions.py:3596`, `:3607`). `PBUserError` when the transaction is not active. |
+| `installModule: aName`, `setCatalogObject: aRegistryName to: anObject` | rc6's install_module and set_catalog_object (`transactions.py:3694`, `:3922`): refused by the write gate until phase 5, Task 7 (`PBSemanticWriteGate`). |
 
 **Commit.** `commit` closes the transaction (R23: one with no writes publishes nothing), then runs
 the **pre-pass** in the caller, without the space root (rc6 R31): it reads the last published root R0,
@@ -248,7 +255,7 @@ commit; the history keeps every earlier value.
 | `attributeNames` | |
 | `PBObject class >> withAll: anArray parents: aCollection` | A record with parents, in memory (`proto_db`'s `DBObject(parents=..., **attrs)`): aCollection is an Array, an OrderedCollection or a `PBTuple` of registry names (non-empty Strings) and parented atoms (`PBObject`s and opaque atoms), in order, none twice (an atom by its oid); an empty one is no parents. Otherwise `PBValidationError` with `proto_db`'s texts ("A parent registry name must be a non-empty str", "A parent must be a DBObject or a registry name (a non-empty str), not …", "The parent … appears more than once", "parents must be a tuple of DBObjects and registry names (non-empty str), not …"). The attributes are checked first. |
 | `withParents: aCollection` | A new version with the same attributes and these parents instead (`with_parents`); `withParents: #()` removes them. Legacy fields named `parents` or `with_parents` are carried, as by `withAll:`. |
-| `parents` | The parents: a `PBTuple` of registry names (Strings) and `PBObject`s or opaque atoms (stubs for a stored record), in order; `nil` for a record without. Defined on every atom (`PBAtom >> parents`). A subclass may define its own `parents` method, which then wins; protoBaseST reads the persisted parents through `_persistedParents`, and a record of such a class holding a stored field `parents` is `PBCorruptionError` when loaded. `with:value:` and `withAll:` keep a record's parents as they are (no parent is loaded). Saving a record with parents writes it at format 5 (phase 5, Task 5): each stored parent first, the envelope key `p` last (rc6 `Atom._save`); a record that is its own parent (by identity or by oid) is `PBValidationError` "Cannot save <type> <oid>: an object may not be its own parent", checked before anything is written. |
+| `parents` | The parents: a `PBTuple` of registry names (Strings) and `PBObject`s or opaque atoms (stubs for a stored record), in order; `nil` for a record without. Defined on every atom (`PBAtom >> parents`). A subclass may define its own `parents` method, which then wins; protoBaseST reads the persisted parents through `_persistedParents`, and a record of such a class holding a stored field `parents` is `PBCorruptionError` when loaded. `with:value:` and `withAll:` keep a record's parents as they are (no parent is loaded). Saving a record with parents writes it at format 5 (phase 5, Task 5): each stored parent first, the envelope key p last (rc6 `Atom._save`); a record that is its own parent (by identity or by oid) is `PBValidationError` "Cannot save <type> <oid>: an object may not be its own parent", checked before anything is written. |
 
 Attribute names follow the format's rule: no leading `_`, not `oid`, `atom_pointer` or
 `context`, not a reserved name; otherwise `PBValidationError`. An accessor method must only
@@ -739,16 +746,16 @@ classes are in `src/protobase/catalog.st`; the construction of an attribution is
 | `PBCatalogRecord class >> withFields: aCollection` (the 16 catalog classes) | A new, unsaved record holding the fields aCollection (Associations name -> value, or a Dictionary), in `fieldOrder`, each value canonical as a record attribute's (UNKNOWN and NO_VALUE accepted). rc6's `_CatalogRecord.__init__` refusals, `PBValidationError`: "<type> has no fields [...]; its fields are [...]" (the unknown names sorted), then "<type> lacks the required fields [...]", then the type's own check: "Invalid intent record: ...", "Invalid statement: ...", "Invalid validation report: ...", "Invalid migration: ..." with rc6's texts (`fieldsProblem:`). A field given twice, or a name that is not a String, is `PBValidationError` (Python's keywords cannot express either). |
 | `PBModuleList class >> modules: aCollection`, `new` | `ModuleList(modules=...)`: the (name, depends) pairs (Associations or two-item sequences, depends a sequence), stored as a tuple of tuples, unchecked (rc6 checks them when read: `entries`); `new` holds none. A pair of another shape is `PBValidationError`. |
 | `PBRegistryCatalog class >> entries: aPBDictionary`, `new` | `Catalog(entries=...)`, kept as given (checked when read: `at:`, `names`); `new` is `PBValidationError` "... lacks the required fields ['entries']" (rc6's `Catalog()` is a `TypeError`). |
-| `PBAttribution class >> agent: aString`, `fields: aCollection`, `problemOf: aValue` | An attribution checked as `transactions._checked_attribution` checks it: aCollection a Dictionary (a `PBItemMap` or a `PBFrozenDict` included) or an Array or OrderedCollection of Associations; refused with `PBValidationError` "Invalid attribution: <problem>", <problem> rc6's `attribution_problem` (`problemOf:`, the one check `asDictionary` and `PBStatements attributionProblem:` use): "an attribution is a mapping of [...], not a <type>", "an attribution has no fields ...; its fields are [...]", "an attribution names its agent", "the attribution fields [...] are not non-empty text"; a name given twice: "an attribution names the field '<name>' twice". The commit that carries one is Task 6's. |
+| `PBAttribution class >> agent: aString`, `fields: aCollection`, `problemOf: aValue` | An attribution checked as `transactions._checked_attribution` checks it: aCollection a Dictionary (a `PBItemMap` or a `PBFrozenDict` included) or an Array or OrderedCollection of Associations; refused with `PBValidationError` "Invalid attribution: <problem>", <problem> rc6's attribution_problem (`problemOf:`, the one check `asDictionary` and `PBStatements attributionProblem:` use): "an attribution is a mapping of [...], not a <type>", "an attribution has no fields ...; its fields are [...]", "an attribution names its agent", "the attribution fields [...] are not non-empty text"; a name given twice: "an attribution names the field '<name>' twice". The commit that carries one is Task 6's. |
 | `new` (the 16 catalog classes), `with:value:` (all 18 classes) | `new` is `withFields: #()` (each catalog type has a required field, so each refuses it); `with:value:` is rc6's `_Immutable` refusal, `PBUserError` "<Name> is immutable; cannot set '<field>'" (<Name> the last part of the type name). |
 | `PBFormat class >> rootWriteVersion` (7), `rootVersionOver: anArray` | rc6 `ROOT_WRITE_VERSION` and next_root_version (`format.py` 246-262): the highest of 7 and the versions in anArray (each an Integer, 0 for none, else readable: `PBValidationError`). The publisher and the cluster round pass the replaced root's version and the storage's written version (`PBFileStorage >> writtenVersion`). |
 | `PBRootRecord class >> version:segment:offset:epoch:` | A root record of the given version, one it encodes as given: an Integer from `writeVersion` (4) to the last of `readableVersions` (8); any other, versions 2 and 3 included, is `PBValidationError` naming it; `segment:offset:epoch:` is version 4 (the base version; every root protoBaseST publishes, standalone or in a cluster, is version 7 or above since phase 4). `encode` writes the record's version (at least 4). |
-| `PBNotSupportedError class >> semanticGateText: aCheck` | "This write is checked by the semantic layer in proto_db (aCheck); protoBaseST writes the semantic layer from phase 5 (0.7.0)": the text of the refusal of a write rc6's semantic layer checks (`PBSemanticSession class >> gatedSessionCheck`, `PBBoundIntent class >> gatedInvokeCheck` name the rc6 checks). |
+| `PBNotSupportedError class >> semanticGateText: aCheck task: aTaskOrReason` | The text of the write gate's refusal (`PBSemanticWriteGate`, decision P5-2): "This write is checked by the semantic layer in proto_db (aCheck); protoBaseST refuses it until phase 5, Task N, ports that check" for an Integer task N, or "...; protoBaseST refuses it: <reason>" for a String reason (a key left refused at release). |
 | `PBLogEntry >> version`, `PBLoggedRoots >> version`, `PBLogScan >> version` | The storage format version of an acceptor log entry (4, or 5 to 8 for a kind-7 entry), of the highest accepted root of a log, and the header version (2 or 3) of a scanned framed log. |
 | `PBFormat class >> readableVersions` (`#(2 3 4 5 6 7 8)`), `writeVersion` (4), `featureVersions`, `versionOfFeatures:` | The format versions and the features that raise them (`proto_db/storage/format.py`); `writeVersion` is the version of a segment of format-4 records. |
-| `PBFormat class >> featuresOf: anAtom`, `segmentVersionFor: anArrayOfAtoms`, `evolvedFieldsOf: aTypeName` | The features of an atom's record (its tag, state and persisted parents); the version of a segment holding the atoms, the highest of their records' versions (a segment starts at its first record's version and a record of a higher one starts a new segment, rc6 ruling R151); the fields of a catalog type that make its record `semantic_evolution` (`_EVOLVED_FIELDS`, `#()` for another type). |
-| `PBAtomEnvelope >> features`, `formatVersion` | The features of the envelope's record and the version it is written at, at the least (rc6 `record_version`). `encode` writes every format: the key `p` last for a record with parents. |
-| `PBFileStorage >> writtenVersion` | The highest segment version this storage instance wrote (4 before any record of a later format; rc6 `written_version`). `pushAtom:` writes a record into a segment of its version or above: the segment receiving records is sealed and a new one started at the record's version when it is lower (R151). |
+| `PBFormat class >> featuresOf: anAtom`, `segmentVersionFor: anArrayOfAtoms`, `evolvedFieldsOf: aTypeName` | The features of an atom's record (its tag, state and persisted parents); the version of a segment holding the atoms, the highest of their records' versions (a segment starts at its first record's version and a record of a higher one starts a new segment, rc6 ruling R151); the fields of a catalog type that make its record semantic_evolution (`_EVOLVED_FIELDS`, `#()` for another type). |
+| `PBAtomEnvelope >> features`, `formatVersion` | The features of the envelope's record and the version it is written at, at the least (rc6 record_version). `encode` writes every format: the key p last for a record with parents. |
+| `PBFileStorage >> writtenVersion` | The highest segment version this storage instance wrote (4 before any record of a later format; rc6 written_version). `pushAtom:` writes a record into a segment of its version or above: the segment receiving records is sealed and a new one started at the record's version when it is lower (R151). |
 | `PBFormat class >> featuresOfTag:state:hasParents:` | The sorted features a record uses (`'payload_features'`): the feature of its type, a field of a catalog record that belongs to `'semantic_evolution'`, an Extension whose `'entity'` map states `'abstract'`, `'disjoint_with'`, `'complete'`, `'identified'` or `'validity'`, a Role bound or `'lineage'` binding, and `'parents'`. The `@unknown`/`@novalue` rule is added with those values (phase 1, Task 3). |
 | `PBFormat class >> featureOfTypeAlias:`, `versionOfTypeAlias:` | The feature and format version of an alias 22 to 39. |
 
@@ -2425,7 +2432,8 @@ rewritten.
 | `PBSemanticStore class >> verifiedKeyOf: aSnapshot` | `{ the __semanticCatalog record's pointer. the __semanticStatements root's pointer, or nil. the space's module directory. the listed module names, sorted }`, or nil when the version has no key (no catalog record, a root without a pointer or of another type, a module list that is not registry state); compared by `key: aKey matches: anotherKey`. |
 | `PBSemanticStore class >> memoIn: aSpaceRegistries key: aKey verify: aBlock` | The model kept for aKey, else aBlock's, kept when it answers; a nil key keeps nothing. `aSpaceRegistries verifiedEntries` answers the kept `{ key. model }` pairs, newest first. |
 | `PBSemanticStore class >> verified: aModel listed: aNames code: aBlock statements: items` | The rule over its inputs: the stored model (nil: none), the listed module names, a block answering a module's item from the code, and the statement items. Answers aModel itself. |
-| `aSnapshot semanticSession`, `PBSemanticSession class >> on: aSnapshot` | A new session over the version. Making it never refuses (pre-flight F27): the catalog is verified at the first call that reads it, kept by the session once verified, and never kept when refused (P2-17), so every call refuses again. A `PBTransaction` is `PBNotSupportedError` with `PBNotSupportedError semanticGateText: PBSemanticSession gatedSessionCheck` (what a session over a transaction writes is checked by rc6's semantic layer at commit, phase 5's); anything else is `PBUserError` with rc6's text, "A semantic session reads a read snapshot (a Transaction or a Snapshot), not a Database" for a `PBDatabase`. |
+| `aSnapshot semanticSession`, `aTransaction semanticSession`, `PBSemanticSession class >> on: aSnapshotOrTransaction` | A new session over the version, or over the transaction (phase 5, Task 6; rc6 `semantic(tr)`). Making it never refuses (pre-flight F27): the catalog is verified at the first call that reads it, kept by the session once verified, and never kept when refused (P2-17), so every call refuses again. Anything else is `PBUserError` with rc6's text, "A semantic session reads a read snapshot (a Transaction or a Snapshot), not a Database" for a `PBDatabase`. |
+| `aSession snapshot`, `aSession transaction` | The version read (a `PBSnapshot`, or the version view of a transaction's session, `_PBTransactionVersion`), and the `PBTransaction` of a transaction's session (`nil` for a snapshot's). |
 | `aSession validAt`, `aSession validAt: anInstantOrNil` | The session's date (plan Task 13, decision P3-22): `nil` for none; `validAt:` answers a new session over the same snapshot at a `CalendarDate`, a `DateTime` or `nil`, the receiver unchanged, sharing the verified model the receiver holds. Anything else is `PBValidationError` "A session's 'valid_at' is the instant it reads the world at: a date or a datetime, of the kind of the periods it reads, not <Python type name>" (rc6's text). |
 | `aSession catalog` | A copy of the verified catalog model. |
 | `aSession describe: aTypeName`, `describe: aTypeName qualifiers: aMapOrNil` | The composed type (`PBComposition describe:in:notes:conflicts:` over the view of the qualifiers) with the session's keys: `'migrations'` (the migrations in force about the type, a supertype or an element of one), `'key_level'` (a relationship with a key: `'structural'` when enforced, else `'not_enforced'`), `'reports'` and `'write_reports'` (constraint name to the stored report of its rule, `Type.constraint`), and in a qualified view `'not_computed'` on each attribute a qualified defined concept composed (D101). Qualifiers are a map from a non-empty String (else `PBValidationError` "qualifiers is a map from a non-empty str to a value, not ..."). An unknown type is `PBValidationError`. |
@@ -2435,6 +2443,74 @@ rewritten.
 | `aSession version` | `'number'` and `'ref'`, the version's reference in base64, which `aDatabase snapshotAt:` takes. |
 | `aSession reports`, `aSession writeReports` | The stored audit reports (`__semanticReports`) and write reports (`__semanticWriteReports`), rule to `'rule'`, `'kind'`, `'version'`, `'checked'`, `'conforming'`, `'exempted'`, `'violators'`. A root that is not a Dictionary, or an entry that is not a valid report of the root's kind stored under its own rule, is `PBCorruptionError` naming the root and the rule. |
 | `PBSemanticSession class >> ruleName: aTypeName constraint: aConstraint` | `Type.constraint`, the type being the one that declares the rule (its `'inherited_from'` on a subtype). |
+
+**A session over a transaction** (phase 5, Task 6) reads the version the transaction started from, as rc6's does,
+and records in the transaction's read set what rc6 records (`tests/unit/semantic_tx_reads.st`): every root whose
+name starts with `__` (the semantic catalog, statements, reports, notes, the module list; reserved for the format,
+R37) is read from that version outside the read set, so `describe:`, `catalog`, `listEntities`,
+`verifiedQueriesOf:`, `statementView:`, `reports`, `writeReports` and `version` record nothing; an entity a query
+reaches is read through the transaction (`getMutable:`, `getRootObject:`), which records its `#cell`, or the whole
+root a query from a root reads, as any read does (R22.semantic); the notes of an entity record the `#key` of its cell
+in `__semanticNotes` with the base entry's token, or the root `__semanticNotes` absent while it does not exist (rc6
+`_notes_unit`). Every read of a session over a transaction that is no longer active is `PBUserError` (the
+transaction's text). The transaction's own pending statements, installs and notes are read by these calls from the
+tasks that write them (7 and 13).
+
+**The semantic writes (S5-W).** A session answers the write selectors of the plan's S5-W spelling: `create:with:`,
+`update:with:`, `link:role:to:`, `unlink:role:from:`, `relate:with:`, `unrelate:with:`, `supersede:at:with:`,
+`reclassify:as:`, `note:named:value:`, `invoke:on:with:`, `propose:about:value:` (and
+`propose:about:value:qualifiers:evidence:reason:`), `accept:` (and `accept:reason:`), `replace:with:reason:`,
+`retract:reason:`, `withdraw:reason:`, `proposeExtensionOf:elements:entity:` (and `...module:`),
+`proposeType:supertypes:elements:entity:` (and `...module:`), `proposeMigration:about:to:conversion:reason:`,
+`promote:reason:` (and `promote:reason:to:`), `audit:`. Through a snapshot's session each is `PBUserError` with rc6's
+text, "A semantic session over Snapshot('<db>', version=<n>) is read-only; write in a transaction
+(Database.new_transaction)". Through a transaction's session, after the transaction's active check, each passes the
+write gate below; so do `PBTransaction >> installModule:`, `setCatalogObject:to:`, `PBDatabase >>
+backfill:attributedTo:batch:`, `PBObjectSpace >> acceptPolicy:` and `PBBoundIntent >> invoke:` (after binding).
+
+**The write gate: PBSemanticWriteGate** (`src/protobase/semgate.st`; decision P5-2). rc6 checks a semantic write at
+each operation and at commit (`transactions.py:3580` `_check_semantic_commit`, `semantic/constraints.py:211`
+check_commit); until a task of phase 5 ports a check, every write it guards is refused with
+`PBNotSupportedError semanticGateText:task:`, naming the rc6 check and the task. The gate is one constant table, a
+row `{ key. state. rc6 check. task }` per key: each S5-W operation (a Symbol: `#create`, `#installModule`, ...), each
+statement operation by kind (`{ #propose. 'definition' }`, the five operations by the 19 kinds of rc6's
+`STATEMENT_KINDS`), and each model feature a write reaches (`{ #invariants }`, ...). An operation passes only when its
+own key and every feature its write reaches are `#enabled`; a statement operation whose statement is not known (an
+id that names none) needs every kind of its operation enabled. Every row is `#refused` in Task 6; each later task
+enables its own rows.
+
+| Key | Task | rc6 check |
+|---|---|---|
+| `#installModule`, `#setCatalogObject` | 7 | `transactions.py:3694` install_module, `registry.py:1141`, `:1154`; `transactions.py:3922` set_catalog_object |
+| `#create`, `#update`, `#link`, `#unlink` | 9 | `semantic/entities.py:1578`, `:1606`, `:1717` (Operations) and `semantic/constraints.py:211` check_commit |
+| `#relate`, `#unrelate`, `#supersede` | 10 | `semantic/entities.py:1731`, `:1877`, `:1775` and `:1835` link_lineage |
+| `#invoke` | 11 | `semantic/entities.py:2113` Operations.invoke, `semantic/constraints.py:621` requires_error |
+| `#audit` | 12 | `semantic/rules.py:459` audit |
+| `#note`, `#proposeExtension`, `#acceptPolicy` | 13 | `semantic/session.py:399` note, `semantic/notes.py:53`, `:70`; `session.py:340` extend; `transactions.py:2497` accept_policy, `semantic/statements.py:1663` |
+| `#reclassify`, `#proposeType` | 14 | `semantic/entities.py:2017`; `semantic/session.py:357` declare_type |
+| `#proposeMigration`, `#promote`, `#backfill` | 15 | `semantic/session.py:324`, `semantic/migrations.py:1389`; `session.py:1106`, `migrations.py:2072`; `migrations.py:1848` |
+| `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query; 14 data_type; 15 migration; 13 every other kind | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
+| `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #versionBinding }` | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1266` |
+| `{ #invariants }`, `{ #relationshipInvariants }` | 11 | `semantic/constraints.py:203`, `:610` |
+| `{ #warnedRules }`, `{ #auditedRules }` | 12 | `semantic/rules.py:162` commit_reports |
+| `{ #dataExtensions }` | 13 | `semantic/statements.py:626` |
+| `{ #dataTypes }` | 14 | `semantic/statements.py:609` |
+| `{ #migrations }` | 15 | `semantic/entities.py:553` |
+| `{ #abstract }`, `{ #complete }`, `{ #disjoint }`, `{ #bounds }`, `{ #enumerations }`, `{ #transitions }` | 16 | `semantic/entities.py:2882`, `:2893`, `semantic/constraints.py:519`, `entities.py:2905`, `:2929` |
+
+| Message | Meaning |
+|---|---|
+| `PBSemanticWriteGate class >> table` | The rows, operations then statement pairs then features. |
+| `check: anOperation in: aModel for: aTypeName` | `PBNotSupportedError` with the first refused key's text: the operation's, then each feature the write reaches; a nil model (none) or a nil type name reaches no feature. |
+| `check: aStatementOperation kind: aKind in: aModel` | The same for `{ aStatementOperation. aKind }`; a nil kind, or one that is not one of rc6's kinds, checks every kind of the operation. |
+| `featuresReachedBy: anOperation in: aModel for: aTypeName` | The feature keys of the type and its ancestors (C3 linearization) in table order, and `{ #disjoint }` when the type or any type that declares it disjoint does. |
+| `textOf: aKey`, `keyName: aKey`, `statementKinds`, `statementOperations`, `taskOfKind: aKind` | The refusal text of a key; its name; rc6's 19 kinds; the five operations; the task of a kind. |
+| `table: aTable enabling: keys`, `check:in:for:table:`, `check:kind:in:table:` | A test copy of the table with some keys enabled, and the checks over it. |
+
+Tests: `tests/unit/semantic_write_gate.st` (the table pinned against an independent list: the S5-W operations, rc6's
+own `STATEMENT_KINDS` read from the venv, and P5-2's features, each with its task; every write refused through its
+public selector with its row's text; the features a write reaches over a model of one type per feature; plain writes
+over an rc6 space); `tests/unit/semantic_tx_reads.st`.
 
 Tests: `tests/unit/semantic_loading.st` (the 130 calls rc6's own tests make into the loading rule, the session's
 describe, list_entities, verified_queries, reports and write_reports, effective_level and rule_name while they run,
@@ -2514,7 +2590,7 @@ with messages. A front end over the version's `PBSemanticSession`: every answer 
 | `anAnswer rows`, `query`, `version`, `versionRef`, `diagnostics`, `caveats`, `explain`, `terms`, `asDictionary` | rc6's answer keys (an absent one an empty Array); `version` an Integer. A grouped row's `'group'` is an Array (an entity's value its handle, a missing one `nil`); its operation key is absent when nothing contributes (P3-40). |
 | `aDescription attributeNamed:`, `roleNamed:`, `intentNamed:`, `attributes`, `roles`, `intents`, `constraints`, `typeName`, `kind`, `meaning`, `label`, `provenance`, `notes`, `migrations`, `at:`, `asDictionary` | rc6's describe, read by key (relations are among `attributes`, a relationship type's roles under `roles`); an absent key `nil`, `migrations` an empty Array; values are copies. |
 | `anElement name`, `kind`, `unit`, `provenance`, `meaning`, `ast`, `at:`, `asDictionary` | One element: `ast` is `expression['ast']` (`nil` without an expression), an absent key `nil`. |
-| `aVersion <intent name>` → `PBBoundIntent`: `name`, `version`, `intent`, `bind: aPBCall`, `invoke: aPBCall` | rc6's `BoundIntent` (P3-37): `bind:` binds a call's arguments with rc6's texts; `invoke:` binds, then is `PBNotSupportedError` with `PBNotSupportedError semanticGateText: PBBoundIntent gatedInvokeCheck` (running an intent is phase 5's). |
+| `aVersion <intent name>` → `PBBoundIntent`: `name`, `version`, `intent`, `bind: aPBCall`, `invoke: aPBCall` | rc6's `BoundIntent` (P3-37): `bind:` binds a call's arguments with rc6's texts; `invoke:` binds, then passes the write gate under `#invoke` (`PBSemanticWriteGate`), refused until phase 5, Task 11. |
 | `AnExtensionClass describe: aSnapshot`, `describe` | The type declaration's `PBDescription` in that snapshot; anything but a `PBSnapshot` is `PBUserError` "<Class> describe: takes a read snapshot (a PBSnapshot): ..." (P3-41, a row of `rc6_refusal_texts.tsv`). |
 
 Tests: `tests/unit/model_view.st` (the spelling's trees; the class side describe refusal compared whole; the reads of
