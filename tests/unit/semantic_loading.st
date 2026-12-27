@@ -93,6 +93,12 @@ Rc6RecordedSession >> reports
 Rc6RecordedSession >> writeReports
   ^ commitReports.
 
+"A recorded session reads no transaction: its sources are the recorded ones above, so there is no transaction whose
+ read claim a read takes (PBSemanticSession >> _reading:, which every session read runs under since phase 5, Task 9,
+ decision P5-32), and no snapshot to ask for one."
+Rc6RecordedSession >> transaction
+  ^ nil.
+
 | c json cases calls values decode decoded strict keyOrder rawKeyOrder recordClasses answerOf outcomeOf results
   failures orders orderFailures left check pinnedCalls pinnedSha codeOf tree made spaces lines snapshotOf library
   session again other refusalOf attributesOf latest kept mode parts part inPart replayed arguments corpus |
