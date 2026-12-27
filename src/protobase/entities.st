@@ -900,7 +900,10 @@ PBEntityReader >> _notesTable
 PBEntityReader class >> notesRoot
   ^ '__semanticNotes'.
 
+"The notes of the entity of the cell aCellName. Through a transaction's session the read records the entity's key
+ in __semanticNotes first (rc6 _semantic_notes and _notes_unit: reading is declaring, P-E)."
 PBEntityReader >> _notesOf: aCellName
+  session _recordNotesOf: aCellName.
   ^ self _notesIn: self _notesTable cell: aCellName.
 
 "The notes of the entity of the cell aCellName in aTable (entity_notes), name -> value."

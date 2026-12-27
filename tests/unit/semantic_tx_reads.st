@@ -1,4 +1,4 @@
-"EXPECT: ok 46"
+"EXPECT: ok 34"
 "A semantic session over a transaction (phase 5, Task 6; plan S5-W 'semantic(tr)'; proto_db v2.0.0rc6
  semantic/session.py semantic :112, _read :187, _notes_of :390, version :653; transactions.py _notes_unit :4008,
  _semantic_notes :4020, semantic_field_version :3596, set_semantic_field_version :3607, new_transaction :2816,
@@ -96,9 +96,9 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/plain').
 
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  c report = 'ok 11' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report = 'ok 10' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 35 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 24 checks not run' displayNl.
   Smalltalk exit: 0].
 written := Dictionary new.
 #('reads' 'attributed') do: [:name |

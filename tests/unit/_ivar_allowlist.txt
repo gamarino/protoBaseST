@@ -66,7 +66,7 @@ PBDatabase>>_setSpace:name:
 PBNotation class>>_setJSON:
 PBSemanticJson class>>_setJSON:
 PBTxState>>_setLog:writes:mwrites:state:
-PBTransaction>>_setDatabase:record:spaceRoot:root:listed:key:origin:binding:
+PBTransaction>>_setDatabase:record:spaceRoot:root:listed:key:origin:binding:attribution:
 PBTransaction>>_publishResolved:
 PBTxState class>>_initializeMarks
 PBTokens class>>_initializeMarks
@@ -238,6 +238,7 @@ PBSemanticSession>>_setSnapshot:validAt:verified:
 PBSemanticSession>>_publishVerified:
 PBSemanticSession>>_migrationItems
 PBSemanticSession>>_schemaBuiltBy:
+_PBTransactionVersion>>_setTransaction:
 PBPeriods>>_setInstant:periods:recomputed:seen:
 PBSemanticQueryEngine>>_setSession:
 PBQueryReader>>_setPeriods:

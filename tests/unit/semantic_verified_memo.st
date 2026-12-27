@@ -165,9 +165,9 @@ compared output displayNl.
 compared exitCode = 0 ifFalse: [compared errorOutput displayNl].
 c that: 'on: a database, and statementView: at versions 5 and 9, are rc6''s, compared whole'
   is: compared exitCode equals: 0.
-c that: 'on: a transaction is phase 5''s'
-  is: (refusalOf value: [| tr | tr := db newTransaction. [PBSemanticSession on: tr] ensure: [tr abort]])
-  equals: { PBNotSupportedError. PBNotSupportedError semanticGateText: PBSemanticSession gatedSessionCheck }.
+c that: 'on: a transaction answers a session over it (phase 5, Task 6: semantic_tx_reads.st reads through it)'
+  is: ([:tr | [(PBSemanticSession on: tr) transaction == tr] ensure: [tr abort]] value: db newTransaction)
+  equals: true.
 c report displayNl]
   ensure: [
     space isNil ifFalse: [space close].

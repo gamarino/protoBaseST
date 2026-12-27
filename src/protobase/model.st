@@ -376,16 +376,13 @@ PBBoundIntent >> intent  ^ intent.
 PBBoundIntent >> bind: aPBCall
   ^ intent bind: aPBCall.
 
-"Binds aPBCall, then refuses: invoking an intent runs it through a session that writes, which rc6 checks
- semantically (the P4-19 gate, P4-92)."
+"Binds aPBCall, then passes the write gate under the key #invoke (PBSemanticWriteGate, semgate.st; decision
+ P5-2): invoking an intent runs it through a session that writes, which rc6 checks semantically
+ (semantic/entities.py:2113 Operations.invoke and semantic/constraints.py:621 requires_error), refused until
+ phase 5, Task 11 ports those checks."
 PBBoundIntent >> invoke: aPBCall
   self bind: aPBCall.
-  ^ PBNotSupportedError signal: (PBNotSupportedError semanticGateText: self class gatedInvokeCheck).
-
-"The rc6 checks of an intent's invocation (P4-19, P4-92): its requires on the target, then the checks of the
- semantic operation it runs."
-PBBoundIntent class >> gatedInvokeCheck
-  ^ 'semantic/constraints.py:621 requires_error on the target, then the checks of the semantic operation the intent runs'.
+  ^ PBSemanticWriteGate check: #invoke in: nil for: nil.
 
 PBBoundIntent >> printOn: aStream
   aStream nextPutAll: 'PBBoundIntent('; print: intent name; nextPutAll: ' of '; print: version; nextPut: $).

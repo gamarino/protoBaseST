@@ -252,6 +252,13 @@ PBObjectSpace >> _dropKept: aCaller
  module classes storage:modules: was given; made once, when the space is made, and compiling nothing then:
  a module class is compiled, and refused, only when a build needs its module name (decision P2-2), and the
  image's directory finds a class loaded later (rc6 parity phase 2, Task 9)."
+"Set the acceptance policy of the space's statements (rc6 ObjectSpace(accept_policy=), transactions.py:2497, run by
+ semantic/statements.py:1663 run_accept_policy when a statement's status changes; spec section 4.8, D74): refused by
+ the write gate until phase 5, Task 13 (PBSemanticWriteGate, semgate.st)."
+PBObjectSpace >> acceptPolicy: aBlock
+  self _checkOpen.
+  ^ PBSemanticWriteGate check: #acceptPolicy in: nil for: nil.
+
 PBObjectSpace >> moduleDirectory
   ^ moduleDirectory.
 
@@ -931,6 +938,10 @@ PBSnapshot >> _setRoot: aDatabaseRoot database: aDatabase
 "A reference to this version, valid in any process of the space (bytes; proto_db Snapshot.ref)."
 PBSnapshot >> ref
   ^ PBSnapshotRef encodeKind: 'snapshot' database: database name root: root pointer origin: root origin.
+
+"A snapshot is no transaction (PBSemanticSession >> transaction: a snapshot's session is read-only)."
+PBSnapshot >> _transactionOrNil
+  ^ nil.
 
 "The PBDatabase this version belongs to."
 PBSnapshot >> database

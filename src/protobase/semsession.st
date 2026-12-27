@@ -12,12 +12,14 @@ lists a module this process cannot load gives a session whose first describe: re
 pointers it was verified from (PBSemanticStore, decision P3-18); never a refusal (P2-17).
 
   aSnapshot semanticSession            a new session over the version (space.st)
-  PBSemanticSession on: aSnapshot      the same. A PBTransaction is PBNotSupportedError: a transaction's session
-                                       (its own pending installs and statements) is phase 5's; anything else is
-                                       PBUserError with rc6's text 'A semantic session reads a read snapshot (a
-                                       Transaction or a Snapshot), not a <Python type name>' (a PBDatabase is a
-                                       Database, a PBObjectSpace an ObjectSpace)
-  aSession snapshot                    the version read
+  aTransaction semanticSession         a new session over the transaction (phase 5, Task 6; transactions.st)
+  PBSemanticSession on: aSnapshotOrTransaction
+                                       the same; anything else is PBUserError with rc6's text 'A semantic session
+                                       reads a read snapshot (a Transaction or a Snapshot), not a <Python type
+                                       name>' (a PBDatabase is a Database, a PBObjectSpace an ObjectSpace)
+  aSession snapshot                    the version read: the PBSnapshot, or for a transaction's session its
+                                       version view (_PBTransactionVersion, below)
+  aSession transaction                 the PBTransaction of a transaction's session, nil for a snapshot's
   aSession validAt                     the session's valid-time date (D111): a CalendarDate or a DateTime, nil for
                                        none
   aSession validAt: anInstantOrNil     a new session over the same version that reads the world at anInstantOrNil
@@ -65,7 +67,28 @@ pointers it was verified from (PBSemanticStore, decision P3-18); never a refusal
                                        root and the rule
   aSession ruleName: aTypeName constraint: aConstraint
                                        'Type.constraint', the type the one that declares the rule
-                                       (its inherited_from on a subtype): rules.rule_name"
+                                       (its inherited_from on a subtype): rules.rule_name
+
+A session over a transaction (phase 5, Task 6; session.py semantic :112 and _read :187 over a Transaction) reads
+the version the transaction started from, as rc6's does, and records in the transaction's read set what rc6
+records: the semantic roots (__semanticCatalog, __semanticStatements, __semanticReports, ... every root whose name
+starts with '__', reserved for the format, R37) are read from the base outside the read set, so describe:, catalog,
+listEntities, verifiedQueriesOf:, statementView:, reports and version record nothing; an entity a query reaches is
+read through the transaction (getMutable:, getRootObject:), which records its cell or its root as any read does
+(R22.semantic); the notes of an entity record its key in __semanticNotes (rc6 _notes_unit: the root when it is
+absent). Every read of a session over a transaction that is no longer active is PBUserError (the transaction's
+text). A transaction's pending statements, installs and notes are read by these calls once a task writes them
+(Tasks 7 and 13); none exists in Task 6.
+
+The semantic writes (S5-W): create:with:, update:with:, link:role:to:, unlink:role:from:, relate:with:,
+unrelate:with:, supersede:at:with:, reclassify:as:, note:named:value:, invoke:on:with:, propose:about:value: (and
+qualifiers:evidence:reason:), accept: (reason:), replace:with:reason:, retract:reason:, withdraw:reason:,
+proposeExtensionOf:elements:entity: (module:), proposeType:supertypes:elements:entity: (module:),
+proposeMigration:about:to:conversion:reason:, promote:reason: (to:), audit:. Through a snapshot's session each is
+PBUserError with rc6's text ('A semantic session over Snapshot(<db>, version=<n>) is read-only; write in a
+transaction (Database.new_transaction)'); through a transaction's session, after the transaction's active check,
+each passes the write gate (PBSemanticWriteGate, semgate.st), which in phase 5, Task 6 refuses every one with
+PBNotSupportedError naming the rc6 check and the task that ports it."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/itemmap'.
@@ -104,17 +127,11 @@ PBSemanticSession class >> new
 PBSemanticSession class >> on: aSnapshot
   (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBSnapshot]) ifTrue: [
     ^ self basicNew _setSnapshot: aSnapshot validAt: nil verified: nil].
-  "A session over a transaction writes through rc6's semantic operations: the P4-19 gate refuses it."
+  "A session over a transaction reads through its version view (phase 5, Task 6)."
   (aSnapshot isClassObject not and: [aSnapshot isKindOf: PBTransaction]) ifTrue: [
-    ^ PBNotSupportedError signal: (PBNotSupportedError semanticGateText: self gatedSessionCheck)].
+    ^ self basicNew _setSnapshot: (_PBTransactionVersion on: aSnapshot) validAt: nil verified: nil].
   ^ PBUserError signal: 'A semantic session reads a read snapshot (a Transaction or a Snapshot), not a '
     , (self _sourceTypeName: aSnapshot).
-
-"The rc6 checks of a semantic session's writes (P4-19, P4-92): each semantic operation's (transactions.py
- semantic_operation, its enforced invariants, lifecycles and periods) and the commit's (transactions.py:3580
- _check_semantic_commit, run at :4303-4304 when the transaction holds semantic writes or statement changes)."
-PBSemanticSession class >> gatedSessionCheck
-  ^ 'transactions.py:3580 _check_semantic_commit and semantic/constraints.py:211 check_commit: the cardinality, enforced invariants, relationship keys, lifecycles and periods of what a semantic session writes'.
 
 "Python's type(source).__name__ of what on: refuses: proto_db's class name for a database and a space, else as
  PBCatalogModel pyTypeName: names a value."
@@ -135,6 +152,26 @@ PBSemanticSession >> _setSnapshot: aSnapshot validAt: anInstantOrNil verified: a
 
 PBSemanticSession >> snapshot
   ^ snapshot.
+
+"The PBTransaction this session reads and writes through, nil for a session over a snapshot."
+PBSemanticSession >> transaction
+  ^ snapshot _transactionOrNil.
+
+"PBUserError (the transaction's text) when the session is over a transaction that is no longer active (rc6
+ _check_active at each read of a transaction's session); nothing for a snapshot's."
+PBSemanticSession >> _checkReadable
+  | tr |
+  tr := self transaction.
+  tr isNil ifFalse: [tr _activeState].
+  ^ self.
+
+"Record, in the read set of a transaction's session, the unit the notes of the entity of the cell aCellName
+ depend on (rc6 _notes_unit; PBTransaction >> _recordNotesOf:); nothing for a snapshot's."
+PBSemanticSession >> _recordNotesOf: aCellName
+  | tr |
+  tr := self transaction.
+  tr isNil ifFalse: [tr _recordNotesOf: aCellName].
+  ^ self.
 
 "=== the session date (D111; session.py semantic :112, valid_at :146) ================================"
 
@@ -161,6 +198,7 @@ PBSemanticSession >> printOn: aStream
 "The verified model of the version: verified at the first call, then kept by this session (session.py _verified:
  the model is memoized per session). A refusal is signalled and never kept: the next call verifies again."
 PBSemanticSession >> _verified
+  self _checkReadable.
   verified notNil ifTrue: [^ verified].
   ^ self _publishVerified: (PBSemanticStore verifiedModelOf: snapshot).
 
@@ -447,6 +485,7 @@ PBSemanticSession class >> casefold: aString
 
 PBSemanticSession >> version
   | out |
+  self _checkReadable.
   out := PBItemMap new.
   out at: 'number' put: snapshot version; at: 'ref' put: snapshot ref base64Encoded.
   ^ out.
@@ -454,9 +493,11 @@ PBSemanticSession >> version
 "=== the report roots (atoms.py audit_reports, write_reports, _report_table) ========================="
 
 PBSemanticSession >> reports
+  self _checkReadable.
   ^ self class reportTable: (snapshot getRootObject: self class reportsRoot) root: self class reportsRoot kind: 'audit'.
 
 PBSemanticSession >> writeReports
+  self _checkReadable.
   ^ self class reportTable: (snapshot getRootObject: self class writeReportsRoot) root: self class writeReportsRoot
     kind: 'commit'.
 
@@ -528,7 +569,225 @@ PBSemanticSession >> ruleName: aTypeName constraint: aConstraint
 PBSemanticSession class >> ruleName: aTypeName constraint: aConstraint
   ^ (aConstraint at: 'inherited_from' ifAbsent: [aTypeName]) , '.' , (aConstraint at: 'name').
 
+"=== the semantic writes (S5-W; plan phase 5, Task 6) ==================================================="
+
+"The transaction a write of this session runs in, after its checks in rc6's order: a session over a snapshot is
+ read-only (session.py _transaction, rc6's text naming the Snapshot as Python's repr shows it), then the
+ transaction's active check."
+PBSemanticSession >> _writingTransaction
+  | tr |
+  tr := self transaction.
+  tr isNil ifTrue: [
+    ^ PBUserError signal: 'A semantic session over Snapshot(' , (PBCodec repr: snapshot databaseName) , ', version='
+      , snapshot version printString , ') is read-only; write in a transaction (Database.new_transaction)'].
+  tr _activeState.
+  ^ tr.
+
+"The write gate of anOperation about aTypeName (nil: none): the operation's own key first, so a refused operation
+ is refused before the catalog is read; then every feature the write reaches in the verified model."
+PBSemanticSession >> _gate: anOperation for: aTypeName
+  self _writingTransaction.
+  PBSemanticWriteGate check: anOperation in: nil for: nil.
+  ^ PBSemanticWriteGate check: anOperation in: self _verified for: aTypeName.
+
+"The write gate of the statement operation anOperation of aKind (nil: unknown)."
+PBSemanticSession >> _gateStatement: anOperation kind: aKind
+  self _writingTransaction.
+  ^ PBSemanticWriteGate check: anOperation kind: aKind in: nil.
+
+"The kind of the statement aStatementId names in the version (nil when it names none): what its accept, replace,
+ retract or withdraw is gated by."
+PBSemanticSession >> _kindOfStatement: aStatementId
+  | found |
+  found := self _statementItems detect: [:item | (item at: 'id' ifAbsent: [nil]) = aStatementId] ifNone: [nil].
+  ^ found isNil ifTrue: [nil] ifFalse: [found at: 'kind' ifAbsent: [nil]].
+
+"The type name of the entity a handle names in the version the session reads (nil when it names no record): the
+ type a write about the handle reaches the features of. Read only once the operation's own key passes."
+PBSemanticSession >> _typeOfHandle: aHandle
+  | value |
+  (aHandle isClassObject not and: [aHandle isKindOf: PBMutableObject]) ifFalse: [^ self _typeOfRecord: aHandle].
+  value := snapshot getMutable: aHandle name.
+  ^ self _typeOfRecord: value.
+
+PBSemanticSession >> _typeOfRecord: aValue
+  (aValue isClassObject not and: [aValue isKindOf: PBEntityVersion]) ifTrue: [^ self _typeOfRecord: aValue record].
+  (aValue isClassObject not and: [aValue isKindOf: PBAtom]) ifTrue: [^ aValue _pbRecordTypeName].
+  ^ nil.
+
+"The gate of a write about the entity aHandle: the operation's key, then the features of the handle's type."
+PBSemanticSession >> _gate: anOperation about: aHandle
+  self _writingTransaction.
+  PBSemanticWriteGate check: anOperation in: nil for: nil.
+  ^ PBSemanticWriteGate check: anOperation in: self _verified for: (self _typeOfHandle: aHandle).
+
+"--- entities (session.py create :666, update :681, reclassify :690, link :700, unlink :706, relate :711,
+ unrelate :720, supersede :732, invoke :745, note :399) ---"
+
+PBSemanticSession >> create: aTypeName with: aFields
+  ^ self _gate: #create for: aTypeName.
+
+PBSemanticSession >> update: aHandle with: aChanges
+  ^ self _gate: #update about: aHandle.
+
+PBSemanticSession >> link: aSource role: aRole to: aTarget
+  ^ self _gate: #link about: aSource.
+
+PBSemanticSession >> unlink: aSource role: aRole from: aTarget
+  ^ self _gate: #unlink about: aSource.
+
+PBSemanticSession >> relate: aTypeName with: aRolesAndFields
+  ^ self _gate: #relate for: aTypeName.
+
+PBSemanticSession >> unrelate: anAtom with: aRolesAndFields
+  ^ self _gate: #unrelate about: anAtom.
+
+PBSemanticSession >> supersede: anAtom at: anInstant with: aChanges
+  ^ self _gate: #supersede about: anAtom.
+
+"A reclassification reaches the features of the type left and of the type taken."
+PBSemanticSession >> reclassify: aHandle as: aTypeName
+  self _gate: #reclassify about: aHandle.
+  ^ self _gate: #reclassify for: aTypeName.
+
+PBSemanticSession >> note: aHandle named: aName value: aValue
+  ^ self _gate: #note about: aHandle.
+
+PBSemanticSession >> invoke: anIntentName on: aTarget with: aPBCall
+  ^ self _gate: #invoke about: aTarget.
+
+"--- statements (session.py propose :1058, accept :1087, replace :1121, retract :1145, withdraw :1202) ---"
+
+PBSemanticSession >> propose: aKind about: aSubject value: aValue
+  ^ self propose: aKind about: aSubject value: aValue qualifiers: nil evidence: nil reason: nil.
+
+PBSemanticSession >> propose: aKind about: aSubject value: aValue qualifiers: aQualifiers evidence: anEvidence reason: aReason
+  ^ self _gateStatement: #propose kind: aKind.
+
+PBSemanticSession >> accept: aStatementId
+  ^ self accept: aStatementId reason: nil.
+
+PBSemanticSession >> accept: aStatementId reason: aReason
+  self _writingTransaction.
+  ^ self _gateStatement: #accept kind: (self _kindOfStatement: aStatementId).
+
+PBSemanticSession >> replace: aStatementId with: aValue reason: aReason
+  self _writingTransaction.
+  ^ self _gateStatement: #replace kind: (self _kindOfStatement: aStatementId).
+
+PBSemanticSession >> retract: aStatementId reason: aReason
+  self _writingTransaction.
+  ^ self _gateStatement: #retract kind: (self _kindOfStatement: aStatementId).
+
+PBSemanticSession >> withdraw: aStatementId reason: aReason
+  self _writingTransaction.
+  ^ self _gateStatement: #withdraw kind: (self _kindOfStatement: aStatementId).
+
+"--- the model's own statements (session.py extend :340, declare_type :357, declare_migration :324, promote
+ :1106, audit :616): each is its operation's key, then the statement it proposes ---"
+
+PBSemanticSession >> proposeExtensionOf: aTypeName elements: anElements entity: anEntityOrNil
+  ^ self proposeExtensionOf: aTypeName elements: anElements entity: anEntityOrNil module: nil.
+
+PBSemanticSession >> proposeExtensionOf: aTypeName elements: anElements entity: anEntityOrNil module: aModuleOrNil
+  self _gate: #proposeExtension for: nil.
+  ^ self _gateStatement: #propose kind: 'data_extension'.
+
+PBSemanticSession >> proposeType: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil
+  ^ self proposeType: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil module: nil.
+
+PBSemanticSession >> proposeType: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil module: aModuleOrNil
+  self _gate: #proposeType for: nil.
+  ^ self _gateStatement: #propose kind: 'data_type'.
+
+PBSemanticSession >> proposeMigration: anOperation about: aSubject to: aToOrNil conversion: aConversionOrNil reason: aReason
+  self _gate: #proposeMigration for: nil.
+  ^ self _gateStatement: #propose kind: 'migration'.
+
+PBSemanticSession >> promote: aRule reason: aReason
+  ^ self promote: aRule reason: aReason to: nil.
+
+PBSemanticSession >> promote: aRule reason: aReason to: aToOrNil
+  ^ self _gate: #promote for: nil.
+
+PBSemanticSession >> audit: aRule
+  ^ self _gate: #audit for: nil.
+
 "=== helpers ========================================================================================="
 
 PBSemanticSession >> _truthy: aValue
   ^ (PBCatalogModel _isFalsy: aValue) not.
+
+"=== the version a transaction's session reads (phase 5, Task 6) ======================================"
+
+"The version view of a session over a PBTransaction: the snapshot protocol the session and its readers send
+ (PBEntityReader, PBSemanticStore, PBStatements, PBMigrations, PBModelView), answered through the transaction. A
+ root whose name starts with '__' (reserved for the format: the semantic catalog, statements, reports, notes,
+ the module list) is read from the version the transaction started from, outside its read set (R37,
+ PBTransaction >> _reservedRoot:); any other root and every cell is read through the transaction, which records
+ it (R22.semantic). Every read checks that the transaction is active."
+Object subclass: #_PBTransactionVersion instanceVariableNames: 'transaction'.
+
+_PBTransactionVersion class >> on: aTransaction
+  ^ self basicNew _setTransaction: aTransaction.
+
+_PBTransactionVersion >> _setTransaction: aTransaction
+  "Runs once, on a fresh instance."
+  transaction isNil ifFalse: [^ PBUserError signal: '_PBTransactionVersion is initialised once'].
+  transaction := aTransaction.
+  ^ self.
+
+_PBTransactionVersion >> transaction
+  ^ transaction.
+
+_PBTransactionVersion >> _transactionOrNil
+  ^ transaction.
+
+_PBTransactionVersion >> getRootObject: aName
+  _PBNameCheck check: aName what: 'root'.
+  (aName beginsWith: '__') ifTrue: [^ transaction _reservedRoot: aName].
+  ^ transaction getRootObject: aName.
+
+_PBTransactionVersion >> getMutable: aName
+  ^ transaction getMutable: aName.
+
+_PBTransactionVersion >> rootNames
+  ^ transaction rootNames.
+
+_PBTransactionVersion >> mutableNames
+  ^ transaction mutableNames.
+
+_PBTransactionVersion >> database
+  ^ transaction database.
+
+_PBTransactionVersion >> databaseName
+  ^ transaction database name.
+
+_PBTransactionVersion >> _root
+  transaction _activeState.
+  ^ transaction _root.
+
+_PBTransactionVersion >> version
+  ^ self _root version.
+
+_PBTransactionVersion >> committedAt
+  ^ self _root committedAt.
+
+_PBTransactionVersion >> ref
+  transaction _activeState.
+  ^ transaction snapshotRef.
+
+_PBTransactionVersion >> registry
+  ^ transaction registry.
+
+_PBTransactionVersion >> _registryKey
+  ^ transaction _registryKey.
+
+_PBTransactionVersion >> view: aRecord
+  ^ transaction view: aRecord.
+
+_PBTransactionVersion >> _readerRegistry
+  ^ transaction _readerRegistry.
+
+_PBTransactionVersion >> printOn: aStream
+  aStream nextPutAll: '_PBTransactionVersion('; print: transaction; nextPut: $).

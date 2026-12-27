@@ -96,14 +96,22 @@ PBDatabaseRoot class >> requiredFields
   ^ #('objects' 'mutables' 'version' 'committed_at' 'previous').
 
 PBDatabaseRoot class >> persistedFields
-  ^ #('objects' 'mutables' 'version' 'committed_at' 'origin' 'previous').
+  ^ #('objects' 'mutables' 'version' 'committed_at' 'origin' 'attribution' 'previous').
 
-"A new, unsaved database version (ProtoBase DatabaseRoot(...)): the fields in
- the order ProtoBase writes them (persistedFields); origin nil (a database
- created before D56) is left out, as ProtoBase leaves it out; previous nil for
- version 0."
+"A new, unsaved database version without attribution: objects:mutables:version:committedAt:origin:attribution:previous:
+ with attribution nil."
 PBDatabaseRoot class >> objects: anObjects mutables: aMutables version: anInteger committedAt: aDateTime
     origin: anOrigin previous: aPrevious
+  ^ self objects: anObjects mutables: aMutables version: anInteger committedAt: aDateTime
+    origin: anOrigin attribution: nil previous: aPrevious.
+
+"A new, unsaved database version (ProtoBase DatabaseRoot(...)): the fields in
+ the order ProtoBase writes them (persistedFields, rc6 atom.py _state: the declared fields in order, previous
+ last); origin nil (a database created before D56) and attribution nil (a commit that declares none, D75) are
+ left out, as ProtoBase leaves them out; previous nil for version 0. anAttribution is a PBAttribution (the
+ commit's, PBTransaction >> _attributionRecord) or nil."
+PBDatabaseRoot class >> objects: anObjects mutables: aMutables version: anInteger committedAt: aDateTime
+    origin: anOrigin attribution: anAttribution previous: aPrevious
   | fields |
   ((anObjects isKindOf: PBDictionary) and: [aMutables isKindOf: PBDictionary]) ifFalse: [
     ^ PBValidationError signal: 'PBDatabaseRoot: objects and mutables are PBDictionaries, not '
@@ -114,6 +122,10 @@ PBDatabaseRoot class >> objects: anObjects mutables: aMutables version: anIntege
   fields addLast: 'objects' -> anObjects; addLast: 'mutables' -> aMutables; addLast: 'version' -> anInteger;
     addLast: 'committed_at' -> aDateTime.
   anOrigin isNil ifFalse: [fields addLast: 'origin' -> anOrigin].
+  anAttribution isNil ifFalse: [
+    (anAttribution isClassObject not and: [anAttribution isKindOf: PBAttribution]) ifFalse: [
+      ^ PBValidationError signal: 'PBDatabaseRoot: attribution is a PBAttribution or nil, not ' , anAttribution printString].
+    fields addLast: 'attribution' -> anAttribution].
   fields addLast: 'previous' -> aPrevious.
   ^ self _unsavedWithState: (PBFrozenDict withAssociations: fields asArray).
 
@@ -160,7 +172,8 @@ PBDatabaseRoot >> origin
 "The PBAttribution of this version (proto_db's DatabaseRoot.attribution, D75), or nil when it has none
  (a commit made without one, or a version of format 4: unknown). A value that is not a PBAttribution
  is PBCorruptionError, with the text of proto_db's _attribution_of (transactions.py:586-597); the
- fields come from PBAttribution >> asDictionary. Written by no one in this phase."
+ fields come from PBAttribution >> asDictionary. Written by a commit that declares an attribution
+ (PBDatabase >> newTransactionAttributedTo:, run:attributedTo:; phase 5, Task 6)."
 PBDatabaseRoot >> attribution
   | value |
   value := self _stateAt: 'attribution'.

@@ -230,8 +230,8 @@ c that: 'an intent''s name answers a PBBoundIntent of the version (P3-37), as rc
 c that: 'a bound intent binds as rc6 binds: add_line without its quantity'
   signals: PBValidationError containing: 'missing a required argument: ''quantity'''
   during: [order add_line bind: (PBCall selector: #value:price: arguments: { customer. 3 })].
-c that: 'invoking a bound intent is phase 5''s (the P4-19 gate)' signals: PBNotSupportedError
-  containing: (PBNotSupportedError semanticGateText: PBBoundIntent gatedInvokeCheck)
+c that: 'invoking a bound intent is refused by the write gate under #invoke (P5-2, until phase 5, Task 11)' signals: PBNotSupportedError
+  containing: (PBSemanticWriteGate textOf: #invoke)
   during: [bound invoke: (PBCall selector: #value arguments: #())].
 c that: 'entities: rc6''s list_entities rows, with their cells'
   is: (view entities collect: [:e | { e at: 'type_name'. (e at: 'cells') size }])

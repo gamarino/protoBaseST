@@ -332,13 +332,20 @@ PBTxState _initializeMarks.
 "=== PBTransaction ============================================================="
 
 Object subclass: #PBTransaction
-  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built'.
+  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions'.
 
 "A transaction on aDatabase's current version (PBDatabase >> newTransaction)."
 PBTransaction class >> _on: aDatabase
-  | space record spaceRoot dbRoot listed order key binding |
+  ^ self _on: aDatabase attribution: nil.
+
+"A transaction on aDatabase's current version whose commit declares anAttribution (nil: none; rc6
+ new_transaction(attribution=), transactions.py:2816): checked first (checkedAttribution:), before the
+ database is read."
+PBTransaction class >> _on: aDatabase attribution: anAttribution
+  | fields space record spaceRoot dbRoot listed order key binding |
   (aDatabase isKindOf: PBDatabase) ifFalse: [
     ^ PBValidationError signal: 'PBTransaction: a PBDatabase was expected, not ' , aDatabase printString].
+  fields := self checkedAttribution: anAttribution.
   space := aDatabase space.
   record := space _snapshotRecord.
   spaceRoot := space _spaceRootAt: record.
@@ -356,12 +363,30 @@ PBTransaction class >> _on: aDatabase
   binding := listed isNil ifTrue: [nil]
     ifFalse: [space registries started: aDatabase name names: listed key: key origin: order last].
   ^ self basicNew _setDatabase: aDatabase record: record spaceRoot: spaceRoot root: dbRoot
-    listed: listed key: key origin: order last binding: binding.
+    listed: listed key: key origin: order last binding: binding attribution: fields.
 
-PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRoot root: aDatabaseRoot listed: aList key: aKey origin: anOrigin binding: aBinding
+"The checked fields of the attribution anAttribution gives a transaction (rc6 _checked_attribution,
+ transactions.py:598): nil for nil; a PBAttribution's fields (PBAttribution >> asDictionary); any other value
+ checked as PBAttribution class >> fields: checks it (a Dictionary, or an Array of Associations), PBValidationError
+ 'Invalid attribution: <problem>' with rc6's texts otherwise. Answered as an immutable PBFrozenDict, in
+ PBAttribution fieldOrder."
+PBTransaction class >> checkedAttribution: anAttribution
+  | record dict |
+  anAttribution isNil ifTrue: [^ nil].
+  record := (anAttribution isClassObject not and: [anAttribution isKindOf: PBAttribution])
+    ifTrue: [anAttribution]
+    ifFalse: [PBAttribution fields: anAttribution].
+  dict := record asDictionary.
+  ^ PBFrozenDict withAssociations: ((PBAttribution attributionFields select: [:name | dict includesKey: name])
+    collect: [:name | name -> (dict at: name)]) asArray.
+
+PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRoot root: aDatabaseRoot listed: aList key: aKey origin: anOrigin binding: aBinding attribution: aFieldsOrNil
   "Runs once, on a fresh instance. objects and mutables are read here, as
    ProtoBase's constructor reads them; the binding was taken just before (_on:)."
   bookkeeping isNil ifFalse: [^ PBUserError signal: 'PBTransaction is initialised once'].
+  attribution := aFieldsOrNil.
+  "The field versions the semantic layer binds (rc6 _semantic_versions): cell name -> record."
+  semanticVersions := Atom on: _PBNameMap empty.
   listed := aList.
   key := aKey.
   origin := anOrigin.
@@ -402,6 +427,84 @@ PBTransaction >> database
 PBTransaction >> committedVersion
   bookkeeping value state == #committed ifFalse: [^ nil].
   ^ built value.
+
+"The attribution this transaction's commit declares (rc6 Transaction.attribution, D75): a new Dictionary of
+ its fields at each call (agent, and on_behalf_of, activity, source when given), or nil. Answered in any
+ state, as rc6's property is."
+PBTransaction >> attribution
+  | out |
+  attribution isNil ifTrue: [^ nil].
+  out := Dictionary new.
+  attribution keysAndValuesDo: [:name :value | out at: name put: value].
+  ^ out.
+
+"=== the semantic layer's hooks (phase 5, Task 6) =============================="
+
+"The field version the semantic layer bound for the entity of the cell aName in this transaction, nil when
+ none (rc6 semantic_field_version, transactions.py:3596). PBUserError when the transaction is not active."
+PBTransaction >> semanticFieldVersion: aName
+  | map |
+  self _activeState.
+  map := semanticVersions value.
+  ^ (map includesKey: aName) ifTrue: [map at: aName] ifFalse: [nil].
+
+"Store aRecord as the field version of the cell aName when the one stored is anExpected (nil: none stored),
+ compared by identity; answer the one stored afterwards (rc6 set_semantic_field_version, transactions.py:3607,
+ a compare-and-set). PBUserError when the transaction is not active."
+PBTransaction >> setSemanticFieldVersion: aName expected: anExpected record: aRecord
+  | answer |
+  self _activeState.
+  semanticVersions swap: [:map | | current |
+    current := (map includesKey: aName) ifTrue: [map at: aName] ifFalse: [nil].
+    current == anExpected
+      ifTrue: [answer := aRecord. map _with: aName value: aRecord]
+      ifFalse: [answer := current. map]].
+  ^ answer.
+
+"The value of the root aName, one whose name starts with '__' (reserved for the format: the semantic
+ catalog, statements, reports, notes, the module list), in the version this transaction started from, nil
+ when absent: read outside the read set (rc6 reads its semantic roots from the transaction's base
+ _objects, R37: no application writes them). PBUserError when the transaction is not active."
+PBTransaction >> _reservedRoot: aName
+  self _activeState.
+  ^ objects getAt: aName.
+
+"Record the unit the notes of the entity of the cell aCellName depend on (rc6 _notes_unit,
+ transactions.py:4008): the key aCellName of __semanticNotes with the base entry's token, or the root
+ __semanticNotes absent while the root does not exist (a first note conflicts with another first note).
+ PBUserError when the transaction is not active."
+PBTransaction >> _recordNotesOf: aCellName
+  | table unit |
+  self _activeState.
+  table := objects getAt: '__semanticNotes'.
+  (table isClassObject not and: [table isKindOf: PBDictionary]) ifFalse: [
+    table isNil ifFalse: [^ self].
+    unit := self _rootUnit: '__semanticNotes'.
+    ^ self _observe: unit token: [PBTokens of: PBTxState missing]].
+  unit := PBUnit kind: #key root: '__semanticNotes' key: aCellName index: nil.
+  (self _readLog includes: unit) ifTrue: [^ self].
+  self _record: unit expected: (table _unitToken: #key key: aCellName).
+
+"The semantic session over this transaction (PBSemanticSession on: self, semsession.st; rc6 semantic(tr)): a new
+ session at each call."
+PBTransaction >> semanticSession
+  ^ PBSemanticSession on: self.
+
+"The semantic model of this transaction (PBModelView, model.st): a view over a new semantic session."
+PBTransaction >> model
+  ^ PBModelView on: self semanticSession.
+
+"Install the module aName in this transaction's version (rc6 install_module, transactions.py:3694): refused by
+ the write gate until phase 5, Task 7 (PBSemanticWriteGate, semgate.st)."
+PBTransaction >> installModule: aName
+  self _activeState.
+  ^ PBSemanticWriteGate check: #installModule in: nil for: nil.
+
+"Set the catalog object of aRegistryName (rc6 set_catalog_object, transactions.py:3922): refused by the write
+ gate until phase 5, Task 7."
+PBTransaction >> setCatalogObject: aRegistryName to: anObject
+  self _activeState.
+  ^ PBSemanticWriteGate check: #setCatalogObject in: nil for: nil.
 
 "A reference to the version this transaction reads (bytes; PBDatabase >> snapshotAt:, proto_db snapshot_ref)."
 PBTransaction >> snapshotRef
@@ -1173,8 +1276,18 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateO
   version := root version + 1.
   built swap: [:old | version].
   newRoot := PBDatabaseRoot objects: newObjects mutables: cells version: version
-    committedAt: (PBDatabaseRoot committedAfter: root committedAt) origin: root origin previous: root.
+    committedAt: (PBDatabaseRoot committedAfter: root committedAt) origin: root origin
+    attribution: self _attributionRecord previous: root.
   ^ PBSpaceRoot databases: (current databases _engineAt: database name put: newRoot) stamp: aStampOrNil previous: current.
+
+"The Attribution record the new version carries (rc6 _build_root, transactions.py:4683: Attribution(context=self,
+ **fields)), or nil when the transaction declares none: built under the root from the fields checked when the
+ transaction began, plain Strings, so no application code runs (P-C). Traced as { #attribution. self. whether
+ the space root is held }."
+PBTransaction >> _attributionRecord
+  attribution isNil ifTrue: [^ nil].
+  database space _traceCommit: { #attribution. self. PBRootHeld isHeld }.
+  ^ PBAttribution withFields: (Dictionary new addAll: attribution associations; yourself).
 
 "{ the root map. the cell map } of the PBDatabaseRoot aRoot with this transaction's writes applied as aLog
  says (rc6 _applied_maps): each written root set as written or, a linked write, its intentions reapplied
@@ -1502,8 +1615,22 @@ PBTransaction >> printOn: aStream
 
 "A new PBTransaction on the database's current version."
 PBDatabase >> newTransaction
+  ^ self newTransactionAttributedTo: nil.
+
+"A new PBTransaction on the database's current version whose commit declares anAttribution (rc6
+ new_transaction(attribution=), D75): a PBAttribution, its fields (a Dictionary, or an Array of Associations,
+ as PBAttribution class >> fields: takes them) or nil for none; anything else is PBValidationError 'Invalid
+ attribution: <problem>' with rc6's texts (PBTransaction class >> checkedAttribution:)."
+PBDatabase >> newTransactionAttributedTo: anAttribution
   space _checkOpen.
-  ^ PBTransaction _on: self.
+  ^ PBTransaction _on: self attribution: anAttribution.
+
+"Backfill the data of the migration statement aStatementId, in batches of aBatch, each commit declaring
+ anAttribution (rc6 migrations.backfill, semantic/migrations.py:1848): refused by the write gate until phase 5,
+ Task 15 (PBSemanticWriteGate, semgate.st)."
+PBDatabase >> backfill: aStatementId attributedTo: anAttribution batch: aBatch
+  space _checkOpen.
+  ^ PBSemanticWriteGate check: #backfill in: nil for: nil.
 
 "The value of this cell in aTransaction (ProtoBase MutableObject.get):
  aTransaction getMutable: name."
@@ -1528,13 +1655,14 @@ PBMutableObject >> get: aTransaction
  exactly when an exception unwinds the block, and committed otherwise,
  including a ^ taken after a resumed exception."
 PBDatabase >> newTransactionDo: aBlock
-  ^ self _transactionDo: aBlock caller: nil willRetry: false.
+  ^ self _transactionDo: aBlock caller: nil willRetry: false attribution: nil.
 
 "newTransactionDo: aBlock as an attempt of run: by aCaller (nil: not one) that retries a conflict
- when aBoolean (PBTransaction >> _runAs:willRetry:)."
-PBDatabase >> _transactionDo: aBlock caller: aCaller willRetry: aBoolean
+ when aBoolean (PBTransaction >> _runAs:willRetry:), its commit declaring the checked attribution fields
+ aFieldsOrNil."
+PBDatabase >> _transactionDo: aBlock caller: aCaller willRetry: aBoolean attribution: aFieldsOrNil
   | tr inFlight |
-  tr := self newTransaction.
+  tr := self newTransactionAttributedTo: aFieldsOrNil.
   aCaller isNil ifFalse: [tr _runAs: aCaller willRetry: aBoolean].
   inFlight := false.
   ^ [[aBlock value: tr] on: Exception do: [:e | | answer |
@@ -1560,6 +1688,10 @@ PBDatabase class >> backoffFor: anAttempt low: aLow high: aHigh random: aRandom
 PBDatabase >> run: aBlock
   ^ self run: aBlock retries: 10 backoff: #(1 200).
 
+"run: aBlock retries: 10 backoff: #(1 200) attributedTo: anAttribution."
+PBDatabase >> run: aBlock attributedTo: anAttribution
+  ^ self run: aBlock retries: 10 backoff: #(1 200) attributedTo: anAttribution.
+
 "run: aBlock retries: n backoff: #(1 200)."
 PBDatabase >> run: aBlock retries: aCount
   ^ self run: aBlock retries: aCount backoff: #(1 200).
@@ -1583,7 +1715,14 @@ PBDatabase >> run: aBlock retries: aCount
  conflict's unit. its text }, so a run whose retries all conflicted tells whether they were held retries and
  on which unit."
 PBDatabase >> run: aBlock retries: aCount backoff: aBackoff
-  | low high random caller |
+  ^ self run: aBlock retries: aCount backoff: aBackoff attributedTo: nil.
+
+"run: aBlock retries: aCount backoff: aBackoff, every attempt's commit declaring anAttribution (rc6
+ Database.run(attribution=), transactions.py:2936-2955): the attribution is checked once, before the first
+ attempt and after the checks of aCount and aBackoff (PBTransaction class >> checkedAttribution:), so an invalid
+ one runs no attempt."
+PBDatabase >> run: aBlock retries: aCount backoff: aBackoff attributedTo: anAttribution
+  | low high random caller fields |
   (aCount isInteger and: [aCount >= 0]) ifFalse: [
     ^ PBValidationError signal: 'run: retries must be a non-negative Integer, not ' , aCount printString].
   ((aBackoff isKindOf: SequenceableCollection) and: [aBackoff size = 2]) ifFalse: [
@@ -1593,12 +1732,13 @@ PBDatabase >> run: aBlock retries: aCount backoff: aBackoff
   high := aBackoff last.
   ((low isNumber and: [high isNumber]) and: [low >= 0 and: [high >= low]]) ifFalse: [
     ^ PBValidationError signal: 'run: backoff must satisfy 0 <= low <= high, not ' , aBackoff printString].
+  fields := PBTransaction checkedAttribution: anAttribution.
   random := Random new.
   caller := Object new.
   0 to: aCount do: [:attempt | | failed held value |
     failed := false.
     held := false.
-    value := [[self _transactionDo: aBlock caller: caller willRetry: attempt < aCount] on: PBConflictError do: [:conflict |
+    value := [[self _transactionDo: aBlock caller: caller willRetry: attempt < aCount attribution: fields] on: PBConflictError do: [:conflict |
         space _traceCommit: { #attempt. self name. attempt. conflict permitHeld. conflict unit. conflict messageText }.
         attempt = aCount ifTrue: [conflict pass].
         failed := true.

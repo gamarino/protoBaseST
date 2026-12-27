@@ -32,7 +32,7 @@ ScriptedDb >> setScript: anAtom trace: aTrace
   trace := aTrace.
 "One attempt: the next outcome of the script (#held, #conflict, #error, #ok), recorded with its
  caller and willRetry."
-ScriptedDb >> _transactionDo: aBlock caller: aCaller willRetry: aBoolean
+ScriptedDb >> _transactionDo: aBlock caller: aCaller willRetry: aBoolean attribution: aFieldsOrNil
   | next |
   next := script value first.
   script swap: [:old | old allButFirst].

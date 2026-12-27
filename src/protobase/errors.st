@@ -190,8 +190,13 @@ PBLockingError class >> defaultCode ^ 70000.
 PBConflictError class >> defaultCode ^ 70100.
 PBTimeoutError class >> defaultCode ^ 70200.
 
-"The text of the P4-19 gate (phase 4, Task 17; decision P4-92): the refusal of a write proto_db v2.0.0rc6
- checks in its semantic layer, aCheck naming that check (its rc6 path:line), which protoBaseST writes from
- phase 5."
-PBNotSupportedError class >> semanticGateText: aCheck
-  ^ 'This write is checked by the semantic layer in proto_db (' , aCheck , '); protoBaseST writes the semantic layer from phase 5 (0.7.0)'.
+"The text of the write gate's refusal (PBSemanticWriteGate, semgate.st; decision P5-2, pre-flight F21): a write
+ proto_db v2.0.0rc6 checks in its semantic layer, aCheck naming that check (its rc6 path:line). aTaskOrReason is
+ the phase-5 task that ports the check (an Integer) or, for a key left refused at release (Task 19), the reason
+ it stays refused (a String)."
+PBNotSupportedError class >> semanticGateText: aCheck task: aTaskOrReason
+  | head |
+  head := 'This write is checked by the semantic layer in proto_db (' , aCheck , '); protoBaseST refuses it'.
+  ^ aTaskOrReason isInteger
+    ifTrue: [head , ' until phase 5, Task ' , aTaskOrReason printString , ', ports that check']
+    ifFalse: [head , ': ' , aTaskOrReason].

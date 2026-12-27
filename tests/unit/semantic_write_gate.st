@@ -1,4 +1,4 @@
-"EXPECT: ok 0"
+"EXPECT: ok 85"
 "The feature-scoped write gate (decision P5-2; plan phase 5, Task 6; pre-flight F1, F2, F6, F21, F22), and the
  writes of records of formats 5 and 8 (phase 5, Task 5; pre-flight F28).
 
@@ -129,7 +129,7 @@ expected := { 'm.Plain' -> #(). 'm.Abstract' -> #('abstract'). 'm.Sub' -> #('abs
   'm.DataExt' -> #('dataExtensions'). 'm.Unknown' -> #() }.
 c that: 'the features a write reaches: those of the type and its ancestors, and a disjointness either side declares'
   is: (expected collect: [:a | a key -> ((PBSemanticWriteGate featuresReachedBy: #create in: model for: a key)
-    collect: [:k | PBSemanticWriteGate keyName: k]) asArray]) asArray
+    collect: [:k | k first asString]) asArray]) asArray
   equals: expected.
 c that: 'a write with no type (an audit, an install) reaches no feature'
   is: (PBSemanticWriteGate featuresReachedBy: #audit in: model for: nil) size equals: 0.
@@ -156,9 +156,9 @@ c that: 'a statement of no known kind (an unknown id) needs every kind of its op
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   "A failing check before the skip fails the file: only what was not run is a skip."
-  c report = 'ok 0' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report = 'ok 14' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 0 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 71 checks not run' displayNl.
   Smalltalk exit: 0].
 "The statement kinds, from rc6 itself (statements.py STATEMENT_KINDS :111)."
 kinds := json parse: (OSProcess run: 'bash' arguments: { '-c'.
