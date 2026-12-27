@@ -11,7 +11,8 @@
  PBModuleDirectory >> allowing:): a module outside the allowed set is rc6's PBValidationError, a module the
  directory has no Smalltalk version of rc6's PBNotSupportedError (the unimportable module). rc6's _writes seam (an
  application value written into a reserved root) is RawWriter, a PBTransaction subclass whose rawWrite:value:
- bypasses the reserved-name check. The work directory is a new mktemp -d under $WORK/scratch when WORK is set,
+ bypasses the reserved-name check. The concurrent rows, and the trace of where a commit compiles
+ declarations (test_the_commit_builds_the_registry_before_its_lock_step), are in registry_install_concurrency.st. The work directory is a new mktemp -d under $WORK/scratch when WORK is set,
  else under ../interop/out; it is left for the caller."
 Import from: 'protobase'.
 Import from: '_check'.
@@ -22,17 +23,6 @@ Import from: 'protobase/modules/erp_crm'.
 PBTransaction subclass: #RawWriter.
 RawWriter >> rawWrite: aName value: aValue
   bookkeeping swap: [:st | st checkActive withWrite: aName value: aValue].
-
-"A module directory that records, at every declaration it compiles, whether the space root is held."
-PBModuleClassDirectory subclass: #TracingDirectory instanceVariableNames: 'trace'.
-TracingDirectory class >> on: anAtom
-  ^ (self basicNew _setClasses: nil) _setTrace: anAtom.
-TracingDirectory >> _setTrace: anAtom
-  trace := anAtom.
-  ^ self.
-TracingDirectory >> declarationNamed: aName
-  trace swap: [:old | old , { aName -> PBRootHeld isHeld }].
-  ^ super declarationNamed: aName.
 
 | c scratch fresh open textOf look installed versions space db tr tr2 first second pending catalog lead kept current
   refused before entries dir s1 s2 partner thing fresh2 view trace calls parent child newer loaded pair top level
@@ -385,7 +375,6 @@ c that: 'test_the_lock_step_refuses_to_build'
 tr abort.
 space close.
 
-trace := Atom on: #().
 storageDir := fresh value.
 space := open value: storageDir.
 db := space newDatabase: 'db'.

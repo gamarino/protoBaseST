@@ -38,7 +38,8 @@
  tests/conformance, the module files src/protobase/modules/erp_*.st and acme_*.st the corpus lists, and
  examples/model/_erp_python_rule.st, and the two modules the corpus declares inside chapter scripts, library_model and
  erp_priced, from their test fixtures tests/fixtures/modules/library_model.st and erp_priced.st (gate answer Q4,
- decision P3-30; not shipped: no file of src/ imports them)."
+ decision P3-30; not shipped: no file of src/ imports them), and rc6's plain registry fixtures reg7_* and reg8_*
+ (tests/fixtures/modules/reg_fixtures.st, phase 5 Task 7: the spaces st_install_to_py.sh writes list them)."
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
 Import from: '_rc6_catalog_fixture'.
@@ -57,6 +58,7 @@ Import from: 'protobase/modules/acme_delivery'.
 Import from: '_erp_python_rule'.
 Import from: 'library_model'.
 Import from: 'erp_priced'.
+Import from: 'reg_fixtures'.
 Import from: '_rc6_typed_args'.
 
 | json args handlers kinds space databases sessions requests out |

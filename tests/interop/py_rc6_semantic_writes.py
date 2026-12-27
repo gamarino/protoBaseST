@@ -265,7 +265,10 @@ def run_kit(target: str) -> int:
 
 def _env() -> dict:
     env = dict(os.environ)
-    env["PYTHONPATH"] = os.pathsep.join([ARCHIVE, os.path.join(ARCHIVE, "examples", "tutorial"), HERE])
+    # The caller's PYTHONPATH follows the fixed entries: a module a swept space lists is imported from it
+    # (st_semantic_to_py.sh --written; phase 5 Task 7's rc6 fixture modules), and it never shadows them.
+    caller = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
+    env["PYTHONPATH"] = os.pathsep.join([ARCHIVE, os.path.join(ARCHIVE, "examples", "tutorial"), HERE, *caller])
     env["PYTHONHASHSEED"] = "0"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env

@@ -1,4 +1,4 @@
-"EXPECT: ok 48"
+"EXPECT: ok 51"
 "Concurrent installs of registry modules and the add-if-absent merges of the reserved registry roots (phase 5,
  Task 7; decision P5-28; precondition rule R37: the reserved roots keep their merge, outside the read set).
  Ported from proto_db v2.0.0rc6 tests/unit/test_registry_roots.py (the concurrent rows),
@@ -39,6 +39,26 @@ InstallTracingDirectory >> _setTrace: anAtom
 InstallTracingDirectory >> declarationNamed: aName
   trace swap: [:old | old , { aName -> PBRootHeld isHeld }].
   ^ super declarationNamed: aName.
+
+"A transaction whose pre-pass is followed, once, by a block (a concurrent commit between the pre-pass and the lock
+ step, so the build under the root runs on a root the pre-pass never read), and that counts the rounds its commit
+ compiled declarations outside the root in."
+PBTransaction subclass: #InstallRacedTransaction instanceVariableNames: 'after rounds'.
+InstallRacedTransaction >> after: aBlock
+  after := Atom on: aBlock.
+  rounds := Atom on: 0.
+InstallRacedTransaction >> rounds
+  ^ rounds value.
+InstallRacedTransaction >> _prepass: aCatchUps
+  | candidate block |
+  candidate := super _prepass: aCatchUps.
+  block := after value.
+  after swap: [:old | nil].
+  block isNil ifFalse: [block value].
+  ^ candidate.
+InstallRacedTransaction >> _compileDeclarationsOfCurrentList
+  rounds swap: [:n | n + 1].
+  ^ super _compileDeclarationsOfCurrentList.
 
 "An installer actor: installs aName and writes its own root, then commits directly (never retried), answering 'ok'
  or the error; or, through run: with retries, answering 'ok' or the error."
@@ -234,6 +254,19 @@ modes do: [:m |
   c that: 'test_a_catalog_update_and_a_concurrent_install_of_another_name_both_land [' , m , ']'
     is: { answers. first. look value: db value: [:t | { (t catalogObject: 'reg7.Partner') at: 'note'. (t catalogObject: 'reg7.Only_b') notNil }] }
     equals: { #('no error' 'no error' 'no error' 'no error'). { 'v2'. true }. { 'v3'. true } }.
+  (mode at: 3) value.
+
+  "=== a concurrent install between the pre-pass and the lock step (rc6 _commit_registry under the lock with
+   imports=False, then _import_for_commit outside it and the lock step again, review I-1): the merge under the root
+   needs a declaration the commit never compiled; it is compiled outside the root and the commit lands ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  t1 := InstallRacedTransaction _on: db.
+  t1 after: [peer run: [:t | t installModule: 'reg7_b']].
+  t1 installModule: 'reg7_a'.
+  answers := { textOf value: [t1 commit]. t1 rounds }.
+  c that: 'a concurrent install between the pre-pass and the lock step: its declarations are compiled outside the root, then the commit lands ['
+      , m , ']'
+    is: { answers. installed value: db } equals: { { 'no error'. 1 }. #('base' 'reg7_b' 'reg7_a') }.
   (mode at: 3) value.
 
   "=== test_concurrent_installs_land_without_conflicts (8 actors, two per module, one base) ==="

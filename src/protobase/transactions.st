@@ -1573,14 +1573,15 @@ PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
 "Checks that the merged module list aNames builds a registry, from the declarations this transaction compiled
  (rc6 _commit_registry, imports=False): _PBDeclarationsNeeded when it lacks one (the commit compiles them outside
  the root and runs its lock step again); a list that does not build is the error of the union
- (_unionConflict:error:). Engine code: the allowed set is a list of names, PBRegistry _build:declarations: reads
- compiled declarations only."
+ (_unionConflict:error:). Engine code: PBRegistry _build:declarations: reads compiled declarations only, and the
+ module directory is never called here (a directory is replaceable, so its methods are not engine code): every
+ declaration the install state holds was compiled by _declarations:in:over:, which checked its name against the
+ allowed set outside the root."
 PBTransaction >> _commitRegistry: aNames
   | found |
   found := installs value declarations.
   (aNames allSatisfy: [:each | found includesKey: each]) ifFalse: [^ _PBDeclarationsNeeded new signal: 'declarations needed'].
-  [aNames do: [:each | database space moduleDirectory checkAllowed: each explicit: false].
-   PBRegistry _build: (PBRegistry _checkList: aNames) declarations: found]
+  [PBRegistry _build: (PBRegistry _checkList: aNames) declarations: found]
     on: PBDBError do: [:e | ^ (self _unionConflict: aNames error: e) signal].
 
 "The error of a merged list aNames that cannot be built because of anError (rc6 _union_conflict, review N-4): a
