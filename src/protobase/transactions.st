@@ -512,6 +512,22 @@ PBTransaction >> model
  _PBInstallState and merged add-if-absent into the registry roots at commit (_mergedRegistryInto:current:,
  from _appliedOn:log:), against the roots current then, never through the read set."
 
+"The install state staging reads (installModule:, catalogObject:, setCatalogObject:to:): the current one, or, once
+ the commit froze it (_freezeInstalls, right after #preparing), the ended-transaction PBUserError. A staging step
+ that read the state before the freeze fails its compare-and-set against the frozen one, reads again and is refused
+ here: an install either is in the value the commit publishes or is refused, never lost (review fix round 1)."
+PBTransaction >> _stagingState
+  | state |
+  state := installs value.
+  state isFrozen ifTrue: [self _activeState. ^ PBUserError signal: 'The transaction is committing; start a new one'].
+  ^ state.
+
+"The commit's start (_commitThrough:, after the #preparing swap): the install state is frozen, so every later read
+ of it by the commit (the intention test, the pre-pass, the build, the written atoms, the adoption) reads one value,
+ and staging is refused from here on."
+PBTransaction >> _freezeInstalls
+  installs swap: [:current | current frozen].
+
 "Install the registry module aName at commit, with the dependencies the list lacks (rc6 install_module,
  transactions.py:3694). The modules reachable from aName through their depends are looked up in the space's
  module directory (their declarations compiled now, outside every lock, and kept by the transaction for its
@@ -533,7 +549,7 @@ PBTransaction >> installModule: aName
   PBSemanticWriteGate check: #installModule in: nil for: nil.
   directory := database space moduleDirectory.
   [true] whileTrue: [| state installed plan additions introduced candidate stored registry found catalog news |
-    state := installs value.
+    state := self _stagingState.
     installed := self _installedNamesIn: state.
     plan := PBInstallPlan for: aName installed: installed modules: directory.
     additions := plan first.
@@ -610,7 +626,7 @@ PBTransaction >> catalogObject: aName
   PBModuleDeclaration _checkName: aName what: 'A registry name'.
   self _activeState.
   [true] whileTrue: [| state new update |
-    state := installs value.
+    state := self _stagingState.
     new := state newFor: aName.
     new isNil
       ifTrue: [
@@ -643,7 +659,7 @@ PBTransaction >> setCatalogObject: aName to: anObject
         , (PBCodec _pyRepr: aName) , ' among its parents'].
   self _activeState.
   [true] whileTrue: [| state next |
-    state := installs value.
+    state := self _stagingState.
     (state newFor: aName) notNil
       ifTrue: [next := state replacingNew: aName with: anObject]
       ifFalse: [| catalog existing |
@@ -1096,6 +1112,7 @@ PBTransaction >> commit
 PBTransaction >> _commitThrough: aBlock
   | st committed space unknown |
   bookkeeping swap: [:current | st := current checkActive. current withState: #preparing].
+  self _freezeInstalls.
   committed := false.
   unknown := false.
   space := database space.
@@ -1560,6 +1577,7 @@ PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
   | state out merged catalog |
   state := installs value.
   out := anObjects.
+  state additions isEmpty ifFalse: [self _checkSemanticCatalogIn: aCurrentObjects].
   merged := PBRegistryMerge mergedModuleList: (PBRegistryRoots modulesIn: aCurrentObjects) additions: state additions.
   merged isNil ifFalse: [| names |
     names := merged names.
@@ -1569,6 +1587,24 @@ PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
     given: state given updates: state updates.
   catalog isNil ifFalse: [out := out _engineAt: PBRegistryRoots catalogRoot put: catalog].
   ^ out.
+
+"The semantic catalog at publication (rc6 _merged_semantic_catalog, run at commit whenever the transaction installs,
+ transactions.py:4136-4137, :4160-4167): installModule: checked the installs against the catalog of this
+ transaction's snapshot (F11: an install whose commit would write the catalog is refused, naming Task 8); when the
+ __semanticCatalog of aCurrentObjects, the root the build runs on, is not the snapshot's (a concurrent commit
+ installed a module with semantic declarations, or changed the catalog), that check no longer holds, and the list
+ this commit would publish may be one the stored catalog does not cover (rc6 readers then refuse the database,
+ store.py:558). A retryable PBConflictError on the root __semanticCatalog, as if this transaction had read it: the
+ retry's installModule: sees the catalog and states the real refusal. Engine code: a token comparison, no message
+ to either value (P-C)."
+PBTransaction >> _checkSemanticCatalogIn: aCurrentObjects
+  | name current base |
+  name := PBCatalogItems catalogRoot.
+  current := aCurrentObjects getAt: name default: PBTxState missing.
+  base := objects getAt: name default: PBTxState missing.
+  (PBTokens same: (PBTokens of: base) as: (PBTokens of: current)) ifTrue: [^ self].
+  ^ (self _conflict: 'Root ' , (PBCodec repr: name) , ' of database ' , (PBCodec repr: database name)
+    , ' was changed by a concurrent commit' unit: (self _rootUnit: name)) signal.
 
 "Checks that the merged module list aNames builds a registry, from the declarations this transaction compiled
  (rc6 _commit_registry, imports=False): _PBDeclarationsNeeded when it lacks one (the commit compiles them outside

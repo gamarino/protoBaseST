@@ -1,4 +1,4 @@
-"EXPECT: ok 41"
+"EXPECT: ok 43"
 "Installing registry modules, the catalog objects, the allowed set and the reads of the installing transaction
  (phase 5, Task 7; decision P5-28). Ported from proto_db v2.0.0rc6 tests/unit/test_registry_roots.py,
  test_base_module.py, test_registry_modules.py, test_registry_database.py, test_dbobject_parents.py,
@@ -23,6 +23,39 @@ Import from: 'protobase/modules/erp_crm'.
 PBTransaction subclass: #RawWriter.
 RawWriter >> rawWrite: aName value: aValue
   bookkeeping swap: [:st | st checkActive withWrite: aName value: aValue].
+
+"A transaction whose commit, once in #preparing, tries to stage installs and catalog changes (what a concurrent
+ caller of the same transaction could do then): their answers are kept."
+PBTransaction subclass: #PreparingInstall instanceVariableNames: 'attempts'.
+PreparingInstall >> attempts
+  ^ attempts value.
+PreparingInstall >> _prepareCommit
+  | texts |
+  texts := { [self installModule: 'reg7_a'. 'no error']. [self setCatalogObject: 'reg7.Partner' to: (PBObject withAll: #() parents: #('reg7.Partner')). 'no error'] }
+    collect: [:each | each on: Error do: [:e | e return: e class name asString , ': ' , e messageText]].
+  attempts := Atom on: texts.
+  ^ super _prepareCommit.
+
+"A transaction whose install read its state before a commit of the same transaction started and stages after: the
+ commit's first two steps (#preparing, the freeze) run in the install's last window, after its final active check
+ and before its compare-and-set (the second _activeState after _installedNamesIn:, the first being the stored
+ catalog's read), as a concurrent commit would interleave there."
+PBTransaction subclass: #RacingInstall instanceVariableNames: 'race'.
+RacingInstall >> arm
+  race := Atom on: #armed.
+RacingInstall >> _installedNamesIn: aState
+  (race notNil and: [race value == #armed]) ifTrue: [race swap: [:old | 0]].
+  ^ super _installedNamesIn: aState.
+RacingInstall >> _activeState
+  | answer |
+  answer := super _activeState.
+  (race notNil and: [race value isInteger]) ifTrue: [
+    race swap: [:n | n + 1].
+    race value = 2 ifTrue: [
+      race swap: [:old | #done].
+      bookkeeping swap: [:current | current withState: #preparing].
+      self _freezeInstalls]].
+  ^ answer.
 
 | c scratch fresh open textOf look installed versions space db tr tr2 first second pending catalog lead kept current
   refused before entries dir s1 s2 partner thing fresh2 view trace calls parent child newer loaded pair top level
@@ -85,6 +118,25 @@ db run: [:t | t setRootObject: 'x' value: 10].
 c that: 'test_installing_transaction_keeps_its_own_ordinary_conflicts'
   is: { textOf value: [tr commit]. installed value: db }
   equals: { 'PBConflictError: Root ''x'' of database ''db'' was changed by a concurrent commit (unit ROOT)'. #() }.
+space close.
+
+"=== installs frozen when the commit starts (review fix round 1) ==="
+space := open value: fresh value.
+db := space newDatabase: 'db'.
+tr := PreparingInstall _on: db.
+tr installModule: 'reg7_base'.
+tr commit.
+c that: 'an install or a catalog update staged once the commit is preparing is refused, and the commit publishes its own'
+  is: { tr attempts. installed value: db. look value: db value: [:t | t catalogObject: 'reg7.Only_a'] }
+  equals: { #('PBUserError: The transaction is preparing; start a new one' 'PBUserError: The transaction is preparing; start a new one').
+    #('base' 'reg7_base'). nil }.
+tr := RacingInstall _on: db.
+tr installModule: 'reg7_contacts'.
+before := tr _installState.
+tr arm.
+c that: 'an install whose state was read before the commit froze it fails its swap and is refused; the frozen value is the one staged'
+  is: { textOf value: [tr installModule: 'reg7_crm']. tr _installState isFrozen. tr _installState names. tr _installState additions = before additions }
+  equals: { 'PBUserError: The transaction is preparing; start a new one'. true. #('reg7_contacts'). true }.
 space close.
 
 "=== refusals ==="

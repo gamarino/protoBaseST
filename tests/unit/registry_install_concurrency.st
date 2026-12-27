@@ -1,4 +1,4 @@
-"EXPECT: ok 51"
+"EXPECT: ok 54"
 "Concurrent installs of registry modules and the add-if-absent merges of the reserved registry roots (phase 5,
  Task 7; decision P5-28; precondition rule R37: the reserved roots keep their merge, outside the read set).
  Ported from proto_db v2.0.0rc6 tests/unit/test_registry_roots.py (the concurrent rows),
@@ -70,7 +70,7 @@ Installer >> run: aDatabase installing: aName root: aRoot value: aValue
   ^ [aDatabase run: [:t | t installModule: aName. t setRootObject: aRoot value: aValue] retries: 10000 backoff: #(1 50). 'ok']
     on: Error do: [:e | e return: { e class name. e messageText }].
 
-| c scratch fresh textOf look installed modes newMode mode space db peer close first second reader installer writer
+| shapeOf c scratch fresh textOf look installed modes newMode mode space db peer close first second reader installer writer
   updater t1 t2 late answers txs kept results trace dir s1 s2 db1 db2 names finalOf modules |
 c := Check new.
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
@@ -269,6 +269,25 @@ modes do: [:m |
     is: { answers. installed value: db } equals: { { 'no error'. 1 }. #('base' 'reg7_b' 'reg7_a') }.
   (mode at: 3) value.
 
+  "=== the semantic catalog checked at publication (rc6 _merged_semantic_catalog at commit, transactions.py:4136-4137,
+   :4160-4167; review fix round 1): a concurrent commit writes __semanticCatalog between this commit's pre-pass and
+   its lock step; installModule: checked the snapshot's (none), so the build under the root conflicts on that root
+   and nothing of the install lands. (A raw value: protoBaseST writes no catalog before Task 8; st_install_to_py.sh
+   runs the same race with rc6 writing a real one, and the retry refused naming Task 8.) ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  t1 := InstallRacedTransaction _on: db.
+  t1 after: [writer := InstallRawWriter _on: peer.
+    writer rawWrite: '__semanticCatalog' value: (PBObject withAll: { 'kind' -> 'a catalog' }).
+    writer commit].
+  t1 installModule: 'reg7_a'.
+  answers := { textOf value: [t1 commit]. t1 rounds }.
+  c that: 'a semantic catalog written between the pre-pass and the lock step: the install conflicts on it, nothing lands ['
+      , m , ']'
+    is: { answers. installed value: db. look value: db value: [:t | t getRootObject: '__catalog'] }
+    equals: { { 'PBConflictError: Root ''__semanticCatalog'' of database ''db'' was changed by a concurrent commit (unit ROOT)'. 0 }.
+      #(). nil }.
+  (mode at: 3) value.
+
   "=== test_concurrent_installs_land_without_conflicts (8 actors, two per module, one base) ==="
   mode := newMode value: m. space := mode first. db := space openDatabase: 'db'.
   modules := #('reg7_a' 'reg7_b' 'reg7_c' 'reg7_d').
@@ -279,11 +298,17 @@ modes do: [:m |
   finalOf := [:aDb :aPrefix | look value: aDb value: [:t | | list |
     list := t installedModules.
     { list first. (list allButFirst asArray sort: [:a :b | a <= b]).
-      (#('reg7.Only_a' 'reg7.Only_b' 'reg7.Only_c' 'reg7.Only_d' 'reg7.Shared' 'base') collect: [:n | ((t catalogObject: n) ifNil: [n , ' missing'] ifNotNil: [:o | o _persistedParents asArray = { n }])]) asArray.
+      (#('reg7.Only_a' 'reg7.Only_b' 'reg7.Only_c' 'reg7.Only_d' 'reg7.Shared' 'base') collect: [:n | ((t catalogObject: n) ifNil: [n , ' missing'] ifNotNil: [:o | { o _persistedParents asArray = { n }. o _oid }])]) asArray.
       ((0 to: 7) collect: [:i | t getRootObject: aPrefix , i printString]) asArray }]].
+"finalOf's catalog part is { parents are the name. oid } per name (rc6 _check_final compares the oids across
+   storage instances); shapeOf keeps the parents flags only, to compare with the expected shape."
+  shapeOf := [:aFinal | { aFinal first. aFinal at: 2.
+    ((aFinal at: 3) collect: [:each | each isArray ifTrue: [each first] ifFalse: [each]]) asArray. aFinal at: 4 }].
   c that: 'test_concurrent_installs_land_without_conflicts [' , m , ']'
-    is: { results asArray. finalOf value: db value: 'thread' }
-    equals: { Array new: 8 withAll: 'ok'. { 'base'. modules. Array new: 6 withAll: true. (0 to: 7) asArray } }.
+    is: { results asArray. shapeOf value: (finalOf value: db value: 'thread'). db history size }
+    equals: { Array new: 8 withAll: 'ok'. { 'base'. modules. Array new: 6 withAll: true. (0 to: 7) asArray }.
+      "rc6: THREADS + 1; in the cluster mode the read (look) committed its 'sync' root once first"
+      m = 'cluster' ifTrue: [10] ifFalse: [9] }.
   (mode at: 3) value].
 
 "=== two storage instances over one directory (standalone and group) ==="
@@ -320,7 +345,7 @@ modes do: [:m |
     Installer new asActor run: (i even ifTrue: [db1] ifFalse: [db2]) installing: (modules at: i \\ 4 + 1) root: 't' , i printString value: i])
     collect: [:f | [f waitWithin: 120000] on: Error do: [:e | e return: { #hung. e class name }]].
   c that: 'test_installs_from_two_storage_instances_all_land [' , m , ']'
-    is: { results asArray. (finalOf value: db1 value: 't') = (finalOf value: db2 value: 't'). (finalOf value: db1 value: 't') }
+    is: { results asArray. (finalOf value: db1 value: 't') = (finalOf value: db2 value: 't'). shapeOf value: (finalOf value: db1 value: 't') }
     equals: { Array new: 8 withAll: 'ok'. true. { 'base'. modules. Array new: 6 withAll: true. (0 to: 7) asArray } }.
   s1 close. s2 close].
 

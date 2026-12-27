@@ -55,6 +55,9 @@ towards 0.7.0. Entries are per task, newest first.
   declarations) stays refused, naming Task 8. New tests: `tests/unit/registry_install.st`,
   `tests/unit/registry_install_concurrency.st` (three modes), `tests/interop/st_install_to_py.sh` (both ways with
   rc6); the fixtures `tests/fixtures/modules/reg_fixtures.st` (rc6's reg7 and reg8 modules).
+  Fix round 1 (decision P5-29): the commit of an install conflicts when `__semanticCatalog` changed since its
+  snapshot (rc6 checks the catalog at publication), and the install state is frozen when the commit starts, so an
+  install racing its own transaction's commit is refused, never lost.
 
 - **The write gate, sessions over transactions, attributed commits** (phase 5, Task 6; decision P5-27).
   `PBSemanticWriteGate` (`src/protobase/semgate.st`): one constant table of every S5-W write operation, every

@@ -9,7 +9,10 @@
 #      reg7_b on top, and protoBaseST reads the list rc6 merged and the space is checked again.
 #   2. over-rc6: rc6 writes a space (reg7_crm, the record); protoBaseST reads it and installs reg7_a on top; rc6 reads
 #      it, and st_semantic_to_py.sh --written checks it.
-#   3. semantic: the installs of erp_crm, acme_sales and acme_delivery (modules with semantic contributions) are
+#   3. raced: rc6 installs erp_model (writing the semantic catalog) between a protoBaseST commit's pre-pass and its
+#      lock step; the commit conflicts on __semanticCatalog (the catalog checked at publication), the retry's install
+#      is refused naming Task 8, and rc6 reads the database.
+#   4. semantic: the installs of erp_crm, acme_sales and acme_delivery (modules with semantic contributions) are
 #      refused naming Task 8 (F11: Task 7 writes no semantic catalog), nothing written.
 # rc6's fixture modules are read from ../ProtoBase at the tag (git archive, read only) into the work directory, and
 # imported by their top-level names. Prints 'ok: ...' or 'FAIL: ...' per step, then a summary; exit 0 when none
@@ -85,6 +88,15 @@ step "over-rc6: protoBaseST reads rc6's space and installs reg7_a on top" ST ove
 step "over-rc6: protoBaseST reads its install" ST check "$space" base reg7_base reg7_contacts reg7_crm reg7_a
 step "over-rc6: rc6 reads protoBaseST's install" PYRC6 check "$space" base reg7_base reg7_contacts reg7_crm reg7_a
 step "over-rc6: rc6's verifier, the dumps and the sweeps; no semantic catalog" written "$space" over-rc6
+
+# The catalog checked at publication (review fix round 1): rc6 installs a module with semantic declarations
+# between protoBaseST's pre-pass and its lock step; the commit conflicts, and rc6 still reads the database.
+space="$TMP/raced"
+TUTORIAL="$HERE/.venv-rc6/protobase/examples/tutorial"
+step "raced: rc6 writes the semantic catalog between protoBaseST's pre-pass and lock step: a conflict, then Task 8" \
+    ST raced "$space" env "PYTHONPATH=$PYTHONPATH_RC6:$MODULES:$TUTORIAL" "$PY_RC6" "$HERE/py_rc6_install.py" semantic-install "$space"
+step "raced: rc6 reads the database, its catalog covering the list" \
+    env PYTHONPATH="$PYTHONPATH_RC6:$MODULES:$TUTORIAL" "$PY_RC6" "$HERE/py_rc6_install.py" semantic-check "$space" base erp_model
 
 step "semantic: the installs of erp_crm, acme_sales and acme_delivery are refused naming Task 8" ST semantic "$TMP/semantic"
 

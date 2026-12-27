@@ -17,6 +17,9 @@ decision P5-28).
                        builds only allowed modules, base exempt unless installed explicitly
   _PBInstallState      what a transaction's installs and catalog changes hold until its commit: immutable, kept
                        in an Atom of the transaction
+  _PBFrozenInstallState
+                       the state frozen when the commit starts (#preparing): the one value the commit publishes;
+                       staging on it is refused as on an ended transaction
   _PBDeclarationsNeeded
                        the internal signal of a merge under the root that needs the declaration of a module this
                        transaction never compiled (a module a concurrent commit installed): the commit compiles it
@@ -296,6 +299,48 @@ _PBInstallState >> withDeclarations: aDictionary
 
 _PBInstallState >> printOn: aStream
   aStream nextPutAll: '_PBInstallState('; print: self names; nextPut: $).
+
+"Whether the commit froze this state (_PBFrozenInstallState): no install or catalog change is staged after it."
+_PBInstallState >> isFrozen
+  ^ false.
+
+"The frozen copy the commit uses from its #preparing step on (PBTransaction >> _freezeInstalls)."
+_PBInstallState >> frozen
+  ^ _PBFrozenInstallState basicNew _setAdditions: additions catalogNew: catalogNew given: given updates: updates
+    validated: validated registry: registry declarations: declarations.
+
+"=== _PBFrozenInstallState ========================================================
+
+The install state of a transaction whose commit has started (rc6 freezes nothing: its commit holds the
+transaction's lock; protoBaseST has no lock, so the state is frozen instead, review fix round 1). Its installs and
+catalog changes are those the commit publishes: the staging selectors of PBTransaction refuse on it as on an ended
+transaction, and every staging copy is refused here too. Only the declarations the commit compiles outside the
+root are added (withDeclarations:, a frozen copy): a cache of compiled code, never an install."
+_PBInstallState subclass: #_PBFrozenInstallState.
+
+_PBFrozenInstallState >> isFrozen
+  ^ true.
+
+_PBFrozenInstallState >> frozen
+  ^ self.
+
+_PBFrozenInstallState >> _refuseStaging
+  ^ PBUserError signal: 'The transaction is committing; start a new one'.
+
+_PBFrozenInstallState >> adding: anAdditions catalog: aNew validated: aList registry: aRegistry declarations: aDictionary
+  ^ self _refuseStaging.
+
+_PBFrozenInstallState >> giving: aName
+  ^ self _refuseStaging.
+
+_PBFrozenInstallState >> replacingNew: aName with: anObject
+  ^ self _refuseStaging.
+
+_PBFrozenInstallState >> updating: aName pointer: aPointer with: anObject
+  ^ self _refuseStaging.
+
+_PBFrozenInstallState >> withDeclarations: aDictionary
+  ^ (super withDeclarations: aDictionary) frozen.
 
 "=== _PBDeclarationsNeeded ========================================================="
 

@@ -9,6 +9,13 @@ Usage: python py_rc6_install.py write <space>            a new space: reg7_crm i
                                                          is a DBObject whose parents are its own name, and 'lead'
                                                          reads stage 'new', role 'contact' and kind 'partner'
 
+       python py_rc6_install.py semantic-install <space>  installs erp_model (a module with semantic declarations,
+                                                         the tutorial's) into the database 'db': rc6 writes the
+                                                         semantic catalog (PYTHONPATH holds the tutorial modules)
+       python py_rc6_install.py semantic-check <space> <names...>  the installed list is <names...> and rc6's
+                                                         semantic session over a new transaction reads the catalog
+                                                         (store.py:558 refuses a list the catalog does not cover)
+
 Prints 'rc6 install ok' when every check holds; each failed check is printed, exit 1.
 """
 import sys
@@ -48,6 +55,20 @@ def main(mode, directory, rest):
                 lead = tr.get_root_object("lead")
                 check("the lead record", (lead.name, lead.stage, lead.role, lead.kind),
                       ("ada", "new", "contact", "partner"))
+        elif mode == "semantic-install":
+            db = space.open_database("db")
+            db.run(lambda tr: tr.install_module("erp_model"))
+        elif mode == "semantic-check":
+            from proto_db.semantic import semantic
+            db = space.open_database("db")
+            tr = db.new_transaction()
+            try:
+                check("the installed list", tr.installed_modules(), tuple(rest))
+                catalog = semantic(tr).catalog()
+                check("rc6's semantic catalog lists the modules", tuple(sorted(catalog["module_set"])),
+                      tuple(sorted(rest)))
+            finally:
+                tr.abort()
         else:
             sys.exit(f"unknown mode {mode}")
     finally:

@@ -11,6 +11,12 @@
         protost _st_install_space.st check <space> <names...>  the installed list is <names...>, every reg7 catalog
                                                                object is a record whose parents are its own name, and
                                                                'lead' reads stage 'new' and kind 'partner'
+        protost _st_install_space.st raced <space> <command...>
+                                                               a new space: a transaction installs reg7_a; between
+                                                               its pre-pass and its lock step <command...> runs (rc6
+                                                               installs erp_model, writing the semantic catalog); the
+                                                               commit conflicts on __semanticCatalog, nothing of it
+                                                               lands, and the retry's install is refused naming Task 8
         protost _st_install_space.st semantic <space>          the installs of erp_crm, acme_sales and acme_delivery
                                                                into a new space are refused naming Task 8, nothing
                                                                written
@@ -22,7 +28,19 @@ Import from: 'protobase/modules/erp_crm'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
 
-| args mode dir failures check look space db lead names |
+"A transaction that runs a block once, after its pre-pass (a concurrent commit before its lock step)."
+PBTransaction subclass: #RacedInstall instanceVariableNames: 'after'.
+RacedInstall >> after: aBlock
+  after := Atom on: aBlock.
+RacedInstall >> _prepass: aCatchUps
+  | candidate block |
+  candidate := super _prepass: aCatchUps.
+  block := after value.
+  after swap: [:old | nil].
+  block isNil ifFalse: [block value].
+  ^ candidate.
+
+| args mode dir failures check look space db lead names textOf |
 args := Smalltalk arguments.
 mode := args at: 1.
 dir := args at: 2.
@@ -60,6 +78,24 @@ mode = 'check' ifTrue: [
       check value: 'the catalog object of ' , n value: { o class. o _persistedParents asArray } value: { PBObject. { n } }].
     lead := t view: (t getRootObject: 'lead').
     check value: 'the lead record' value: { lead name. lead stage. lead role. lead kind } value: #('ada' 'new' 'contact' 'partner')].
+  space close].
+
+textOf := [:aBlock | [aBlock value. 'no error'] on: Error do: [:e | e return: e class name asString , ': ' , e messageText]].
+mode = 'raced' ifTrue: [| t command ran |
+  space := PBObjectSpace storage: (PBFileStorage path: dir).
+  db := space newDatabase: 'db'.
+  command := args copyFrom: 3 to: args size.
+  t := RacedInstall _on: db.
+  t installModule: 'reg7_a'.
+  t after: [ran := OSProcess run: command first arguments: (command allButFirst) asArray].
+  check value: 'the commit after rc6''s install of erp_model' value: (textOf value: [t commit])
+    value: 'PBConflictError: Root ''__semanticCatalog'' of database ''db'' was changed by a concurrent commit (unit ROOT)'.
+  check value: 'rc6''s install ran' value: ran exitCode value: 0.
+  check value: 'the published list' value: (look value: db value: [:x | x installedModules]) value: #('base' 'erp_model').
+  t := db newTransaction.
+  check value: 'the retry''s install' value: { textOf value: [t installModule: 'reg7_a']. t installsPending }
+    value: { 'PBNotSupportedError: ' , PBSemanticWriteGate semanticInstallText. false }.
+  t abort.
   space close].
 
 mode = 'semantic' ifTrue: [
