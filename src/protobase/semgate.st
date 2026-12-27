@@ -16,8 +16,9 @@
  - A feature key: { feature } (a one-element Array), a feature of the model a write can reach (an invariant, a
    bound, a key, a period, a maintained aggregate, an end index, ...): the operations of Tasks 9 and 10 are enabled first over models without them, and
    each feature is enabled by the task that ports its check.
- In phase 5, Task 6 every row is #refused; each later task flips its own rows in this table (enabledKeys; Task 7
- enabled #installModule, for installs that write no semantic catalog, and #setCatalogObject), and the table test
+ In phase 5, Task 6 every row is #refused; each later task flips its own rows in this table (enabledKeys, operations
+ and features alike; Task 7 enabled #installModule, for installs that write no semantic catalog, and
+ #setCatalogObject; Task 9 #create, #update, #link, #unlink and the feature #maintainedAggregate), and the table test
  (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
  kept anywhere (no mutable process-wide state); a test that needs an enabled key builds its own copy
  (table:enabling:) and passes it to the check:...table: seams."
@@ -107,7 +108,7 @@ PBSemanticWriteGate class >> _featureRows
  tests/unit/semantic_install.st). An install check that needs a later task's code refuses under that feature's key
  (PBMigrations _refuseUnported:)."
 PBSemanticWriteGate class >> enabledKeys
-  ^ #(#installModule #setCatalogObject).
+  ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate).
 
 "The table: { key. state. rc6 check. task } per key; the operations, then the statement pairs (operation by
  kind), then the features. A row is #refused until a task's enabling rule enables it (enabledKeys)."
@@ -119,7 +120,8 @@ PBSemanticWriteGate class >> table
   self statementOperations do: [:op |
     self statementKinds do: [:kind |
       rows add: { { op asSymbol. kind }. #refused. self _statementCheck: op. self taskOfKind: kind }]].
-  self _featureRows do: [:row | rows add: { { row first }. #refused. row at: 2. row at: 3 }].
+  self _featureRows do: [:row |
+    rows add: { { row first }. ((self enabledKeys includes: row first) ifTrue: [#enabled] ifFalse: [#refused]). row at: 2. row at: 3 }].
   ^ rows asArray.
 
 "A copy of aTable with the rows of aCollectionOfKeys #enabled (the seam of the gate's own tests, and of a

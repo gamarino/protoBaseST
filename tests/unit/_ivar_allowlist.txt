@@ -135,6 +135,7 @@ PBRecovered>>_setSuspected:
 PBReadPersisted>>_setToken:
 PBProbeRoot>>_setRoot:token:
 PBConflictError>>_setPermitHeld:text:cause:unit:database:
+PBConstraintError>>_setConstraint:meaning:entity:values:text:
 PBDBError>>_setListedModules:
 PBDBError>>_marks
 PBDBError>>code:
@@ -256,6 +257,7 @@ PBQueryReads>>_setEntities:
 PBEntityRecord>>_setRecordTypeName:
 PBSchema>>_setModel:registry:retiredBy:
 PBEntityReader>>_setSession:
+PBEntityWriter>>_setSession:
 PBEntityVersion>>_setReader:record:entity:stored:bound:
 PBMembers>>_setReader:collection:ordered:entries:holds:
 PBEntityConceptReader>>_setEntityReader:schema:
@@ -302,6 +304,10 @@ PBIndexSet>>_setPrepared:
 # decision P4-100): the root-held scope and the extractor scope, class-side constants never assigned again.
 PBRootHeld class>>_initializeScope
 PBPurity class>>_initializeScope
+# The semantic-operation scope (phase 5 Task 9, decision P5-32): a ScopedValue made once when transactions.st
+# loads, the scope a semantic operation of a transaction runs under (nested detection), never assigned again.
+# A transaction's semanticOperation and semanticTouched are Atoms made by its initialiser and set through swap.
+PBTransaction class>>_initializeSemanticScope
 _PBCatchUp>>_setPrevious:version:added:removed:
 # The plant seam of the serializability checker (phase 4 Task 16, pre-flight F14, P4-91): PBObjectSpace's plant,
 # an Atom of the space made by its initialiser (_setStorage:... above) and set by the test on its own space

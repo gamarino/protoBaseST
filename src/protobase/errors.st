@@ -13,7 +13,7 @@ error map it compares refusal classes through, one rc6 class to one protoBaseST 
 naming a different rc6 class; otherwise every semantic comparison stops (exit 2). A
 many-to-one entry needs its own decision row when it arises. The rc6 v2.0.0rc6 classes with no
 counterpart yet, which a semantic replay refuses to match until a class with that phrase is
-added: ProtoConstraintError, ProtoAttributeNameError, ProtoStalePagerError,
+added: ProtoAttributeNameError, ProtoStalePagerError,
 ProtoNotAuthorizedError, ProtoBacklogFullError, ProtoWriteRefusedError (proto_db/errors.py)
 and ModulesBeingImported (proto_db/registry.py)."
 
@@ -78,6 +78,48 @@ PBDBError >> semanticPlain
 
 PBDBError subclass: #PBValidationError.
 PBValidationError comment: 'An invalid argument, schema or data shape. Counterpart of ProtoBase ProtoValidationError.'.
+
+PBValidationError subclass: #PBConstraintError instanceVariableNames: 'constraint meaning entity values'.
+PBConstraintError comment: 'A declared rule of the semantic catalog does not hold: a role''s cardinality, a required field, an enforced value type (phase 5, Task 9), and the rules later tasks enforce. Being a PBValidationError it is never retried by run:, and nothing of the commit or the operation it refuses is published. Counterpart of ProtoBase ProtoConstraintError.'.
+
+"A PBConstraintError with aText about the rule aConstraint (its name: <type>.<role>.cardinality,
+ <type>.<field>.required, <type>.<field>.value_type, ...), whose catalogued meaning is aMeaning, checked on the entity
+ of the cell anEntityOrNil (nil: none yet, as a creation's), reading aValues (attribute path -> the operand read,
+ PBMissing default for an absent one; an Array of Associations or a Dictionary): rc6 ProtoConstraintError(message,
+ constraint=, meaning=, entity=, values=), errors.py :43."
+PBConstraintError class >> text: aText constraint: aConstraint meaning: aMeaning entity: anEntityOrNil values: aValues
+  ^ self new _setConstraint: aConstraint meaning: aMeaning entity: anEntityOrNil values: aValues text: aText.
+
+PBConstraintError >> _setConstraint: aConstraint meaning: aMeaning entity: anEntityOrNil values: aValues text: aText
+  "Runs once, on a fresh instance, before it is signalled."
+  constraint isNil ifFalse: [^ PBUserError signal: 'PBConstraintError is initialised once'].
+  constraint := aConstraint.
+  meaning := aMeaning.
+  entity := anEntityOrNil.
+  values := Dictionary new.
+  aValues isNil ifFalse: [
+    (aValues isKindOf: Dictionary)
+      ifTrue: [aValues keysAndValuesDo: [:k :v | values at: k put: v]]
+      ifFalse: [aValues do: [:a | values at: a key put: a value]]].
+  self messageText: aText.
+  ^ self.
+
+"The rule's name (rc6 constraint)."
+PBConstraintError >> constraint
+  ^ constraint.
+
+"The rule's catalogued meaning (rc6 meaning)."
+PBConstraintError >> meaning
+  ^ meaning.
+
+"The cell name of the entity the rule was checked on, nil when none (rc6 entity)."
+PBConstraintError >> entity
+  ^ entity.
+
+"A new Dictionary of the operands the check read, by attribute path; PBMissing default for an absent one (rc6
+ values)."
+PBConstraintError >> values
+  ^ values copy.
 
 PBValidationError subclass: #PBDataLayerRefusal.
 PBDataLayerRefusal comment: 'The data extensions and data types in force do not compose over the code layer (layer 2 of the composition of statements): an element a data module declares disagrees with the code, or declares what a data module may not (statements.st). Counterpart of proto_db DataLayerRefusal.'.
@@ -179,6 +221,7 @@ PBTimeoutError comment: 'A lock was not obtained within its timeout (millisecond
  inherit theirs)."
 PBDBError class >> defaultCode ^ 1.
 PBValidationError class >> defaultCode ^ 10000.
+PBConstraintError class >> defaultCode ^ 10100.
 PBUserError class >> defaultCode ^ 20000.
 PBCorruptionError class >> defaultCode ^ 30000.
 PBMisfiledError class >> defaultCode ^ 30100.

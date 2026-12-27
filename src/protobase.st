@@ -79,6 +79,7 @@ Import from: 'protobase/semsession'.
 Import from: 'protobase/install'.
 Import from: 'protobase/entities'.
 Import from: 'protobase/constraints'.
+Import from: 'protobase/entitywrites'.
 Import from: 'protobase/semcommit'.
 Import from: 'protobase/validtime'.
 Import from: 'protobase/semquery'.

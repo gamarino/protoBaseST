@@ -196,6 +196,18 @@ _PBNameMap >> _with: aName value: aValue
   copy at: aName put: { (entries at: aName ifAbsent: [{ entries size + 1 }]) at: 1. aValue }.
   ^ self class basicNew _setEntries: copy.
 
+"A map of the receiver's class without aName (the receiver when it lacks it): the other names keep their order."
+_PBNameMap >> _without: aName
+  | copy position |
+  (entries includesKey: aName) ifFalse: [^ self].
+  copy := Dictionary new.
+  position := 0.
+  self associations do: [:a |
+    a key = aName ifFalse: [
+      position := position + 1.
+      copy at: a key put: { position. a value }]].
+  ^ self class basicNew _setEntries: copy.
+
 "name -> value Associations, in first-insertion order."
 _PBNameMap >> associations
   | ordered |
@@ -320,6 +332,10 @@ PBTxState >> withWrite: aName value: aValue
 PBTxState >> withMutableWrite: aName value: aValue
   ^ PBTxState basicNew _setLog: log writes: writes mwrites: (mwrites with: aName value: aValue) state: state.
 
+"A copy whose mwrites no longer hold the cell aName (the undo of a failed semantic operation)."
+PBTxState >> withoutMutableWrite: aName
+  ^ PBTxState basicNew _setLog: log writes: writes mwrites: (mwrites _without: aName) state: state.
+
 "Whether the transaction has nothing to publish: no root and no cell written
  (proto_db _commit returns at once then, plan call C16)."
 PBTxState >> hasNoWrites
@@ -338,7 +354,8 @@ PBTxState _initializeMarks.
 "=== PBTransaction ============================================================="
 
 Object subclass: #PBTransaction
-  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions installs installCommit'.
+  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions installs installCommit semanticOperation semanticTouched'
+  classVariableNames: 'SemanticScope'.
 
 "A transaction on aDatabase's current version (PBDatabase >> newTransaction)."
 PBTransaction class >> _on: aDatabase
@@ -393,6 +410,12 @@ PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRo
   attribution := aFieldsOrNil.
   "The field versions the semantic layer binds (rc6 _semantic_versions): cell name -> record."
   semanticVersions := Atom on: _PBNameMap empty.
+  "The semantic operation in progress (rc6 _semantic_depth and _semantic_undo, phase 5 Task 9): nil, { its token.
+   the cells it wrote, a _PBNameMap of name -> { whether the transaction had written it. its value then } }, or
+   #ending once a commit or an abort claimed the transaction (_claimEnd:)."
+  semanticOperation := Atom on: nil.
+  "The cells the semantic operations wrote, in the order of their first write (rc6 _semantic_touched)."
+  semanticTouched := Atom on: #().
   listed := aList.
   key := aKey.
   origin := anOrigin.
@@ -505,6 +528,122 @@ PBTransaction >> semanticSession
 "The semantic model of this transaction (PBModelView, model.st): a view over a new semantic session."
 PBTransaction >> model
   ^ PBModelView on: self semanticSession.
+
+"=== semantic operations (phase 5, Task 9; rc6 semantic_operation, transactions.py :3469-3578) ===
+
+ A semantic operation (PBEntityWriter, entitywrites.st) runs inside _semanticOperation:. The outermost one is all or
+ nothing in the transaction: when its block signals, every cell write it made is undone (its reads stay in the read
+ set: it observed the base, P-A); when it returns, the cells it wrote join semanticTouched (the cells the commit
+ checks, PBConstraints checkCommit:) and the first operation that wrote records the catalog roots __currentModules,
+ __catalog and __semanticCatalog whole, so a concurrent install makes the commit conflict and a retry checks the
+ writes against the new catalog. An operation run inside another of the same thread is nested (SemanticScope, a
+ ScopedValue bound to the transaction for the extent of the outermost one): it runs in place, and only the
+ outermost is undone, as rc6's.
+
+ rc6 holds the transaction's lock for an operation, so another thread's operation, commit or abort waits for it.
+ protoBaseST takes no lock (spec 4): the operation claims the transaction (semanticOperation, a compare-and-swap
+ from nil), and another thread's operation, commit or abort finds it claimed and is refused with PBUserError, the
+ transaction unchanged (decision P5-32): stricter than rc6's wait, never weaker, and never a matter of timing. A
+ commit or an abort claims the transaction for good (#ending), so no operation starts after it."
+
+"Makes the nesting scope's ScopedValue, once, when the module loads (default nil)."
+PBTransaction class >> _initializeSemanticScope
+  SemanticScope isNil ifTrue: [SemanticScope := ScopedValue default: nil].
+
+PBTransaction _initializeSemanticScope.
+
+"Whether the running code is inside a semantic operation of this transaction, on this thread."
+PBTransaction >> _inSemanticOperation
+  ^ SemanticScope value == self.
+
+"aBlock as a semantic operation of this transaction (see above); its value. PBUserError when the transaction is not
+ active (its text), or when another thread runs an operation of it."
+PBTransaction >> _semanticOperation: aBlock
+  | token ok result |
+  self _inSemanticOperation ifTrue: [^ aBlock value].
+  self _activeState.
+  token := Object new.
+  (semanticOperation value: { token. _PBNameMap empty } ifCurrent: nil) ifFalse: [
+    semanticOperation value == #ending ifTrue: [
+      self _activeState.
+      ^ PBUserError signal: 'The transaction is ending; start a new one'].
+    ^ PBUserError signal: 'Another thread runs a semantic operation of this transaction; protoBaseST refuses a '
+      , 'concurrent one rather than waiting for it (decision P5-32)'].
+  ok := false.
+  [self _activeState.
+   result := SemanticScope value: self during: aBlock.
+   ok := true]
+    ensure: [| op |
+      op := semanticOperation value.
+      ok ifTrue: [self _semanticSucceeded: op last] ifFalse: [self _undoSemantic: op last].
+      semanticOperation swap: [:current | nil]].
+  ^ result.
+
+"Before the outermost semantic operation's first write of the cell aName: remember it as the transaction has it (rc6
+ _note_undo). Nothing outside an operation."
+PBTransaction >> _noteSemanticWrite: aName
+  | op mwrites had |
+  op := semanticOperation value.
+  (self _inSemanticOperation and: [op isKindOf: Array]) ifFalse: [^ self].
+  (op last includesKey: aName) ifTrue: [^ self].
+  mwrites := bookkeeping value mwrites.
+  had := mwrites includesKey: aName.
+  semanticOperation swap: [:current |
+    { current first. current last _with: aName value: { had. had ifTrue: [mwrites at: aName] ifFalse: [nil] } }].
+
+"The cells the outermost operation wrote join semanticTouched, in the order of their first write; the first operation
+ that wrote records the catalog roots whole (rc6 _read_catalog_roots)."
+PBTransaction >> _semanticSucceeded: aWrites
+  aWrites isEmpty ifTrue: [^ self].
+  semanticTouched swap: [:names | | out |
+    out := names asOrderedCollection.
+    aWrites keysAndValuesDo: [:name :undo | (out includes: name) ifFalse: [out addLast: name]].
+    out asArray].
+  #('__currentModules' '__catalog' '__semanticCatalog') do: [:name |
+    self _observe: (self _rootUnit: name) token: [PBTokens of: (objects getAt: name default: PBTxState missing)]].
+
+"Undo what the failed outermost operation wrote (rc6 _undo_semantic_operation): each cell back to what the transaction
+ had written before it, or to no write."
+PBTransaction >> _undoSemantic: aWrites
+  aWrites isEmpty ifTrue: [^ self].
+  bookkeeping swap: [:st | | current |
+    current := st.
+    aWrites keysAndValuesDo: [:name :undo |
+      current := (undo at: 1)
+        ifTrue: [current withMutableWrite: name value: (undo at: 2)]
+        ifFalse: [current withoutMutableWrite: name]].
+    current].
+
+"The cells the transaction's semantic operations wrote, in the order of their first write (rc6 semantic_touched)."
+PBTransaction >> semanticTouched
+  ^ semanticTouched value.
+
+"Claim the transaction for its commit or its abort (aVerb): refused with rc6's text inside one of its semantic
+ operations of this thread (rc6 _check_can_end, the transaction stays active), and with PBUserError while another
+ thread runs one (decision P5-32); then no operation starts any more."
+PBTransaction >> _claimEnd: aVerb
+  | current |
+  [current := semanticOperation value.
+   current == #ending ifTrue: [^ self].
+   current isNil] whileTrue: [(semanticOperation value: #ending ifCurrent: nil) ifTrue: [^ self]].
+  self _inSemanticOperation ifTrue: [
+    ^ PBUserError signal: 'Cannot ' , aVerb , ' the transaction inside one of its semantic operations; ' , aVerb
+      , ' after the operation returns'].
+  ^ PBUserError signal: 'Cannot ' , aVerb , ' the transaction while another thread runs one of its semantic '
+    , 'operations; protoBaseST refuses rather than waiting for it (decision P5-32)'.
+
+"The semantic checks of the commit (rc6 _check_semantic_commit, :3580): while the transaction is still active,
+ before it leaves that state and outside the root, when its semantic operations wrote cells: PBConstraints
+ checkCommit: (constraints.st). What it reads is recorded as preconditions. A refusal aborts the transaction and is
+ signalled."
+PBTransaction >> _checkSemanticCommit
+  | checker |
+  semanticTouched value isEmpty ifTrue: [^ self].
+  self _activeState.
+  checker := Smalltalk at: #PBConstraints.
+  [checker checkCommit: self] on: Error do: [:e |
+    bookkeeping swap: [:current | current withState: #aborted].
+    e pass].
 
 "=== the runtime registry: installs and the catalog (phase 5, Task 7; install.st) ===
 
@@ -1077,6 +1216,7 @@ PBTransaction >> newObject: anArray
 "Discards the transaction: nothing is published. PBUserError when it already
  ended."
 PBTransaction >> abort
+  self _claimEnd: 'abort'.
   bookkeeping swap: [:st | st checkActive withState: #aborted].
 
 "Commits the writes (design spec 7.3; rc6 spec section 8, R31-R36): the transaction is closed
@@ -1113,6 +1253,8 @@ PBTransaction >> commit
  The transaction is #committed when aBlock returns, #aborted when it signals."
 PBTransaction >> _commitThrough: aBlock
   | st committed space unknown |
+  self _claimEnd: 'commit'.
+  self _checkSemanticCommit.
   bookkeeping swap: [:current | st := current checkActive. current withState: #preparing].
   self _freezeInstalls.
   committed := false.

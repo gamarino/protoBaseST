@@ -60,6 +60,7 @@ Import from: 'library_model'.
 Import from: 'erp_priced'.
 Import from: 'reg_fixtures'.
 Import from: '_rc6_typed_args'.
+Import from: 'entity_fixtures'.
 
 | json args handlers kinds space databases sessions requests out |
 json := (Import from: 'json') JSON.

@@ -631,17 +631,44 @@ PBSemanticSession >> _gate: anOperation about: aHandle
 "--- entities (session.py create :666, update :681, reclassify :690, link :700, unlink :706, relate :711,
  unrelate :720, supersede :732, invoke :745, note :399) ---"
 
+"Create an entity of aTypeName (session.py create :666; phase 5, Task 9): aFields (an Array of Associations, or a
+ Dictionary) are its fields and its one roles (handles or versions from the session), which are linked; answers the
+ new entity's version (PBEntityVersion, plan S5-W), whose entity is the handle of its cell '<type>#<32 hex digits>'.
+ Gated first (P5-2), then PBEntityWriter create:given:."
 PBSemanticSession >> create: aTypeName with: aFields
-  ^ self _gate: #create for: aTypeName.
+  | handle |
+  self _gate: #create for: aTypeName.
+  handle := (PBEntityWriter on: self) create: aTypeName given: (self class _pairs: aFields).
+  ^ (PBEntityReader on: self) versionAt: handle name.
 
+"Change fields of the entity aHandle (a handle or a version; session.py update :681): its maintained aggregates'
+ owners move by deltas. Answers nil."
 PBSemanticSession >> update: aHandle with: aChanges
-  ^ self _gate: #update about: aHandle.
+  self _gate: #update about: aHandle.
+  ^ (PBEntityWriter on: self) update: aHandle changes: (self class _pairs: aChanges).
 
+"Link aTarget to the role aRole of aSource (session.py link :700): both ends and every maintained aggregate along the
+ inverses. A one end already linked is refused (unlink it first). Answers nil."
 PBSemanticSession >> link: aSource role: aRole to: aTarget
-  ^ self _gate: #link about: aSource.
+  self _gate: #link about: aSource.
+  ^ (PBEntityWriter on: self) link: aSource role: aRole target: aTarget add: true.
 
+"Undo link:role:to: (session.py unlink :706). Answers nil."
 PBSemanticSession >> unlink: aSource role: aRole from: aTarget
-  ^ self _gate: #unlink about: aSource.
+  self _gate: #unlink about: aSource.
+  ^ (PBEntityWriter on: self) link: aSource role: aRole target: aTarget add: false.
+
+"The name -> value Associations of a write's fields: anArray of Associations as given (its order is the order rc6's
+ keyword arguments give), or a Dictionary's (PBItemMap keysOf: its order), or a PBItemMap's."
+PBSemanticSession class >> _pairs: aFields
+  aFields isNil ifTrue: [^ #()].
+  ((aFields isKindOf: Array) or: [aFields isKindOf: OrderedCollection]) ifTrue: [
+    (aFields allSatisfy: [:each | each isKindOf: Association]) ifFalse: [
+      ^ PBValidationError signal: 'A write''s fields are Associations name -> value, not ' , aFields printString].
+    ^ aFields asArray].
+  ((aFields isKindOf: Dictionary) or: [aFields isKindOf: PBItemMap]) ifTrue: [
+    ^ ((PBItemMap keysOf: aFields) asArray collect: [:k | k -> (aFields at: k)])].
+  ^ PBValidationError signal: 'A write''s fields are an Array of Associations or a Dictionary, not ' , aFields printString.
 
 PBSemanticSession >> relate: aTypeName with: aRolesAndFields
   ^ self _gate: #relate for: aTypeName.

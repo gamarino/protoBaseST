@@ -180,13 +180,23 @@ PBEntityRecord >> attributeNames
 PBEntityRecord >> printOn: aStream
   aStream nextPutAll: 'PBEntityRecord('; nextPutAll: recordTypeName; nextPut: $).
 
-"Writing a semantic record is phase 5's."
-PBEntityRecord >> _saveInto: aStorage
-  ^ PBNotSupportedError signal: 'this ' , recordTypeName
-    , ' record is read through a semantic session; writing a semantic record waits for phase 5 of the rc6 parity programme'.
+"A record of a type of the catalog is saved as any atom (PBAtom >> _saveInto:, decision P5-4; phase 5, Task 9): its
+ envelope's tag is its type name (PBAtom _tagOf: reads recordTypeName), so its bytes are those rc6 writes for a
+ record of the type's semantic class (rc6 test_semantic_classes.py)."
 
-PBEntityRecord >> _pbAddUnsavedAtomsTo: anOrderedCollection in: aStorage
-  ^ self _saveInto: aStorage.
+"A saved record is read back as a decode of its reference reads it (F3, catalog-free decoding): an opaque atom of its
+ type name, the same pointer and storage, never a PBEntityRecord stub (whose type name only a fresh record carries)."
+PBEntityRecord >> _pbStubIn: aStorage
+  ^ PBOpaqueAtom named: recordTypeName unloadedAt: (self _pointerIn: aStorage) storage: aStorage.
+
+PBEntityRecord >> unloadedCopy
+  | ptr |
+  ptr := self pointer.
+  ptr isNil ifTrue: [^ self].
+  ^ PBOpaqueAtom named: recordTypeName unloadedAt: ptr storage: self _storage.
+
+PBEntityRecord >> _decodedTwin
+  ^ (self _pbStubIn: self _storage) _decodedTwin.
 
 "=== PBStoredEntityRecord ============================================================================
 

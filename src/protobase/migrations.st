@@ -1055,8 +1055,7 @@ PBMigrations class >> auditInstall: aTransaction stored: aStored model: aModel
  to which aTransaction's installs add a requirement (addedRequirements:model: of the snapshot's stored catalog and the
  transaction's composition aModel), or whose value type they enforce, must satisfy it; an added structural invariant
  over a touched entity is evaluated by Task 11's checkCommit: (refused under #invariants until then, decision P5-30).
- rc6 raises ProtoConstraintError, a ProtoValidationError; protoBaseST signals PBValidationError with rc6's text until
- Task 9 adds the class (the first entity write; nothing is touched before it)."
+ Each refusal is rc6's PBConstraintError (phase 5, Task 9), with its constraint, meaning, entity and values."
 PBMigrations class >> checkInstalled: aTransaction model: aModel touched: aTouched
   | stored |
   aTransaction installsPending ifFalse: [^ self].
@@ -1066,22 +1065,44 @@ PBMigrations class >> checkInstalled: aTransaction model: aModel touched: aTouch
     kinds := (PBComposition subtypesOf: (each at: 1) in: aModel) copy add: (each at: 1); yourself.
     aTouched do: [:pair |
       ((kinds includes: (self typeNameOf: pair last)) and: [(self holds: (each at: 2) record: pair last) not]) ifTrue: [
-        ^ PBValidationError signal: 'The ' , (self typeNameOf: pair last) , ' ' , pair first , ' does not satisfy '
-          , (each at: 3) , ', which this transaction''s install adds to ' , (PBStatements repr: (each at: 1))]]].
+        ^ (PBConstraintError
+          text: 'The ' , (self typeNameOf: pair last) , ' ' , pair first , ' does not satisfy '
+            , (each at: 3) , ', which this transaction''s install adds to ' , (PBStatements repr: (each at: 1))
+          constraint: (each at: 1) , '.' , ((each at: 2) at: 'name') , '.'
+            , (((each at: 2) includesKey: 'target') ifTrue: ['cardinality'] ifFalse: ['required'])
+          meaning: 'Every ' , (each at: 1) , ' satisfies ' , (each at: 3)
+          entity: pair first
+          values: { ((each at: 2) at: 'name') -> PBMissing default }) signal]]].
   (self addedValueTypes: stored model: aModel) do: [:each | | kinds |
     kinds := (PBComposition subtypesOf: each first in: aModel) copy add: each first; yourself.
     aTouched do: [:pair | | value |
       value := self storedValueOf: each last in: pair last.
       ((kinds includes: (self typeNameOf: pair last)) and: [(self acceptsValue: value in: each last) not]) ifTrue: [
-        ^ PBValidationError signal: 'The commit of this transaction''s install: a value of the kind '
-          , (self _givenKind: value) , ' is not a value of the kind ' , (PBStatements repr: (each last at: 'value_type'))
-          , ' that ' , (self typeNameOf: pair last) , '.' , (each last at: 'name') , ' declares; its value type is enforced '
-          , '(the structural rule ' , (self typeNameOf: pair last) , '.' , (each last at: 'name') , '.value_type)']]].
+        ^ (self valueTypeRefusal: value element: each last type: (self typeNameOf: pair last)
+          where: 'The commit of this transaction''s install' cell: pair first) signal]]].
   (self addedInvariants: stored model: aModel) do: [:each | | kinds |
     kinds := (PBComposition subtypesOf: each first in: aModel) copy add: each first; yourself.
     (aTouched anySatisfy: [:pair | kinds includes: (self typeNameOf: pair last)]) ifTrue: [
       ^ self _refuseUnported: #invariants]].
   ^ self.
+
+"value_type_refusal (migrations.py :240): the PBConstraintError, named <type>.<field>.value_type, of aValue, not of the
+ value type the stored field anElement of aTypeName declares. It names the kind of the value, never the value; its
+ values carry the value only when the field is neither personal nor secret. aWhere names the operation, aCellOrNil
+ the entity's cell."
+PBMigrations class >> valueTypeRefusal: aValue element: anElement type: aTypeName where: aWhere cell: aCellOrNil
+  | name declared withheld |
+  name := anElement at: 'name'.
+  declared := anElement at: 'value_type'.
+  withheld := #('personal' 'secret') includes: (anElement at: 'sensitivity' ifAbsent: [nil]).
+  ^ PBConstraintError
+    text: aWhere , ': a value of the kind ' , (self _givenKind: aValue) , ' is not a value of the kind '
+      , (PBStatements repr: declared) , ' that ' , aTypeName , '.' , name , ' declares; its value type is enforced '
+      , '(the structural rule ' , aTypeName , '.' , name , '.value_type)'
+    constraint: aTypeName , '.' , name , '.value_type'
+    meaning: 'Every ' , name , ' of a ' , aTypeName , ' is a ' , declared
+    entity: aCellOrNil
+    values: (withheld ifTrue: [#()] ifFalse: [{ name -> aValue }]).
 
 "value_type_refusal's given: the repr of the value kind of aValue, or 'a <type> (no value kind of the model)'."
 PBMigrations class >> _givenKind: aValue

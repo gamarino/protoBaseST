@@ -1,0 +1,272 @@
+"_entitycases.st: the protoBaseST interpreter of the entity-write cases of phase 5, Task 9 (a helper: the runner never
+ runs files whose name starts with _). The case file is tests/fixtures/entity_write_cases.json, whose 'about' gives the
+ step language; its rc6 interpreter is tests/interop/py_rc6_entity_writes.py, and the outcome of every step is
+ compared exactly with the one rc6 answers.
+
+  EntityCases run: aCasesPath group: aGroup in: aDirectory
+      runs every case of aGroup, each in a new database 'ew' of a new file space under aDirectory with ew_base
+      installed and committed (rc6 runs each in a memory space: the outcomes never name the storage); answers an
+      Array of { case name. its outcomes, as canonical text (canonical:) }. A refusal names rc6's counterpart class
+      of the error's class (Rc6Refusal counterpartOf:), so a class with no counterpart answers nil.
+  EntityCases rc6: aCasesPath group: aGroup
+      what proto_db v2.0.0rc6 answers for the same cases (../interop/_rc6_entity_writes.sh run): the same shape, rc6's
+      refusal texts mapped through tests/interop/rc6_refusal_texts.tsv (Rc6Refusal expectedText:). nil when rc6 could
+      not run them.
+  EntityCases differences: mine from: theirs
+      the steps whose outcomes differ, as texts naming the case, the step and both outcomes; empty when they agree.
+  EntityCases canonical: aValue
+      aValue (JSON-ready data: Dictionaries, Arrays, Strings, Integers, Booleans, nil) as Python's json.dumps(value,
+      sort_keys=True, ensure_ascii=False) writes it, the one text both sides are compared by."
+
+Import from: 'protobase'.
+Import from: '_rc6refusal'.
+Import from: '../fixtures/modules/entity_fixtures'.
+
+Object subclass: #EntityCases instanceVariableNames: 'space db txs labels'.
+
+EntityCases class >> json
+  ^ (Import from: 'json') JSON.
+
+EntityCases class >> casesOf: aCasesPath group: aGroup
+  ^ ((self json parse: aCasesPath asFileReference contents) at: 'cases') select: [:case | (case at: 'group') = aGroup].
+
+EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
+  ^ ((self casesOf: aCasesPath group: aGroup) collect: [:case | | runner |
+    runner := self new _setDirectory: aDirectory , '/' , (case at: 'name').
+    [{ case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
+      ensure: [runner close]]) asArray.
+
+EntityCases class >> rc6: aCasesPath group: aGroup
+  | done |
+  done := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_writes.sh'. 'run'. aCasesPath. aGroup }.
+  done exitCode = 0 ifFalse: [done output displayNl. done errorOutput displayNl. ^ nil].
+  ^ ((done output lines select: [:line | line beginsWith: '{']) collect: [:line | | parsed |
+    parsed := self json parse: line.
+    { parsed at: 'name'. (parsed at: 'outcomes') collect: [:outcome | self canonical: (self _mapped: outcome)] }]) asArray.
+
+"An rc6 outcome with its refusal text as protoBaseST must give it."
+EntityCases class >> _mapped: anOutcome
+  | refusal |
+  (anOutcome includesKey: 'refusal') ifFalse: [^ anOutcome].
+  refusal := anOutcome at: 'refusal'.
+  refusal at: 'text' put: (Rc6Refusal expectedText: (refusal at: 'text')).
+  ^ anOutcome.
+
+EntityCases class >> differences: mine from: theirs
+  | out |
+  out := OrderedCollection new.
+  theirs isNil ifTrue: [^ #('rc6 did not run the cases')].
+  mine size = theirs size ifFalse: [^ { 'protoBaseST ran ' , mine size printString , ' cases, rc6 ' , theirs size printString }].
+  mine with: theirs do: [:a :b |
+    a first = b first ifFalse: [out add: 'case ' , a first , ' is rc6''s ' , b first].
+    (a last size = b last size) ifFalse: [
+      out add: a first , ': protoBaseST answered ' , a last size printString , ' steps, rc6 ' , b last size printString].
+    1 to: (a last size min: b last size) do: [:i |
+      (a last at: i) = (b last at: i) ifFalse: [
+        out add: a first , ' step ' , (i - 1) printString , ': protoBaseST ' , (a last at: i) , String lf
+          , '    rc6 ' , (b last at: i)]]].
+  ^ out asArray.
+
+"=== the canonical text (Python json.dumps, sort_keys=True, ensure_ascii=False) ==="
+
+EntityCases class >> canonical: aValue
+  | stream |
+  stream := WriteStream on: String new.
+  self _write: aValue on: stream.
+  ^ stream contents.
+
+EntityCases class >> _write: aValue on: aStream
+  aValue isNil ifTrue: [^ aStream nextPutAll: 'null'].
+  aValue == true ifTrue: [^ aStream nextPutAll: 'true'].
+  aValue == false ifTrue: [^ aStream nextPutAll: 'false'].
+  aValue isInteger ifTrue: [^ aStream nextPutAll: aValue printString].
+  aValue isString ifTrue: [^ self _writeString: aValue on: aStream].
+  (aValue isKindOf: Dictionary) ifTrue: [| keys |
+    keys := (aValue keys asArray collect: [:k | k asString]) asSortedCollection: [:x :y | x <= y].
+    aStream nextPut: ${.
+    keys doWithIndex: [:key :i |
+      i > 1 ifTrue: [aStream nextPutAll: ', '].
+      self _writeString: key on: aStream.
+      aStream nextPutAll: ': '.
+      self _write: (aValue at: key) on: aStream].
+    ^ aStream nextPut: $}].
+  ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [
+    aStream nextPut: $[.
+    aValue asArray doWithIndex: [:each :i |
+      i > 1 ifTrue: [aStream nextPutAll: ', '].
+      self _write: each on: aStream].
+    ^ aStream nextPut: $]].
+  ^ aStream nextPutAll: '<no JSON form: ' , aValue printString , '>'.
+
+EntityCases class >> _writeString: aString on: aStream
+  aStream nextPut: $".
+  aString asString do: [:ch |
+    ch = $" ifTrue: [aStream nextPutAll: '\"'] ifFalse: [
+    ch = $\ ifTrue: [aStream nextPutAll: '\\'] ifFalse: [
+    ch = Character lf ifTrue: [aStream nextPutAll: '\n'] ifFalse: [
+    aStream nextPut: ch]]]].
+  aStream nextPut: $".
+
+"=== one case ==="
+
+EntityCases >> _setDirectory: aPath
+  space := PBObjectSpace storage: (PBFileStorage path: aPath).
+  db := space newDatabase: 'ew'.
+  db run: [:t | t installModule: 'ew_base'].
+  txs := Dictionary new.
+  labels := OrderedCollection new.
+  ^ self.
+
+EntityCases >> close
+  space close.
+
+EntityCases >> tx: aName
+  | tr |
+  tr := txs at: aName ifAbsent: [nil].
+  (tr isNil or: [tr isActive not]) ifTrue: [tr := db newTransaction. txs at: aName put: tr].
+  ^ tr.
+
+EntityCases >> cellOf: aLabel
+  ^ (labels detect: [:a | a key = aLabel]) value.
+
+EntityCases >> labelOf: aCellName
+  ^ (labels detect: [:a | a value = aCellName] ifNone: [nil]) ifNil: [aCellName] ifNotNil: [:a | a key].
+
+"aText with every labelled cell name replaced by '<label>', the longest first."
+EntityCases >> text: aText
+  | out |
+  out := aText.
+  ((labels asArray asSortedCollection: [:x :y | x value size >= y value size]) asArray) do: [:a |
+    out := out copyReplaceAll: a value with: '<' , a key , '>'].
+  ^ out.
+
+EntityCases >> value: aSpec
+  (aSpec isKindOf: Dictionary) ifFalse: [^ aSpec].
+  (aSpec includesKey: 'ref') ifTrue: [^ PBMutableObject name: (self cellOf: (aSpec at: 'ref'))].
+  (aSpec includesKey: 'cell') ifTrue: [^ PBMutableObject name: (aSpec at: 'cell')].
+  (aSpec includesKey: 'raw') ifTrue: [^ aSpec at: 'raw'].
+  ^ PBSemanticJson fromJson: aSpec kind: 'record'.
+
+EntityCases >> entity: aSpec
+  aSpec isString ifTrue: [^ PBMutableObject name: (self cellOf: aSpec)].
+  ^ self value: aSpec.
+
+EntityCases >> pairs: anArray
+  ^ (anArray collect: [:pair | pair first -> (self value: pair last)]) asArray.
+
+EntityCases >> form: aValue
+  aValue isNil ifTrue: [^ nil].
+  (aValue == true or: [aValue == false]) ifTrue: [^ aValue].
+  (aValue isClassObject not and: [aValue isKindOf: PBEntityVersion]) ifTrue: [
+    aValue entity isNil ifTrue: [^ Dictionary new at: 'atom' put: true; yourself].
+    ^ Dictionary new at: 'cell' put: (self labelOf: aValue entity name); yourself].
+  (aValue isClassObject not and: [aValue isKindOf: PBMutableObject]) ifTrue: [
+    ^ Dictionary new at: 'cell' put: (self labelOf: aValue name); yourself].
+  ((aValue respondsTo: #isPBMembers) and: [aValue isPBMembers == true]) ifTrue: [
+    ^ Dictionary new at: 'members' put: (aValue asArray collect: [:m | self form: m]); yourself].
+  aValue == PBUnknown default ifTrue: [^ Dictionary new at: 'unknown' put: true; yourself].
+  aValue == PBNoValue default ifTrue: [^ Dictionary new at: 'no_value' put: true; yourself].
+  aValue isInteger ifTrue: [^ aValue].
+  (aValue isString and: [aValue isSymbol not]) ifTrue: [^ aValue].
+  (aValue isKindOf: Decimal) ifTrue: [^ Dictionary new at: 'decimal' put: (PBSemanticJson toJson: aValue); yourself].
+  (aValue isKindOf: Float) ifTrue: [^ Dictionary new at: 'float' put: (PBCodec _pyRepr: aValue); yourself].
+  (aValue isKindOf: CalendarDate) ifTrue: [^ Dictionary new at: 'date' put: (PBSemanticJson toJson: aValue); yourself].
+  ^ Dictionary new at: 'no form' put: aValue printString; yourself.
+
+EntityCases >> unitForm: aUnit
+  | key |
+  key := aUnit key.
+  key isString ifTrue: [key := self text: key].
+  ^ Dictionary new
+    at: 'kind' put: (self class snake: aUnit kind);
+    at: 'root' put: aUnit root;
+    at: 'key' put: key;
+    at: 'index' put: aUnit index;
+    yourself.
+
+"rc6's UnitKind value of a protoBaseST unit kind: #rootPresence is 'root_presence'."
+EntityCases class >> snake: aSymbol
+  | out |
+  out := WriteStream on: String new.
+  aSymbol asString do: [:ch |
+    ch isUppercase ifTrue: [out nextPut: $_; nextPut: ch asLowercase] ifFalse: [out nextPut: ch]].
+  ^ out contents.
+
+EntityCases >> query: aStep
+  | tree from |
+  tree := Dictionary new.
+  aStep keysAndValuesDo: [:k :v | (#('op' 'tx') includes: k) ifFalse: [tree at: k put: v]].
+  from := tree at: 'from'.
+  from first = 'via' ifTrue: [tree at: 'from' put: { 'via'. { 'cell'. self cellOf: (from at: 2) }. from at: 3 }].
+  ^ tree.
+
+EntityCases >> step: aStep
+  | op tr s |
+  op := aStep at: 'op'.
+  tr := self tx: (aStep at: 'tx' ifAbsent: ['main']).
+  s := tr semanticSession.
+  op = 'create' ifTrue: [| version |
+    version := s create: (aStep at: 'type') with: (self pairs: (aStep at: 'with')).
+    (aStep includesKey: 'label') ifTrue: [labels add: (aStep at: 'label') -> version entity name].
+    ^ self form: version].
+  op = 'update' ifTrue: [
+    s update: (self entity: (aStep at: 'target')) with: (self pairs: (aStep at: 'with')).
+    ^ nil].
+  op = 'link' ifTrue: [
+    s link: (self entity: (aStep at: 'source')) role: (aStep at: 'role') to: (self entity: (aStep at: 'target')).
+    ^ nil].
+  op = 'unlink' ifTrue: [
+    s unlink: (self entity: (aStep at: 'source')) role: (aStep at: 'role') from: (self entity: (aStep at: 'target')).
+    ^ nil].
+  op = 'read' ifTrue: [| reader |
+    reader := PBEntityReader on: s.
+    ^ self form: (reader attribute: (aStep at: 'attr') of: (reader versionAt: (self cellOf: (aStep at: 'target'))))].
+  op = 'cells' ifTrue: [^ tr mutableNames size].
+  op = 'commit' ifTrue: [tr commit. ^ 'committed'].
+  op = 'report' ifTrue: [tr setRootObject: 'report' value: (tr newObject: { 'done' -> true }). ^ nil].
+  op = 'root' ifTrue: [| list |
+    list := tr newList.
+    (aStep at: 'refs') do: [:label | list := list appendLast: (PBMutableObject name: (self cellOf: label))].
+    tr setRootObject: (aStep at: 'name') value: list.
+    ^ nil].
+  op = 'query' ifTrue: [
+    ^ Dictionary new at: 'rows' put: (((s query: (self query: aStep)) at: 'rows') collect: [:row | self form: row]) asArray;
+      yourself].
+  op = 'snapshot-query' ifTrue: [| sn rows |
+    sn := (db snapshotAt: tr snapshotRef) semanticSession.
+    sn describe: 'ew.Shop'.
+    rows := (sn query: (self query: aStep)) at: 'rows'.
+    s describe: 'ew.Shop'.
+    ^ Dictionary new at: 'rows' put: (rows collect: [:row | self form: row]) asArray; yourself].
+  op = 'units' ifTrue: [
+    ^ ((tr _readLog preconditions collect: [:p | self unitForm: p key]) asArray
+      asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].
+  ^ Error signal: 'unknown step ' , op.
+
+EntityCases >> run: aSteps
+  ^ (aSteps collect: [:aStep |
+    [self _outcomeOf: aStep] on: Error do: [:e |
+      (e isKindOf: PBDBError) ifTrue: [e pass].
+      e return: (Dictionary new at: 'error' put: e class name , ': ' , e messageText printString; yourself)]]) asArray.
+
+"The outcome of aStep: its answer, or the refusal a PBDBError gives (anything else is not an outcome rc6 can give, and
+ run: answers it as an error that no rc6 outcome equals)."
+EntityCases >> _outcomeOf: aStep
+  ^ [Dictionary new at: 'answer' put: (self step: aStep); yourself]
+      on: PBDBError do: [:e | | out refusal |
+        refusal := Dictionary new
+          at: 'class' put: (Rc6Refusal counterpartOf: e class);
+          at: 'text' put: (self text: e messageText);
+          yourself.
+        out := Dictionary new at: 'refusal' put: refusal; yourself.
+        (e isKindOf: PBConflictError) ifTrue: [
+          out at: 'unit' put: (e unit isNil ifTrue: [nil] ifFalse: [self unitForm: e unit])].
+        ((Smalltalk at: #PBConstraintError ifAbsent: [nil]) notNil and: [e isKindOf: (Smalltalk at: #PBConstraintError)])
+          ifTrue: [
+            out at: 'constraint' put: (Dictionary new
+              at: 'constraint' put: e constraint;
+              at: 'meaning' put: e meaning;
+              at: 'entity' put: (e entity isNil ifTrue: [nil] ifFalse: [self text: e entity]);
+              at: 'values' put: ((e values keys asArray collect: [:k | k asString]) asSortedCollection: [:x :y | x <= y]) asArray;
+              yourself)].
+        e return: out].
