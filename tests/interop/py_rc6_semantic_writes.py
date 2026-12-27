@@ -10,7 +10,7 @@ Usage (run with the rc6 venv's Python, $PY_RC6 of env_rc6.sh, PYTHONPATH holding
 **The scenarios** (Not-confirmed item 4): one per tutorial chapter whose code writes the semantic layer, 09 to 13a of
 ``examples/tutorial/semantic`` at the tag, plus the kit demo (``docs/kit/semantic/semantic_demo.py``
 ``build_database``). SCENARIOS below maps each name to its source; TASK_SCENARIOS adds the scenarios a write task
-writes for its crossed half (Task 9: ``task9_entity_writes``), recorded alike but not listed by ``--list``. A scenario is the chapter script itself, run as
+writes for its crossed half (Task 9: ``task9_entity_writes``; Task 10: ``task10_relationship_writes``), recorded alike but not listed by ``--list``. A scenario is the chapter script itself, run as
 the phase-3 corpus generator runs it (``py_rc6_corpus.run_script``: ``MemoryStorage`` kept on disk, every
 ``FileStorage`` copied), so every write the chapter makes, and every refusal it shows, is the scenario's. The kit
 demo runs ``build_database`` (its steps 3 and 4, the demo's only writes) and is then swept as a chapter's space is;
@@ -104,6 +104,7 @@ SCENARIOS = {
 #: own directory (run_script puts the script's directory on sys.path), and the harness's sweeps from PYTHONPATH.
 TASK_SCENARIOS = {
     "task9_entity_writes": ("../../rc6_entity_modules/task9_scenario.py", "script"),
+    "task10_relationship_writes": ("../../rc6_entity_modules/task10_scenario.py", "script"),
 }
 ALL_SCENARIOS = {**SCENARIOS, **TASK_SCENARIOS}
 SESSION_WRITES = ("create", "update", "reclassify", "link", "unlink", "relate", "unrelate", "supersede", "invoke",

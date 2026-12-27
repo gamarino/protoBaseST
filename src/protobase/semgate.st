@@ -94,7 +94,7 @@ PBSemanticWriteGate class >> _featureRows
     { #periods. 'semantic/constraints.py:149 check_period'. 10 }.
     { #identity. 'semantic/entities.py:1731 Operations.relate of an identified relationship (D108)'. 10 }.
     { #lineage. 'semantic/entities.py:1835 link_lineage and :1099 _bounds'. 10 }.
-    { #versionBinding. 'semantic/entities.py:1266 Operations._bound and transactions.py:3607 set_semantic_field_version'. 10 }.
+    { #versionBinding. 'semantic/entities.py:1266 Operations._bound and transactions.py:3607 set_semantic_field_version'. 11 }.
     { #maintainedAggregate. 'semantic/entities.py:1254 _write and _propagate of the maintained aggregates (computed_stored), :609 has_aggregates_over'. 9 }.
     { #endIndex. 'semantic/entities.py:1700-1706 _rekey of the end indexes (index_by, R262), :388'. 10 }.
     { #migrations. 'semantic/entities.py:553 check_not_retired and the aliases of a rename'. 15 }.
@@ -108,7 +108,8 @@ PBSemanticWriteGate class >> _featureRows
  tests/unit/semantic_install.st). An install check that needs a later task's code refuses under that feature's key
  (PBMigrations _refuseUnported:)."
 PBSemanticWriteGate class >> enabledKeys
-  ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate).
+  ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate #relate #unrelate #supersede
+    #keys #periods #identity #lineage #endIndex).
 
 "The table: { key. state. rc6 check. task } per key; the operations, then the statement pairs (operation by
  kind), then the features. A row is #refused until a task's enabling rule enables it (enabledKeys)."

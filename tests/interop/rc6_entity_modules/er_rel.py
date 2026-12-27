@@ -1,0 +1,58 @@
+"""The registry module ``er_rel`` (no dependencies) of the relationship writes of phase 5, Task 10 (the crossed
+scenario task10_relationship_writes, tests/interop/rc6_entity_modules/task10_scenario.py). Its Smalltalk version is in
+tests/fixtures/modules/entity_fixtures.st, declaration for declaration.
+
+A model the writes of Task 10 reach entirely: relationships with and without identity, a relationship key, a period,
+a lineage; no invariant, no rule, no D84 feature, no version binding.
+
+- ``er.Depot``: a required ``name``; the end ``lots`` (the inverse of ``er.Lot.depot``).
+- ``er.Good``: a required ``name``; the ends ``lots`` and ``rates``; the maintained aggregate ``stock``, the sum of
+  ``qty`` over its lots.
+- ``er.Lot``: a relationship without identity (its atoms live in the ends ``er.Good.lots`` and ``er.Depot.lots``),
+  roles ``good`` and ``depot``, a field ``qty``, the key ``(good, depot)``.
+- ``er.Rate``: an identified relationship (an atom per cell) with a period of dates (``starts``, ``ends``), roles
+  ``good`` (inverse ``rates``) and ``depot`` (no inverse), a field ``amount``, the key ``(good, depot)``: unique at
+  every instant.
+"""
+from datetime import date
+
+from proto_db import DBObject
+from proto_db.registry import module
+from proto_db.semantic import Aggregate, Field, Relationship, Role, Validity
+
+er_rel = module("er_rel")
+
+
+class Depot(DBObject):
+    __type_name__ = "er.Depot"
+    __registry_module__ = "er_rel"
+    name = Field(str, required=True)
+
+
+class Good(DBObject):
+    __type_name__ = "er.Good"
+    __registry_module__ = "er_rel"
+    name = Field(str, required=True)
+    stock = Aggregate(over="lots", sum="qty", maintained=True)
+
+
+class Lot(Relationship):
+    __type_name__ = "er.Lot"
+    __registry_module__ = "er_rel"
+    __key__ = ("good", "depot")
+    good = Role("er.Good", inverse="lots")
+    depot = Role("er.Depot", inverse="lots")
+    qty = Field(int)
+
+
+class Rate(Relationship):
+    __type_name__ = "er.Rate"
+    __registry_module__ = "er_rel"
+    __identified__ = True
+    __key__ = ("good", "depot")
+    __validity__ = Validity(start="starts", end="ends", kind="date")
+    good = Role("er.Good", inverse="rates")
+    depot = Role("er.Depot")
+    amount = Field(int)
+    starts = Field(date, required=True)
+    ends = Field(date)

@@ -83,3 +83,48 @@ PBExtension subclass: #EwLateMaker.
 EwLateMaker class >> typeName ^ 'ew.Maker'.
 EwLateMaker class >> descriptors
   ^ { PBAggregateDescriptor named: 'made_count' with: { 'over' -> 'made'. 'count' -> true. 'maintained' -> true } }.
+
+"er_rel (no dependencies; phase 5, Task 10): the Smalltalk version of tests/interop/rc6_entity_modules/er_rel.py,
+ the model of the crossed scenario task10_relationship_writes, which the writes of Task 10 reach entirely
+ (relationships with and without identity, a relationship key, a period, a lineage; no invariant, rule, D84 feature
+ or version binding).
+
+  er.Depot   name (required); lots (the inverse of er.Lot.depot)
+  er.Good    name (required); lots, rates; stock, the maintained sum of qty over its lots
+  er.Lot     a relationship without identity: roles good (inverse lots), depot (inverse lots); qty; key (good, depot)
+  er.Rate    an identified relationship with a period of dates (starts, ends): roles good (inverse rates), depot;
+             amount; key (good, depot)"
+PBModule subclass: #ErRelModule.
+ErRelModule class >> moduleName ^ 'er_rel'.
+ErRelModule class >> depends ^ #().
+ErRelModule class >> extensions ^ { ErDepot. ErGood. ErLot. ErRate }.
+
+PBExtension subclass: #ErDepot.
+ErDepot class >> typeName ^ 'er.Depot'.
+ErDepot class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'required' -> true } }.
+
+PBExtension subclass: #ErGood.
+ErGood class >> typeName ^ 'er.Good'.
+ErGood class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'required' -> true }.
+      PBAggregateDescriptor named: 'stock' with: { 'over' -> 'lots'. 'sum' -> 'qty'. 'maintained' -> true } }.
+
+PBRelationship subclass: #ErLot.
+ErLot class >> typeName ^ 'er.Lot'.
+ErLot class >> entity ^ { 'key' -> #('good' 'depot') }.
+ErLot class >> descriptors
+  ^ { PBRoleDescriptor named: 'good' target: 'er.Good' with: { 'inverse' -> 'lots' }.
+      PBRoleDescriptor named: 'depot' target: 'er.Depot' with: { 'inverse' -> 'lots' }.
+      PBFieldDescriptor named: 'qty' type: 'int' }.
+
+PBRelationship subclass: #ErRate.
+ErRate class >> typeName ^ 'er.Rate'.
+ErRate class >> entity
+  ^ { 'identified' -> true. 'key' -> #('good' 'depot').
+      'validity' -> (PBValidity start: 'starts' end: 'ends' kind: 'date') }.
+ErRate class >> descriptors
+  ^ { PBRoleDescriptor named: 'good' target: 'er.Good' with: { 'inverse' -> 'rates' }.
+      PBRoleDescriptor named: 'depot' target: 'er.Depot'.
+      PBFieldDescriptor named: 'amount' type: 'int'.
+      PBFieldDescriptor named: 'starts' type: 'date' with: { 'required' -> true }.
+      PBFieldDescriptor named: 'ends' type: 'date' }.

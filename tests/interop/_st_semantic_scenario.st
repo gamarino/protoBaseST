@@ -17,7 +17,9 @@
  refused ({write, class, text}: the recording's write label, protoBaseST's class name, the text). Check 2 of
  st_semantic_to_py.sh compares both with the recording's, ids mapped, and fails a written scenario that gives
  neither. The writer of the task scenario task9_entity_writes (Task 9: create, update, link, unlink, five refused
- writes, a late module's maintained aggregates seeded, thirteen reads) is below; no chapter scenario has a writer yet: each also makes writes that Task 9 does not
+ writes, a late module's maintained aggregates seeded, thirteen reads) is below, and the writer of task10_relationship_writes
+ (Task 10: relate, unrelate, supersede and their lineage over er_rel, seven refused writes, sixteen reads); no chapter
+ scenario has a writer yet: each also makes writes that Task 9 does not
  enable (statements, rules and reports, migrations, data modules and notes, relationships, identity and valid time,
  and the features of their models), which protoBaseST refuses (PBSemanticWriteGate, decision P5-2) until the task
  that ports rc6's checks behind them enables them. Meanwhile:
@@ -38,12 +40,14 @@ Import from: 'entity_fixtures'.
 Object subclass: #Task9Scenario instanceVariableNames: 'json db own refusals'.
 Task9Scenario >> source
   ^ '../../rc6_entity_modules/task9_scenario.py'.
+Task9Scenario >> database
+  ^ 'ew'.
 Task9Scenario >> tree: aText
   ^ json parse: aText.
 Task9Scenario >> record: aCall args: anArgs answer: aBlock
   | outcome |
   outcome := Dictionary new.
-  outcome at: 'database' put: 'ew'; at: 'source' put: self source; at: 'call' put: aCall; at: 'args' put: anArgs.
+  outcome at: 'database' put: self database; at: 'source' put: self source; at: 'call' put: aCall; at: 'args' put: anArgs.
   [| answer |
    answer := aBlock value.
    outcome at: 'answer' put: (PBSemanticJson toJson: answer)]
@@ -133,6 +137,81 @@ Task9Scenario >> writeInto: aDirectory
     ensure: [space close].
   self write: own asArray to: aDirectory , '/mem-0.own.json'.
   self write: refusals asArray to: aDirectory , '/own-refusals.json'.
+"The writer of task10_relationship_writes (phase 5, Task 10): the relate, unrelate and supersede writes, refused
+ writes and reads of tests/interop/rc6_entity_modules/task10_scenario.py over er_rel, in its order and its
+ transactions, into <aDirectory>/mem-0, with the same answers and refusals channel as Task9Scenario's."
+Task9Scenario subclass: #Task10Scenario instanceVariableNames: ''.
+Task10Scenario >> source
+  ^ '../../rc6_entity_modules/task10_scenario.py'.
+Task10Scenario >> database
+  ^ 'er'.
+Task10Scenario >> read
+  | tr s |
+  tr := db newTransaction.
+  s := tr semanticSession.
+  self query: '{"from": ["extent", "er.Good"], "select": ["name", "stock"], "order_by": [[["attr", "name"], "asc"]]}' in: s.
+  self query: '{"from": ["extent", "er.Depot"], "select": ["name"], "order_by": [[["attr", "name"], "asc"]]}' in: s.
+  self query: '{"from": ["extent", "er.Rate"], "select": ["amount", "starts", "ends"], "order_by": [[["attr", "starts"], "asc"], [["attr", "amount"], "asc"]]}' in: s.
+  tr abort.
+Task10Scenario >> writeInto: aDirectory
+  | space tr s date north south bolt nut lot rate successor last |
+  json := (Import from: 'json') JSON.
+  own := OrderedCollection new.
+  refusals := OrderedCollection new.
+  date := [:y :m :d | CalendarDate year: y month: m day: d].
+  space := PBObjectSpace storage: (PBFileStorage path: aDirectory , '/mem-0').
+  [db := space newDatabase: 'er'.
+   db run: [:t | t installModule: 'er_rel'].
+   "1. relate atoms without identity (held in both ends) and an identified atom with a period"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   self describe: 'er.Lot' in: s.
+   north := s create: 'er.Depot' with: { 'name' -> 'North' }.
+   south := s create: 'er.Depot' with: { 'name' -> 'South' }.
+   bolt := s create: 'er.Good' with: { 'name' -> 'bolt' }.
+   nut := s create: 'er.Good' with: { 'name' -> 'nut' }.
+   s relate: 'er.Lot' with: { 'good' -> bolt. 'depot' -> north. 'qty' -> 5 }.
+   s relate: 'er.Lot' with: { 'good' -> bolt. 'depot' -> south. 'qty' -> 3 }.
+   lot := s relate: 'er.Lot' with: { 'good' -> nut. 'depot' -> north. 'qty' -> 2 }.
+   rate := s relate: 'er.Rate' with: { 'good' -> bolt. 'depot' -> north. 'amount' -> 100. 'starts' -> (date value: 2026 value: 1 value: 1) }.
+   tr commit.
+   self read.
+   "2. unrelate by the relationship's roles, and by the version relate gave; supersede the rate"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   s unrelate: 'er.Lot' with: { 'good' -> bolt. 'depot' -> south }.
+   s unrelate: lot with: #().
+   successor := s supersede: rate at: (date value: 2026 value: 6 value: 1) with: { 'amount' -> 90 }.
+   tr commit.
+   self read.
+   "3. refused writes, each undone alone; the transaction goes on and commits"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   self refused: 'relate' as: [s relate: 'er.Lot' with: { 'good' -> bolt. 'qty' -> 1 }].
+   self refused: 'relate' as: [s relate: 'er.Good' with: { 'name' -> 'x' }].
+   self refused: 'unrelate' as: [s unrelate: 'er.Lot' with: { 'good' -> nut. 'depot' -> north }].
+   self refused: 'unrelate' as: [s unrelate: rate entity with: #()].
+   self refused: 'supersede' as: [s supersede: bolt at: (date value: 2026 value: 7 value: 1) with: #()].
+   self refused: 'supersede' as: [s supersede: successor at: (date value: 2026 value: 3 value: 1) with: #()].
+   self refused: 'supersede' as: [s supersede: successor at: (date value: 2026 value: 9 value: 1) with: { 'good' -> nut }].
+   s relate: 'er.Lot' with: { 'good' -> nut. 'depot' -> south. 'qty' -> 4 }.
+   tr commit.
+   self read.
+   "4. a second lineage step, then the last member of the lineage unrelated (the undo of a supersede)"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   last := s supersede: successor at: (date value: 2026 value: 9 value: 1) with: { 'amount' -> 80 }.
+   tr commit.
+   self read.
+   tr := db newTransaction.
+   s := tr semanticSession.
+   s unrelate: last entity with: #().
+   tr commit.
+   self read]
+    ensure: [space close].
+  self write: own asArray to: aDirectory , '/mem-0.own.json'.
+  self write: refusals asArray to: aDirectory , '/own-refusals.json'.
+
 Task9Scenario >> write: anArray to: aPath
   | out |
   out := WriteStream on: String new.
@@ -152,6 +231,7 @@ names := args copyFrom: 3 to: args size.
  enable the writes each scenario makes."
 writers := Dictionary new.
 writers at: 'task9_entity_writes' put: [:aDirectory | Task9Scenario new writeInto: aDirectory].
+writers at: 'task10_relationship_writes' put: [:aDirectory | Task10Scenario new writeInto: aDirectory].
 
 (names allSatisfy: [:name | (directory , '/' , name , '/space.root') asFileReference exists])
   ifTrue: [

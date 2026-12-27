@@ -45,9 +45,9 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/gate').
  c that: 'create of an erp.User, which reaches the invariant through its ends, is refused with the same text'
    is: (refusal value: [s create: 'erp.User' with: { 'name' -> 'ann' }])
    equals: { #PBNotSupportedError. PBSemanticWriteGate textOf: #(#invariants) }.
- c that: 'relate: stays refused with its operation''s text (Task 10)'
-   is: (refusal value: [s relate: 'erp.Opportunity' with: #()])
-   equals: { #PBNotSupportedError. PBSemanticWriteGate textOf: #relate }.
+ c that: 'reclassify:as: stays refused with its operation''s text (Task 14)'
+   is: (refusal value: [s reclassify: (PBMutableObject name: 'erp.User#00000000000000000000000000000000') as: 'erp.User'])
+   equals: { #PBNotSupportedError. PBSemanticWriteGate textOf: #reclassify }.
  c that: 'the refused writes left the transaction without a cell written'
    is: tr mutableNames size equals: (db newTransaction mutableNames size).
  tr abort]

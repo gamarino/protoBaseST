@@ -13,7 +13,10 @@ _rc6_entity_writes.sh sets them):
         name the case labelled replaced by '<label>'. The forms: null, booleans, ints and strings as themselves; a
         Decimal {"decimal": str}; a float {"float": repr}; a date {"date": isoformat}; UNKNOWN {"unknown": true};
         NO_VALUE {"no_value": true}; an entity (a handle or a version) {"cell": its label}; the members of a many end
-        {"members": [forms]}; a query's answer {"rows": [forms]}; a units step the read log's units, sorted.
+        {"members": [forms]}; a query's answer {"rows": [forms]} (with "explain": also "indexed", the number of
+        terms its plan answers through an index, and "indexes", the indexes it reads, sorted); a units step the read
+        log's units, sorted; a lineage step [{entity, start, end, predecessors, successors}]; an entries step the
+        [key or "<none>", member] of each element of an end, sorted; an index-names step the end's index names.
         A case runs over the database 'ew' with ew_base installed, or the case's "database" with its "module"
         installed; a case's "source" names the file of rc6's tests/unit/semantic_modules that declares that module,
         imported from the tag (RC6_REPO, RC6_TAG_COMMIT: git show, no file written).
@@ -67,6 +70,7 @@ class Case:
         self.db.run(lambda tr: tr.install_module(module))
         self.txs: dict = {}
         self.labels: dict = {}          # label -> cell name
+        self.versions: dict = {}        # label -> a version relate answered (an atom without identity has no cell)
 
     def tx(self, name: str):
         tr = self.txs.get(name)
@@ -128,6 +132,9 @@ class Case:
             return {"float": repr(value)}
         if isinstance(value, datetime.date):
             return {"date": value.isoformat()}
+        if isinstance(value, dict):
+            # a query row that selects: {"row": its paths' forms}
+            return {"row": {key: self.form(v) for key, v in value.items()}}
         raise ValueError(f"no form for {type(value).__name__}")
 
     def unit_form(self, unit):
@@ -152,6 +159,42 @@ class Case:
             method = s.link if op == "link" else s.unlink
             method(self.entity(step["source"]), step["role"], self.entity(step["target"]))
             return None
+        if op == "relate":
+            version = s.relate(step["type"], **{name: self.value(v) for name, v in step["with"]})
+            if "label" in step:
+                self.labels[step["label"]] = version.entity.name
+            if "version" in step:
+                self.versions[step["version"]] = version
+            return self.form(version)
+        if op == "unrelate":
+            if "version" in step:
+                s.unrelate(self.versions[step["version"]])
+            elif "target" in step:
+                s.unrelate(self.entity(step["target"]))
+            else:
+                s.unrelate(step["type"], **{name: self.value(v) for name, v in step["with"]})
+            return None
+        if op == "supersede":
+            atom = self.versions[step["version"]] if "version" in step else self.entity(step["target"])
+            version = s.supersede(atom, self.value(step["at"]), **{name: self.value(v) for name, v in step["with"]})
+            if "label" in step:
+                self.labels[step["label"]] = version.entity.name
+            return self.form(version)
+        if op == "lineage":
+            # each member's entity, start, end and links, in the lineage's order
+            return [{"entity": self.form(m["entity"]), "start": self.form(m["start"]), "end": self.form(m["end"]),
+                     "predecessors": [self.form(h) for h in m["predecessors"]],
+                     "successors": [self.form(h) for h in m["successors"]]}
+                    for m in s.lineage(self.entity(step["target"]))]
+        if op == "entries":
+            # the end's stored elements: [key or "<none>", member] of each entry, sorted
+            collection = s.navigate(self.entity(step["target"]), step["end"]).collection
+            out = [[self.form(e.key) if e.has_defined_attr("key") else "<none>", self.form(e.member)]
+                   for e in ([] if collection is None else collection.elements())]
+            return sorted(out, key=lambda pair: json.dumps(pair, sort_keys=True))
+        if op == "index-names":
+            collection = s.navigate(self.entity(step["target"]), step["end"]).collection
+            return None if collection is None else list(collection.index_names())
         if op == "stored":
             # the value the cell's record stores for the attribute, or {"absent": true} (rc6 _own)
             own = tr.get_mutable(self.labels[step["target"]])._own
@@ -176,7 +219,7 @@ class Case:
                 [MutableObject(self.labels[label]) for label in step["refs"]]))
             return None
         if op in ("query", "snapshot-query"):
-            query = {key: value for key, value in step.items() if key not in ("op", "tx", "count")}
+            query = {key: value for key, value in step.items() if key not in ("op", "tx", "count", "explain")}
             frm = query["from"]
             if frm[0] == "via":
                 query["from"] = ["via", ["cell", self.labels[frm[1]]], frm[2]]
@@ -190,6 +233,11 @@ class Case:
             if step.get("count"):
                 # the number of rows only: which rows a limit without an order keeps is not defined
                 return {"count": len(rows)}
+            if step.get("explain"):
+                # with the number of terms the plan answers through an index, and the indexes it reads
+                explain = s.query(query)["explain"]
+                return {"rows": [self.form(row) for row in rows], "indexed": len(explain["indexed"]),
+                        "indexes": sorted(_indexes_used(explain))}
             return {"rows": [self.form(row) for row in rows]}
         if op == "install":
             tr.install_module(step["module"])
@@ -236,6 +284,20 @@ class Case:
                                              "values": sorted(error.values)}
                 outcomes.append(outcome)
         return outcomes
+
+
+def _indexes_used(explain) -> set:
+    """The names of the indexes a plan in ``explain`` reads (rc6 tests/unit/test_semantic_relations.py _indexes_used)."""
+    found, stack = set(), [explain]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if isinstance(node.get("index"), dict):
+                found.add(node["index"]["index"])
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return found
 
 
 def run(cases_path: str, group: str) -> int:

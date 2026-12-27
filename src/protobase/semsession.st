@@ -704,14 +704,31 @@ PBSemanticSession class >> _pairs: aFields
     ^ ((PBItemMap keysOf: aFields) asArray collect: [:k | k -> (aFields at: k)])].
   ^ PBValidationError signal: 'A write''s fields are an Array of Associations or a Dictionary, not ' , aFields printString.
 
+"Create an atom of the relationship aTypeName with every role and its fields aRolesAndFields (an Array of
+ Associations, or a Dictionary), add it to the end at each role's inverse, and answer its version (session.py relate
+ :711; phase 5, Task 10): an atom of an identified relationship (D108) lives in a cell of its own, which is the
+ version's entity; an atom without identity is held by the ends, its version has no entity. Gated first (P5-2), then
+ PBEntityWriter relate:given:."
 PBSemanticSession >> relate: aTypeName with: aRolesAndFields
-  ^ self _gate: #relate for: aTypeName.
+  self _gate: #relate for: aTypeName.
+  ^ (PBEntityWriter on: self) relate: aTypeName given: (self class _pairs: aRolesAndFields).
 
+"Undo relate:with: (session.py unrelate :720): anAtom is the atom's version (a relate or a read gave it; the
+ identified atom's handle too) with no roles and fields, or the relationship's type name with every role and, to tell
+ atoms apart, some of its fields: exactly one atom must match. An identified atom's cell is removed. Answers nil."
 PBSemanticSession >> unrelate: anAtom with: aRolesAndFields
-  ^ self _gate: #unrelate about: anAtom.
+  (anAtom isString and: [anAtom isSymbol not])
+    ifTrue: [self _gate: #unrelate for: anAtom]
+    ifFalse: [self _gate: #unrelate about: anAtom].
+  ^ (PBEntityWriter on: self) unrelate: anAtom given: (self class _pairs: aRolesAndFields).
 
+"A change in the world (session.py supersede :732, D109, D111): the identified atom anAtom (its handle or its
+ version), whose relationship has a period, stops holding at anInstant and a successor holds from then on, its fields
+ those of the atom updated by aChanges (fields only), linked to it in their lineage. One operation. Answers the
+ successor's version."
 PBSemanticSession >> supersede: anAtom at: anInstant with: aChanges
-  ^ self _gate: #supersede about: anAtom.
+  self _gate: #supersede about: anAtom.
+  ^ (PBEntityWriter on: self) supersede: anAtom at: anInstant changes: (self class _pairs: aChanges).
 
 "A reclassification reaches the features of the type left and of the type taken."
 PBSemanticSession >> reclassify: aHandle as: aTypeName

@@ -22,8 +22,9 @@ Import from: 'protobase'.
 Import from: '_rc6refusal'.
 Import from: '../fixtures/modules/entity_fixtures'.
 Import from: '../fixtures/modules/uml_fixtures'.
+Import from: '_acmefixtures'.
 
-Object subclass: #EntityCases instanceVariableNames: 'space db txs labels'.
+Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions'.
 
 EntityCases class >> json
   ^ (Import from: 'json') JSON.
@@ -117,6 +118,7 @@ EntityCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   db run: [:t | t installModule: aModuleName].
   txs := Dictionary new.
   labels := OrderedCollection new.
+  versions := Dictionary new.
   ^ self.
 
 EntityCases >> close
@@ -173,6 +175,11 @@ EntityCases >> form: aValue
   (aValue isKindOf: Decimal) ifTrue: [^ Dictionary new at: 'decimal' put: (PBSemanticJson toJson: aValue); yourself].
   (aValue isKindOf: Float) ifTrue: [^ Dictionary new at: 'float' put: (PBCodec _pyRepr: aValue); yourself].
   (aValue isKindOf: CalendarDate) ifTrue: [^ Dictionary new at: 'date' put: (PBSemanticJson toJson: aValue); yourself].
+  (aValue isKindOf: PBItemMap) ifTrue: [| row |
+    "a query row that selects: {row: its paths' forms}"
+    row := Dictionary new.
+    aValue keysAndValuesDo: [:k :v | row at: k put: (self form: v)].
+    ^ Dictionary new at: 'row' put: row; yourself].
   ^ Dictionary new at: 'no form' put: aValue printString; yourself.
 
 EntityCases >> unitForm: aUnit
@@ -186,6 +193,24 @@ EntityCases >> unitForm: aUnit
     at: 'index' put: aUnit index;
     yourself.
 
+"The names of the indexes a query plan reads (rc6 test_semantic_relations.py _indexes_used): every 'index' map's
+ 'index' in the tree."
+EntityCases class >> indexesUsed: aTree
+  | found stack |
+  found := Set new.
+  stack := OrderedCollection with: aTree.
+  [stack isEmpty] whileFalse: [| node |
+    node := stack removeLast.
+    ((node isKindOf: Dictionary) or: [(node isKindOf: PBFrozenDict) or: [node isKindOf: PBItemMap]])
+      ifTrue: [| index |
+        index := node at: 'index' ifAbsent: [nil].
+        ((index isKindOf: Dictionary) or: [(index isKindOf: PBFrozenDict) or: [index isKindOf: PBItemMap]])
+          ifTrue: [found add: (index at: 'index')].
+        node keysAndValuesDo: [:k :v | stack add: v]]
+      ifFalse: [((node isKindOf: Array) or: [(node isKindOf: OrderedCollection) or: [node isKindOf: PBFrozenList]])
+        ifTrue: [node do: [:v | stack add: v]]]].
+  ^ found asArray.
+
 "rc6's UnitKind value of a protoBaseST unit kind: #rootPresence is 'root_presence'."
 EntityCases class >> snake: aSymbol
   | out |
@@ -197,7 +222,7 @@ EntityCases class >> snake: aSymbol
 EntityCases >> query: aStep
   | tree from |
   tree := Dictionary new.
-  aStep keysAndValuesDo: [:k :v | (#('op' 'tx' 'count') includes: k) ifFalse: [tree at: k put: v]].
+  aStep keysAndValuesDo: [:k :v | (#('op' 'tx' 'count' 'explain') includes: k) ifFalse: [tree at: k put: v]].
   from := tree at: 'from'.
   from first = 'via' ifTrue: [tree at: 'from' put: { 'via'. { 'cell'. self cellOf: (from at: 2) }. from at: 3 }].
   ^ tree.
@@ -220,6 +245,42 @@ EntityCases >> step: aStep
   op = 'unlink' ifTrue: [
     s unlink: (self entity: (aStep at: 'source')) role: (aStep at: 'role') from: (self entity: (aStep at: 'target')).
     ^ nil].
+  op = 'relate' ifTrue: [| version |
+    version := s relate: (aStep at: 'type') with: (self pairs: (aStep at: 'with')).
+    (aStep includesKey: 'label') ifTrue: [labels add: (aStep at: 'label') -> version entity name].
+    (aStep includesKey: 'version') ifTrue: [versions at: (aStep at: 'version') put: version].
+    ^ self form: version].
+  op = 'unrelate' ifTrue: [
+    (aStep includesKey: 'version') ifTrue: [s unrelate: (versions at: (aStep at: 'version')) with: #(). ^ nil].
+    (aStep includesKey: 'target') ifTrue: [s unrelate: (self entity: (aStep at: 'target')) with: #(). ^ nil].
+    s unrelate: (aStep at: 'type') with: (self pairs: (aStep at: 'with')).
+    ^ nil].
+  op = 'supersede' ifTrue: [| atom version |
+    atom := (aStep includesKey: 'version')
+      ifTrue: [versions at: (aStep at: 'version')] ifFalse: [self entity: (aStep at: 'target')].
+    version := s supersede: atom at: (self value: (aStep at: 'at')) with: (self pairs: (aStep at: 'with')).
+    (aStep includesKey: 'label') ifTrue: [labels add: (aStep at: 'label') -> version entity name].
+    ^ self form: version].
+  op = 'lineage' ifTrue: [
+    ^ ((s lineageOf: (self entity: (aStep at: 'target'))) collect: [:m |
+      Dictionary new
+        at: 'entity' put: (self form: (m at: 'entity'));
+        at: 'start' put: (self form: (m at: 'start'));
+        at: 'end' put: (self form: (m at: 'end'));
+        at: 'predecessors' put: ((m at: 'predecessors') asArray collect: [:h | self form: h]);
+        at: 'successors' put: ((m at: 'successors') asArray collect: [:h | self form: h]);
+        yourself]) asArray].
+  op = 'entries' ifTrue: [| collection out |
+    "The end's stored elements: { key or '<none>'. member } of each entry, sorted."
+    collection := ((PBEntityReader on: s) navigate: (aStep at: 'end') from: (self entity: (aStep at: 'target'))) collection.
+    out := OrderedCollection new.
+    collection isNil ifFalse: [collection do: [:e | | key |
+      key := e _stateAt: 'key' ifAbsent: [PBMissing default].
+      out add: { key == PBMissing default ifTrue: ['<none>'] ifFalse: [self form: key]. self form: (e _stateAt: 'member' ifAbsent: [nil]) }]].
+    ^ (out asArray asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].
+  op = 'index-names' ifTrue: [| collection |
+    collection := ((PBEntityReader on: s) navigate: (aStep at: 'end') from: (self entity: (aStep at: 'target'))) collection.
+    ^ collection isNil ifTrue: [nil] ifFalse: [collection indexNames asArray]].
   op = 'stored' ifTrue: [| stored |
     "The value the cell's record stores for the attribute, or {absent: true} (rc6 _own)."
     stored := (tr getMutable: (self cellOf: (aStep at: 'target'))) _stateAt: (aStep at: 'attr') ifAbsent: [PBMissing default].
@@ -241,10 +302,18 @@ EntityCases >> step: aStep
     (aStep at: 'refs') do: [:label | list := list appendLast: (PBMutableObject name: (self cellOf: label))].
     tr setRootObject: (aStep at: 'name') value: list.
     ^ nil].
-  op = 'query' ifTrue: [| rows |
-    rows := (s query: (self query: aStep)) at: 'rows'.
+  op = 'query' ifTrue: [| answer rows |
+    answer := s query: (self query: aStep).
+    rows := answer at: 'rows'.
     "The number of rows only: which rows a limit without an order keeps is not defined."
     (aStep at: 'count' ifAbsent: [false]) == true ifTrue: [^ Dictionary new at: 'count' put: rows size; yourself].
+    "With the number of terms the plan answers through an index, and the indexes it reads."
+    (aStep at: 'explain' ifAbsent: [false]) == true ifTrue: [
+      ^ Dictionary new
+        at: 'rows' put: (rows collect: [:row | self form: row]) asArray;
+        at: 'indexed' put: ((answer at: 'explain') at: 'indexed') size;
+        at: 'indexes' put: ((self class indexesUsed: (answer at: 'explain')) asSortedCollection: [:x :y | x <= y]) asArray;
+        yourself].
     ^ Dictionary new at: 'rows' put: (rows collect: [:row | self form: row]) asArray; yourself].
   op = 'snapshot-query' ifTrue: [| sn rows |
     sn := (db snapshotAt: tr snapshotRef) semanticSession.

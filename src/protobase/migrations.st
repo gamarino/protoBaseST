@@ -975,9 +975,18 @@ PBMigrations class >> auditInstall: aTransaction stored: aStored model: aModel
     inEnds
       ifTrue: [| owner |
         owner := self atomOwner: aStored relationship: relationship.
-        owner isNil ifFalse: [
-          ((self _family: owner first in: families stored: aStored transaction: aTransaction) last) isEmpty
-            ifFalse: [^ self _refuseUnported: #identity]]]
+        owner isNil ifFalse: [| kinds |
+          kinds := (self familyOf: relationship model: aStored) last.
+          count := 0.
+          ((self _family: owner first in: families stored: aStored transaction: aTransaction) last) do: [:each |
+            (PBConstraints endMembers: each last element: owner last reader: nil) do: [:member |
+              (kinds includes: (self typeNameOf: member last)) ifTrue: [count := count + 1]]].
+          count > 0 ifTrue: [
+            ^ PBValidationError signal: 'The install makes the stored relationship ' , (PBStatements repr: relationship)
+              , ' identified, and ' , count printString , ' atom' , (self _plural: count one: ' of it is' many: 's of it are')
+              , ' stored: an identified relationship keeps each atom in a cell of its own and the ends hold its handle, so '
+              , 'the stored atoms would have to move, and this revision has no migration that moves them.  Remove the '
+              , 'stored atoms first (SemanticSession.unrelate), then install; or keep the relationship as it is stored']]]
       ifFalse: [
         count := (self _family: relationship in: families stored: aStored transaction: aTransaction) last size.
         count > 0 ifTrue: [
@@ -996,10 +1005,23 @@ PBMigrations class >> auditInstall: aTransaction stored: aStored model: aModel
         , 'and this revision has no migration that gives one.  Declare the period on a new type, or keep the type as '
         , 'it is stored']].
   "_audit_keys"
-  keys do: [:each |
-    self checkKeyStorage: aModel relationship: (each at: 1) key: (each at: 2) what: 'The install gives the stored relationship'.
-    ((self _family: (each at: 3) in: families stored: aStored transaction: aTransaction) last) isEmpty
-      ifFalse: [^ self _refuseUnported: #keys]].
+  keys isEmpty ifFalse: [| entities concepts |
+    "rc6 reads each owner through a session over the version the transaction read, outside its read set (rules
+     _unrecorded, D73): a snapshot at its reference"
+    entities := PBEntityReader on: (aTransaction database snapshotAt: aTransaction snapshotRef) semanticSession.
+    concepts := entities conceptReader: entities schema.
+    keys do: [:each | | violators |
+      self checkKeyStorage: aModel relationship: (each at: 1) key: (each at: 2) what: 'The install gives the stored relationship'.
+      violators := PBConstraints keyViolators: aModel relationship: (each at: 1) key: (each at: 2)
+        records: (self _family: (each at: 3) in: families stored: aStored transaction: aTransaction) last
+        convert: [:record :handle | entities convert: record entity: handle schema: entities schema]
+        reader: concepts.
+      violators isEmpty ifFalse: [
+        ^ PBValidationError signal: 'The install gives the stored relationship ' , (PBStatements repr: (each at: 1))
+          , ' the key (' , (', ' join: (each at: 2)) , '), which ' , violators size printString , ' stored entit'
+          , (self _plural: violators size one: 'y does' many: 'ies do') , ' not satisfy (first: ' , violators first
+          , ', whose end ' , (PBStatements repr: (each at: 4)) , ' holds two atoms with one value of the key): nothing '
+          , 'stricter takes effect over stored data without an audit.  Remove the duplicates first, then install']]].
   "the requirements"
   found do: [:each | | violators |
     violators := ((self _family: (each at: 1) in: families stored: aStored transaction: aTransaction) last

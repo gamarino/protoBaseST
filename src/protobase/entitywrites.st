@@ -74,9 +74,29 @@ PBEntityWriter >> printOn: aStream
   aStream nextPutAll: 'PBEntityWriter('; print: session snapshot; nextPut: $).
 
 "aBlock as one semantic operation of the session's transaction (rc6 _atomic): a session over a snapshot is refused
- first (read-only), then the transaction's state."
+ first (read-only), then the transaction's state. The outermost operation checks the cells it wrote before it
+ returns, still inside it (_checkOperation), so a refusal there undoes it."
 PBEntityWriter >> _atomic: aBlock
-  ^ session _writingTransaction _semanticOperation: aBlock.
+  | tr outermost |
+  tr := session _writingTransaction.
+  outermost := tr _inSemanticOperation not.
+  ^ tr _semanticOperation: [| value |
+    value := aBlock value.
+    outermost ifTrue: [self _checkOperation].
+    value].
+
+"rc6 _check_operation (entities.py :2170): the entities whose cells the outermost operation wrote, read through the
+ transaction, checked as check_constraints checks them with invariants and without cardinality: the period of each
+ record of a type with one (PBConstraints checkPeriod:cell:model:reader:, phase 5, Task 10). The enforced invariants
+ of the operation are Task 11's (_check_invariants): the gate refuses every write that reaches one."
+PBEntityWriter >> _checkOperation
+  | tr model concepts |
+  tr := self _transaction.
+  model := self model.
+  concepts := reader conceptReader: self schema.
+  tr _semanticChanges do: [:name | | record |
+    record := tr getMutable: name.
+    record isNil ifFalse: [PBConstraints checkPeriod: record cell: name model: model reader: concepts]].
 
 PBEntityWriter >> _transaction
   ^ session _writingTransaction.
@@ -264,54 +284,113 @@ PBEntityWriter >> _propagate: anOld new: aNew
         settled: true.
       changes notEmpty ifTrue: [self _write: ownerHandle old: owner new: (self _with: owner changes: changes)]]].
 
-"=== the many ends ==="
+"=== the many ends and their indexes ==="
 
-"{ position (0-based, nil in a Set). the stored element } of the member aRaw (a handle) in aCollection, or nil
- (rc6 _find, for an end without entries: the gate refuses the end indexes that store entries)."
-PBEntityWriter >> _find: aRaw in: aCollection
+"How the many end anEnd of aTypeName stores its members (rc6 Schema.end_index)."
+PBEntityWriter >> _endIndex: aTypeName end: anEnd
+  ^ PBEndIndex schema: self schema owner: aTypeName end: anEnd element: (self _element: aTypeName name: anEnd).
+
+"The maintained-key ends (PBEndIndex) whose key reads the attribute anAttributeOrNil of an entity of aTypeName (the
+ key's target), or whose key goes through the role aRoleOrNil of a member of aTypeName (rc6 Schema.keyed_ends); the
+ types of the catalog in its order."
+PBEntityWriter >> _keyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
+  | out |
+  out := OrderedCollection new.
+  (PBCatalogModel _keysOf: self schema entities) do: [:ownerName |
+    (self schema has: ownerName) ifTrue: [
+      (self _elementsOf: ownerName) do: [:element |
+        ((element includesKey: 'target') and: [(PBEntityReader isSingleEnd: element) not]) ifTrue: [| info |
+          info := self _endIndex: ownerName end: (element at: 'name').
+          (info refusal isNil and: [info key notNil]) ifTrue: [
+            ((anAttributeOrNil notNil and: [(info key at: 2) = anAttributeOrNil
+                and: [self _is: aTypeName a: (info key at: 5)]])
+              or: [aRoleOrNil notNil and: [(info key at: 1) = aRoleOrNil and: [self _is: aTypeName a: info memberType]]])
+              ifTrue: [out addLast: info]]]]]].
+  ^ out asArray.
+
+"A new collection for the end anInfo: a List when it is ordered, else a Set, with its indexes (rc6 _new_collection:
+ a RangeIndex each)."
+PBEntityWriter >> _newCollection: anInfo
+  | collection |
+  collection := anInfo ordered ifTrue: [self _transaction newList] ifFalse: [self _transaction newSet].
+  anInfo indexes do: [:pair | collection := collection addIndex: (PBRangeIndex name: pair first path: pair last)].
+  ^ collection.
+
+"The maintained key of the member aRecord in the end anInfo (rc6 _key): role.attribute evaluated; an unknown or no
+ value is no key (PBMissing default), as an index sees it (D83)."
+PBEntityWriter >> _key: anInfo member: aRecord
+  ^ self _asKey: (self _evaluate: { 'attr'. anInfo key first. anInfo key at: 2 } on: aRecord).
+
+"rc6 _as_key."
+PBEntityWriter >> _asKey: aValue
+  (aValue == PBUnknown default or: [aValue == PBNoValue default]) ifTrue: [^ PBMissing default].
+  ^ aValue.
+
+"rc6 _same_key: both missing, or values of one kind that are equal (D28)."
+PBEntityWriter >> _sameKey: anOld as: aNew
+  (anOld == PBMissing default or: [aNew == PBMissing default]) ifTrue: [^ anOld == aNew].
+  (PBRegistryRoots _pyTypeName: anOld) = (PBRegistryRoots _pyTypeName: aNew) ifFalse: [^ false].
+  ^ [(PBKeys compare: anOld with: aNew) = 0] on: PBValidationError do: [:e | e return: anOld = aNew].
+
+"The entry record of aRaw keyed aKey (rc6 _entry: a plain record of member, and key unless it is missing)."
+PBEntityWriter >> _entry: aRaw key: aKey
+  aKey == PBMissing default ifTrue: [^ self _transaction newObject: { 'member' -> aRaw }].
+  ^ self _transaction newObject: { 'member' -> aRaw. 'key' -> aKey }.
+
+"{ position (0-based, nil in a Set). the stored element } of the member aRaw in aCollection of the end anInfo, or nil
+ (rc6 _find). An entry is compared by its member; rc6 looks an entry of a Set up through the key index when its key is
+ known, which finds the same element (a member is in an end once)."
+PBEntityWriter >> _find: aCollection info: anInfo raw: aRaw
   | position |
   aCollection isNil ifTrue: [^ nil].
-  (aCollection isKindOf: PBList) ifFalse: [
+  (anInfo entries not and: [(aCollection isKindOf: PBList) not]) ifTrue: [
     ^ (aCollection has: aRaw) ifTrue: [{ nil. aRaw }] ifFalse: [nil]].
   position := 0.
   aCollection do: [:element |
-    (self _sameMember: element as: aRaw) ifTrue: [^ { position. element }].
+    (self _sameMember: (anInfo entries ifTrue: [element state at: 'member' ifAbsent: [nil]] ifFalse: [element]) as: aRaw)
+      ifTrue: [^ { (aCollection isKindOf: PBList) ifTrue: [position] ifFalse: [nil]. element }].
     position := position + 1].
   ^ nil.
 
-"Whether the stored member anElement is the member aRaw (rc6 _identity: a handle by its cell name)."
+"Whether the stored member anElement is the member aRaw (rc6 _identity: a handle by its cell name, a record by its
+ oid)."
 PBEntityWriter >> _sameMember: anElement as: aRaw
   | one other |
   one := self _handleOf: anElement.
   other := self _handleOf: aRaw.
   (one notNil and: [other notNil]) ifTrue: [^ one name = other name].
+  (one notNil or: [other notNil]) ifTrue: [^ false].
   ^ anElement = aRaw.
 
 "aRecord with the member aRaw (whose record is aMember) added to or removed from its many end anEnd, and its
- aggregates over that end moved by the member's contribution (rc6 _with_member)."
+ aggregates over that end moved by the member's contribution (rc6 _with_member). A fresh member (an atom just
+ created) is known not to be there."
 PBEntityWriter >> _withMember: aRecord type: aTypeName end: anEnd raw: aRaw member: aMember add: isAdd
-  | element collection found where sign changes |
-  element := self _element: aTypeName name: anEnd.
+  ^ self _withMember: aRecord type: aTypeName end: anEnd raw: aRaw member: aMember add: isAdd fresh: false.
+
+PBEntityWriter >> _withMember: aRecord type: aTypeName end: anEnd raw: aRaw member: aMember add: isAdd fresh: isFresh
+  | info collection key found where sign changes |
+  info := self _endIndex: aTypeName end: anEnd.
+  info check.
   collection := self _stored: anEnd in: aRecord.
   (PBEntityReader _isUnset: collection) ifTrue: [collection := nil].
-  found := self _find: aRaw in: collection.
+  key := info entries ifTrue: [self _key: info member: aMember] ifFalse: [PBMissing default].
+  found := isFresh ifTrue: [nil] ifFalse: [self _find: collection info: info raw: aRaw].
   where := 'The end ' , (PBStatements repr: anEnd) , ' of ' , (PBStatements repr: aTypeName).
   isAdd
-    ifTrue: [
+    ifTrue: [| element |
       found notNil ifTrue: [
         ^ PBValidationError signal: where , ' already holds ' , (PBExpressionEvaluator describeOperand: aRaw)].
-      collection isNil ifTrue: [
-        collection := (element at: 'ordered' ifAbsent: [false]) == true
-          ifTrue: [self _transaction newList]
-          ifFalse: [self _transaction newSet]].
-      collection := (collection isKindOf: PBList)
-        ifTrue: [collection appendLast: aRaw]
-        ifFalse: [collection add: aRaw]]
+      collection isNil ifTrue: [collection := self _newCollection: info].
+      element := info entries ifTrue: [self _entry: aRaw key: key] ifFalse: [aRaw].
+      collection := info ordered
+        ifTrue: [collection appendLast: element]
+        ifFalse: [collection add: element]]
     ifFalse: [
       found isNil ifTrue: [
         ^ PBValidationError signal: where , ': ' , (PBExpressionEvaluator describeOperand: aRaw)
           , ' is not linked to it'].
-      collection := (collection isKindOf: PBList)
+      collection := info ordered
         ifTrue: [collection removeAt: found first]
         ifFalse: [collection remove: found last]].
   sign := isAdd ifTrue: ['+'] ifFalse: ['-'].
@@ -319,6 +398,27 @@ PBEntityWriter >> _withMember: aRecord type: aTypeName end: anEnd raw: aRaw memb
     delta: [:tree | PBExpressionEvaluator _arithmetic: sign left: 0 right: (self _contribution: tree member: aMember)]
     settled: false.
   ^ self _with: aRecord changes: { anEnd -> collection } , changes.
+
+"Replace the entry of aRaw in anOwnerHandle's end anInfo keyed anOldKey by one keyed aNewKey (rc6 _rekey)."
+PBEntityWriter >> _rekey: anOwnerHandle info: anInfo raw: aRaw old: anOldKey new: aNewKey
+  | found owner collection entry |
+  (self _sameKey: anOldKey as: aNewKey) ifTrue: [^ self].
+  found := self _record: anOwnerHandle where: 're-key of ' , (PBStatements repr: anInfo owner) , '.' , anInfo end.
+  owner := found first.
+  collection := self _stored: anInfo end in: owner.
+  found := self _find: ((PBEntityReader _isUnset: collection) ifTrue: [nil] ifFalse: [collection]) info: anInfo raw: aRaw.
+  found isNil ifTrue: [
+    ^ PBCorruptionError signal: 'The end ' , (PBStatements repr: anInfo end) , ' of ' , (PBStatements repr: anOwnerHandle name)
+      , ' lacks the entry of ' , (PBExpressionEvaluator describeOperand: aRaw) , ', which its inverse end holds'].
+  entry := self _entry: aRaw key: aNewKey.
+  collection := anInfo ordered
+    ifTrue: [collection setAt: found first value: entry]
+    ifFalse: [(collection remove: found last) add: entry].
+  self _set: anOwnerHandle record: (self _with: owner changes: { anInfo end -> collection }).
+
+"The handle of the entity whose end anInfo holds the member aRecord, through the inverse (rc6 _owner_of)."
+PBEntityWriter >> _ownerOf: anInfo member: aRecord
+  ^ self _handleOf: (self _stored: anInfo inverse in: aRecord).
 
 "=== writing ==="
 
@@ -410,7 +510,7 @@ PBEntityWriter >> _initialAggregates: aTypeName where: aWhere
 "Refuse a link that would overwrite a one end, or that is already there; an unlink of what is not linked (rc6
  _check_end). anOtherOrNil nil is the new entity being created (never linked yet)."
 PBEntityWriter >> _checkEnd: aRecord type: aTypeName element: anElement other: anOtherOrNil add: isAdd where: aWhere
-  | name current found |
+  | name current found info |
   name := anElement at: 'name'.
   current := self _stored: name in: aRecord.
   (PBEntityReader isSingleEnd: anElement) ifTrue: [| linked |
@@ -422,10 +522,10 @@ PBEntityWriter >> _checkEnd: aRecord type: aTypeName element: anElement other: a
       ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: anOtherOrNil name) , ' is not linked to the end '
         , (PBStatements repr: name) , ' of ' , (PBStatements repr: aTypeName)].
     ^ self].
-  "rc6 _EndIndex.check: its refusals are the version-bound many ends and the index paths, which the gate refuses
-   (Task 10)."
+  info := self _endIndex: aTypeName end: name.
+  info check.
   anOtherOrNil isNil ifTrue: [^ self].
-  found := self _find: anOtherOrNil in: ((PBEntityReader _isUnset: current) ifTrue: [nil] ifFalse: [current]).
+  found := self _find: ((PBEntityReader _isUnset: current) ifTrue: [nil] ifFalse: [current]) info: info raw: anOtherOrNil.
   (isAdd and: [found notNil]) ifTrue: [
     ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: anOtherOrNil name) , ' is already linked to the end '
       , (PBStatements repr: name) , ' of ' , (PBStatements repr: aTypeName)].
@@ -433,11 +533,11 @@ PBEntityWriter >> _checkEnd: aRecord type: aTypeName element: anElement other: a
     ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: anOtherOrNil name) , ' is not linked to the end '
       , (PBStatements repr: name) , ' of ' , (PBStatements repr: aTypeName)].
 
-"Set (isAdd) or clear the end anElement of aHandle to anOther (rc6 _set_end). A one end is written in place (the
- version binding is Task 10's; the maintained keys it re-keys are Task 10's); a many end through _withMember:, whose
- aggregates move."
+"Set (isAdd) or clear the end anElement of aHandle to anOther (rc6 _set_end). A one end is written in place and the
+ maintained keys that go through it are re-keyed (keyed_ends by role; the version binding is refused by the gate,
+ #versionBinding); a many end through _withMember:, whose aggregates move."
 PBEntityWriter >> _setEnd: aHandle element: anElement other: anOther add: isAdd
-  | found record typeName name |
+  | found record typeName name new rekeys |
   found := self _record: aHandle where: 'link'.
   record := found first.
   typeName := found last.
@@ -446,7 +546,18 @@ PBEntityWriter >> _setEnd: aHandle element: anElement other: anOther add: isAdd
     member := (self _record: anOther where: 'link') first.
     ^ self _write: aHandle old: record
       new: (self _withMember: record type: typeName end: name raw: anOther member: member add: isAdd)].
-  self _set: aHandle record: (self _with: record changes: { name -> (isAdd ifTrue: [anOther] ifFalse: [nil]) }).
+  (isAdd and: [(anElement at: 'binding' ifAbsent: ['identity']) = 'version']) ifTrue: [
+    ^ PBUnexpectedError signal: 'A version-bound role is written by the version binding (feature versionBinding), '
+      , 'which the write gate refuses'].
+  new := self _with: record changes: { name -> (isAdd ifTrue: [anOther] ifFalse: [nil]) }.
+  rekeys := OrderedCollection new.
+  (self _keyedEnds: typeName attribute: nil role: name) do: [:info |
+    "the membership itself changes: the add or remove keys it"
+    info inverse = name ifFalse: [| owner |
+      owner := self _ownerOf: info member: new.
+      owner notNil ifTrue: [rekeys addLast: { owner. info. self _key: info member: record. self _key: info member: new }]]].
+  self _set: aHandle record: new.
+  rekeys do: [:each | self _rekey: (each at: 1) info: (each at: 2) raw: aHandle old: (each at: 3) new: (each at: 4)].
 
 "Both ends of a link (rc6 _apply_link)."
 PBEntityWriter >> _applyLink: aSource element: anElement target: aTarget add: isAdd
@@ -502,7 +613,7 @@ PBEntityWriter >> update: aHandleOrVersion changes: aPairs
   ^ self _atomic: [self _update: aHandleOrVersion changes: aPairs asArray].
 
 PBEntityWriter >> _update: aHandleOrVersion changes: aPairs
-  | handle where found old typeName changes missing |
+  | handle where found old typeName changes missing new rekeys |
   handle := self _handle: aHandleOrVersion where: 'update'.
   where := 'update(' , (PBStatements repr: handle name) , ')'.
   found := self _record: handle where: where.
@@ -548,8 +659,24 @@ PBEntityWriter >> _update: aHandleOrVersion changes: aPairs
       text: where , ': ' , (PBConstraints pyNames: missing) , ' of ' , (PBStatements repr: typeName)
         , ' are required; a write cannot leave them without a value'
       cell: handle name].
-  "rc6 re-keys the maintained keys over the changed fields (keyed_ends): the gate refuses the end indexes (Task 10)."
-  self _write: handle old: old new: (self _with: old changes: changes asArray).
+  new := self _with: old changes: changes asArray.
+  rekeys := OrderedCollection new.
+  changes do: [:change | | name |
+    name := change key.
+    (self _keyedEnds: typeName attribute: name role: nil) do: [:info | | back members backInfo oldKey newKey |
+      back := (self _element: info memberType name: info key first) at: 'inverse'.
+      members := self _stored: back in: old.
+      backInfo := self _endIndex: typeName end: back.
+      oldKey := self _asKey: (self _evaluate: { 'attr'. name } on: old).
+      newKey := self _asKey: (self _evaluate: { 'attr'. name } on: new).
+      (PBEntityReader _isUnset: members) ifFalse: [
+        members do: [:element | | raw member owner |
+          raw := backInfo entries ifTrue: [element state at: 'member'] ifFalse: [element].
+          member := (PBExpressionEvaluator _isAtom: raw) ifTrue: [raw] ifFalse: [(self _record: raw where: where) first].
+          owner := self _ownerOf: info member: member.
+          owner notNil ifTrue: [rekeys addLast: { owner. info. raw. oldKey. newKey }]]]]].
+  self _write: handle old: old new: new.
+  rekeys do: [:each | self _rekey: (each at: 1) info: (each at: 2) raw: (each at: 3) old: (each at: 4) new: (each at: 5)].
   ^ nil.
 
 "Link (isAdd) or unlink aTarget to the role aRole of aSource: both ends and every maintained aggregate along the
@@ -574,3 +701,493 @@ PBEntityWriter >> _link: aSource role: aRole target: aTarget add: isAdd
       other: handle add: isAdd where: where].
   self _applyLink: handle element: element target: other first add: isAdd.
   ^ nil.
+
+"=== relationships, identity, valid time and lineage (phase 5, Task 10) ===
+
+ proto_db v2.0.0rc6 semantic/entities.py Operations.relate :1731, supersede :1775, link_lineage :1835, unrelate
+ :1877, _unrelate_identified :1953, _atom_ends :1989; lineage_links :1075, with_links :1082. A relationship atom
+ without identity is a record held in the ends of its roles' targets (the inverse end of each role); an atom of an
+ identified relationship (D108) lives in a cell of its own, which the ends hold the handle of. What the gate refuses
+ is not here, and each place it would be is named: the invariants of an atom (check_atom, Task 11), an abstract or a
+ complete relationship (_check_instantiable, Task 16), a role bound by version (_bound, #versionBinding)."
+
+"Create an atom of the relationship aTypeName with every role and its fields aPairs (Associations, in order), add it
+ to the end at each role's inverse, and answer its version (rc6 Operations.relate): an identified atom's version has
+ the handle of its new cell as its entity."
+PBEntityWriter >> relate: aTypeName given: aPairs
+  ^ self _atomic: [self _relate: aTypeName given: aPairs asArray].
+
+PBEntityWriter >> _relate: aTypeName given: aPairs
+  | where entity split fields linked roles missing stray identified aggregates values owners atom member handle |
+  where := 'relate(' , (PBStatements repr: aTypeName) , ')'.
+  entity := self _entity: aTypeName.
+  (entity includesKey: 'roles') ifFalse: [
+    ^ PBValidationError signal: where , ': ' , (PBStatements repr: aTypeName)
+      , ' is not a relationship; create it with create'].
+  "rc6 _check_instantiable refuses an abstract or a complete type: the gate refuses both (Task 16). rc6
+   _semantic_class needs the type's class in the process: protoBaseST needs none (decision P5-32)."
+  split := self _fields: aTypeName given: aPairs where: where.
+  fields := split first.
+  linked := split last.
+  roles := ((entity at: 'roles') asArray collect: [:role | role at: 'name']) asArray.
+  missing := roles reject: [:name | linked anySatisfy: [:each | each first = name]].
+  missing notEmpty ifTrue: [
+    ^ PBValidationError signal: where , ': every role of a relationship is given; ' , (PBConstraints pyNames: missing)
+      , ' are missing'].
+  stray := (linked collect: [:each | each first]) reject: [:name | roles includes: name].
+  stray notEmpty ifTrue: [
+    ^ PBValidationError signal: where , ': ' , (PBConstraints pyNames: stray asArray) , ' are ends of '
+      , (PBStatements repr: aTypeName) , ', not its roles; a relationship atom is created with its roles and fields'].
+  identified := (entity at: 'identified' ifAbsent: [false]) == true.
+  aggregates := self _initialAggregates: aTypeName where: where.
+  values := OrderedCollection new.
+  owners := OrderedCollection new.
+  roles do: [:name | | element target inverse |
+    element := self _element: aTypeName name: name.
+    target := self _target: element value: ((linked detect: [:each | each first = name]) at: 3)
+      where: where , ', ' , name.
+    (element at: 'binding' ifAbsent: [nil]) = 'version' ifTrue: [
+      ^ PBUnexpectedError signal: 'A version-bound role is written by the version binding (feature versionBinding), '
+        , 'which the write gate refuses'].
+    values addLast: name -> target first.
+    inverse := element at: 'inverse' ifAbsent: [nil].
+    inverse isNil ifFalse: [
+      (self _endIndex: (target at: 3) end: inverse) check.
+      owners addLast: { target first. inverse }]].
+  atom := PBEntityRecord typeName: aTypeName
+    state: (PBFrozenDict withAssociations: fields , values asArray , (identified ifTrue: [aggregates] ifFalse: [#()]))
+    parents: nil.
+  "rc6 checks the structural invariants of an atom without identity here (check_atom) and at the commit that adds it:
+   the gate refuses a relationship with an enforced invariant (#invariants, #relationshipInvariants; Task 11), and the
+   commit refuses an atom of a relationship that gains one in the same transaction (PBConstraints
+   checkRelationshipInvariants:)."
+  identified
+    ifTrue: [
+      handle := PBMutableObject name: (self _newCell: aTypeName).
+      self _transaction _noteSemanticWrite: handle name.
+      self _transaction newMutable: handle name value: atom.
+      member := handle]
+    ifFalse: [member := atom].
+  owners do: [:pair | | found |
+    found := self _record: pair first where: where.
+    self _write: pair first old: found first
+      new: (self _withMember: found first type: found last end: pair last raw: member member: atom add: true fresh: true)].
+  ^ PBEntityVersion reader: reader record: atom entity: handle stored: (identified ifTrue: [nil] ifFalse: [atom])
+    bound: false.
+
+"rc6's is_atom(atom) and not a Version: a stored atom record given where a version is expected is taken as its
+ version (an intent's receiver reads its ends as records)."
+PBEntityWriter >> _asVersion: anAtom
+  (anAtom isClassObject not and: [(anAtom isKindOf: PBAtom) and: [(anAtom isKindOf: PBMutableObject) not]]) ifTrue: [
+    ^ PBEntityVersion reader: reader record: anAtom entity: nil stored: anAtom bound: false].
+  ^ anAtom.
+
+"End the period of the identified atom anAtom (its handle or its version) at anInstant and relate its successor from
+ then with aPairs (fields only), linking the two in their lineage; answer the successor's version (rc6
+ Operations.supersede, D109, D111)."
+PBEntityWriter >> supersede: anAtom at: anInstant changes: aPairs
+  ^ self _atomic: [self _supersede: anAtom at: anInstant changes: aPairs asArray].
+
+PBEntityWriter >> _supersede: anAtom at: anInstant changes: aPairs
+  | where handle found record typeName entity period bounds start end inside roles written fields successor |
+  where := 'supersede'.
+  handle := self _handle: (self _asVersion: anAtom) where: where.
+  found := self _record: handle where: where.
+  record := found first.
+  typeName := found last.
+  entity := self _entity: typeName.
+  period := entity at: 'validity' ifAbsent: [nil].
+  (PBLineage _isPeriod: period) ifFalse: [
+    ^ PBValidationError signal: where , ': ' , (PBStatements repr: typeName) , ' has no period, so nothing of it starts '
+      , 'or ends in the world; declare __validity__ = Validity(...) on it, or change it with update'].
+  (entity includesKey: 'roles') ifFalse: [
+    ^ PBValidationError signal: where , ': ' , (PBStatements repr: typeName) , ' is an entity type, and an entity''s '
+      , 'period is its existence: it is never superseded by another entity.  End it with an update of its end field '
+      , '(update(handle, ' , (period at: 'end') , '=...)); a change of its values is an update'].
+  bounds := self _periodOf: entity record: record.
+  start := bounds first.
+  end := bounds last.
+  (PBExpressionEvaluator instant: anInstant ofKind: (period at: 'kind')) ifFalse: [
+    ^ PBValidationError signal: where , ': the period of ' , (PBStatements repr: typeName) , ' is of ' , (period at: 'kind')
+      , 's, so the instant of the change is a ' , (period at: 'kind') , ', not '
+      , (PBExpressionEvaluator describeOperand: anInstant)].
+  inside := (start ~~ PBMissing default and: [start notNil
+    and: [(PBPeriods _compare: start with: anInstant) < 0
+    and: [end == PBMissing default or: [end isNil or: [(PBPeriods _compare: anInstant with: end) < 0]]]]]).
+  inside ifFalse: [
+    ^ PBValidationError signal: where , ': the change happens at an instant inside the period of the atom (after its '
+      , (period at: 'start') , ' and before its ' , (period at: 'end') , ', when it has one), so that the atom holds '
+      , 'until then and its successor from then on'].
+  roles := ((entity at: 'roles') asArray collect: [:role | role at: 'name']) asArray.
+  written := OrderedCollection new.
+  aPairs do: [:pair | | name |
+    name := self _writtenName: pair key type: typeName where: where.
+    (roles includes: name) ifTrue: [
+      ^ PBValidationError signal: where , ': ' , (PBStatements repr: name) , ' is one of the roles of '
+        , (PBStatements repr: typeName) , '; the successor keeps the roles of the atom it supersedes (unrelate the atom '
+        , 'and relate a new one to change them)'].
+    (name = (period at: 'start') or: [name = (period at: 'end')]) ifTrue: [
+      ^ PBValidationError signal: where , ': ' , (PBStatements repr: name) , ' bounds the period, which supersede sets: '
+        , 'the atom ends at the instant given and its successor starts there; correct a period with update'].
+    written addLast: name -> pair value].
+  fields := OrderedCollection new.
+  (self _elementsOf: typeName) do: [:element |
+    (self _kindOf: element) = 'field' ifTrue: [| value |
+      value := self _stored: (PBEndIndex storageKey: self schema type: typeName name: (element at: 'name')) in: record.
+      value == PBMissing default ifFalse: [fields addLast: (element at: 'name') -> value]]].
+  written do: [:pair | self _put: pair in: fields].
+  self _put: (period at: 'start') -> anInstant in: fields.
+  fields := fields reject: [:pair | pair key = (period at: 'end')].
+  (end ~~ PBMissing default and: [end notNil]) ifTrue: [fields addLast: (period at: 'end') -> end].
+  roles do: [:name |
+    fields addLast: name -> (self _handleOf: (self _stored: (PBEndIndex storageKey: self schema type: typeName name: name) in: record))].
+  self _update: handle changes: { (period at: 'end') -> anInstant }.
+  successor := (self _relate: typeName given: fields asArray) entity.
+  self _linkLineage: handle to: successor.
+  ^ reader versionAt: successor name.
+
+"aPair's value under its name in aFields (an OrderedCollection of Associations): in place when the name is there, as
+ a Python dict's update keeps the key's place, else after them."
+PBEntityWriter >> _put: aPair in: aFields
+  1 to: aFields size do: [:i | (aFields at: i) key = aPair key ifTrue: [^ aFields at: i put: aPair]].
+  aFields addLast: aPair.
+
+"{ start. end } of aRecord's period, of the composed entity anEntity: each the value its field reads (PBMissing
+ default or nil when it has none; rc6 constraints.period_of)."
+PBEntityWriter >> _periodOf: anEntity record: aRecord
+  | period |
+  period := anEntity at: 'validity' ifAbsent: [nil].
+  (PBLineage _isPeriod: period) ifFalse: [^ { PBMissing default. PBMissing default }].
+  ^ #('start' 'end') collect: [:bound | self _evaluate: { 'attr'. period at: bound } on: aRecord].
+
+"Record that the cell aSuccessor succeeds the cell aPredecessor (rc6 link_lineage, D111): each record gains the
+ other's handle at the end of its ~successors and ~predecessors; its fields, roles and aggregates are unchanged."
+PBEntityWriter >> linkLineage: aPredecessor to: aSuccessor
+  ^ self _atomic: [self _linkLineage: aPredecessor to: aSuccessor].
+
+PBEntityWriter >> _linkLineage: aPredecessor to: aSuccessor
+  { { aPredecessor. PBLineage successorsKey. aSuccessor }. { aSuccessor. PBLineage predecessorsKey. aPredecessor } }
+    do: [:each | | record held |
+      record := (self _record: each first where: 'lineage') first.
+      held := PBLineage linksOf: record key: (each at: 2).
+      (held anySatisfy: [:h | h name = (each at: 3) name]) ifFalse: [
+        self _set: each first record: (self _with: record links: (each at: 2) handles: held , { each at: 3 })]].
+  ^ nil.
+
+"A new version of aRecord holding aHandles under the lineage key aKey (a tuple), or not holding the key when aHandles
+ is empty (rc6 with_links: a record outside every lineage stores neither key)."
+PBEntityWriter >> _with: aRecord links: aKey handles: aHandles
+  | state |
+  aHandles isEmpty ifFalse: [^ self _with: aRecord changes: { aKey -> (PBTuple withAll: aHandles asArray) }].
+  (aRecord state includesKey: aKey) ifFalse: [^ aRecord].
+  state := OrderedCollection new.
+  aRecord state keysAndValuesDo: [:name :value | name = aKey ifFalse: [state addLast: name -> value]].
+  ^ aRecord _pbMigratedWithState: (PBFrozenDict withAssociations: state asArray).
+
+"Remove one relationship atom from every end that holds it (rc6 Operations.unrelate): anAtom is its version (or a
+ stored atom record, or the handle of an identified atom; aPairs then empty), or the relationship's type name with
+ every role and, to tell atoms apart, some of its fields in aPairs: exactly one atom must match."
+PBEntityWriter >> unrelate: anAtom given: aPairs
+  ^ self _atomic: [self _unrelate: anAtom given: aPairs asArray].
+
+PBEntityWriter >> _unrelate: anAtom given: aPairs
+  | atom where ends wanted |
+  atom := self _asVersion: anAtom.
+  (atom isClassObject not and: [atom isKindOf: PBMutableObject]) ifTrue: [atom := reader versionAt: atom name].
+  (atom isClassObject not and: [atom isKindOf: PBEntityVersion])
+    ifTrue: [| record typeName entity |
+      where := 'unrelate'.
+      aPairs isEmpty ifFalse: [^ PBValidationError signal: where , ': an atom given by its version takes nothing else'].
+      atom entity notNil ifTrue: [| found |
+        found := self _record: atom entity where: where.
+        ((self _entity: found last) at: 'identified' ifAbsent: [false]) == true ifFalse: [
+          ^ PBValidationError signal: where , ': ' , (PBStatements repr: atom entity name)
+            , ' is an entity, not a relationship atom'].
+        ^ self _unrelateIdentified: atom entity record: found first type: found last where: where].
+      record := atom _convertedRecord.
+      typeName := PBMigrations typeNameOf: record.
+      entity := (typeName notNil and: [self schema has: typeName]) ifTrue: [self schema _entity: typeName] ifFalse: [nil].
+      (entity isNil or: [(entity includesKey: 'roles') not]) ifTrue: [
+        ^ PBValidationError signal: where , ': the version is not an atom of a relationship of the catalog'].
+      ends := self _atomEnds: typeName entity: entity
+        targets: ((entity at: 'roles') asArray collect: [:role |
+          (role at: 'name') -> (self _handleOf: (self _stored: (role at: 'name') in: record))]) asArray
+        where: where.
+      "the stored atom, not its conversion (a new record)"
+      wanted := atom _storedAtom ifNil: [record]]
+    ifFalse: [
+      (anAtom isString and: [anAtom isSymbol not]) ifFalse: [
+        ^ PBValidationError signal: 'unrelate takes the version of a relationship atom or a relationship''s type name, not '
+          , (PBRegistryRoots _pyTypeName: anAtom)].
+      ^ self _unrelateNamed: anAtom given: aPairs].
+  ^ self _removeAtom: wanted ends: ends where: where.
+
+"rc6 unrelate of a type name: the one atom aPairs (every role, and some fields) names."
+PBEntityWriter >> _unrelateNamed: aTypeName given: aPairs
+  | where entity written roles missing targets fields ends owner element matches found |
+  where := 'unrelate(' , (PBStatements repr: aTypeName) , ')'.
+  entity := self _entity: aTypeName.
+  (entity includesKey: 'roles') ifFalse: [
+    ^ PBValidationError signal: where , ': ' , (PBStatements repr: aTypeName)
+      , ' is not a relationship; unlink an entity''s end instead'].
+  written := aPairs collect: [:pair | (self _writtenName: pair key type: aTypeName where: where) -> pair value].
+  roles := ((entity at: 'roles') asArray collect: [:role | role at: 'name']) asArray.
+  missing := roles reject: [:name | written anySatisfy: [:pair | pair key = name]].
+  missing notEmpty ifTrue: [
+    ^ PBValidationError signal: where , ': an atom is named by every role of its relationship; '
+      , (PBConstraints pyNames: missing asArray) , ' are missing'].
+  targets := roles collect: [:name |
+    name -> (self _target: (self _element: aTypeName name: name)
+      value: (written detect: [:pair | pair key = name]) value where: where , ', ' , name) first].
+  fields := written reject: [:pair | roles includes: pair key].
+  fields do: [:pair | | el |
+    el := self _element: aTypeName name: pair key.
+    (el isNil or: [(self _kindOf: el) ~= 'field']) ifTrue: [
+      ^ PBValidationError signal: where , ': ' , (PBStatements repr: aTypeName) , ' has no field '
+        , (PBStatements repr: pair key)]].
+  ends := self _atomEnds: aTypeName entity: entity targets: targets asArray where: where.
+  ends isEmpty ifTrue: [
+    ^ PBValidationError signal: where , ': no end holds the atoms of ' , (PBStatements repr: aTypeName)
+      , ' (no role has an inverse)'].
+  owner := ends first.
+  element := self _element: (owner at: 3) name: (owner at: 4).
+  matches := (self _endMembers: (owner at: 2) element: element) select: [:pair | | a |
+    a := pair last.
+    (roles allSatisfy: [:r | | h |
+      h := self _handleOf: (self _stored: r in: a).
+      h notNil and: [h name = (targets detect: [:t | t key = r]) value name]])
+      and: [fields allSatisfy: [:f | self _sameValue: (self _evaluate: { 'attr'. f key } on: a) as: f value]]].
+  matches size = 1 ifFalse: [
+    ^ PBValidationError signal: where , ': ' , matches size printString , ' atoms of ' , (PBStatements repr: aTypeName)
+      , ' match the roles and fields given; exactly one must (give more fields, or the atom''s version)'].
+  found := matches first.
+  found first notNil ifTrue: [
+    "an identified atom, read from its cell (D108)"
+    ^ self _unrelateIdentified: (PBMutableObject name: found first) record: found last
+      type: (PBMigrations typeNameOf: found last) where: where].
+  ^ self _removeAtom: found last ends: ends where: where.
+
+"Whether the field value aStored (read from an atom) is the value aGiven (rc6 _same_value, constraints._same): the
+ same object, or plain values of one exact token (true is not 1, the Decimal 1 is not 1); absent is none."
+PBEntityWriter >> _sameValue: aStored as: aGiven
+  | plain |
+  aStored == PBMissing default ifTrue: [^ false].
+  aStored == aGiven ifTrue: [^ true].
+  plain := [:v | (PBExpressionEvaluator _isAtom: v) not and: [v isClassObject or: [((v isKindOf: PBList) or: [v isKindOf: PBSet]) not]]].
+  ((plain value: aStored) and: [plain value: aGiven]) ifFalse: [^ false].
+  ^ [(PBKeys exactToken: aStored) = (PBKeys exactToken: aGiven)] on: Error do: [:e | e return: false].
+
+"Take the atom aWanted (compared by its oid) out of each end of anEnds ({ owner handle. owner record. owner type. end
+ name }), its aggregates moved (rc6 unrelate's last loop)."
+PBEntityWriter >> _removeAtom: aWanted ends: anEnds where: aWhere
+  anEnds do: [:each | | element found |
+    element := self _element: (each at: 3) name: (each at: 4).
+    found := ((self _endMembers: (each at: 2) element: element) detect: [:pair |
+      pair first isNil and: [pair last = aWanted]] ifNone: [nil]).
+    found isNil ifTrue: [
+      ^ PBValidationError signal: aWhere , ': the end ' , (PBStatements repr: (each at: 4)) , ' of '
+        , (PBStatements repr: (each at: 1) name) , ' does not hold the atom (it was unrelated, or never related)'].
+    self _write: (each at: 1) old: (each at: 2)
+      new: (self _withMember: (each at: 2) type: (each at: 3) end: (each at: 4) raw: found last member: found last add: false)].
+  ^ nil.
+
+"{ cell name or nil. atom } of each relationship atom the end anElement holds in aRecord, entries unwrapped: an atom
+ held in the end with nil, the atom of an identified relationship whose handle the end holds read from its cell with
+ its name (rc6 constraints._end_members, with the transaction's reader)."
+PBEntityWriter >> _endMembers: aRecord element: anElement
+  | value out |
+  value := self _stored: (PBEndIndex storageKey: self schema type: (PBMigrations typeNameOf: aRecord) name: (anElement at: 'name'))
+    in: aRecord.
+  (value isClassObject not and: [(value isKindOf: PBList) or: [value isKindOf: PBSet]]) ifFalse: [^ #()].
+  out := OrderedCollection new.
+  value do: [:element | | raw |
+    raw := PBExpressionEvaluator unwrapEntry: element.
+    (raw isClassObject not and: [raw isKindOf: PBMutableObject])
+      ifTrue: [| atom |
+        atom := self _transaction getMutable: raw name.
+        (atom notNil and: [PBExpressionEvaluator _isAtom: atom]) ifTrue: [
+          out addLast: { raw name. reader convert: atom entity: raw schema: self schema }]]
+      ifFalse: [(PBExpressionEvaluator _isAtom: raw) ifTrue: [out addLast: { nil. raw }]]].
+  ^ out asArray.
+
+"{ owner handle. owner record. owner type. end name } of each end that holds the atoms of aTypeName: the inverse end of
+ each role, on that role's target in aTargets (Associations role name -> handle), read through the transaction (rc6
+ _atom_ends)."
+PBEntityWriter >> _atomEnds: aTypeName entity: anEntity targets: aTargets where: aWhere
+  | out |
+  out := OrderedCollection new.
+  (anEntity at: 'roles') do: [:role | | inverse handle found |
+    inverse := role at: 'inverse' ifAbsent: [nil].
+    inverse isNil ifFalse: [
+      handle := (aTargets detect: [:pair | pair key = (role at: 'name')] ifNone: [nil -> nil]) value.
+      handle isNil ifTrue: [
+        ^ PBValidationError signal: aWhere , ': the atom''s role ' , (PBStatements repr: (role at: 'name'))
+          , ' holds no entity'].
+      found := self _record: handle where: aWhere.
+      out addLast: { handle. found first. found last. inverse }]].
+  ^ out asArray.
+
+"Remove the identified atom aHandle (aRecord, of aTypeName) from every end that holds it, its aggregates moved, and
+ remove its cell (rc6 _unrelate_identified): refused while one of its own ends holds something, and while it has
+ successors in its lineage; it leaves the successors of its predecessors (the undo of a supersede)."
+PBEntityWriter >> _unrelateIdentified: aHandle record: aRecord type: aTypeName where: aWhere
+  | successors entity ends |
+  (self _elementsOf: aTypeName) do: [:element |
+    ((element includesKey: 'target') and: [(element at: 'participant' ifAbsent: [false]) ~~ true]) ifTrue: [| value held |
+      value := self _stored: (PBEndIndex storageKey: self schema type: aTypeName name: (element at: 'name')) in: aRecord.
+      held := (PBEntityReader _isUnset: value) not
+        and: [(PBEntityReader isSingleEnd: element) or: [value count > 0]].
+      held ifTrue: [
+        ^ PBValidationError signal: aWhere , ': the end ' , (PBStatements repr: (element at: 'name')) , ' of '
+          , (PBStatements repr: aHandle name) , ' holds '
+          , ((self _isRelationship: (element at: 'target'))
+            ifTrue: ['the atoms of a relationship that names it'] ifFalse: ['links to it'])
+          , '; unrelate or unlink them first, then unrelate the atom']]].
+  successors := PBLineage linksOf: aRecord key: PBLineage successorsKey.
+  successors notEmpty ifTrue: [
+    ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: aHandle name) , ' has the successors '
+      , (PBConstraints pyNames: (successors collect: [:s | s name]) asArray) , ' in its lineage, which would be left '
+      , 'succeeding nothing; unrelate them first (the last member of a lineage is unrelated first), or correct the atom '
+      , 'with update'].
+  (PBLineage linksOf: aRecord key: PBLineage predecessorsKey) do: [:predecessor | | found |
+    found := self _transaction getMutable: predecessor name.
+    found isNil ifFalse: [| kept |
+      found := reader convert: found entity: predecessor schema: self schema.
+      kept := (PBLineage linksOf: found key: PBLineage successorsKey) reject: [:s | s name = aHandle name].
+      self _set: predecessor record: (self _with: found links: PBLineage successorsKey handles: kept)]].
+  entity := self schema _entity: aTypeName.
+  ends := self _atomEnds: aTypeName entity: entity
+    targets: ((entity at: 'roles') asArray collect: [:role |
+      (role at: 'name') -> (self _handleOf: (self _stored: (role at: 'name') in: aRecord))]) asArray
+    where: aWhere.
+  ends do: [:each |
+    self _write: (each at: 1) old: (each at: 2)
+      new: (self _withMember: (each at: 2) type: (each at: 3) end: (each at: 4) raw: aHandle member: aRecord add: false)].
+  self _transaction _noteSemanticWrite: aHandle name.
+  self _transaction removeMutable: aHandle name.
+  ^ nil.
+
+"=== PBEndIndex (rc6 _Key :361, _EndIndex :371, Schema.end_index :617; phase 5, Task 10) ===
+
+How the many end anEnd of anOwner stores its members: the member type, its inverse, whether it is ordered, whether
+it holds relationship atoms (records), the indexes its new collection gets ({ name. key } pairs: a RangeIndex each),
+its maintained key (R262: { role. attribute. path. index name. target }, nil when it declares none) and the refusal of
+a shape this release does not write (rc6's texts; nil when it writes it). The query engine reads the same declaration
+for its plans (PBQueryEnd, semquery.st), which never refuses."
+Object subclass: #PBEndIndex instanceVariableNames: 'owner end memberType inverse ordered records indexes key refusal'.
+
+PBEndIndex class >> new
+  ^ PBUserError signal: 'A PBEndIndex is made with PBEndIndex schema:owner:end:element:'.
+
+PBEndIndex class >> schema: aSchema owner: anOwner end: anEnd element: anElement
+  ^ self basicNew _setSchema: aSchema owner: anOwner end: anEnd element: anElement.
+
+PBEndIndex >> _setSchema: aSchema owner: anOwner end: anEnd element: anElement
+  "Runs once, on a fresh instance."
+  | entity where inverseElement paths plain identified |
+  owner isNil ifFalse: [^ PBUserError signal: 'PBEndIndex is immutable'].
+  owner := anOwner.
+  end := anEnd.
+  memberType := anElement at: 'target'.
+  inverse := anElement at: 'inverse' ifAbsent: [nil].
+  ordered := (anElement at: 'ordered' ifAbsent: [false]) == true.
+  entity := aSchema _entity: memberType.
+  identified := entity notNil and: [(entity at: 'identified' ifAbsent: [false]) == true].
+  records := entity notNil and: [(entity includesKey: 'roles') and: [identified not]].
+  indexes := #().
+  where := 'The end ' , (PBStatements repr: anEnd) , ' of ' , (PBStatements repr: anOwner).
+  (anElement at: 'binding' ifAbsent: ['identity']) = 'identity' ifFalse: [
+    refusal := where , ' is a many end bound by version; this release binds a one end only'.
+    ^ self].
+  inverseElement := inverse isNil ifTrue: [nil] ifFalse: [aSchema element: memberType name: inverse].
+  paths := ((anElement at: 'index_by' ifAbsent: [nil]) ifNil: [#()]) asOrderedCollection.
+  (inverseElement notNil and: [(inverseElement includesKey: 'target') and: [PBEntityReader isSingleEnd: inverseElement]])
+    ifTrue: [((inverseElement at: 'index_by' ifAbsent: [nil]) ifNil: [#()]) do: [:path |
+      (paths includes: path) ifFalse: [paths addLast: path]]].
+  plain := OrderedCollection new.
+  paths do: [:path | | steps name role target |
+    steps := (path subStrings: '.') asArray.
+    name := 'by_' , ('_' join: steps).
+    steps size = 1
+      ifTrue: [plain addLast: { name. self class storageKey: aSchema type: memberType name: path. path }]
+      ifFalse: [
+        role := aSchema lookup: memberType name: steps first.
+        target := (role isNil or: [(role includesKey: 'target') not])
+          ifTrue: [nil]
+          ifFalse: [aSchema lookup: (role at: 'target') name: (steps at: 2)].
+        (steps size ~= 2 or: [role isNil or: [(role includesKey: 'target') not or: [(PBEntityReader isSingleEnd: role) not
+            or: [(role at: 'binding' ifAbsent: ['identity']) ~= 'identity' or: [target isNil
+            or: [(target includesKey: 'target') or: [(target at: 'kind' ifAbsent: ['field']) ~= 'field']]]]]]])
+          ifTrue: [
+            refusal := where , ': the index path ' , (PBStatements repr: path) , ' is neither a member attribute nor an '
+              , 'identity role followed by a stored field of its target'.
+            ^ self].
+        key notNil ifTrue: [
+          refusal := where , ' declares two maintained keys (' , (PBStatements repr: (key at: 3)) , ', '
+            , (PBStatements repr: path) , '); an entry has one key'.
+          ^ self].
+        key := { steps first. steps at: 2. path. name. role at: 'target' }]].
+  (key notNil and: [plain notEmpty]) ifTrue: [
+    refusal := where , ' declares a maintained key (' , (PBStatements repr: (key at: 3)) , ') beside member paths ('
+      , (PBConstraints pyNames: (plain collect: [:p | p at: 3]) asArray) , '); its entries index the key only'.
+    ^ self].
+  (key notNil and: [inverseElement isNil
+      or: [((aSchema element: memberType name: key first) at: 'inverse' ifAbsent: [nil]) isNil]]) ifTrue: [
+    refusal := where , ' declares the maintained key ' , (PBStatements repr: (key at: 3)) , ', and a re-key finds its '
+      , 'entries through the inverses of this end and of the member''s role ' , (PBStatements repr: key first)
+      , ', which one of them lacks'.
+    ^ self].
+  (plain notEmpty and: [records not]) ifTrue: [
+    refusal := where , ': the index paths ' , (PBConstraints pyNames: (plain collect: [:p | p at: 3]) asArray)
+      , ' index stored attributes of records, and this end holds '
+      , (identified ifTrue: ['the handles of the identified relationship''s atoms'] ifFalse: ['entity handles']).
+    ^ self].
+  indexes := key notNil
+    ifTrue: [{ { key at: 4. 'key' } }]
+    ifFalse: [(plain collect: [:p | { p first. p at: 2 } ]) asArray].
+  ^ self.
+
+"The key aName of aTypeName is stored under (rc6 Schema.key): its storage key when a migration moved it."
+PBEndIndex class >> storageKey: aSchema type: aTypeName name: aName
+  | moved |
+  moved := [aSchema moved: aTypeName name: aName] on: PBValidationError do: [:e | e return: nil].
+  ^ moved isNil ifTrue: [aName] ifFalse: [moved last].
+
+PBEndIndex >> owner
+  ^ owner.
+
+PBEndIndex >> end
+  ^ end.
+
+PBEndIndex >> memberType
+  ^ memberType.
+
+PBEndIndex >> inverse
+  ^ inverse.
+
+PBEndIndex >> ordered
+  ^ ordered.
+
+PBEndIndex >> records
+  ^ records.
+
+PBEndIndex >> indexes
+  ^ indexes.
+
+"{ role. attribute. path. index name. target } of the maintained key, nil when the end declares none."
+PBEndIndex >> key
+  ^ key.
+
+PBEndIndex >> refusal
+  ^ refusal.
+
+"Whether the end stores entry records {member, key} (rc6 entries)."
+PBEndIndex >> entries
+  ^ key notNil.
+
+"rc6 _EndIndex.check: PBNotSupportedError with the refusal of a shape this release does not write."
+PBEndIndex >> check
+  refusal isNil ifFalse: [^ PBNotSupportedError signal: refusal].
+
+PBEndIndex >> printOn: aStream
+  aStream nextPutAll: 'PBEndIndex('; nextPutAll: owner; nextPut: $.; nextPutAll: end; nextPut: $).

@@ -751,6 +751,18 @@ PBTransaction >> _noteSemanticWrite: aName
           undo _with: aName value: { had. had ifTrue: [st mwrites at: aName] ifFalse: [nil] }. claim at: 4.
           claim at: 5 }]].
 
+"The cells the semantic operation this thread runs on the transaction wrote so far, in the order of their first write
+ (rc6 semantic_changes); empty outside an operation."
+PBTransaction >> _semanticChanges
+  | claim mine out |
+  mine := self _scopeToken.
+  (mine notNil and: [(mine at: 2) == #operation]) ifFalse: [^ #()].
+  claim := bookkeeping value claim.
+  ((claim isKindOf: Array) and: [(claim at: 1) == #operation and: [(claim at: 2) == mine]]) ifFalse: [^ #()].
+  out := OrderedCollection new.
+  (claim at: 3) keysAndValuesDo: [:name :undo | out addLast: name].
+  ^ out asArray.
+
 "The cells the outermost operation aToken wrote join semanticTouched, in the order of their first write; the first
  operation that wrote records the catalog roots whole (rc6 _read_catalog_roots). Runs inside the operation."
 PBTransaction >> _semanticSucceeded: aToken

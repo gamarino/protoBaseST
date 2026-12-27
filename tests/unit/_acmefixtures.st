@@ -964,3 +964,134 @@ PBExtension subclass: #AcmeHalfSurfaceHalf.
 AcmeHalfSurfaceHalf class >> extends ^ 'acme.sales.Customer'.
 AcmeHalfSurfaceHalf class >> descriptors
   ^ { PBComputedDescriptor named: 'half' expression: 'surface / 2' with: { 'meaning' -> 'Half the floor area' } }.
+
+"=== acme_vt_late (acme_valid_time.py; depends on acme_vt; phase 5, Task 10) ======================"
+
+PBModule subclass: #AcmeVtLateFixture.
+AcmeVtLateFixture class >> moduleName ^ 'acme_vt_late'.
+AcmeVtLateFixture class >> depends ^ #('acme_vt').
+AcmeVtLateFixture class >> extensions ^ { AcmeVtProductPeriod }.
+
+"acme_valid_time.py class ProductPeriod(Extension): gives the stored type acme.vt.Product a period (Validity())."
+PBExtension subclass: #AcmeVtProductPeriod.
+AcmeVtProductPeriod class >> extends ^ 'acme.vt.Product'.
+AcmeVtProductPeriod class >> entity ^ { 'validity' -> PBValidity default }.
+AcmeVtProductPeriod class >> descriptors ^ #().
+
+"=== acme_idn_plain, acme_idn_flip (acme_identified.py; phase 5, Task 10) ========================="
+
+PBModule subclass: #AcmeIdnPlainFixture.
+AcmeIdnPlainFixture class >> moduleName ^ 'acme_idn_plain'.
+AcmeIdnPlainFixture class >> extensions ^ { AcmeIdnBin. AcmeIdnTool. AcmeIdnPick }.
+
+"acme_identified.py class Bin(DBObject)."
+PBExtension subclass: #AcmeIdnBin.
+AcmeIdnBin class >> typeName ^ 'acme.idn.Bin'.
+AcmeIdnBin class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_identified.py class Tool(DBObject)."
+PBExtension subclass: #AcmeIdnTool.
+AcmeIdnTool class >> typeName ^ 'acme.idn.Tool'.
+AcmeIdnTool class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_identified.py class Pick(Relationship): not identified; its atoms live in Bin.picks."
+PBRelationship subclass: #AcmeIdnPick.
+AcmeIdnPick class >> typeName ^ 'acme.idn.Pick'.
+AcmeIdnPick class >> descriptors
+  ^ { PBRoleDescriptor named: 'bin' target: 'acme.idn.Bin' with: { 'inverse' -> 'picks' }.
+      PBRoleDescriptor named: 'tool' target: 'acme.idn.Tool'.
+      PBFieldDescriptor named: 'qty' type: 'int' }.
+
+PBModule subclass: #AcmeIdnFlipFixture.
+AcmeIdnFlipFixture class >> moduleName ^ 'acme_idn_flip'.
+AcmeIdnFlipFixture class >> depends ^ #('acme_idn_plain').
+AcmeIdnFlipFixture class >> extensions ^ { AcmeIdnPickIdentified }.
+
+"acme_identified.py class PickIdentified(Extension): makes acme.idn.Pick identified."
+PBExtension subclass: #AcmeIdnPickIdentified.
+AcmeIdnPickIdentified class >> extends ^ 'acme.idn.Pick'.
+AcmeIdnPickIdentified class >> entity ^ { 'identified' -> true }.
+AcmeIdnPickIdentified class >> descriptors ^ #().
+
+"=== acme_keyed (acme_keyed.py; phase 5, Task 10) ================================================="
+
+PBModule subclass: #AcmeKeyedFixture.
+AcmeKeyedFixture class >> moduleName ^ 'acme_keyed'.
+AcmeKeyedFixture class >> extensions ^ { AcmeKeyedMaker. AcmeKeyedItem. AcmeKeyedPlacement. AcmeKeyedShelf }.
+
+"acme_keyed.py class Maker(DBObject)."
+PBExtension subclass: #AcmeKeyedMaker.
+AcmeKeyedMaker class >> typeName ^ 'acme.keyed.Maker'.
+AcmeKeyedMaker class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'required' -> true }.
+      PBRelationDescriptor named: 'items' target: 'acme.keyed.Item'
+        with: { 'cardinality' -> 'one-to-many'. 'inverse' -> 'maker' }.
+      PBRelationDescriptor named: 'tagged' target: 'acme.keyed.Item'
+        with: { 'cardinality' -> 'many-to-many'. 'index_by' -> #('weight') } }.
+
+"acme_keyed.py class Item(DBObject)."
+PBExtension subclass: #AcmeKeyedItem.
+AcmeKeyedItem class >> typeName ^ 'acme.keyed.Item'.
+AcmeKeyedItem class >> descriptors
+  ^ { PBFieldDescriptor named: 'weight' type: 'int' with: { 'required' -> true }.
+      PBRelationDescriptor named: 'shelf' target: 'acme.keyed.Shelf'
+        with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'items' } }.
+
+"acme_keyed.py class Placement(Relationship): the role shelf indexes its inverse end by slot."
+PBRelationship subclass: #AcmeKeyedPlacement.
+AcmeKeyedPlacement class >> typeName ^ 'acme.keyed.Placement'.
+AcmeKeyedPlacement class >> descriptors
+  ^ { PBRoleDescriptor named: 'shelf' target: 'acme.keyed.Shelf' with: { 'inverse' -> 'placements'. 'index_by' -> #('slot') }.
+      PBRoleDescriptor named: 'item' target: 'acme.keyed.Item' with: { 'inverse' -> 'placements' }.
+      PBFieldDescriptor named: 'slot' type: 'int' with: { 'required' -> true } }.
+
+"acme_keyed.py class Shelf(DBObject): items keyed by maker.name; two maintained aggregates over them."
+PBExtension subclass: #AcmeKeyedShelf.
+AcmeKeyedShelf class >> typeName ^ 'acme.keyed.Shelf'.
+AcmeKeyedShelf class >> descriptors
+  ^ { PBFieldDescriptor named: 'label' type: 'str'.
+      PBRelationDescriptor named: 'items' target: 'acme.keyed.Item'
+        with: { 'cardinality' -> 'one-to-many'. 'inverse' -> 'shelf'. 'index_by' -> #('maker.name') }.
+      PBAggregateDescriptor named: 'weight' with: { 'over' -> 'items'. 'sum' -> 'weight'. 'maintained' -> true }.
+      PBAggregateDescriptor named: 'count' with: { 'over' -> 'items'. 'count' -> true. 'maintained' -> true } }.
+
+"=== acme_rel_base, acme_rel_positive (acme_rel_rules.py; phase 5, Task 10) ======================="
+
+PBModule subclass: #AcmeRelBaseFixture.
+AcmeRelBaseFixture class >> moduleName ^ 'acme_rel_base'.
+AcmeRelBaseFixture class >> extensions ^ { AcmeRelGood. AcmeRelDepot. AcmeRelLot }.
+
+"acme_rel_rules.py class Good(DBObject). Its intent unrelates the good's lots in rc6; running an intent is Task 15's,
+ so the body here refuses (only its declaration is read)."
+PBExtension subclass: #AcmeRelGood.
+AcmeRelGood class >> typeName ^ 'acme.rel.Good'.
+AcmeRelGood class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str'.
+      PBIntent named: 'clear_lots'
+        with: { 'meaning' -> 'Remove every lot of the good' }
+        do: [:this | PBNotSupportedError signal: 'acme_rel_base clear_lots: running an intent is phase 5''s'] }.
+
+"acme_rel_rules.py class Depot(DBObject)."
+PBExtension subclass: #AcmeRelDepot.
+AcmeRelDepot class >> typeName ^ 'acme.rel.Depot'.
+AcmeRelDepot class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_rel_rules.py class Lot(Relationship): no rule."
+PBRelationship subclass: #AcmeRelLot.
+AcmeRelLot class >> typeName ^ 'acme.rel.Lot'.
+AcmeRelLot class >> descriptors
+  ^ { PBRoleDescriptor named: 'good' target: 'acme.rel.Good' with: { 'inverse' -> 'lots' }.
+      PBRoleDescriptor named: 'depot' target: 'acme.rel.Depot' with: { 'inverse' -> 'lots' }.
+      PBFieldDescriptor named: 'qty' type: 'int' }.
+
+PBModule subclass: #AcmeRelPositiveFixture.
+AcmeRelPositiveFixture class >> moduleName ^ 'acme_rel_positive'.
+AcmeRelPositiveFixture class >> depends ^ #('acme_rel_base').
+AcmeRelPositiveFixture class >> extensions ^ { AcmeRelLotPositive }.
+
+"acme_rel_rules.py class LotPositive(Extension): the structural invariant qty > 0 on the stored relationship."
+PBExtension subclass: #AcmeRelLotPositive.
+AcmeRelLotPositive class >> extends ^ 'acme.rel.Lot'.
+AcmeRelLotPositive class >> descriptors
+  ^ { PBInvariant expression: 'qty > 0'
+        with: { 'name' -> 'positive_lot'. 'meaning' -> 'A lot holds a positive quantity' } }.
