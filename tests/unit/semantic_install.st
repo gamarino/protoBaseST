@@ -1,4 +1,4 @@
-"EXPECT: ok 32"
+"EXPECT: ok 34"
 "The semantic catalog an install writes (plan phase 5, Task 8; pre-flight F1, F9, F10, F13, F27; decision P5-30).
  Ported from proto_db v2.0.0rc6 tests/unit/test_semantic_catalog_store.py, test_semantic_expression_kinds.py,
  test_catalog_atoms.py (test_a_catalog_record_lands_in_a_v6_segment, through an install), test_semantic_uml.py,
@@ -296,5 +296,45 @@ c that: 'check_installed: one that has it passes, and so does an entity of anoth
   equals: 'no error'.
 tr abort.
 space close.
+
+"test_the_valid_at_operator_in_a_rule_reads_the_record_own_period (test_semantic_valid_time.py): a rule testing the
+ record's own period reads only its own fields, so it is enforceable and its operands are both bounds; over a type
+ with no period the static kind check refuses it."
+[| entity rule tree plain |
+  entity := PBItemMap new
+    at: 'type_name' put: 'x.Contract';
+    at: 'validity' put: (PBItemMap new at: 'start' put: 'valid_from'; at: 'end' put: 'valid_to'; at: 'kind' put: 'date'; yourself);
+    at: 'attributes' put: { PBItemMap new at: 'name' put: 'valid_from'; at: 'kind' put: 'field'; at: 'value_type' put: 'date'; yourself.
+      PBItemMap new at: 'name' put: 'valid_to'; at: 'kind' put: 'field'; at: 'value_type' put: 'date'; yourself };
+    yourself.
+  tree := { 'valid_at'. { 'const'. CalendarDate year: 2026 month: 1 day: 1 } }.
+  rule := PBItemMap new at: 'name' put: 'started';
+    at: 'expression' put: (PBItemMap new at: 'ast' put: tree; yourself); yourself.
+  plain := PBItemMap new at: 'x.Plain' put: (PBItemMap new at: 'type_name' put: 'x.Plain'; yourself); yourself.
+  c that: 'test_the_valid_at_operator_in_a_rule_reads_the_record_own_period'
+    is: { PBComposition unenforcedReason: entity of: rule.
+      ((PBMigrations operandsOf: entity tree: tree) includes: 'valid_from')
+        and: [(PBMigrations operandsOf: entity tree: tree) includes: 'valid_to'].
+      (textOf value: [PBConstraints checkExpression: plain type: 'x.Plain' name: 'started' ast: tree rule: true])
+        includesSubstring: 'no period' }
+    equals: #(nil true true)] value.
+
+"test_semantic_takes_a_transaction_or_a_snapshot (test_semantic_catalog_store.py): over an installed database, a
+ session is made over a transaction or a snapshot, not a database; a session over a snapshot refuses what a write
+ goes through (read-only, F24); one over a transaction answers that transaction; over an ended one it refuses."
+[| sp d snap t outcome |
+  sp := open value: fresh value.
+  d := sp newDatabase: 'db'.
+  d run: [:x | x installModule: 'acme_sales'].
+  snap := d snapshotAt: (d run: [:x | x snapshotRef]).
+  t := d newTransaction.
+  outcome := { (errorOf value: [PBSemanticSession on: d]) isKindOf: PBUserError.
+    (textOf value: [snap semanticSession _writingTransaction]) includesSubstring: 'is read-only'.
+    t semanticSession _writingTransaction == t }.
+  t abort.
+  c that: 'test_semantic_takes_a_transaction_or_a_snapshot'
+    is: outcome , { (errorOf value: [t semanticSession catalog]) isKindOf: PBUserError }
+    equals: #(true true true true).
+  sp close] value.
 
 c report displayNl.

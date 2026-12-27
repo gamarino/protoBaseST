@@ -1,7 +1,4 @@
 "EXPECT: m08_4 ok (5 checks)"
-"PENDING: phase 5 Task 8. Remove these two lines when the writes this program sends exist."
-'SKIP: pending phase 5 Task 8' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_labels'.
@@ -13,8 +10,8 @@ Import from: '../tutorial/_lesson'.
 
  What it shows: installing modules: dependencies come with them, and two install orders give one load order.
 
- It creates its own database in a new temporary directory and writes it from Smalltalk. It is written
- against the planned write spelling S5-W and is pending: the expected values have not been run.
+ It creates its own database in a new temporary directory and writes it from Smalltalk: the installs write the
+ modules' semantic catalog too (phase 5, Task 8).
  Run it: STPATH=<repository>/src protost 08_modules_and_extension_4_install.st"
 
 | lesson dir space db other first second currency |

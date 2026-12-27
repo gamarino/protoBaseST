@@ -262,8 +262,8 @@ ErpExportOpportunity class >> extends  ^ 'erp.Opportunity'.
 ErpExportOpportunity class >> currency ^ 'BRL'.
 ```
 
-These two modules live only in this program: no database lists them and Python has no code for them, since
-protoBaseST does not yet install a module that declares part of the model, as these extend `erp_model`'s types.
+These two modules live only in this program: no database lists them and Python has no code for them, so a
+database written by Python cannot list them (section 4 installs them from Smalltalk).
 What the program can do is what a reader does with the list a
 version holds: build a registry from a list of names. It builds two, from the same four names in the two
 orders in which two databases could have installed them:
@@ -411,11 +411,6 @@ database opens: the refusal comes at the first lookup that needs the modules, he
 program asks for.
 
 ### 4. Installing a module, in two orders (draft)
-
-<!-- pending: phase 5 (protoBaseST 0.7.0); this example skips until then -->
-
-> **Draft:** protoBaseST installs modules, but not yet a module that declares part of the model, and every
-> module of this chapter does. This example skips until it does, and its figures have not been run.
 
 Until now the databases were written by Python, which installed the modules. From protoBaseST 0.7.0 a
 Smalltalk program installs them too, with `installModule:` on a transaction. Installing writes the module's

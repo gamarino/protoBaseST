@@ -455,8 +455,8 @@ test_read_paths.py::test_linq_pager_records_reads	ported	tests/unit/precondition
 test_read_paths.py::test_semantic_query_read_then_concurrent_change_conflicts	ported	tests/unit/semantic_tx_reads.st	rc6 test_semantic_query_read_then_concurrent_change_conflicts
 test_read_paths.py::test_semantic_root_query_records_the_whole_root	ported	tests/unit/semantic_tx_reads.st	rc6 test_semantic_root_query_records_the_whole_root
 test_read_paths.py::test_semantic_describe_from_snapshot_records_nothing	ported	tests/unit/semantic_tx_reads.st	rc6 test_semantic_describe_from_snapshot_records_nothing
-test_read_paths.py::test_semantic_catalog_merge_runs_no_user_code	deferred	8	catalog merge of a module install is semantic work
-test_read_paths.py::test_semantic_catalog_merge_under_the_root_runs_no_user_code	deferred	8	catalog merge under the root is semantic work
+test_read_paths.py::test_semantic_catalog_merge_runs_no_user_code	ported	tests/unit/purity_under_root.st	rc6 test_semantic_catalog_merge_runs_no_user_code [
+test_read_paths.py::test_semantic_catalog_merge_under_the_root_runs_no_user_code	ported	tests/unit/purity_under_root.st	rc6 test_semantic_catalog_merge_under_the_root_runs_no_user_code [
 test_read_paths.py::test_extension_item_never_deep_copies_a_module_value	n/a	Python-only API	it guards against a Python __deepcopy__ of a module value
 # test_format_v7.py
 test_format_v7.py::test_constants	ported	tests/unit/root_format7.st	rc6 test_constants: ROOT_WRITE_VERSION 7

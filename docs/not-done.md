@@ -160,8 +160,10 @@ Not tested, or not proven:
   record (R151; decision P5-26); a commit's attribution is written since Task 6 (decision P5-27), module installs,
   the catalog objects and their updates since Task 7 (decision P5-28: `installModule:`, `setCatalogObject:to:`, the
   add-if-absent merges of the registry roots and the space's adoption of a committed list), and what writes the
-  rest as the semantic layer does (statements, the `__semanticCatalog` root, so an install of a module with semantic
-  declarations, refused naming Task 8) is the later tasks of phase 5. `PBResolution` keeps
+  semantic catalog an install writes since Task 8 (decision P5-30: the `__semanticCatalog` root composed at the call,
+  rc6's install checks, the merge under the root), and what writes the rest as the semantic layer does (statements,
+  data extensions, the audit parts of an install that evaluate keys, invariants or identity over stored records,
+  refused under those features' gate texts) is the later tasks of phase 5. `PBResolution` keeps
   no linearization cache and no per-name position cache (`proto_db` caches linearizations per context and positions
   per linearization entry, `resolution.py` spec section 9; decision P2-17): each lookup past the own attributes
   computes its linearization and walks it again; a performance matter, not an answer. `proto_db`'s Python-members
@@ -171,7 +173,7 @@ Not tested, or not proven:
   (phase 5, Task 6); its writes, and `PBBoundIntent >> invoke:`, pass the write gate (`PBSemanticWriteGate`,
   decision P5-27), which refuses each with `PBNotSupportedError semanticGateText:task:` until the task of phase 5
   that ports its check (installs and catalog objects pass since Task 7, an install that writes the semantic
-  catalog Task 8); create, update, link, unlink Task 9; relate, unrelate,
+  catalog since Task 8); create, update, link, unlink Task 9; relate, unrelate,
   supersede, keys, periods, identity, lineage and version binding Task 10; invoke and invariants Task 11; audit,
   warned and audited rules and the rule and verified-query statements Task 12; notes, extensions, the acceptance
   policy, data extensions and the other statement kinds Task 13; reclassify, declared types and data types Task 14;

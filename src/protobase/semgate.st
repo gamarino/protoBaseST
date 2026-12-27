@@ -100,10 +100,12 @@ PBSemanticWriteGate class >> _featureRows
     { #dataExtensions. 'semantic/statements.py:626 mark_data_extension'. 13 }.
     { #dataTypes. 'semantic/statements.py:609 _check_data_type'. 14 } }.
 
-"The keys a task's enabling rule turned #enabled, with the task that did: Task 7 enabled #installModule (for the
- installs whose commit writes no semantic catalog, F11; the others refuseSemanticInstall) and #setCatalogObject
- (F20), with the tests of every rc6 check behind them (tests/unit/registry_install.st,
- tests/unit/registry_install_concurrency.st)."
+"The keys a task's enabling rule turned #enabled, with the task that did: Task 7 enabled #installModule for the
+ installs whose commit writes no semantic catalog (F11) and #setCatalogObject (F20), and Task 8 enabled
+ #installModule for every install, the semantic catalog written (PBSemanticCommit; decision P5-30), with the tests
+ of every rc6 check behind them (tests/unit/registry_install.st, tests/unit/registry_install_concurrency.st,
+ tests/unit/semantic_install.st). An install check that needs a later task's code refuses under that feature's key
+ (PBMigrations _refuseUnported:)."
 PBSemanticWriteGate class >> enabledKeys
   ^ #(#installModule #setCatalogObject).
 

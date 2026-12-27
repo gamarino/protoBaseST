@@ -15,8 +15,9 @@ mark the paragraph with
 alphabetical order; to read the terms in the order the track teaches them, follow the `Taught in` column. The code of
 the chapters is explained in [Reading the Smalltalk of the model track](reading-smalltalk.md).
 
-> **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts, whose programs run; those of M7, M9,
-> M10 and M12 are taught in drafts whose programs wait for protoBaseST to write the model. A term of a chapter
+> **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts, whose programs run (M8's install program
+> since protoBaseST writes the catalog an install adds); those of M7, M9, M10 and M12 are taught in drafts whose
+> programs wait for protoBaseST to write entities. A term of a chapter
 > not written yet is defined here ahead of it.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |
@@ -34,7 +35,7 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 | binding / bindings | The tie, in one running space, between a database and the module list its transactions read with; the first transaction makes it, and it changes only by an explicit reloadRegistry: (and by an install committed through the space itself), never silently. | M8 | the packages an image has loaded, but per database, and a newer list in the database is refused rather than half applied |
 | C3 | The rule that merges the orders each parent states into one order that respects all of them, and refuses when none exists; Python orders a class's superclasses by it. | M8 | no analogue: a Smalltalk class has one superclass, so its lookup order needs no merging |
 | cardinality | How many entities one end of a relation holds: one, optional, many, or bounds such as 1 to 20. | M3 | no analogue |
-| catalog | The database's own record of the model, the stored answers a program reads: what each term means, where it comes from and for which part of the business each meaning holds. | M0 | no analogue |
+| catalog | The database's own record of the model, the stored answers a program reads: what each term means, where it comes from and for which part of the business each meaning holds. Installing a module that declares part of the model writes its part of the catalog in the same commit. | M0 | no analogue |
 | catalog object | The stored record a database keeps for each registry name its modules introduced; its parent is that registry name, so a name read through it reaches every module's definition. | M8 | a class object that answers class-side messages, but a stored record whose answers come from the modules the database lists |
 | caveat | A note that travels with an answer and says how far it can be trusted: that it read every period of a fact that holds for periods, left out a value nobody knows, or used a meaning that changed since a series of answers started. | M5 | no analogue |
 | cell | The place where the database keeps one entity, named by its entity type and a random number (`erp.Opportunity#3be5...`); the name stays while the facts kept in it are replaced, so it is the entity's identity. A link that the model gives an identity of its own is kept in a cell too (chapter M3). | M2 | an object's identity in the image (its pointer), but a stored name, the same for every program and every language |

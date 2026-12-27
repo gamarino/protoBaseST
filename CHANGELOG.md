@@ -7,6 +7,15 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Every install passes the write gate; the semantic catalog is written** (phase 5, Task 8; decision P5-30). An
+  install whose commit writes the semantic catalog no longer answers `PBNotSupportedError` naming Task 8:
+  `PBSemanticWriteGate class >> semanticInstallText` and `refuseSemanticInstall` are retired, and so is
+  `PBInstallPlan class >> mergesSemantic:registry:` and Task 7's `PBTransaction >> _checkSemanticCatalogIn:` (the
+  merge under the root replaces it). `_PBInstallState`'s initializer takes the prepared catalog
+  (`_setAdditions:catalogNew:given:updates:validated:registry:declarations:semantic:`); a transaction that stages
+  such an install is pending and its session reads the model it would write, never memoized. An install of
+  `erp_crm` now commits a catalog of format 8, as rc6's does.
+
 - **Installs and catalog updates pass the write gate** (phase 5, Task 7). `installModule:` and
   `setCatalogObject:to:` no longer answer the gate's `PBNotSupportedError` naming Task 7. `PBBindingTable`'s
   initializer takes the pending lists (`_setBound:adopted:stale:pending:seq:`). A registry build checks the allowed
@@ -41,6 +50,22 @@ towards 0.7.0. Entries are per task, newest first.
   `docs/decisions.md`, section 6.
 
 ### Added
+
+- **The semantic catalog written on install** (phase 5, Task 8; decision P5-30). `PBSemanticCommit`
+  (`src/protobase/semcommit.st`): `prepareInstall:registry:stored:` composes, at the `installModule:` call and
+  outside every lock, the model the commit writes and runs rc6's install checks with rc6's texts (reused names,
+  defined-concept names, reused enumeration names, stricter on stored data, enforceability in `PBConstraints`
+  (`src/protobase/constraints.st`), R282, the static kind check, the audit over stored entities); nothing is staged
+  on a refusal. `mergeCatalogUnderRoot:with:names:` is the one entry point under the space root: the prepared
+  atoms, or the committed modules recomposed over the current catalog from items computed outside the root.
+  `checkInstalled:model:touched:` is rc6's `check_installed`. `PBCatalogModel class >> toAtoms:` (rc6 `to_atoms`),
+  `PBSemanticStore class >> mergedModel:registry:statements:`, the install checks of `PBMigrations` and
+  `PBComposition class >> markEnforcing:relationships:`. Tests: `tests/unit/semantic_install.st`,
+  `tests/unit/semantic_install_rc4.st`, `tests/conformance/rc6_canonical_written.st` (the canonical bytes of the
+  written catalog equal rc6's for the kit and the ERP modules, in two orders), the semantic union of concurrent
+  installs in three modes, the purity rows of the merge, and the crossings of `erp_crm`, `acme_sales` and
+  `acme_delivery` with rc6 in `tests/interop/st_install_to_py.sh`. The model chapters M7 and M8 run their install
+  programs.
 
 - **Module installs, add-if-absent merges of the registry roots, adoption** (phase 5, Task 7; decision P5-28).
   `PBTransaction >> installModule:` installs a registry module with the dependencies the list lacks (base first)
