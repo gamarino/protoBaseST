@@ -75,6 +75,11 @@ towards 0.7.0. Entries are per task, newest first.
   cases (`tests/fixtures/entity_write_cases.json`, module `ew_base`) run on both sides
   (`tests/unit/_entitycases.st`, `tests/interop/py_rc6_entity_writes.py`) and are compared step by step;
   `tests/unit/semantic_tx_reads.st` gains the semantic-update variant of its five rc6 read rows.
+  `tests/interop/st_entity_writes_to_py.sh` crosses the writes: protoBaseST writes the task scenario
+  `task9_entity_writes` (`tests/interop/rc6_entity_modules/task9_scenario.py`, recorded by
+  `py_rc6_semantic_writes.py` as a task scenario, outside the pinned chapter list), and `st_semantic_to_py.sh` checks
+  the space, rc6's sweeps, protoBaseST's own answers to the scenario's reads and its refusals of the five refused
+  writes against rc6's recording.
 
 - **The semantic catalog written on install** (phase 5, Task 8; decision P5-30). `PBSemanticCommit`
   (`src/protobase/semcommit.st`): `prepareInstall:registry:stored:` composes, at the `installModule:` call and

@@ -9,7 +9,8 @@ Usage (run with the rc6 venv's Python, $PY_RC6 of env_rc6.sh, PYTHONPATH holding
 
 **The scenarios** (Not-confirmed item 4): one per tutorial chapter whose code writes the semantic layer, 09 to 13a of
 ``examples/tutorial/semantic`` at the tag, plus the kit demo (``docs/kit/semantic/semantic_demo.py``
-``build_database``). SCENARIOS below maps each name to its source. A scenario is the chapter script itself, run as
+``build_database``). SCENARIOS below maps each name to its source; TASK_SCENARIOS adds the scenarios a write task
+writes for its crossed half (Task 9: ``task9_entity_writes``), recorded alike but not listed by ``--list``. A scenario is the chapter script itself, run as
 the phase-3 corpus generator runs it (``py_rc6_corpus.run_script``: ``MemoryStorage`` kept on disk, every
 ``FileStorage`` copied), so every write the chapter makes, and every refusal it shows, is the scenario's. The kit
 demo runs ``build_database`` (its steps 3 and 4, the demo's only writes) and is then swept as a chapter's space is;
@@ -97,6 +98,14 @@ SCENARIOS = {
     "13a_identity_and_valid_time": ("examples/tutorial/semantic/13a_identity_and_valid_time.py", "script"),
     "kit_semantic_demo": ("docs/kit/semantic/semantic_demo.py", "kit"),
 }
+#: The task scenarios (phase 5, Task 9 on): a write scenario a task writes for its crossed half, recorded by name like
+#: a chapter's but never listed (--list names the chapter scenarios, whose counts fetch_semantic_write_counts.sh pins).
+#: The source is relative to the archive root, as a chapter's is; ``task9_entity_writes`` imports ew_base from its
+#: own directory (run_script puts the script's directory on sys.path), and the harness's sweeps from PYTHONPATH.
+TASK_SCENARIOS = {
+    "task9_entity_writes": ("../../rc6_entity_modules/task9_scenario.py", "script"),
+}
+ALL_SCENARIOS = {**SCENARIOS, **TASK_SCENARIOS}
 SESSION_WRITES = ("create", "update", "reclassify", "link", "unlink", "relate", "unrelate", "supersede", "invoke",
                   "note", "propose", "accept", "promote", "replace", "retract", "withdraw", "declare_migration",
                   "extend", "declare_type")
@@ -207,7 +216,7 @@ def run_main(scenario: str, target: str, seeded: bool) -> int:
     tally = WriteTally()
     tally.install()
     import py_rc6_corpus
-    source, how = SCENARIOS[scenario]
+    source, how = ALL_SCENARIOS[scenario]
     if how == "script":
         status = py_rc6_corpus.run_script(os.path.join(ARCHIVE, source), target, record=True)
     else:
@@ -284,7 +293,7 @@ def _fresh(path: str) -> str:
 
 
 def record_main(scenario: str, outdir: str, seeded: bool) -> int:
-    if scenario not in SCENARIOS:
+    if scenario not in ALL_SCENARIOS:
         return fail(f"no scenario {scenario!r} (--list names them)")
     if os.path.exists(outdir) and os.listdir(outdir):
         return fail(f"{outdir} is not empty")
@@ -308,7 +317,7 @@ def record_main(scenario: str, outdir: str, seeded: bool) -> int:
     with open(os.path.join(target, "_semantic.jsonl"), encoding="utf-8") as f:
         for line in f:
             records.append(json.loads(line))
-    if SCENARIOS[scenario][1] == "kit":
+    if ALL_SCENARIOS[scenario][1] == "kit":
         spaces = {"space": run["spaces"]["space"]}
     else:
         spaces = {name: info for name, info in sorted(run["spaces"].items())
@@ -338,7 +347,7 @@ def record_main(scenario: str, outdir: str, seeded: bool) -> int:
               "after_writes": sum(1 for r in records if r.get("after_writes")),
               "writes": sum(n for name, n in writes["writes"].items() if name != ATTRIBUTED),
               "write_refusals": len(writes["refusals"])}
-    recording = {"scenario": scenario, "source": SCENARIOS[scenario][0], "seeded": seeded,
+    recording = {"scenario": scenario, "source": ALL_SCENARIOS[scenario][0], "seeded": seeded,
                  "spaces": {name: {"modules_mapping": info.get("mapping", {})} for name, info in spaces.items()},
                  "answers": answers, "dump": dumps, "refusals": writes["refusals"], "writes": writes["writes"],
                  "counts": counts}
@@ -439,7 +448,7 @@ def main(argv: list) -> int:
         for name, (source, _) in SCENARIOS.items():
             print(f"{name}\t{source}")
         return 0
-    if len(argv) in (3, 4) and argv[0] == "--run" and argv[1] in SCENARIOS and argv[3:] in ([], ["--unseeded"]):
+    if len(argv) in (3, 4) and argv[0] == "--run" and argv[1] in ALL_SCENARIOS and argv[3:] in ([], ["--unseeded"]):
         return run_main(argv[1], argv[2], seeded=not argv[3:])
     if len(argv) in (3, 4) and argv[0] == "--sweep":
         return sweep_main(os.path.abspath(argv[1]), os.path.abspath(argv[2]), argv[3] if len(argv) == 4 else "{}")

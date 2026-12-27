@@ -25,6 +25,8 @@
 # write each <space> the scenario's recording names into <directory>/<space> and print 'st semantic scenario ok'
 # (_st_semantic_scenario.st states the contract and is the program the write tasks fill).
 #
+# A scenario is a chapter scenario (py_rc6_semantic_writes.py --list) or a task scenario (TASK_SCENARIOS there:
+# task9_entity_writes, written by _st_semantic_scenario.st and checked by st_entity_writes_to_py.sh).
 # The scenario's recording (py_rc6_semantic_writes.py SCENARIO DIR: answers, dump, refusals and writes, seeded) is
 # made in the work directory, or reused from $RC6_WRITES/<scenario>/recording.json when RC6_WRITES is set (a
 # recording made once in a session, as the testing rules ask of an rc6 corpus).

@@ -4,7 +4,7 @@
  (tests/interop/py_rc6_semantic_writes.py: mem-<n>, file-<n>, or space for the kit demo); <directory>/<space> is
  where this program writes it.
 
- The scenarios are the recorder's (py_rc6_semantic_writes.py --list): one per tutorial chapter whose code writes the
+ The scenarios are the recorder's (py_rc6_semantic_writes.py --list, and its task scenarios): one per tutorial chapter whose code writes the
  semantic layer (09 to 13a of examples/tutorial/semantic of proto_db v2.0.0rc6) and the kit demo. For each, this
  program is to make the chapter's writes through protoBaseST's semantic session, in the chapter's order, into a new
  space at <directory>/<space>; the harness then has rc6 verify, dump, answer and recompose what it wrote.
@@ -16,10 +16,11 @@
  whose source is not a sweep), and <aDirectory>/own-refusals.json, a JSON list of the scenario's writes protoBaseST
  refused ({write, class, text}: the recording's write label, protoBaseST's class name, the text). Check 2 of
  st_semantic_to_py.sh compares both with the recording's, ids mapped, and fails a written scenario that gives
- neither. No scenario has a writer yet: each scenario also makes writes that Task 9 does not enable (statements,
- rules and reports, migrations, data modules and notes, relationships, identity and valid time, and the features of
- their models), which protoBaseST refuses (PBSemanticWriteGate, decision P5-2) until the task that ports rc6's checks
- behind them enables them. Meanwhile:
+ neither. The writer of the task scenario task9_entity_writes (Task 9: create, update, link, unlink, five refused
+ writes, nine reads) is below; no chapter scenario has a writer yet: each also makes writes that Task 9 does not
+ enable (statements, rules and reports, migrations, data modules and notes, relationships, identity and valid time,
+ and the features of their models), which protoBaseST refuses (PBSemanticWriteGate, decision P5-2) until the task
+ that ports rc6's checks behind them enables them. Meanwhile:
    - a <space> directory that already holds a space (space.root), which the harness's --space-from copies there
      (a space rc6 wrote, or one its selftest planted a difference in), is only read: the program opens it through
      PBFileStorage, lists its databases and closes it, writing nothing;
@@ -28,6 +29,105 @@
  Prints 'read <space>: <databases>' per space read, 'wrote <space>' per space written, then 'st semantic scenario
  ok'. Exit 2 on a usage error."
 Import from: 'protobase'.
+Import from: 'entity_fixtures'.
+
+"The writer of task9_entity_writes (phase 5, Task 9): the writes, refused writes and reads of
+ tests/interop/rc6_entity_modules/task9_scenario.py, in its order and its transactions, into <aDirectory>/mem-0, with
+ the answers and refusals channel. Each read is recorded as rc6's recorder records it (database, source, call, args,
+ then the answer's toJson: form and members null, or the refusal), the source the recorder's label of the script."
+Object subclass: #Task9Scenario instanceVariableNames: 'json db own refusals'.
+Task9Scenario >> source
+  ^ '../../rc6_entity_modules/task9_scenario.py'.
+Task9Scenario >> tree: aText
+  ^ json parse: aText.
+Task9Scenario >> record: aCall args: anArgs answer: aBlock
+  | outcome |
+  outcome := Dictionary new.
+  outcome at: 'database' put: 'ew'; at: 'source' put: self source; at: 'call' put: aCall; at: 'args' put: anArgs.
+  [| answer |
+   answer := aBlock value.
+   outcome at: 'answer' put: (PBSemanticJson toJson: answer)]
+    on: PBDBError do: [:e |
+      outcome at: 'refusal' put: (Dictionary new at: 'class' put: e class name asString; at: 'text' put: e messageText;
+        yourself).
+      e return: nil].
+  outcome at: 'members' put: nil.
+  own add: outcome.
+Task9Scenario >> describe: aTypeName in: aSession
+  self record: 'describe' args: (Dictionary new at: 'type_name' put: aTypeName; yourself)
+    answer: [aSession describe: aTypeName].
+Task9Scenario >> query: aText in: aSession
+  | tree |
+  tree := self tree: aText.
+  self record: 'query' args: (Dictionary new at: 'members' put: false; at: 'tree' put: tree; yourself)
+    answer: [aSession query: (self tree: aText) members: false].
+Task9Scenario >> read
+  | tr s |
+  tr := db newTransaction.
+  s := tr semanticSession.
+  self query: '{"from": ["extent", "ew.Item"], "order_by": [[["attr", "label"], "asc"]]}' in: s.
+  self query: '{"from": ["extent", "ew.Shop"], "order_by": [[["attr", "name"], "asc"]]}' in: s.
+  self query: '{"from": ["extent", "ew.Region"], "select": ["name", "stock"], "order_by": [[["attr", "name"], "asc"]]}' in: s.
+  tr abort.
+Task9Scenario >> refused: aWrite as: aBlock
+  | refusal |
+  refusal := [aBlock value. nil] on: PBDBError do: [:e |
+    e return: (Dictionary new at: 'write' put: aWrite; at: 'class' put: e class name asString; at: 'text' put: e messageText;
+      yourself)].
+  refusal isNil ifTrue: [^ PBUnexpectedError signal: 'a write the scenario expects refused was accepted'].
+  refusals add: refusal.
+Task9Scenario >> writeInto: aDirectory
+  | space tr s north main annex bolt nut acme |
+  json := (Import from: 'json') JSON.
+  own := OrderedCollection new.
+  refusals := OrderedCollection new.
+  space := PBObjectSpace storage: (PBFileStorage path: aDirectory , '/mem-0').
+  [db := space newDatabase: 'ew'.
+   db run: [:t | t installModule: 'ew_base'].
+   "1. create, linking one ends at creation and a many end after it"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   self describe: 'ew.Shop' in: s.
+   north := s create: 'ew.Region' with: { 'name' -> 'North' }.
+   main := s create: 'ew.Shop' with: { 'name' -> 'Main'. 'region' -> north }.
+   annex := s create: 'ew.Shop' with: { 'name' -> 'Annex'. 'city' -> 'Oslo'. 'region' -> north }.
+   bolt := s create: 'ew.Item' with: { 'label' -> 'bolt'. 'qty' -> 2.
+     'price' -> (PBSemanticJson fromJson: (Dictionary new at: 'decimal' put: '1.50'; yourself) kind: 'record'). 'shop' -> main }.
+   nut := s create: 'ew.Item' with: { 'label' -> 'nut'. 'qty' -> 3. 'shop' -> main }.
+   acme := s create: 'ew.Maker' with: { 'name' -> 'Acme' }.
+   s link: bolt role: 'maker' to: acme.
+   s link: nut role: 'maker' to: acme.
+   tr commit.
+   self read.
+   "2. update (the aggregates move two steps), unlink and link again"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   s update: bolt with: { 'qty' -> 5 }.
+   s update: main with: { 'city' -> 'Bergen' }.
+   s unlink: nut role: 'shop' from: main.
+   s link: nut role: 'shop' to: annex.
+   s update: nut with: { 'active' -> false }.
+   tr commit.
+   self read.
+   "3. refused writes, each undone alone; the transaction goes on and commits"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   self refused: 'create' as: [s create: 'ew.Tag' with: { 'code' -> 1 }].
+   self refused: 'create' as: [s create: 'ew.Item' with: { 'label' -> 'gear'. 'qty' -> 'many' }].
+   self refused: 'create' as: [s create: 'ew.Item' with: { 'label' -> 'gear'. 'colour' -> 'red' }].
+   self refused: 'create' as: [s create: 'ew.Nope' with: { 'name' -> 'x' }].
+   self refused: 'link' as: [s link: nut role: 'shop' to: main].
+   s create: 'ew.Tag' with: { 'name' -> 'kept'. 'code' -> 7 }.
+   tr commit.
+   self read]
+    ensure: [space close].
+  self write: own asArray to: aDirectory , '/mem-0.own.json'.
+  self write: refusals asArray to: aDirectory , '/own-refusals.json'.
+Task9Scenario >> write: anArray to: aPath
+  | out |
+  out := WriteStream on: String new.
+  PBSemanticJson writeJson: anArray on: out.
+  aPath asFileReference contents: out contents.
 
 | args scenario directory names writers |
 args := Smalltalk arguments.
@@ -41,6 +141,7 @@ names := args copyFrom: 3 to: args size.
 "The writers: scenario name -> [:aDirectory | write the scenario's spaces under aDirectory]. Filled by the tasks that
  enable the writes each scenario makes."
 writers := Dictionary new.
+writers at: 'task9_entity_writes' put: [:aDirectory | Task9Scenario new writeInto: aDirectory].
 
 (names allSatisfy: [:name | (directory , '/' , name , '/space.root') asFileReference exists])
   ifTrue: [
