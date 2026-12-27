@@ -1,4 +1,4 @@
-"EXPECT: ok 23"
+"EXPECT: ok 25"
 "Intents run, and the enforced invariants of the operations they make (phase 5, Task 11; proto_db v2.0.0rc6
  semantic/entities.py Operations.invoke :2113, _check_requires :2136, SessionContext :769, _check_operation :2170;
  semantic/classes.py _invoke :454, IntentContext :368; semantic/session.py invoke :745, _writing :175;
@@ -10,8 +10,9 @@
  outcome of every step is compared exactly: the answer, or the refusal's rc6 class and text, with a
  ProtoConstraintError's constraint, meaning, entity, value names and value forms. The cases port the rows of
  test_semantic_constraints.py (the credit invariant of a later order, the cancelled orders, the missing operand, the
- direct mode) and of test_semantic_intents.py (confirm and its requires, the refusals of a call), each with rc6's own
- steps; add_line runs on both sides, through the session (invoke) and through a version (a keyword message).
+ direct mode), of test_semantic_intents.py (confirm and its requires) and of test_semantic_classes.py (the
+ refusals of a call, an intent run with its context, a subtype's intent through inherited: over acme_express, whose
+ new record is refused naming the undeclared field as rc6's is), each with rc6's own steps; add_line runs on both sides, through the session (invoke) and through a version (a keyword message).
 
  The half that needs code rc6's tests give as Python modules runs here with test-local extension classes (declared
  statically): an intent whose body writes through the session is refused naming the context; a nested intent runs as
@@ -82,18 +83,27 @@ c that: 'the gate enables invoke (Task 11)'
 "=== the crossed cases (group task11) ==="
 mine := EntityCases run: cases group: 'task11' in: tree.
 theirs := EntityCases rc6: cases group: 'task11'.
-theirs isNil
-  ifTrue: ['SKIP: the rc6 interop venv is absent: the crossed cases of group task11 are not compared' displayNl]
-  ifFalse: [
-    c that: 'rc6 ran the cases of the group task11' is: theirs size = mine size equals: true.
-    caseOf := [:name | | a b |
-      a := mine detect: [:x | x first = name] ifNone: [{ name. #() }].
-      b := theirs detect: [:x | x first = name] ifNone: [{ name. #('<missing>') }].
-      EntityCases differences: { a } from: { b }].
-    #('credit_later_order_over_the_limit' 'credit_cancelled_orders_leave_the_aggregate'
-      'credit_missing_limit_names_the_operand' 'credit_direct_mode_checks_at_the_operation'
-      'intent_confirm_requires' 'intent_refusals') do: [:name |
-      c that: 'every step of the case ' , name , ' answers or refuses as rc6''s does' is: (caseOf value: name) equals: #()]].
+c that: 'rc6 ran the cases of the group task11' is: (theirs notNil and: [theirs size = mine size]) equals: true.
+caseOf := [:name | | a b |
+  a := mine detect: [:x | x first = name] ifNone: [{ name. #() }].
+  b := (theirs ifNil: [#()]) detect: [:x | x first = name] ifNone: [{ name. #('<missing>') }].
+  EntityCases differences: { a } from: { b }].
+c that: 'rc6 test_the_later_order_over_the_limit_fails_with_the_rule: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'credit_later_order_over_the_limit') equals: #().
+c that: 'rc6 test_cancelled_orders_leave_the_aggregate: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'credit_cancelled_orders_leave_the_aggregate') equals: #().
+c that: 'rc6 test_missing_credit_limit_names_the_operand: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'credit_missing_limit_names_the_operand') equals: #().
+c that: 'rc6 test_direct_mode_checks_at_the_operation: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'credit_direct_mode_checks_at_the_operation') equals: #().
+c that: 'rc6 test_confirm_returning_with_updates_the_target: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'intent_confirm_requires') equals: #().
+c that: 'rc6 test_invoke_refuses_an_unknown_intent_and_bad_arguments: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'intent_refusals') equals: #().
+c that: 'rc6 test_invoke_runs_the_intent_with_its_context: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'invoke_runs_the_intent_with_its_context') equals: #().
+c that: 'rc6 test_subclass_intent_super_reaches_the_supertype_implementation: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'subclass_intent_super_reaches_the_supertype') equals: #().
 
 "=== the rules of a running intent (test-local module acme_intents) ==="
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/rules').

@@ -67,12 +67,12 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/rules').
    equals: #PBConstraintError.
  related value: 0.
  related value: 3.
- c that: 'rc6 test_an_install_adding_a_structural_invariant_over_violating_atoms_is_refused: 1 stored atom does not satisfy the structural invariant positive_lot'
+ c that: 'rc6 test_an_install_adding_a_structural_invariant_audits_the_stored_atoms: 1 stored atom does not satisfy the structural invariant positive_lot'
    is: ([:r | { r first. (r last includesSubstring: '1 stored atom does not satisfy').
        (r last includesSubstring: 'the structural invariant ''positive_lot''') }]
      value: (refusal value: [db run: [:t | t installModule: 'acme_rel_positive']]))
    equals: #(#PBValidationError true true).
- c that: 'rc6 test_an_install_adding_a_structural_invariant_over_violating_atoms_is_refused: not installed'
+ c that: 'rc6 test_an_install_adding_a_structural_invariant_audits_the_stored_atoms: not installed'
    is: installed value equals: false.
  db run: [:t | t semanticSession unrelate: 'acme.rel.Lot' with: { 'good' -> g. 'depot' -> d. 'qty' -> 0 }].
  db run: [:t | t installModule: 'acme_rel_positive'].

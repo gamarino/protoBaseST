@@ -27,6 +27,7 @@ invoke: anIntentName on: aTarget with: aPBCall), it runs as one semantic operati
   aContext record       that version's record (a PBEntityRecord)
   aContext with: aChanges  the record with aChanges (rc6 self.with_(...)): answered by the block, it updates the
                         target
+  aContext with: aChanges on: aRecord   aRecord with aChanges (rc6 record.with_(...)), for a record the block holds
   aContext session      the semantic session the intent runs in (its reads; its writes are refused while the
                         intent runs)
   aContext create: aTypeName with: aFields            the new entity's version
@@ -108,6 +109,11 @@ PBIntentContext >> session
  fields it holds kept in their order and the new ones after them; answered by the block, it updates the target."
 PBIntentContext >> with: aChanges
   ^ writer _with: version record changes: (PBSemanticSession _pairs: aChanges).
+
+"rc6 record.with_(**changes) on a record the block holds (one an inherited definition answered, say): aRecord with
+ aChanges, as with: makes it of the receiver's record (protoBaseST's records answer no with_ of their own)."
+PBIntentContext >> with: aChanges on: aRecord
+  ^ writer _with: aRecord changes: (PBSemanticSession _pairs: aChanges).
 
 PBIntentContext >> printOn: aStream
   aStream nextPutAll: 'PBIntentContext('; print: resolved value name; nextPutAll: ' on '; print: target name; nextPut: $).

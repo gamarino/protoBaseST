@@ -86,12 +86,20 @@ class Case:
         self.txs: dict = {}
         self.labels: dict = {}          # label -> cell name
         self.versions: dict = {}        # label -> a version relate answered (an atom without identity has no cell)
+        self.oids: dict = {}            # label -> the oid of a version an oid step read (Task 11)
 
     def tx(self, name: str):
         tr = self.txs.get(name)
         if tr is None or not tr.is_active:
             tr = self.txs[name] = self.db.new_transaction()
         return tr
+
+    def _consts(self, tree):
+        if isinstance(tree, list):
+            if len(tree) == 2 and tree[0] == "const" and isinstance(tree[1], dict):
+                return ["const", self.value(tree[1])]
+            return [self._consts(each) for each in tree]
+        return tree
 
     def text(self, text: str) -> str:
         for label, cell in sorted(self.labels.items(), key=lambda item: -len(item[1])):
@@ -116,6 +124,8 @@ class Case:
                 return Decimal(spec["decimal"])
             if "date" in spec:
                 return datetime.date.fromisoformat(spec["date"])
+            if "float" in spec:
+                return float(spec["float"])
             if spec == {"unknown": True}:
                 return UNKNOWN
             if spec == {"no_value": True}:
@@ -170,7 +180,8 @@ class Case:
                 self.labels[step["label"]] = handle.name
             return self.form(handle)
         if op == "update":
-            s.update(self.entity(step["target"]), **{name: self.value(v) for name, v in step["with"]})
+            target = self.versions[step["version"]] if "version" in step else self.entity(step["target"])
+            s.update(target, **{name: self.value(v) for name, v in step["with"]})
             return None
         if op in ("link", "unlink"):
             method = s.link if op == "link" else s.unlink
@@ -215,14 +226,45 @@ class Case:
         if op == "stored":
             # the value the cell's record stores for the attribute, or {"absent": true} (rc6 _own)
             own = tr.get_mutable(self.labels[step["target"]])._own
-            return {"absent": True} if step["attr"] not in own else self.form(own[step["attr"]])
+            if step["attr"] not in own:
+                return {"absent": True}
+            value = own[step["attr"]]
+            if hasattr(value, "__len__") and type(value).__module__.startswith("proto_db."):
+                return {"collection": len(value)}       # a stored end's collection: its size (Task 11)
+            return self.form(value)
         if op == "read":
             version = s.get(self.entity(step["target"]))
+            if "each" in step:
+                # the forms of the attribute 'each' of every member of the end, sorted (Task 11)
+                members = s._operations().attribute(version, step["attr"]) or ()
+                return sorted((self.form(getattr(m, step["each"])) for m in members),
+                              key=lambda form: json.dumps(form, sort_keys=True))
             answer = self.form(s._operations().attribute(version, step["attr"]))
             if step.get("sorted") and isinstance(answer, dict) and "members" in answer:
                 # the members of an unordered end, in label order (a set's order is its hash order: never compared)
                 answer["members"].sort(key=lambda member: json.dumps(member, sort_keys=True))
             return answer
+        if op == "oid":
+            # the oid of the target's current version, kept under the step's label (Task 11)
+            self.oids[step["label"]] = s.get(self.entity(step["target"])).oid
+            return None
+        if op == "bindings":
+            # each member of the target's end, in its order: the version its role binds, as [its attr's form,
+            # '<label>' when its oid is one an oid step kept, else '#<n>' (the order of first appearance), and with
+            # 'count' the number of members of that end of the bound version] (Task 11, version binding)
+            seen, out = [], []
+            for member in getattr(s.get(self.entity(step["target"])), step["end"]):
+                bound = getattr(member, step["role"])
+                named = next((f"<{label}>" for label, oid in self.oids.items() if oid == bound.oid), None)
+                if named is None:
+                    if bound.oid not in seen:
+                        seen.append(bound.oid)
+                    named = f"#{seen.index(bound.oid)}"
+                row = [self.form(getattr(bound, step["attr"])), named]
+                if "count" in step:
+                    row.append(len(getattr(bound, step["count"])))
+                out.append(row)
+            return out
         if op == "invoke":
             # an intent invoked through the session (session.invoke) or through a version (getattr(version, intent));
             # "with" holds its arguments by parameter name, the first parameter first (ST's positional argument)
@@ -250,7 +292,9 @@ class Case:
             query = {key: value for key, value in step.items() if key not in ("op", "tx", "count", "explain")}
             frm = query["from"]
             if frm[0] == "via":
-                query["from"] = ["via", ["cell", self.labels[frm[1]]], frm[2]]
+                query["from"] = ["via", ["cell", self.labels[frm[1]]], *frm[2:]]
+            if "where" in query:                # a const's {'date'|'decimal': text} is that value (Task 11)
+                query["where"] = self._consts(query["where"])
             if op == "snapshot-query":
                 snapshot = semantic(self.db.snapshot_at(tr.snapshot_ref))
                 snapshot.describe("ew.Shop")
@@ -304,6 +348,9 @@ class Case:
                 outcomes.append({"answer": self.step(step)})
             except ProtoDBError as error:
                 outcome = {"refusal": {"class": type(error).__name__, "text": self.text(str(error))}}
+                for label in step.get("alike", ()):     # labels the text may name either of (which is first is
+                    outcome["refusal"]["text"] = outcome["refusal"]["text"].replace(     # the order of uuids)
+                        f"<{label}>", "<" + "|".join(step["alike"]) + ">")
                 if isinstance(error, ProtoConflictError):
                     outcome["unit"] = None if error.unit is None else self.unit_form(error.unit)
                 if isinstance(error, ProtoConstraintError):

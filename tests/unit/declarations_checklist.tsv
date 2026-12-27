@@ -72,9 +72,9 @@ test_semantic_classes.py::test_a_sum_over_members_whose_computed_term_is_missing
 test_semantic_classes.py::test_an_absent_field_needs_the_registry	ported	tests/unit/descriptor_resolution.st	an absent field without a registry
 test_semantic_classes.py::test_a_redefinition_without_a_default_keeps_the_earlier_default	ported	tests/unit/descriptor_resolution.st	a field without a default is passed over to the older default
 test_semantic_classes.py::test_an_intent_off_a_session_is_refused	ported	tests/unit/descriptor_resolution.st	an intent through a view is refused
-test_semantic_classes.py::test_invoke_runs_the_intent_with_its_context	deferred	11	it runs an intent with its context, and intents run in a session in phase 5
-test_semantic_classes.py::test_invoke_refuses_an_unknown_intent_and_bad_arguments	deferred	11	it invokes intents with arguments, and intents run in a session in phase 5
-test_semantic_classes.py::test_subclass_intent_super_reaches_the_supertype_implementation	deferred	11	it runs a subtype's intent and its super call, and intents run in phase 5
+test_semantic_classes.py::test_invoke_runs_the_intent_with_its_context	ported	tests/unit/intents_run.st	rc6 test_invoke_runs_the_intent_with_its_context: every step answers or refuses as rc6's does
+test_semantic_classes.py::test_invoke_refuses_an_unknown_intent_and_bad_arguments	ported	tests/unit/intents_run.st	rc6 test_invoke_refuses_an_unknown_intent_and_bad_arguments: every step answers or refuses as rc6's does
+test_semantic_classes.py::test_subclass_intent_super_reaches_the_supertype_implementation	ported	tests/unit/intents_run.st	rc6 test_subclass_intent_super_reaches_the_supertype_implementation: every step answers or refuses as rc6's does
 test_semantic_classes.py::test_supertype_extension_reaches_the_subtype	ported	tests/unit/entity_read_fields.st	rc6 test_supertype_extension_reaches_the_subtype
 test_semantic_classes.py::test_subclass_presentation_wins_over_supertype_extensions_in_resolution	ported	tests/unit/entity_read_fields.st	rc6 test_subclass_presentation_wins_over_supertype_extensions_in_resolution
 test_semantic_classes.py::test_multiple_semantic_bases_follow_c3_in_resolution	ported	tests/unit/entity_read_fields.st	rc6 test_multiple_semantic_bases_follow_c3_in_resolution

@@ -473,7 +473,7 @@ test_no_user_code_under_lock.py::test_reapplication_without_a_concurrent_change_
 test_no_user_code_under_lock.py::test_element_without_precomputed_key_conflicts	ported	tests/unit/purity_under_root.st	rc6 test_element_without_precomputed_key_conflicts [
 test_no_user_code_under_lock.py::test_user_code_entry_points_refuse_to_run_with_the_space_root_held	deferred	12	asserts the guard of computed, intent, policy and rule entry points of the semantic layer
 test_no_user_code_under_lock.py::test_an_extractor_reached_under_the_root_fails_the_commit	ported	tests/unit/purity_under_root.st	rc6 test_an_extractor_reached_under_the_root_fails_the_commit [
-test_no_user_code_under_lock.py::test_the_install_audit_of_an_invariant_refuses_to_run_with_the_space_root_held	deferred	11	the install audit of an invariant is the invariant check Task 11 ports
+test_no_user_code_under_lock.py::test_the_install_audit_of_an_invariant_refuses_to_run_with_the_space_root_held	ported	tests/unit/semantic_commit_checks.st	rc6 test_the_install_audit_of_an_invariant_refuses_to_run_with_the_space_root_held: PBUnexpectedError before anything runs (here at the call: the compilation is user code too)
 # test_intents_removed.py
 test_intents_removed.py::test_new_transaction_has_no_intents_parameter	n/a	never had the intents mode	protoBaseST never had an intents parameter to remove
 test_intents_removed.py::test_run_has_no_intents_parameter	n/a	never had the intents mode	protoBaseST never had an intents parameter to remove

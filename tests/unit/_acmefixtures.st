@@ -233,7 +233,7 @@ AcmeExpressOrder class >> descriptors
   ^ { PBFieldDescriptor named: 'number' type: 'int' with: { 'label' -> 'Express no.' }.
       PBIntent named: 'confirm'
         with: { 'meaning' -> 'Confirm the express order: confirmed, and flagged as expedited' }
-        do: [:this | (this inherited confirm) with: 'expedited' value: true] }.
+        do: [:this | this with: { 'expedited' -> true } on: (this inherited: (PBCall selector: #value arguments: #()))] }.
 
 PBModule subclass: #AcmeZlateFixture.
 AcmeZlateFixture class >> moduleName ^ 'acme_zlate'.
@@ -914,15 +914,15 @@ PBModule subclass: #AcmeRelFixture.
 AcmeRelFixture class >> moduleName ^ 'acme_rel'.
 AcmeRelFixture class >> extensions ^ { AcmeRelItem. AcmeRelPlace. AcmeRelStock }.
 
-"acme_rel_rules.py class Item(DBObject). The intent's body unrelates the item's stocks in rc6; running an intent is
- phase 5's, so the body here refuses (only its declaration is read: describe, verbalization)."
+"acme_rel_rules.py class Item(DBObject). The intent's body unrelates the item's stocks through its context, as rc6's
+ does (phase 5, Task 11)."
 PBExtension subclass: #AcmeRelItem.
 AcmeRelItem class >> typeName ^ 'acme.rel.Item'.
 AcmeRelItem class >> descriptors
   ^ { PBFieldDescriptor named: 'name' type: 'str'.
       PBIntent named: 'clear_stock'
         with: { 'meaning' -> 'Remove every stock of the item' }
-        do: [:this | PBNotSupportedError signal: 'acme_rel clear_stock: running an intent is phase 5''s'] }.
+        do: [:this | ((this get: this) stocks) asArray do: [:atom | this unrelate: atom with: #()]. nil] }.
 
 "acme_rel_rules.py class Place(DBObject)."
 PBExtension subclass: #AcmeRelPlace.
@@ -1061,15 +1061,15 @@ PBModule subclass: #AcmeRelBaseFixture.
 AcmeRelBaseFixture class >> moduleName ^ 'acme_rel_base'.
 AcmeRelBaseFixture class >> extensions ^ { AcmeRelGood. AcmeRelDepot. AcmeRelLot }.
 
-"acme_rel_rules.py class Good(DBObject). Its intent unrelates the good's lots in rc6; running an intent is Task 15's,
- so the body here refuses (only its declaration is read)."
+"acme_rel_rules.py class Good(DBObject). Its intent unrelates the good's lots through its context, as rc6's does
+ (phase 5, Task 11)."
 PBExtension subclass: #AcmeRelGood.
 AcmeRelGood class >> typeName ^ 'acme.rel.Good'.
 AcmeRelGood class >> descriptors
   ^ { PBFieldDescriptor named: 'name' type: 'str'.
       PBIntent named: 'clear_lots'
         with: { 'meaning' -> 'Remove every lot of the good' }
-        do: [:this | PBNotSupportedError signal: 'acme_rel_base clear_lots: running an intent is phase 5''s'] }.
+        do: [:this | ((this get: this) lots) asArray do: [:atom | this unrelate: atom with: #()]. nil] }.
 
 "acme_rel_rules.py class Depot(DBObject)."
 PBExtension subclass: #AcmeRelDepot.

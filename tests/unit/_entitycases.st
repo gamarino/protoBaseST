@@ -25,7 +25,7 @@ Import from: '../fixtures/modules/uml_fixtures'.
 Import from: '_acmefixtures'.
 Import from: 'protobase/modules/acme_sales'.
 
-Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions'.
+Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids'.
 
 EntityCases class >> json
   ^ (Import from: 'json') JSON.
@@ -124,6 +124,7 @@ EntityCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
  its space in another mode calls it too)."
 EntityCases >> _setSteps
   txs := Dictionary new.
+  oids := OrderedCollection new.
   labels := OrderedCollection new.
   versions := Dictionary new.
   ^ self.
@@ -169,6 +170,7 @@ EntityCases >> value: aSpec
   (aSpec includesKey: 'ref') ifTrue: [^ PBMutableObject name: (self cellOf: (aSpec at: 'ref'))].
   (aSpec includesKey: 'cell') ifTrue: [^ PBMutableObject name: (aSpec at: 'cell')].
   (aSpec includesKey: 'raw') ifTrue: [^ aSpec at: 'raw'].
+  (aSpec includesKey: 'float') ifTrue: [^ (aSpec at: 'float') asNumber asFloat].
   ^ PBSemanticJson fromJson: aSpec kind: 'record'.
 
 EntityCases >> entity: aSpec
@@ -245,8 +247,26 @@ EntityCases >> query: aStep
   tree := Dictionary new.
   aStep keysAndValuesDo: [:k :v | (#('op' 'tx' 'count' 'explain') includes: k) ifFalse: [tree at: k put: v]].
   from := tree at: 'from'.
-  from first = 'via' ifTrue: [tree at: 'from' put: { 'via'. { 'cell'. self cellOf: (from at: 2) }. from at: 3 }].
+  "a via path keeps every step after its start (Task 11: a path of more than one step)"
+  from first = 'via' ifTrue: [tree at: 'from' put: ({ 'via'. { 'cell'. self cellOf: (from at: 2) } } , (from allButFirst: 2))].
+  "a const's {'date'|'decimal': text} is that value (Task 11)"
+  (tree includesKey: 'where') ifTrue: [tree at: 'where' put: (self _consts: (tree at: 'where'))].
   ^ tree.
+
+EntityCases >> _consts: aTree
+  (aTree isString or: [aTree isKindOf: Dictionary]) ifTrue: [^ aTree].
+  (aTree isKindOf: SequenceableCollection) ifFalse: [^ aTree].
+  (aTree size = 2 and: [aTree first = 'const' and: [aTree last isKindOf: Dictionary]])
+    ifTrue: [^ { 'const'. self value: aTree last }].
+  ^ (aTree collect: [:each | self _consts: each]) asArray.
+
+"The text with each label of aLabels written '<a|b>': labels the text may name either of (which one a refusal
+ names first is the order of uuids, Task 11)."
+EntityCases >> text: aText alike: aLabels
+  | out |
+  out := self text: aText.
+  aLabels do: [:label | out := out copyReplaceAll: '<' , label , '>' with: '<' , ('|' join: aLabels) , '>'].
+  ^ out.
 
 EntityCases >> step: aStep
   | op tr s |
@@ -258,7 +278,8 @@ EntityCases >> step: aStep
     (aStep includesKey: 'label') ifTrue: [labels add: (aStep at: 'label') -> version entity name].
     ^ self form: version].
   op = 'update' ifTrue: [
-    s update: (self entity: (aStep at: 'target')) with: (self pairs: (aStep at: 'with')).
+    s update: ((aStep includesKey: 'version') ifTrue: [versions at: (aStep at: 'version')] ifFalse: [self entity: (aStep at: 'target')])
+      with: (self pairs: (aStep at: 'with')).
     ^ nil].
   op = 'link' ifTrue: [
     s link: (self entity: (aStep at: 'source')) role: (aStep at: 'role') to: (self entity: (aStep at: 'target')).
@@ -306,22 +327,55 @@ EntityCases >> step: aStep
     "The value the cell's record stores for the attribute, or {absent: true} (rc6 _own)."
     stored := (tr getMutable: (self cellOf: (aStep at: 'target'))) _stateAt: (aStep at: 'attr') ifAbsent: [PBMissing default].
     stored == PBMissing default ifTrue: [^ Dictionary new at: 'absent' put: true; yourself].
+    "A stored end's collection: its size (Task 11)."
+    (stored isClassObject not and: [stored isKindOf: PBIndexedCollection])
+      ifTrue: [^ Dictionary new at: 'collection' put: stored size; yourself].
     ^ self form: stored].
   op = 'read' ifTrue: [| reader answer |
     reader := PBEntityReader on: s.
+    (aStep includesKey: 'each') ifTrue: [| members |
+      "the forms of the attribute 'each' of every member of the end, sorted (Task 11)"
+      members := reader attribute: (aStep at: 'attr') of: (reader versionAt: (self cellOf: (aStep at: 'target'))).
+      ^ (((members isNil ifTrue: [#()] ifFalse: [members asArray]) collect: [:m |
+          self form: (reader attribute: (aStep at: 'each') of: m)])
+        asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].
     answer := self form: (reader attribute: (aStep at: 'attr') of: (reader versionAt: (self cellOf: (aStep at: 'target')))).
     "The members of an unordered end, in label order (a set's order is its hash order: never compared)."
     ((aStep at: 'sorted' ifAbsent: [false]) == true and: [(answer isKindOf: Dictionary) and: [answer includesKey: 'members']])
       ifTrue: [answer at: 'members' put: ((answer at: 'members') asArray
         asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].
     ^ answer].
+  op = 'oid' ifTrue: [
+    "the oid of the target's current version, kept under the step's label (Task 11)"
+    oids add: (aStep at: 'label') -> ((PBEntityReader on: s) versionAt: (self cellOf: (aStep at: 'target'))) record _oid.
+    ^ nil].
+  op = 'bindings' ifTrue: [| reader seen out |
+    "each member of the target's end, in its order: the version its role binds, as { its attr's form. '<label>' when
+     its oid is one an oid step kept, else '#<n>' (the order of first appearance). with 'count' the number of members
+     of that end of the bound version } (Task 11, version binding)"
+    reader := PBEntityReader on: s.
+    seen := OrderedCollection new.
+    out := OrderedCollection new.
+    (reader attribute: (aStep at: 'end') of: (reader versionAt: (self cellOf: (aStep at: 'target')))) asArray do: [:member |
+      | bound oid named row |
+      bound := reader attribute: (aStep at: 'role') of: member.
+      oid := bound record _oid.
+      named := (oids detect: [:a | a value = oid] ifNone: [nil]) ifNotNil: [:a | '<' , a key , '>'].
+      named isNil ifTrue: [
+        (seen includes: oid) ifFalse: [seen add: oid].
+        named := '#' , ((seen indexOf: oid) - 1) printString].
+      row := OrderedCollection new.
+      row add: (self form: (reader attribute: (aStep at: 'attr') of: bound)); add: named.
+      (aStep includesKey: 'count') ifTrue: [row add: (reader attribute: (aStep at: 'count') of: bound) asArray size].
+      out add: row asArray].
+    ^ out asArray].
   op = 'invoke' ifTrue: [| given selector call answer |
     "an intent invoked through the session (invoke:on:with:) or through a version (a keyword message to it): the
      first argument positional, the others by their keywords (S1's argument rule)"
     given := self pairs: (aStep at: 'with' ifAbsent: [#()]).
     selector := given isEmpty
       ifTrue: [#value]
-      ifFalse: [('value:' , (String new: 0) , ('' join: (given allButFirst collect: [:a | a key , ':']))) asSymbol].
+      ifFalse: [('value:' , ('' join: (given allButFirst collect: [:a | a key , ':']))) asSymbol].
     call := PBCall selector: selector arguments: (given collect: [:a | a value]) asArray.
     answer := (aStep at: 'via' ifAbsent: [nil]) = 'version'
       ifTrue: [| version |
@@ -409,7 +463,7 @@ EntityCases >> _outcomeOf: aStep
       on: PBDBError do: [:e | | out refusal |
         refusal := Dictionary new
           at: 'class' put: (Rc6Refusal counterpartOf: e class);
-          at: 'text' put: (self text: e messageText);
+          at: 'text' put: (self text: e messageText alike: (aStep at: 'alike' ifAbsent: [#()]));
           yourself.
         out := Dictionary new at: 'refusal' put: refusal; yourself.
         (e isKindOf: PBConflictError) ifTrue: [
