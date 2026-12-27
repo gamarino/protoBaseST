@@ -526,8 +526,8 @@ PBMigrations class >> _asAtoms: aMigration end: aCollection record: aRecord read
  The parts of audit_install a later task was to port (the F10 alternative, decision P5-30) are all ported: the key
  audit and the count of the atoms an end holds when a relationship becomes identified (Task 10, #keys, #identity),
  and the evaluation of a structural invariant over stored entities and atoms (Task 11, #invariants and
- #relationshipInvariants: auditInvariants:..., through PBConstraints evaluateRule:...). _refuseUnported: stays the
- refusal a later part uses while its feature is refused."
+ #relationshipInvariants: auditInvariants:..., through PBConstraints evaluateRule:...); no part is refused under its
+ feature any more."
 
 "migrations.py _invalid: PBValidationError 'Invalid migration: <detail>'."
 PBMigrations class >> _invalid: aDetail
@@ -876,14 +876,6 @@ PBMigrations class >> atomOwner: aModel relationship: aRelationship
   ^ { owner. (self _list: ((aModel at: 'entities') at: owner) at: 'attributes')
       detect: [:e | (e at: 'name') = (role at: 'inverse')] ifNone: [nil] }.
 
-"The refusal of an install audit part whose check a later task ports (decision P5-30): aFeature's gate text while
- the feature is refused. A feature a task enabled without porting the part here is PBUnexpectedError: the audit
- never passes unported."
-PBMigrations class >> _refuseUnported: aFeature
-  PBSemanticWriteGate _pass: { aFeature } in: PBSemanticWriteGate table.
-  ^ PBUnexpectedError signal: 'The install audit of the feature ' , aFeature , ' over stored entities is not ported; '
-    , 'enabling the feature ports it (semantic/migrations.py audit_install)'.
-
 "constraints.py _reads_period: whether aTree applies valid_at to its own record (outside an aggregate's operands)."
 PBMigrations class >> _readsPeriod: aTree
   | stack |
@@ -950,8 +942,9 @@ PBMigrations class >> _plural: anInteger one: aOne many: aMany
 "audit_install: at the installModule: call, outside every lock (P-C), refuse (PBValidationError, rc6's texts) an
  install whose composition aModel adds to a type of the stored catalog model aStored a requirement some stored
  entity of the type family does not satisfy (D84), a value type it enforces that a stored value does not hold, a
- period changed on a stored type with records, a relationship made not identified with stored atoms; the parts a
- later task ports are refused under their feature while a record is stored (_refuseUnported:, decision P5-30). The
+ period changed on a stored type with records, a relationship made not identified with stored atoms, a key two
+ stored atoms of one owner share, and a structural invariant a stored entity or atom does not satisfy (every part
+ decision P5-30 refused under its feature is ported: Tasks 10 and 11). The
  records are read from the version aTransaction started from without a precondition, then every family's cell names
  and cells are read through aTransaction, so a write that lands before its commit conflicts it."
 PBMigrations class >> auditInstall: aTransaction stored: aStored model: aModel

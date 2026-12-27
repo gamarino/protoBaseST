@@ -205,7 +205,7 @@ test_semantic_data_types.py::test_a_retired_type_name_is_perennial_and_no_supert
 test_semantic_data_types.py::test_a_data_type_states_no_validity_yet	deferred	14	a data_type statement or a record of a data type checked when written
 test_semantic_data_types.py::test_code_installed_over_a_data_type_must_state_the_same_type	deferred	14	a data_type statement or a record of a data type checked when written
 test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code	ported	tests/unit/semantic_query_aggregate.st	rc6 test_a_fresh_process_reads_records_of_a_data_type_without_its_code: the second process's output
-test_semantic_notes.py::test_a_plain_write_of_an_undeclared_name_is_still_refused	deferred	11	a note written, removed or refused through the session, a write
+test_semantic_notes.py::test_a_plain_write_of_an_undeclared_name_is_still_refused	ported	tests/unit/semantic_checks_crossed.st	rc6 test_a_plain_write_of_an_undeclared_name_is_still_refused: every step answers or refuses as rc6's does
 test_semantic_notes.py::test_a_note_is_read_through_notes_and_its_name_reads_none	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_notes.py::test_notes_never_touch_the_record_or_ext	deferred	13	a note written, removed or refused through the session, a write
 test_semantic_notes.py::test_notes_never_touch_the_catalog	deferred	13	a note written, removed or refused through the session, a write

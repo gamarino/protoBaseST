@@ -23,6 +23,8 @@ _rc6_entity_writes.sh sets them):
     python py_rc6_entity_writes.py seed CASES NAME DIRECTORY
         writes, in a file space at DIRECTORY, the database the case NAME starts from (a case with 'earlier': the
         modules an earlier writer installed, which protoBaseST cannot install unmarked), for protoBaseST to open.
+    python py_rc6_entity_writes.py probe NAME [WORKDIR]
+        runs the probe NAME of py_rc6_task11_probes.py (a rc6 test's observations, as data).
 Exit status 0 when every case ran (a refusal is an outcome, not a failure).
 """
 import datetime
@@ -440,5 +442,8 @@ if __name__ == "__main__":
         sys.exit(run(sys.argv[2], sys.argv[3]))
     if len(sys.argv) == 5 and sys.argv[1] == "seed":
         sys.exit(seed(sys.argv[2], sys.argv[3], sys.argv[4]))
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "probe":     # the probes of semantic_rows_probed.st (Task 11)
+        import py_rc6_task11_probes
+        sys.exit(py_rc6_task11_probes.main(*sys.argv[2:]))
     print(__doc__, file=sys.stderr)
     sys.exit(2)

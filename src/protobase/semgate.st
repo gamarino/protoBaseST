@@ -107,8 +107,8 @@ PBSemanticWriteGate class >> _featureRows
  installs whose commit writes no semantic catalog (F11) and #setCatalogObject (F20), and Task 8 enabled
  #installModule for every install, the semantic catalog written (PBSemanticCommit; decision P5-30), with the tests
  of every rc6 check behind them (tests/unit/registry_install.st, tests/unit/registry_install_concurrency.st,
- tests/unit/semantic_install.st). An install check that needs a later task's code refuses under that feature's key
- (PBMigrations _refuseUnported:)."
+ tests/unit/semantic_install.st). An install check that needed a later task's code refused under that feature's key
+ until the task ported it (decision P5-30; the keys, identity and invariant audits, Tasks 10 and 11)."
 PBSemanticWriteGate class >> enabledKeys
   ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate #relate #unrelate #supersede
     #keys #periods #identity #lineage #endIndex #invariants #relationshipInvariants #versionBinding #invoke).

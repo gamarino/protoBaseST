@@ -601,6 +601,12 @@ PBTransaction class >> _initializeSemanticScope
 
 PBTransaction _initializeSemanticScope.
 
+"The claim on this transaction now (nil, #ending, { #reads. tokens } or an operation's { #operation. token. undo.
+ handler. run token. versions undo }): read only, for the tests that check what a read's claim holds
+ (tests/unit/semantic_rows_probed.st, the undo log)."
+PBTransaction >> _bookkeepingClaim
+  ^ bookkeeping value claim.
+
 "The token of the claim this thread holds on this transaction ({ the transaction. #operation | #read }), or nil."
 PBTransaction >> _scopeToken
   ^ (SemanticScope value ifNil: [#()])

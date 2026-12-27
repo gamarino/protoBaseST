@@ -74,12 +74,16 @@ PBEntityWriter >> printOn: aStream
   aStream nextPutAll: 'PBEntityWriter('; print: session snapshot; nextPut: $).
 
 "aBlock as one semantic operation of the session's transaction (rc6 _atomic): a session over a snapshot is refused
- first (read-only), then the transaction's state. The outermost operation checks the cells it wrote before it
- returns, still inside it (_checkOperation), so a refusal there undoes it."
+ first (read-only), then the transaction's state. The transaction's registry is resolved before the operation
+ claims the transaction, as rc6's _atomic runs session._store() before its guard (rc6
+ test_the_first_registry_build_of_a_transaction_holds_no_transaction_lock): building it may load module code, which
+ never runs under a claim (phase 5, Task 11). The outermost operation checks the cells it wrote before it returns,
+ still inside it (_checkOperation), so a refusal there undoes it."
 PBEntityWriter >> _atomic: aBlock
   | tr outermost |
   tr := session _writingTransaction.
   outermost := tr _inSemanticOperation not.
+  outermost ifTrue: [tr registry].
   ^ tr _semanticOperation: [| value |
     value := aBlock value.
     outermost ifTrue: [self _checkOperation].
