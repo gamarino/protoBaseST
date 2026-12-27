@@ -1,4 +1,4 @@
-"EXPECT: ok 43"
+"EXPECT: ok 44"
 "The entity writes of phase 5, Task 9 under concurrency: two transactions that write one cell conflict at commit as
  rc6's do (the conflict text and unit compared exactly), and a semantic operation records what rc6's records (the
  cells it reads and the three catalog roots whole, transactions.py semantic_operation :3469). The cases run on both
@@ -64,6 +64,24 @@ HookedTransaction >> getMutable: aName
   | block |
   hook isNil ifFalse: [block := hook value. hook swap: [:old | nil]. block isNil ifFalse: [block value]].
   ^ super getMutable: aName.
+
+PBTransaction subclass: #AfterOperationHook instanceVariableNames: 'hook ended'.
+"A transaction that runs a block once, on the thread of the first session read that starts outside a semantic
+ operation after an operation of it ended (the window between a write's operation and a read the same call makes
+ after it)."
+AfterOperationHook >> hook: aBlock
+  hook := Atom on: aBlock.
+  ended := Atom on: false.
+AfterOperationHook >> disarm
+  hook := nil.
+AfterOperationHook >> _endSemanticOperation: aToken undo: isUndo
+  super _endSemanticOperation: aToken undo: isUndo.
+  ended isNil ifFalse: [ended swap: [:old | true]].
+AfterOperationHook >> _reading: aBlock
+  | block |
+  (hook notNil and: [ended value and: [self _inSemanticOperation not]]) ifTrue: [
+    block := hook value. hook swap: [:old | nil]. block isNil ifFalse: [block value]].
+  ^ super _reading: aBlock.
 
 "A transaction whose observation of a catalog root fails once, when armed (an injected failure in the success
  bookkeeping of a semantic operation: rc6 _read_catalog_roots, a storage read)."
@@ -233,6 +251,27 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/p5-32-calls').
      (items asArray allSatisfy: [:v | (v attribute: 'shop') entity = shop entity]).
      ((readerOf value: tr) attribute: 'count' of: ((readerOf value: tr) versionAt: shop entity name)) }
    equals: { Array new: 4 withAll: 'no error'. expected. true. 41 }.
+ tr abort.
+
+ "Task 10 sweep: create:with: read the new entity's version after its operation, so another thread's operation
+  started in between refused the call of a create that had happened, and the caller that retried it created the
+  entity twice (the four-thread case above under a 1000000-cell heap). The version is read inside the operation."
+ tr := AfterOperationHook _on: db.
+ s := tr semanticSession.
+ gate := Future new.
+ pending := Future new.
+ inside := nil.
+ tr hook: [
+     inside := Competitor new asActor run: [tr _semanticOperation: [gate resolve: true. pending waitWithin: 60000]].
+     gate waitWithin: 60000].
+ answer := [s create: 'ew.Item' with: { 'label' -> 'washer'. 'shop' -> shop }] on: PBUserError do: [:e | e return: e messageText].
+ pending resolve: true.
+ inside isNil ifFalse: [inside waitWithin: 60000].
+ tr disarm.
+ c that: 'a create answers the version it reads inside its own operation (P5-32): another thread''s operation never refuses the call of a create that happened'
+   is: { answer isKindOf: PBEntityVersion. inside isNil.
+     (((readerOf value: tr) navigate: 'items' from: shop entity) asArray select: [:v | (v attribute: 'label') = 'washer']) size }
+   equals: #(true true 1).
  tr abort.
 
  tr := CheckHookTransaction _on: db.

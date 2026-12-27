@@ -668,12 +668,10 @@ PBSemanticSession >> _gate: anOperation about: aHandle
 "Create an entity of aTypeName (session.py create :666; phase 5, Task 9): aFields (an Array of Associations, or a
  Dictionary) are its fields and its one roles (handles or versions from the session), which are linked; answers the
  new entity's version (PBEntityVersion, plan S5-W), whose entity is the handle of its cell '<type>#<32 hex digits>'.
- Gated first (P5-2), then PBEntityWriter create:given:."
+ Gated first (P5-2), then PBEntityWriter createVersion:given:, which reads the version inside the operation."
 PBSemanticSession >> create: aTypeName with: aFields
-  | handle |
   self _gate: #create for: aTypeName.
-  handle := (PBEntityWriter on: self) create: aTypeName given: (self class _pairs: aFields).
-  ^ (PBEntityReader on: self) versionAt: handle name.
+  ^ (PBEntityWriter on: self) createVersion: aTypeName given: (self class _pairs: aFields).
 
 "Change fields of the entity aHandle (a handle or a version; session.py update :681): its maintained aggregates'
  owners move by deltas. Answers nil."

@@ -576,6 +576,12 @@ PBEntityWriter >> _applyLink: aSource element: anElement target: aTarget add: is
 PBEntityWriter >> create: aTypeName given: aPairs
   ^ self _atomic: [self _create: aTypeName given: aPairs asArray].
 
+"create:given:, answering the new entity's version, read inside the same operation (decision P5-32): read after the
+ operation, another thread's operation could refuse the read after the create had happened, and a caller that retries
+ a refused call would create the entity twice."
+PBEntityWriter >> createVersion: aTypeName given: aPairs
+  ^ self _atomic: [reader versionAt: (self _create: aTypeName given: aPairs asArray) name].
+
 PBEntityWriter >> _create: aTypeName given: aPairs
   | where entity split links state handle |
   where := 'create(' , (PBStatements repr: aTypeName) , ')'.
