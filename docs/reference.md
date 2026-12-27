@@ -2515,6 +2515,10 @@ transaction for its whole call the same way: an operation, raw write, commit or 
 until it returns. A commit or abort from inside an operation is refused with rc6's text; an error that leaves an
 operation ends it before an outer handler runs, and a handler that resumes the error does not resume the operation.
 A commit claims the transaction before its semantic checks, so no write lands between them and the commit.
+`installModule:`, `catalogObject:` and `setCatalogObject:to:` stage under the same claim; an install inside an
+operation is refused with rc6's text. Inside a `run:`, the handler of a `Warning` signalled by an operation may read
+the transaction, not write it; an exception that leaves `run:`'s block aborts the transaction even while another
+thread reads it, and reaches the caller unchanged.
 On success its cells are touched for the commit and the catalog roots are recorded whole. At commit, every touched
 entity must hold its one ends and a member of each `1..*` end (rc6 `_check_cardinality`, `PBConstraintError` "The
 <type> <key or cell> has no <end> (cardinality one)"), then what the transaction's installs add (`checkInstalled:`).

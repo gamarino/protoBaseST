@@ -261,8 +261,9 @@ explicit.
   transaction's lock for each of its calls, so another thread's operation, raw write, read, session read, commit or
   abort waits; protoBaseST takes no lock and refuses, with `PBUserError`, every call of another thread while an
   operation runs, and an operation, raw write, commit or abort of another thread while a session read runs, so the
-  outcome is rc6's or a refusal and the application serialises its own threads or retries; a call from an outer
-  `Warning` handler inside an operation is refused until the handler returns), and *no class is needed* (rc6 refuses to create
+  outcome is rc6's or a refusal and the application serialises its own threads or retries; an outer `Warning` handler
+  inside an operation may read the transaction only within a `run:` of it, and never write it; an install or
+  catalog change is refused under another thread's claim like any write), and *no class is needed* (rc6 refuses to create
   an entity of a type with no Python class in the process; protoBaseST makes the record of any catalog type from the
   catalog, P5-13, so that refusal does not exist).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and

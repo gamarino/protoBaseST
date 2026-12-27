@@ -1,4 +1,4 @@
-"EXPECT: ok 32"
+"EXPECT: ok 39"
 "The entity writes of phase 5, Task 9 under concurrency: two transactions that write one cell conflict at commit as
  rc6's do (the conflict text and unit compared exactly), and a semantic operation records what rc6's records (the
  cells it reads and the three catalog roots whole, transactions.py semantic_operation :3469). The cases run on both
@@ -88,13 +88,25 @@ CheckHookTransaction >> _checkSemanticCommit
   hook isNil ifFalse: [block := hook value. hook swap: [:old | nil]. block isNil ifFalse: [block value]].
   ^ super _checkSemanticCommit.
 
+"An entity reader that runs a block once, on the thread of its first schema read, inside the session read it serves
+ (a hook in the middle of a session read of a transaction made by run:, which no transaction subclass can reach)."
+PBEntityReader subclass: #HookedReader instanceVariableNames: 'hook'.
+HookedReader class >> on: aSession hook: aBlock
+  ^ (self on: aSession) _hook: aBlock.
+HookedReader >> _hook: aBlock
+  hook := Atom on: aBlock.
+HookedReader >> schema
+  | block |
+  hook isNil ifFalse: [block := hook value. hook swap: [:old | nil]. block isNil ifFalse: [block value]].
+  ^ super schema.
+
 "A resumable error (an application's own), resumed by an outer handler."
 Error subclass: #ResumableProbe.
 ResumableProbe >> isResumable
   ^ true.
 
 | c scratch tree refusal cases mine theirs writes space db tr s other inner later opText readText x name rawRecord
-  nameOf shop answer t1 t2 items readerOf hooked futures expected ask |
+  nameOf shop answer t1 t2 items readerOf hooked futures expected ask seen box pending gate inside |
 c := Check new.
 refusal := [:aBlock | [aBlock value. 'no error'] on: Error do: [:e | e return: { e class name. e messageText }]].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
@@ -274,7 +286,82 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/p5-32-calls').
    on: Warning do: [:e | e resume: 'the handler'].
  c that: '... and a Warning the handler resumes resumes the operation, which completes'
    is: { answer. tr semanticTouched size } equals: { 'the handler resumed'. 1 }.
- tr abort]
+ tr abort.
+
+ "Fix round 2, issue 1: install and catalog staging (installModule:, catalogObject:'s giving, setCatalogObject:to:)
+  are changes of the transaction under the claim, in the same discipline as every other write."
+ tr := CheckHookTransaction _on: db.
+ tr semanticSession create: 'ew.Tag' with: { 'name' -> 'window' }.
+ tr hook: [answer := other value: [tr installModule: 'ew_late']].
+ c that: 'fix round 2, issue 1 (the reviewer''s probe): another thread''s install between the commit''s claim and its freeze of the installs is refused, never published unchecked by checkInstalled:'
+   is: { refusal value: [tr commit]. answer. db newTransaction installedModules asArray }
+   equals: { 'no error'. #(#PBUserError 'The transaction is ending; start a new one'). #('base' 'ew_base') }.
+
+ hooked := HookedTransaction _on: db.
+ hooked hook: [answer := other value: [hooked installModule: 'ew_late']].
+ c that: 'fix round 2, issue 1: another thread''s install in the middle of a session read is refused (P5-32), and nothing of it is pending'
+   is: { ((readerOf value: hooked) navigate: 'items' from: shop entity) size. answer. hooked installsPending }
+   equals: { 1. readText. false }.
+ hooked abort.
+
+ tr := db newTransaction.
+ s := tr semanticSession.
+ tr _semanticOperation: [s create: 'ew.Tag' with: { 'name' -> 'staged' }.
+   answer := other value: [tr installModule: 'ew_late']].
+ c that: 'fix round 2, issue 1: another thread''s install while an operation runs is refused, and nothing of it is pending'
+   is: { answer. tr installsPending } equals: { opText. false }.
+ tr abort.
+
+ tr := db newTransaction.
+ s := tr semanticSession.
+ tr _semanticOperation: [s create: 'ew.Tag' with: { 'name' -> 'installing' }.
+   answer := refusal value: [tr installModule: 'ew_late']].
+ c that: 'rc6 test_install_module_inside_a_semantic_operation_is_refused: an install inside a semantic operation of the transaction is refused with rc6''s text; outside it is accepted, and the commit publishes it'
+   is: { answer. refusal value: [tr installModule: 'ew_late']. refusal value: [tr commit]. db newTransaction installedModules asArray }
+   equals: { #(#PBUserError 'Cannot install a module inside a semantic operation of the transaction; install it before or after the operation'). 'no error'. 'no error'. #('base' 'ew_base' 'ew_late') }.
+
+ "Fix round 2, Minor: the handler of a Warning signalled inside an operation, on the operation's thread (inside the
+  run: of its transaction), may read the transaction, as rc6's reentrant lock lets the same thread through; it may
+  not write it, and another thread is refused as before."
+ answer := refusal value: [db run: [:t | | ts |
+   ts := t semanticSession.
+   [t _semanticOperation: [ts create: 'ew.Tag' with: { 'name' -> 'warned' }. Warning signal: 'take care'. 'done']]
+     on: Warning do: [:e |
+       seen := { nameOf value: t value: name.
+         refusal value: [t getMutable: name].
+         refusal value: [t setMutable: name value: rawRecord].
+         refusal value: [ts create: 'ew.Tag' with: { 'name' -> 'from the handler' }].
+         ask value: [t getMutable: name. 'read'] }.
+       e resume: nil].
+   seen := seen , { t semanticTouched size }.
+   t abort]].
+ c that: 'fix round 2, Minor: a Warning handler on the operation''s thread reads the transaction (a session read and a raw read), its writes are refused with a text that says so, another thread''s read is refused; the resumed operation completes'
+   is: { answer. seen }
+   equals: { 'no error'. { 'committed'. 'no error'.
+     #(#PBUserError 'A semantic operation of this transaction waits for its handler of a Warning; the handler may read the transaction, not change it (decision P5-32)').
+     #(#PBUserError 'A semantic operation of this transaction waits for its handler of a Warning; the handler may read the transaction, not change it (decision P5-32)').
+     #(#PBUserError 'A semantic operation of this transaction waits for a handler of its Warning; the transaction refuses other calls until the handler returns (decision P5-32)').
+     1 } }.
+ tr := db newTransaction.
+ s := tr semanticSession.
+ answer := [tr _semanticOperation: [s create: 'ew.Tag' with: { 'name' -> 'warned' }. Warning signal: 'take care']]
+   on: Warning do: [:e | e resume: (refusal value: [tr getMutable: name. nil])].
+ c that: '... outside a run: of the transaction the handler cannot be told from another thread (a protoST handler sees only the bindings of its own on:do:, and protoST has no thread identity): its read is refused, as recorded in P5-32'
+   is: answer
+   equals: #(#PBUserError 'A semantic operation of this transaction waits for a handler of its Warning; the transaction refuses other calls until the handler returns (decision P5-32)').
+ tr abort.
+
+ "Fix round 2, Minor: run:'s cleanup abort under another thread's session read. The run: is an actor's; the main
+  thread holds the read open (a hook inside it) while it waits for the run:, so the order is the waits', never time."
+ gate := Future new.
+ inside := Future new.
+ pending := Competitor new asActor answer: [db run: [:t | gate resolve: t. inside wait. Error signal: 'the block''s own error']].
+ box := gate waitWithin: 60000.
+ seen := refusal value: [((HookedReader on: box semanticSession hook: [inside resolve: true. answer := pending waitWithin: 60000])
+   navigate: 'items' from: shop entity) size].
+ c that: 'fix round 2, Minor: an error that leaves run:''s block while another thread runs a session read of its transaction reaches the caller unchanged; the transaction is aborted, not left active, and the read is refused at its next call'
+   is: { answer. box isActive. seen. refusal value: [box getMutable: name] }
+   equals: { #(#Error 'the block''s own error'). false. #(#PBUserError 'The transaction is aborted; start a new one'). #(#PBUserError 'The transaction is aborted; start a new one') }]
   ensure: [space close].
 
 "=== a failed operation is undone whole; a nested failure undoes the outer operation ==="
@@ -296,7 +383,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/undo').
 
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  c report = 'ok 24' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report = 'ok 31' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 8 checks not run' displayNl.
   Smalltalk exit: 0].

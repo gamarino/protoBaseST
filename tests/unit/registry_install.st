@@ -37,25 +37,18 @@ PreparingInstall >> _prepareCommit
   ^ super _prepareCommit.
 
 "A transaction whose install read its state before a commit of the same transaction started and stages after: the
- commit's first two steps (#preparing, the freeze) run in the install's last window, after its final active check
- and before its compare-and-set (the second _activeState after _installedNamesIn:, the first being the stored
- catalog's read), as a concurrent commit would interleave there."
+ commit's first steps (its claim, #preparing, the freeze) run in the install's last window, after its last read of
+ the install state and before its staging step (_stage:over:, whose check of the claim and compare-and-set are one
+ step since Task 9 fix round 2), as a concurrent commit would interleave there."
 PBTransaction subclass: #RacingInstall instanceVariableNames: 'race'.
 RacingInstall >> arm
   race := Atom on: #armed.
-RacingInstall >> _installedNamesIn: aState
-  (race notNil and: [race value == #armed]) ifTrue: [race swap: [:old | 0]].
-  ^ super _installedNamesIn: aState.
-RacingInstall >> _activeState
-  | answer |
-  answer := super _activeState.
-  (race notNil and: [race value isInteger]) ifTrue: [
-    race swap: [:n | n + 1].
-    race value = 2 ifTrue: [
-      race swap: [:old | #done].
-      bookkeeping swap: [:current | current withState: #preparing].
-      self _freezeInstalls]].
-  ^ answer.
+RacingInstall >> _stage: aNext over: aState
+  (race notNil and: [race value == #armed]) ifTrue: [
+    race swap: [:old | #done].
+    bookkeeping swap: [:current | (current withClaim: #ending) withState: #preparing].
+    self _freezeInstalls].
+  ^ super _stage: aNext over: aState.
 
 | c scratch fresh open textOf look installed versions space db tr tr2 first second pending catalog lead kept current
   refused before entries dir s1 s2 partner thing fresh2 view trace calls parent child newer loaded pair top level

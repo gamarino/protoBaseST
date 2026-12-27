@@ -20,7 +20,9 @@ towards 0.7.0. Entries are per task, newest first.
   semantic operation runs, every call of another thread (raw writes, reads, session reads, commit, abort) is refused
   in its own swap; a session read holds the transaction for its whole call; a commit claims it before its semantic
   checks; the claim is released in every case; a resumed error does not resume an ended operation; operations of two
-  transactions nest. `tests/interop/st_semantic_to_py.sh` check 2 compares a program's own answers and refusals
+  transactions nest. Install and catalog staging run under the claim (an install inside an operation is refused
+  with rc6's text); a `Warning` handler inside a `run:` reads the transaction; an exception that leaves `run:`'s
+  block keeps its identity and aborts the transaction even under another thread's read. `tests/interop/st_semantic_to_py.sh` check 2 compares a program's own answers and refusals
   (`<space>.own.json`, `own-refusals.json`) with the recording's.
 
 - **Every install passes the write gate; the semantic catalog is written** (phase 5, Task 8; decision P5-30). An

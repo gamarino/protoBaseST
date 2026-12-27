@@ -570,9 +570,13 @@ PBTransaction >> model
  the stack unwinds, and with the ScopedValue unbound): run:'s abort, or the caller's own, finds the transaction as it
  was and unclaimed, as rc6's finally clause leaves it. A handler that resumes that error does not resume the
  operation: its next call of the transaction is refused (the ended text). A resumable exception that is not an error
- (a Warning) leaves the operation running while its handler decides: the claim names the exception class, and a call
- from the handler is refused with a text that says so; the handler's resume resumes the operation, its return ends
- it."
+ (a Warning) leaves the operation running while its handler decides: the claim names the exception class; the
+ handler's resume resumes the operation, its return ends it. The handler, on the operation's thread, reads the
+ transaction as rc6's reentrant lock lets it, when both run inside a run: of the transaction (the run token the
+ operation's claim records; a handler sees only the bindings of its own on:do:, so outside a run: it cannot be told
+ from another thread); its writes are refused, and so is every call of another thread, with a text that says so.
+
+ Install and catalog staging is a write under the same claim (_stage:over:): the commit's #ending claim freezes it."
 
 "Makes the nesting scope's ScopedValue, once, when the module loads (default nil: no claim held)."
 PBTransaction class >> _initializeSemanticScope
@@ -582,7 +586,20 @@ PBTransaction _initializeSemanticScope.
 
 "The token of the claim this thread holds on this transaction ({ the transaction. #operation | #read }), or nil."
 PBTransaction >> _scopeToken
-  ^ (SemanticScope value ifNil: [#()]) detect: [:token | token first == self] ifNone: [nil].
+  ^ (SemanticScope value ifNil: [#()])
+    detect: [:token | token first == self and: [(token at: 2) ~~ #run]] ifNone: [nil].
+
+"The token of the run: (or newTransactionDo:) of this transaction whose block this thread runs ({ the transaction.
+ #run }), or nil. It claims nothing: it tells the handler of a Warning signalled inside an operation, which sees the
+ bindings of its own on:do: only (protoST dynamic bindings, rule 4), from another thread, when both the operation and
+ the handler run inside that block (see _check:writing:)."
+PBTransaction >> _runToken
+  ^ (SemanticScope value ifNil: [#()]) detect: [:token | token first == self and: [(token at: 2) == #run]] ifNone: [nil].
+
+"aBlock's value as the block of a run: or newTransactionDo: of this transaction (PBDatabase >>
+ _transactionDo:caller:willRetry:attribution:)."
+PBTransaction >> _runDuring: aBlock
+  ^ self _holding: { self. #run } during: aBlock.
 
 "aBlock's value with aToken held by this thread too."
 PBTransaction >> _holding: aToken during: aBlock
@@ -615,9 +632,18 @@ PBTransaction >> _check: aState writing: isWrite
   claim == #ending ifTrue: [
     isWrite ifTrue: [^ PBUserError signal: 'The transaction is ending; start a new one'].
     ^ aState].
+  (claim at: 1) == #staging ifTrue: [
+    ^ PBUserError signal: 'Another thread stages an install or a catalog change of this transaction; protoBaseST '
+      , 'refuses a concurrent call rather than waiting for it (decision P5-32)'].
   (claim at: 1) == #operation ifTrue: [
     (claim at: 2) == mine ifTrue: [^ aState].
     (claim at: 4) notNil ifTrue: [
+      ((claim at: 5) notNil and: [(claim at: 5) == self _runToken]) ifTrue: [
+        "The operation's own thread, in the handler of its exception (the operation waits for it): as rc6's
+         reentrant lock, it reads; a change would escape the operation's undo, so it is refused."
+        isWrite ifFalse: [^ aState].
+        ^ PBUserError signal: 'A semantic operation of this transaction waits for its handler of a ' , (claim at: 4)
+          , '; the handler may read the transaction, not change it (decision P5-32)'].
       ^ PBUserError signal: 'A semantic operation of this transaction waits for a handler of its ' , (claim at: 4)
         , '; the transaction refuses other calls until the handler returns (decision P5-32)'].
     ^ PBUserError signal: 'Another thread runs a semantic operation of this transaction; protoBaseST refuses a '
@@ -641,6 +667,9 @@ PBTransaction >> _checkEnd: aState verb: aVerb
       , ' after the operation returns'].
   claim isNil ifTrue: [^ aState].
   claim == #ending ifTrue: [^ PBUserError signal: 'The transaction is ending; start a new one'].
+  (claim at: 1) == #staging ifTrue: [
+    ^ PBUserError signal: 'Cannot ' , aVerb , ' the transaction while another thread stages an install or a catalog '
+      , 'change of it; protoBaseST refuses rather than waiting for it (decision P5-32)'].
   (claim at: 1) == #operation ifTrue: [
     (claim at: 4) notNil ifTrue: [
       ^ PBUserError signal: 'Cannot ' , aVerb , ' the transaction while one of its semantic operations waits for a '
@@ -654,14 +683,15 @@ PBTransaction >> _checkEnd: aState verb: aVerb
 "aBlock as a semantic operation of this transaction (see above); its value. PBUserError when the transaction is not
  active (its text), when another thread holds a claim on it, or inside a session read of this thread."
 PBTransaction >> _semanticOperation: aBlock
-  | mine token ok result |
+  | mine token ok result runner |
   mine := self _scopeToken.
   mine notNil ifTrue: [
     (mine at: 2) == #operation ifTrue: [self _checkWrite: bookkeeping value. ^ aBlock value].
     ^ PBUserError signal: 'A semantic operation cannot start inside a semantic read of the same transaction '
       , '(decision P5-32)'].
   token := { self. #operation }.
-  bookkeeping swap: [:st | (self _checkWrite: st) withClaim: { #operation. token. _PBNameMap empty. nil }].
+  runner := self _runToken.
+  bookkeeping swap: [:st | (self _checkWrite: st) withClaim: { #operation. token. _PBNameMap empty. nil. runner }].
   ok := false.
   [[result := self _holding: token during: [| value |
       value := aBlock value.
@@ -684,7 +714,7 @@ PBTransaction >> _semanticOperation: aToken handling: aNameOrNil
   bookkeeping swap: [:st | | claim |
     claim := st claim.
     ((claim isKindOf: Array) and: [(claim at: 1) == #operation and: [(claim at: 2) == aToken]])
-      ifTrue: [st withClaim: { #operation. aToken. claim at: 3. aNameOrNil }]
+      ifTrue: [st withClaim: { #operation. aToken. claim at: 3. aNameOrNil. claim at: 5 }]
       ifFalse: [st]].
 
 "End the operation aToken claimed, once, in one swap: undo its writes when isUndo, then release the claim. Nothing
@@ -718,7 +748,8 @@ PBTransaction >> _noteSemanticWrite: aName
       ifFalse: [| had |
         had := st mwrites includesKey: aName.
         st withClaim: { #operation. claim at: 2.
-          undo _with: aName value: { had. had ifTrue: [st mwrites at: aName] ifFalse: [nil] }. claim at: 4 }]].
+          undo _with: aName value: { had. had ifTrue: [st mwrites at: aName] ifFalse: [nil] }. claim at: 4.
+          claim at: 5 }]].
 
 "The cells the outermost operation aToken wrote join semanticTouched, in the order of their first write; the first
  operation that wrote records the catalog roots whole (rc6 _read_catalog_roots). Runs inside the operation."
@@ -757,6 +788,14 @@ PBTransaction >> _reading: aBlock
           st withClaim: (rest isEmpty ifTrue: [nil] ifFalse: [{ #reads. rest }])]
         ifFalse: [st]]].
 
+"run:'s cleanup when an exception leaves its block (PBDatabase >> _transactionDo:caller:willRetry:attribution:;
+ fix round 2): the transaction is aborted whatever claim another thread holds on it, so the exception reaches the
+ caller unchanged and the transaction is never left active. abort refuses while another thread runs an operation or
+ a session read of it (decision P5-32); this one does not wait for it either: that thread's next call is refused
+ with the ended-transaction text, as any call after an abort. Nothing when the transaction already ended."
+PBTransaction >> _abortLeaving
+  bookkeeping swap: [:st | st state == #active ifTrue: [st withState: #aborted] ifFalse: [st]].
+
 "The cells the transaction's semantic operations wrote, in the order of their first write (rc6 semantic_touched)."
 PBTransaction >> semanticTouched
   ^ semanticTouched value.
@@ -790,6 +829,29 @@ PBTransaction >> _stagingState
   state isFrozen ifTrue: [self _activeState. ^ PBUserError signal: 'The transaction is committing; start a new one'].
   ^ state.
 
+"Install aNext in place of aState, the install state this staging step read, under the claim (decision P5-32;
+ fix round 2): true when installed, false when aState is no longer current (the step reads again). The step claims
+ the transaction for the one compare-and-set ({ #staging. token. the claim it found }), in the swap that checks the
+ claim as any write does, so it is refused while another thread runs an operation or a session read, and once a
+ commit claimed the transaction (#ending): the commit's claim is the freeze of the installs, since no staging step
+ starts after it, and one that started before makes the commit refuse. A session read of this thread keeps its
+ claim, restored after the step. Inside an operation of this thread, whose claim already excludes every other
+ thread, the compare-and-set runs under it."
+PBTransaction >> _stage: aNext over: aState
+  | mine token previous |
+  mine := self _scopeToken.
+  (mine notNil and: [(mine at: 2) == #operation]) ifTrue: [
+    self _checkWrite: bookkeeping value.
+    ^ installs value: aNext ifCurrent: aState].
+  token := { self. #staging }.
+  bookkeeping swap: [:st | previous := (self _checkWrite: st) claim. st withClaim: { #staging. token. previous }].
+  ^ [installs value: aNext ifCurrent: aState] ensure: [
+    bookkeeping swap: [:st | | claim |
+      claim := st claim.
+      ((claim isKindOf: Array) and: [(claim at: 1) == #staging and: [(claim at: 2) == token]])
+        ifTrue: [st withClaim: previous]
+        ifFalse: [st]]].
+
 "The commit's start (_commitThrough:, after the #preparing swap): the install state is frozen, so every later read
  of it by the commit (the intention test, the pre-pass, the build, the written atoms, the adoption) reads one value,
  and staging is refused from here on."
@@ -816,6 +878,10 @@ PBTransaction >> installModule: aName
   | directory preparedCatalog |
   PBPurity checkNotHoldingRoot: 'installModule:'.
   self _activeState.
+  "rc6 install_module: its compilation runs user code (a module's class methods), never inside an operation."
+  self _inSemanticOperation ifTrue: [
+    ^ PBUserError signal: 'Cannot install a module inside a semantic operation of the transaction; install it before '
+      , 'or after the operation'].
   PBSemanticWriteGate check: #installModule in: nil for: nil.
   directory := database space moduleDirectory.
   [true] whileTrue: [| state installed plan additions introduced candidate stored registry found catalog news |
@@ -841,11 +907,10 @@ PBTransaction >> installModule: aName
     catalog := PBRegistryRoots catalogIn: objects.
     news := (introduced reject: [:name | (state newFor: name) notNil or: [catalog notNil and: [(catalog at: name) notNil]]])
       collect: [:name | name -> (PBObject withAll: #() parents: { name })].
-    "Validated: from here nothing signals, so a refused install leaves nothing pending."
-    self _activeState.
-    (installs value: (state adding: additions catalog: news validated: candidate registry: registry declarations: found
+    "Validated: from here only the claim's check signals, so a refused install leaves nothing pending."
+    (self _stage: (state adding: additions catalog: news validated: candidate registry: registry declarations: found
           semantic: preparedCatalog)
-        ifCurrent: state)
+        over: state)
       ifTrue: [^ self]].
 
 "The declarations of the modules anArray, aDictionary's (module name -> declaration, the ones compiled before)
@@ -904,7 +969,7 @@ PBTransaction >> catalogObject: aName
         update notNil ifTrue: [^ update last].
         catalog := PBRegistryRoots catalogIn: objects.
         ^ catalog isNil ifTrue: [nil] ifFalse: [catalog at: aName]]
-      ifFalse: [(installs value: (state giving: aName) ifCurrent: state) ifTrue: [^ new]]].
+      ifFalse: [(self _stage: (state giving: aName) over: state) ifTrue: [^ new]]].
 
 "Replace the catalog object of the registry name aName with anObject at commit (rc6 set_catalog_object,
  transactions.py:3922; R189). anObject must be a PBObject (exactly that class, rc6's DBObject) with aName still
@@ -938,8 +1003,7 @@ PBTransaction >> setCatalogObject: aName to: anObject
         existing isNil ifTrue: [
           ^ PBValidationError signal: (PBCodec _pyRepr: aName) , ' has no catalog object; install a module that extends it'].
         next := state updating: aName pointer: existing pointer with: anObject].
-    self _activeState.
-    (installs value: next ifCurrent: state) ifTrue: [^ self]].
+    (self _stage: next over: state) ifTrue: [^ self]].
 
 "The registry root aName ('__currentModules' or '__catalog') as this transaction sees it: its version's, with this
  transaction's pending installs and catalog changes (rc6 _registry_view, review M-6). Unsaved; never the value
@@ -2305,15 +2369,15 @@ PBDatabase >> _transactionDo: aBlock caller: aCaller willRetry: aBoolean attribu
   tr := self newTransactionAttributedTo: aFieldsOrNil.
   aCaller isNil ifFalse: [tr _runAs: aCaller willRetry: aBoolean].
   inFlight := false.
-  ^ [[aBlock value: tr] on: Exception do: [:e | | answer |
+  ^ [[tr _runDuring: [aBlock value: tr]] on: Exception do: [:e | | answer |
        e isResumable ifFalse: [
-         tr isActive ifTrue: [tr abort].
+         tr _abortLeaving.
          e pass].
        inFlight := true.
        answer := e outer.
        inFlight := false.
        e resume: answer]]
-    ensure: [tr isActive ifTrue: [inFlight ifTrue: [tr abort] ifFalse: [tr commit]]].
+    ensure: [tr isActive ifTrue: [inFlight ifTrue: [tr _abortLeaving] ifFalse: [tr commit]]].
 
 "The milliseconds to wait after the failed attempt number anAttempt (from 0) of run:retries:backoff:
  (ProtoBase Database.run: uniform(d/2, d) seconds with d = min(high, low * 2^attempt)): d * (0.5 + r / 2)
