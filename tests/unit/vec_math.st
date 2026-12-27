@@ -343,9 +343,9 @@ c that: 'the floor (protoST 0.19.0) has the fsum primitives, the kernel calls th
 "--- 14. The same answers and errors on both paths ---"
 "Each case's outcome (a Float as its hex, or the error's class and text) with the primitives (when
  the binary has them) and with the Smalltalk kernel forced: both must be the expected one."
-paths := { false. true } collect: [:forced |
+paths := { false. true } collect: [:forced | | answers |
   PBVectorMath _forceSmalltalkKernel: forced.
-  [ { [PBVectorMath fsum: #(1.0e16 1.0 1.0e-16)].
+  [answers := { [PBVectorMath fsum: #(1.0e16 1.0 1.0e-16)].
       [PBVectorMath fsum: (tuple value: #(1.0e308 1.0e308 -1.0e308))].
       [PBVectorMath fsum: {Float infinity. Float infinity negated}].
       [PBVectorMath fsum: {1.0. Float infinity. 2.0}].
@@ -363,7 +363,8 @@ paths := { false. true } collect: [:forced |
       [PBVectorMath normalized: (tuple value: #(3.0 4.0))].
       [PBVectorMath canonicalVector: (tuple value: #(1.0e200 1.0e200)) dim: 2] }
     collect: [:block | outcome value: [ | r | r := block value. r isFloat ifTrue: [r] ifFalse: [r isNil ifTrue: ['nil'] ifFalse: [hexes value: r]]]] ]
-    ensure: [PBVectorMath _forceSmalltalkKernel: false]].
+    ensure: [PBVectorMath _forceSmalltalkKernel: false].
+  answers].
 c that: 'the primitives'' errors become the kernel''s, and both paths answer alike'
   is: { paths first = paths last. paths last }
   equals: { true. { '4341c37937e08001'. 'refused: intermediate overflow in fsum'. 'refused: -inf + inf in fsum'. '7ff0000000000000'.
@@ -379,9 +380,9 @@ c that: 'the floor has the k-means distance primitive (protoST 0.16.0 on), which
 seedPow := 4242.
 nextPow := [seedPow := (seedPow * 1103515245 + 12345) \\ 2147483648. (seedPow / 2147483648.0) * 10.0 - 5.0].
 data := (1 to: 120) asArray collect: [:i | tuple value: ((1 to: 5) asArray collect: [:j | nextPow value])].
-paths := { false. true } collect: [:forced |
+paths := { false. true } collect: [:forced | | answers |
   PBVectorMath _forceSmalltalkKernel: forced.
-  [ { hex value: (PBVectorMath _kmeansDistance: {x} to: {0.0}).
+  [answers := { hex value: (PBVectorMath _kmeansDistance: {x} to: {0.0}).
       hex value: (PBVectorMath _kmeansDistance: {0.0} to: {x}).
       hex value: (PBVectorMath _kmeansDistance: {x. 3.0} to: {0.0. 1.0}).
       hex value: (PBVectorMath _kmeansDistance: {1.0e200. 1.0} to: {-1.0e200. 0.0}).
@@ -392,7 +393,8 @@ paths := { false. true } collect: [:forced |
       witness := PBVectorMath kmeans: {{0.0. 0.0}. {99924809.0. 132238537.0}. {111524509.0. 122614363.0}}
         nlist: 2 iterations: 1 seed: 0.
       witness collect: [:centroid | hexes value: centroid] } ]
-    ensure: [PBVectorMath _forceSmalltalkKernel: false]].
+    ensure: [PBVectorMath _forceSmalltalkKernel: false].
+  answers].
 c that: 'the k-means distance answers the same bytes with the pow primitive and with the Smalltalk loop'
   is: { paths first = paths last. (paths last copyFrom: 1 to: 7). paths last last }
   equals: { true. #('434e3f9396099985' '434e3f9396099985' '434e3f9396099987' '7ff0000000000000' '7ff0000000000000' '4004000000000000' '3fa47ae147ae147a').
@@ -411,15 +413,16 @@ scorerCases := {
   {'l2'. tuple value: {0.0. 0.0}. {tuple value: {3.0. 4.0}. #(1 1)}}.
   {'ip'. {1.0. 2.0}. {{3.0. 4.0}. {f value: '7fe1ccf385ebc8a0'. f value: '7fe1ccf385ebc8a0'}. {-0.0. 0.0}. {1.0. 1.0. 1.0}}}.
   {'euclid'. {1.0}. {{1.0}. {2.0}}} }.
-viaScore := { false. true } collect: [:forced |
+viaScore := { false. true } collect: [:forced | | answers |
   PBVectorMath _forceSmalltalkKernel: forced.
-  [scorerCases collect: [:case |
+  [answers := scorerCases collect: [:case |
     (case at: 3) collect: [:v | outcome value: [PBVectorMath score: (case at: 1) query: (case at: 2) vector: v]]]]
-    ensure: [PBVectorMath _forceSmalltalkKernel: false]].
+    ensure: [PBVectorMath _forceSmalltalkKernel: false].
+  answers].
 refusedAtCreation := false.
-viaScorer := { false. true } collect: [:forced |
+viaScorer := { false. true } collect: [:forced | | answers |
   PBVectorMath _forceSmalltalkKernel: forced.
-  [scorerCases collect: [:case | | scorer |
+  [answers := scorerCases collect: [:case | | scorer |
     scorer := [PBVectorMath scorerFor: (case at: 1) query: (case at: 2)]
       on: PBValidationError do: [:e | refusedAtCreation := true. e return: nil].
     "Each vector twice: the second score reuses what the first computed."
@@ -427,7 +430,8 @@ viaScorer := { false. true } collect: [:forced |
       first := outcome value: [scorer value: v].
       second := outcome value: [scorer value: v].
       first = second ifTrue: [first] ifFalse: [{first. second}]]]]
-    ensure: [PBVectorMath _forceSmalltalkKernel: false]].
+    ensure: [PBVectorMath _forceSmalltalkKernel: false].
+  answers].
 c that: 'scorerFor:query: answers score:query:vector:''s bytes and refusals at every score, on both kernels; nothing is refused when it is made'
   is: { viaScorer = viaScore. viaScore first = viaScore last. refusedAtCreation. (viaScore first at: 3) first. (viaScore first at: 10) first }
   equals: { true. true. false. 'refused: intermediate overflow in fsum'. 'refused: Unknown metric ''euclid''; expected one of [''cosine'', ''l2'', ''ip'']' }.

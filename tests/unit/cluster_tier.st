@@ -54,7 +54,7 @@ base := FileSystem temp / ('pbst-cluster-tier-' , Smalltalk pid printString).
 base deleteAll.
 "A labelled root at the pointer aPointer, label aLabel and cluster epoch anEpoch."
 "aBlock run with the storage aStorage, which is closed afterwards (refusal blocks, M6)."
-closing := [:aStorage :aBlock | [aBlock value: aStorage] ensure: [aStorage close]].
+closing := [:aStorage :aBlock | | answer | [answer := aBlock value: aStorage] ensure: [aStorage close]. answer].
 rec := [:aPointer :aLabel :anEpoch |
   PBLabeledRoot label: aLabel record: (PBRootRecord segment: aPointer segmentBytes offset: aPointer offset epoch: anEpoch)].
 

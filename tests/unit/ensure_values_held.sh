@@ -12,7 +12,10 @@
 # The check reads every .st file under src/, tests/ and examples/ of the repository (or of the root given as the
 # first argument; the work directories tests/*/out are skipped),
 # comments and string literals blanked out, and fails on each ensure: whose receiver is preceded by `^`, `:=`
-# or `(`. A statement whose value is dropped is fine. It first checks itself on two snippets: one that uses the
+# or `(`, or that is the last statement of a block whose answer is used: a block sent value, stored, returned,
+# or given to a keyword that answers what it answers (`collect: [:x | [...] ensure: [...]]`), followed through
+# ifTrue:, ifNil: and on:do:, which answer it on. A statement whose value is dropped (a do:, while or ensure:
+# block, a statement-level ifTrue:) is fine. It first checks itself on two snippets: one that uses the
 # value (it must be found) and the held form (it must pass).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,8 +43,138 @@ def blank(text):
         out.append(c); i += 1
     return ''.join(out)
 
+DROP = {'do:', 'ensure:', 'ifCurtailed:', 'whileTrue:', 'whileFalse:', 'timesRepeat:', 'during:',
+        'keysAndValuesDo:', 'reverseDo:', 'doWithIndex:', 'withIndexDo:', 'keysDo:', 'valuesDo:', 'associationsDo:'}
+PASS = {'ifTrue:', 'ifFalse:', 'ifNil:', 'ifNotNil:', 'ifEmpty:', 'ifNotEmpty:', 'ifAbsent:', 'ifNone:', 'and:', 'or:'}
+
+def ident(ch):
+    return ch.isalnum() or ch == '_'
+
+class Code:
+    """The blanked text of a file, with the few parsing steps the check needs."""
+    def __init__(self, text):
+        self.s = blank(text)
+        self.n = len(self.s)
+
+    def prev(self, i):
+        i -= 1
+        while i >= 0 and self.s[i].isspace():
+            i -= 1
+        return i
+
+    def next(self, i):
+        while i < self.n and self.s[i].isspace():
+            i += 1
+        return i
+
+    def opener(self, i):
+        close = self.s[i]; open_ = '[' if close == ']' else '('
+        depth = 0
+        while i >= 0:
+            if self.s[i] == close: depth += 1
+            elif self.s[i] == open_:
+                depth -= 1
+                if depth == 0: return i
+            i -= 1
+        return -1
+
+    def closer(self, i):
+        open_ = self.s[i]; close = ']' if open_ == '[' else ')'
+        depth = 0
+        while i < self.n:
+            if self.s[i] == open_: depth += 1
+            elif self.s[i] == close:
+                depth -= 1
+                if depth == 0: return i
+            i += 1
+        return self.n
+
+    def decimal(self, i):
+        return 0 < i < self.n - 1 and self.s[i - 1].isdigit() and self.s[i + 1].isdigit()
+
+    def start_stop(self, i):
+        """The token before the statement holding position i: an unmatched [ or (, a period, ^, := or |; -1 at the start."""
+        i -= 1
+        while i >= 0:
+            c = self.s[i]
+            if c in '])':
+                i = self.opener(i) - 1; continue
+            if c in '[(^|' or (c == '.' and not self.decimal(i)) or (c == '=' and i > 0 and self.s[i - 1] == ':'):
+                return i
+            i -= 1
+        return -1
+
+    def end_stop(self, i):
+        """The token after the statement holding position i: an unmatched ] or ), a period; n at the end."""
+        while i < self.n:
+            c = self.s[i]
+            if c in '[(':
+                i = self.closer(i) + 1; continue
+            if c in '])' or (c == '.' and not self.decimal(i)):
+                return i
+            i += 1
+        return self.n
+
+    def keywords(self, a, b):
+        """The keywords at depth 0 between a and b."""
+        out, i = [], a
+        while i < b:
+            if self.s[i] in '[(':
+                i = self.closer(i) + 1; continue
+            if self.s[i] == ':' and i > 0 and ident(self.s[i - 1]) and (i + 1 >= self.n or self.s[i + 1] != '='):
+                k = i - 1
+                while k >= 0 and ident(self.s[k]): k -= 1
+                out.append(self.s[k + 1:i + 1])
+            i += 1
+        return out
+
+    def used(self, pos):
+        """Whether the value of the statement holding pos is used."""
+        a, b = self.start_stop(pos), self.end_stop(pos)
+        c = self.s[a] if a >= 0 else ''
+        if c in '^(' and c: return True
+        if c == '=': return True
+        e = self.s[b] if b < self.n else ''
+        if e == ']': return self.block_used(self.opener(b), b)
+        if e == ')': return True
+        return False
+
+    def block_used(self, o, cl):
+        """Whether the value the block [o..cl] answers is used where the block is written."""
+        n = self.next(cl + 1)
+        k = n
+        while k < self.n and ident(self.s[k]): k += 1
+        word = self.s[n:k] + (':' if k < self.n and self.s[k] == ':' else '')
+        if word:
+            if word.startswith('value'):
+                # [...] value answers the block's answer: used when that expression is an argument, else as its
+                # statement is.
+                p = self.prev(o)
+                if p >= 0 and (self.s[p] not in '[.|^(=' or (self.s[p] == ':' and p > 0 and ident(self.s[p - 1]))):
+                    return True
+                return self.used(o)
+            if word in ('ensure:', 'ifCurtailed:'): return False
+            if word == 'on:': return self.used(o)
+            return True
+        p = self.prev(o)
+        if p < 0: return False
+        c = self.s[p]
+        if c == '=' and p > 0 and self.s[p - 1] == ':': return True
+        if c in '^(': return True
+        if c == ':' and p > 0 and ident(self.s[p - 1]):
+            q = p - 1
+            while q >= 0 and ident(self.s[q]): q -= 1
+            kw = self.s[q + 1:p + 1]
+            if kw == 'do:' and 'on:' in self.keywords(self.start_stop(o) + 1, o):
+                return self.used(o)
+            if kw in DROP: return False
+            if kw in PASS: return self.used(o)
+            return True
+        return True
+
 def findings(text):
-    s = blank(text)
+    code = Code(text)
+    s = code.s
     found = []
     start = 0
     while True:
@@ -49,35 +182,28 @@ def findings(text):
         if k < 0:
             return found
         start = k + 7
-        if k > 0 and (s[k - 1].isalnum() or s[k - 1] == '_'):
+        if k > 0 and ident(s[k - 1]):
             continue
-        i = k - 1
-        while i >= 0 and s[i].isspace():
-            i -= 1
+        i = code.prev(k)
         if i < 0:
             continue
         if s[i] == ']':
-            depth = 0
-            while i >= 0:
-                if s[i] == ']':
-                    depth += 1
-                elif s[i] == '[':
-                    depth -= 1
-                    if depth == 0:
-                        break
-                i -= 1
-            i -= 1
+            i = code.opener(i)
         else:
-            while i >= 0 and (s[i].isalnum() or s[i] == '_'):
+            while i > 0 and ident(s[i - 1]):
                 i -= 1
-        while i >= 0 and s[i].isspace():
-            i -= 1
-        if i >= 0 and (s[i] == '^' or s[i] == '(' or (s[i] == '=' and i > 0 and s[i - 1] == ':')):
+        if i >= 0 and code.used(i):
             found.append(s.count('\n', 0, k) + 1)
 
-bad = "X >> m: aBlock\n  ^ [aBlock value] ensure: [self done].\nX >> n\n  | v |\n  v := self ensure: [1].\n  ^ (aBlock ensure: [2]) size.\n"
-good = "X >> m: aBlock\n  | answer |\n  \"^ [x] ensure: [y]\"\n  [answer := aBlock value] ensure: [self done].\n  [self a] ensure: [self b].\n  ^ answer.\n"
-if findings(bad) != [2, 5, 6] or findings(good) != []:
+bad = ("X >> m: aBlock\n  ^ [aBlock value] ensure: [self done].\nX >> n\n  | v |\n  v := self ensure: [1].\n"
+       "  ^ (aBlock ensure: [2]) size.\n  ^ c collect: [:x | [x value]\n    ensure: [x close]].\n"
+       "  c that: 1 is: [[x a] ensure: [x b]] value equals: 2.\n  ^ ok ifTrue: [[x a] ensure: [x b]] ifFalse: [0].\n"
+       "  h := [:s | [s a] ensure: [s close]].\n")
+good = ("X >> m: aBlock\n  | answer |\n  \"^ [x] ensure: [y]\"\n  [answer := aBlock value] ensure: [self done].\n"
+        "  [self a] ensure: [self b].\n  ok ifTrue: [[self a] ensure: [self b]].\n  xs do: [:x | [x a] ensure: [x b]].\n"
+        "  [[self a] ensure: [self b]] ensure: [self c].\n  [[x a] ensure: [x b]] on: Error do: [:e | nil].\n"
+        "  [:s | [s a] ensure: [s close]] value: 3.\n  ^ answer.\n")
+if findings(bad) != [2, 5, 6, 8, 9, 10, 11] or findings(good) != []:
     print('FAIL: the check does not find what it must (self-check: %r %r)' % (findings(bad), findings(good)))
     sys.exit(1)
 

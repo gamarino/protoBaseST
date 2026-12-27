@@ -12,7 +12,8 @@ towards 0.7.0. Entries are per task, newest first.
   during the cleanup could free it: `run:` and `newTransactionDo:` could answer a freed object when the commit
   collected (a version whose entity was nil, an Array where a version was expected, or a crash). Every such value
   in `src` and the tests is now held in a temporary assigned inside the protected block, and
-  `tests/unit/ensure_values_held.sh` keeps it so. No API changes.
+  `tests/unit/ensure_values_held.sh` keeps it so, also for an ensure: that is the last statement of a block whose
+  answer is used. No API changes.
 - **A create refused by another thread could still have created its entity** (phase 5, Task 10; decision P5-35).
   `create:with:` read the new entity's version after its operation, as a second call, which another thread's
   operation could refuse; a caller that retried the refused call created the entity twice. The version is read

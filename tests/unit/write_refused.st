@@ -50,8 +50,8 @@ kept := [:aDir :aBefore | aBefore allSatisfy: [:each |
    c that: label , ': the root still is version ' , version printString is: space storage readRoot version equals: version]
     ensure: [space close].
   c that: label , ': every file the space held is kept (rc6 atoms never rewritten)' is: (kept value: dir value: before) equals: true.
-  c that: label , ': the root reads back on reopening' is: ([:s | [((s openDatabase: name) newTransaction getRootObject: 'written')]
-    ensure: [s close]] value: (PBObjectSpace storage: (PBFileStorage path: dir pathString))) equals: 1].
+  c that: label , ': the root reads back on reopening' is: ([:s | | written | [written := (s openDatabase: name) newTransaction getRootObject: 'written']
+    ensure: [s close]. written] value: (PBObjectSpace storage: (PBFileStorage path: dir pathString))) equals: 1].
 
 "A version-4 space commits; its root becomes version 7."
 v4 := copy value: 'database' value: '../conformance/vectors/database'.

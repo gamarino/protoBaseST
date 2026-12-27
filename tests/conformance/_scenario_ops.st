@@ -530,11 +530,12 @@ ScenarioRun >> groupModeHeldIn: aSpace
  filler commits must have landed: one per commit of the scenario that wrote something, at least. The
  cluster mode runs it on n0 of a ScenarioCluster (runClusterScenario:in:)."
 ScenarioRun >> runScenario: aScenario in: aDirectory
-  | space |
+  | space outcome |
   mode = 'cluster' ifTrue: [^ self runClusterScenario: aScenario in: aDirectory].
   ^ [space := self spaceIn: aDirectory.
-     [(self run: aScenario on: (space newDatabase: 'db')) ifNil: [self groupModeHeldIn: space]]
-       ensure: [space close]]
+     [outcome := (self run: aScenario on: (space newDatabase: 'db')) ifNil: [self groupModeHeldIn: space]]
+       ensure: [space close].
+     outcome]
     on: Error do: [:e | e return: e class name , ': ' , e messageText printString].
 
 "The cluster mode (rc6 test_concurrency_scenarios, :262-284): the database 'db' made once (rc6
@@ -543,13 +544,14 @@ ScenarioRun >> runScenario: aScenario in: aDirectory
  recovery round ran (on the frozen clock no grant ends and no term becomes suspect). The cluster is stopped
  after it, whatever its outcome."
 ScenarioRun >> runClusterScenario: aScenario in: aDirectory
-  | kit outcome stopped |
+  | kit outcome stopped ran |
   kit := ScenarioCluster new.
   outcome := [[kit startIn: aDirectory.
-      kit awaitRejoins
+      ran := kit awaitRejoins
         ifFalse: ['cluster mode: a node did not finish its first rejoin within 60 s']
         ifTrue: [self runInCluster: aScenario kit: kit]]
-       ensure: [stopped := kit shutdown]]
+       ensure: [stopped := kit shutdown].
+     ran]
     on: Error do: [:e | e return: e class name , ': ' , e messageText printString].
   "A scenario that passed but whose cluster did not stop cleanly fails, naming the first error of the stop."
   (outcome isNil and: [stopped notNil and: [stopped notEmpty]]) ifTrue: [^ 'cluster mode: ' , stopped first].

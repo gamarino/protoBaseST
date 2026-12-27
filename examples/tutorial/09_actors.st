@@ -106,9 +106,10 @@ totals := ((1 to: 3) collect: [:i | Auditor new asActor total: log]) collect: [:
 lesson check: 'three actors read the same value' is: totals asArray equals: #(220 220 220).
 lesson check: 'the log has each writer''s ten entries'
     is: (names collect: [:n | (log keys select: [:k | k beginsWith: n , '-']) size]) asArray equals: #(10 10 10 10).
-lesson check: 'a new space sees the same' is: [ | other |
+lesson check: 'a new space sees the same' is: [ | other counter |
     other := PBObjectSpace storage: (PBFileStorage path: dir pathString).
-    [(other openDatabase: 'shared') newTransaction getRootObject: 'counter'] ensure: [other close]] value
+    [counter := (other openDatabase: 'shared') newTransaction getRootObject: 'counter'] ensure: [other close].
+    counter] value
     equals: 40.
 space close.
 dir deleteAll.

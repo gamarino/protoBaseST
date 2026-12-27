@@ -33,11 +33,12 @@ EntityCases class >> casesOf: aCasesPath group: aGroup
   ^ ((self json parse: aCasesPath asFileReference contents) at: 'cases') select: [:case | (case at: 'group') = aGroup].
 
 EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
-  ^ ((self casesOf: aCasesPath group: aGroup) collect: [:case | | runner |
+  ^ ((self casesOf: aCasesPath group: aGroup) collect: [:case | | runner outcomes |
     runner := self new _setDirectory: aDirectory , '/' , (case at: 'name')
       database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base']).
-    [{ case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
-      ensure: [runner close]]) asArray.
+    [outcomes := { case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
+      ensure: [runner close].
+    outcomes]) asArray.
 
 EntityCases class >> rc6: aCasesPath group: aGroup
   | done |

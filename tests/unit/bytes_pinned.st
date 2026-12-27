@@ -108,9 +108,10 @@ c that: 'the same root at version 4 is the earlier pin: only the version changed
   is: ([:r | ((PBRootRecord segment: r segment offset: r offset epoch: r epoch) encode) sha256 hex asLowercase]
     value: (PBRootRecord decode: (dir / 'space.root') binaryContents))
   equals: 'bbbaa07d29aa364324e5c4b06f225e44fc7b8c4f678208b40442618593549b08'.
-c that: 'the read back' is: [| s | s := PBObjectSpace storage: (PBFileStorage path: dir pathString).
+c that: 'the read back' is: [| s read | s := PBObjectSpace storage: (PBFileStorage path: dir pathString).
   [| tr | tr := (s openDatabase: 'pin') newTransaction.
-   { (tr getRootObject: 'kv') keys size. ((tr getRootObject: 'records') getAt: 10) at: 'hits'. tr getMutable: 'cell' }]
-    ensure: [s close]] value equals: #(389 1 42).
+   read := { (tr getRootObject: 'kv') keys size. ((tr getRootObject: 'records') getAt: 10) at: 'hits'. tr getMutable: 'cell' }]
+    ensure: [s close].
+  read] value equals: #(389 1 42).
 base deleteAll.
 c report displayNl.

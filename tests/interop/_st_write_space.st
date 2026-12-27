@@ -46,17 +46,18 @@ version := [:anObjects :aMutables :n :aTime :anOrigin :aPrevious |
  root the commit was built on (aStartEpoch, 0 for a space that had none) plus one: a root
  published meanwhile makes it PBConflictError, never a lost update."
 publish := [:aStorage :aDatabases :aStartEpoch |
-  | sr ptr |
+  | sr ptr replaced |
   sr := PBSpaceRoot _unsavedWithState: (PBFrozenDict withAssociations: { 'databases' -> aDatabases }).
   ptr := aStorage save: sr.
   aStorage flushSegment.
   aStorage tryLockRoot ifFalse: [Error signal: 'the root lock is held by another process'].
   [| current |
    current := aStorage readRoot.
-   aStorage replaceRoot: (PBRootRecord
+   replaced := aStorage replaceRoot: (PBRootRecord
      version: (PBFormat rootVersionOver: { current isNil ifTrue: [0] ifFalse: [current version]. PBFormat writeVersion })
      segment: ptr segmentBytes offset: ptr offset epoch: aStartEpoch + 1)]
-    ensure: [aStorage unlockRoot]].
+    ensure: [aStorage unlockRoot].
+  replaced].
 "Not before aTime: committed_at never goes back (ProtoBase _build_root)."
 stamp := [:aTime | | now |
   now := DateTime nowUTC.

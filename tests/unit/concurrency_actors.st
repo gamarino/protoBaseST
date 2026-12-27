@@ -50,11 +50,12 @@ failing := OrderedCollection new.
 [base deleteAll.
  cases do: [:case | | id reason |
    id := case at: 'id'.
-   reason := [ | dir space db a b outcomeA outcomeB recorded got |
+   reason := [ | dir space db a b outcomeA outcomeB recorded got verdict |
      dir := base / id.
      CaseTable setup: case in: dir pathString.
      space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
-     [db := space openDatabase: (CaseTable databaseOf: case).
+     [verdict := nil.
+      db := space openDatabase: (CaseTable databaseOf: case).
       a := CaseSide new asActor.
       b := CaseSide new asActor.
       (a start: (case at: 'a') in: db) wait.
@@ -63,7 +64,7 @@ failing := OrderedCollection new.
       outcomeA := a commit wait.
       recorded := CaseTable expectedFor: case.
       got := 'A=' , outcomeA , ' B=' , outcomeB.
-      got = (recorded at: 'outcome')
+      verdict := got = (recorded at: 'outcome')
         ifFalse: ['the outcomes are ' , got , ', rc6 records ' , (recorded at: 'outcome')]
         ifTrue: [
           (CaseTable dump: case in: db) = (recorded at: 'dump') asArray
@@ -73,7 +74,8 @@ failing := OrderedCollection new.
               [again := CaseTable dump: case in: (other openDatabase: (CaseTable databaseOf: case))] ensure: [other close].
               again = (recorded at: 'dump') asArray
                 ifTrue: [nil]
-                ifFalse: ['a new space reads ' , again printString]]]] ensure: [space close]]
+                ifFalse: ['a new space reads ' , again printString]]]] ensure: [space close].
+     verdict]
      on: Error do: [:e | e return: e class name , ': ' , e messageText printString].
    reason isNil
      ifTrue: [
