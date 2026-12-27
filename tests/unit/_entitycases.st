@@ -35,9 +35,13 @@ EntityCases class >> casesOf: aCasesPath group: aGroup
   ^ ((self json parse: aCasesPath asFileReference contents) at: 'cases') select: [:case | (case at: 'group') = aGroup].
 
 EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
-  ^ ((self casesOf: aCasesPath group: aGroup) collect: [:case | | runner outcomes |
-    runner := self new _setDirectory: aDirectory , '/' , (case at: 'name')
-      database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base']).
+  ^ ((self casesOf: aCasesPath group: aGroup) collect: [:case | | runner outcomes path |
+    path := aDirectory , '/' , (case at: 'name').
+    runner := (case includesKey: 'earlier')
+      ifTrue: [self new _seed: aCasesPath case: (case at: 'name') directory: path
+        database: (case at: 'database' ifAbsent: ['ew'])]
+      ifFalse: [self new _setDirectory: path
+        database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base'])].
     [outcomes := { case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
       ensure: [runner close].
     outcomes]) asArray.
@@ -118,7 +122,18 @@ EntityCases class >> _writeString: aString on: aStream
 EntityCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   space := PBObjectSpace storage: (PBFileStorage path: aPath).
   db := space newDatabase: aDatabaseName.
-  db run: [:t | t installModule: aModuleName].
+  aModuleName isNil ifFalse: [db run: [:t | t installModule: aModuleName]].
+  ^ self _setSteps.
+
+"A case with 'earlier' (Task 11) starts from the database an earlier writer left: its installs leave the Module item
+ without the enforcement markers (rc6's installed_by_an_earlier_writer), which no install of this revision does, so
+ rc6 writes it (py_rc6_entity_writes.py seed) in a file space at aPath, and the case's steps run over it here."
+EntityCases >> _seed: aCasesPath case: aName directory: aPath database: aDatabaseName
+  | done |
+  done := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_writes.sh'. 'seed'. aCasesPath. aName. aPath }.
+  done exitCode = 0 ifFalse: [^ Error signal: 'rc6 could not seed the case ' , aName , ': ' , done errorOutput].
+  space := PBObjectSpace storage: (PBFileStorage path: aPath).
+  db := space openDatabase: aDatabaseName.
   ^ self _setSteps.
 
 "The state of a case's steps: its transactions, its labelled cells and its labelled versions (a subclass that opens
@@ -389,6 +404,13 @@ EntityCases >> step: aStep
     (aStep includesKey: 'label') ifTrue: [
       labels add: (aStep at: 'label') -> ((answer isKindOf: PBEntityVersion) ifTrue: [answer entity name] ifFalse: [answer name])].
     ^ self form: answer].
+  op = 'describe' ifTrue: [| rule |
+    "the value of 'key' of the constraint named 'constraint' of the type's describe (Task 11)"
+    rule := ((s describe: (aStep at: 'type')) at: 'constraints') detect: [:c | (c at: 'name') = (aStep at: 'constraint')].
+    ^ rule at: (aStep at: 'key') ifAbsent: [nil]].
+  op = 'verbalization' ifTrue: [
+    "the number of the type's verbalization lines that contain 'contains' (Task 11)"
+    ^ ((s verbalization: (aStep at: 'type')) select: [:line | line includesSubstring: (aStep at: 'contains')]) size].
   op = 'cells' ifTrue: [^ tr mutableNames size].
   op = 'commit' ifTrue: [tr commit. ^ 'committed'].
   op = 'report' ifTrue: [tr setRootObject: 'report' value: (tr newObject: { 'done' -> true }). ^ nil].

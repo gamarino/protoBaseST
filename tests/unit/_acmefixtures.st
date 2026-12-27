@@ -1095,3 +1095,92 @@ AcmeRelLotPositive class >> extends ^ 'acme.rel.Lot'.
 AcmeRelLotPositive class >> descriptors
   ^ { PBInvariant expression: 'qty > 0'
         with: { 'name' -> 'positive_lot'. 'meaning' -> 'A lot holds a positive quantity' } }.
+
+"=== acme_rel_restate, acme_rel_bounded (acme_rel_rules.py); acme_typed, acme_typed_weight (acme_typed.py);
+ acme_credit_cap (acme_credit_cap.py); acme_informative (acme_constraints.py) (phase 5, Task 11) ==="
+
+PBModule subclass: #AcmeRelRestateFixture.
+AcmeRelRestateFixture class >> moduleName ^ 'acme_rel_restate'.
+AcmeRelRestateFixture class >> depends ^ #('acme_rel_positive').
+AcmeRelRestateFixture class >> extensions ^ { AcmeRelLotRestated }.
+
+"acme_rel_rules.py class LotRestated(Extension): positive_lot stated again."
+PBExtension subclass: #AcmeRelLotRestated.
+AcmeRelLotRestated class >> extends ^ 'acme.rel.Lot'.
+AcmeRelLotRestated class >> descriptors
+  ^ { PBInvariant expression: 'qty > 0'
+        with: { 'name' -> 'positive_lot'. 'meaning' -> 'A lot holds a positive quantity' } }.
+
+PBModule subclass: #AcmeRelBoundedFixture.
+AcmeRelBoundedFixture class >> moduleName ^ 'acme_rel_bounded'.
+AcmeRelBoundedFixture class >> depends ^ #('acme_rel').
+AcmeRelBoundedFixture class >> extensions ^ { AcmeRelCrate. AcmeRelPacked }.
+
+"acme_rel_rules.py class Crate(DBObject)."
+PBExtension subclass: #AcmeRelCrate.
+AcmeRelCrate class >> typeName ^ 'acme.rel.Crate'.
+AcmeRelCrate class >> descriptors ^ { PBFieldDescriptor named: 'name' type: 'str' }.
+
+"acme_rel_rules.py class Packed(Relationship): a crate's contents are 1..*."
+PBRelationship subclass: #AcmeRelPacked.
+AcmeRelPacked class >> typeName ^ 'acme.rel.Packed'.
+AcmeRelPacked class >> descriptors
+  ^ { PBRoleDescriptor named: 'crate' target: 'acme.rel.Crate'
+        with: { 'inverse' -> 'contents'. 'inverse_cardinality' -> '1..*' }.
+      PBRoleDescriptor named: 'item' target: 'acme.rel.Item' with: { 'inverse' -> 'packings' } }.
+
+PBModule subclass: #AcmeTypedFixture.
+AcmeTypedFixture class >> moduleName ^ 'acme_typed'.
+AcmeTypedFixture class >> depends ^ #('acme_sales').
+AcmeTypedFixture class >> extensions ^ { AcmeTypedOrderNumber. AcmeTypedCustomerNote }.
+
+"acme_typed.py class OrderNumber(Extension): the order's number restated, an int."
+PBExtension subclass: #AcmeTypedOrderNumber.
+AcmeTypedOrderNumber class >> extends ^ 'acme.sales.Order'.
+AcmeTypedOrderNumber class >> descriptors
+  ^ { PBFieldDescriptor named: 'number' type: 'int' with: { 'required' -> true. 'label' -> 'Order number' } }.
+
+"acme_typed.py class CustomerNote(Extension)."
+PBExtension subclass: #AcmeTypedCustomerNote.
+AcmeTypedCustomerNote class >> extends ^ 'acme.sales.Customer'.
+AcmeTypedCustomerNote class >> descriptors
+  ^ { PBFieldDescriptor named: 'note' type: 'str' with: { 'meaning' -> 'A note about the customer' } }.
+
+PBModule subclass: #AcmeTypedWeightFixture.
+AcmeTypedWeightFixture class >> moduleName ^ 'acme_typed_weight'.
+AcmeTypedWeightFixture class >> depends ^ #('acme_sales').
+AcmeTypedWeightFixture class >> extensions ^ { AcmeTypedProductWeight }.
+
+"acme_typed.py class ProductWeight(Extension): a decimal weight and a float ratio."
+PBExtension subclass: #AcmeTypedProductWeight.
+AcmeTypedProductWeight class >> extends ^ 'acme.catalog.Product'.
+AcmeTypedProductWeight class >> descriptors
+  ^ { PBFieldDescriptor named: 'weight' type: 'decimal' with: { 'meaning' -> 'The weight of one unit, in kilograms' }.
+      PBFieldDescriptor named: 'ratio' type: 'float' with: { 'meaning' -> 'The share of the weight that is packaging' } }.
+
+PBModule subclass: #AcmeCreditCapFixture.
+AcmeCreditCapFixture class >> moduleName ^ 'acme_credit_cap'.
+AcmeCreditCapFixture class >> depends ^ #('acme_sales').
+AcmeCreditCapFixture class >> extensions ^ { AcmeCreditCap }.
+
+"acme_credit_cap.py class CreditCap(Extension): the enforced invariant credit_limit <= 500."
+PBExtension subclass: #AcmeCreditCap.
+AcmeCreditCap class >> extends ^ 'acme.sales.Customer'.
+AcmeCreditCap class >> descriptors
+  ^ { PBInvariant expression: 'credit_limit <= 500'
+        with: { 'meaning' -> 'A customer''s credit is capped at 500'. 'enforced' -> true.
+                'message' -> 'The credit limit is over the cap' } }.
+
+PBModule subclass: #AcmeInformativeFixture.
+AcmeInformativeFixture class >> moduleName ^ 'acme_informative'.
+AcmeInformativeFixture class >> depends ^ #('acme_sales').
+AcmeInformativeFixture class >> extensions ^ { AcmeInformativeMargin }.
+
+"acme_constraints.py class CustomerMargin(Extension): an invariant declared enforced=False."
+PBExtension subclass: #AcmeInformativeMargin.
+AcmeInformativeMargin class >> extends ^ 'acme.sales.Customer'.
+AcmeInformativeMargin class >> descriptors
+  ^ { PBInvariant expression: 'committed <= credit_limit - 50'
+        with: { 'name' -> 'credit_margin'. 'enforced' -> false.
+                'meaning' -> 'A customer should keep a margin of 50 below its credit limit'.
+                'message' -> '{customer} is {excess} into its margin' } }.

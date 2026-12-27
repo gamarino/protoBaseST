@@ -20,6 +20,9 @@ _rc6_entity_writes.sh sets them):
         A case runs over the database 'ew' with ew_base installed, or the case's "database" with its "module"
         installed; a case's "source" names the file of rc6's tests/unit/semantic_modules that declares that module,
         imported from the tag (RC6_REPO, RC6_TAG_COMMIT: git show, no file written).
+    python py_rc6_entity_writes.py seed CASES NAME DIRECTORY
+        writes, in a file space at DIRECTORY, the database the case NAME starts from (a case with 'earlier': the
+        modules an earlier writer installed, which protoBaseST cannot install unmarked), for protoBaseST to open.
 Exit status 0 when every case ran (a refusal is an outcome, not a failure).
 """
 import datetime
@@ -31,7 +34,9 @@ import sys
 import types
 from decimal import Decimal
 
-from proto_db import ObjectSpace
+from unittest import mock
+
+from proto_db import FileStorage, ObjectSpace
 from proto_db.errors import ProtoConflictError, ProtoConstraintError, ProtoDBError
 from proto_db.storage.memory import MemoryStorage
 from proto_db.semantic import semantic
@@ -66,7 +71,10 @@ def _load_rc6_module(file_name: str) -> dict:
     module.__file__ = f"<rc6>/tests/unit/semantic_modules/{file_name}.py"
     sys.modules[file_name] = module
     exec(compile(source, module.__file__, "exec"), module.__dict__)
-    _MAPPINGS[file_name] = {name: file_name for name in re.findall(r'module\("([a-z0-9_]+)"', source)}
+    names = re.findall(r'module\("([a-z0-9_]+)"', source)
+    for listed in re.findall(r'for _name in \(([^)]*)\)', source):     # module(_name, ...) over a tuple of names
+        names += re.findall(r'"([a-z0-9_]+)"', listed)
+    _MAPPINGS[file_name] = {name: file_name for name in names}
     return _MAPPINGS[file_name]
 
 
@@ -79,14 +87,29 @@ def _unlabelled(text: str) -> str:
     return re.sub(r"#[0-9a-f]{32}", "#<new>", text)
 
 
+def _built(storage, module, database, source, earlier):
+    """A space over storage with the database 'database': 'module' installed (none when null), then each module of
+    'earlier' installed as a writer of the revision before the install markers did (rc6's
+    tests/support/semantic_statements.py installed_by_an_earlier_writer and test_semantic_relationship_rules.py
+    installed_before_atom_rules: store.mark_enforcing patched to leave the Module item unmarked, so the value types
+    and relationship invariants it states are described only; Task 11)."""
+    from proto_db.semantic import store
+    mapping = None if source is None else _load_rc6_module(source)
+    space = ObjectSpace(storage) if mapping is None else ObjectSpace(storage, modules_mapping=mapping)
+    db = space.new_database(database)
+    if module is not None:
+        db.run(lambda tr: tr.install_module(module))
+    for each in earlier or ():
+        with mock.patch.object(store, "mark_enforcing", lambda item, *args, **kwargs: item):
+            db.run(lambda tr, each=each: tr.install_module(each))
+    return space, db
+
+
 class Case:
-    def __init__(self, name: str, module: str = "ew_base", database: str = "ew", source: str = None):
+    def __init__(self, name: str, module: str = "ew_base", database: str = "ew", source: str = None,
+                 earlier: list = None):
         self.name = name
-        mapping = None if source is None else _load_rc6_module(source)
-        self.space = ObjectSpace(MemoryStorage()) if mapping is None else ObjectSpace(MemoryStorage(),
-                                                                                       modules_mapping=mapping)
-        self.db = self.space.new_database(database)
-        self.db.run(lambda tr: tr.install_module(module))
+        self.space, self.db = _built(MemoryStorage(), module, database, source, earlier)
         self.txs: dict = {}
         self.labels: dict = {}          # label -> cell name
         self.versions: dict = {}        # label -> a version relate answered (an atom without identity has no cell)
@@ -280,6 +303,13 @@ class Case:
             if "label" in step:
                 self.labels[step["label"]] = answer.entity.name if isinstance(answer, Version) else answer.name
             return self.form(answer)
+        if op == "describe":
+            # the value of 'key' of the constraint named 'constraint' of the type's describe (Task 11)
+            rule = next(c for c in s.describe(step["type"])["constraints"] if c["name"] == step["constraint"])
+            return rule.get(step["key"])
+        if op == "verbalization":
+            # the number of the type's verbalization lines that contain 'contains' (Task 11)
+            return sum(1 for line in s.verbalization(step["type"]) if step["contains"] in line)
         if op == "cells":
             return len(tr.mutable_names())
         if op == "commit":
@@ -389,13 +419,26 @@ def run(cases_path: str, group: str) -> int:
         if case["group"] != group:
             continue
         outcomes = Case(case["name"], case.get("module", "ew_base"), case.get("database", "ew"),
-                        case.get("source")).run(case["steps"])
+                        case.get("source"), case.get("earlier")).run(case["steps"])
         print(json.dumps({"name": case["name"], "outcomes": outcomes}, sort_keys=True, ensure_ascii=False))
+    return 0
+
+
+def seed(cases_path: str, name: str, directory: str) -> int:
+    """Write, in a file space at directory, the database the case 'name' starts from: what an earlier writer left
+    (its 'earlier' installs), for protoBaseST to open and run the case's steps over (Task 11)."""
+    with open(cases_path, encoding="utf-8") as handle:
+        case = next(c for c in json.load(handle)["cases"] if c["name"] == name)
+    space, _ = _built(FileStorage(directory), case.get("module", "ew_base"), case.get("database", "ew"),
+                      case.get("source"), case.get("earlier"))
+    space.close()
     return 0
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "run":
         sys.exit(run(sys.argv[2], sys.argv[3]))
+    if len(sys.argv) == 5 and sys.argv[1] == "seed":
+        sys.exit(seed(sys.argv[2], sys.argv[3], sys.argv[4]))
     print(__doc__, file=sys.stderr)
     sys.exit(2)
