@@ -177,9 +177,14 @@ PBSemanticWriteGate class >> check: aStatementOperation kind: aKind in: aModel t
 
 "The feature keys ({ feature }) a write of anOperation about aTypeName reaches in aModel, in table order. A write
  reaches the features declared on aTypeName and on each of its ancestors (PBComposition linearizationOf:in:), a
- disjointness declared on either side (controller ruling, Task 1 review), and, over one role step, the features of
- every type a role or attribute of the written type or its ancestors targets, with that target's ancestors: rc6's
- writes act on the other side of a role (controller ruling, Task 6 review: create and link check the target's
+ disjointness declared on either side (controller ruling, Task 1 review), and the features of every type of a
+ closure (controller ruling, Task 6 re-review): every type a role or attribute of the written type or its ancestors
+ targets, with the target's subtypes and the lineages of both (rc6 acts on the actual target record's type), then,
+ transitively, every owner O a maintained aggregate climbs to: a reached type with an end toward O whose inverse O,
+ or a subtype of O, keeps an aggregate over adds O, its subtypes and their lineages (rc6 _write calls _propagate,
+ which writes each owner through _write again, entities.py:1254-1257 and :1400-1415, and _set_end on the target
+ goes through _write, :1685-1691: Line -> Order.total -> Customer.total checks Customer at commit); a type already
+ reached is not added again, so the closure ends over cycles. rc6's writes act on the other side of a role (controller ruling, Task 6 review: create and link check the target's
  inverse end, entities.py:1592-1597 and :1725-1727; _apply_link rewrites the target's cell, :1709-1714;
  check_commit, constraints.py:211, checks cardinality, relationship invariants and the warned and audited rules of
  every touched entity, targets included). Besides, #maintainedAggregate when a maintained aggregate
@@ -200,21 +205,33 @@ PBSemanticWriteGate class >> check: aStatementOperation kind: aKind in: aModel t
  - #dataTypes, #dataExtensions: an entity, or an element, declared by a data module (PBStatements
    isDataDeclared:)."
 PBSemanticWriteGate class >> featuresReachedBy: anOperation in: aModel for: aTypeName
-  | entities lineage reached found |
+  | entities lineage reached found index |
   (aModel isNil or: [aTypeName isNil]) ifTrue: [^ #()].
   entities := aModel at: 'entities' ifAbsent: [nil].
   (entities isNil or: [(entities includesKey: aTypeName) not]) ifTrue: [^ #()].
   lineage := PBComposition linearizationOf: aTypeName in: aModel.
-  "The types the write reaches: the lineage, then every target of a role or attribute of the lineage, with its
-   own lineage (one role step)."
-  reached := OrderedCollection withAll: lineage.
+  "The types the write reaches, a closure guarded by the reached set: the lineage; every target of a role or
+   attribute of the lineage, with the target's subtypes and the lineages of both (rc6 acts on the actual target
+   record's type); then, transitively, every owner a maintained aggregate climbs to."
+  reached := OrderedCollection new.
+  self _reach: aTypeName in: aModel subtypes: false into: reached.
   lineage do: [:name |
     (self _elementsOf: (entities at: name)) do: [:element |
       | target |
       target := element at: 'target' ifAbsent: [nil].
       (target notNil and: [entities includesKey: target]) ifTrue: [
-        (PBComposition linearizationOf: target in: aModel) do: [:each |
-          (reached includes: each) ifFalse: [reached add: each]]]]].
+        self _reach: target in: aModel subtypes: true into: reached]]].
+  index := 1.
+  [index <= reached size] whileTrue: [
+    (self _elementsOf: (entities at: (reached at: index))) do: [:element |
+      | target inverse |
+      target := element at: 'target' ifAbsent: [nil].
+      inverse := element at: 'inverse' ifAbsent: [nil].
+      (target notNil and: [inverse notNil and: [(entities includesKey: target)
+          and: [(PBComposition subtypesOf: target in: aModel) anySatisfy: [:owner |
+            (entities includesKey: owner) and: [self _keepsAggregate: (entities at: owner) over: inverse]]]]])
+        ifTrue: [self _reach: target in: aModel subtypes: true into: reached]].
+    index := index + 1].
   found := Set new.
   reached do: [:name | self _featuresOf: (entities at: name) in: aModel entities: entities into: found].
   entities keysAndValuesDo: [:name :entity |
@@ -225,6 +242,26 @@ PBSemanticWriteGate class >> featuresReachedBy: anOperation in: aModel for: aTyp
         ((reached includes: name) or: [self _aggregate: element of: entity over: lineage])
           ifTrue: [found add: #maintainedAggregate]]]].
   ^ (self _featureRows select: [:row | found includes: row first]) collect: [:row | { row first }].
+
+"Add aTypeName and its lineage to aReached, with its subtypes and their lineages when withSubtypes; a type already
+ reached is not added again (the guard that ends the closure over cycles)."
+PBSemanticWriteGate class >> _reach: aTypeName in: aModel subtypes: withSubtypes into: aReached
+  | names |
+  names := withSubtypes ifTrue: [PBComposition subtypesOf: aTypeName in: aModel] ifFalse: [{ aTypeName }].
+  (names includes: aTypeName) ifFalse: [names := names asOrderedCollection add: aTypeName; yourself].
+  names do: [:name |
+    (PBComposition linearizationOf: name in: aModel) do: [:each |
+      (aReached includes: each) ifFalse: [aReached add: each]]].
+
+"Whether anEntity keeps a maintained aggregate (computed_stored) over its end named anEndName (rc6
+ aggregates_over: the expression's second item names the end), so that a write through that end's inverse
+ propagates to it (entities.py:1254-1257 _write, :1400-1415 _propagate)."
+PBSemanticWriteGate class >> _keepsAggregate: anEntity over: anEndName
+  ^ (self _elementsOf: anEntity) anySatisfy: [:element |
+    | ast |
+    ast := ((element at: 'expression' ifAbsent: [nil]) ifNil: [PBItemMap new]) at: 'ast' ifAbsent: [nil].
+    (element at: 'kind' ifAbsent: [nil]) = 'computed_stored'
+      and: [ast notNil and: [ast isString not and: [ast size >= 2 and: [(ast at: 2) = anEndName]]]]].
 
 "The elements of anEntity: its attributes, roles and elements, as the verified model and a composed model hold them."
 PBSemanticWriteGate class >> _elementsOf: anEntity

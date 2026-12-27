@@ -1,4 +1,4 @@
-"EXPECT: ok 87"
+"EXPECT: ok 89"
 "The feature-scoped write gate (decision P5-2; plan phase 5, Task 6; pre-flight F1, F2, F6, F21, F22), and the
  writes of records of formats 5 and 8 (phase 5, Task 5; pre-flight F28).
 
@@ -138,7 +138,23 @@ model := ent value: {
     'm.Indexed' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'items'. 'target' -> 'm.Item'. 'cardinality' -> 'many'.
       'inverse' -> 'owner'. 'index_by' -> #('name') } } }).
     'm.Item' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'owner'. 'target' -> 'm.Indexed'. 'cardinality' -> 'one'.
-      'inverse' -> 'items' } } }) }) }.
+      'inverse' -> 'items' } } }).
+    'm.ALine' -> (ent value: { 'attributes' -> {
+      ent value: { 'name' -> 'amount'. 'kind' -> 'field'. 'value_type' -> 'int' }.
+      ent value: { 'name' -> 'order'. 'target' -> 'm.AOrder'. 'cardinality' -> 'one'. 'inverse' -> 'lines' } } }).
+    'm.AOrder' -> (ent value: { 'attributes' -> {
+      ent value: { 'name' -> 'lines'. 'target' -> 'm.ALine'. 'cardinality' -> 'many'. 'inverse' -> 'order' }.
+      ent value: { 'name' -> 'customer'. 'target' -> 'm.ACustomer'. 'cardinality' -> 'one'. 'inverse' -> 'orders' }.
+      ent value: { 'name' -> 'total'. 'kind' -> 'computed_stored'. 'expression' -> (ent value: { 'ast' -> #('sum' 'lines' 'amount') }) } } }).
+    'm.ACustomer' -> (ent value: {
+      'attributes' -> {
+        ent value: { 'name' -> 'orders'. 'target' -> 'm.AOrder'. 'cardinality' -> 'many'. 'inverse' -> 'customer' }.
+        ent value: { 'name' -> 'total'. 'kind' -> 'computed_stored'. 'expression' -> (ent value: { 'ast' -> #('sum' 'orders' 'total') }) } }.
+      'constraints' -> { ent value: { 'name' -> 'big'. 'enforced' -> false. 'level' -> 'warned' } } }).
+    'm.Party' -> (ent value: { }).
+    'm.Company' -> (ent value: { 'supertypes' -> #('m.Party').
+      'constraints' -> { ent value: { 'name' -> 'named'. 'expression' -> (ent value: { 'ast' -> #('const' true) }) } } }).
+    'm.Contract' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'party'. 'target' -> 'm.Party'. 'cardinality' -> 'one' } } }) }) }.
 expected := { 'm.Plain' -> #(). 'm.Abstract' -> #('abstract'). 'm.Sub' -> #('abstract'). 'm.Complete' -> #('complete').
   'm.Left' -> #('disjoint'). 'm.Right' -> #('disjoint'). 'm.RightSub' -> #('disjoint'). 'm.Inv' -> #('invariants').
   'm.Warned' -> #('warnedRules'). 'm.Audited' -> #('auditedRules'). 'm.Described' -> #().
@@ -147,7 +163,10 @@ expected := { 'm.Plain' -> #(). 'm.Abstract' -> #('abstract'). 'm.Sub' -> #('abs
   'm.Bound' -> #('versionBinding'). 'm.Migrated' -> #('migrations'). 'm.DataType' -> #('dataTypes').
   'm.DataExt' -> #('dataExtensions'). 'm.Unknown' -> #().
   'm.Owner' -> #('invariants'). 'm.Holder' -> #('bounds'). 'm.Held' -> #('bounds'). 'm.Total' -> #('maintainedAggregate').
-  'm.Line' -> #('maintainedAggregate'). 'm.Indexed' -> #('endIndex'). 'm.Item' -> #('endIndex') }.
+  'm.Line' -> #('maintainedAggregate'). 'm.Indexed' -> #('endIndex'). 'm.Item' -> #('endIndex').
+  'm.ALine' -> #('warnedRules' 'maintainedAggregate'). 'm.AOrder' -> #('warnedRules' 'maintainedAggregate').
+  'm.ACustomer' -> #('warnedRules' 'maintainedAggregate'). 'm.Party' -> #(). 'm.Company' -> #('invariants').
+  'm.Contract' -> #('invariants') }.
 c that: 'the features a write reaches: those of the type and its ancestors, a disjointness either side declares, those of every role target over one step, a maintained aggregate over the type, an end index'
   is: (expected collect: [:a | a key -> ((PBSemanticWriteGate featuresReachedBy: #create in: model for: a key)
     collect: [:k | k first asString]) asArray]) asArray
@@ -166,6 +185,17 @@ c that: 'a create whose own type has no feature is refused by what its role reac
   is: ({ 'm.Owner' -> #invariants. 'm.Holder' -> #bounds. 'm.Line' -> #maintainedAggregate. 'm.Item' -> #endIndex } collect: [:a |
     (refusal value: [PBSemanticWriteGate check: #create in: model for: a key table: enabled]) = (gate value: { a value })]) asArray
   equals: #(true true true true).
+"The closure (controller ruling, Task 6 re-review): a role reaches its target's subtypes (rc6 checks the actual target
+ record's type), and a change climbs the maintained aggregates owner after owner (Line -> Order.total ->
+ Customer.total: Customer is checked at commit), so it stays refused under Customer's key once #maintainedAggregate
+ is enabled."
+c that: 'a create toward a role reaches the features of the target''s subtypes (Company < Party declares an invariant)'
+  is: (refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Contract' table: enabled]) equals: (gate value: #(#invariants)).
+c that: 'a create of a line is refused naming the key of the customer its aggregates climb to, also with #maintainedAggregate enabled'
+  is: { refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.ALine' table: enabled].
+    refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.ALine'
+      table: (PBSemanticWriteGate table: table enabling: { #create. #(#maintainedAggregate) })] }
+  equals: { gate value: #(#warnedRules). gate value: #(#warnedRules) }.
 c that: 'a refused operation is refused with its own text, whatever it reaches'
   is: (refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Inv']) equals: (gate value: #create).
 enabled := PBSemanticWriteGate table: table enabling: { { #propose. 'definition' } }.
@@ -181,7 +211,7 @@ c that: 'a statement of no known kind (an unknown id) needs every kind of its op
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   "A failing check before the skip fails the file: only what was not run is a skip."
-  c report = 'ok 15' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report = 'ok 17' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 72 checks not run' displayNl.
   Smalltalk exit: 0].
