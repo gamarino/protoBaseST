@@ -1,11 +1,8 @@
 # M7. Declaring a model in Smalltalk
 
-> **Status:** draft. protoBaseST writes entities of a kind whose rules it checks: example 1, example 3 and the
-> exercises run, and their figures are checked. Example 2 writes ERP data whose rules protoBaseST does not check yet,
-> so it skips, and its figures have not been run. Where a figure repeats `proto_db`'s own tutorial, it is the one
+> **Status:** draft. protoBaseST writes entities of a kind whose rules it checks: the three examples and the
+> exercises run, and their figures are checked. Where a figure repeats `proto_db`'s own tutorial, it is the one
 > Python gives.
-
-<!-- pending: phase 5 Task 11 (protoBaseST 0.7.0); example 2 skips until then (its writes reach the ERP model's invariants) -->
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · previous:
 [M6, History](06-history.md) · next: [M8](08-modules-and-extension.md).
@@ -248,5 +245,6 @@ Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of
   ([deviations](../../deviations.md#reading)).
 
 *For maintainers:* the spelling is S1-D (decision P2-11) for declarations and S5-W (decision P5-19) for the
-writes; installing is phase 5 Tasks 7 and 8, entity writes Task 9. `installedModules` is not in the S5-W
+writes; installing is phase 5 Tasks 7 and 8, entity writes Task 9, and the ERP model's enforced rules, which example 2's
+writes reach, are checked since Task 11 (decision P5-38). `installedModules` is not in the S5-W
 table (it is in the Task 7 interface).

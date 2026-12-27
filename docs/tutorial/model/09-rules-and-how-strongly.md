@@ -1,9 +1,10 @@
 # M9. Rules and how strongly
 
-> **Status:** draft. protoBaseST does not write the model yet: the programs of this chapter skip until it
-> does, and no figure below has been run. The figures repeat those of `proto_db`'s tutorial on the same data.
+> **Status:** draft. protoBaseST writes the model and checks its enforced rules (phase 5, Tasks 9 to 11), but not
+> yet the warned and audited ones, their reports and promotions: the programs of this chapter skip until it does,
+> and no figure below has been run. The figures repeat those of `proto_db`'s tutorial on the same data.
 
-<!-- pending: phase 5 (protoBaseST 0.7.0); the programs of this chapter skip until then -->
+<!-- pending: phase 5 Tasks 12 and 15 (protoBaseST 0.7.0); the programs of this chapter skip until then -->
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
 page: [Rules and how strongly they hold](../../concepts/04-rules-and-how-strongly.md) · previous:
@@ -239,11 +240,12 @@ audit still does.
 
 Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Nothing here runs yet.** Writing from Smalltalk is planned for protoBaseST 0.7.0.
+- **Nothing here runs yet.** Writing from Smalltalk checks the enforced rules since phase 5, Task 11; the warned
+  and audited rules, their reports and promotions are planned for protoBaseST 0.7.0 (Tasks 12 and 15).
 - **Rules in Python code are not run.** A rule whose condition is a Python function is evaluated by
   `proto_db` only.
 - **A report is not a live score.** It says what was true of one version.
 - **A `described` rule is never checked on a write.** Only an audit looks at it.
 
-*For maintainers:* phase 5 Tasks 11, 12 and 15. `commitReport` is built by Task 12, which adds it to the S5-W
+*For maintainers:* phase 5 Tasks 11 (enforced invariants, done: decisions P5-37, P5-38), 12 and 15. `commitReport` is built by Task 12, which adds it to the S5-W
 table; it is the session's view of the last commit's report (rc6 `commit_report()`).

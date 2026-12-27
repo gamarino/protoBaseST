@@ -309,6 +309,11 @@ PBPurity class>>_initializeScope
 # loads, the scope a semantic operation of a transaction runs under (nested detection), never assigned again.
 # A transaction's semanticOperation and semanticTouched are Atoms made by its initialiser and set through swap.
 PBTransaction class>>_initializeSemanticScope
+# The running-intent scope (phase 5 Task 11, decision P5-38): a ScopedValue made once when intents.st loads, bound
+# for the dynamic extent of an intent's block on the thread that runs it, never assigned again; and the intent
+# context's private initialiser, called once by PBIntentContext class>>writer:target:version:resolved:.
+PBIntentContext class>>_initializeRunning
+PBIntentContext>>_setWriter:target:version:resolved:
 _PBCatchUp>>_setPrevious:version:added:removed:
 # The plant seam of the serializability checker (phase 4 Task 16, pre-flight F14, P4-91): PBObjectSpace's plant,
 # an Atom of the space made by its initialiser (_setStorage:... above) and set by the test on its own space

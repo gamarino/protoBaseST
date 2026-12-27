@@ -268,7 +268,8 @@ c that: 'st_semantic_to_py.sh --written over the attributed space: rc6''s verifi
  the concurrent change with update:with:, and every step's outcome (the rows, the units recorded, the conflict and
  its unit) is compared exactly with rc6 running the same steps (tests/fixtures/entity_write_cases.json, group
  'txreads'; tests/unit/_entitycases.st, tests/interop/py_rc6_entity_writes.py). The model is ew_base, not
- erp_model: every write of erp_model reaches its enforced invariants, refused until Task 11 (P5-2)."
+ erp_model: every write of erp_model reaches its enforced invariants, refused until Task 11 (P5-2) when these rows
+ were written; ew_base keeps the rows free of invariants, so they isolate the reads."
 ran := EntityCases run: '../fixtures/entity_write_cases.json' group: 'txreads' in: tree.
 read := EntityCases rc6: '../fixtures/entity_write_cases.json' group: 'txreads'.
 c that: 'rc6 ran the txreads cases' is: (read notNil and: [read size = ran size]) equals: true.

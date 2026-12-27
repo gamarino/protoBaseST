@@ -22,6 +22,29 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Intents run, and enforced invariants are checked** (phase 5, Task 11; decisions P5-37, P5-38).
+  `invoke:on:with:` of a transaction's session, `PBBoundIntent >> invoke:` and a keyword message to a version run an
+  intent as one semantic operation, as rc6's `Operations.invoke` does: the intent's `requires` is checked on the
+  target's current version first (`PBConstraintError` `<type>.<intent>.requires`), the block runs with a
+  `PBIntentContext` (`src/protobase/intents.st`) as its first argument, and a new record of the receiver's type it
+  answers updates the target. While an intent runs, the session's own writes are `PBUserError` naming the context; an
+  intent invoked inside one runs as part of it. The outermost operation checks the enforced invariants of every
+  entity it wrote, with rc6's constraint, meaning, values and rendered message; `relate:with:` checks an atom's
+  structural invariants; a commit checks the relationship invariants of the atoms it added and an install's added
+  invariants over its own writes; an install that adds a structural invariant to a stored type or relationship audits
+  the stored entities or atoms. A version-bound role stores the target's bound version (rc6 `_bound`). Every
+  evaluation refuses with the space root held. `setCatalogObject:to:` inside a semantic operation is refused (rc6
+  runs it there and does not undo it). The gate enables `#invoke` and the features `invariants`,
+  `relationshipInvariants` and `versionBinding`. The shipped modules' intents get their bodies: `acme_sales`'
+  `add_line` relates its line through the context and `confirm` answers `this with: { 'state' -> 'confirmed' }`;
+  `erp_model`'s `move_to:` answers `this with: { 'stage' -> stage }`. `PBTransaction >> _semanticChanges` is replaced
+  by `_semanticBefore` (the records before the operation). M7's example 2 runs. Entity-write cases gain the steps
+  invoke, oid, bindings and the options forms, alike, each and an update by version; the cases of
+  `tests/unit/intents_run.st` and `tests/unit/semantic_commit_checks.st` run against rc6 step by step over its own
+  modules (the kit's `acme_sales`, `acme_rush`, `acme_express`, `acme_uml`, `acme_rel_rules`, the tutorial's
+  `erp_model`), and `tests/interop/st_intent_writes_to_py.sh` crosses the task scenario
+  `task11_intents_and_invariants`.
+
 - **Relationship writes pass the write gate** (phase 5, Task 10; decision P5-33). `relate:with:`, `unrelate:with:`
   and `supersede:at:with:` of a transaction's session no longer answer the gate's `PBNotSupportedError` naming Task
   10, and neither does a write that reaches a relationship key, a period, an identified relationship, a lineage or an

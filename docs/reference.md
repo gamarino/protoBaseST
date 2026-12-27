@@ -392,7 +392,9 @@ answers: the `'label'` of `'erp_labels'` and the refusal of `'move_to'` (`'erp_m
 that does not, equal `proto_db`'s for the calls the method-answer vectors cover
 (`tests/conformance/rc6_method_answers.st`, decision P2-22), as does `PBCodec pyStr:` for rc6's `str()` of each
 leaf kind the codec decodes, and the `'label'` of `'erp_crm'`, which reads the Computed `'expected'` (phase 3, Task
-7); every other method answer is not verified, among them what an intent answers when it runs (phase 5).
+7). What `'move_to'`, `'add_line'` and `'confirm'` answer when they run in a session is crossed with rc6 since
+phase 5, Task 11 (`tests/unit/intents_run.st`, entity-write cases of group task11); every other method answer is not
+verified.
 
 | File (`src/protobase/modules/`) | Module | Depends on | Declares |
 |---|---|---|---|
@@ -412,7 +414,8 @@ leaf kind the codec decodes, and the `'label'` of `'erp_crm'`, which reads the C
 | `acme_sales.st` | `'acme_sales'` | | five types of the semantic demo: `acme.core.Company`, `acme.sales.Customer` (the Aggregate `'committed'`, an enforced invariant), `acme.catalog.Product`, `acme.sales.OrderLine` (a relationship, the Computed `'amount'`), `acme.sales.Order` (the Aggregate `'total'`, the intents `'add_line'` and `'confirm'`) |
 | `acme_delivery.st` | `'acme_delivery'` | `'acme_sales'` | the Field `'delivery_date'` on `acme.sales.Order`, and its `'number'` relabelled `'Order no.'` |
 
-Their intents run in phase 5; through a view an intent is refused. A Computed and an Aggregate are evaluated when
+Their intents run in a semantic session over a transaction (phase 5, Task 11; see Intents); through a view an intent
+is refused. A Computed and an Aggregate are evaluated when
 read (phase 3, Tasks 7 and 12b; decision P3-20; see Declarations).
 
 ### Declarations: descriptors, intents, invariants and type declarations
@@ -482,7 +485,8 @@ Enumeration items in Python's repr (`compose.py:385-386`).
 Through a view, an intent is refused as `proto_db` refuses a call on a version no semantic session gave
 (`classes.py:454-466`): `PBUserError` "The intent '<name>' of '<type name>' is invoked on a version obtained from a
 SemanticSession; this version was not", the type name of the record's class (`PBObject`'s is
-`proto_db.core.dbobject.DBObject`). Running an intent is phase 5.
+`proto_db.core.dbobject.DBObject`). An intent runs in a semantic session over a transaction (phase 5, Task 11; see
+Intents).
 
 Tests: `tests/unit/declarations.st` (every element and refusal, the compiler), `tests/unit/descriptor_resolution.st`
 (descriptor hits through `PBResolution` and views), `tests/unit/invariant_redeclaration.st` (`PBInvariant nameOf:`
@@ -2316,7 +2320,7 @@ order, a plain Dictionary's (which has none) code-point order.
 | `PBCatalogModel class >> toAtoms: aModel` | to_atoms (phase 5, Task 8): the model checked (`check:`), then the `PBSemanticCatalog` record that writes it, its entities, attributes, roles, enumerations and modules as rc6's records, each at the format version its fields need. |
 | `PBSemanticCommit class >> prepareInstall: aTransaction registry: aRegistryOrNil stored: aStoredOrNil` | At `installModule:`, outside every lock (phase 5, Task 8, decision P5-30): the Module items of the listed modules, the model the commit writes (`PBSemanticStore class >> mergedModel:names:code:contributes:statements:`, rc6 merged_model, its checks included) and `PBMigrations class >> auditInstall:stored:model:` over the stored entities, with the snapshot's tokens of the semantic roots; nil when nothing is to be written. A refusal leaves nothing staged. |
 | `PBSemanticCommit class >> mergeCatalogUnderRoot: aCurrentObjects with: aPreparedOrNil names: aNames` | The one entry point under the space root (F13): the prepared atoms when the semantic roots and the committed names are the prepared ones, else the committed modules recomposed over the current catalog from plain items computed outside the root for the committed list: the call's, or the commit's (it signals `_PBModuleItemsNeeded`, the commit computes them outside the root and runs its lock step again, decision P5-30). A recomposition that adds to a stored type what the call's audit did not read is a retryable `PBConflictError` (decision P5-31). Engine code only. |
-| `PBSemanticCommit class >> checkInstalled: aTransaction model: aModel touched: anArray` | check_installed: each touched `{ cellName. record }` of a type an install of the transaction gave a required field or a value type is checked against the model, with rc6's texts; an added invariant over a touched type refuses under `#invariants` until Task 11. |
+| `PBSemanticCommit class >> checkInstalled: aTransaction model: aModel touched: anArray reader: aReader` | check_installed: each touched `{ cellName. record }` of a type an install of the transaction gave a required field or a value type is checked against the model, with rc6's texts; an enforced invariant the install adds is evaluated on each touched entity of its type family through aReader (since Task 11, decision P5-37). |
 | `PBCatalogModel class >> check: aModel` | check_model: every part, item, field kind, name, value and record rule of the model; `PBValidationError` naming where ("Invalid catalog model at entities['t'].attributes[0]: ..."). Answers aModel. |
 | `PBCatalogModel class >> canonicalBytes: aModel` | The canonical form (canonical_form): the model checked, expanded (defaults dropped, maps sorted by code point, names, values and parameters as tuples) and encoded as `PBCodec` encodes a value. Byte for byte rc6's (`tests/conformance/rc6_canonical.st`). |
 | `PBComposition class >> composeModules: aDictionary` | The model of the Module items aDictionary (name to item), composed as compose_modules composes them: the load order of the depends, each type's own fold, C3 over the supertypes, the inverse ends, the subtype fold with its provenance, validity periods, lineage bindings, maintained aggregates, relationship keys, disjointness and the named enumerations, then `check:`. A refusal is `PBValidationError` "Semantic composition: <detail>". |
@@ -2490,7 +2494,8 @@ own key and every feature its write reaches are `#enabled`; a statement operatio
 id that names none) needs every kind of its operation enabled. Every row was `#refused` in Task 6; each later task
 enables its own rows. Enabled: `#installModule` and `#setCatalogObject` (Task 7), and since Task 8 every install,
 the semantic catalog written (`PBSemanticCommit`, decision P5-30); an install check that needs a later task's
-evaluation refuses under that feature's key (`#keys`, `#invariants`, `#relationshipInvariants`, `#identity`). Task 9
+evaluation refused under that feature's key until its task (`#keys` and `#identity`, Task 10; `#invariants` and
+`#relationshipInvariants`, Task 11). Task 9
 enables `#create`, `#update`, `#link`, `#unlink` and the feature `{ #maintainedAggregate }` (decision P5-32, the
 entity writes below): a write over a type that reaches no other refused feature runs; one that reaches an invariant,
 a bound, an enforced enumeration or another feature still refused is refused with that feature's text before it
@@ -2525,11 +2530,50 @@ without the inverses it re-keys through, an index of member attributes over enti
 checks the period of every record it wrote (rc6 `_check_operation`, check_period: a start with a value, an end
 later than it or absent; `PBConstraintError` `<type>.validity`). At commit, after the cardinality, every end a commit
 changed that holds an atom it added is checked for the relationship's enforced key (rc6 check_relationship_keys:
-with a period, unique at every instant, `PBConstraintError` `<relationship>.key`), and a commit that adds an atom
-of a relationship with an enforced invariant is refused under `{ #relationshipInvariants }` until Task 11 evaluates
-it. An install that makes a stored relationship identified while an end holds one of its atoms, or gives a stored
+with a period, unique at every instant, `PBConstraintError` `<relationship>.key`). An install that makes a stored relationship identified while an end holds one of its atoms, or gives a stored
 relationship a key two stored atoms of one owner share, is refused with rc6's texts (`_audit_identity`,
 `_audit_keys`).
+
+**Invariants and intents (phase 5, Task 11; decisions P5-37, P5-38).** The gate enables `#invoke` and the features
+`{ #invariants }`, `{ #relationshipInvariants }` and `{ #versionBinding }`. The outermost operation checks, after the
+periods, the enforced invariants of every entity it wrote whose operands changed (rc6 check_constraints,
+`_check_invariants`: each operand read through the reader, `PBConstraintError` named by the invariant, its meaning,
+the entity and the operands' values, the text the invariant's `message` rendered with them, or rc6's default; an
+absent operand renders `<missing name>`; a value that is no boolean is `PBValidationError`); `relate:with:` checks the
+new atom's structural invariants (rc6 check_atom). At commit, after the keys, the relationship invariants of every
+atom a commit added (rc6 check_relationship_invariants), then `checkInstalled:model:touched:reader:` evaluates an
+install's added invariants on the transaction's own writes. An install that adds a structural invariant to a stored
+type or relationship evaluates it over the stored entities or atoms at the call (`PBMigrations
+auditInvariants:transaction:stored:model:families:`, rc6 `_audit_invariants`, `_audit_atoms`), refused with rc6's
+text while one does not satisfy it. Every evaluation is user code: `PBPurity checkNotHoldingRoot:` refuses it with the
+space root held. A role whose binding is `version` stores `{entity, version}` of the target's bound version (rc6
+`_bound`: the committed record while the fields equal it, else the kept record, else the record in view, recorded by
+`setSemanticFieldVersion:expected:record:`, whose prior value a refused operation restores).
+`invoke: aName on: aTarget with: aPBCall` (and `PBBoundIntent >> invoke:`, a keyword message to a version, `value`
+for a parameterless intent) runs the intent as one operation (`PBEntityWriter >> invoke:on:call:`, rc6
+`Operations.invoke`): an unknown intent or target, then the call's binding, are `PBValidationError` with rc6's texts;
+the intent's `'requires'`, false or absent on the target's current version, is the `PBConstraintError`
+`<type>.<intent>.requires` before anything runs; the block runs with a `PBIntentContext` (`src/protobase/intents.st`)
+as its first argument and bound as the running one (a `ScopedValue`); a new record of the receiver's type it answers
+(`aContext with: { 'state' -> 'confirmed' }`) updates the target with the fields it changed, and the call answers the
+target's current version; any other answer is answered as it is.
+
+| `PBIntentContext` message | Meaning (rc6 `SessionContext`, `IntentContext`) |
+|---|---|
+| `target`, `version`, `record`, `session`, `intent` | The target's handle, the version the intent runs on, its record, the session, the running `PBIntent`. |
+| `create:with:`, `get:`, `update:with:`, `link:role:to:`, `unlink:role:from:`, `relate:with:`, `unrelate:with:` | The session's writes and `get:`, gated, run as part of the intent's operation; the context, its version or record names the target. |
+| `with: aChanges`, `with: aChanges on: aRecord` | rc6 `self.with_(...)`: the record with the changes (answered, it updates the target); the same for a record the block holds. |
+| `inherited: aPBCall` | rc6 `self._super().name(...)`: the next definition of the running intent's name (D62) run as part of this intent. |
+| `PBIntentContext class >> running`, `checkNotRunning` | The context running on this thread, or nil; `PBUserError` naming the context while one runs. |
+
+While an intent runs on a thread, the session's own `create:with:`, `update:with:`, `link:role:to:`,
+`unlink:role:from:`, `relate:with:`, `unrelate:with:` and `supersede:at:with:` are `PBUserError` (rc6 `_writing`); an
+intent invoked while one runs runs as part of it, in place; `installModule:` and `setCatalogObject:to:` inside an
+operation are refused. Tests: `tests/unit/intents_run.st` and `tests/unit/semantic_commit_checks.st` (entity-write
+cases of groups task11, task11_commit, task11_relations and task11_rules against rc6 step by step over its own
+modules: `'acme_sales'`, `'acme_rush'`, `'acme_express'`, `'acme_uml'`, `'acme_rel_rules'`, the tutorial's `'erp_model'`),
+`tests/unit/purity_under_root.st` and `tests/interop/st_intent_writes_to_py.sh` (the task scenario
+task11_intents_and_invariants, a space protoBaseST writes, checked by rc6).
 
 Each write is one semantic operation of the transaction (`PBTransaction >> _semanticOperation:`, rc6
 semantic_operation): all or nothing (a refusal restores every cell it wrote; its reads stay recorded), nested
@@ -2556,7 +2600,7 @@ back as an opaque atom of its type name.
 | `#installModule`, `#setCatalogObject` (enabled) | 7 | `transactions.py:3694` install_module, `registry.py:1141`, `:1154`; `transactions.py:3922` set_catalog_object; the semantic catalog an install writes: Task 8 (`semantic/store.py:107` merged_model, `transactions.py:4146`) |
 | `#create`, `#update`, `#link`, `#unlink` (enabled) | 9 | `semantic/entities.py:1578`, `:1606`, `:1717` (Operations) and `semantic/constraints.py:211` check_commit |
 | `#relate`, `#unrelate`, `#supersede` (enabled) | 10 | `semantic/entities.py:1731`, `:1877`, `:1775` and `:1835` link_lineage |
-| `#invoke` | 11 | `semantic/entities.py:2113` Operations.invoke, `semantic/constraints.py:621` requires_error |
+| `#invoke` (enabled) | 11 | `semantic/entities.py:2113` Operations.invoke, `semantic/constraints.py:621` requires_error |
 | `#audit` | 12 | `semantic/rules.py:459` audit |
 | `#note`, `#proposeExtension`, `#acceptPolicy` | 13 | `semantic/session.py:399` note, `semantic/notes.py:53`, `:70`; `session.py:340` extend; `transactions.py:2497` accept_policy, `semantic/statements.py:1663` |
 | `#reclassify`, `#proposeType` | 14 | `semantic/entities.py:2017`; `semantic/session.py:357` declare_type |
@@ -2564,7 +2608,7 @@ back as an opaque atom of its type name.
 | `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query; 14 data_type; 15 migration; 13 every other kind | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
 | `{ #maintainedAggregate }` (enabled) | 9 | `semantic/entities.py:1254` _write and _propagate (computed_stored), `:609` |
 | `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #endIndex }` (enabled) | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1700-1706` (index_by) |
-| `{ #invariants }`, `{ #relationshipInvariants }`, `{ #versionBinding }` | 11 | `semantic/constraints.py:203`, `:610`; `semantic/entities.py:1266` |
+| `{ #invariants }`, `{ #relationshipInvariants }`, `{ #versionBinding }` (enabled) | 11 | `semantic/constraints.py:203`, `:610`; `semantic/entities.py:1266` |
 | `{ #warnedRules }`, `{ #auditedRules }` | 12 | `semantic/rules.py:162` commit_reports |
 | `{ #dataExtensions }` | 13 | `semantic/statements.py:626` |
 | `{ #dataTypes }` | 14 | `semantic/statements.py:609` |
@@ -2665,7 +2709,8 @@ with messages. A front end over the version's `PBSemanticSession`: every answer 
 | `anAnswer rows`, `query`, `version`, `versionRef`, `diagnostics`, `caveats`, `explain`, `terms`, `asDictionary` | rc6's answer keys (an absent one an empty Array); `version` an Integer. A grouped row's `'group'` is an Array (an entity's value its handle, a missing one `nil`); its operation key is absent when nothing contributes (P3-40). |
 | `aDescription attributeNamed:`, `roleNamed:`, `intentNamed:`, `attributes`, `roles`, `intents`, `constraints`, `typeName`, `kind`, `meaning`, `label`, `provenance`, `notes`, `migrations`, `at:`, `asDictionary` | rc6's describe, read by key (relations are among `attributes`, a relationship type's roles under `roles`); an absent key `nil`, `migrations` an empty Array; values are copies. |
 | `anElement name`, `kind`, `unit`, `provenance`, `meaning`, `ast`, `at:`, `asDictionary` | One element: `ast` is `expression['ast']` (`nil` without an expression), an absent key `nil`. |
-| `aVersion <intent name>` → `PBBoundIntent`: `name`, `version`, `intent`, `bind: aPBCall`, `invoke: aPBCall` | rc6's `BoundIntent` (P3-37): `bind:` binds a call's arguments with rc6's texts; `invoke:` binds, then invokes through the session that read the version (`PBSemanticSession >> invoke:on:with:`): over a snapshot rc6's read-only `PBUserError`, over a transaction the write gate under `#invoke` (refused until phase 5, Task 11). |
+| `aVersion <intent name>` → `PBBoundIntent`: `name`, `version`, `intent`, `bind: aPBCall`, `invoke: aPBCall` | rc6's `BoundIntent` (P3-37): `bind:` binds a call's arguments with rc6's texts; `invoke:` binds, then invokes through the session that read the version (`PBSemanticSession >> invoke:on:with:`): over a snapshot rc6's read-only `PBUserError`, over a transaction it runs the intent (phase 5, Task 11; see Intents); a parameterless intent also runs by
+`value`. |
 | `AnExtensionClass describe: aSnapshot`, `describe` | The type declaration's `PBDescription` in that snapshot; anything but a `PBSnapshot` is `PBUserError` "<Class> describe: takes a read snapshot (a PBSnapshot): ..." (P3-41, a row of `rc6_refusal_texts.tsv`). |
 
 Tests: `tests/unit/model_view.st` (the spelling's trees; the class side describe refusal compared whole; the reads of
