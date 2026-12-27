@@ -153,8 +153,13 @@ Task10Scenario >> read
   self query: '{"from": ["extent", "er.Depot"], "select": ["name"], "order_by": [[["attr", "name"], "asc"]]}' in: s.
   self query: '{"from": ["extent", "er.Rate"], "select": ["amount", "starts", "ends"], "order_by": [[["attr", "starts"], "asc"], [["attr", "amount"], "asc"]]}' in: s.
   tr abort.
+Task10Scenario >> readItems
+  | tr |
+  tr := db newTransaction.
+  self query: '{"from": ["extent", "er.Item"], "select": ["label"], "order_by": [[["attr", "label"], "asc"]]}' in: tr semanticSession.
+  tr abort.
 Task10Scenario >> writeInto: aDirectory
-  | space tr s date north south bolt nut lot rate successor last |
+  | space tr s date north south bolt nut lot rate successor last acme zeta b1 s1 i1 i2 i3 |
   json := (Import from: 'json') JSON.
   own := OrderedCollection new.
   refusals := OrderedCollection new.
@@ -207,7 +212,39 @@ Task10Scenario >> writeInto: aDirectory
    s := tr semanticSession.
    s unrelate: last entity with: #().
    tr commit.
-   self read]
+   self read.
+   "5. maintained keys (fix round 1): a set end (a bin) and a list end (a shelf) of entry records keyed by maker.name,
+    in two orders (the maker before the ends, the ends before the maker), and an item with no maker"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   acme := s create: 'er.Maker' with: { 'name' -> 'acme' }.
+   zeta := s create: 'er.Maker' with: { 'name' -> 'zeta' }.
+   b1 := s create: 'er.Bin' with: { 'name' -> 'b1' }.
+   s1 := s create: 'er.Shelf' with: { 'name' -> 's1' }.
+   i1 := s create: 'er.Item' with: { 'label' -> 'i1' }.
+   i2 := s create: 'er.Item' with: { 'label' -> 'i2' }.
+   i3 := s create: 'er.Item' with: { 'label' -> 'i3' }.
+   s link: i1 role: 'maker' to: acme.
+   s link: i1 role: 'bin' to: b1.
+   s link: i1 role: 'shelf' to: s1.
+   s link: i2 role: 'bin' to: b1.
+   s link: i2 role: 'shelf' to: s1.
+   s link: i2 role: 'maker' to: zeta.
+   s link: i3 role: 'shelf' to: s1.
+   tr commit.
+   self readItems.
+   "6. re-keys in a later transaction: a maker renamed, a maker linked to the keyless item, a maker unlinked; a lot
+    related and one unrelated (the by_qty index)"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   s update: acme with: { 'name' -> 'Acme' }.
+   s link: i3 role: 'maker' to: acme.
+   s unlink: i2 role: 'maker' from: zeta.
+   s relate: 'er.Lot' with: { 'good' -> bolt. 'depot' -> south. 'qty' -> 7 }.
+   s unrelate: 'er.Lot' with: { 'good' -> nut. 'depot' -> south }.
+   tr commit.
+   self read.
+   self readItems]
     ensure: [space close].
   self write: own asArray to: aDirectory , '/mem-0.own.json'.
   self write: refusals asArray to: aDirectory , '/own-refusals.json'.

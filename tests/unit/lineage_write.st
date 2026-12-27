@@ -1,4 +1,4 @@
-"EXPECT: ok 6"
+"EXPECT: ok 11"
 "Valid time written, phase 5, Task 10: supersede:at:with: of a semantic session over a transaction (one operation:
  the atom's end set to the instant, its successor related from then with the atom's roles and fields updated, the two
  linked in their lineage), the lineage it links (~predecessors and ~successors, written by supersede only and kept by
@@ -67,6 +67,36 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/refusals').
    equals: #(#PBValidationError true true #PBValidationError true)]
   ensure: [space close].
 
+"=== a period's end equal to its start is refused (the period [start, end) would be empty), with rc6's text:
+ constraints.py check_period refuses an end that is not later than the start. The equal endpoint, for an entity
+ (Contract: valid_from, valid_to) and an identified relationship (Price: starts, ends); one day later passes. ==="
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/endpoint').
+[| w day equalContract equalPrice later |
+ db := space newDatabase: 'vt'.
+ db run: [:t | t installModule: 'acme_vt'].
+ day := date value: 2026 value: 3 value: 1.
+ w := db run: [:t | | ss |
+   ss := t semanticSession.
+   { ss create: 'acme.vt.Customer' with: { 'name' -> 'ann' }. ss create: 'acme.vt.PriceList' with: { 'name' -> 'retail' }.
+     ss create: 'acme.vt.Product' with: { 'name' -> 'bolt' } }].
+ equalContract := refusal value: [db run: [:t | t semanticSession create: 'acme.vt.Contract'
+   with: { 'customer' -> w first. 'number' -> 1. 'fee' -> 1. 'valid_from' -> day. 'valid_to' -> day }]].
+ equalPrice := refusal value: [db run: [:t | t semanticSession relate: 'acme.vt.Price'
+   with: { 'pricelist' -> (w at: 2). 'product' -> w last. 'price' -> 10. 'starts' -> day. 'ends' -> day }]].
+ later := refusal value: [db run: [:t | t semanticSession relate: 'acme.vt.Price'
+   with: { 'pricelist' -> (w at: 2). 'product' -> w last. 'price' -> 10. 'starts' -> day.
+     'ends' -> (date value: 2026 value: 3 value: 2) }]].
+ c that: 'a period whose end equals its start is refused with rc6''s text, for an entity and an identified relationship; one day later holds'
+   is: ({ equalContract. equalPrice. later } collect: [:outcome | (outcome isKindOf: Array)
+     ifTrue: [{ outcome first. EntityCases unlabelled:
+       ((outcome last copyReplaceAll: (w at: 2) entity name with: '<retail>') copyReplaceAll: w last entity name with: '<bolt>') }]
+     ifFalse: [outcome]])
+   equals: {
+     { #PBConstraintError. 'The contract acme.vt.Contract#<new> has a period whose valid_to (2026-03-01) is not later than its valid_from (2026-03-01); a period ends later than it starts: give a later valid_to, or leave it out while the record holds' }.
+     { #PBConstraintError. 'The price <retail>, <bolt> has a period whose ends (2026-03-01) is not later than its starts (2026-03-01); a period ends later than it starts: give a later ends, or leave it out while the record holds' }.
+     'no error' }]
+  ensure: [space close].
+
 "=== the lineage keys are written by supersede only and kept by every rewrite (D111): an update of a superseded atom
  keeps its ~successors and its successor's ~predecessors; neither is a field (describe lists no lineage key), and a
  write naming one is refused as an undeclared name ==="
@@ -116,4 +146,15 @@ caseOf := [:name | | a b |
   EntityCases differences: { a } from: { b }].
 #('supersede_and_lineage' 'supersede_refusals') do: [:name |
   c that: 'every step of the case ' , name , ' answers or refuses as rc6''s does' is: (caseOf value: name) equals: #()].
+"rc6 test_semantic_valid_time.py, ported crossed (phase 5, Task 10 fix round 1): each test is a case whose every step's
+ outcome rc6 gives too; one write per transaction where the test commits each (db.run), so a refused commit is the
+ test's refusal."
+c that: 'rc6 test_a_period_needs_its_start_and_ends_after_it, crossed: a missing start, an end before or at the start (create, relate, update) refused as rc6 refuses them, an end later passes'
+  is: (caseOf value: 'vt_a_period_needs_its_start_and_ends_after_it') equals: #().
+c that: 'rc6 test_two_atoms_of_one_key_value_may_not_have_overlapping_periods, crossed: overlapping periods of one key value refused at commit, adjacent periods and another key value pass'
+  is: (caseOf value: 'vt_two_atoms_of_one_key_value_may_not_have_overlapping_periods') equals: #().
+c that: 'rc6 test_a_correction_is_an_update_and_a_change_in_the_world_is_a_supersede, crossed: the correction rewrites in place (an earlier transaction still reads the old price), the supersede keeps both periods'
+  is: (caseOf value: 'vt_a_correction_is_an_update_and_a_change_in_the_world_is_a_supersede') equals: #().
+c that: 'rc6 test_supersede_keeps_a_closed_end_and_checks_the_instant, crossed: an instant outside the open interior refused, the successor keeps the closed end, a bound or a role among the changes refused'
+  is: (caseOf value: 'vt_supersede_keeps_a_closed_end_and_checks_the_instant') equals: #().
 c report displayNl.

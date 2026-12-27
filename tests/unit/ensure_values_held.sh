@@ -14,7 +14,8 @@
 # comments and string literals blanked out, and fails on each ensure: whose receiver is preceded by `^`, `:=`
 # or `(`, or that is the last statement of a block whose answer is used: a block sent value, stored, returned,
 # or given to a keyword that answers what it answers (`collect: [:x | [...] ensure: [...]]`), followed through
-# ifTrue:, ifNil: and on:do:, which answer it on. A statement whose value is dropped (a do:, while or ensure:
+# ifTrue:, ifNil:, on:do:, ifCurtailed: and ensure:, which answer it on, and into during: (ScopedValue
+# value:during:, PBRootHeld during:), which answers it; only the tests' Check that:signals:during: drops it. A statement whose value is dropped (a do:, while or ensure:
 # block, a statement-level ifTrue:) is fine. It first checks itself on two snippets: one that uses the
 # value (it must be found) and the held form (it must pass).
 set -u
@@ -43,8 +44,12 @@ def blank(text):
         out.append(c); i += 1
     return ''.join(out)
 
-DROP = {'do:', 'ensure:', 'ifCurtailed:', 'whileTrue:', 'whileFalse:', 'timesRepeat:', 'during:',
+DROP = {'do:', 'ensure:', 'ifCurtailed:', 'whileTrue:', 'whileFalse:', 'timesRepeat:',
         'keysAndValuesDo:', 'reverseDo:', 'doWithIndex:', 'withIndexDo:', 'keysDo:', 'valuesDo:', 'associationsDo:'}
+# Whole selectors that drop their block argument's answer although their last keyword does not: the tests' Check
+# runs the block for its signal only (tests/unit/_check.st: [aBlock value. 'no error']). during: in general answers
+# the block's value (ScopedValue value:during:, PBRootHeld during:, _holding:during:) and stays a use.
+DROP_SELECTORS = {'that:signals:during:', 'that:signals:containing:during:'}
 PASS = {'ifTrue:', 'ifFalse:', 'ifNil:', 'ifNotNil:', 'ifEmpty:', 'ifNotEmpty:', 'ifAbsent:', 'ifNone:', 'and:', 'or:'}
 
 def ident(ch):
@@ -153,7 +158,7 @@ class Code:
                 if p >= 0 and (self.s[p] not in '[.|^(=' or (self.s[p] == ':' and p > 0 and ident(self.s[p - 1]))):
                     return True
                 return self.used(o)
-            if word in ('ensure:', 'ifCurtailed:'): return False
+            if word in ('ensure:', 'ifCurtailed:'): return self.used(o)
             if word == 'on:': return self.used(o)
             return True
         p = self.prev(o)
@@ -165,6 +170,8 @@ class Code:
             q = p - 1
             while q >= 0 and ident(self.s[q]): q -= 1
             kw = self.s[q + 1:p + 1]
+            if ''.join(self.keywords(self.start_stop(o) + 1, self.end_stop(o))) in DROP_SELECTORS:
+                return False
             if kw == 'do:' and 'on:' in self.keywords(self.start_stop(o) + 1, o):
                 return self.used(o)
             if kw in DROP: return False
@@ -198,12 +205,15 @@ def findings(text):
 bad = ("X >> m: aBlock\n  ^ [aBlock value] ensure: [self done].\nX >> n\n  | v |\n  v := self ensure: [1].\n"
        "  ^ (aBlock ensure: [2]) size.\n  ^ c collect: [:x | [x value]\n    ensure: [x close]].\n"
        "  c that: 1 is: [[x a] ensure: [x b]] value equals: 2.\n  ^ ok ifTrue: [[x a] ensure: [x b]] ifFalse: [0].\n"
-       "  h := [:s | [s a] ensure: [s close]].\n")
+       "  h := [:s | [s a] ensure: [s close]].\n  ^ PBRootHeld during: [[x a] ensure: [x b]].\n"
+       "  ^ [[x a] ensure: [x b]] ifCurtailed: [x c].\n  r := S value: 1 during: [[x a] ensure: [x b]].\n"
+       "  ^ [[x a] ensure: [x b]] ensure: [x c].\n")
 good = ("X >> m: aBlock\n  | answer |\n  \"^ [x] ensure: [y]\"\n  [answer := aBlock value] ensure: [self done].\n"
         "  [self a] ensure: [self b].\n  ok ifTrue: [[self a] ensure: [self b]].\n  xs do: [:x | [x a] ensure: [x b]].\n"
         "  [[self a] ensure: [self b]] ensure: [self c].\n  [[x a] ensure: [x b]] on: Error do: [:e | nil].\n"
-        "  [:s | [s a] ensure: [s close]] value: 3.\n  ^ answer.\n")
-if findings(bad) != [2, 5, 6, 8, 9, 10, 11] or findings(good) != []:
+        "  [:s | [s a] ensure: [s close]] value: 3.\n  c that: 1 signals: E during: [[x a] ensure: [x b]].\n"
+        "  c that: 1 signals: E containing: 2 during: [[x a] ensure: [x b]].\n  ^ answer.\n")
+if findings(bad) != [2, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 15] or findings(good) != []:
     print('FAIL: the check does not find what it must (self-check: %r %r)' % (findings(bad), findings(good)))
     sys.exit(1)
 

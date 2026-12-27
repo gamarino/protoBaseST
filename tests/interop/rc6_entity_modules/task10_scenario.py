@@ -23,6 +23,7 @@ import er_rel  # noqa: F401 - declares the registry module er_rel
 
 GOODS = {"from": ["extent", "er.Good"], "select": ["name", "stock"], "order_by": [[["attr", "name"], "asc"]]}
 DEPOTS = {"from": ["extent", "er.Depot"], "select": ["name"], "order_by": [[["attr", "name"], "asc"]]}
+ITEMS = {"from": ["extent", "er.Item"], "select": ["label"], "order_by": [[["attr", "label"], "asc"]]}
 RATES = {"from": ["extent", "er.Rate"], "select": ["amount", "starts", "ends"],
          "order_by": [[["attr", "starts"], "asc"], [["attr", "amount"], "asc"]]}
 
@@ -32,6 +33,12 @@ def read(db) -> None:
     s = semantic(tr)
     for tree in (GOODS, DEPOTS, RATES):
         print(s.query(tree)["rows"])
+    tr.abort()
+
+
+def read_items(db) -> None:
+    tr = db.new_transaction()
+    print(semantic(tr).query(ITEMS)["rows"])
     tr.abort()
 
 
@@ -97,3 +104,38 @@ s = semantic(tr)
 s.unrelate(last.entity)
 tr.commit()
 read(db)
+
+# 5. maintained keys (fix round 1): a set end (a bin) and a list end (a shelf) of entry records keyed by maker.name,
+# in two orders: the maker linked before the bin and the shelf (keyed at once), the bin and the shelf before the maker
+# (re-keyed when the maker is linked); an item with no maker (its entry has no key)
+tr = db.new_transaction()
+s = semantic(tr)
+acme = s.create("er.Maker", name="acme")
+zeta = s.create("er.Maker", name="zeta")
+b1 = s.create("er.Bin", name="b1")
+s1 = s.create("er.Shelf", name="s1")
+i1 = s.create("er.Item", label="i1")
+i2 = s.create("er.Item", label="i2")
+i3 = s.create("er.Item", label="i3")
+s.link(i1, "maker", acme)
+s.link(i1, "bin", b1)
+s.link(i1, "shelf", s1)
+s.link(i2, "bin", b1)
+s.link(i2, "shelf", s1)
+s.link(i2, "maker", zeta)
+s.link(i3, "shelf", s1)
+tr.commit()
+read_items(db)
+
+# 6. re-keys in a later transaction: a maker renamed (the set's entry removed and added, the list's set in place), a
+# maker linked to the keyless item, a maker unlinked (the key gone); a lot related and one unrelated (the by_qty index)
+tr = db.new_transaction()
+s = semantic(tr)
+s.update(acme, name="Acme")
+s.link(i3, "maker", acme)
+s.unlink(i2, "maker", zeta)
+s.relate("er.Lot", good=bolt, depot=south, qty=7)
+s.unrelate("er.Lot", good=nut, depot=south)
+tr.commit()
+read(db)
+read_items(db)

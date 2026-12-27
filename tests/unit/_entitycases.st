@@ -140,7 +140,7 @@ EntityCases >> cellOf: aLabel
   ^ (labels detect: [:a | a key = aLabel]) value.
 
 EntityCases >> labelOf: aCellName
-  ^ (labels detect: [:a | a value = aCellName] ifNone: [nil]) ifNil: [aCellName] ifNotNil: [:a | a key].
+  ^ (labels detect: [:a | a value = aCellName] ifNone: [nil]) ifNil: [self class unlabelled: aCellName] ifNotNil: [:a | a key].
 
 "aText with every labelled cell name replaced by '<label>', the longest first."
 EntityCases >> text: aText
@@ -148,7 +148,20 @@ EntityCases >> text: aText
   out := aText.
   ((labels asArray asSortedCollection: [:x :y | x value size >= y value size]) asArray) do: [:a |
     out := out copyReplaceAll: a value with: '<' , a key , '>'].
-  ^ out.
+  ^ self class unlabelled: out.
+
+"aText with the uuid of every cell name no step labelled ('<type>#<32 hex digits>', a refused write's new cell or an
+ unlabelled one) written '#<new>': a new cell's name is random on each side."
+EntityCases class >> unlabelled: aText
+  | out i |
+  out := WriteStream on: String new.
+  i := 1.
+  [i <= aText size] whileTrue: [
+    ((aText at: i) = $# and: [i + 32 <= aText size and: [
+        (aText copyFrom: i + 1 to: i + 32) allSatisfy: [:ch | '0123456789abcdef' includes: ch]]])
+      ifTrue: [out nextPutAll: '#<new>'. i := i + 33]
+      ifFalse: [out nextPut: (aText at: i). i := i + 1]].
+  ^ out contents.
 
 EntityCases >> value: aSpec
   (aSpec isKindOf: Dictionary) ifFalse: [^ aSpec].

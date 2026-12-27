@@ -13,7 +13,8 @@ towards 0.7.0. Entries are per task, newest first.
   collected (a version whose entity was nil, an Array where a version was expected, or a crash). Every such value
   in `src` and the tests is now held in a temporary assigned inside the protected block, and
   `tests/unit/ensure_values_held.sh` keeps it so, also for an ensure: that is the last statement of a block whose
-  answer is used. No API changes.
+  answer is used, including through `during:` (`ScopedValue value:during:`, `PBRootHeld during:`), `ifCurtailed:`
+  and an enclosing `ensure:`. No API changes.
 - **A create refused by another thread could still have created its entity** (phase 5, Task 10; decision P5-35).
   `create:with:` read the new entity's version after its operation, as a second call, which another thread's
   operation could refuse; a caller that retried the refused call created the entity twice. The version is read
@@ -33,7 +34,13 @@ towards 0.7.0. Entries are per task, newest first.
   programs of chapter M12 skip until Task 16 (their writes meet enforced enumerations). `PBTransaction >>
   _semanticChanges` answers the cells the running operation wrote. Entity-write cases gain the steps relate,
   unrelate, supersede, lineage, entries and index-names; `tests/interop/st_relationship_writes_to_py.sh` crosses the
-  task scenario `task10_relationship_writes`.
+  task scenario `task10_relationship_writes`. Fix round 1: rc6's valid-time tests of periods and keys
+  (test_a_period_needs_its_start_and_ends_after_it, test_two_atoms_of_one_key_value_may_not_have_overlapping_periods,
+  test_a_correction_is_an_update_and_a_change_in_the_world_is_a_supersede,
+  test_supersede_keeps_a_closed_end_and_checks_the_instant) are ported as crossed cases, and a period whose end equals
+  its start is pinned refused with rc6's text. The task scenario gains an end indexed by a member attribute and two
+  ends with a maintained key, a set and a list, linked in both orders and re-keyed. The scenario's dumps never show an
+  index, so `tests/interop/py_rc6_end_indexes.py` has rc6 compare the indexes of both spaces.
 
 - **Entity writes pass the write gate** (phase 5, Task 9; decision P5-32). `create:with:`, `update:with:`,
   `link:role:to:` and `unlink:role:from:` of a transaction's session no longer answer the gate's

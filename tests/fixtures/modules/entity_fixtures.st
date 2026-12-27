@@ -91,13 +91,18 @@ EwLateMaker class >> descriptors
 
   er.Depot   name (required); lots (the inverse of er.Lot.depot)
   er.Good    name (required); lots, rates; stock, the maintained sum of qty over its lots
-  er.Lot     a relationship without identity: roles good (inverse lots), depot (inverse lots); qty; key (good, depot)
+  er.Lot     a relationship without identity: roles good (inverse lots, indexing it by qty), depot (inverse lots);
+             qty; key (good, depot)
   er.Rate    an identified relationship with a period of dates (starts, ends): roles good (inverse rates), depot;
-             amount; key (good, depot)"
+             amount; key (good, depot)
+  er.Maker   name (required); items (the inverse of er.Item.maker)
+  er.Item    label (required)
+  er.Bin     name (required); items (a set, the inverse of er.Item.bin), keyed by maker.name
+  er.Shelf   name (required); items (ordered, the inverse of er.Item.shelf), keyed by maker.name"
 PBModule subclass: #ErRelModule.
 ErRelModule class >> moduleName ^ 'er_rel'.
 ErRelModule class >> depends ^ #().
-ErRelModule class >> extensions ^ { ErDepot. ErGood. ErLot. ErRate }.
+ErRelModule class >> extensions ^ { ErDepot. ErGood. ErLot. ErRate. ErMaker. ErItem. ErBin. ErShelf }.
 
 PBExtension subclass: #ErDepot.
 ErDepot class >> typeName ^ 'er.Depot'.
@@ -113,7 +118,7 @@ PBRelationship subclass: #ErLot.
 ErLot class >> typeName ^ 'er.Lot'.
 ErLot class >> entity ^ { 'key' -> #('good' 'depot') }.
 ErLot class >> descriptors
-  ^ { PBRoleDescriptor named: 'good' target: 'er.Good' with: { 'inverse' -> 'lots' }.
+  ^ { PBRoleDescriptor named: 'good' target: 'er.Good' with: { 'inverse' -> 'lots'. 'index_by' -> #('qty') }.
       PBRoleDescriptor named: 'depot' target: 'er.Depot' with: { 'inverse' -> 'lots' }.
       PBFieldDescriptor named: 'qty' type: 'int' }.
 
@@ -128,3 +133,27 @@ ErRate class >> descriptors
       PBFieldDescriptor named: 'amount' type: 'int'.
       PBFieldDescriptor named: 'starts' type: 'date' with: { 'required' -> true }.
       PBFieldDescriptor named: 'ends' type: 'date' }.
+
+PBExtension subclass: #ErMaker.
+ErMaker class >> typeName ^ 'er.Maker'.
+ErMaker class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'required' -> true }.
+      PBRelationDescriptor named: 'items' target: 'er.Item' with: { 'cardinality' -> '0..1-to-many'. 'inverse' -> 'maker' } }.
+
+PBExtension subclass: #ErItem.
+ErItem class >> typeName ^ 'er.Item'.
+ErItem class >> descriptors ^ { PBFieldDescriptor named: 'label' type: 'str' with: { 'required' -> true } }.
+
+PBExtension subclass: #ErBin.
+ErBin class >> typeName ^ 'er.Bin'.
+ErBin class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'required' -> true }.
+      PBRelationDescriptor named: 'items' target: 'er.Item'
+        with: { 'cardinality' -> '0..1-to-many'. 'inverse' -> 'bin'. 'index_by' -> #('maker.name') } }.
+
+PBExtension subclass: #ErShelf.
+ErShelf class >> typeName ^ 'er.Shelf'.
+ErShelf class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'required' -> true }.
+      PBRelationDescriptor named: 'items' target: 'er.Item'
+        with: { 'cardinality' -> '0..1-to-many'. 'inverse' -> 'shelf'. 'ordered' -> true. 'index_by' -> #('maker.name') } }.

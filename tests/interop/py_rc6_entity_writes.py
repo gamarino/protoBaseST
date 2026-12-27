@@ -60,6 +60,12 @@ def _load_rc6_module(file_name: str) -> dict:
 _MAPPINGS: dict = {}
 
 
+def _unlabelled(text: str) -> str:
+    """``text`` with the uuid of every cell name no step labelled ('<type>#<32 hex digits>', a refused write's new
+    cell or an unlabelled one) written '#<new>': a new cell's name is random on each side."""
+    return re.sub(r"#[0-9a-f]{32}", "#<new>", text)
+
+
 class Case:
     def __init__(self, name: str, module: str = "ew_base", database: str = "ew", source: str = None):
         self.name = name
@@ -81,13 +87,13 @@ class Case:
     def text(self, text: str) -> str:
         for label, cell in sorted(self.labels.items(), key=lambda item: -len(item[1])):
             text = text.replace(cell, f"<{label}>")
-        return text
+        return _unlabelled(text)
 
     def label_of(self, cell: str) -> str:
         for label, name in self.labels.items():
             if name == cell:
                 return label
-        return cell
+        return _unlabelled(cell)
 
     def value(self, spec):
         if isinstance(spec, dict):
