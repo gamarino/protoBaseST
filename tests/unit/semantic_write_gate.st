@@ -1,4 +1,4 @@
-"EXPECT: ok 37"
+"EXPECT: ok 45"
 "The P4-19 gate (phase 4, Task 17, Step 1; Not-confirmed item 2; pre-flight F28). proto_db v2.0.0rc6 checks a write
  semantically only when its semantic layer makes it (semantic/constraints.py:46-47: 'Raw writes (set_mutable and
  its peers) keep today's rules: the semantic layer checks what it writes'); the checks run at commit when the
@@ -42,7 +42,7 @@ c that: 'the gate text is the brief''s, verbatim'
   "A failing check before the skip fails the file: only what was not run is a skip."
   c report = 'ok 1' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 36 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 44 checks not run' displayNl.
   Smalltalk exit: 0].
 "The work directory: a new mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
  tests/interop/out (ignored by git); it is kept."
@@ -99,7 +99,13 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
      kind key , ' as a cell' -> [:t | t newMutable: 'c' value: kind value].
      kind key , ' as a list element' -> [:t | t newList appendLast: kind value].
      kind key , ' in a record attribute''s list' -> [:t | t setRootObject: 'y' value: (PBObject withAll: { 'n' -> { kind value } })].
-     kind key , ' in a record attribute''s map' -> [:t | t setRootObject: 'y' value: (PBObject withAll: { 'n' -> (PBFrozenDict withAssociations: { 'k' -> kind value }) })] } do: [:case |
+     kind key , ' in a record attribute''s map' -> [:t | t setRootObject: 'y' value: (PBObject withAll: { 'n' -> (PBFrozenDict withAssociations: { 'k' -> kind value }) })].
+     "rc6 test_neither_value_is_accepted_nested's four containers, canonical([v]), canonical((1, v)),
+      canonical({'k': v}) and canonical({v: 1}): refused by the canonical form, before any write."
+     kind key , ' in a list' -> [:t | PBCodec canonical: { kind value }].
+     kind key , ' in a tuple' -> [:t | PBCodec canonical: (PBTuple withAll: { 1. kind value })].
+     kind key , ' as a map value' -> [:t | PBCodec canonical: (PBFrozenDict withAssociations: { 'k' -> kind value })].
+     kind key , ' as a map key' -> [:t | PBCodec canonical: (PBFrozenDict withAssociations: { kind value -> 1 })] } do: [:case |
      | expected difference |
      tr := db newTransaction.
      expected := texts at: case key.
@@ -112,7 +118,9 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
  c that: 'rc6 test_unknown_inside_a_container_is_refused'
    is: { refused at: 'UNKNOWN in a record attribute''s list'. refused at: 'UNKNOWN in a record attribute''s map' } equals: #(true true).
  c that: 'rc6 test_neither_value_is_accepted_nested'
-   is: (#('UNKNOWN' 'NO_VALUE') collect: [:k | (refused at: k , ' in a record attribute''s list') and: [refused at: k , ' in a record attribute''s map']])
+   is: (#('UNKNOWN' 'NO_VALUE') collect: [:k |
+     #(' in a list' ' in a tuple' ' as a map value' ' as a map key' ' in a record attribute''s list'
+       ' in a record attribute''s map') allSatisfy: [:w | refused at: k , w]])
    equals: #(true true).
  c that: 'rc6 test_a_root_a_cell_and_a_collection_refuse_them'
    is: (#('UNKNOWN' 'NO_VALUE') collect: [:k | (#(' as a root' ' as a cell' ' as a list element') allSatisfy: [:w | refused at: k , w])])
