@@ -659,12 +659,12 @@ PBTransaction >> setCatalogObject: aName to: anObject
  transaction's pending installs and catalog changes (rc6 _registry_view, review M-6). Unsaved; never the value
  written at commit."
 PBTransaction >> _registryView: aName
-  | state merged |
+  | state merged stored |
   state := installs value.
-  aName = PBRegistryRoots modulesRoot ifTrue: [| listed |
-    listed := PBRegistryRoots modulesIn: objects.
-    merged := PBRegistryMerge mergedModuleList: listed additions: state additions.
-    ^ merged ifNil: [listed]].
+  aName = PBRegistryRoots modulesRoot ifTrue: [
+    stored := PBRegistryRoots modulesIn: objects.
+    merged := PBRegistryMerge mergedModuleList: stored additions: state additions.
+    ^ merged ifNil: [stored]].
   merged := PBRegistryMerge mergedCatalog: (PBRegistryRoots catalogIn: objects) additions: state catalogNew given: #()
     updates: state updates.
   ^ merged ifNil: [PBRegistryRoots catalogIn: objects].

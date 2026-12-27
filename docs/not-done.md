@@ -157,9 +157,11 @@ Not tested, or not proven:
   (phase 4 Task 17; in a cluster too since Task 19). Since phase 5 (Task 5) the 18 types of aliases 22 to 39
   (`PBModuleList`, `PBCatalogEntity` ...), records with parents and record attributes holding `UNKNOWN` or
   `NO_VALUE` are built and written too, byte for byte as rc6 writes them, each segment at the version of its first
-  record (R151; decision P5-26); a commit's attribution is written since Task 6 (decision P5-27), and what writes
-  the rest as the semantic layer does (installs, statements, the `__semanticCatalog` root) is the later tasks of
-  phase 5. `PBResolution` keeps
+  record (R151; decision P5-26); a commit's attribution is written since Task 6 (decision P5-27), module installs,
+  the catalog objects and their updates since Task 7 (decision P5-28: `installModule:`, `setCatalogObject:to:`, the
+  add-if-absent merges of the registry roots and the space's adoption of a committed list), and what writes the
+  rest as the semantic layer does (statements, the `__semanticCatalog` root, so an install of a module with semantic
+  declarations, refused naming Task 8) is the later tasks of phase 5. `PBResolution` keeps
   no linearization cache and no per-name position cache (`proto_db` caches linearizations per context and positions
   per linearization entry, `resolution.py` spec section 9; decision P2-17): each lookup past the own attributes
   computes its linearization and walks it again; a performance matter, not an answer. `proto_db`'s Python-members
@@ -168,7 +170,8 @@ Not tested, or not proven:
   `PBRegistry >> shadowedNames` and read through `at:` (decision P2-19). A semantic session over a transaction reads
   (phase 5, Task 6); its writes, and `PBBoundIntent >> invoke:`, pass the write gate (`PBSemanticWriteGate`,
   decision P5-27), which refuses each with `PBNotSupportedError semanticGateText:task:` until the task of phase 5
-  that ports its check: installs and catalog objects Task 7; create, update, link, unlink Task 9; relate, unrelate,
+  that ports its check (installs and catalog objects pass since Task 7, an install that writes the semantic
+  catalog Task 8); create, update, link, unlink Task 9; relate, unrelate,
   supersede, keys, periods, identity, lineage and version binding Task 10; invoke and invariants Task 11; audit,
   warned and audited rules and the rule and verified-query statements Task 12; notes, extensions, the acceptance
   policy, data extensions and the other statement kinds Task 13; reclassify, declared types and data types Task 14;
@@ -179,7 +182,7 @@ Not tested, or not proven:
   and the registry built from them (Task 4), and resolution through registry names, positions `{k. j}` and super-send
   starts (Task 5), the registry roots and a snapshot's registry (Task 6), and the module spelling with the object view
   (Task 9: module and extension classes, `aSnapshot view:`, `inherited`), and a transaction's registry and views
-  through the space binding with `reloadRegistry:` and the fallback (Task 9a; installs' adoption is phase 5) and the
+  through the space binding with `reloadRegistry:` and the fallback (Task 9a; installs' adoption since phase 5, Task 7) and the
   module `base` (Task 10, `PBBaseModule`) are supported (`base`'s `read_data_file` reads its file since phase 4, Task 21). The tutorial's twelve `erp_*` modules ship (Task 11, `src/protobase/modules/erp_*.st`): their
   declarations, data defaults and methods, with their intents refused through a view until phase 5. A Computed and
   an Aggregate are evaluated when read (phase 3, Tasks 7 and 12b; decision P3-20). Of the method answers, only those the method-answer vectors cover are verified

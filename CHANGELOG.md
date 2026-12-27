@@ -7,6 +7,12 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Installs and catalog updates pass the write gate** (phase 5, Task 7). `installModule:` and
+  `setCatalogObject:to:` no longer answer the gate's `PBNotSupportedError` naming Task 7. `PBBindingTable`'s
+  initializer takes the pending lists (`_setBound:adopted:stale:pending:seq:`). A registry build checks the allowed
+  set for every listed name. `tests/interop/py_rc6_semantic_writes.py --sweep` keeps the caller's `PYTHONPATH` after
+  its own entries, and the semantic replay driver loads the reg7 and reg8 fixture modules.
+
 - **A semantic session over a transaction is made and reads; the semantic writes pass the write gate** (phase 5,
   Task 6; decision P5-27). `PBSemanticSession on: aTransaction` no longer answers `PBNotSupportedError`; its reads
   record in the transaction's read set what rc6 records (R22.semantic). `PBNotSupportedError semanticGateText:`
@@ -35,6 +41,20 @@ towards 0.7.0. Entries are per task, newest first.
   `docs/decisions.md`, section 6.
 
 ### Added
+
+- **Module installs, add-if-absent merges of the registry roots, adoption** (phase 5, Task 7; decision P5-28).
+  `PBTransaction >> installModule:` installs a registry module with the dependencies the list lacks (base first)
+  and makes a catalog object for each registry name it introduces; `installedModules`, `installsPending`,
+  `catalogObject:` and `setCatalogObject:to:` (rc6's checks and texts). At commit the installs merge add-if-absent
+  into `__currentModules` and `__catalog` outside the read set (R37), so concurrent installs of other modules both
+  land, in standalone, group and cluster mode; a union that cannot be built is a retryable `PBConflictError`. The
+  declarations a merge needs are compiled outside the space root (at most 64 rounds), never under it. The space
+  binds the database to the list it committed. `PBModuleDirectory >> allowing:` and `PBObjectSpace class >>
+  storage:directory:` give a space rc6's `modules_allowed`. The write gate enables `#installModule` and
+  `#setCatalogObject`; an install whose commit would write the semantic catalog (a module with semantic
+  declarations) stays refused, naming Task 8. New tests: `tests/unit/registry_install.st`,
+  `tests/unit/registry_install_concurrency.st` (three modes), `tests/interop/st_install_to_py.sh` (both ways with
+  rc6); the fixtures `tests/fixtures/modules/reg_fixtures.st` (rc6's reg7 and reg8 modules).
 
 - **The write gate, sessions over transactions, attributed commits** (phase 5, Task 6; decision P5-27).
   `PBSemanticWriteGate` (`src/protobase/semgate.st`): one constant table of every S5-W write operation, every
