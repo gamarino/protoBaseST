@@ -255,7 +255,14 @@ explicit.
   identity over stored records refuse under those features' gate texts until Tasks 10 and 11; and, stricter than
   rc6 (decision P5-31), a recomposition under the root that adds to a stored type what the call's audit did not
   read (a requirement, a value type, a key, an invariant, a change of identity or of period) is a retryable
-  `PBConflictError`, whose retry audits it, where rc6 commits it unaudited.
+  `PBConflictError`, whose retry audits it, where rc6 commits it unaudited. Entity create, update, link and unlink
+  pass since Task 9 (decision P5-32), with rc6's checks and texts, for every type whose writes reach no feature a
+  later task ports; they deviate from rc6 in two places: *concurrency within one transaction* (rc6 serialises the
+  semantic operations of a transaction under its `_semantic_lock` and makes another thread's commit or abort wait;
+  protoBaseST takes no lock and refuses, with `PBUserError`, another thread's operation, commit or abort while one
+  runs, so the application serialises its own threads or retries), and *no class is needed* (rc6 refuses to create
+  an entity of a type with no Python class in the process; protoBaseST makes the record of any catalog type from the
+  catalog, P5-13, so that refusal does not exist).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its

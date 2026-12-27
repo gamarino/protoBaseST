@@ -424,7 +424,9 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   [Running the programs](README.md#running-the-programs) says what to install
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program links, unlinks or adds a line; the links were written by `build_erp.py`, in
-  Python. Changing a link from Smalltalk comes with writing the model ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+  Python. protoBaseST links and unlinks entities from Smalltalk (`link:role:to:`, `unlink:role:from:`) for a model
+  whose rules it checks; some of the ERP model's rules are not checked yet, so its links are still written in Python
+  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **The agreement's period is not read.** The widget's agreement is valid from 2026-01-01 with no end; reading
   what holds at a given date is chapter M6's subject ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **Two links that state the same fact are not kept in step.** Exercise 2's two routes to a contact are two

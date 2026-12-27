@@ -154,7 +154,11 @@ class Case:
             return None
         if op == "read":
             version = s.get(self.entity(step["target"]))
-            return self.form(s._operations().attribute(version, step["attr"]))
+            answer = self.form(s._operations().attribute(version, step["attr"]))
+            if step.get("sorted") and isinstance(answer, dict) and "members" in answer:
+                # the members of an unordered end, in label order (a set's order is its hash order: never compared)
+                answer["members"].sort(key=lambda member: json.dumps(member, sort_keys=True))
+            return answer
         if op == "cells":
             return len(tr.mutable_names())
         if op == "commit":
@@ -168,7 +172,7 @@ class Case:
                 [MutableObject(self.labels[label]) for label in step["refs"]]))
             return None
         if op in ("query", "snapshot-query"):
-            query = {key: value for key, value in step.items() if key not in ("op", "tx")}
+            query = {key: value for key, value in step.items() if key not in ("op", "tx", "count")}
             frm = query["from"]
             if frm[0] == "via":
                 query["from"] = ["via", ["cell", self.labels[frm[1]]], frm[2]]
@@ -179,6 +183,9 @@ class Case:
                 s.describe("ew.Shop")
             else:
                 rows = s.query(query)["rows"]
+            if step.get("count"):
+                # the number of rows only: which rows a limit without an order keeps is not defined
+                return {"count": len(rows)}
             return {"rows": [self.form(row) for row in rows]}
         if op == "install":
             tr.install_module(step["module"])

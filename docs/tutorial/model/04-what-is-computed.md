@@ -384,8 +384,10 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   [Running the programs](README.md#running-the-programs) says what to install
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program changes a line to watch the total move; the data was written by
-  `build_erp.py`, in Python, and the database moved the totals then. Writing from Smalltalk comes with
-  writing the model ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+  `build_erp.py`, in Python, and the database moved the totals then. protoBaseST writes from Smalltalk too
+  (`create:with:`, `update:with:`, `link:role:to:`), and moves a maintained aggregate as `proto_db` does, for a model
+  whose rules it checks; some of the ERP model's rules are not checked yet, so its data is still written in Python
+  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **A figure written as a Python function is described, never worked out.** protoBaseST refuses to read it,
   naming Python, wherever it is read; only a Python program that loads its module gets the value
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).

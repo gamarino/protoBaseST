@@ -932,6 +932,7 @@ means the same in both languages. `PBTimeoutError` is not protoST's `TimeoutErro
 | `PBValidationError` | An argument or value is refused when written or used |
 | `PBReferenceError` (under `PBValidationError`) | A snapshot or version does not belong to this database |
 | `PBClosedError` (under `PBValidationError`) | The space or storage is closed |
+| `PBConstraintError` (under `PBValidationError`) | A structural rule of the model is broken by a write (rc6's `ProtoConstraintError`, phase 5 Task 9): `constraint` names it (`<type>.<element>.required`, `.cardinality`, `.value_type`), `meaning` says it, `entity` is the cell or nil, `values` the values involved (withheld for a personal or secret field) |
 | `PBDataLayerRefusal` (under `PBValidationError`) | The data extensions and data types in force do not compose over the code layer (`PBStatements compose:into:`; rc6's `DataLayerRefusal`) |
 | `PBUserError` | Misuse: a transaction used after its end, a lock not held |
 | `PBCorruptionError` | Stored data is damaged or malformed |
@@ -2489,12 +2490,35 @@ own key and every feature its write reaches are `#enabled`; a statement operatio
 id that names none) needs every kind of its operation enabled. Every row was `#refused` in Task 6; each later task
 enables its own rows. Enabled: `#installModule` and `#setCatalogObject` (Task 7), and since Task 8 every install,
 the semantic catalog written (`PBSemanticCommit`, decision P5-30); an install check that needs a later task's
-evaluation refuses under that feature's key (`#keys`, `#invariants`, `#relationshipInvariants`, `#identity`).
+evaluation refuses under that feature's key (`#keys`, `#invariants`, `#relationshipInvariants`, `#identity`). Task 9
+enables `#create`, `#update`, `#link`, `#unlink` and the feature `{ #maintainedAggregate }` (decision P5-32, the
+entity writes below): a write over a type that reaches no other refused feature runs; one that reaches an invariant,
+a bound, an enforced enumeration, a key, an end index or another feature still refused is refused with that
+feature's text before it runs (every write of erp_model reaches its invariants, Task 11).
+
+**The entity writes (phase 5, Task 9; decision P5-32).** Through a transaction's session, after the gate:
+
+| Message | Meaning |
+|---|---|
+| `create: aTypeName with: aFields` | Creates an entity of aTypeName (rc6 Operations.create, `entities.py:1578`) and answers its version (`PBEntityVersion`), whose `entity` is the handle of its new cell `'<type>#<32 hex digits>'`. aFields is an Array of Associations (name -> value, in order) or a Dictionary: its fields and its one roles (handles or versions of the session), which are linked both ways. Refused with rc6's class and text: a type the catalog does not describe or retires, a relationship (its atoms are created with relate), a name that is no attribute or role, a computed or maintained attribute, a many end (linked after the creation), a target of another type, a one end of the target already linked, UNKNOWN or NO_VALUE where the field does not declare unknown_allowed (`PBValidationError`), a value of another kind where the value type is enforced, and a required field missing (`PBConstraintError`). An int is widened into a decimal or a float field (rc6 stored_form). A default is never stored; each maintained aggregate starts at 0. |
+| `update: aHandle with: aChanges` | Changes fields of the entity (a handle or a version; rc6 Operations.update, `entities.py:1606`); answers nil. A role (changed with link and unlink), a computed or maintained attribute, an unknown name, absence and value-type refusals as create's; a required field given nil is `PBConstraintError`. Every maintained aggregate the entity is a member of moves by the change of its contribution, owner after owner (rc6 `_propagate`). |
+| `link: aSource role: aRole to: aTarget` | Links the two ends (rc6 Operations.link, `entities.py:1717`); answers nil. A many end gains the member (a list when the end is ordered, else a set) and its maintained aggregates over that end move by the member's contribution; a one end already linked is refused ("unlink it first"), and so is a member already linked. |
+| `unlink: aSource role: aRole from: aTarget` | Undoes a link; what is not linked is refused with rc6's text. |
+
+Each write is one semantic operation of the transaction (`PBTransaction >> _semanticOperation:`, rc6
+semantic_operation): all or nothing (a refusal restores every cell it wrote; its reads stay recorded), nested
+writes of the same thread run in place, and another thread's write, commit or abort while one runs is `PBUserError`
+(protoBaseST refuses rather than waits, decision P5-32); a commit or abort from inside one is refused with rc6's text.
+On success its cells are touched for the commit and the catalog roots are recorded whole. At commit, every touched
+entity must hold its one ends and a member of each `1..*` end (rc6 `_check_cardinality`, `PBConstraintError` "The
+<type> <key or cell> has no <end> (cardinality one)"), then what the transaction's installs add (`checkInstalled:`).
+A record of a catalog type is saved as rc6 saves one of its semantic class (the format-4 envelope; P5-4) and read
+back as an opaque atom of its type name.
 
 | Key | Task | rc6 check |
 |---|---|---|
 | `#installModule`, `#setCatalogObject` (enabled) | 7 | `transactions.py:3694` install_module, `registry.py:1141`, `:1154`; `transactions.py:3922` set_catalog_object; the semantic catalog an install writes: Task 8 (`semantic/store.py:107` merged_model, `transactions.py:4146`) |
-| `#create`, `#update`, `#link`, `#unlink` | 9 | `semantic/entities.py:1578`, `:1606`, `:1717` (Operations) and `semantic/constraints.py:211` check_commit |
+| `#create`, `#update`, `#link`, `#unlink` (enabled) | 9 | `semantic/entities.py:1578`, `:1606`, `:1717` (Operations) and `semantic/constraints.py:211` check_commit |
 | `#relate`, `#unrelate`, `#supersede` | 10 | `semantic/entities.py:1731`, `:1877`, `:1775` and `:1835` link_lineage |
 | `#invoke` | 11 | `semantic/entities.py:2113` Operations.invoke, `semantic/constraints.py:621` requires_error |
 | `#audit` | 12 | `semantic/rules.py:459` audit |
@@ -2502,7 +2526,7 @@ evaluation refuses under that feature's key (`#keys`, `#invariants`, `#relations
 | `#reclassify`, `#proposeType` | 14 | `semantic/entities.py:2017`; `semantic/session.py:357` declare_type |
 | `#proposeMigration`, `#promote`, `#backfill` | 15 | `semantic/session.py:324`, `semantic/migrations.py:1389`; `session.py:1106`, `migrations.py:2072`; `migrations.py:1848` |
 | `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query; 14 data_type; 15 migration; 13 every other kind | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
-| `{ #maintainedAggregate }` | 9 | `semantic/entities.py:1254` _write and _propagate (computed_stored), `:609` |
+| `{ #maintainedAggregate }` (enabled) | 9 | `semantic/entities.py:1254` _write and _propagate (computed_stored), `:609` |
 | `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #versionBinding }`, `{ #endIndex }` | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1266`, `:1700-1706` (index_by) |
 | `{ #invariants }`, `{ #relationshipInvariants }` | 11 | `semantic/constraints.py:203`, `:610` |
 | `{ #warnedRules }`, `{ #auditedRules }` | 12 | `semantic/rules.py:162` commit_reports |

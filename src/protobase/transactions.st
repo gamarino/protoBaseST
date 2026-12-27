@@ -570,14 +570,24 @@ PBTransaction >> _semanticOperation: aBlock
     ^ PBUserError signal: 'Another thread runs a semantic operation of this transaction; protoBaseST refuses a '
       , 'concurrent one rather than waiting for it (decision P5-32)'].
   ok := false.
-  [self _activeState.
-   result := SemanticScope value: self during: aBlock.
-   ok := true]
-    ensure: [| op |
-      op := semanticOperation value.
-      ok ifTrue: [self _semanticSucceeded: op last] ifFalse: [self _undoSemantic: op last].
-      semanticOperation swap: [:current | nil]].
+  "An error that leaves the operation ends it before any outer handler runs (a handler runs before the stack
+   unwinds: run:'s abort, or the caller's own, must find the transaction as it was and the operation over, as rc6's
+   finally clause leaves them); the ensure block ends it otherwise (a non-local return, a success)."
+  [[self _activeState.
+    result := SemanticScope value: self during: aBlock.
+    ok := true]
+     on: Error do: [:e | self _endSemanticOperation: token succeeded: false. e pass]]
+    ensure: [self _endSemanticOperation: token succeeded: ok].
   ^ result.
+
+"End the outermost operation aToken claimed, once: undo its writes, or note its cells as touched, then release the
+ transaction. Nothing when the operation already ended (the error handler ended it before the ensure block runs)."
+PBTransaction >> _endSemanticOperation: aToken succeeded: aBoolean
+  | op |
+  op := semanticOperation value.
+  ((op isKindOf: Array) and: [op first == aToken]) ifFalse: [^ self].
+  aBoolean ifTrue: [self _semanticSucceeded: op last] ifFalse: [self _undoSemantic: op last].
+  semanticOperation value: nil ifCurrent: op.
 
 "Before the outermost semantic operation's first write of the cell aName: remember it as the transaction has it (rc6
  _note_undo). Nothing outside an operation."

@@ -1,6 +1,6 @@
 "EXPECT: m07_2 ok (7 checks)"
-"PENDING: phase 5 Task 9. Remove these two lines when the writes this program sends exist."
-'SKIP: pending phase 5 Task 9' displayNl.
+"PENDING: phase 5 Task 11 (its erp_model writes reach the enforced invariants, refused until Task 11). Remove these two lines when the writes this program sends exist."
+'SKIP: pending phase 5 Task 11' displayNl.
 Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.

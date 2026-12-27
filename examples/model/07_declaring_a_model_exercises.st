@@ -1,7 +1,4 @@
 "EXPECT: m07_x ok (3 checks)"
-"PENDING: phase 5 Task 9. Remove these two lines when the writes this program sends exist."
-'SKIP: pending phase 5 Task 9' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: '../tutorial/_lesson'.
 

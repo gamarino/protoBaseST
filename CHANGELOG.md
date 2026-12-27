@@ -7,6 +7,19 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Entity writes pass the write gate** (phase 5, Task 9; decision P5-32). `create:with:`, `update:with:`,
+  `link:role:to:` and `unlink:role:from:` of a transaction's session no longer answer the gate's
+  `PBNotSupportedError` naming Task 9, and neither does a write that reaches a maintained aggregate; a write that
+  reaches a feature a later task ports is still refused with that feature's text (every write of `erp_model` reaches
+  its invariants, Task 11). `create:with:` answers the new entity's `PBEntityVersion`. `PBEntityRecord >> _saveInto:`
+  saves (P5-4); a saved record reads back as an opaque atom of its type name. `PBMigrations checkInstalled:` signals
+  `PBConstraintError` instead of `PBValidationError`. A session over a transaction that stages installs no longer
+  keeps its schema (a write or query after the transaction's own install reads the installed elements), and a
+  query's `since` that names its base compares the pending catalog with it (rc6 I4). `PBTransaction`'s commit and
+  abort claim the transaction against a running semantic operation, and its initializer makes the semantic
+  operation's atoms. `tests/interop/st_semantic_to_py.sh` check 2 compares a program's own answers and refusals
+  (`<space>.own.json`, `own-refusals.json`) with the recording's.
+
 - **Every install passes the write gate; the semantic catalog is written** (phase 5, Task 8; decision P5-30). An
   install whose commit writes the semantic catalog no longer answers `PBNotSupportedError` naming Task 8:
   `PBSemanticWriteGate class >> semanticInstallText` and `refuseSemanticInstall` are retired, and so is
@@ -50,6 +63,18 @@ towards 0.7.0. Entries are per task, newest first.
   `docs/decisions.md`, section 6.
 
 ### Added
+
+- **Entity create, update, link and unlink** (phase 5, Task 9; decision P5-32). `PBEntityWriter`
+  (`src/protobase/entitywrites.st`) ports rc6's `Operations.create`, `update` and `link` with their checks and the
+  maintained aggregates they move; `PBConstraints` gains `checkValueType:element:type:model:where:cell:`,
+  `checkAbsence:element:type:where:`, `requiredMissing:values:names:`, `missingRequired:type:text:cell:`,
+  `checkCommit:` and `checkCardinality:cell:model:reader:` (rc6's commit cardinality check); `PBConstraintError`
+  (rc6's `ProtoConstraintError`, with `constraint`, `meaning`, `entity` and `values`);
+  `PBMigrations valueTypeRefusal:element:type:where:cell:`; `PBTransaction >> _semanticOperation:` (one operation
+  at a time, all or nothing). Tests: `tests/unit/entity_writes.st` and `tests/unit/entity_writes_concurrency.st`, whose
+  cases (`tests/fixtures/entity_write_cases.json`, module `ew_base`) run on both sides
+  (`tests/unit/_entitycases.st`, `tests/interop/py_rc6_entity_writes.py`) and are compared step by step;
+  `tests/unit/semantic_tx_reads.st` gains the semantic-update variant of its five rc6 read rows.
 
 - **The semantic catalog written on install** (phase 5, Task 8; decision P5-30). `PBSemanticCommit`
   (`src/protobase/semcommit.st`): `prepareInstall:registry:stored:` composes, at the `installModule:` call and

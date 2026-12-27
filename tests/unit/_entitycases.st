@@ -197,7 +197,7 @@ EntityCases class >> snake: aSymbol
 EntityCases >> query: aStep
   | tree from |
   tree := Dictionary new.
-  aStep keysAndValuesDo: [:k :v | (#('op' 'tx') includes: k) ifFalse: [tree at: k put: v]].
+  aStep keysAndValuesDo: [:k :v | (#('op' 'tx' 'count') includes: k) ifFalse: [tree at: k put: v]].
   from := tree at: 'from'.
   from first = 'via' ifTrue: [tree at: 'from' put: { 'via'. { 'cell'. self cellOf: (from at: 2) }. from at: 3 }].
   ^ tree.
@@ -220,9 +220,14 @@ EntityCases >> step: aStep
   op = 'unlink' ifTrue: [
     s unlink: (self entity: (aStep at: 'source')) role: (aStep at: 'role') from: (self entity: (aStep at: 'target')).
     ^ nil].
-  op = 'read' ifTrue: [| reader |
+  op = 'read' ifTrue: [| reader answer |
     reader := PBEntityReader on: s.
-    ^ self form: (reader attribute: (aStep at: 'attr') of: (reader versionAt: (self cellOf: (aStep at: 'target'))))].
+    answer := self form: (reader attribute: (aStep at: 'attr') of: (reader versionAt: (self cellOf: (aStep at: 'target')))).
+    "The members of an unordered end, in label order (a set's order is its hash order: never compared)."
+    ((aStep at: 'sorted' ifAbsent: [false]) == true and: [(answer isKindOf: Dictionary) and: [answer includesKey: 'members']])
+      ifTrue: [answer at: 'members' put: ((answer at: 'members') asArray
+        asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].
+    ^ answer].
   op = 'cells' ifTrue: [^ tr mutableNames size].
   op = 'commit' ifTrue: [tr commit. ^ 'committed'].
   op = 'report' ifTrue: [tr setRootObject: 'report' value: (tr newObject: { 'done' -> true }). ^ nil].
@@ -231,9 +236,11 @@ EntityCases >> step: aStep
     (aStep at: 'refs') do: [:label | list := list appendLast: (PBMutableObject name: (self cellOf: label))].
     tr setRootObject: (aStep at: 'name') value: list.
     ^ nil].
-  op = 'query' ifTrue: [
-    ^ Dictionary new at: 'rows' put: (((s query: (self query: aStep)) at: 'rows') collect: [:row | self form: row]) asArray;
-      yourself].
+  op = 'query' ifTrue: [| rows |
+    rows := (s query: (self query: aStep)) at: 'rows'.
+    "The number of rows only: which rows a limit without an order keeps is not defined."
+    (aStep at: 'count' ifAbsent: [false]) == true ifTrue: [^ Dictionary new at: 'count' put: rows size; yourself].
+    ^ Dictionary new at: 'rows' put: (rows collect: [:row | self form: row]) asArray; yourself].
   op = 'snapshot-query' ifTrue: [| sn rows |
     sn := (db snapshotAt: tr snapshotRef) semanticSession.
     sn describe: 'ew.Shop'.

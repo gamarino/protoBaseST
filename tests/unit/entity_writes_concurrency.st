@@ -1,4 +1,4 @@
-"EXPECT: ok 13"
+"EXPECT: ok 18"
 "The entity writes of phase 5, Task 9 under concurrency: two transactions that write one cell conflict at commit as
  rc6's do (the conflict text and unit compared exactly), and a semantic operation records what rc6's records (the
  cells it reads and the three catalog roots whole, transactions.py semantic_operation :3469). The cases run on both
@@ -11,10 +11,42 @@
  commit or abort while it runs is refused (PBUserError) rather than made to wait; an operation nested in one of the
  same thread runs in place, and a commit or abort from inside an operation is refused with rc6's text, the
  transaction left active. These checks hold an operation open on the main thread and send the competing request from
- an actor, whose answer the main thread waits for: they are ordered by the wait, never by time."
+ an actor, whose answer the main thread waits for: they are ordered by the wait, never by time.
+
+ Last, the concurrency cases and the write cases run in the group and cluster modes, each compared with rc6's."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
+Import from: '_group_mode'.
+Import from: '_cluster_commit'.
+
+"The cases in the group mode (a filler commit first in every round, _group_mode.st) and in the cluster mode (node n0
+ of a three-node in-process cluster, CommitKit of _cluster_commit.st, every transaction through n0): the same
+ outcomes as in the standalone mode, which are rc6's."
+GroupModeSpace subclass: #EntityGroupSpace.
+EntityCases subclass: #EntityGroupCases.
+EntityGroupCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
+  space := EntityGroupSpace storage: (PBFileStorage path: aPath).
+  space newDatabase: 'filler'.
+  db := space newDatabase: aDatabaseName.
+  db run: [:t | t installModule: aModuleName].
+  txs := Dictionary new.
+  labels := OrderedCollection new.
+  ^ self.
+EntityCases subclass: #EntityClusterCases instanceVariableNames: 'kit'.
+EntityClusterCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
+  aPath asFileReference ensureCreateDirectory.
+  kit := CommitKit ids: #('n0' 'n1' 'n2') dir: aPath asFileReference
+    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  kit openAll.
+  space := kit space: 'n0'.
+  db := space newDatabase: aDatabaseName.
+  db run: [:t | t installModule: aModuleName].
+  txs := Dictionary new.
+  labels := OrderedCollection new.
+  ^ self.
+EntityClusterCases >> close
+  kit shutdown.
 
 Object subclass: #Competitor.
 
@@ -22,7 +54,7 @@ Object subclass: #Competitor.
 Competitor >> run: aBlock
   ^ [aBlock value. 'no error'] on: Error do: [:e | e return: { e class name. e messageText }].
 
-| c scratch tree refusal cases mine theirs space db tr s other inner later |
+| c scratch tree refusal cases mine theirs writes space db tr s other inner later |
 c := Check new.
 refusal := [:aBlock | [aBlock value. 'no error'] on: Error do: [:e | e return: { e class name. e messageText }]].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
@@ -76,14 +108,17 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/undo').
        s create: 'ew.Tag' with: { 'name' -> 'gone' }.
        s create: 'ew.Tag' with: { 'code' -> 1 }]]. tr mutableNames size = db newTransaction mutableNames size }
    equals: { { #PBConstraintError. 'create(''ew.Tag''): ''ew.Tag'' has the required fields [''name''] with no value; required fields are given at creation' }. true }.
- tr abort]
+ tr abort.
+ c that: 'a refused write inside run: reaches run:''s handler with the operation already ended, so its abort runs and the refusal is the write''s (an Error handler runs before the stack unwinds)'
+   is: (refusal value: [db run: [:t | t semanticSession create: 'ew.Tag' with: { 'code' -> 1 }]])
+   equals: { #PBConstraintError. 'create(''ew.Tag''): ''ew.Tag'' has the required fields [''name''] with no value; required fields are given at creation' }]
   ensure: [space close].
 
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  c report = 'ok 9' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report = 'ok 10' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 4 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 8 checks not run' displayNl.
   Smalltalk exit: 0].
 
 "=== the cases, each step's outcome compared with rc6's ==="
@@ -96,4 +131,12 @@ c that: 'rc6 ran the cases of the group concurrency' is: (theirs notNil and: [th
   b := (theirs ifNil: [#()]) detect: [:x | x first = name] ifNone: [{ name. #('<missing>') }].
   c that: 'every step of the case ' , name , ' answers or refuses as rc6''s does'
     is: (EntityCases differences: { a } from: { b }) equals: #()].
+"=== the concurrency cases and the write cases (entity_writes.st's group 'writes') in the group and cluster modes ==="
+writes := EntityCases rc6: cases group: 'writes'.
+{ 'group' -> EntityGroupCases. 'cluster' -> EntityClusterCases } do: [:mode |
+  { 'concurrency' -> theirs. 'writes' -> writes } do: [:group | | modal |
+    modal := mode value run: cases group: group key in: tree , '/' , mode key , '-' , group key.
+    c that: 'every step of every ' , group key , ' case answers or refuses as rc6''s does [' , mode key , ']'
+      is: ((group value notNil and: [group value size = modal size])
+        ifTrue: [EntityCases differences: modal from: group value] ifFalse: [#('rc6 ran no cases')]) equals: #()]].
 c report displayNl.

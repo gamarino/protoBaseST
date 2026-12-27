@@ -1,10 +1,11 @@
 # M7. Declaring a model in Smalltalk
 
-> **Status:** draft. protoBaseST does not write the model yet: the programs of this chapter skip until it
-> does, and no figure below has been run. Where a figure repeats `proto_db`'s own tutorial, it is the one
+> **Status:** draft. protoBaseST writes entities of a kind whose rules it checks: example 1, example 3 and the
+> exercises run, and their figures are checked. Example 2 writes ERP data whose rules protoBaseST does not check yet,
+> so it skips, and its figures have not been run. Where a figure repeats `proto_db`'s own tutorial, it is the one
 > Python gives.
 
-<!-- pending: phase 5 (protoBaseST 0.7.0); the programs of this chapter skip until then -->
+<!-- pending: phase 5 Task 11 (protoBaseST 0.7.0); example 2 skips until then (its writes reach the ERP model's invariants) -->
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · previous:
 [M6, History](06-history.md) · next: [M8](08-modules-and-extension.md).
