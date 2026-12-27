@@ -165,6 +165,15 @@ PBSemanticSession >> _checkReadable
   tr isNil ifFalse: [tr _activeState].
   ^ self.
 
+"aBlock's value as one session read (decision P5-32): over a transaction, a shared claim of it for the whole call
+ (PBTransaction >> _reading:), so no operation, raw write, commit or abort of another thread runs in its middle, as
+ rc6's transaction lock holds it for a session call; over a snapshot, aBlock's value."
+PBSemanticSession >> _reading: aBlock
+  | tr |
+  tr := self transaction.
+  tr isNil ifTrue: [^ aBlock value].
+  ^ tr _reading: aBlock.
+
 "Record, in the read set of a transaction's session, the unit the notes of the entity of the cell aCellName
  depend on (rc6 _notes_unit; PBTransaction >> _recordNotesOf:); nothing for a snapshot's."
 PBSemanticSession >> _recordNotesOf: aCellName
@@ -249,12 +258,15 @@ PBSemanticSession >> _schemaBuiltBy: aBlock
 "=== reading ========================================================================================="
 
 PBSemanticSession >> catalog
-  ^ PBCatalogItems copy: self _verified.
+  ^ self _reading: [
+  ^ PBCatalogItems copy: self _verified.]
 
 PBSemanticSession >> describe: aTypeName
-  ^ self describe: aTypeName qualifiers: nil.
+  ^ self _reading: [
+  ^ self describe: aTypeName qualifiers: nil.]
 
 PBSemanticSession >> describe: aTypeName qualifiers: aQualifiers
+  ^ self _reading: [
   | found model view described lin migrations |
   found := self _view: aQualifiers.
   model := found first.
@@ -284,7 +296,7 @@ PBSemanticSession >> describe: aTypeName qualifiers: aQualifiers
       (pair value includesKey: rule) ifTrue: [shown at: (constraint at: 'name') put: (pair value at: rule)]].
     shown isEmpty ifFalse: [described at: pair key put: shown]].
   (self _truthy: aQualifiers) ifTrue: [self _markNotComputed: described].
-  ^ described.
+  ^ described.]
 
 "Mark, in the qualified description aDescribed, each attribute a qualified defined concept composed (one stored
  before such statements were refused, D101) with not_computed (_mark_not_computed)."
@@ -301,6 +313,7 @@ PBSemanticSession >> _markNotComputed: aDescribed
  name }, a step the catalog does not declare on that type) on that type, one of its supertypes or one of its
  subtypes, or nil (session.py _qualified_subject, D101): the reason a query refusing that step gives."
 PBSemanticSession >> qualifiedSubject: anUndeclared
+  ^ self _reading: [
   | base name model entities related |
   anUndeclared isNil ifTrue: [^ nil].
   base := anUndeclared first.
@@ -315,10 +328,11 @@ PBSemanticSession >> qualifiedSubject: anUndeclared
     concept := subject copyFrom: dot + 1 to: subject size.
     (concept = name and: [(entities includesKey: owner) and: [(related includes: owner)
         or: [(PBComposition subtypesOf: owner in: model) includes: base]]]) ifTrue: [^ subject]].
-  ^ nil.
+  ^ nil.]
 
 PBSemanticSession >> statementView: aQualifiers
-  ^ (self _view: aQualifiers) last.
+  ^ self _reading: [
+  ^ (self _view: aQualifiers) last.]
 
 "{ the catalog model of the view aQualifiers (the verified catalog when there are none). what the statements say in
  it, notes, conflicts and hidden_labels } (_view)."
@@ -344,7 +358,8 @@ PBSemanticSession >> _view: aQualifiers
 "The English sentences that say what the roles, lifecycles and rules of aTypeName state in the view of the
  session's catalog (rc6's session.verbalization with no qualifiers): derived on every call, never stored."
 PBSemanticSession >> verbalization: aTypeName
-  ^ self verbalization: aTypeName qualifiers: nil.
+  ^ self _reading: [
+  ^ self verbalization: aTypeName qualifiers: nil.]
 
 "The same in the view aQualifiers (nil: none): verbalize.py verbalize over (_view: aQualifiers) first. The roles (the
  attributes with a target, then the roles), each 'Each <owner> has <quantity> <role>: <a|an> <target>.'; then each
@@ -353,7 +368,8 @@ PBSemanticSession >> verbalization: aTypeName
  name. A role whose cardinality has no quantity is PBValidationError with rc6's text. English is the one language
  of rc6's templates; no other is offered."
 PBSemanticSession >> verbalization: aTypeName qualifiers: aQualifiers
-  ^ self class verbalize: (self _view: aQualifiers) first type: aTypeName language: 'en'.
+  ^ self _reading: [
+  ^ self class verbalize: (self _view: aQualifiers) first type: aTypeName language: 'en'.]
 
 "verbalize.py verbalize: the sentences of aTypeName in the catalog model aModel, in aLanguage; English ('en') is
  the one language of rc6's templates, any other PBValidationError with rc6's text."
@@ -435,15 +451,17 @@ PBSemanticSession class >> _lifecycle: aField owner: anOwner
   ^ 'Each ' , anOwner , '''s ' , (aField at: 'name') , ' changes from ' , (', and from ' join: steps) , final , '.'.
 
 PBSemanticSession >> verifiedQueriesOf: aTypeName
+  ^ self _reading: [
   ((self _verified at: 'entities') includesKey: aTypeName) ifFalse: [
     ^ PBValidationError signal: 'The semantic catalog describes no type ' , (PBCatalogModel repr: aTypeName)].
-  ^ PBStatements verifiedQueriesOf: aTypeName in: self _statementItems.
+  ^ PBStatements verifiedQueriesOf: aTypeName in: self _statementItems.]
 
 "rc6's statements(subject=, kind=, status=) over a snapshot (session.py :1215): the version's stored statements in
  commit order, those with the given subject, kind and status (nil for any), each rc6's statement view
  (statements.py statement_view :1814): every field of the record but ext, an absent one nil, qualifiers an empty
  map and evidence an empty Array when absent. A snapshot has no pending statements."
 PBSemanticSession >> statementsAbout: aSubjectOrNil kind: aKindOrNil status: aStatusOrNil
+  ^ self _reading: [
   | out |
   out := OrderedCollection new.
   (PBStatements _sorted: self _statementItems by: [:item | PBStatements _order: item]) do: [:item |
@@ -451,7 +469,7 @@ PBSemanticSession >> statementsAbout: aSubjectOrNil kind: aKindOrNil status: aSt
         and: [(aKindOrNil isNil or: [(item at: 'kind' ifAbsent: [nil]) = aKindOrNil])
         and: [aStatusOrNil isNil or: [(item at: 'status' ifAbsent: [nil]) = aStatusOrNil]]])
       ifTrue: [out add: (self class statementView: item)]].
-  ^ out asArray.
+  ^ out asArray.]
 
 PBSemanticSession class >> statementView: anItem
   | view |
@@ -466,9 +484,11 @@ PBSemanticSession class >> statementView: anItem
   ^ view.
 
 PBSemanticSession >> listEntities
-  ^ self listEntities: nil.
+  ^ self _reading: [
+  ^ self listEntities: nil.]
 
 PBSemanticSession >> listEntities: aFilter
+  ^ self _reading: [
   | needle entities out |
   (aFilter isNil or: [PBStatements _isText: aFilter]) ifFalse: [
     ^ PBUserError signal: 'The filter of list_entities is a str or None, not ' , (PBCatalogModel pyTypeName: aFilter)].
@@ -492,7 +512,7 @@ PBSemanticSession >> listEntities: aFilter
             at: 'label' put: (label isNil ifTrue: [nil] ifFalse: [PBStatements _dictOf: label]);
             at: 'meaning' put: (entity at: 'meaning' ifAbsent: [nil]).
           out add: row]]].
-  ^ out asArray.
+  ^ out asArray.]
 
 "Python's str.casefold of aString, the full Unicode case folding of every code point (PBCaseFolding, a table
  generated from the rc6 venv's Python, casefolding.st): Greek, Cyrillic, Latin Extended and the foldings longer
@@ -501,22 +521,25 @@ PBSemanticSession class >> casefold: aString
   ^ PBCaseFolding casefold: aString.
 
 PBSemanticSession >> version
+  ^ self _reading: [
   | out |
   self _checkReadable.
   out := PBItemMap new.
   out at: 'number' put: snapshot version; at: 'ref' put: snapshot ref base64Encoded.
-  ^ out.
+  ^ out.]
 
 "=== the report roots (atoms.py audit_reports, write_reports, _report_table) ========================="
 
 PBSemanticSession >> reports
+  ^ self _reading: [
   self _checkReadable.
-  ^ self class reportTable: (snapshot getRootObject: self class reportsRoot) root: self class reportsRoot kind: 'audit'.
+  ^ self class reportTable: (snapshot getRootObject: self class reportsRoot) root: self class reportsRoot kind: 'audit'.]
 
 PBSemanticSession >> writeReports
+  ^ self _reading: [
   self _checkReadable.
   ^ self class reportTable: (snapshot getRootObject: self class writeReportsRoot) root: self class writeReportsRoot
-    kind: 'commit'.
+    kind: 'commit'.]
 
 "The reports of aTable, the value of the report root aRoot (nil: none), as rule -> report, each a PBItemMap of its
  required fields and violators (an Array), ext left out (_report_table_value, _report_table). An entry that is not a
@@ -581,7 +604,8 @@ PBSemanticSession class >> _corrupt: aRoot detail: aDetail
 "=== rules ==========================================================================================="
 
 PBSemanticSession >> ruleName: aTypeName constraint: aConstraint
-  ^ self class ruleName: aTypeName constraint: aConstraint.
+  ^ self _reading: [
+  ^ self class ruleName: aTypeName constraint: aConstraint.]
 
 PBSemanticSession class >> ruleName: aTypeName constraint: aConstraint
   ^ (aConstraint at: 'inherited_from' ifAbsent: [aTypeName]) , '.' , (aConstraint at: 'name').

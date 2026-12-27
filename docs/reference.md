@@ -2507,8 +2507,14 @@ feature's text before it runs (every write of erp_model reaches its invariants, 
 
 Each write is one semantic operation of the transaction (`PBTransaction >> _semanticOperation:`, rc6
 semantic_operation): all or nothing (a refusal restores every cell it wrote; its reads stay recorded), nested
-writes of the same thread run in place, and another thread's write, commit or abort while one runs is `PBUserError`
-(protoBaseST refuses rather than waits, decision P5-32); a commit or abort from inside one is refused with rc6's text.
+writes of the same thread run in place (an operation of one transaction inside one of another too), and every call
+of another thread while one runs (a write, a raw `setMutable:`, `newMutable:` or `removeMutable:`, a read, a session
+read, a commit, an abort) is `PBUserError`: rc6 makes it wait, protoBaseST refuses it (decision P5-32), so the outcome
+is rc6's or a refusal. A session read (every public read of `PBSemanticSession` and `PBEntityReader`) holds the
+transaction for its whole call the same way: an operation, raw write, commit or abort of another thread is refused
+until it returns. A commit or abort from inside an operation is refused with rc6's text; an error that leaves an
+operation ends it before an outer handler runs, and a handler that resumes the error does not resume the operation.
+A commit claims the transaction before its semantic checks, so no write lands between them and the commit.
 On success its cells are touched for the commit and the catalog roots are recorded whole. At commit, every touched
 entity must hold its one ends and a member of each `1..*` end (rc6 `_check_cardinality`, `PBConstraintError` "The
 <type> <key or cell> has no <end> (cardinality one)"), then what the transaction's installs add (`checkInstalled:`).

@@ -1055,12 +1055,14 @@ PBSemanticDiagnosis class >> refuseBeforeReading: aTree session: aSession keep: 
  reading and the unit findings (PBSemanticDiagnosis unitFindings:session:) are the answer's 'diagnostics', absent
  when there is none."
 PBSemanticSession >> query: aTree members: aBoolean
-  ^ self query: aTree members: aBoolean selection: nil policy: nil units: true.
+  ^ self _reading: [
+  ^ self query: aTree members: aBoolean selection: nil policy: nil units: true.]
 
 "The same for the agent interface (session.py _query :817; plan Task 18): aSelectionOrNil and aPolicyOrNil as
  PBSemanticQueryEngine >> query:members:selection:policy: takes them, and withUnits false leaves the unit findings
  out (the agent's checked mode has them already)."
 PBSemanticSession >> query: aTree members: aBoolean selection: aSelectionOrNil policy: aPolicyOrNil units: withUnits
+  ^ self _reading: [
   | tree warnings answer |
   PBSemanticQueryEngine check: aTree.
   tree := self _dated: aTree.
@@ -1070,22 +1072,24 @@ PBSemanticSession >> query: aTree members: aBoolean selection: aSelectionOrNil p
     policy: aPolicyOrNil.
   withUnits ifTrue: [warnings addAll: (PBSemanticDiagnosis unitFindings: tree session: self)].
   warnings isEmpty ifFalse: [answer at: 'diagnostics' put: warnings asArray].
-  ^ answer.
+  ^ answer.]
 
 "session.py check_declared :832: refuse aTree as query: refuses it before reading anything (its shape, what it names
  that the catalog does not declare, a since that names no version in the history of the version read, a valid_at of
  another kind than a period it reads); nothing is read but the catalog and the history."
 PBSemanticSession >> checkDeclared: aTree
+  ^ self _reading: [
   | tree |
   PBSemanticQueryEngine check: aTree.
   tree := self _dated: aTree.
   (PBSemanticQueryEngine on: self) checkDeclared: tree.
-  (tree includesKey: 'since') ifTrue: [self _sinceVersion: (tree at: 'since')].
+  (tree includesKey: 'since') ifTrue: [self _sinceVersion: (tree at: 'since')].]
 
 "rc6's diagnose(session, tree): the findings of the well-formed query aTree (PBSemanticDiagnosis)."
 PBSemanticSession >> diagnose: aTree
+  ^ self _reading: [
   PBSemanticQueryEngine check: aTree.
-  ^ PBSemanticDiagnosis diagnose: aTree session: self.
+  ^ PBSemanticDiagnosis diagnose: aTree session: self.]
 
 "The rule caveats of aTree over members of aTypes (rules.py query_caveats), for the engine."
 PBSemanticSession >> _ruleCaveats: aTree types: aTypes model: aModel

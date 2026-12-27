@@ -1,5 +1,6 @@
 """The crossed write scenario of phase 5, Task 9: entity create, update, link and unlink over ``ew_base`` (the
-module of this directory), with refused writes among them, as a chapter script is written (one MemoryStorage space,
+module of this directory, and ew_late, which adds maintained aggregates to types with entities), with refused writes
+among them, as a chapter script is written (one MemoryStorage space,
 kept on disk by the recorder as mem-1).
 
 Recorded under proto_db v2.0.0rc6 by ``tests/interop/py_rc6_semantic_writes.py task9_entity_writes DIR`` (a task
@@ -19,6 +20,7 @@ from proto_db.errors import ProtoDBError
 from proto_db.semantic import semantic
 
 import ew_base  # noqa: F401 - declares the registry module ew_base
+import ew_late  # noqa: F401 - declares the registry module ew_late
 
 ITEMS = {"from": ["extent", "ew.Item"], "order_by": [[["attr", "label"], "asc"]]}
 SHOPS = {"from": ["extent", "ew.Shop"], "order_by": [[["attr", "name"], "asc"]]}
@@ -81,5 +83,16 @@ refused(lambda: s.create("ew.Item", label="gear", colour="red"))
 refused(lambda: s.create("ew.Nope", name="x"))
 refused(lambda: s.link(nut, "shop", main))
 s.create("ew.Tag", name="kept", code=7)
+tr.commit()
+read(db)
+
+# 4. a late module adds maintained aggregates to types that have entities (rc6 I1): the first write that moves one
+#    seeds it by one evaluation (create, link), a member's change of contribution seeds it settled (update)
+db.run(lambda tr: tr.install_module("ew_late"))
+tr = db.new_transaction()
+s = semantic(tr)
+gear = s.create("ew.Item", label="gear", qty=1, shop=main)
+s.link(gear, "maker", acme)
+s.update(nut, active=True)
 tr.commit()
 read(db)

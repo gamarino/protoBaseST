@@ -64,3 +64,22 @@ EwTag class >> typeName ^ 'ew.Tag'.
 EwTag class >> descriptors
   ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'required' -> true }.
       PBFieldDescriptor named: 'code' type: 'int' }.
+
+"ew_late (depends on ew_base; phase 5, Task 9 fix round 1): the Smalltalk version of
+ tests/interop/rc6_entity_modules/ew_late.py. It adds maintained aggregates to types that already have entities when
+ it is installed (rc6 acme_late_count): ew.Shop active_count, the number of its active items; ew.Maker made_count,
+ the number of its items."
+PBModule subclass: #EwLateModule.
+EwLateModule class >> moduleName ^ 'ew_late'.
+EwLateModule class >> depends ^ #('ew_base').
+EwLateModule class >> extensions ^ { EwLateShop. EwLateMaker }.
+
+PBExtension subclass: #EwLateShop.
+EwLateShop class >> typeName ^ 'ew.Shop'.
+EwLateShop class >> descriptors
+  ^ { PBAggregateDescriptor named: 'active_count' with: { 'over' -> 'items'. 'where' -> 'active'. 'count' -> true. 'maintained' -> true } }.
+
+PBExtension subclass: #EwLateMaker.
+EwLateMaker class >> typeName ^ 'ew.Maker'.
+EwLateMaker class >> descriptors
+  ^ { PBAggregateDescriptor named: 'made_count' with: { 'over' -> 'made'. 'count' -> true. 'maintained' -> true } }.

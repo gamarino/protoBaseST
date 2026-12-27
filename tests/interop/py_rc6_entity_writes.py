@@ -152,6 +152,10 @@ class Case:
             method = s.link if op == "link" else s.unlink
             method(self.entity(step["source"]), step["role"], self.entity(step["target"]))
             return None
+        if op == "stored":
+            # the value the cell's record stores for the attribute, or {"absent": true} (rc6 _own)
+            own = tr.get_mutable(self.labels[step["target"]])._own
+            return {"absent": True} if step["attr"] not in own else self.form(own[step["attr"]])
         if op == "read":
             version = s.get(self.entity(step["target"]))
             answer = self.form(s._operations().attribute(version, step["attr"]))

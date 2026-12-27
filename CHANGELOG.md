@@ -15,9 +15,12 @@ towards 0.7.0. Entries are per task, newest first.
   saves (P5-4); a saved record reads back as an opaque atom of its type name. `PBMigrations checkInstalled:` signals
   `PBConstraintError` instead of `PBValidationError`. A session over a transaction that stages installs no longer
   keeps its schema (a write or query after the transaction's own install reads the installed elements), and a
-  query's `since` that names its base compares the pending catalog with it (rc6 I4). `PBTransaction`'s commit and
-  abort claim the transaction against a running semantic operation, and its initializer makes the semantic
-  operation's atoms. `tests/interop/st_semantic_to_py.sh` check 2 compares a program's own answers and refusals
+  query's `since` that names its base compares the pending catalog with it (rc6 I4). `PBTransaction`'s initializer
+  makes the atom of its touched cells. The claim of a transaction is part of its state (`PBTxState claim`): while a
+  semantic operation runs, every call of another thread (raw writes, reads, session reads, commit, abort) is refused
+  in its own swap; a session read holds the transaction for its whole call; a commit claims it before its semantic
+  checks; the claim is released in every case; a resumed error does not resume an ended operation; operations of two
+  transactions nest. `tests/interop/st_semantic_to_py.sh` check 2 compares a program's own answers and refusals
   (`<space>.own.json`, `own-refusals.json`) with the recording's.
 
 - **Every install passes the write gate; the semantic catalog is written** (phase 5, Task 8; decision P5-30). An

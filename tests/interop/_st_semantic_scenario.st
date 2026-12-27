@@ -17,7 +17,7 @@
  refused ({write, class, text}: the recording's write label, protoBaseST's class name, the text). Check 2 of
  st_semantic_to_py.sh compares both with the recording's, ids mapped, and fails a written scenario that gives
  neither. The writer of the task scenario task9_entity_writes (Task 9: create, update, link, unlink, five refused
- writes, nine reads) is below; no chapter scenario has a writer yet: each also makes writes that Task 9 does not
+ writes, a late module's maintained aggregates seeded, thirteen reads) is below; no chapter scenario has a writer yet: each also makes writes that Task 9 does not
  enable (statements, rules and reports, migrations, data modules and notes, relationships, identity and valid time,
  and the features of their models), which protoBaseST refuses (PBSemanticWriteGate, decision P5-2) until the task
  that ports rc6's checks behind them enables them. Meanwhile:
@@ -77,7 +77,7 @@ Task9Scenario >> refused: aWrite as: aBlock
   refusal isNil ifTrue: [^ PBUnexpectedError signal: 'a write the scenario expects refused was accepted'].
   refusals add: refusal.
 Task9Scenario >> writeInto: aDirectory
-  | space tr s north main annex bolt nut acme |
+  | space tr s north main annex bolt nut acme gear |
   json := (Import from: 'json') JSON.
   own := OrderedCollection new.
   refusals := OrderedCollection new.
@@ -118,6 +118,16 @@ Task9Scenario >> writeInto: aDirectory
    self refused: 'create' as: [s create: 'ew.Nope' with: { 'name' -> 'x' }].
    self refused: 'link' as: [s link: nut role: 'shop' to: main].
    s create: 'ew.Tag' with: { 'name' -> 'kept'. 'code' -> 7 }.
+   tr commit.
+   self read.
+   "4. a late module adds maintained aggregates to types that have entities (rc6 I1): the first write that moves one
+    seeds it by one evaluation (create, link), a member's change of contribution seeds it settled (update)"
+   db run: [:t | t installModule: 'ew_late'].
+   tr := db newTransaction.
+   s := tr semanticSession.
+   gear := s create: 'ew.Item' with: { 'label' -> 'gear'. 'qty' -> 1. 'shop' -> main }.
+   s link: gear role: 'maker' to: acme.
+   s update: nut with: { 'active' -> true }.
    tr commit.
    self read]
     ensure: [space close].

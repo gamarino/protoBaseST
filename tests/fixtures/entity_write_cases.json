@@ -1,5 +1,5 @@
 {
-  "about": "The entity-write cases of phase 5, Task 9, over the module ew_base (tests/interop/rc6_entity_modules/ew_base.py, tests/fixtures/modules/entity_fixtures.st). One interpreter on each side runs them: tests/interop/py_rc6_entity_writes.py (proto_db v2.0.0rc6) and tests/unit/_entitycases.st (protoBaseST); the outcome of every step is compared exactly. Each case runs in a new database 'ew' of a new memory space with ew_base installed and committed. A step runs in the transaction named by its 'tx' ('main' unless given), begun at the first step that names it and again after its commit or abort. Values: JSON literals, {'decimal'|'date': text}, {'unknown': true}, {'no_value': true}, {'ref': label} for the entity a step labelled, {'cell': text} for a handle of that name, {'raw': value} for a value given where an entity is expected. A cell name in an outcome is replaced by '<label>'. A query with 'count' answers its number of rows only (which rows a limit without an order keeps is not defined). A read with 'sorted' answers the members of an unordered end in label order (a set's iteration order is its hash order, never compared). A case may name its 'database', the 'module' installed in it and the 'source' file of rc6's tests/unit/semantic_modules that declares that module (default 'ew' and ew_base). Steps beyond the writes and reads: install {module}, installed (the transaction's installed modules, sorted), element {type, name, key} (a key of a catalog element), engine-with {target, with} (an engine write of a record's state, rc6 set_mutable of with_; a {'list': labels} value a new list of handles).",
+  "about": "The entity-write cases of phase 5, Task 9, over the module ew_base (tests/interop/rc6_entity_modules/ew_base.py, tests/fixtures/modules/entity_fixtures.st). One interpreter on each side runs them: tests/interop/py_rc6_entity_writes.py (proto_db v2.0.0rc6) and tests/unit/_entitycases.st (protoBaseST); the outcome of every step is compared exactly. Each case runs in a new database 'ew' of a new memory space with ew_base installed and committed. A step runs in the transaction named by its 'tx' ('main' unless given), begun at the first step that names it and again after its commit or abort. Values: JSON literals, {'decimal'|'date': text}, {'unknown': true}, {'no_value': true}, {'ref': label} for the entity a step labelled, {'cell': text} for a handle of that name, {'raw': value} for a value given where an entity is expected. A cell name in an outcome is replaced by '<label>'. A query with 'count' answers its number of rows only (which rows a limit without an order keeps is not defined). A stored {target, attr} step answers the value the cell's record stores, or {'absent': true}. A read with 'sorted' answers the members of an unordered end in label order (a set's iteration order is its hash order, never compared). A case may name its 'database', the 'module' installed in it and the 'source' file of rc6's tests/unit/semantic_modules that declares that module (default 'ew' and ew_base). Steps beyond the writes and reads: install {module}, installed (the transaction's installed modules, sorted), element {type, name, key} (a key of a catalog element), engine-with {target, with} (an engine write of a record's state, rc6 set_mutable of with_; a {'list': labels} value a new list of handles).",
   "cases": [
     {"name": "create_link_and_propagate", "group": "writes", "steps": [
       {"op": "create", "type": "ew.Region", "label": "r", "with": [["name", "North"]]},
@@ -314,6 +314,52 @@
       {"tx": "c", "op": "create", "type": "acme.uml.Wheel", "label": "m", "with": [["size", 1], ["maker", "Acme"]]},
       {"tx": "c", "op": "commit"},
       {"tx": "d", "op": "installed"}
-    ]}
+    ]},
+    {"name": "late_maintained_aggregate_seeded", "group": "late",
+     "rc6": "test_semantic_relations.py test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained (its write half over ew_base and ew_late)",
+     "steps": [
+      {"op": "create", "type": "ew.Region", "label": "r", "with": [["name", "North"]]},
+      {"op": "create", "type": "ew.Shop", "label": "s", "with": [["name", "Main"], ["region", {"ref": "r"}]]},
+      {"op": "create", "type": "ew.Item", "label": "i", "with": [["label", "bolt"], ["qty", 2], ["shop", {"ref": "s"}]]},
+      {"op": "create", "type": "ew.Item", "label": "j", "with": [["label", "nut"], ["qty", 3], ["active", false], ["shop", {"ref": "s"}]]},
+      {"op": "create", "type": "ew.Maker", "label": "m", "with": [["name", "Acme"]]},
+      {"op": "link", "source": "i", "role": "maker", "target": "m"},
+      {"op": "link", "source": "j", "role": "maker", "target": "m"},
+      {"op": "create", "type": "ew.Shop", "label": "s2", "with": [["name", "Annex"], ["region", {"ref": "r"}]]},
+      {"op": "create", "type": "ew.Item", "label": "q", "with": [["label", "pin"], ["qty", 4], ["shop", {"ref": "s2"}]]},
+      {"op": "commit"},
+      {"op": "install", "module": "ew_late"},
+      {"op": "commit"},
+      {"op": "read", "target": "s", "attr": "active_count"},
+      {"op": "read", "target": "m", "attr": "made_count"},
+      {"op": "stored", "target": "s", "attr": "active_count"},
+      {"op": "stored", "target": "m", "attr": "made_count"},
+      {"op": "commit"},
+      {"op": "create", "type": "ew.Item", "label": "k", "with": [["label", "gear"], ["qty", 1], ["shop", {"ref": "s"}]]},
+      {"op": "commit"},
+      {"op": "stored", "target": "s", "attr": "active_count"},
+      {"op": "read", "target": "s", "attr": "active_count"},
+      {"op": "stored", "target": "m", "attr": "made_count"},
+      {"op": "commit"},
+      {"op": "link", "source": "k", "role": "maker", "target": "m"},
+      {"op": "commit"},
+      {"op": "stored", "target": "m", "attr": "made_count"},
+      {"op": "read", "target": "m", "attr": "made_count"},
+      {"op": "commit"},
+      {"op": "update", "target": "j", "with": [["active", true]]},
+      {"op": "commit"},
+      {"op": "read", "target": "s", "attr": "active_count"},
+      {"op": "update", "target": "j", "with": [["label", "nut M5"]]},
+      {"op": "commit"},
+      {"op": "read", "target": "s", "attr": "active_count"},
+      {"op": "stored", "target": "s", "attr": "active_count"},
+      {"op": "commit"},
+      {"op": "stored", "target": "s2", "attr": "active_count"},
+      {"op": "update", "target": "q", "with": [["active", false]]},
+      {"op": "commit"},
+      {"op": "stored", "target": "s2", "attr": "active_count"},
+      {"op": "read", "target": "s2", "attr": "active_count"},
+      {"op": "commit"}
+     ]}
   ]
 }

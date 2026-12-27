@@ -220,6 +220,11 @@ EntityCases >> step: aStep
   op = 'unlink' ifTrue: [
     s unlink: (self entity: (aStep at: 'source')) role: (aStep at: 'role') from: (self entity: (aStep at: 'target')).
     ^ nil].
+  op = 'stored' ifTrue: [| stored |
+    "The value the cell's record stores for the attribute, or {absent: true} (rc6 _own)."
+    stored := (tr getMutable: (self cellOf: (aStep at: 'target'))) _stateAt: (aStep at: 'attr') ifAbsent: [PBMissing default].
+    stored == PBMissing default ifTrue: [^ Dictionary new at: 'absent' put: true; yourself].
+    ^ self form: stored].
   op = 'read' ifTrue: [| reader answer |
     reader := PBEntityReader on: s.
     answer := self form: (reader attribute: (aStep at: 'attr') of: (reader versionAt: (self cellOf: (aStep at: 'target')))).

@@ -532,6 +532,10 @@ PBEntityReader >> _setSession: aSession
 PBEntityReader >> session
   ^ session.
 
+"aBlock's value as one read of the session (PBSemanticSession >> _reading:, decision P5-32)."
+PBEntityReader >> _reading: aBlock
+  ^ session _reading: aBlock.
+
 PBEntityReader >> snapshot
   ^ session snapshot.
 
@@ -602,12 +606,13 @@ PBEntityReader class >> read: aName of: aRecord registry: aRegistry
 "--- get (:1286), record (:1223), conversion (session.py _converted :300) ---"
 
 PBEntityReader >> versionAt: aCellName
+  ^ self _reading: [
   | schema handle record |
   schema := self schema.
   handle := PBMutableObject name: aCellName.
   record := self _record: handle where: 'get' schema: schema.
   ^ PBEntityVersion reader: self record: (self convert: record entity: handle schema: schema) entity: handle
-    stored: nil bound: false.
+    stored: nil bound: false.]
 
 "The stored record of the entity aHandle, checked to be a record of a type of the catalog."
 PBEntityReader >> _record: aHandle where: aWhere schema: aSchema
@@ -661,6 +666,7 @@ PBEntityReader >> conversionReader: aHandleOrNil schema: aSchema notes: readNote
 "--- attribute (:1293) ---"
 
 PBEntityReader >> attribute: aName of: aVersion
+  ^ self _reading: [
   | schema record typeName name element found |
   (aVersion isClassObject not and: [aVersion isKindOf: PBEntityVersion]) ifFalse: [
     ^ PBValidationError signal: 'read: a version obtained from the session is read, not ' , aVersion printString].
@@ -680,7 +686,7 @@ PBEntityReader >> attribute: aName of: aVersion
   found := self _read: name of: record type: typeName schema: schema.
   (element isNil or: [found isNil]) ifTrue: [^ found].
   (element includesKey: 'expression') ifFalse: [^ found].
-  ^ PBKinds inKind: (schema computedKind: typeName name: name) value: found.
+  ^ PBKinds inKind: (schema computedKind: typeName name: name) value: found.]
 
 "record[name] under the session (resolution.py reading_migrated with Schema.python_read): a name the record stores
  under another key is read there, else through the registry with the record's implicit parents."
@@ -716,6 +722,7 @@ PBEntityReader >> _intent: aName of: aVersion type: aTypeName schema: aSchema
  the members whose period holds then. A retired name is refused naming its migration, an alias navigates its
  element, and a name that is no role of the type is PBValidationError (rc6's texts)."
 PBEntityReader >> navigate: aRole from: aVersionOrHandle
+  ^ self _reading: [
   | schema record typeName role element value |
   schema := self schema.
   (aVersionOrHandle isClassObject not and: [aVersionOrHandle isKindOf: PBEntityVersion])
@@ -743,7 +750,7 @@ PBEntityReader >> navigate: aRole from: aVersionOrHandle
   ^ PBMembers reader: self collection: ((PBEntityReader _isUnset: value) ifTrue: [nil] ifFalse: [value])
     ordered: (element at: 'ordered' ifAbsent: [false]) == true
     entries: (self _endHoldsEntries: element owner: typeName schema: schema)
-    holds: (self holding: (element at: 'target') schema: schema).
+    holds: (self holding: (element at: 'target') schema: schema).]
 
 "rc6's Operations._holding (:1340): the PBPeriods PBMembers keeps a member's record by when the session reads at a date
  (D111), whether its period holds at the session's validAt; nil when the session has no date or no type of the
@@ -764,6 +771,7 @@ PBEntityReader >> holding: aMemberType schema: aSchema
 
 "The members of the lineage of aHandleOrVersion (rc6's Operations.lineage; see the class comment)."
 PBEntityReader >> lineageOf: aHandleOrVersion
+  ^ self _reading: [
   | schema handle record typeName period members pending out |
   schema := self schema.
   handle := self _handle: aHandleOrVersion where: 'lineage'.
@@ -799,11 +807,12 @@ PBEntityReader >> lineageOf: aHandleOrVersion
   ^ (out asSortedCollection: [:a :b |
       | order |
       order := (PBKeys orderKey: (a at: 'start')) compareWith: (PBKeys orderKey: (b at: 'start')).
-      order < 0 or: [order = 0 and: [(a at: 'entity') name <= (b at: 'entity') name]]]) asArray.
+      order < 0 or: [order = 0 and: [(a at: 'entity') name <= (b at: 'entity') name]]]) asArray.]
 
 "rc6's SemanticSession.lineage (session.py :764)."
 PBSemanticSession >> lineageOf: aHandleOrVersion
-  ^ (PBEntityReader on: self) lineageOf: aHandleOrVersion.
+  ^ self _reading: [
+  ^ (PBEntityReader on: self) lineageOf: aHandleOrVersion.]
 
 "Whether anElement (a role or a relation item) is a one end, holding one target (cardinality one or 0..1)."
 PBEntityReader class >> isSingleEnd: anElement
@@ -884,10 +893,11 @@ PBEntityReader >> evaluateConcept: anElement record: aRecord name: aName reader:
 "--- notes (session.py notes :415, _notes_of :390, notes_usage :425) ---"
 
 PBEntityReader >> notes: aHandleOrVersion
+  ^ self _reading: [
   | handle |
   handle := self _handle: aHandleOrVersion where: 'notes'.
   self _record: handle where: 'notes(' , (PBStatements repr: handle name) , ')' schema: self schema.
-  ^ self _notesOf: handle name.
+  ^ self _notesOf: handle name.]
 
 "The identity handle of aValue: a handle, or a version of an entity (entities.py handle :1211)."
 PBEntityReader >> _handle: aValue where: aWhere
@@ -936,6 +946,7 @@ PBEntityReader >> _notesIn: aTable cell: aCellName
   ^ out.
 
 PBEntityReader >> notesUsage: aTypeNameOrNil
+  ^ self _reading: [
   | model table wanted counts out snapshot |
   model := session _verified.
   (aTypeNameOrNil notNil and: [((model at: 'entities') includesKey: aTypeNameOrNil) not]) ifTrue: [
@@ -962,7 +973,7 @@ PBEntityReader >> notesUsage: aTypeNameOrNil
     sorted := PBItemMap new.
     (names keys asSortedCollection: [:a :b | a <= b]) do: [:name | sorted at: name put: (names at: name)].
     out at: typeName put: sorted].
-  ^ out.
+  ^ out.]
 
 "=== PBEntityConceptReader (entities.py _ConceptReader :915) ======================================="
 

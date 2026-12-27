@@ -1322,7 +1322,8 @@ PBQueryReader >> absent: aRecord name: aName
 "=== the session's query (session.py query :771, _dated :811) ======================================"
 
 PBSemanticSession >> query: aTree
-  ^ self query: aTree members: false.
+  ^ self _reading: [
+  ^ self query: aTree members: false.]
 
 "PBSemanticSession >> query: aTree members: aBoolean is defined in semdiag.st: refused before reading, then run here,
  its diagnostics added (Task 15)."

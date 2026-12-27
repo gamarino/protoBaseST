@@ -1,4 +1,4 @@
-"EXPECT: ok 22"
+"EXPECT: ok 23"
 "The entity writes of phase 5, Task 9: create:with:, update:with:, link:role:to: and unlink:role:from: of a semantic
  session over a transaction, with the maintained aggregates they move (plan S5-W; proto_db v2.0.0rc6
  semantic/entities.py Operations.create :1578, update :1606, link :1717, _check_end :1661, _set_end :1685,
@@ -109,7 +109,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/i4').
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   c report = 'ok 7' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 15 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 16 checks not run' displayNl.
   Smalltalk exit: 0].
 
 "=== the cases, each step's outcome compared with rc6's ==="
@@ -122,6 +122,17 @@ c that: 'rc6 ran the cases of the group writes' is: (theirs notNil and: [theirs 
   b := (theirs ifNil: [#()]) detect: [:x | x first = name] ifNone: [{ name. #('<missing>') }].
   c that: 'every step of the case ' , name , ' answers or refuses as rc6''s does'
     is: (EntityCases differences: { a } from: { b }) equals: #()].
+
+"=== rc6 test_semantic_relations.py test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained,
+ its write half (fix round 1): ew_late adds maintained aggregates to types with entities; before a write maintains
+ one it is computed and not stored; the first write that moves it seeds it by one evaluation plus the delta (a
+ create, a link), a member's change of contribution seeds it settled (the evaluation already sees the change), and
+ every later write moves it by deltas (group 'late') ==="
+mine := EntityCases run: cases group: 'late' in: tree.
+theirs := EntityCases rc6: cases group: 'late'.
+c that: 'rc6 test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained: every step answers as rc6''s does (computed, not stored, then seeded and maintained)'
+  is: ((theirs notNil and: [theirs size = mine size])
+    ifTrue: [EntityCases differences: mine from: theirs] ifFalse: [#('rc6 ran no late case')]) equals: #().
 
 "=== the rows of test_semantic_uml.py routed here: an install's audit and check_installed over entities protoBaseST
  writes (group 'uml', over rc6's acme_uml modules: tests/fixtures/modules/uml_fixtures.st, rc6's

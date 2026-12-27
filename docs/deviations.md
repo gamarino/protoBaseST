@@ -257,10 +257,12 @@ explicit.
   read (a requirement, a value type, a key, an invariant, a change of identity or of period) is a retryable
   `PBConflictError`, whose retry audits it, where rc6 commits it unaudited. Entity create, update, link and unlink
   pass since Task 9 (decision P5-32), with rc6's checks and texts, for every type whose writes reach no feature a
-  later task ports; they deviate from rc6 in two places: *concurrency within one transaction* (rc6 serialises the
-  semantic operations of a transaction under its `_semantic_lock` and makes another thread's commit or abort wait;
-  protoBaseST takes no lock and refuses, with `PBUserError`, another thread's operation, commit or abort while one
-  runs, so the application serialises its own threads or retries), and *no class is needed* (rc6 refuses to create
+  later task ports; they deviate from rc6 in two places: *concurrency within one transaction* (rc6 holds the
+  transaction's lock for each of its calls, so another thread's operation, raw write, read, session read, commit or
+  abort waits; protoBaseST takes no lock and refuses, with `PBUserError`, every call of another thread while an
+  operation runs, and an operation, raw write, commit or abort of another thread while a session read runs, so the
+  outcome is rc6's or a refusal and the application serialises its own threads or retries; a call from an outer
+  `Warning` handler inside an operation is refused until the handler returns), and *no class is needed* (rc6 refuses to create
   an entity of a type with no Python class in the process; protoBaseST makes the record of any catalog type from the
   catalog, P5-13, so that refusal does not exist).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
