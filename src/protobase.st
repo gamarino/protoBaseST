@@ -76,6 +76,7 @@ Import from: 'protobase/migrations'.
 Import from: 'protobase/semstore'.
 Import from: 'protobase/semgate'.
 Import from: 'protobase/semsession'.
+Import from: 'protobase/install'.
 Import from: 'protobase/entities'.
 Import from: 'protobase/validtime'.
 Import from: 'protobase/semquery'.

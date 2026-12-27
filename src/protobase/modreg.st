@@ -537,6 +537,8 @@ PBRegistry class >> apiNames
 PBRegistry class >> build: anArrayOfNames from: aModuleDirectory
   | names |
   names := self _checkList: anArrayOfNames.
+  "rc6 Registry.build checks the allowed set for every listed name before it imports (base implied)."
+  names do: [:each | aModuleDirectory checkAllowed: each explicit: false].
   ^ self _build: names declarations: (self declarationsOf: names in: aModuleDirectory).
 
 "The declarations of the modules anArrayOfNames in aModuleDirectory, a Dictionary name -> declaration, asked
@@ -573,10 +575,12 @@ PBRegistry class >> _build: names declarations: aDictionary
 "(additions, introduced) for installing the module aName over the module list anArrayOfNames
  (install_plan, registry.py:1190-1239): { an Array of name -> depends, dependencies first, base
  first when the list lacks it. an Array of the registry names the walked modules declare, each
- once }."
+ once }. An install of base itself obeys aModuleDirectory's allowed set (review M8); every other
+ module walked is checked by the directory's lookup, base implied (PBModuleDirectory >> allowing:)."
 PBRegistry class >> installPlanFor: aName over: anArrayOfNames from: aModuleDirectory
   | present found order state path stack roots additions introduced |
   PBModuleDeclaration _checkName: aName what: 'A module name'.
+  aName = self base ifTrue: [aModuleDirectory checkAllowed: aName explicit: true].
   present := Set withAll: anArrayOfNames.
   found := Dictionary new.
   order := OrderedCollection new.

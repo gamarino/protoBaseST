@@ -338,7 +338,7 @@ PBTxState _initializeMarks.
 "=== PBTransaction ============================================================="
 
 Object subclass: #PBTransaction
-  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions'.
+  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions installs installCommit'.
 
 "A transaction on aDatabase's current version (PBDatabase >> newTransaction)."
 PBTransaction class >> _on: aDatabase
@@ -414,6 +414,12 @@ PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRo
   "The version of the database root the last build of this transaction's commit made (_buildOn:..., rc6
    _committed_version): its place in the commit order once it is #committed (committedVersion)."
   built := Atom on: nil.
+  "The installs and catalog changes the commit merges into the registry roots (install.st, _PBInstallState)."
+  installs := Atom on: _PBInstallState empty.
+  "What the commit's builds recorded for the space's adoption (rc6 _committed_modules, _committed_key,
+   _committed_origin, _recorded): { { the committed list. its key. its origin } of the last build, or nil. the
+   lists of every build, an Array }."
+  installCommit := Atom on: { nil. #() }.
   ^ self.
 
 "Database.run's attempt this transaction is (cluster/round.st's held retries): aCaller, the one
@@ -500,17 +506,168 @@ PBTransaction >> semanticSession
 PBTransaction >> model
   ^ PBModelView on: self semanticSession.
 
-"Install the module aName in this transaction's version (rc6 install_module, transactions.py:3694): refused by
- the write gate until phase 5, Task 7 (PBSemanticWriteGate, semgate.st)."
-PBTransaction >> installModule: aName
-  self _activeState.
-  ^ PBSemanticWriteGate check: #installModule in: nil for: nil.
+"=== the runtime registry: installs and the catalog (phase 5, Task 7; install.st) ===
 
-"Set the catalog object of aRegistryName (rc6 set_catalog_object, transactions.py:3922): refused by the write
- gate until phase 5, Task 7."
-PBTransaction >> setCatalogObject: aRegistryName to: anObject
+ rc6 transactions.py:3694-3961. The installs and catalog changes are kept in the transaction's Atom of a
+ _PBInstallState and merged add-if-absent into the registry roots at commit (_mergedRegistryInto:current:,
+ from _appliedOn:log:), against the roots current then, never through the read set."
+
+"Install the registry module aName at commit, with the dependencies the list lacks (rc6 install_module,
+ transactions.py:3694). The modules reachable from aName through their depends are looked up in the space's
+ module directory (their declarations compiled now, outside every lock, and kept by the transaction for its
+ commit); the modules the list lacks are added, base first when the list lacks it (R205), then dependencies
+ before the modules that need them, and a catalog object (a PBObject whose parents are its registry name) is made
+ for each registry name their extensions introduce that has none. The resulting list must build a registry. A
+ module outside the space's allowed set (PBModuleDirectory >> allowing:) or a dependency cycle is
+ PBValidationError, a module the directory has no Smalltalk version of PBNotSupportedError naming it; nothing of a
+ refused install stays pending. Installing an installed module adds only what it lacks (idempotent); there is no
+ uninstall. An install whose commit would write the semantic catalog (rc6 merged_model answers a model: the list
+ contributes semantic declarations and the version has no catalog, or the version's catalog lacks a module of the
+ list) is refused by the write gate until Task 8 ports that composition (F11; PBSemanticWriteGate
+ refuseSemanticInstall). PBUserError when the transaction is not active; PBUnexpectedError with the space root
+ held (no user code runs there, P-C)."
+PBTransaction >> installModule: aName
+  | directory |
+  PBPurity checkNotHoldingRoot: 'installModule:'.
   self _activeState.
-  ^ PBSemanticWriteGate check: #setCatalogObject in: nil for: nil.
+  PBSemanticWriteGate check: #installModule in: nil for: nil.
+  directory := database space moduleDirectory.
+  [true] whileTrue: [| state installed plan additions introduced candidate stored registry found catalog news |
+    state := installs value.
+    installed := self _installedNamesIn: state.
+    plan := PBInstallPlan for: aName installed: installed modules: directory.
+    additions := plan first.
+    introduced := plan last.
+    candidate := installed , (additions collect: [:each | each key]).
+    stored := PBCatalogModel fromAtoms: (_PBTransactionVersion on: self).
+    found := state declarations.
+    registry := nil.
+    additions notEmpty
+      ifTrue: [
+        found := self _declarations: candidate in: directory over: found.
+        registry := PBRegistry _build: (PBRegistry _checkList: candidate) declarations: found]
+      ifFalse: [
+        (stored notNil and: [(PBRegistry _sortByCodePoint: (stored at: 'module_set') asArray)
+            ~= (PBRegistry _sortByCodePoint: installed asSet asArray)]) ifTrue: [
+          found := self _declarations: installed in: directory over: found.
+          registry := PBRegistry _build: (PBRegistry _checkList: installed) declarations: found]].
+    (registry notNil and: [PBInstallPlan mergesSemantic: stored registry: registry]) ifTrue: [
+      ^ PBSemanticWriteGate refuseSemanticInstall].
+    catalog := PBRegistryRoots catalogIn: objects.
+    news := (introduced reject: [:name | (state newFor: name) notNil or: [catalog notNil and: [(catalog at: name) notNil]]])
+      collect: [:name | name -> (PBObject withAll: #() parents: { name })].
+    "Validated: from here nothing signals, so a refused install leaves nothing pending."
+    self _activeState.
+    (installs value: (state adding: additions catalog: news validated: candidate registry: registry declarations: found)
+        ifCurrent: state)
+      ifTrue: [^ self]].
+
+"The declarations of the modules anArray, aDictionary's (module name -> declaration, the ones compiled before)
+ completed from aModuleDirectory: a new Dictionary. Compiling a declaration runs the module's class methods
+ (user code), so it is refused with the space root held (P-C)."
+PBTransaction >> _declarations: anArray in: aModuleDirectory over: aDictionary
+  | missing out |
+  missing := anArray reject: [:each | aDictionary includesKey: each].
+  missing isEmpty ifTrue: [^ aDictionary].
+  PBPurity checkNotHoldingRoot: 'the compilation of a module declaration'.
+  anArray do: [:each | aModuleDirectory checkAllowed: each explicit: false].
+  out := Dictionary new.
+  aDictionary keysAndValuesDo: [:name :declaration | out at: name put: declaration].
+  (PBRegistry declarationsOf: missing in: aModuleDirectory) keysAndValuesDo: [:name :declaration |
+    out at: name put: declaration].
+  ^ out.
+
+"The installed module names, in installation order, as this transaction sees them: its version's list (base
+ first, R235), then its own installs (rc6 installed_modules, transactions.py:3801). Not recorded in the read set, so
+ a concurrent install never makes this transaction conflict; getRootObject: '__currentModules' shows the same list,
+ but as an ordinary read, which a concurrent install makes conflict (R241). A __currentModules that is not registry
+ state is PBCorruptionError. PBUserError when the transaction is not active."
+PBTransaction >> installedModules
+  self _activeState.
+  ^ self _installedNamesIn: installs value.
+
+PBTransaction >> _installedNamesIn: aState
+  ^ (PBRegistryRoots listedModulesIn: objects) , aState names.
+
+"Whether this transaction installs modules (its own pending installs), read without a precondition (rc6
+ installs_pending)."
+PBTransaction >> installsPending
+  ^ installs value additions notEmpty.
+
+"The install state (a _PBInstallState) this transaction holds now: for the commit and the semantic session."
+PBTransaction >> _installState
+  ^ installs value.
+
+"The catalog object of the registry name aName as this transaction sees it (its own update or new object
+ included), or nil (rc6 catalog_object, transactions.py:3899). Not recorded in the read set: an entry is never
+ removed, and is replaced only by a version of itself (R189). A catalog object this transaction's own install
+ created is handed out here; if a concurrent install commits another one for the same name first, this commit then
+ conflicts instead of leaving the object handed out unreachable from the catalog. A name that is not a non-empty
+ String is PBValidationError; a __catalog that is not registry state PBCorruptionError. PBUserError when the
+ transaction is not active."
+PBTransaction >> catalogObject: aName
+  | catalog |
+  PBModuleDeclaration _checkName: aName what: 'A registry name'.
+  self _activeState.
+  [true] whileTrue: [| state new update |
+    state := installs value.
+    new := state newFor: aName.
+    new isNil
+      ifTrue: [
+        update := state updateFor: aName.
+        update notNil ifTrue: [^ update last].
+        catalog := PBRegistryRoots catalogIn: objects.
+        ^ catalog isNil ifTrue: [nil] ifFalse: [catalog at: aName]]
+      ifFalse: [(installs value: (state giving: aName) ifCurrent: state) ifTrue: [^ new]]].
+
+"Replace the catalog object of the registry name aName with anObject at commit (rc6 set_catalog_object,
+ transactions.py:3922; R189). anObject must be a PBObject (exactly that class, rc6's DBObject) with aName still
+ among its persisted parents, typically (aTransaction catalogObject: aName) withAll: { ... }; otherwise
+ PBValidationError with rc6's texts, and so is a name without a catalog object. A new version is a new atom with a
+ new oid (D18): the entry's continuity is the root, not the object (R190). When the entry was changed by a
+ concurrent commit since this transaction's snapshot, the commit is PBConflictError (the first updater wins), also
+ for a name this transaction's own install introduces that a concurrent install adds first (review N-1): an update
+ is never silently dropped. Installs that add other names never conflict with it. PBUserError when the transaction
+ is not active."
+PBTransaction >> setCatalogObject: aName to: anObject
+  | parents |
+  PBSemanticWriteGate check: #setCatalogObject in: nil for: nil.
+  PBModuleDeclaration _checkName: aName what: 'A registry name'.
+  (anObject isClassObject not and: [anObject class == PBObject]) ifFalse: [
+    ^ PBValidationError signal: 'The catalog object of ' , (PBCodec _pyRepr: aName) , ' must be a DBObject, not '
+      , (PBRegistryRoots _pyTypeName: anObject)].
+  parents := anObject _persistedParents.
+  (parents notNil and: [parents asArray anySatisfy: [:each | (each isString and: [each isSymbol not]) and: [each = aName]]])
+    ifFalse: [
+      ^ PBValidationError signal: 'The catalog object of ' , (PBCodec _pyRepr: aName) , ' must keep '
+        , (PBCodec _pyRepr: aName) , ' among its parents'].
+  self _activeState.
+  [true] whileTrue: [| state next |
+    state := installs value.
+    (state newFor: aName) notNil
+      ifTrue: [next := state replacingNew: aName with: anObject]
+      ifFalse: [| catalog existing |
+        catalog := PBRegistryRoots catalogIn: objects.
+        existing := catalog isNil ifTrue: [nil] ifFalse: [catalog at: aName].
+        existing isNil ifTrue: [
+          ^ PBValidationError signal: (PBCodec _pyRepr: aName) , ' has no catalog object; install a module that extends it'].
+        next := state updating: aName pointer: existing pointer with: anObject].
+    self _activeState.
+    (installs value: next ifCurrent: state) ifTrue: [^ self]].
+
+"The registry root aName ('__currentModules' or '__catalog') as this transaction sees it: its version's, with this
+ transaction's pending installs and catalog changes (rc6 _registry_view, review M-6). Unsaved; never the value
+ written at commit."
+PBTransaction >> _registryView: aName
+  | state merged |
+  state := installs value.
+  aName = PBRegistryRoots modulesRoot ifTrue: [| listed |
+    listed := PBRegistryRoots modulesIn: objects.
+    merged := PBRegistryMerge mergedModuleList: listed additions: state additions.
+    ^ merged ifNil: [listed]].
+  merged := PBRegistryMerge mergedCatalog: (PBRegistryRoots catalogIn: objects) additions: state catalogNew given: #()
+    updates: state updates.
+  ^ merged ifNil: [PBRegistryRoots catalogIn: objects].
 
 "A reference to the version this transaction reads (bytes; PBDatabase >> snapshotAt:, proto_db snapshot_ref)."
 PBTransaction >> snapshotRef
@@ -539,9 +696,14 @@ PBTransaction >> _root
  at the first resolution, never at the start; a listed module this image has no Smalltalk version of is
  PBNotSupportedError 'Database <db> lists modules this process cannot load: ...'. The registry found is kept
  for the transaction's life (a reload afterwards changes it for later transactions only); a refusal is not
- kept. Usable after the transaction ended."
+ kept; a transaction that installs modules resolves through the registry of its pending list instead (built by
+ installModule:, rc6 _resolution_registry). Usable after the transaction ended."
 PBTransaction >> registry
-  | names found |
+  | names found state |
+  "A transaction that installs modules resolves through the registry of its own pending list, validated by its
+   last install that added modules (rc6 _resolution_registry, keyed on the number of installs)."
+  state := installs value.
+  state additions isEmpty ifFalse: [^ state registry].
   found := resolved.
   found isNil ifFalse: [^ found].
   names := PBRegistryRoots listedModulesIn: objects.
@@ -697,6 +859,10 @@ PBTransaction >> getRootObject: aName
     self _observe: (self _presenceUnit: aName) token: [value class typeName].
     ^ self _linkedCopyOf: value root: aName].
   self _observe: (self _rootUnit: aName) token: [PBTokens of: value].
+  "A registry root read by a transaction that installs or changes the catalog: the read is recorded as any
+   other, and the answer is the pending view (rc6 _registry_view, review M-6)."
+  (((aName = PBRegistryRoots modulesRoot) or: [aName = PBRegistryRoots catalogRoot]) and: [installs value isPending])
+    ifTrue: [^ self _registryView: aName].
   ^ value == PBTxState missing ifTrue: [nil] ifFalse: [value].
 
 "The names of the roots as this transaction sees them, sorted. Records #rootNames with the token of the
@@ -928,23 +1094,80 @@ PBTransaction >> commit
  _scenario_ops.st, rc6 tests/support/modes.py) publishes it from inside a round, as that round's first entry.
  The transaction is #committed when aBlock returns, #aborted when it signals."
 PBTransaction >> _commitThrough: aBlock
-  | st committed space candidate |
+  | st committed space unknown |
   bookkeeping swap: [:current | st := current checkActive. current withState: #preparing].
   committed := false.
+  unknown := false.
   space := database space.
   [| catchUps |
    catchUps := self _prepareCommit.
    bookkeeping swap: [:current | st := current. current withState: #committing].
-   "R23: no intention, nothing validated, nothing published."
-   st hasNoWrites ifFalse: [
-     "R31: the pre-pass, in the caller; a conflict here never takes the space root."
+   "R23: no intention, nothing validated, nothing published; module installs and catalog changes count as
+    intentions (rc6 N3)."
+   (st hasNoWrites and: [installs value isPending not]) ifFalse: [
+     [self _submitThrough: aBlock catchUps: catchUps space: space]
+       on: PBOutcomeUnknownError do: [:e | unknown := true. e pass].
+     self _rebindAfterCommit].
+   committed := true]
+    ensure: [
+      self _endInstallCommit: (committed or: [unknown == true]).
+      bookkeeping swap: [:current | current withState: (committed ifTrue: [#committed] ifFalse: [#aborted])]].
+
+"The pre-pass and the submission of the commit (_commitThrough:), run again when a merge of the registry roots
+ needs declarations this transaction never compiled (a module a concurrent commit installed, _PBDeclarationsNeeded):
+ they are compiled here, outside the root, and the lock step runs again on the root current then, at most
+ PBTransaction importRounds times (rc6 _IMPORT_ROUNDS, review I-1), then PBConflictError with rc6's text."
+PBTransaction >> _submitThrough: aBlock catchUps: catchUps space: space
+  PBTransaction importRounds timesRepeat: [| needed |
+    needed := false.
+    ["R31: the pre-pass, in the caller; a conflict here never takes the space root."
+     | candidate |
      candidate := self _prepass: catchUps.
      aBlock value: (PBCommitEntry transaction: self
        willRetry: (retry value isNil ifTrue: [false] ifFalse: [retry value last])
        caller: (retry value isNil ifTrue: [nil] ifFalse: [retry value first])
-       deadline: space _deadline candidate: candidate)].
-   committed := true]
-    ensure: [bookkeeping swap: [:current | current withState: (committed ifTrue: [#committed] ifFalse: [#aborted])]].
+       deadline: space _deadline candidate: candidate)]
+      on: _PBDeclarationsNeeded do: [:e | needed := true. e return: nil].
+    needed ifFalse: [^ self].
+    self _compileDeclarationsOfCurrentList].
+  ^ (PBConflictError text: 'Modules were installed concurrently through ' , PBTransaction importRounds printString
+    , ' attempts of this commit; retry it' unit: nil database: database name) signal.
+
+"The bound of the rounds of a commit whose merge needs declarations compiled outside the root (rc6 _IMPORT_ROUNDS)."
+PBTransaction class >> importRounds
+  ^ 64.
+
+"Outside the root: the declarations of every module the database's last published root lists, compiled into the
+ install state (rc6 _import_for_commit). A failure is the error of the union (_unionConflict:error:): the merged
+ list cannot be built."
+PBTransaction >> _compileDeclarationsOfCurrentList
+  | record root names state found |
+  record := database space _publishedRecordFor: self.
+  record isNil ifTrue: [^ self].
+  root := (self _publishedDatabase: record) last.
+  names := PBRegistryRoots listedModulesIn: root objects.
+  [state := installs value.
+   found := [self _declarations: names in: database space moduleDirectory over: state declarations]
+     on: PBDBError do: [:e | ^ (self _unionConflict: names error: e) signal].
+   installs value: (state withDeclarations: found) ifCurrent: state] whileFalse.
+
+"After a published commit that installed modules: this space binds the database to the list it committed (the
+ merged one), its registry built on need, so it never mismatches itself (rc6 rebind, spec 14 item 4)."
+PBTransaction >> _rebindAfterCommit
+  | committed |
+  installs value additions isEmpty ifTrue: [^ self].
+  committed := installCommit value first.
+  committed isNil ifTrue: [^ self].
+  database space registries rebind: database name names: (committed at: 1) registry: nil key: (committed at: 2)
+    origin: (committed at: 3).
+
+"The commit ended (aBoolean: published): every list its builds recorded is no longer pending, and the last one is
+ adopted when the commit published it or its outcome is unknown (rc6 committed, transactions.py:4363)."
+PBTransaction >> _endInstallCommit: aBoolean
+  | recorded |
+  recorded := installCommit value last.
+  recorded isEmpty ifTrue: [^ self].
+  database space registries committed: database name recorded: recorded published: (aBoolean ifTrue: [recorded last] ifFalse: [nil]).
 
 "=== the pre-pass (in the caller) =============================================="
 
@@ -1281,6 +1504,7 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateO
       cells := maps last].
   version := root version + 1.
   built swap: [:old | version].
+  installs value additions isEmpty ifFalse: [self _recordCommitting: newObjects version: version stamp: aStampOrNil].
   newRoot := PBDatabaseRoot objects: newObjects mutables: cells version: version
     committedAt: (PBDatabaseRoot committedAfter: root committedAt) origin: root origin
     attribution: self _attributionRecord previous: root.
@@ -1300,7 +1524,8 @@ PBTransaction >> _attributionRecord
  on the current collection (_published:root:current:log:fresh:, R34; fresh when aRoot is the base, whose
  linked writes already derive from it), a removed one removed if present; a leftover __intentLog dropped
  (R55) and so is a __commitReport, since protoBaseST writes no commit report (D77), each unless the
- transaction itself wrote it; each written cell likewise. Run on R0 by the pre-pass, in the caller, and on
+ transaction itself wrote it; the registry roots merged with the transaction's installs and catalog changes
+ (_mergedRegistryInto:current:, R37); each written cell likewise. Run on R0 by the pre-pass, in the caller, and on
  R1 under the space root. Engine code only (P-C)."
 PBTransaction >> _appliedOn: aRoot log: aLog
   | st currentObjects newObjects cells |
@@ -1316,12 +1541,72 @@ PBTransaction >> _appliedOn: aRoot log: aLog
   { PBTransaction intentLogRoot. PBTransaction commitReportRoot } do: [:name |
     ((st writes includesKey: name) not and: [currentObjects has: name]) ifTrue: [
       newObjects := newObjects _engineRemoveKey: name]].
+  installs value isPending ifTrue: [newObjects := self _mergedRegistryInto: newObjects current: currentObjects].
   cells := aRoot mutables.
   st mwrites keysAndValuesDo: [:name :value |
     value == PBTxState removed
       ifTrue: [(cells has: name) ifTrue: [cells := cells _engineRemoveKey: name]]
       ifFalse: [cells := cells _engineAt: name put: value]].
   ^ { newObjects. cells }.
+
+"anObjects (the root map being built) with this transaction's installs merged add-if-absent into the registry
+ roots of aCurrentObjects, the roots current where the build runs (R0 in the pre-pass, R1 under the space root;
+ never the snapshot's, never through the read set), and its catalog updates applied when their entries are
+ unchanged (rc6 _merged_registry, transactions.py:4111). A __currentModules or __catalog that is not registry state
+ is PBCorruptionError. A merged list other than the one the installs were validated against (a concurrent install
+ committed first) is built again here, from declarations compiled outside the root (_commitRegistry:), so a union
+ that cannot be built is refused, not committed. Engine code only (P-C)."
+PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
+  | state out merged catalog |
+  state := installs value.
+  out := anObjects.
+  merged := PBRegistryMerge mergedModuleList: (PBRegistryRoots modulesIn: aCurrentObjects) additions: state additions.
+  merged isNil ifFalse: [| names |
+    names := merged names.
+    names = state validated ifFalse: [self _commitRegistry: names].
+    out := out _engineAt: PBRegistryRoots modulesRoot put: merged].
+  catalog := PBRegistryMerge mergedCatalog: (PBRegistryRoots catalogIn: aCurrentObjects) additions: state catalogNew
+    given: state given updates: state updates.
+  catalog isNil ifFalse: [out := out _engineAt: PBRegistryRoots catalogRoot put: catalog].
+  ^ out.
+
+"Checks that the merged module list aNames builds a registry, from the declarations this transaction compiled
+ (rc6 _commit_registry, imports=False): _PBDeclarationsNeeded when it lacks one (the commit compiles them outside
+ the root and runs its lock step again); a list that does not build is the error of the union
+ (_unionConflict:error:). Engine code: the allowed set is a list of names, PBRegistry _build:declarations: reads
+ compiled declarations only."
+PBTransaction >> _commitRegistry: aNames
+  | found |
+  found := installs value declarations.
+  (aNames allSatisfy: [:each | found includesKey: each]) ifFalse: [^ _PBDeclarationsNeeded new signal: 'declarations needed'].
+  [aNames do: [:each | database space moduleDirectory checkAllowed: each explicit: false].
+   PBRegistry _build: (PBRegistry _checkList: aNames) declarations: found]
+    on: PBDBError do: [:e | ^ (self _unionConflict: aNames error: e) signal].
+
+"The error of a merged list aNames that cannot be built because of anError (rc6 _union_conflict, review N-4): a
+ retryable PBConflictError naming the modules a concurrent commit installed, when there are some (retried, the
+ install sees the list as it is now and states the real refusal); anError itself otherwise."
+PBTransaction >> _unionConflict: aNames error: anError
+  | own concurrent |
+  own := installs value validated ifNil: [self _installedNamesIn: installs value].
+  concurrent := aNames reject: [:each | own includes: each].
+  concurrent isEmpty ifTrue: [^ anError].
+  ^ PBConflictError text: 'The union of this transaction''s modules with the concurrently installed '
+    , (', ' join: (concurrent collect: [:each | PBCodec _pyRepr: each])) , ' cannot be built: ' , anError messageText
+    unit: nil database: database name.
+
+"Under the space root, before the publish: a commit that installs modules builds the module list of the root map
+ anObjects, the version aVersion (rc6 _build_root, transactions.py:4676-4680): the space counts it as pending until
+ the commit ends (PBSpaceRegistries >> committing:names:), so a transaction that starts on it before the rebind
+ treats it as adopted (review I1), and the commit keeps it, its key and its origin for the rebind. Engine code: an
+ Atom swap of the space's table and of the transaction's."
+PBTransaction >> _recordCommitting: anObjects version: aVersion stamp: aStampOrNil
+  | names committedKey committedOrigin |
+  names := PBRegistryRoots listedModulesIn: anObjects.
+  committedKey := { aStampOrNil isNil ifTrue: [0] ifFalse: [aStampOrNil first]. aVersion }.
+  committedOrigin := aStampOrNil isNil ifTrue: [nil] ifFalse: [{ aStampOrNil first. aStampOrNil last }].
+  database space registries committing: database name names: names.
+  installCommit swap: [:current | { { names. committedKey. committedOrigin }. current last , { names } }].
 
 "The delta validation under the space root (rc6 _delta_check, R65): the PBConflictError the candidate's
  PBDeltaPlan finds over the diff of the candidate's root (R0) and aRoot (R1), signalled. With the space's
@@ -1559,7 +1844,7 @@ PBTransaction >> _cellViolation: aUnit expected: anExpected in: aCells
 PBTransaction >> _conflict: aText unit: aUnit
   ^ PBConflictError text: aText , ' (unit ' , aUnit enumName , ')' unit: aUnit database: database name.
 
-"The atoms written as roots or cells, which the publisher saves before it
+"The atoms written as roots or cells, and the catalog objects of the registry merges, which the publisher saves before it
  takes the root lock (proto_db _commit saves each written Atom before
  _commit_root); atoms nested in a plain value are saved with the new root."
 PBTransaction >> _writtenAtoms
@@ -1568,6 +1853,9 @@ PBTransaction >> _writtenAtoms
   out := OrderedCollection new.
   { st writes. st mwrites } do: [:map |
     map keysAndValuesDo: [:name :value | (value isKindOf: PBAtom) ifTrue: [out addLast: value]]].
+  "The catalog objects the installs create and the catalog updates (rc6 _save_written)."
+  installs value catalogNew do: [:each | out addLast: each value].
+  installs value updates do: [:each | out addLast: each value last].
   ^ out asArray.
 
 "=== helpers =================================================================="

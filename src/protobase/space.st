@@ -138,6 +138,15 @@ PBObjectSpace class >> storage: aStorage lockTimeout: milliseconds
 PBObjectSpace class >> storage: aStorage modules: anArray
   ^ self _storage: aStorage lockTimeout: self defaultLockTimeout directory: (PBModuleDirectory modules: anArray).
 
+"A space over aStorage (as storage:) whose module directory is aModuleDirectory: PBModuleDirectory image, modules:,
+ withAll:, or one of them allowing: an allowed set (rc6 ObjectSpace(modules_mapping=, modules_allowed=); phase 5,
+ Task 7). A value that is not a PBModuleDirectory is PBValidationError."
+PBObjectSpace class >> storage: aStorage directory: aModuleDirectory
+  (aModuleDirectory isClassObject not and: [aModuleDirectory isKindOf: PBModuleDirectory]) ifFalse: [
+    ^ PBValidationError signal: 'PBObjectSpace storage:directory: a PBModuleDirectory was expected, not '
+      , aModuleDirectory printString].
+  ^ self _storage: aStorage lockTimeout: self defaultLockTimeout directory: aModuleDirectory.
+
 PBObjectSpace class >> _storage: aStorage lockTimeout: milliseconds directory: aModuleDirectory
   self _checkStorage: aStorage lockTimeout: milliseconds.
   ((aStorage respondsTo: #isClusterMode) and: [aStorage isClusterMode]) ifTrue: [

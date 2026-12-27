@@ -140,7 +140,7 @@ PBDBError>>_marks
 PBDBError>>code:
 PBBinding>>_setNames:seq:key:origin:registry:
 PBBinding>>_publishRegistry:
-PBBindingTable>>_setBound:adopted:stale:seq:
+PBBindingTable>>_setBound:adopted:stale:pending:seq:
 PBSpaceRegistries>>_setSpace:
 PBSpaceRegistries>>_committedOrigin:
 PBRoundEnqueued>>_setEntry:
@@ -219,6 +219,8 @@ PBObjectView>>_publishReturned
 PBInheritedView>>_setView:
 PBBoundMethod>>_setView:resolved:name:
 PBModuleClassDirectory>>_setClasses:
+PBAllowedModuleDirectory>>_setInner:allowed:
+_PBInstallState>>_setAdditions:catalogNew:given:updates:validated:registry:declarations:
 _PBTextGroup>>_setTree:
 _PBTextParse>>_setCodes:text:token:nesting:operands:operators:
 PBUnicodeClasses class>>_initializeTables

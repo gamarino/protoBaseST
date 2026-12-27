@@ -87,13 +87,22 @@ PBSemanticStore class >> verifiedModelOf: aSnapshot
 "verifiedModelOf: without the memo: the version read and verified whole."
 PBSemanticStore class >> freshVerifiedModelOf: aSnapshot
   | listed stored items registry |
-  listed := PBRegistryRoots listedModulesIn: aSnapshot _root objects.
+  listed := self listedModulesOf: aSnapshot.
   stored := PBCatalogModel fromAtoms: aSnapshot.
   items := PBStatements itemsIn: aSnapshot.
   registry := listed isEmpty ifTrue: [nil] ifFalse: [aSnapshot registry].
   ^ self verified: stored listed: listed
     code: [:name | PBCatalogItems moduleItem: name in: registry]
     statements: items.
+
+"The module names the version aSnapshot reads with (rc6 session _read, listed): the version's list, base first; a
+ transaction's session reads with the transaction's installed modules, its own pending installs last (rc6
+ _installed_names; phase 5, Task 7)."
+PBSemanticStore class >> listedModulesOf: aSnapshot
+  | transaction |
+  transaction := aSnapshot _transactionOrNil.
+  transaction isNil ifFalse: [^ transaction installedModules].
+  ^ PBRegistryRoots listedModulesIn: aSnapshot _root objects.
 
 "=== the memo of verified models (decision P3-18; store.py _VERIFIED) ================================="
 
@@ -103,7 +112,8 @@ PBSemanticStore class >> memoSize
 
 "What a verification of the version aSnapshot depends on, all of it immutable: { the pointer of its
  __semanticCatalog record. the pointer of its __semanticStatements root, or nil when it has none. the space's module
- directory. the module names the version lists, sorted by code point }, or nil when the version has no key (no
+ directory. the module names the version lists (a transaction's, with its pending installs: listedModulesOf:), sorted
+ by code point }, or nil when the version has no key (no
  catalog record, a record or a statements root without a pointer, a root of another type, or a module list that is
  not registry state): it is then verified at every read, as proto_db verifies a model without a key. A stored record
  never changes and its pointer is never reused (decision P2-25), and the module directory a registry is built from
@@ -122,7 +132,7 @@ PBSemanticStore class >> verifiedKeyOf: aSnapshot
       (PBCatalogItems _is: statements kindOf: PBDictionary) ifFalse: [^ nil].
       statementsPointer := statements pointer.
       statementsPointer isNil ifTrue: [^ nil]].
-  names := PBRegistryRoots listedModulesOrNilIn: aSnapshot _root objects.
+  names := [self listedModulesOf: aSnapshot] on: PBCorruptionError do: [:e | e return: nil].
   names isNil ifTrue: [^ nil].
   ^ { catalogPointer. statementsPointer. aSnapshot database space moduleDirectory. PBRegistry _sortByCodePoint: names }.
 

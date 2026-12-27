@@ -16,7 +16,8 @@
  - A feature key: { feature } (a one-element Array), a feature of the model a write can reach (an invariant, a
    bound, a key, a period, a maintained aggregate, an end index, ...): the operations of Tasks 9 and 10 are enabled first over models without them, and
    each feature is enabled by the task that ports its check.
- In phase 5, Task 6 every row is #refused; each later task flips its own rows in this table, and the table test
+ In phase 5, Task 6 every row is #refused; each later task flips its own rows in this table (enabledKeys; Task 7
+ enabled #installModule, for installs that write no semantic catalog, and #setCatalogObject), and the table test
  (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
  kept anywhere (no mutable process-wide state); a test that needs an enabled key builds its own copy
  (table:enabling:) and passes it to the check:...table: seams."
@@ -99,12 +100,20 @@ PBSemanticWriteGate class >> _featureRows
     { #dataExtensions. 'semantic/statements.py:626 mark_data_extension'. 13 }.
     { #dataTypes. 'semantic/statements.py:609 _check_data_type'. 14 } }.
 
+"The keys a task's enabling rule turned #enabled, with the task that did: Task 7 enabled #installModule (for the
+ installs whose commit writes no semantic catalog, F11; the others refuseSemanticInstall) and #setCatalogObject
+ (F20), with the tests of every rc6 check behind them (tests/unit/registry_install.st,
+ tests/unit/registry_install_concurrency.st)."
+PBSemanticWriteGate class >> enabledKeys
+  ^ #(#installModule #setCatalogObject).
+
 "The table: { key. state. rc6 check. task } per key; the operations, then the statement pairs (operation by
- kind), then the features. Every row is #refused in phase 5, Task 6."
+ kind), then the features. A row is #refused until a task's enabling rule enables it (enabledKeys)."
 PBSemanticWriteGate class >> table
   | rows |
   rows := OrderedCollection new.
-  self _operationRows do: [:row | rows add: { row first. #refused. row at: 2. row at: 3 }].
+  self _operationRows do: [:row |
+    rows add: { row first. ((self enabledKeys includes: row first) ifTrue: [#enabled] ifFalse: [#refused]). row at: 2. row at: 3 }].
   self statementOperations do: [:op |
     self statementKinds do: [:kind |
       rows add: { { op asSymbol. kind }. #refused. self _statementCheck: op. self taskOfKind: kind }]].
@@ -148,6 +157,17 @@ PBSemanticWriteGate class >> _pass: aKey in: aTable
   ^ true.
 
 "=== the checks ==================================================================="
+
+"The refusal of an install whose commit would write the semantic catalog (F11): rc6 merged_model answers a model
+ (the list contributes semantic declarations and the version has no __semanticCatalog, or the version's catalog
+ lacks a module of the list), whose composition and merge Task 8 ports. #installModule is enabled for every other
+ install."
+PBSemanticWriteGate class >> semanticInstallText
+  ^ PBNotSupportedError semanticGateText: 'semantic/store.py:107 merged_model and transactions.py:4146 _merged_semantic_catalog'
+    task: 8.
+
+PBSemanticWriteGate class >> refuseSemanticInstall
+  ^ PBNotSupportedError signal: self semanticInstallText.
 
 "Refuse anOperation unless its key and every feature it reaches over aTypeName in aModel are enabled; the first
  refused key (the operation, then the features in table order) gives the text. aModel is the verified model of

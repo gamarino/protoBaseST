@@ -1,8 +1,8 @@
 "-- binding.st: the space binding of each database's module list, read side --
 
 proto_db v2.0.0rc6 transactions.py:1088-1470 (_Binding, _SpaceRegistries; rulings R191-R203, R236, R257), the read
-side (rc6 parity phase 2, Task 9a; decisions P2-10, P2-12, P2-13, P2-14). Installs' adoption (committing,
-committed, rebind) is phase 5.
+side (rc6 parity phase 2, Task 9a; decisions P2-10, P2-12, P2-13, P2-14), and the adoption of this space's
+installs (committing, committed, rebind; phase 5, Task 7, decision P5-28).
 
   PBBinding        the module list one database is bound to in one space, and its registry once built:
                    names (an Array, base first), seq (orders the bindings of a space, the most recent
@@ -12,8 +12,10 @@ committed, rebind) is phase 5.
                    writes it once and answers the winner)
   PBBindingTable   what a space bound, immutable: bound (database name -> PBBinding), adopted (database
                    name -> the Array of lists the space adopted), stale (database name -> the list a
-                   transaction saw, unlike the bound one), seq (the last seq given); withBinding:for:,
-                   withStale:for:, withoutStale: answer new tables
+                   transaction saw, unlike the bound one), pending (database name -> an Array of { list.
+                   count }: the lists install commits of this space are publishing), seq (the last seq given);
+                   withBinding:for:, withStale:for:, withoutStale:, withAdopted:for:, withPending:for:by:
+                   answer new tables
   PBSpaceRegistries
                    the bindings of one PBObjectSpace (made by its constructor: aSpace registries).
                    listedIn:database: (the list a version lists; a start reads it once per version),
@@ -22,7 +24,9 @@ committed, rebind) is phase 5.
                    started:names:key:origin: (a transaction starts), registryOf:database: (a binding's
                    registry, built on first need), boundFor:names:key:origin: (the registry of a
                    transaction that kept no binding, or the mismatch), fallback (the registry of a view
-                   that names no database), reload: (PBObjectSpace >> reloadRegistry:), committedOrigin
+                   that names no database), reload: (PBObjectSpace >> reloadRegistry:), committedOrigin;
+                   committing:names:, committed:recorded:published:, rebind:names:registry:key:origin: (an
+                   install commit of this space, rc6 :1405-1445)
 
 Binding. The first transaction of a database binds it to the module list of its snapshot, building
 nothing (decision P2-2). The registry of a binding is built at the first lookup that needs it, from the
@@ -32,8 +36,12 @@ its life. One whose list the space never adopted (another process installed a mo
 its first resolution through the registry is the mismatch PBValidationError (P2-12): there is no automatic
 rebuild.
 
-Adopted lists. The space adopts, per database, the list bound at the first start and every list
-reloadRegistry: bound (an install of this space adopts its list in phase 5). A transaction whose snapshot
+Adopted lists. The space adopts, per database, the list bound at the first start, every list
+reloadRegistry: bound, and every list an install commit of this space published (rebind:..., committed:...).
+Between the build of such a commit under the root (committing:names:) and its end (committed:...), its list is
+pending: a transaction whose snapshot lists it (the publish landed, the rebind has not run yet) treats it as
+adopted, whatever the order of that commit's publish, its rebind and the start (rc6 R82, review I1); each build
+is counted on its own, so overlapping commits never replace each other's. A transaction whose snapshot
 lists an adopted list never mismatches: when its version orders after the bound one, the database is bound
 to it; otherwise the transaction gets a binding of its own for its list. The lists are never pruned: they
 are bounded by the space's reloads, never by its transactions.
@@ -122,20 +130,21 @@ PBBinding >> printOn: aStream
 
 "=== PBBindingTable ============================================================="
 
-Object subclass: #PBBindingTable instanceVariableNames: 'bound adopted stale seq'.
+Object subclass: #PBBindingTable instanceVariableNames: 'bound adopted stale pending seq'.
 
 PBBindingTable class >> new
   ^ PBUserError signal: 'A PBBindingTable is made by PBBindingTable empty'.
 
 PBBindingTable class >> empty
-  ^ self basicNew _setBound: Dictionary new adopted: Dictionary new stale: Dictionary new seq: 0.
+  ^ self basicNew _setBound: Dictionary new adopted: Dictionary new stale: Dictionary new pending: Dictionary new seq: 0.
 
-PBBindingTable >> _setBound: aBound adopted: anAdopted stale: aStale seq: anInteger
+PBBindingTable >> _setBound: aBound adopted: anAdopted stale: aStale pending: aPending seq: anInteger
   "Runs once, on a fresh instance. The Dictionaries are filled before and never changed afterwards."
   bound isNil ifFalse: [^ PBUserError signal: 'PBBindingTable is immutable'].
   bound := aBound.
   adopted := anAdopted.
   stale := aStale.
+  pending := aPending.
   seq := anInteger.
   ^ self.
 
@@ -178,21 +187,52 @@ PBBindingTable >> withBinding: aBinding for: aName
   (lists includes: aBinding _names) ifFalse: [newAdopted at: aName put: lists , { aBinding names }].
   newStale := stale copy.
   newStale removeKey: aName ifAbsent: [nil].
-  ^ PBBindingTable basicNew _setBound: newBound adopted: newAdopted stale: newStale seq: (seq max: aBinding seq).
+  ^ PBBindingTable basicNew _setBound: newBound adopted: newAdopted stale: newStale pending: pending seq: (seq max: aBinding seq).
 
 "A table that marks aList stale for the database aName (a copy of aList is kept)."
 PBBindingTable >> withStale: aList for: aName
   | newStale |
   newStale := stale copy.
   newStale at: aName put: aList copy.
-  ^ PBBindingTable basicNew _setBound: bound adopted: adopted stale: newStale seq: seq.
+  ^ PBBindingTable basicNew _setBound: bound adopted: adopted stale: newStale pending: pending seq: seq.
 
 "A table without a stale mark for the database aName."
 PBBindingTable >> withoutStale: aName
   | newStale |
   newStale := stale copy.
   newStale removeKey: aName ifAbsent: [nil].
-  ^ PBBindingTable basicNew _setBound: bound adopted: adopted stale: newStale seq: seq.
+  ^ PBBindingTable basicNew _setBound: bound adopted: adopted stale: newStale pending: pending seq: seq.
+
+"The lists install commits of this space are publishing for the database aName: an Array of { list. count }."
+PBBindingTable >> pendingFor: aName
+  ^ pending at: aName ifAbsent: [#()].
+
+"Whether aList is adopted for the database aName, or pending there."
+PBBindingTable >> isAdopted: aList for: aName
+  ((self adoptedFor: aName) includes: aList) ifTrue: [^ true].
+  ^ (self pendingFor: aName) anySatisfy: [:each | each first = aList].
+
+"A table that adopts aList for the database aName (a copy kept), unless it is adopted."
+PBBindingTable >> withAdopted: aList for: aName
+  | lists newAdopted |
+  lists := self adoptedFor: aName.
+  (lists includes: aList) ifTrue: [^ self].
+  newAdopted := adopted copy.
+  newAdopted at: aName put: lists , { aList copy }.
+  ^ PBBindingTable basicNew _setBound: bound adopted: newAdopted stale: stale pending: pending seq: seq.
+
+"A table whose pending count of aList for the database aName is changed by anInteger (+1 or -1); a count that
+ reaches 0 drops the list."
+PBBindingTable >> withPending: aList for: aName by: anInteger
+  | entries found newPending |
+  entries := self pendingFor: aName.
+  found := entries detect: [:each | each first = aList] ifNone: [nil].
+  entries := entries reject: [:each | each == found].
+  ((found isNil ifTrue: [0] ifFalse: [found last]) + anInteger) > 0 ifTrue: [
+    entries := entries , { { aList copy. (found isNil ifTrue: [0] ifFalse: [found last]) + anInteger } }].
+  newPending := pending copy.
+  entries isEmpty ifTrue: [newPending removeKey: aName ifAbsent: [nil]] ifFalse: [newPending at: aName put: entries].
+  ^ PBBindingTable basicNew _setBound: bound adopted: adopted stale: stale pending: newPending seq: seq.
 
 PBBindingTable >> printOn: aStream
   aStream nextPutAll: 'PBBindingTable('; print: bound size; nextPutAll: ' bound, seq '; print: seq; nextPut: $).
@@ -278,6 +318,8 @@ PBSpaceRegistries >> _committedOrigin: aBlock
 PBSpaceRegistries class >> build: aList database: aName from: aModuleDirectory
   | names failure found built |
   names := PBRegistry _checkList: aList.
+  "The allowed set (rc6 registry_for checks it before the build, unwrapped)."
+  names do: [:each | aModuleDirectory checkAllowed: each explicit: false].
   failure := nil.
   "The listed modules' declarations: a module the directory lacks (PBNotSupportedError) or whose class
    compiles to a refusal (PBValidationError) is a module this process cannot load."
@@ -410,7 +452,7 @@ PBSpaceRegistries >> _whenStarted: aName names: anArray key: aKey origin: anOrig
   binding isNil ifTrue: [| new | new := fresh value. ^ { aTable withBinding: new for: aName. { new. anArray } }].
   binding _names = anArray ifTrue: [^ { nil. { binding. anArray } }].
   newTable := nil.
-  ((aTable adoptedFor: aName) includes: anArray) ifTrue: [
+  (aTable isAdopted: anArray for: aName) ifTrue: [
     (self class orders: aKey after: binding key) ifTrue: [
       | new | new := fresh value. ^ { aTable withBinding: new for: aName. { new. anArray } }].
     ((aCommitted notNil and: [binding origin notNil])
@@ -512,6 +554,44 @@ PBSpaceRegistries >> _rebind: aName to: aRead registry: aRegistry unless: anObse
        origin: (aRead at: 3) registry: aRegistry) for: aName)
      ifCurrent: current] whileFalse.
   ^ #done.
+
+"--- the adoption of this space's installs (rc6 transactions.py:1405-1445) ---"
+
+"Under the space root, before the publish: a commit of this space that installs modules builds the list anArray
+ for the database aName. Until the commit ends (committed:recorded:published:), a transaction whose snapshot lists
+ it treats it as adopted. Each build is counted on its own. Engine code: one table swap."
+PBSpaceRegistries >> committing: aName names: anArray
+  table swap: [:current | current withPending: anArray for: aName by: 1].
+
+"A commit of the database aName ended: each list it recorded (anArray, one per build, committing:names:) is no
+ longer pending, and aListOrNil (the last build's list when the commit published or its outcome is unknown, nil
+ otherwise) is adopted. If an unknown outcome did not land, only a snapshot listing exactly those names, a list
+ someone published, ever matches it."
+PBSpaceRegistries >> committed: aName recorded: anArray published: aListOrNil
+  table swap: [:current | | next |
+    next := current.
+    anArray do: [:each | next := next withPending: each for: aName by: -1].
+    aListOrNil isNil ifFalse: [next := next withAdopted: aListOrNil for: aName].
+    next].
+
+"After a commit of this space that installed modules: adopt anArray, the list of the database aName's version
+ aKeyOrNil, and bind the database to it (aRegistryOrNil, or nil to build it on need) when that version orders after
+ the bound one. The commits of one space finish in any order, so the binding ends on the newest list, whichever
+ rebinds last. Answers whether it bound; never fails."
+PBSpaceRegistries >> rebind: aName names: anArray registry: aRegistryOrNil key: aKeyOrNil origin: anOriginOrNil
+  | bound |
+  [| current next |
+   current := table value.
+   next := current withAdopted: anArray for: aName.
+   bound := current boundFor: aName.
+   (bound notNil and: [(self class orders: aKeyOrNil after: bound key) not])
+     ifTrue: [bound := false]
+     ifFalse: [
+       bound := true.
+       next := next withBinding: (PBBinding names: anArray copy seq: next seq + 1 key: aKeyOrNil origin: anOriginOrNil
+         registry: aRegistryOrNil) for: aName].
+   table value: next ifCurrent: current] whileFalse.
+  ^ bound.
 
 PBSpaceRegistries >> printOn: aStream
   aStream nextPutAll: 'PBSpaceRegistries('; print: table value; nextPut: $).

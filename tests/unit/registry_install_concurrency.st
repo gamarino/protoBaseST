@@ -1,0 +1,352 @@
+"EXPECT: ok 48"
+"Concurrent installs of registry modules and the add-if-absent merges of the reserved registry roots (phase 5,
+ Task 7; decision P5-28; precondition rule R37: the reserved roots keep their merge, outside the read set).
+ Ported from proto_db v2.0.0rc6 tests/unit/test_registry_roots.py (the concurrent rows),
+ tests/concurrency/test_registry_install_concurrency.py, test_precondition_roots.py::
+ test_reserved_roots_keep_their_merge, test_dbobject_parents.py (a cluster node) and test_registry_database.py
+ (the commit compiles every declaration it needs before its lock step), over the Smalltalk versions of rc6's
+ fixture modules (tests/fixtures/modules/reg_fixtures.st).
+
+ Every row runs in three modes: standalone (PBObjectSpace); group (InstallGroupSpace, _group_mode.st: a filler
+ commit first in every round, so each commit is built under the root on a root its pre-pass never read, and the
+ merge runs there); cluster (n0 of a three-node in-process cluster, CommitKit of _cluster_commit.st; the
+ concurrent commit of each row runs on n1, so n0's round merges on a root another node built, under its write
+ permission with the space root held). The rows over two storage instances of one directory and over a second
+ space with another module directory run in the standalone and group modes (the cluster mode's nodes are its
+ second instances). Each check labelled with an rc6 test function's name is the assertion of that function, then
+ the mode in brackets. The work directory is a new mktemp -d under $WORK/scratch when WORK is set, else under
+ ../interop/out; it is left for the caller."
+Import from: 'protobase'.
+Import from: '_check'.
+Import from: '_group_mode'.
+Import from: '_cluster_commit'.
+Import from: '../fixtures/modules/reg_fixtures'.
+
+GroupModeSpace subclass: #InstallGroupSpace.
+
+"rc6's tr._writes[name] = value (an application value in a reserved root)."
+PBTransaction subclass: #InstallRawWriter.
+InstallRawWriter >> rawWrite: aName value: aValue
+  bookkeeping swap: [:st | st checkActive withWrite: aName value: aValue].
+
+"A module directory that records, at every declaration it compiles, whether the space root is held."
+PBModuleClassDirectory subclass: #InstallTracingDirectory instanceVariableNames: 'trace'.
+InstallTracingDirectory class >> on: anAtom
+  ^ (self basicNew _setClasses: nil) _setTrace: anAtom.
+InstallTracingDirectory >> _setTrace: anAtom
+  trace := anAtom.
+  ^ self.
+InstallTracingDirectory >> declarationNamed: aName
+  trace swap: [:old | old , { aName -> PBRootHeld isHeld }].
+  ^ super declarationNamed: aName.
+
+"An installer actor: installs aName and writes its own root, then commits directly (never retried), answering 'ok'
+ or the error; or, through run: with retries, answering 'ok' or the error."
+Object subclass: #Installer.
+Installer >> commit: aTransaction installing: aName root: aRoot value: aValue
+  ^ [aTransaction installModule: aName. aTransaction setRootObject: aRoot value: aValue. aTransaction commit. 'ok']
+    on: Error do: [:e | e return: { e class name. e messageText }].
+Installer >> run: aDatabase installing: aName root: aRoot value: aValue
+  ^ [aDatabase run: [:t | t installModule: aName. t setRootObject: aRoot value: aValue] retries: 10000 backoff: #(1 50). 'ok']
+    on: Error do: [:e | e return: { e class name. e messageText }].
+
+| c scratch fresh textOf look installed modes newMode mode space db peer close first second reader installer writer
+  updater t1 t2 late answers txs kept results trace dir s1 s2 db1 db2 names finalOf modules |
+c := Check new.
+scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
+scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
+scratch asFileReference ensureCreateDirectory.
+fresh := [(OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/registry-install-concurrency.XXXXXX' }) output trimSeparators].
+textOf := [:aBlock | [aBlock value. 'no error'] on: Error do: [:e | e return: e class name asString , ': ' , e messageText]].
+"aBlock's value over a new transaction of aDb, aborted; on a cluster node, after a commit of the node (its own
+ root 'sync'), so that its snapshot is the committed root, whichever node committed last."
+look := [:aDb :aBlock | | t r |
+  aDb space coordinator isNil ifFalse: [aDb run: [:x | x setRootObject: 'sync' value: ((x getRootObject: 'sync') ifNil: [0]) + 1]].
+  t := aDb newTransaction. r := aBlock value: t. t abort. r].
+installed := [:aDb | look value: aDb value: [:t | t installedModules]].
+"A mode: { the space under test. a block answering the database of a name the concurrent commits go through (n1's
+ in the cluster mode, the space's own otherwise). a block closing the mode }. The space has the database 'db'."
+newMode := [:aName | | d |
+  d := fresh value.
+  aName = 'standalone' ifTrue: [| s | s := PBObjectSpace storage: (PBFileStorage path: d). s newDatabase: 'db'.
+    { s. [:n | s openDatabase: n]. [s close] }]
+  ifFalse: [aName = 'group'
+    ifTrue: [| s | s := InstallGroupSpace storage: (PBFileStorage path: d). s newDatabase: 'filler'. s newDatabase: 'db'.
+      { s. [:n | s openDatabase: n]. [s close] }]
+    ifFalse: [| k s |
+      k := CommitKit ids: #('n0' 'n1' 'n2') dir: d asFileReference
+        options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+      k openAll.
+      s := k space: 'n0'.
+      s newDatabase: 'db'.
+      { s. [:n | k db: n on: 'n1']. [k shutdown] }]]].
+modes := #('standalone' 'group' 'cluster').
+
+modes do: [:m |
+  "=== test_concurrent_installs_both_land, test_reserved_roots_keep_their_merge (R37) ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  first := db newTransaction. second := peer newTransaction.
+  first installModule: 'reg7_a'.
+  second installModule: 'reg7_b'.
+  answers := { textOf value: [second commit]. textOf value: [first commit] }.
+  c that: 'test_concurrent_installs_both_land [' , m , ']'
+    is: { answers. installed value: db.
+      look value: db value: [:t | #('reg7.Only_a' 'reg7.Only_b' 'reg7.Shared') collect: [:n | (t catalogObject: n) class]] }
+    equals: { #('no error' 'no error'). #('base' 'reg7_b' 'reg7_a'). { PBObject. PBObject. PBObject } }.
+  c that: 'test_reserved_roots_keep_their_merge [' , m , ']: R37, the registry roots merge add-if-absent, outside the read set'
+    is: (look value: db value: [:t | (t getRootObject: '__currentModules') entries]) equals: { 'base' -> #(). 'reg7_b' -> #(). 'reg7_a' -> #() }.
+  (mode at: 3) value.
+
+  "=== test_concurrent_installs_of_one_module_land_once ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  first := db newTransaction. second := peer newTransaction.
+  first installModule: 'reg7_contacts'.
+  second installModule: 'reg7_crm'.
+  answers := { textOf value: [second commit]. textOf value: [first commit] }.
+  c that: 'test_concurrent_installs_of_one_module_land_once [' , m , ']'
+    is: { answers. installed value: db } equals: { #('no error' 'no error'). #('base' 'reg7_base' 'reg7_contacts' 'reg7_crm') }.
+  (mode at: 3) value.
+
+  "=== test_reading_a_registry_root_through_get_root_object_enters_the_read_set (both roots) ==="
+  #('__currentModules' '__catalog') do: [:root |
+    mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+    db run: [:t | t installModule: 'reg7_base'].
+    reader := db newTransaction.
+    first := (reader getRootObject: root) notNil.
+    reader setRootObject: 'x' value: 1.
+    peer run: [:t | t installModule: 'reg7_crm'].
+    c that: 'test_reading_a_registry_root_through_get_root_object_enters_the_read_set [' , m , ']'
+      is: { first. textOf value: [reader commit] }
+      equals: { true. 'PBConflictError: Root ' , (PBCodec repr: root) , ' of database ''db'' was changed by a concurrent commit (unit ROOT)' }.
+    (mode at: 3) value].
+
+  "=== test_reading_modules_does_not_conflict_with_ordinary_writes ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  db run: [:t | t installModule: 'reg7_base'].
+  reader := db newTransaction.
+  first := { reader installedModules. (reader catalogObject: 'reg7.Partner') notNil. reader catalogObject: 'reg7.Contact' }.
+  reader setRootObject: 'x' value: 1.
+  installer := peer newTransaction.
+  installer installModule: 'reg7_crm'.
+  answers := { textOf value: [installer commit]. textOf value: [reader commit] }.
+  second := look value: db value: [:t | { t getRootObject: 'x'. t installedModules }].
+  installer := db newTransaction.
+  installer installModule: 'reg7_a'.
+  peer run: [:t | t setRootObject: 'x' value: (t getRootObject: 'x') + 1].
+  c that: 'test_reading_modules_does_not_conflict_with_ordinary_writes [' , m , ']'
+    is: { first. answers. second. textOf value: [installer commit]. (installed value: db) last }
+    equals: { { #('base' 'reg7_base'). true. nil }. #('no error' 'no error'). { 1. #('base' 'reg7_base' 'reg7_contacts' 'reg7_crm') }.
+      'no error'. 'reg7_a' }.
+  (mode at: 3) value.
+
+  "=== test_wrong_typed_registry_root_written_concurrently_fails_the_install_commit ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  installer := db newTransaction.
+  installer installModule: 'reg7_base'.
+  writer := InstallRawWriter _on: peer.
+  writer rawWrite: '__currentModules' value: 'a list?'.
+  writer commit.
+  c that: 'test_wrong_typed_registry_root_written_concurrently_fails_the_install_commit [' , m , ']'
+    is: (textOf value: [installer commit])
+    equals: 'PBCorruptionError: Registry root ''__currentModules'': its value is a str, not a proto_db.registry.ModuleList: it is not registry state'.
+  (mode at: 3) value.
+
+  "=== test_union_that_cannot_be_built_is_refused_at_commit ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  first := peer newTransaction. second := db newTransaction.
+  first installModule: 'reg7_cyc_x'.
+  second installModule: 'reg7_cyc_y'.
+  first commit.
+  answers := { textOf value: [second commit]. installed value: db.
+    textOf value: [db run: [:t | t installModule: 'reg7_cyc_y']].
+    look value: db value: [:t | textOf value: [t installModule: 'reg7_cyc_y']] }.
+  c that: 'test_union_that_cannot_be_built_is_refused_at_commit [' , m , ']'
+    is: { (answers at: 1) beginsWith: 'PBConflictError: The union of this transaction''s modules with the concurrently installed ''reg7_cyc_x'' cannot be built: '.
+      ((answers at: 1) includesSubstring: 'cycle'). answers at: 2.
+      ((answers at: 3) beginsWith: 'PBValidationError:') & ((answers at: 3) includesSubstring: 'cycle').
+      ((answers at: 4) beginsWith: 'PBValidationError:') & ((answers at: 4) includesSubstring: 'cycle') }
+    equals: { true. true. #('base' 'reg7_cyc_x'). true. true }.
+  (mode at: 3) value.
+
+  "=== test_a_handed_out_catalog_object_never_silently_loses ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  first := peer newTransaction. second := db newTransaction.
+  first installModule: 'reg7_a'.
+  second installModule: 'reg7_a'.
+  second catalogObject: 'reg7.Only_a'.
+  first commit.
+  answers := { textOf value: [second commit] }.
+  first := peer newTransaction. second := db newTransaction.
+  first installModule: 'reg7_b'.
+  second installModule: 'reg7_b'.
+  first commit.
+  kept := look value: peer value: [:t | (t catalogObject: 'reg7.Only_b') _oid].
+  answers := answers , { textOf value: [second commit] }.
+  c that: 'test_a_handed_out_catalog_object_never_silently_loses [' , m , ']'
+    is: { answers. look value: db value: [:t | { (t catalogObject: 'reg7.Only_b') _oid = kept. t installedModules }] }
+    equals: { { 'PBConflictError: The catalog object of ''reg7.Only_a'' was created by a concurrent install, and this transaction used its own'.
+      'no error' }. { true. #('base' 'reg7_a' 'reg7_b') } }.
+  (mode at: 3) value.
+
+  "=== test_a_catalog_update_of_a_name_a_concurrent_install_adds_first_conflicts ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  t1 := db newTransaction. t2 := peer newTransaction.
+  t1 installModule: 'reg7_base'.
+  t1 setCatalogObject: 'reg7.Partner' to: (PBObject withAll: { 'note' -> 't1-config' } parents: #('reg7.Partner')).
+  t2 installModule: 'reg7_base'.
+  t2 commit.
+  answers := { textOf value: [t1 commit] }.
+  db run: [:t | t installModule: 'reg7_base'.
+    t setCatalogObject: 'reg7.Partner' to: (PBObject withAll: { 'note' -> 't1-config' } parents: #('reg7.Partner'))].
+  c that: 'test_a_catalog_update_of_a_name_a_concurrent_install_adds_first_conflicts [' , m , ']'
+    is: { answers first. look value: db value: [:t | (t catalogObject: 'reg7.Partner') at: 'note'] }
+    equals: { 'PBConflictError: The catalog object of ''reg7.Partner'' was created by a concurrent install, and this transaction used its own'. 't1-config' }.
+  (mode at: 3) value.
+
+  "=== test_concurrent_updates_of_one_catalog_entry_conflict_once ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  db run: [:t | t installModule: 'reg7_base'].
+  m = 'cluster' ifTrue: [peer run: [:t | t setRootObject: 'sync' value: 1]].
+  first := peer newTransaction. second := db newTransaction.
+  { first -> 'first'. second -> 'second' } do: [:a |
+    a key setCatalogObject: 'reg7.Partner' to: ((a key catalogObject: 'reg7.Partner') withAll: { 'note' -> a value })].
+  first commit.
+  answers := { textOf value: [second commit]. look value: db value: [:t | (t catalogObject: 'reg7.Partner') at: 'note'] }.
+  db run: [:t | t setCatalogObject: 'reg7.Partner' to: ((t catalogObject: 'reg7.Partner') withAll: { 'note' -> 'second' })].
+  c that: 'test_concurrent_updates_of_one_catalog_entry_conflict_once [' , m , ']'
+    is: { answers. look value: db value: [:t | (t catalogObject: 'reg7.Partner') at: 'note'] }
+    equals: { { 'PBConflictError: The catalog object of ''reg7.Partner'' was changed by a concurrent commit'. 'first' }. 'second' }.
+  (mode at: 3) value.
+
+  "=== test_a_catalog_update_and_a_concurrent_install_of_another_name_both_land ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+  db run: [:t | t installModule: 'reg7_base'].
+  m = 'cluster' ifTrue: [peer run: [:t | t setRootObject: 'sync' value: 1]].
+  updater := db newTransaction. installer := peer newTransaction.
+  updater setCatalogObject: 'reg7.Partner' to: ((updater catalogObject: 'reg7.Partner') withAll: { 'note' -> 'v2' }).
+  installer installModule: 'reg7_a'.
+  answers := { textOf value: [installer commit]. textOf value: [updater commit] }.
+  first := look value: db value: [:t | { (t catalogObject: 'reg7.Partner') at: 'note'. (t catalogObject: 'reg7.Only_a') notNil }].
+  updater := db newTransaction. installer := peer newTransaction.
+  updater setCatalogObject: 'reg7.Partner' to: ((updater catalogObject: 'reg7.Partner') withAll: { 'note' -> 'v3' }).
+  installer installModule: 'reg7_b'.
+  answers := answers , { textOf value: [updater commit]. textOf value: [installer commit] }.
+  c that: 'test_a_catalog_update_and_a_concurrent_install_of_another_name_both_land [' , m , ']'
+    is: { answers. first. look value: db value: [:t | { (t catalogObject: 'reg7.Partner') at: 'note'. (t catalogObject: 'reg7.Only_b') notNil }] }
+    equals: { #('no error' 'no error' 'no error' 'no error'). { 'v2'. true }. { 'v3'. true } }.
+  (mode at: 3) value.
+
+  "=== test_concurrent_installs_land_without_conflicts (8 actors, two per module, one base) ==="
+  mode := newMode value: m. space := mode first. db := space openDatabase: 'db'.
+  modules := #('reg7_a' 'reg7_b' 'reg7_c' 'reg7_d').
+  txs := (0 to: 7) collect: [:i | db newTransaction].
+  results := ((0 to: 7) collect: [:i |
+    Installer new asActor commit: (txs at: i + 1) installing: (modules at: i \\ 4 + 1) root: 'thread' , i printString value: i])
+    collect: [:f | [f waitWithin: 120000] on: Error do: [:e | e return: { #hung. e class name }]].
+  finalOf := [:aDb :aPrefix | look value: aDb value: [:t | | list |
+    list := t installedModules.
+    { list first. (list allButFirst asArray sort: [:a :b | a <= b]).
+      (#('reg7.Only_a' 'reg7.Only_b' 'reg7.Only_c' 'reg7.Only_d' 'reg7.Shared' 'base') collect: [:n | ((t catalogObject: n) ifNil: [n , ' missing'] ifNotNil: [:o | o _persistedParents asArray = { n }])]) asArray.
+      ((0 to: 7) collect: [:i | t getRootObject: aPrefix , i printString]) asArray }]].
+  c that: 'test_concurrent_installs_land_without_conflicts [' , m , ']'
+    is: { results asArray. finalOf value: db value: 'thread' }
+    equals: { Array new: 8 withAll: 'ok'. { 'base'. modules. Array new: 6 withAll: true. (0 to: 7) asArray } }.
+  (mode at: 3) value].
+
+"=== two storage instances over one directory (standalone and group) ==="
+#('standalone' 'group') do: [:m | | d open |
+  d := fresh value.
+  open := [m = 'standalone' ifTrue: [PBObjectSpace storage: (PBFileStorage path: d)]
+    ifFalse: [InstallGroupSpace storage: (PBFileStorage path: d)]].
+  s1 := open value.
+  m = 'group' ifTrue: [s1 newDatabase: 'filler'].
+  s1 newDatabase: 'db'.
+  s2 := open value.
+  first := (s1 openDatabase: 'db') newTransaction.
+  second := (s2 openDatabase: 'db') newTransaction.
+  first installModule: 'reg7_a'.
+  second installModule: 'reg7_b'.
+  answers := { textOf value: [first commit]. textOf value: [second commit] }.
+  c that: 'test_installs_from_two_file_storage_instances_over_one_directory_both_land [' , m , ']'
+    is: { answers. installed value: (s1 openDatabase: 'db'). installed value: (s2 openDatabase: 'db') }
+    equals: { #('no error' 'no error'). #('base' 'reg7_a' 'reg7_b'). #('base' 'reg7_a' 'reg7_b') }.
+  s1 close. s2 close.
+
+  "test_installs_from_two_storage_instances_all_land: 8 actors over two instances, run: retrying a lost race. The
+   standalone mode only: two group-mode spaces over one directory would make their filler commits conflict with
+   each other (_group_mode.st writes one filler root), which is the helper's limit, not the installs'."
+  m = 'standalone' ifTrue: [
+  d := fresh value.
+  s1 := open value.
+  m = 'group' ifTrue: [s1 newDatabase: 'filler'].
+  s1 newDatabase: 'db'.
+  s2 := open value.
+  db1 := s1 openDatabase: 'db'. db2 := s2 openDatabase: 'db'.
+  modules := #('reg7_a' 'reg7_b' 'reg7_c' 'reg7_d').
+  results := ((0 to: 7) collect: [:i |
+    Installer new asActor run: (i even ifTrue: [db1] ifFalse: [db2]) installing: (modules at: i \\ 4 + 1) root: 't' , i printString value: i])
+    collect: [:f | [f waitWithin: 120000] on: Error do: [:e | e return: { #hung. e class name }]].
+  c that: 'test_installs_from_two_storage_instances_all_land [' , m , ']'
+    is: { results asArray. (finalOf value: db1 value: 't') = (finalOf value: db2 value: 't'). (finalOf value: db1 value: 't') }
+    equals: { Array new: 8 withAll: 'ok'. true. { 'base'. modules. Array new: 6 withAll: true. (0 to: 7) asArray } }.
+  s1 close. s2 close].
+
+  "test_a_union_unbuildable_because_of_a_concurrent_install_is_a_conflict: the concurrently installed module has no
+   Smalltalk version in this space's directory (another process, another module set installed it)."
+  d := fresh value.
+  s1 := open value.
+  m = 'group' ifTrue: [s1 newDatabase: 'filler'].
+  s1 newDatabase: 'db'.
+  s2 := m = 'standalone'
+    ifTrue: [PBObjectSpace storage: (PBFileStorage path: d) directory: (PBModuleDirectory modules: { PBBaseModule. Reg7YModule })]
+    ifFalse: [InstallGroupSpace storage: (PBFileStorage path: d) directory: (PBModuleDirectory modules: { PBBaseModule. Reg7YModule })].
+  late := (s2 openDatabase: 'db') newTransaction.
+  late installModule: 'reg7_y'.
+  (s1 openDatabase: 'db') run: [:t | t installModule: 'reg7_a'].
+  c that: 'test_a_union_unbuildable_because_of_a_concurrent_install_is_a_conflict [' , m , ']'
+    is: { textOf value: [late commit]. installed value: (s1 openDatabase: 'db') }
+    equals: { 'PBConflictError: The union of this transaction''s modules with the concurrently installed ''reg7_a'' cannot be built: Module ''reg7_a'' has no Smalltalk version in this image: no PBModule subclass declares it (load its file with Import from:)'.
+      #('base' 'reg7_a') }.
+  s1 close. s2 close.
+
+  "test_the_commit_builds_the_registry_before_its_lock_step: every declaration a commit compiles, the merged list's
+   included after a concurrent install, is compiled outside the root."
+  d := fresh value.
+  trace := Atom on: #().
+  dir := InstallTracingDirectory on: trace.
+  s1 := m = 'standalone' ifTrue: [PBObjectSpace storage: (PBFileStorage path: d) directory: dir]
+    ifFalse: [InstallGroupSpace storage: (PBFileStorage path: d) directory: dir].
+  m = 'group' ifTrue: [s1 newDatabase: 'filler'].
+  db := s1 newDatabase: 'db'.
+  first := db newTransaction. second := db newTransaction.
+  first installModule: 'reg7_a'.
+  second installModule: 'reg7_crm'.
+  first commit.
+  answers := { textOf value: [second commit] }.
+  c that: 'test_the_commit_builds_the_registry_before_its_lock_step [' , m , ']'
+    is: { answers. installed value: db. (trace value collect: [:a | a key]) asSet asArray asSortedCollection asArray.
+      trace value anySatisfy: [:a | a value] }
+    equals: { #('no error'). #('base' 'reg7_a' 'reg7_base' 'reg7_contacts' 'reg7_crm').
+      #('base' 'reg7_a' 'reg7_base' 'reg7_contacts' 'reg7_crm'). false }.
+  s1 close].
+
+"=== the cluster mode: two nodes, and records with parents on a cluster node ==="
+mode := newMode value: 'cluster'. space := mode first. db := space openDatabase: 'db'. peer := (mode at: 2) value: 'db'.
+first := db newTransaction. second := peer newTransaction.
+first installModule: 'reg7_a'.
+second installModule: 'reg7_b'.
+answers := { textOf value: [first commit]. textOf value: [second commit] }.
+c that: 'test_concurrent_installs_on_two_cluster_nodes_both_land [cluster]'
+  is: { answers. installed value: peer }
+  equals: { #('no error' 'no error'). #('base' 'reg7_a' 'reg7_b') }.
+db run: [:t | | p |
+  p := PBObject withAll: { 'kind' -> 'parent' }.
+  t setRootObject: 'child' value: (PBObject withAll: { 'n' -> 1 } parents: { p. 'acme.Base' })].
+c that: 'test_parents_round_trip_through_a_tiered_cluster_node [cluster]'
+  is: ({ db. peer } collect: [:aDb | aDb run: [:t | t setRootObject: 'sync' value: 1]. aDb run: [:t | | ch |
+    ch := t getRootObject: 'child'.
+    ch isNil ifTrue: [nil] ifFalse: [{ ch at: 'n'. (ch _persistedParents asArray first) at: 'kind'. ch _persistedParents asArray last }]]]) asArray
+  equals: #(#(1 'parent' 'acme.Base') #(1 'parent' 'acme.Base')).
+(mode at: 3) value.
+
+c report displayNl.

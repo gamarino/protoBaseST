@@ -42,6 +42,7 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_rc6refusal'.
 Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_regions'.
 
 | c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes
   before texts refused table ops opTasks statementOps kindTask features names rowOf ent model expected kinds s ann
@@ -82,8 +83,9 @@ c that: 'the gate text names the rc6 check and the task that ports it (F21)'
 c that: 'the gate text of a key left refused at release gives its reason instead (F21, Task 19)'
   is: (PBNotSupportedError semanticGateText: 'a check' task: 'it is a deviation (docs/deviations.md)')
   equals: 'This write is checked by the semantic layer in proto_db (a check); protoBaseST refuses it: it is a deviation (docs/deviations.md)'.
-c that: 'every key of the table is refused by phase 5, Task 6'
-  is: (table reject: [:row | (row at: 2) == #refused]) size equals: 0.
+c that: 'every key of the table is refused but the operations Task 7 enabled (installModule, setCatalogObject)'
+  is: ((table reject: [:row | (row at: 2) == #refused]) collect: [:row | PBSemanticWriteGate keyName: row first]) asArray
+  equals: ((opTasks select: [:a | a value = 7]) collect: [:a | a key]) asArray.
 c that: 'every row names its rc6 check by path and line, and its key once'
   is: { (table reject: [:row | ((row at: 3) isString and: [(row at: 3) includesSubstring: '.py:'])]) size.
     (table collect: [:row | PBSemanticWriteGate keyName: row first]) asSet size = table size }
@@ -273,11 +275,21 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
  c that: 'the independent list''s operations each have a public selector here'
    is: ((cases collect: [:a | a key asString]) asArray asSortedCollection: [:x :y | x <= y]) asArray
    equals: ((opTasks collect: [:a | a key]) asArray asSortedCollection: [:x :y | x <= y]) asArray.
- cases do: [:case |
+ (cases reject: [:case | PBSemanticWriteGate enabledKeys includes: case key]) do: [:case |
    gated := refusal value: case value.
    c that: 'the S5-W write ' , case key asString , ' is refused through its public selector with the table''s text, naming its task'
      is: { gated. (gated last includesSubstring: 'Task ' , ((rowOf value: case key) at: 4) printString , ',') }
      equals: { gate value: case key. true }].
+ "Task 7's keys: an install of a module the stored catalog lacks would write the semantic catalog (rc6 merged_model
+  answers a model): refused naming Task 8 (F11), nothing pending. A catalog update passes the gate and meets rc6's
+  own checks (an object that is not a DBObject is refused); nothing is staged."
+ c that: 'installModule: of a module the stored catalog lacks is refused naming Task 8 (F11), nothing pending'
+   is: { refusal value: (cases detect: [:a | a key == #installModule]) value. tr installsPending.
+     PBSemanticWriteGate semanticInstallText includesSubstring: 'Task 8,' }
+   equals: { { #PBNotSupportedError. PBSemanticWriteGate semanticInstallText }. false. true }.
+ c that: 'setCatalogObject:to: passes the gate and states rc6''s own refusal'
+   is: { refusal value: (cases detect: [:a | a key == #setCatalogObject]) value. tr _installState isPending }
+   equals: { { #PBValidationError. 'The catalog object of ''erp.User'' must be a DBObject, not int' }. false }.
  variants := {
    #proposeExtension -> [s proposeExtensionOf: 'erp.Person' elements: #() entity: nil module: 'm'].
    #proposeType -> [s proposeType: 'erp.Partner' supertypes: #() elements: #() entity: nil module: 'm'].
