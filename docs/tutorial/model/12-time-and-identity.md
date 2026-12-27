@@ -83,7 +83,7 @@ The same question, asked at two dates, gives two prices.
 <!-- example: examples/model/12_time_and_identity_2_realistic.st -->
 ```smalltalk
 "The price was typed wrong: it was always 24.76. That is a correction, made in place."
-ref := db newTransaction versionRef.
+ref := db newTransaction model versionRef.
 db run: [:tr | tr semanticSession update: agreement with: { 'price' -> (Decimal fromString: '24.76') }] attributedTo: (PBAttribution agent: 'pricing').
 lesson check: 'now' is: (db newTransaction model entityAt: agreement cell) price printString equals: '24.76'.
 lesson check: 'as typed, in the earlier version' is: ((db snapshotAt: ref) model entityAt: agreement cell) price printString equals: '24.67'.

@@ -28,8 +28,9 @@ say for each how strongly it holds: refused, reported, reviewed later, or only s
 **Its name.** A rule about the entities of one kind is a [**constraint**](glossary.md); one that every stored
 entity satisfies at every moment is an [**invariant**](glossary.md). How strongly a rule is held is its
 [**rule level**](glossary.md): `structural` (the write is refused), `warned` (the write commits and the
-commit records the violation), `audited` (as warned, and also checked over everything stored when somebody
-asks) or `described` (stated, never checked). What a commit records about the rules it broke is its
+commit records the violation), `audited` (as warned, and also meant to be reviewed over everything stored)
+or `described` (stated, never checked on a write). The level decides only what a write checks: a review can be
+asked of any rule that is not structural. What a commit records about the rules it broke is its
 [**commit report**](glossary.md). A review of everything stored against a rule is an [**audit**](glossary.md).
 
 **For a Smalltalker.** A constraint is what you write as an assertion in a setter, or check in a test. The
@@ -89,7 +90,9 @@ lesson check: 'two violate' is: (report at: 'violators') size equals: 2.
 ```
 
 `audit:` checks the rule over every stored deal and records what it found about one version of the database.
-The two deals of 0 violate `positive_amount` although no commit since the rule was installed touched them.
+The two deals of 0 violate `positive_amount`. The commit that loaded them already reported them, since a
+warned or audited rule is checked on every write, but that report belonged to that commit alone. The audit finds
+them again, in everything stored.
 
 <!-- example: examples/model/09_rules_and_how_strongly_2_realistic.st -->
 ```smalltalk
@@ -154,7 +157,7 @@ slip in between the check and the commit.
 ## Ask the model
 
 The question: **"Which rules apply to an opportunity, how strongly does each hold, and what is broken now?"**
-The description of `erp.Opportunity` lists its constraints and, for each audited rule, the latest report with
+The description of `erp.Opportunity` lists its constraints and, for each rule that has been audited, the latest report with
 the version it was about (example 2).
 
 ## The copy that drifts
@@ -197,7 +200,8 @@ The solutions are in
 [`examples/model/09_rules_and_how_strongly_exercises.st`](../../../examples/model/09_rules_and_how_strongly_exercises.st).
 
 1. Which rules does an opportunity have?
-2. Raise deal 4 to 60000 and audit the cap, `amount_cap`. It is warned, not audited: what must happen first?
+2. Raise deal 4 to 60000 and audit the cap, `amount_cap`, which is only warned. Then make it `described`. What
+   changes in what the model says, and can it still be audited?
 
 **Solutions.**
 
@@ -212,18 +216,24 @@ lesson check: 'exercise 1, the audited rule' isTrue: (names includes: 'positive_
 
 <!-- example: examples/model/09_rules_and_how_strongly_exercises.st -->
 ```smalltalk
-"Exercise 2: raise deal 4 to 60000 and audit the cap, a warned rule. Make it audited first."
+"Exercise 2: raise deal 4 to 60000 and audit the cap, a warned rule. Then make it described."
+db run: [:tr | tr semanticSession update: (deals at: 4) with: { 'amount' -> (Decimal fromString: '60000') }].
+report := db run: [:tr | tr semanticSession audit: 'erp.Opportunity.amount_cap'].
+lesson check: 'exercise 2, four checked' is: (report at: 'checked') equals: 4.
+lesson check: 'exercise 2, one violator' is: (report at: 'violators') size equals: 1.
 db run: [:tr | | s id |
     s := tr semanticSession.
-    s update: (deals at: 4) with: { 'amount' -> (Decimal fromString: '60000') }.
-    id := s propose: 'rule_level' about: 'erp.Opportunity.amount_cap' value: 'audited'.
+    id := s propose: 'rule_level' about: 'erp.Opportunity.amount_cap' value: 'described'.
     s accept: id] attributedTo: (PBAttribution agent: 'carla').
+lesson check: 'exercise 2, the model states the new level' isTrue: ((db newTransaction semanticSession verbalization: 'erp.Opportunity') includes: 'Rule amount_cap (described): A deal above 50000 needs a second approval.').
 report := db run: [:tr | tr semanticSession audit: 'erp.Opportunity.amount_cap'].
-lesson check: 'exercise 2, one violator' is: (report at: 'violators') size equals: 1.
+lesson check: 'exercise 2, a described rule is still audited' is: (report at: 'violators') size equals: 1.
 ```
 
 1. The model's `probability_range` and the two of `erp_rules` (and one rule for each required fact).
-2. The level changes by a statement that sets it to `audited`, accepted; then the audit finds deal 4.
+2. The audit needs no change of level: it checks four deals and finds deal 4. The level changes by a statement,
+accepted, and the sentence the model states about the rule then says `described`: a write no longer checks it. An
+audit still does.
 
 ## What this does not do
 
@@ -233,7 +243,7 @@ Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of
 - **Rules in Python code are not run.** A rule whose condition is a Python function is evaluated by
   `proto_db` only.
 - **A report is not a live score.** It says what was true of one version.
-- **A `described` rule is never checked,** by anything.
+- **A `described` rule is never checked on a write.** Only an audit looks at it.
 
-*For maintainers:* phase 5 Tasks 11, 12 and 15. `commitReport` is not in the S5-W table: the draft needs a
-read of the last commit's report (rc6 `commit_report()`).
+*For maintainers:* phase 5 Tasks 11, 12 and 15. `commitReport` is built by Task 12, which adds it to the S5-W
+table; it is the session's view of the last commit's report (rc6 `commit_report()`).

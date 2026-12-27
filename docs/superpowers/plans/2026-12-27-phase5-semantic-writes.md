@@ -516,6 +516,7 @@ The questions are asked in one message, each with its recommendation and its cos
 **Interfaces:**
 - `PBRules class >> commitReports: aModel touched: aDictionary items: anArray reader: aReader` (rc6 :162), `audit: aRule in: aSession` (:459), the report unit (`Unit(KEY, "__semanticReports", rule)`, rc6 `_add_audit_report` :3988).
 - `commitReports:...` is called from Task 11's `PBConstraints checkCommit:` (rc6's `check_commit` returns `commit_reports`); this task extends that method, it adds no second pass.
+- `aSession commitReport`: the session's view of `__commitReport` after commit, in rc6's shape; added to S5-W in reference.md with the next free P5 row (controller ruling, Task 4 review).
 - **Enabling (F1, F2):** `#audit`, the warned and audited rule feature keys, and the statement keys of kinds `rule_level`, `rule_exception` and `verified_query` (left refused by Task 13) are enabled under the enabling rule.
 
 **Steps:**

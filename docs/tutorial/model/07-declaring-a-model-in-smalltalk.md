@@ -241,7 +241,8 @@ Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of
 
 - **Nothing here runs yet.** Installing and writing from Smalltalk are planned for protoBaseST 0.7.0.
 - **There is no uninstall.** Installing is permanent, as in `proto_db`.
-- **A kind that already has data cannot be made stricter by installing.** An install that would is refused.
+- **Installing does not repair data.** A module may add a rule to a kind that already has data: the install checks
+  the stored records against it, and is refused only while one of them breaks it.
 - **Computed facts written as Python functions are not evaluated** by protoBaseST
   ([deviations](../../deviations.md#reading)).
 

@@ -1,4 +1,4 @@
-"EXPECT: m09_x ok (4 checks)"
+"EXPECT: m09_x ok (7 checks)"
 "PENDING: phase 5 Task 12. Remove these two lines when the writes this program sends exist."
 'SKIP: pending phase 5 Task 12' displayNl.
 Smalltalk exit: 0.
@@ -38,14 +38,18 @@ lesson check: 'exercise 1, the structural rule of the model' isTrue: (names incl
 lesson check: 'exercise 1, the warned rule' isTrue: (names includes: 'amount_cap').
 lesson check: 'exercise 1, the audited rule' isTrue: (names includes: 'positive_amount').
 
-"Exercise 2: raise deal 4 to 60000 and audit the cap, a warned rule. Make it audited first."
+"Exercise 2: raise deal 4 to 60000 and audit the cap, a warned rule. Then make it described."
+db run: [:tr | tr semanticSession update: (deals at: 4) with: { 'amount' -> (Decimal fromString: '60000') }].
+report := db run: [:tr | tr semanticSession audit: 'erp.Opportunity.amount_cap'].
+lesson check: 'exercise 2, four checked' is: (report at: 'checked') equals: 4.
+lesson check: 'exercise 2, one violator' is: (report at: 'violators') size equals: 1.
 db run: [:tr | | s id |
     s := tr semanticSession.
-    s update: (deals at: 4) with: { 'amount' -> (Decimal fromString: '60000') }.
-    id := s propose: 'rule_level' about: 'erp.Opportunity.amount_cap' value: 'audited'.
+    id := s propose: 'rule_level' about: 'erp.Opportunity.amount_cap' value: 'described'.
     s accept: id] attributedTo: (PBAttribution agent: 'carla').
+lesson check: 'exercise 2, the model states the new level' isTrue: ((db newTransaction semanticSession verbalization: 'erp.Opportunity') includes: 'Rule amount_cap (described): A deal above 50000 needs a second approval.').
 report := db run: [:tr | tr semanticSession audit: 'erp.Opportunity.amount_cap'].
-lesson check: 'exercise 2, one violator' is: (report at: 'violators') size equals: 1.
+lesson check: 'exercise 2, a described rule is still audited' is: (report at: 'violators') size equals: 1.
 
 space close.
 lesson finish.
