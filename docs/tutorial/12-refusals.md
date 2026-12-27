@@ -71,16 +71,21 @@ lesson check: 'a cluster directory (no cluster mode here)'
 
 A space written by `proto_db` 2.0.0rc6 at format 5 to 8 opens, reads and takes commits (protoBaseST
 0.6.0 marks every root it publishes version 7, as rc6 does). What it refuses there is a write that
-`proto_db` checks in its semantic layer, such as creating an entity through a transaction's semantic
-session: the write gate names the rc6 check and the task of phase 5 that ports it (see
-[the deviations](../deviations.md)). The session itself is made and reads; only its writes are refused:
+`proto_db` checks in its semantic layer whose check is not ported yet, such as declaring a migration
+through a transaction's semantic session: the write gate names the rc6 check and the task of phase 5
+that ports it (see [the deviations](../deviations.md)). Entity writes (create, update, link, relate and
+the rest of phase 5's Tasks 9 and 10) are ported and pass the gate; migrations wait for Task 15. (An entity
+write on this particular copy is refused for another reason: its database lists the module
+`conformance.base`, which has no Smalltalk version in this image, so the model cannot be loaded.) The
+session itself is made; only the writes whose check is not ported are refused:
 
 ```smalltalk
 space := PBObjectSpace storage: (PBFileStorage path: v7 pathString).
 lesson check: 'a space of format 7 is read' isTrue: space listDatabases notEmpty.
-lesson check: 'a write proto_db''s semantic layer checks (a semantic create through a transaction)'
-    signals: PBNotSupportedError containing: 'phase 5' during: [
-      (space openDatabase: space listDatabases first) newTransaction semanticSession create: 'erp.Person' with: #()].
+lesson check: 'a write proto_db''s semantic layer checks (a migration declared through a transaction)'
+    signals: PBNotSupportedError containing: 'This write is checked by the semantic layer in proto_db (semantic/session.py:324 declare_migration and semantic/migrations.py:1389 check_declarable); protoBaseST refuses it until phase 5, Task 15, ports that check' during: [
+      (space openDatabase: space listDatabases first) newTransaction semanticSession
+        proposeMigration: 'rename' about: 'erp.Person.name' to: 'full_name' conversion: nil reason: 'a clearer name'].
 ```
 
 `PBNotSupportedError` means valid data or a valid operation outside what the prototype handles:
