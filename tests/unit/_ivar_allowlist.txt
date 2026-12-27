@@ -55,7 +55,7 @@ PBRecordHeader>>_setKind:length:payloadCrc:
 PBRootRecord>>_setVersion:segment:offset:epoch:
 PBAtomEnvelope>>_setTag:oid:state:slots:size:parents:
 PBSegmentReader>>_setSegment:file:header:
-PBSegmentWriter>>_setSegment:file:
+PBSegmentWriter>>_setSegment:version:file:
 PBFileStorage>>_setDirectory:segmentMaxBytes:atomCacheEntries:atomCacheBytes:clusterMode:
 _PBAtomCache>>_setCapacity:bytes:
 PBHistoryEntry>>_setRoot:database:

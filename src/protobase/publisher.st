@@ -153,14 +153,15 @@ PBPublisher >> _roundOf: entries at: aCollection into: results
   current := [storage readRoot] on: Error do: [:e |
     aCollection do: [:i | results at: i put: e].
     ^ self].
-  "Step 2: the version of every root of the round (R63): never below 7, nor below the root it replaces."
-  version := PBFormat rootVersionOver: { current isNil ifTrue: [0] ifFalse: [current version]. PBFormat writeVersion }.
   record := current.
   built := OrderedCollection new.
   aCollection do: [:i |
     [| pointer |
      "The build and its save hold the space root (P-C): PBRootHeld isHeld answers true inside."
      pointer := PBRootHeld during: [storage save: (self _build: (entries at: i) on: record)].
+     "Step 2: the version of the root (R63, rc6 root_version): never below 7, nor below the root it
+      replaces, nor below the highest segment version the storage wrote (a record of format 5 to 8)."
+     version := PBFormat rootVersionOver: { current isNil ifTrue: [0] ifFalse: [current version]. storage _pbWrittenVersion }.
      record := PBRootRecord version: version segment: pointer segmentBytes offset: pointer offset
        epoch: (current isNil ifTrue: [1] ifFalse: [current epoch + 1]).
      built addLast: i]

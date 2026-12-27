@@ -1,10 +1,12 @@
-"EXPECT: absence values ok (53 checks)"
+"EXPECT: absence values ok (54 checks)"
 "The value kinds UNKNOWN and NO_VALUE (PBUnknown default, PBNoValue default; proto_db 2.0.0rc6, D83):
  the singletons, the rank order (MISSING < nil < ... < a mutable handle < UNKNOWN < NO_VALUE, ranks 16
  and 17, payload 0), each equal only to itself, the hash keys, the wire form and where it is valid
  (only as the direct value of a record attribute: refused inside a list, tuple or map, as a root, a
- cell or an element), the refusal to save a record attribute holding one into a format-4 space, the
- feature rule of PBFormat, the description and the keys of the notation.
+ cell or an element), a record attribute holding one written as {'@unknown': 0} or {'@novalue': 0} in a
+ segment of version 8 under a root of version 8 (phase 5, Task 5; rc6 checks of those bytes are in
+ tests/conformance/rc6_record_writers.st), the feature rule of PBFormat, the description and the keys of the
+ notation.
 
  The two hash constants were computed once, by hand, from the definition (values.py _feed_hash,
  hash_key): blake2b with an 8-byte digest of bytes([rank]) + (1).to_bytes(8, 'little') + b'\\x00'
@@ -89,31 +91,36 @@ c that: '@unknown with a body other than 0' signals: PBCorruptionError during: [
 c that: '@novalue with a text body' signals: PBCorruptionError during: [
   PBCodec decode: (MessagePack encode: (MessagePackMap withAll: { '@novalue' -> '0' }))].
 
-"=== a record attribute: held in memory, never written by protoBaseST (format 4 until phase 5) ==="
+"=== a record attribute: held in memory and written, its record format 8 (phase 5, Task 5) ==="
 c that: 'a record holds UNKNOWN and NO_VALUE' is: [| r | r := PBObject withAll: { 'tax' -> unknown. 'score' -> noValue }.
   { (r at: 'tax') == unknown. (r at: 'score') == noValue }] value equals: #(true true).
 c that: 'a record attribute inside a list stays refused' signals: PBValidationError during: [
   PBObject withAll: { 'x' -> (PBFrozenList withAll: { unknown }) }].
-c that: 'the envelope refuses to encode UNKNOWN' signals: PBNotSupportedError
-  containing: 'is format 8 (feature semantic_evolution); protoBaseST writes format 4 until phase 5' during: [
-  (PBAtomEnvelope tag: 'proto_db.core.dbobject.DBObject' oid: (ByteArray withAll: ((1 to: 16) asArray collect: [:i | 1]))
-    state: (PBFrozenDict withAssociations: { 'tax' -> unknown })) encode].
-c that: 'the envelope refuses NO_VALUE, naming the attribute' signals: PBNotSupportedError containing: 'Attribute ''score'': NO_VALUE' during: [
-  (PBAtomEnvelope tag: 'proto_db.core.dbobject.DBObject' oid: (ByteArray withAll: ((1 to: 16) asArray collect: [:i | 1]))
-    state: (PBFrozenDict withAssociations: { 'score' -> noValue })) encode].
+c that: 'the envelope encodes UNKNOWN as {''@unknown'': 0}' is: [| env |
+  env := PBAtomEnvelope tag: 'proto_db.core.dbobject.DBObject' oid: (ByteArray withAll: ((1 to: 16) asArray collect: [:i | 1]))
+    state: (PBFrozenDict withAssociations: { 'tax' -> unknown }).
+  { ((MessagePack decodeOrdered: env encode strictKeys: false) at: 's' ifAbsent: [nil]) at: 'tax' ifAbsent: [nil]. env formatVersion }] value
+  equals: { wire value: '@unknown'. 8 }.
+c that: 'the envelope encodes NO_VALUE as {''@novalue'': 0}' is: [| env |
+  env := PBAtomEnvelope tag: 'proto_db.core.dbobject.DBObject' oid: (ByteArray withAll: ((1 to: 16) asArray collect: [:i | 1]))
+    state: (PBFrozenDict withAssociations: { 'score' -> noValue }).
+  { ((MessagePack decodeOrdered: env encode strictKeys: false) at: 's' ifAbsent: [nil]) at: 'score' ifAbsent: [nil]. env formatVersion }] value
+  equals: { wire value: '@novalue'. 8 }.
 dir := FileSystem temp / ('pbst-absence-' , Smalltalk pid printString).
 dir deleteAll.
 space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
-[db := space newDatabase: 'a'.
+[| versions |
+ versions := [((dir files select: [:f | f basename endsWith: '.seg']) collect: [:f | (PBSegmentHeader decode: f binaryContents) version])
+   asSortedCollection asArray].
+ db := space newDatabase: 'a'.
  db newTransactionDo: [:tr | tr setRootObject: 'plain' value: (tr newObject: { 'n' -> 1 })].
- before := (dir files collect: [:f | f basename -> f size]) asArray asSortedCollection: [:x :y | x key <= y key].
- c that: 'saving a record with UNKNOWN into a version-4 space is refused'
-   signals: PBNotSupportedError containing: 'protoBaseST writes format 4 until phase 5' during: [
-   db newTransactionDo: [:tr | tr setRootObject: 'held' value: (tr newObject: { 'n' -> 3. 'tax_id' -> unknown })]].
- c that: 'saving a record with NO_VALUE is refused' signals: PBNotSupportedError containing: 'format 8' during: [
-   db newTransactionDo: [:tr | tr setRootObject: 'held2' value: (tr newObject: { 'score' -> noValue })]].
- after := (dir files collect: [:f | f basename -> f size]) asArray asSortedCollection: [:x :y | x key <= y key].
- c that: 'nothing was written by the refused commits' is: after asArray equals: before asArray.
+ c that: 'a space of format-4 records: one segment of version 4' is: versions value equals: #(4).
+ db newTransactionDo: [:tr | tr setRootObject: 'held' value: (tr newObject: { 'n' -> 3. 'tax_id' -> unknown })].
+ db newTransactionDo: [:tr | tr setRootObject: 'held2' value: (tr newObject: { 'score' -> noValue })].
+ c that: 'saving a record with UNKNOWN starts a segment of version 8 (R151)' is: versions value equals: #(4 8).
+ c that: 'the root is version 8' is: (PBRootRecord decode: (dir / 'space.root') binaryContents) version equals: 8.
+ c that: 'they read back' isTrue: ([| tr | tr := db newTransaction.
+   ((tr getRootObject: 'held') at: 'tax_id') == unknown and: [((tr getRootObject: 'held2') at: 'score') == noValue]] value).
  c that: 'the space still reads' is: [(db newTransaction getRootObject: 'plain') at: 'n'] value equals: 1]
   ensure: [space close. dir deleteAll].
 

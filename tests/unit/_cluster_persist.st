@@ -129,7 +129,7 @@ GateStorage >> gatePushes: aFuture
 
 "Inside the write operation of a pushAtom: (the storage's state is { #writing. token }): the
  gate holds the write in progress."
-GateStorage >> _segmentFor: aSize
+GateStorage >> _segmentFor: aSize version: anInteger
   | gate |
   gate := pushGate isNil ifTrue: [nil] ifFalse: [pushGate value].
   (gate notNil and: [pushGate value: nil ifCurrent: gate]) ifTrue: [
@@ -137,7 +137,7 @@ GateStorage >> _segmentFor: aSize
     ([gate waitWithin: 20000. true] on: Error do: [:e | e return: false]) ifFalse: [
       PersistSeams note: nodeId , ' gate expired'].
     PersistSeams note: nodeId , ' push released'].
-  ^ super _segmentFor: aSize.
+  ^ super _segmentFor: aSize version: anInteger.
 
 "Once armed, drops every message sent to n2 that would tell it of another member's commit
  unprompted (proto_db's _UNPROMPTED: done, release, replicate, store, propose, warm, records),

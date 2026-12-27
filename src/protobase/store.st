@@ -143,7 +143,7 @@ re-entrant (a second tryLockRoot while this storage holds it is
 PBLockingError, ProtoBase's refusal).
 
 The seams a test overrides to fail at a chosen step (crash-consistency tests
-never kill a process): newSegmentId, _newSegmentWriter:, _syncDirectory,
+never kill a process): newSegmentId, _newSegmentWriter:version:, _syncDirectory,
 _writeRootTemp:, _replaceRootFile, _log:, and PBSegmentWriter's append:, sync
 and class-side _appendHeader:to:. The overlap tests of unlockRoot also
 override _releaseBeside: and _releaseRootLock to run a step first
@@ -281,21 +281,28 @@ PBSegmentReader >> printOn: aStream
  appended since the last sync, and end, an Atom over the size of the segment
  (the offset the next record starts at). Made only by PBFileStorage, whose
  write operations run one at a time."
-Object subclass: #PBSegmentWriter instanceVariableNames: 'segment file dirty end'.
+Object subclass: #PBSegmentWriter instanceVariableNames: 'segment version file dirty end'.
 
 "Creates the segment file aFileReference for the segment aByteArray (16
- bytes): #create #exclusive, so an existing file of that name is
- FileAlreadyExists and is left untouched; writes the format-4 header and syncs
- the file. A failure of the file system passes to the caller (PBFileStorage
- turns it into PBUnexpectedError); the file is closed on any failure."
+ bytes) of format 4: create:version:file:."
 PBSegmentWriter class >> create: aByteArray file: aFileReference
-  | file ok |
+  ^ self create: aByteArray version: PBFormat writeVersion file: aFileReference.
+
+"Creates the segment file aFileReference for the segment aByteArray (16
+ bytes) of the format version anInteger: #create #exclusive, so an existing
+ file of that name is FileAlreadyExists and is left untouched; writes the
+ header and syncs the file. A failure of the file system passes to the caller
+ (PBFileStorage turns it into PBUnexpectedError); the file is closed on any
+ failure."
+PBSegmentWriter class >> create: aByteArray version: anInteger file: aFileReference
+  | header file ok |
+  header := PBSegmentHeader encodeSegment: aByteArray version: anInteger.
   file := self _openFile: aFileReference.
   ok := false.
-  [self _appendHeader: (PBSegmentHeader encodeSegment: aByteArray) to: file.
+  [self _appendHeader: header to: file.
    file sync.
    ok := true] ensure: [ok ifFalse: [file close]].
-  ^ self basicNew _setSegment: aByteArray file: file.
+  ^ self basicNew _setSegment: aByteArray version: anInteger file: file.
 
 "The seam that writes the segment header (tests override it to tear it)."
 PBSegmentWriter class >> _appendHeader: aByteArray to: aBinaryFile
@@ -305,10 +312,11 @@ PBSegmentWriter class >> _appendHeader: aByteArray to: aBinaryFile
 PBSegmentWriter class >> _openFile: aFileReference
   ^ BinaryFile open: aFileReference options: #(#write #create #exclusive).
 
-PBSegmentWriter >> _setSegment: aByteArray file: aBinaryFile
+PBSegmentWriter >> _setSegment: aByteArray version: anInteger file: aBinaryFile
   "Runs once, on a fresh instance."
   segment isNil ifFalse: [^ PBUserError signal: 'PBSegmentWriter is initialised once'].
   segment := aByteArray.
+  version := anInteger.
   file := aBinaryFile.
   dirty := Atom on: false.
   end := Atom on: PBSegmentHeader byteSize.
@@ -320,6 +328,10 @@ PBSegmentWriter >> segment
 
 PBSegmentWriter >> segmentHex
   ^ segment hex asLowercase.
+
+"The format version of its header: the version of its first record (R151)."
+PBSegmentWriter >> version
+  ^ version.
 
 "Appends aByteArray (one framed record) and answers the offset where it
  starts. A seam: tests override it to fail at a chosen record."
@@ -372,7 +384,7 @@ PBSegmentWriter >> printOn: aStream
  synced yet; failed over nil or the text of the write failure that ended
  writing; rootLock over nil or the open BinaryFile of space.lock whose OS lock
  this storage holds."
-Object subclass: #PBFileStorage instanceVariableNames: 'directory segmentMax readers state writer sealed failed rootLock lastPush atomCache clusterMode'.
+Object subclass: #PBFileStorage instanceVariableNames: 'directory segmentMax readers state writer sealed failed rootLock lastPush atomCache clusterMode writtenVersion'.
 
 PBFileStorage class >> rootFileName
   ^ 'space.root'.
@@ -487,6 +499,7 @@ PBFileStorage >> _setDirectory: aFileReference segmentMaxBytes: anInteger atomCa
   failed := Atom on: nil.
   rootLock := Atom on: nil.
   lastPush := Atom on: nil.
+  writtenVersion := Atom on: PBFormat writeVersion.
   atomCache := _PBAtomCache entries: cacheEntries bytes: cacheBytes.
   ^ self.
 
@@ -735,15 +748,16 @@ PBFileStorage >> save: anAtom
  PBAtomPointer, valid for the life of the storage. The record is not durable
  until flushSegment (or replaceRoot:) syncs it."
 PBFileStorage >> pushAtom: anEnvelope
-  | record payload |
+  | record payload version |
   (anEnvelope isKindOf: PBAtomEnvelope) ifFalse: [
     ^ PBValidationError signal: 'PBFileStorage pushAtom: a PBAtomEnvelope was expected, not ' , anEnvelope printString].
   payload := anEnvelope encode.
+  version := anEnvelope formatVersion.
   record := PBRecordHeader encodeKind: PBRecordHeader atomKind payload: payload.
   ^ self _writeOperation: [
     | w offset ptr |
     self _stopIfCloseRequested: 'before choosing the segment'.
-    w := self _segmentFor: record size.
+    w := self _segmentFor: record size version: version.
     self _stopIfCloseRequested: 'before appending a record'.
     offset := self _write: [w append: record] what: 'appending a record to the segment ' , w segmentHex.
     ptr := PBAtomPointer segment: w segment offset: offset.
@@ -1040,18 +1054,34 @@ PBFileStorage >> replaceRoot: aPBRootRecord
       what: 'syncing the space directory after replacing ' , self class rootFileName.
     aPBRootRecord] publish: true.
 
-"The writer of the segment that receives a record of aSize bytes. The first
- one is created on first use; a segment that holds a record and would exceed
- the cap with this one is sealed (kept until its next sync) and a new segment
- started, as ProtoBase's _reserve. Runs inside a write operation."
-PBFileStorage >> _segmentFor: aSize
+"The writer of the segment that receives a record of aSize bytes and of the
+ format version anInteger. The first one is created on first use; a segment of
+ a lower version (rc6 ruling R151: a segment's version is the version of its
+ first record), or one that holds a record and would exceed the cap with this
+ one, is sealed (kept until its next sync) and a new segment started at
+ anInteger, as ProtoBase's _reserve. Runs inside a write operation."
+PBFileStorage >> _segmentFor: aSize version: anInteger
   | w |
   w := writer value.
-  (w notNil and: [w holdsNoRecord not and: [w end + aSize > segmentMax]]) ifTrue: [
+  (w notNil and: [w version < anInteger or: [w holdsNoRecord not and: [w end + aSize > segmentMax]]]) ifTrue: [
     self _seal: w.
     w := nil].
-  w isNil ifTrue: [w := self _startSegment].
+  w isNil ifTrue: [w := self _startSegment: anInteger].
   ^ w.
+
+"Any other storage (a test's stub that writes no segment): the version of a segment of format-4 records."
+Object >> _pbWrittenVersion
+  ^ PBFormat writeVersion.
+
+"The highest segment version this storage instance wrote (writeVersion before any segment of a later
+ one): the root a publish writes is never below it (PBFormat rootVersionOver:, rc6 written_version)."
+PBFileStorage >> writtenVersion
+  ^ writtenVersion value.
+
+"The engine's read of writtenVersion (a storage that writes no segment, a test's stub, answers
+ PBFormat writeVersion: Object >> _pbWrittenVersion)."
+PBFileStorage >> _pbWrittenVersion
+  ^ writtenVersion value.
 
 "Moves aWriter, the segment receiving records, to the sealed segments: it is
  never written again, and is synced and closed by the next sync."
@@ -1061,23 +1091,25 @@ PBFileStorage >> _seal: aWriter
   [list := sealed value.
    sealed value: (list copyWith: aWriter) ifCurrent: list] whileFalse.
 
-"Creates a new owned segment (named by newSegmentId): the file, its header and
+"Creates a new owned segment of the format version aVersion (named by
+ newSegmentId): the file, its header and
  sync, then one sync of the directory, so the new name is durable before any
  root can reference it. Runs inside a write operation."
-PBFileStorage >> _startSegment
+PBFileStorage >> _startSegment: aVersion
   | w id hex |
   id := _PBFrame uuidBytes: self newSegmentId.
   id isNil ifTrue: [^ PBUserError signal: 'PBFileStorage newSegmentId must answer a UUID'].
   hex := id hex asLowercase.
   self _stopIfCloseRequested: 'before creating the segment ' , hex.
-  w := self _write: [self _newSegmentWriter: id] what: 'creating the segment ' , hex.
+  w := self _write: [self _newSegmentWriter: id version: aVersion] what: 'creating the segment ' , hex.
   writer value: w ifCurrent: nil.
+  writtenVersion swap: [:highest | highest max: aVersion].
   self _write: [self _syncDirectory] what: 'syncing the space directory after creating the segment ' , hex.
   ^ w.
 
 "The seam that creates the writer of the owned segment aByteArray."
-PBFileStorage >> _newSegmentWriter: aByteArray
-  ^ PBSegmentWriter create: aByteArray file: (self _segmentFile: aByteArray).
+PBFileStorage >> _newSegmentWriter: aByteArray version: anInteger
+  ^ PBSegmentWriter create: aByteArray version: anInteger file: (self _segmentFile: aByteArray).
 
 "Syncs every segment written since its last sync (ProtoBase: seg.synced <
  seg.written): the sealed ones first, each closed once synced, then the one

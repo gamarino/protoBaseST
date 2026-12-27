@@ -17,7 +17,7 @@ version reads that version's statements, and no state outlives a call (no cache:
   PBStatements statementProblem: aFieldMap
       what is wrong with a Statement's fields as a stored statement, or nil (atoms.py statement_problem)
   PBStatements checkStatement: aFieldMap
-      the checks rc6 makes when a Statement record is built, with its refusals (for phase 5's writes)
+      the checks rc6 makes when a Statement record is built, with its refusals (PBStatement withFields:)
   PBStatements checkSupersessions: items
       refuses a statement that supersedes one not among items or not written before it (check_supersessions)
   PBStatements inForce: items        the statements in force, as copies, in commit order (in_force, :1173)
@@ -314,39 +314,16 @@ PBStatements class >> statementProblem: aFieldMap
  order: a field map naming a field the record does not have is PBValidationError '<type name> has no fields
  [...]; its fields are [...]' (the unknown names sorted by code point), one that lacks a required field is
  PBValidationError '<type name> lacks the required fields [...]', and one statementProblem: refuses is
- PBValidationError 'Invalid statement: <problem>'. Answers aFieldMap. protoBaseST builds no Statement before phase 5
- writes them; this is the check those writes make, and what rc6's constructor refuses."
+ PBValidationError 'Invalid statement: <problem>'. Answers aFieldMap. The checks are the constructor's
+ (PBStatement withFields:, catalog.st); the record it builds is dropped."
 PBStatements class >> checkStatement: aFieldMap
-  | unknown missing problem |
-  unknown := _PBNames sorted: ((self _keysOf: aFieldMap) reject: [:name | PBStatement fieldOrder includes: name]) asArray.
-  unknown isEmpty ifFalse: [
-    ^ PBValidationError signal: PBStatement typeName , ' has no fields ' , (self repr: unknown) , '; its fields are '
-      , (self repr: PBStatement fieldOrder)].
-  missing := PBStatement requiredFields reject: [:name | aFieldMap includesKey: name].
-  missing isEmpty ifFalse: [
-    ^ PBValidationError signal: PBStatement typeName , ' lacks the required fields ' , (self repr: missing asArray)].
-  problem := self statementProblem: aFieldMap.
-  problem isNil ifFalse: [^ self _invalid: problem].
+  PBStatement withFields: aFieldMap.
   ^ aFieldMap.
 
-"What is wrong with aValue as the fields of an Attribution, or nil (atoms.py attribution_problem, :518-532)."
+"What is wrong with aValue as the fields of an Attribution, or nil (atoms.py attribution_problem, :518-532):
+ the one check, PBAttribution class >> problemOf: (attribution.st)."
 PBStatements class >> attributionProblem: aValue
-  | unknown bad |
-  (self _isMap: aValue) ifFalse: [
-    ^ 'an attribution is a mapping of ' , (self repr: self attributionFields) , ', not a '
-      , (PBRegistryRoots _pyTypeName: aValue)].
-  unknown := _PBNames sorted: (((self _keysOf: aValue) reject: [:name | self attributionFields includes: name])
-    collect: [:name | self repr: name]) asArray.
-  unknown isEmpty ifFalse: [
-    ^ 'an attribution has no fields ' , (', ' join: unknown) , '; its fields are ' , (self repr: self attributionFields)].
-  (aValue includesKey: 'agent') ifFalse: [^ 'an attribution names its agent'].
-  bad := self attributionFields select: [:name |
-    (aValue includesKey: name) and: [
-      | value |
-      value := aValue at: name.
-      ((self _isText: value) and: [value notEmpty]) not]].
-  bad isEmpty ifFalse: [^ 'the attribution fields ' , (self repr: bad asArray) , ' are not non-empty text'].
-  ^ nil.
+  ^ PBAttribution problemOf: aValue.
 
 "Refuse a statement of items that supersedes a statement which is not among items or was not written before it
  (check_supersessions, :1770)."

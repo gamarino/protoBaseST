@@ -13,6 +13,10 @@
 # P3-25: a query's 'since' that is no reference names, in the reference decoder's refusal it quotes, the protoST class
 # of the msgpack failure where rc6 names msgpack-python's (docs/deviations.md, snapshot references; the rc6 test
 # test_a_since_that_is_no_earlier_version_is_refused gives 'hello' in base64, ExtraData in Python).
+# P0-1: a value refused as a collection's element names protoST's class ("PBList element: ...") where rc6 names its
+# own ("List element: ..."): existing API (docs/deviations.md, "Class names in some error texts"; codec.st). The row
+# was added with the writers of formats 5 to 8 (phase 5, Task 5), whose tests compare an UNKNOWN or NO_VALUE list
+# element's refusal with rc6's.
 rc6_text	protobasest_text	ruling
 Field, default: ${1}	Field 'p', default: ${1}	P2-21
 Field, transitions: ${1}	Field 's', transitions: ${1}	P2-21
@@ -21,3 +25,4 @@ Relation, cardinality: ${1}	Relation 'wheels', cardinality: ${1}	P2-21
 ${1} has no Python class in this process; the atoms a 'relation_to_relationship' migration reads are records of its semantic class	${1} has no class registered in this process; the atoms a 'relation_to_relationship' migration reads are records of its semantic class	P3-15
 A query's 'since' is not the 'ref' of a version of this database: Malformed snapshot reference: ExtraData	A query's 'since' is not the 'ref' of a version of this database: Malformed snapshot reference: Error	P3-25
 Order.describe() takes a read snapshot (a Snapshot or a Transaction): the composition of a type is per database and per version, so there is no description without one	AcmeSalesOrder describe: takes a read snapshot (a PBSnapshot): the composition of a type is per database and per version, so there is no description without one	P3-41
+List element: ${1}	PBList element: ${1}	P0-1

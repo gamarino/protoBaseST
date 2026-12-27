@@ -15,7 +15,10 @@ _rc6_gate_space.sh sets them):
                                              opportunity's stage and title read through the semantic session,
                                              and the verifier's exit status over DIR (proto_db.tools.verify,
                                              the tutorial module imported so that its records decode as their
-                                             classes).
+                                             classes); and the roots 'parented', 'unknown' and 'novalue'
+                                             (records of formats 5 and 8 protoBaseST writes, phase 5 Task 5):
+                                             each {"n": repr of its attribute n, "parents": the repr of each
+                                             persisted parent}, or null when absent.
 """
 import contextlib
 import io
@@ -73,6 +76,11 @@ def read(directory: str, cell: str) -> int:
                        copied.atom_pointer == tr.get_mutable(cell).atom_pointer),
                    "plain_cell": repr(tr.get_mutable("plain_cell")) if "plain_cell" in tr.mutable_names() else None,
                    "stage": deal.stage, "title": deal.title}
+            # The records of formats 5 and 8 protoBaseST writes (phase 5, Task 5): each as rc6 reads it.
+            for name in ("parented", "unknown", "novalue"):
+                value = tr.get_root_object(name) if name in names else None
+                out[name] = None if value is None else {
+                    "n": repr(value.n), "parents": [repr(p) for p in value._persisted_parents()]}
         finally:
             tr.abort()
     finally:

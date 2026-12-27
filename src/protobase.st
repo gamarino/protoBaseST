@@ -14,6 +14,7 @@ Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/format'.
 Import from: 'protobase/catalog'.
+Import from: 'protobase/attribution'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/preconditions'.
 Import from: 'protobase/keyspec'.

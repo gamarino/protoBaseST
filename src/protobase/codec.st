@@ -22,7 +22,7 @@ Kinds (format kind: protoST class):
   unknown, no_value: PBUnknown default, PBNoValue default (@unknown, @novalue, format 8): only as
        the direct value of a record attribute; refused inside a container, as a root, a cell or an
        element (PBValidationError when written, PBCorruptionError when read); a record attribute
-       holding one is never written by protoBaseST (PBNotSupportedError, phase 5)
+       holding one is written, and makes its record format 8 (phase 5, Task 5)
   ref: an atom (anything answering isPBReference: PBAtom, PBUnresolvedRef),
        through the atomRef: block; a @ref is read with the tag a writer puts
        (PBTypeRegistry canonicalTag:): a built-in name becomes its alias, an
@@ -583,7 +583,8 @@ PBCodec class >> toWire: aValue atomRef: aBlock for: aHolder
  toWire:atomRef:for: answers it, refusing what it refuses with the same text.
  The values every writer may write as they are, whatever their origin, are
  answered first: nil, a Boolean, an integer msgpack holds, a float, an atom of
- a registered class (its tag is its class's registered name). Every other
+ a registered class (its tag is its class's registered name), UNKNOWN and
+ NO_VALUE (valid only as the direct value of an attribute). Every other
  value goes through canonical:for:, so a value a reader accepts but a writer
  must refuse (a format-3 zone datetime, an instant within a day of year 1 or
  9999, a container deeper than the writer's limit, map keys only the reader's
@@ -597,10 +598,9 @@ PBCodec class >> wireOf: aValue atomRef: aBlock for: aHolder
   ((PBAtom _isAtom: aValue) and: [(PBAtom _isOpaque: aValue) not]) ifTrue: [
     ^ aBlock value: aValue].
   aValue isNil ifTrue: [^ aValue].
-  (self _isAbsence: aValue) ifTrue: [
-    ^ PBNotSupportedError signal: (aHolder isString ifTrue: [aHolder] ifFalse: [aHolder value]) , ': '
-      , (aValue == PBUnknown default ifTrue: ['UNKNOWN'] ifFalse: ['NO_VALUE'])
-      , ' is format 8 (feature semantic_evolution); protoBaseST writes format 4 until phase 5 of the rc6 parity programme'].
+  "UNKNOWN and NO_VALUE as the direct value of an attribute ({'@unknown': 0}, {'@novalue': 0}: the record
+   is format 8, PBFormat _holdsAbsence:); anywhere else canonical:for: refuses them, as rc6's encoder."
+  (self _isAbsence: aValue) ifTrue: [^ self _wireLeaf: aValue ref: aBlock].
   (aValue == true or: [aValue == false]) ifTrue: [^ aValue].
   (aValue isInteger and: [aValue between: self _intMin and: self _intMax]) ifTrue: [^ aValue].
   aValue isFloat ifTrue: [^ aValue].

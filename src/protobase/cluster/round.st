@@ -73,7 +73,7 @@ root publishes the candidate's maps as they are, and a build on another base (R1
 R1 and reapplies there (R65); with no candidate (R0 unavailable, PBTransaction >> _prepassUnavailable:) the
 full validation runs here. Engine code only (P-C, P4-14): the blind-write merge that ran extractors here
 (indexed queries ruling IQ1) is retired. Every root is marked: version rootVersionOver: { the base's
-version. 4 } (_versionOver:, R63), carried on the wire and into the acceptor logs (since protocol 16; 17 now).
+version. the storage's written version } (_versionOver:, R63), carried on the wire and into the acceptor logs (since protocol 16; 17 now).
 An unexpected error of a build reaches the core as that entry's PBBuildFailed, and the core fails
 that commit alone (PBCoordinatorCore >> roundBuildFailed:in:now:); the others of the round are
 built and replicated, as standalone and in a group commit. proto_db rc4's _permit_round fails
@@ -355,12 +355,12 @@ PBClusterRound >> _build: aBuild
       epoch: stamp last).
 
 "The version of a root built on the base record aRecordOrNil (nil: the empty space), rc6 next_root_version
- (transactions.py 2154, 2409): the base's version and the segment version this node writes (PBFormat
- writeVersion), never below the mark of the precondition model (PBFormat rootVersionOver:, R63). The version
+ (transactions.py 2154, 2409): the base's version and the highest segment version this node's storage wrote
+ (PBFileStorage >> writtenVersion: 4, or 5, 6 or 8 once a record of those formats was saved), never below the mark of the precondition model (PBFormat rootVersionOver:, R63). The version
  travels on the wire (PBClusterMessage rootValue:), into every acceptor log and into the persisted root, so
  no node's restart and no persist brings a version below the mark back."
 PBClusterRound >> _versionOver: aRecordOrNil
-  ^ PBFormat rootVersionOver: { aRecordOrNil isNil ifTrue: [0] ifFalse: [aRecordOrNil version]. PBFormat writeVersion }.
+  ^ PBFormat rootVersionOver: { aRecordOrNil isNil ifTrue: [0] ifFalse: [aRecordOrNil version]. self storage _pbWrittenVersion }.
 
 "proto_db _commit_base: the databases of the root aRecord, unchanged, stamped aStamp, built on it."
 PBClusterRound >> _recommitRootOn: aRecord stamp: aStamp

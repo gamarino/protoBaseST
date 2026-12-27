@@ -48,9 +48,9 @@ field of either name still loads and is carried unchanged). A class need not be 
 its records are refused when saved until it is (PBObjectSpace
 registerAtomClass:), as ProtoBase refuses a class with no declared type name.
 
-Parents (proto_db 2.0.0rc6 DBObject(parents=...), plan phase 2 Task 3), in
-memory only: protoBaseST writes format 4, so saving a record with parents is
-PBNotSupportedError (PBAtom >> _refuseParentsOnSave, phase 5 writes them):
+Parents (proto_db 2.0.0rc6 DBObject(parents=...), plan phase 2 Task 3), saved
+as the envelope key p (format 5; phase 5, Task 5: PBAtom >> _parentsToSave),
+each stored parent saved before the record:
 
   PBObject withAll: { 'n' -> 1 } parents: { aRecord. 'acme.sales.Order' }
                                registry names (non-empty Strings) and parented
@@ -138,8 +138,8 @@ PBObject class >> withAll: anArray
  OrderedCollection or a PBTuple of registry names (non-empty Strings) and
  parented atoms (PBObject and its subclasses, opaque atoms), none twice, in
  order; an empty one is no parents. The attributes are checked first, then the
- parents (_checkedParents:). The record is unsaved; saving it is refused while
- protoBaseST writes format 4 (PBAtom >> _refuseParentsOnSave)."
+ parents (_checkedParents:). The record is unsaved; saving it writes a record
+ of format 5 (PBAtom >> _parentsToSave)."
 PBObject class >> withAll: anArray parents: aCollection
   | state |
   state := self _state: #() with: anArray.

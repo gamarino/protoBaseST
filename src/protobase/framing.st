@@ -10,8 +10,10 @@ the envelope checks of proto_db/core/atom.py Atom._load):
   PBAtomEnvelope    the ATOM payload: msgpack {t, oid, s} or {t, oid, s, p}
 
 Integers are little-endian; every CRC is zlib's CRC-32 (ByteArray crc32).
-Readers accept the versions of PBFormat readableVersions (2 to 8); segments are written at 4, a standalone root
-and a cluster root at PBFormat rootVersionOver: (7 or above). Every integrity
+Readers accept the versions of PBFormat readableVersions (2 to 8). A segment is written at the version of
+its first record (4 for a format-4 record, 5, 6 or 8 for a record of those formats: rc6 ruling R151,
+PBAtomEnvelope >> formatVersion), a standalone root and a cluster root at PBFormat rootVersionOver: (7 or
+above). Every integrity
 failure is PBCorruptionError; another version is PBNotSupportedError. Every
 object here is immutable: a class-side constructor checks its arguments and
 a private initialiser sets the fields once.
@@ -88,15 +90,22 @@ PBSegmentHeader class >> decode: aByteArray
     ^ PBNotSupportedError signal: 'PBSegmentHeader: unsupported segment format version ' , version printString].
   ^ self basicNew _setVersion: version segment: (aByteArray copyFrom: 11 to: 26).
 
-"The 26 header bytes of a new segment (version 4); aUUID is a UUID or its 16 bytes."
+"The 26 header bytes of a new segment of version 4; aUUID is a UUID or its 16 bytes."
 PBSegmentHeader class >> encodeSegment: aUUID
+  ^ self encodeSegment: aUUID version: PBFormat writeVersion.
+
+"The 26 header bytes of a new segment of the format version anInteger (a readable version: 4 for a
+ segment of format-4 records, else the version of its first record, rc6 ruling R151)."
+PBSegmentHeader class >> encodeSegment: aUUID version: anInteger
   | bytes w |
   bytes := _PBFrame uuidBytes: aUUID.
   bytes isNil ifTrue: [
     ^ PBValidationError signal: 'PBSegmentHeader encodeSegment: a UUID or 16 bytes was expected, not ' , aUUID printString].
+  (anInteger isInteger and: [PBFormat readableVersions includes: anInteger]) ifFalse: [
+    ^ PBValidationError signal: 'PBSegmentHeader encodeSegment: a readable format version was expected, not ' , anInteger printString].
   w := WriteStream on: ByteArray new.
   w nextPutAll: self magic.
-  w nextPutUnsigned: 4 width: 2 bigEndian: false.
+  w nextPutUnsigned: anInteger width: 2 bigEndian: false.
   w nextPutAll: bytes.
   ^ w contents.
 
@@ -351,6 +360,12 @@ PBAtomEnvelope class >> tag: aTag oid: anOid state: aState
 PBAtomEnvelope class >> _ofAtomTag: aTag oid: aByteArray state: aPBFrozenDict
   ^ self basicNew _setTag: (PBTypeRegistry writerTag: aTag) oid: aByteArray state: aPBFrozenDict.
 
+"As _ofAtomTag:oid:state:, with the record's parents (a PBTuple of registry names and atoms, or nil:
+ none), written as the key p (format 5)."
+PBAtomEnvelope class >> _ofAtomTag: aTag oid: aByteArray state: aPBFrozenDict parents: aTupleOrNil
+  ^ self basicNew _setTag: (PBTypeRegistry writerTag: aTag) oid: aByteArray state: aPBFrozenDict slots: nil
+    size: nil parents: aTupleOrNil.
+
 "Why aName cannot be a persisted attribute name, or nil (the rule is the
  record shapes', which check their persisted names with it: _PBRecordShape
  nameProblem:)."
@@ -575,8 +590,7 @@ PBAtomEnvelope >> state
   ^ state.
 
 "The parents of the record, a PBTuple of registry names and references (atoms, or PBUnresolvedRef read
- without a resolver), or nil when the envelope has no key p (format 5). An envelope an atom builds in
- memory has none: protoBaseST writes no parents in this phase."
+ without a resolver), or nil when the envelope has no key p (format 5)."
 PBAtomEnvelope >> parents
   ^ parents.
 
@@ -600,36 +614,16 @@ PBAtomEnvelope >> _pbIndexOfField: aName
 PBAtomEnvelope >> _pbFieldAt: anIndex over: aSlotArray
   ^ state _valueAt: anIndex.
 
-"The ATOM payload: the msgpack map t, oid, s, in that order; t is written in
- canonical form, references as their pointers, every value two containers
- deep (so at most 1024 in all). Each attribute name, then each value, is
- checked as a writer must (PBAtomEnvelope _nameProblem:, PBCodec
- wireOf:atomRef:for:): a name or a value that cannot be written is refused
- here, before anything is written, with the text of tag:oid:state:."
+"The ATOM payload: the msgpack map t, oid, s, then p when the record has parents (rc6 Atom._save), in
+ that order; t is written in canonical form, references as their pointers, every value two containers
+ deep (so at most 1024 in all). Each attribute name, then each value, is checked as a writer must
+ (PBAtomEnvelope _nameProblem:, PBCodec wireOf:atomRef:for:): a name or a value that cannot be written is
+ refused here, before anything is written, with the text of tag:oid:state:. Every format is written:
+ the record's version is formatVersion, and the storage writes it into a segment of that version or
+ above (PBFileStorage >> pushAtom:)."
 PBAtomEnvelope >> encode
-  | writtenTag |
-  "Format 5 and above first, before any attribute is turned into wire form."
-  parents isNil ifFalse: [
-    ^ PBNotSupportedError signal: 'PBAtomEnvelope: a record with parents is format 5 (feature parents); protoBaseST writes format 4'].
+  | writtenTag wireState ref ks |
   writtenTag := PBTypeRegistry writerTag: tag.
-  "A record of a type of alias 22 to 39 (registry, catalog, semantic evolution) is format 5, 6 or 8:
-   this writer writes format 4 only (docs/deviations.md, 'Reading')."
-  (PBTypeRegistry isReadOnlyAlias: writtenTag) ifTrue: [
-    ^ PBNotSupportedError signal: 'PBAtomEnvelope: a record of the type ' , (PBTypeRegistry nameOfTag: writtenTag)
-      , ' is format ' , (PBFormat versionOfTypeAlias: writtenTag) printString
-      , ' (feature ' , (PBFormat featureOfTypeAlias: writtenTag) , '); protoBaseST writes format 4'].
-  ^ self _wireBytesTagged: writtenTag forComparison: false.
-
-"TEST ONLY. The bytes encode would give if the write refusals (parents, a type of format 5 or above) did
- not apply: the conformance tests compare a record read from a format 5 to 8 space with its listed bytes
- with it. It never touches storage, and no runtime code calls it: a writer uses encode."
-PBAtomEnvelope >> encodeForComparison
-  ^ self _wireBytesTagged: (PBTypeRegistry writerTag: tag) forComparison: true.
-
-"The ATOM payload under the tag writtenTag; aBoolean true (encodeForComparison only) also wires an
- attribute value of UNKNOWN or NO_VALUE, which wireOf: refuses."
-PBAtomEnvelope >> _wireBytesTagged: writtenTag forComparison: aBoolean
-  | wireState ref ks |
   ref := PBCodec pointerRef.
   ks := state keys.
   "The names first, as tag:oid:state: checks them before the values."
@@ -640,13 +634,23 @@ PBAtomEnvelope >> _wireBytesTagged: writtenTag forComparison: aBoolean
   wireState := MessagePackMap withAll: ((1 to: ks size) asArray collect: [:i |
     | key |
     key := ks at: i.
-    key -> ((aBoolean and: [PBCodec _isAbsence: (state _valueAt: i)])
-      ifTrue: [PBCodec _wire: (state _valueAt: i) ref: ref]
-      ifFalse: [PBCodec wireOf: (state _valueAt: i) atomRef: ref for: ['Attribute ' , (PBCodec repr: key)]])]).
+    key -> (PBCodec wireOf: (state _valueAt: i) atomRef: ref for: ['Attribute ' , (PBCodec repr: key)])]).
   parents isNil ifTrue: [
     ^ MessagePack encode: (MessagePackMap withAll: {
       't' -> writtenTag. 'oid' -> oid. 's' -> wireState })].
-  "Only encodeForComparison gets here with parents (encode refused them): the key p, last."
   ^ MessagePack encode: (MessagePackMap withAll: {
     't' -> writtenTag. 'oid' -> oid. 's' -> wireState.
     'p' -> (PBCodec wireOf: parents atomRef: ref for: ['Parents'])}).
+
+"TEST ONLY: encode, under the name the conformance tests of the reading phases use (it answered the
+ bytes encode refused to write before the writers of formats 5 to 8)."
+PBAtomEnvelope >> encodeForComparison
+  ^ self encode.
+
+"The features of this record (PBFormat featuresOfTag:state:hasParents:) and its format version, the
+ version of the segment it may be written in at the least (rc6 format.record_version)."
+PBAtomEnvelope >> features
+  ^ PBFormat featuresOfTag: tag state: state hasParents: parents notNil.
+
+PBAtomEnvelope >> formatVersion
+  ^ PBFormat versionOfFeatures: self features.

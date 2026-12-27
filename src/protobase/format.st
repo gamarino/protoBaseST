@@ -2,13 +2,14 @@
 
 The storage format versions proto_db 2.0.0rc6 reads and writes (proto_db/storage/format.py, cited by
 line below), and the features that raise a record's or a segment's version. protoBaseST reads
-versions 2 to 8, writes every segment at version 4 (it writes no record of a later feature, phase 5), and
-publishes every root at version 7 or above, standalone (phase 4, Task 17) and in a cluster (Task 19; spec
-R50, R63):
+versions 2 to 8, writes a segment at the version of the records it holds (4 for format-4 records, 5, 6 or 8
+for a record of a later feature: phase 5, Task 5, rc6 ruling R151), and publishes every root at version 7 or
+above, standalone (phase 4, Task 17) and in a cluster (Task 19; spec R50, R63), over the highest segment
+version the storage wrote:
 
   PBFormat readableVersions                  #(2 3 4 5 6 7 8)           (READABLE_FORMAT_VERSIONS, :291)
   PBFormat writeVersion                      4                          (WRITE_FORMAT_VERSION, :68): the
-                                             version of every segment protoBaseST writes
+                                             version of a segment of format-4 records
   PBFormat rootWriteVersion                  7                          (ROOT_WRITE_VERSION, :93)
   PBFormat rootVersionOver: anArray          the version of a root published over the versions anArray
                                              (the replaced root's, 0 for none; the highest segment
@@ -17,10 +18,17 @@ R50, R63):
   PBFormat featureVersions                   feature name -> version    (FEATURE_VERSIONS, :89)
   PBFormat featuresOfTag: aTag state: aPBFrozenDict hasParents: aBoolean
                                              the features a record uses, a sorted Array of names
-                                             (payload_features, :171-205); the read side: a writer of
-                                             a later phase will reuse it
+                                             (payload_features, :171-205); the read side and the
+                                             writer's (PBAtomEnvelope >> formatVersion)
+  PBFormat featuresOf: anAtom                the same, of an atom's record (its tag, state and parents)
   PBFormat versionOfFeatures: anArray        the version a record of those features is written at
                                              (write_version, :166-168)
+  PBFormat segmentVersionFor: anArray        the version of a segment holding the atoms anArray: the
+                                             highest of their versions (a segment starts at the version
+                                             of its first record and a record of a higher one starts a
+                                             new segment, R151, so its first record has the highest)
+  PBFormat evolvedFieldsOf: aTypeName        the fields of a catalog type that make a record of it
+                                             semantic_evolution (_EVOLVED_FIELDS; #() for another type)
   PBFormat featureOfTypeAlias: anInteger     the feature of a built-in type of alias 22 to 39
   PBFormat versionOfTypeAlias: anInteger     the version that feature introduced
 
@@ -93,6 +101,18 @@ PBFormat class >> versionOfFeatures: anArray
       ^ PBValidationError signal: 'PBFormat: ' , name printString , ' is not a feature of the format'])].
   ^ version.
 
+"The version of a segment that holds the atoms anArray: the highest of their records' versions
+ (writeVersion for none)."
+PBFormat class >> segmentVersionFor: anArray
+  ^ anArray inject: self writeVersion into: [:version :atom |
+    version max: (self versionOfFeatures: (self featuresOf: atom))].
+
+"The fields of the catalog type aTypeName that put a record of it in semantic_evolution beside
+ catalog, in rc6's order (format.py _EVOLVED_FIELDS, catalog/atoms.py evolved_fields); #() for a type
+ that has none."
+PBFormat class >> evolvedFieldsOf: aTypeName
+  ^ (EvolvedFields at: aTypeName ifAbsent: [#()]) copy.
+
 "=== the feature of a built-in type (_TAG_FEATURES, format.py:97-113) ============"
 
 "The feature of the type of alias anInteger (22 to 39), or nil for another."
@@ -133,6 +153,11 @@ PBFormat class >> featuresOfTag: aTag state: aState hasParents: aBoolean
         ifTrue: [features add: 'semantic_evolution']].
   aBoolean ifTrue: [features add: 'parents'].
   ^ (_PBNames sorted: features).
+
+"The features of the record of anAtom: featuresOfTag:state:hasParents: over its tag, its state and
+ whether it has persisted parents."
+PBFormat class >> featuresOf: anAtom
+  ^ self featuresOfTag: (PBAtom _tagOf: anAtom) state: anAtom _state hasParents: anAtom _persistedParents notNil.
 
 "An Extension whose entity map has a generalization, identified or validity field (format.py :150-152)."
 PBFormat class >> _extension: aName entityStates: aState

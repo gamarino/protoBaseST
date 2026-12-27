@@ -66,12 +66,12 @@ SeamStorage >> _seam: aSelector
   calls at: aSelector put: n.
   ((failing at: 1) = aSelector and: [(failing at: 2) = n]) ifTrue: [
     ^ FileSystemError signal: 'injected failure in ' , aSelector].
-SeamStorage >> _newSegmentWriter: aByteArray
+SeamStorage >> _newSegmentWriter: aByteArray version: anInteger
   | w |
   tornHeader == true ifTrue: [
     tornHeader := false.
-    ^ TornHeaderWriter create: aByteArray file: (self _segmentFile: aByteArray)].
-  w := SeamWriter create: aByteArray file: (self _segmentFile: aByteArray).
+    ^ TornHeaderWriter create: aByteArray version: anInteger file: (self _segmentFile: aByteArray)].
+  w := SeamWriter create: aByteArray version: anInteger file: (self _segmentFile: aByteArray).
   self writers add: w.
   ^ w.
 SeamStorage >> _syncDirectory

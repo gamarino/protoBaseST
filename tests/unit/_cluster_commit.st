@@ -77,9 +77,9 @@ TraceStorage >> readRoot
   self note: 'read root'.
   ^ super readRoot.
 
-TraceStorage >> _newSegmentWriter: aByteArray
+TraceStorage >> _newSegmentWriter: aByteArray version: anInteger
   poison == true ifTrue: [^ FileSystemError signal: 'injected failure: the disk is gone'].
-  ^ super _newSegmentWriter: aByteArray.
+  ^ super _newSegmentWriter: aByteArray version: anInteger.
 
 Object subclass: #RoundSeam instanceVariableNames: 'trace permitGate answerGate holdBase holdSend holdAnswer pauseSend buildDelay poison hideTier held settles committing built paused'.
 

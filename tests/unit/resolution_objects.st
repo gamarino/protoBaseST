@@ -1,4 +1,4 @@
-"EXPECT: ok 83"
+"EXPECT: ok 81"
 "Records with parents in memory and the C3 linearization over object parents (plan phase 2, Task 3;
  proto_db v2.0.0rc6 core/dbobject.py:100-124 and resolution.py:794-878; rc6 tests
  tests/unit/test_resolution.py and test_dbobject_parents.py, whose rows in registry_checklist.tsv name
@@ -7,7 +7,7 @@
  PBObject withAll:parents: and withParents: build unsaved records whose parents are registry names
  (non-empty Strings) and parented atoms, none twice (an atom by its oid), checked with
  _checked_parents's texts; with: and withAll: keep the parents as they are (no parent is loaded);
- withParents: #() removes them. Saving a record with parents is refused (format 5, phase 5); a record
+ withParents: #() removes them. Saving a record with parents writes its key p (format 5; phase 5, Task 5); a record
  without parents saves the format-4 record it always did.
 
  PBResolution linearize:registry: answers the record, then the C3 order of its parents' nodes, each
@@ -222,13 +222,15 @@ c that: 'a record whose parents were removed writes the format-4 record'
   is: { keysOf value: storage pushed last. storage pushed last }
   equals: { #('oid' 's' 't'). (PBAtomEnvelope tag: 19 oid: rec oid state: rec state) encode }.
 storage := RecordingStorage new.
-c that: 'saving a record with parents is refused (format 5, phase 5)' signals: PBNotSupportedError
-  containing: 'a record with parents is format 5; writing it waits for phase 5' during: [
-    (PBObject withAll: { 'n' -> 1 } parents: { 'acme.Base' }) _saveInto: storage].
-c that: 'nothing is written' is: storage pushed size equals: 0.
-c that: 'a record holding a record with parents is refused too' signals: PBNotSupportedError during: [
-  (PBObject withAll: { 'ref' -> (PBObject withAll: #() parents: { 'acme.Base' }) }) _saveInto: storage].
-c that: 'nothing is written for the holder either' is: storage pushed size equals: 0.
+(PBObject withAll: { 'n' -> 1 } parents: { 'acme.Base' }) _saveInto: storage.
+c that: 'saving a record with parents writes the format-5 record: the key p, last (phase 5, Task 5)'
+  is: { storage pushed size. keysOf value: storage pushed last. ((MessagePack decodeOrdered: storage pushed last strictKeys: false) associations collect: [:a | a key]) asArray }
+  equals: { 1. #('oid' 'p' 's' 't'). #('t' 'oid' 's' 'p') }.
+storage := RecordingStorage new.
+(PBObject withAll: { 'ref' -> (PBObject withAll: #() parents: { 'acme.Base' }) }) _saveInto: storage.
+c that: 'a record holding a record with parents: the parented record first, then its holder, format 4'
+  is: { storage pushed size. keysOf value: storage pushed first. keysOf value: storage pushed last }
+  equals: { 2. #('oid' 'p' 's' 't'). #('oid' 's' 't') }.
 
 "=== a subclass that defines its own parents method ==============================================="
 
@@ -251,8 +253,10 @@ node := (MethodNode withAll: { 'n' -> 1 } parents: { 'acme.Base' }) with: 'n' va
 c that: 'real parents of such a subclass go through the private path'
   is: { node _persistedParents asArray. (node withParents: { 'acme.Other' }) _persistedParents asArray. node parents. (lin value: node) }
   equals: { #('acme.Base'). #('acme.Other'). #('domain'). { node. 'acme.Base' } }.
-c that: 'saving such a subclass with real parents is refused' signals: PBNotSupportedError containing: 'format 5'
-  during: [(node withParents: { 'acme.Other' }) _saveInto: RecordingStorage new].
+c that: 'saving such a subclass with real parents writes them, never the domain method''s answer'
+  is: [| rs | rs := RecordingStorage new. (node withParents: { 'acme.Other' }) _saveInto: rs.
+    (PBAtomEnvelope decode: rs pushed last expecting: (PBAtom _tagOf: node)) parents asArray] value
+  equals: #('acme.Other').
 
 "=== stored records: R159, a cycle, an opaque parent, legacy fields =============================="
 
@@ -346,7 +350,7 @@ c that: 'withParents: keeps the legacy fields'
 c that: 'the format-4 rewrite of a legacy record still writes its fields' is: (keysOf value: (PBAtomEnvelope tag: 19 oid: newer oid state: newer state) encode) equals: #('oid' 's' 't').
 "Into the storage it was loaded from: a new version of a stored atom belongs to that storage, and another one
  refuses it first (rc6 _save_atom, decision P4-34)."
-c that: 'saving a legacy record with parents is refused' signals: PBNotSupportedError during: [based _saveInto: st].
+c that: 'saving a legacy record with parents writes it (format 5)' is: ((based _saveInto: st) isKindOf: PBAtomPointer) equals: true.
 c that: 'a subclass defining parents still refuses a stored parents field' signals: PBCorruptionError containing: 'parents'
   during: [(load value: stored) at: 'n'].
 

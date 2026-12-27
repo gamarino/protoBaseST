@@ -1,6 +1,6 @@
-"EXPECT: catalog records ok (92 checks)"
+"EXPECT: catalog records ok (93 checks)"
 "The built-in types of aliases 22 to 39 (proto_db 2.0.0rc6): the 40-name table, one read-only class
- per alias, the refusal to build or write one, the feature rules of PBFormat (format.py
+ per alias, building and writing one (phase 5, Task 5), the feature rules of PBFormat (format.py
  payload_features) and Attribution.as_dict. The 'DBObject state holding @unknown' feature is the
  check of phase 1 task 3."
 Import from: 'protobase'.
@@ -42,33 +42,41 @@ c that: 'Relationship has validity before ext'
   is: (PBCatalogRelationship fieldOrder copyFrom: PBCatalogRelationship fieldOrder size - 2 to: PBCatalogRelationship fieldOrder size)
   equals: #('identified' 'validity' 'ext').
 
-"Read only."
-c that: 'PBCatalogEntity new' signals: PBNotSupportedError containing: 'proto_db.catalog.Entity is read only in protoBaseST 0.6.0; writing it waits for phase 5 of the rc6 parity programme'
+"Built and written since phase 5 (Task 5; rc6's texts of the constructors are checked against rc6 itself in
+ attribution_write.st): new is withFields: #(), which every catalog type refuses (each has a required field);
+ a record is immutable; an envelope of every alias 22 to 39 encodes, at the version of its type's feature."
+c that: 'PBCatalogEntity new' signals: PBValidationError containing: 'proto_db.catalog.Entity lacks the required fields [''type_name'']'
   during: [PBCatalogEntity new].
-(classes values collect: [:cls |
-  c that: cls name , ' new' signals: PBNotSupportedError containing: 'phase 5' during: [cls new]]).
+((classes values reject: [:cls | cls == PBModuleList]) collect: [:cls |
+  c that: cls name , ' new' signals: PBValidationError containing: ' lacks the required fields [' during: [cls new]]).
+c that: 'PBModuleList new lists no module (ModuleList(), modules=())' is: PBModuleList new entries equals: #().
 state := PBFrozenDict withAssociations: { 'type_name' -> 'acme.sales.Order' }.
-c that: 'with:value:' signals: PBNotSupportedError containing: 'read only'
-  during: [(PBCatalogEntity _unsavedWithState: state) with: 'type_name' value: 'x'].
-c that: 'an envelope of tag 27 does not encode' signals: PBNotSupportedError containing: 'format 6 (feature catalog)'
-  during: [(PBAtomEnvelope tag: 27 oid: (ByteArray new: 16) state: state) encode].
-c that: 'an envelope of tag 36 does not encode' signals: PBNotSupportedError containing: 'format 8 (feature semantic_evolution)'
-  during: [(PBAtomEnvelope tag: 36 oid: (ByteArray new: 16) state: state) encode].
-c that: 'an envelope of a type name of the catalog does not encode' signals: PBNotSupportedError containing: 'format 6'
-  during: [(PBAtomEnvelope tag: 'proto_db.catalog.Module' oid: (ByteArray new: 16) state: state) encode].
-c that: 'an envelope of tag 23 does not encode' signals: PBNotSupportedError containing: 'format 5 (feature registry)'
-  during: [(PBAtomEnvelope tag: 23 oid: (ByteArray new: 16) state: state) encode].
-"Every alias 22 to 39 refuses to encode, naming its format and feature."
+c that: 'with:value:' signals: PBUserError containing: 'Entity is immutable; cannot set ''type_name'''
+  during: [(PBCatalogEntity withFields: { 'type_name' -> 'acme.sales.Order' }) with: 'type_name' value: 'x'].
+c that: 'withFields: keeps fieldOrder and makes the values canonical'
+  is: [| r | r := PBCatalogEntity withFields: { 'meaning' -> 'An order'. 'type_name' -> 'acme.sales.Order'. 'synonyms' -> #('po') }.
+    { r state keys asArray. (r at: 'synonyms') class }] value
+  equals: { #('type_name' 'meaning' 'synonyms'). PBFrozenList }.
+c that: 'an envelope of tag 27 encodes at format 6'
+  is: [| env | env := PBAtomEnvelope tag: 27 oid: (ByteArray new: 16) state: state. { env encode notEmpty. env formatVersion }] value
+  equals: #(true 6).
+c that: 'an envelope of tag 36 encodes at format 8'
+  is: (PBAtomEnvelope tag: 36 oid: (ByteArray new: 16) state: state) formatVersion equals: 8.
+c that: 'an envelope of a type name of the catalog encodes at format 6'
+  is: (PBAtomEnvelope tag: 'proto_db.catalog.Module' oid: (ByteArray new: 16) state: state) formatVersion equals: 6.
+c that: 'an envelope of tag 23 encodes at format 5'
+  is: (PBAtomEnvelope tag: 23 oid: (ByteArray new: 16) state: state) formatVersion equals: 5.
+"Every alias 22 to 39 encodes, at its feature's version."
 (22 to: 39) do: [:alias |
-  c that: 'an envelope of tag ' , alias printString , ' does not encode'
-    signals: PBNotSupportedError
-    containing: 'format ' , (PBFormat versionOfTypeAlias: alias) printString , ' (feature ' , (PBFormat featureOfTypeAlias: alias) , ')'
-    during: [(PBAtomEnvelope tag: alias oid: (ByteArray new: 16) state: state) encode]].
+  c that: 'an envelope of tag ' , alias printString , ' encodes at format ' , (PBFormat versionOfTypeAlias: alias) printString
+    is: [| env | env := PBAtomEnvelope tag: alias oid: (ByteArray new: 16) state: state.
+      { env encode notEmpty. env formatVersion }] value
+    equals: { true. PBFormat versionOfTypeAlias: alias }].
 c that: 'every built-in alias has a class' is: ((0 to: 39) asArray reject: [:alias |
     [(PBTypeRegistry classForTag: alias) notNil] on: Error do: [:e | false]]) equals: #().
-c that: 'the abstract PBCatalogRecord new' signals: PBNotSupportedError containing: 'PBCatalogRecord is read only'
+c that: 'the abstract PBCatalogRecord new' signals: PBValidationError containing: 'PBCatalogRecord is not a catalog record type'
   during: [PBCatalogRecord new].
-c that: 'with:value: on an abstract PBCatalogRecord' signals: PBNotSupportedError containing: 'PBCatalogRecord is read only'
+c that: 'with:value: on an abstract PBCatalogRecord' signals: PBUserError containing: 'PBCatalogRecord is immutable'
   during: [(PBCatalogRecord _unsavedWithState: state) with: 'a' value: 1].
 c that: 'an envelope of tag 17 still encodes'
   is: ((PBAtomEnvelope tag: 17 oid: (ByteArray new: 16) state: (PBFrozenDict withAssociations: #())) encode) notEmpty

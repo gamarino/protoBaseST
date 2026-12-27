@@ -101,16 +101,20 @@ c that: 'the atom answers its parents' is: stub parents asArray equals: #('a.B')
 c that: 'the atom reads its field' is: (stub at: 'n') equals: 1.
 c that: 'an atom without parents' is: (Order withAll: { 'n' -> 1 }) parents equals: nil.
 c that: 'with:value: on a record with parents keeps them, in memory' is: ((stub with: 'n' value: 2) parents asArray) equals: #('a.B').
-c that: 'saving a new version of a record with parents is refused' signals: PBNotSupportedError
-  containing: 'a record with parents is format 5; writing it waits for phase 5' during: [(stub withAll: { 'n' -> 2 }) _saveInto: storage].
+c that: 'a new version of a record with parents keeps them in its envelope (format 5)'
+  is: [| newer | newer := stub withAll: { 'n' -> 2 }.
+    { (PBAtomEnvelope _ofAtomTag: (PBAtom _tagOf: newer) oid: (ByteArray new: 16) state: newer state parents: newer _parentsToSave) formatVersion.
+      newer _parentsToSave asArray }] value
+  equals: { 5. #('a.B') }.
 storage := OnePayloadStorage payload: (MessagePack encode: (map value: { 't' -> 19. 'oid' -> oid. 's' -> (map value: { 'n' -> 1 }) })).
 stub := PBObject unloadedAt: (PBAtomPointer segment: seg offset: 26) storage: storage.
 c that: 'a loaded atom without p answers nil' is: stub parents equals: nil.
 c that: 'with:value: still works without parents' is: ((stub with: 'n' value: 2) at: 'n') equals: 2.
 
-"Read only: the envelope that holds parents does not encode (format 5)."
+"Written since phase 5 (Task 5): the envelope that holds parents encodes as it was read, at format 5."
 env := PBAtomEnvelope decode: (withP value: 19 value: (tup value: { 'a.B' })) expecting: 19.
-c that: 'an envelope with parents does not encode' signals: PBNotSupportedError containing: 'format 5 (feature parents)' during: [env encode].
+c that: 'an envelope with parents encodes, byte for byte, at format 5'
+  is: { env encode = (withP value: 19 value: (tup value: { 'a.B' })). env formatVersion } equals: #(true 5).
 
 "The feature."
 c that: 'the features of a record with parents' is: (PBFormat featuresOfTag: 19 state: env state hasParents: env parents notNil)

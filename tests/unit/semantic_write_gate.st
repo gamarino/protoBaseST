@@ -1,4 +1,4 @@
-"EXPECT: ok 22"
+"EXPECT: ok 34"
 "The P4-19 gate (phase 4, Task 17, Step 1; Not-confirmed item 2; pre-flight F28). proto_db v2.0.0rc6 checks a write
  semantically only when its semantic layer makes it (semantic/constraints.py:46-47: 'Raw writes (set_mutable and
  its peers) keep today's rules: the semantic layer checks what it writes'); the checks run at commit when the
@@ -14,15 +14,21 @@
  refused with the gate text, and plain writes to the same database commit (a root, a new cell, and a root holding the
  stored opportunity record, kept by pointer); the root stays version 8; then rc6 reads every one back
  (../interop/_rc6_gate_space.sh read), the opportunity still reads through rc6's semantic session, and rc6's
- verifier accepts the space. A plain write of a value whose encoding needs a format feature above 4 is refused with
- PBNotSupportedError naming phase 5, and nothing of it is written (pre-flight F28): a record with parents (format 5)
- and a record holding UNKNOWN or NO_VALUE (format 8); no segment byte changes and no segment is added. Without the
- rc6 interop venv only the gate text is checked and the run ends with a SKIP line (counted as skipped)."
+ verifier accepts the space. A plain write of a record of format 5 or 8 commits since phase 5 (Task 5; it was
+ refused until then, pre-flight F28): a record with parents (format 5) and a record holding UNKNOWN or NO_VALUE in
+ an attribute (format 8), each read back by protoBaseST and by rc6 (its parents, its value). UNKNOWN and NO_VALUE
+ anywhere else (a root, a cell, a list element, inside a record attribute's list or map) are refused with rc6's
+ texts (../interop/_rc6_record_writers.sh texts; Rc6Refusal), and nothing of them is written: no segment byte
+ changes and no segment is added. The opt-in of an attribute to UNKNOWN (the catalog's unknown_allowed) is the
+ semantic layer's check (Task 9); rc6's plain DBObject accepts either value in any attribute, as protoBaseST does.
+ The semantic session and the invocation stay refused by the gate until Task 6. Without the rc6 interop venv only
+ the gate text is checked and the run ends with a SKIP line (counted as skipped)."
 Import from: 'protobase'.
 Import from: '_check'.
+Import from: '_rc6refusal'.
 Import from: 'protobase/modules/erp_model'.
 
-| c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes before |
+| c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes before texts |
 c := Check new.
 json := (Import from: 'json') JSON.
 "The class and text of what aBlock signals, or 'no error'."
@@ -36,7 +42,7 @@ c that: 'the gate text is the brief''s, verbatim'
   "A failing check before the skip fails the file: only what was not run is a skip."
   c report = 'ok 1' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 21 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 33 checks not run' displayNl.
   Smalltalk exit: 0].
 "The work directory: a new mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
  tests/interop/out (ignored by git); it is kept."
@@ -44,6 +50,7 @@ scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
 scratch asFileReference ensureCreateDirectory.
 tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/semantic-write-gate.XXXXXX' }) output trimSeparators.
+texts := json parse: (OSProcess run: 'bash' arguments: #('../interop/_rc6_record_writers.sh' 'texts')) output trimSeparators.
 made := OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'write'. tree , '/space' }.
 c that: 'rc6 wrote the gate space' is: made exitCode equals: 0.
 made exitCode = 0 ifFalse: [made errorOutput displayNl. c report displayNl. Smalltalk exit: 1].
@@ -73,28 +80,41 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
    isTrue: ((PBSemanticSession gatedSessionCheck includesSubstring: 'transactions.py:3580')
      and: [PBBoundIntent gatedInvokeCheck includesSubstring: 'constraints.py:621']).
 
- "=== a plain write of a value whose encoding needs a format feature above 4 (pre-flight F28) ==="
- before := segmentBytes value.
+ "=== a plain write of a record of format 5 or 8 (phase 5, Task 5; it was refused until then, pre-flight F28) ==="
  tr := db newTransaction.
  tr setRootObject: 'parented' value: (PBObject withAll: { 'n' -> 1 } parents: { 'erp.Person' }).
- outcome := refusal value: [tr commit].
- c that: 'a record with parents (format 5) is refused naming phase 5'
-   isTrue: (outcome first = #PBNotSupportedError and: [outcome last includesSubstring: 'phase 5']).
+ c that: 'a record with parents (format 5) is written' is: (refusal value: [tr commit]) equals: 'no error'.
  tr := db newTransaction.
  tr setRootObject: 'unknown' value: (PBObject withAll: { 'n' -> PBUnknown default }).
- outcome := refusal value: [tr commit].
- c that: 'a record holding UNKNOWN (format 8) is refused naming phase 5'
-   isTrue: (outcome first = #PBNotSupportedError and: [outcome last includesSubstring: 'phase 5']).
+ c that: 'a record holding UNKNOWN in an attribute (format 8) is written' is: (refusal value: [tr commit]) equals: 'no error'.
  tr := db newTransaction.
  tr setRootObject: 'novalue' value: (PBObject withAll: { 'n' -> PBNoValue default }).
- outcome := refusal value: [tr commit].
- c that: 'a record holding NO_VALUE (format 8) is refused naming phase 5'
-   isTrue: (outcome first = #PBNotSupportedError and: [outcome last includesSubstring: 'phase 5']).
- tr := db newTransaction.
- c that: 'nothing of the refused writes was published' is: ((tr rootNames select: [:n | #('parented' 'unknown' 'novalue') includes: n]) asArray) equals: #().
- tr abort.
+ c that: 'a record holding NO_VALUE in an attribute (format 8) is written' is: (refusal value: [tr commit]) equals: 'no error'.
+ "UNKNOWN and NO_VALUE anywhere but the direct value of a record attribute: refused with rc6's texts, nothing
+  written (rc6's texts from ../interop/_rc6_record_writers.sh texts)."
+ before := segmentBytes value.
+ { 'UNKNOWN' -> PBUnknown default. 'NO_VALUE' -> PBNoValue default } do: [:kind |
+   { kind key , ' as a root' -> [:t | t setRootObject: 'x' value: kind value].
+     kind key , ' as a cell' -> [:t | t newMutable: 'c' value: kind value].
+     kind key , ' as a list element' -> [:t | t newList appendLast: kind value].
+     kind key , ' in a record attribute''s list' -> [:t | t setRootObject: 'y' value: (PBObject withAll: { 'n' -> { kind value } })].
+     kind key , ' in a record attribute''s map' -> [:t | t setRootObject: 'y' value: (PBObject withAll: { 'n' -> (PBFrozenDict withAssociations: { 'k' -> kind value }) })] } do: [:case |
+     | expected |
+     tr := db newTransaction.
+     expected := texts at: case key.
+     c that: case key , ': refused with rc6''s text'
+       is: (Rc6Refusal differenceDuring: [case value value: tr. tr commit]
+         from: (Dictionary new at: 'class' put: expected first; at: 'text' put: expected last; yourself))
+       equals: nil.
+     tr abort]].
  c that: 'nothing of the refused writes was saved: every segment is byte-identical, none was added'
    is: segmentBytes value = before equals: true.
+ tr := db newTransaction.
+ c that: 'the records of formats 5 and 8 read back in protoBaseST'
+   is: { ((tr getRootObject: 'parented') _persistedParents) asArray. ((tr getRootObject: 'unknown') at: 'n') == PBUnknown default.
+     ((tr getRootObject: 'novalue') at: 'n') == PBNoValue default. tr rootNames includes: 'x' }
+   equals: { #('erp.Person'). true. true. false }.
+ tr abort.
 
  "=== plain writes to the same database commit ==="
  tr := db newTransaction.
@@ -120,4 +140,8 @@ c that: 'rc6 reads the copied root as the stored record, by pointer' is: (read a
 c that: 'the opportunity still reads through rc6''s semantic session' is: { read at: 'stage'. read at: 'title' } equals: #('lead' 'ERP licences').
 c that: 'rc6''s verifier accepts the space' is: (read at: 'verify') equals: 0.
 c that: 'the space keeps rc6''s semantic data unchanged' is: (read at: 'copied') isNil equals: false.
+c that: 'rc6 reads the record with parents, the registry name its parent'
+  is: (read at: 'parented') equals: (Dictionary new at: 'n' put: '1'; at: 'parents' put: #('''erp.Person'''); yourself).
+c that: 'rc6 reads UNKNOWN and NO_VALUE as themselves'
+  is: { (read at: 'unknown') at: 'n'. (read at: 'novalue') at: 'n' } equals: #('UNKNOWN' 'NO_VALUE').
 c report displayNl.

@@ -99,7 +99,8 @@ PBTypeRegistry class >> catalogAliases
 PBTypeRegistry class >> evolutionAliases
   ^ (35 to: 39) asArray.
 
-"Whether the alias Integer anInteger is a type of a later format (22 to 39): read here, never written."
+"Whether the alias Integer anInteger is a type of a later format (22 to 39: formats 5, 6 and 8), registered by
+ catalog.st alone (_registerReadOnlyBuiltin:; the name is historical: these types are written since phase 5)."
 PBTypeRegistry class >> isReadOnlyAlias: anInteger
   ^ anInteger isInteger and: [anInteger >= 22 and: [anInteger < self builtinCount]].
 
@@ -223,9 +224,9 @@ PBTypeRegistry class >> _checkDeclaredName: aName of: aClass readOnlyBuiltin: aB
     ^ PBValidationError signal: 'PBTypeRegistry: ' , aName , ' is in the reserved proto_db. namespace but is not a built-in type'].
   aBoolean ifTrue: [^ self].
   (self registryAliases includes: (self aliasOf: aName)) ifTrue: [
-    ^ PBValidationError signal: 'PBTypeRegistry: ' , aName , ' is a format-5 type of the runtime registry; protoBaseST writes format 4'].
+    ^ PBValidationError signal: 'PBTypeRegistry: ' , aName , ' is a format-5 type of the runtime registry, a built-in type protoBaseST registers itself (catalog.st)'].
   (self isReadOnlyAlias: (self aliasOf: aName)) ifTrue: [
-    ^ PBValidationError signal: 'PBTypeRegistry: ' , aName , ' is a built-in type of a later format (the semantic catalog); protoBaseST writes format 4'].
+    ^ PBValidationError signal: 'PBTypeRegistry: ' , aName , ' is a built-in type of a later format (the semantic catalog), a built-in type protoBaseST registers itself (catalog.st)'].
 
 "Whether a class is registered under aName (a declared name or an alias)."
 PBTypeRegistry class >> isRegistered: aName
@@ -868,14 +869,25 @@ PBAtom >> _persistedParents
   m isNil ifTrue: [m := self _loaded].
   ^ m _pbParents.
 
-"A record with parents is format 5, which this writer does not write (phase 5 of the rc6 parity
- programme writes it): PBNotSupportedError, checked by the save before anything the record refers to
- is written."
-PBAtom >> _refuseParentsOnSave
-  self _persistedParents isNil ifFalse: [
-    ^ PBNotSupportedError signal: self class typeName
-      , ': a record with parents is format 5; writing it waits for phase 5 of the rc6 parity programme'].
-  ^ self.
+"The parents the save writes (the envelope key p, format 5): the persisted parents of an atom of a class
+ that may carry them (PBAtom class >> isParented: DBObject and its subclasses), nil for none or for another
+ class, as rc6's Atom._save (parents = self._own_parents() if cls._parented else ()). A record that names
+ itself among its parents, by identity or by oid, is PBValidationError with rc6's text
+ (_check_not_own_parent): checked when the save first visits it, before anything it refers to is written."
+PBAtom >> _parentsToSave
+  | parents |
+  self class isParented ifFalse: [^ nil].
+  parents := self _persistedParents.
+  (parents isNil or: [parents isEmpty]) ifTrue: [^ nil].
+  parents asArray do: [:each |
+    "By the oid the parent holds, never loaded for this (a parent whose oid is not resident is a saved record)."
+    ((PBAtom _isAtom: each) and: [each == self or: [
+        | known |
+        known := each instVarAt: OidIndex.
+        known notNil and: [known = self _oid]]]) ifTrue: [
+      ^ PBValidationError signal: 'Cannot save ' , self class typeName , ' ' , (PBCodec _pyUuidText: self _oid)
+        , ': an object may not be its own parent']].
+  ^ parents.
 
 "The value of the persisted attribute aName; an attribute the record does not
  hold reads as nil (an application type's later field, format spec 'Required
@@ -1049,8 +1061,9 @@ _PBPlace >> storage
  records its place once saved (pointer answers it). The walk keeps an explicit
  stack, so a long chain of records does not recurse.
 
- Refused with PBNotSupportedError: a record with parents (format 5, _refuseParentsOnSave), checked when
- it is first visited, as the class is. Refused with PBValidationError: a class not registered under its typeName
+ A record's parents (_parentsToSave) are saved after its state's references, and written as its key p
+ (format 5); a record that is its own parent is PBValidationError, checked when it is first visited, as the
+ class is. Refused with PBValidationError: a class not registered under its typeName
  (PBTypeRegistry tagFor:, as ProtoBase refuses a class with no declared
  __type_name__), checked when the atom is first visited, so nothing beneath it
  is written; a value the codec refuses. Refused with PBUserError: an atom that belongs to another
@@ -1076,11 +1089,14 @@ PBAtom >> _saveInto: aStorage
             "The class is checked before any dependent is written or bound to
              aStorage, as ProtoBase's _save checks the declared type name before
              it encodes the state."
+            | parents |
             PBAtom _tagOf: atom.
-            atom _refuseParentsOnSave.
+            parents := atom _parentsToSave.
             st := atom _state.
             refs := OrderedCollection new.
             st _pbAddUnsavedAtomsTo: refs in: aStorage.
+            "The parents are saved like any child, after the state's (rc6 Atom._save)."
+            parents isNil ifFalse: [parents _pbAddUnsavedAtomsTo: refs in: aStorage].
             stack addLast: st; addLast: refs.
             refs size to: 1 by: -1 do: [:i | stack addLast: (refs at: i); addLast: nil]]
           ifFalse: [stack removeLast]]
@@ -1124,7 +1140,8 @@ PBAtom >> _storedElsewhere: aStorage
  second save meets (_pointerIn:, _storedElsewhere:)."
 PBAtom >> _push: aState into: aStorage
   | ptr place |
-  ptr := aStorage pushAtom: (PBAtomEnvelope _ofAtomTag: (PBAtom _tagOf: self) oid: self _oid state: aState).
+  ptr := aStorage pushAtom: (PBAtomEnvelope _ofAtomTag: (PBAtom _tagOf: self) oid: self _oid state: aState
+    parents: self _parentsToSave).
   place := _PBPlace pointer: ptr storage: aStorage.
   (self _publishSaved: place) == place ifTrue: [
     aStorage _pbSaved: self state: aState at: ptr.
