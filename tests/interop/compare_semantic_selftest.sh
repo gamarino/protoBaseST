@@ -109,7 +109,7 @@ expect_pass "two empty files with --allow-empty" '' '' --allow-empty
 expect_fail "terms extra" '{"answer": {"rows": []}, "members": null}' '{"answer": {"rows": [], "terms": {}}, "members": null}' 'unexpected key "terms"'
 expect_fail "an answer against a refusal" "$ANSWER" "$ST_REFUSAL" 'missing key "answer"'
 expect_fail "another refusal class" "$REFUSAL" "${ST_REFUSAL/PBValidationError/PBCorruptionError}" 'refusal.class'
-expect_fail "a Python class the error map lacks" '{"refusal": {"class": "ProtoConstraintError", "text": "x"}, "members": null}' \
+expect_fail "a Python class the error map lacks" '{"refusal": {"class": "ProtoNotAuthorizedError", "text": "x"}, "members": null}' \
     '{"refusal": {"class": "PBValidationError", "text": "x"}, "members": null}' 'no counterpart'
 expect_fail "a refusal with an extra key" "$REFUSAL" "${ST_REFUSAL/\"text\"/\"code\": 1, \"text\"}" 'refusal: unexpected key "code"'
 expect_fail "members differ" '{"answer": 1, "members": null}' '{"answer": 1, "members": []}' 'members'
