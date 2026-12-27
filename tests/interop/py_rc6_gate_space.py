@@ -5,9 +5,11 @@ _rc6_gate_space.sh sets them):
     python py_rc6_gate_space.py write DIR    proto_db v2.0.0rc6 writes a file-storage space in DIR: database
                                              'erp', the tutorial module erp_model installed (its semantic
                                              catalog), a user, a person and an opportunity created through the semantic
-                                             session (rc6's semantic(tr).create), and the root 'plain' = 1.
+                                             session (rc6's semantic(tr).create), the note 'priority' = 'high' of the
+                                             opportunity (semantic(tr).note, in __semanticNotes), the root 'deals' (a
+                                             List holding the opportunity's handle) and the root 'plain' = 1.
                                              Prints one JSON line: {"opportunity": its cell name, "user": its
-                                             cell name}.
+                                             cell name, "person": its cell name}.
     python py_rc6_gate_space.py read DIR     reads the space back through proto_db's public API and prints one
                                              JSON line: the root version, the roots 'plain', 'copied' (the
                                              stored record it holds, described as proto_db's notation does)
@@ -18,7 +20,9 @@ _rc6_gate_space.sh sets them):
                                              classes); and the roots 'parented', 'unknown' and 'novalue'
                                              (records of formats 5 and 8 protoBaseST writes, phase 5 Task 5):
                                              each {"n": repr of its attribute n, "parents": the repr of each
-                                             persisted parent}, or null when absent.
+                                             persisted parent}, or null when absent; and "history": the database's
+                                             versions, newest first, each {"version", "attribution": the
+                                             HistoryEntry.attribution rc6 reads (null: none)} (phase 5, Task 6).
 """
 import contextlib
 import io
@@ -48,12 +52,14 @@ def write(directory: str) -> int:
             pat = s.create("erp.Person", name="Pat Doe", company="Globex")
             deal = s.create("erp.Opportunity", number=1, title="ERP licences", amount=Decimal("12000"), owner=ann,
                             contact=pat)
+            s.note(deal, "priority", "high")
+            tr.set_root_object("deals", tr.new_list().append_last(deal))
             tr.set_root_object("plain", 1)
-            return ann, deal
-        ann, deal = db.run(load)
+            return ann, pat, deal
+        ann, pat, deal = db.run(load)
     finally:
         space.close()
-    print(json.dumps({"opportunity": deal.name, "user": ann.name}))
+    print(json.dumps({"opportunity": deal.name, "user": ann.name, "person": pat.name}))
     return 0
 
 
@@ -81,6 +87,7 @@ def read(directory: str, cell: str) -> int:
                 value = tr.get_root_object(name) if name in names else None
                 out[name] = None if value is None else {
                     "n": repr(value.n), "parents": [repr(p) for p in value._persisted_parents()]}
+            out["history"] = [{"version": entry.version, "attribution": entry.attribution} for entry in db.history()]
         finally:
             tr.abort()
     finally:

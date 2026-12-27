@@ -1,0 +1,225 @@
+"EXPECT: ok 46"
+"A semantic session over a transaction (phase 5, Task 6; plan S5-W 'semantic(tr)'; proto_db v2.0.0rc6
+ semantic/session.py semantic :112, _read :187, _notes_of :390, version :653; transactions.py _notes_unit :4008,
+ _semantic_notes :4020, semantic_field_version :3596, set_semantic_field_version :3607, new_transaction :2816,
+ run :2936, _checked_attribution :598, the attributed DatabaseRoot :4683). The units rc6 records for the semantic
+ reads (test_read_paths.py's semantic rows): what a query reads through a transaction is recorded as the
+ transaction reads it, a cell per entity it reaches and the root a bare root query reads; describe, the catalog,
+ list_entities, version, the statements and the reports read the version the transaction started from outside its
+ read set (rc6 R37: the semantic catalog is a reserved root); the notes of an entity record its key in
+ __semanticNotes. A session over an ended transaction refuses. Attribution: a transaction begun with one writes it in
+ the DatabaseRoot its commit builds, and rc6 reads it back (HistoryEntry.attribution); the attributed space is
+ checked by st_semantic_to_py.sh --written (rc6's verifier and identical dumps, rc6's sweeps answered alike by
+ protoBaseST, rc6's recomposition of the catalog).
+
+ Two spaces proto_db v2.0.0rc6 wrote (../interop/_rc6_gate_space.sh write: database erp, erp_model installed, a
+ user, a person and an opportunity created through rc6's semantic session, the opportunity's note 'priority', the
+ root 'deals' holding the opportunity's handle): 'reads' for the read units and their conflicts, 'attributed' for
+ the attributed commits and the crossed checks. Without the rc6 interop venv the file ends with a SKIP line.
+ Each check labelled 'rc6 <function>' is the assertion of that rc6 test function; R22.semantic
+ (tests/conformance/precondition_rules.tsv) is the semantic read path of rule R22."
+Import from: 'protobase'.
+Import from: '_check'.
+Import from: 'protobase/modules/erp_model'.
+
+| c json refusal scratch tree made written deal ann pat space db tr s snap sn units report conflictUnit b a first
+  second cas row read readBack history attribution tutorial crossed ran |
+c := Check new.
+json := (Import from: 'json') JSON.
+"The class and text of what aBlock signals, or 'no error'."
+refusal := [:aBlock | [aBlock value. 'no error'] on: Error do: [:e | e return: { e class name. e messageText }]].
+"The units tr recorded, in recording order."
+units := [:aTr | aTr _readLog preconditions collect: [:p | p key]].
+report := [:aTr | aTr setRootObject: 'report' value: 1].
+"The unit of the conflict of aTr's commit after a write of another root, or nil (rc6 conflict_unit, commits)."
+conflictUnit := [:aTr | report value: aTr. [aTr commit. nil] on: PBConflictError do: [:err | err return: err unit]].
+"The work directory: a new mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
+ tests/interop/out (ignored by git); it is kept."
+scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
+scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
+scratch asFileReference ensureCreateDirectory.
+tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/semantic-tx-reads.XXXXXX' }) output trimSeparators.
+
+"=== the semantic field version (rc6 test_transactions_snapshot_mutable.py; no rc6 space needed) ==="
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/plain').
+[db := space newDatabase: 'db'.
+ tr := db newTransaction.
+ first := Object new.
+ second := Object new.
+ cas := { tr semanticFieldVersion: 'x'.
+   (tr setSemanticFieldVersion: 'x' expected: nil record: first) == first.
+   (tr setSemanticFieldVersion: 'x' expected: nil record: second) == first.
+   (tr setSemanticFieldVersion: 'x' expected: first record: second) == second.
+   (tr semanticFieldVersion: 'x') == second }.
+ c that: 'rc6 test_semantic_field_version_compare_and_set' is: cas equals: { nil. true. true. true. true }.
+ tr abort.
+ c that: 'rc6 test_snapshot_mutable_on_a_finished_transaction_raises: semantic_field_version on an ended transaction'
+   is: (refusal value: [tr semanticFieldVersion: 'x']) first equals: #PBUserError.
+ c that: 'set_semantic_field_version on an ended transaction is PBUserError'
+   is: (refusal value: [tr setSemanticFieldVersion: 'x' expected: nil record: first]) first equals: #PBUserError.
+ "rc6 test_catalog_atoms.py::test_applications_cannot_write_semantic_roots (pre-flight F27): every '__' root is
+  reserved, the semantic catalog and the intent log among them."
+ tr := db newTransaction.
+ c that: 'rc6 test_applications_cannot_write_semantic_roots'
+   is: (#('__semanticCatalog' '__intentLog') collect: [:name |
+     { (refusal value: [tr setRootObject: name value: 1]) first.
+       ((refusal value: [tr setRootObject: name value: 1]) last includesSubstring: 'reserved').
+       (refusal value: [tr removeRootObject: name]) first.
+       ((refusal value: [tr removeRootObject: name]) last includesSubstring: 'reserved') }])
+   equals: #(#(#PBValidationError true #PBValidationError true) #(#PBValidationError true #PBValidationError true)).
+ tr abort.
+ "A session over a transaction is made, never refused (it was the P4-19 gate's until phase 5, Task 6)."
+ tr := db newTransaction.
+ c that: 'a session over a transaction is made: PBSemanticSession on:, semanticSession, model'
+   is: { (PBSemanticSession on: tr) class name. tr semanticSession class name. tr model class name.
+     tr semanticSession transaction == tr }
+   equals: #(#PBSemanticSession #PBSemanticSession #PBModelView true).
+ c that: 'a database with no catalog refuses the session''s first read, as a snapshot''s does'
+   is: (refusal value: [tr semanticSession catalog])
+   equals: (refusal value: [(db snapshotAt: tr snapshotRef) semanticSession catalog]).
+ tr abort.
+ "Attributions refused with rc6's texts (_checked_attribution), before any transaction or attempt."
+ c that: 'newTransactionAttributedTo: a String is refused with rc6''s text'
+   is: (refusal value: [db newTransactionAttributedTo: 'ann'])
+   equals: #(#PBValidationError 'Invalid attribution: an attribution is a mapping of [''agent'', ''on_behalf_of'', ''activity'', ''source''], not a str').
+ c that: 'newTransactionAttributedTo: a mapping without an agent is refused with rc6''s text'
+   is: (refusal value: [db newTransactionAttributedTo: (Dictionary new at: 'activity' put: 'import'; yourself)])
+   equals: #(#PBValidationError 'Invalid attribution: an attribution names its agent').
+ ran := false.
+ c that: 'run:attributedTo: checks the attribution before the first attempt'
+   is: { refusal value: [db run: [:t | ran := true] attributedTo: 3]. ran }
+   equals: { #(#PBValidationError 'Invalid attribution: an attribution is a mapping of [''agent'', ''on_behalf_of'', ''activity'', ''source''], not a int'). false }.
+ tr := db newTransactionAttributedTo: nil.
+ c that: 'newTransactionAttributedTo: nil is a transaction without attribution' is: tr attribution equals: nil.
+ tr abort]
+  ensure: [space close].
+
+"Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  c report = 'ok 11' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 35 checks not run' displayNl.
+  Smalltalk exit: 0].
+written := Dictionary new.
+#('reads' 'attributed') do: [:name |
+  made := OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'write'. tree , '/' , name }.
+  made exitCode = 0 ifFalse: [made errorOutput displayNl. c report displayNl. Smalltalk exit: 1].
+  written at: name put: (json parse: made output trimSeparators)].
+c that: 'rc6 wrote the two spaces' is: written size equals: 2.
+
+"=== the reads of a session over a transaction, and the units they record ('reads') ==="
+deal := PBMutableObject name: ((written at: 'reads') at: 'opportunity').
+ann := PBMutableObject name: ((written at: 'reads') at: 'user').
+pat := PBMutableObject name: ((written at: 'reads') at: 'person').
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/reads').
+[db := space openDatabase: 'erp'.
+ tr := db newTransaction.
+ s := tr semanticSession.
+ sn := (db snapshotAt: tr snapshotRef) semanticSession.
+ c that: 'describe, catalog, list_entities, verified queries, statement view and reports answer as the snapshot''s'
+   is: { s describe: 'erp.Opportunity'. s catalog. s listEntities. s verifiedQueriesOf: 'erp.Opportunity'.
+     s statementView: nil. s reports. s writeReports }
+   equals: { sn describe: 'erp.Opportunity'. sn catalog. sn listEntities. sn verifiedQueriesOf: 'erp.Opportunity'.
+     sn statementView: nil. sn reports. sn writeReports }.
+ c that: 'version answers the number and the reference of the version the transaction started from'
+   is: s version equals: sn version.
+ c that: 'rc6 test_semantic_describe_from_snapshot_records_nothing: the catalog of a transaction''s own session is a reserved root, read outside the model (R37)'
+   is: (units value: tr) equals: #().
+ "--- R22.semantic: a query through a transaction's session records what it reads (rc6
+  test_semantic_query_read_then_concurrent_change_conflicts, ported in Task 11 with its semantic update) ---"
+ row := s query: (Dictionary new at: 'from' put: { 'via'. { 'cell'. ann name }. 'opportunities' }; yourself).
+ c that: 'R22.semantic: a query through a transaction''s session answers the opportunity'
+   is: ((row at: 'rows') collect: [:v | v entity name]) asArray equals: { deal name }.
+ c that: 'R22.semantic: the query recorded the cell of the user and of the opportunity it reached'
+   is: { (units value: tr) includes: (PBUnit kind: #cell root: nil key: ann name index: nil).
+     (units value: tr) includes: (PBUnit kind: #cell root: nil key: deal name index: nil).
+     (units value: tr) includes: (PBUnit kind: #cell root: nil key: pat name index: nil) }
+   equals: #(true true false).
+ "A concurrent change of a cell the query did not reach (the person): the transaction commits."
+ db run: [:t | t setMutable: pat name value: (PBObject withAll: { 'n' -> 1 })].
+ c that: 'R22.semantic: a change of a cell the query did not reach lets the transaction commit'
+   is: (conflictUnit value: tr) equals: nil.
+ "A concurrent change of a cell the query reached: the transaction conflicts on it."
+ tr := db newTransaction.
+ s := tr semanticSession.
+ s query: (Dictionary new at: 'from' put: { 'via'. { 'cell'. ann name }. 'opportunities' }; yourself).
+ db run: [:t | t setMutable: deal name value: (PBObject withAll: { 'n' -> 2 })].
+ c that: 'R22.semantic: a change of a cell the query reached conflicts on that cell'
+   is: (conflictUnit value: tr) equals: (PBUnit kind: #cell root: nil key: deal name index: nil).
+ "--- a query from a root (rc6 test_semantic_root_query_records_the_whole_root, ported in Task 9 with its creates) ---"
+ tr := db newTransaction.
+ s := tr semanticSession.
+ row := s query: (Dictionary new at: 'from' put: #('root' 'deals'); yourself).
+ c that: 'R22.semantic: a query from a root answers its member' is: (row at: 'rows') size equals: 1.
+ c that: 'R22.semantic: a query from a root records the whole root'
+   is: ((units value: tr) includes: (PBUnit kind: #whole root: 'deals' key: nil index: nil)) equals: true.
+ db run: [:t | t setRootObject: 'deals' value: ((t getRootObject: 'deals') appendLast: ann)].
+ c that: 'R22.semantic: a change of the root a query read conflicts on the whole root'
+   is: (conflictUnit value: tr) equals: (PBUnit kind: #whole root: 'deals' key: nil index: nil).
+ "--- notes: the read records the entity's key in __semanticNotes (rc6 _notes_unit) ---"
+ tr := db newTransaction.
+ s := tr semanticSession.
+ c that: 'the notes of an entity through a transaction''s session are rc6''s'
+   is: ((PBEntityReader on: s) notes: ann) isEmpty equals: true.
+ c that: 'reading notes records the entity''s key in __semanticNotes, with the base entry''s token'
+   is: (tr _readLog preconditions detect: [:p | p key kind == #key] ifNone: [nil]) key
+   equals: (PBUnit kind: #key root: '__semanticNotes' key: ann name index: nil).
+ tr abort.
+ "--- a session over an ended transaction refuses ---"
+ tr := db newTransaction.
+ s := tr semanticSession.
+ s listEntities.
+ tr abort.
+ c that: 'a session over an ended transaction refuses its reads (rc6 _check_active)'
+   is: { (refusal value: [s describe: 'erp.Opportunity']) first. (refusal value: [s version]) first.
+     (refusal value: [s query: (Dictionary new at: 'from' put: { 'via'. { 'cell'. ann name }. 'opportunities' }; yourself)]) first }
+   equals: #(#PBUserError #PBUserError #PBUserError)]
+  ensure: [space close].
+
+"=== the notes of an entity, and attributed commits ('attributed') ==="
+deal := PBMutableObject name: ((written at: 'attributed') at: 'opportunity').
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/attributed').
+[db := space openDatabase: 'erp'.
+ b := db history first version.
+ tr := db newTransaction.
+ s := tr semanticSession.
+ c that: 'the note rc6 wrote reads through a transaction''s session'
+   is: (((PBEntityReader on: s) notes: deal) at: 'priority') equals: 'high'.
+ c that: 'the notes read recorded the entity''s key in __semanticNotes, with the base entry''s token'
+   is: ((tr _readLog preconditions select: [:p | p key kind == #key]) collect: [:p | { p key. p value }]) asArray
+   equals: { { PBUnit kind: #key root: '__semanticNotes' key: deal name index: nil.
+     (tr _root objects getAt: '__semanticNotes') _unitToken: #key key: deal name } }.
+ tr abort.
+ tr := db newTransactionAttributedTo: (PBAttribution fields: { 'agent' -> 'ann'. 'activity' -> 'import' }).
+ c that: 'a transaction answers the attribution it was begun with'
+   is: { tr attribution at: 'agent'. tr attribution at: 'activity'. tr attribution size }
+   equals: #('ann' 'import' 2).
+ tr setRootObject: 'attributed' value: 1.
+ c that: 'an attributed commit commits' is: (refusal value: [tr commit]) equals: 'no error'.
+ c that: 'run:attributedTo: commits under its attribution'
+   is: (db run: [:t | t setRootObject: 'run' value: 2. 7] attributedTo: (PBAttribution agent: 'bob')) equals: 7.
+ db run: [:t | t setRootObject: 'plain2' value: 3].
+ history := db history.
+ c that: 'protoBaseST reads each version''s attribution back, newest first'
+   is: ((history first: 4) collect: [:entry | { entry version. entry attribution isNil ifTrue: [nil]
+     ifFalse: [(entry attribution keys asArray asSortedCollection: [:x :y | x <= y]) asArray collect: [:k |
+       k -> (entry attribution at: k)]] }]) asArray
+   equals: { { b + 3. nil }. { b + 2. { 'agent' -> 'bob' } }. { b + 1. { 'activity' -> 'import'. 'agent' -> 'ann' } }. { b. nil } }]
+  ensure: [space close].
+readBack := OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'read'. tree , '/attributed'. deal name }.
+c that: 'rc6 reads the attributed space back' is: readBack exitCode equals: 0.
+readBack exitCode = 0 ifFalse: [readBack errorOutput displayNl. c report displayNl. Smalltalk exit: 1].
+read := json parse: (readBack output lines detect: [:l | l beginsWith: '{']).
+c that: 'rc6 reads each version''s attribution (HistoryEntry.attribution), newest first'
+  is: (((read at: 'history') first: 4) collect: [:entry | { entry at: 'version'. entry at: 'attribution' }]) asArray
+  equals: { { b + 3. nil }. { b + 2. Dictionary new at: 'agent' put: 'bob'; yourself }.
+    { b + 1. Dictionary new at: 'agent' put: 'ann'; at: 'activity' put: 'import'; yourself }. { b. nil } }.
+c that: 'rc6''s verifier accepts the attributed space' is: (read at: 'verify') equals: 0.
+"st_semantic_to_py.sh over the attributed space: checks 1 to 3 without a recorded scenario (--written)."
+tutorial := (FileReference path: '../interop/.venv-rc6/protobase/examples/tutorial') fullName.
+crossed := OSProcess run: 'bash' arguments: { '-c'. 'PYTHONPATH="$1" bash ../interop/st_semantic_to_py.sh --written "$2" attributed'.
+  'crossed'. tutorial. tree , '/attributed' }.
+crossed exitCode = 0 ifFalse: [crossed output displayNl].
+c that: 'st_semantic_to_py.sh --written over the attributed space: rc6''s verifier, identical dumps, rc6''s sweeps answered alike, the catalog recomposed'
+  is: { crossed exitCode. (crossed output lines select: [:l | l beginsWith: 'ok: check']) size } equals: #(0 3).
+c report displayNl.

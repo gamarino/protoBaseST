@@ -29,6 +29,12 @@
 # made in the work directory, or reused from $RC6_WRITES/<scenario>/recording.json when RC6_WRITES is set (a
 # recording made once in a session, as the testing rules ask of an rc6 corpus).
 #
+# --written SPACE LABEL: no program and no scenario: a copy of SPACE (a space a protoBaseST test wrote, such as the
+# attributed space of tests/unit/semantic_tx_reads.st, phase 5 Task 6) is checked as a scenario's space is, by checks 1
+# (rc6's verifier and the dumps), 2 (rc6's sweeps answered by protoBaseST) and 3 (the recomposition), without the halves
+# that compare with a recording (the recorded dump and the recorded sweeps); the modules mapping is {} and LABEL names
+# the space in the output. A module the space lists is imported from the caller's PYTHONPATH.
+#
 # --space-from DIR: DIR/<space> is copied to <directory>/<space> for every space of the scenario before the
 # program runs. While protoBaseST writes no scenario (semantic writes are refused, P5-2), this is how the harness
 # is exercised (its selftest): over the spaces rc6 wrote, which _st_semantic_scenario.st only reads, and over copies
@@ -41,15 +47,21 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-usage() { echo "usage: st_semantic_to_py.sh [--space-from DIR] <program.st> <scenario>"; exit 2; }
+usage() { echo "usage: st_semantic_to_py.sh [--space-from DIR] <program.st> <scenario> | --written <space> <label>"; exit 2; }
 SPACE_FROM=""
-if [[ $# -ge 1 && "$1" == "--space-from" ]]; then
-    [[ $# -ge 2 && -d "$2" ]] || usage
-    SPACE_FROM="$(cd "$2" && pwd)"; shift 2
+WRITTEN=""
+if [[ $# -ge 1 && "$1" == "--written" ]]; then
+    [[ $# -eq 3 && -f "$2/space.root" && "$3" =~ ^[A-Za-z0-9_.-]+$ ]] || usage
+    WRITTEN="$(cd "$2" && pwd)"; SCENARIO="$3"
+else
+    if [[ $# -ge 1 && "$1" == "--space-from" ]]; then
+        [[ $# -ge 2 && -d "$2" ]] || usage
+        SPACE_FROM="$(cd "$2" && pwd)"; shift 2
+    fi
+    [[ $# -eq 2 && -f "$1" ]] || usage
+    PROGRAM="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+    SCENARIO="$2"
 fi
-[[ $# -eq 2 && -f "$1" ]] || usage
-PROGRAM="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
-SCENARIO="$2"
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
 export PYTHONDONTWRITEBYTECODE=1
@@ -61,14 +73,19 @@ TMP="$(mktemp -d "$ROOT/st-semantic-$SCENARIO.XXXXXX")" || fail "cannot create a
 PYRC6() { PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$@"; }
 STPATH_ALL="$REPO/src:$HERE:$REPO/tests/conformance:$REPO/examples/model:$REPO/tests/fixtures/modules${STPATH:+:$STPATH}"
 
-# The scenario's recording.
-if [[ -n "${RC6_WRITES:-}" && -f "$RC6_WRITES/$SCENARIO/recording.json" ]]; then
+# The scenario's recording (none with --written: the space is checked against no recorded scenario).
+if [[ -n "$WRITTEN" ]]; then
+    RECORDING=""
+    SPACES=("$SCENARIO")
+    mkdir -p "$TMP/st" && cp -a "$WRITTEN" "$TMP/st/$SCENARIO" || fail "cannot copy $WRITTEN"
+elif [[ -n "${RC6_WRITES:-}" && -f "$RC6_WRITES/$SCENARIO/recording.json" ]]; then
     RECORDED="$RC6_WRITES/$SCENARIO"
 else
     RECORDED="$TMP/rc6/$SCENARIO"
     PYRC6 "$HERE/py_rc6_semantic_writes.py" "$SCENARIO" "$RECORDED" > "$TMP/record.log" 2>&1 \
         || fail "the rc6 recording of $SCENARIO failed: $(tail -n 5 "$TMP/record.log" | cut -c1-300)"
 fi
+if [[ -z "$WRITTEN" ]]; then
 RECORDING="$RECORDED/recording.json"
 mapfile -t SPACES < <("$PY_RC6" -I -c 'import json, sys; print("\n".join(json.load(open(sys.argv[1]))["spaces"]))' \
     "$RECORDING") || fail "cannot read $RECORDING"
@@ -87,6 +104,7 @@ fi
 status=$?
 if [[ $status -ne 0 || "$(tail -n 1 "$TMP/program.log")" != "st semantic scenario ok" ]]; then
     fail "the program $(basename "$PROGRAM") exited $status: $(tail -n 3 "$TMP/program.log" | cut -c1-300)"
+fi
 fi
 
 checks=0
@@ -159,7 +177,9 @@ for name in "${SPACES[@]}"; do
         ok "1 $name: rc6's verifier accepts the space"
         bad "1 $name: protoBaseST's dump differs from rc6's verifier's: $(head -n 1 "$out/verify.log" | cut -c1-300)"
     fi
-    if [[ -f "$out/verify/verify.json" ]]; then
+    if [[ -n "$WRITTEN" ]]; then
+        :   # --written: no recorded scenario to compare the dump with
+    elif [[ -f "$out/verify/verify.json" ]]; then
         if extract dumps "$RECORDING" "$name" "$out/verify/verify.json" "$out" \
                 && "$PY_RC6" -I "$HERE/compare_semantic.py" "$out/dump-expected.json" "$out/dump-actual.json" --strict \
                     --map-ids > "$out/dump-compare.log" 2>&1; then
@@ -173,8 +193,12 @@ for name in "${SPACES[@]}"; do
     fi
 
     # Check 2: rc6's answers over the space, against protoBaseST's and against the scenario's recording.
-    mapping="$("$PY_RC6" -I -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))["spaces"][sys.argv[2]]["modules_mapping"]))' \
-        "$RECORDING" "$name")" || fail "cannot read the modules mapping of $name in $RECORDING"
+    if [[ -n "$WRITTEN" ]]; then
+        mapping="{}"
+    else
+        mapping="$("$PY_RC6" -I -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))["spaces"][sys.argv[2]]["modules_mapping"]))' \
+            "$RECORDING" "$name")" || fail "cannot read the modules mapping of $name in $RECORDING"
+    fi
     if PYRC6 "$HERE/py_rc6_semantic_writes.py" --sweep "$space" "$out/sweep.jsonl" "$mapping" > "$out/sweep.log" 2>&1 \
             && extract sweep "$out/sweep.jsonl" "$name" "$out"; then
         if (cd "$HERE" && STPATH="$STPATH_ALL" "$PROTOST" "$HERE/_st_rc6_semantic_replay.st" "$space" \
@@ -189,7 +213,9 @@ for name in "${SPACES[@]}"; do
         else
             bad "2 $name: _st_rc6_semantic_replay.st could not answer the sweep calls: $(tail -n 2 "$out/st.log" | cut -c1-300)"
         fi
-        if extract recorded "$RECORDING" "$name" "$out" \
+        if [[ -n "$WRITTEN" ]]; then
+            :   # --written: no recorded scenario to compare rc6's answers with
+        elif extract recorded "$RECORDING" "$name" "$out" \
                 && "$PY_RC6" -I "$HERE/compare_semantic.py" "$out/recorded.jsonl" "$out/rc6.jsonl" --strict --map-ids \
                     --labels "$out/recorded-labels.txt" --calls "$out/recorded-calls.txt" > "$out/recorded-compare.log" 2>&1; then
             ok "2 $name: rc6's answers over the space equal the scenario's recorded answers (ids mapped)"

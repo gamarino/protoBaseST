@@ -1,4 +1,4 @@
-"EXPECT: ok 82"
+"EXPECT: ok 88"
 "No user code under the space root (phase 4, Task 13; proto_db v2.0.0rc6 spec P-C, R24, R49, section 12 item
  3; ported from tests/unit/test_no_user_code_under_lock.py).
 
@@ -342,6 +342,27 @@ modes do: [:m |
     equals: { { 'a' -> 12. 'n' -> 45 }. true }.
   space close].
 PBKeySpec unregisterExtractor: 'tests.purity_under_root.tens'.
+
+"An attributed commit (phase 5, Task 6; rc6 transactions.py:4683): the attribution was checked when the
+ transaction began (its fields are plain values), and the build, with the space root held, makes the
+ Attribution record from those fields and writes it in the new DatabaseRoot; it runs no application code. In
+ each mode the committed root carries it, and an unattributed commit after it carries none."
+modes do: [:m |
+  space := newSpace value: m key. db := space newDatabase: 'db'.
+  space _traceCommits: true.
+  tr := db newTransactionAttributedTo: (PBAttribution fields: { 'agent' -> 'ann'. 'source' -> 'purity' }).
+  tr setRootObject: 'r' value: 1.
+  ok := [tr commit. true] on: Error do: [:err | err return: err messageText].
+  trace := space _commitTrace.
+  space _traceCommits: false.
+  db run: [:x | x setRootObject: 'r' value: 2].
+  c that: 'attributed commit [' , m key , ']: it commits, its Attribution record built with the space root held (traced #attribution)'
+    is: { ok. (trace select: [:t | t first == #attribution]) collect: [:t | t last] } equals: #(true #(true)).
+  c that: 'attributed commit [' , m key , ']: the committed root carries the attribution, the next none'
+    is: { ((db history at: 2) attribution) at: 'agent'. ((db history at: 2) attribution) at: 'source'.
+      (db history at: 1) attribution }
+    equals: #('ann' 'purity' nil).
+  space close].
 
 "The row identity of the set plans (_PBSetPlan keyOf:, plans.st; Union, Intersect, Distinct): an application
  atom is identified by the engine's reads (class identity, its oid by the engine's selector), so nothing is sent
