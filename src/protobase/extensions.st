@@ -721,7 +721,9 @@ PBObjectView >> _invoke: aResolved registry: aRegistry name: aName call: aPBCall
 
 "Runs the method aResolved with aPBCall on this frame, then marks the frame returned, also on an unwind."
 PBObjectView >> _run: aResolved call: aPBCall
-  ^ [PBResolution invoke: aResolved on: self call: aPBCall] ensure: [self _publishReturned].
+  | answer |
+  [answer := PBResolution invoke: aResolved on: self call: aPBCall] ensure: [self _publishReturned].
+  ^ answer.
 
 "A frame for a bound method (at:): it records where the method was found, and is never active itself; each
  call runs on an _activeCopy."

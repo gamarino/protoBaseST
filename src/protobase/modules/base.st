@@ -137,9 +137,9 @@ PBDataFile class >> openOptions
  whose directory is aDirectory), read by open-then-verify (base.py _read_inside, module comment): the open
  file is a regular file, really inside aDirectory, and is read from its descriptor. A ByteArray."
 PBDataFile class >> readInside: aDirectory module: aName path: aPath joined: aJoined
-  | file |
+  | file bytes |
   file := self _open: aJoined.
-  ^ [| real |
+  [| real |
     (file stat at: 1) == true ifFalse: [
       ^ PBValidationError signal: 'read_data_file(): the path ' , (PBCodec _pyRepr: aPath) , ' of module '
         , (PBCodec _pyRepr: aName) , ' is not a regular file'].
@@ -152,8 +152,9 @@ PBDataFile class >> readInside: aDirectory module: aName path: aPath joined: aJo
         (file isSameFileAs: real) ifFalse: [
           ^ PBValidationError signal: 'read_data_file(): the file ' , (PBCodec _pyRepr: aPath) , ' of module '
             , (PBCodec _pyRepr: aName) , ' changed while it was opened']].
-    self _contentsOf: file]
+    bytes := self _contentsOf: file]
       ensure: [file close].
+  ^ bytes.
 
 "Every byte of the open regular file anOpenFile, from offset 0 to its end (Python's f.read())."
 PBDataFile class >> _contentsOf: anOpenFile

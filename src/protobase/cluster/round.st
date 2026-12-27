@@ -330,10 +330,11 @@ PBClusterRound >> _askBase: aPermission
 
 "aBlock with the space's round flag set (P4-14; the runner's own Atom, PBRoundRunner >> _inRound)."
 PBClusterRound >> _asRound: aBlock
-  | flag |
+  | flag answer |
   flag := space _roundFlag.
   flag swap: [:old | true].
-  ^ aBlock ensure: [flag swap: [:old | false]].
+  [answer := aBlock value] ensure: [flag swap: [:old | false]].
+  ^ answer.
 
 "The root of aBuild, saved and labelled: a PBLabeledRoot; nil for a confirmation (proto_db
  _confirm_build: nothing to publish)."

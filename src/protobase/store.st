@@ -841,7 +841,7 @@ PBFileStorage >> tryLockRoot
  not own; unlockRoot cannot detect it. A second unlockRoot while one is
  releasing answers false (logged)."
 PBFileStorage >> unlockRoot
-  | s mine file |
+  | s mine file released |
   mine := { #writing. Object new. #unlock }.
   "The answer follows from one reading of the state, retried when a
    compare-and-swap is lost to another change of it (Task 17 review, round 3):
@@ -852,10 +852,11 @@ PBFileStorage >> unlockRoot
   [s := state value.
    s == #idle ifTrue: [
      (state value: mine ifCurrent: s) ifTrue: [
-       ^ [rootLock value isNil
+       [released := rootLock value isNil
            ifTrue: [self _log: 'unlockRoot: the root lock is not held by this storage'. false]
            ifFalse: [self _releaseRootLock. true]]
-         ensure: [self _endWrite: mine]]].
+         ensure: [self _endWrite: mine].
+       ^ released]].
    (s isArray and: [s first == #writing]) ifTrue: [
      (self _isPublish: s)
        ifTrue: [
@@ -1165,14 +1166,15 @@ PBFileStorage >> _writeOperation: aBlock
  state is then { #writing. token. #publish }, and unlockRoot during it owes
  the release to it instead of releasing ({ ... #unlockOwed })."
 PBFileStorage >> _writeOperation: aBlock publish: aBoolean
-  | s mine |
+  | s mine answer |
   self _checkWritable.
   mine := aBoolean ifTrue: [{ #writing. Object new. #publish }] ifFalse: [{ #writing. Object new }].
   s := state value.
   (s == #idle and: [state value: mine ifCurrent: s]) ifFalse: [
     self _checkOpen.
     ^ PBUserError signal: 'PBFileStorage: a write is in progress on this storage: its writes are made by one actor at a time (the space''s round runner)'].
-  ^ [self _checkNotFailed. aBlock value] ensure: [self _endWrite: mine].
+  [self _checkNotFailed. answer := aBlock value] ensure: [self _endWrite: mine].
+  ^ answer.
 
 "Ends the write operation whose state is aState: back to #idle; when
  unlockRoot owed it the release of the root lock ({ ... #unlockOwed }), the

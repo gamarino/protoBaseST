@@ -70,7 +70,7 @@ failing := OrderedCollection new.
             ifFalse: ['the final contents are ' , (CaseTable dump: case in: db) printString]
             ifTrue: [ | other again |
               other := PBObjectSpace storage: (PBFileStorage path: dir pathString).
-              again := [CaseTable dump: case in: (other openDatabase: (CaseTable databaseOf: case))] ensure: [other close].
+              [again := CaseTable dump: case in: (other openDatabase: (CaseTable databaseOf: case))] ensure: [other close].
               again = (recorded at: 'dump') asArray
                 ifTrue: [nil]
                 ifFalse: ['a new space reads ' , again printString]]]] ensure: [space close]]

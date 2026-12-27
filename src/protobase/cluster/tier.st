@@ -171,13 +171,13 @@ PBSharedTier >> _labeled: aRootRecord
  cluster_epoch its SpaceRoot carries (PBValidationError, nothing written), so the root persisted
  is ordered as readPersisted later reports it."
 PBSharedTier >> persist: aLabeledRoot
-  | current |
+  | current answer |
   ((aLabeledRoot isKindOf: PBLabeledRoot) and: [aLabeledRoot record notNil]) ifFalse: [
     ^ PBValidationError signal: 'PBSharedTier persist: a PBLabeledRoot of a record was expected, not ' , aLabeledRoot printString].
   storage tryLockRoot ifFalse: [^ #busy].
-  ^ [self _checkFieldsOf: aLabeledRoot.
+  [self _checkFieldsOf: aLabeledRoot.
      current := storage readRoot.
-     (current notNil and: [self _holds: (self _labeled: current) over: aLabeledRoot])
+     answer := (current notNil and: [self _holds: (self _labeled: current) over: aLabeledRoot])
        ifTrue: [false]
        ifFalse: [
          storage replaceRoot: (PBRootRecord
@@ -186,6 +186,7 @@ PBSharedTier >> persist: aLabeledRoot
            epoch: (current isNil ifTrue: [1] ifFalse: [current epoch + 1])).
          true]]
     ensure: [storage unlockRoot].
+  ^ answer.
 
 "Whether the persisted root aCurrent (a PBLabeledRoot read from space.root) makes the persist of
  aLabeledRoot a no-op (CC19, proto_db PlainTier.persist at v2.0.0rc6): it orders after aLabeledRoot,

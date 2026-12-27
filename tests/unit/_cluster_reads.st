@@ -91,8 +91,10 @@ GateAcceptor >> _defer: anEvent until: aGate as: aKey
 "The persisted root a space read is learnt at once, never deferred as hearsay: the space's
  snapshot reads it right after this answers (PBClusterCoordinator >> _observePersisted:from:)."
 GateAcceptor >> observePersisted: aRoot from: aTier
+  | answer |
   persisting := true.
-  ^ [super observePersisted: aRoot from: aTier] ensure: [persisting := false].
+  [answer := super observePersisted: aRoot from: aTier] ensure: [persisting := false].
+  ^ answer.
 
 "What names a learning released once (the actor may hand back a copy of the event)."
 GateAcceptor >> _keyOf: aLearn

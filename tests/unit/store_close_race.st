@@ -132,7 +132,7 @@ st := CloseRace path: (base / 'ensure') pathString.
 st tryLockRoot.
 p1 := sr value: st.
 st duringRename: [st close].
-r := [st replaceRoot: (PBRootRecord segment: p1 segmentBytes offset: p1 offset epoch: 1)] ensure: [took := st unlockRoot].
+[r := st replaceRoot: (PBRootRecord segment: p1 segmentBytes offset: p1 offset epoch: 1)] ensure: [took := st unlockRoot].
 c that: 'ensure: the publish completes' is: r epoch equals: 1.
 c that: 'ensure: unlockRoot answers false' is: took equals: false.
 c that: 'ensure: and logs nothing' is: st logged equals: nil.

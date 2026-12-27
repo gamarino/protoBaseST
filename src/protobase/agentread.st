@@ -487,8 +487,10 @@ PBAgentQueryReader >> reached: aHolder step: aStep member: aMember
   policy checkMember: aHolder step: aStep member: aMember.
 
 PBAgentQueryReader >> concept: aName of: aRecord during: aBlock
+  | answer |
   suspended addLast: aName.
-  ^ [super concept: aName of: aRecord during: aBlock] ensure: [suspended removeLast].
+  [answer := super concept: aName of: aRecord during: aBlock] ensure: [suspended removeLast].
+  ^ answer.
 
 "=== PBAgentRead: construction, constants and helpers ================================================"
 

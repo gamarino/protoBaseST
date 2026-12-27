@@ -307,7 +307,7 @@ accumulated := [:name |
   | opened dir space declaring dump holder |
   "rc4's polyglot space (format 4), which protoBaseST writes; rc6's is format 7, read only."
   Vectors edition: 'rc4'.
-  opened := [openSpace value: 'polyglot_database'] ensure: [Vectors edition: 'rc6'].
+  [opened := openSpace value: 'polyglot_database'] ensure: [Vectors edition: 'rc6'].
   dir := opened at: 1. space := opened at: 2.
   declaring := space newDatabase: name.
   declaring newTransactionDo: [:t | t setRootObject: 'declares' value: (PBTuple withAll: #('polyglot.st.Order'))].

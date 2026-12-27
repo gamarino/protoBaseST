@@ -243,8 +243,10 @@ PBRoundRunner >> _inRound
 
 "aBlock as a round: the round flag set while it runs, on this actor."
 PBRoundRunner >> _asRound: aBlock
+  | answer |
   inRound swap: [:old | true].
-  ^ aBlock ensure: [inRound swap: [:old | false]].
+  [answer := aBlock value] ensure: [inRound swap: [:old | false]].
+  ^ answer.
 
 "Sets the proxy cell once (from nil), before the proxy is answered."
 PBRoundRunner >> _publishProxy: anActor

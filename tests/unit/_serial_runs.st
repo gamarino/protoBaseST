@@ -169,9 +169,10 @@ SerialRun >> seedState: aDatabase with: rng
     (names cells copyFrom: 1 to: 3) do: [:cell | tr newMutable: cell value: (rng choice: names values)]].
 
 SerialRun >> capture: aDatabase
-  | tr |
+  | tr answer |
   tr := aDatabase newTransaction.
-  ^ [SerialModel capture: tr names: names] ensure: [tr isActive ifTrue: [tr abort]].
+  [answer := SerialModel capture: tr names: names] ensure: [tr isActive ifTrue: [tr abort]].
+  ^ answer.
 
 SerialRun >> label
   ^ 'seed ' , seed printString.

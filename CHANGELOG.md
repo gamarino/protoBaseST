@@ -5,6 +5,15 @@
 Phase 5 of the [rc6 parity programme](docs/superpowers/specs/2026-12-18-rc6-parity-design.md): semantic writes,
 towards 0.7.0. Entries are per task, newest first.
 
+### Fixed
+
+- **A value returned through `ensure:` could be freed by a collection** (phase 5, Task 10; decision P5-34). protoST
+  0.19.0's `ensure:` does not keep its receiver block's value reachable while the cleanup runs, so a collection
+  during the cleanup could free it: `run:` and `newTransactionDo:` could answer a freed object when the commit
+  collected (a version whose entity was nil, an Array where a version was expected, or a crash). Every such value
+  in `src` and the tests is now held in a temporary assigned inside the protected block, and
+  `tests/unit/ensure_values_held.sh` keeps it so. No API changes.
+
 ### Changed
 
 - **Relationship writes pass the write gate** (phase 5, Task 10; decision P5-33). `relate:with:`, `unrelate:with:`

@@ -704,7 +704,7 @@ PBTransaction >> _semanticOperation: aBlock
          ifTrue: [self _endSemanticOperation: token undo: true. e pass]
          ifFalse: [| answer |
            self _semanticOperation: token handling: e class name asString.
-           answer := [e outer] ensure: [self _semanticOperation: token handling: nil].
+           [answer := e outer] ensure: [self _semanticOperation: token handling: nil].
            e resume: answer]]]
     ensure: [self _endSemanticOperation: token undo: ok not].
   ^ result.
@@ -780,7 +780,7 @@ PBTransaction >> _semanticSucceeded: aToken
  shared claim for its whole call, so no operation, raw write, commit or abort of another thread runs in its middle;
  in place inside an operation or a read of this thread, and unclaimed once the transaction is ending."
 PBTransaction >> _reading: aBlock
-  | token claimed |
+  | token claimed answer |
   self _scopeToken notNil ifTrue: [^ aBlock value].
   token := { self. #read }.
   bookkeeping swap: [:st | | claim |
@@ -791,7 +791,7 @@ PBTransaction >> _reading: aBlock
       ifTrue: [st withClaim: { #reads. (claim isNil ifTrue: [#()] ifFalse: [claim at: 2]) , { token } }]
       ifFalse: [st]].
   claimed ifFalse: [^ aBlock value].
-  ^ [self _holding: token during: aBlock] ensure: [
+  [answer := self _holding: token during: aBlock] ensure: [
     bookkeeping swap: [:st | | claim rest |
       claim := st claim.
       ((claim isKindOf: Array) and: [(claim at: 1) == #reads])
@@ -799,6 +799,7 @@ PBTransaction >> _reading: aBlock
           rest := (claim at: 2) reject: [:each | each == token].
           st withClaim: (rest isEmpty ifTrue: [nil] ifFalse: [{ #reads. rest }])]
         ifFalse: [st]]].
+  ^ answer.
 
 "run:'s cleanup when an exception leaves its block (PBDatabase >> _transactionDo:caller:willRetry:attribution:;
  fix round 2): the transaction is aborted whatever claim another thread holds on it, so the exception reaches the
@@ -850,19 +851,20 @@ PBTransaction >> _stagingState
  claim, restored after the step. Inside an operation of this thread, whose claim already excludes every other
  thread, the compare-and-set runs under it."
 PBTransaction >> _stage: aNext over: aState
-  | mine token previous |
+  | mine token previous installed |
   mine := self _scopeToken.
   (mine notNil and: [(mine at: 2) == #operation]) ifTrue: [
     self _checkWrite: bookkeeping value.
     ^ installs value: aNext ifCurrent: aState].
   token := { self. #staging }.
   bookkeeping swap: [:st | previous := (self _checkWrite: st) claim. st withClaim: { #staging. token. previous }].
-  ^ [installs value: aNext ifCurrent: aState] ensure: [
+  [installed := installs value: aNext ifCurrent: aState] ensure: [
     bookkeeping swap: [:st | | claim |
       claim := st claim.
       ((claim isKindOf: Array) and: [(claim at: 1) == #staging and: [(claim at: 2) == token]])
         ifTrue: [st withClaim: previous]
         ifFalse: [st]]].
+  ^ installed.
 
 "The commit's start (_commitThrough:, after the #preparing swap): the install state is frozen, so every later read
  of it by the commit (the intention test, the pre-pass, the build, the written atoms, the adoption) reads one value,
@@ -2377,11 +2379,11 @@ PBDatabase >> newTransactionDo: aBlock
  when aBoolean (PBTransaction >> _runAs:willRetry:), its commit declaring the checked attribution fields
  aFieldsOrNil."
 PBDatabase >> _transactionDo: aBlock caller: aCaller willRetry: aBoolean attribution: aFieldsOrNil
-  | tr inFlight |
+  | tr inFlight result |
   tr := self newTransactionAttributedTo: aFieldsOrNil.
   aCaller isNil ifFalse: [tr _runAs: aCaller willRetry: aBoolean].
   inFlight := false.
-  ^ [[tr _runDuring: [aBlock value: tr]] on: Exception do: [:e | | answer |
+  [[result := tr _runDuring: [aBlock value: tr]] on: Exception do: [:e | | answer |
        e isResumable ifFalse: [
          tr _abortLeaving.
          e pass].
@@ -2390,6 +2392,7 @@ PBDatabase >> _transactionDo: aBlock caller: aCaller willRetry: aBoolean attribu
        inFlight := false.
        e resume: answer]]
     ensure: [tr isActive ifTrue: [inFlight ifTrue: [tr _abortLeaving] ifFalse: [tr commit]]].
+  ^ result.
 
 "The milliseconds to wait after the failed attempt number anAttempt (from 0) of run:retries:backoff:
  (ProtoBase Database.run: uniform(d/2, d) seconds with d = min(high, low * 2^attempt)): d * (0.5 + r / 2)
@@ -2454,7 +2457,7 @@ PBDatabase >> run: aBlock retries: aCount backoff: aBackoff attributedTo: anAttr
   0 to: aCount do: [:attempt | | failed held value |
     failed := false.
     held := false.
-    value := [[self _transactionDo: aBlock caller: caller willRetry: attempt < aCount attribution: fields] on: PBConflictError do: [:conflict |
+    [value := [self _transactionDo: aBlock caller: caller willRetry: attempt < aCount attribution: fields] on: PBConflictError do: [:conflict |
         space _traceCommit: { #attempt. self name. attempt. conflict permitHeld. conflict unit. conflict messageText }.
         attempt = aCount ifTrue: [conflict pass].
         failed := true.

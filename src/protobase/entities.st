@@ -420,13 +420,14 @@ PBSchema >> _elementKind: aTypeName element: anElement active: anActive
   ^ self _elementKind: aTypeName element: anElement active: anActive periods: false.
 
 PBSchema >> _elementKind: aTypeName element: anElement active: anActive periods: isPeriods
-  | key |
+  | key answer |
   (anElement includesKey: 'expression') ifTrue: [
     key := { aTypeName. anElement at: 'name' }.
     (anActive includes: key) ifTrue: [^ nil].
     anActive addLast: key.
-    ^ [self _kindOf: ((anElement at: 'expression') at: 'ast') type: aTypeName active: anActive periods: isPeriods]
-      ensure: [anActive remove: key]].
+    [answer := self _kindOf: ((anElement at: 'expression') at: 'ast') type: aTypeName active: anActive periods: isPeriods]
+      ensure: [anActive remove: key].
+    ^ answer].
   (anElement includesKey: 'target') ifTrue: [^ nil].
   ^ anElement at: 'value_type' ifAbsent: [nil].
 
@@ -988,11 +989,13 @@ PBEntityConceptReader >> _setEntityReader: anEntityReader schema: aSchema
 "aBlock's value while the defined concept aName of aRecord is evaluated; PBValidationError when it is already being
  evaluated (rc6's _EVALUATING)."
 PBEntityConceptReader >> concept: aName of: aRecord during: aBlock
+  | answer |
   (active anySatisfy: [:each | (each at: 1) == aRecord and: [(each at: 2) = aName]]) ifTrue: [
     ^ PBValidationError signal: 'The defined concept ' , (PBStatements repr: aName) , ' of '
       , (PBStatements repr: (PBMigrations typeNameOf: aRecord)) , ' reads itself'].
   active addLast: { aRecord. aName }.
-  ^ aBlock ensure: [active removeLast].
+  [answer := aBlock value] ensure: [active removeLast].
+  ^ answer.
 
 "The record of the cell aName, converted; nil when there is no such cell."
 PBEntityConceptReader >> cell: aName

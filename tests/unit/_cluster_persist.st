@@ -253,22 +253,24 @@ Persist class >> sync: aSpace within: milliseconds
 
 "The PBLabeledRoot space.root holds in aDirectory (through a fresh storage), nil when none."
 Persist class >> persistedIn: aDirectory
-  | st tier |
+  | st tier answer |
   st := PBFileStorage clusterPath: aDirectory pathString.
-  ^ [st readRoot isNil ifTrue: [nil] ifFalse: [
+  [answer := st readRoot isNil ifTrue: [nil] ifFalse: [
       tier := PBSharedTier basicNew _setStorage: st nodeId: 'reader' log: nil.
       tier readPersisted]] ensure: [st close].
+  ^ answer.
 
 "The counter of 'db' in the root space.root holds in aDirectory (through a fresh storage, the
  SpaceRoot read as a cluster node reads it), nil when none."
 Persist class >> persistedCounterIn: aDirectory
-  | st root sr db |
+  | st root sr db answer |
   st := PBFileStorage clusterPath: aDirectory pathString.
-  ^ [root := st readRoot.
-     root isNil ifTrue: [nil] ifFalse: [
+  [root := st readRoot.
+     answer := root isNil ifTrue: [nil] ifFalse: [
        sr := PBTypeRegistry unloadedAtomFor: (PBTypeRegistry aliasOf: PBSpaceRoot typeName) at: root pointer storage: st.
        db := sr databases getAt: 'db'.
        db isNil ifTrue: [nil] ifFalse: [db objects getAt: 'counter']]] ensure: [st close].
+  ^ answer.
 
 "The options of the persister tests' kits: acquireTimeout 8000 ms and persistLag milliseconds."
 Persist class >> options: lagMilliseconds

@@ -55,8 +55,10 @@ LeakyScope class >> new
 LeakyScope >> setFlag
   flag := Atom on: false.
 LeakyScope >> during: aBlock
+  | answer |
   flag swap: [:old | true].
-  ^ aBlock ensure: [flag swap: [:old | false]].
+  [answer := aBlock value] ensure: [flag swap: [:old | false]].
+  ^ answer.
 LeakyScope >> value
   ^ flag value.
 

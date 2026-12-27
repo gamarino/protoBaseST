@@ -44,11 +44,13 @@ BindingResolver class >> bump: anAtom
 "aCount resolutions, each as resolve: answers it; each one bumps aResolved, and the end bumps aFinished
  (unless nil)."
 BindingResolver >> resolve: aDatabase times: aCount resolved: aResolved finished: aFinished
-  ^ [(1 to: aCount) collect: [:i | | answer |
+  | answers |
+  [answers := (1 to: aCount) collect: [:i | | answer |
       answer := self resolve: aDatabase.
       BindingResolver bump: aResolved.
       answer]]
     ensure: [aFinished isNil ifFalse: [BindingResolver bump: aFinished]].
+  ^ answers.
 
 "An actor that reloads the registry of aName in aSpace once, and answers { the registry. resolutions done
  before. resolutions done after. resolvers done after }, or the error's class and text."
