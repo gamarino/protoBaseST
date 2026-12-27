@@ -18,7 +18,9 @@
  st_semantic_to_py.sh compares both with the recording's, ids mapped, and fails a written scenario that gives
  neither. The writer of the task scenario task9_entity_writes (Task 9: create, update, link, unlink, five refused
  writes, a late module's maintained aggregates seeded, thirteen reads) is below, and the writer of task10_relationship_writes
- (Task 10: relate, unrelate, supersede and their lineage over er_rel, seven refused writes, sixteen reads); no chapter
+ (Task 10: relate, unrelate, supersede and their lineage over er_rel, seven refused writes, sixteen reads), and the
+ writer of task11_intents_and_invariants (Task 11: intents run, the credit invariant, a requires and the version
+ binding over acme_sales, five refused writes, eight reads); no chapter
  scenario has a writer yet: each also makes writes that Task 9 does not
  enable (statements, rules and reports, migrations, data modules and notes, relationships, identity and valid time,
  and the features of their models), which protoBaseST refuses (PBSemanticWriteGate, decision P5-2) until the task
@@ -32,6 +34,7 @@
  ok'. Exit 2 on a usage error."
 Import from: 'protobase'.
 Import from: 'entity_fixtures'.
+Import from: 'protobase/modules/acme_sales'.
 
 "The writer of task9_entity_writes (phase 5, Task 9): the writes, refused writes and reads of
  tests/interop/rc6_entity_modules/task9_scenario.py, in its order and its transactions, into <aDirectory>/mem-0, with
@@ -249,6 +252,76 @@ Task10Scenario >> writeInto: aDirectory
   self write: own asArray to: aDirectory , '/mem-0.own.json'.
   self write: refusals asArray to: aDirectory , '/own-refusals.json'.
 
+"The writer of task11_intents_and_invariants (phase 5, Task 11): the intents add_line and confirm run through a
+ version and through invoke:on:with:, the credit invariant, the requires of confirm and the version binding of a line's
+ product over acme_sales, with five refused writes, as tests/interop/rc6_entity_modules/task11_scenario.py makes them,
+ in its order and its transactions, into <aDirectory>/mem-0, with the same answers and refusals channel."
+Task9Scenario subclass: #Task11Scenario instanceVariableNames: ''.
+Task11Scenario >> source
+  ^ '../../rc6_entity_modules/task11_scenario.py'.
+Task11Scenario >> database
+  ^ 'acme'.
+Task11Scenario >> read
+  | tr s |
+  tr := db newTransaction.
+  s := tr semanticSession.
+  self query: '{"from": ["extent", "acme.sales.Order"], "select": ["number", "state", "total"], "order_by": [[["attr", "number"], "asc"]]}' in: s.
+  self query: '{"from": ["extent", "acme.sales.Customer"], "select": ["name", "committed", "credit_limit"], "order_by": [[["attr", "name"], "asc"]]}' in: s.
+  tr abort.
+Task11Scenario >> writeInto: aDirectory
+  | space tr s dec date company bob widget first second third line |
+  json := (Import from: 'json') JSON.
+  own := OrderedCollection new.
+  refusals := OrderedCollection new.
+  dec := [:t | PBSemanticJson fromJson: (Dictionary new at: 'decimal' put: t; yourself) kind: 'record'].
+  date := [:y :m :d | CalendarDate year: y month: m day: d].
+  line := [:q :p | PBCall selector: #value:quantity:price: arguments: { widget. dec value: q. dec value: p }].
+  space := PBObjectSpace storage: (PBFileStorage path: aDirectory , '/mem-0').
+  [db := space newDatabase: 'acme'.
+   db run: [:t | t installModule: 'acme_sales'].
+   "1. the world, an order and its first line through a version (add_line runs, relating an OrderLine)"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   company := s create: 'acme.core.Company' with: { 'name' -> 'ACME' }.
+   bob := s create: 'acme.sales.Customer' with: { 'name' -> 'Bob'. 'credit_limit' -> (dec value: '100'). 'company' -> company }.
+   widget := s create: 'acme.catalog.Product' with: { 'name' -> 'widget'. 'list_price' -> (dec value: '10'). 'company' -> company }.
+   first := s create: 'acme.sales.Order' with: { 'number' -> 1. 'date' -> (date value: 2026 value: 6 value: 10). 'company' -> company. 'customer' -> bob }.
+   ((PBEntityReader on: s) versionAt: first entity name) add_line: widget quantity: (dec value: '2') price: (dec value: '10').
+   tr commit.
+   self read.
+   "2. a second order through invoke:on:with:; confirm the first (a new record of its type updates it)"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   second := s create: 'acme.sales.Order' with: { 'number' -> 2. 'date' -> (date value: 2026 value: 6 value: 11). 'company' -> company. 'customer' -> bob }.
+   s invoke: 'add_line' on: second with: (line value: '3' value: '10').
+   ((PBEntityReader on: s) versionAt: first entity name) confirm value.
+   tr commit.
+   self read.
+   "3. refused writes, each undone alone; the transaction goes on and commits"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   third := s create: 'acme.sales.Order' with: { 'number' -> 3. 'date' -> (date value: 2026 value: 6 value: 12). 'company' -> company. 'customer' -> bob }.
+   self refused: 'invoke' as: [((PBEntityReader on: s) versionAt: third entity name) add_line: widget quantity: (dec value: '1') price: (dec value: '60')].
+   self refused: 'invoke' as: [((PBEntityReader on: s) versionAt: first entity name) confirm value].
+   self refused: 'invoke' as: [s invoke: 'ship' on: third with: (PBCall selector: #value arguments: #())].
+   self refused: 'invoke' as: [s invoke: 'add_line' on: third with: (PBCall selector: #value:quantity: arguments: { widget. dec value: '1' })].
+   self refused: 'create' as: [s create: 'acme.sales.Customer' with: { 'name' -> 'Carol'. 'company' -> company }].
+   ((PBEntityReader on: s) versionAt: third entity name) add_line: widget quantity: (dec value: '1') price: (dec value: '40').
+   tr commit.
+   self read.
+   "4. a cancelled order leaves the customer's aggregate; the version binding: the product's price changes, the next
+    line binds the new version"
+   tr := db newTransaction.
+   s := tr semanticSession.
+   s update: third with: { 'state' -> 'cancelled' }.
+   s update: widget with: { 'list_price' -> (dec value: '12') }.
+   s invoke: 'add_line' on: second with: (line value: '1' value: '12').
+   tr commit.
+   self read]
+    ensure: [space close].
+  self write: own asArray to: aDirectory , '/mem-0.own.json'.
+  self write: refusals asArray to: aDirectory , '/own-refusals.json'.
+
 Task9Scenario >> write: anArray to: aPath
   | out |
   out := WriteStream on: String new.
@@ -269,6 +342,7 @@ names := args copyFrom: 3 to: args size.
 writers := Dictionary new.
 writers at: 'task9_entity_writes' put: [:aDirectory | Task9Scenario new writeInto: aDirectory].
 writers at: 'task10_relationship_writes' put: [:aDirectory | Task10Scenario new writeInto: aDirectory].
+writers at: 'task11_intents_and_invariants' put: [:aDirectory | Task11Scenario new writeInto: aDirectory].
 
 (names allSatisfy: [:name | (directory , '/' , name , '/space.root') asFileReference exists])
   ifTrue: [
