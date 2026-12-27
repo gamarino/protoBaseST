@@ -1,4 +1,4 @@
-"EXPECT: ok 20"
+"EXPECT: ok 23"
 "Intents run, and the enforced invariants of the operations they make (phase 5, Task 11; proto_db v2.0.0rc6
  semantic/entities.py Operations.invoke :2113, _check_requires :2136, SessionContext :769, _check_operation :2170;
  semantic/classes.py _invoke :454, IntentContext :368; semantic/session.py invoke :745, _writing :175;
@@ -39,6 +39,13 @@ IntentsRunOrder class >> descriptors
           version add_line: product quantity: (Decimal fromString: '1') price: (keywords at: 'price').
           version add_line: product quantity: (Decimal fromString: '1') price: (keywords at: 'price').
           nil].
+      PBIntent named: 'follow_up'
+        with: { 'meaning' -> 'Creates another order of the same company and customer (rc6 acme_audit follow_up)'.
+                'parameters' -> { 'number' -> 'int' } }
+        do: [:this :number | | v |
+          v := this version.
+          this create: 'acme.sales.Order' with: { 'number' -> number. 'date' -> v date. 'company' -> v company.
+            'customer' -> v customer }].
       PBIntent named: 'warn'
         with: { 'meaning' -> 'Signals a warning, then writes' }
         do: [:this | Warning signal: 'a warning'. this update: this with: { 'number' -> 99 }. nil].
@@ -57,7 +64,7 @@ IntentsRunModule class >> runs
   Runs isNil ifTrue: [Runs := Atom on: 0].
   ^ Runs.
 
-| c scratch tree cases mine theirs caseOf space db world dec refusal firstAnd s tr order before |
+| c scratch tree cases mine theirs caseOf space db world dec refusal firstAnd s tr order before calls |
 c := Check new.
 dec := [:t | Decimal fromString: t].
 refusal := [:aBlock | [aBlock value. 'no error'] on: Error do: [:e | e return: { e class name. e messageText }]].
@@ -138,6 +145,14 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/rules').
      is: written equals: 99.
    c that: 'a Warning''s handler outside the intent may not write: refused naming the handler rule (P5-32)'
      is: refused equals: #(#PBUserError true)].
+ "rc6 test_an_intent_creates_inside_a_transaction and test_intent_context_outside_an_intent_raises"
+ c that: 'rc6 test_an_intent_creates_inside_a_transaction: follow_up creates an order of the same customer through its context'
+   is: ([:follow | { follow number. follow customer entity = (world at: 2). PBIntentContext running isNil }]
+     value: (s invoke: 'follow_up' on: order with: (PBCall selector: #value: arguments: #(2))))
+   equals: #(2 true true).
+ c that: 'rc6 test_intent_context_outside_an_intent_raises: no context outside an intent, none made outside the session'
+   is: { PBIntentContext running isNil. (refusal value: [PBIntentContext new]) first }
+   equals: #(true #PBUserError).
  "obligation (d): no user code under the space root"
  c that: 'an intent invoked with the space root held is refused before anything runs (P-C)'
    is: (firstAnd value: (refusal value: [PBRootHeld during: [s invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())]])
@@ -149,6 +164,13 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/rules').
    equals: #(#PBUserError #PBUserError).
  c that: 'the version a confirm answers is the target''s current one, its state confirmed'
    is: (s invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())) state equals: 'confirmed'.
- tr abort]
+ tr abort.
+ "rc6 test_requires_is_decided_when_the_intent_is_called: in Database run: a requires refusal is raised once, never retried"
+ db run: [:t | t semanticSession invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())].
+ calls := 0.
+ c that: 'rc6 test_requires_is_decided_when_the_intent_is_called: run: raises the requires error once, never retried'
+   is: { (refusal value: [db run: [:t | calls := calls + 1.
+       t semanticSession invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())]]) first. calls }
+   equals: #(#PBConstraintError 1)]
   ensure: [space close].
 c report displayNl.

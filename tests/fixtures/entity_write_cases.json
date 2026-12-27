@@ -1,5 +1,5 @@
 {
-  "about": "The entity-write cases of phase 5, Task 9, over the module ew_base (tests/interop/rc6_entity_modules/ew_base.py, tests/fixtures/modules/entity_fixtures.st). One interpreter on each side runs them: tests/interop/py_rc6_entity_writes.py (proto_db v2.0.0rc6) and tests/unit/_entitycases.st (protoBaseST); the outcome of every step is compared exactly. Each case runs in a new database 'ew' of a new memory space with ew_base installed and committed. A step runs in the transaction named by its 'tx' ('main' unless given), begun at the first step that names it and again after its commit or abort. Values: JSON literals, {'decimal'|'date': text}, {'unknown': true}, {'no_value': true}, {'ref': label} for the entity a step labelled, {'cell': text} for a handle of that name, {'raw': value} for a value given where an entity is expected. A cell name in an outcome is replaced by '<label>'; the uuid of a cell no step labelled (a refused write's new cell) is written '#<new>'. A query with 'count' answers its number of rows only (which rows a limit without an order keeps is not defined). A stored {target, attr} step answers the value the cell's record stores, or {'absent': true}. A read with 'sorted' answers the members of an unordered end in label order (a set's iteration order is its hash order, never compared). A case may name its 'database', the 'module' installed in it and the 'source' file of rc6's tests/unit/semantic_modules that declares that module (default 'ew' and ew_base). Steps beyond the writes and reads: install {module}, installed (the transaction's installed modules, sorted), element {type, name, key} (a key of a catalog element), engine-with {target, with} (an engine write of a record's state, rc6 set_mutable of with_; a {'list': labels} value a new list of handles); and, since Task 10: relate {type, with, label, version} (the label names the atom's cell, of an identified relationship; the version label keeps the atom's version), unrelate {version} | {target} | {type, with}, supersede {version | target, at, with, label}, lineage {target} (each member of the lineage: entity, start, end, predecessors and successors), entries {target, end} (each stored element of a keyed end as {key or '<none>', member}, sorted), index-names {target, end} (the range indexes of a many end's collection). A row of a PBItemMap is {'row': ...}; a query's explain answers its 'indexed' conjuncts and the 'indexes' it used.",
+  "about": "The entity-write cases of phase 5, Task 9, over the module ew_base (tests/interop/rc6_entity_modules/ew_base.py, tests/fixtures/modules/entity_fixtures.st). One interpreter on each side runs them: tests/interop/py_rc6_entity_writes.py (proto_db v2.0.0rc6) and tests/unit/_entitycases.st (protoBaseST); the outcome of every step is compared exactly. Each case runs in a new database 'ew' of a new memory space with ew_base installed and committed. A step runs in the transaction named by its 'tx' ('main' unless given), begun at the first step that names it and again after its commit or abort. Values: JSON literals, {'decimal'|'date': text}, {'unknown': true}, {'no_value': true}, {'ref': label} for the entity a step labelled, {'cell': text} for a handle of that name, {'raw': value} for a value given where an entity is expected. A cell name in an outcome is replaced by '<label>'; the uuid of a cell no step labelled (a refused write's new cell) is written '#<new>'. A query with 'count' answers its number of rows only (which rows a limit without an order keeps is not defined). A stored {target, attr} step answers the value the cell's record stores, or {'absent': true}. A read with 'sorted' answers the members of an unordered end in label order (a set's iteration order is its hash order, never compared). A case may name its 'database', the 'module' installed in it and the 'source' file of rc6's tests/unit/semantic_modules that declares that module (default 'ew' and ew_base); since Task 11 a source 'kit:<name>' is rc6's demo module docs/kit/semantic/<name>.py, and a list of sources the union of their modules. Steps beyond the writes and reads: install {module}, installed (the transaction's installed modules, sorted), element {type, name, key} (a key of a catalog element), engine-with {target, with} (an engine write of a record's state, rc6 set_mutable of with_; a {'list': labels} value a new list of handles); and, since Task 10: relate {type, with, label, version} (the label names the atom's cell, of an identified relationship; the version label keeps the atom's version), unrelate {version} | {target} | {type, with}, supersede {version | target, at, with, label}, lineage {target} (each member of the lineage: entity, start, end, predecessors and successors), entries {target, end} (each stored element of a keyed end as {key or '<none>', member}, sorted), index-names {target, end} (the range indexes of a many end's collection); and, since Task 11: invoke {target, intent, with, via, label} (an intent run through the session, or through a version when via is 'version'; with gives its arguments by parameter name, the first one positional). A step with 'forms' adds to a ProtoConstraintError's outcome the forms of its values ({'missing': true} for an absent operand). A row of a PBItemMap is {'row': ...}; a query's explain answers its 'indexed' conjuncts and the 'indexes' it used.",
   "cases": [
     {"name": "create_link_and_propagate", "group": "writes", "steps": [
       {"op": "create", "type": "ew.Region", "label": "r", "with": [["name", "North"]]},
@@ -780,6 +780,132 @@
       {"op": "cells", "tx": "a"},
       {"op": "read", "target": "first", "attr": "total", "tx": "a"},
       {"op": "read", "target": "bob", "attr": "committed", "tx": "a"}
+    ]},
+    {"group": "task11_commit", "database": "uml", "module": "acme_uml", "source": "acme_uml", "name": "uml_invariant_install_refused_over_a_stored_violator", "steps": [
+      {"op": "create", "type": "acme.uml.Wheel", "label": "round", "with": [["size", 2]], "tx": "a"},
+      {"op": "commit", "tx": "a"},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "flat", "with": [["size", 0]], "tx": "b"},
+      {"op": "commit", "tx": "b"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "c"},
+      {"op": "commit", "tx": "c"},
+      {"op": "installed", "tx": "d"}
+    ]},
+    {"group": "task11_commit", "database": "uml", "module": "acme_uml", "source": "acme_uml", "name": "uml_invariant_refusal_counts_every_violator", "steps": [
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w0", "with": [["size", 0]], "tx": "a"},
+      {"op": "commit", "tx": "a"},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w1", "with": [["size", -1]], "tx": "b"},
+      {"op": "commit", "tx": "b"},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w3", "with": [["size", 3]], "tx": "c"},
+      {"op": "commit", "tx": "c"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "d"},
+      {"op": "commit", "tx": "d"}
+    ]},
+    {"group": "task11_commit", "database": "uml", "module": "acme_uml", "source": "acme_uml", "name": "uml_invariant_install_accepted_over_conforming", "steps": [
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w1", "with": [["size", 1]], "tx": "a"},
+      {"op": "commit", "tx": "a"},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w2", "with": [["size", 2]], "tx": "b"},
+      {"op": "commit", "tx": "b"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "c"},
+      {"op": "commit", "tx": "c"},
+      {"op": "installed", "tx": "d"},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "flat", "with": [["size", 0]], "tx": "e", "forms": true},
+      {"op": "cells", "tx": "e"}
+    ]},
+    {"group": "task11_commit", "database": "uml", "module": "acme_uml", "source": "acme_uml", "name": "uml_invariant_audit_reads_a_default_the_install_adds", "steps": [
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w1", "with": [["size", 1]], "tx": "a"},
+      {"op": "commit", "tx": "a"},
+      {"op": "install", "module": "acme_uml_rated", "tx": "b"},
+      {"op": "commit", "tx": "b"},
+      {"op": "installed", "tx": "c"},
+      {"op": "read", "target": "w1", "attr": "rating", "tx": "c"}
+    ]},
+    {"group": "task11_commit", "database": "uml", "module": "acme_uml", "source": "acme_uml", "name": "uml_invariant_written_before_the_install_meets_it", "steps": [
+      {"op": "create", "type": "acme.uml.Wheel", "label": "flat", "with": [["size", 0]], "tx": "a"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "a"},
+      {"op": "commit", "tx": "a", "forms": true},
+      {"op": "installed", "tx": "b"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "c"},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "flat2", "with": [["size", 0]], "tx": "c", "forms": true},
+      {"op": "commit", "tx": "c"},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "good", "with": [["size", 4]], "tx": "d"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "d"},
+      {"op": "commit", "tx": "d"},
+      {"op": "installed", "tx": "e"}
+    ]},
+    {"group": "task11_commit", "database": "uml", "module": "acme_uml", "source": "acme_uml", "name": "uml_invariant_concurrent_violating_write_conflicts_the_install", "steps": [
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w1", "with": [["size", 1]], "tx": "a"},
+      {"op": "commit", "tx": "a"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "b"},
+      {"op": "create", "type": "acme.uml.Wheel", "label": "flat", "with": [["size", 0]], "tx": "c"},
+      {"op": "commit", "tx": "c"},
+      {"op": "commit", "tx": "b"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "d"},
+      {"op": "commit", "tx": "d"}
+    ]},
+    {"group": "task11_commit", "database": "uml", "module": "acme_uml", "source": "acme_uml", "name": "uml_invariant_concurrent_write_breaking_a_stored_entity_conflicts_the_install", "steps": [
+      {"op": "create", "type": "acme.uml.Wheel", "label": "w1", "with": [["size", 1]], "tx": "a"},
+      {"op": "commit", "tx": "a"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "b"},
+      {"op": "update", "target": "w1", "with": [["size", 0]], "tx": "c"},
+      {"op": "commit", "tx": "c"},
+      {"op": "commit", "tx": "b"},
+      {"op": "install", "module": "acme_uml_positive", "tx": "d"},
+      {"op": "commit", "tx": "d"}
+    ]},
+    {"group": "task11_commit", "database": "db", "module": "acme_sales", "source": "kit:acme_sales", "name": "credit_concurrent_orders_within_the_limit", "steps": [
+      {"op": "create", "type": "acme.core.Company", "label": "company", "with": [["name", "ACME"]], "tx": "main"},
+      {"op": "create", "type": "acme.sales.Customer", "label": "bob", "with": [["name", "Bob"], ["credit_limit", {"decimal": "100"}], ["company", {"ref": "company"}]], "tx": "main"},
+      {"op": "create", "type": "acme.sales.Customer", "label": "ann", "with": [["name", "Ann"], ["credit_limit", {"decimal": "100"}], ["company", {"ref": "company"}]], "tx": "main"},
+      {"op": "create", "type": "acme.catalog.Product", "label": "product", "with": [["name", "widget"], ["list_price", {"decimal": "10"}], ["company", {"ref": "company"}]], "tx": "main"},
+      {"op": "create", "type": "acme.sales.Order", "label": "first", "tx": "main", "with": [["number", 1], ["date", {"date": "2026-06-10"}], ["company", {"ref": "company"}], ["customer", {"ref": "bob"}]]},
+      {"op": "invoke", "target": "first", "intent": "add_line", "tx": "main", "with": [["product", {"ref": "product"}], ["quantity", {"decimal": "1"}], ["price", {"decimal": "20"}]]},
+      {"op": "commit", "tx": "main"},
+      {"op": "create", "type": "acme.sales.Order", "label": "second", "tx": "a", "with": [["number", 2], ["date", {"date": "2026-06-10"}], ["company", {"ref": "company"}], ["customer", {"ref": "bob"}]]},
+      {"op": "invoke", "target": "second", "intent": "add_line", "tx": "a", "forms": true, "with": [["product", {"ref": "product"}], ["quantity", {"decimal": "1"}], ["price", {"decimal": "30"}]]},
+      {"op": "create", "type": "acme.sales.Order", "label": "third", "tx": "b", "with": [["number", 3], ["date", {"date": "2026-06-10"}], ["company", {"ref": "company"}], ["customer", {"ref": "bob"}]]},
+      {"op": "invoke", "target": "third", "intent": "add_line", "tx": "b", "forms": true, "with": [["product", {"ref": "product"}], ["quantity", {"decimal": "1"}], ["price", {"decimal": "30"}]]},
+      {"op": "commit", "tx": "a"},
+      {"op": "commit", "tx": "b"},
+      {"op": "create", "type": "acme.sales.Order", "label": "retry", "tx": "c", "with": [["number", 4], ["date", {"date": "2026-06-10"}], ["company", {"ref": "company"}], ["customer", {"ref": "bob"}]]},
+      {"op": "invoke", "target": "retry", "intent": "add_line", "tx": "c", "forms": true, "with": [["product", {"ref": "product"}], ["quantity", {"decimal": "1"}], ["price", {"decimal": "30"}]]},
+      {"op": "commit", "tx": "c"},
+      {"op": "read", "target": "bob", "attr": "committed", "tx": "d"},
+      {"op": "read", "target": "bob", "attr": "orders", "tx": "d", "sorted": true}
+    ]},
+    {"group": "task11_commit", "database": "db", "module": "acme_sales", "source": "kit:acme_sales", "name": "cardinality_one_is_enforced_at_commit", "steps": [
+      {"op": "create", "type": "acme.core.Company", "label": "company", "with": [["name", "ACME"]], "tx": "main"},
+      {"op": "create", "type": "acme.sales.Customer", "label": "bob", "with": [["name", "Bob"], ["credit_limit", {"decimal": "100"}], ["company", {"ref": "company"}]], "tx": "main"},
+      {"op": "create", "type": "acme.sales.Customer", "label": "ann", "with": [["name", "Ann"], ["credit_limit", {"decimal": "100"}], ["company", {"ref": "company"}]], "tx": "main"},
+      {"op": "create", "type": "acme.catalog.Product", "label": "product", "with": [["name", "widget"], ["list_price", {"decimal": "10"}], ["company", {"ref": "company"}]], "tx": "main"},
+      {"op": "create", "type": "acme.sales.Order", "label": "first", "tx": "main", "with": [["number", 1], ["date", {"date": "2026-06-10"}], ["company", {"ref": "company"}], ["customer", {"ref": "bob"}]]},
+      {"op": "invoke", "target": "first", "intent": "add_line", "tx": "main", "with": [["product", {"ref": "product"}], ["quantity", {"decimal": "1"}], ["price", {"decimal": "20"}]]},
+      {"op": "commit", "tx": "main"},
+      {"op": "unlink", "source": "first", "role": "customer", "target": "bob", "tx": "a"},
+      {"op": "commit", "tx": "a", "forms": true},
+      {"op": "read", "target": "first", "attr": "customer", "tx": "b"},
+      {"op": "unlink", "source": "first", "role": "customer", "target": "bob", "tx": "c"},
+      {"op": "link", "source": "first", "role": "customer", "target": "ann", "tx": "c"},
+      {"op": "commit", "tx": "c"},
+      {"op": "read", "target": "first", "attr": "customer", "tx": "d"},
+      {"op": "create", "type": "acme.sales.Order", "label": "orphan", "tx": "e", "with": [["number", 9], ["company", {"ref": "company"}]]},
+      {"op": "commit", "tx": "e", "forms": true}
+    ]},
+    {"group": "task11_commit", "database": "db", "module": "acme_rush", "source": ["kit:acme_sales", "acme_rush"], "name": "credit_inherited_invariant_binds_subtype_instances", "steps": [
+      {"op": "create", "type": "acme.core.Company", "label": "company", "with": [["name", "ACME"]], "tx": "main"},
+      {"op": "create", "type": "acme.sales.Customer", "label": "bob", "with": [["name", "Bob"], ["credit_limit", {"decimal": "100"}], ["company", {"ref": "company"}]], "tx": "main"},
+      {"op": "create", "type": "acme.sales.Customer", "label": "ann", "with": [["name", "Ann"], ["credit_limit", {"decimal": "100"}], ["company", {"ref": "company"}]], "tx": "main"},
+      {"op": "create", "type": "acme.catalog.Product", "label": "product", "with": [["name", "widget"], ["list_price", {"decimal": "10"}], ["company", {"ref": "company"}]], "tx": "main"},
+      {"op": "create", "type": "acme.sales.Order", "label": "first", "tx": "main", "with": [["number", 1], ["date", {"date": "2026-06-10"}], ["company", {"ref": "company"}], ["customer", {"ref": "bob"}]]},
+      {"op": "invoke", "target": "first", "intent": "add_line", "tx": "main", "with": [["product", {"ref": "product"}], ["quantity", {"decimal": "1"}], ["price", {"decimal": "20"}]]},
+      {"op": "commit", "tx": "main"},
+      {"op": "create", "type": "acme.sales.RushOrder", "label": "rush", "tx": "a", "with": [["number", 2], ["date", {"date": "2026-06-10"}], ["company", {"ref": "company"}], ["customer", {"ref": "bob"}]]},
+      {"op": "invoke", "target": "rush", "intent": "add_line", "tx": "a", "forms": true, "with": [["product", {"ref": "product"}], ["quantity", {"decimal": "1"}], ["price", {"decimal": "30"}]]},
+      {"op": "commit", "tx": "a"},
+      {"op": "read", "target": "bob", "attr": "committed", "tx": "b"},
+      {"op": "create", "type": "acme.sales.RushOrder", "label": "rush2", "tx": "c", "with": [["number", 3], ["date", {"date": "2026-06-10"}], ["company", {"ref": "company"}], ["customer", {"ref": "bob"}]]},
+      {"op": "invoke", "target": "rush2", "intent": "add_line", "tx": "c", "forms": true, "with": [["product", {"ref": "product"}], ["quantity", {"decimal": "1"}], ["price", {"decimal": "60"}]]},
+      {"op": "unlink", "source": "rush", "role": "customer", "target": "bob", "tx": "d"},
+      {"op": "commit", "tx": "d", "forms": true}
     ]}
   ]
 }

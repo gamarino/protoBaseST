@@ -18,7 +18,9 @@
    each feature is enabled by the task that ports its check.
  In phase 5, Task 6 every row is #refused; each later task flips its own rows in this table (enabledKeys, operations
  and features alike; Task 7 enabled #installModule, for installs that write no semantic catalog, and
- #setCatalogObject; Task 9 #create, #update, #link, #unlink and the feature #maintainedAggregate), and the table test
+ #setCatalogObject; Task 9 #create, #update, #link, #unlink and the feature #maintainedAggregate; Task 10 #relate,
+ #unrelate, #supersede and the features #keys, #periods, #identity, #lineage and #endIndex; Task 11 #invoke
+ and the features #invariants, #relationshipInvariants and #versionBinding), and the table test
  (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
  kept anywhere (no mutable process-wide state); a test that needs an enabled key builds its own copy
  (table:enabling:) and passes it to the check:...table: seams."

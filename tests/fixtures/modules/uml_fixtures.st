@@ -10,6 +10,8 @@ files are Task 16's. A test fixture, not shipped.
                     with the enforced enumeration acme.uml.Priority and the operational acme.uml.Tag
   acme_uml_bound    adds to acme.uml.Vehicle the end wheels of cardinality 2..*
   acme_uml_required adds to acme.uml.Wheel the required field maker (phase 5, Task 9)
+  acme_uml_positive adds to acme.uml.Wheel the structural invariant size_positive (size > 0; phase 5, Task 11)
+  acme_uml_rated    adds to acme.uml.Wheel the field rating (default 3) and the invariant rating >= 1 (Task 11)
   acme_uml_counted  adds to acme.uml.Team the maintained count roster and the structural invariant roster >= 2
   acme_lc           acme.lc.Fruit, Item (a relationship without a key), Slot (keyed by basket and position),
                     Basket, Door (a lifecycle and the intent force_open), Gate
@@ -102,6 +104,27 @@ AcmeUmlTeamCounted class >> extends ^ 'acme.uml.Team'.
 AcmeUmlTeamCounted class >> descriptors
   ^ { PBAggregateDescriptor named: 'roster' with: { 'over' -> 'members'. 'count' -> true. 'maintained' -> true }.
       PBInvariant expression: 'roster >= 2' with: { 'name' -> 'staffed'. 'meaning' -> 'A team has at least two players' } }.
+
+"acme_uml_positive and acme_uml_rated (acme_uml.py WheelPositive, WheelRated; phase 5, Task 11): structural invariants
+ an install adds to the stored type acme.uml.Wheel, whose stored entities the install audits."
+PBModule subclass: #AcmeUmlPositiveModule.
+AcmeUmlPositiveModule class >> moduleName ^ 'acme_uml_positive'.
+AcmeUmlPositiveModule class >> depends ^ #('acme_uml').
+AcmeUmlPositiveModule class >> extensions ^ { AcmeUmlWheelPositive }.
+PBExtension subclass: #AcmeUmlWheelPositive.
+AcmeUmlWheelPositive class >> extends ^ 'acme.uml.Wheel'.
+AcmeUmlWheelPositive class >> descriptors
+  ^ { PBInvariant expression: 'size > 0' with: { 'name' -> 'size_positive'. 'meaning' -> 'A wheel has a positive size' } }.
+
+PBModule subclass: #AcmeUmlRatedModule.
+AcmeUmlRatedModule class >> moduleName ^ 'acme_uml_rated'.
+AcmeUmlRatedModule class >> depends ^ #('acme_uml').
+AcmeUmlRatedModule class >> extensions ^ { AcmeUmlWheelRated }.
+PBExtension subclass: #AcmeUmlWheelRated.
+AcmeUmlWheelRated class >> extends ^ 'acme.uml.Wheel'.
+AcmeUmlWheelRated class >> descriptors
+  ^ { PBFieldDescriptor named: 'rating' type: 'int' with: { 'default' -> 3 }.
+      PBInvariant expression: 'rating >= 1' with: { 'name' -> 'rated'. 'meaning' -> 'A wheel is rated at least 1' } }.
 
 "=== acme_lifecycle.py ==="
 PBModule subclass: #AcmeLcModule.

@@ -1,4 +1,4 @@
-"EXPECT: ok 94"
+"EXPECT: ok 96"
 "No user code under the space root (phase 4, Task 13; proto_db v2.0.0rc6 spec P-C, R24, R49, section 12 item
  3; ported from tests/unit/test_no_user_code_under_lock.py).
 
@@ -27,6 +27,7 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_group_mode'.
 Import from: '_cluster_commit'.
+Import from: 'protobase/modules/acme_sales'.
 
 "=== a module whose descriptor overrides what the composition reads (rc6 acme_overrides, test_read_paths.py) ===
  PurityRecordingField >> element records, at every call, whether the space root is held (a test-local holder,
@@ -454,5 +455,34 @@ modes do: [:m | | held |
       db newTransactionDo: [:x | ((((PBCatalogModel fromAtoms: x) at: 'entities') at: 'purity.Note') at: 'attributes') first at: 'name'] }
     equals: #(true true 'text').
   space close].
+"The user code of the semantic layer's writes (phase 5, Task 11, decision P5-38 (d); rc6
+ test_user_code_entry_points_refuse_to_run_with_the_space_root_held, its intent and rule halves): an intent, invoked
+ through the session or through a version, and the evaluation of an invariant or a rule (PBConstraints
+ evaluateRule:..., checkInvariants:...) refuse to run with the space root held, before anything runs; the same intent
+ outside the root runs."
+space := PBObjectSpace storage: (PBFileStorage path: (base / 'intents') pathString).
+[| order tx refused |
+ db := space newDatabase: 'db'.
+ db run: [:t | t installModule: 'acme_sales'].
+ order := db run: [:t | | ss company bob |
+   ss := t semanticSession.
+   company := ss create: 'acme.core.Company' with: { 'name' -> 'ACME' }.
+   bob := ss create: 'acme.sales.Customer' with: { 'name' -> 'Bob'. 'credit_limit' -> 100. 'company' -> company }.
+   (ss create: 'acme.sales.Order' with: { 'number' -> 1. 'company' -> company. 'customer' -> bob }) entity].
+ tx := db newTransaction.
+ refused := [:aBlock | PBRootHeld during: [[aBlock value. 'no error']
+   on: PBUnexpectedError do: [:e | e return: (e messageText includesSubstring: 'space root held')]]].
+ c that: 'an intent invoked through the session, through a version, and a rule''s evaluation refuse to run with the space root held'
+   is: {
+     refused value: [tx semanticSession invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())].
+     refused value: [| v | v := (PBEntityReader on: tx semanticSession) versionAt: order name. v confirm value].
+     refused value: [PBConstraints evaluateRule: nil record: nil reader: nil what: 'The rule ''r'''] }
+   equals: #(true true true).
+ c that: 'nothing ran under the root: the order is still open, and confirm runs outside it'
+   is: { ((PBEntityReader on: tx semanticSession) versionAt: order name) state.
+     (tx semanticSession invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())) state }
+   equals: #('open' 'confirmed').
+ tx abort]
+  ensure: [space close].
 c report
 ] ensure: [base deleteAll].
