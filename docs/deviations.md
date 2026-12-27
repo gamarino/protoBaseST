@@ -1,8 +1,9 @@
 # Deviations and refusals
 
 Current as of protoBaseST 0.6.0. Where protoBaseST differs from `proto_db`, and everything it refuses.
-It writes as `proto_db` `v2.0.0rc6` does without a semantic write: segments of format 4 and roots of
-version 7 (phase 4, Task 17), standalone and in its cluster, which speaks rc6's protocol 17 (Task 20; 16 from Task 19). It reads the
+It writes as `proto_db` `v2.0.0rc6` does without a semantic write: segments of format 4, and of format 5, 6
+or 8 for a record of those formats (phase 5, Task 5), and roots of version 7 or above (phase 4, Task 17),
+standalone and in its cluster, which speaks rc6's protocol 17 (Task 20; 16 from Task 19). It reads the
 spaces of `v2.0.0rc6` (formats 2 to 8), the runtime registry and the semantic layer included (see
 [Reading](#reading)); those entries are stated against `v2.0.0rc6`. Entries first written against an
 earlier release candidate (`v2.0.0rc2` for the single process, `v2.0.0rc3` for parts of the
@@ -219,18 +220,25 @@ explicit.
   shared tier). `proto_db`'s "held retries" (an immediate retry without backoff under a kept
   permission, `permit_held`) are ported with the cluster round (Task 23). Mixed clusters of
   `proto_db` and protoBaseST nodes are a non-goal (see [Cluster mode](#cluster-mode)).
-- **Spaces of format 5 to 8 are written; protoBaseST's own records stay at format 4 (phase 4, Task 17; decision
-  P4-92).** Every root a space without a coordinator publishes is version 7 or above, as `proto_db` rc6 marks
+- **Spaces of format 5 to 8 are written (phase 4, Task 17; decision P4-92), and so are records of formats 5 to 8
+  (phase 5, Task 5; decision P5-26).** Every root a space without a coordinator publishes is version 7 or above, as `proto_db` rc6 marks
   every root (R63, `ROOT_WRITE_VERSION` 7, `format.py` 246-262): `PBFormat rootVersionOver:` answers the
-  highest of 7 (`PBFormat rootWriteVersion`), the version of the root it replaces and the segment version
-  written (4), so a root is never lower than the root it replaces (a version-8 space stays 8). The publisher
+  highest of 7 (`PBFormat rootWriteVersion`), the version of the root it replaces and the highest segment
+  version the storage wrote (`PBFileStorage >> writtenVersion`: 4, or 5, 6 or 8 once a record of those formats
+  was saved; rc6 `written_version`), so a root is never lower than the root it replaces (a version-8 space
+  stays 8) and never lower than a record it holds. The publisher
   computes it on the root it reads under the root lock, so a root `proto_db` upgraded after the commit's
   pre-pass is built on, never lowered. `PBFileStorage >> replaceRoot:` refuses a record of a lower version
   than the current root's (`PBValidationError`, nothing written), so no caller of the public publish API
-  lowers it. Segments keep header version 4 (`WRITE_FORMAT_VERSION`, the lowest sufficient version for what
-  protoBaseST writes); a value that needs a format feature above 4 is kept by pointer when it is a record
-  `proto_db` stored, else refused naming phase 5 (a record with parents, `UNKNOWN`, `NO_VALUE`, the records
-  of the semantic layer; F28). Until Task 17 such a space was read and never written (P4-53, lifted).
+  lowers it. A segment's header is the version of its first record, as rc6 ruling R151 makes it
+  (`file.py` `_reserve`): 4 (`WRITE_FORMAT_VERSION`) for format-4 records, and a record of a higher version
+  (`PBAtomEnvelope >> formatVersion`, rc6 `record_version`) seals the segment and starts one of its version,
+  so a space without such a record keeps the bytes it always had. Since phase 5 (Task 5) protoBaseST writes
+  a record with parents (format 5), the registry's records (aliases 22 and 23, format 5), the catalog's
+  (24 to 34, format 6, or 8 with an evolved field) and those of the semantic evolution (35 to 39, format
+  8), and a record attribute holding `UNKNOWN` or `NO_VALUE` (format 8), byte for byte as rc6 writes them
+  (`tests/conformance/rc6_record_writers.st`); until then they were refused naming phase 5 (F28). Until
+  Task 17 such a space was read and never written (P4-53, lifted).
   *The semantic layer's writes:* `proto_db` checks what its semantic layer writes at commit
   (`transactions.py` 3580 `_check_semantic_commit`, `semantic/constraints.py` 211 `check_commit`: cardinality,
   enforced invariants, relationship keys, lifecycles, periods, the statements in force); raw writes keep the
@@ -350,21 +358,30 @@ collections with writes, and `PBCountedSet` since Task 22.
   accepts it: 1, 1.0 and `true`.
 - **Formats 5 to 8** (`proto_db` 2.0.0rc4 to rc6: the features `parents`, `registry`, `catalog`,
   `preconditions`, `semantic_evolution`). protoBaseST reads segments and roots of versions 2 to 8
-  (`PBFormat readableVersions`) and writes segments of version 4, as `proto_db` writes for data without a
-  feature, and roots of version 7 or above (the `preconditions` feature, Task 17); a segment header or root record of version 9 is `PBNotSupportedError` naming 9. A
+  (`PBFormat readableVersions`) and writes each segment at the version of its first record (rc6 ruling R151: 4
+  for data without a feature, 5 to 8 for a record with parents, a registry or catalog record, an attribution or
+  an absence value, decision P5-26), and roots of version 7 or above, never below a segment version written (the `preconditions` feature, Task 17); a segment header or root record of version 9 is `PBNotSupportedError` naming 9. A
   space of version 5 to 8 opens, its root decodes (`PBRootRecord >> version` answers 2 to 8; a
   root of version 2 or 3 answers 2 or 3, where `proto_db`'s `decode_root` answers `max(version, 4)`:
   equivalent on write, as every root protoBaseST publishes is version 7 or above, see Transactions and
   storage), and every record loads at its pointer. *Types of aliases
-  22 to 39:* the built-in table has all 40 names (rc6) and the 18 later types have read-only classes
+  22 to 39:* the built-in table has all 40 names (rc6) and the 18 later types have their classes
   (`PBModuleList`, `PBRegistryCatalog` and the 16 catalog records of `catalog.st`): a record decodes to
   its stored state and its required fields are checked when it is loaded, as `Atom` load does. An
-  application class declaring any of their names is refused when registered (`PBValidationError`),
-  `new` and `with:value:` on them are `PBNotSupportedError`, and `PBAtomEnvelope encode` refuses a
-  record of any of the 18 (`PBNotSupportedError` naming the format and the feature): none is ever
-  written. `PBFormat` gives the versions and the features of a record. *Value kinds `UNKNOWN` and
-  `NO_VALUE`:* read, ordered, hashed and compared as `proto_db` does (ranks 16 and 17); a `PBObject`
-  may hold one in memory, and saving it is `PBNotSupportedError` (nothing is written) until phase 5.
+  application class declaring any of their names is refused when registered (`PBValidationError`).
+  Since phase 5 (Task 5) they are built as rc6 builds them (`withFields:`, `PBModuleList modules:`,
+  `PBRegistryCatalog entries:`, `PBAttribution agent:` and `fields:`, with rc6's refusals and texts) and
+  written at their format; `with:value:` on one is rc6's `_Immutable` refusal (`PBUserError`). Where rc6's
+  keyword arguments cannot express a refusal, protoBaseST words its own: a field given twice in the
+  Associations of `withFields:` or `fields:` (`PBValidationError`), and `PBRegistryCatalog new` (rc6's
+  `Catalog()` is a Python `TypeError` for the missing keyword; protoBaseST answers rc6's required-field text).
+  A record's values are made canonical when it is built (as `PBObject withAll:` does), so a value the codec
+  refuses is refused there, where rc6 refuses it when the record is saved. `PBFormat` gives the versions and
+  the features of a record. *Value kinds `UNKNOWN` and `NO_VALUE`:* read, ordered, hashed and compared as
+  `proto_db` does (ranks 16 and 17); a record attribute holding one is written (format 8; phase 5, Task 5);
+  anywhere else (a root, a cell, a collection's element, inside a list, tuple or map) each is refused with
+  rc6's texts. rc6's plain `DBObject` takes either in any attribute, as `PBObject` does; the opt-in of an
+  attribute (the catalog's `unknown_allowed`) is a check of the semantic layer's writes.
   A key path that reaches one extracts MISSING, so `isNone` matches a record whose field holds one and
   no comparison does: the behaviour of `proto_db` (`terms.py`, `keyspec.py`), not a deviation.
   *Parents:* an atom record may carry the envelope key "p" (keys exactly t, oid, s, or t, oid, s, p),
@@ -372,10 +389,11 @@ collections with writes, and `PBCountedSet` since Task 22.
   `PBAtom class >> isParented`): a non-empty tuple of non-empty registry names or references to
   parented atoms, none twice, else `PBCorruptionError` (`atom.py` `_decode_parents`; its order and
   texts: [Errors and messages](#errors-and-messages));
-  `PBAtom >> parents` answers it. Records with parents are read and built in memory
-  (`PBObject withAll:parents:`, `withParents:`, and `with:value:` keeps them: phase 2, Task 3), never
-  written: a record with parents does not encode, and saving one is `PBNotSupportedError` (phase 5),
-  checked before anything is written for it. Where `proto_db`'s texts for refused parents name a Python
+  `PBAtom >> parents` answers it. Records with parents are read and built
+  (`PBObject withAll:parents:`, `withParents:`, and `with:value:` keeps them: phase 2, Task 3) and written
+  (phase 5, Task 5): the save writes each stored parent before the record and the envelope key p last, as
+  rc6's `Atom._save`; a record that is its own parent (by identity or by oid) is `PBValidationError` with
+  rc6's text, checked before anything is written for it. Where `proto_db`'s texts for refused parents name a Python
   type (`not int`), protoBaseST names the Smalltalk class (`not SmallInteger`); a duplicate atom parent
   is quoted by its `printString` where Python prints its `repr`.
   *Resolution:* `PBResolution resolve:in:registry:` validates no name, as `resolution.resolve`

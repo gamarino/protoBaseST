@@ -115,7 +115,7 @@ reading, immutable.
 | `databaseName` | both |
 | `database` | `PBSnapshot` |
 | `ref` | `PBSnapshot` only: a reference to this version, as `ByteArray` (`ref base64Encoded` is the text form `snapshotAt:` also takes), valid in any process of the space; equal to `proto_db`'s `Snapshot.ref` of the same version |
-| `attribution` | both: who made the version, as its writer declared it (not authenticated): `nil`, or a Dictionary from `'agent'` (always) and `'on_behalf_of'`, `'activity'`, `'source'` (when given) to Strings (`PBAttribution >> asDictionary`). `nil` for a version of format 4 and for a commit made without one; a stored value that is not a `PBAttribution` is `PBCorruptionError`. Read only: protoBaseST commits no attribution before phase 5. |
+| `attribution` | both: who made the version, as its writer declared it (not authenticated): `nil`, or a Dictionary from `'agent'` (always) and `'on_behalf_of'`, `'activity'`, `'source'` (when given) to Strings (`PBAttribution >> asDictionary`). `nil` for a version of format 4 and for a commit made without one; a stored value that is not a `PBAttribution` is `PBCorruptionError`. protoBaseST builds an attribution (`PBAttribution agent:`, `fields:`) and writes one as a record since phase 5, Task 5; a commit that carries one is Task 6's. |
 
 ### PBFileStorage
 
@@ -248,7 +248,7 @@ commit; the history keeps every earlier value.
 | `attributeNames` | |
 | `PBObject class >> withAll: anArray parents: aCollection` | A record with parents, in memory (`proto_db`'s `DBObject(parents=..., **attrs)`): aCollection is an Array, an OrderedCollection or a `PBTuple` of registry names (non-empty Strings) and parented atoms (`PBObject`s and opaque atoms), in order, none twice (an atom by its oid); an empty one is no parents. Otherwise `PBValidationError` with `proto_db`'s texts ("A parent registry name must be a non-empty str", "A parent must be a DBObject or a registry name (a non-empty str), not …", "The parent … appears more than once", "parents must be a tuple of DBObjects and registry names (non-empty str), not …"). The attributes are checked first. |
 | `withParents: aCollection` | A new version with the same attributes and these parents instead (`with_parents`); `withParents: #()` removes them. Legacy fields named `parents` or `with_parents` are carried, as by `withAll:`. |
-| `parents` | The parents: a `PBTuple` of registry names (Strings) and `PBObject`s or opaque atoms (stubs for a stored record), in order; `nil` for a record without. Defined on every atom (`PBAtom >> parents`). A subclass may define its own `parents` method, which then wins; protoBaseST reads the persisted parents through `_persistedParents`, and a record of such a class holding a stored field `parents` is `PBCorruptionError` when loaded. `with:value:` and `withAll:` keep a record's parents as they are (no parent is loaded). Saving a record with parents is `PBNotSupportedError` ("a record with parents is format 5; writing it waits for phase 5"), checked before the record is written. |
+| `parents` | The parents: a `PBTuple` of registry names (Strings) and `PBObject`s or opaque atoms (stubs for a stored record), in order; `nil` for a record without. Defined on every atom (`PBAtom >> parents`). A subclass may define its own `parents` method, which then wins; protoBaseST reads the persisted parents through `_persistedParents`, and a record of such a class holding a stored field `parents` is `PBCorruptionError` when loaded. `with:value:` and `withAll:` keep a record's parents as they are (no parent is loaded). Saving a record with parents writes it at format 5 (phase 5, Task 5): each stored parent first, the envelope key `p` last (rc6 `Atom._save`); a record that is its own parent (by identity or by oid) is `PBValidationError` "Cannot save <type> <oid>: an object may not be its own parent", checked before anything is written. |
 
 Attribute names follow the format's rule: no leading `_`, not `oid`, `atom_pointer` or
 `context`, not a reserved name; otherwise `PBValidationError`. An accessor method must only
@@ -707,17 +707,18 @@ Applications meet them through `registerAtomClass:` and through a record read fr
 | `PBAtom >> oid`, `tag`, `pointer`, `isSaved`, `isLoaded`, `knownOid`, `state`, `stateAt:` | Identity and the stored fields (`state` and `stateAt:` of a linked collection record `#whole`, see [Linked collections](#linked-collections); the engine reads `_state` and `_stateAt:`, which record nothing). An atom's oid is its record's; an atom not stored draws a version-4 UUID in memory on first need (`proto_db` D21). Atoms are `=` when one object or sharing an oid. |
 | `PBAtom class >> typeName`, `typeAliases`, `requiredFields`, `persistedFields`, `integerFields`, `slotFields`, `unloadedAt:storage:` | The class-side declaration. |
 | `PBTypeRegistry class >> register:` | As `registerAtomClass:`. |
-| `classForTag:`, `tagFor:`, `isRegistered:`, `nameOfTag:`, `canonicalTag:`, `writerTag:`, `isTag:sameTypeAs:`, `recordShapeForTag:`, `unloadedAtomFor:at:storage:`, `checkOpaqueName:`, `aliasOf:`, `isValidName:`, `builtinNames`, `builtinCount` (40), `registryAliases`, `catalogAliases`, `evolutionAliases`, `isReadOnlyAlias:` | Lookup. An unregistered application name gives `PBOpaqueAtom`; an unknown `proto_db.` name is `PBCorruptionError`. The aliases 22 to 39 (formats 5, 6 and 8) have read-only classes (next section), and `register:` refuses an application class declaring any of their names (`PBValidationError`); `PBAtomEnvelope encode` refuses a record of any (`PBNotSupportedError`). |
+| `classForTag:`, `tagFor:`, `isRegistered:`, `nameOfTag:`, `canonicalTag:`, `writerTag:`, `isTag:sameTypeAs:`, `recordShapeForTag:`, `unloadedAtomFor:at:storage:`, `checkOpaqueName:`, `aliasOf:`, `isValidName:`, `builtinNames`, `builtinCount` (40), `registryAliases`, `catalogAliases`, `evolutionAliases`, `isReadOnlyAlias:` | Lookup. An unregistered application name gives `PBOpaqueAtom`; an unknown `proto_db.` name is `PBCorruptionError`. The aliases 22 to 39 (formats 5, 6 and 8) have the classes of the next section (`isReadOnlyAlias:` names them; the name is historical: they are written since phase 5), and `register:` refuses an application class declaring any of their names (`PBValidationError`). |
 
 A `PBOpaqueAtom` is a record of a type with no class here (decision D59). It answers `typeName`,
 `tag`, `at:` and `attributeNames`; every other message, and its use where a built-in type is
 expected, is `PBNotSupportedError` naming the type. It is never re-written: a reference to it is
 kept byte for byte.
 
-### Registry and catalog records (read only, 0.5.0)
+### Registry and catalog records (read since 0.5.0, written since phase 5)
 
-The 18 built-in types of aliases 22 to 39 (`proto_db` 2.0.0rc6) are read, never written: protoBaseST writes
-format 4. Their classes are in `src/protobase/catalog.st`.
+The 18 built-in types of aliases 22 to 39 (`proto_db` 2.0.0rc6) are read, and since phase 5 (Task 5) built and
+written byte for byte as rc6 writes them, each at its format (a catalog record with an evolved field at 8). Their
+classes are in `src/protobase/catalog.st`; the construction of an attribution is in `attribution.st`.
 
 | Alias | Class | Type name | Feature (format) |
 |---|---|---|---|
@@ -735,12 +736,19 @@ format 4. Their classes are in `src/protobase/catalog.st`.
 | `PBCatalogRecord >> at:`, `hasField:`, `fieldNames`, `state` | The stored fields of a catalog record (24 to 39): `at:` answers the stored value or nil; `fieldNames` is sorted. |
 | `PBCatalogRecord class >> fieldOrder`, `requiredFields` | The field order of `proto_db`'s `_fields` (the order it writes them) and its `_required_fields`. A stored record without a required field is `PBCorruptionError` when loaded, as `Atom` load. |
 | `PBAttribution >> asDictionary` | The fields `agent on_behalf_of activity source` present; a missing `'agent'` or a field that is not a non-empty `String` is `PBCorruptionError` (`proto_db`'s `Attribution.as_dict`). |
-| `new`, `with:value:` (all 18 classes) | `PBNotSupportedError`: "<type> is read only in protoBaseST 0.6.0; writing it waits for phase 5 of the rc6 parity programme". |
-| `PBFormat class >> rootWriteVersion` (7), `rootVersionOver: anArray` | rc6 `ROOT_WRITE_VERSION` and next_root_version (`format.py` 246-262): the highest of 7 and the versions in anArray (each an Integer, 0 for none, else readable: `PBValidationError`). The publisher passes the replaced root's version and `writeVersion`. |
+| `PBCatalogRecord class >> withFields: aCollection` (the 16 catalog classes) | A new, unsaved record holding the fields aCollection (Associations name -> value, or a Dictionary), in `fieldOrder`, each value canonical as a record attribute's (UNKNOWN and NO_VALUE accepted). rc6's `_CatalogRecord.__init__` refusals, `PBValidationError`: "<type> has no fields [...]; its fields are [...]" (the unknown names sorted), then "<type> lacks the required fields [...]", then the type's own check: "Invalid intent record: ...", "Invalid statement: ...", "Invalid validation report: ...", "Invalid migration: ..." with rc6's texts (`fieldsProblem:`). A field given twice, or a name that is not a String, is `PBValidationError` (Python's keywords cannot express either). |
+| `PBModuleList class >> modules: aCollection`, `new` | `ModuleList(modules=...)`: the (name, depends) pairs (Associations or two-item sequences, depends a sequence), stored as a tuple of tuples, unchecked (rc6 checks them when read: `entries`); `new` holds none. A pair of another shape is `PBValidationError`. |
+| `PBRegistryCatalog class >> entries: aPBDictionary`, `new` | `Catalog(entries=...)`, kept as given (checked when read: `at:`, `names`); `new` is `PBValidationError` "... lacks the required fields ['entries']" (rc6's `Catalog()` is a `TypeError`). |
+| `PBAttribution class >> agent: aString`, `fields: aCollection`, `problemOf: aValue` | An attribution checked as `transactions._checked_attribution` checks it: aCollection a Dictionary (a `PBItemMap` or a `PBFrozenDict` included) or an Array or OrderedCollection of Associations; refused with `PBValidationError` "Invalid attribution: <problem>", <problem> rc6's `attribution_problem` (`problemOf:`, the one check `asDictionary` and `PBStatements attributionProblem:` use): "an attribution is a mapping of [...], not a <type>", "an attribution has no fields ...; its fields are [...]", "an attribution names its agent", "the attribution fields [...] are not non-empty text"; a name given twice: "an attribution names the field '<name>' twice". The commit that carries one is Task 6's. |
+| `new` (the 16 catalog classes), `with:value:` (all 18 classes) | `new` is `withFields: #()` (each catalog type has a required field, so each refuses it); `with:value:` is rc6's `_Immutable` refusal, `PBUserError` "<Name> is immutable; cannot set '<field>'" (<Name> the last part of the type name). |
+| `PBFormat class >> rootWriteVersion` (7), `rootVersionOver: anArray` | rc6 `ROOT_WRITE_VERSION` and next_root_version (`format.py` 246-262): the highest of 7 and the versions in anArray (each an Integer, 0 for none, else readable: `PBValidationError`). The publisher and the cluster round pass the replaced root's version and the storage's written version (`PBFileStorage >> writtenVersion`). |
 | `PBRootRecord class >> version:segment:offset:epoch:` | A root record of the given version, one it encodes as given: an Integer from `writeVersion` (4) to the last of `readableVersions` (8); any other, versions 2 and 3 included, is `PBValidationError` naming it; `segment:offset:epoch:` is version 4 (the base version; every root protoBaseST publishes, standalone or in a cluster, is version 7 or above since phase 4). `encode` writes the record's version (at least 4). |
 | `PBNotSupportedError class >> semanticGateText: aCheck` | "This write is checked by the semantic layer in proto_db (aCheck); protoBaseST writes the semantic layer from phase 5 (0.7.0)": the text of the refusal of a write rc6's semantic layer checks (`PBSemanticSession class >> gatedSessionCheck`, `PBBoundIntent class >> gatedInvokeCheck` name the rc6 checks). |
 | `PBLogEntry >> version`, `PBLoggedRoots >> version`, `PBLogScan >> version` | The storage format version of an acceptor log entry (4, or 5 to 8 for a kind-7 entry), of the highest accepted root of a log, and the header version (2 or 3) of a scanned framed log. |
-| `PBFormat class >> readableVersions` (`#(2 3 4 5 6 7 8)`), `writeVersion` (4), `featureVersions`, `versionOfFeatures:` | The format versions and the features that raise them (`proto_db/storage/format.py`). |
+| `PBFormat class >> readableVersions` (`#(2 3 4 5 6 7 8)`), `writeVersion` (4), `featureVersions`, `versionOfFeatures:` | The format versions and the features that raise them (`proto_db/storage/format.py`); `writeVersion` is the version of a segment of format-4 records. |
+| `PBFormat class >> featuresOf: anAtom`, `segmentVersionFor: anArrayOfAtoms`, `evolvedFieldsOf: aTypeName` | The features of an atom's record (its tag, state and persisted parents); the version of a segment holding the atoms, the highest of their records' versions (a segment starts at its first record's version and a record of a higher one starts a new segment, rc6 ruling R151); the fields of a catalog type that make its record `semantic_evolution` (`_EVOLVED_FIELDS`, `#()` for another type). |
+| `PBAtomEnvelope >> features`, `formatVersion` | The features of the envelope's record and the version it is written at, at the least (rc6 `record_version`). `encode` writes every format: the key `p` last for a record with parents. |
+| `PBFileStorage >> writtenVersion` | The highest segment version this storage instance wrote (4 before any record of a later format; rc6 `written_version`). `pushAtom:` writes a record into a segment of its version or above: the segment receiving records is sealed and a new one started at the record's version when it is lower (R151). |
 | `PBFormat class >> featuresOfTag:state:hasParents:` | The sorted features a record uses (`'payload_features'`): the feature of its type, a field of a catalog record that belongs to `'semantic_evolution'`, an Extension whose `'entity'` map states `'abstract'`, `'disjoint_with'`, `'complete'`, `'identified'` or `'validity'`, a Role bound or `'lineage'` binding, and `'parents'`. The `@unknown`/`@novalue` rule is added with those values (phase 1, Task 3). |
 | `PBFormat class >> featureOfTypeAlias:`, `versionOfTypeAlias:` | The feature and format version of an alias 22 to 39. |
 
@@ -844,9 +852,8 @@ the class. A host subclass of a mapped class is stored as its base value.
   direct value of a record attribute (`PBCodec decode:`, a record's state) and a `PBObject` may hold one in memory;
   inside a list, tuple or map, as a root, a cell, or a collection's element, key or value, they are refused
   (`PBValidationError` when written, `PBCorruptionError` when read). `PBCodec canonical: aValue forAttribute: aHolder`
-  accepts them as the direct value; `canonical:for:` does not. A record attribute holding one is never written:
-  encoding its record is `PBNotSupportedError` ("... is format 8 (feature semantic_evolution); protoBaseST writes
-  format 4 until phase 5 ..."), so a version-4 space never holds one. A comparison operand that is one is
+  accepts them as the direct value; `canonical:for:` does not. A record attribute holding one is written as
+  `{'@unknown': 0}` or `{'@novalue': 0}` (phase 5, Task 5), its record format 8, in a segment of version 8. A comparison operand that is one is
   `PBValidationError`; a key path that reads one answers `PBMissing default` (`PBKeySpec extract:`);
   `PBNotation describe:` answers `{'unknown': true}` / `{'no_value': true}`;
   `PBFormat featuresOfTag:state:hasParents:` answers `#('semantic_evolution')` for a record holding one.
@@ -1095,8 +1102,8 @@ For tests, tools and readers of the format. An application does not need them.
   `PBMapKeyIndex` are its value types.
 - **Framing** (`framing.st`): `PBSegmentHeader`, `PBRecordHeader`, `PBRootRecord`,
   `PBAtomEnvelope`: `decode:` and `encode` for the byte frames. Integers are little-endian;
-  every checksum is CRC-32. Readers accept format versions 2 to 8; protoBaseST writes segment headers of version 4 and root
-  records of version 7 or above; version 9 is refused with `PBNotSupportedError`
+  every checksum is CRC-32. Readers accept format versions 2 to 8; protoBaseST writes segment headers of version 4, or of
+  the version of the first record a segment holds (5, 6 or 8; R151), and root records of version 7 or above; version 9 is refused with `PBNotSupportedError`
   ([deviations.md](deviations.md#reading)).
 - **Framed logs** (`cluster/log.st`): `PBFramedLog`, the append-only log file of `proto_db`'s
   `logfile.py`. Class side: `header:` (kinds `'ROOT'`, `'RANG'`, `'SEGS'`), `frame:`,
@@ -2635,7 +2642,8 @@ The files of the runtime registry (phase 2 of the rc6 parity programme), by what
 | File | Holds |
 |---|---|
 | `format.st` | `PBFormat`: the format versions 5 to 8 and their features |
-| `catalog.st` | the read-only records of the registry and the semantic catalog (aliases 22 to 39) and `PBRegistryRoots` |
+| `catalog.st` | the records of the registry and the semantic catalog (aliases 22 to 39), their construction, and `PBRegistryRoots` |
+| `attribution.st` | the construction of an attribution (`PBAttribution agent:`, `fields:`) and its one check (`problemOf:`) |
 | `resolution.st` | `PBResolution`, `PBResolved`: C3 over a record's parents, the walk, positions |
 | `modreg.st` | module declarations and the registry built from them (`PBDefinition`, `PBExtensionDeclaration`, `PBModuleDeclaration`, `PBModuleDirectory`, `PBRegistry`, `PBChainLink`, `PBCall`) |
 | `unicodeclasses.st` | `PBUnicodeClasses`: Python's character classes of Unicode 16.0.0, generated by `tools/gen_unicode_classes.py` (decision P2-20); do not edit |

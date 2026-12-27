@@ -6,7 +6,8 @@
  when read (PBCorruptionError), and conflicting registrations are refused.
  Since plan Task 12 every built-in type of format 4 has its class (abstract ones included).
  The aliases 22 and 23 of format 5 (proto_db 2.0.0rc4: the runtime registry's ModuleList and
- Catalog) and the aliases 24 to 39 (catalog.st, phase 1 of the rc6 parity programme) have read-only classes."
+ Catalog) and the aliases 24 to 39 (catalog.st, phase 1 of the rc6 parity programme) have their classes, read
+ since phase 1 and written since phase 5 (Task 5)."
 Import from: 'protobase'.
 Import from: '_check'.
 
@@ -138,12 +139,13 @@ c that: 'an unregistered <locals> name, when read' signals: PBCorruptionError du
 c that: 'writerTag: bad' signals: PBValidationError during: [PBTypeRegistry writerTag: 'bad'].
 c that: 'writerTag: an unknown proto_db. name' signals: PBValidationError during: [PBTypeRegistry writerTag: 'proto_db.nonexistent.X'].
 c that: 'writerTag: alias 40' signals: PBValidationError during: [PBTypeRegistry writerTag: 40].
-c that: 'a record of alias 22 or 23 (format 5, feature registry) is never written at format 4'
+c that: 'a record of alias 22 or 23 is written at format 5 (feature registry), never at format 4'
   is: ({ 22. 'proto_db.registry.Catalog' } collect: [:tag |
-    [(PBAtomEnvelope tag: tag oid: (ByteArray new: 16) state: (PBFrozenDict withAssociations: #())) encode. 'written']
-      on: PBDBError do: [:e | ((e isKindOf: PBNotSupportedError) and: [e messageText includesSubstring: 'format 5'])
-        ifTrue: ['refused'] ifFalse: [e class name , ': ' , e messageText]]])
-  equals: #('refused' 'refused').
+    | envelope |
+    envelope := PBAtomEnvelope tag: tag oid: (ByteArray new: 16) state: (PBFrozenDict withAssociations: #()).
+    envelope encode.
+    { envelope features. envelope formatVersion }])
+  equals: #(#(#('registry') 5) #(#('registry') 5)).
 c that: 'writerTag: a <locals> alias' is: (PBTypeRegistry writerTag: 'myapp.models.make.<locals>.Person') equals: 'acme.people.Person'.
 c that: 'writerTag: an opaque name' is: (PBTypeRegistry writerTag: 'polyglot.st.Order') equals: 'polyglot.st.Order'.
 

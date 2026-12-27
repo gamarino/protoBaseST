@@ -145,18 +145,20 @@ Not tested, or not proven:
 - **Other `proto_db` releases.** The reference is `proto_db` `v2.0.0rc6`, at its protocol 17 for the
   cluster. Other releases are not tested as writing partners: `v2.0.0rc4` and earlier refuse the version-7
   roots protoBaseST publishes. protoBaseST writes what rc6 writes without a semantic write: version-7 roots
-  over format-4 segments, standalone and in a cluster (`tests/unit/root_format7.st`; the legacy rc4 reads
+  over format-4 segments (version 8 roots and segments of version 5 to 8 when a record of those formats is
+  written, phase 5 Task 5), standalone and in a cluster (`tests/unit/root_format7.st`; the legacy rc4 reads
   keep `env_rc4.sh`, decision P4-92). A directory is shared for writing with rc6 outside the semantic
   layer's writes (phase 5). A protoBaseST node and an rc6 node read each other's messages
   (`tests/interop/protocol_refusal_both_ways.sh`); a mixed cluster stays a non-goal, untested across
   implementations. The model was first proposed in
   [proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md).
 - **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6 spaces
-  (segments and roots of versions 2 to 8; version 9 is refused) and writes format-4 segments under version-7 roots
-  (phase 4 Task 17; in a cluster too since Task 19). The 18
-  types of aliases 22 to 39 are readable as records (`PBModuleList`, `PBCatalogEntity` ..., read only, never written);
-  the value kinds `UNKNOWN` and `NO_VALUE` are read, ordered and compared, never written; **records with parents are
-  read and built in memory, never written** (the writer-side gap for parents closes in phase 5). `PBResolution` keeps
+  (segments and roots of versions 2 to 8; version 9 is refused) and writes segments under version-7 roots or above
+  (phase 4 Task 17; in a cluster too since Task 19). Since phase 5 (Task 5) the 18 types of aliases 22 to 39
+  (`PBModuleList`, `PBCatalogEntity` ...), records with parents and record attributes holding `UNKNOWN` or
+  `NO_VALUE` are built and written too, byte for byte as rc6 writes them, each segment at the version of its first
+  record (R151; decision P5-26); what writes them as the semantic layer does (installs, statements, the
+  `__semanticCatalog` root, a commit's attribution) is the later tasks of phase 5. `PBResolution` keeps
   no linearization cache and no per-name position cache (`proto_db` caches linearizations per context and positions
   per linearization entry, `resolution.py` spec section 9; decision P2-17): each lookup past the own attributes
   computes its linearization and walks it again; a performance matter, not an answer. `proto_db`'s Python-members

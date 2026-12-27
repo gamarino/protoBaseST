@@ -1,4 +1,4 @@
-"EXPECT: ok 34"
+"EXPECT: ok 37"
 "The P4-19 gate (phase 4, Task 17, Step 1; Not-confirmed item 2; pre-flight F28). proto_db v2.0.0rc6 checks a write
  semantically only when its semantic layer makes it (semantic/constraints.py:46-47: 'Raw writes (set_mutable and
  its peers) keep today's rules: the semantic layer checks what it writes'); the checks run at commit when the
@@ -28,7 +28,7 @@ Import from: '_check'.
 Import from: '_rc6refusal'.
 Import from: 'protobase/modules/erp_model'.
 
-| c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes before texts |
+| c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes before texts refused |
 c := Check new.
 json := (Import from: 'json') JSON.
 "The class and text of what aBlock signals, or 'no error'."
@@ -42,7 +42,7 @@ c that: 'the gate text is the brief''s, verbatim'
   "A failing check before the skip fails the file: only what was not run is a skip."
   c report = 'ok 1' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 33 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 36 checks not run' displayNl.
   Smalltalk exit: 0].
 "The work directory: a new mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
  tests/interop/out (ignored by git); it is kept."
@@ -93,20 +93,30 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
  "UNKNOWN and NO_VALUE anywhere but the direct value of a record attribute: refused with rc6's texts, nothing
   written (rc6's texts from ../interop/_rc6_record_writers.sh texts)."
  before := segmentBytes value.
+ refused := Dictionary new.
  { 'UNKNOWN' -> PBUnknown default. 'NO_VALUE' -> PBNoValue default } do: [:kind |
    { kind key , ' as a root' -> [:t | t setRootObject: 'x' value: kind value].
      kind key , ' as a cell' -> [:t | t newMutable: 'c' value: kind value].
      kind key , ' as a list element' -> [:t | t newList appendLast: kind value].
      kind key , ' in a record attribute''s list' -> [:t | t setRootObject: 'y' value: (PBObject withAll: { 'n' -> { kind value } })].
      kind key , ' in a record attribute''s map' -> [:t | t setRootObject: 'y' value: (PBObject withAll: { 'n' -> (PBFrozenDict withAssociations: { 'k' -> kind value }) })] } do: [:case |
-     | expected |
+     | expected difference |
      tr := db newTransaction.
      expected := texts at: case key.
-     c that: case key , ': refused with rc6''s text'
-       is: (Rc6Refusal differenceDuring: [case value value: tr. tr commit]
-         from: (Dictionary new at: 'class' put: expected first; at: 'text' put: expected last; yourself))
-       equals: nil.
+     difference := Rc6Refusal differenceDuring: [case value value: tr. tr commit]
+       from: (Dictionary new at: 'class' put: expected first; at: 'text' put: expected last; yourself).
+     c that: case key , ': refused with rc6''s text' is: difference equals: nil.
+     refused at: case key put: difference isNil.
      tr abort]].
+ "The rc6 test functions these refusals port (tests/unit/semantic_checklist.tsv)."
+ c that: 'rc6 test_unknown_inside_a_container_is_refused'
+   is: { refused at: 'UNKNOWN in a record attribute''s list'. refused at: 'UNKNOWN in a record attribute''s map' } equals: #(true true).
+ c that: 'rc6 test_neither_value_is_accepted_nested'
+   is: (#('UNKNOWN' 'NO_VALUE') collect: [:k | (refused at: k , ' in a record attribute''s list') and: [refused at: k , ' in a record attribute''s map']])
+   equals: #(true true).
+ c that: 'rc6 test_a_root_a_cell_and_a_collection_refuse_them'
+   is: (#('UNKNOWN' 'NO_VALUE') collect: [:k | (#(' as a root' ' as a cell' ' as a list element') allSatisfy: [:w | refused at: k , w])])
+   equals: #(true true).
  c that: 'nothing of the refused writes was saved: every segment is byte-identical, none was added'
    is: segmentBytes value = before equals: true.
  tr := db newTransaction.

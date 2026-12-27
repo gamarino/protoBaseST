@@ -7,6 +7,13 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Records of formats 5 to 8 are no longer refused** (phase 5, Task 5). `new` and `with:value:` on the 18 classes
+  of aliases 22 to 39 no longer answer `PBNotSupportedError` "... read only ...": `new` is `withFields: #()` and
+  `with:value:` is rc6's `_Immutable` refusal (`PBUserError`); `PBAtomEnvelope encode` and the save no longer
+  refuse a record with parents, `UNKNOWN` or `NO_VALUE` naming phase 5. The test seams
+  `PBFileStorage >> _newSegmentWriter:` and `_segmentFor:` take the segment's version
+  (`_newSegmentWriter:version:`, `_segmentFor:version:`).
+
 - **The phase-5 checklist rows are routed to the tasks of the phase-5 plan** (phase 5, Task 1; bookkeeping, no
   behaviour change). The 603 rows marked `deferred phase-5` in seven checklists, and `R22.semantic` and `R37` in
   `precondition_rules.tsv`, now name a task. `checklist_run_phase5` (`tests/lib/checklist_rows.sh`) runs those
@@ -15,6 +22,21 @@ towards 0.7.0. Entries are per task, newest first.
   `docs/decisions.md`, section 6.
 
 ### Added
+
+- **The writers of the records of formats 5 to 8** (phase 5, Task 5; decision P5-26). protoBaseST writes, byte for
+  byte as `proto_db` `v2.0.0rc6` does, a record with parents (format 5: each stored parent saved first, the key
+  `p` last; a record that is its own parent refused with rc6's text), the registry's records (`PBModuleList
+  modules:`, `PBRegistryCatalog entries:`, format 5), the 16 catalog records (`withFields:`, with rc6's
+  constructor refusals; format 6, or 8 with an evolved field), an attribution (`PBAttribution agent:`,
+  `fields:`, with `_checked_attribution`'s refusals; format 8), and a record attribute holding `UNKNOWN` or
+  `NO_VALUE` (format 8; anywhere else either stays refused with rc6's texts). A segment's header is the version
+  of its first record (rc6 ruling R151): a record of a higher version starts a new segment, and a root is never
+  below the highest segment version written (`PBFileStorage >> writtenVersion`), standalone and in a cluster.
+  `PBFormat featuresOf:`, `segmentVersionFor:` and `evolvedFieldsOf:`, `PBAtomEnvelope >> formatVersion`. A
+  space without such a record keeps its bytes. `tests/conformance/rc6_record_writers.st` writes rc6's seven
+  vector spaces again byte for byte, rebuilds and saves each of their records of these kinds and the
+  single-record vectors, has rc6 classify every byte written, and has rc6 verify and read back the spaces it
+  writes; `tests/unit/attribution_write.st` compares each construction refusal with rc6's.
 
 - **Drafts of model chapters M7, M9, M10 and M12, and M8's section on installing** (phase 5, Task 4;
   documentation, no behaviour change). The chapters in `docs/tutorial/model/` and their programs in

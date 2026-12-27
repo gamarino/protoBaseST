@@ -1,4 +1,4 @@
-"EXPECT: ok 34"
+"EXPECT: ok 35"
 "Building an attribution and the other catalog records (phase 5, Task 5; attribution.st, catalog.st): each refusal
  of proto_db v2.0.0rc6 compared whole with rc6's own, read from rc6 itself (../interop/_rc6_record_writers.sh texts:
  transactions._checked_attribution, the constructors of Attribution, IntentRecord, Intent, SemanticCatalog and
@@ -50,7 +50,7 @@ c that: 'a stored attribution whose agent is empty: asDictionary refuses with th
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   c report = 'ok 9' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 25 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 26 checks not run' displayNl.
   Smalltalk exit: 0].
 
 out := OSProcess run: 'bash' arguments: #('../interop/_rc6_record_writers.sh' 'texts').
@@ -102,6 +102,12 @@ records := {
   'Migration(op=''rename'', state=''done'')' -> [PBMigration withFields: { 'op' -> 'rename'. 'state' -> 'done' }] }.
 records do: [:each |
   c that: 'rc6 constructor: ' , each key is: (same value: each key value: each value) equals: nil].
+"test_catalog_atoms.py::test_intent_records_are_checked_when_built: an IntentRecord, an Intent item and a
+ SemanticCatalog checked when built, each refusal rc6's."
+c that: 'rc6 test_intent_records_are_checked_when_built'
+  is: ((records select: [:each | (each key beginsWith: 'IntentRecord') or: [(each key beginsWith: 'Intent(') or: [each key beginsWith: 'SemanticCatalog']]])
+    collect: [:each | same value: each key value: each value]) asArray
+  equals: (Array new: 9 withAll: nil).
 
 "=== a record that is its own parent (core.atom._check_not_own_parent) ==="
 own := PBObject withAll: { 'n' -> 1 }.

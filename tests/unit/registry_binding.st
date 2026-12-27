@@ -89,7 +89,7 @@ write := [:aDir :aSeg :aFrom :aSpecs |
         roots add: 'thing' -> thingRef.
         roots add: 'partner' -> (builder add: 19 oidBytes: (bytes value: next value) state: { 'label' -> 'p' } parents: { 'acme.Partner' }).
         (spec at: 2) isNil ifFalse: [
-          "A ModuleList is format 5, which no protoBaseST writer encodes: its payload is written raw."
+          "A ModuleList (format 5): its payload is written raw, as rc6 writes it (PBModuleList modules: writes the same since phase 5, Task 5)."
           roots add: '__currentModules' -> (builder addPayload: (builder payloadOf: 22 oidBytes: (bytes value: next value)
             state: { 'modules' ->
               ((spec at: 2) == #corrupt

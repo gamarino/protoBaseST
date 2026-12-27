@@ -59,16 +59,24 @@ NamedSegmentsStorage >> newSegmentId
 
 (Vectors edition: 'rc6') edition.
 
-| manifest failures checks check fail json scratch newDir rc6 venv sections copyOf recordBytes written
+| manifest failures checks check fail ran rowOk json scratch newDir rc6 venv sections copyOf recordBytes written
   segmentsOf payloadOf decode crossed rebuilt fileVectors stateOf featuresOfEnvelope versionOf entriesOf
   writeSpace rc6Read rc6Refuse verifyDumps segmentVersions oidOf hexList |
 manifest := Vectors manifest.
 failures := OrderedCollection new.
 checks := 0.
+ran := OrderedCollection new.
 check := [:label :actual :expected |
   checks := checks + 1.
+  ran add: label.
   actual = expected ifFalse: [failures add: label , ': expected ' , expected printString , ', got ' , actual printString]].
-fail := [:label | checks := checks + 1. failures add: label].
+fail := [:label | checks := checks + 1. ran add: label. failures add: label].
+"Whether every check whose label starts with one of the prefixes anArray passed, and at least one ran: the check of
+ an rc6 test function this file ports (its checklist row), made of those checks."
+rowOk := [:anArray |
+  | mine |
+  mine := [:label | anArray anySatisfy: [:prefix | label beginsWith: prefix]].
+  (ran anySatisfy: mine) and: [(failures anySatisfy: mine) not]].
 json := (Import from: 'json') JSON.
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -468,6 +476,27 @@ rc6Refuse := [:aDir :aVersion :aLabel |
    check value: 'registry and attribution: rc6''s verifier' value: (read at: 'verify') value: 0].
  verifyDumps value: dir value: 'registry']
   on: Error do: [:e | fail value: 'registry space: ' , e class name , ': ' , e messageText. e return: nil]] value.
+
+"=== the rc6 test functions this file ports (tests/unit/semantic_checklist.tsv, migrations_checklist.tsv): each passes
+ when every check it is made of passed ==="
+check value: 'rc6 test_a_space_without_catalog_keeps_v4_and_v5_bytes' value: (rowOk value: #('parents_database' 'registry_database')) value: true.
+check value: 'rc6 test_a_v5_reader_refuses_a_v6_segment' value: (rowOk value: #('catalog:' 'a catalog record')) value: true.
+check value: 'rc6 test_a_version_7_reader_refuses_each_kind_cleanly' value: (rowOk value: #('unknown:' 'novalue:')) value: true.
+check value: 'rc6 test_a_space_without_them_stays_below_version_8' value: (rowOk value: #('a space without them' 'plain:')) value: true.
+check value: 'rc6 test_the_format_layer_and_the_catalog_name_the_same_attribute_fields'
+  value: (rowOk value: #('proto_db.catalog.Attribute:' 'rc6 lists every catalog type')) value: true.
+check value: 'rc6 test_the_markers_agree_with_the_format' value: (rowOk value: #('proto_db.catalog.' 'rc6 lists every catalog type')) value: true.
+check value: 'rc6 test_a_role_bound_by_lineage_uses_semantic_evolution'
+  value: (rowOk value: #('a Role state bound by' 'a Role bound by lineage' 'a plain Role' 'lineage role' 'plain role')) value: true.
+check value: 'rc6 test_a_constraint_with_a_level_and_a_report_use_the_feature_semantic_evolution'
+  value: (rowOk value: #('plain constraint' 'levelled constraint')) value: true.
+check value: 'rc6 test_a_migration_and_an_aliased_attribute_use_the_feature_semantic_evolution'
+  value: (rowOk value: #('migration' 'aliased attribute' 'plain attribute')) value: true.
+check value: 'rc6 test_a_record_that_carries_an_addition_is_version_8' value: (rowOk value: #('uml addition')) value: true.
+check value: 'rc6 test_a_record_without_the_additions_keeps_its_feature' value: (rowOk value: #('uml plain')) value: true.
+check value: 'rc6 test_a_record_that_carries_an_enforced_key_or_a_lifecycle_is_version_8' value: (rowOk value: #('uml lifecycle' 'uml key')) value: true.
+check value: 'rc6 test_a_described_key_keeps_its_feature' value: (rowOk value: #('uml described key')) value: true.
+check value: 'rc6 test_a_record_that_carries_a_value_type_marker_is_version_8' value: (rowOk value: #('value type')) value: true.
 
 failures do: [:each | ('FAIL ' , each) displayNl].
 failures isEmpty

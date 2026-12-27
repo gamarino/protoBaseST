@@ -3,8 +3,8 @@
  encode_ref and decode_ref, transactions.py _ref_bytes and Database.snapshot_at): PBSnapshot >> ref and
  PBTransaction >> snapshotRef answer the msgpack map {v: 1, kind, db, origin, root: [segment, offset]} in that
  key order; snapshotAt: opens the same version from the bytes or from their base64 text; each malformed
- reference is PBReferenceError with proto_db's text. The spaces are version 4 (protoBaseST writes format 4
- only). Byte equality with proto_db's own refs is tests/interop/rc6_snapshot_refs.sh (rc6 venv)."
+ reference is PBReferenceError with proto_db's text. The spaces are version 4 (their records are all of format
+ 4). Byte equality with proto_db's own refs is tests/interop/rc6_snapshot_refs.sh (rc6 venv)."
 Import from: 'protobase'.
 Import from: '_check'.
 

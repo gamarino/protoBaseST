@@ -98,7 +98,7 @@ write := [:aDir |
   counter := 9.
   next := [counter := counter + 1. counter].
   thing := builder add: 19 oidBytes: (bytes value: next value) state: { 'label' -> 't' } parents: { 'acme.sales.Order' }.
-  "A ModuleList is format 5, which no protoBaseST writer encodes: its payload is written raw."
+  "A ModuleList (format 5): its payload is written raw, as rc6 writes it (PBModuleList modules: writes the same since phase 5, Task 5)."
   list := builder addPayload: (builder payloadOf: 22 oidBytes: (bytes value: next value)
       state: { 'modules' -> (t value: {
         t value: { 'base'. t value: #() }. t value: { 'conformance.base'. t value: #() }.

@@ -4,7 +4,8 @@
 
  Every root protoBaseST publishes is version max(7, the replaced root's version, the highest segment version
  it wrote) (PBFormat rootVersionOver:, rc6 format.py:246-262 root_version and next_root_version); protoBaseST
- writes every segment at version 4 (PBFormat writeVersion), so a segment header stays 4 for format-4 records.
+ writes a segment at the version of its first record (R151), so a segment header stays 4 for format-4 records
+ (the spaces of this file; records of formats 5 to 8 are tests/conformance/rc6_record_writers.st's).
  The upgrade is one-way: a root is never lower than the root it replaces, and PBFileStorage replaceRoot:
  refuses a record below the current root's version. Cases: a new space (its first root and a commit: 7, the
  segment headers 4); a version-4 space (SpaceBuilder, written by hand as protoBaseST 0.5.0 and rc4 write
