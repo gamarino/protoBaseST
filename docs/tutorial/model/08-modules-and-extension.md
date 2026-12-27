@@ -724,10 +724,12 @@ lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
   answers what Python's does on deal 1 (example 2, "6000.0" included). So "one list, two languages, the same order" holds for the
   list and the order; that the two languages' code for one name says the same is up to the people who keep it.
 - **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, so the programs
-  skip when `PROTOBASEST_MODEL_MODULES` is not set. `examples/model/run_with_modules_database.sh` builds the
-  database with the pinned `proto_db` (`tests/interop/setup_venv_rc6.sh`) and runs every program of this
-  chapter, and checks the section on a second writer against a real one; the test runner
-  runs that script (and not the programs themselves), and skips it without that environment.
+  that read it skip when `PROTOBASEST_MODEL_MODULES` is not set. `examples/model/run_with_modules_database.sh`
+  builds the database with the pinned `proto_db` (`tests/interop/setup_venv_rc6.sh`) and runs every program of
+  this chapter that reads it, and checks the section on a second writer against a real one; the test runner
+  runs that script (and not those programs themselves), and skips it without that environment. The program of
+  section 4, `08_modules_and_extension_4_install.st`, writes its own database from Smalltalk and needs no
+  Python: the test runner runs it directly.
 
 *For maintainers:* reading a deal as one of its kind is phase 3 (protoBaseST 0.5.0) and installing is phase 5
 (0.7.0) of the rc6 parity programme; a name the catalog does not describe and the deal's modules define (its

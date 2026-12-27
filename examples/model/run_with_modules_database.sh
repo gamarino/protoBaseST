@@ -7,9 +7,13 @@
 # itself (they are on its exclusion list, as the ERP demo's step scripts are): this script is their test.
 #   1. It builds that database in a fresh directory with the pinned rc6 venv (tests/interop/setup_venv_rc6.sh;
 #      PROTOBASE_REPO is the venv's export of proto_db at the tag) and runs every examples/model/08_*.st program
-#      that carries no pending guard (a '"PENDING: ...' comment on line 2): since phase 3 (plan Task 20), all four.
+#      that reads it (names PROTOBASEST_MODEL_MODULES) and carries no pending guard (a '"PENDING: ...' comment on
+#      line 2): since phase 3 (plan Task 20), 1_simple, 2_realistic, 3_edge and exercises.
 #      Each must end with its EXPECT line; each result is a NOTE line.
 #      Each of them must be on the runner's exclusion list, and every M8 program on that list must run here.
+#      An M8 program that writes its own database (08_modules_and_extension_4_install.st, since phase 5, Task 8,
+#      removed its guard) reads nothing this script builds: it is a plain test of tests/run_tests.sh, so it must
+#      not be on the exclusion list, and it is not run here (decision P5-36).
 #   2. It stages the section's two writers: proto_db writes the database up to erp_labels (stage 1) and a copy
 #      that also installs erp_crm (stage 2). A protoBaseST space opened on stage 1 starts a transaction (the
 #      binding), stage 2's files are copied over it (another program's install), and the next transaction's
@@ -38,6 +42,12 @@ for f in "$HERE"/08_*.st; do
     rel="examples/model/$(basename "$f")"
     if [[ "$(sed -n 2p "$f")" == '"PENDING:'* ]]; then
         [[ " $excluded " == *" $rel "* ]] && fail "$rel carries a pending guard but is on tests/run_tests.sh's exclusion list"
+        continue
+    fi
+    if ! grep -q 'PROTOBASEST_MODEL_MODULES' "$f"; then
+        [[ " $excluded " == *" $rel "* ]] \
+            && fail "$rel reads no database of this script but is on tests/run_tests.sh's exclusion list (nothing would run it)"
+        echo "NOTE: $rel writes its own database: tests/run_tests.sh runs it as a plain test"
         continue
     fi
     [[ " $excluded " == *" $rel "* ]] \
@@ -118,4 +128,4 @@ PY
     || fail "the mismatch is not the chapter's text: [$(sed -n 2p "$WORK/st.txt")]"
 [[ "$(sed -n 3p "$WORK/st.txt")" == "after USD" ]] || fail "after reloadRegistry:, currency is not USD: $(cat "$WORK/st.txt")"
 echo "NOTE: the chapter's second-writer section: the mismatch text and 'USD' after reloadRegistry: are what protoBaseST answers"
-echo "the $ran M8 programs that are not pending pass against build_modules.py's database"
+echo "the $ran M8 programs that read build_modules.py's database and are not pending pass against it"
