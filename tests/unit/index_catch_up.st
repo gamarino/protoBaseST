@@ -58,18 +58,20 @@ CatchUpSpace >> _commitEntry: anEntry
   ^ super _commitEntry: anEntry.
 
 "A database whose next transaction runs the actions queued by beforeNext: first (rc6 replaces
- db.new_transaction): the retry of a run: starts after them."
+ db.new_transaction, which Database.run calls with the run's attribution, D75): the retry of a run: starts
+ after them. The seam is newTransactionAttributedTo:, the one entry every transaction starts through
+ (newTransaction and run: both call it, P5-27 (4)), as rc6's replaced new_transaction(**kwargs) is."
 PBDatabase subclass: #CatchUpDatabase instanceVariableNames: 'queued'.
 CatchUpDatabase >> beforeNext: aBlock
   queued isNil ifTrue: [queued := Atom on: #()].
   queued swap: [:old | old copyWith: aBlock].
-CatchUpDatabase >> newTransaction
+CatchUpDatabase >> newTransactionAttributedTo: anAttribution
   | actions |
   queued isNil ifFalse: [
     actions := #().
     queued swap: [:old | actions := old. #()].
     actions do: [:each | each value]].
-  ^ super newTransaction.
+  ^ super newTransactionAttributedTo: anAttribution.
 
 | c base n newSpace space db whole defs elementIndex uniqueIndex seed committed read lookup indexMatches
   conflict a e calls tens writes rounds left trace attempts kinds outcome swaps vectorIndexes vectorKinds vector
