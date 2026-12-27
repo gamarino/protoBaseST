@@ -14,9 +14,11 @@ Each extension class is one Python class of the module, in its order; its commen
   ErpModelQuote         erp.Quote, a relationship type (:89-94)
 
 The intent move_to follows S1's argument rule (one parameter: [:this :stage | ...]); through a view it is refused
-as proto_db refuses a call off a semantic session (running an intent is phase 5); that refusal's text equals
-proto_db's (tests/conformance/rc6_method_answers.st), and what the block answers when it runs is not verified (phase
-5). Computed and Aggregate descriptors keep their expression texts; computing them is phase 3 (P2-15)."
+as proto_db refuses a call off a semantic session; that refusal's text equals proto_db's
+(tests/conformance/rc6_method_answers.st). Run in a semantic session over a transaction (phase 5, Task 11), its first
+argument is the PBIntentContext of the running intent (G8), and it answers the record with its stage changed
+(this with: {...}), as
+proto_db's self.with_(stage=stage), which updates the opportunity. Computed and Aggregate descriptors keep their expression texts; computing them is phase 3 (P2-15)."
 
 Import from: 'protobase'.
 
@@ -101,7 +103,7 @@ ErpModelOpportunity class >> descriptors
       PBIntent named: 'move_to'
         with: { 'meaning' -> 'Move the opportunity to another stage; a won or lost opportunity is closed'.
                 'requires' -> 'stage != ''won'' and stage != ''lost'''. 'parameters' -> { 'stage' -> 'str' } }
-        do: [:this :stage | this record with: 'stage' value: stage].
+        do: [:this :stage | this with: { 'stage' -> stage }].
       PBInvariant expression: 'probability >= 0 and probability <= 1'
         with: { 'name' -> 'probability_range'. 'meaning' -> 'A probability is between 0 and 1'.
                 'message' -> 'The probability {probability} is not between 0 and 1' } }.

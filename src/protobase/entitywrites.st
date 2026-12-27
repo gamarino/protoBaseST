@@ -86,17 +86,22 @@ PBEntityWriter >> _atomic: aBlock
     value].
 
 "rc6 _check_operation (entities.py :2170): the entities whose cells the outermost operation wrote, read through the
- transaction, checked as check_constraints checks them with invariants and without cardinality: the period of each
- record of a type with one (PBConstraints checkPeriod:cell:model:reader:, phase 5, Task 10). The enforced invariants
- of the operation are Task 11's (_check_invariants): the gate refuses every write that reaches one."
+ transaction, checked as check_constraints checks them with invariants and without cardinality (PBConstraints
+ checkConstraints:...): the period of each record of a type with one (phase 5, Task 10) and the enforced invariants
+ whose operands it changed, against each cell's value before the operation (PBTransaction _semanticBefore; phase 5,
+ Task 11). The records are the stored ones, as rc6 reads them (tr.get_mutable)."
 PBEntityWriter >> _checkOperation
-  | tr model concepts |
+  | tr before touched |
   tr := self _transaction.
-  model := self model.
-  concepts := reader conceptReader: self schema.
-  tr _semanticChanges do: [:name | | record |
-    record := tr getMutable: name.
-    record isNil ifFalse: [PBConstraints checkPeriod: record cell: name model: model reader: concepts]].
+  before := Dictionary new.
+  touched := OrderedCollection new.
+  tr _semanticBefore do: [:pair | | record |
+    before at: pair first put: pair last.
+    record := tr getMutable: pair first.
+    record isNil ifFalse: [touched addLast: { pair first. record }]].
+  touched isEmpty ifTrue: [^ self].
+  PBConstraints checkConstraints: touched asArray model: self model reader: (reader conceptReader: self schema)
+    before: before cardinality: false invariants: true.
 
 PBEntityWriter >> _transaction
   ^ session _writingTransaction.
@@ -546,10 +551,11 @@ PBEntityWriter >> _setEnd: aHandle element: anElement other: anOther add: isAdd
     member := (self _record: anOther where: 'link') first.
     ^ self _write: aHandle old: record
       new: (self _withMember: record type: typeName end: name raw: anOther member: member add: isAdd)].
-  (isAdd and: [(anElement at: 'binding' ifAbsent: ['identity']) = 'version']) ifTrue: [
-    ^ PBUnexpectedError signal: 'A version-bound role is written by the version binding (feature versionBinding), '
-      , 'which the write gate refuses'].
-  new := self _with: record changes: { name -> (isAdd ifTrue: [anOther] ifFalse: [nil]) }.
+  new := self _with: record changes: { name -> (isAdd
+    ifTrue: [(anElement at: 'binding' ifAbsent: ['identity']) = 'version'
+      ifTrue: [| other | other := self _record: anOther where: 'link'. self _bound: anOther record: other first type: other last]
+      ifFalse: [anOther]]
+    ifFalse: [nil]) }.
   rekeys := OrderedCollection new.
   (self _keyedEnds: typeName attribute: nil role: name) do: [:info |
     "the membership itself changes: the add or remove keys it"
@@ -558,6 +564,34 @@ PBEntityWriter >> _setEnd: aHandle element: anElement other: anOther add: isAdd
       owner notNil ifTrue: [rekeys addLast: { owner. info. self _key: info member: record. self _key: info member: new }]]].
   self _set: aHandle record: new.
   rekeys do: [:each | self _rekey: (each at: 1) info: (each at: 2) raw: aHandle old: (each at: 3) new: (each at: 4)].
+
+"rc6 _same_fields: whether the records aOne and anOther of aTypeName hold equal fields (values_equal over the storage
+ key of each current field; roles, ends and maintained aggregates are not fields)."
+PBEntityWriter >> _sameFields: aTypeName of: aOne and: anOther
+  ^ ((self _elementsOf: aTypeName) select: [:e | (self _kindOf: e) = 'field']) allSatisfy: [:e | | key |
+    key := PBEndIndex storageKey: self schema type: aTypeName name: (e at: 'name').
+    (PBKeys compare: (PBExpressionEvaluator storedStep: aOne name: key)
+      with: (PBExpressionEvaluator storedStep: anOther name: key)) = 0].
+
+"rc6 _bound (entities.py :1266): the value a version-bound role stores for aHandle, whose record in the transaction's
+ view is aRecord (read with getMutable:, so its precondition validates the committed record at commit): a bound
+ reference { entity. version }. The rule is history-free: the committed record while the fields equal it; otherwise
+ the record kept for the transaction while the fields equal it; otherwise aRecord, kept from then on (a
+ compare-and-set of the transaction's field version, undone with the operation)."
+PBEntityWriter >> _bound: aHandle record: aRecord type: aTypeName
+  | tr committed |
+  tr := self _transaction.
+  committed := tr snapshotMutable: aHandle name.
+  (committed notNil and: [self _sameFields: aTypeName of: (reader convert: committed entity: nil schema: self schema) and: aRecord])
+    ifTrue: [^ self _reference: aHandle version: committed].
+  [| kept |
+   kept := tr semanticFieldVersion: aHandle name.
+   (kept notNil and: [self _sameFields: aTypeName of: kept and: aRecord]) ifTrue: [^ self _reference: aHandle version: kept].
+   (tr setSemanticFieldVersion: aHandle name expected: kept record: aRecord) == aRecord ifTrue: [
+     ^ self _reference: aHandle version: aRecord]] repeat.
+
+PBEntityWriter >> _reference: aHandle version: aRecord
+  ^ PBFrozenDict withAssociations: { 'entity' -> aHandle. 'version' -> aRecord }.
 
 "Both ends of a link (rc6 _apply_link)."
 PBEntityWriter >> _applyLink: aSource element: anElement target: aTarget add: isAdd
@@ -724,7 +758,7 @@ PBEntityWriter >> relate: aTypeName given: aPairs
   ^ self _atomic: [self _relate: aTypeName given: aPairs asArray].
 
 PBEntityWriter >> _relate: aTypeName given: aPairs
-  | where entity split fields linked roles missing stray identified aggregates values owners atom member handle |
+  | where entity split fields linked roles missing stray identified aggregates values owners holders atom member handle |
   where := 'relate(' , (PBStatements repr: aTypeName) , ')'.
   entity := self _entity: aTypeName.
   (entity includesKey: 'roles') ifFalse: [
@@ -748,14 +782,15 @@ PBEntityWriter >> _relate: aTypeName given: aPairs
   aggregates := self _initialAggregates: aTypeName where: where.
   values := OrderedCollection new.
   owners := OrderedCollection new.
+  holders := OrderedCollection new.
   roles do: [:name | | element target inverse |
     element := self _element: aTypeName name: name.
     target := self _target: element value: ((linked detect: [:each | each first = name]) at: 3)
       where: where , ', ' , name.
-    (element at: 'binding' ifAbsent: [nil]) = 'version' ifTrue: [
-      ^ PBUnexpectedError signal: 'A version-bound role is written by the version binding (feature versionBinding), '
-        , 'which the write gate refuses'].
-    values addLast: name -> target first.
+    holders addLast: target first.
+    values addLast: name -> ((element at: 'binding' ifAbsent: [nil]) = 'version'
+      ifTrue: [self _bound: target first record: (target at: 2) type: (target at: 3)]
+      ifFalse: [target first]).
     inverse := element at: 'inverse' ifAbsent: [nil].
     inverse isNil ifFalse: [
       (self _endIndex: (target at: 3) end: inverse) check.
@@ -763,10 +798,13 @@ PBEntityWriter >> _relate: aTypeName given: aPairs
   atom := PBEntityRecord typeName: aTypeName
     state: (PBFrozenDict withAssociations: fields , values asArray , (identified ifTrue: [aggregates] ifFalse: [#()]))
     parents: nil.
-  "rc6 checks the structural invariants of an atom without identity here (check_atom) and at the commit that adds it:
-   the gate refuses a relationship with an enforced invariant (#invariants, #relationshipInvariants; Task 11), and the
-   commit refuses an atom of a relationship that gains one in the same transaction (PBConstraints
-   checkRelationshipInvariants:)."
+  "A rule the model calls structural holds on every atom: an atom never changes, so its invariants are checked here,
+   where it is created, and again at the commit that adds it (PBConstraints checkRelationshipInvariants:). The error
+   names the entity of the atom's first role (an atom has no identity of its own). An identified atom is a cell: the
+   operation checks it as it checks an entity it writes (D108)."
+  identified ifFalse: [
+    PBConstraints checkAtom: atom relationship: aTypeName cell: holders first name
+      model: self model reader: (reader conceptReader: self schema)].
   identified
     ifTrue: [
       handle := PBMutableObject name: (self _newCell: aTypeName).

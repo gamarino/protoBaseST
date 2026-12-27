@@ -109,7 +109,7 @@ PBSemanticWriteGate class >> _featureRows
  (PBMigrations _refuseUnported:)."
 PBSemanticWriteGate class >> enabledKeys
   ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate #relate #unrelate #supersede
-    #keys #periods #identity #lineage #endIndex).
+    #keys #periods #identity #lineage #endIndex #invariants #relationshipInvariants #versionBinding #invoke).
 
 "The table: { key. state. rc6 check. task } per key; the operations, then the statement pairs (operation by
  kind), then the features. A row is #refused until a task's enabling rule enables it (enabledKeys)."

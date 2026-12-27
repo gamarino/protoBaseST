@@ -130,6 +130,7 @@ Object subclass: #PBEntityReader instanceVariableNames: 'session'.
 Object subclass: #PBEntityVersion instanceVariableNames: 'reader record entity stored bound'.
 Error subclass: #PBPeriodRefusal.
 PBExpressionReader subclass: #PBEntityConceptReader instanceVariableNames: 'entityReader schema active'.
+PBEntityConceptReader subclass: #PBCompositionReader.
 
 "=== PBEntityRecord =================================================================================="
 
@@ -252,6 +253,10 @@ PBSchema >> model
 
 PBSchema >> registry
   ^ registry.
+
+"{ type. name } -> the migration op that retired it (checkNotRetired:name:where:)."
+PBSchema >> retiredBy
+  ^ retiredBy.
 
 PBSchema >> entities
   ^ model at: 'entities'.
@@ -1075,6 +1080,30 @@ PBEntityConceptReader >> _registryDefault: aRecord name: aName
   ^ PBResolution expressionValueOf: aName in: aRecord registry: schema registry
     implicit: (entityReader implicitBlock: schema) running: #().
 
+"=== PBCompositionReader (entities.py CompositionReader :984) ======================================
+
+The reader of the install audit of an invariant (PBMigrations auditInvariants:...): the concept reader of a session
+over a snapshot (anEntityReader), with the composition the install would commit (aSchema), whose defaults and
+catalog-expression computed attributes are those of the composition when the snapshot's registry, which lacks the
+modules being installed, declares none. An invariant over a field the same install adds then reads the field's
+default, as it will after the commit."
+
+PBCompositionReader class >> on: anEntityReader schema: aSchema
+  ^ self basicNew
+    _setCells: nil defaults: nil element: nil fallback: nil agentRules: false;
+    _setEntityReader: anEntityReader schema: aSchema.
+
+PBCompositionReader >> default: aRecord name: aName
+  | found declared |
+  found := super default: aRecord name: aName.
+  found == PBMissing default ifFalse: [^ found].
+  declared := schema lookup: (PBMigrations typeNameOf: aRecord) name: aName.
+  declared isNil ifTrue: [^ PBMissing default].
+  (declared includesKey: 'default') ifTrue: [^ declared at: 'default'].
+  ((declared at: 'kind' ifAbsent: [nil]) = 'computed' and: [declared includesKey: 'expression']) ifTrue: [
+    ^ entityReader evaluateConcept: declared record: aRecord name: aName reader: self].
+  ^ PBMissing default.
+
 "=== PBEntityVersion (entities.py Version) =========================================================="
 
 PBEntityVersion class >> reader: aReader record: aRecord entity: aHandleOrNil stored: aStoredOrNil bound: aBoolean
@@ -1210,6 +1239,10 @@ PBEntityVersion >> doesNotUnderstand: aMessage
     ^ reader attribute: aMessage selector asString of: self].
   found := self _registryDefinitionOf: aMessage selector.
   found isNil ifFalse: [
+    "An intent sent to a version is invoked through the session that read it (rc6 BoundIntent.__call__; Task 11)."
+    (found first value isClassObject not and: [found first value isKindOf: PBIntent]) ifTrue: [
+      ^ (PBBoundIntent version: self intent: found first value)
+        invoke: (PBCall selector: aMessage selector asSymbol arguments: aMessage arguments)].
     view := found first kind == #method ifTrue: [self _methodView] ifFalse: [found at: 3].
     ^ view _invoke: found first registry: (found at: 2) name: (found at: 4)
       call: (PBCall selector: aMessage selector asSymbol arguments: aMessage arguments)].

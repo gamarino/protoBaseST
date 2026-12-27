@@ -33,9 +33,10 @@
       rc6). Its refusals are merged_model's, which the commit turns into the error of the union
       (PBTransaction >> _unionConflict:error:).
       Task 13 extends it with the transaction's statements; no other under-root composition exists.
-  PBSemanticCommit checkInstalled: aTransaction model: aModel touched: anArray
+  PBSemanticCommit checkInstalled: aTransaction model: aModel touched: anArray reader: aReader
       rc6 check_installed (F1): at commit, the entities the commit writes against what the transaction's installs
-      add (PBMigrations checkInstalled:model:touched:), composed by Task 11's checkCommit:.
+      add, an added invariant evaluated through aReader (PBMigrations checkInstalled:model:touched:reader:), called
+      by PBConstraints checkCommit:.
 
  A concurrently changed catalog is never lost: the merge runs over the catalog current at publication, adds the
  Module items it lacks for the committed list and recomposes, so two concurrent installs publish the union
@@ -203,5 +204,5 @@ PBSemanticCommit class >> _checkCovered: aCovered stored: aStored model: aModel
 
 "=== at commit ===================================================================="
 
-PBSemanticCommit class >> checkInstalled: aTransaction model: aModel touched: anArray
-  ^ PBMigrations checkInstalled: aTransaction model: aModel touched: anArray.
+PBSemanticCommit class >> checkInstalled: aTransaction model: aModel touched: anArray reader: aReader
+  ^ PBMigrations checkInstalled: aTransaction model: aModel touched: anArray reader: aReader.

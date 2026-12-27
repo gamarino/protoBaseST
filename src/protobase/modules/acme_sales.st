@@ -19,11 +19,12 @@ a call is bound first and refused with proto_db's bind error when it does not bi
 refuses a call off a semantic session (PBIntent >> value:value:, bind:); both texts equal proto_db's for the calls
 the method-answer vectors record (tests/conformance/rc6_method_answers.st: confirm and add_line well-formed, and
 each with a missing argument, too many positional arguments, an unexpected keyword or a repeated argument).
-Running an intent is phase 5, and what either block answers when it runs is not verified. add_line's block is the
-approved S1-D sample's, a placeholder: proto_db's body reaches its effect through intent_context() (R278), which
-has no Smalltalk counterpart before phase 5. Phase 5 decides the effect API (on the view or on an intent context)
-and rewrites this block; the sample also passes the view as order: where proto_db passes self, the version, which
-phase 5 must examine too. Neither method builds a text answer. Computed and Aggregate descriptors keep their
+Run in a semantic session over a transaction (phase 5, Task 11; intents.st), each block's first argument is the
+PBIntentContext of the running intent (G8, decision P5-20), as proto_db's body reaches its effect through
+intent_context() (R278): add_line relates an acme.sales.OrderLine through the context, the context naming the order
+where proto_db passes self (SessionContext._entity), and answers nil, as proto_db's body returns None; confirm
+answers the record with its state changed (this with: {...}), as proto_db's self.with_(state=...), which updates
+the order. Neither method builds a text answer. Computed and Aggregate descriptors keep their
 expression texts; computing them is phase 3 (P2-15)."
 
 Import from: 'protobase'.
@@ -120,8 +121,10 @@ AcmeSalesOrder class >> descriptors
                 'parameters' -> { 'product' -> 'acme.catalog.Product'. 'quantity' -> 'decimal'.
                                   'price' -> 'decimal' } }
         do: [:this :product :keywords |
-          this relate: 'acme.sales.OrderLine' order: this product: product keywords: keywords].
+          this relate: 'acme.sales.OrderLine' with: { 'order' -> this. 'product' -> product.
+            'quantity' -> (keywords at: 'quantity'). 'price' -> (keywords at: 'price') }.
+          nil].
       PBIntent named: 'confirm'
         with: { 'meaning' -> 'Confirm the order; it accepts no new lines afterwards'.
                 'requires' -> 'state == ''open''' }
-        do: [:this | this record with: 'state' value: 'confirmed'] }.
+        do: [:this | this with: { 'state' -> 'confirmed' }] }.

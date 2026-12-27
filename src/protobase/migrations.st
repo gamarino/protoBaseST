@@ -521,14 +521,13 @@ PBMigrations class >> _asAtoms: aMigration end: aCollection record: aRecord read
  _audit_atoms :1037, _audit_invariants :1068, audit_install :1121, _family :1711, family_records :1747, _rewrite
  :2042, _stored_value :2049; constraints.py _operands, _reads_period; rules.py atom_owner, _read_through. The
  catalog-only checks run where an install composes (semstore.st mergedModel:registry:statements:); audit_install
- at the installModule: call, outside every lock (F9); check_installed at commit, composed by Task 11's checkCommit:.
+ at the installModule: call, outside every lock (F9); check_installed at commit, called by PBConstraints checkCommit:.
 
- Two parts of audit_install need code a later task ports (the F10 alternative, decision P5-30): the key audit
- (key_violators, Task 10 with the feature #keys) and the evaluation of a structural invariant over stored entities
- (evaluate_rule, Task 11 with #invariants and #relationshipInvariants), and so does the count of the atoms an end
- holds when a relationship becomes identified (Task 10, #identity). When such a part would read at least one stored
- record, the install is refused with that feature's gate text; with none stored, rc6's audit finds nothing to
- refuse, and the install proceeds exactly as rc6's (its cell names still read through the transaction)."
+ The parts of audit_install a later task was to port (the F10 alternative, decision P5-30) are all ported: the key
+ audit and the count of the atoms an end holds when a relationship becomes identified (Task 10, #keys, #identity),
+ and the evaluation of a structural invariant over stored entities and atoms (Task 11, #invariants and
+ #relationshipInvariants: auditInvariants:..., through PBConstraints evaluateRule:...). _refuseUnported: stays the
+ refusal a later part uses while its feature is refused."
 
 "migrations.py _invalid: PBValidationError 'Invalid migration: <detail>'."
 PBMigrations class >> _invalid: aDetail
@@ -966,7 +965,12 @@ PBMigrations class >> auditInstall: aTransaction stored: aStored model: aModel
   periods := self changedPeriods: aStored model: aModel.
   (found isEmpty and: [keys isEmpty and: [invariants isEmpty and: [typed isEmpty and: [identity isEmpty and: [periods isEmpty]]]]])
     ifTrue: [^ self].
-  PBPurity checkNotHoldingRoot: 'the install audit'.
+  "The audit reads stored data and, for an invariant, evaluates user code: refused before anything with the space root
+   held (P-C), named as rc6's evaluate_rule names the first invariant's audit when there is one."
+  PBPurity checkNotHoldingRoot: (invariants isEmpty
+    ifTrue: ['the install audit']
+    ifFalse: ['The install audit of the invariant '
+      , (PBStatements repr: (self ruleName: invariants first first constraint: invariants first last))]).
   families := PBItemMap new.
   "_audit_identity"
   identity do: [:pair | | relationship inEnds count |
@@ -1046,20 +1050,55 @@ PBMigrations class >> auditInstall: aTransaction stored: aStored model: aModel
         , ', whose value is of another kind): nothing stricter takes effect over stored data without an audit.  First '
         , (self rewriteHint: each last) , ', then install']].
   "_audit_invariants"
-  invariants do: [:each | | typeName constraint |
+  invariants isEmpty ifFalse: [
+    self auditInvariants: invariants transaction: aTransaction stored: aStored model: aModel families: families].
+  families do: [:pair | self readThrough: aTransaction names: pair first].
+  ^ self.
+
+"rules.py rule_name: Type.constraint, the type being the one that declares aConstraint (its inherited_from)."
+PBMigrations class >> ruleName: aTypeName constraint: aConstraint
+  ^ (aConstraint at: 'inherited_from' ifAbsent: [aTypeName]) , '.' , (aConstraint at: 'name').
+
+"_audit_invariants (migrations.py :1062): the install audit of the structural invariants aFound ({ type. constraint }
+ pairs, addedInvariants:model:) over the version aTransaction read (the families it reads go to aFamilies, which the
+ caller reads through the transaction): refused while a stored entity of the type family does not satisfy one. An
+ invariant is an expression of the model, user code: it is evaluated here, outside every lock, through the one
+ guarded entry point of a rule's evaluation (PBConstraints evaluateRule:..., which refuses to run under the space
+ root; P-C), with the reader of a session over the snapshot whose catalog is the composition aModel
+ (PBCompositionReader: a default or a computed attribute the same install adds reads as it will after the commit), on
+ each stored record. A non-boolean result counts as a violation. An invariant over a maintained aggregate the same
+ install adds is refused over a type with stored entities without being evaluated (newAggregatesRead:...). An
+ identified relationship's atoms are cells; the atoms of another live in the ends of its owners (rc6 _audit_atoms)."
+PBMigrations class >> auditInvariants: aFound transaction: aTransaction stored: aStored model: aModel families: aFamilies
+  | entities composed reader |
+  entities := PBEntityReader on: (aTransaction database snapshotAt: aTransaction snapshotRef) semanticSession.
+  composed := PBSchema on: aModel registry: entities schema registry retiredBy: entities schema retiredBy.
+  reader := PBCompositionReader on: entities schema: composed.
+  aFound do: [:each | | typeName constraint rule what |
     typeName := each first.
     constraint := each last.
+    rule := self ruleName: typeName constraint: constraint.
+    what := 'The install audit of the invariant ' , (PBStatements repr: rule).
     (PBComposition atomsInEnds: ((aModel at: 'entities') at: typeName))
-      ifTrue: [| owner |
+      ifTrue: [| owner violators |
         owner := self atomOwner: aModel relationship: typeName.
         owner isNil ifFalse: [
-          ((self _family: owner first in: families stored: aStored transaction: aTransaction) last) isEmpty
-            ifFalse: [^ self _refuseUnported: #relationshipInvariants]]]
-      ifFalse: [| records unstored |
-        records := (self _family: typeName in: families stored: aStored transaction: aTransaction) last.
+          violators := (PBConstraints atomTally: constraint end: owner last
+            records: (self _family: owner first in: aFamilies stored: aStored transaction: aTransaction) last
+            convert: [:record :cell |
+              entities convert: record entity: (cell isNil ifTrue: [nil] ifFalse: [PBMutableObject name: cell]) schema: composed]
+            reader: reader what: what) last.
+          violators isEmpty ifFalse: [
+            ^ PBValidationError signal: 'The install adds to the stored relationship ' , (PBStatements repr: typeName)
+              , ' the structural invariant ' , (PBStatements repr: (constraint at: 'name')) , (self _meaningOf: constraint)
+              , ', which ' , violators size printString , ' stored atom' , (self _plural: violators size one: ' does' many: 's do')
+              , ' not satisfy (first: an atom the end ' , (PBStatements repr: (owner last at: 'name')) , ' of '
+              , violators first , ' holds): nothing stricter takes effect over stored data without an audit.  An atom '
+              , 'never changes, so remove the violating atoms first (SemanticSession.unrelate), then install']]]
+      ifFalse: [| records unstored violators |
+        records := (self _family: typeName in: aFamilies stored: aStored transaction: aTransaction) last.
         unstored := self newAggregatesRead: aStored model: aModel type: typeName constraint: constraint.
-        (unstored notEmpty and: [records notEmpty]) ifTrue: [| rule |
-          rule := typeName , '.' , (constraint at: 'name').
+        (unstored notEmpty and: [records notEmpty]) ifTrue: [
           ^ PBValidationError signal: 'The install adds to the stored type ' , (PBStatements repr: typeName)
             , ' the structural invariant ' , (PBStatements repr: (constraint at: 'name')) , ', which reads the maintained aggregate'
             , (unstored size > 1 ifTrue: ['s'] ifFalse: ['']) , ' ' , (', ' join: (unstored collect: [:n | PBStatements repr: n]))
@@ -1069,16 +1108,29 @@ PBMigrations class >> auditInstall: aTransaction stored: aStored model: aModel
             , 'Install the aggregate with the invariant as an operational rule (Invariant(..., enforced=False, level '
             , '''warned'' or ''audited'')), then make it structural with SemanticSession.promote(' , (PBStatements repr: rule)
             , ', reason=...), whose audit reads the aggregate over the stored entities'].
-        records isEmpty ifFalse: [^ self _refuseUnported: #invariants]]].
-  families do: [:pair | self readThrough: aTransaction names: pair first].
-  ^ self.
+        violators := (records reject: [:pair |
+          PBConstraints evaluateRule: constraint record: pair last reader: reader what: what]) collect: [:pair | pair first].
+        violators isEmpty ifFalse: [
+          ^ PBValidationError signal: 'The install adds to the stored type ' , (PBStatements repr: typeName)
+            , ' the structural invariant ' , (PBStatements repr: (constraint at: 'name')) , (self _meaningOf: constraint)
+            , ', which ' , violators size printString , ' stored entit' , (self _plural: violators size one: 'y does' many: 'ies do')
+            , ' not satisfy (first: ' , violators first , '): nothing stricter takes effect over stored data without an '
+            , 'audit.  Install it as an operational rule first (Invariant(..., enforced=False, level ''warned'' or '
+            , '''audited'')), give the stored entities conforming values, then make it structural with '
+            , 'SemanticSession.promote(' , (PBStatements repr: rule) , ', reason=...)']]].
+
+"' (meaning)' of aConstraint, or '' when it has none."
+PBMigrations class >> _meaningOf: aConstraint
+  | meaning |
+  meaning := aConstraint at: 'meaning' ifAbsent: [nil].
+  ^ (meaning isNil or: [meaning isEmpty]) ifTrue: [''] ifFalse: [' (' , meaning , ')'].
 
 "check_installed (F1): at commit, the entities aTouched (an Array of { cell name. record } the commit writes) of a type
  to which aTransaction's installs add a requirement (addedRequirements:model: of the snapshot's stored catalog and the
  transaction's composition aModel), or whose value type they enforce, must satisfy it; an added structural invariant
- over a touched entity is evaluated by Task 11's checkCommit: (refused under #invariants until then, decision P5-30).
+ is evaluated on each touched entity of its type family through aReader (PBConstraints checkInvariant:..., Task 11).
  Each refusal is rc6's PBConstraintError (phase 5, Task 9), with its constraint, meaning, entity and values."
-PBMigrations class >> checkInstalled: aTransaction model: aModel touched: aTouched
+PBMigrations class >> checkInstalled: aTransaction model: aModel touched: aTouched reader: aReader
   | stored |
   aTransaction installsPending ifFalse: [^ self].
   stored := PBCatalogModel fromAtoms: (_PBTransactionVersion on: aTransaction).
@@ -1104,8 +1156,11 @@ PBMigrations class >> checkInstalled: aTransaction model: aModel touched: aTouch
           where: 'The commit of this transaction''s install' cell: pair first) signal]]].
   (self addedInvariants: stored model: aModel) do: [:each | | kinds |
     kinds := (PBComposition subtypesOf: each first in: aModel) copy add: each first; yourself.
-    (aTouched anySatisfy: [:pair | kinds includes: (self typeNameOf: pair last)]) ifTrue: [
-      ^ self _refuseUnported: #invariants]].
+    aTouched do: [:pair | | typeName |
+      typeName := self typeNameOf: pair last.
+      (kinds includes: typeName) ifTrue: [
+        PBConstraints checkInvariant: each last entity: ((aModel at: 'entities') at: typeName) type: typeName
+          record: pair last cell: pair first model: aModel reader: aReader]]].
   ^ self.
 
 "value_type_refusal (migrations.py :240): the PBConstraintError, named <type>.<field>.value_type, of aValue, not of the

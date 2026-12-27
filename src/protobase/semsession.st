@@ -670,23 +670,27 @@ PBSemanticSession >> _gate: anOperation about: aHandle
  new entity's version (PBEntityVersion, plan S5-W), whose entity is the handle of its cell '<type>#<32 hex digits>'.
  Gated first (P5-2), then PBEntityWriter createVersion:given:, which reads the version inside the operation."
 PBSemanticSession >> create: aTypeName with: aFields
+  PBIntentContext checkNotRunning.
   self _gate: #create for: aTypeName.
   ^ (PBEntityWriter on: self) createVersion: aTypeName given: (self class _pairs: aFields).
 
 "Change fields of the entity aHandle (a handle or a version; session.py update :681): its maintained aggregates'
  owners move by deltas. Answers nil."
 PBSemanticSession >> update: aHandle with: aChanges
+  PBIntentContext checkNotRunning.
   self _gate: #update about: aHandle.
   ^ (PBEntityWriter on: self) update: aHandle changes: (self class _pairs: aChanges).
 
 "Link aTarget to the role aRole of aSource (session.py link :700): both ends and every maintained aggregate along the
  inverses. A one end already linked is refused (unlink it first). Answers nil."
 PBSemanticSession >> link: aSource role: aRole to: aTarget
+  PBIntentContext checkNotRunning.
   self _gate: #link about: aSource.
   ^ (PBEntityWriter on: self) link: aSource role: aRole target: aTarget add: true.
 
 "Undo link:role:to: (session.py unlink :706). Answers nil."
 PBSemanticSession >> unlink: aSource role: aRole from: aTarget
+  PBIntentContext checkNotRunning.
   self _gate: #unlink about: aSource.
   ^ (PBEntityWriter on: self) link: aSource role: aRole target: aTarget add: false.
 
@@ -708,6 +712,7 @@ PBSemanticSession class >> _pairs: aFields
  version's entity; an atom without identity is held by the ends, its version has no entity. Gated first (P5-2), then
  PBEntityWriter relate:given:."
 PBSemanticSession >> relate: aTypeName with: aRolesAndFields
+  PBIntentContext checkNotRunning.
   self _gate: #relate for: aTypeName.
   ^ (PBEntityWriter on: self) relate: aTypeName given: (self class _pairs: aRolesAndFields).
 
@@ -715,6 +720,7 @@ PBSemanticSession >> relate: aTypeName with: aRolesAndFields
  identified atom's handle too) with no roles and fields, or the relationship's type name with every role and, to tell
  atoms apart, some of its fields: exactly one atom must match. An identified atom's cell is removed. Answers nil."
 PBSemanticSession >> unrelate: anAtom with: aRolesAndFields
+  PBIntentContext checkNotRunning.
   (anAtom isString and: [anAtom isSymbol not])
     ifTrue: [self _gate: #unrelate for: anAtom]
     ifFalse: [self _gate: #unrelate about: anAtom].
@@ -725,6 +731,7 @@ PBSemanticSession >> unrelate: anAtom with: aRolesAndFields
  those of the atom updated by aChanges (fields only), linked to it in their lineage. One operation. Answers the
  successor's version."
 PBSemanticSession >> supersede: anAtom at: anInstant with: aChanges
+  PBIntentContext checkNotRunning.
   self _gate: #supersede about: anAtom.
   ^ (PBEntityWriter on: self) supersede: anAtom at: anInstant changes: (self class _pairs: aChanges).
 
@@ -736,8 +743,14 @@ PBSemanticSession >> reclassify: aHandle as: aTypeName
 PBSemanticSession >> note: aHandle named: aName value: aValue
   ^ self _gate: #note about: aHandle.
 
+"Invoke the intent anIntentName on the entity aTarget (a handle or a version from the session) with the arguments of
+ aPBCall (session.py invoke :745; intents.st): its requires is checked on the target, its implementation runs with a
+ PBIntentContext, and a result that is a new record of the receiver's type updates the target, whose current version
+ is answered. Called while an intent runs on this thread, it runs as one operation nested in the running intent's."
 PBSemanticSession >> invoke: anIntentName on: aTarget with: aPBCall
-  ^ self _gate: #invoke about: aTarget.
+  PBIntentContext running isNil ifTrue: [self _writingTransaction].
+  self _gate: #invoke about: aTarget.
+  ^ (PBEntityWriter on: self) invoke: anIntentName on: aTarget call: aPBCall.
 
 "--- statements (session.py propose :1058, accept :1087, replace :1121, retract :1145, withdraw :1202) ---"
 

@@ -87,3 +87,4 @@ Import from: 'protobase/semdiag'.
 Import from: 'protobase/agentread'.
 Import from: 'protobase/modelquery'.
 Import from: 'protobase/model'.
+Import from: 'protobase/intents'.

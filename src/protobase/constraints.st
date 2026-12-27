@@ -237,11 +237,14 @@ PBConstraints class >> pyNames: anArray
 "The checks of the commit of aTransaction whose semantic operations wrote cells (PBTransaction >>
  _checkSemanticCommit), read through the transaction (each read records its precondition): the cardinality of
  every entity written (checkCardinality:), then what the transaction's installs add (PBSemanticCommit
- checkInstalled:model:touched:), with, between them, the relationship keys over the touched entities converted
- (checkRelationshipKeys:..., phase 5, Task 10) and the relationship invariants of the atoms the commit adds
- (checkRelationshipInvariants:..., refused until Task 11 evaluates them). The audit of the statements a transaction
- changes, the tightened and re-audited rules and the commit reports are the later tasks' (11, 12, 13, 15): no write
- that passes the gate reaches them (the write gate refuses those features)."
+ checkInstalled:model:touched:reader:, an added structural invariant evaluated on each touched entity of its type
+ family), with, between them, the relationship keys over the touched entities converted (checkRelationshipKeys:...,
+ phase 5, Task 10) and the relationship invariants of the atoms the commit adds (checkRelationshipInvariants:...,
+ Task 11). The invariants of the entities written were checked by each operation, against the catalog it saw. The
+ audit of the statements a transaction changes, the tightened and re-audited rules and the commit reports are the
+ later tasks' (12, 13, 15): no write that passes the gate reaches them (the write gate refuses those features). It
+ runs in the caller, before the commit enters its preparation and outside the space root, as rc6's
+ _check_semantic_commit runs in commit() under the transaction's own lock before _end (decision P5-37)."
 PBConstraints class >> checkCommit: aTransaction
   | touched session model reader entities schema converted |
   touched := OrderedCollection new.
@@ -261,7 +264,7 @@ PBConstraints class >> checkCommit: aTransaction
     record := aTransaction snapshotMutable: name.
     record isNil ifTrue: [nil] ifFalse: [entities convert: record entity: (PBMutableObject name: name) schema: schema]].
   self checkRelationshipInvariants: converted asArray model: model reader: reader.
-  PBSemanticCommit checkInstalled: aTransaction model: model touched: touched asArray.
+  PBSemanticCommit checkInstalled: aTransaction model: model touched: touched asArray reader: reader.
   ^ #().
 
 "_check_cardinality over the record aRecord of the cell aCellName, when it is a record of an entity type of aModel
@@ -319,7 +322,15 @@ PBConstraints class >> valueText: aValue name: aName model: aModel reader: aRead
   aValue isNil ifTrue: [^ 'nil'].
   aValue == true ifTrue: [^ 'true'].
   aValue == false ifTrue: [^ 'false'].
-  (aValue isClassObject not and: [aValue isKindOf: PBMutableObject]) ifTrue: [
+  aValue isClassObject ifTrue: [^ PBCodec pyStr: aValue].
+  ((aValue isKindOf: Decimal) and: [aValue isFinite]) ifTrue: [^ self plainDecimal: aValue].
+  (aValue isKindOf: DateTime) ifTrue: [^ PBSemanticJson _isoDateTime: aValue].
+  (PBExpressionEvaluator _isBoundReference: aValue) ifTrue: [
+    cell := (aValue at: 'entity') name.
+    target := [aReader follow: aValue] on: PBDBError do: [:e | e return: nil].
+    (target isNil or: [target == PBMissing default]) ifTrue: [^ cell].
+    ^ self keyText: target cell: cell model: aModel reader: aReader depth: aDepth].
+  (aValue isKindOf: PBMutableObject) ifTrue: [
     cell := aValue name.
     target := [aReader follow: aValue] on: PBDBError do: [:e | e return: nil].
     (target isNil or: [target == PBMissing default]) ifTrue: [^ cell].
@@ -673,20 +684,312 @@ PBConstraints class >> addedAtoms: aModel touched: aTouched among: aRelationship
               out addLast: { each at: 2. atom. pair first }]]]]]].
   ^ out asArray.
 
-"check_relationship_invariants: at commit, every atom the commit adds at an end of the entities aTouched satisfies the
- enforced invariants of its relationship (check_atom). Evaluating them is Task 11's (_check_invariants): until then a
- commit that adds such an atom is refused with the gate text of the feature relationshipInvariants. The gate refuses
- relate of a relationship with one, so only an atom related before an install that adds one in the same transaction
- gets here (decision P5-33)."
+"check_relationship_invariants (constraints.py :610): at commit, every atom the commit adds at an end of the entities
+ aTouched ({ cell name. record } pairs, converted) satisfies the enforced invariants of its relationship (checkAtom:):
+ relate checked each against the catalog it saw; this covers an atom related before an install that adds an
+ invariant in the same transaction, on the catalog the commit stores (phase 5, Task 11)."
 PBConstraints class >> checkRelationshipInvariants: aTouched model: aModel reader: aReader
   | ruled |
   ruled := OrderedCollection new.
   (aModel at: 'entities') keysAndValuesDo: [:name :entity |
-    ((entity includesKey: 'roles') and: [((entity at: 'constraints' ifAbsent: [#()]) ifNil: [#()]) asArray
-        anySatisfy: [:c | (c at: 'enforced' ifAbsent: [true]) ~~ false]])
-      ifTrue: [ruled addLast: name]].
+    ((entity includesKey: 'roles') and: [(self enforcedInvariants: entity) notEmpty]) ifTrue: [ruled addLast: name]].
   ruled isEmpty ifTrue: [^ self].
-  (self addedAtoms: aModel touched: aTouched among: ruled asArray) isEmpty ifTrue: [^ self].
-  PBSemanticWriteGate _pass: #(#relationshipInvariants) in: PBSemanticWriteGate table.
-  ^ PBUnexpectedError signal: 'The commit check of the relationship invariants is not ported; enabling the feature '
-    , 'relationshipInvariants ports it (semantic/constraints.py check_relationship_invariants)'.
+  (self addedAtoms: aModel touched: aTouched among: ruled asArray) do: [:each |
+    self checkAtom: (each at: 2) relationship: (each at: 1) cell: (each at: 3) model: aModel reader: aReader].
+
+"=== the enforced invariants (phase 5, Task 11) =====================================================
+
+ proto_db v2.0.0rc6 semantic/constraints.py check_constraints :113, check_invariant :203, _check_invariants :535,
+ enforced_invariants :555, check_atom :561, requires_error :621, _changed :694, _same :680, _paths :789, _scalar :804,
+ _values :808, _missing_name :818, _short_names :833, _violation :883, _render :928; semantic/rules.py evaluate_rule
+ :145 and atom_tally :269. An invariant is an expression of the model, user code: every evaluation here runs in the
+ caller, outside the space root (P-C, P5-6); evaluateRule:... refuses to run with the root held."
+
+"enforced_invariants: the constraints of the composed anEntity this revision enforces: declared enforced and reading
+ only its own attributes (PBComposition unenforcedReason:of: nil)."
+PBConstraints class >> enforcedInvariants: anEntity
+  ^ ((anEntity at: 'constraints' ifAbsent: [#()]) ifNil: [#()]) asArray select: [:constraint |
+    (constraint at: 'enforced' ifAbsent: [true]) ~~ false
+      and: [(PBComposition unenforcedReason: anEntity of: constraint) isNil]].
+
+"check_constraints: the entities aTouched ({ cell name. record } pairs) checked against aModel: the cardinality of
+ every role of each (isCardinality), and the period and the enforced invariants whose operands changed
+ (isInvariants). aBeforeOrNil maps a cell name to its record before the change (nil, or no entry: created, every
+ operand changed); nil: every operand counts as changed. A record that is no entity of aModel, and an atom held in
+ the ends, is skipped."
+PBConstraints class >> checkConstraints: aTouched model: aModel reader: aReader before: aBeforeOrNil cardinality: isCardinality invariants: isInvariants
+  aTouched do: [:pair | | record typeName entity |
+    record := pair last.
+    typeName := PBMigrations typeNameOf: record.
+    entity := typeName isNil ifTrue: [nil] ifFalse: [(aModel at: 'entities') at: typeName ifAbsent: [nil]].
+    ((entity isNil or: [PBComposition atomsInEnds: entity]) or: [(PBExpressionEvaluator _isAtom: record) not]) ifFalse: [
+      isCardinality ifTrue: [self checkCardinality: record cell: pair first model: aModel reader: aReader].
+      isInvariants ifTrue: [| old |
+        self checkPeriod: record cell: pair first model: aModel reader: aReader.
+        old := aBeforeOrNil isNil ifTrue: [nil] ifFalse: [aBeforeOrNil at: pair first ifAbsent: [nil]].
+        self checkInvariants: (self enforcedInvariants: entity) entity: entity type: typeName record: record
+          cell: pair first old: old allChanged: aBeforeOrNil isNil model: aModel reader: aReader]]].
+
+"check_invariant: the one invariant aConstraint of the composed anEntity (of aTypeName) on aRecord of the cell
+ aCellName, every operand counted as changed."
+PBConstraints class >> checkInvariant: aConstraint entity: anEntity type: aTypeName record: aRecord cell: aCellName model: aModel reader: aReader
+  self checkInvariants: ((aConstraint at: 'enforced' ifAbsent: [true]) == false ifTrue: [#()] ifFalse: [{ aConstraint }])
+    entity: anEntity type: aTypeName record: aRecord cell: aCellName old: nil allChanged: true model: aModel reader: aReader.
+
+"check_atom: the enforced invariants of aRelationship on its atom anAtom, every operand counted as changed; the
+ error's entity is aCellName, the entity whose end holds the atom (an atom has no identity of its own)."
+PBConstraints class >> checkAtom: anAtom relationship: aRelationship cell: aCellName model: aModel reader: aReader
+  | entity rules |
+  entity := (aModel at: 'entities') at: aRelationship.
+  rules := self enforcedInvariants: entity.
+  rules isEmpty ifTrue: [^ self].
+  self checkInvariants: rules entity: entity type: aRelationship record: anAtom cell: aCellName old: nil
+    allChanged: true model: aModel reader: aReader.
+
+"_check_invariants over aConstraints of the composed anEntity: each whose operands changed (isAll, or anOld nil, or a
+ stored key it reads holds another value in aRecord than in anOld) is evaluated on aRecord through aReader; true
+ holds, false and PBMissing default are its PBConstraintError (violation:...), anything else PBValidationError (the
+ tree is not a predicate)."
+PBConstraints class >> checkInvariants: aConstraints entity: anEntity type: aTypeName record: aRecord cell: aCellName old: anOldOrNil allChanged: isAll model: aModel reader: aReader
+  aConstraints do: [:constraint | | tree |
+    tree := (constraint at: 'expression') at: 'ast'.
+    ((isAll not and: [anOldOrNil notNil])
+        and: [(self changed: (PBMigrations operandsOf: anEntity tree: tree) old: anOldOrNil new: aRecord) not])
+      ifFalse: [| result |
+        PBPurity checkNotHoldingRoot: 'The check of the invariant ' , (PBStatements repr: (constraint at: 'name')).
+        result := PBExpressionEvaluator evaluate: tree element: aRecord reader: aReader.
+        result == true ifFalse: [
+          (result == false or: [result == PBMissing default]) ifFalse: [
+            ^ PBValidationError signal: 'The invariant ' , (PBStatements repr: (constraint at: 'name')) , ' of '
+              , (PBStatements repr: aTypeName) , ' gives ' , (PBExpressionEvaluator describeOperand: result)
+              , ', not a boolean'].
+          ^ (self violation: constraint type: aTypeName cell: aCellName record: aRecord model: aModel reader: aReader)
+            signal]]].
+
+"_changed: whether a stored key of aNames holds another value in aNew than in anOld (_same, conservatively)."
+PBConstraints class >> changed: aNames old: anOld new: aNew
+  ^ aNames anySatisfy: [:name |
+    (self same: (PBExpressionEvaluator storedStep: anOld name: name) as: (PBExpressionEvaluator storedStep: aNew name: name)) not].
+
+"_same: the same object, or equal plain values (exact tokens); records and collections other than the same object
+ count as changed."
+PBConstraints class >> same: aValue as: anOther
+  aValue == anOther ifTrue: [^ true].
+  ((PBExpressionEvaluator _isAtom: aValue) or: [PBExpressionEvaluator _isAtom: anOther]) ifTrue: [^ false].
+  (self _isCollection: aValue) ifTrue: [^ false].
+  (self _isCollection: anOther) ifTrue: [^ false].
+  ^ [(PBKeys exactToken: aValue) = (PBKeys exactToken: anOther)] on: PBDBError do: [:e | e return: false].
+
+PBConstraints class >> _isCollection: aValue
+  ^ aValue isClassObject not and: [(aValue isKindOf: PBList) or: [aValue isKindOf: PBSet]].
+
+"=== the error and its message (constraints.py :789-944) ==="
+
+"_paths: the attribute paths aTree reads, in reading order, each once ('a.b' for a path through a role)."
+PBConstraints class >> paths: aTree
+  | out stack |
+  out := OrderedCollection new.
+  stack := OrderedCollection with: aTree.
+  [stack isEmpty] whileFalse: [| node |
+    node := PBSchema _plainNode: stack removeLast.
+    ((node isClassObject not and: [node isKindOf: Array]) and: [node notEmpty]) ifTrue: [
+      node first = 'attr'
+        ifTrue: [| path |
+          path := '.' join: node allButFirst.
+          (out includes: path) ifFalse: [out addLast: path]]
+        ifFalse: [
+          (#('const' 'root' 'cell' 'self' 'via' 'sum' 'count') includes: node first) ifFalse: [
+            node allButFirst reverseDo: [:child | stack addLast: child]]]]].
+  ^ out asArray.
+
+"_scalar: PBMissing default, or a value that is no handle, collection, map or record."
+PBConstraints class >> isScalar: aValue
+  aValue == PBMissing default ifTrue: [^ true].
+  aValue isClassObject ifTrue: [^ true].
+  (PBExpressionEvaluator _isAtom: aValue) ifTrue: [^ false].
+  ^ ((aValue isKindOf: PBMutableObject) or: [(aValue isKindOf: PBList) or: [(aValue isKindOf: PBSet)
+    or: [(aValue isKindOf: PBFrozenDict) or: [(aValue isKindOf: Dictionary) or: [(aValue isKindOf: Array)
+    or: [aValue isKindOf: PBTuple]]]]]]) not.
+
+"_values: { path -> value } of each attribute path aTree reads on aRecord whose value is a scalar (PBMissing default
+ included; a role's handle or collection left out), in reading order."
+PBConstraints class >> values: aTree record: aRecord reader: aReader
+  | out |
+  out := OrderedCollection new.
+  (self paths: aTree) do: [:path | | value |
+    value := PBExpressionEvaluator evaluate: ({ 'attr' } , (path subStrings: '.') asArray) element: aRecord reader: aReader.
+    (self isScalar: value) ifTrue: [out addLast: path -> value]].
+  ^ out asArray.
+
+"_missing_name: the first path aTree reads that is PBMissing default on aRecord, else its first path, else 'value'."
+PBConstraints class >> missingName: aTree record: aRecord reader: aReader
+  | paths |
+  paths := self paths: aTree.
+  paths do: [:path |
+    (PBExpressionEvaluator evaluate: ({ 'attr' } , (path subStrings: '.') asArray) element: aRecord reader: aReader)
+      == PBMissing default ifTrue: [^ path]].
+  ^ paths isEmpty ifTrue: ['value'] ifFalse: [paths first].
+
+"_short_names: the lower-case short names of aTypeName and of its supertypes, nearest first (breadth first)."
+PBConstraints class >> shortNames: aModel type: aTypeName
+  | out queue |
+  out := OrderedCollection new.
+  queue := OrderedCollection with: aTypeName.
+  [queue isEmpty] whileFalse: [| name short |
+    name := queue removeFirst.
+    short := self shortName: name.
+    (out includes: short) ifFalse: [out addLast: short].
+    queue addAll: ((((aModel at: 'entities') at: name ifAbsent: [PBItemMap new]) at: 'supertypes' ifAbsent: [#()])
+      ifNil: [#()]) asArray].
+  ^ out asArray.
+
+"format(aDecimal, 'f') of Python: the digits in plain notation, the exponent applied, no exponent written."
+PBConstraints class >> plainDecimal: aDecimal
+  | negative digits exponent body |
+  negative := (PBCodec pyStr: aDecimal) first = $-.
+  digits := aDecimal coefficient abs printString.
+  exponent := aDecimal exponent.
+  exponent >= 0
+    ifTrue: [body := digits , (String new: exponent withAll: $0)]
+    ifFalse: [
+      digits size > exponent negated
+        ifTrue: [body := (digits copyFrom: 1 to: digits size + exponent) , '.'
+          , (digits copyFrom: digits size + exponent + 1 to: digits size)]
+        ifFalse: [body := '0.' , (String new: exponent negated - digits size withAll: $0) , digits]].
+  ^ negative ifTrue: ['-' , body] ifFalse: [body].
+
+"_violation: the PBConstraintError of the invariant aConstraint of aTypeName not holding on aRecord of the cell
+ aCellName: named by the constraint, with its meaning, the values of the paths it reads and its rendered message (the
+ catalogued one, else 'The invariant <name> of <type> does not hold on {entity}'; R279's placeholders)."
+PBConstraints class >> violation: aConstraint type: aTypeName cell: aCellName record: aRecord model: aModel reader: aReader
+  | tree values text rendered key entityKey entity names lookup |
+  tree := PBSchema _plainNode: ((aConstraint at: 'expression') at: 'ast').
+  values := self values: tree record: aRecord reader: aReader.
+  text := aConstraint at: 'message' ifAbsent: [nil].
+  (text isNil or: [text isEmpty]) ifTrue: [
+    text := 'The invariant ' , (aConstraint at: 'name') , ' of ' , aTypeName , ' does not hold on {entity}'].
+  rendered := Dictionary new.
+  key := nil.
+  entityKey := [key isNil ifTrue: [key := self keyText: aRecord cell: aCellName model: aModel reader: aReader depth: 0]. key].
+  (self shortNames: aModel type: aTypeName) do: [:short | rendered at: short put: entityKey].
+  rendered at: 'entity' put: entityKey.
+  (#('<' '<=' '>' '>=') includes: (tree at: 1)) ifTrue: [| leftTree rightTree left right |
+    leftTree := tree at: 2.
+    rightTree := tree at: 3.
+    left := PBExpressionEvaluator evaluate: leftTree element: aRecord reader: aReader.
+    right := PBExpressionEvaluator evaluate: rightTree element: aRecord reader: aReader.
+    rendered at: 'left' put: [self valueText: left name: (self missingName: leftTree record: aRecord reader: aReader)
+      model: aModel reader: aReader depth: 0].
+    rendered at: 'right' put: [self valueText: right name: (self missingName: rightTree record: aRecord reader: aReader)
+      model: aModel reader: aReader depth: 0].
+    rendered at: 'excess' put: [
+      left == PBMissing default
+        ifTrue: ['<missing ' , (self missingName: leftTree record: aRecord reader: aReader) , '>']
+        ifFalse: [right == PBMissing default
+          ifTrue: ['<missing ' , (self missingName: rightTree record: aRecord reader: aReader) , '>']
+          ifFalse: [[self valueText: (PBExpressionEvaluator _arithmetic: '-' left: left right: right) name: 'excess'
+              model: aModel reader: aReader depth: 0]
+            on: PBValidationError do: [:e | e return: '<undefined excess>']]]]].
+  entity := (aModel at: 'entities') at: aTypeName.
+  names := (((entity at: 'attributes' ifAbsent: [#()]) ifNil: [#()]) asArray , ((entity at: 'roles' ifAbsent: [#()]) ifNil: [#()]) asArray)
+    collect: [:e | e at: 'name'].
+  lookup := [:field |
+    (rendered includesKey: field)
+      ifTrue: [(rendered at: field) value]
+      ifFalse: [(names includes: field)
+        ifTrue: [self valueText: (PBExpressionEvaluator evaluate: { 'attr'. field } element: aRecord reader: aReader)
+          name: field model: aModel reader: aReader depth: 0]
+        ifFalse: [nil]]].
+  ^ PBConstraintError text: (self render: text lookup: lookup) constraint: (aConstraint at: 'name')
+    meaning: (aConstraint at: 'meaning' ifAbsent: [nil]) entity: aCellName values: values.
+
+"_render: aText with each {placeholder} aLookup knows (a block answering its text or nil) rendered, as Python's
+ string.Formatter parses it: '{{' and '}}' are literal braces, a field is {name!conversion:spec}; one aLookup does not
+ know is left as written; a text that is not a valid format string is left whole."
+PBConstraints class >> render: aText lookup: aLookup
+  | out i n |
+  out := WriteStream on: String new.
+  i := 1.
+  n := aText size.
+  [i <= n] whileTrue: [| ch |
+    ch := aText at: i.
+    ch = ${
+      ifTrue: [
+        (i < n and: [(aText at: i + 1) = ${])
+          ifTrue: [out nextPut: ${. i := i + 2]
+          ifFalse: [| close field name conversion spec bang colon found |
+            close := (i + 1 to: n) detect: [:k | (aText at: k) = $}] ifNone: [0].
+            close = 0 ifTrue: [^ aText].
+            field := aText copyFrom: i + 1 to: close - 1.
+            (field includes: ${) ifTrue: [^ aText].
+            colon := field indexOf: $:.
+            bang := field indexOf: $!.
+            (bang > 0 and: [colon > 0 and: [colon < bang]]) ifTrue: [bang := 0].
+            name := field.
+            conversion := ''.
+            spec := ''.
+            colon > 0 ifTrue: [spec := field copyFrom: colon + 1 to: field size. name := field copyFrom: 1 to: colon - 1].
+            bang > 0 ifTrue: [conversion := name copyFrom: bang + 1 to: name size. name := name copyFrom: 1 to: bang - 1].
+            (bang > 0 and: [conversion size ~= 1]) ifTrue: [^ aText].
+            found := aLookup value: name.
+            found isNil
+              ifTrue: [out nextPut: ${; nextPutAll: name.
+                conversion isEmpty ifFalse: [out nextPut: $!; nextPutAll: conversion].
+                spec isEmpty ifFalse: [out nextPut: $:; nextPutAll: spec].
+                out nextPut: $}]
+              ifFalse: [out nextPutAll: found].
+            i := close + 1]]
+      ifFalse: [
+        ch = $}
+          ifTrue: [
+            (i < n and: [(aText at: i + 1) = $}]) ifFalse: [^ aText].
+            out nextPut: $}.
+            i := i + 2]
+          ifFalse: [out nextPut: ch. i := i + 1]]].
+  ^ out contents.
+
+"requires_error: the PBConstraintError of the intent anIntent's requires found false (or PBMissing default) on
+ aRecord, the current version of the entity of the cell aCellName: named <type>.<intent>.requires, with the intent's
+ meaning and the values of the paths the requires reads (spec section 9; F26)."
+PBConstraints class >> requiresError: anIntent type: aTypeName cell: aCellName record: aRecord reader: aReader
+  | constraint meaning values |
+  constraint := aTypeName , '.' , (anIntent at: 'name') , '.requires'.
+  meaning := anIntent at: 'meaning' ifAbsent: [nil].
+  values := self values: ((anIntent at: 'requires') at: 'ast') record: aRecord reader: aReader.
+  ^ PBConstraintError
+    text: 'The intent ' , (PBStatements repr: (anIntent at: 'name')) , ' does not apply to ' , (PBStatements repr: aCellName)
+      , ': ' , constraint , ' is false on its current version'
+        , ((meaning isNil or: [meaning isEmpty]) ifTrue: [''] ifFalse: [' (' , meaning , ')'])
+    constraint: constraint meaning: meaning entity: aCellName values: values.
+
+"rules.py evaluate_rule: whether the rule aConstraint holds on aRecord (its tree evaluated through aReader): only true
+ holds; anything else, a refusal of the expression language or of the reader included (PBValidationError,
+ PBNotSupportedError, PBUserError), is a violation; a closed store or a dangling reference is a failure of the store
+ and passes. The one entry point that evaluates a rule over stored data: refused with PBUnexpectedError when the
+ thread holds the space root (P-C); aWhat names the caller there."
+PBConstraints class >> evaluateRule: aConstraint record: aRecord reader: aReader what: aWhat
+  PBPurity checkNotHoldingRoot: aWhat.
+  ^ [(PBExpressionEvaluator evaluate: ((aConstraint at: 'expression') at: 'ast') element: aRecord reader: aReader) == true]
+    on: PBDBError do: [:e |
+      ((e isKindOf: PBValidationError) or: [(e isKindOf: PBNotSupportedError) or: [e isKindOf: PBUserError]])
+        ifFalse: [e pass].
+      e return: false].
+
+"rules.py atom_tally: { checked. violators } of the rule aConstraint of a relationship over every atom the end
+ anEnd of the owners aRecords ({ cell name. record } pairs) holds: each owner converted by aConvertBlock (value: record
+ value: cell name), each atom converted (aConvertBlock value: atom value: nil) and evaluated once (evaluateRule:...);
+ violators names the owner of each violating atom."
+PBConstraints class >> atomTally: aConstraint end: anEnd records: aRecords convert: aConvertBlock reader: aReader what: aWhat
+  | seen checked violators |
+  seen := OrderedCollection new.
+  checked := 0.
+  violators := OrderedCollection new.
+  aRecords do: [:pair |
+    (self endMembers: (aConvertBlock value: pair last value: pair first) element: anEnd reader: nil) do: [:member | | atom |
+      atom := member last.
+      (seen anySatisfy: [:s | s == atom]) ifFalse: [
+        seen addLast: atom.
+        checked := checked + 1.
+        (self evaluateRule: aConstraint record: (aConvertBlock value: atom value: nil) reader: aReader what: aWhat)
+          ifFalse: [violators addLast: pair first]]]].
+  ^ { checked. violators asArray }.

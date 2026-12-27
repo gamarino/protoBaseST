@@ -273,7 +273,9 @@ PBTxState >> _setLog: aLog writes: w mwrites: mw state: aSymbol
 
 "Runs once, on a fresh instance. aClaim is nil or the claim of the transaction (PBTransaction, the semantic operations
  section): { #operation. its token. its undo, a _PBNameMap of cell -> { written before. value then }. nil or the
- name of the exception class whose handler it waits for }, { #reads. the tokens of the reads that run }, or #ending."
+ name of the exception class whose handler it waits for. the run token of the thread that runs it. the undo of the
+ field versions it bound, a _PBNameMap of cell -> { bound before. version then } }, { #reads. the tokens of the
+ reads that run }, or #ending."
 PBTxState >> _setLog: aLog writes: w mwrites: mw state: aSymbol claim: aClaim
   state isNil ifFalse: [^ PBUserError signal: 'PBTxState is immutable'].
   (PBTxState states includes: aSymbol) ifFalse: [
@@ -496,10 +498,25 @@ PBTransaction >> semanticFieldVersion: aName
 
 "Store aRecord as the field version of the cell aName when the one stored is anExpected (nil: none stored),
  compared by identity; answer the one stored afterwards (rc6 set_semantic_field_version, transactions.py:3607,
- a compare-and-set). PBUserError when the transaction is not active."
+ a compare-and-set). PBUserError when the transaction is not active. Inside a semantic operation of this thread the
+ version bound before is remembered in the operation's claim, so the operation's undo restores it (rc6
+ _semantic_undo.versions; phase 5, Task 11)."
 PBTransaction >> setSemanticFieldVersion: aName expected: anExpected record: aRecord
-  | answer |
+  | answer mine |
   self _activeState.
+  mine := self _scopeToken.
+  (mine notNil and: [(mine at: 2) == #operation]) ifTrue: [
+    bookkeeping swap: [:st | | claim undo |
+      self _checkWrite: st.
+      claim := st claim.
+      undo := claim at: 6.
+      (undo includesKey: aName)
+        ifTrue: [st]
+        ifFalse: [| map had |
+          map := semanticVersions value.
+          had := map includesKey: aName.
+          st withClaim: { #operation. claim at: 2. claim at: 3. claim at: 4. claim at: 5.
+            undo _with: aName value: { had. had ifTrue: [map at: aName] ifFalse: [nil] } }]]].
   semanticVersions swap: [:map | | current |
     current := (map includesKey: aName) ifTrue: [map at: aName] ifFalse: [nil].
     current == anExpected
@@ -691,7 +708,7 @@ PBTransaction >> _semanticOperation: aBlock
       , '(decision P5-32)'].
   token := { self. #operation }.
   runner := self _runToken.
-  bookkeeping swap: [:st | (self _checkWrite: st) withClaim: { #operation. token. _PBNameMap empty. nil. runner }].
+  bookkeeping swap: [:st | (self _checkWrite: st) withClaim: { #operation. token. _PBNameMap empty. nil. runner. _PBNameMap empty }].
   ok := false.
   [[result := self _holding: token during: [| value |
       value := aBlock value.
@@ -714,12 +731,23 @@ PBTransaction >> _semanticOperation: aToken handling: aNameOrNil
   bookkeeping swap: [:st | | claim |
     claim := st claim.
     ((claim isKindOf: Array) and: [(claim at: 1) == #operation and: [(claim at: 2) == aToken]])
-      ifTrue: [st withClaim: { #operation. aToken. claim at: 3. aNameOrNil. claim at: 5 }]
+      ifTrue: [st withClaim: { #operation. aToken. claim at: 3. aNameOrNil. claim at: 5. claim at: 6 }]
       ifFalse: [st]].
 
 "End the operation aToken claimed, once, in one swap: undo its writes when isUndo, then release the claim. Nothing
- when it already ended (the error handler ended it before the ensure block runs)."
+ when it already ended (the error handler ended it before the ensure block runs). The field versions it bound are
+ restored first, while the claim still holds (no other thread binds one meanwhile: binding is a write of an
+ operation), as rc6's _semantic_undo.versions restores them."
 PBTransaction >> _endSemanticOperation: aToken undo: isUndo
+  | held |
+  held := bookkeeping value claim.
+  (isUndo and: [(held isKindOf: Array) and: [(held at: 1) == #operation and: [(held at: 2) == aToken]]]) ifTrue: [
+    (held at: 6) isEmpty ifFalse: [
+      semanticVersions swap: [:map | | out |
+        out := map.
+        (held at: 6) keysAndValuesDo: [:name :undo |
+          out := (undo at: 1) ifTrue: [out _with: name value: (undo at: 2)] ifFalse: [out _without: name]].
+        out]]].
   bookkeeping swap: [:st | | claim current |
     claim := st claim.
     ((claim isKindOf: Array) and: [(claim at: 1) == #operation and: [(claim at: 2) == aToken]])
@@ -749,18 +777,22 @@ PBTransaction >> _noteSemanticWrite: aName
         had := st mwrites includesKey: aName.
         st withClaim: { #operation. claim at: 2.
           undo _with: aName value: { had. had ifTrue: [st mwrites at: aName] ifFalse: [nil] }. claim at: 4.
-          claim at: 5 }]].
+          claim at: 5. claim at: 6 }]].
 
-"The cells the semantic operation this thread runs on the transaction wrote so far, in the order of their first write
- (rc6 semantic_changes); empty outside an operation."
-PBTransaction >> _semanticChanges
+"rc6 semantic_changes (transactions.py :3544): each cell the semantic operation this thread runs on the transaction
+ wrote so far, with its value before the operation in the transaction's view: { name. record or nil (absent) }, in
+ the order of the first write. The value a cell had in the base, when the operation's first write found no write of
+ the transaction, is read from the base without a precondition (rc6 _mutables.get_at). #() outside an operation."
+PBTransaction >> _semanticBefore
   | claim mine out |
   mine := self _scopeToken.
   (mine notNil and: [(mine at: 2) == #operation]) ifFalse: [^ #()].
   claim := bookkeeping value claim.
   ((claim isKindOf: Array) and: [(claim at: 1) == #operation and: [(claim at: 2) == mine]]) ifFalse: [^ #()].
   out := OrderedCollection new.
-  (claim at: 3) keysAndValuesDo: [:name :undo | out addLast: name].
+  (claim at: 3) keysAndValuesDo: [:name :undo | | previous |
+    previous := (undo at: 1) ifTrue: [undo at: 2] ifFalse: [self snapshotMutable: name].
+    out addLast: { name. previous == PBTxState missing ifTrue: [nil] ifFalse: [previous] }].
   ^ out asArray.
 
 "The cells the outermost operation aToken wrote join semanticTouched, in the order of their first write; the first
@@ -996,6 +1028,12 @@ PBTransaction >> catalogObject: aName
  is not active."
 PBTransaction >> setCatalogObject: aName to: anObject
   | parents |
+  "A catalog change staged inside a semantic operation would not be undone by the operation's undo, and the only user
+   code that runs inside one is an intent (or a handler of its warning): refused there, as installModule: is
+   (decision P5-38 (b); rc6 allows it and keeps it when the operation is undone)."
+  self _inSemanticOperation ifTrue: [
+    ^ PBUserError signal: 'Cannot set a catalog object inside a semantic operation of the transaction (a running '
+      , 'intent); set it before or after the operation'].
   PBSemanticWriteGate check: #setCatalogObject in: nil for: nil.
   PBModuleDeclaration _checkName: aName what: 'A registry name'.
   (anObject isClassObject not and: [anObject class == PBObject]) ifFalse: [

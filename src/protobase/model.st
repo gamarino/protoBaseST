@@ -379,7 +379,8 @@ PBBoundIntent >> bind: aPBCall
 "Binds aPBCall, then invokes the intent through the session the version was read by (rc6 BoundIntent.__call__,
  entities.py:742: _arguments, then session.invoke): PBSemanticSession >> invoke:on:with:, so a version a snapshot's
  session read is rc6's read-only PBUserError, and one a transaction's session read passes the write gate under
- #invoke with the features its type reaches (PBSemanticWriteGate, semgate.st; refused until phase 5, Task 11)."
+ #invoke with the features its type reaches (PBSemanticWriteGate, semgate.st), then runs it (intents.st; phase 5,
+ Task 11). Called while an intent runs on this thread, it runs as an operation nested in the running one."
 PBBoundIntent >> invoke: aPBCall
   self bind: aPBCall.
   ^ version _reader session invoke: intent name on: version with: aPBCall.
