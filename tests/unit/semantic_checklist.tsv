@@ -525,9 +525,9 @@ test_semantic_value_types.py::test_an_install_of_this_revision_marks_its_module_
 test_semantic_value_types.py::test_a_record_that_carries_a_value_type_marker_is_version_8	ported	tests/conformance/rc6_record_writers.st	rc6 test_a_record_that_carries_a_value_type_marker_is_version_8
 test_semantic_value_types.py::test_the_markers_agree_with_the_format	ported	tests/conformance/rc6_record_writers.st	rc6 test_the_markers_agree_with_the_format
 test_semantic_intents.py::test_the_session_writes_the_plain_workloads_bytes	deferred	11	intents and semantic operations on the cell path write and commit
-test_semantic_intents.py::test_two_orders_for_one_customer_conflict_on_the_cell_and_run_retries	deferred	11	intents and semantic operations on the cell path write and commit
-test_semantic_intents.py::test_reading_a_changed_cell_conflicts	deferred	11	intents and semantic operations on the cell path write and commit
-test_semantic_intents.py::test_navigating_a_many_end_conflicts_when_the_collection_changed	deferred	11	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_two_orders_for_one_customer_conflict_on_the_cell_and_run_retries	ported	tests/unit/intents_run.st	rc6 test_two_orders_for_one_customer_conflict_on_the_cell_and_run_retries: every step answers or refuses as rc6's does
+test_semantic_intents.py::test_reading_a_changed_cell_conflicts	ported	tests/unit/intents_run.st	rc6 test_reading_a_changed_cell_conflicts: every step answers or refuses as rc6's does
+test_semantic_intents.py::test_navigating_a_many_end_conflicts_when_the_collection_changed	ported	tests/unit/intents_run.st	rc6 test_navigating_a_many_end_conflicts_when_the_collection_changed: every step answers or refuses as rc6's does
 test_semantic_intents.py::test_an_intent_creates_inside_a_transaction	ported	tests/unit/intents_run.st	rc6 test_an_intent_creates_inside_a_transaction: follow_up creates an order of the same customer through its context
 test_semantic_intents.py::test_add_line_super_chain_runs_once_per_module	ported	tests/unit/intents_run.st	rc6 test_add_line_super_chain_runs_once_per_module: the redefined add_line ran once per nested call, the earlier one through inherited:
 test_semantic_intents.py::test_confirm_returning_with_updates_the_target	ported	tests/unit/intents_run.st	rc6 test_confirm_returning_with_updates_the_target: every step answers or refuses as rc6's does
@@ -536,9 +536,9 @@ test_semantic_intents.py::test_session_writes_inside_an_intent_go_through_the_co
 test_semantic_intents.py::test_requires_is_decided_when_the_intent_is_called	ported	tests/unit/intents_run.st	rc6 test_requires_is_decided_when_the_intent_is_called: run: raises the requires error once, never retried
 test_semantic_intents.py::test_raw_access_to_a_cell_the_session_touched_is_allowed	deferred	11	intents and semantic operations on the cell path write and commit
 test_semantic_intents.py::test_member_iteration_waits_for_an_operation_in_progress	deferred	11	intents and semantic operations on the cell path write and commit
-test_semantic_intents.py::test_a_concurrent_unlink_conflicts_and_the_retry_decides_on_the_new_state	deferred	11	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_a_concurrent_unlink_conflicts_and_the_retry_decides_on_the_new_state	ported	tests/unit/intents_run.st	rc6 test_a_concurrent_unlink_conflicts_and_the_retry_decides_on_the_new_state: every step answers or refuses as rc6's does
 test_semantic_intents.py::test_the_first_registry_build_of_a_transaction_holds_no_transaction_lock	deferred	11	intents and semantic operations on the cell path write and commit
-test_semantic_intents.py::test_a_catalog_root_change_during_a_transaction_conflicts	deferred	11	intents and semantic operations on the cell path write and commit
+test_semantic_intents.py::test_a_catalog_root_change_during_a_transaction_conflicts	ported	tests/unit/intents_run.st	rc6 test_a_catalog_root_change_during_a_transaction_conflicts: every step answers or refuses as rc6's does
 test_semantic_intents.py::test_an_intent_named_like_a_primitive_is_refused	ported	tests/unit/declarations.st	an intent named as a session primitive is refused
 test_semantic_history_verifier.py::test_verifier_finds_a_planted_violation	deferred	18	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness
 test_semantic_history_verifier.py::test_verifier_finds_an_aggregate_mismatch	deferred	18	the concurrency experiment of semantic writes: its history verifier, reconciliation and harness

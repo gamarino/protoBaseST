@@ -1,4 +1,4 @@
-"EXPECT: ok 25"
+"EXPECT: ok 31"
 "Intents run, and the enforced invariants of the operations they make (phase 5, Task 11; proto_db v2.0.0rc6
  semantic/entities.py Operations.invoke :2113, _check_requires :2136, SessionContext :769, _check_operation :2170;
  semantic/classes.py _invoke :454, IntentContext :368; semantic/session.py invoke :745, _writing :175;
@@ -104,6 +104,18 @@ c that: 'rc6 test_invoke_runs_the_intent_with_its_context: every step answers or
   is: (caseOf value: 'invoke_runs_the_intent_with_its_context') equals: #().
 c that: 'rc6 test_subclass_intent_super_reaches_the_supertype_implementation: every step answers or refuses as rc6''s does'
   is: (caseOf value: 'subclass_intent_super_reaches_the_supertype') equals: #().
+c that: 'rc6 test_two_orders_for_one_customer_conflict_on_the_cell_and_run_retries: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'two_orders_for_one_customer_conflict_on_the_cell') equals: #().
+c that: 'rc6 test_reading_a_changed_cell_conflicts: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'reading_a_changed_cell_conflicts') equals: #().
+c that: 'rc6 test_navigating_a_many_end_conflicts_when_the_collection_changed: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'navigating_a_many_end_conflicts_when_the_collection_changed') equals: #().
+c that: 'rc6 test_a_concurrent_unlink_conflicts_and_the_retry_decides_on_the_new_state: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'concurrent_unlink_conflicts_and_the_retry_decides_on_the_new_state') equals: #().
+c that: 'rc6 test_a_catalog_root_change_during_a_transaction_conflicts: every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'catalog_root_change_during_a_transaction_conflicts') equals: #().
+c that: 'the method-answer vector move_to when it runs (erp_model, rc6 examples/tutorial/erp_model.py): every step answers or refuses as rc6''s does'
+  is: (caseOf value: 'move_to_runs') equals: #().
 
 "=== the rules of a running intent (test-local module acme_intents) ==="
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/rules').

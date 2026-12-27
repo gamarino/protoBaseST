@@ -44,7 +44,8 @@ def _load_rc6_module(file_name: str) -> dict:
     """Import rc6's tests/unit/semantic_modules/<file_name>.py from the tag (git show, no file written) and answer the
     modules mapping of the registry modules it declares (each name -> that import path), as rc6's tests give their
     space tests.unit.semantic_modules.MAPPING. 'kit:<name>' is the demo module docs/kit/semantic/<name>.py of the
-    rc6 archive on the path (rc6 MAPPING maps acme_sales there); a list is the union of its members' mappings."""
+    rc6 archive on the path (rc6 MAPPING maps acme_sales there), 'tutorial:<name>' the tutorial's module
+    examples/tutorial/<name>.py; a list is the union of its members' mappings."""
     if isinstance(file_name, list):
         out = {}
         for each in file_name:
@@ -53,6 +54,9 @@ def _load_rc6_module(file_name: str) -> dict:
     if file_name.startswith("kit:"):
         name = file_name[len("kit:"):]
         return {name: f"docs.kit.semantic.{name}"}
+    if file_name.startswith("tutorial:"):           # the tutorial's module examples/tutorial/<name>.py
+        name = file_name[len("tutorial:"):]
+        return {name: f"examples.tutorial.{name}"}
     if file_name in sys.modules:
         return _MAPPINGS[file_name]
     source = subprocess.run(["git", "-C", os.environ["RC6_REPO"], "show",

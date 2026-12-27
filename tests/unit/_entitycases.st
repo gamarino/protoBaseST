@@ -24,6 +24,7 @@ Import from: '../fixtures/modules/entity_fixtures'.
 Import from: '../fixtures/modules/uml_fixtures'.
 Import from: '_acmefixtures'.
 Import from: 'protobase/modules/acme_sales'.
+Import from: 'protobase/modules/erp_model'.
 
 Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids'.
 
