@@ -23,6 +23,7 @@ Import from: '_rc6refusal'.
 Import from: '../fixtures/modules/entity_fixtures'.
 Import from: '../fixtures/modules/uml_fixtures'.
 Import from: '_acmefixtures'.
+Import from: 'protobase/modules/acme_sales'.
 
 Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions'.
 
@@ -189,6 +190,7 @@ EntityCases >> form: aValue
     ^ Dictionary new at: 'members' put: (aValue asArray collect: [:m | self form: m]); yourself].
   aValue == PBUnknown default ifTrue: [^ Dictionary new at: 'unknown' put: true; yourself].
   aValue == PBNoValue default ifTrue: [^ Dictionary new at: 'no_value' put: true; yourself].
+  aValue == PBMissing default ifTrue: [^ Dictionary new at: 'missing' put: true; yourself].
   aValue isInteger ifTrue: [^ aValue].
   (aValue isString and: [aValue isSymbol not]) ifTrue: [^ aValue].
   (aValue isKindOf: Decimal) ifTrue: [^ Dictionary new at: 'decimal' put: (PBSemanticJson toJson: aValue); yourself].
@@ -313,6 +315,25 @@ EntityCases >> step: aStep
       ifTrue: [answer at: 'members' put: ((answer at: 'members') asArray
         asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].
     ^ answer].
+  op = 'invoke' ifTrue: [| given selector call answer |
+    "an intent invoked through the session (invoke:on:with:) or through a version (a keyword message to it): the
+     first argument positional, the others by their keywords (S1's argument rule)"
+    given := self pairs: (aStep at: 'with' ifAbsent: [#()]).
+    selector := given isEmpty
+      ifTrue: [#value]
+      ifFalse: [('value:' , (String new: 0) , ('' join: (given allButFirst collect: [:a | a key , ':']))) asSymbol].
+    call := PBCall selector: selector arguments: (given collect: [:a | a value]) asArray.
+    answer := (aStep at: 'via' ifAbsent: [nil]) = 'version'
+      ifTrue: [| version |
+        version := (PBEntityReader on: s) versionAt: (self cellOf: (aStep at: 'target')).
+        given isEmpty
+          ifTrue: [(version perform: (aStep at: 'intent') asSymbol) value]
+          ifFalse: [version perform: ((aStep at: 'intent') , ':' , ('' join: (given allButFirst collect: [:a | a key , ':']))) asSymbol
+            withArguments: (given collect: [:a | a value]) asArray]]
+      ifFalse: [s invoke: (aStep at: 'intent') on: (self entity: (aStep at: 'target')) with: call].
+    (aStep includesKey: 'label') ifTrue: [
+      labels add: (aStep at: 'label') -> ((answer isKindOf: PBEntityVersion) ifTrue: [answer entity name] ifFalse: [answer name])].
+    ^ self form: answer].
   op = 'cells' ifTrue: [^ tr mutableNames size].
   op = 'commit' ifTrue: [tr commit. ^ 'committed'].
   op = 'report' ifTrue: [tr setRootObject: 'report' value: (tr newObject: { 'done' -> true }). ^ nil].
@@ -400,5 +421,10 @@ EntityCases >> _outcomeOf: aStep
               at: 'meaning' put: e meaning;
               at: 'entity' put: (e entity isNil ifTrue: [nil] ifFalse: [self text: e entity]);
               at: 'values' put: ((e values keys asArray collect: [:k | k asString]) asSortedCollection: [:x :y | x <= y]) asArray;
-              yourself)].
+              yourself).
+            (aStep at: 'forms' ifAbsent: [false]) == true ifTrue: [| forms |
+              "the values the error carries, by their forms (a step that asks for them)"
+              forms := Dictionary new.
+              e values keysAndValuesDo: [:k :v | forms at: k asString put: (self form: v)].
+              (out at: 'constraint') at: 'forms' put: forms]].
         e return: out].

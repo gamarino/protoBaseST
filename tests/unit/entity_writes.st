@@ -33,18 +33,19 @@ scratch asFileReference ensureCreateDirectory.
 tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/entity-writes.XXXXXX' }) output trimSeparators.
 cases := '../fixtures/entity_write_cases.json'.
 
-"=== the gate: a write that reaches a feature a later task enables is refused with its text (P5-2) ==="
+"=== the gate: a write that reaches a feature a later task enables is refused with its text (P5-2); the invariants
+ are enabled since Task 11 ==="
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/gate').
 [db := space newDatabase: 'erp'.
  db run: [:t | t installModule: 'erp_model'].
  tr := db newTransaction.
  s := tr semanticSession.
- c that: 'create of an erp.Opportunity, whose type declares an enforced invariant, is refused with the text of the feature invariants (Task 11)'
+ c that: 'create of an erp.Opportunity, whose type declares an enforced invariant, passes the gate since Task 11 enabled #invariants: its refusal is the operation''s own, rc6''s text'
    is: (refusal value: [s create: 'erp.Opportunity' with: { 'title' -> 'Deal' }])
-   equals: { #PBNotSupportedError. PBSemanticWriteGate textOf: #(#invariants) }.
- c that: 'create of an erp.User, which reaches the invariant through its ends, is refused with the same text'
+   equals: { #PBConstraintError. 'create(''erp.Opportunity''): ''erp.Opportunity'' has the required fields [''number'', ''amount''] with no value; required fields are given at creation' }.
+ c that: 'create of an erp.User, which reaches the invariant through its ends, passes the gate too'
    is: (refusal value: [s create: 'erp.User' with: { 'name' -> 'ann' }])
-   equals: { #PBNotSupportedError. PBSemanticWriteGate textOf: #(#invariants) }.
+   equals: { #PBConstraintError. 'create(''erp.User''): ''erp.User'' has the required fields [''login''] with no value; required fields are given at creation' }.
  c that: 'reclassify:as: stays refused with its operation''s text (Task 14)'
    is: (refusal value: [s reclassify: (PBMutableObject name: 'erp.User#00000000000000000000000000000000') as: 'erp.User'])
    equals: { #PBNotSupportedError. PBSemanticWriteGate textOf: #reclassify }.

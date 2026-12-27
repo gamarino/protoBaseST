@@ -84,11 +84,12 @@ c that: 'the gate text names the rc6 check and the task that ports it (F21)'
 c that: 'the gate text of a key left refused at release gives its reason instead (F21, Task 19)'
   is: (PBNotSupportedError semanticGateText: 'a check' task: 'it is a deviation (docs/deviations.md)')
   equals: 'This write is checked by the semantic layer in proto_db (a check); protoBaseST refuses it: it is a deviation (docs/deviations.md)'.
-c that: 'every key of the table is refused but the operations Tasks 7, 9 and 10 enabled (installModule, setCatalogObject; create, update, link, unlink; relate, unrelate, supersede) and the features Tasks 9 and 10 enabled (maintainedAggregate; keys, periods, identity, lineage, endIndex)'
+c that: 'every key of the table is refused but the operations Tasks 7, 9, 10 and 11 enabled (installModule, setCatalogObject; create, update, link, unlink; relate, unrelate, supersede; invoke) and the features Tasks 9, 10 and 11 enabled (maintainedAggregate; keys, periods, identity, lineage, endIndex; invariants, relationshipInvariants, versionBinding)'
   is: (((table reject: [:row | (row at: 2) == #refused]) collect: [:row | PBSemanticWriteGate keyName: row first]) asArray
     asSortedCollection: [:x :y | x <= y]) asArray
-  equals: (((opTasks select: [:a | #(7 9 10) includes: a value]) collect: [:a | a key]) asArray
-    , #('feature maintainedAggregate' 'feature keys' 'feature periods' 'feature identity' 'feature lineage' 'feature endIndex')
+  equals: (((opTasks select: [:a | #(7 9 10 11) includes: a value]) collect: [:a | a key]) asArray
+    , #('feature maintainedAggregate' 'feature keys' 'feature periods' 'feature identity' 'feature lineage' 'feature endIndex'
+      'feature invariants' 'feature relationshipInvariants' 'feature versionBinding')
     asSortedCollection: [:x :y | x <= y]) asArray.
 c that: 'every row names its rc6 check by path and line, and its key once'
   is: { (table reject: [:row | ((row at: 3) isString and: [(row at: 3) includesSubstring: '.py:'])]) size.
@@ -293,13 +294,16 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
    c that: 'the S5-W write ' , case key asString , ' is refused through its public selector with the table''s text, naming its task'
      is: { gated. (gated last includesSubstring: 'Task ' , ((rowOf value: case key) at: 4) printString , ',') }
      equals: { gate value: case key. true }].
- c that: 'Task 10''s writes, enabled: relate of a membership missing a role is refused as rc6 refuses it; unrelate and supersede of an opportunity reach its enforced invariants (Task 11)'
+ c that: 'Task 10''s writes, enabled: relate of a membership missing a role, unrelate of an entity and supersede of a type without a period are refused as rc6 refuses them (the invariants they reach are enabled by Task 11)'
    is: (#(#relate #unrelate #supersede) collect: [:k | refusal value: (cases detect: [:a | a key == k]) value])
    equals: { { #PBValidationError. 'relate(''erp.Membership''): every role of a relationship is given; [''group''] are missing' }.
-     gate value: #(#invariants). gate value: #(#invariants) }.
- c that: 'Task 9''s writes, enabled, reach erp''s enforced invariants: each is refused with the feature''s text, naming Task 11'
+     { #PBValidationError. 'unrelate: ' , (PBStatements repr: cell) , ' is an entity, not a relationship atom' }.
+     { #PBValidationError. 'supersede: ''erp.Opportunity'' has no period, so nothing of it starts or ends in the world; declare __validity__ = Validity(...) on it, or change it with update' } }.
+ c that: 'Task 9''s writes, enabled, pass erp''s enforced invariants (Task 11): create, update and unlink run, link of an end already linked is refused as rc6 refuses it'
    is: (#(#create #update #link #unlink) collect: [:k | refusal value: (cases detect: [:a | a key == k]) value])
-   equals: ((1 to: 4) collect: [:i | gate value: #(#invariants)]) asArray.
+   equals: { 'no error'. 'no error'.
+     { #PBValidationError. 'link(' , (PBStatements repr: cell) , ', ''owner''): the end ''owner'' of ''erp.Opportunity'' is linked to ' , (PBStatements repr: ann name) , '; unlink it first' }.
+     'no error' }.
  "Task 7's and Task 8's keys: an install of a module the stored catalog lacks writes the semantic catalog (rc6
   merged_model answers a model): it passes the gate, composes at the call and is pending (Task 8 retired F11's
   refusal; the transaction's session reads the catalog its commit would write). A catalog update passes the gate
@@ -314,10 +318,12 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
  variants := {
    #proposeExtension -> [s proposeExtensionOf: 'erp.Person' elements: #() entity: nil module: 'm'].
    #proposeType -> [s proposeType: 'erp.Partner' supertypes: #() elements: #() entity: nil module: 'm'].
-   #promote -> [s promote: 'erp.Opportunity.probability_range' reason: 'audited' to: nil].
-   #invoke -> [s invoke: 'move_to' on: deal with: (PBCall selector: #value arguments: #())] }.
+   #promote -> [s promote: 'erp.Opportunity.probability_range' reason: 'audited' to: nil] }.
  c that: 'their other spellings are refused under the same keys'
-   is: (variants collect: [:case | (refusal value: case value) = (gate value: case key)]) asArray equals: #(true true true true).
+   is: (variants collect: [:case | (refusal value: case value) = (gate value: case key)]) asArray equals: #(true true true).
+ c that: 'invoke:on:with:, enabled (Task 11), binds as rc6 binds: a call without the stage is refused with rc6''s text'
+   is: (refusal value: [s invoke: 'move_to' on: deal with: (PBCall selector: #value arguments: #())])
+   equals: { #PBValidationError. 'Intent ''move_to'': missing a required argument: ''stage''' }.
  c that: 'propose of every statement kind is refused with the text of its (operation, kind) key'
    is: (kinds reject: [:k | (refusal value: [s propose: k about: 'erp.Person' value: 'v']) = (gate value: { #propose. k })]) asArray
    equals: #().
@@ -342,7 +348,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
    is: (refusal value: [snap semanticSession create: 'erp.Person' with: { 'name' -> 'Kim' }])
    equals: { #PBUserError. 'A semantic session over Snapshot(''erp'', version=' , snap version printString
      , ') is read-only; write in a transaction (Database.new_transaction)' }.
- "=== the invocation of an intent (P3-37): it binds, then the gate refuses it under #invoke ==="
+ "=== the invocation of an intent (P3-37): it binds, then it runs through the session that read the version (Task 11) ==="
  deal := snap model entityAt: cell.
  c that: 'the opportunity reads through a session over a snapshot' is: { deal stage. deal title } equals: #('lead' 'ERP licences').
  c that: 'invoking an intent binds first, as rc6 binds (a call that does not bind is refused with rc6''s text)'
@@ -352,9 +358,9 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
    equals: { #PBUserError. 'A semantic session over Snapshot(''erp'', version=' , snap version printString
      , ') is read-only; write in a transaction (Database.new_transaction)' }.
  tr := db newTransaction.
- c that: 'invoking an intent of a version a transaction''s session read is refused under #invoke, with the table''s text'
-   is: (refusal value: [(tr model entityAt: cell) move_to invoke: (PBCall selector: #value: arguments: #('won'))])
-   equals: (gate value: #invoke).
+ c that: 'invoking an intent of a version a transaction''s session read runs it (Task 11): move_to answers the target''s current version, its stage changed'
+   is: ((tr model entityAt: cell) move_to invoke: (PBCall selector: #value: arguments: #('won'))) stage
+   equals: 'won'.
  tr abort.
  c that: 'nothing of the gated writes was saved: every segment is byte-identical, none was added'
    is: segmentBytes value = before equals: true.

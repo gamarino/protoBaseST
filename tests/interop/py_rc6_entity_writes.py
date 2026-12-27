@@ -36,14 +36,23 @@ from proto_db.errors import ProtoConflictError, ProtoConstraintError, ProtoDBErr
 from proto_db.storage.memory import MemoryStorage
 from proto_db.semantic import semantic
 from proto_db.semantic.entities import Members, Version
-from proto_db.values import NO_VALUE, UNKNOWN, MutableObject
+from proto_db.values import MISSING, NO_VALUE, UNKNOWN, MutableObject
 from proto_db.collections.lists import List
 
 
 def _load_rc6_module(file_name: str) -> dict:
     """Import rc6's tests/unit/semantic_modules/<file_name>.py from the tag (git show, no file written) and answer the
     modules mapping of the registry modules it declares (each name -> that import path), as rc6's tests give their
-    space tests.unit.semantic_modules.MAPPING."""
+    space tests.unit.semantic_modules.MAPPING. 'kit:<name>' is the demo module docs/kit/semantic/<name>.py of the
+    rc6 archive on the path (rc6 MAPPING maps acme_sales there); a list is the union of its members' mappings."""
+    if isinstance(file_name, list):
+        out = {}
+        for each in file_name:
+            out.update(_load_rc6_module(each))
+        return out
+    if file_name.startswith("kit:"):
+        name = file_name[len("kit:"):]
+        return {name: f"docs.kit.semantic.{name}"}
     if file_name in sys.modules:
         return _MAPPINGS[file_name]
     source = subprocess.run(["git", "-C", os.environ["RC6_REPO"], "show",
@@ -128,6 +137,8 @@ class Case:
             return {"members": [self.form(member) for member in value]}
         if value is UNKNOWN:
             return {"unknown": True}
+        if value is MISSING:
+            return {"missing": True}
         if value is NO_VALUE:
             return {"no_value": True}
         if value is None or isinstance(value, (bool, int, str)):
@@ -212,6 +223,17 @@ class Case:
                 # the members of an unordered end, in label order (a set's order is its hash order: never compared)
                 answer["members"].sort(key=lambda member: json.dumps(member, sort_keys=True))
             return answer
+        if op == "invoke":
+            # an intent invoked through the session (session.invoke) or through a version (getattr(version, intent));
+            # "with" holds its arguments by parameter name, the first parameter first (ST's positional argument)
+            arguments = {name: self.value(v) for name, v in step.get("with", [])}
+            if step.get("via") == "version":
+                answer = getattr(s.get(self.entity(step["target"])), step["intent"])(**arguments)
+            else:
+                answer = s.invoke(self.entity(step["target"]), step["intent"], **arguments)
+            if "label" in step:
+                self.labels[step["label"]] = answer.entity.name if isinstance(answer, Version) else answer.name
+            return self.form(answer)
         if op == "cells":
             return len(tr.mutable_names())
         if op == "commit":
@@ -288,6 +310,9 @@ class Case:
                     outcome["constraint"] = {"constraint": error.constraint, "meaning": error.meaning,
                                              "entity": None if error.entity is None else self.text(error.entity),
                                              "values": sorted(error.values)}
+                    if step.get("forms"):
+                        # the values the error carries, by their forms (a step that asks for them)
+                        outcome["constraint"]["forms"] = {name: self.form(v) for name, v in error.values.items()}
                 outcomes.append(outcome)
         return outcomes
 

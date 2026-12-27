@@ -1,4 +1,4 @@
-"EXPECT: ok 15"
+"EXPECT: ok 22"
 "The relationship writes of phase 5, Task 10: relate:with: and unrelate:with: of a semantic session over a
  transaction, the end indexes they and the entity writes keep (a member attribute index, a maintained key re-keyed by
  link and update), the relationship keys and periods checked, the identity install audit (proto_db v2.0.0rc6
@@ -34,42 +34,70 @@ c that: 'the gate enables relate, unrelate, supersede and the features keys, per
   is: (#(#relate #unrelate #supersede #(#keys) #(#periods) #(#identity) #(#lineage) #(#endIndex)) collect: [:key |
     ((PBSemanticWriteGate rowOf: key in: PBSemanticWriteGate table) at: 2)])
   equals: #(#enabled #enabled #enabled #enabled #enabled #enabled #enabled #enabled).
-c that: 'the version binding, the invariants and the relationship invariants stay refused (Task 11)'
+c that: 'the version binding, the invariants and the relationship invariants are enabled by Task 11'
   is: (#(#(#versionBinding) #(#invariants) #(#relationshipInvariants)) collect: [:key |
     ((PBSemanticWriteGate rowOf: key in: PBSemanticWriteGate table) at: 2) == #enabled])
-  equals: #(false false false).
+  equals: #(true true true).
 
-"=== decision P5-33: an atom of a relationship that gains an enforced invariant is refused, never written unchecked:
- relate under the gate, the install audit over stored atoms, and the commit that adds an atom before the install of
- the invariant in the same transaction (check_relationship_invariants, Task 11's evaluation) ==="
+"=== rc6 test_semantic_relationship_rules.py, the four install rows decision P5-33 re-deferred to Task 11: an atom of
+ a relationship that gains a structural invariant is never written unchecked: relate checks it (check_atom), the
+ install audit evaluates it over the stored atoms (_audit_atoms), and the commit checks an atom related before the
+ install in the same transaction (check_relationship_invariants). The expected values are the rc6 tests' own
+ assertions. ==="
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/rules').
-[| g d |
+[| g d related installed |
  db := space newDatabase: 'rel'.
  db run: [:t | t installModule: 'acme_rel_base'].
+ db run: [:t | | ss |
+   ss := t semanticSession.
+   g := ss create: 'acme.rel.Good' with: { 'name' -> 'g' }.
+   d := ss create: 'acme.rel.Depot' with: { 'name' -> 'd' }].
+ related := [:qty | db run: [:t | t semanticSession relate: 'acme.rel.Lot' with: { 'good' -> g. 'depot' -> d. 'qty' -> qty }]].
+ installed := [(db newTransaction installedModules includes: 'acme_rel_positive')].
  tr := db newTransaction.
- s := tr semanticSession.
- g := s create: 'acme.rel.Good' with: { 'name' -> 'g' }.
- d := s create: 'acme.rel.Depot' with: { 'name' -> 'd' }.
- s relate: 'acme.rel.Lot' with: { 'good' -> g. 'depot' -> d. 'qty' -> 0 }.
- c that: 'an atom related before the install of acme_rel_positive in the same transaction: the install passes (nothing stored), its commit is refused with the text of relationshipInvariants'
-   is: { refusal value: [tr installModule: 'acme_rel_positive']. refusal value: [tr commit] }
-   equals: { 'no error'. { #PBNotSupportedError. PBSemanticWriteGate textOf: #(#relationshipInvariants) } }.
+ tr semanticSession relate: 'acme.rel.Lot' with: { 'good' -> g. 'depot' -> d. 'qty' -> 0 }.
+ tr installModule: 'acme_rel_positive'.
+ c that: 'rc6 test_an_atom_related_before_the_install_in_its_transaction_meets_the_added_invariant: relate then install, the commit is refused naming positive_lot'
+   is: ([tr commit. nil] on: PBConstraintError do: [:e | e return: e constraint]) equals: 'positive_lot'.
+ c that: 'rc6 test_an_atom_related_before_the_install_in_its_transaction_meets_the_added_invariant: the refused install is not installed'
+   is: installed value equals: false.
+ c that: 'rc6 test_an_atom_related_before_the_install_in_its_transaction_meets_the_added_invariant: install then relate is refused (ProtoConstraintError)'
+   is: (refusal value: [db run: [:t | t installModule: 'acme_rel_positive'.
+     t semanticSession relate: 'acme.rel.Lot' with: { 'good' -> g. 'depot' -> d. 'qty' -> 0 }]]) first
+   equals: #PBConstraintError.
+ related value: 0.
+ related value: 3.
+ c that: 'rc6 test_an_install_adding_a_structural_invariant_over_violating_atoms_is_refused: 1 stored atom does not satisfy the structural invariant positive_lot'
+   is: ([:r | { r first. (r last includesSubstring: '1 stored atom does not satisfy').
+       (r last includesSubstring: 'the structural invariant ''positive_lot''') }]
+     value: (refusal value: [db run: [:t | t installModule: 'acme_rel_positive']]))
+   equals: #(#PBValidationError true true).
+ c that: 'rc6 test_an_install_adding_a_structural_invariant_over_violating_atoms_is_refused: not installed'
+   is: installed value equals: false.
+ db run: [:t | t semanticSession unrelate: 'acme.rel.Lot' with: { 'good' -> g. 'depot' -> d. 'qty' -> 0 }].
+ db run: [:t | t installModule: 'acme_rel_positive'].
+ c that: 'rc6 test_an_install_adding_a_structural_invariant_over_conforming_atoms_is_accepted: installed once the violating atom is unrelated'
+   is: installed value equals: true.
+ c that: 'rc6 test_an_install_adding_a_structural_invariant_over_conforming_atoms_is_accepted: a violating relate is then refused (ProtoConstraintError)'
+   is: (refusal value: [related value: 0]) first equals: #PBConstraintError]
+  ensure: [space close].
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/rules-race').
+[| g d installing |
+ db := space newDatabase: 'rel'.
+ db run: [:t | t installModule: 'acme_rel_base'].
  db run: [:t | | ss |
    ss := t semanticSession.
    g := ss create: 'acme.rel.Good' with: { 'name' -> 'g' }.
    d := ss create: 'acme.rel.Depot' with: { 'name' -> 'd' }.
-   ss relate: 'acme.rel.Lot' with: { 'good' -> g. 'depot' -> d. 'qty' -> 0 }].
- c that: 'the install of acme_rel_positive over a stored atom, and relate once it is installed, are refused under the gate (Task 11)'
-   is: { refusal value: [db run: [:t | t installModule: 'acme_rel_positive']].
-     refusal value: [| other |
-       other := space newDatabase: 'rel2'.
-       other run: [:t | t installModule: 'acme_rel_positive'].
-       other run: [:t | | ss |
-         ss := t semanticSession.
-         ss relate: 'acme.rel.Lot' with: { 'good' -> (ss create: 'acme.rel.Good' with: { 'name' -> 'g' }).
-           'depot' -> (ss create: 'acme.rel.Depot' with: { 'name' -> 'd' }). 'qty' -> 1 }]] }
-   equals: { { #PBNotSupportedError. PBSemanticWriteGate textOf: #(#relationshipInvariants) }.
-     { #PBNotSupportedError. PBSemanticWriteGate textOf: #(#invariants) } }]
+   ss relate: 'acme.rel.Lot' with: { 'good' -> g. 'depot' -> d. 'qty' -> 3 }].
+ installing := db newTransaction.
+ installing installModule: 'acme_rel_positive'.
+ db run: [:t | t semanticSession relate: 'acme.rel.Lot' with: { 'good' -> g. 'depot' -> d. 'qty' -> 0 }].
+ c that: 'rc6 test_a_concurrent_violating_relate_conflicts_the_install: the install''s commit conflicts'
+   is: (refusal value: [installing commit]) first equals: #PBConflictError.
+ c that: 'rc6 test_a_concurrent_violating_relate_conflicts_the_install: its retry is refused, 1 stored atom'
+   is: ((refusal value: [db run: [:t | t installModule: 'acme_rel_positive']]) last includesSubstring: '1 stored atom')
+   equals: true]
   ensure: [space close].
 
 "=== rc6 test_semantic_relations.py test_a_maintained_key_through_an_entity_role_is_rekeyed_by_link_and_update: a

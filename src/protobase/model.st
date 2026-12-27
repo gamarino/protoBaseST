@@ -385,5 +385,9 @@ PBBoundIntent >> invoke: aPBCall
   self bind: aPBCall.
   ^ version _reader session invoke: intent name on: version with: aPBCall.
 
+"An intent of no parameter run (aVersion confirm value): invoke: of the unary call."
+PBBoundIntent >> value
+  ^ self invoke: (PBCall selector: #value arguments: #()).
+
 PBBoundIntent >> printOn: aStream
   aStream nextPutAll: 'PBBoundIntent('; print: intent name; nextPutAll: ' of '; print: version; nextPut: $).
