@@ -72,12 +72,17 @@ mutables, the statements root's items and every set's elements in the order of t
 is first given a colour by refinement over the file (``IdCanon``: its kind, then, for a fixed number of rounds, the
 digests of the containers around each of its places with the ids in them replaced by their colours), and the file is
 then walked in a canonical order, an object's members by their keys and values with the ids coloured, and the items
-of two kinds of lists in the order of their digests: a list of ``[key, value]`` pairs whose every key holds an id (a
-map keyed by ids, which a writer lists by key) and the ``elements`` of a ``proto_db.collections.Set``; every other
-list keeps its order, which is data. The ids are ranked by first appearance in that walk. Nothing else is mapped: a commit
-time, which P5-3 names, appears neither in the recorder's answers nor in the verifier's dump of the write scenarios
-(measured in Task 2), so a datetime is data and is compared as it is. ``--map-ids`` is for two runs of one scenario;
-the replay of one space never takes it (its ids are the same on both sides).
+of the unordered lists in the order of their digests. The unordered lists are known by their place, never by their
+shape (fix round 2): the ``elements`` of a ``proto_db.collections.Set``, the ``items`` of a
+``proto_db.collections.Dictionary`` (key-ordered in rc6: its order follows its keys, which may be ids), and in a
+verifier dump each database's ``mutables``; every other list keeps its order, which is data (a
+``proto_db.collections.List`` of ``[id, value]`` pairs, or rows, in another order differ). The ids are ranked by
+first appearance in that walk. Ids that no colour tells apart (a symmetric structure) are told apart by
+individualisation and refinement, the mapping being the least of the walks that every such choice gives
+(``IdCanon``; bounded by ``MAX_LEAVES``, past which a NOTE says a DIFF may come from the mapping). Nothing else is
+mapped: a commit time, which P5-3 names, appears neither in the recorder's answers nor in the verifier's dump of the
+write scenarios (measured in Task 2), so a datetime is data and is compared as it is. ``--map-ids`` is for two runs
+of one scenario; the replay of one space never takes it (its ids are the same on both sides).
 
 ``--labels FILE`` holds one label per EXPECTED entry (one per line) that names it in the messages (the replay
 driver gives the space, the source and the call of each record).
@@ -367,45 +372,50 @@ def _lines(path: str) -> list:
 
 # -- the id mapping (--map-ids) -------------------------------------------------------------------------------------
 
-STATEMENT_ID = re.compile(r"stmt#[0-9a-f]{32}")
-CELL_NAME = re.compile(r"([A-Za-z_][A-Za-z0-9_.]*)#([0-9a-f]{32})")
 ID_KEYS = {"ref": "ref", "origin": "origin"}
 
 
-def _key_text(element):
-    """The key of a map entry as a dump or an answer lists it (``[key, value]``, the key a string or ``{"str": key}``),
-    or ``None``."""
-    if not (isinstance(element, list) and len(element) == 2):
-        return None
-    key = element[0]
-    if isinstance(key, dict) and len(key) == 1 and isinstance(key.get("str"), str):
-        key = key["str"]
-    return key if isinstance(key, str) else None
+#: The collections a dump lists in an order that is no data, each with the member that lists them: a set's
+#: ``elements`` (walked by their hashes, which follow the ids) and a dictionary's ``items`` (rc6's ``Dictionary`` is
+#: key-ordered: its order is a function of its keys, which may be ids, as the statements root's and the notes' are).
+UNORDERED_COLLECTIONS = {"proto_db.collections.Set": "elements", "proto_db.collections.Dictionary": "items"}
 
 
-#: The collection whose ``elements`` a dump lists in an order that is no data: a set's (walked by its elements'
-#: hashes, which follow the ids).
-UNORDERED_COLLECTIONS = ("proto_db.collections.Set",)
+def unordered_lists(entries: list) -> set:
+    """The lists of ``entries`` (as ``id()`` of each) whose order is no data, found by their place and never by their
+    shape (fix round 2): the members ``UNORDERED_COLLECTIONS`` names, and in a verifier dump (an entry with
+    ``databases``) each database's ``mutables`` (listed by cell name). Every other list keeps its order, which is data
+    (a ``proto_db.collections.List``, a tuple, the rows of an answer)."""
+    found: set = set()
 
+    def walk(value) -> None:
+        if isinstance(value, dict):
+            member = UNORDERED_COLLECTIONS.get(value.get("collection"))
+            if member is not None and isinstance(value.get(member), list):
+                found.add(id(value[member]))
+            for item in value.values():
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
 
-def _unordered(parent: dict, key) -> bool:
-    return key == "elements" and parent.get("collection") in UNORDERED_COLLECTIONS
-
-
-def is_id_keyed(value: list) -> bool:
-    """Whether ``value`` lists the entries of a map keyed by ids: two or more ``[key, value]`` pairs whose every key
-    holds a statement id or a cell name. Such a list is in the order of its keys, so of the ids' values; its order
-    is no data (the order of a map's entries never is)."""
-    if len(value) < 2:
-        return False
-    keys = [_key_text(element) for element in value]
-    return all(k is not None and (STATEMENT_ID.search(k) or CELL_NAME.search(k)) for k in keys)
+    for entry in entries:
+        walk(entry)
+        databases = entry.get("databases") if isinstance(entry, dict) else None
+        if isinstance(databases, dict):
+            for database in databases.values():
+                if isinstance(database, dict) and isinstance(database.get("mutables"), list):
+                    found.add(id(database["mutables"]))
+    return found
 
 
 TOKEN = re.compile(r"stmt#[0-9a-f]{32}|[A-Za-z_][A-Za-z0-9_.]*#[0-9a-f]{32}")
 #: The rounds of colour refinement, always all of them (each round lets an id's colour see one more step of what
 #: surrounds it).
 ROUNDS = 4
+#: The most leaves the search over tied ids visits in one file; past it the mapping keeps the least form found and
+#: says so (a NOTE): still a bijection, so an EQUAL stays sound, but a DIFF may then come from the mapping.
+MAX_LEAVES = 256
 
 
 def _kind(token: str) -> str:
@@ -426,29 +436,31 @@ class IdCanon:
     Each id gets a colour by refinement: first its kind; then, round after round, its colour and the digests of the
     two containers around each place it stands (a cell's definition, ``[name, record]``, is the container of the
     container of its name; a statement's, ``[{"str": id}, record]``, likewise), each digest computed with the ids in
-    it replaced by their colours, the items of a set and of an id-keyed list in the order of their digests, for
-    ROUNDS rounds (always all: colours of two files compare only after as many rounds). The file is then walked, an object's members by key and the items
-    of a set or an id-keyed list in the order of their digests, and the ids are ranked by first appearance in that
-    walk. Two files equal but for their ids get equal walks, whatever the ids' values; ids that no colour tells apart
-    stand in places the walk cannot tell apart either."""
+    it replaced by their colours and the items of an unordered list (``unordered_lists``) in the order of their
+    digests, for ROUNDS rounds (always all: colours of two files compare only after as many rounds).
+
+    Ids that no colour tells apart (a symmetric structure) are told apart by individualisation and refinement: the
+    least tied colour is chosen, each of its ids in turn is given a colour of its own, the colours are refined again,
+    and so on until every id has its own colour (a leaf). At a leaf the file is walked, an object's members by key and
+    the items of an unordered list in the order of their digests, and the ids are ranked by first appearance in that
+    walk; the mapping is the leaf whose rewritten file serializes least. Every choice depends only on colours, so the
+    set of leaves, and the least of them, is the same for two files equal but for their ids. Ids whose exchange
+    leaves the file as it is (interchangeable ids, found once by trying the exchange) give equal leaves, so one of
+    them is tried for all; past MAX_LEAVES the search stops with the least leaf so far (``exhausted``)."""
 
     def __init__(self, entries: list):
         self.entries = entries
+        self.unordered = unordered_lists(entries)
         self.places: dict = {}                  # token -> [(parent, grandparent)] of each place it stands
         stack: list = []
         for entry in entries:
-            self._collect(entry, None, False, stack)
-        self.colour = {token: _kind(token) for token in self.places}
-        for _ in range(ROUNDS):             # always ROUNDS: colours of two files are comparable only after as many
-            self._memo = {}
-            colour = {}
-            for token, places in self.places.items():
-                around = sorted(self._node(*parent) + "/" + (self._node(*grand) if grand is not None else "")
-                                for parent, grand in places)
-                colour[token] = _digest(self.colour[token], *around)
-            self.colour = colour
-        self._memo = {}
+            self._collect(entry, None, stack)
+        self.leaves = 0
+        self.exhausted = False
         self.ranks: dict = {}
+        colour = self._refine({token: _kind(token) for token in self.places})
+        self.same = self._interchangeable(colour)
+        self.form, self.result = self._search(colour)
 
     # -- tokens ----------------------------------------------------------------------------------------------------
 
@@ -461,7 +473,7 @@ class IdCanon:
         grand = stack[-2] if len(stack) > 1 else None
         self.places.setdefault(token, []).append((parent, grand))
 
-    def _collect(self, value, key, unordered: bool, stack: list) -> None:
+    def _collect(self, value, key, stack: list) -> None:
         """Every place of every id; ``stack`` holds the containers around, each as ``_node`` takes it."""
         if key in ID_KEYS and value is not None:
             self._place(self._id_value(key, value), stack)
@@ -471,24 +483,36 @@ class IdCanon:
                 self._place(match.group(0), stack)
             return
         if isinstance(value, (list, dict)):
-            stack.append((value, None, unordered))
+            stack.append((value, None))
             if isinstance(value, list):
                 for item in value:
-                    self._collect(item, None, False, stack)
+                    self._collect(item, None, stack)
             else:
                 for k, item in value.items():
                     for match in TOKEN.finditer(k):
                         self._place(match.group(0), stack)
-                    self._collect(item, k, _unordered(value, k), stack)
+                    self._collect(item, k, stack)
             stack.pop()
 
-    # -- digests with the current colours --------------------------------------------------------------------------
+    # -- colours -----------------------------------------------------------------------------------------------------
+
+    def _refine(self, colour: dict) -> dict:
+        for _ in range(ROUNDS):             # always ROUNDS: colours of two files are comparable only after as many
+            self.colour, self._memo = colour, {}
+            colour = {}
+            for token, places in self.places.items():
+                around = sorted(self._node(*parent) + "/" + (self._node(*grand) if grand is not None else "")
+                                for parent, grand in places)
+                colour[token] = _digest(self.colour[token], *around)
+        self.colour, self._memo = colour, {}
+        return colour
 
     def _text(self, value: str) -> str:
         return TOKEN.sub(lambda m: "\x01" + self.colour[m.group(0)] + "\x01", value)
 
-    def _node(self, value, key=None, unordered=False) -> str:
-        memo = (id(value), key in ID_KEYS, unordered)
+    def _node(self, value, key=None) -> str:
+        """The digest of ``value`` with the current colours."""
+        memo = (id(value), key in ID_KEYS)
         found = self._memo.get(memo)
         if found is not None:
             return found[1]
@@ -498,16 +522,90 @@ class IdCanon:
             digest = _digest("s", self._text(value))
         elif isinstance(value, list):
             items = [self._node(item) for item in value]
-            if unordered or is_id_keyed(value):
+            if id(value) in self.unordered:
                 items.sort()
             digest = _digest("l", *items)
         elif isinstance(value, dict):
-            digest = _digest("d", *sorted(_digest(self._text(k), self._node(v, k, _unordered(value, k)))
-                                          for k, v in value.items()))
+            digest = _digest("d", *sorted(_digest(self._text(k), self._node(v, k)) for k, v in value.items()))
         else:
             digest = _digest("v", json.dumps(value))
         self._memo[memo] = (value, digest)      # the node is kept alive, so its id is not reused meanwhile
         return digest
+
+    @staticmethod
+    def _cells(colour: dict) -> dict:
+        cells: dict = {}
+        for token, c in colour.items():
+            cells.setdefault(c, []).append(token)
+        return {c: tokens for c, tokens in cells.items() if len(tokens) > 1}
+
+    # -- interchangeable ids ---------------------------------------------------------------------------------------
+
+    def _raw(self, value, swap: dict, key=None) -> str:
+        """``value`` serialized with the ids exchanged by ``swap`` and the unordered lists sorted: equal for two
+        files that are the same but for the order of those lists."""
+        if key in ID_KEYS and value is not None:
+            token = self._id_value(key, value)
+            return "#" + json.dumps(swap.get(token, token))
+        if isinstance(value, str):
+            return json.dumps(TOKEN.sub(lambda m: swap.get(m.group(0), m.group(0)), value))
+        if isinstance(value, list):
+            items = [self._raw(item, swap) for item in value]
+            if id(value) in self.unordered:
+                items.sort()
+            return "[" + ",".join(items) + "]"
+        if isinstance(value, dict):
+            return "{" + ",".join(sorted(self._raw(k, swap) + ":" + self._raw(v, swap, k)
+                                         for k, v in value.items())) + "}"
+        return json.dumps(value)
+
+    def _interchangeable(self, colour: dict) -> dict:
+        """token -> the first id found that it can exchange with (itself if none), over the tied ids. Exchanging two
+        ids is an automorphism or not; being one is an equivalence (the exchange of a and c is that of a and b
+        conjugated by that of b and c), so the classes found do not depend on the order they are tried in, and an
+        exchange of two ids that are not individualised keeps every individualised id, so it holds in every branch."""
+        same: dict = {}
+        cells = self._cells(colour)
+        if not cells:
+            return same
+        whole = self._raw(self.entries, {})
+        for c in sorted(cells):
+            firsts: list = []
+            for token in cells[c]:
+                for first in firsts:
+                    if self._raw(self.entries, {first: token, token: first}) == whole:
+                        same[token] = first
+                        break
+                else:
+                    firsts.append(token)
+                    same[token] = token
+        return same
+
+    # -- the search over tied ids ------------------------------------------------------------------------------------
+
+    def _search(self, colour: dict):
+        cells = self._cells(colour)
+        if not cells:
+            self.leaves += 1
+            self.colour, self._memo, self.ranks = colour, {}, {}
+            result = [self.mapped(entry) for entry in self.entries]
+            return json.dumps(result, sort_keys=True), result
+        target = min(cells)                     # a colour: the same choice in two files equal but for their ids
+        best = None
+        tried: set = set()
+        for token in cells[target]:
+            if self.same.get(token, token) in tried:
+                continue                        # interchangeable with one tried: the same leaves
+            tried.add(self.same.get(token, token))
+            if best is not None and self.leaves >= MAX_LEAVES:
+                self.exhausted = True
+                break
+            alone = dict(colour)
+            alone[token] = _digest(colour[token], "individualised")
+            found = self._search(self._refine(alone))
+            if best is None or found[0] < best[0]:
+                best = found
+        return best
 
     # -- the canonical walk ------------------------------------------------------------------------------------------
 
@@ -523,28 +621,29 @@ class IdCanon:
             return f"{token.split('#', 1)[0]}#<{self.rank(token)}>"
         return TOKEN.sub(ranked, value)
 
-    def mapped(self, value, key=None, unordered=False):
+    def mapped(self, value, key=None):
         if key in ID_KEYS and value is not None:
             return f"<{ID_KEYS[key]} {self.rank(self._id_value(key, value))}>"
         if isinstance(value, str):
             return self.text(value)
         if isinstance(value, list):
             items = value
-            if unordered or is_id_keyed(value):     # in the order of the items' digests, never of the ids
+            if id(value) in self.unordered:     # in the order of the items' digests, never of the ids
                 items = sorted(value, key=self._node)
             return [self.mapped(item) for item in items]
         if isinstance(value, dict):
-            order = sorted(value, key=lambda k: (self._text(k), self._node(value[k], k, _unordered(value, k))))
+            order = sorted(value, key=lambda k: (self._text(k), self._node(value[k], k)))
             out = {}
             for k in order:                 # distinct keys stay distinct: each id has its own rank
-                out[self.text(k)] = self.mapped(value[k], k, _unordered(value, k))
+                out[self.text(k)] = self.mapped(value[k], k)
             return out
         return value
 
 
-def map_ids(entries: list) -> list:
+def map_ids(entries: list) -> tuple:
+    """The entries with their ids mapped, and whether the search over tied ids stopped at MAX_LEAVES."""
     canon = IdCanon(entries)
-    return [canon.mapped(entry) for entry in entries]
+    return canon.result, canon.exhausted
 
 
 # -- main ------------------------------------------------------------------------------------------------------------
@@ -586,8 +685,12 @@ def main(argv: list) -> int:
             expected = load_entries(args.expected, "EXPECTED")
             actual = load_entries(args.actual, "ACTUAL")
             if args.map_ids:
-                expected, actual = map_ids(expected), map_ids(actual)
+                (expected, cut_e), (actual, cut_a) = map_ids(expected), map_ids(actual)
                 print("NOTE: ids mapped by first appearance (--map-ids)")
+                for side, cut in (("EXPECTED", cut_e), ("ACTUAL", cut_a)):
+                    if cut:
+                        print(f"NOTE: --map-ids: the search over the tied ids of {side} stopped at {MAX_LEAVES} "
+                              "leaves: a DIFF may come from the mapping")
         except Difference as d:
             print(f"DIFF {d}")
             print("compare_semantic: a file holds a duplicate key")

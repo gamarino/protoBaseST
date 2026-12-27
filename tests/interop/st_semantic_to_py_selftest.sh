@@ -18,11 +18,15 @@
 # over spaces rc6 wrote (--space-from): the program reads them and writes nothing. The scenario is chapter 9's
 # (09_statements_and_attribution: statements, attribution and a catalog the statements recompose), recorded once
 # under rc6 for every case. Needs the rc6 venv (env_rc6.sh): exit 77 without it. The cases run as separate processes, at most
-# SELFTEST_JOBS (default 4) at once (each harness run has its own work directory), and are judged once all have
+# SELFTEST_JOBS (default 4; a whole number of at least 1, else exit 2) at once (each harness run has its own work directory), and are judged once all have
 # completed. The work directory is a new
 # mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under tests/interop/out; it is kept
 # (the end-of-phase cleanup lists it).
 set -u
+JOBS="${SELFTEST_JOBS:-4}"
+if ! [[ "$JOBS" =~ ^[1-9][0-9]*$ ]]; then      # 0 would never start a case (fix round 2)
+    echo "st_semantic_to_py_selftest.sh: SELFTEST_JOBS must be a whole number of at least 1, not '$JOBS'" >&2; exit 2
+fi
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
@@ -43,7 +47,6 @@ writes() { PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$HERE/py_rc6_semantic_writes.
 writes "$SCENARIO" "$TMP/rc6/$SCENARIO" > "$TMP/record.log" 2>&1 || fail "the rc6 recording failed: $(tail -n 5 "$TMP/record.log")"
 failures=0
 cases=0
-JOBS="${SELFTEST_JOBS:-4}"
 
 # start_case LABEL RC6_WRITES SPACES [SCENARIO]: the harness over SPACES (a directory of the scenario's spaces), run as
 # a process of its own (at most JOBS at once; each harness run has its own work directory): output in $TMP/LABEL.log,

@@ -183,12 +183,45 @@ expect_fail "--map-ids: two refs of one side are one of the other" \
 expect_fail "--map-ids: data is still compared" \
     "{\"id\": \"$S1\", \"value\": \"2026-01-01T00:00:00+00:00\"}" "{\"id\": \"$T1\", \"value\": \"2026-01-02T00:00:00+00:00\"}" '$.value' --map-ids
 # Fix round 1: ranks independent of the ids' order (a dump lists an id-keyed map and a set's elements by id).
-expect_pass "--map-ids: an id-keyed map listed in another id order" \
-    "{\"items\": [[{\"str\": \"$S1\"}, {\"v\": 1, \"s\": \"$S2\"}], [{\"str\": \"$S2\"}, {\"v\": 2}]]}" \
-    "{\"items\": [[{\"str\": \"$T1\"}, {\"v\": 2}], [{\"str\": \"$T2\"}, {\"v\": 1, \"s\": \"$T1\"}]]}" --map-ids
-expect_fail "--map-ids: an id-keyed map whose reference points at the other entry" \
-    "{\"items\": [[{\"str\": \"$S1\"}, {\"v\": 1, \"s\": \"$S2\"}], [{\"str\": \"$S2\"}, {\"v\": 2}]]}" \
-    "{\"items\": [[{\"str\": \"$T1\"}, {\"v\": 2}], [{\"str\": \"$T2\"}, {\"v\": 1, \"s\": \"$T2\"}]]}" 'DIFF' --map-ids
+# The statements root of a dump (a Dictionary, key-ordered: its items listed by statement id), its mutables
+# (databases.<db>.mutables: listed by cell name) and the notes root (a Dictionary keyed by cell name).
+stmts() { echo "{\"databases\": {\"erp\": {\"roots\": [[\"__semanticStatements\", {\"collection\": \"proto_db.collections.Dictionary\", \"items\": $1}]]}}}"; }
+P0="erp.User#$(printf '0%.0s' {1..32})"
+muts() { echo "{\"databases\": {\"erp\": {\"mutables\": $1}}}"; }
+expect_pass "--map-ids: the statements root listed in another id order" \
+    "$(stmts "[[{\"str\": \"$S1\"}, {\"v\": 1, \"s\": \"$S2\"}], [{\"str\": \"$S2\"}, {\"v\": 2}]]")" \
+    "$(stmts "[[{\"str\": \"$T1\"}, {\"v\": 2}], [{\"str\": \"$T2\"}, {\"v\": 1, \"s\": \"$T1\"}]]")" --map-ids
+expect_fail "--map-ids: a statement whose reference points at the other statement" \
+    "$(stmts "[[{\"str\": \"$S1\"}, {\"v\": 1, \"s\": \"$S2\"}], [{\"str\": \"$S2\"}, {\"v\": 2}]]")" \
+    "$(stmts "[[{\"str\": \"$T1\"}, {\"v\": 2}], [{\"str\": \"$T2\"}, {\"v\": 1, \"s\": \"$T2\"}]]")" 'DIFF' --map-ids
+expect_pass "--map-ids: the mutables listed in another cell-name order" \
+    "$(muts "[[\"$C1\", {\"n\": 1, \"next\": {\"mutable\": \"$D1\"}}], [\"$D1\", {\"n\": 2}]]")" \
+    "$(muts "[[\"$C1\", {\"n\": 2}], [\"$D1\", {\"n\": 1, \"next\": {\"mutable\": \"$C1\"}}]]")" --map-ids
+expect_pass "--map-ids: a Dictionary keyed by cell names listed in another order" \
+    "{\"collection\": \"proto_db.collections.Dictionary\", \"items\": [[{\"str\": \"$C1\"}, {\"str\": \"EMEA\"}], [{\"str\": \"$P0\"}, {\"str\": \"APAC\"}]]}" \
+    "{\"collection\": \"proto_db.collections.Dictionary\", \"items\": [[{\"str\": \"$P0\"}, {\"str\": \"APAC\"}], [{\"str\": \"$C1\"}, {\"str\": \"EMEA\"}]]}" --map-ids
+# Fix round 2 (a): only those lists and a set's elements are reordered, never a list by its shape: a data-ordered
+# list of [id, value] pairs (a proto_db List, rows of an answer) reversed differs.
+expect_fail "--map-ids: a List of [id, value] pairs reversed" \
+    "{\"collection\": \"proto_db.collections.List\", \"elements\": [[{\"str\": \"$S1\"}, 1], [{\"str\": \"$S2\"}, 2]]}" \
+    "{\"collection\": \"proto_db.collections.List\", \"elements\": [[{\"str\": \"$T2\"}, 2], [{\"str\": \"$T1\"}, 1]]}" 'elements[0]' --map-ids
+expect_fail "--map-ids: rows of [cell, value] pairs reversed" \
+    "{\"rows\": [[\"$C1\", \"a\"], [\"$D1\", \"b\"]]}" "{\"rows\": [[\"$D1\", \"b\"], [\"$C1\", \"a\"]]}" 'rows[0]' --map-ids
+expect_fail "--map-ids: items outside a Dictionary are not reordered" \
+    "{\"items\": [[{\"str\": \"$S1\"}, 1], [{\"str\": \"$S2\"}, 2]]}" "{\"items\": [[{\"str\": \"$T2\"}, 2], [{\"str\": \"$T1\"}, 1]]}" 'items[0]' --map-ids
+# Fix round 2 (b): ids that no colour separates (two sets {a, b} and {x, y}, a map a -> x, b -> y) are told apart by
+# individualisation: an isomorphic copy whose second set lists its elements in the other order is equal; a copy
+# whose map sends both to one id differs.
+P1="erp.P#$(printf '1%.0s' {1..32})"; P2="erp.P#$(printf '2%.0s' {1..32})"
+P3="erp.P#$(printf '3%.0s' {1..32})"; P4="erp.P#$(printf '4%.0s' {1..32})"
+pset() { echo "{\"collection\": \"proto_db.collections.Set\", \"elements\": [{\"mutable\": \"$1\"}, {\"mutable\": \"$2\"}]}"; }
+pmap() { echo "{\"collection\": \"proto_db.collections.Dictionary\", \"items\": [[{\"mutable\": \"$P1\"}, {\"mutable\": \"$1\"}], [{\"mutable\": \"$P2\"}, {\"mutable\": \"$2\"}]]}"; }
+expect_pass "--map-ids: symmetric ids, an isomorphic copy" \
+    "{\"a_left\": $(pset "$P1" "$P2"), \"b_right\": $(pset "$P3" "$P4"), \"c_map\": $(pmap "$P3" "$P4")}" \
+    "{\"a_left\": $(pset "$P1" "$P2"), \"b_right\": $(pset "$P4" "$P3"), \"c_map\": $(pmap "$P3" "$P4")}" --map-ids
+expect_fail "--map-ids: symmetric ids, a copy that is not isomorphic" \
+    "{\"a_left\": $(pset "$P1" "$P2"), \"b_right\": $(pset "$P3" "$P4"), \"c_map\": $(pmap "$P3" "$P4")}" \
+    "{\"a_left\": $(pset "$P1" "$P2"), \"b_right\": $(pset "$P4" "$P3"), \"c_map\": $(pmap "$P3" "$P3")}" 'DIFF' --map-ids
 expect_pass "--map-ids: a set's elements in another id order" \
     "{\"collection\": \"proto_db.collections.Set\", \"elements\": [{\"mutable\": \"$C1\"}, {\"mutable\": \"erp.Person#$(printf '2%.0s' {1..32})\"}]}" \
     "{\"collection\": \"proto_db.collections.Set\", \"elements\": [{\"mutable\": \"erp.Person#$(printf 'd%.0s' {1..32})\"}, {\"mutable\": \"$D1\"}]}" --map-ids
