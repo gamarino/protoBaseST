@@ -222,6 +222,7 @@ PBBoundMethod>>_setView:resolved:name:
 PBModuleClassDirectory>>_setClasses:
 PBAllowedModuleDirectory>>_setInner:allowed:
 _PBInstallState>>_setAdditions:catalogNew:given:updates:validated:registry:declarations:semantic:
+_PBStatementState>>_setItems:changes:notes:frozen:
 _PBPreparedInstall>>_setNames:items:catalogToken:statementsToken:model:atoms:covered:merged:
 _PBIllKinded>>_setRepair:
 _PBTextGroup>>_setTree:

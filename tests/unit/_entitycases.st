@@ -37,7 +37,7 @@ EntityCases class >> casesOf: aCasesPath group: aGroup
 EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
   ^ ((self casesOf: aCasesPath group: aGroup) collect: [:case | | runner outcomes path |
     path := aDirectory , '/' , (case at: 'name').
-    runner := (case includesKey: 'earlier')
+    runner := ((case includesKey: 'earlier') or: [case includesKey: 'seed_steps'])
       ifTrue: [self new _seed: aCasesPath case: (case at: 'name') directory: path
         database: (case at: 'database' ifAbsent: ['ew'])]
       ifFalse: [(self new _policy: (case at: 'policy' ifAbsent: [nil])) _setDirectory: path
@@ -229,7 +229,9 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
   qualifiers := (aStep includesKey: 'qualifiers') ifTrue: [self plain: (aStep at: 'qualifiers')] ifFalse: [nil].
   evidence := (aStep includesKey: 'evidence') ifTrue: [(aStep at: 'evidence') asArray] ifFalse: [nil].
   reason := aStep at: 'reason' ifAbsent: [nil].
-  value := self plain: (aStep at: 'value' ifAbsent: [nil]).
+  value := (aStep at: 'consts' ifAbsent: [false]) == true
+    ifTrue: [self plain: (self _consts: (aStep at: 'value'))]
+    ifFalse: [self plain: (aStep at: 'value' ifAbsent: [nil])].
   op = 'propose' ifTrue: [
     ^ self statement: aStep id: (s propose: (aStep at: 'kind') about: (aStep at: 'subject') value: value
       qualifiers: qualifiers evidence: evidence reason: reason)].
@@ -238,6 +240,11 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
     ^ self statement: aStep id: (s replace: (self sid: (aStep at: 'id')) with: value reason: reason)].
   op = 'retract' ifTrue: [^ self statement: aStep id: (s retract: (self sid: (aStep at: 'id')) reason: reason)].
   op = 'withdraw' ifTrue: [^ self statement: aStep id: (s withdraw: (self sid: (aStep at: 'id')) reason: reason)].
+  op = 'label-statement' ifTrue: [| found |
+    found := (s statementsAbout: (aStep at: 'subject' ifAbsent: [nil]) kind: (aStep at: 'kind' ifAbsent: [nil])
+      status: (aStep at: 'status' ifAbsent: [nil])) asArray.
+    labels add: (aStep at: 'label') -> (found first at: 'id').
+    ^ found size].
   op = 'statements' ifTrue: [
     ^ self deep: (s statementsAbout: (aStep at: 'subject' ifAbsent: [nil]) kind: (aStep at: 'kind' ifAbsent: [nil])
       status: (aStep at: 'status' ifAbsent: [nil]))].

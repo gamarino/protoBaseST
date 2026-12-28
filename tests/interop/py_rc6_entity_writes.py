@@ -111,10 +111,11 @@ def _built(storage, module, database, source, earlier, accept_policy=None):
 
 class Case:
     def __init__(self, name: str, module: str = "ew_base", database: str = "ew", source: str = None,
-                 earlier: list = None, policy: str = None):
+                 earlier: list = None, policy: str = None, storage=None):
         self.name = name
         self.calls: list = []           # what the case's acceptance policy saw (Task 13)
-        self.space, self.db = _built(MemoryStorage(), module, database, source, earlier, self._policy(policy))
+        self.space, self.db = _built(MemoryStorage() if storage is None else storage, module, database, source,
+                                     earlier, self._policy(policy))
         self.txs: dict = {}
         self.labels: dict = {}          # label -> cell name
         self.versions: dict = {}        # label -> a version relate answered (an atom without identity has no cell)
@@ -267,7 +268,8 @@ class Case:
             options = {key: step[key] for key in ("qualifiers", "reason") if key in step}
             if "evidence" in step:
                 options["evidence"] = tuple(step["evidence"])
-            return self.statement(step, s.propose(step["kind"], step["subject"], step["value"], **options))
+            value = self._consts(step["value"]) if step.get("consts") else step["value"]
+            return self.statement(step, s.propose(step["kind"], step["subject"], value, **options))
         if op == "accept":
             return self.statement(step, s.accept(self.sid(step["id"]), reason=step.get("reason")))
         if op == "replace":
@@ -322,6 +324,13 @@ class Case:
         return NotImplemented
 
     def step(self, step: dict):
+        patched = step.get("patched")
+        if patched is not None:         # a seed step an earlier writer made, without one check (Task 13)
+            with _patched(patched):
+                return self._step({k: v for k, v in step.items() if k != "patched"})
+        return self._step(step)
+
+    def _step(self, step: dict):
         op = step["op"]
         tr = self.tx(step.get("tx", "main"))
         s = semantic(tr)
@@ -539,14 +548,37 @@ def _indexes_used(explain) -> set:
     return found
 
 
+def _patched(name: str):
+    """The check an earlier writer did not make (Task 13): 'qualifiers', check_statement of a statement without its
+    qualifiers (rc6 test_semantic_statement_kinds.py stored_qualified); 'concept_names', no concept-name check of an
+    install (rc6 test_semantic_concept_names.py test_a_database_that_already_holds_the_clash_still_opens_and_installs)."""
+    from proto_db.semantic import migrations, statements
+    if name == "qualifiers":
+        original = statements.check_statement
+        return mock.patch.object(statements, "check_statement", lambda model, item, **kw: original(
+            model, {k: v for k, v in item.items() if k != "qualifiers"}, **kw))
+    if name == "concept_names":
+        return mock.patch.object(migrations, "concept_names", lambda *args: None)
+    raise ValueError(f"no such patch: {name}")
+
+
+def _seeded(case: dict) -> Case:
+    """The case's runner after its 'seed_steps' ran (their outcomes are the seed's, never compared)."""
+    runner = Case(case["name"], case.get("module", "ew_base"), case.get("database", "ew"),
+                  case.get("source"), case.get("earlier"), case.get("policy"))
+    for outcome in runner.run(case.get("seed_steps", ())):
+        if "refusal" in outcome:
+            raise SystemExit(f"the seed of {case['name']} was refused: {outcome}")
+    return runner
+
+
 def run(cases_path: str, group: str) -> int:
     with open(cases_path, encoding="utf-8") as handle:
         cases = json.load(handle)["cases"]
     for case in cases:
         if case["group"] != group:
             continue
-        outcomes = Case(case["name"], case.get("module", "ew_base"), case.get("database", "ew"),
-                        case.get("source"), case.get("earlier"), case.get("policy")).run(case["steps"])
+        outcomes = _seeded(case).run(case["steps"])
         print(json.dumps({"name": case["name"], "outcomes": outcomes}, sort_keys=True, ensure_ascii=False))
     return 0
 
@@ -556,6 +588,14 @@ def seed(cases_path: str, name: str, directory: str) -> int:
     (its 'earlier' installs), for protoBaseST to open and run the case's steps over (Task 11)."""
     with open(cases_path, encoding="utf-8") as handle:
         case = next(c for c in json.load(handle)["cases"] if c["name"] == name)
+    if "seed_steps" in case:            # Task 13: what an earlier writer wrote with one check off
+        runner = Case(case["name"], case.get("module", "ew_base"), case.get("database", "ew"), case.get("source"),
+                      case.get("earlier"), storage=FileStorage(directory))
+        for outcome in runner.run(case["seed_steps"]):
+            if "refusal" in outcome:
+                raise SystemExit(f"the seed of {name} was refused: {outcome}")
+        runner.space.close()
+        return 0
     space, _ = _built(FileStorage(directory), case.get("module", "ew_base"), case.get("database", "ew"),
                       case.get("source"), case.get("earlier"))
     space.close()

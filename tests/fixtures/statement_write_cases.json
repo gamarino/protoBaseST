@@ -3356,6 +3356,438 @@
    ]
   },
   {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced",
+   "seed_steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       50
+      ]
+     ],
+     "qualifiers": {
+      "region": "AR"
+     },
+     "tx": "a",
+     "patched": "qualifiers"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.huge",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       50
+      ]
+     ],
+     "qualifiers": {
+      "region": "AR"
+     },
+     "tx": "b",
+     "patched": "qualifiers"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "c",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "label-statement",
+     "subject": "acme.sales.Order.big",
+     "status": "proposed",
+     "label": "big_p",
+     "tx": "c"
+    },
+    {
+     "op": "accept",
+     "id": "big_p",
+     "tx": "c",
+     "patched": "qualifiers"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    }
+   ],
+   "steps": [
+    {
+     "op": "label-statement",
+     "subject": "acme.sales.Order.huge",
+     "status": "proposed",
+     "label": "open",
+     "tx": "l"
+    },
+    {
+     "op": "label-statement",
+     "subject": "acme.sales.Order.big",
+     "status": "accepted",
+     "label": "sid",
+     "tx": "l"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "open",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "replace",
+     "id": "sid",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       40
+      ]
+     ],
+     "reason": "lower",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "c",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "withdraw",
+     "id": "open",
+     "reason": "cannot be computed",
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "begin",
+     "tx": "d",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "sid",
+     "reason": "cannot be computed",
+     "tx": "d"
+    },
+    {
+     "op": "commit",
+     "tx": "d"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "big",
+     "qualifiers": {
+      "region": "AR"
+     },
+     "tx": "r"
+    },
+    {
+     "op": "begin",
+     "tx": "e",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       50
+      ]
+     ],
+     "label": "c2_p",
+     "tx": "e"
+    },
+    {
+     "op": "commit",
+     "tx": "e"
+    },
+    {
+     "op": "begin",
+     "tx": "f",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "c2_p",
+     "label": "c2",
+     "tx": "f"
+    },
+    {
+     "op": "commit",
+     "tx": "f"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "big",
+     "key": "not_computed",
+     "qualifiers": {
+      "region": "AR"
+     },
+     "tx": "r2"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_x_foo",
+    "acme_rush"
+   ],
+   "name": "a_database_that_already_holds_the_clash_still_opens_and_installs",
+   "seed_steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.foo",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       50
+      ]
+     ],
+     "label": "foo_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "foo_p",
+     "label": "foo",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "i",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "install",
+     "module": "acme_x_foo",
+     "patched": "concept_names",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "patched": "concept_names",
+     "tx": "i"
+    }
+   ],
+   "steps": [
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "foo",
+     "key": "kind",
+     "tx": "r"
+    },
+    {
+     "op": "begin",
+     "tx": "j",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "install",
+     "module": "acme_rush",
+     "tx": "j"
+    },
+    {
+     "op": "commit",
+     "tx": "j"
+    },
+    {
+     "op": "query",
+     "from": [
+      "extent",
+      "acme.sales.Order"
+     ],
+     "select": [
+      "foo"
+     ],
+     "tx": "q"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_float_field",
+   "source": [
+    "kit:acme_sales",
+    "acme_ill_kinded"
+   ],
+   "name": "a_defined_concept_over_a_float_field_is_refused_when_proposed",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Customer.half",
+     "value": [
+      "/",
+      [
+       "attr",
+       "surface"
+      ],
+      [
+       "const",
+       2
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_vt",
+   "source": "acme_valid_time",
+   "name": "the_valid_at_operator_in_a_defined_concept",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.vt.Customer.open_in_july",
+     "consts": true,
+     "value": [
+      "count",
+      "contracts",
+      [
+       "valid_at",
+       [
+        "const",
+        {
+         "date": "2026-07-01"
+        }
+       ]
+      ]
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.vt.Customer.timeless",
+     "consts": true,
+     "value": [
+      "valid_at",
+      [
+       "const",
+       {
+        "date": "2026-07-01"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
    "group": "task13_concurrency",
    "database": "db",
    "module": "acme_sales",

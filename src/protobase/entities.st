@@ -1177,6 +1177,15 @@ PBEntityVersion >> notes
       , 'entity, or declare the relationship __identified__ = True so that its atoms live in cells of their own'].
   ^ reader notes: entity.
 
+"Set the note aName of this version's entity to aValue (nil removes it): what the session's note:named:value:
+ does (rc6 Version.note, entities.py:701, decision D82); a relationship atom without identity has none (rc6's text).
+ An attribute named note reads as at: 'note' (phase 5, Task 13)."
+PBEntityVersion >> note: aName value: aValue
+  entity isNil ifTrue: [
+    ^ PBValidationError signal: 'note: a relationship atom has no identity, so it carries no notes; name an '
+      , 'entity, or declare the relationship __identified__ = True so that its atoms live in cells of their own'].
+  ^ reader session note: entity named: aName value: aValue.
+
 "The stored record this version reads (rc6's _stored): the atom a role stored for a relationship atom or the
  version a version-bound reference holds (finding L214), else the cell's record in the session's version for an
  entity (record is its conversion when a migration applies, a new record each read), else the record read."

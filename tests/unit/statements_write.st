@@ -1,4 +1,4 @@
-"EXPECT: ok 35"
+"EXPECT: ok 39"
 "The statement writes of phase 5, Task 13 (proto_db v2.0.0rc6 semantic/session.py propose :1058, accept :1087,
  replace :1121, retract :1145, withdraw :1202, statements :1215; semantic/statements.py check_statement :1086,
  default_accept_policy :1655, run_accept_policy :1663; transactions.py ObjectSpace(accept_policy=) :2497).
@@ -69,7 +69,11 @@ c that: 'rc6 ran the cases of the group task13_concepts' is: (theirs notNil and:
   #('one_transaction_that_accepts_the_concept_then_installs_is_refused' 'test_one_transaction_that_accepts_the_concept_then_installs_the_module_is_refused')
   #('one_transaction_that_installs_then_accepts_the_concept_is_refused' 'test_one_transaction_that_installs_the_module_then_accepts_the_concept_is_refused')
   #('an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit' 'test_an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit')
-  #('after_the_concept_is_retracted_the_install_goes_through' 'test_after_the_concept_is_retracted_the_install_goes_through'))
+  #('after_the_concept_is_retracted_the_install_goes_through' 'test_after_the_concept_is_retracted_the_install_goes_through')
+  #('a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced' 'test_a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced (rc6 writes the stored_qualified seed)')
+  #('a_database_that_already_holds_the_clash_still_opens_and_installs' 'test_a_database_that_already_holds_the_clash_still_opens_and_installs (rc6 writes the clash with concept_names off)')
+  #('a_defined_concept_over_a_float_field_is_refused_when_proposed' 'test_a_defined_concept_over_a_float_field_is_refused_when_proposed')
+  #('the_valid_at_operator_in_a_defined_concept' 'test_the_valid_at_operator_in_a_defined_concept, its propose refusal'))
   do: [:pair |
     c that: 'rc6 ' , pair last , ': every step answers or refuses as rc6''s does'
       is: (caseOf value: pair first) equals: #()].

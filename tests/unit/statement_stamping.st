@@ -157,7 +157,9 @@ kit openAll.
  c that: 'cluster mode: protoBaseST reads the stamps it wrote'
    is: ((made at: 1) collect: [:db | ((db newTransaction semanticSession statementsAbout: nil kind: nil status: nil)
      collect: [:v | { v at: 'transaction'. v at: 'sequence'. v at: 'status' }]) asArray])
-   equals: #(#(#(2 0 'proposed') #(3 0 'accepted') #(3 1 'proposed')) #(#(2 0 'proposed') #(3 0 'accepted') #(3 1 'proposed')))]
+   equals: #(#(#(2 0 'proposed') #(3 0 'accepted') #(3 1 'proposed')) #(#(2 0 'proposed') #(3 0 'accepted') #(3 1 'proposed'))).
+ "The persister writes space.root behind the commits: sync: so rc6 reads the last root (_st_cluster_space.st)."
+ space sync: 60000]
   ensure: [kit shutdown].
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77
   ifTrue: [3 timesRepeat: [c that: 'rc6 venv present (skipped: exit 77)' is: true equals: true]]

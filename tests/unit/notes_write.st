@@ -1,4 +1,4 @@
-"EXPECT: ok 13"
+"EXPECT: ok 14"
 "The note writes of phase 5, Task 13 (proto_db v2.0.0rc6 semantic/session.py note :399, notes :415;
  semantic/notes.py check_name, checked_value; transactions.py _notes_unit :4008, _semantic_notes :4021, _add_note
  :4038, _notes_table :4052).
@@ -77,6 +77,13 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
  c that: 'a note inside a semantic operation of the same thread is written by it (rc6 note runs under semantic_operation)'
    is: (db run: [:t | t _semanticOperation: [t semanticSession note: bob named: 'inner' value: 2].
      ((PBEntityReader on: t semanticSession) notes: bob) at: 'inner'])
-   equals: 2]
+   equals: 2.
+ "rc6 test_version_note_is_a_method_and_an_attribute_named_note_reads_by_item, its method half: note and notes
+  are methods of a version (the item 'note' reading the record is compared with rc6 in entity_read_fields.st)."
+ c that: 'a version writes a note of its entity with note:value: and reads it back with notes'
+   is: (db run: [:t | | v | v := (PBEntityReader on: t semanticSession) versionAt: bob name.
+     v note: 'tier' value: 'gold'.
+     v notes at: 'tier'])
+   equals: 'gold']
   ensure: [space close].
 c report displayNl.
