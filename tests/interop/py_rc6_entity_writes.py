@@ -181,6 +181,16 @@ class Case:
                 return label
         return _unlabelled(cell)
 
+    def tree(self, spec):
+        """An expression tree with each {"decimal": text} as that Decimal (Task 15)."""
+        if isinstance(spec, dict) and set(spec) == {"decimal"}:
+            return Decimal(spec["decimal"])
+        if isinstance(spec, list):
+            return [self.tree(x) for x in spec]
+        if isinstance(spec, dict):
+            return {k: self.tree(v) for k, v in spec.items()}
+        return spec
+
     def value(self, spec):
         if isinstance(spec, dict):
             if "ref" in spec:
@@ -390,6 +400,8 @@ class Case:
         from proto_db.semantic import migrations
         if op == "declare-migration":       # declare_migration(step["migration"], subject, to=, conversion=, reason=)
             options = {key: step[key] for key in ("to", "conversion", "reason") if key in step}
+            if "conversion" in options:     # a {"decimal": text} constant is that Decimal (Task 15)
+                options["conversion"] = self.tree(options["conversion"])
             return self.statement(step, s.declare_migration(step["migration"], step["subject"], **options))
         if op == "replace-migration":       # the value in force with 'set' put over it (a map merged one level)
             sid = self.sid(step["id"])
@@ -413,6 +425,18 @@ class Case:
                     if len(seen) >= step["interrupt_after"]:
                         raise _Interrupted()
                 options["on_batch"] = on_batch
+            if "count_batches" in step:     # the batches run, kept as the answer's "batches"
+                options["on_batch"] = lambda converted: seen.append(converted)
+            if "raw_create" in step:        # before the first batch commits, another transaction writes a cell raw
+                done, spec = [], step["raw_create"]
+
+                def before_commit():
+                    if not done:
+                        done.append(True)
+                        self.db.run(lambda other: other.new_mutable(spec["name"], other.get_mutable(
+                            self.labels[spec["like"]]).with_(**{n: self.value(v) for n, v in spec["with"]})))
+                        self.labels[spec["label"]] = spec["name"]
+                options["_before_commit"] = before_commit
             if "concurrent_update" in step:     # before the first batch commits, another transaction updates
                 done, spec = [], step["concurrent_update"]
 
@@ -423,10 +447,50 @@ class Case:
                             self.entity(spec["target"]), **{n: self.value(v) for n, v in spec["with"]}))
                 options["_before_commit"] = before_commit
             try:
-                return self.deep(migrations.backfill(self.db, self.sid(step["id"]),
-                                                     attribution=step.get("attribution"), **options))
+                answer = self.deep(migrations.backfill(self.db, self.sid(step["id"]),
+                                                       attribution=step.get("attribution"), **options))
+                if "count_batches" in step:
+                    answer = {**answer, "batches": len(seen)}
+                return answer
             except _Interrupted:
                 return {"interrupted": len(seen)}
+        if op == "raw-new":                 # tr.new_mutable(name, like's record with_(with)), labelled (Task 15)
+            tr.new_mutable(step["name"], tr.get_mutable(self.labels[step["like"]]).with_(
+                **{n: self.value(v) for n, v in step["with"]}))
+            self.labels[step["label"]] = step["name"]
+            return None
+        if op == "remove-cell":             # tr.remove_mutable(cell) (Task 15)
+            tr.remove_mutable(self.labels[step["target"]])
+            return None
+        if op == "label-defined":           # labels the first target whose record in tr defines attr (Task 15)
+            for label in step["targets"]:
+                if tr.get_mutable(self.labels[label]).has_defined_attr(step["attr"]):
+                    self.labels[step["label"]] = self.labels[label]
+                    return True
+            return False
+        if op == "label-value":             # labels the cell an attribute of target's record names (Task 15)
+            found = tr.get_mutable(self.labels[step["target"]])._own[step["attr"]]
+            self.labels[step["label"]] = getattr(found, "name", found)
+            return None
+        if op == "still-to-convert":        # the labels of the cells the migration still converts (rc6
+            from proto_db.semantic import migrations as m    # test_semantic_backfill.py still_to_convert)
+            reading = self.db.new_transaction()
+            try:
+                rs = semantic(reading)
+                item = m.in_force_migration(rs._statement_items()[0], self.sid(step["id"]))
+                out = []
+                for name in [n for n in reading.mutable_names() if "#" in n]:
+                    record = reading.get_mutable(name)
+                    type_name = getattr(type(record), "__type_name__", None)
+                    if type_name is None or type_name not in rs._verified()["entities"]:
+                        continue
+                    found = rs._migrations(type_name)
+                    if any(m._same_migration(x, item["value"]) for x in found) and m.pending(
+                            record, found, item["value"], rs._conversion_reader(MutableObject(name))):
+                        out.append(self.text(name))
+                return sorted(out)
+            finally:
+                reading.abort()
         if op == "stored-count":            # how many of the targets' records store the attribute (Task 15)
             return sum(1 for label in step["targets"] if step["attr"] in tr.get_mutable(self.labels[label])._own)
         if op == "migration-state":         # the state of the migration in force the chain of id leads to

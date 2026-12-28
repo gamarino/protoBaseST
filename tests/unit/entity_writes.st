@@ -46,9 +46,9 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/gate').
  c that: 'create of an erp.User, which reaches the invariant through its ends, passes the gate too'
    is: (refusal value: [s create: 'erp.User' with: { 'name' -> 'ann' }])
    equals: { #PBConstraintError. 'create(''erp.User''): ''erp.User'' has the required fields [''login''] with no value; required fields are given at creation' }.
- c that: 'promote:reason: stays refused with its operation''s text (Task 15; reclassify:as:, refused here until Task 14, is enabled since and checked in data_types_write.st)'
+ c that: 'promote:reason:, enabled since Task 15, states rc6''s own refusal of a rule already structural (crossed by hand with rc6 on its gate space, semantic_write_gate.st)'
    is: (refusal value: [s promote: 'erp.Opportunity.probability_range' reason: 'audited'])
-   equals: { #PBNotSupportedError. PBSemanticWriteGate textOf: #promote }.
+   equals: { #PBValidationError. 'Invalid migration: a tighten states a tighter element: ''enforced'' true of an operational rule (or of a relationship invariant a catalog stored before relationship invariants were enforced); ''erp.Opportunity.probability_range'' is not one, or True is not true' }.
  c that: 'the refused writes left the transaction without a cell written'
    is: tr mutableNames size equals: (db newTransaction mutableNames size).
  tr abort]

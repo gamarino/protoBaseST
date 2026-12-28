@@ -17,9 +17,10 @@ the transaction as it was. The session (semsession.st, S5-W) gates each write fi
 features a write reaches that a later task ports are refused before the writer runs, so the parts of rc6's operations
 that serve them are not here, and each place they would be is named: the abstract and complete types (Task 16,
 _check_instantiable), enforced enumerations and lifecycles (Task 16, _check_enumeration and _check_transition), the
-version binding (Task 10, _bound), the end indexes and maintained keys (Task 10, _EndIndex, _rekey), the migrations'
-storage keys and aliases (schema keys, written_name: the gate refuses a type with any), the invariants of the
-operation (Task 11, _check_operation).
+version binding (Task 10, _bound), the end indexes and maintained keys (Task 10, _EndIndex, _rekey), the invariants
+of the operation (Task 11, _check_operation). The migrations' storage keys and aliases (rc6 Schema.keys and
+written_name) are Task 15's: a write names an element by its current name or an alias and stores it under its
+storage key (_keys:fields:).
 
 A record is a PBEntityRecord of the type's name (D110 approach B, decision P5-24): rc6 needs the semantic class of the
 type in the process (_semantic_class, NotSupported otherwise); protoBaseST makes the record of the type from the
@@ -162,6 +163,12 @@ PBEntityWriter >> _writtenName: aName type: aTypeName where: aWhere
   ^ self schema writtenName: aTypeName name: aName where: aWhere.
 
 "The maintained aggregates of aTypeName over its end anEnd: { name. tree } pairs (rc6 aggregates_over)."
+"aFields (Associations, current name -> value) keyed by storage key, as a record of aTypeName stores them (rc6
+ Schema.keys): a migration may have moved an element off its name (an indexed rename keeps the old key, a change of
+ value type moves it to a new one; D78)."
+PBEntityWriter >> _keys: aTypeName fields: aFields
+  ^ aFields collect: [:pair | (PBEndIndex storageKey: self schema type: aTypeName name: pair key) -> pair value].
+
 PBEntityWriter >> _aggregatesOf: aTypeName over: anEnd
   ^ ((self _elementsOf: aTypeName) select: [:element |
       (element at: 'kind' ifAbsent: [nil]) = 'computed_stored'
@@ -654,7 +661,7 @@ PBEntityWriter >> _create: aTypeName given: aPairs
     inverse isNil ifFalse: [
       self _checkEnd: (target at: 2) type: (target at: 3) element: (self _element: (target at: 3) name: inverse)
         other: nil add: true where: where , ', ' , (element at: 'name')]].
-  state := split first , (self _initialAggregates: aTypeName where: where).
+  state := (self _keys: aTypeName fields: split first) , (self _initialAggregates: aTypeName where: where).
   handle := PBMutableObject name: (self _newCell: aTypeName).
   self _transaction _noteSemanticWrite: handle name.
   self _transaction newMutable: handle name
@@ -714,7 +721,7 @@ PBEntityWriter >> _update: aHandleOrVersion changes: aPairs
       text: where , ': ' , (PBConstraints pyNames: missing) , ' of ' , (PBStatements repr: typeName)
         , ' are required; a write cannot leave them without a value'
       cell: handle name].
-  new := self _with: old changes: changes asArray.
+  new := self _with: old changes: (self _keys: typeName fields: changes asArray).
   rekeys := OrderedCollection new.
   changes do: [:change | | name |
     name := change key.
@@ -942,7 +949,8 @@ PBEntityWriter >> _relate: aTypeName given: aPairs
       (self _endIndex: (target at: 3) end: inverse) check.
       owners addLast: { target first. inverse }]].
   atom := PBEntityRecord typeName: aTypeName
-    state: (PBFrozenDict withAssociations: fields , values asArray , (identified ifTrue: [aggregates] ifFalse: [#()]))
+    state: (PBFrozenDict withAssociations: (self _keys: aTypeName fields: fields) , values asArray
+      , (identified ifTrue: [aggregates] ifFalse: [#()]))
     parents: nil.
   "A rule the model calls structural holds on every atom: an atom never changes, so its invariants are checked here,
    where it is created, and again at the commit that adds it (PBConstraints checkRelationshipInvariants:). The error

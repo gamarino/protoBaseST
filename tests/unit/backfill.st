@@ -1,4 +1,4 @@
-"EXPECT: ok 31"
+"EXPECT: ok 39"
 "Backfill and dry run (phase 5, Task 15): proto_db v2.0.0rc6 semantic/migrations.py backfill_batch :1812,
  backfill :1849 (one commit per batch, a cursor held by the call, the state replaced by the acceptance policy),
  check_nothing_left (complete only when nothing is left to convert), dry_run :1947 (writes nothing, records no
@@ -24,7 +24,7 @@ c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 31 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 39 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -87,6 +87,22 @@ check value: 'rc6 test_relax_makes_a_required_field_optional: every step answers
   value: #('relax_makes_a_required_field_optional').
 check value: 'rc6 test_relax_never_tightens: every step answers or refuses as rc6''s does'
   value: #('relax_never_tightens').
+check value: 'rc6 test_complete_is_never_set_over_a_record_in_a_cell_of_another_supertype: every step answers or refuses as rc6''s does'
+  value: #('complete_is_never_set_over_a_record_in_a_cell_of_another_supertype').
+check value: 'rc6 test_complete_is_never_set_while_a_record_still_needs_conversion: every step answers or refuses as rc6''s does'
+  value: #('complete_is_never_set_while_a_record_still_needs_conversion').
+check value: 'rc6 test_a_record_written_in_the_old_shape_during_the_completing_batch_conflicts_it: every step answers or refuses as rc6''s does'
+  value: #('a_record_written_in_the_old_shape_during_the_completing_batch_conflicts_it').
+check value: 'rc6 test_batches_visit_each_cell_once: every step answers or refuses as rc6''s does'
+  value: #('batches_visit_each_cell_once').
+check value: 'rc6 test_a_conversion_never_creates_a_dangling_link: every step answers or refuses as rc6''s does'
+  value: #('a_conversion_never_creates_a_dangling_link').
+check value: 'rc6 test_a_target_removed_before_the_backfill_blocks_completion_until_the_record_is_repaired: every step answers or refuses as rc6''s does'
+  value: #('a_target_removed_before_the_backfill_blocks_completion_until_the_record_is_repaired').
+check value: 'rc6 test_a_removal_racing_a_converting_batch_conflicts_it: every step answers or refuses as rc6''s does'
+  value: #('a_removal_racing_a_converting_batch_conflicts_it').
+check value: 'rc6 test_read_time_conversion_equals_backfill: every step answers or refuses as rc6''s does'
+  value: #('read_time_conversion_equals_backfill').
 
 "=== notes promoted to fields (crossed; group task15_notes) ==="
 mine := EntityCases run: cases group: 'task15_notes' in: tree.

@@ -18,6 +18,6 @@ tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/statements-group
 result := Task13Modes compare: StampGroupCases group: 'task13_concepts' in: tree where: [:case | true].
 c that: 'every step of every task13_concepts case answers or refuses as rc6''s does [group]'
   is: ((result at: 2) > 0 ifTrue: [result first] ifFalse: [#('no case ran')]) equals: #().
-c that: 'the concept-change audit case: only its two commits differ from rc6''s, refused with the gate text naming Task 15 [group]'
-  is: (result at: 3) equals: { true. #(17 20). #(true true). true }.
+c that: 'the concept-change audit case, audited over the atoms as rc6 audits it since Task 15 ported audit_transaction, is among the cases compared above [group]'
+  is: (result at: 3) equals: true.
 c report displayNl.

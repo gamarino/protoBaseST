@@ -267,7 +267,7 @@ EntityCases >> typeStep: op step: aStep tr: tr session: s
 EntityCases >> migrationStep: op step: aStep tr: tr session: s
   op = 'declare-migration' ifTrue: [
     ^ self statement: aStep id: (s proposeMigration: (aStep at: 'migration') about: (aStep at: 'subject')
-      to: (self plain: (aStep at: 'to' ifAbsent: [nil])) conversion: (self plain: (aStep at: 'conversion' ifAbsent: [nil]))
+      to: (self plain: (aStep at: 'to' ifAbsent: [nil])) conversion: (self plain: (self tree: (aStep at: 'conversion' ifAbsent: [nil])))
       reason: (aStep at: 'reason' ifAbsent: [nil]))].
   op = 'replace-migration' ifTrue: [| id view value |
     "The value in force with 'set' put over it, a map merged one level (rc6 {**value, key: {**value[key], ...}})."
@@ -297,24 +297,70 @@ EntityCases >> migrationStep: op step: aStep tr: tr session: s
     onBatch := (aStep includesKey: 'interrupt_after') ifTrue: [[:converted |
       seen := seen + 1.
       seen >= (aStep at: 'interrupt_after') ifTrue: [stopped := true. Error new signal: 'interrupted']]] ifFalse: [nil].
-    before := (aStep includesKey: 'concurrent_update') ifTrue: [| done spec |
+    (aStep includesKey: 'count_batches') ifTrue: [onBatch := [:converted | seen := seen + 1]].
+    before := (aStep includesKey: 'raw_create') ifTrue: [| done spec |
+      done := false.
+      spec := aStep at: 'raw_create'.
+      [done ifFalse: [
+        done := true.
+        db run: [:other | other newMutable: (spec at: 'name') value: (self raw: (other getMutable: (self cellOf: (spec at: 'like')))
+          with: (self pairs: (spec at: 'with')))].
+        labels add: (spec at: 'label') -> (spec at: 'name')]]] ifFalse: [nil].
+    before isNil ifTrue: [before := (aStep includesKey: 'concurrent_update') ifTrue: [| done spec |
       done := false.
       spec := aStep at: 'concurrent_update'.
       [done ifFalse: [
         done := true.
         db run: [:other | other semanticSession update: (self entity: (spec at: 'target')) with: (self pairs: (spec at: 'with'))]]]]
-      ifFalse: [nil].
+      ifFalse: [nil]].
     answer := [PBMigrations backfill: db id: (self sid: (aStep at: 'id'))
         attributedTo: (self attributionOf: (aStep at: 'attribution' ifAbsent: [nil])) batch: (aStep at: 'batch' ifAbsent: [100])
         onBatch: onBatch beforeCommit: before]
       on: Error do: [:e | (stopped and: [(e isKindOf: PBDBError) not]) ifTrue: [e return: #interrupted] ifFalse: [e pass]].
     answer == #interrupted ifTrue: [^ Dictionary new at: 'interrupted' put: seen; yourself].
-    ^ self deep: answer].
+    answer := self deep: answer.
+    (aStep includesKey: 'count_batches') ifTrue: [answer at: 'batches' put: seen].
+    ^ answer].
   op = 'stored-count' ifTrue: [
     "how many of the targets' records store the attribute (Task 15)"
     ^ ((aStep at: 'targets') select: [:label |
       ((tr getMutable: (self cellOf: label)) _stateAt: (aStep at: 'attr') ifAbsent: [PBMissing default])
         ~~ PBMissing default]) size].
+  "Raw writes (Task 15): a new cell from a labelled record's state, a removal."
+  op = 'raw-new' ifTrue: [
+    tr newMutable: (aStep at: 'name') value: (self raw: (tr getMutable: (self cellOf: (aStep at: 'like')))
+      with: (self pairs: (aStep at: 'with'))).
+    labels add: (aStep at: 'label') -> (aStep at: 'name').
+    ^ nil].
+  op = 'remove-cell' ifTrue: [tr removeMutable: (self cellOf: (aStep at: 'target')). ^ nil].
+  op = 'label-defined' ifTrue: [
+    (aStep at: 'targets') do: [:label |
+      ((tr getMutable: (self cellOf: label)) _stateAt: (aStep at: 'attr') ifAbsent: [PBMissing default]) == PBMissing default
+        ifFalse: [labels add: (aStep at: 'label') -> (self cellOf: label). ^ true]].
+    ^ false].
+  op = 'label-value' ifTrue: [| found |
+    found := (tr getMutable: (self cellOf: (aStep at: 'target'))) _stateAt: (aStep at: 'attr') ifAbsent: [nil].
+    labels add: (aStep at: 'label') -> (found isString ifTrue: [found] ifFalse: [found name]).
+    ^ nil].
+  op = 'still-to-convert' ifTrue: [| reading rs item out model entities |
+    "rc6 test_semantic_backfill.py still_to_convert: every cell of the current version read, no family computed."
+    reading := db newTransaction.
+    [rs := reading semanticSession.
+     item := PBMigrations inForceMigration: rs _storedStatementItems id: (self sid: (aStep at: 'id')) proposed: false.
+     model := rs _verified.
+     entities := PBEntityReader on: rs.
+     out := OrderedCollection new.
+     (reading mutableNames asArray select: [:n | n includes: $#]) do: [:name | | record typeName found |
+       record := reading getMutable: name.
+       typeName := PBMigrations typeNameOf: record.
+       (typeName notNil and: [(model at: 'entities') includesKey: typeName]) ifTrue: [
+         found := PBMigrations migrationsOf: typeName in: model migrationItems: rs _migrationItems.
+         ((found anySatisfy: [:m | PBMigrations sameMigration: m as: (item at: 'value')])
+           and: [PBMigrations pending: record migrations: found target: (item at: 'value')
+             reader: (entities conversionReader: (PBMutableObject name: name) schema: entities schema)])
+           ifTrue: [out add: (self text: name)]]]]
+      ensure: [reading abort].
+    ^ (out asSortedCollection: [:x :y | x <= y]) asArray].
   op = 'migration-state' ifTrue: [
     ^ ((PBMigrations inForceMigration: self _currentSession _storedStatementItems id: (self sid: (aStep at: 'id'))
       proposed: false) at: 'value') at: 'state'].
@@ -389,6 +435,14 @@ EntityCases >> _applyPolicy
   space acceptPolicy: block.
 
 "A step's JSON value as the session takes it: a map a PBItemMap (its keys in code-point order), a list an Array."
+"An expression tree with each {decimal: text} as that Decimal (Task 15)."
+EntityCases >> tree: aValue
+  (aValue isKindOf: Dictionary) ifTrue: [
+    (aValue size = 1 and: [aValue includesKey: 'decimal']) ifTrue: [^ Decimal fromString: (aValue at: 'decimal')].
+    ^ aValue keys inject: Dictionary new into: [:out :k | out at: k put: (self tree: (aValue at: k)); yourself]].
+  ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ aValue asArray collect: [:v | self tree: v]].
+  ^ aValue.
+
 EntityCases >> plain: aValue
   (aValue isKindOf: Dictionary) ifTrue: [| out |
     out := PBItemMap new.
@@ -628,6 +682,17 @@ EntityCases >> value: aSpec
 EntityCases >> entity: aSpec
   aSpec isString ifTrue: [^ PBMutableObject name: (self cellOf: aSpec)].
   ^ self value: aSpec.
+
+"aRecord with each of aPairs put over its state, in place when it holds the name, else after (rc6 record.with_)."
+EntityCases >> raw: aRecord with: aPairs
+  | out |
+  out := OrderedCollection new.
+  aRecord state keysAndValuesDo: [:name :value | out add: name -> value].
+  aPairs do: [:pair | | at |
+    at := 0.
+    1 to: out size do: [:i | (at = 0 and: [(out at: i) key = pair key]) ifTrue: [at := i]].
+    at = 0 ifTrue: [out add: pair] ifFalse: [out at: at put: pair]].
+  ^ aRecord _pbMigratedWithState: (PBFrozenDict withAssociations: out asArray).
 
 EntityCases >> pairs: anArray
   ^ (anArray collect: [:pair | pair first -> (self value: pair last)]) asArray.

@@ -183,9 +183,8 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
  tr abort]
   ensure: [space close].
 
-"=== a data extension of a data type, over a space rc6 wrote (fix round 1): the extension is Task 15's, so a write
- that reaches the elements it adds is refused under #dataExtensions, while a data type nothing extends passes as a
- data type. rc6's half: ../interop/_rc6_data_extension_space.sh, as rc6's
+"=== a data extension of a data type, over a space rc6 wrote (fix round 1): a write that reaches the elements it
+ adds reaches #dataExtensions, which Task 15 enabled, while a data type nothing extends reaches #dataTypes only. rc6's half: ../interop/_rc6_data_extension_space.sh, as rc6's
  test_a_later_data_extension_of_a_data_type_adds_no_required_field writes it ==="
 dir := tree , '/rc6-data-extension'.
 done := OSProcess run: 'bash' arguments: { '../interop/_rc6_data_extension_space.sh'. 'write'. dir }.
@@ -215,10 +214,10 @@ space := PBObjectSpace storage: (PBFileStorage path: dir).
  tr := db newTransaction.
  [| ts |
   ts := tr semanticSession.
-  c that: 'rc6 test_a_later_data_extension_of_a_data_type_adds_no_required_field: an update of the field the extension adds is refused with Task 15''s gate text, and a create of a data type nothing extends is not'
+  c that: 'rc6 test_a_later_data_extension_of_a_data_type_adds_no_required_field: an update of the field the extension adds and a create of a data type nothing extends both pass, as they pass in rc6 over the same space (crossed by hand, Task 15)'
     is: { refused value: [ts update: (PBMutableObject name: (written at: 'visit' ifAbsent: ['none'])) with: { 'crew' -> 3 }].
       refused value: [ts create: 'acme.service.Call' with: { 'minutes' -> 5 }] }
-    equals: { { #PBNotSupportedError. PBSemanticWriteGate textOf: { #dataExtensions } }. 'no error' }]
+    equals: #('no error' 'no error')]
    ensure: [tr abort]]
   ensure: [space close].
 
@@ -227,13 +226,13 @@ gate := [:aKey | ((PBSemanticWriteGate rowOf: aKey in: PBSemanticWriteGate table
 c that: 'the gate enables #proposeType, #reclassify and the feature #dataTypes (Task 14)'
   is: { gate value: #proposeType. gate value: #reclassify. gate value: { #dataTypes } }
   equals: #(#enabled #enabled #enabled).
-c that: 'every statement operation of the kind data_type is enabled; migration and data_extension stay refused (Task 15)'
+c that: 'every statement operation of the kind data_type is enabled, and so are those of migration and data_extension (Task 15)'
   is: { PBSemanticWriteGate statementOperations allSatisfy: [:op | (gate value: { op asSymbol. 'data_type' }) == #enabled].
     PBSemanticWriteGate statementOperations allSatisfy: [:op |
-      (#('migration' 'data_extension') allSatisfy: [:k | (gate value: { op asSymbol. k }) == #refused])] }
+      (#('migration' 'data_extension') allSatisfy: [:k | (gate value: { op asSymbol. k }) == #enabled])] }
   equals: #(true true).
-c that: 'the features of Tasks 15 and 16 stay refused'
-  is: ((#(#dataExtensions #migrations #abstract #complete #disjoint #bounds #enumerations #transitions)
-      collect: [:k | gate value: { k }]) , (#(#proposeExtension #proposeMigration #promote) collect: [:k | gate value: k]))
-  equals: (Array new: 11 withAll: #refused).
+c that: 'the features of Task 16 stay refused; those of Task 15 are enabled'
+  is: { (#(#abstract #complete #disjoint #bounds #enumerations #transitions) collect: [:k | gate value: { k }]).
+    (#(#dataExtensions #migrations) collect: [:k | gate value: { k }]) , (#(#proposeExtension #proposeMigration #promote) collect: [:k | gate value: k]) }
+  equals: { Array new: 6 withAll: #refused. Array new: 5 withAll: #enabled }.
 c report displayNl.

@@ -1,4 +1,4 @@
-"EXPECT: ok 34"
+"EXPECT: ok 36"
 "Promotion (phase 5, Task 15): proto_db v2.0.0rc6 semantic/session.py promote :1203 (a tighten proposed and
  accepted in one transaction), semantic/migrations.py check_promotable and the commit's audit_transaction :2263 (the
  audit of each tighten over the stored data, outside the root; the report stored with the commit), check_tightened
@@ -18,12 +18,12 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
 
-| c scratch tree cases mine theirs caseOf check |
+| c scratch tree cases mine theirs caseOf check ann prepared refusedUnder |
 c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 34 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 36 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -111,4 +111,30 @@ check value: 'rc6 test_what_a_value_type_promotion_takes: every step answers or 
   value: #('what_a_value_type_promotion_takes_on_an_old_catalog' 'what_a_value_type_promotion_takes_on_a_current_catalog').
 check value: 'rc6 test_an_install_of_this_revision_marks_its_module_and_no_field: every step answers or refuses as rc6''s does'
   value: #('an_install_of_this_revision_marks_its_module_and_no_field' 'a_promotion_marks_its_field_and_no_module').
+
+"=== what protoBaseST checks alone: the audits run outside the space root ==="
+"rc6 test_promotion_audit_runs_outside_the_root_lock and test_the_audit_evaluates_outside_the_root_lock spy on
+ rules.evaluate_rule (monkeypatch) and assert no evaluation held the root. protoBaseST has no monkeypatch: the audit
+ of a transaction's statement changes (PBMigrations auditTransaction:, which every promotion and every concept change
+ reaches) refuses before anything with the space root held (PBPurity checkNotHoldingRoot:, P-C), so a commit that
+ audits commits outside it. Each world is a case of task15_seeds (EntityCases prepared:case:in:)."
+ann := PBAttribution agent: 'ann'.
+prepared := [:aCase :aName | EntityCases prepared: cases case: aCase in: ((OSProcess run: 'mktemp'
+  arguments: { '-d'. scratch , '/promotion-write-' , aName , '.XXXXXX' }) output trimSeparators)].
+refusedUnder := [:aBlock | [PBRootHeld during: aBlock. 'not refused'] on: PBUnexpectedError do: [:e |
+  e return: ((e messageText includesSubstring: 'space root held') ifTrue: ['refused'] ifFalse: [e messageText])]].
+[:runner | | tr answer |
+ tr := runner db newTransactionAttributedTo: ann.
+ tr semanticSession promote: 'acme.catalog.Product.positive_price' reason: 'clean'.
+ answer := { refusedUnder value: [PBMigrations auditTransaction: tr]. ([tr commit. 'committed'] on: Error do: [:e | e return: e messageText]) }.
+ runner close.
+ c that: 'rc6 test_promotion_audit_runs_outside_the_root_lock: the promotion''s audit refuses with the space root held, and the promotion commits outside it'
+   is: answer equals: #('refused' 'committed')] value: (prepared value: 'a_rules_world_for_a_schedule' value: 'promotion').
+[:runner | | tr answer |
+ tr := runner db newTransactionAttributedTo: ann.
+ tr semanticSession replace: (runner sid: 'vip') with: #('>' #('attr' 'credit_limit') #('const' 2000)) reason: 'new threshold'.
+ answer := { refusedUnder value: [PBMigrations auditTransaction: tr]. ([tr commit. 'committed'] on: Error do: [:e | e return: e messageText]) }.
+ runner close.
+ c that: 'rc6 test_the_audit_evaluates_outside_the_root_lock: the audit of a concept replacement refuses with the space root held, and the replacement commits outside it'
+   is: answer equals: #('refused' 'committed')] value: (prepared value: 'a_structural_vip_for_a_schedule' value: 'replacement').
 c report displayNl.

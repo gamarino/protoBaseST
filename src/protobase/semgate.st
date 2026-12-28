@@ -23,7 +23,9 @@
  and the features #invariants, #relationshipInvariants and #versionBinding; Task 13 #note, #acceptPolicy and the
  statement pairs of the kinds it ports, enabledStatementKinds; Task 12 #audit, the features #warnedRules and
  #auditedRules, and the statement pairs of verified_query, rule_level and rule_exception; Task 14 #proposeType,
- #reclassify, the feature #dataTypes and the statement pairs of data_type), and the table test
+ #reclassify, the feature #dataTypes and the statement pairs of data_type; Task 15 #proposeMigration, #promote,
+ #backfill, #proposeExtension, the features #migrations and #dataExtensions and the statement pairs of migration
+ and data_extension), and the table test
  (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
  kept anywhere (no mutable process-wide state); a test that needs an enabled key builds its own copy
  (table:enabling:) and passes it to the check:...table: seams."
@@ -116,7 +118,12 @@ PBSemanticWriteGate class >> _featureRows
  until the task ported it (decision P5-30; the keys, identity and invariant audits, Tasks 10 and 11). Task 12 enabled
  #audit and the features #warnedRules and #auditedRules (the commit reports, the audits and the report roots;
  tests/unit/rules_reports.st). Task 14 enabled #proposeType, #reclassify and the feature #dataTypes (an entity a
- data_type statement declares, and the elements such statements declare; tests/unit/data_types_write.st)."
+ data_type statement declares, and the elements such statements declare; tests/unit/data_types_write.st). Task 15
+ enabled #proposeMigration, #promote, #backfill, #proposeExtension and the features #migrations and #dataExtensions
+ (declared, check_declarable, promote, backfill_batch, audit_transaction, check_tightened, check_reaudited and
+ check_free_name; a tighten that reaches a feature of Task 16 refuses under that feature's key; decision P5-42;
+ tests/unit/migrations_write.st, tests/unit/backfill.st, tests/unit/promotion_write.st,
+ tests/unit/concept_audit_write.st, tests/unit/data_modules_write.st, tests/unit/promotion_concurrency.st)."
 PBSemanticWriteGate class >> enabledKeys
   ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate #relate #unrelate #supersede
     #keys #periods #identity #lineage #endIndex #invariants #relationshipInvariants #versionBinding #invoke #note
@@ -129,7 +136,9 @@ PBSemanticWriteGate class >> enabledKeys
  rule_level and rule_exception (the rule subject, level, exception, checkable-level, verified-query and parameter
  checks, and the verified query's reads over the catalog; tests/unit/rules_reports.st); Task 14 data_type (the new
  type's name, value, supertypes, code agreement and composition checks, its acceptance's value types and its never
- being replaced or retracted; tests/unit/data_types_write.st)."
+ being replaced or retracted; tests/unit/data_types_write.st); Task 15 migration and data_extension (check_declarable
+ and the op checks, the data layer and mark_data_extension, a data extension never replaced or retracted, and the
+ commit's audit_transaction; tests/unit/migrations_write.st, tests/unit/data_modules_write.st)."
 PBSemanticWriteGate class >> enabledStatementKinds
   ^ #('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
     'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin' 'verified_query' 'rule_level'

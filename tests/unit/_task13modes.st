@@ -58,7 +58,8 @@ Task13Modes class >> cases
 Task13Modes class >> isSeeded: aCase
   ^ (aCase includesKey: 'earlier') or: [aCase includesKey: 'seed_steps'].
 
-"The case whose two commits protoBaseST refuses with Task 15's gate text where rc6 audits (decision P5-39)."
+"The case that audits a concept change over the atoms of a relationship: refused with Task 15's gate text until Task
+ 15 ported audit_transaction (decision P5-39), compared with rc6's like every other case since."
 Task13Modes class >> auditCase
   ^ 'a_concept_change_is_audited_over_the_atoms_of_a_relationship'.
 
@@ -75,22 +76,11 @@ Task13Modes class >> run: aRunnerClass group: aGroup in: aDirectory where: aFilt
       ensure: [runner close].
     outcomes]) asArray.
 
-"{ differences from rc6's of every case but the audit case. number of cases run. the audit case's check (or nil
- when it did not run) }: the audit check is { same number of steps. the 1-based steps that differ. whether each is
- protoBaseST's Task 15 gate refusal. whether rc6's first refusal names the rule }, as statements_write.st checks it."
+"{ differences from rc6's of every case. number of cases run. whether the audit case (auditCase) was among them }."
 Task13Modes class >> compare: aRunnerClass group: aGroup in: aDirectory where: aFilter
-  | mine theirs others audit |
+  | mine theirs |
   mine := self run: aRunnerClass group: aGroup in: aDirectory , '/' , aGroup where: aFilter.
   theirs := EntityCases rc6: self cases group: aGroup.
-  theirs isNil ifTrue: [^ { #('<rc6 did not run>'). mine size. nil }].
+  theirs isNil ifTrue: [^ { #('<rc6 did not run>'). mine size. false }].
   theirs := theirs select: [:x | mine anySatisfy: [:y | y first = x first]].
-  others := [:list | list reject: [:x | x first = self auditCase]].
-  audit := (mine detect: [:x | x first = self auditCase] ifNone: [nil]) ifNotNil: [:m | | a b differing |
-    a := m last.
-    b := (theirs detect: [:x | x first = self auditCase]) last.
-    differing := ((1 to: (a size min: b size)) reject: [:i | (a at: i) = (b at: i)]) asArray.
-    { a size = b size. differing.
-      (differing collect: [:i | ((a at: i) includesSubstring: 'NotSupportedError')
-        and: [(a at: i) includesSubstring: 'until phase 5, Task 15, ports that check']]) asArray.
-      (b at: 17) includesSubstring: 'small_only' }].
-  ^ { EntityCases differences: (others value: mine) from: (others value: theirs). mine size. audit }.
+  ^ { EntityCases differences: mine from: theirs. mine size. mine anySatisfy: [:x | x first = self auditCase] }.
